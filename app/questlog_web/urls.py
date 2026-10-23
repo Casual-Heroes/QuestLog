@@ -1,11 +1,52 @@
 # QuestLog Web URLs
 # These routes are for casual-heroes.com/ql/
 
-from django.urls import path
+from django.urls import include, path
 from django.shortcuts import redirect
 from django.views.generic import RedirectView
 
-from .api_v1_lfg import (
+from app.elden_ring.urls import database_urlpatterns as elden_ring_database_urlpatterns
+from app.elden_ring.urls import landing_urlpatterns as elden_ring_landing_urlpatterns
+from app.elden_ring_reforged.urls import (
+    api_urlpatterns as err_api_urlpatterns,
+    database_urlpatterns as err_database_urlpatterns,
+    landing_urlpatterns as err_landing_urlpatterns,
+)
+from app.dragons_dogma_2.urls import (
+    api_urlpatterns as dd2_api_urlpatterns,
+    database_urlpatterns as dd2_database_urlpatterns,
+    landing_urlpatterns as dd2_landing_urlpatterns,
+)
+from app.remnant_2.urls import (
+    database_urlpatterns as r2_database_urlpatterns,
+    hub_urlpatterns as r2_hub_urlpatterns,
+)
+from app.mortal_shell_2.urls import (
+    api_urlpatterns as ms2_api_urlpatterns,
+    database_urlpatterns as ms2_database_urlpatterns,
+    landing_urlpatterns as ms2_landing_urlpatterns,
+)
+from app.no_rest_for_the_wicked.urls import (
+    api_urlpatterns as nrftw_api_urlpatterns,
+    database_detail_urlpatterns as nrftw_database_detail_urlpatterns,
+    database_root_urlpatterns as nrftw_database_root_urlpatterns,
+    landing_urlpatterns as nrftw_landing_urlpatterns,
+)
+from app.crimson_desert.urls import (
+    api_urlpatterns as crimson_desert_api_urlpatterns,
+    database_urlpatterns as crimson_desert_database_urlpatterns,
+    landing_urlpatterns as crimson_desert_landing_urlpatterns,
+)
+from app.survival_hub.urls import landing_urlpatterns as survival_landing_urlpatterns
+from app.game_servers.urls import (
+    api_urlpatterns as game_servers_api_urlpatterns,
+    hosted_urlpatterns as game_servers_hosted_urlpatterns,
+    palworld_urlpatterns as game_servers_palworld_urlpatterns,
+)
+from app.eso.urls import questlog_urlpatterns as eso_questlog_urlpatterns
+from app.fluxer_guild.urls import dashboard_urlpatterns as fluxer_dashboard_urlpatterns
+
+from app.lfg.api_v1_lfg import (
     api_v1_lfg_collection,
     api_v1_lfg_delivery_result,
     api_v1_lfg_detail,
@@ -15,7 +56,7 @@ from .api_v1_lfg import (
     api_v1_lfg_transition,
 )
 from .api_v1_progression import api_v1_progression_events
-from .views_questlink import (
+from app.questlink.views import (
     api_questlink_account_device_revoke,
     api_questlink_account_devices_revoke_all,
     api_questlink_auth_exchange,
@@ -24,7 +65,7 @@ from .views_questlink import (
     api_questlink_receipts,
     api_questlink_ticket_next,
 )
-from .views_creator_os import (
+from app.creator_os.views import (
     creator_os_dashboard, api_creator_os_dashboard,
     api_creator_os_stream_create, api_creator_os_marker_create,
     api_creator_os_project_create, api_creator_os_inbox_convert,
@@ -50,7 +91,7 @@ from .views_creator_os import (
     api_creator_os_calendar_feed_rotate, creator_os_calendar_feed,
     api_v1_creator_os_marker_create, api_v1_creator_os_media_create,
 )
-from .views_learning_os import (
+from app.learning_os.views import (
     learning_os_dashboard, api_learning_os_dashboard,
     api_learning_os_workspace_save, api_learning_os_subject_create,
     api_learning_os_cycle_create, api_learning_os_cycle_checkin,
@@ -66,7 +107,7 @@ from .views_learning_os import (
     api_learning_os_plan_complete, api_learning_os_plan_delete,
     api_learning_os_calendar_feed_rotate, learning_os_calendar_feed,
 )
-from .views_labs import labs_home
+from app.labs.views import labs_home
 from .views_warden import (
     api_creator_agent_ask,
     api_creator_agent_job,
@@ -75,7 +116,7 @@ from .views_warden import (
     api_agent_token_issue,
     api_agent_token_refresh,
 )
-from .views_operations import operations_center, platform_monitoring
+from app.admin_operations.views_operations import operations_center, platform_monitoring
 from .views_route_studio import (
     api_route_research_job_create,
     api_route_source_create,
@@ -92,10 +133,6 @@ from .views_webauthn_approvals import (
     api_proposal_approval_finish,
 )
 
-from .views_eso import (
-    eso_builds_browse, eso_build_create, eso_build_detail, eso_build_edit,
-    api_eso_build_vote, api_eso_build_comment, api_eso_build_bookmark,
-)
 
 from .views_2fa import (
     totp_verify, totp_setup, api_2fa_enable, api_2fa_disable, api_2fa_backup_codes,
@@ -126,25 +163,13 @@ from .views_pages import (
     network, network_leaderboard, api_leaderboard_top, game_hubs, games, creators, creator_profile, articles, gamers,
     communities, community_register, community_detail, community_detail_slug, community_guidelines,
     profile, profile_edit, creator_register, settings, getting_started, hero_shop, public_legacy,
-    game_servers_ql, api_gameservers_status, api_gameservers_discover_strip,
-    soulslike_hub, soulslike_elden_ring, soulslike_err,
-    soulslike_nrftw_home, soulslike_mortal_shell_2_home,
-    soulslike_dragons_dogma_2_home,
-    soulslike_remnant_2_home,
-    soulslike_mortal_shell_2, mortal_shell_2_weapons,
-    mortal_shell_2_weapon_detail, mortal_shell_2_bosses,
-    mortal_shell_2_boss_detail,
-    mortal_shell_2_shells, mortal_shell_2_tarstones,
-    mortal_shell_2_items, mortal_shell_2_data,
-    mortal_shell_2_builder_legacy_redirect, mortal_shell_2_matchup_preview,
-    mortal_shell_2_build_delete,
-    mortal_shell_2_my_builds, mortal_shell_2_build_detail,
+    soulslike_hub,
     soulslike_tracker, api_tracker_download, api_sl_hub_stats,
-    survival_hub, survival_palworld, survival_enshrouded,
+    survival_enshrouded,
     soulslike_builder, soulslike_builds_browse, sl_my_builds, sl_checklist_landing,
     api_sl_classes, api_sl_stat_caps, api_sl_weapons, api_sl_spells,
     api_sl_talismans, api_sl_err_black_cradle_items, api_sl_aow, api_sl_armor, api_sl_builds,
-    api_er_err_site_media, api_er_err_map, er_err_world_map,
+    api_er_err_site_media, api_er_err_map,
     api_sl_builds_browse, api_sl_build_detail, api_sl_build_history,
     api_sl_build_history_delete,
     api_sl_build_intelligence,
@@ -202,50 +227,22 @@ from .views_pages import (
     api_member_home_interaction,
     member_people_suggestions,
 )
-from .views_r2 import (
-    r2_hub, r2_database_detail, r2_my_builds, r2_runs, r2_run_detail,
-    api_r2_archetypes, api_r2_weapons, api_r2_mods, api_r2_mutators,
-    api_r2_armor, api_r2_rings, api_r2_amulets, api_r2_relics,
-    api_r2_relic_fragments, api_r2_traits, api_r2_bosses, api_r2_aberrations,
-    api_r2_prisms, api_r2_legendary_bonuses, api_r2_systems,
-    api_r2_build_save, api_r2_build_delete, api_r2_build_detail,
-    api_r2_builds_browse,
-    api_r2_run_create, api_r2_boss_mark, api_r2_item_mark,
-    api_r2_death, api_r2_run_end, api_r2_run_status, api_r2_manifest,
+from app.communities_social.views_pages import (
+    communities,
+    community_detail,
+    community_detail_slug,
+    community_guidelines,
+    community_register,
+    creator_profile,
+    creator_register,
+    creators,
+    gamers,
+    network,
+    network_leaderboard,
+    profile,
+    profile_edit,
 )
-from .views_crimson_desert import (
-    crimson_desert_home, crimson_desert_database, crimson_desert_builder,
-    crimson_desert_builder_catalog, crimson_desert_build_save,
-    crimson_desert_build_delete, crimson_desert_my_builds,
-    crimson_desert_build_detail,
-)
-from .views_game_wiki import (
-    api_dd2_build_delete,
-    api_dd2_build_save,
-    api_dd2_build_stats,
-    api_dd2_builder_catalog,
-    api_dd2_matchup,
-    api_game_wiki_asset,
-    api_game_wiki_search,
-    api_dd2_map_metadata,
-    api_dd2_map_placements,
-    api_dd2_map_focus,
-    api_dd2_enemy_embed,
-    api_dd2_universal_embed,
-    api_dd2_record_embed,
-    api_dd2_enemy_map_image,
-    game_wiki_entity_detail,
-    game_wiki_entity_index,
-    game_wiki_home,
-    game_wiki_map,
-    game_wiki_player_action,
-    game_wiki_search,
-    game_wiki_spoiler_preference,
-)
-from .views_er_err_catalog import (
-    api_er_err_reference_catalog,
-    er_err_catalog_detail,
-)
+from .views_er_err_catalog import api_er_err_reference_catalog
 from .views_internal import api_internal_bot_config, api_internal_broadcast_lfg, api_internal_guild_names, api_internal_bridge_relay, api_internal_bridge_pending, api_internal_bridge_message_map, api_internal_bridge_thread_map, api_internal_bridge_reaction, api_internal_bridge_pending_reactions, api_internal_bridge_delete, api_internal_bridge_pending_deletions, api_internal_bridge_edit, api_internal_bridge_pending_edits, api_internal_bridge_typing, api_internal_guild_roles, api_internal_guild_sync, api_internal_guild_remove, api_internal_guild_actions_pending, api_internal_guild_action_done, api_internal_quest_control_server
 from .views_billing import hero_subscribe, hero_success, hero_return, api_hero_checkout, api_stripe_webhook, hero_portal
 try:
@@ -267,7 +264,7 @@ else:
         path('api/synapse/equip/', api_synapse_equip_artifact, name='questlog_web_api_synapse_equip'),
         path('api/synapse/unequip/', api_synapse_unequip_artifact, name='questlog_web_api_synapse_unequip'),
     ]
-from .views_bot_dashboard import (
+from app.fluxer_guild.views import (
     unified_dashboard,
     fluxer_dashboard, fluxer_guild_dashboard, api_fluxer_guild_settings,
     api_bot_dashboard_configs, api_bot_dashboard_config_detail,
@@ -330,14 +327,14 @@ from .views_bot_dashboard import (
     api_fluxer_messages_send_embed,
 )
 from .views_stream_panel import api_stream_panel_data, stream_panel_setup
-from .views_stream_arena import (
+from app.stream_arena.views_api import (
     api_stream_arena_command,
     api_stream_arena_events,
     api_stream_arena_session,
     api_stream_arena_scene_mode,
     api_stream_arena_twitch_eventsub,
 )
-from .views_stream_arena_site import (
+from app.stream_arena.views_site import (
     api_stream_arena_control,
     api_stream_arena_feedback,
     api_stream_arena_loadout,
@@ -351,9 +348,9 @@ from .views_stream_arena_site import (
     stream_arena_play_legacy,
     stream_arena_scene_bridge,
 )
-from .views_admin import (
+from app.admin_operations.views_admin import (
     admin_verify_pin, admin_panel,
-    api_admin_stats,
+    api_admin_stats, api_admin_hub_access,
     api_admin_lfg_games, api_admin_lfg_game_detail,
     api_admin_communities, api_admin_community_action,
     api_admin_creators, api_admin_creator_action,
@@ -411,17 +408,17 @@ from .views_admin import (
     api_quest_control_link_guild,
     api_user_lookup,
 )
-from .views_quest_control_mods import (
+from app.admin_operations.views_quest_control_mods import (
     api_quest_control_mod_action,
     api_quest_control_mod_artifact,
     api_quest_control_mod_catalog,
 )
-from .views_quest_control_bloodyboss import (
+from app.admin_operations.views_quest_control_bloodyboss import (
     api_quest_control_bepinex_log,
     api_quest_control_bloodyboss,
     api_quest_control_bloodyboss_action,
 )
-from .views_discovery import (
+from app.discovery_library.views_discovery import (
     api_lfg_list, api_lfg_detail, api_lfg_status, api_lfg_repost_feed,
     api_communities, api_community_detail, api_community_wall, api_community_post_action,
     api_lfg_group_wall, api_lfg_group_post_action,
@@ -443,6 +440,27 @@ from .views_discovery import (
     api_community_lfg_delivery_status, api_community_lfg_schemas, api_lfg_resolved_schema,
     api_community_connections, api_community_network_feed, api_community_search,
     api_calendar_event_detail,
+)
+from app.communities_social.views_discovery import (
+    api_communities,
+    api_community_connections,
+    api_community_detail,
+    api_community_event_rsvp,
+    api_community_events,
+    api_community_integrations,
+    api_community_leave_network,
+    api_community_lfg_delivery_status,
+    api_community_lfg_schemas,
+    api_community_members_list,
+    api_community_membership,
+    api_community_network_feed,
+    api_community_post_action,
+    api_community_rejoin_network,
+    api_community_search,
+    api_community_set_primary,
+    api_community_wall,
+    api_creators,
+    api_gamers,
 )
 from .views_indie_heroes import (
     indie_heroes, indie_game_detail,
@@ -466,7 +484,7 @@ from .views_uploads import (
     api_gif_search, api_gif_trending,
     api_custom_emoji_list,
 )
-from .views_social import (
+from app.communities_social.views_social import (
     api_block, api_block_list,
     api_follow, api_followers, api_following, api_follow_status,
     api_posts, _get_feed_posts, api_post_detail, api_post_pin, api_user_posts, api_global_posts,
@@ -480,7 +498,7 @@ from .views_social import (
     api_giveaways, api_giveaway_enter,
     post_detail_page,
 )
-from .views_profile import (
+from app.communities_social.views_profile import (
     api_profile_update, api_validate_embed,
     public_profile, public_profile_followers, public_profile_following, social_feed,
     api_privacy_data_summary, api_privacy_export, api_privacy_delete,
@@ -518,7 +536,6 @@ from .views_soulslike import (
     sl_overlay_mortality, sl_overlay_hollow, sl_overlay_combined,
 )
 from .views_soulslike_data import (
-    api_nrftw_entity_media, api_nrftw_item_media, api_nrftw_world_media,
     api_sl_data_download, api_sl_data_handoff, api_sl_data_manifest,
     api_sl_data_reference_client,
 )
@@ -533,17 +550,6 @@ from .soulslike_database_release import (
     api_sl_database_weapon_to_journey,
     api_sl_err_fortunes,
 )
-from .soulslike_err_difficulty import api_sl_err_difficulty_challenges
-from .views_nrftw import (
-    api_nrftw_builder_catalog, api_nrftw_builder_calculate,
-    api_nrftw_weapon_progression,
-    api_nrftw_builds, api_nrftw_build_detail, api_nrftw_build_delete,
-    api_nrftw_build_revisions, api_nrftw_build_archive,
-    soulslike_wicked, nrftw_builder, nrftw_items, nrftw_item_detail,
-    nrftw_weapons, nrftw_armor, nrftw_rings, nrftw_quivers, nrftw_runes,
-    nrftw_gems,
-    nrftw_bosses, nrftw_boss_detail, nrftw_world,
-)
 from .views_soulslike_guides import (
     sl_guides, sl_guide_detail, sl_guide_editor,
     api_sl_guide_create, api_sl_guide_edit, api_sl_guide_delete,
@@ -556,7 +562,7 @@ from .views_blog import (
     api_blog_comments, api_blog_comment_delete, api_blog_comment_like,
     api_blog_preview, api_article_react,
 )
-from .views_game_library import (
+from app.discovery_library.views_game_library import (
     game_library_page,
     api_user_library, api_library_add, api_library_update, api_library_remove,
     api_play_together, api_game_community_stats, api_find_players,
@@ -567,13 +573,59 @@ from .views_game_library import (
     api_steam_showcase_get, api_steam_showcase_save,
 )
 from django.views.decorators.csrf import csrf_exempt as _csrf_exempt
-from .views_dm import (
+from app.communities_social.views_dm import (
     api_dm_setup_keys, api_dm_get_encrypted_key, api_dm_get_pubkey,
     api_dm_send, api_dm_inbox, api_dm_messages, api_dm_unread_count,
     api_dm_poll, api_dm_delete_message, api_dm_suggestions,
     messages_inbox, messages_thread, messages_new,
     play_together_request_new, play_together_request_detail,
 )
+
+from app.lfg.views_admin import (
+    api_admin_lfg_game_detail,
+    api_admin_lfg_games,
+)
+from app.lfg.views_api import (
+    api_community_lfg_delivery_status,
+    api_community_lfg_schemas,
+    api_lfg_broadcast_network,
+    api_lfg_community_guilds,
+    api_lfg_detail,
+    api_lfg_fluxer_close,
+    api_lfg_fluxer_edit,
+    api_lfg_fluxer_guild_close,
+    api_lfg_fluxer_guild_edit,
+    api_lfg_fluxer_guild_join,
+    api_lfg_fluxer_guild_leave,
+    api_lfg_fluxer_guild_my_closed,
+    api_lfg_fluxer_guild_reopen,
+    api_lfg_fluxer_guild_update_member,
+    api_lfg_fluxer_mark_full,
+    api_lfg_group_post_action,
+    api_lfg_group_wall,
+    api_lfg_list,
+    api_lfg_repost_feed,
+    api_lfg_resolved_schema,
+    api_lfg_status,
+)
+from app.lfg.views_internal import api_internal_broadcast_lfg
+from app.lfg.views_pages import (
+    api_calendar_lfg_events,
+    lfg_browse,
+    lfg_calendar,
+    lfg_create,
+    lfg_delete,
+    lfg_edit,
+    lfg_group_detail,
+    lfg_group_detail_token,
+    lfg_join,
+    lfg_kick,
+    lfg_leave,
+    lfg_my_groups,
+    lfg_set_co_leader,
+    lfg_update_member,
+)
+
 
 urlpatterns = [
     path('admin/platform-monitoring/', platform_monitoring, name='questlog_web_platform_monitoring'),
@@ -809,6 +861,7 @@ urlpatterns = [
     path('leaderboard/', network_leaderboard, name='questlog_web_leaderboard'),
     path('api/leaderboard/top/', api_leaderboard_top, name='questlog_web_api_leaderboard_top'),
     path('game-hubs/', game_hubs, name='questlog_web_game_hubs'),
+    path('helldivers-2/', include('app.helldivers_2.urls')),
     path('discover/games/', games, name='questlog_web_games'),
     # Preserve old shared links without retaining the internal feature name in
     # the member-facing URL. Query strings are part of saved discovery views.
@@ -884,99 +937,31 @@ urlpatterns = [
     path('creator/register/', creator_register, name='questlog_web_creator_register'),
     path('settings/', settings, name='questlog_web_settings'),
     path('getting-started/', getting_started, name='questlog_web_getting_started'),
-    path('hosted-games/', game_servers_ql, name='questlog_web_gameservers'),
-    path('gameservers/', lambda request: redirect('/hosted-games/', permanent=True), name='questlog_web_gameservers_legacy_redirect'),
-    path('survival/',                     survival_hub,           name='survival_hub'),
-    path('survival/palworld/',            survival_palworld,      name='survival_palworld'),
+    *game_servers_hosted_urlpatterns,
+    *survival_landing_urlpatterns,
+    *game_servers_palworld_urlpatterns,
     path('survival/enshrouded/',           survival_enshrouded,    name='survival_enshrouded'),
+    path('', include('app.enshrouded.urls')),
     path(
         'survival/enshourded/',
         lambda request: redirect('/survival/enshrouded/', permanent=True),
         name='survival_enshourded_legacy_redirect',
     ),
     path('soulslike/',                    soulslike_hub,          name='questlog_web_soulslike'),
-    path('soulslike/crimson-desert/',     crimson_desert_home,    name='questlog_web_soulslike_crimson_desert'),
-    path('soulslike/crimson-desert/builder/', crimson_desert_builder, name='questlog_web_crimson_desert_builder'),
-    path('soulslike/crimson-desert/builds/', crimson_desert_my_builds, name='questlog_web_crimson_desert_builds'),
-    path('soulslike/crimson-desert/builds/<str:share_token>/', crimson_desert_build_detail, name='questlog_web_crimson_desert_build_detail'),
-    path('soulslike/elden-ring/',         soulslike_elden_ring,   name='questlog_web_soulslike_elden_ring'),
-    path('soulslike/err/',                soulslike_err,          name='questlog_web_soulslike_err'),
-    path('soulslike/dragons-dogma-2/',    soulslike_dragons_dogma_2_home, name='questlog_web_soulslike_dragons_dogma_2'),
-    path(
-        'soulslike/mortal-shell-2/',
-        soulslike_mortal_shell_2_home,
-        name='questlog_web_soulslike_mortal_shell_2',
-    ),
-    path('soulslike/mortal-shell-2/weapons/', mortal_shell_2_weapons, name='questlog_web_ms2_weapons'),
-    path('soulslike/mortal-shell-2/weapons/<str:weapon_id>/', mortal_shell_2_weapon_detail, name='questlog_web_ms2_weapon_detail'),
-    path('soulslike/mortal-shell-2/bosses/', mortal_shell_2_bosses, name='questlog_web_ms2_bosses'),
-    path('soulslike/mortal-shell-2/bosses/<str:source_id>/', mortal_shell_2_boss_detail, name='questlog_web_ms2_boss_detail'),
-    path('soulslike/mortal-shell-2/shells/', mortal_shell_2_shells, name='questlog_web_ms2_shells'),
-    path('soulslike/mortal-shell-2/tarstones/', mortal_shell_2_tarstones, name='questlog_web_ms2_tarstones'),
-    path('soulslike/mortal-shell-2/items/', mortal_shell_2_items, name='questlog_web_ms2_items'),
-    path('soulslike/mortal-shell-2/data/', mortal_shell_2_data, name='questlog_web_ms2_data'),
-    path('soulslike/mortal-shell-2/builder/', mortal_shell_2_builder_legacy_redirect, name='questlog_web_ms2_builder_legacy'),
-    path('api/soulslike/mortal-shell-2/matchup-preview/', mortal_shell_2_matchup_preview, name='questlog_web_ms2_matchup_preview'),
-    path('api/soulslike/mortal-shell-2/builds/<int:build_id>/delete/', mortal_shell_2_build_delete, name='questlog_web_ms2_build_delete'),
-    path('soulslike/mortal-shell-2/builds/', mortal_shell_2_my_builds, name='questlog_web_ms2_builds'),
-    path('soulslike/mortal-shell-2/builds/<str:share_token>/', mortal_shell_2_build_detail, name='questlog_web_ms2_build_detail'),
-    path(
-        'soulslike/mortal-shell-ii/',
-        lambda request: redirect(
-            'questlog_web_soulslike_mortal_shell_2', permanent=True
-        ),
-        name='questlog_web_soulslike_mortal_shell_2_legacy_redirect',
-    ),
-    path(
-        'soulslike/nrftw/',
-        soulslike_nrftw_home,
-        name='questlog_web_soulslike_wicked',
-    ),
-    path('soulslike/nrftw/builder/',      nrftw_builder,          name='questlog_web_nrftw_builder'),
-    path('soulslike/nrftw/items/',        nrftw_items,            name='questlog_web_nrftw_items'),
-    path('soulslike/nrftw/items/<slug:item_slug>/', nrftw_item_detail, name='questlog_web_nrftw_item_detail'),
-    path('soulslike/nrftw/weapons/',      nrftw_weapons,          name='questlog_web_nrftw_weapons'),
-    path('soulslike/nrftw/armor/',        nrftw_armor,            name='questlog_web_nrftw_armor'),
-    path('soulslike/nrftw/rings/',        nrftw_rings,            name='questlog_web_nrftw_rings'),
-    path('soulslike/nrftw/quivers/',      nrftw_quivers,          name='questlog_web_nrftw_quivers'),
-    path('soulslike/nrftw/runes/',        nrftw_runes,            name='questlog_web_nrftw_runes'),
-    path('soulslike/nrftw/gems/',         nrftw_gems,             name='questlog_web_nrftw_gems'),
-    path('soulslike/nrftw/world/',        nrftw_world,            name='questlog_web_nrftw_world'),
-    path('soulslike/nrftw/world/<slug:domain>/', nrftw_world,      name='questlog_web_nrftw_world_domain'),
-    path('soulslike/nrftw/bosses/',       nrftw_bosses,           name='questlog_web_nrftw_bosses'),
-    path('soulslike/nrftw/bosses/<slug:boss_slug>/', nrftw_boss_detail, name='questlog_web_nrftw_boss_detail'),
-    path(
-        'soulslike/nrftw/data/',
-        lambda request: redirect(
-            '/soulslike/database/no-rest-for-the-wicked/?category=patches',
-            permanent=True,
-        ),
-        name='questlog_web_nrftw_data',
-    ),
-    path(
-        'soulslike/no-rest-for-the-wicked/',
-        lambda request: redirect(
-            'questlog_web_soulslike_wicked', permanent=True
-        ),
-        name='questlog_web_soulslike_wicked_legacy_redirect',
-    ),
+    *crimson_desert_landing_urlpatterns,
+    *elden_ring_landing_urlpatterns,
+    *err_landing_urlpatterns,
+    *dd2_landing_urlpatterns,
+    *ms2_landing_urlpatterns,
+    *ms2_api_urlpatterns,
+    *nrftw_landing_urlpatterns,
     path('soulslike/sw.js',               soulslike_service_worker, name='soulslike_service_worker'),
     path('soulslike/checklist/',          sl_checklist_landing,   name='sl_checklist_landing'),
     path('api/soulslike/hub-stats/',      api_sl_hub_stats,       name='api_sl_hub_stats'),
     path('api/soulslike/data/manifest/', api_sl_data_manifest, name='api_sl_data_manifest'),
     path('api/soulslike/data/handoff/', api_sl_data_handoff, name='api_sl_data_handoff'),
     path('api/soulslike/data/reference-client/', api_sl_data_reference_client, name='api_sl_data_reference_client'),
-    path('api/soulslike/data/nrftw-media/<str:revision>/items/<str:item_id>.png', api_nrftw_item_media, name='api_nrftw_item_media'),
-    path('api/soulslike/data/nrftw-entity-media/<str:revision>/<slug:asset_slug>.png', api_nrftw_entity_media, name='api_nrftw_entity_media'),
-    path('api/soulslike/data/nrftw-world-media/<str:revision>/<slug:category>/<str:record_id>.png', api_nrftw_world_media, name='api_nrftw_world_media'),
-    path('api/soulslike/nrftw/builder/catalog/', api_nrftw_builder_catalog, name='api_nrftw_builder_catalog'),
-    path('api/soulslike/nrftw/builder/calculate/', api_nrftw_builder_calculate, name='api_nrftw_builder_calculate'),
-    path('api/soulslike/nrftw/builder/weapons/<str:item_id>/', api_nrftw_weapon_progression, name='api_nrftw_weapon_progression'),
-    path('api/soulslike/nrftw/builds/', api_nrftw_builds, name='api_nrftw_builds'),
-    path('api/soulslike/nrftw/builds/<str:share_token>/revisions/', api_nrftw_build_revisions, name='api_nrftw_build_revisions'),
-    path('api/soulslike/nrftw/builds/<str:share_token>/', api_nrftw_build_detail, name='api_nrftw_build_detail'),
-    path('api/soulslike/nrftw/builds/<int:build_id>/archive/', api_nrftw_build_archive, name='api_nrftw_build_archive'),
-    path('api/soulslike/nrftw/builds/<int:build_id>/delete/', api_nrftw_build_delete, name='api_nrftw_build_delete'),
+    *nrftw_api_urlpatterns,
     path('api/soulslike/data/<str:dataset>/<str:revision>/', api_sl_data_download, name='api_sl_data_download'),
     path('soulslike/tracker/',  soulslike_tracker,  name='questlog_web_soulslike_tracker'),
     path(
@@ -986,50 +971,26 @@ urlpatterns = [
     ),
     path('soulslike/builder/',  soulslike_builder,  name='questlog_web_soulslike_builder'),
     path('soulslike/database/', soulslike_database, name='questlog_web_soulslike_database'),
-    path('soulslike/database/no-rest-for-the-wicked/items/<slug:item_slug>/', nrftw_item_detail, name='questlog_web_database_nrftw_item_detail'),
-    path('soulslike/database/no-rest-for-the-wicked/bosses/<slug:boss_slug>/', nrftw_boss_detail, name='questlog_web_database_nrftw_boss_detail'),
+    *nrftw_database_detail_urlpatterns,
     path('soulslike/database/weapons/<path:weapon_name>/', soulslike_weapon_detail, name='questlog_web_soulslike_weapon_detail'),
     path('soulslike/database/bosses/<path:boss_key>/', soulslike_boss_detail, name='questlog_web_soulslike_boss_detail'),
-    path('soulslike/database/elden-ring/', soulslike_database, {'game_slug': 'elden-ring'}, name='questlog_web_database_elden_ring'),
-    path('soulslike/database/elden-ring-reforged/', soulslike_database, {'game_slug': 'elden-ring-reforged'}, name='questlog_web_database_err'),
-    path('soulslike/database/elden-ring/<slug:entity_type>/<str:route_key>/', er_err_catalog_detail, {'game_slug': 'elden-ring'}, name='questlog_web_er_catalog_detail'),
-    path('soulslike/database/elden-ring-reforged/<slug:entity_type>/<str:route_key>/', er_err_catalog_detail, {'game_slug': 'elden-ring-reforged'}, name='questlog_web_err_catalog_detail'),
-    path('soulslike/database/elden-ring/map/', er_err_world_map, {'game_slug': 'elden-ring'}, name='questlog_web_er_map'),
-    path('soulslike/database/elden-ring-reforged/map/', er_err_world_map, {'game_slug': 'elden-ring-reforged'}, name='questlog_web_err_map'),
-    path('soulslike/database/no-rest-for-the-wicked/', soulslike_database, {'game_slug': 'no-rest-for-the-wicked'}, name='questlog_web_database_nrftw'),
-    path('soulslike/database/mortal-shell-2/', soulslike_database, {'game_slug': 'mortal-shell-2'}, name='questlog_web_database_ms2'),
+    *elden_ring_database_urlpatterns[:1],
+    *err_database_urlpatterns[:1],
+    *elden_ring_database_urlpatterns[1:3],
+    *err_database_urlpatterns[1:3],
+    *elden_ring_database_urlpatterns[3:],
+    *err_database_urlpatterns[3:],
+    *nrftw_database_root_urlpatterns,
+    *ms2_database_urlpatterns,
     path('soulslike/database/remnant-2/', soulslike_database, {'game_slug': 'remnant-2'}, name='questlog_web_database_remnant_2'),
-    path('soulslike/database/remnant-2/<str:category>/<int:item_id>/', r2_database_detail, name='questlog_web_database_r2_detail'),
-    path('soulslike/database/crimson-desert/', crimson_desert_database, name='questlog_web_database_crimson_desert'),
-    path('soulslike/database/crimson-desert/<slug:category>/', crimson_desert_database, name='questlog_web_database_crimson_desert_category'),
-    path('soulslike/database/dragons-dogma-2/', game_wiki_home, {'game_slug': 'dragons-dogma-2'}, name='questlog_web_database_dragons_dogma_2'),
-    path('soulslike/database/<slug:game_slug>/map/', game_wiki_map, name='questlog_web_wiki_map'),
-    path('soulslike/database/<slug:game_slug>/spoilers/', game_wiki_spoiler_preference, name='questlog_web_wiki_spoilers'),
-    path('soulslike/database/<slug:game_slug>/search/', game_wiki_search, name='questlog_web_wiki_search'),
-    path('soulslike/database/<slug:game_slug>/<slug:entity_type>/<str:route_key>/progress/', game_wiki_player_action, name='questlog_web_wiki_player_action'),
-    path('soulslike/database/<slug:game_slug>/<slug:entity_type>/<str:route_key>/', game_wiki_entity_detail, name='questlog_web_wiki_entity_detail'),
-    path('soulslike/database/<slug:game_slug>/<slug:entity_type>/', game_wiki_entity_index, name='questlog_web_wiki_entity_index'),
-    path('soulslike/database/<slug:game_slug>/', game_wiki_home, name='questlog_web_wiki_home'),
-    path('api/soulslike/wiki/<str:game_id>/search/', api_game_wiki_search, name='api_game_wiki_search'),
-    path('api/soulslike/wiki/<str:game_id>/assets/<path:asset_key>/', api_game_wiki_asset, name='api_game_wiki_asset'),
+    *r2_database_urlpatterns,
+    *crimson_desert_database_urlpatterns,
+    *dd2_database_urlpatterns,
     path('api/soulslike/site-media/<str:game>/<path:asset_key>/', api_er_err_site_media, name='api_er_err_site_media'),
     path('api/soulslike/site-map/<str:game>/', api_er_err_map, name='api_er_err_map'),
     path('api/soulslike/reference/<str:game>/<slug:entity_type>/', api_er_err_reference_catalog, name='api_er_err_reference_catalog'),
-    path('api/soulslike/dragons-dogma-2/map/metadata/', api_dd2_map_metadata, name='api_dd2_map_metadata'),
-    path('api/soulslike/dragons-dogma-2/map/placements/', api_dd2_map_placements, name='api_dd2_map_placements'),
-    path('api/soulslike/dragons-dogma-2/map/focus/', api_dd2_map_focus, name='api_dd2_map_focus'),
-    path('api/soulslike/dragons-dogma-2/enemy/', api_dd2_enemy_embed, name='api_dd2_enemy_embed'),
-    path('api/soulslike/dragons-dogma-2/lookup/', api_dd2_universal_embed, name='api_dd2_universal_embed'),
-    path('api/soulslike/dragons-dogma-2/embed/<slug:category>/', api_dd2_record_embed, name='api_dd2_record_embed'),
-    path('api/soulslike/dragons-dogma-2/enemy/<slug:entity_type>/<str:route_key>/map.png', api_dd2_enemy_map_image, name='api_dd2_enemy_map_image'),
-    path('api/soulslike/dragons-dogma-2/builder/catalog/', api_dd2_builder_catalog, name='api_dd2_builder_catalog'),
-    path('api/soulslike/dragons-dogma-2/builder/stats/', api_dd2_build_stats, name='api_dd2_build_stats'),
-    path('api/soulslike/dragons-dogma-2/matchup/', api_dd2_matchup, name='api_dd2_matchup'),
-    path('api/soulslike/dragons-dogma-2/builds/save/', api_dd2_build_save, name='api_dd2_build_save'),
-    path('api/soulslike/dragons-dogma-2/builds/<int:build_id>/delete/', api_dd2_build_delete, name='api_dd2_build_delete'),
-    path('api/soulslike/crimson-desert/builder/catalog/', crimson_desert_builder_catalog, name='api_crimson_desert_builder_catalog'),
-    path('api/soulslike/crimson-desert/builds/save/', crimson_desert_build_save, name='api_crimson_desert_build_save'),
-    path('api/soulslike/crimson-desert/builds/<int:build_id>/delete/', crimson_desert_build_delete, name='api_crimson_desert_build_delete'),
+    *dd2_api_urlpatterns,
+    *crimson_desert_api_urlpatterns,
     path('api/soulslike/database/builds/<str:share_token>/weapons/to-journey/', api_sl_database_weapon_to_journey, name='api_sl_database_weapon_to_journey'),
     path('api/soulslike/classes/',   api_sl_classes,    name='api_sl_classes'),
     path('api/soulslike/stat-caps/', api_sl_stat_caps,  name='api_sl_stat_caps'),
@@ -1058,7 +1019,7 @@ urlpatterns = [
     path('api/soulslike/err/armor-passives/', api_sl_err_armor_passives, name='api_sl_err_armor_passives'),
     path('api/soulslike/err/enkindling/', api_sl_err_enkindling, name='api_sl_err_enkindling'),
     path('api/soulslike/err/enkindling/eligible/', api_sl_err_enkindling_eligible, name='api_sl_err_enkindling_eligible'),
-    path('api/soulslike/err/difficulty-challenges/', api_sl_err_difficulty_challenges, name='api_sl_err_difficulty_challenges'),
+    *err_api_urlpatterns,
     path('api/soulslike/session/create/',               api_sl_session_create,  name='api_sl_session_create'),
     path('api/soulslike/session/<str:token>/build/',     api_sl_journey_link_build, name='api_sl_journey_link_build'),
     path('api/soulslike/session/<str:token>/collect/',  api_sl_collect,         name='api_sl_collect'),
@@ -1149,45 +1110,10 @@ urlpatterns = [
     path('soulslike/builds/',                     soulslike_builds_browse, name='questlog_web_sl_builds_browse'),
     path('soulslike/my-builds/',                  sl_my_builds,            name='questlog_web_sl_my_builds'),
 
-    # ── Remnant 2 ──────────────────────────────────────────────────────────
-    # The shared game home remains the public entry point. Remnant 2's planner
-    # is served by the canonical /soulslike/builder/?game=remnant_2 route.
-    path(
-        'soulslike/r2/',
-        soulslike_remnant_2_home,
-        name='questlog_web_soulslike_r2',
-    ),
-    path('soulslike/r2/my-builds/',             r2_my_builds,   name='questlog_web_r2_my_builds'),
-    path('api/r2/archetypes/',                  api_r2_archetypes,       name='api_r2_archetypes'),
-    path('api/r2/weapons/',                     api_r2_weapons,          name='api_r2_weapons'),
-    path('api/r2/bosses/',                      api_r2_bosses,           name='api_r2_bosses'),
-    path('api/r2/aberrations/',                 api_r2_aberrations,      name='api_r2_aberrations'),
-    path('api/r2/mods/',                        api_r2_mods,             name='api_r2_mods'),
-    path('api/r2/mutators/',                    api_r2_mutators,         name='api_r2_mutators'),
-    path('api/r2/armor/',                       api_r2_armor,            name='api_r2_armor'),
-    path('api/r2/rings/',                       api_r2_rings,            name='api_r2_rings'),
-    path('api/r2/amulets/',                     api_r2_amulets,          name='api_r2_amulets'),
-    path('api/r2/relics/',                      api_r2_relics,           name='api_r2_relics'),
-    path('api/r2/relic-fragments/',             api_r2_relic_fragments,  name='api_r2_relic_fragments'),
-    path('api/r2/traits/',                      api_r2_traits,           name='api_r2_traits'),
-    path('api/r2/prisms/',                      api_r2_prisms,           name='api_r2_prisms'),
-    path('api/r2/legendary-bonuses/',           api_r2_legendary_bonuses,name='api_r2_legendary_bonuses'),
-    path('api/r2/systems/',                     api_r2_systems,           name='api_r2_systems'),
-    path('api/r2/builds/',                      api_r2_build_save,       name='api_r2_build_save'),
-    path('api/r2/builds/browse/',               api_r2_builds_browse,    name='api_r2_builds_browse'),
-    path('api/r2/builds/<str:share_token>/',    api_r2_build_detail,     name='api_r2_build_detail'),
-    path('api/r2/builds/<int:build_id>/delete/',api_r2_build_delete,     name='api_r2_build_delete'),
-    # path('api/r2/runs/create/',                             api_r2_run_create,  name='api_r2_run_create'),
-    # path('api/r2/runs/<str:token>/status/',                 api_r2_run_status,  name='api_r2_run_status'),
-    # path('api/r2/runs/<str:token>/end/',                    api_r2_run_end,     name='api_r2_run_end'),
-    # path('api/r2/runs/<str:token>/death/',                  api_r2_death,       name='api_r2_death'),
-    # path('api/r2/runs/<str:token>/boss/',                   api_r2_boss_mark,   name='api_r2_boss_mark'),
-    # path('api/r2/runs/<str:token>/item/',                   api_r2_item_mark,   name='api_r2_item_mark'),
-    # path('api/r2/manifest/',                                api_r2_manifest,    name='api_r2_manifest'),
+    *r2_hub_urlpatterns,
 
     path('api/tracker/download/', api_tracker_download, name='questlog_web_api_tracker_download'),
-    path('api/gameservers/status/', api_gameservers_status, name='api_gameservers_status'),
-    path('api/gameservers/discover-strip/', api_gameservers_discover_strip, name='api_gameservers_discover_strip'),
+    *game_servers_api_urlpatterns,
     path('api/discover/steam-widgets/',    api_discover_steam_widgets,     name='api_discover_steam_widgets'),
 
     # Game Library
@@ -1327,6 +1253,7 @@ urlpatterns = [
 
     # Admin API endpoints
     path('api/admin/stats/', api_admin_stats, name='questlog_web_api_admin_stats'),
+    path('api/admin/hub-access/', api_admin_hub_access, name='questlog_web_api_admin_hub_access'),
     path('api/admin/bot-stats/', api_admin_bot_stats, name='questlog_web_api_admin_bot_stats'),
 
     # Admin: LFG Game Configs
@@ -1591,128 +1518,12 @@ urlpatterns = [
     # Discord aliases live in app/urls.py as ql/dashboard/discord/<guild_id>/
     path('dashboard/', unified_dashboard, name='questlog_web_dashboard'),
 
-    # FLUXER BOT DASHBOARD (admin-only per-guild configuration)
-    # =========================================================================
-    path('dashboard/fluxer/',                                  fluxer_dashboard,          name='questlog_web_fluxer_dashboard'),
-    path('dashboard/fluxer/<str:guild_id>/',                   fluxer_guild_dashboard,    name='questlog_web_fluxer_guild_dashboard'),
-    # Feature pages
-    path('dashboard/fluxer/<str:guild_id>/xp/',                fluxer_guild_xp,           name='fluxer_guild_xp'),
-    path('dashboard/fluxer/<str:guild_id>/welcome/',           fluxer_guild_welcome,      name='fluxer_guild_welcome'),
-    path('dashboard/fluxer/<str:guild_id>/moderation/',        fluxer_guild_moderation,   name='fluxer_guild_moderation'),
-    path('dashboard/fluxer/<str:guild_id>/lfg/',               fluxer_guild_lfg,             name='fluxer_guild_lfg'),
-    path('dashboard/fluxer/<str:guild_id>/lfg/attendance/',   fluxer_guild_lfg_attendance,   name='fluxer_guild_lfg_attendance'),
-    path('dashboard/fluxer/<str:guild_id>/lfg/calendar/',     fluxer_guild_lfg_calendar,     name='fluxer_guild_lfg_calendar'),
-    path('dashboard/fluxer/<str:guild_id>/lfg/browse/',       fluxer_guild_lfg_browse_admin, name='fluxer_guild_lfg_browse_admin'),
-    path('dashboard/fluxer/<str:guild_id>/found-games/',        fluxer_guild_found_games,           name='fluxer_guild_found_games'),
-    path('dashboard/fluxer/<str:guild_id>/rss-articles/',      fluxer_guild_rss_articles,          name='fluxer_guild_rss_articles'),
-    path('dashboard/fluxer/<str:guild_id>/leaderboards/',      fluxer_guild_leaderboards,          name='fluxer_guild_leaderboards'),
-    path('dashboard/fluxer/<str:guild_id>/profile/',           fluxer_guild_member_profile_page,   name='fluxer_guild_member_profile_page'),
-    path('dashboard/fluxer/<str:guild_id>/featured-creators/', fluxer_guild_featured_creators,     name='fluxer_guild_featured_creators'),
-    path('dashboard/fluxer/<str:guild_id>/spotlight/',         fluxer_guild_spotlight,     name='fluxer_guild_spotlight'),
-    path('dashboard/fluxer/<str:guild_id>/settings/',          fluxer_guild_settings_page, name='fluxer_guild_settings_page'),
-    path('dashboard/fluxer/<str:guild_id>/bridge/',            fluxer_guild_bridge,       name='fluxer_guild_bridge'),
-    # Feature pages (bot integration pending for some)
-    path('dashboard/fluxer/<str:guild_id>/verification/',      fluxer_guild_verification,  name='fluxer_guild_verification'),
-    path('dashboard/fluxer/<str:guild_id>/reaction-roles/',    fluxer_guild_reaction_roles, name='fluxer_guild_reaction_roles'),
-    path('dashboard/fluxer/<str:guild_id>/trackers/',          fluxer_guild_trackers,      name='fluxer_guild_trackers'),
-    path('dashboard/fluxer/<str:guild_id>/audit/',             fluxer_guild_audit,         name='fluxer_guild_audit'),
-    path('dashboard/fluxer/<str:guild_id>/templates/',         fluxer_guild_templates_page, name='fluxer_guild_templates'),
-    path('dashboard/fluxer/<str:guild_id>/discovery/',         fluxer_guild_discovery,     name='fluxer_guild_discovery'),
-    path('dashboard/fluxer/<str:guild_id>/raffles/',           fluxer_guild_raffles,       name='fluxer_guild_raffles'),
-    path('dashboard/fluxer/<str:guild_id>/roles/',             fluxer_guild_roles,         name='fluxer_guild_roles'),
-    path('dashboard/fluxer/<str:guild_id>/messages/',          fluxer_guild_messages,      name='fluxer_guild_messages'),
-    path('dashboard/fluxer/<str:guild_id>/live-alerts/',       fluxer_guild_live_alerts,   name='fluxer_guild_live_alerts'),
-    path('dashboard/fluxer/<str:guild_id>/flairs/',            fluxer_guild_flair,         name='fluxer_guild_flair'),
-    # API
-    path('api/dashboard/fluxer/<str:guild_id>/settings/',     api_fluxer_guild_settings, name='questlog_web_api_fluxer_guild_settings'),
-    path('api/dashboard/fluxer/<str:guild_id>/audit-logs/',   api_fluxer_audit_logs,     name='questlog_web_api_fluxer_audit_logs'),
-    path('api/dashboard/bot-configs/',                         api_bot_dashboard_configs, name='questlog_web_api_bot_configs'),
-    path('api/dashboard/bot-configs/<int:config_id>/',         api_bot_dashboard_config_detail, name='questlog_web_api_bot_config_detail'),
-    # Reaction Roles
-    path('api/dashboard/fluxer/<str:guild_id>/reaction-roles/',                                   api_fluxer_reaction_roles,        name='questlog_web_api_fluxer_reaction_roles'),
-    path('api/dashboard/fluxer/<str:guild_id>/reaction-roles/<str:message_id>/',                  api_fluxer_reaction_role_detail,  name='questlog_web_api_fluxer_reaction_role_detail'),
-    # Raffles
-    path('api/dashboard/fluxer/<str:guild_id>/raffles/',                                          api_fluxer_guild_raffles,         name='questlog_web_api_fluxer_guild_raffles'),
-    path('api/dashboard/fluxer/<str:guild_id>/raffles/<int:raffle_id>/',                          api_fluxer_guild_raffle_detail,   name='questlog_web_api_fluxer_guild_raffle_detail'),
-    path('api/dashboard/fluxer/<str:guild_id>/raffles/<int:raffle_id>/pick/',                     api_fluxer_guild_raffle_pick,     name='questlog_web_api_fluxer_guild_raffle_pick'),
-    # Bridges
-    path('api/dashboard/fluxer/<str:guild_id>/bridges/',                                              api_fluxer_guild_bridges,             name='questlog_web_api_fluxer_guild_bridges'),
-    path('api/dashboard/fluxer/<str:guild_id>/bridges/<int:bridge_id>/',                              api_fluxer_guild_bridge_detail,       name='questlog_web_api_fluxer_guild_bridge_detail'),
-    # Guild channel/role pickers (used by trackers modal and other pages)
-    path('api/dashboard/fluxer/<str:guild_id>/channels/',                                             api_fluxer_guild_channels,            name='questlog_web_api_fluxer_guild_channels'),
-    path('api/dashboard/fluxer/<str:guild_id>/roles/',                                                api_fluxer_guild_roles,               name='questlog_web_api_fluxer_guild_roles'),
-    path('api/dashboard/fluxer/<str:guild_id>/request-sync/',                                         api_fluxer_guild_request_sync,        name='questlog_web_api_fluxer_guild_request_sync'),
-    # Channel Stat Trackers
-    path('api/dashboard/fluxer/<str:guild_id>/trackers/',                                             api_fluxer_guild_trackers,            name='questlog_web_api_fluxer_guild_trackers'),
-    path('api/dashboard/fluxer/<str:guild_id>/trackers/<int:tracker_id>/',                            api_fluxer_guild_tracker_detail,      name='questlog_web_api_fluxer_guild_tracker_detail'),
-    # Discovery RSS feeds
-    path('api/dashboard/fluxer/<str:guild_id>/discovery/rss/',                                        api_fluxer_discovery_rss,             name='questlog_web_api_fluxer_discovery_rss'),
-    path('api/dashboard/fluxer/<str:guild_id>/discovery/rss/<int:feed_id>/',                          api_fluxer_discovery_rss_detail,      name='questlog_web_api_fluxer_discovery_rss_detail'),
-    path('api/dashboard/fluxer/<str:guild_id>/discovery/rss/<int:feed_id>/force-send/',               api_fluxer_discovery_rss_force_send,  name='questlog_web_api_fluxer_discovery_rss_force_send'),
-    path('api/dashboard/fluxer/<str:guild_id>/discovery/rss/<int:feed_id>/preview/',                  api_fluxer_discovery_rss_preview,     name='questlog_web_api_fluxer_discovery_rss_preview'),
-    # Messages
-    path('api/dashboard/fluxer/<str:guild_id>/messages/send-embed/',                                  api_fluxer_messages_send_embed,       name='questlog_web_api_fluxer_messages_send_embed'),
-    # Roles management
-    path('api/dashboard/fluxer/<str:guild_id>/roles/list/',                                       api_fluxer_guild_roles_list,      name='questlog_web_api_fluxer_guild_roles_list'),
-    path('api/dashboard/fluxer/<str:guild_id>/roles/actions/',                                    api_fluxer_guild_roles_actions,   name='questlog_web_api_fluxer_guild_roles_actions'),
-    path('api/dashboard/fluxer/<str:guild_id>/roles/action/',                                     api_fluxer_guild_role_action,     name='questlog_web_api_fluxer_guild_role_action'),
-    path('api/dashboard/fluxer/<str:guild_id>/roles/create/',                                     api_fluxer_guild_role_create,     name='questlog_web_api_fluxer_guild_role_create'),
-    path('api/dashboard/fluxer/<str:guild_id>/roles/bulk-create/',                                api_fluxer_guild_role_bulk_create, name='questlog_web_api_fluxer_guild_role_bulk_create'),
-    path('api/dashboard/fluxer/<str:guild_id>/roles/import/',                                     api_fluxer_guild_role_import,     name='questlog_web_api_fluxer_guild_role_import'),
-    # Templates
-    path('api/dashboard/fluxer/<str:guild_id>/templates/list/',                                         api_fluxer_guild_templates_list,  name='questlog_web_api_fluxer_guild_templates_list'),
-    path('api/dashboard/fluxer/<str:guild_id>/templates/<str:template_type>/',                          api_fluxer_guild_template_create, name='questlog_web_api_fluxer_guild_template_create'),
-    path('api/dashboard/fluxer/<str:guild_id>/templates/<str:template_type>/<int:template_id>/',        api_fluxer_guild_template_detail, name='questlog_web_api_fluxer_guild_template_detail'),
-    path('api/dashboard/fluxer/<str:guild_id>/templates/<str:template_type>/<int:template_id>/apply/',  api_fluxer_guild_template_apply,  name='questlog_web_api_fluxer_guild_template_apply'),
-    path('api/dashboard/fluxer/<str:guild_id>/members/',                                               api_fluxer_guild_members,         name='questlog_web_api_fluxer_guild_members'),
-    # IGDB search proxy
-    path('api/dashboard/fluxer/igdb-search/', api_fluxer_igdb_search, name='questlog_web_api_fluxer_igdb_search'),
-    # LFG Games (per-guild)
-    path('api/dashboard/fluxer/<str:guild_id>/lfg-games/',              api_fluxer_guild_lfg_games,        name='questlog_web_api_fluxer_guild_lfg_games'),
-    path('api/dashboard/fluxer/<str:guild_id>/lfg-games/<int:game_id>/', api_fluxer_guild_lfg_game_detail, name='questlog_web_api_fluxer_guild_lfg_game_detail'),
-    # LFG Attendance config / stats / blacklist (per-guild)
-    path('api/dashboard/fluxer/<str:guild_id>/lfg-config/',                               api_fluxer_guild_lfg_config,          name='questlog_web_api_fluxer_guild_lfg_config'),
-    path('api/dashboard/fluxer/<str:guild_id>/network-lfg/',                              api_fluxer_guild_network_lfg,         name='questlog_web_api_fluxer_guild_network_lfg'),
-    path('api/dashboard/fluxer/<str:guild_id>/lfg-stats/',                                api_fluxer_guild_lfg_stats,           name='questlog_web_api_fluxer_guild_lfg_stats'),
-    path('api/dashboard/fluxer/<str:guild_id>/lfg-blacklist/',                            api_fluxer_guild_lfg_blacklist,       name='questlog_web_api_fluxer_guild_lfg_blacklist'),
-    path('api/dashboard/fluxer/<str:guild_id>/lfg-blacklist/<str:user_id>/action/',      api_fluxer_guild_lfg_blacklist_action, name='questlog_web_api_fluxer_guild_lfg_blacklist_action'),
-    # LFG Group CRUD (browse admin)
-    path('api/dashboard/fluxer/<str:guild_id>/lfg/groups/',                              api_fluxer_guild_lfg_groups,       name='questlog_web_api_fluxer_lfg_groups'),
-    path('api/dashboard/fluxer/<str:guild_id>/lfg/groups/<int:group_id>/',               api_fluxer_guild_lfg_group_detail, name='questlog_web_api_fluxer_lfg_group_detail'),
-    path('api/dashboard/fluxer/<str:guild_id>/lfg/groups/<int:group_id>/kick/<int:member_id>/', api_fluxer_guild_lfg_group_kick, name='questlog_web_api_fluxer_lfg_group_kick'),
-    path('api/dashboard/fluxer/<str:guild_id>/lfg/groups/<int:group_id>/members/<int:member_id>/', api_fluxer_guild_lfg_member_update, name='questlog_web_api_fluxer_lfg_member_update'),
-    # LFG Attendance data + CSV export
-    path('api/dashboard/fluxer/<str:guild_id>/lfg/attendance/',        api_fluxer_guild_lfg_attendance,    name='questlog_web_api_fluxer_lfg_attendance'),
-    path('api/dashboard/fluxer/<str:guild_id>/lfg/attendance/export/', api_fluxer_guild_attendance_export, name='questlog_web_api_fluxer_attendance_export'),
-    # Live Alerts - streamer subscriptions (Fluxer)
-    path('api/dashboard/fluxer/<str:guild_id>/streamer-subs/',               api_fluxer_guild_streamer_subs,       name='questlog_web_api_fluxer_streamer_subs'),
-    path('api/dashboard/fluxer/<str:guild_id>/streamer-subs/<int:sub_id>/', api_fluxer_guild_streamer_sub_detail, name='questlog_web_api_fluxer_streamer_sub_detail'),
-    # Game discovery (IGDB-based search configs + found games)
-    path('api/dashboard/fluxer/<str:guild_id>/game-search-configs/',                         api_fluxer_guild_game_search_configs,       name='questlog_web_api_fluxer_game_search_configs'),
-    path('api/dashboard/fluxer/<str:guild_id>/game-search-configs/<int:config_id>/',         api_fluxer_guild_game_search_config_detail, name='questlog_web_api_fluxer_game_search_config_detail'),
-    path('api/dashboard/fluxer/<str:guild_id>/found-games/',                                 api_fluxer_guild_found_games,               name='questlog_web_api_fluxer_found_games'),
-    path('api/dashboard/fluxer/<str:guild_id>/igdb-keywords/',                               api_fluxer_guild_igdb_keywords,             name='questlog_web_api_fluxer_igdb_keywords'),
-    path('api/dashboard/fluxer/<str:guild_id>/game-discovery-settings/',                     api_fluxer_guild_game_discovery_settings,   name='questlog_web_api_fluxer_game_discovery_settings'),
-    path('api/dashboard/fluxer/<str:guild_id>/force-check-games/',                           api_fluxer_guild_force_check_games,         name='questlog_web_api_fluxer_force_check_games'),
-    # Welcome config (per-guild)
-    path('api/dashboard/fluxer/<str:guild_id>/welcome/',         api_fluxer_guild_welcome_config, name='questlog_web_api_fluxer_guild_welcome_config'),
-    path('api/dashboard/fluxer/<str:guild_id>/welcome/test/',    api_fluxer_guild_welcome_test,   name='questlog_web_api_fluxer_guild_welcome_test'),
-    # Flair management (per-guild)
-    path('api/dashboard/fluxer/<str:guild_id>/flairs/',                        api_fluxer_guild_flairs,        name='questlog_web_api_fluxer_guild_flairs'),
-    path('api/dashboard/fluxer/<str:guild_id>/flairs/create/',                 api_fluxer_guild_flair_create,  name='questlog_web_api_fluxer_guild_flair_create'),
-    path('api/dashboard/fluxer/<str:guild_id>/flairs/<int:flair_id>/',        api_fluxer_guild_flair_detail,  name='questlog_web_api_fluxer_guild_flair_detail'),
-    # Level roles (per-guild)
-    path('api/dashboard/fluxer/<str:guild_id>/level-roles/',                   api_fluxer_guild_level_roles,         name='questlog_web_api_fluxer_guild_level_roles'),
-    path('api/dashboard/fluxer/<str:guild_id>/level-roles/bulk/',              api_fluxer_guild_level_roles_bulk,    name='questlog_web_api_fluxer_guild_level_roles_bulk'),
-    path('api/dashboard/fluxer/<str:guild_id>/level-roles/<int:lr_id>/',       api_fluxer_guild_level_role_detail,   name='questlog_web_api_fluxer_guild_level_role_detail'),
-    path('api/dashboard/fluxer/<str:guild_id>/member-xp/',                     api_fluxer_guild_member_xp,           name='questlog_web_api_fluxer_guild_member_xp'),
-    path('api/dashboard/fluxer/<str:guild_id>/levelup-config/',                api_fluxer_guild_levelup_config,      name='questlog_web_api_fluxer_guild_levelup_config'),
-    path('api/dashboard/fluxer/<str:guild_id>/xp-boosts/',                    api_fluxer_guild_xp_boosts,           name='questlog_web_api_fluxer_guild_xp_boosts'),
-    path('api/dashboard/fluxer/<str:guild_id>/xp-boosts/<int:boost_id>/',     api_fluxer_guild_xp_boost_detail,     name='questlog_web_api_fluxer_guild_xp_boost_detail'),
-    path('api/dashboard/fluxer/<str:guild_id>/live-info/',                    api_fluxer_guild_live_info,           name='questlog_web_api_fluxer_guild_live_info'),
-    # Moderation Warnings (per-guild)
-    path('api/dashboard/fluxer/<str:guild_id>/warnings/',                        api_fluxer_guild_warnings,       name='questlog_web_api_fluxer_guild_warnings'),
-    path('api/dashboard/fluxer/<str:guild_id>/warnings/<int:warning_id>/pardon/', api_fluxer_guild_warning_pardon, name='questlog_web_api_fluxer_guild_warning_pardon'),
+    # Fluxer Guild owns its per-guild dashboard pages and APIs.
+    *fluxer_dashboard_urlpatterns,
+
+    # Shared community network bot configurations remain platform-owned.
+    path('api/dashboard/bot-configs/', api_bot_dashboard_configs, name='questlog_web_api_bot_configs'),
+    path('api/dashboard/bot-configs/<int:config_id>/', api_bot_dashboard_config_detail, name='questlog_web_api_bot_config_detail'),
 
     # =========================================================================
     # INTERNAL BOT API (called by bots, not browsers)
@@ -1780,13 +1591,7 @@ urlpatterns = [
 
     # =========================================================================
     # ESO Build System
-    path('eso/builds/',                              eso_builds_browse,       name='questlog_web_eso_builds'),
-    path('eso/builds/create/',                       eso_build_create,        name='questlog_web_eso_build_create'),
-    path('eso/builds/<slug:slug>/',                  eso_build_detail,        name='questlog_web_eso_build_detail'),
-    path('eso/builds/<slug:slug>/edit/',             eso_build_edit,          name='questlog_web_eso_build_edit'),
-    path('api/eso/builds/<int:build_id>/vote/',      api_eso_build_vote,      name='questlog_web_api_eso_vote'),
-    path('api/eso/builds/<int:build_id>/comment/',   api_eso_build_comment,   name='questlog_web_api_eso_comment'),
-    path('api/eso/builds/<int:build_id>/bookmark/',  api_eso_build_bookmark,  name='questlog_web_api_eso_bookmark'),
+    *eso_questlog_urlpatterns,
 
     # Friend-only Direct Messages (optional E2EE)
     path('messages/',                                    messages_inbox,           name='questlog_web_messages'),

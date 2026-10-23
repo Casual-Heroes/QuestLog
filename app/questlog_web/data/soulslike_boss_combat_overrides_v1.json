@@ -81,16 +81,27 @@
             }
         },
         "err": {
-            "regulation_version": "2.3.5.3",
+            "regulation_version": "2.3.6.3",
             "verification": {
                 "status": "carried_forward_after_exact_source_row_audit",
-                "from_version": "2.3.5.0",
-                "to_version": "2.3.5.3",
-                "reason": "Existing published boss HP, defense, and area-scaling source rows carry forward because the complete 2.3.5.3 release audit shows NpcParam, AtkParam_Npc, and boss area-scaling rows unchanged.",
-                "release_delta_sha256": "8dee285e71d62c8a48feac49620a6dd8c20c64bdf9056645e8b518c7d7b674f6",
-                "site_handoff_manifest_sha256": "2692548d0ee08a93bb691141489e5b9ebf940351513b3681b00043d3bb18d7ed"
+                "from_version": "2.3.5.3",
+                "to_version": "2.3.6.3",
+                "reason": "Published defensive boss profiles carry forward after the complete 2.3.6.3 audit; the two changed Astel NPC rows are patched explicitly below, the third changed NPC row has no public identity, and boss area-scaling rows are unchanged.",
+                "release_delta_sha256": "c26979d978465860f0d2cfd2017ef07fa8299ce3954dabbcfd5479df41205aa1",
+                "site_handoff_manifest_sha256": "58eeb442481162505ed600ea9cdaf4abd2fabeb4179a2ecf628ef4e90e6db6fb"
             },
             "bosses": {
+                "Astel, Naturalborn of the Void (Grand Cloister)": {
+                    "base_npc_hp": 5988,
+                    "hp": 5988,
+                    "npc_param_id": 46200063,
+                    "stance": 140,
+                    "verification": {
+                        "game_version": "2.3.6.3",
+                        "scope": "exact_changed_npc_row",
+                        "release_delta_sha256": "c26979d978465860f0d2cfd2017ef07fa8299ce3954dabbcfd5479df41205aa1"
+                    }
+                },
                 "Gaping Jaw (Yelough Anix Tunnel)": {
                     "area_scaling": {
                         "area_scaled_hp": 38313,

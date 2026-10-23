@@ -24,6 +24,7 @@ class DashboardTemplateIntegrityTests(SimpleTestCase):
         sidebar = (
             Path(settings.BASE_DIR)
             / "app"
+            / "warden"
             / "templates"
             / "questlog"
             / "partials"

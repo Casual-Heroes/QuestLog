@@ -2,28 +2,29 @@ from pathlib import Path
 
 from django.test import SimpleTestCase
 
-from app.questlog_web.views_pages import _requested_build_visibility
+from app.mortal_shell_2.views import _requested_build_visibility
 
 
-ROOT = Path(__file__).parent / "questlog_web"
+APP_ROOT = Path(__file__).parent
+QUESTLOG_ROOT = APP_ROOT / "questlog_web"
 
 
 class BuildPublishingControlTests(SimpleTestCase):
     def setUp(self):
         self.soulslike = (
-            ROOT / "templates/questlog_web/soulslike_builder.html"
+            QUESTLOG_ROOT / "templates/questlog_web/soulslike_builder.html"
         ).read_text(encoding="utf-8")
         self.remnant = (
-            ROOT / "templates/questlog_web/r2_builder.html"
+            APP_ROOT / "remnant_2/templates/questlog_web/r2_builder.html"
         ).read_text(encoding="utf-8")
         self.mortal_shell = (
-            ROOT / "templates/questlog_web/mortal_shell_2_builder.html"
+            APP_ROOT / "mortal_shell_2/templates/questlog_web/mortal_shell_2_builder.html"
         ).read_text(encoding="utf-8")
         self.nrftw_panel = (
-            ROOT / "templates/questlog_web/partials/nrftw_builder_panel.html"
+            APP_ROOT / "no_rest_for_the_wicked/templates/questlog_web/partials/nrftw_builder_panel.html"
         ).read_text(encoding="utf-8")
         self.nrftw_script = (
-            ROOT / "static/questlog_web/nrftw_builder_20260811_20.js"
+            APP_ROOT / "no_rest_for_the_wicked/static/questlog_web/nrftw_builder_20260811_20.js"
         ).read_text(encoding="utf-8")
 
     def test_explicit_visibility_action_overrides_legacy_field(self):

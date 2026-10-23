@@ -2,6 +2,179 @@
 
 Status: active redesign source of truth, created 2026-10-02.
 
+## Mandatory scope confirmation for "full review"
+
+Owner decision, 2026-10-18: the phrase **"full review" is not authorization**
+for a repository-wide review, security scan, automated audit, test sweep,
+dependency mutation, implementation change, commit, push, merge, reload, or
+deployment. It is intentionally treated as ambiguous.
+
+Before taking any review action, the assistant must ask what "full review"
+means for that request and receive an explicit scope covering the files or
+systems, review type, permitted tools, and whether changes are authorized.
+Until that answer is received, do not start a scan, inspect broadly, mutate
+files or environments, or infer authorization from nearby vulnerability,
+pull-request, audit, or release language. Prefer one concise scope question;
+do not spend tokens planning or scanning first.
+
+Failure rule: when scope is absent or unclear, stop and ask. Prior approvals
+do not carry forward to a new use of "full review."
+
+Full-scope correction, 2026-10-14: this is an active, repository-wide
+application extraction, not a Helldivers 2 and Fluxer-only cleanup. The earlier
+deferred status below records the old decision and is superseded by this
+approval. Every first-party template and its owning Python, data, static,
+command, and test surface is in scope. Work remains phased so each extraction
+can be proven compatible before the next one begins.
+
+The target ownership map is:
+
+| First-class application | Product surface |
+| --- | --- |
+| `platform_web` | Shared shell, navigation, authentication, security, access policy, common UI, and cross-app contracts |
+| `warden` | Warden and Discord administration surfaces |
+| `fluxer_guild` | Fluxer guild dashboard and guild configuration |
+| `helldivers_2` | Helldivers 2 hub and player tools |
+| `ffxiv` | Final Fantasy XIV tools, guides, housing, marketboard, Triple Triad, and Field Operations |
+| `soulslike_hub` | Shared Soulslike discovery and hub navigation only |
+| `elden_ring` | Elden Ring tracker, data, maps, and builders |
+| `elden_ring_reforged` | Elden Ring Reforged tracker, data, maps, and builders |
+| `dragons_dogma_2` | Dragon's Dogma 2 wiki, maps, and player tools |
+| `remnant_2` | Remnant II builders, data, and player tools |
+| `mortal_shell_2` | Mortal Shell II builders, data, and player tools |
+| `no_rest_for_the_wicked` | No Rest for the Wicked builders and data |
+| `crimson_desert` | Crimson Desert builders and release surfaces |
+| `survival_hub` | Shared survival-game discovery and navigation |
+| `game_servers` | Enshrouded, Palworld, and other owned server surfaces |
+| `journeys` | Journeys, objectives, plans, and Quest Queue |
+| `lfg` | Looking for Group and Play Together |
+| `communities_social` | Communities, profiles, relationships, and social activity |
+| `discovery_library` | Game discovery, IGDB-assisted search, and member library |
+| `questlink` | QuestLink and game-control integrations |
+| `creator_os` | CreatorOS |
+| `learning_os` | LearningOS |
+| `stream_arena` | Stream Arena and stream rewards |
+| `labs` | Labs routing and access boundaries, without absorbing product ownership |
+| `admin_operations` | Restricted operational and site-administration tools |
+
+Names in this map describe ownership boundaries. Existing public URLs, route
+names, template loader names, model table names, and permission behavior do
+not change merely because the source files move. ESO and any additional
+feature discovered by the inventory receive their own product owner instead
+of being forced into an unrelated application.
+
+The repository-wide compatibility baseline now snapshots 1,381 resolved URL
+patterns and all 418 first-party Django template loader names. Its tests also
+compile every template and reject duplicate loader names, which prevents a
+move from silently shadowing another app's template. This gate runs before and
+after every extraction alongside the affected app's focused tests, Django's
+system check, Python compilation, static discovery, and scoped diff checks.
+Database table moves, production reloads, static collection, commits, and
+pushes remain separate explicit release steps.
+
+Repository cleanup execution checkpoint, 2026-10-14: the deferred audit is now
+active. `scripts/audit_repository_ownership.py` inventories source artifacts
+without scanning virtual environments, runtime data, collected static output,
+media, caches, or deployment backups. Its generated
+`app/docs/questlog_repository_inventory.tsv` currently accounts for 8,338
+artifacts: 417 HTML templates, 7,359 source static files, 174 data files, 53
+view modules, 4 route modules, 3 model modules, 6 service modules, 114
+management commands, 53 scripts, and 155 test modules. Proposed ownership is deterministic;
+ambiguous and shared artifacts remain marked for manual review rather than
+being silently assigned.
+
+The approved target is a set of flat, first-class Django product applications
+under `app/`. Each independently owned product keeps its `apps.py`, `urls.py`,
+views, models, services, templates, static assets, curated data, commands, and
+tests together. Shared authentication, navigation, access governance, base
+templates, and cross-product contracts remain platform-owned. Public paths,
+route names, database table names, permissions, data provenance, and rendered
+behavior must remain stable throughout extraction.
+
+The first extraction is complete in source: Helldivers 2 now lives under
+`app/helldivers_2/`, including its routes, views, SQLAlchemy models, upstream
+service, catalog adapter, templates, static catalog and icon, management
+command, and focused tests. The shared URL module includes the app at the same
+`/helldivers-2/` prefix, and all existing route names are preserved. The 47-test
+Helldivers and Hub Access gate passes with an isolated writable cache. Django
+system check has only the pre-existing `admin_tools.W001` warning; static
+discovery finds both moved assets, and the existing storage command name is
+still registered. No production reload or static collection has been done for
+this structural extraction.
+
+FFXIV extraction checkpoint, 2026-10-14: `app.ffxiv` is now a registered,
+first-class application and owns all 18 FFXIV templates while retaining their
+original loader-visible names. Its 65-route feature contract, template
+ownership tests, existing guide and housing tests, the repository-wide route
+and template contracts, Python compilation, and Django system check pass. View
+modules, models, data, and static assets have not moved in this checkpoint.
+
+Cleanup order is dependency-driven: characterize and extract Fluxer Guild;
+separate the Discord guild dashboard; extract game products and hubs; extract
+Journeys, LFG, community/social, discovery, and profile surfaces; extract Labs
+products and external integrations; then reduce the remaining shared web core.
+Duplicated management commands and ambiguous shared partials are audited before
+deletion or relocation. Structural moves must not include feature redesign or
+schema/data migration.
+
+Fluxer characterization checkpoint, 2026-10-14: the current surface has 147
+resolved URL contracts containing Fluxer ownership, 45 explicitly named
+templates or partials, the `bot_dashboard.html` Fluxer landing page, and 29
+distinct `WebFluxer*` model classes. All 46 confirmed Fluxer templates now live
+under `app/fluxer_guild/templates/questlog_web/` while retaining their existing
+template loader names for compatibility. The route
+contract is snapshotted in
+`app/fluxer_guild/tests/route_contract.json` and enforced by a passing test
+before route extraction begins. This contract intentionally freezes public
+paths and route names while allowing callback modules to move.
+
+Fluxer extraction checkpoint, 2026-10-16: `app.fluxer_guild` is registered as
+a first-class Django application. It now owns the 46 Fluxer templates, 95
+dashboard page and API callbacks, 29 `WebFluxer*` model definitions, webhook
+delivery service, Fluxer favicon, and webhook table setup script. Existing URL
+paths, route names, database table names, template loader names, and legacy
+Python imports remain compatible. The remaining 52 routes in the frozen
+147-route Fluxer surface contract intentionally stay with their authentication,
+member, LFG, discovery, or administration owners. Focused authorization,
+bridge, dashboard, route, model, template, webhook, and LFG validation passes
+137 tests. Read-only rendering against production data returned HTTP 200 for
+both the authorized Fluxer landing and a real guild dashboard. A production
+service restart and external post-restart check remain separate deployment
+steps.
+
+Architecture ownership finding, 2026-10-14: the repository does not provide
+clear Django application boundaries for independently owned product areas.
+Only the broad `app` package is registered in `INSTALLED_APPS`; Fluxer Guild
+and the Helldivers Hub are implemented inside `app/questlog_web` alongside
+unrelated QuestLog features. The current evidence includes a 6,473-line
+`views_bot_dashboard.py`, 241 Fluxer or guild route references in the shared
+URL module, 46 Fluxer-facing templates, and 29 `WebFluxer*` model classes.
+The new Helldivers Hub similarly spans shared URL and view modules, thirteen
+templates or partials, static catalog data, four feature modules, two test
+modules, middleware registration, and a storage command. This prevents a
+developer from locating, reviewing, testing, or assigning ownership to either
+feature without traversing the shared monolith, and it increases regression
+risk during otherwise narrow changes.
+
+Required cleanup is repository-wide, not limited to Fluxer Guild and the
+Helldivers Hub. Before proposing application boundaries, perform a complete
+inventory of every created template, partial, curated or generated data set,
+static asset, route, view, service, model, management command, script, and test.
+Map each artifact to a product or shared-platform owner, identify duplicated
+and orphaned implementations, and document cross-feature imports and runtime
+dependencies. The resulting architecture should give independently owned
+products first-class Django applications; `fluxer_guild` and `helldivers_2`
+are confirmed examples, not the full scope.
+
+Status: documented and deliberately deferred. This cleanup is not approved for
+implementation during the week of 2026-10-12 and requires a separately scoped,
+higher-token repository audit before any files move. A future implementation
+must preserve every public URL, route name, database table, authorization
+boundary, attribution, generated-data provenance, and rendered behavior. Use
+characterization tests before moves and compatibility imports during phased
+transitions. Do not combine structural extraction with feature redesign,
+schema renaming, data migration, or unrelated cleanup.
+
 Current implementation checkpoint, 2026-10-02: the first connected-product
 slice is implemented for Journey objectives, explicit build publishing,
 truthful Community Journey activity, and the reduced public landing story.
@@ -835,11 +1008,11 @@ recorded.
 The owner approved the generic Journey-state foundation on 2026-10-02 after
 the landing audit showed that current goal and next action were missing product
 capabilities rather than copy defects. Its phase record is
-`app/docs/questlog_journey_state_foundation.md`.
+`app/journeys/docs/questlog_journey_state_foundation.md`.
 
 The owner approved the objective-workflow extension on 2026-10-02. Its audit,
 state-transition design, acceptance criteria, and release gates are recorded
-in `app/docs/questlog_journey_objectives_product_spec.md`.
+in `app/journeys/docs/questlog_journey_objectives_product_spec.md`.
 
 The owner approved explicit private-save and public-publish build actions on
 2026-10-02 after auditing the existing builders. The shared behavior and
@@ -850,14 +1023,14 @@ The owner approved private device-local Journey creation on 2026-10-02 so
 public `Start a Journey` actions provide immediate value instead of redirecting
 to registration. Its page audit, storage contract, security cases, validation,
 and rollback plan are recorded in
-`app/docs/anonymous_device_journeys.md`.
+`app/journeys/docs/anonymous_device_journeys.md`.
 
 The owner extended that decision on 2026-10-02 to one Journey-first entry
 contract for guests and members. A build is optional at creation and may be
 connected later; Journey-capable hubs must expose the same allowlisted route.
 Unverified accounts are limited to one private server-backed Journey, while
 publication remains verification-gated. The approved access matrix and
-acceptance criteria are recorded in `app/docs/anonymous_device_journeys.md`.
+acceptance criteria are recorded in `app/journeys/docs/anonymous_device_journeys.md`.
 
 The owner approved separating public, unfinished, and currently-playing Journey
 state on 2026-10-02. The corrective classification contract is recorded in

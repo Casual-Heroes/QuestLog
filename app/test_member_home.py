@@ -19,6 +19,7 @@ from app.questlog_web.views_pages import (
     _recent_member_game_cards,
     _rotating_member_candidates,
     _member_home_time_label,
+    _linked_build_url_with_journey,
     _render_member_home,
     _build_all_player_update_candidates,
     _select_diverse_member_posts,
@@ -44,6 +45,26 @@ from app.questlog_web.views_game_library import (
 
 
 class MemberHomeDestinationTests(SimpleTestCase):
+    def test_linked_build_url_keeps_loader_and_adds_journey(self):
+        self.assertEqual(
+            _linked_build_url_with_journey(
+                '/soulslike/builder/?load=build-share-token&game=err',
+                'journey token',
+            ),
+            '/soulslike/builder/?load=build-share-token&game=err'
+            '&journey=journey+token',
+        )
+
+    def test_linked_build_url_keeps_fragment_last(self):
+        self.assertEqual(
+            _linked_build_url_with_journey(
+                '/soulslike/builder/?view=build-token#build-community',
+                'journey-token',
+            ),
+            '/soulslike/builder/?view=build-token&journey=journey-token'
+            '#build-community',
+        )
+
     def test_returning_dashboard_sections_have_honest_labels(self):
         template = (
             Path(__file__).resolve().parent
@@ -383,7 +404,7 @@ class MemberHomeDestinationTests(SimpleTestCase):
     def test_profile_library_fallback_starts_hidden(self):
         template = (
             Path(__file__).resolve().parent
-            / 'questlog_web'
+            / 'communities_social'
             / 'templates'
             / 'questlog_web'
             / 'public_profile.html'
@@ -758,6 +779,48 @@ class GuestHomeTests(SimpleTestCase):
         self.assertIn('Challenge Run', html)
         self.assertIn('/soulslike/runs/other-token/', html)
 
+    def test_my_questlog_opens_the_resolved_linked_build(self):
+        html = render_to_string('questlog_web/partials/member_home.html', {
+            'member_home': {
+                'active_run': {
+                    'token': 'journey-token',
+                    'game_label': 'Elden Ring Reforged',
+                    'cover_url': '/cover.jpg',
+                    'build_name': 'Linked Journey',
+                    'current_objective': '',
+                    'up_next': '',
+                    'deaths': 0,
+                    'quest_queue_count': 0,
+                    'last_activity_label': '',
+                    'has_linked_build': True,
+                    'linked_build_name': 'Saved ERR Build',
+                    'linked_build_url': (
+                        '/soulslike/builder/?load=build-share-token'
+                        '&game=err&journey=journey-token'
+                    ),
+                    'builder_key': 'err',
+                },
+                'other_active_runs': [],
+                'active_run_count': 1,
+                'journey_count': 1,
+                'build_count': 1,
+                'game_count': 1,
+                'recent_games': [],
+                'find_players_href': '/gamers/',
+                'play_together_game': '',
+                'profile_ready': True,
+            },
+            'member_people': {'suggestion_mode': 'empty'},
+            'play_together': {'matching_groups': []},
+        })
+
+        self.assertIn(
+            'href="/soulslike/builder/?load=build-share-token&amp;game=err'
+            '&amp;journey=journey-token"',
+            html,
+        )
+        self.assertIn('Open Linked Build', html)
+
     def test_steam_hydration_uses_igdb_resolver_and_taller_cards(self):
         template = (
             Path(__file__).resolve().parent
@@ -778,7 +841,7 @@ class MarketingLandingTests(SimpleTestCase):
         self.assertEqual(set(registry), {
             'elden_ring', 'elden_ring_reforged', 'mortal_shell_2',
             'remnant_2', 'nrftw', 'enshrouded', 'ffxiv',
-            'crimson_desert', 'dragons_dogma_2',
+            'crimson_desert', 'dragons_dogma_2', 'helldivers_2',
         })
         self.assertEqual(registry['remnant_2']['destination'], 'soulslike')
         self.assertEqual(

@@ -1,0 +1,438 @@
+[
+  {
+    "name": "questlog_web_admin",
+    "route": "admin/"
+  },
+  {
+    "name": "questlog_web_admin_games_tracker",
+    "route": "admin/games-tracker/"
+  },
+  {
+    "name": "questlog_web_operations_center",
+    "route": "admin/operations/"
+  },
+  {
+    "name": "questlog_web_platform_monitoring",
+    "route": "admin/platform-monitoring/"
+  },
+  {
+    "name": "questlog_web_admin_quest_control",
+    "route": "admin/quest-control/"
+  },
+  {
+    "name": "questlog_web_admin_verify",
+    "route": "admin/verify/"
+  },
+  {
+    "name": "questlog_web_api_admin_activity_reversal",
+    "route": "api/admin/activity/reverse/"
+  },
+  {
+    "name": "questlog_web_api_admin_audit_log",
+    "route": "api/admin/audit-log/"
+  },
+  {
+    "name": "questlog_web_api_admin_bot_network",
+    "route": "api/admin/bot-network/"
+  },
+  {
+    "name": "questlog_web_api_admin_bot_stats",
+    "route": "api/admin/bot-stats/"
+  },
+  {
+    "name": "questlog_web_api_admin_bridge_configs",
+    "route": "api/admin/bridge-configs/"
+  },
+  {
+    "name": "questlog_web_api_admin_bridge_config_detail",
+    "route": "api/admin/bridge-configs/<int:config_id>/"
+  },
+  {
+    "name": "questlog_web_api_admin_broadcast_users",
+    "route": "api/admin/broadcast-users/"
+  },
+  {
+    "name": "questlog_web_api_admin_broadcast_user_detail",
+    "route": "api/admin/broadcast-users/<int:user_id>/"
+  },
+  {
+    "name": "questlog_web_api_admin_communities",
+    "route": "api/admin/communities/"
+  },
+  {
+    "name": "questlog_web_api_admin_community_action",
+    "route": "api/admin/communities/<int:community_id>/action/"
+  },
+  {
+    "name": "questlog_web_api_admin_creators",
+    "route": "api/admin/creators/"
+  },
+  {
+    "name": "questlog_web_api_admin_creator_action",
+    "route": "api/admin/creators/<int:creator_id>/action/"
+  },
+  {
+    "name": "questlog_web_api_admin_rotate_cotm",
+    "route": "api/admin/creators/rotate-cotm/"
+  },
+  {
+    "name": "questlog_web_api_admin_rotate_cotw",
+    "route": "api/admin/creators/rotate-cotw/"
+  },
+  {
+    "name": "questlog_web_api_admin_discord_guild_channels",
+    "route": "api/admin/discord-guild/<str:guild_id>/channels/"
+  },
+  {
+    "name": "questlog_web_api_admin_emoji",
+    "route": "api/admin/emoji/"
+  },
+  {
+    "name": "questlog_web_api_admin_emoji_detail",
+    "route": "api/admin/emoji/<int:emoji_id>/"
+  },
+  {
+    "name": "questlog_web_api_admin_flairs",
+    "route": "api/admin/flairs/"
+  },
+  {
+    "name": "questlog_web_api_admin_flair_detail",
+    "route": "api/admin/flairs/<int:flair_id>/"
+  },
+  {
+    "name": "questlog_web_api_admin_fluxer_guild_channels",
+    "route": "api/admin/fluxer-guild/<str:guild_id>/channels/"
+  },
+  {
+    "name": "questlog_web_api_admin_fluxer_guild_roles",
+    "route": "api/admin/fluxer-guild/<str:guild_id>/roles/"
+  },
+  {
+    "name": "questlog_web_api_admin_fluxer_guilds",
+    "route": "api/admin/fluxer-guilds/"
+  },
+  {
+    "name": "questlog_web_api_admin_fluxer_subscribers",
+    "route": "api/admin/fluxer-subscribers/"
+  },
+  {
+    "name": "questlog_web_api_admin_fluxer_subscriber_detail",
+    "route": "api/admin/fluxer-subscribers/<int:config_id>/"
+  },
+  {
+    "name": "questlog_web_api_admin_fluxer_guild_detail",
+    "route": "api/admin/fluxer-subscribers/<int:config_id>/detail/"
+  },
+  {
+    "name": "questlog_web_api_admin_fluxer_webhooks",
+    "route": "api/admin/fluxer-webhooks/"
+  },
+  {
+    "name": "questlog_web_api_admin_fluxer_webhook_detail",
+    "route": "api/admin/fluxer-webhooks/<int:config_id>/"
+  },
+  {
+    "name": "questlog_web_api_admin_fluxer_webhook_test",
+    "route": "api/admin/fluxer-webhooks/<int:config_id>/test/"
+  },
+  {
+    "name": "questlog_web_api_admin_found_games",
+    "route": "api/admin/found-games/"
+  },
+  {
+    "name": "questlog_web_api_admin_found_game_action",
+    "route": "api/admin/found-games/<int:game_id>/action/"
+  },
+  {
+    "name": "questlog_web_api_admin_giveaways",
+    "route": "api/admin/giveaways/"
+  },
+  {
+    "name": "questlog_web_api_admin_giveaway_detail",
+    "route": "api/admin/giveaways/<int:giveaway_id>/"
+  },
+  {
+    "name": "questlog_web_api_admin_giveaway_close",
+    "route": "api/admin/giveaways/<int:giveaway_id>/close/"
+  },
+  {
+    "name": "questlog_web_api_admin_giveaway_launch",
+    "route": "api/admin/giveaways/<int:giveaway_id>/launch/"
+  },
+  {
+    "name": "questlog_web_api_admin_giveaway_winner",
+    "route": "api/admin/giveaways/<int:giveaway_id>/pick-winner/"
+  },
+  {
+    "name": "questlog_web_api_admin_hero_subscribers",
+    "route": "api/admin/hero-subscribers/"
+  },
+  {
+    "name": "questlog_web_api_admin_hub_access",
+    "route": "api/admin/hub-access/"
+  },
+  {
+    "name": "questlog_web_api_admin_invite_codes",
+    "route": "api/admin/invite-codes/"
+  },
+  {
+    "name": "questlog_web_api_admin_invite_code_detail",
+    "route": "api/admin/invite-codes/<int:code_id>/"
+  },
+  {
+    "name": "questlog_web_api_admin_invite_codes_bulk_revoke",
+    "route": "api/admin/invite-codes/bulk-revoke/"
+  },
+  {
+    "name": "questlog_web_api_admin_logins_status",
+    "route": "api/admin/logins/status/"
+  },
+  {
+    "name": "questlog_web_api_admin_toggle_logins",
+    "route": "api/admin/logins/toggle/"
+  },
+  {
+    "name": "questlog_web_api_admin_maintenance_status",
+    "route": "api/admin/maintenance/status/"
+  },
+  {
+    "name": "questlog_web_api_admin_maintenance",
+    "route": "api/admin/maintenance/toggle/"
+  },
+  {
+    "name": "questlog_web_api_qc_backup_messages",
+    "route": "api/admin/quest-control/backup-messages/"
+  },
+  {
+    "name": "questlog_web_api_qc_backup_run_now",
+    "route": "api/admin/quest-control/backup-run-now/"
+  },
+  {
+    "name": "questlog_web_api_qc_backup_timing",
+    "route": "api/admin/quest-control/backup-timing/"
+  },
+  {
+    "name": "questlog_web_api_qc_bloodyboss",
+    "route": "api/admin/quest-control/bloodyboss/"
+  },
+  {
+    "name": "questlog_web_api_qc_bloodyboss_action",
+    "route": "api/admin/quest-control/bloodyboss/action/"
+  },
+  {
+    "name": "questlog_web_api_qc_bepinex_log",
+    "route": "api/admin/quest-control/bloodyboss/log/"
+  },
+  {
+    "name": "questlog_web_api_qc_channels",
+    "route": "api/admin/quest-control/channels/"
+  },
+  {
+    "name": "questlog_web_api_qc_claim",
+    "route": "api/admin/quest-control/claim/"
+  },
+  {
+    "name": "questlog_web_api_qc_discord",
+    "route": "api/admin/quest-control/discord/"
+  },
+  {
+    "name": "questlog_web_api_qc_god_action",
+    "route": "api/admin/quest-control/god-action/"
+  },
+  {
+    "name": "questlog_web_api_qc_link_guild",
+    "route": "api/admin/quest-control/link-guild/"
+  },
+  {
+    "name": "questlog_web_api_qc_mod_catalog",
+    "route": "api/admin/quest-control/mods/"
+  },
+  {
+    "name": "questlog_web_api_qc_mod_action",
+    "route": "api/admin/quest-control/mods/action/"
+  },
+  {
+    "name": "questlog_web_api_qc_mod_artifact",
+    "route": "api/admin/quest-control/mods/artifact/<str:artifact_id>/<str:filename>"
+  },
+  {
+    "name": "questlog_web_api_qc_schedule",
+    "route": "api/admin/quest-control/schedule/"
+  },
+  {
+    "name": "questlog_web_api_qc_send_embed",
+    "route": "api/admin/quest-control/send-embed/"
+  },
+  {
+    "name": "questlog_web_api_qc_server_action",
+    "route": "api/admin/quest-control/server/action/"
+  },
+  {
+    "name": "questlog_web_api_qc_server_settings",
+    "route": "api/admin/quest-control/server/settings/"
+  },
+  {
+    "name": "questlog_web_api_qc_server_status",
+    "route": "api/admin/quest-control/server/status/"
+  },
+  {
+    "name": "questlog_web_api_qc_toggles",
+    "route": "api/admin/quest-control/toggles/"
+  },
+  {
+    "name": "questlog_web_api_admin_raffles",
+    "route": "api/admin/raffles/"
+  },
+  {
+    "name": "questlog_web_api_admin_raffle_detail",
+    "route": "api/admin/raffles/<int:raffle_id>/"
+  },
+  {
+    "name": "questlog_web_api_admin_raffle_pick",
+    "route": "api/admin/raffles/<int:raffle_id>/pick-winners/"
+  },
+  {
+    "name": "questlog_web_api_admin_rank_titles",
+    "route": "api/admin/rank-titles/"
+  },
+  {
+    "name": "questlog_web_api_admin_rank_title_detail",
+    "route": "api/admin/rank-titles/<int:title_id>/"
+  },
+  {
+    "name": "questlog_web_api_admin_rss_feeds",
+    "route": "api/admin/rss-feeds/"
+  },
+  {
+    "name": "questlog_web_api_admin_rss_feed_detail",
+    "route": "api/admin/rss-feeds/<int:feed_id>/"
+  },
+  {
+    "name": "questlog_web_api_admin_rss_fetch_now",
+    "route": "api/admin/rss-feeds/<int:feed_id>/fetch-now/"
+  },
+  {
+    "name": "questlog_web_api_admin_rss_validate",
+    "route": "api/admin/rss-feeds/validate/"
+  },
+  {
+    "name": "questlog_web_api_admin_server_polls",
+    "route": "api/admin/server-polls/"
+  },
+  {
+    "name": "questlog_web_api_admin_server_poll_detail",
+    "route": "api/admin/server-polls/<int:poll_id>/"
+  },
+  {
+    "name": "questlog_web_api_admin_server_poll_winner",
+    "route": "api/admin/server-polls/<int:poll_id>/declare-winner/"
+  },
+  {
+    "name": "questlog_web_api_admin_server_poll_option",
+    "route": "api/admin/server-polls/<int:poll_id>/options/"
+  },
+  {
+    "name": "questlog_web_api_admin_server_poll_option_detail",
+    "route": "api/admin/server-polls/<int:poll_id>/options/<int:option_id>/"
+  },
+  {
+    "name": "questlog_web_api_admin_signup_log_config",
+    "route": "api/admin/signup-log-config/"
+  },
+  {
+    "name": "questlog_web_api_admin_site_activity_fluxer_roles",
+    "route": "api/admin/site-activity/fluxer-roles/"
+  },
+  {
+    "name": "questlog_web_api_admin_site_activity_fluxer_role_detail",
+    "route": "api/admin/site-activity/fluxer-roles/<int:role_id>/"
+  },
+  {
+    "name": "questlog_web_api_admin_site_activity_games",
+    "route": "api/admin/site-activity/games/"
+  },
+  {
+    "name": "questlog_web_api_admin_site_activity_game_detail",
+    "route": "api/admin/site-activity/games/<int:game_id>/"
+  },
+  {
+    "name": "questlog_web_api_admin_site_activity_roles",
+    "route": "api/admin/site-activity/roles/"
+  },
+  {
+    "name": "questlog_web_api_admin_site_activity_role_detail",
+    "route": "api/admin/site-activity/roles/<int:role_id>/"
+  },
+  {
+    "name": "questlog_web_api_admin_comment_action",
+    "route": "api/admin/social-comments/<int:comment_id>/action/"
+  },
+  {
+    "name": "questlog_web_api_admin_posts",
+    "route": "api/admin/social-posts/"
+  },
+  {
+    "name": "questlog_web_api_admin_post_action",
+    "route": "api/admin/social-posts/<int:post_id>/action/"
+  },
+  {
+    "name": "questlog_web_api_admin_staff_board",
+    "route": "api/admin/staff-board/"
+  },
+  {
+    "name": "questlog_web_api_admin_staff_board_assets",
+    "route": "api/admin/staff-board/<str:platform>/<str:guild_id>/assets/"
+  },
+  {
+    "name": "questlog_web_api_admin_staff_board_publish",
+    "route": "api/admin/staff-board/publish/"
+  },
+  {
+    "name": "questlog_web_api_admin_stats",
+    "route": "api/admin/stats/"
+  },
+  {
+    "name": "questlog_web_api_admin_steam_game_search",
+    "route": "api/admin/steam-game-search/"
+  },
+  {
+    "name": "questlog_web_api_admin_steam_searches",
+    "route": "api/admin/steam-searches/"
+  },
+  {
+    "name": "questlog_web_api_admin_steam_search_detail",
+    "route": "api/admin/steam-searches/<int:search_id>/"
+  },
+  {
+    "name": "questlog_web_api_admin_run_steam_search",
+    "route": "api/admin/steam-searches/<int:search_id>/run/"
+  },
+  {
+    "name": "questlog_web_api_admin_testimonials",
+    "route": "api/admin/testimonials/"
+  },
+  {
+    "name": "questlog_web_api_admin_testimonial_detail",
+    "route": "api/admin/testimonials/<int:testimonial_id>/"
+  },
+  {
+    "name": "questlog_web_api_admin_tracker_stats",
+    "route": "api/admin/tracker-stats/"
+  },
+  {
+    "name": "questlog_web_api_admin_users",
+    "route": "api/admin/users/"
+  },
+  {
+    "name": "questlog_web_api_admin_user_action",
+    "route": "api/admin/users/<int:user_id>/action/"
+  },
+  {
+    "name": "questlog_web_api_admin_xp_leaderboard",
+    "route": "api/admin/xp-leaderboard/"
+  },
+  {
+    "name": "questlog_web_api_user_lookup",
+    "route": "api/user-lookup/"
+  }
+]

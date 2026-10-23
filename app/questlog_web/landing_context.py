@@ -13,7 +13,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.db import get_db_session
 from .community_identity import dedupe_community_rows
-from .journey_state import SOURCE_SOULSLIKE, load_journey_state
+from app.journeys.state import SOURCE_SOULSLIKE, load_journey_state
 
 logger = logging.getLogger(__name__)
 _landing_random = random.SystemRandom()
@@ -172,6 +172,26 @@ _LANDING_GAME_CAPABILITIES = {
             },
         ],
     },
+    'helldivers_2': {
+        'name': 'Helldivers 2', 'aliases': ['helldivers 2', 'helldivers ii'],
+        'hub_href': '/helldivers-2/',
+        'cover_url': (
+            '/api/library/cover-fallback/'
+            '?name=Helldivers%202&sid=553850'
+        ),
+        'badge': 'Operations Hub',
+        'hub_cta': 'Open Operations Hub',
+        'capabilities': [
+            'Command Center', 'Armory', 'Loadouts', 'War Records',
+        ],
+        'destination': 'helldivers_2',
+        'label': 'Helldivers 2 operations hub',
+        'copy': (
+            'Follow Major Orders, active campaigns, and Super Earth dispatches '
+            'from one operations hub.'
+        ),
+        'actions': [],
+    },
 }
 
 _LANDING_PLANNED_GAMES = ({
@@ -180,13 +200,7 @@ _LANDING_PLANNED_GAMES = ({
     'badge': 'Planned',
     'copy': 'A dedicated Game Hub is planned. Live tools will appear only when they are ready to use.',
     'cover_url': '/api/library/cover-fallback/?name=Soulframe',
-}, {
-    'key': 'helldivers_2',
-    'name': 'Helldivers 2',
-    'badge': 'Planned',
-    'copy': 'A dedicated Game Hub is planned. Live tools will appear only when they are ready to use.',
-    'cover_url': '/api/library/cover-fallback/?name=Helldivers%202',
-})
+},)
 
 _LANDING_JOURNEY_EXAMPLES = {
     'elden_ring': {
@@ -278,6 +292,20 @@ _LANDING_JOURNEY_EXAMPLES = {
         'current_goal': 'Continue the current quest',
         'next_action': 'Review the loadout before setting out',
         'action_url': '/soulslike/database/dragons-dogma-2/',
+    },
+    'helldivers_2': {
+        'name': 'Helldivers 2 War Record',
+        'game_label': 'Helldivers 2',
+        'deaths': 19,
+        'items_collected': 24,
+        'items_total': 36,
+        'bosses_defeated': 5,
+        'bosses_total': 9,
+        'last_boss': 'Most recently completed operation',
+        'current_goal': 'Contribute to the active Major Order',
+        'next_action': 'Review the next operation and loadout',
+        'action_url': '/helldivers-2/',
+        'concept_only': True,
     },
 }
 

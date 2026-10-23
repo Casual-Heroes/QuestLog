@@ -72,48 +72,41 @@ from .soulslike_intelligence import owned_run_trends
 from .soulslike_physick_contracts import (
     ERR_DETERMINISTIC_PHYSICK_OVERLAYS,
 )
-from .soulslike_err_difficulty import err_difficulty_challenge_contract
-from .er_err_site_release import item_icon_url, map_item_acquisitions
+from .database_navigation import database_category_groups
+from app.elden_ring_reforged.data_paths import data_file as err_data_file
+from app.elden_ring_reforged.difficulty import err_difficulty_challenge_contract
+from .er_err_site_release import (
+    item_icon_url,
+    map_item_acquisitions,
+    map_payload,
+)
+from .er_err_regulation_release import apply_boss_release, apply_builder_release
 from .views_er_err_catalog import catalog_rows
 from django.http import JsonResponse
 from django.views.decorators.http import require_GET
 
 logger = logging.getLogger(__name__)
 
-_ERR_BUILDER_REGULATION_PATH = (
-    Path(__file__).resolve().parent
-    / 'data'
-    / 'err_builder_regulation_v2_3_5_3.json'
+_ERR_BUILDER_REGULATION_PATH = err_data_file(
+    'err_builder_regulation_v2_3_6_3.json'
 )
 
-_ERR_SUPPLEMENTAL_PATH = (
-    Path(__file__).resolve().parent
-    / 'data'
-    / 'err_supplemental_v2_3_5_0.json'
+_ERR_SUPPLEMENTAL_PATH = err_data_file('err_supplemental_v2_3_5_0.json')
+
+_ERR_ENKINDLING_DETERMINISTIC_PATH = err_data_file(
+    'err_enkindling_deterministic_v2_3_6_3.json'
 )
 
-_ERR_ENKINDLING_DETERMINISTIC_PATH = (
-    Path(__file__).resolve().parent
-    / 'data'
-    / 'err_enkindling_deterministic_v2_3_4_0.json'
+_ERR_TALISMAN_DETERMINISTIC_PATH = err_data_file(
+    'err_talisman_deterministic_v2_3_4_0.json'
 )
 
-_ERR_TALISMAN_DETERMINISTIC_PATH = (
-    Path(__file__).resolve().parent
-    / 'data'
-    / 'err_talisman_deterministic_v2_3_4_0.json'
+_ERR_BINDING_RUNE_DETERMINISTIC_PATH = err_data_file(
+    'err_binding_rune_deterministic_v2_3_4_0.json'
 )
 
-_ERR_BINDING_RUNE_DETERMINISTIC_PATH = (
-    Path(__file__).resolve().parent
-    / 'data'
-    / 'err_binding_rune_deterministic_v2_3_4_0.json'
-)
-
-_ERR_FORTUNE_DETERMINISTIC_PATH = (
-    Path(__file__).resolve().parent
-    / 'data'
-    / 'err_fortune_deterministic_v2_3_4_0.json'
+_ERR_FORTUNE_DETERMINISTIC_PATH = err_data_file(
+    'err_fortune_deterministic_v2_3_4_0.json'
 )
 
 _VANILLA_BUILDER_REGULATION_PATH = (
@@ -158,15 +151,13 @@ _SOULSLIKE_BOSS_PHASES_SOURCE_SHA256 = (
 
 _SOULSLIKE_BOSS_PHASE_RELEASES = {
     'elden_ring': {'game_version': '1.17.1', 'catalog': 236, 'linked': 68},
-    # Phase routing is unchanged in 2.3.5.3; retain the independently
+    # Phase routing is unchanged in 2.3.6.3; retain the independently
     # checksum-verified 2.3.5.0 phase release while combat rows move forward.
     'err': {'game_version': '2.3.5.0', 'catalog': 252, 'linked': 70},
 }
 
-_ERR_PLAYER_STYLE_BOSS_PROFILES_PATH = (
-    Path(__file__).resolve().parent
-    / 'data'
-    / 'err_player_style_boss_profiles_v2_3_5_0.json'
+_ERR_PLAYER_STYLE_BOSS_PROFILES_PATH = err_data_file(
+    'err_player_style_boss_profiles_v2_3_5_0.json'
 )
 
 _ERR_BOSS_PROC_V3_SOURCE_SHA256 = (
@@ -184,10 +175,10 @@ _ERR_PLAYER_STATUS_CURVES = {
 }
 
 _SOULSLIKE_BOSS_REGULATION_VERSIONS = {
-    # ER 1.17.1 is a multiplayer item-eligibility hotfix with no game-data
-    # changes, so the checksum-verified 1.17 combat rows carry forward.
-    'elden_ring': '1.17.1',
-    'err': '2.3.5.3',
+    # Unchanged boss rows carry forward under the complete regulation-only
+    # handoff; changed stable IDs are overlaid at the load boundary.
+    'elden_ring': '1.17.3',
+    'err': '2.3.7.1',
 }
 
 
@@ -821,6 +812,7 @@ def _err_builder_regulation():
     """
     with _ERR_BUILDER_REGULATION_PATH.open(encoding='utf-8') as source:
         regulation = json.load(source)
+    apply_builder_release(regulation, 'err')
     regulation.setdefault('status_buildup_model', {
         'source': 'SpEffectParam.isUseStatusAilmentAtkPowerCorrect + CalcCorrectGraph 6',
         'arcane_curve_id': 6,
@@ -865,8 +857,7 @@ def _vanilla_builder_regulation():
     # The calculation bundle is backed by the validated 1.17.1 handoff.  The
     # compact builder filename retains its historical 1.17 name, so normalize
     # the public release metadata at the single load boundary.
-    regulation['regulation_version'] = '1.17.1'
-    regulation['source_release'] = 'Elden Ring 1.17.1 calculation snapshot'
+    apply_builder_release(regulation, 'er')
     regulation['scaling_tiers'] = _scaling_tiers_payload('elden_ring')
 
     deterministic_keys = {
@@ -2029,7 +2020,7 @@ def _apply_err_player_style_status_resistance(profile, curves=None):
             profile['status_resistance_calculation'] = {
                 'scope': 'initial_player_style_proc_threshold',
                 'formula': 'soul_level_curve + governing_stat_curve + equipment',
-                'regulation_version': '2.3.5.3',
+                'regulation_version': _SOULSLIKE_BOSS_REGULATION_VERSIONS['err'],
                 'source_profile_version': '2.3.4.1',
                 'source_archive_sha256': _ERR_BOSS_PROC_V3_SOURCE_SHA256,
             }
@@ -2167,8 +2158,9 @@ def _soulslike_boss_combat():
                 player_styles = json.load(source)
             if (
                 player_styles.get('game') != 'err'
-                or player_styles.get('regulation_version')
-                != _SOULSLIKE_BOSS_REGULATION_VERSIONS['err']
+                or player_styles.get('regulation_version') not in {
+                    _SOULSLIKE_BOSS_REGULATION_VERSIONS['err'], '2.3.6.3',
+                }
                 or not isinstance(player_styles.get('bosses'), dict)
             ):
                 raise ValueError('invalid ERR player-style profile release')
@@ -2188,7 +2180,7 @@ def _soulslike_boss_combat():
                 )
         except (OSError, ValueError, TypeError, KeyError):
             logger.exception('Could not load ERR player-style boss profiles')
-    return payload
+    return apply_boss_release(payload)
 
 def _boss_combat_key(game, mode):
     return 'err' if mode == 'err' else 'elden_ring'
@@ -3386,7 +3378,7 @@ def _public_boss_key(value):
 def _soulslike_database_patch_history(game):
     """Return only version comparisons backed by supplied source artifacts."""
     if game == 'mortal_shell_2':
-        from .mortal_shell_2_releases import (
+        from app.mortal_shell_2.mortal_shell_2_releases import (
             active_release as _ms2_active_release,
             load_release_artifact_json as _ms2_release_json,
         )
@@ -3396,6 +3388,85 @@ def _soulslike_database_patch_history(game):
             'calculation_changes.json', release=release,
         )
         build_diff = _ms2_release_json('build_diff.json', release=release)
+        if (
+            isinstance(calculations, dict)
+            and isinstance(build_diff, dict)
+            and int(calculations.get('schema_version') or 0) >= 2
+            and str(calculations.get('steam_build_id') or '')
+                == str(release.get('steam_build_id') or '')
+            and str(build_diff.get('steam_build_id') or '')
+                == str(release.get('steam_build_id') or '')
+            and str(calculations.get('baseline_build_id') or '')
+                == str(build_diff.get('baseline_build_id') or '')
+        ):
+            weapons = calculations.get('weapons') or {}
+            bosses = calculations.get('bosses') or {}
+            semantic = build_diff.get('semantic_table_summary') or {}
+            paths = build_diff.get('asset_path_counts') or {}
+            english = next((
+                row for row in build_diff.get('localization_summary') or []
+                if isinstance(row, dict) and row.get('locale') == 'en'
+            ), {})
+            boss_changes = bosses.get('changed') or {}
+            zmey = boss_changes.get('Zmey, the Unbidden.base_health') or {}
+            return {
+                'ready': True,
+                'current': str(calculations['steam_build_id']),
+                'compared_with': str(calculations['baseline_build_id']),
+                'attribution': 'Changes detected in the Mortal Shell II game build',
+                'summary': (
+                    'This build adds three weapons, one boss, two minibosses, '
+                    '12 Tarstones, and Solomon’s verified base profile; it also '
+                    'updates Zmey and Cosmic Disease resistance.'
+                ),
+                'groups': (
+                    {
+                        'label': 'Weapons and attacks',
+                        'added': int(weapons.get('roster_new') or 0) - int(weapons.get('roster_old') or 0),
+                        'changed': 0,
+                        'removed': 0,
+                        'details': (
+                            'Added Hammer & Chisel, Malborn Blade, and Smoldering Mace with complete level 0–20 progression and attack records.',
+                            f"Damage calculations remain verified for {int(weapons.get('damage_ready') or 0)} weapons; {int(weapons.get('damage_withheld') or 0)} new weapons are visibly gated because authored base damage is not yet proven.",
+                            f"The current attack roster contains {int(weapons.get('attack_rows') or 0)} records.",
+                        ),
+                    },
+                    {
+                        'label': 'Bosses and minibosses',
+                        'added': len(bosses.get('added') or []) + len(calculations.get('minibosses_added') or []),
+                        'changed': len(boss_changes),
+                        'removed': 0,
+                        'details': (
+                            'Added Tarsus, the Frostbound Martyr, Rekindled Offspring, and Laughing Flayer.',
+                            f"Zmey, the Unbidden now has {int(zmey.get('new') or 0):,} base health instead of {int(zmey.get('old') or 0):,}.",
+                        ),
+                    },
+                    {
+                        'label': 'Shells, upgrades, and player stats',
+                        'show_counts': False,
+                        'details': (
+                            'Solomon, The Scholar now has verified base stats and primary ability data; progression controls remain disabled because no authored upgrade pool or Bond tree is present.',
+                            'Added 12 Tarstones: two melee, two sidearm, and eight support stones.',
+                            'Cosmic Disease resistance increased from 35 to 70, and its increment increased from 5 to 10.',
+                        ),
+                    },
+                    {
+                        'label': 'Game data and text',
+                        'added': int(semantic.get('added') or 0),
+                        'changed': int(semantic.get('changed') or 0),
+                        'removed': 0,
+                        'details': (
+                            f"The build contains {int(paths.get('current_uasset_packages') or 0):,} package paths, up from {int(paths.get('baseline_uasset_packages') or 0):,}.",
+                            f"English localization now contains {int(english.get('new_entries') or 0):,} entries: {int(english.get('added') or 0)} added, {int(english.get('removed') or 0)} removed, and {int(english.get('modified') or 0)} modified.",
+                        ),
+                    },
+                ),
+                'source_note': (
+                    'QuestLog generated this comparison from the active '
+                    'manifest-verified game-data handoff. Withheld values remain '
+                    'unknown rather than being displayed as zero.'
+                ),
+            }
         if (
             isinstance(calculations, dict)
             and isinstance(build_diff, dict)
@@ -3595,47 +3666,66 @@ def _soulslike_database_patch_history(game):
     if game == 'err':
         return {
             'ready': True,
-            'current': '2.3.5.3',
-            'compared_with': '2.3.5.2',
+            'current': '2.3.7.1',
+            'compared_with': '2.3.6.3',
             'attribution': 'Update from the Elden Ring Reforged developers',
-            'summary': 'The Elden Ring Reforged team’s 2.3.5.3 update adjusts Inescapable Frenzy, Frenzied Flame Seal scaling, and all three Erdtree’s Favor talismans.',
+            'summary': 'ERR 2.3.7.1 updates combat rows, three Astel HP records, two Gatekeeper Gostoc shop entries, and Rabbath’s Cannon. Existing verified maps and media are unchanged.',
             'groups': (
                 {
-                    'label': 'Inescapable Frenzy',
+                    'label': 'Bosses and combat',
                     'show_counts': False,
                     'details': (
-                        'Updated the related Madness effects from 10 to 20 and from 50 to 60 buildup; both active spell contacts now apply the 60-buildup effect.',
-                        'Increased the grab’s hit radius from 0.75 to 2.0 and updated its hit routing.',
-                        'Raised the two verified attack contacts to 16 stance damage each and adjusted their Fire attack values.',
+                        'Three Astel NPC rows now use 6,766 base HP.',
+                        'Installed the supplied attack, behavior, projectile, final-damage, region, item-lot, and special-effect changes by stable row ID.',
                     ),
                 },
                 {
-                    'label': 'Frenzied Flame Seal', 'show_counts': False,
-                    'details': (
-                        'Reduced the seal’s throw-attack rate from 50% to 20%.',
-                        'The related Fire correction now uses 40% Strength, Dexterity, and Intelligence contribution and 80% Faith contribution.',
-                    ),
-                },
-                {
-                    'label': 'Erdtree’s Favor talismans',
+                    'label': 'Equipment and shops',
                     'show_counts': False,
                     'details': (
-                        'Erdtree’s Favor now grants 4% maximum HP, up from 3%; its 6% maximum Stamina and 1% Equip Load bonuses are unchanged.',
-                        'Erdtree’s Favor +1 now grants 5% maximum HP and 8% maximum Stamina, with 1.5% Equip Load unchanged.',
-                        'Erdtree’s Favor +2 now grants 6% maximum HP and 10% maximum Stamina, with 2% Equip Load unchanged.',
+                        'Rabbath’s Cannon now uses a 1.125 stamina-consumption rate.',
+                        'Gatekeeper Gostoc sells the Silver-Pickled Fowl Foot for 800 runes and up to 12 Stormhawk Feathers for 400 runes each.',
                     ),
                 },
                 {
                     'label': 'QuestLog data verification',
                     'show_counts': False,
                     'details': (
-                        'Compared all 194 regulation tables: 8 changed and 186 were byte-identical to 2.3.5.2.',
-                        'Updated the builder’s Fire scaling, talisman stats, spell status buildup, and stance contacts from exact regulation rows.',
-                        'Carried forward unchanged boss, weapon-affinity, Ash of War, class, acquisition, map, and difficulty data only after verifying their table hashes.',
+                        'Installed complete replacement exports for all 28 regulation categories after validating every file against the supplied manifest.',
+                        'Kept the prior verified maps, icons, events, and localization because this handoff is regulation-only.',
                     ),
                 },
             ),
             'previous_releases': (
+                {
+                    'version': '2.3.6.3',
+                    'summary': 'Refreshed equipment, magic, shops, item lots, enemy rows, the public item catalog, and affected map treasure markers.',
+                    'groups': (),
+                },
+                {
+                    'version': '2.3.5.3',
+                    'summary': 'The Reforged developers adjusted Inescapable Frenzy, Frenzied Flame Seal scaling, and all three Erdtree’s Favor talismans.',
+                    'groups': (
+                        {
+                            'label': 'Inescapable Frenzy',
+                            'details': (
+                                'Updated the related Madness effects, grab radius, hit routing, stance damage, and Fire attack values.',
+                            ),
+                        },
+                        {
+                            'label': 'Frenzied Flame Seal',
+                            'details': (
+                                'Reduced its throw-attack rate and corrected its Strength, Dexterity, Intelligence, and Faith contributions.',
+                            ),
+                        },
+                        {
+                            'label': 'Erdtree’s Favor talismans',
+                            'details': (
+                                'Raised the maximum HP bonuses on all three variants and the maximum Stamina bonus on +1 and +2.',
+                            ),
+                        },
+                    ),
+                },
                 {
                     'version': '2.3.5.2',
                     'summary': 'The Reforged developers expanded Parry compatibility and fixed combat, equipment, boss, menu, and visual issues.',
@@ -3757,24 +3847,29 @@ def _soulslike_database_patch_history(game):
                     ),
                 },
             ),
-            'source_note': 'These game changes were published by the Elden Ring Reforged developers and are summarized here by QuestLog. QuestLog did not create this mod update; calculation coverage comes from the checksum-verified 2.3.5.2 base and complete 2.3.5.3 release-delta audit.',
+            'source_note': 'These game changes were published by the Elden Ring Reforged developers and are summarized here by QuestLog. Regulation coverage comes from the checksum-verified 2.3.7.1 handoff; maps and media remain on their separately verified release.',
         }
     if game == 'elden_ring':
         return {
             'ready': True,
-            'current': '1.17.1',
-            'compared_with': '1.17',
-            'summary': 'This multiplayer hotfix prevents players from receiving DLC-specific items when they are not eligible for them. No additional content is included.',
+            'current': '1.17.3',
+            'compared_with': '1.17.1',
+            'summary': 'The 1.17.3 regulation corrects the Piquebone Arrow (Fletched) projectile attack link. No other semantic regulation row changed in the supplied comparison.',
             'groups': (
                 {
-                    'label': 'Multiplayer fix', 'show_counts': False,
+                    'label': 'Projectile correction', 'show_counts': False,
                     'details': (
-                        'Fixed an issue where, under specific multiplayer conditions, players could obtain DLC-specific items when they would not normally be eligible to receive them.',
-                        'This update does not add any new content.',
+                        'Piquebone Arrow (Fletched) now points to projectile attack row 1 instead of 0.',
+                        'All 28 replacement regulation categories passed the supplied release validation.',
                     ),
                 },
             ),
             'previous_releases': (
+                {
+                    'version': '1.17.1',
+                    'summary': 'Fixed multiplayer DLC-item eligibility without adding content.',
+                    'groups': (),
+                },
                 {
                     'version': '1.17',
                     'summary': 'Added support for the Tarnished Pack, introduced new content, adjusted weapons, skills, sorceries, and incantations, and fixed several gameplay and PC issues.',
@@ -3843,6 +3938,7 @@ def _soulslike_database_patch_history(game):
         'source_note': 'Patch changes will appear after a second complete game-data version is available and each changed entry can be matched reliably between the two versions.',
     }
 
+
 @ensure_csrf_cookie
 @add_web_user_context
 def soulslike_database(request, game_slug=None, forced_category=None):
@@ -3863,18 +3959,22 @@ def soulslike_database(request, game_slug=None, forced_category=None):
         category = str(forced_category or request.GET.get('category') or 'overview')[:32]
         if category != 'weapons':
             return redirect('questlog_web_database_dragons_dogma_2')
-        from .dd2_wiki import builder_catalog
+        from app.dragons_dogma_2.catalog import builder_catalog
         catalog = builder_catalog(reveal=True) or {}
         database_base_url = _SOULSLIKE_DATABASE_PATHS[game]
+        database_categories = (
+            {'key': 'overview', 'label': 'Overview', 'href': database_base_url},
+            {'key': 'weapons', 'label': 'Weapons', 'href': f'{database_base_url}?category=weapons'},
+        )
         return render(request, 'questlog_web/soulslike_database.html', {
             'web_user': request.web_user,
             'active_page': 'soulslike_database',
             'database_game': game,
             'database_game_label': "Dragon's Dogma 2",
             'database_category': 'weapons',
-            'database_categories': (
-                {'key': 'overview', 'label': 'Overview', 'href': database_base_url},
-                {'key': 'weapons', 'label': 'Weapons', 'href': f'{database_base_url}?category=weapons'},
+            'database_categories': database_categories,
+            'database_category_groups': database_category_groups(
+                database_categories, 'weapons'
             ),
             'database_sections': (),
             'database_build_token': '',
@@ -3916,7 +4016,7 @@ def soulslike_database(request, game_slug=None, forced_category=None):
         'items', 'weapons', 'armor', 'rings', 'quivers', 'runes', 'gems',
         'bosses', 'world',
     }:
-        from .views_nrftw import (
+        from app.no_rest_for_the_wicked.views import (
             nrftw_armor,
             nrftw_bosses,
             nrftw_gems,
@@ -3946,7 +4046,7 @@ def soulslike_database(request, game_slug=None, forced_category=None):
     # keeps its own routes, release boundary, counts, and labels.
     if game not in {'elden_ring', 'err'}:
         if game == 'nrftw':
-            from .nrftw_releases import active_release, load_dataset, release_summary
+            from app.no_rest_for_the_wicked.releases import active_release, load_dataset, release_summary
             release = active_release() or {}
             release_counts = release_summary() or {}
             catalog = load_dataset('nrftw_items') or {}
@@ -3989,7 +4089,7 @@ def soulslike_database(request, game_slug=None, forced_category=None):
                 'runes', 'gems', 'bosses', 'world', 'patches',
             }
         elif game == 'mortal_shell_2':
-            from .mortal_shell_2_releases import integration_status
+            from app.mortal_shell_2.mortal_shell_2_releases import integration_status
             status = integration_status()
             counts = {
                 'weapons': status.get('weapon_count'),
@@ -4024,10 +4124,10 @@ def soulslike_database(request, game_slug=None, forced_category=None):
                 'patches',
             }
         else:
-            from .remnant_2_release import CATEGORIES as r2_categories
-            from .remnant_2_release import catalog as r2_catalog
-            from .remnant_2_release import category_counts as r2_category_counts
-            from .remnant_2_release import release_status as r2_release_status
+            from app.remnant_2.catalog import CATEGORIES as r2_categories
+            from app.remnant_2.catalog import catalog as r2_catalog
+            from app.remnant_2.catalog import category_counts as r2_category_counts
+            from app.remnant_2.catalog import release_status as r2_release_status
             r2_status = r2_release_status()
             counts = r2_category_counts()
             r2_icons = {
@@ -4093,14 +4193,21 @@ def soulslike_database(request, game_slug=None, forced_category=None):
         },)
         if category not in internal_categories:
             category = 'overview'
+        database_categories = (
+            {'key': 'overview', 'label': 'Overview', 'href': database_base_url},
+        ) + tuple(
+            {'key': row['key'], 'label': row['label'], 'href': row['href']}
+            for row in sections
+        )
         context = {
             'web_user': request.web_user,
             'active_page': 'soulslike_database',
             'database_game': game,
             'database_game_label': label,
             'database_category': category,
-            'database_categories': ({'key': 'overview', 'label': 'Overview', 'href': database_base_url},) + tuple(
-                {'key': row['key'], 'label': row['label'], 'href': row['href']} for row in sections
+            'database_categories': database_categories,
+            'database_category_groups': database_category_groups(
+                database_categories, category
             ),
             'database_sections': sections,
             'database_build_token': '',
@@ -4125,6 +4232,21 @@ def soulslike_database(request, game_slug=None, forced_category=None):
                 'r2_catalog_label': r2_categories.get(category, ('', ''))[0],
                 'r2_release_status': r2_status,
             })
+        elif game == 'mortal_shell_2' and category == 'weapons':
+            # Enshrouded renders each weapon's enhancement data from the page
+            # context. Do the same for MS2 so Tarstone cards do not depend on
+            # a second manifest/download join in the browser.
+            from .views_soulslike_data import _dataset_payload
+            ms2_payload = _dataset_payload('ms2_reference') or {}
+            context['ms2_weapon_catalog_payload'] = {
+                'schema_version': ms2_payload.get('schema_version'),
+                'dataset': ms2_payload.get('dataset'),
+                'game': ms2_payload.get('game'),
+                'steam_build_id': ms2_payload.get('steam_build_id'),
+                'release_id': ms2_payload.get('release_id'),
+                'weapons': ms2_payload.get('weapons') or [],
+                'weapon_tarstones': ms2_payload.get('weapon_tarstones') or [],
+            }
         return render(request, 'questlog_web/soulslike_database.html', context)
 
     categories = tuple(
@@ -4142,8 +4264,9 @@ def soulslike_database(request, game_slug=None, forced_category=None):
             ('armor', 'Armor'), ('talismans', 'Talismans'),
             ('spells', 'Magic'), ('ashes', 'Ashes of War'),
             ('classes', 'Classes'), ('spirits', 'Spirit Ashes'),
-            ('tears', 'Crystal Tears'), ('goods', 'Items & Goods'),
-            ('npcs', 'NPCs'), ('bosses', 'Bosses'),
+            ('tears', 'Crystal Tears'), ('locations', 'Locations & Dungeons'),
+            ('goods', 'Items & Goods'), ('items', 'Quest & Key Items'),
+            ('npcs', 'NPCs'), ('quests', 'Quests'), ('bosses', 'Bosses'),
             ('patches', 'Patch Changes'),
         )
     )
@@ -4159,7 +4282,6 @@ def soulslike_database(request, game_slug=None, forced_category=None):
     if game == 'err':
         err_categories = (
             ('difficulty', 'Difficulty & Challenges'),
-            ('items', 'Quest Items'),
             ('enkindling', 'Enkindling'),
             ('fortunes', 'Fortunes'),
             ('curios', 'Curios'),
@@ -4192,9 +4314,15 @@ def soulslike_database(request, game_slug=None, forced_category=None):
         'ashes': len(_aow_regulation_entries(game)),
         'classes': len(regulation.get('classes', [])),
         'affinities': len(_boss_affinity_choices(game, 'all')),
-        'items': len(regulation.get('black_cradle', {}).get('quest_items', [])),
+        'items': sum(
+            row.get('kind') == 'Key item'
+            and not str(row.get('name') or '').startswith('[DEV]')
+            for row in catalog_rows(game, 'goods')
+        ),
+        'locations': len(catalog_rows(game, 'locations')),
         'goods': len(catalog_rows(game, 'goods')),
         'npcs': len(catalog_rows(game, 'npcs')),
+        'quests': len(catalog_rows(game, 'quests')),
     }
     database_sections = (
         {'key': 'map', 'label': 'Interactive Map', 'icon': 'fa-map-location-dot',
@@ -4228,12 +4356,21 @@ def soulslike_database(request, game_slug=None, forced_category=None):
         {'key': 'tears', 'label': 'Crystal Tears', 'icon': 'fa-flask',
          'count': None,
          'description': 'Review Physick effects and the deterministic modifiers included in build calculations.'},
+        {'key': 'locations', 'label': 'Locations & Dungeons', 'icon': 'fa-dungeon',
+         'count': verified_counts['locations'],
+         'description': 'Explore interior locations with their bosses, resident enemies, fixed pickups, chests, quests, and map links.'},
         {'key': 'goods', 'label': 'Items & Goods', 'icon': 'fa-box-open',
          'count': verified_counts['goods'],
          'description': 'Browse usable items, materials, key items, remembrances, runes, tears, and other public goods.'},
+        {'key': 'items', 'label': 'Quest & Key Items', 'icon': 'fa-key',
+         'count': verified_counts['items'],
+         'description': 'Browse the selected game version’s quest objects, keys, bell bearings, books, scrolls, and other progression items.'},
         {'key': 'npcs', 'label': 'NPCs', 'icon': 'fa-user-group',
          'count': verified_counts['npcs'],
          'description': 'Find named characters and every known appearance included in the world-map catalog.'},
+        {'key': 'quests', 'label': 'Quests', 'icon': 'fa-route',
+         'count': verified_counts['quests'],
+         'description': 'Follow complete quest routes and see their characters, connected items, rewards, and mapped steps.'},
         {'key': 'bosses', 'label': 'Bosses', 'icon': 'fa-skull',
          'count': None,
          'description': 'Compare HP, stance, damage negation, and status resistance when exact encounter rows are available.'},
@@ -4246,8 +4383,6 @@ def soulslike_database(request, game_slug=None, forced_category=None):
             {'key': 'difficulty', 'label': 'Difficulty & Challenges',
              'icon': 'fa-gauge-high', 'count': 11,
              'description': 'Compare all seven difficulty modes, four challenge options, and the verified enemy-scaling ladders.'},
-            {'key': 'items', 'label': 'Quest Items', 'icon': 'fa-box-open',
-             'count': verified_counts['items'], 'description': 'Browse verified Black Cradle quest items and the Sovereign Eternal remembrance.'},
             {'key': 'enkindling', 'label': 'Enkindling', 'icon': 'fa-burst',
              'count': 39, 'description': 'Browse Enkindling affixes, rarity tiers, eligible affinities, and calculated static effects.'},
             {'key': 'fortunes', 'label': 'Fortunes', 'icon': 'fa-clover',
@@ -4267,6 +4402,9 @@ def soulslike_database(request, game_slug=None, forced_category=None):
         ),
         'database_category': category,
         'database_categories': categories,
+        'database_category_groups': database_category_groups(
+            categories, category
+        ),
         'database_sections': database_sections,
         'database_build_token': build_token,
         'database_game_options': game_options,
@@ -4300,8 +4438,63 @@ def _weapon_acquisition_source_label(source_type):
     return {
         'enemy_drop': 'Enemy drop',
         'map_pickup': 'Map pickup',
-        'shop': 'Shop listing',
+        'shop': 'Purchased',
     }.get(source_type, 'Acquisition source')
+
+
+_ROUNDTABLE_HOLD_WEAPON_ACQUISITIONS = {
+    'Clinging Bone': {
+        'source_type': 'enemy_drop',
+        'label': 'Roundtable Hold event reward',
+        'description': 'Obtained during an encounter at Roundtable Hold.',
+    },
+    'Cipher Pata': {
+        'source_type': 'map_pickup',
+        'label': 'Treasure in Roundtable Hold',
+        'description': 'Found inside Roundtable Hold.',
+    },
+    "Crepus's Black-Key Crossbow": {
+        'source_type': 'map_pickup',
+        'label': 'Treasure in Roundtable Hold',
+        'description': 'Found inside Roundtable Hold.',
+    },
+}
+
+
+# This weapon is a purchase in the supplied ERR shop data. The same numeric
+# lot is not an evidence-backed world pickup, so never inherit its unrelated
+# supplemental map label or coordinates.
+_ERR_EXACT_WEAPON_ACQUISITION_OVERRIDES = {
+    'Scepter of Serenity': ({
+        'source_type': 'shop',
+        'source_id': 50001227,
+        'label': 'Merchant purchase',
+        'description': 'Available for purchase.',
+        'price': 10,
+    },),
+}
+
+
+def _weapon_map_url(game, weapon_name, acquisitions):
+    slug = 'elden-ring-reforged' if game == 'err' else 'elden-ring'
+    params = {'q': weapon_name, 'kinds': 'weapon', 'focus': 1}
+    mapped = next((
+        row for row in acquisitions
+        if row.get('map_layer') and row.get('map_x') is not None
+        and row.get('map_y') is not None
+    ), None)
+    if not mapped:
+        return ''
+    params['kinds'] = mapped.get('map_kind') or mapped.get('kind') or 'weapon'
+    params.update({
+        'layer': mapped['map_layer'],
+        'x': round(float(mapped['map_x'])),
+        'y': round(float(mapped['map_y'])),
+        'zoom': 6,
+    })
+    if mapped.get('marker_id'):
+        params['marker'] = str(mapped['marker_id'])[:190]
+    return f'/soulslike/database/{slug}/map/?' + urlencode(params)
 
 
 @ensure_csrf_cookie
@@ -4312,9 +4505,9 @@ def soulslike_weapon_detail(request, weapon_name, game_id=None):
         raise Http404('Weapon not found')
     game = str(game_id or request.GET.get('game') or 'elden_ring')[:32]
     if game == 'dragons_dogma_2':
-        from .dd2_wiki import builder_catalog
-        from .game_wiki import reveal_requested
-        from .views_game_wiki import _dd2_map_facts
+        from app.dragons_dogma_2.catalog import builder_catalog
+        from app.dragons_dogma_2.game_wiki import reveal_requested
+        from app.dragons_dogma_2.views import _dd2_map_facts
         catalog = builder_catalog(reveal=True) or {}
         canonical_name = next(
             (
@@ -4431,6 +4624,26 @@ def soulslike_weapon_detail(request, weapon_name, game_id=None):
     ):
         canonical_name = 'Erdsteel Dagger'
     if canonical_name is None:
+        needle = _builder_name_key(weapon_name)
+        is_map_entry = any(
+            (
+                marker.get('kind') == 'weapon'
+                and _builder_name_key(marker.get('label')) == needle
+            ) or any(
+                item.get('category') == 'weapon'
+                and _builder_name_key(item.get('name')) == needle
+                for item in marker.get('loot', [])
+            )
+            for marker in map_payload(game).get('markers', [])
+        )
+        if is_map_entry:
+            map_slug = (
+                'elden-ring-reforged' if game == 'err' else 'elden-ring'
+            )
+            return redirect(
+                f'/soulslike/database/{map_slug}/map/?'
+                + urlencode({'q': weapon_name})
+            )
         raise Http404('Weapon not found')
     variants = regulation['weapons'][canonical_name]
     game_key = 'err' if game == 'err' else 'elden_ring'
@@ -4443,6 +4656,11 @@ def soulslike_weapon_detail(request, weapon_name, game_id=None):
             if _builder_name_key(name) == _builder_name_key(canonical_name)
         ),
         {},
+    )
+    standard_variant = variants.get('Standard') or next(iter(variants.values()), {})
+    weapon_native_skill = deepcopy(weapon_rule.get('native_skill') or {})
+    weapon_native_skill['description'] = standard_variant.get(
+        'skill_description', ''
     )
     weapon_is_fixed = bool(weapon_rule.get('disable_gem_attr'))
     weapon_max_upgrade = max(
@@ -4561,26 +4779,43 @@ def soulslike_weapon_detail(request, weapon_name, game_id=None):
         entry['source_label'] = _weapon_acquisition_source_label(
             entry.get('source_type')
         )
-        entry['evidence_label'] = f"Item lot {entry['source_id']}"
+        weapon_acquisition.append(entry)
+    roundtable_acquisition = _ROUNDTABLE_HOLD_WEAPON_ACQUISITIONS.get(
+        canonical_name
+    )
+    if roundtable_acquisition and not weapon_acquisition:
+        entry = dict(roundtable_acquisition)
+        entry['source_label'] = _weapon_acquisition_source_label(
+            entry.get('source_type')
+        )
         weapon_acquisition.append(entry)
     if game == 'err':
-        for row in _err_supplemental().get(
+        supplemental_rows = list(_err_supplemental().get(
             'weapon_acquisition', {}
-        ).get(canonical_name, []):
+        ).get(canonical_name, []))
+        if roundtable_acquisition:
+            supplemental_rows = []
+        for row in supplemental_rows:
             entry = dict(row)
             entry['source_label'] = _weapon_acquisition_source_label(
                 entry.get('source_type')
-            )
-            entry['evidence_label'] = (
-                f"Item lot {entry['source_id']}"
-                if entry.get('source_type') in {'enemy_drop', 'map_pickup'}
-                else f"Shop lineup {entry['source_id']}"
             )
             if not any(
                 current.get('source_type') == entry.get('source_type')
                 and current.get('source_id') == entry.get('source_id')
                 for current in weapon_acquisition
             ):
+                weapon_acquisition.append(entry)
+        exact_override = _ERR_EXACT_WEAPON_ACQUISITION_OVERRIDES.get(
+            canonical_name
+        )
+        if exact_override:
+            weapon_acquisition = []
+            for row in exact_override:
+                entry = dict(row)
+                entry['source_label'] = _weapon_acquisition_source_label(
+                    entry.get('source_type')
+                )
                 weapon_acquisition.append(entry)
     build_token = _public_build_token(request.GET.get('build'))
     return render(request, 'questlog_web/soulslike_weapon_detail.html', {
@@ -4594,9 +4829,12 @@ def soulslike_weapon_detail(request, weapon_name, game_id=None):
         'database_base_url': _SOULSLIKE_DATABASE_PATHS[game],
         'weapon_name': canonical_name,
         'weapon_icon_url': item_icon_url(game, 'weapon', canonical_name),
-        'weapon_map_url': (
-            f"{'/soulslike/database/elden-ring-reforged/map/' if game == 'err' else '/soulslike/database/elden-ring/map/'}"
-            f"?q={quote(canonical_name)}"
+        'weapon_description': standard_variant.get('description', ''),
+        'weapon_class': standard_variant.get('weapon_class', ''),
+        'weapon_guard': standard_variant.get('guard') or {},
+        'weapon_native_skill': weapon_native_skill,
+        'weapon_map_url': _weapon_map_url(
+            game, canonical_name, weapon_acquisition,
         ),
         'weapon_is_fixed': weapon_is_fixed,
         'weapon_upgrade_level': weapon_upgrade_level,
@@ -4828,7 +5066,52 @@ def _boss_detail_payload(
         'journey_cycle': combat['journey_cycle'],
         'encounter_phase': combat.get('selected_phase_key') or '',
         'phase_options': combat.get('phase_options') or [],
+        'boss_map_url': _boss_map_url(game, boss_key, combat),
     }
+
+
+def _boss_map_url(game, boss_key, boss):
+    """Link a mapped boss profile to a map already filtered to that boss."""
+    names = {
+        _builder_name_key(value)
+        for value in (boss_key, boss.get('name')) if value
+    }
+    markers = [
+        marker for marker in map_payload(game).get('markers', ())
+        if marker.get('kind') == 'boss' and marker.get('label')
+    ]
+    identity_match = [
+        marker for marker in markers
+        if str(marker.get('boss_key') or '') == str(boss_key or '')
+    ]
+    exact = [
+        marker for marker in markers
+        if _builder_name_key(marker.get('label')) in names
+    ]
+    related = [
+        marker for marker in markers
+        if any(
+            len(name) >= 6 and (
+                _builder_name_key(marker.get('label')) in name
+                or name in _builder_name_key(marker.get('label'))
+            )
+            for name in names
+        )
+    ]
+    marker = (identity_match or exact or related or [None])[0]
+    if not marker:
+        return ''
+    slug = 'elden-ring-reforged' if game == 'err' else 'elden-ring'
+    return f'/soulslike/database/{slug}/map/?' + urlencode({
+        'layer': marker.get('layer') or 'lands_between',
+        'x': round(float(marker.get('x') or 0)),
+        'y': round(float(marker.get('y') or 0)),
+        'zoom': 6,
+        'q': marker['label'],
+        'kinds': 'boss',
+        'focus': 1,
+        'marker': str(marker.get('id') or '')[:190],
+    })
 
 @ensure_csrf_cookie
 @add_web_user_context
@@ -5413,7 +5696,7 @@ def api_sl_database_weapon_to_journey(request, share_token):
             source_label = {
                 'enemy_drop': 'Enemy drop',
                 'map_pickup': 'Map pickup',
-                'shop': 'Shop listing',
+                'shop': 'Purchased',
             }.get(first_source.get('source_type'), 'Acquisition')
             location_hint = sanitize_text(
                 f"{source_label}: {first_source.get('label') or ''}"
@@ -5794,6 +6077,9 @@ def api_sl_weapon_rankings(request):
             candidate for candidate in candidates
             if candidate[1].casefold() == 'standard'
         ), None)
+        scaling = _variant_scaling_at_level(
+            regulation, variant, game, result['upgrade_level'],
+        )
         rankings.append({
             'name': weapon_name,
             'affinity': affinity,
@@ -5815,6 +6101,8 @@ def api_sl_weapon_rankings(request):
             'requirements_met': result['requirements_met'],
             'unmet': result['unmet'],
             'requirements': variant.get('requirements') or {},
+            'weight': variant.get('weight', 0),
+            'scaling': scaling.get('grades') or {},
             'upgrade_level': result['upgrade_level'],
             'max_upgrade': result['max_upgrade'],
             'regulation_id': variant.get('regulation_id'),
@@ -5995,14 +6283,14 @@ def api_sl_boss_registry(request):
     requested_game = request.GET.get('game', 'elden_ring')[:32] or 'elden_ring'
     mode = (request.GET.get('mode', '') or 'vanilla')[:32]
     if requested_game == 'nrftw':
-        from .nrftw_releases import nrftw_boss_registry
+        from app.no_rest_for_the_wicked.releases import nrftw_boss_registry
         bosses = nrftw_boss_registry()
         return JsonResponse({
             'game': requested_game, 'mode': 'early_access', 'total': len(bosses),
             'bosses': bosses,
         })
     if requested_game == 'mortal_shell_2':
-        from .mortal_shell_2_releases import mortal_shell_2_boss_registry
+        from app.mortal_shell_2.mortal_shell_2_releases import mortal_shell_2_boss_registry
         bosses = mortal_shell_2_boss_registry()
         return JsonResponse({
             'game': requested_game, 'mode': 'retail', 'total': len(bosses),

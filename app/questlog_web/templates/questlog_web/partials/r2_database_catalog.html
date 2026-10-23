@@ -14,6 +14,7 @@
 .r2-catalog-media img{display:block;width:4.5rem;height:4.5rem;object-fit:contain}
 .r2-affix-rules td,.r2-affix-rules th{padding:.65rem .75rem;text-align:center;border-bottom:1px solid #262626}
 .r2-affix-rules th:first-child,.r2-affix-rules td:first-child{text-align:left}
+.r2-compare-choice[aria-pressed="true"]{border-color:#dc2626;background:rgba(185,28,28,.2);color:#fecaca}
 @media(max-width:639px){
   .r2-catalog-card>.flex{flex-direction:column}
   .r2-catalog-media{width:4rem;height:4rem;min-width:4rem}
@@ -40,6 +41,11 @@
     <button type="button" data-r2-type="hand gun" class="rounded-lg border border-neutral-700 px-3 py-2 text-xs font-black text-neutral-300">Hand guns</button>
     <button type="button" data-r2-type="melee" class="rounded-lg border border-neutral-700 px-3 py-2 text-xs font-black text-neutral-300">Melee</button>
   </div>
+  <section class="mt-5 rounded-xl border border-red-900/60 bg-red-950/10 p-4" aria-labelledby="r2-comparison-title">
+    <div class="flex flex-wrap items-start justify-between gap-3"><div><h3 id="r2-comparison-title" class="text-base font-black text-white">Side-by-side weapon comparison</h3><p class="mt-1 text-xs leading-5 text-neutral-400">Choose up to four weapons to compare their base and maximum-upgrade values.</p></div><button id="r2-comparison-clear" type="button" class="hidden rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2 text-xs font-bold text-neutral-200">Clear comparison</button></div>
+    <div id="r2-comparison-empty" class="mt-4 rounded-lg border border-dashed border-neutral-700 p-4 text-sm text-neutral-400">No weapons selected yet.</div>
+    <div id="r2-comparison-content" class="mt-4 hidden overflow-x-auto rounded-lg border border-neutral-800"></div>
+  </section>
   {% elif database_category == 'mods_mutators' %}
   <div class="mt-4 flex flex-wrap gap-2" id="r2-type-filter">
     <button type="button" data-r2-type="" class="gdb-game-button rounded-lg border px-3 py-2 text-xs font-black">All</button>
@@ -104,7 +110,7 @@
 
   <div id="r2-catalog-grid" class="mt-6 grid gap-3 {% if database_category == 'perks' or database_category == 'skills' or database_category == 'traits' %}lg:grid-cols-2{% else %}sm:grid-cols-2 xl:grid-cols-3{% endif %}">
     {% for row in r2_catalog_rows %}
-    <article class="r2-catalog-card rounded-xl border border-neutral-800 bg-neutral-950 p-4" data-search="{{ row.name|lower }} {{ row.description|lower }} {{ row.archetype|lower }} {{ row.world|lower }} {{ row.dlc_label|lower }}" data-dlc="{{ row.dlc }}" data-type="{% if database_category == 'mods_mutators' %}{{ row.kind }}{% else %}{{ row.type }}{% endif %}" data-world="{{ row.world }}">
+    <article class="r2-catalog-card rounded-xl border border-neutral-800 bg-neutral-950 p-4" data-search="{{ row.name|lower }} {{ row.description|lower }} {{ row.archetype|lower }} {{ row.world|lower }} {{ row.dlc_label|lower }}" data-dlc="{{ row.dlc }}" data-type="{% if database_category == 'mods_mutators' %}{{ row.kind }}{% else %}{{ row.type }}{% endif %}" data-world="{{ row.world }}"{% if database_category == 'weapons' %} data-r2-weapon-name="{{ row.name }}" data-r2-base-damage="{{ row.display_stats.damage|default:'' }}" data-r2-max-damage="{{ row.max_upgrade_damage|default:'' }}" data-r2-max-level="{{ row.max_upgrade_level|default:'' }}" data-r2-critical="{{ row.display_stats.critical_hit_chance_percent|default:'' }}" data-r2-weakspot="{{ row.display_stats.weak_spot_damage_bonus_percent|default:'' }}" data-r2-rate="{{ row.rate_of_fire|default:'' }}" data-r2-range="{{ row.range|default:'' }}"{% endif %}>
       <div class="flex gap-4">
         <div class="r2-catalog-media flex shrink-0 items-center justify-center rounded-lg border border-neutral-800 bg-black/40">
           {% if row.image_path %}<img src="{{ row.image_path }}" alt="" loading="lazy" data-hide-on-error>{% elif database_category == 'aberrations' %}<i class="fas fa-virus text-2xl text-red-400" aria-hidden="true"></i>{% elif database_category == 'prisms' %}<i class="fas fa-gem text-2xl text-purple-400" aria-hidden="true"></i>{% else %}<i class="fas fa-diamond text-xl text-neutral-700" aria-hidden="true"></i>{% endif %}
@@ -121,6 +127,7 @@
       </dl>
       {% endif %}
       {% if row.max_upgrade_damage != None %}<p class="mt-2 text-[11px] text-cyan-200"><strong>At +{{ row.max_upgrade_level }}:</strong> {{ row.max_upgrade_damage|floatformat:-2 }} damage</p>{% endif %}
+      {% if database_category == 'weapons' %}<button type="button" class="r2-compare-choice mt-3 rounded-lg border border-neutral-700 px-3 py-2 text-xs font-black text-neutral-200" data-r2-compare aria-pressed="false">Compare</button>{% endif %}
       {% if row.material_use %}<p class="mt-3 border-t border-neutral-800 pt-3 text-xs text-neutral-300"><strong class="text-white">Used for:</strong> {{ row.material_use }}</p>{% endif %}
       {% if row.material_use and row.related_contexts %}<p class="mt-2 text-xs leading-5 text-neutral-400"><strong class="text-neutral-200">Found through:</strong> {% for context in row.related_contexts %}{{ context }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}
       {% if row.related_quests %}<p class="mt-3 border-t border-neutral-800 pt-3 text-xs leading-5 text-neutral-300"><strong class="text-white">Quest:</strong> {% for quest in row.related_quests %}{{ quest }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}
@@ -156,6 +163,25 @@
   const empty = document.getElementById('r2-empty');
   let type = '';
   let world = '';
+  const compared = new Set();
+  const escapeHtml = value => String(value ?? '').replace(/[&<>'"]/g, character => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[character]));
+  const renderComparison = () => {
+    const emptyState = document.getElementById('r2-comparison-empty');
+    const content = document.getElementById('r2-comparison-content');
+    const clear = document.getElementById('r2-comparison-clear');
+    if (!emptyState || !content || !clear) return;
+    const selected = cards.filter(card => compared.has(card.dataset.r2WeaponName));
+    emptyState.classList.toggle('hidden', selected.length > 0);
+    content.classList.toggle('hidden', selected.length === 0);
+    clear.classList.toggle('hidden', selected.length === 0);
+    if (!selected.length) return;
+    const rows = [
+      ['Type', 'type'], ['Base damage', 'r2BaseDamage'], ['Maximum damage', 'r2MaxDamage'],
+      ['Maximum level', 'r2MaxLevel'], ['Critical chance', 'r2Critical'],
+      ['Weakspot bonus', 'r2Weakspot'], ['Rate of fire', 'r2Rate'], ['Range', 'r2Range'],
+    ];
+    content.innerHTML = `<table class="w-full min-w-[700px] text-left text-sm"><thead><tr><th class="border-b border-neutral-800 bg-neutral-950 px-4 py-3 text-neutral-500">Stat</th>${selected.map(card => `<th class="border-b border-neutral-800 px-4 py-3 text-white">${escapeHtml(card.dataset.r2WeaponName)}</th>`).join('')}</tr></thead><tbody>${rows.map(([label,key]) => `<tr><th class="border-b border-neutral-900 bg-neutral-950 px-4 py-3 text-xs font-black uppercase tracking-wider text-neutral-500">${label}</th>${selected.map(card => `<td class="border-b border-neutral-900 px-4 py-3 text-neutral-200">${escapeHtml(card.dataset[key] || '—')}${['r2Critical','r2Weakspot'].includes(key) && card.dataset[key] ? '%' : ''}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  };
   const refresh = () => {
     const query = (search.value || '').trim().toLowerCase();
     let visible = 0;
@@ -187,5 +213,20 @@
     });
     refresh();
   }));
+  document.querySelectorAll('[data-r2-compare]').forEach(button => button.addEventListener('click', () => {
+    const card = button.closest('.r2-catalog-card');
+    const name = card?.dataset.r2WeaponName || '';
+    if (!name) return;
+    if (compared.has(name)) compared.delete(name);
+    else if (compared.size < 4) compared.add(name);
+    button.setAttribute('aria-pressed', String(compared.has(name)));
+    button.textContent = compared.has(name) ? 'Selected' : 'Compare';
+    renderComparison();
+  }));
+  document.getElementById('r2-comparison-clear')?.addEventListener('click', () => {
+    compared.clear();
+    document.querySelectorAll('[data-r2-compare]').forEach(button => { button.setAttribute('aria-pressed', 'false'); button.textContent = 'Compare'; });
+    renderComparison();
+  });
 })();
 </script>

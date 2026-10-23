@@ -1,0 +1,8 @@
+<style nonce="{{ request.csp_nonce }}">
+.ql-wiki-quest-spoiler>summary::-webkit-details-marker{display:none}
+.ql-wiki-quest-spoiler .ql-spoiler-off{display:none}
+.ql-wiki-quest-spoiler[open] .ql-spoiler-on{display:none}
+.ql-wiki-quest-spoiler[open] .ql-spoiler-off{display:inline}
+.ql-wiki-quest-spoiler>summary i{transition:transform .15s ease}
+.ql-wiki-quest-spoiler[open]>summary i{transform:rotate(180deg)}
+</style>

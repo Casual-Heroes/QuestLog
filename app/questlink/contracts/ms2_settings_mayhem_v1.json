@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "contract_id": "questlink.ms2.settings-mayhem.v1",
+  "game_id": "mortal_shell_2",
+  "game_build": "25478144",
+  "adapter_id": "questlog.ms2.ue4ss",
+  "adapter_version": "native-last-stand-1",
+  "canonical_existing_id": {"ms2.ui.damage_numbers_hide": "ms2.hide_damage_numbers"},
+  "receipt_result_fields": ["capability_id", "duration_seconds", "expires_at", "lease_id", "setting_group", "previous_values", "applied_values", "restore_values"],
+  "global_rules": {
+    "default_site_state": "disabled_until_individually_live_verified",
+    "enable_requires": ["fresh_authenticated_heartbeat", "exact_adapter_version", "exact_capability_advertised", "server_release_flag"],
+    "fixed_parameters_only": true,
+    "free_form_values": false,
+    "one_active_lease_per_setting_group": true,
+    "restore_on": ["expiry", "emergency_stop", "death", "loading", "world_change", "player_change", "heartbeat_stale", "adapter_restart"],
+    "hard_troll_default_enabled": false,
+    "prohibited": ["adaptive_difficulty", "telemetry", "graphics", "display", "audio", "keybindings", "progression"]
+  },
+  "actions": [
+    {"capability_id":"ms2.hide_damage_numbers","name":"Where Did the Numbers Go?","group":"damage_numbers","keys":["DamageNumbers"],"duration":{"default":60,"allowed":[30,60,120]},"cooldown_seconds":300,"default_hp":125,"hard_troll":false,"native_values":{"DamageNumbers":[0]},"status":"live_verification_required"},
+    {"capability_id":"ms2.shuffle_damage_numbers","name":"Numbers Roulette","group":"damage_numbers","keys":["DamageNumbers"],"duration":{"default":60,"allowed":[30,60,120]},"cooldown_seconds":360,"default_hp":150,"hard_troll":false,"native_values":{"DamageNumbers":[0,1,2]},"status":"live_verification_required"},
+    {"capability_id":"ms2.hide_hud","name":"Vanishing HUD","group":"hud_visibility","keys":["HUDVisibility"],"duration":{"default":20,"allowed":[10,20,30]},"cooldown_seconds":600,"default_hp":300,"hard_troll":false,"native_values":{"HUDVisibility":[0]},"status":"live_verification_required"},
+    {"capability_id":"ms2.contextual_hud","name":"Minimalist Mode","group":"hud_visibility","keys":["HUDVisibility"],"duration":{"default":60,"allowed":[30,60,120]},"cooldown_seconds":300,"default_hp":125,"hard_troll":false,"native_values":{"HUDVisibility":[2]},"status":"live_verification_required"},
+    {"capability_id":"ms2.hide_ability_prompts","name":"Forgotten Abilities","group":"ability_prompts","keys":["bShowAbilityPrompts"],"duration":{"default":45,"allowed":[30,45,60]},"cooldown_seconds":300,"default_hp":100,"hard_troll":false,"native_values":{"bShowAbilityPrompts":[false]},"status":"live_verification_required"},
+    {"capability_id":"ms2.hide_enemy_indicators","name":"Blind Spot","group":"enemy_indicators","keys":["bOffScreenEnemyIndicator"],"duration":{"default":45,"allowed":[30,45,60]},"cooldown_seconds":360,"default_hp":150,"hard_troll":false,"native_values":{"bOffScreenEnemyIndicator":[false]},"status":"live_verification_required"},
+    {"capability_id":"ms2.shuffle_controller_icons","name":"Wrong Controller","group":"controller_icons","keys":["ControllerIconSet"],"duration":{"default":60,"allowed":[30,60,120]},"cooldown_seconds":300,"default_hp":100,"hard_troll":false,"native_values":{"ControllerIconSet":[0,1,2]},"status":"live_verification_required"},
+    {"capability_id":"ms2.swap_switch_glyphs","name":"Backwards Buttons","group":"controller_icons","keys":["bSwapSwitchControllerGlyphs"],"duration":{"default":60,"allowed":[30,60,120]},"cooldown_seconds":480,"default_hp":125,"hard_troll":false,"native_values":{"bSwapSwitchControllerGlyphs":[false,true]},"status":"live_verification_required"},
+    {"capability_id":"ms2.shuffle_language","name":"Lost in Translation","group":"language","keys":["CurrentCulture"],"duration":{"default":20,"allowed":[10,20,30]},"cooldown_seconds":900,"default_hp":300,"hard_troll":false,"native_values":{"CurrentCulture":["de","en","es","es-419","fr","it","ja","ko","pl","pt","pt-BR","ru","uk","zh-Hans","zh-Hant"]},"status":"live_verification_required"},
+    {"capability_id":"ms2.flip_low_hp_vignette","name":"Red Alert Roulette","group":"low_hp_vignette","keys":["bLowHPVignette"],"duration":{"default":60,"allowed":[30,60,120]},"cooldown_seconds":360,"default_hp":100,"hard_troll":false,"native_values":{"bLowHPVignette":[false,true]},"status":"live_verification_required"},
+    {"capability_id":"ms2.shuffle_night_ambience","name":"Mood Swing","group":"night_ambience","keys":["NightModeAmbiance"],"duration":{"default":30,"allowed":[15,30,60]},"cooldown_seconds":600,"default_hp":200,"hard_troll":false,"native_values":{"NightModeAmbiance":[0,1,2,3]},"status":"visual_only_behavior_verification_required"},
+    {"capability_id":"ms2.flip_camera_style","name":"Cinematic Confusion","group":"camera_style","keys":["CameraStyle"],"duration":{"default":20,"allowed":[10,20,30]},"cooldown_seconds":600,"default_hp":250,"hard_troll":true,"native_values":{"CameraStyle":[0,1,"DefaultCameraStyle","ActionCameraStyle"]},"status":"live_verification_required"},
+    {"capability_id":"ms2.flip_camera_auto_align","name":"Camera Rebellion","group":"camera_align","keys":["bCameraAutoAlign"],"duration":{"default":20,"allowed":[10,20,30]},"cooldown_seconds":480,"default_hp":225,"hard_troll":true,"native_values":{"bCameraAutoAlign":[false,true]},"status":"live_verification_required"},
+    {"capability_id":"ms2.max_camera_shake","name":"Earthquake","group":"camera_shake","keys":["OverallCameraShakeStrength","SprintCameraShakeStrength"],"duration":{"default":10,"allowed":[5,10,15]},"cooldown_seconds":900,"default_hp":400,"hard_troll":true,"native_values":{"OverallCameraShakeStrength":[1.0],"SprintCameraShakeStrength":[0.25]},"status":"live_verification_required"},
+    {"capability_id":"ms2.max_sprint_shake","name":"Sprintquake","group":"camera_shake","keys":["SprintCameraShakeStrength"],"duration":{"default":15,"allowed":[10,15,30]},"cooldown_seconds":480,"default_hp":200,"hard_troll":true,"native_values":{"SprintCameraShakeStrength":[0.25]},"status":"live_verification_required"},
+    {"capability_id":"ms2.invert_camera_y","name":"Wrong Way Up","group":"camera_inversion","keys":["bInvertMouseY","bInvertControllerY"],"duration":{"default":15,"allowed":[10,15,20]},"cooldown_seconds":600,"default_hp":300,"hard_troll":true,"native_values":{"bInvertMouseY":[false,true],"bInvertControllerY":[false,true]},"status":"live_verification_required"},
+    {"capability_id":"ms2.invert_camera_x","name":"Mirror Controls","group":"camera_inversion","keys":["bInvertMouseX","bInvertControllerX"],"duration":{"default":15,"allowed":[10,15,20]},"cooldown_seconds":600,"default_hp":350,"hard_troll":true,"native_values":{"bInvertMouseX":[false,true],"bInvertControllerX":[false,true]},"status":"live_verification_required"},
+    {"capability_id":"ms2.invert_camera_xy","name":"Total Confusion","group":"camera_inversion","keys":["bInvertMouseX","bInvertMouseY","bInvertControllerX","bInvertControllerY"],"duration":{"default":10,"allowed":[5,10,15]},"cooldown_seconds":1200,"default_hp":500,"hard_troll":true,"native_values":{"bInvertMouseX":[false,true],"bInvertMouseY":[false,true],"bInvertControllerX":[false,true],"bInvertControllerY":[false,true]},"status":"live_verification_required"},
+    {"capability_id":"ms2.low_sensitivity","name":"Sluggish Aim","group":"input_sensitivity","keys":["MouseSensitivity","AimMouseSensitivity","ControllerSensitivity","AimControllerSensitivity"],"duration":{"default":15,"allowed":[10,15,20]},"cooldown_seconds":600,"default_hp":250,"hard_troll":true,"native_values":{"MouseSensitivity":[0.2],"AimMouseSensitivity":[0.2],"ControllerSensitivity":[0.2],"AimControllerSensitivity":[0.2]},"status":"live_verification_required"},
+    {"capability_id":"ms2.high_sensitivity","name":"Twitchy Aim","group":"input_sensitivity","keys":["MouseSensitivity","AimMouseSensitivity","ControllerSensitivity","AimControllerSensitivity"],"duration":{"default":15,"allowed":[10,15,20]},"cooldown_seconds":600,"default_hp":300,"hard_troll":true,"native_values":{"MouseSensitivity":[2.0],"AimMouseSensitivity":[2.0],"ControllerSensitivity":[2.0],"AimControllerSensitivity":[2.0]},"status":"live_verification_required"},
+    {"capability_id":"ms2.high_lock_on_sensitivity","name":"Lock-On Whiplash","group":"input_sensitivity","keys":["LockOnTargetSwitchMouseSensitivity"],"duration":{"default":20,"allowed":[10,20,30]},"cooldown_seconds":480,"default_hp":225,"hard_troll":true,"native_values":{"LockOnTargetSwitchMouseSensitivity":[2.0]},"status":"live_verification_required"}
+  ]
+}

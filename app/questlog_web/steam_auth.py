@@ -271,8 +271,25 @@ def get_steam_owned_games(
             return None
         response.raise_for_status()
         data = response.json()
+        if not isinstance(data, dict) or 'response' not in data:
+            if raise_on_error:
+                raise SteamAPIError("request_failed")
+            return None
+        owned_games = data['response']
+        if not isinstance(owned_games, dict):
+            if raise_on_error:
+                raise SteamAPIError("request_failed")
+            return None
 
-        games = data.get('response', {}).get('games', [])
+        # Steam returns an empty response object when GetOwnedGames is hidden
+        # by profile privacy. A public account with no games still exposes the
+        # owned-games response shape (for example, game_count=0).
+        if 'games' not in owned_games and 'game_count' not in owned_games:
+            if raise_on_error:
+                raise SteamAPIError("library_private")
+            return None
+
+        games = owned_games.get('games', [])
 
         # Sort by playtime
         games.sort(key=lambda g: g.get('playtime_forever', 0), reverse=True)

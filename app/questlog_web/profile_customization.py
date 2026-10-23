@@ -9,7 +9,7 @@ import time
 from sqlalchemy import text
 
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 _HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
 
 DEFAULT_PROFILE_STYLE = {
@@ -27,7 +27,7 @@ DEFAULT_PROFILE_STYLE = {
     "avatar_border_width": 4,
     "avatar_glow_strength": 12,
     "avatar_size": 80,
-    "banner_height": 144,
+    "banner_height": 224,
     "banner_position": 50,
     "banner_overlay": 20,
     "banner_blur": 0,
@@ -157,6 +157,18 @@ def normalize_profile_style(value):
     return clean
 
 
+def _upgrade_profile_style(value, schema_version):
+    """Carry old defaults forward without overriding deliberate new choices."""
+    raw = dict(value) if isinstance(value, dict) else {}
+    try:
+        version = int(schema_version or 0)
+    except (TypeError, ValueError):
+        version = 0
+    if version < 2 and raw.get("banner_height") == 144:
+        raw["banner_height"] = DEFAULT_PROFILE_STYLE["banner_height"]
+    return raw
+
+
 def public_theme_presets():
     return {
         key: {**value, "theme": key}
@@ -176,14 +188,14 @@ def load_profile_style(db, user_id):
     if not _table_ready(db):
         return normalize_profile_style(None)
     row = db.execute(text(
-        "SELECT config_json FROM web_profile_customizations "
+        "SELECT schema_version, config_json FROM web_profile_customizations "
         "WHERE user_id=:user_id LIMIT 1"
     ), {"user_id": int(user_id)}).first()
     try:
-        value = json.loads(row[0]) if row and row[0] else {}
+        value = json.loads(row[1]) if row and row[1] else {}
     except (TypeError, ValueError, json.JSONDecodeError):
         value = {}
-    return normalize_profile_style(value)
+    return normalize_profile_style(_upgrade_profile_style(value, row[0] if row else 0))
 
 
 def save_profile_style(db, user_id, value):

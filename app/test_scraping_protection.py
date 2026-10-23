@@ -204,9 +204,9 @@ class ArchivedEsoVisibilityTests(SimpleTestCase):
     def test_public_navigation_has_no_eso_entry_points(self):
         for relative_path in (
             'app/templates/base.html',
-            'app/templates/questlog/base_guild.html',
+            'app/warden/templates/questlog/base_guild.html',
             'app/questlog_web/templates/questlog_web/base_web.html',
-            'app/questlog_web/templates/questlog_web/fluxer_base_guild.html',
+            'app/fluxer_guild/templates/questlog_web/fluxer_base_guild.html',
             'app/questlog_web/templates/questlog_web/partials/web_sidebar.html',
             'app/questlog_web/templates/questlog_web/getting_started.html',
         ):

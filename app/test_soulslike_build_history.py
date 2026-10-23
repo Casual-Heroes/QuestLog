@@ -21,7 +21,7 @@ SCHEMA_COMMAND = (
     ROOT / 'management/commands/ensure_soulslike_build_history.py'
 )
 NRFTW_BUILDER = (
-    ROOT / 'questlog_web/static/questlog_web/nrftw_builder.js'
+    ROOT / 'no_rest_for_the_wicked/static/questlog_web/nrftw_builder.js'
 )
 
 

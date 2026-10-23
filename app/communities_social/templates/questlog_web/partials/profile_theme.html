@@ -1,0 +1,146 @@
+{% if profile_style %}<style nonce="{{ request.csp_nonce }}">
+#profile-page.ql-custom-profile {
+  --ql-profile-accent: {{ profile_style.accent }};
+  --ql-profile-secondary: {{ profile_style.secondary }};
+  --ql-profile-bg: {{ profile_style.page_background }};
+  --ql-profile-surface: {{ profile_style.surface_rgba }};
+  --ql-profile-text: {{ profile_style.text }};
+  --ql-profile-muted: {{ profile_style.muted }};
+  --ql-profile-radius: {{ profile_style.card_radius }}px;
+  position: relative;
+  isolation: isolate;
+  color: var(--ql-profile-text);
+  background: var(--ql-profile-bg);
+  border-radius: max(0px, var(--ql-profile-radius));
+  {% if profile_style.font == 'rounded' %}font-family: ui-rounded, "Nunito", system-ui, sans-serif;
+  {% elif profile_style.font == 'serif' %}font-family: Georgia, Cambria, "Times New Roman", serif;
+  {% elif profile_style.font == 'mono' %}font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  {% else %}font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;{% endif %}
+}
+#profile-page.ql-custom-profile::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: inherit;
+  {% if profile_style.background_style == 'banner' and profile_subject.banner_url %}
+  background-image: linear-gradient({{ profile_style.page_background_rgba }}, {{ profile_style.page_background_rgba }}), url("{{ profile_subject.banner_url }}");
+  background-size: cover;
+  background-position: center {{ profile_style.banner_position }}%;
+  background-attachment: fixed;
+  {% elif profile_style.background_style == 'gradient' %}
+  background:
+    radial-gradient(circle at 15% 10%, color-mix(in srgb, var(--ql-profile-accent) 24%, transparent), transparent 38%),
+    radial-gradient(circle at 85% 22%, color-mix(in srgb, var(--ql-profile-secondary) 18%, transparent), transparent 42%),
+    var(--ql-profile-bg);
+  {% else %}
+  background: var(--ql-profile-bg);
+  {% endif %}
+}
+{% if profile_style.effect == 'grid' %}
+#profile-page.ql-custom-profile::after {content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:.16;background-image:linear-gradient(var(--ql-profile-accent) 1px,transparent 1px),linear-gradient(90deg,var(--ql-profile-accent) 1px,transparent 1px);background-size:32px 32px}
+{% elif profile_style.effect == 'stars' %}
+#profile-page.ql-custom-profile::after {content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:.45;background-image:radial-gradient(circle,var(--ql-profile-secondary) 1px,transparent 1.5px),radial-gradient(circle,var(--ql-profile-accent) 1px,transparent 1.5px);background-position:0 0,19px 27px;background-size:47px 47px,61px 61px}
+{% elif profile_style.effect == 'glow' %}
+#profile-page.ql-custom-profile::after {content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;box-shadow:inset 0 0 90px color-mix(in srgb,var(--ql-profile-accent) 22%,transparent)}
+{% endif %}
+#profile-page.ql-custom-profile .ql-profile-banner {
+  height: {{ profile_style.banner_height }}px !important;
+  border-radius: var(--ql-profile-radius) var(--ql-profile-radius) 0 0 !important;
+}
+@media (max-width: 640px) {
+  #profile-page.ql-custom-profile .ql-profile-banner {
+    height: min({{ profile_style.banner_height }}px, max(10rem, 48vw)) !important;
+  }
+}
+#profile-page.ql-custom-profile .ql-profile-banner::after {content:"";position:absolute;inset:0;pointer-events:none;background:rgba(0,0,0,{{ profile_style.banner_overlay_alpha }})}
+#profile-page.ql-custom-profile .ql-profile-banner img {object-position:center {{ profile_style.banner_position }}%;filter:blur({{ profile_style.banner_blur }}px);transform:scale({% if profile_style.banner_blur %}1.04{% else %}1{% endif %})}
+#profile-page.ql-custom-profile .ql-profile-avatar {
+  width: {{ profile_style.avatar_size }}px !important;
+  height: {{ profile_style.avatar_size }}px !important;
+  border: {{ profile_style.avatar_border_width }}px solid {{ profile_style.avatar_border }} !important;
+  border-radius: {% if profile_style.avatar_shape == 'circle' %}9999px{% elif profile_style.avatar_shape == 'square' %}0{% elif profile_style.avatar_shape == 'rounded' %}8px{% else %}22%{% endif %} !important;
+  box-shadow: 0 0 {{ profile_style.avatar_glow_strength }}px {{ profile_style.avatar_glow }} !important;
+  background-color: {{ profile_style.avatar_background }} !important;
+}
+#profile-page.ql-custom-profile .ql-profile-banner {background:linear-gradient(120deg,var(--ql-profile-accent),var(--ql-profile-bg),var(--ql-profile-secondary)) !important}
+#profile-page.ql-custom-profile .ql-profile-card,
+#profile-page.ql-custom-profile [class~="bg-neutral-900"],
+#profile-page.ql-custom-profile [class~="bg-neutral-900/50"],
+#profile-page.ql-custom-profile [class~="bg-neutral-900/80"],
+#profile-page.ql-custom-profile [class~="bg-neutral-800"],
+#profile-page.ql-custom-profile [class~="bg-neutral-800/60"] {
+  background-color: var(--ql-profile-surface) !important;
+  border-color: color-mix(in srgb, var(--ql-profile-accent) 24%, transparent) !important;
+  border-radius: var(--ql-profile-radius) !important;
+}
+#profile-page.ql-custom-profile .ql-profile-card {border-top-left-radius:0 !important;border-top-right-radius:0 !important}
+#profile-page.ql-custom-profile input:not([type="color"]):not([type="range"]):not([type="checkbox"]):not([type="file"]):not([type="hidden"]),
+#profile-page.ql-custom-profile textarea,
+#profile-page.ql-custom-profile select {
+  background-color: var(--ql-profile-surface) !important;
+  color: var(--ql-profile-text) !important;
+  border-color: color-mix(in srgb, var(--ql-profile-accent) 38%, var(--ql-profile-muted)) !important;
+  color-scheme: {% if profile_style.theme == 'paper' %}light{% else %}dark{% endif %};
+}
+#profile-page.ql-custom-profile select option {
+  background-color: {{ profile_style.surface }};
+  color: {{ profile_style.text }};
+}
+#profile-page.ql-custom-profile input::placeholder,
+#profile-page.ql-custom-profile textarea::placeholder {color:var(--ql-profile-muted) !important;opacity:.82}
+#profile-page.ql-custom-profile label[class~="bg-black/20"] {
+  background-color: color-mix(in srgb, var(--ql-profile-surface) 92%, var(--ql-profile-muted)) !important;
+  color: var(--ql-profile-text) !important;
+}
+#profile-page.ql-custom-profile .custom-select-trigger,
+#profile-page.ql-custom-profile .custom-select-dropdown,
+#profile-page.ql-custom-profile .custom-select-options,
+#profile-page.ql-custom-profile .custom-select-search {
+  background-color: var(--ql-profile-surface) !important;
+  color: var(--ql-profile-text) !important;
+  border-color: color-mix(in srgb, var(--ql-profile-accent) 38%, var(--ql-profile-muted)) !important;
+}
+#profile-page.ql-custom-profile .custom-select-label,
+#profile-page.ql-custom-profile .custom-select-option,
+#profile-page.ql-custom-profile .custom-select-option span {
+  color: var(--ql-profile-text) !important;
+}
+#profile-page.ql-custom-profile .custom-select-label.text-gray-400,
+#profile-page.ql-custom-profile .custom-select-icon,
+#profile-page.ql-custom-profile .custom-select-no-results {
+  color: var(--ql-profile-muted) !important;
+}
+#profile-page.ql-custom-profile .custom-select-option:hover,
+#profile-page.ql-custom-profile .custom-select-option.bg-neutral-700 {
+  background-color: color-mix(in srgb, var(--ql-profile-accent) 16%, var(--ql-profile-surface)) !important;
+}
+#profile-page.ql-custom-profile .custom-scrollbar::-webkit-scrollbar-track {background:var(--ql-profile-surface)}
+#profile-page.ql-custom-profile .custom-scrollbar::-webkit-scrollbar-thumb {background:var(--ql-profile-muted)}
+#profile-page.ql-custom-profile .text-white {color:var(--ql-profile-text) !important}
+#profile-page.ql-custom-profile .bg-indigo-600.text-white,
+#profile-page.ql-custom-profile .bg-purple-600.text-white,
+#profile-page.ql-custom-profile .bg-violet-600.text-white,
+#profile-page.ql-custom-profile .bg-red-600.text-white,
+#profile-page.ql-custom-profile .bg-green-600.text-white {color:#fff !important}
+#profile-page.ql-custom-profile .text-gray-300,
+#profile-page.ql-custom-profile .text-gray-400,
+#profile-page.ql-custom-profile .text-gray-500 {color:var(--ql-profile-muted) !important}
+#profile-page.ql-custom-profile .ql-profile-stat {color:var(--ql-profile-text) !important}
+#profile-page.ql-custom-profile .ql-profile-stat-label {color:var(--ql-profile-muted) !important}
+#profile-page.ql-custom-profile a:not(.bg-indigo-600):not(.bg-purple-600):not(.bg-orange-600),
+#profile-page.ql-custom-profile button.text-indigo-400 {accent-color:var(--ql-profile-accent)}
+#profile-page.ql-custom-profile .ql-profile-name-row h1 {color:var(--ql-profile-text) !important;text-shadow:0 0 18px color-mix(in srgb,var(--ql-profile-accent) 45%,transparent)}
+#profile-page.ql-custom-profile .ql-profile-tabs [aria-selected="true"],
+#profile-page.ql-custom-profile .pub-tab.bg-white {background:var(--ql-profile-accent) !important;color:#fff !important}
+{% if profile_style.compact %}
+#profile-page.ql-custom-profile [class~="p-6"] {padding:1rem !important}
+#profile-page.ql-custom-profile [class~="p-5"] {padding:.85rem !important}
+#profile-page.ql-custom-profile [class~="space-y-5"] > :not([hidden]) ~ :not([hidden]) {margin-top:.75rem !important}
+{% endif %}
+{% if not profile_style.motion %}
+#profile-page.ql-custom-profile *,#profile-page.ql-custom-profile *::before,#profile-page.ql-custom-profile *::after {animation:none !important;transition:none !important}
+{% endif %}
+@media (prefers-reduced-motion: reduce) {#profile-page.ql-custom-profile *,#profile-page.ql-custom-profile *::before,#profile-page.ql-custom-profile *::after {animation:none !important;transition:none !important}}
+</style>{% endif %}

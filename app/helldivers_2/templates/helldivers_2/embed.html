@@ -1,0 +1,28 @@
+{% extends "helldivers_2/shell.html" %}
+{% block title %}Embed the Hub | Helldivers 2 | QuestLog{% endblock %}
+{% block hd2_content %}
+<header class="mb-10"><p class="hd2-mono text-xs uppercase tracking-[.3em] text-yellow-300">Integration</p><h1 class="hd2-display mt-2 text-5xl font-bold uppercase tracking-wide">Embed the Hub</h1><p class="mt-3 max-w-3xl text-neutral-400">Drop a Helldivers Hub section into another website. Copy a snippet and paste it into your site’s HTML.</p></header>
+<div id="embed-sections" class="grid gap-4 lg:grid-cols-2"></div>
+<p class="hd2-mono mt-8 text-xs uppercase tracking-widest text-neutral-500">Embedded sections continue to follow their Game Hub Access setting.</p>
+<script nonce="{{ request.csp_nonce }}">
+(() => {
+  const sections = [
+    {title:'Command Center',path:"{% url 'questlog_web_helldivers_2_command' %}",description:'Live Major Orders, campaigns and dispatches.'},
+    {title:'Armory',path:"{% url 'questlog_web_helldivers_2_armory' %}",description:'Searchable gear database with stats.'},
+    {title:'Character Builder',path:"{% url 'questlog_web_helldivers_2_builder' %}",description:'Helldiver profiles and loadouts.'},
+    {title:'Super Destroyer',path:"{% url 'questlog_web_helldivers_2_destroyer' %}",description:'Ship name and upgrade tracker.'}
+  ];
+  const root=document.getElementById('embed-sections');
+  const make=(tag,text,classes)=>{const el=document.createElement(tag);if(text!==null)el.textContent=text;if(classes)el.className=classes;return el};
+  sections.forEach(section=>{
+    const url=`${window.location.origin}${section.path}?embed=1`;
+    const code=`<iframe src="${url}" title="${section.title}" width="100%" height="800" frameborder="0" loading="lazy"></iframe>`;
+    const card=make('article',null,'hd2-card hd2-panel p-5');
+    const top=make('div',null,'flex items-start justify-between gap-4');
+    const copy=make('div');copy.append(make('h2',section.title,'hd2-display text-2xl font-bold uppercase tracking-wide'),make('p',section.description,'mt-1 text-sm text-neutral-400'));
+    const preview=make('a','Open ↗','text-xs font-bold uppercase tracking-widest text-yellow-300 hover:text-yellow-100');preview.href=url;preview.target='_blank';preview.rel='noreferrer';top.append(copy,preview);
+    const codeRow=make('div',null,'mt-4 flex items-stretch border border-neutral-700 bg-black');const output=make('code',code,'min-w-0 flex-1 overflow-x-auto whitespace-nowrap p-3 hd2-mono text-xs text-neutral-400');const button=make('button','Copy','border-l border-neutral-700 px-4 hd2-mono text-xs uppercase tracking-widest hover:bg-yellow-300 hover:text-black');button.type='button';button.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(code);button.textContent='Copied';setTimeout(()=>button.textContent='Copy',1800)}catch(_error){button.textContent='Select code';const range=document.createRange();range.selectNodeContents(output);const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range)}});codeRow.append(output,button);card.append(top,codeRow);root.append(card);
+  });
+})();
+</script>
+{% endblock %}

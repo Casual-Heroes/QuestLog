@@ -17,6 +17,7 @@ from .helpers import (
     safe_int, sanitize_text, _is_valid_giphy_url, validate_admin_image_url,
     public_game_label,
 )
+from .content_moderation import reject_executable_markup
 
 logger = logging.getLogger(__name__)
 
@@ -311,6 +312,11 @@ def api_indie_wall(request, slug):
             except (json.JSONDecodeError, ValueError):
                 return JsonResponse({'error': 'Invalid JSON'}, status=400)
 
+            rejected = reject_executable_markup(
+                request, data.get('content', ''), surface='indie game wall post',
+            )
+            if rejected:
+                return rejected
             content = (data.get('content') or '').strip()[:1000] or None
             gif_url = (data.get('gif_url') or '').strip()[:500]
             image_url = (data.get('image_url') or '').strip()[:500]

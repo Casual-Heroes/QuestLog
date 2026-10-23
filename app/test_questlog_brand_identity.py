@@ -16,7 +16,10 @@ class QuestLogBrandIdentityTests(SimpleTestCase):
             repo_app / 'questlog_web' / 'static' / 'questlog_web'
             / 'twitch_extension' / 'styles.css'
         ).read_text(encoding='utf-8')
-        cls.gamers_template = (cls.template_root / 'gamers.html').read_text(encoding='utf-8')
+        cls.gamers_template = (
+            repo_app / 'communities_social' / 'templates'
+            / 'questlog_web' / 'gamers.html'
+        ).read_text(encoding='utf-8')
         cls.library_views = (
             repo_app / 'questlog_web' / 'views_game_library.py'
         ).read_text(encoding='utf-8')

@@ -288,7 +288,7 @@ class CommunityStaffBoardTests(SimpleTestCase):
 
         template = (
             Path(__file__).resolve().parent
-            / 'questlog_web'
+            / 'admin_operations'
             / 'templates'
             / 'questlog_web'
             / 'admin.html'

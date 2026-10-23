@@ -86,7 +86,7 @@ class ImageFallbackTests(SimpleTestCase):
     def test_feed_images_open_in_lightbox_without_cropping(self):
         post_card = (
             Path(__file__).resolve().parent
-            / 'questlog_web' / 'templates' / 'questlog_web'
+            / 'communities_social' / 'templates' / 'questlog_web'
             / 'partials' / 'post_card.html'
         ).read_text(encoding='utf-8')
         render_images = post_card.split(
@@ -105,7 +105,7 @@ class ImageFallbackTests(SimpleTestCase):
     def test_community_wall_images_open_in_lightbox_without_cropping(self):
         community_detail = (
             Path(__file__).resolve().parent
-            / 'questlog_web' / 'templates' / 'questlog_web'
+            / 'communities_social' / 'templates' / 'questlog_web'
             / 'community_detail.html'
         ).read_text(encoding='utf-8')
         render_wall_content = community_detail.split(

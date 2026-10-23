@@ -176,7 +176,7 @@ class SoulslikeDesktopRouteTests(SimpleTestCase):
         self.assertIn("'rh1_enkindle_affix': row.get('rh1_enkindle_affix')", source)
         self.assertIn("f'{slot}_enkindle_rarity'", source)
 
-    def test_live_enkindling_descriptions_use_regulation_calculator_values(self):
+    def test_live_enkindling_uses_current_regulation_text_and_values(self):
         request = self.factory.get('/api/soulslike/err/enkindling/')
         with patch(
             'app.questlog_web.views_pages.get_db_session',
@@ -185,7 +185,10 @@ class SoulslikeDesktopRouteTests(SimpleTestCase):
             response = api_sl_err_enkindling(request)
 
         payload = json.loads(response.content)
-        self.assertEqual(payload['affixes'][0]['tiers'][0]['text'], 'old common text')
+        self.assertEqual(
+            payload['affixes'][0]['tiers'][0]['text'],
+            'x1.02 Equip Load',
+        )
         self.assertEqual(
             payload['affixes'][0]['tiers'][0]['static_effect'],
             {'type': 'equip_load_mult', 'value': 1.02},

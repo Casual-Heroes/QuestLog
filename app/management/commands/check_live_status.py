@@ -281,7 +281,7 @@ class Command(BaseCommand):
                                 f'  {u.username} went LIVE on {platform}: {stream_info["title"][:60]}'
                             )
                             try:
-                                from app.questlog_web.fluxer_webhooks import notify_go_live
+                                from app.fluxer_guild.webhooks import notify_go_live
                                 notify_go_live(
                                     username=u.username,
                                     platform=platform,
@@ -356,7 +356,7 @@ class Command(BaseCommand):
                                 went_live += 1
                                 self.stdout.write(f'  {u_live.username} went LIVE on {platform}: {stream_info["title"][:60]}')
                                 try:
-                                    from app.questlog_web.fluxer_webhooks import notify_go_live
+                                    from app.fluxer_guild.webhooks import notify_go_live
                                     notify_go_live(
                                         username=u_live.username,
                                         platform=platform,

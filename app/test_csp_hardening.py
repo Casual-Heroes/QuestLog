@@ -60,7 +60,7 @@ class CSPTemplateSourceTests(SimpleTestCase):
     def test_public_profile_styles_are_not_injected_through_javascript(self):
         profile_template = (
             self.template_root
-            / 'questlog_web'
+            / 'communities_social'
             / 'templates'
             / 'questlog_web'
             / 'public_profile.html'
@@ -80,13 +80,15 @@ class CSPTemplateSourceTests(SimpleTestCase):
 
         self.assertEqual(offenders, [])
 
-    def test_aikido_named_dynamic_html_sinks_are_sanitized(self):
-        named_templates = (
+    def test_aikido_named_dynamic_html_sinks_are_safe(self):
+        flair_template = (
             self.template_root
-            / 'questlog_web'
+            / 'fluxer_guild'
             / 'templates'
             / 'questlog_web'
-            / 'fluxer_guild_flair.html',
+            / 'fluxer_guild_flair.html'
+        )
+        sanitized_templates = (
             self.template_root
             / 'questlog_web'
             / 'templates'
@@ -94,7 +96,12 @@ class CSPTemplateSourceTests(SimpleTestCase):
             / 'partials'
             / 'member_home.html',
         )
-        for template in named_templates:
+        flair_source = flair_template.read_text(encoding='utf-8')
+        self.assertNotIn('tr.innerHTML =', flair_source)
+        self.assertIn('emoji.textContent = String(flair.emoji)', flair_source)
+        self.assertIn("nameInput.value = String(flair.flair_name || '')", flair_source)
+
+        for template in sanitized_templates:
             source = template.read_text(encoding='utf-8')
             self.assertIn('DOMPurify.sanitize(', source, str(template))
 

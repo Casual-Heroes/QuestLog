@@ -1,15 +1,5 @@
-from django.core.management.base import BaseCommand
+"""Compatibility entry point for the Journeys-owned command."""
 
-from app.db import get_engine
-from app.questlog_web.journey_state import SCHEMA_VERSION, ensure_schema
+from app.journeys.management.commands.ensure_journey_state_schema import Command
 
-
-class Command(BaseCommand):
-    help = "Install or verify the additive generic Journey-state table."
-
-    def handle(self, *args, **options):
-        with get_engine().begin() as connection:
-            ensure_schema(connection)
-        self.stdout.write(self.style.SUCCESS(
-            f"QuestLog Journey-state schema ready: {SCHEMA_VERSION}"
-        ))
+__all__ = ['Command']

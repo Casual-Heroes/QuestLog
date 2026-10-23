@@ -181,6 +181,39 @@ class SoulslikeRunSectionTests(TestCase):
         self.assertIn('{{ run.game_label }}', template)
         self.assertNotIn('{{ run.game|title }}', template)
 
+    def test_personal_builds_and_journeys_include_enshrouded(self):
+        run_source = VIEWS.read_text(encoding='utf-8')
+        personal_start = run_source.index('def sl_runs(request):')
+        personal_end = run_source.index(
+            'def sl_community_runs(request):', personal_start,
+        )
+        personal_source = run_source[personal_start:personal_end]
+        build_source = PAGES.read_text(encoding='utf-8')
+        builds_start = build_source.index('def sl_my_builds(request):')
+        builds_end = build_source.index(
+            'def api_sl_classes(request):', builds_start,
+        )
+        builds_source = build_source[builds_start:builds_end]
+        build_template = (TEMPLATES / 'sl_my_builds.html').read_text(
+            encoding='utf-8'
+        )
+        run_template = (TEMPLATES / 'sl_runs.html').read_text(
+            encoding='utf-8'
+        )
+
+        self.assertIn("('enshrouded', 'Enshrouded')", personal_source)
+        self.assertIn("game_id='enshrouded'", personal_source)
+        self.assertIn("'enshrouded': ('enshrouded', 'retail')", personal_source)
+        self.assertNotIn('ORDER BY s.started_at DESC LIMIT 30', personal_source)
+        self.assertIn("game_id='enshrouded'", builds_source)
+        self.assertIn("key='enshrouded'", builds_source)
+        self.assertIn('/survival/enshrouded/builder/', builds_source)
+        self.assertIn('/api/survival/enshrouded/builds/', builds_source)
+        self.assertIn('My QuestLog', build_template)
+        self.assertIn('My QuestLog', run_template)
+        self.assertNotIn('SoulsLike Hub', build_template)
+        self.assertNotIn('SoulsLike Hub', run_template)
+
     def test_personal_journey_list_does_not_block_on_intelligence_reports(self):
         source = VIEWS.read_text(encoding='utf-8')
         personal_start = source.index('def sl_runs(request):')

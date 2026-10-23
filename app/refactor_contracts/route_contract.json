@@ -1,0 +1,5574 @@
+[
+  {
+    "name": "home",
+    "route": ""
+  },
+  {
+    "name": "questlog_web_home",
+    "route": ""
+  },
+  {
+    "name": "questlog_web_2fa_setup",
+    "route": "2fa/setup/"
+  },
+  {
+    "name": "questlog_web_2fa_verify",
+    "route": "2fa/verify/"
+  },
+  {
+    "name": "7dtd",
+    "route": "7dtd/"
+  },
+  {
+    "name": "aboutus",
+    "route": "aboutus/"
+  },
+  {
+    "name": "questlog_web_discord_protection",
+    "route": "account-protection/"
+  },
+  {
+    "name": "questlog_web_admin_login",
+    "route": "admin-login/"
+  },
+  {
+    "name": "questlog_web_admin",
+    "route": "admin/"
+  },
+  {
+    "name": "admin-analytics",
+    "route": "admin/analytics"
+  },
+  {
+    "name": "questlog_web_admin_games_tracker",
+    "route": "admin/games-tracker/"
+  },
+  {
+    "name": "questlog_web_operations_center",
+    "route": "admin/operations/"
+  },
+  {
+    "name": "questlog_web_platform_monitoring",
+    "route": "admin/platform-monitoring/"
+  },
+  {
+    "name": "questlog_web_admin_quest_control",
+    "route": "admin/quest-control/"
+  },
+  {
+    "name": "questlog_web_route_studio",
+    "route": "admin/route-studio/"
+  },
+  {
+    "name": "questlog_web_admin_verify",
+    "route": "admin/verify/"
+  },
+  {
+    "name": "admin-tools-dashboard-set-preferences",
+    "route": "admin_tools/^dashboard/^set_preferences/(?P<dashboard_id>.+)/$"
+  },
+  {
+    "name": "admin-tools-menu-add-bookmark",
+    "route": "admin_tools/^menu/^add_bookmark/$"
+  },
+  {
+    "name": "admin-tools-menu-edit-bookmark",
+    "route": "admin_tools/^menu/^edit_bookmark/(?P<id>.+)/$"
+  },
+  {
+    "name": "admin-tools-menu-remove-bookmark",
+    "route": "admin_tools/^menu/^remove_bookmark/(?P<id>.+)/$"
+  },
+  {
+    "name": "api_2fa_disable",
+    "route": "api/2fa/disable/"
+  },
+  {
+    "name": "api_2fa_enable",
+    "route": "api/2fa/enable/"
+  },
+  {
+    "name": "api_2fa_backup_codes",
+    "route": "api/2fa/regenerate-backup-codes/"
+  },
+  {
+    "name": "questlog_web_api_7dtd_event",
+    "route": "api/7dtd/event/"
+  },
+  {
+    "name": "questlog_web_api_7dtd_zone_enter",
+    "route": "api/7dtd/zone_enter/"
+  },
+  {
+    "name": "questlog_web_api_access_requests",
+    "route": "api/access-requests/"
+  },
+  {
+    "name": "api_activity_counts",
+    "route": "api/activity-counts/"
+  },
+  {
+    "name": "questlog_web_api_activity",
+    "route": "api/activity/"
+  },
+  {
+    "name": "questlog_web_api_admin_activity_reversal",
+    "route": "api/admin/activity/reverse/"
+  },
+  {
+    "name": "questlog_web_api_admin_announcements",
+    "route": "api/admin/announcements/"
+  },
+  {
+    "name": "questlog_web_api_admin_announcement_detail",
+    "route": "api/admin/announcements/<int:ann_id>/"
+  },
+  {
+    "name": "questlog_web_api_admin_audit_log",
+    "route": "api/admin/audit-log/"
+  },
+  {
+    "name": "questlog_web_api_admin_bot_network",
+    "route": "api/admin/bot-network/"
+  },
+  {
+    "name": "questlog_web_api_admin_bot_stats",
+    "route": "api/admin/bot-stats/"
+  },
+  {
+    "name": "questlog_web_api_admin_bridge_configs",
+    "route": "api/admin/bridge-configs/"
+  },
+  {
+    "name": "questlog_web_api_admin_bridge_config_detail",
+    "route": "api/admin/bridge-configs/<int:config_id>/"
+  },
+  {
+    "name": "questlog_web_api_admin_broadcast_users",
+    "route": "api/admin/broadcast-users/"
+  },
+  {
+    "name": "questlog_web_api_admin_broadcast_user_detail",
+    "route": "api/admin/broadcast-users/<int:user_id>/"
+  },
+  {
+    "name": "questlog_web_api_admin_communities",
+    "route": "api/admin/communities/"
+  },
+  {
+    "name": "questlog_web_api_admin_community_action",
+    "route": "api/admin/communities/<int:community_id>/action/"
+  },
+  {
+    "name": "questlog_web_api_admin_creators",
+    "route": "api/admin/creators/"
+  },
+  {
+    "name": "questlog_web_api_admin_creator_action",
+    "route": "api/admin/creators/<int:creator_id>/action/"
+  },
+  {
+    "name": "questlog_web_api_admin_rotate_cotm",
+    "route": "api/admin/creators/rotate-cotm/"
+  },
+  {
+    "name": "questlog_web_api_admin_rotate_cotw",
+    "route": "api/admin/creators/rotate-cotw/"
+  },
+  {
+    "name": "questlog_web_api_admin_discord_guild_channels",
+    "route": "api/admin/discord-guild/<str:guild_id>/channels/"
+  },
+  {
+    "name": "questlog_web_api_admin_emoji",
+    "route": "api/admin/emoji/"
+  },
+  {
+    "name": "questlog_web_api_admin_emoji_detail",
+    "route": "api/admin/emoji/<int:emoji_id>/"
+  },
+  {
+    "name": "api_admin_eso_applications",
+    "route": "api/admin/eso/applications/"
+  },
+  {
+    "name": "api_admin_eso_application_review",
+    "route": "api/admin/eso/applications/<int:app_id>/review/"
+  },
+  {
+    "name": "questlog_web_api_admin_feedback_settings",
+    "route": "api/admin/feedback-settings/"
+  },
+  {
+    "name": "questlog_web_api_admin_feedback",
+    "route": "api/admin/feedback/"
+  },
+  {
+    "name": "questlog_web_api_admin_feedback_detail",
+    "route": "api/admin/feedback/<int:feedback_id>/"
+  },
+  {
+    "name": "api_admin_ffxiv_applications",
+    "route": "api/admin/ffxiv/applications/"
+  },
+  {
+    "name": "api_admin_ffxiv_application_review",
+    "route": "api/admin/ffxiv/applications/<int:app_id>/review/"
+  },
+  {
+    "name": "questlog_web_api_admin_flairs",
+    "route": "api/admin/flairs/"
+  },
+  {
+    "name": "questlog_web_api_admin_flair_detail",
+    "route": "api/admin/flairs/<int:flair_id>/"
+  },
+  {
+    "name": "questlog_web_api_admin_fluxer_guild_channels",
+    "route": "api/admin/fluxer-guild/<str:guild_id>/channels/"
+  },
+  {
+    "name": "questlog_web_api_admin_fluxer_guild_roles",
+    "route": "api/admin/fluxer-guild/<str:guild_id>/roles/"
+  },
+  {
+    "name": "questlog_web_api_admin_fluxer_guilds",
+    "route": "api/admin/fluxer-guilds/"
+  },
+  {
+    "name": "questlog_web_api_admin_fluxer_subscribers",
+    "route": "api/admin/fluxer-subscribers/"
+  },
+  {
+    "name": "questlog_web_api_admin_fluxer_subscriber_detail",
+    "route": "api/admin/fluxer-subscribers/<int:config_id>/"
+  },
+  {
+    "name": "questlog_web_api_admin_fluxer_guild_detail",
+    "route": "api/admin/fluxer-subscribers/<int:config_id>/detail/"
+  },
+  {
+    "name": "questlog_web_api_admin_fluxer_webhooks",
+    "route": "api/admin/fluxer-webhooks/"
+  },
+  {
+    "name": "questlog_web_api_admin_fluxer_webhook_detail",
+    "route": "api/admin/fluxer-webhooks/<int:config_id>/"
+  },
+  {
+    "name": "questlog_web_api_admin_fluxer_webhook_test",
+    "route": "api/admin/fluxer-webhooks/<int:config_id>/test/"
+  },
+  {
+    "name": "questlog_web_api_admin_found_games",
+    "route": "api/admin/found-games/"
+  },
+  {
+    "name": "questlog_web_api_admin_found_game_action",
+    "route": "api/admin/found-games/<int:game_id>/action/"
+  },
+  {
+    "name": "questlog_web_api_admin_giveaways",
+    "route": "api/admin/giveaways/"
+  },
+  {
+    "name": "questlog_web_api_admin_giveaway_detail",
+    "route": "api/admin/giveaways/<int:giveaway_id>/"
+  },
+  {
+    "name": "questlog_web_api_admin_giveaway_close",
+    "route": "api/admin/giveaways/<int:giveaway_id>/close/"
+  },
+  {
+    "name": "questlog_web_api_admin_giveaway_launch",
+    "route": "api/admin/giveaways/<int:giveaway_id>/launch/"
+  },
+  {
+    "name": "questlog_web_api_admin_giveaway_winner",
+    "route": "api/admin/giveaways/<int:giveaway_id>/pick-winner/"
+  },
+  {
+    "name": "questlog_web_api_admin_hero_subscribers",
+    "route": "api/admin/hero-subscribers/"
+  },
+  {
+    "name": "questlog_web_api_admin_hub_access",
+    "route": "api/admin/hub-access/"
+  },
+  {
+    "name": "questlog_web_api_admin_invite_codes",
+    "route": "api/admin/invite-codes/"
+  },
+  {
+    "name": "questlog_web_api_admin_invite_code_detail",
+    "route": "api/admin/invite-codes/<int:code_id>/"
+  },
+  {
+    "name": "questlog_web_api_admin_invite_codes_bulk_revoke",
+    "route": "api/admin/invite-codes/bulk-revoke/"
+  },
+  {
+    "name": "questlog_web_api_admin_lfg_games",
+    "route": "api/admin/lfg-games/"
+  },
+  {
+    "name": "questlog_web_api_admin_lfg_game_detail",
+    "route": "api/admin/lfg-games/<int:game_id>/"
+  },
+  {
+    "name": "questlog_web_api_admin_logins_status",
+    "route": "api/admin/logins/status/"
+  },
+  {
+    "name": "questlog_web_api_admin_toggle_logins",
+    "route": "api/admin/logins/toggle/"
+  },
+  {
+    "name": "questlog_web_api_admin_maintenance_status",
+    "route": "api/admin/maintenance/status/"
+  },
+  {
+    "name": "questlog_web_api_admin_maintenance",
+    "route": "api/admin/maintenance/toggle/"
+  },
+  {
+    "name": "questlog_web_api_access_request_proposal",
+    "route": "api/admin/operations/access-requests/proposal/"
+  },
+  {
+    "name": "questlog_web_api_passkey_management_begin",
+    "route": "api/admin/operations/passkeys/management/begin/"
+  },
+  {
+    "name": "questlog_web_api_passkey_management_finish",
+    "route": "api/admin/operations/passkeys/management/finish/"
+  },
+  {
+    "name": "questlog_web_api_passkey_registration_begin",
+    "route": "api/admin/operations/passkeys/registration/begin/"
+  },
+  {
+    "name": "questlog_web_api_passkey_registration_finish",
+    "route": "api/admin/operations/passkeys/registration/finish/"
+  },
+  {
+    "name": "questlog_web_api_proposal_approval_begin",
+    "route": "api/admin/operations/proposals/approval/begin/"
+  },
+  {
+    "name": "questlog_web_api_proposal_approval_finish",
+    "route": "api/admin/operations/proposals/approval/finish/"
+  },
+  {
+    "name": "questlog_web_api_qc_backup_messages",
+    "route": "api/admin/quest-control/backup-messages/"
+  },
+  {
+    "name": "questlog_web_api_qc_backup_run_now",
+    "route": "api/admin/quest-control/backup-run-now/"
+  },
+  {
+    "name": "questlog_web_api_qc_backup_timing",
+    "route": "api/admin/quest-control/backup-timing/"
+  },
+  {
+    "name": "questlog_web_api_qc_bloodyboss",
+    "route": "api/admin/quest-control/bloodyboss/"
+  },
+  {
+    "name": "questlog_web_api_qc_bloodyboss_action",
+    "route": "api/admin/quest-control/bloodyboss/action/"
+  },
+  {
+    "name": "questlog_web_api_qc_bepinex_log",
+    "route": "api/admin/quest-control/bloodyboss/log/"
+  },
+  {
+    "name": "questlog_web_api_qc_channels",
+    "route": "api/admin/quest-control/channels/"
+  },
+  {
+    "name": "questlog_web_api_qc_claim",
+    "route": "api/admin/quest-control/claim/"
+  },
+  {
+    "name": "questlog_web_api_qc_discord",
+    "route": "api/admin/quest-control/discord/"
+  },
+  {
+    "name": "questlog_web_api_qc_god_action",
+    "route": "api/admin/quest-control/god-action/"
+  },
+  {
+    "name": "questlog_web_api_qc_link_guild",
+    "route": "api/admin/quest-control/link-guild/"
+  },
+  {
+    "name": "questlog_web_api_qc_mod_catalog",
+    "route": "api/admin/quest-control/mods/"
+  },
+  {
+    "name": "questlog_web_api_qc_mod_action",
+    "route": "api/admin/quest-control/mods/action/"
+  },
+  {
+    "name": "questlog_web_api_qc_mod_artifact",
+    "route": "api/admin/quest-control/mods/artifact/<str:artifact_id>/<str:filename>"
+  },
+  {
+    "name": "questlog_web_api_qc_schedule",
+    "route": "api/admin/quest-control/schedule/"
+  },
+  {
+    "name": "questlog_web_api_qc_send_embed",
+    "route": "api/admin/quest-control/send-embed/"
+  },
+  {
+    "name": "questlog_web_api_qc_server_action",
+    "route": "api/admin/quest-control/server/action/"
+  },
+  {
+    "name": "questlog_web_api_qc_server_settings",
+    "route": "api/admin/quest-control/server/settings/"
+  },
+  {
+    "name": "questlog_web_api_qc_server_status",
+    "route": "api/admin/quest-control/server/status/"
+  },
+  {
+    "name": "questlog_web_api_qc_toggles",
+    "route": "api/admin/quest-control/toggles/"
+  },
+  {
+    "name": "questlog_web_api_admin_raffles",
+    "route": "api/admin/raffles/"
+  },
+  {
+    "name": "questlog_web_api_admin_raffle_detail",
+    "route": "api/admin/raffles/<int:raffle_id>/"
+  },
+  {
+    "name": "questlog_web_api_admin_raffle_pick",
+    "route": "api/admin/raffles/<int:raffle_id>/pick-winners/"
+  },
+  {
+    "name": "questlog_web_api_admin_rank_titles",
+    "route": "api/admin/rank-titles/"
+  },
+  {
+    "name": "questlog_web_api_admin_rank_title_detail",
+    "route": "api/admin/rank-titles/<int:title_id>/"
+  },
+  {
+    "name": "questlog_web_api_route_research_job_create",
+    "route": "api/admin/route-studio/research-jobs/"
+  },
+  {
+    "name": "questlog_web_api_route_source_create",
+    "route": "api/admin/route-studio/sources/"
+  },
+  {
+    "name": "questlog_web_api_admin_rss_feeds",
+    "route": "api/admin/rss-feeds/"
+  },
+  {
+    "name": "questlog_web_api_admin_rss_feed_detail",
+    "route": "api/admin/rss-feeds/<int:feed_id>/"
+  },
+  {
+    "name": "questlog_web_api_admin_rss_fetch_now",
+    "route": "api/admin/rss-feeds/<int:feed_id>/fetch-now/"
+  },
+  {
+    "name": "questlog_web_api_admin_rss_validate",
+    "route": "api/admin/rss-feeds/validate/"
+  },
+  {
+    "name": "questlog_web_api_admin_server_polls",
+    "route": "api/admin/server-polls/"
+  },
+  {
+    "name": "questlog_web_api_admin_server_poll_detail",
+    "route": "api/admin/server-polls/<int:poll_id>/"
+  },
+  {
+    "name": "questlog_web_api_admin_server_poll_winner",
+    "route": "api/admin/server-polls/<int:poll_id>/declare-winner/"
+  },
+  {
+    "name": "questlog_web_api_admin_server_poll_option",
+    "route": "api/admin/server-polls/<int:poll_id>/options/"
+  },
+  {
+    "name": "questlog_web_api_admin_server_poll_option_detail",
+    "route": "api/admin/server-polls/<int:poll_id>/options/<int:option_id>/"
+  },
+  {
+    "name": "questlog_web_api_admin_signup_log_config",
+    "route": "api/admin/signup-log-config/"
+  },
+  {
+    "name": "questlog_web_api_admin_site_activity_fluxer_roles",
+    "route": "api/admin/site-activity/fluxer-roles/"
+  },
+  {
+    "name": "questlog_web_api_admin_site_activity_fluxer_role_detail",
+    "route": "api/admin/site-activity/fluxer-roles/<int:role_id>/"
+  },
+  {
+    "name": "questlog_web_api_admin_site_activity_games",
+    "route": "api/admin/site-activity/games/"
+  },
+  {
+    "name": "questlog_web_api_admin_site_activity_game_detail",
+    "route": "api/admin/site-activity/games/<int:game_id>/"
+  },
+  {
+    "name": "questlog_web_api_admin_site_activity_roles",
+    "route": "api/admin/site-activity/roles/"
+  },
+  {
+    "name": "questlog_web_api_admin_site_activity_role_detail",
+    "route": "api/admin/site-activity/roles/<int:role_id>/"
+  },
+  {
+    "name": "questlog_web_api_admin_comment_action",
+    "route": "api/admin/social-comments/<int:comment_id>/action/"
+  },
+  {
+    "name": "questlog_web_api_admin_posts",
+    "route": "api/admin/social-posts/"
+  },
+  {
+    "name": "questlog_web_api_admin_post_action",
+    "route": "api/admin/social-posts/<int:post_id>/action/"
+  },
+  {
+    "name": "questlog_web_api_admin_staff_board",
+    "route": "api/admin/staff-board/"
+  },
+  {
+    "name": "questlog_web_api_admin_staff_board_assets",
+    "route": "api/admin/staff-board/<str:platform>/<str:guild_id>/assets/"
+  },
+  {
+    "name": "questlog_web_api_admin_staff_board_publish",
+    "route": "api/admin/staff-board/publish/"
+  },
+  {
+    "name": "questlog_web_api_admin_stats",
+    "route": "api/admin/stats/"
+  },
+  {
+    "name": "questlog_web_api_admin_steam_game_search",
+    "route": "api/admin/steam-game-search/"
+  },
+  {
+    "name": "questlog_web_api_admin_steam_searches",
+    "route": "api/admin/steam-searches/"
+  },
+  {
+    "name": "questlog_web_api_admin_steam_search_detail",
+    "route": "api/admin/steam-searches/<int:search_id>/"
+  },
+  {
+    "name": "questlog_web_api_admin_run_steam_search",
+    "route": "api/admin/steam-searches/<int:search_id>/run/"
+  },
+  {
+    "name": "questlog_web_api_admin_testimonials",
+    "route": "api/admin/testimonials/"
+  },
+  {
+    "name": "questlog_web_api_admin_testimonial_detail",
+    "route": "api/admin/testimonials/<int:testimonial_id>/"
+  },
+  {
+    "name": "questlog_web_api_admin_tracker_stats",
+    "route": "api/admin/tracker-stats/"
+  },
+  {
+    "name": "questlog_web_api_admin_users",
+    "route": "api/admin/users/"
+  },
+  {
+    "name": "questlog_web_api_admin_user_action",
+    "route": "api/admin/users/<int:user_id>/action/"
+  },
+  {
+    "name": "questlog_web_api_admin_xp_leaderboard",
+    "route": "api/admin/xp-leaderboard/"
+  },
+  {
+    "name": "questlog_web_api_game_agent_boss_ask",
+    "route": "api/agents/game/boss-matchup/ask/"
+  },
+  {
+    "name": "questlog_web_api_game_agent_job",
+    "route": "api/agents/game/jobs/<str:job_id>/"
+  },
+  {
+    "name": "questlog_web_api_agent_token_issue",
+    "route": "api/agents/token/"
+  },
+  {
+    "name": "questlog_web_api_agent_token_refresh",
+    "route": "api/agents/token/refresh/"
+  },
+  {
+    "name": "questlog_web_api_announcements_latest",
+    "route": "api/announcements/"
+  },
+  {
+    "name": "questlog_web_api_articles",
+    "route": "api/articles/"
+  },
+  {
+    "name": "questlog_web_api_hero_checkout",
+    "route": "api/billing/checkout/"
+  },
+  {
+    "name": "questlog_web_hero_portal",
+    "route": "api/billing/portal/"
+  },
+  {
+    "name": "questlog_web_api_stripe_webhook",
+    "route": "api/billing/webhook/"
+  },
+  {
+    "name": "questlog_web_api_block",
+    "route": "api/block/<int:user_id>/"
+  },
+  {
+    "name": "questlog_web_api_block_list",
+    "route": "api/blocks/"
+  },
+  {
+    "name": "questlog_web_api_blog_create",
+    "route": "api/blog/"
+  },
+  {
+    "name": "questlog_web_api_blog_edit",
+    "route": "api/blog/<int:article_id>/"
+  },
+  {
+    "name": "questlog_web_api_blog_comments",
+    "route": "api/blog/<int:article_id>/comments/"
+  },
+  {
+    "name": "questlog_web_api_blog_delete",
+    "route": "api/blog/<int:article_id>/delete/"
+  },
+  {
+    "name": "questlog_web_api_article_react",
+    "route": "api/blog/<int:article_id>/react/"
+  },
+  {
+    "name": "questlog_web_api_blog_comment_delete",
+    "route": "api/blog/comment/<int:comment_id>/"
+  },
+  {
+    "name": "questlog_web_api_blog_comment_like",
+    "route": "api/blog/comment/<int:comment_id>/like/"
+  },
+  {
+    "name": "questlog_web_api_blog_preview",
+    "route": "api/blog/preview/"
+  },
+  {
+    "name": "questlog_web_api_blog_recent",
+    "route": "api/blog/recent/"
+  },
+  {
+    "name": "questlog_web_api_calendar_event",
+    "route": "api/calendar/event/"
+  },
+  {
+    "name": "questlog_web_api_calendar_event_cancel",
+    "route": "api/calendar/event/cancel/"
+  },
+  {
+    "name": "questlog_web_api_calendar_event_edit",
+    "route": "api/calendar/event/edit/"
+  },
+  {
+    "name": "questlog_web_api_calendar_event_rsvp",
+    "route": "api/calendar/event/rsvp/"
+  },
+  {
+    "name": "questlog_web_api_calendar_game_nights",
+    "route": "api/calendar/game-nights/"
+  },
+  {
+    "name": "questlog_web_api_calendar_lfg_events",
+    "route": "api/calendar/lfg-events/"
+  },
+  {
+    "name": "questlog_web_api_comment_detail",
+    "route": "api/comments/<int:comment_id>/"
+  },
+  {
+    "name": "questlog_web_api_comment_like",
+    "route": "api/comments/<int:comment_id>/like/"
+  },
+  {
+    "name": "questlog_web_api_communities",
+    "route": "api/communities/"
+  },
+  {
+    "name": "questlog_web_api_community_detail",
+    "route": "api/communities/<int:community_id>/"
+  },
+  {
+    "name": "questlog_web_api_community_connections",
+    "route": "api/communities/<int:community_id>/connections/"
+  },
+  {
+    "name": "questlog_web_api_community_events",
+    "route": "api/communities/<int:community_id>/events/"
+  },
+  {
+    "name": "questlog_web_api_community_event_detail",
+    "route": "api/communities/<int:community_id>/events/<int:event_id>/"
+  },
+  {
+    "name": "questlog_web_api_community_event_rsvp",
+    "route": "api/communities/<int:community_id>/events/<int:event_id>/rsvp/"
+  },
+  {
+    "name": "questlog_web_api_community_integrations",
+    "route": "api/communities/<int:community_id>/integrations/"
+  },
+  {
+    "name": "questlog_web_api_community_leave_network",
+    "route": "api/communities/<int:community_id>/leave-network/"
+  },
+  {
+    "name": "questlog_web_api_community_lfg_delivery_status",
+    "route": "api/communities/<int:community_id>/lfg-delivery-status/"
+  },
+  {
+    "name": "questlog_web_api_community_lfg_schemas",
+    "route": "api/communities/<int:community_id>/lfg-schemas/"
+  },
+  {
+    "name": "questlog_web_api_community_members",
+    "route": "api/communities/<int:community_id>/members/"
+  },
+  {
+    "name": "questlog_web_api_community_membership",
+    "route": "api/communities/<int:community_id>/membership/"
+  },
+  {
+    "name": "questlog_web_api_community_network",
+    "route": "api/communities/<int:community_id>/network/"
+  },
+  {
+    "name": "questlog_web_api_community_rejoin_network",
+    "route": "api/communities/<int:community_id>/rejoin-network/"
+  },
+  {
+    "name": "questlog_web_api_community_set_primary",
+    "route": "api/communities/<int:community_id>/set-primary/"
+  },
+  {
+    "name": "questlog_web_api_community_wall",
+    "route": "api/communities/<int:community_id>/wall/"
+  },
+  {
+    "name": "questlog_web_api_community_post_action",
+    "route": "api/communities/<int:community_id>/wall/<int:post_id>/action/"
+  },
+  {
+    "name": "questlog_web_api_community_search",
+    "route": "api/communities/search/"
+  },
+  {
+    "name": "questlog_web_api_creator_agent_ask",
+    "route": "api/creatoros/agent/ask/"
+  },
+  {
+    "name": "questlog_web_api_creator_agent_job",
+    "route": "api/creatoros/agent/jobs/<str:job_id>/"
+  },
+  {
+    "name": "questlog_web_api_creator_os_calendar_feed_rotate",
+    "route": "api/creatoros/calendar-feed/rotate/"
+  },
+  {
+    "name": "questlog_web_api_creator_os_capture_create",
+    "route": "api/creatoros/captures/"
+  },
+  {
+    "name": "questlog_web_api_creator_os_capture_convert",
+    "route": "api/creatoros/captures/<int:capture_id>/convert/"
+  },
+  {
+    "name": "questlog_web_api_creator_os_capture_update",
+    "route": "api/creatoros/captures/<int:capture_id>/update/"
+  },
+  {
+    "name": "questlog_web_api_creator_os_cycle_create",
+    "route": "api/creatoros/cycles/"
+  },
+  {
+    "name": "questlog_web_api_creator_os_cycle_checkin",
+    "route": "api/creatoros/cycles/<int:cycle_id>/check-in/"
+  },
+  {
+    "name": "questlog_web_api_creator_os_cycle_review",
+    "route": "api/creatoros/cycles/<int:cycle_id>/review/"
+  },
+  {
+    "name": "questlog_web_api_creator_os_cycle_update",
+    "route": "api/creatoros/cycles/<int:cycle_id>/update/"
+  },
+  {
+    "name": "questlog_web_api_creator_os_dashboard",
+    "route": "api/creatoros/dashboard/"
+  },
+  {
+    "name": "questlog_web_api_creator_os_experiment_create",
+    "route": "api/creatoros/experiments/"
+  },
+  {
+    "name": "questlog_web_api_creator_os_experiment_update",
+    "route": "api/creatoros/experiments/<int:experiment_id>/update/"
+  },
+  {
+    "name": "questlog_web_api_creator_os_inbox_convert",
+    "route": "api/creatoros/inbox/<int:marker_id>/convert/"
+  },
+  {
+    "name": "questlog_web_api_creator_os_inbox_review",
+    "route": "api/creatoros/inbox/<int:marker_id>/review/"
+  },
+  {
+    "name": "questlog_web_api_creator_os_marker_create",
+    "route": "api/creatoros/markers/"
+  },
+  {
+    "name": "questlog_web_api_creator_os_marker_delete",
+    "route": "api/creatoros/markers/<int:marker_id>/delete/"
+  },
+  {
+    "name": "questlog_web_api_creator_os_media_import",
+    "route": "api/creatoros/media/"
+  },
+  {
+    "name": "questlog_web_api_creator_os_media_delete",
+    "route": "api/creatoros/media/<int:media_id>/delete/"
+  },
+  {
+    "name": "questlog_web_api_creator_os_twitch_sync",
+    "route": "api/creatoros/media/twitch/sync/"
+  },
+  {
+    "name": "questlog_web_api_creator_os_youtube_sync",
+    "route": "api/creatoros/media/youtube/sync/"
+  },
+  {
+    "name": "questlog_web_api_creator_os_project_create",
+    "route": "api/creatoros/projects/"
+  },
+  {
+    "name": "questlog_web_api_creator_os_project_audience_route",
+    "route": "api/creatoros/projects/<int:project_id>/audience-route/"
+  },
+  {
+    "name": "questlog_web_api_creator_os_project_delete",
+    "route": "api/creatoros/projects/<int:project_id>/delete/"
+  },
+  {
+    "name": "questlog_web_api_creator_os_publication_create",
+    "route": "api/creatoros/projects/<int:project_id>/publications/"
+  },
+  {
+    "name": "questlog_web_api_creator_os_project_source",
+    "route": "api/creatoros/projects/<int:project_id>/sources/"
+  },
+  {
+    "name": "questlog_web_api_creator_os_task_create",
+    "route": "api/creatoros/projects/<int:project_id>/tasks/"
+  },
+  {
+    "name": "questlog_web_api_creator_os_project_update",
+    "route": "api/creatoros/projects/<int:project_id>/update/"
+  },
+  {
+    "name": "questlog_web_api_creator_os_publication_delete",
+    "route": "api/creatoros/publications/<int:publication_id>/delete/"
+  },
+  {
+    "name": "questlog_web_api_creator_os_routine_create",
+    "route": "api/creatoros/routines/"
+  },
+  {
+    "name": "questlog_web_api_creator_os_routine_delete",
+    "route": "api/creatoros/routines/<int:routine_id>/delete/"
+  },
+  {
+    "name": "questlog_web_api_creator_os_routine_toggle",
+    "route": "api/creatoros/routines/<int:routine_id>/toggle/"
+  },
+  {
+    "name": "questlog_web_api_creator_os_session_review",
+    "route": "api/creatoros/sessions/<int:session_id>/review/"
+  },
+  {
+    "name": "questlog_web_api_creator_os_stream_create",
+    "route": "api/creatoros/streams/"
+  },
+  {
+    "name": "questlog_web_api_creator_os_stream_delete",
+    "route": "api/creatoros/streams/<int:stream_id>/delete/"
+  },
+  {
+    "name": "questlog_web_api_creator_os_stream_repeat",
+    "route": "api/creatoros/streams/<int:stream_id>/repeat/"
+  },
+  {
+    "name": "questlog_web_api_creator_os_stream_segment_note",
+    "route": "api/creatoros/streams/<int:stream_id>/segments/notes/"
+  },
+  {
+    "name": "questlog_web_api_creator_os_stream_update",
+    "route": "api/creatoros/streams/<int:stream_id>/update/"
+  },
+  {
+    "name": "questlog_web_api_creator_os_task_complete",
+    "route": "api/creatoros/tasks/<int:task_id>/complete/"
+  },
+  {
+    "name": "questlog_web_api_creator_os_weekly_review",
+    "route": "api/creatoros/weekly-review/"
+  },
+  {
+    "name": "questlog_web_api_creator_os_workspace_save",
+    "route": "api/creatoros/workspace/"
+  },
+  {
+    "name": "questlog_web_api_creator_os_workspace_delete",
+    "route": "api/creatoros/workspace/delete/"
+  },
+  {
+    "name": "questlog_web_api_creators",
+    "route": "api/creators/"
+  },
+  {
+    "name": "questlog_web_api_bot_configs",
+    "route": "api/dashboard/bot-configs/"
+  },
+  {
+    "name": "questlog_web_api_bot_config_detail",
+    "route": "api/dashboard/bot-configs/<int:config_id>/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_audit_logs",
+    "route": "api/dashboard/fluxer/<str:guild_id>/audit-logs/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_bridges",
+    "route": "api/dashboard/fluxer/<str:guild_id>/bridges/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_bridge_detail",
+    "route": "api/dashboard/fluxer/<str:guild_id>/bridges/<int:bridge_id>/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_channels",
+    "route": "api/dashboard/fluxer/<str:guild_id>/channels/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_discovery_rss",
+    "route": "api/dashboard/fluxer/<str:guild_id>/discovery/rss/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_discovery_rss_detail",
+    "route": "api/dashboard/fluxer/<str:guild_id>/discovery/rss/<int:feed_id>/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_discovery_rss_force_send",
+    "route": "api/dashboard/fluxer/<str:guild_id>/discovery/rss/<int:feed_id>/force-send/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_discovery_rss_preview",
+    "route": "api/dashboard/fluxer/<str:guild_id>/discovery/rss/<int:feed_id>/preview/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_flairs",
+    "route": "api/dashboard/fluxer/<str:guild_id>/flairs/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_flair_detail",
+    "route": "api/dashboard/fluxer/<str:guild_id>/flairs/<int:flair_id>/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_flair_create",
+    "route": "api/dashboard/fluxer/<str:guild_id>/flairs/create/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_force_check_games",
+    "route": "api/dashboard/fluxer/<str:guild_id>/force-check-games/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_found_games",
+    "route": "api/dashboard/fluxer/<str:guild_id>/found-games/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_game_discovery_settings",
+    "route": "api/dashboard/fluxer/<str:guild_id>/game-discovery-settings/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_game_search_configs",
+    "route": "api/dashboard/fluxer/<str:guild_id>/game-search-configs/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_game_search_config_detail",
+    "route": "api/dashboard/fluxer/<str:guild_id>/game-search-configs/<int:config_id>/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_igdb_keywords",
+    "route": "api/dashboard/fluxer/<str:guild_id>/igdb-keywords/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_level_roles",
+    "route": "api/dashboard/fluxer/<str:guild_id>/level-roles/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_level_role_detail",
+    "route": "api/dashboard/fluxer/<str:guild_id>/level-roles/<int:lr_id>/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_level_roles_bulk",
+    "route": "api/dashboard/fluxer/<str:guild_id>/level-roles/bulk/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_levelup_config",
+    "route": "api/dashboard/fluxer/<str:guild_id>/levelup-config/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_lfg_blacklist",
+    "route": "api/dashboard/fluxer/<str:guild_id>/lfg-blacklist/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_lfg_blacklist_action",
+    "route": "api/dashboard/fluxer/<str:guild_id>/lfg-blacklist/<str:user_id>/action/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_lfg_config",
+    "route": "api/dashboard/fluxer/<str:guild_id>/lfg-config/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_lfg_games",
+    "route": "api/dashboard/fluxer/<str:guild_id>/lfg-games/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_lfg_game_detail",
+    "route": "api/dashboard/fluxer/<str:guild_id>/lfg-games/<int:game_id>/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_lfg_stats",
+    "route": "api/dashboard/fluxer/<str:guild_id>/lfg-stats/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_lfg_attendance",
+    "route": "api/dashboard/fluxer/<str:guild_id>/lfg/attendance/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_attendance_export",
+    "route": "api/dashboard/fluxer/<str:guild_id>/lfg/attendance/export/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_lfg_groups",
+    "route": "api/dashboard/fluxer/<str:guild_id>/lfg/groups/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_lfg_group_detail",
+    "route": "api/dashboard/fluxer/<str:guild_id>/lfg/groups/<int:group_id>/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_lfg_group_kick",
+    "route": "api/dashboard/fluxer/<str:guild_id>/lfg/groups/<int:group_id>/kick/<int:member_id>/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_lfg_member_update",
+    "route": "api/dashboard/fluxer/<str:guild_id>/lfg/groups/<int:group_id>/members/<int:member_id>/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_live_info",
+    "route": "api/dashboard/fluxer/<str:guild_id>/live-info/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_member_xp",
+    "route": "api/dashboard/fluxer/<str:guild_id>/member-xp/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_members",
+    "route": "api/dashboard/fluxer/<str:guild_id>/members/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_messages_send_embed",
+    "route": "api/dashboard/fluxer/<str:guild_id>/messages/send-embed/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_network_lfg",
+    "route": "api/dashboard/fluxer/<str:guild_id>/network-lfg/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_raffles",
+    "route": "api/dashboard/fluxer/<str:guild_id>/raffles/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_raffle_detail",
+    "route": "api/dashboard/fluxer/<str:guild_id>/raffles/<int:raffle_id>/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_raffle_pick",
+    "route": "api/dashboard/fluxer/<str:guild_id>/raffles/<int:raffle_id>/pick/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_reaction_roles",
+    "route": "api/dashboard/fluxer/<str:guild_id>/reaction-roles/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_reaction_role_detail",
+    "route": "api/dashboard/fluxer/<str:guild_id>/reaction-roles/<str:message_id>/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_request_sync",
+    "route": "api/dashboard/fluxer/<str:guild_id>/request-sync/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_roles",
+    "route": "api/dashboard/fluxer/<str:guild_id>/roles/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_role_action",
+    "route": "api/dashboard/fluxer/<str:guild_id>/roles/action/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_roles_actions",
+    "route": "api/dashboard/fluxer/<str:guild_id>/roles/actions/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_role_bulk_create",
+    "route": "api/dashboard/fluxer/<str:guild_id>/roles/bulk-create/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_role_create",
+    "route": "api/dashboard/fluxer/<str:guild_id>/roles/create/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_role_import",
+    "route": "api/dashboard/fluxer/<str:guild_id>/roles/import/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_roles_list",
+    "route": "api/dashboard/fluxer/<str:guild_id>/roles/list/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_settings",
+    "route": "api/dashboard/fluxer/<str:guild_id>/settings/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_streamer_subs",
+    "route": "api/dashboard/fluxer/<str:guild_id>/streamer-subs/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_streamer_sub_detail",
+    "route": "api/dashboard/fluxer/<str:guild_id>/streamer-subs/<int:sub_id>/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_template_create",
+    "route": "api/dashboard/fluxer/<str:guild_id>/templates/<str:template_type>/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_template_detail",
+    "route": "api/dashboard/fluxer/<str:guild_id>/templates/<str:template_type>/<int:template_id>/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_template_apply",
+    "route": "api/dashboard/fluxer/<str:guild_id>/templates/<str:template_type>/<int:template_id>/apply/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_templates_list",
+    "route": "api/dashboard/fluxer/<str:guild_id>/templates/list/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_trackers",
+    "route": "api/dashboard/fluxer/<str:guild_id>/trackers/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_tracker_detail",
+    "route": "api/dashboard/fluxer/<str:guild_id>/trackers/<int:tracker_id>/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_warnings",
+    "route": "api/dashboard/fluxer/<str:guild_id>/warnings/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_warning_pardon",
+    "route": "api/dashboard/fluxer/<str:guild_id>/warnings/<int:warning_id>/pardon/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_welcome_config",
+    "route": "api/dashboard/fluxer/<str:guild_id>/welcome/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_welcome_test",
+    "route": "api/dashboard/fluxer/<str:guild_id>/welcome/test/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_xp_boosts",
+    "route": "api/dashboard/fluxer/<str:guild_id>/xp-boosts/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_xp_boost_detail",
+    "route": "api/dashboard/fluxer/<str:guild_id>/xp-boosts/<int:boost_id>/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_igdb_search",
+    "route": "api/dashboard/fluxer/igdb-search/"
+  },
+  {
+    "name": "api_discord_guild_bridges",
+    "route": "api/discord/<str:guild_id>/bridges/"
+  },
+  {
+    "name": "api_discord_guild_bridge_detail",
+    "route": "api/discord/<str:guild_id>/bridges/<int:bridge_id>/"
+  },
+  {
+    "name": "api_discord_guild_streamer_subs",
+    "route": "api/discord/<str:guild_id>/streamer-subs/"
+  },
+  {
+    "name": "api_discord_guild_streamer_sub_detail",
+    "route": "api/discord/<str:guild_id>/streamer-subs/<int:sub_id>/"
+  },
+  {
+    "name": "questlog_web_api_member_home_interaction",
+    "route": "api/discover/interaction/"
+  },
+  {
+    "name": "api_discover_steam_widgets",
+    "route": "api/discover/steam-widgets/"
+  },
+  {
+    "name": "api_discovery_network_admin_applications",
+    "route": "api/discovery/admin/applications"
+  },
+  {
+    "name": "api_discovery_network_admin_approve",
+    "route": "api/discovery/admin/applications/<int:application_id>/approve"
+  },
+  {
+    "name": "api_discovery_network_admin_ban",
+    "route": "api/discovery/admin/applications/<int:application_id>/ban"
+  },
+  {
+    "name": "api_discovery_network_admin_deny",
+    "route": "api/discovery/admin/applications/<int:application_id>/deny"
+  },
+  {
+    "name": "api_discovery_network_admin_servers",
+    "route": "api/discovery/admin/servers"
+  },
+  {
+    "name": "api_discovery_network_admin_kick_server",
+    "route": "api/discovery/admin/servers/<str:guild_id>/kick"
+  },
+  {
+    "name": "api_discovery_network_admin_reinstate_server",
+    "route": "api/discovery/admin/servers/<str:guild_id>/reinstate"
+  },
+  {
+    "name": "api_discovery_network_admin_ban_user",
+    "route": "api/discovery/admin/users/<str:user_id_to_ban>/ban"
+  },
+  {
+    "name": "api_discovery_creators_list",
+    "route": "api/discovery/creators-list"
+  },
+  {
+    "name": "api_discovery_discussion_upvote",
+    "route": "api/discovery/discussions/<int:discussion_id>/upvote"
+  },
+  {
+    "name": "api_discovery_feature_creator",
+    "route": "api/discovery/feature-creator"
+  },
+  {
+    "name": "api_discovery_game_config",
+    "route": "api/discovery/game-config"
+  },
+  {
+    "name": "api_discovery_game_roles",
+    "route": "api/discovery/game-roles"
+  },
+  {
+    "name": "api_discovery_game_share_limit",
+    "route": "api/discovery/game-share-limit"
+  },
+  {
+    "name": "api_discovery_game_templates",
+    "route": "api/discovery/game-templates"
+  },
+  {
+    "name": "api_discovery_network_games",
+    "route": "api/discovery/games"
+  },
+  {
+    "name": "api_discovery_games_list",
+    "route": "api/discovery/games-list"
+  },
+  {
+    "name": "api_discovery_game_discussions",
+    "route": "api/discovery/games/<str:game_id>/discussions"
+  },
+  {
+    "name": "api_discovery_game_reviews",
+    "route": "api/discovery/games/<str:game_id>/reviews"
+  },
+  {
+    "name": "api_discovery_network_keywords",
+    "route": "api/discovery/keywords/"
+  },
+  {
+    "name": "api_discovery_network_lfg",
+    "route": "api/discovery/lfg"
+  },
+  {
+    "name": "api_discovery_network_lfg_activities",
+    "route": "api/discovery/lfg-activities"
+  },
+  {
+    "name": "api_discovery_network_lfg_games",
+    "route": "api/discovery/lfg-games"
+  },
+  {
+    "name": "api_discovery_lfg_delete",
+    "route": "api/discovery/lfg/<int:post_id>/delete"
+  },
+  {
+    "name": "api_discovery_lfg_join",
+    "route": "api/discovery/lfg/<int:post_id>/join"
+  },
+  {
+    "name": "api_discovery_lfg_update",
+    "route": "api/discovery/lfg/<int:post_id>/update"
+  },
+  {
+    "name": "api_discovery_lfg_update_class",
+    "route": "api/discovery/lfg/<int:post_id>/update-class"
+  },
+  {
+    "name": "api_discovery_lfg_create",
+    "route": "api/discovery/lfg/create"
+  },
+  {
+    "name": "api_discovery_network_creators",
+    "route": "api/discovery/network-creators"
+  },
+  {
+    "name": "api_discovery_network_servers",
+    "route": "api/discovery/servers"
+  },
+  {
+    "name": "api_discovery_share_game",
+    "route": "api/discovery/share-game"
+  },
+  {
+    "name": "api_discovery_user_main_server",
+    "route": "api/discovery/user/main-server"
+  },
+  {
+    "name": "api_discovery_user_set_main_server",
+    "route": "api/discovery/user/set-main-server"
+  },
+  {
+    "name": "questlog_web_api_dm_messages",
+    "route": "api/dm/<int:conversation_id>/messages/"
+  },
+  {
+    "name": "questlog_web_api_dm_poll",
+    "route": "api/dm/<int:conversation_id>/poll/"
+  },
+  {
+    "name": "questlog_web_api_dm_inbox",
+    "route": "api/dm/inbox/"
+  },
+  {
+    "name": "questlog_web_api_dm_get_encrypted_key",
+    "route": "api/dm/keys/recovery/"
+  },
+  {
+    "name": "questlog_web_api_dm_setup_keys",
+    "route": "api/dm/keys/setup/"
+  },
+  {
+    "name": "questlog_web_api_dm_delete",
+    "route": "api/dm/message/<int:message_id>/delete/"
+  },
+  {
+    "name": "questlog_web_api_dm_get_pubkey",
+    "route": "api/dm/pubkey/<int:user_id>/"
+  },
+  {
+    "name": "questlog_web_api_dm_send",
+    "route": "api/dm/send/"
+  },
+  {
+    "name": "questlog_web_api_dm_suggestions",
+    "route": "api/dm/suggestions/"
+  },
+  {
+    "name": "questlog_web_api_dm_unread",
+    "route": "api/dm/unread/"
+  },
+  {
+    "name": "questlog_web_api_validate_embed",
+    "route": "api/embed/validate/"
+  },
+  {
+    "name": "questlog_web_api_custom_emoji",
+    "route": "api/emoji/"
+  },
+  {
+    "name": "api_eso_apply",
+    "route": "api/eso/apply/"
+  },
+  {
+    "name": "api_eso_build_bookmark",
+    "route": "api/eso/builds/<int:build_id>/bookmark/"
+  },
+  {
+    "name": "questlog_web_api_eso_bookmark",
+    "route": "api/eso/builds/<int:build_id>/bookmark/"
+  },
+  {
+    "name": "api_eso_build_comment",
+    "route": "api/eso/builds/<int:build_id>/comment/"
+  },
+  {
+    "name": "questlog_web_api_eso_comment",
+    "route": "api/eso/builds/<int:build_id>/comment/"
+  },
+  {
+    "name": "api_eso_build_delete",
+    "route": "api/eso/builds/<int:build_id>/delete/"
+  },
+  {
+    "name": "api_eso_build_vote",
+    "route": "api/eso/builds/<int:build_id>/vote/"
+  },
+  {
+    "name": "questlog_web_api_eso_vote",
+    "route": "api/eso/builds/<int:build_id>/vote/"
+  },
+  {
+    "name": "api_eso_server_status",
+    "route": "api/eso/server-status/"
+  },
+  {
+    "name": "questlog_web_api_feed_preferences",
+    "route": "api/feed/preferences/"
+  },
+  {
+    "name": "questlog_web_api_feedback",
+    "route": "api/feedback/"
+  },
+  {
+    "name": "api_ffxiv_apply",
+    "route": "api/ffxiv/apply/"
+  },
+  {
+    "name": "api_ffxiv_achievements_ready",
+    "route": "api/ffxiv/characters/achievements-ready/"
+  },
+  {
+    "name": "api_ffxiv_link_character",
+    "route": "api/ffxiv/characters/link/"
+  },
+  {
+    "name": "api_ffxiv_search_characters",
+    "route": "api/ffxiv/characters/search/"
+  },
+  {
+    "name": "api_ffxiv_sync_character",
+    "route": "api/ffxiv/characters/sync/"
+  },
+  {
+    "name": "api_ffxiv_toggle_clear",
+    "route": "api/ffxiv/clears/<str:content_key>/toggle/"
+  },
+  {
+    "name": "api_ffxiv_dd_admin_wipe",
+    "route": "api/ffxiv/dd/admin-wipe/"
+  },
+  {
+    "name": "api_ffxiv_dd_delete_run",
+    "route": "api/ffxiv/dd/delete/"
+  },
+  {
+    "name": "api_ffxiv_dd_edit_run",
+    "route": "api/ffxiv/dd/edit/"
+  },
+  {
+    "name": "api_ffxiv_dd_log_run",
+    "route": "api/ffxiv/dd/log/"
+  },
+  {
+    "name": "api_ffxiv_fo_admin_delete",
+    "route": "api/ffxiv/field-ops/admin-delete/"
+  },
+  {
+    "name": "api_ffxiv_fo_delete",
+    "route": "api/ffxiv/field-ops/delete/"
+  },
+  {
+    "name": "api_ffxiv_fo_update",
+    "route": "api/ffxiv/field-ops/update/"
+  },
+  {
+    "name": "api_ffxiv_guide_comment_delete",
+    "route": "api/ffxiv/guide-comments/<int:comment_id>/delete/"
+  },
+  {
+    "name": "api_ffxiv_guide_comment_like",
+    "route": "api/ffxiv/guide-comments/<int:comment_id>/like/"
+  },
+  {
+    "name": "api_ffxiv_guide_comment",
+    "route": "api/ffxiv/guides/<int:guide_id>/comments/"
+  },
+  {
+    "name": "api_ffxiv_guide_delete",
+    "route": "api/ffxiv/guides/<int:guide_id>/delete/"
+  },
+  {
+    "name": "api_ffxiv_guide_update",
+    "route": "api/ffxiv/guides/<int:guide_id>/edit/"
+  },
+  {
+    "name": "api_ffxiv_guide_hide",
+    "route": "api/ffxiv/guides/<int:guide_id>/hide/"
+  },
+  {
+    "name": "api_ffxiv_guide_like",
+    "route": "api/ffxiv/guides/<int:guide_id>/like/"
+  },
+  {
+    "name": "api_ffxiv_guide_save",
+    "route": "api/ffxiv/guides/<str:job_key>/create/"
+  },
+  {
+    "name": "api_ffxiv_housing_plots",
+    "route": "api/ffxiv/housing/plots/<int:world_id>/"
+  },
+  {
+    "name": "api_ffxiv_housing_sync",
+    "route": "api/ffxiv/housing/sync/"
+  },
+  {
+    "name": "api_ffxiv_housing_worlds",
+    "route": "api/ffxiv/housing/worlds/"
+  },
+  {
+    "name": "api_ffxiv_hunt_clear_all",
+    "route": "api/ffxiv/hunt/clear-all/"
+  },
+  {
+    "name": "api_ffxiv_hunt_clear",
+    "route": "api/ffxiv/hunt/clear/"
+  },
+  {
+    "name": "api_ffxiv_hunt_report",
+    "route": "api/ffxiv/hunt/report/"
+  },
+  {
+    "name": "api_hunt_subs_list",
+    "route": "api/ffxiv/hunt/subs/"
+  },
+  {
+    "name": "api_hunt_sub_delete",
+    "route": "api/ffxiv/hunt/subs/delete/"
+  },
+  {
+    "name": "api_hunt_sub_save",
+    "route": "api/ffxiv/hunt/subs/save/"
+  },
+  {
+    "name": "api_mb_prices",
+    "route": "api/ffxiv/mb/prices/"
+  },
+  {
+    "name": "api_mb_search",
+    "route": "api/ffxiv/mb/search/"
+  },
+  {
+    "name": "api_ffxiv_news",
+    "route": "api/ffxiv/news/"
+  },
+  {
+    "name": "api_ffxiv_ocean_fishing_rsvp",
+    "route": "api/ffxiv/ocean-fishing/rsvp/"
+  },
+  {
+    "name": "api_ffxiv_ocean_fishing_schedule",
+    "route": "api/ffxiv/ocean-fishing/schedule/"
+  },
+  {
+    "name": "api_triad_bulk_mark",
+    "route": "api/ffxiv/triad/bulk-mark/"
+  },
+  {
+    "name": "api_triad_cards",
+    "route": "api/ffxiv/triad/cards/"
+  },
+  {
+    "name": "api_triad_clear_all",
+    "route": "api/ffxiv/triad/clear-all/"
+  },
+  {
+    "name": "api_triad_deck_delete",
+    "route": "api/ffxiv/triad/deck/delete/"
+  },
+  {
+    "name": "api_triad_deck_save",
+    "route": "api/ffxiv/triad/deck/save/"
+  },
+  {
+    "name": "api_triad_toggle",
+    "route": "api/ffxiv/triad/toggle/"
+  },
+  {
+    "name": "api_ffxiv_world_status",
+    "route": "api/ffxiv/world-status/"
+  },
+  {
+    "name": "questlog_web_api_flairs",
+    "route": "api/flairs/"
+  },
+  {
+    "name": "questlog_web_api_flair_buy",
+    "route": "api/flairs/<int:flair_id>/buy/"
+  },
+  {
+    "name": "questlog_web_api_flair_equip",
+    "route": "api/flairs/<int:flair_id>/equip/"
+  },
+  {
+    "name": "questlog_web_api_flair_unequip",
+    "route": "api/flairs/unequip/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_flair_buy",
+    "route": "api/fluxer/<str:guild_id>/flairs/<int:flair_id>/buy/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_flair_equip",
+    "route": "api/fluxer/<str:guild_id>/flairs/<int:flair_id>/equip/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_flair_unequip",
+    "route": "api/fluxer/<str:guild_id>/flairs/<int:flair_id>/unequip/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_member_lfg_group_delete",
+    "route": "api/fluxer/<str:guild_id>/lfg/<int:group_id>/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_member_lfg_join",
+    "route": "api/fluxer/<str:guild_id>/lfg/<int:group_id>/join/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_member_lfg_leave",
+    "route": "api/fluxer/<str:guild_id>/lfg/<int:group_id>/leave/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_member_lfg_ban",
+    "route": "api/fluxer/<str:guild_id>/lfg/<int:group_id>/members/<int:member_id>/ban/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_member_lfg_kick",
+    "route": "api/fluxer/<str:guild_id>/lfg/<int:group_id>/members/<int:member_id>/kick/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_member_lfg_groups",
+    "route": "api/fluxer/<str:guild_id>/lfg/groups/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_member_raffles",
+    "route": "api/fluxer/<str:guild_id>/raffles/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_member_raffle_enter",
+    "route": "api/fluxer/<str:guild_id>/raffles/<int:raffle_id>/enter/"
+  },
+  {
+    "name": "questlog_web_api_follow_status",
+    "route": "api/follow-status/<int:user_id>/"
+  },
+  {
+    "name": "questlog_web_api_follow",
+    "route": "api/follow/<int:user_id>/"
+  },
+  {
+    "name": "questlog_web_api_followers",
+    "route": "api/followers/<int:user_id>/"
+  },
+  {
+    "name": "questlog_web_api_following",
+    "route": "api/following/<int:user_id>/"
+  },
+  {
+    "name": "api_igdb_artwork",
+    "route": "api/game-artwork/igdb/<str:variant>/<str:image_id>.<str:extension>"
+  },
+  {
+    "name": "questlog_web_api_gamers",
+    "route": "api/gamers/"
+  },
+  {
+    "name": "questlog_web_api_games",
+    "route": "api/games/"
+  },
+  {
+    "name": "api_gameservers_discover_strip",
+    "route": "api/gameservers/discover-strip/"
+  },
+  {
+    "name": "api_gameservers_status",
+    "route": "api/gameservers/status/"
+  },
+  {
+    "name": "api_gamesuggest",
+    "route": "api/gamesuggest/"
+  },
+  {
+    "name": "questlog_web_api_gif_search",
+    "route": "api/gifs/search/"
+  },
+  {
+    "name": "questlog_web_api_gif_trending",
+    "route": "api/gifs/trending/"
+  },
+  {
+    "name": "questlog_web_api_giveaways",
+    "route": "api/giveaways/"
+  },
+  {
+    "name": "questlog_web_api_giveaway_enter",
+    "route": "api/giveaways/<int:giveaway_id>/enter/"
+  },
+  {
+    "name": "api_discovery_network_apply",
+    "route": "api/guild/<int:guild_id>/discovery/apply/"
+  },
+  {
+    "name": "api_discovery_network_leave",
+    "route": "api/guild/<int:guild_id>/discovery/leave/"
+  },
+  {
+    "name": "api_discovery_network_preferences",
+    "route": "api/guild/<int:guild_id>/discovery/preferences/"
+  },
+  {
+    "name": "api_discovery_network_rejoin",
+    "route": "api/guild/<int:guild_id>/discovery/rejoin/"
+  },
+  {
+    "name": "api_action_status",
+    "route": "api/guild/<str:guild_id>/action/<str:action_id>/status/"
+  },
+  {
+    "name": "api_audit_logs",
+    "route": "api/guild/<str:guild_id>/audit/"
+  },
+  {
+    "name": "api_audit_config_update",
+    "route": "api/guild/<str:guild_id>/audit/config/"
+  },
+  {
+    "name": "api_audit_export",
+    "route": "api/guild/<str:guild_id>/audit/export/"
+  },
+  {
+    "name": "api_audit_stats",
+    "route": "api/guild/<str:guild_id>/audit/stats/"
+  },
+  {
+    "name": "api_guild_channels",
+    "route": "api/guild/<str:guild_id>/channels/"
+  },
+  {
+    "name": "clear_creator_of_month",
+    "route": "api/guild/<str:guild_id>/creator/clear-cotm/"
+  },
+  {
+    "name": "clear_creator_of_week",
+    "route": "api/guild/<str:guild_id>/creator/clear-cotw/"
+  },
+  {
+    "name": "creator_profile_delete",
+    "route": "api/guild/<str:guild_id>/creator/delete/"
+  },
+  {
+    "name": "set_creator_of_month",
+    "route": "api/guild/<str:guild_id>/creator/set-cotm/"
+  },
+  {
+    "name": "set_creator_of_week",
+    "route": "api/guild/<str:guild_id>/creator/set-cotw/"
+  },
+  {
+    "name": "api_game_discovery_check",
+    "route": "api/guild/<str:guild_id>/discovery/check-games/"
+  },
+  {
+    "name": "api_discovery_clear_featured",
+    "route": "api/guild/<str:guild_id>/discovery/clear/"
+  },
+  {
+    "name": "api_discovery_config_update",
+    "route": "api/guild/<str:guild_id>/discovery/config/update/"
+  },
+  {
+    "name": "api_discovery_force_feature",
+    "route": "api/guild/<str:guild_id>/discovery/feature/"
+  },
+  {
+    "name": "api_game_discovery_config_update",
+    "route": "api/guild/<str:guild_id>/discovery/game-config/update/"
+  },
+  {
+    "name": "api_igdb_keywords_search",
+    "route": "api/guild/<str:guild_id>/discovery/keywords/search/"
+  },
+  {
+    "name": "api_discovery_pool",
+    "route": "api/guild/<str:guild_id>/discovery/pool/"
+  },
+  {
+    "name": "api_discovery_pool_remove",
+    "route": "api/guild/<str:guild_id>/discovery/pool/<int:entry_id>/"
+  },
+  {
+    "name": "api_purge_announced_games",
+    "route": "api/guild/<str:guild_id>/discovery/purge-announced-games/"
+  },
+  {
+    "name": "api_game_search_configs_list",
+    "route": "api/guild/<str:guild_id>/discovery/searches/"
+  },
+  {
+    "name": "api_game_search_config_delete",
+    "route": "api/guild/<str:guild_id>/discovery/searches/<int:search_id>/delete/"
+  },
+  {
+    "name": "api_game_search_config_update",
+    "route": "api/guild/<str:guild_id>/discovery/searches/<int:search_id>/update/"
+  },
+  {
+    "name": "api_game_search_config_create",
+    "route": "api/guild/<str:guild_id>/discovery/searches/create/"
+  },
+  {
+    "name": "api_discovery_test_channel_embed",
+    "route": "api/guild/<str:guild_id>/discovery/test-channel-embed/"
+  },
+  {
+    "name": "api_discovery_test_forum_embed",
+    "route": "api/guild/<str:guild_id>/discovery/test-forum-embed/"
+  },
+  {
+    "name": "api_guild_emojis",
+    "route": "api/guild/<str:guild_id>/emojis/"
+  },
+  {
+    "name": "api_flair_list",
+    "route": "api/guild/<str:guild_id>/flairs/"
+  },
+  {
+    "name": "api_flair_delete",
+    "route": "api/guild/<str:guild_id>/flairs/<int:flair_id>/delete/"
+  },
+  {
+    "name": "api_flair_bulk_update",
+    "route": "api/guild/<str:guild_id>/flairs/bulk-update/"
+  },
+  {
+    "name": "api_flair_create_default_roles",
+    "route": "api/guild/<str:guild_id>/flairs/create-default-roles/"
+  },
+  {
+    "name": "api_flair_create",
+    "route": "api/guild/<str:guild_id>/flairs/create/"
+  },
+  {
+    "name": "api_found_games_keywords",
+    "route": "api/guild/<str:guild_id>/found-games/keywords/"
+  },
+  {
+    "name": "api_found_games_search",
+    "route": "api/guild/<str:guild_id>/found-games/search/"
+  },
+  {
+    "name": "api_guild_leave",
+    "route": "api/guild/<str:guild_id>/leave/"
+  },
+  {
+    "name": "api_levelup_config_update",
+    "route": "api/guild/<str:guild_id>/levelup/config/update/"
+  },
+  {
+    "name": "api_lfg_remove",
+    "route": "api/guild/<str:guild_id>/lfg/<int:game_id>/"
+  },
+  {
+    "name": "api_lfg_game_update",
+    "route": "api/guild/<str:guild_id>/lfg/<int:game_id>/update/"
+  },
+  {
+    "name": "api_lfg_add",
+    "route": "api/guild/<str:guild_id>/lfg/add/"
+  },
+  {
+    "name": "api_lfg_attendance_export",
+    "route": "api/guild/<str:guild_id>/lfg/attendance/export/"
+  },
+  {
+    "name": "api_lfg_attendance_update",
+    "route": "api/guild/<str:guild_id>/lfg/attendance/update/"
+  },
+  {
+    "name": "api_lfg_user_history",
+    "route": "api/guild/<str:guild_id>/lfg/attendance/user/<str:user_id>/"
+  },
+  {
+    "name": "api_lfg_blacklist",
+    "route": "api/guild/<str:guild_id>/lfg/blacklist/"
+  },
+  {
+    "name": "api_lfg_blacklist_update",
+    "route": "api/guild/<str:guild_id>/lfg/blacklist/<str:user_id>/"
+  },
+  {
+    "name": "api_lfg_blacklist_toggle",
+    "route": "api/guild/<str:guild_id>/lfg/blacklist/toggle/"
+  },
+  {
+    "name": "api_lfg_browser_notifications",
+    "route": "api/guild/<str:guild_id>/lfg/browser-notifications/"
+  },
+  {
+    "name": "api_lfg_convert_to_thread",
+    "route": "api/guild/<str:guild_id>/lfg/browser/<int:group_id>/convert-to-thread/"
+  },
+  {
+    "name": "api_lfg_browser_delete",
+    "route": "api/guild/<str:guild_id>/lfg/browser/<int:group_id>/delete/"
+  },
+  {
+    "name": "api_lfg_browser_join_thread",
+    "route": "api/guild/<str:guild_id>/lfg/browser/<int:group_id>/join-thread/"
+  },
+  {
+    "name": "api_lfg_browser_join",
+    "route": "api/guild/<str:guild_id>/lfg/browser/<int:group_id>/join/"
+  },
+  {
+    "name": "api_lfg_browser_leave",
+    "route": "api/guild/<str:guild_id>/lfg/browser/<int:group_id>/leave/"
+  },
+  {
+    "name": "api_lfg_browser_remove_member",
+    "route": "api/guild/<str:guild_id>/lfg/browser/<int:group_id>/remove-member/"
+  },
+  {
+    "name": "api_lfg_browser_update_class",
+    "route": "api/guild/<str:guild_id>/lfg/browser/<int:group_id>/update-class/"
+  },
+  {
+    "name": "api_lfg_browser_update",
+    "route": "api/guild/<str:guild_id>/lfg/browser/<int:group_id>/update/"
+  },
+  {
+    "name": "api_lfg_browser_audit_logs",
+    "route": "api/guild/<str:guild_id>/lfg/browser/audit-logs/"
+  },
+  {
+    "name": "api_lfg_browser_create",
+    "route": "api/guild/<str:guild_id>/lfg/browser/create/"
+  },
+  {
+    "name": "api_lfg_browser_groups",
+    "route": "api/guild/<str:guild_id>/lfg/browser/groups/"
+  },
+  {
+    "name": "api_lfg_config",
+    "route": "api/guild/<str:guild_id>/lfg/config/"
+  },
+  {
+    "name": "api_lfg_groups",
+    "route": "api/guild/<str:guild_id>/lfg/groups/"
+  },
+  {
+    "name": "api_lfg_manager_check",
+    "route": "api/guild/<str:guild_id>/lfg/manager-check/"
+  },
+  {
+    "name": "api_guild_network_lfg",
+    "route": "api/guild/<str:guild_id>/lfg/network/"
+  },
+  {
+    "name": "api_lfg_pardon",
+    "route": "api/guild/<str:guild_id>/lfg/pardon/"
+  },
+  {
+    "name": "api_lfg_search",
+    "route": "api/guild/<str:guild_id>/lfg/search/"
+  },
+  {
+    "name": "api_lfg_stats",
+    "route": "api/guild/<str:guild_id>/lfg/stats/"
+  },
+  {
+    "name": "api_guild_members",
+    "route": "api/guild/<str:guild_id>/members/"
+  },
+  {
+    "name": "api_message_action",
+    "route": "api/guild/<str:guild_id>/messages/"
+  },
+  {
+    "name": "api_mod_ban",
+    "route": "api/guild/<str:guild_id>/mod/ban/"
+  },
+  {
+    "name": "api_mod_kick",
+    "route": "api/guild/<str:guild_id>/mod/kick/"
+  },
+  {
+    "name": "api_mod_unban",
+    "route": "api/guild/<str:guild_id>/mod/unban/"
+  },
+  {
+    "name": "api_mod_unjail",
+    "route": "api/guild/<str:guild_id>/mod/unjail/"
+  },
+  {
+    "name": "api_mod_unmute",
+    "route": "api/guild/<str:guild_id>/mod/unmute/"
+  },
+  {
+    "name": "api_mod_untimeout",
+    "route": "api/guild/<str:guild_id>/mod/untimeout/"
+  },
+  {
+    "name": "api_mod_settings_update",
+    "route": "api/guild/<str:guild_id>/moderation/settings/"
+  },
+  {
+    "name": "api_raffle_list",
+    "route": "api/guild/<str:guild_id>/raffles/"
+  },
+  {
+    "name": "api_raffle_end_now",
+    "route": "api/guild/<str:guild_id>/raffles/<int:raffle_id>/end/"
+  },
+  {
+    "name": "api_raffle_enter",
+    "route": "api/guild/<str:guild_id>/raffles/<int:raffle_id>/enter/"
+  },
+  {
+    "name": "api_raffle_pick",
+    "route": "api/guild/<str:guild_id>/raffles/<int:raffle_id>/pick/"
+  },
+  {
+    "name": "api_raffle_start_now",
+    "route": "api/guild/<str:guild_id>/raffles/<int:raffle_id>/start/"
+  },
+  {
+    "name": "api_raffle_update",
+    "route": "api/guild/<str:guild_id>/raffles/<int:raffle_id>/update/"
+  },
+  {
+    "name": "api_raffle_create",
+    "route": "api/guild/<str:guild_id>/raffles/create/"
+  },
+  {
+    "name": "api_raid_list",
+    "route": "api/guild/<str:guild_id>/raids/"
+  },
+  {
+    "name": "api_raid_detail",
+    "route": "api/guild/<str:guild_id>/raids/<int:raid_id>/"
+  },
+  {
+    "name": "api_raid_leave",
+    "route": "api/guild/<str:guild_id>/raids/<int:raid_id>/leave/"
+  },
+  {
+    "name": "api_raid_signup",
+    "route": "api/guild/<str:guild_id>/raids/<int:raid_id>/signup/"
+  },
+  {
+    "name": "api_raid_create",
+    "route": "api/guild/<str:guild_id>/raids/create/"
+  },
+  {
+    "name": "api_reaction_roles",
+    "route": "api/guild/<str:guild_id>/reaction-roles/"
+  },
+  {
+    "name": "api_reaction_role_detail",
+    "route": "api/guild/<str:guild_id>/reaction-roles/<str:message_id>/"
+  },
+  {
+    "name": "api_guild_resources",
+    "route": "api/guild/<str:guild_id>/resources/"
+  },
+  {
+    "name": "api_guild_roles",
+    "route": "api/guild/<str:guild_id>/roles/"
+  },
+  {
+    "name": "api_guild_roles",
+    "route": "api/guild/<str:guild_id>/roles/"
+  },
+  {
+    "name": "api_role_action",
+    "route": "api/guild/<str:guild_id>/roles/action/"
+  },
+  {
+    "name": "api_role_bulk_create",
+    "route": "api/guild/<str:guild_id>/roles/bulk-create/"
+  },
+  {
+    "name": "api_role_create",
+    "route": "api/guild/<str:guild_id>/roles/create/"
+  },
+  {
+    "name": "api_role_export_create_template",
+    "route": "api/guild/<str:guild_id>/roles/export-create-template/"
+  },
+  {
+    "name": "api_role_export_current",
+    "route": "api/guild/<str:guild_id>/roles/export-roles/"
+  },
+  {
+    "name": "api_role_export_template",
+    "route": "api/guild/<str:guild_id>/roles/export-template/"
+  },
+  {
+    "name": "api_role_bulk_import",
+    "route": "api/guild/<str:guild_id>/roles/import/"
+  },
+  {
+    "name": "api_bulk_import_status",
+    "route": "api/guild/<str:guild_id>/roles/import/<int:job_id>/"
+  },
+  {
+    "name": "api_rss_feeds_list",
+    "route": "api/guild/<str:guild_id>/rss/"
+  },
+  {
+    "name": "api_rss_feed_detail",
+    "route": "api/guild/<str:guild_id>/rss/<int:feed_id>/"
+  },
+  {
+    "name": "api_rss_feed_delete",
+    "route": "api/guild/<str:guild_id>/rss/<int:feed_id>/delete/"
+  },
+  {
+    "name": "api_rss_feed_send_test",
+    "route": "api/guild/<str:guild_id>/rss/<int:feed_id>/send-test/"
+  },
+  {
+    "name": "api_rss_feed_test",
+    "route": "api/guild/<str:guild_id>/rss/<int:feed_id>/test/"
+  },
+  {
+    "name": "api_rss_feed_update",
+    "route": "api/guild/<str:guild_id>/rss/<int:feed_id>/update/"
+  },
+  {
+    "name": "api_rss_feed_create",
+    "route": "api/guild/<str:guild_id>/rss/create/"
+  },
+  {
+    "name": "api_rss_validate_url",
+    "route": "api/guild/<str:guild_id>/rss/validate-url/"
+  },
+  {
+    "name": "api_scheduled_messages_list",
+    "route": "api/guild/<str:guild_id>/scheduled-messages/"
+  },
+  {
+    "name": "api_scheduled_messages_cancel",
+    "route": "api/guild/<str:guild_id>/scheduled-messages/<int:message_id>/cancel/"
+  },
+  {
+    "name": "api_scheduled_messages_update",
+    "route": "api/guild/<str:guild_id>/scheduled-messages/<int:message_id>/update/"
+  },
+  {
+    "name": "api_scheduled_messages_create",
+    "route": "api/guild/<str:guild_id>/scheduled-messages/create/"
+  },
+  {
+    "name": "api_settings_remove_data",
+    "route": "api/guild/<str:guild_id>/settings/remove-data/"
+  },
+  {
+    "name": "api_settings_reset",
+    "route": "api/guild/<str:guild_id>/settings/reset/"
+  },
+  {
+    "name": "api_settings_update",
+    "route": "api/guild/<str:guild_id>/settings/update/"
+  },
+  {
+    "name": "api_site_activity_games_list",
+    "route": "api/guild/<str:guild_id>/site-activity-tracker/games/"
+  },
+  {
+    "name": "api_site_activity_games_detail",
+    "route": "api/guild/<str:guild_id>/site-activity-tracker/games/<int:game_id>/"
+  },
+  {
+    "name": "api_site_activity_roles_create",
+    "route": "api/guild/<str:guild_id>/site-activity-tracker/roles/"
+  },
+  {
+    "name": "api_site_activity_roles_delete",
+    "route": "api/guild/<str:guild_id>/site-activity-tracker/roles/<int:role_mapping_id>/"
+  },
+  {
+    "name": "approve_streamer",
+    "route": "api/guild/<str:guild_id>/streaming/approve/"
+  },
+  {
+    "name": "approved_streamers_list",
+    "route": "api/guild/<str:guild_id>/streaming/approved/"
+  },
+  {
+    "name": "streaming_notifications_config",
+    "route": "api/guild/<str:guild_id>/streaming/config/"
+  },
+  {
+    "name": "all_creators_with_streaming",
+    "route": "api/guild/<str:guild_id>/streaming/creators/"
+  },
+  {
+    "name": "revoke_streamer",
+    "route": "api/guild/<str:guild_id>/streaming/revoke/"
+  },
+  {
+    "name": "test_streaming_notification",
+    "route": "api/guild/<str:guild_id>/streaming/test/"
+  },
+  {
+    "name": "stripe_cancel_subscription",
+    "route": "api/guild/<str:guild_id>/stripe/cancel/"
+  },
+  {
+    "name": "stripe_create_checkout",
+    "route": "api/guild/<str:guild_id>/stripe/checkout/"
+  },
+  {
+    "name": "stripe_billing_portal",
+    "route": "api/guild/<str:guild_id>/stripe/portal/"
+  },
+  {
+    "name": "stripe_subscription_status",
+    "route": "api/guild/<str:guild_id>/stripe/status/"
+  },
+  {
+    "name": "stripe_transfer_subscription",
+    "route": "api/guild/<str:guild_id>/stripe/transfer/"
+  },
+  {
+    "name": "api_channel_template_create",
+    "route": "api/guild/<str:guild_id>/templates/channels/"
+  },
+  {
+    "name": "api_channel_template_ops",
+    "route": "api/guild/<str:guild_id>/templates/channels/<int:template_id>/"
+  },
+  {
+    "name": "api_channel_template_apply",
+    "route": "api/guild/<str:guild_id>/templates/channels/<int:template_id>/apply/"
+  },
+  {
+    "name": "api_role_template_create",
+    "route": "api/guild/<str:guild_id>/templates/roles/"
+  },
+  {
+    "name": "api_role_template_ops",
+    "route": "api/guild/<str:guild_id>/templates/roles/<int:template_id>/"
+  },
+  {
+    "name": "api_role_template_apply",
+    "route": "api/guild/<str:guild_id>/templates/roles/<int:template_id>/apply/"
+  },
+  {
+    "name": "api_trackers_list",
+    "route": "api/guild/<str:guild_id>/trackers/"
+  },
+  {
+    "name": "api_tracker_update",
+    "route": "api/guild/<str:guild_id>/trackers/<int:tracker_id>/"
+  },
+  {
+    "name": "api_tracker_delete",
+    "route": "api/guild/<str:guild_id>/trackers/<int:tracker_id>/delete/"
+  },
+  {
+    "name": "api_tracker_create",
+    "route": "api/guild/<str:guild_id>/trackers/create/"
+  },
+  {
+    "name": "api_verification_config_update",
+    "route": "api/guild/<str:guild_id>/verification/config/update/"
+  },
+  {
+    "name": "api_warnings_list",
+    "route": "api/guild/<str:guild_id>/warnings/"
+  },
+  {
+    "name": "api_warning_pardon",
+    "route": "api/guild/<str:guild_id>/warnings/<int:warning_id>/pardon/"
+  },
+  {
+    "name": "api_welcome_config",
+    "route": "api/guild/<str:guild_id>/welcome/config/"
+  },
+  {
+    "name": "api_welcome_config_update",
+    "route": "api/guild/<str:guild_id>/welcome/config/update/"
+  },
+  {
+    "name": "api_welcome_test",
+    "route": "api/guild/<str:guild_id>/welcome/test/"
+  },
+  {
+    "name": "api_xp_boost_events_list",
+    "route": "api/guild/<str:guild_id>/xp/boost-events/"
+  },
+  {
+    "name": "api_xp_boost_event_update",
+    "route": "api/guild/<str:guild_id>/xp/boost-events/<int:event_id>/"
+  },
+  {
+    "name": "api_xp_boost_event_delete",
+    "route": "api/guild/<str:guild_id>/xp/boost-events/<int:event_id>/delete/"
+  },
+  {
+    "name": "api_xp_boost_event_create",
+    "route": "api/guild/<str:guild_id>/xp/boost-events/create/"
+  },
+  {
+    "name": "api_xp_bulk_edit",
+    "route": "api/guild/<str:guild_id>/xp/bulk-edit/"
+  },
+  {
+    "name": "api_xp_config",
+    "route": "api/guild/<str:guild_id>/xp/config/"
+  },
+  {
+    "name": "api_xp_config_update",
+    "route": "api/guild/<str:guild_id>/xp/config/update/"
+  },
+  {
+    "name": "api_xp_export_csv",
+    "route": "api/guild/<str:guild_id>/xp/export/"
+  },
+  {
+    "name": "api_xp_import_csv",
+    "route": "api/guild/<str:guild_id>/xp/import/"
+  },
+  {
+    "name": "api_xp_leaderboard",
+    "route": "api/guild/<str:guild_id>/xp/leaderboard/"
+  },
+  {
+    "name": "api_xp_member_update",
+    "route": "api/guild/<str:guild_id>/xp/member/<str:user_id>/"
+  },
+  {
+    "name": "api_xp_member_delete",
+    "route": "api/guild/<str:guild_id>/xp/member/<str:user_id>/delete/"
+  },
+  {
+    "name": "api_xp_member_add",
+    "route": "api/guild/<str:guild_id>/xp/member/add/"
+  },
+  {
+    "name": "api_xp_level_roles",
+    "route": "api/guild/<str:guild_id>/xp/roles/"
+  },
+  {
+    "name": "api_xp_level_role_delete",
+    "route": "api/guild/<str:guild_id>/xp/roles/<int:role_id>/delete/"
+  },
+  {
+    "name": "api_xp_level_role_bulk_create",
+    "route": "api/guild/<str:guild_id>/xp/roles/bulk-create/"
+  },
+  {
+    "name": "api_xp_level_role_create",
+    "route": "api/guild/<str:guild_id>/xp/roles/create/"
+  },
+  {
+    "name": "api_xp_toggle",
+    "route": "api/guild/<str:guild_id>/xp/toggle/"
+  },
+  {
+    "name": "api_igdb_search",
+    "route": "api/igdb/search"
+  },
+  {
+    "name": "questlog_web_api_igdb_search",
+    "route": "api/igdb/search/"
+  },
+  {
+    "name": "questlog_web_api_indie_games",
+    "route": "api/indie-heroes/"
+  },
+  {
+    "name": "questlog_web_api_indie_game_detail",
+    "route": "api/indie-heroes/<slug:slug>/"
+  },
+  {
+    "name": "questlog_web_api_indie_admin_review",
+    "route": "api/indie-heroes/<slug:slug>/admin-review/"
+  },
+  {
+    "name": "questlog_web_api_indie_claim_review",
+    "route": "api/indie-heroes/<slug:slug>/claim-review/"
+  },
+  {
+    "name": "questlog_web_api_indie_claim",
+    "route": "api/indie-heroes/<slug:slug>/claim/"
+  },
+  {
+    "name": "questlog_web_api_indie_game_delete",
+    "route": "api/indie-heroes/<slug:slug>/delete/"
+  },
+  {
+    "name": "questlog_web_api_indie_game_dev_edit",
+    "route": "api/indie-heroes/<slug:slug>/dev-edit/"
+  },
+  {
+    "name": "questlog_web_api_indie_resubmit",
+    "route": "api/indie-heroes/<slug:slug>/resubmit/"
+  },
+  {
+    "name": "questlog_web_api_indie_game_admin_update",
+    "route": "api/indie-heroes/<slug:slug>/update/"
+  },
+  {
+    "name": "questlog_web_api_indie_wall",
+    "route": "api/indie-heroes/<slug:slug>/wall/"
+  },
+  {
+    "name": "questlog_web_api_indie_wall_action",
+    "route": "api/indie-heroes/<slug:slug>/wall/<int:post_id>/action/"
+  },
+  {
+    "name": "questlog_web_api_indie_game_admin",
+    "route": "api/indie-heroes/add/"
+  },
+  {
+    "name": "questlog_web_api_indie_admin_submissions",
+    "route": "api/indie-heroes/admin-submissions/"
+  },
+  {
+    "name": "questlog_web_api_indie_dev_register",
+    "route": "api/indie-heroes/dev-register/"
+  },
+  {
+    "name": "questlog_web_api_indie_submit",
+    "route": "api/indie-heroes/submit/"
+  },
+  {
+    "name": "questlog_web_api_indie_suggest",
+    "route": "api/indie-heroes/suggest/"
+  },
+  {
+    "name": "questlog_web_api_indie_suggestions_list",
+    "route": "api/indie-heroes/suggestions/"
+  },
+  {
+    "name": "questlog_web_api_indie_suggestion_action",
+    "route": "api/indie-heroes/suggestions/<int:suggestion_id>/action/"
+  },
+  {
+    "name": "questlog_web_api_internal_bot_config",
+    "route": "api/internal/bot-config/"
+  },
+  {
+    "name": "questlog_web_api_internal_bridge_delete",
+    "route": "api/internal/bridge/delete/"
+  },
+  {
+    "name": "questlog_web_api_internal_bridge_edit",
+    "route": "api/internal/bridge/edit/"
+  },
+  {
+    "name": "questlog_web_api_internal_bridge_message_map",
+    "route": "api/internal/bridge/message-map/"
+  },
+  {
+    "name": "questlog_web_api_internal_bridge_pending_deletions",
+    "route": "api/internal/bridge/pending-deletions/<str:platform>/"
+  },
+  {
+    "name": "questlog_web_api_internal_bridge_pending_edits",
+    "route": "api/internal/bridge/pending-edits/<str:platform>/"
+  },
+  {
+    "name": "questlog_web_api_internal_bridge_pending_reactions",
+    "route": "api/internal/bridge/pending-reactions/<str:platform>/"
+  },
+  {
+    "name": "questlog_web_api_internal_bridge_pending",
+    "route": "api/internal/bridge/pending/<str:platform>/"
+  },
+  {
+    "name": "questlog_web_api_internal_bridge_reaction",
+    "route": "api/internal/bridge/reaction/"
+  },
+  {
+    "name": "questlog_web_api_internal_bridge_relay",
+    "route": "api/internal/bridge/relay/"
+  },
+  {
+    "name": "questlog_web_api_internal_bridge_thread_map",
+    "route": "api/internal/bridge/thread-map/"
+  },
+  {
+    "name": "questlog_web_api_internal_bridge_typing",
+    "route": "api/internal/bridge/typing/"
+  },
+  {
+    "name": "questlog_web_api_close_nominations",
+    "route": "api/internal/close-nominations/"
+  },
+  {
+    "name": "questlog_web_api_internal_guild_actions_pending",
+    "route": "api/internal/guild-actions/"
+  },
+  {
+    "name": "questlog_web_api_internal_guild_action_done",
+    "route": "api/internal/guild-actions/<int:action_id>/done/"
+  },
+  {
+    "name": "questlog_web_api_internal_guild_names",
+    "route": "api/internal/guild-names/"
+  },
+  {
+    "name": "questlog_web_api_internal_guild_remove",
+    "route": "api/internal/guild-remove/"
+  },
+  {
+    "name": "questlog_web_api_internal_guild_roles",
+    "route": "api/internal/guild-roles/"
+  },
+  {
+    "name": "questlog_web_api_internal_guild_sync",
+    "route": "api/internal/guild-sync/"
+  },
+  {
+    "name": "questlog_web_api_internal_broadcast_lfg",
+    "route": "api/internal/lfg/<int:lfg_id>/broadcast/"
+  },
+  {
+    "name": "questlog_web_api_internal_quest_control_server",
+    "route": "api/internal/quest-control/server/"
+  },
+  {
+    "name": "questlog_web_api_invite",
+    "route": "api/invite/"
+  },
+  {
+    "name": "questlog_web_api_leaderboard_top",
+    "route": "api/leaderboard/top/"
+  },
+  {
+    "name": "questlog_web_api_learning_os_calendar_feed_rotate",
+    "route": "api/learningos/calendar-feed/rotate/"
+  },
+  {
+    "name": "questlog_web_api_learning_os_cycle_create",
+    "route": "api/learningos/cycles/"
+  },
+  {
+    "name": "questlog_web_api_learning_os_cycle_checkin",
+    "route": "api/learningos/cycles/<int:cycle_id>/check-in/"
+  },
+  {
+    "name": "questlog_web_api_learning_os_cycle_review",
+    "route": "api/learningos/cycles/<int:cycle_id>/review/"
+  },
+  {
+    "name": "questlog_web_api_learning_os_cycle_update",
+    "route": "api/learningos/cycles/<int:cycle_id>/update/"
+  },
+  {
+    "name": "questlog_web_api_learning_os_dashboard",
+    "route": "api/learningos/dashboard/"
+  },
+  {
+    "name": "questlog_web_api_learning_os_flashcard_create",
+    "route": "api/learningos/flashcards/"
+  },
+  {
+    "name": "questlog_web_api_learning_os_flashcard_review",
+    "route": "api/learningos/flashcards/<int:flashcard_id>/review/"
+  },
+  {
+    "name": "questlog_web_api_learning_os_goal_create",
+    "route": "api/learningos/goals/"
+  },
+  {
+    "name": "questlog_web_api_learning_os_goal_update",
+    "route": "api/learningos/goals/<int:goal_id>/update/"
+  },
+  {
+    "name": "questlog_web_api_learning_os_note_create",
+    "route": "api/learningos/notes/"
+  },
+  {
+    "name": "questlog_web_api_learning_os_plan_create",
+    "route": "api/learningos/plans/"
+  },
+  {
+    "name": "questlog_web_api_learning_os_plan_complete",
+    "route": "api/learningos/plans/<int:plan_id>/complete/"
+  },
+  {
+    "name": "questlog_web_api_learning_os_plan_delete",
+    "route": "api/learningos/plans/<int:plan_id>/delete/"
+  },
+  {
+    "name": "questlog_web_api_learning_os_plan_repeat",
+    "route": "api/learningos/plans/<int:plan_id>/repeat/"
+  },
+  {
+    "name": "questlog_web_api_learning_os_plan_update",
+    "route": "api/learningos/plans/<int:plan_id>/update/"
+  },
+  {
+    "name": "questlog_web_api_learning_os_question_create",
+    "route": "api/learningos/questions/"
+  },
+  {
+    "name": "questlog_web_api_learning_os_test_attempt",
+    "route": "api/learningos/questions/<int:question_id>/attempt/"
+  },
+  {
+    "name": "questlog_web_api_learning_os_reflection_create",
+    "route": "api/learningos/reflections/"
+  },
+  {
+    "name": "questlog_web_api_learning_os_session_create",
+    "route": "api/learningos/sessions/"
+  },
+  {
+    "name": "questlog_web_api_learning_os_subject_create",
+    "route": "api/learningos/subjects/"
+  },
+  {
+    "name": "questlog_web_api_learning_os_starter_subjects",
+    "route": "api/learningos/subjects/starter-set/"
+  },
+  {
+    "name": "questlog_web_api_learning_os_workspace_save",
+    "route": "api/learningos/workspace/"
+  },
+  {
+    "name": "questlog_web_api_legacy_nominate",
+    "route": "api/legacy/nominate/"
+  },
+  {
+    "name": "questlog_web_api_lfg",
+    "route": "api/lfg/"
+  },
+  {
+    "name": "questlog_web_api_lfg_detail",
+    "route": "api/lfg/<int:group_id>/"
+  },
+  {
+    "name": "questlog_web_api_lfg_broadcast",
+    "route": "api/lfg/<int:group_id>/broadcast-network/"
+  },
+  {
+    "name": "questlog_web_api_lfg_repost_feed",
+    "route": "api/lfg/<int:group_id>/repost-feed/"
+  },
+  {
+    "name": "questlog_web_api_lfg_status",
+    "route": "api/lfg/<int:group_id>/status/"
+  },
+  {
+    "name": "questlog_web_api_lfg_group_wall",
+    "route": "api/lfg/<int:group_id>/wall/"
+  },
+  {
+    "name": "questlog_web_api_lfg_group_post_action",
+    "route": "api/lfg/<int:group_id>/wall/<int:post_id>/action/"
+  },
+  {
+    "name": "questlog_web_api_lfg_community_guilds",
+    "route": "api/lfg/community-guilds/"
+  },
+  {
+    "name": "questlog_web_api_lfg_fluxer_guild_close",
+    "route": "api/lfg/fluxer-guild/<int:group_id>/close/"
+  },
+  {
+    "name": "questlog_web_api_lfg_fluxer_guild_edit",
+    "route": "api/lfg/fluxer-guild/<int:group_id>/edit/"
+  },
+  {
+    "name": "questlog_web_api_lfg_fluxer_guild_join",
+    "route": "api/lfg/fluxer-guild/<int:group_id>/join/"
+  },
+  {
+    "name": "questlog_web_api_lfg_fluxer_guild_leave",
+    "route": "api/lfg/fluxer-guild/<int:group_id>/leave/"
+  },
+  {
+    "name": "questlog_web_api_lfg_fluxer_guild_reopen",
+    "route": "api/lfg/fluxer-guild/<int:group_id>/reopen/"
+  },
+  {
+    "name": "questlog_web_api_lfg_fluxer_guild_update_member",
+    "route": "api/lfg/fluxer-guild/<int:group_id>/update-member/"
+  },
+  {
+    "name": "questlog_web_api_lfg_fluxer_guild_my_closed",
+    "route": "api/lfg/fluxer-guild/my-closed/"
+  },
+  {
+    "name": "questlog_web_api_lfg_fluxer_close",
+    "route": "api/lfg/fluxer/<int:post_id>/close/"
+  },
+  {
+    "name": "questlog_web_api_lfg_fluxer_edit",
+    "route": "api/lfg/fluxer/<int:post_id>/edit/"
+  },
+  {
+    "name": "questlog_web_api_lfg_fluxer_mark_full",
+    "route": "api/lfg/fluxer/<int:post_id>/mark-full/"
+  },
+  {
+    "name": "questlog_web_api_lfg_schema",
+    "route": "api/lfg/schema/"
+  },
+  {
+    "name": "api_library_list",
+    "route": "api/library/"
+  },
+  {
+    "name": "api_library_toggle_favorite",
+    "route": "api/library/<int:game_id>/favorite/"
+  },
+  {
+    "name": "api_library_remove",
+    "route": "api/library/<int:game_id>/remove/"
+  },
+  {
+    "name": "api_library_update",
+    "route": "api/library/<int:game_id>/update/"
+  },
+  {
+    "name": "api_library_add",
+    "route": "api/library/add/"
+  },
+  {
+    "name": "api_library_community_stats",
+    "route": "api/library/community-stats/"
+  },
+  {
+    "name": "api_library_cover_fallback",
+    "route": "api/library/cover-fallback/"
+  },
+  {
+    "name": "api_library_favorites_own",
+    "route": "api/library/favorites/"
+  },
+  {
+    "name": "api_library_favorites_user",
+    "route": "api/library/favorites/<str:username>/"
+  },
+  {
+    "name": "api_library_find_players",
+    "route": "api/library/find-players/"
+  },
+  {
+    "name": "api_library_game_communities",
+    "route": "api/library/game-communities/"
+  },
+  {
+    "name": "api_library_game_owners",
+    "route": "api/library/game-owners/"
+  },
+  {
+    "name": "api_library_nudge_opportunities",
+    "route": "api/library/nudge-opportunities/"
+  },
+  {
+    "name": "api_library_play_together",
+    "route": "api/library/play-together/"
+  },
+  {
+    "name": "api_library_sync_steam",
+    "route": "api/library/sync-steam/"
+  },
+  {
+    "name": "api_library_user",
+    "route": "api/library/u/<str:username>/"
+  },
+  {
+    "name": "api_listener_auth_exchange",
+    "route": "api/listener/auth/exchange/"
+  },
+  {
+    "name": "api_listener_generate_key",
+    "route": "api/listener/generate-key/"
+  },
+  {
+    "name": "api_listener_runs",
+    "route": "api/listener/runs/"
+  },
+  {
+    "name": "questlog_web_api_now_playing",
+    "route": "api/me/now-playing/"
+  },
+  {
+    "name": "questlog_web_api_mention_search",
+    "route": "api/mention-search/"
+  },
+  {
+    "name": "questlog_web_api_my_feedback",
+    "route": "api/my-feedback/"
+  },
+  {
+    "name": "clear_network_creator_of_month",
+    "route": "api/network/creator/clear-cotm/"
+  },
+  {
+    "name": "clear_network_creator_of_week",
+    "route": "api/network/creator/clear-cotw/"
+  },
+  {
+    "name": "set_network_creator_of_month",
+    "route": "api/network/creator/set-cotm/"
+  },
+  {
+    "name": "set_network_creator_of_week",
+    "route": "api/network/creator/set-cotw/"
+  },
+  {
+    "name": "questlog_web_api_notifications",
+    "route": "api/notifications/"
+  },
+  {
+    "name": "questlog_web_api_notification_read",
+    "route": "api/notifications/<int:notification_id>/read/"
+  },
+  {
+    "name": "questlog_web_api_notifications_clear",
+    "route": "api/notifications/clear/"
+  },
+  {
+    "name": "questlog_web_api_notification_count",
+    "route": "api/notifications/count/"
+  },
+  {
+    "name": "questlog_web_api_notifications_read",
+    "route": "api/notifications/read/"
+  },
+  {
+    "name": "questlog_web_api_onboarding_interaction",
+    "route": "api/onboarding/interaction/"
+  },
+  {
+    "name": "questlog_web_api_poll_vote",
+    "route": "api/polls/<int:poll_id>/vote/"
+  },
+  {
+    "name": "questlog_web_api_active_poll",
+    "route": "api/polls/active/"
+  },
+  {
+    "name": "questlog_web_api_posts",
+    "route": "api/posts/"
+  },
+  {
+    "name": "questlog_web_api_post_detail",
+    "route": "api/posts/<int:post_id>/"
+  },
+  {
+    "name": "questlog_web_api_comments",
+    "route": "api/posts/<int:post_id>/comments/"
+  },
+  {
+    "name": "questlog_web_api_post_edit_history",
+    "route": "api/posts/<int:post_id>/edit-history/"
+  },
+  {
+    "name": "questlog_web_api_post_edit",
+    "route": "api/posts/<int:post_id>/edit/"
+  },
+  {
+    "name": "questlog_web_api_post_like",
+    "route": "api/posts/<int:post_id>/like/"
+  },
+  {
+    "name": "questlog_web_api_post_pin",
+    "route": "api/posts/<int:post_id>/pin/"
+  },
+  {
+    "name": "questlog_web_api_post_share",
+    "route": "api/posts/<int:post_id>/share/"
+  },
+  {
+    "name": "questlog_web_api_post_game_tags",
+    "route": "api/posts/game-tags/"
+  },
+  {
+    "name": "questlog_web_api_global_posts",
+    "route": "api/posts/global/"
+  },
+  {
+    "name": "questlog_web_api_top_posts",
+    "route": "api/posts/top/"
+  },
+  {
+    "name": "questlog_web_api_user_posts",
+    "route": "api/posts/user/<int:user_id>/"
+  },
+  {
+    "name": "questlog_web_api_privacy_summary",
+    "route": "api/privacy/data-summary/"
+  },
+  {
+    "name": "questlog_web_api_privacy_delete",
+    "route": "api/privacy/delete/"
+  },
+  {
+    "name": "questlog_web_api_privacy_export",
+    "route": "api/privacy/export/"
+  },
+  {
+    "name": "questlog_web_api_pull_avatar",
+    "route": "api/profile/pull-avatar/"
+  },
+  {
+    "name": "questlog_web_api_steam_prefs",
+    "route": "api/profile/steam-prefs/"
+  },
+  {
+    "name": "questlog_web_api_profile_update",
+    "route": "api/profile/update/"
+  },
+  {
+    "name": "questlog_web_api_user_prefs",
+    "route": "api/profile/user-prefs/"
+  },
+  {
+    "name": "api_questlink_auth_exchange",
+    "route": "api/questlink/auth/exchange/"
+  },
+  {
+    "name": "api_questlink_devices",
+    "route": "api/questlink/devices/"
+  },
+  {
+    "name": "api_questlink_account_device_revoke",
+    "route": "api/questlink/devices/<str:device_id>/revoke/"
+  },
+  {
+    "name": "api_questlink_devices_revoke_all",
+    "route": "api/questlink/devices/revoke-all/"
+  },
+  {
+    "name": "api_r2_aberrations",
+    "route": "api/r2/aberrations/"
+  },
+  {
+    "name": "api_r2_amulets",
+    "route": "api/r2/amulets/"
+  },
+  {
+    "name": "api_r2_archetypes",
+    "route": "api/r2/archetypes/"
+  },
+  {
+    "name": "api_r2_armor",
+    "route": "api/r2/armor/"
+  },
+  {
+    "name": "api_r2_bosses",
+    "route": "api/r2/bosses/"
+  },
+  {
+    "name": "api_r2_build_save",
+    "route": "api/r2/builds/"
+  },
+  {
+    "name": "api_r2_build_delete",
+    "route": "api/r2/builds/<int:build_id>/delete/"
+  },
+  {
+    "name": "api_r2_build_detail",
+    "route": "api/r2/builds/<str:share_token>/"
+  },
+  {
+    "name": "api_r2_builds_browse",
+    "route": "api/r2/builds/browse/"
+  },
+  {
+    "name": "api_r2_legendary_bonuses",
+    "route": "api/r2/legendary-bonuses/"
+  },
+  {
+    "name": "api_r2_mods",
+    "route": "api/r2/mods/"
+  },
+  {
+    "name": "api_r2_mutators",
+    "route": "api/r2/mutators/"
+  },
+  {
+    "name": "api_r2_prisms",
+    "route": "api/r2/prisms/"
+  },
+  {
+    "name": "api_r2_relic_fragments",
+    "route": "api/r2/relic-fragments/"
+  },
+  {
+    "name": "api_r2_relics",
+    "route": "api/r2/relics/"
+  },
+  {
+    "name": "api_r2_rings",
+    "route": "api/r2/rings/"
+  },
+  {
+    "name": "api_r2_systems",
+    "route": "api/r2/systems/"
+  },
+  {
+    "name": "api_r2_traits",
+    "route": "api/r2/traits/"
+  },
+  {
+    "name": "api_r2_weapons",
+    "route": "api/r2/weapons/"
+  },
+  {
+    "name": "questlog_web_api_check_invite",
+    "route": "api/register/check-invite/"
+  },
+  {
+    "name": "questlog_web_api_registration_interaction",
+    "route": "api/register/interaction/"
+  },
+  {
+    "name": "api_csrf_token_refresh",
+    "route": "api/security/csrf-token/"
+  },
+  {
+    "name": "api_sl_admin_tournaments",
+    "route": "api/soulslike/admin/tournaments/"
+  },
+  {
+    "name": "api_sl_admin_tournament_detail",
+    "route": "api/soulslike/admin/tournaments/<int:tournament_id>/"
+  },
+  {
+    "name": "api_sl_affinities",
+    "route": "api/soulslike/affinities/"
+  },
+  {
+    "name": "api_sl_aow",
+    "route": "api/soulslike/aow/"
+  },
+  {
+    "name": "api_sl_ar_data",
+    "route": "api/soulslike/ar-data/"
+  },
+  {
+    "name": "api_sl_armor",
+    "route": "api/soulslike/armor/"
+  },
+  {
+    "name": "api_sl_boss_matchup",
+    "route": "api/soulslike/boss-matchup/"
+  },
+  {
+    "name": "api_sl_boss_registry",
+    "route": "api/soulslike/bosses/"
+  },
+  {
+    "name": "api_sl_build_comment_delete",
+    "route": "api/soulslike/build-comments/<int:comment_id>/"
+  },
+  {
+    "name": "api_sl_builds",
+    "route": "api/soulslike/builds/"
+  },
+  {
+    "name": "api_sl_build_delete",
+    "route": "api/soulslike/builds/<int:build_id>/delete/"
+  },
+  {
+    "name": "api_sl_build_history",
+    "route": "api/soulslike/builds/<int:build_id>/history/"
+  },
+  {
+    "name": "api_sl_build_history_delete",
+    "route": "api/soulslike/builds/<int:build_id>/history/<int:version>/"
+  },
+  {
+    "name": "api_sl_build_detail",
+    "route": "api/soulslike/builds/<str:share_token>/"
+  },
+  {
+    "name": "api_sl_build_comment",
+    "route": "api/soulslike/builds/<str:share_token>/comment/"
+  },
+  {
+    "name": "api_sl_build_community",
+    "route": "api/soulslike/builds/<str:share_token>/community/"
+  },
+  {
+    "name": "api_sl_public_build_history",
+    "route": "api/soulslike/builds/<str:share_token>/history/"
+  },
+  {
+    "name": "api_sl_build_vote",
+    "route": "api/soulslike/builds/<str:share_token>/vote/"
+  },
+  {
+    "name": "api_sl_builds_browse",
+    "route": "api/soulslike/builds/browse/"
+  },
+  {
+    "name": "api_sl_classes",
+    "route": "api/soulslike/classes/"
+  },
+  {
+    "name": "api_crimson_desert_builder_catalog",
+    "route": "api/soulslike/crimson-desert/builder/catalog/"
+  },
+  {
+    "name": "api_crimson_desert_build_delete",
+    "route": "api/soulslike/crimson-desert/builds/<int:build_id>/delete/"
+  },
+  {
+    "name": "api_crimson_desert_build_save",
+    "route": "api/soulslike/crimson-desert/builds/save/"
+  },
+  {
+    "name": "api_sl_crystal_tears",
+    "route": "api/soulslike/crystal-tears/"
+  },
+  {
+    "name": "api_sl_data_download",
+    "route": "api/soulslike/data/<str:dataset>/<str:revision>/"
+  },
+  {
+    "name": "api_sl_data_handoff",
+    "route": "api/soulslike/data/handoff/"
+  },
+  {
+    "name": "api_sl_data_manifest",
+    "route": "api/soulslike/data/manifest/"
+  },
+  {
+    "name": "api_nrftw_entity_media",
+    "route": "api/soulslike/data/nrftw-entity-media/<str:revision>/<slug:asset_slug>.png"
+  },
+  {
+    "name": "api_nrftw_item_media",
+    "route": "api/soulslike/data/nrftw-media/<str:revision>/items/<str:item_id>.png"
+  },
+  {
+    "name": "api_nrftw_world_media",
+    "route": "api/soulslike/data/nrftw-world-media/<str:revision>/<slug:category>/<str:record_id>.png"
+  },
+  {
+    "name": "api_sl_data_reference_client",
+    "route": "api/soulslike/data/reference-client/"
+  },
+  {
+    "name": "api_sl_database_weapon_to_journey",
+    "route": "api/soulslike/database/builds/<str:share_token>/weapons/to-journey/"
+  },
+  {
+    "name": "api_sl_derived_curves",
+    "route": "api/soulslike/derived-curves/"
+  },
+  {
+    "name": "api_sl_builds_desktop",
+    "route": "api/soulslike/desktop/builds/"
+  },
+  {
+    "name": "api_sl_build_delete_desktop",
+    "route": "api/soulslike/desktop/builds/<int:build_id>/delete/"
+  },
+  {
+    "name": "api_sl_build_detail_desktop",
+    "route": "api/soulslike/desktop/builds/<str:build_ref>/"
+  },
+  {
+    "name": "api_sl_build_history_desktop",
+    "route": "api/soulslike/desktop/builds/<str:build_ref>/history/"
+  },
+  {
+    "name": "api_sl_desktop_profile",
+    "route": "api/soulslike/desktop/profile/"
+  },
+  {
+    "name": "api_sl_desktop_session_create",
+    "route": "api/soulslike/desktop/session/create/"
+  },
+  {
+    "name": "api_dd2_builder_catalog",
+    "route": "api/soulslike/dragons-dogma-2/builder/catalog/"
+  },
+  {
+    "name": "api_dd2_build_stats",
+    "route": "api/soulslike/dragons-dogma-2/builder/stats/"
+  },
+  {
+    "name": "api_dd2_build_delete",
+    "route": "api/soulslike/dragons-dogma-2/builds/<int:build_id>/delete/"
+  },
+  {
+    "name": "api_dd2_build_save",
+    "route": "api/soulslike/dragons-dogma-2/builds/save/"
+  },
+  {
+    "name": "api_dd2_record_embed",
+    "route": "api/soulslike/dragons-dogma-2/embed/<slug:category>/"
+  },
+  {
+    "name": "api_dd2_enemy_embed",
+    "route": "api/soulslike/dragons-dogma-2/enemy/"
+  },
+  {
+    "name": "api_dd2_enemy_map_image",
+    "route": "api/soulslike/dragons-dogma-2/enemy/<slug:entity_type>/<str:route_key>/map.png"
+  },
+  {
+    "name": "api_dd2_universal_embed",
+    "route": "api/soulslike/dragons-dogma-2/lookup/"
+  },
+  {
+    "name": "api_dd2_map_focus",
+    "route": "api/soulslike/dragons-dogma-2/map/focus/"
+  },
+  {
+    "name": "api_dd2_map_metadata",
+    "route": "api/soulslike/dragons-dogma-2/map/metadata/"
+  },
+  {
+    "name": "api_dd2_map_placements",
+    "route": "api/soulslike/dragons-dogma-2/map/placements/"
+  },
+  {
+    "name": "api_dd2_matchup",
+    "route": "api/soulslike/dragons-dogma-2/matchup/"
+  },
+  {
+    "name": "api_sl_err_affinities",
+    "route": "api/soulslike/err/affinities/"
+  },
+  {
+    "name": "api_sl_err_aow_skills",
+    "route": "api/soulslike/err/aow-skills/"
+  },
+  {
+    "name": "api_sl_err_armor_passives",
+    "route": "api/soulslike/err/armor-passives/"
+  },
+  {
+    "name": "api_sl_err_consumables",
+    "route": "api/soulslike/err/consumables/"
+  },
+  {
+    "name": "api_sl_err_crystal_tears",
+    "route": "api/soulslike/err/crystal-tears/"
+  },
+  {
+    "name": "api_sl_err_curios",
+    "route": "api/soulslike/err/curios/"
+  },
+  {
+    "name": "api_sl_err_difficulty_challenges",
+    "route": "api/soulslike/err/difficulty-challenges/"
+  },
+  {
+    "name": "api_sl_err_enkindling",
+    "route": "api/soulslike/err/enkindling/"
+  },
+  {
+    "name": "api_sl_err_enkindling_eligible",
+    "route": "api/soulslike/err/enkindling/eligible/"
+  },
+  {
+    "name": "api_sl_err_fortunes",
+    "route": "api/soulslike/err/fortunes/"
+  },
+  {
+    "name": "api_sl_err_black_cradle_items",
+    "route": "api/soulslike/err/items/"
+  },
+  {
+    "name": "api_sl_err_runeforging",
+    "route": "api/soulslike/err/runeforging/"
+  },
+  {
+    "name": "api_sl_guide_comment",
+    "route": "api/soulslike/guides/<int:guide_id>/comments/"
+  },
+  {
+    "name": "api_sl_guide_delete",
+    "route": "api/soulslike/guides/<int:guide_id>/delete/"
+  },
+  {
+    "name": "api_sl_guide_edit",
+    "route": "api/soulslike/guides/<int:guide_id>/edit/"
+  },
+  {
+    "name": "api_sl_guide_like",
+    "route": "api/soulslike/guides/<int:guide_id>/like/"
+  },
+  {
+    "name": "api_sl_guide_comment_delete",
+    "route": "api/soulslike/guides/comments/<int:comment_id>/delete/"
+  },
+  {
+    "name": "api_sl_guide_create",
+    "route": "api/soulslike/guides/create/"
+  },
+  {
+    "name": "api_sl_hub_stats",
+    "route": "api/soulslike/hub-stats/"
+  },
+  {
+    "name": "api_sl_leaderboards",
+    "route": "api/soulslike/leaderboards/"
+  },
+  {
+    "name": "questlog_web_ms2_build_delete",
+    "route": "api/soulslike/mortal-shell-2/builds/<int:build_id>/delete/"
+  },
+  {
+    "name": "questlog_web_ms2_matchup_preview",
+    "route": "api/soulslike/mortal-shell-2/matchup-preview/"
+  },
+  {
+    "name": "api_nrftw_builder_calculate",
+    "route": "api/soulslike/nrftw/builder/calculate/"
+  },
+  {
+    "name": "api_nrftw_builder_catalog",
+    "route": "api/soulslike/nrftw/builder/catalog/"
+  },
+  {
+    "name": "api_nrftw_weapon_progression",
+    "route": "api/soulslike/nrftw/builder/weapons/<str:item_id>/"
+  },
+  {
+    "name": "api_nrftw_builds",
+    "route": "api/soulslike/nrftw/builds/"
+  },
+  {
+    "name": "api_nrftw_build_archive",
+    "route": "api/soulslike/nrftw/builds/<int:build_id>/archive/"
+  },
+  {
+    "name": "api_nrftw_build_delete",
+    "route": "api/soulslike/nrftw/builds/<int:build_id>/delete/"
+  },
+  {
+    "name": "api_nrftw_build_detail",
+    "route": "api/soulslike/nrftw/builds/<str:share_token>/"
+  },
+  {
+    "name": "api_nrftw_build_revisions",
+    "route": "api/soulslike/nrftw/builds/<str:share_token>/revisions/"
+  },
+  {
+    "name": "api_er_err_reference_catalog",
+    "route": "api/soulslike/reference/<str:game>/<slug:entity_type>/"
+  },
+  {
+    "name": "api_sl_active_runs",
+    "route": "api/soulslike/runs/active/"
+  },
+  {
+    "name": "api_sl_feature_run",
+    "route": "api/soulslike/runs/featured/"
+  },
+  {
+    "name": "api_sl_boss_clear_deaths",
+    "route": "api/soulslike/session/<str:token>/boss/clear-deaths/"
+  },
+  {
+    "name": "api_sl_boss_mark",
+    "route": "api/soulslike/session/<str:token>/boss/mark/"
+  },
+  {
+    "name": "api_sl_boss_unmark",
+    "route": "api/soulslike/session/<str:token>/boss/unmark/"
+  },
+  {
+    "name": "api_sl_journey_link_build",
+    "route": "api/soulslike/session/<str:token>/build/"
+  },
+  {
+    "name": "api_sl_collect",
+    "route": "api/soulslike/session/<str:token>/collect/"
+  },
+  {
+    "name": "api_sl_death",
+    "route": "api/soulslike/session/<str:token>/death/"
+  },
+  {
+    "name": "api_sl_delete_run",
+    "route": "api/soulslike/session/<str:token>/delete/"
+  },
+  {
+    "name": "api_sl_session_end",
+    "route": "api/soulslike/session/<str:token>/end/"
+  },
+  {
+    "name": "api_sl_hc_complete",
+    "route": "api/soulslike/session/<str:token>/hc-complete/"
+  },
+  {
+    "name": "api_sl_heartbeat",
+    "route": "api/soulslike/session/<str:token>/heartbeat/"
+  },
+  {
+    "name": "api_sl_remove_item",
+    "route": "api/soulslike/session/<str:token>/items/remove/"
+  },
+  {
+    "name": "api_sl_journey_plan",
+    "route": "api/soulslike/session/<str:token>/journey-plan/"
+  },
+  {
+    "name": "api_sl_journey_state",
+    "route": "api/soulslike/session/<str:token>/journey-state/"
+  },
+  {
+    "name": "api_sl_manual_start",
+    "route": "api/soulslike/session/<str:token>/manual-start/"
+  },
+  {
+    "name": "api_sl_encounter_overlay_theme",
+    "route": "api/soulslike/session/<str:token>/overlay-theme/"
+  },
+  {
+    "name": "api_sl_pause_session",
+    "route": "api/soulslike/session/<str:token>/pause/"
+  },
+  {
+    "name": "api_sl_publish_run",
+    "route": "api/soulslike/session/<str:token>/publish/"
+  },
+  {
+    "name": "api_sl_rename_run",
+    "route": "api/soulslike/session/<str:token>/rename/"
+  },
+  {
+    "name": "api_sl_reset_deaths",
+    "route": "api/soulslike/session/<str:token>/reset-deaths/"
+  },
+  {
+    "name": "api_sl_resume_session",
+    "route": "api/soulslike/session/<str:token>/resume/"
+  },
+  {
+    "name": "api_sl_seed_bosses",
+    "route": "api/soulslike/session/<str:token>/seed-bosses/"
+  },
+  {
+    "name": "api_sl_set_deaths",
+    "route": "api/soulslike/session/<str:token>/set-deaths/"
+  },
+  {
+    "name": "api_sl_set_focus",
+    "route": "api/soulslike/session/<str:token>/set-focus/"
+  },
+  {
+    "name": "api_sl_set_session_deaths",
+    "route": "api/soulslike/session/<str:token>/set-session-deaths/"
+  },
+  {
+    "name": "api_sl_set_total_deaths",
+    "route": "api/soulslike/session/<str:token>/set-total-deaths/"
+  },
+  {
+    "name": "api_sl_session_status",
+    "route": "api/soulslike/session/<str:token>/status/"
+  },
+  {
+    "name": "api_sl_stop_session",
+    "route": "api/soulslike/session/<str:token>/stop-session/"
+  },
+  {
+    "name": "api_sl_stream",
+    "route": "api/soulslike/session/<str:token>/stream/"
+  },
+  {
+    "name": "api_sl_submit_to_leaderboard",
+    "route": "api/soulslike/session/<str:token>/submit-to-leaderboard/"
+  },
+  {
+    "name": "api_sl_subtract_death",
+    "route": "api/soulslike/session/<str:token>/subtract-death/"
+  },
+  {
+    "name": "api_sl_test_hollow",
+    "route": "api/soulslike/session/<str:token>/test-hollow/"
+  },
+  {
+    "name": "api_sl_uncollect",
+    "route": "api/soulslike/session/<str:token>/uncollect/"
+  },
+  {
+    "name": "api_sl_session_create",
+    "route": "api/soulslike/session/create/"
+  },
+  {
+    "name": "api_er_err_map",
+    "route": "api/soulslike/site-map/<str:game>/"
+  },
+  {
+    "name": "api_er_err_site_media",
+    "route": "api/soulslike/site-media/<str:game>/<path:asset_key>/"
+  },
+  {
+    "name": "api_sl_spells",
+    "route": "api/soulslike/spells/"
+  },
+  {
+    "name": "api_sl_spirit_ashes",
+    "route": "api/soulslike/spirit-ashes/"
+  },
+  {
+    "name": "api_sl_stat_caps",
+    "route": "api/soulslike/stat-caps/"
+  },
+  {
+    "name": "api_sl_talismans",
+    "route": "api/soulslike/talismans/"
+  },
+  {
+    "name": "api_sl_tournaments",
+    "route": "api/soulslike/tournaments/"
+  },
+  {
+    "name": "api_sl_tournament_detail",
+    "route": "api/soulslike/tournaments/<int:tournament_id>/"
+  },
+  {
+    "name": "api_sl_tournament_finalize",
+    "route": "api/soulslike/tournaments/<int:tournament_id>/finalize/"
+  },
+  {
+    "name": "api_sl_tournament_join",
+    "route": "api/soulslike/tournaments/<int:tournament_id>/join/"
+  },
+  {
+    "name": "api_sl_tournament_leave",
+    "route": "api/soulslike/tournaments/<int:tournament_id>/leave/"
+  },
+  {
+    "name": "api_sl_weapons",
+    "route": "api/soulslike/weapons/"
+  },
+  {
+    "name": "api_sl_weapon_ar_variants",
+    "route": "api/soulslike/weapons/<str:weapon_name>/ar-variants/"
+  },
+  {
+    "name": "api_sl_weapon_rankings",
+    "route": "api/soulslike/weapons/rankings/"
+  },
+  {
+    "name": "api_game_wiki_asset",
+    "route": "api/soulslike/wiki/<str:game_id>/assets/<path:asset_key>/"
+  },
+  {
+    "name": "api_game_wiki_search",
+    "route": "api/soulslike/wiki/<str:game_id>/search/"
+  },
+  {
+    "name": "questlog_web_api_spotlight",
+    "route": "api/spotlight/"
+  },
+  {
+    "name": "questlog_web_api_spotlight_pool",
+    "route": "api/spotlight/pool/"
+  },
+  {
+    "name": "questlog_web_api_spotlight_remove_by_id",
+    "route": "api/spotlight/remove-by-id/"
+  },
+  {
+    "name": "questlog_web_api_spotlight_remove",
+    "route": "api/spotlight/remove/"
+  },
+  {
+    "name": "questlog_web_api_spotlight_reroll",
+    "route": "api/spotlight/reroll/"
+  },
+  {
+    "name": "questlog_web_api_spotlight_set",
+    "route": "api/spotlight/set/"
+  },
+  {
+    "name": "api_steam_achievements_list",
+    "route": "api/steam/achievements/"
+  },
+  {
+    "name": "questlog_web_api_steam_app_details",
+    "route": "api/steam/app-details/"
+  },
+  {
+    "name": "questlog_web_api_steam_game_search",
+    "route": "api/steam/game-search/"
+  },
+  {
+    "name": "api_steam_showcase_get_own",
+    "route": "api/steam/showcase/"
+  },
+  {
+    "name": "api_steam_showcase_get_user",
+    "route": "api/steam/showcase/<str:username>/"
+  },
+  {
+    "name": "api_steam_showcase_save",
+    "route": "api/steam/showcase/save/"
+  },
+  {
+    "name": "api_steam_sync_achievements",
+    "route": "api/steam/sync-achievements/"
+  },
+  {
+    "name": "api_steamquest_community_owns",
+    "route": "api/steamquest/community-owns/"
+  },
+  {
+    "name": "api_steamquest_game_detail",
+    "route": "api/steamquest/game/<int:app_id>/"
+  },
+  {
+    "name": "api_steamquest_interaction",
+    "route": "api/steamquest/interaction/"
+  },
+  {
+    "name": "api_steamquest_library",
+    "route": "api/steamquest/library/"
+  },
+  {
+    "name": "api_steamquest_sync_tags",
+    "route": "api/steamquest/sync-tags/"
+  },
+  {
+    "name": "api_steamquest_tag_filter",
+    "route": "api/steamquest/tag/"
+  },
+  {
+    "name": "api_steamquest_who_owns",
+    "route": "api/steamquest/who-owns/"
+  },
+  {
+    "name": "questlog_web_api_stream_arena_control",
+    "route": "api/stream-arena/control/"
+  },
+  {
+    "name": "questlog_web_api_stream_arena_loadout",
+    "route": "api/stream-arena/loadout/"
+  },
+  {
+    "name": "questlog_web_api_stream_arena_play_action",
+    "route": "api/stream-arena/play/<str:public_id>/action/"
+  },
+  {
+    "name": "questlog_web_api_stream_arena_feedback",
+    "route": "api/stream-arena/play/<str:public_id>/feedback/"
+  },
+  {
+    "name": "questlog_web_api_stream_arena_questlink",
+    "route": "api/stream-arena/play/<str:public_id>/questlink/"
+  },
+  {
+    "name": "questlog_web_api_stream_arena_redeem",
+    "route": "api/stream-arena/play/<str:public_id>/redeem/"
+  },
+  {
+    "name": "questlog_web_api_stream_arena_purchase",
+    "route": "api/stream-arena/shop/purchase/"
+  },
+  {
+    "name": "questlog_web_api_stream_panel_data",
+    "route": "api/stream-panel/data/"
+  },
+  {
+    "name": "questlog_web_api_stream_arena_session",
+    "route": "api/stream/v1/sessions/<str:public_id>/"
+  },
+  {
+    "name": "questlog_web_api_stream_arena_command",
+    "route": "api/stream/v1/sessions/<str:public_id>/commands/"
+  },
+  {
+    "name": "questlog_web_api_stream_arena_events",
+    "route": "api/stream/v1/sessions/<str:public_id>/events/"
+  },
+  {
+    "name": "questlog_web_api_stream_arena_scene_mode",
+    "route": "api/stream/v1/sessions/<str:public_id>/scene-mode/"
+  },
+  {
+    "name": "questlog_web_api_stream_arena_twitch_eventsub",
+    "route": "api/stream/v1/twitch/eventsub/"
+  },
+  {
+    "name": "api_enshrouded_record",
+    "route": "api/survival/enshrouded/<slug:category>/<slug:route_key>/"
+  },
+  {
+    "name": "api_enshrouded_build_delete",
+    "route": "api/survival/enshrouded/builds/<int:build_id>/delete/"
+  },
+  {
+    "name": "api_enshrouded_build_save",
+    "route": "api/survival/enshrouded/builds/save/"
+  },
+  {
+    "name": "api_enshrouded_search",
+    "route": "api/survival/enshrouded/search/"
+  },
+  {
+    "name": "questlog_web_api_7dtd_artifact_unlock",
+    "route": "api/synapse/artifact-unlock/"
+  },
+  {
+    "name": "questlog_web_api_synapse_equip",
+    "route": "api/synapse/equip/"
+  },
+  {
+    "name": "questlog_web_api_synapse_unequip",
+    "route": "api/synapse/unequip/"
+  },
+  {
+    "name": "questlog_web_api_testimonials",
+    "route": "api/testimonials/"
+  },
+  {
+    "name": "questlog_web_api_tracker_download",
+    "route": "api/tracker/download/"
+  },
+  {
+    "name": "twitch_disconnect",
+    "route": "api/twitch/disconnect/<str:guild_id>/"
+  },
+  {
+    "name": "twitch_oauth_callback",
+    "route": "api/twitch/oauth/callback/"
+  },
+  {
+    "name": "twitch_oauth_initiate",
+    "route": "api/twitch/oauth/initiate/<str:guild_id>/"
+  },
+  {
+    "name": "questlog_web_api_user_now_playing",
+    "route": "api/u/<str:username>/now-playing/"
+  },
+  {
+    "name": "questlog_web_api_upload_avatar",
+    "route": "api/upload/avatar/"
+  },
+  {
+    "name": "questlog_web_api_upload_banner",
+    "route": "api/upload/banner/"
+  },
+  {
+    "name": "questlog_web_api_upload_community_banner",
+    "route": "api/upload/community/<int:community_id>/banner/"
+  },
+  {
+    "name": "questlog_web_api_upload_community_icon",
+    "route": "api/upload/community/<int:community_id>/icon/"
+  },
+  {
+    "name": "questlog_web_api_upload_image",
+    "route": "api/upload/image/"
+  },
+  {
+    "name": "questlog_web_api_user_lookup",
+    "route": "api/user-lookup/"
+  },
+  {
+    "name": "questlog_web_api_user_discord_guilds",
+    "route": "api/user/discord-guilds/"
+  },
+  {
+    "name": "questlog_web_api_user_fluxer_guilds",
+    "route": "api/user/fluxer-guilds/"
+  },
+  {
+    "name": "questlog_web_api_v1_creator_os_marker_create",
+    "route": "api/v1/creatoros/markers/"
+  },
+  {
+    "name": "questlog_web_api_v1_creator_os_media_create",
+    "route": "api/v1/creatoros/media/"
+  },
+  {
+    "name": "api_sl_boss_walls",
+    "route": "api/v1/intelligence/soulslike/boss-walls/"
+  },
+  {
+    "name": "api_sl_build_intelligence",
+    "route": "api/v1/intelligence/soulslike/builds/<int:build_id>/compare/"
+  },
+  {
+    "name": "api_sl_play_sessions",
+    "route": "api/v1/intelligence/soulslike/play-sessions/"
+  },
+  {
+    "name": "api_sl_play_session_delete",
+    "route": "api/v1/intelligence/soulslike/play-sessions/<str:session_id>/delete/"
+  },
+  {
+    "name": "api_sl_play_session_comparison",
+    "route": "api/v1/intelligence/soulslike/play-sessions/compare/"
+  },
+  {
+    "name": "api_sl_run_comparison",
+    "route": "api/v1/intelligence/soulslike/runs/compare/"
+  },
+  {
+    "name": "api_sl_run_trends",
+    "route": "api/v1/intelligence/soulslike/runs/trends/"
+  },
+  {
+    "name": "questlog_web_api_v1_lfg",
+    "route": "api/v1/lfg/"
+  },
+  {
+    "name": "questlog_web_api_v1_lfg_detail",
+    "route": "api/v1/lfg/<slug:identifier>/"
+  },
+  {
+    "name": "questlog_web_api_v1_lfg_join",
+    "route": "api/v1/lfg/<slug:identifier>/join/"
+  },
+  {
+    "name": "questlog_web_api_v1_lfg_leave",
+    "route": "api/v1/lfg/<slug:identifier>/leave/"
+  },
+  {
+    "name": "questlog_web_api_v1_lfg_member",
+    "route": "api/v1/lfg/<slug:identifier>/member/"
+  },
+  {
+    "name": "questlog_web_api_v1_lfg_status",
+    "route": "api/v1/lfg/<slug:identifier>/status/"
+  },
+  {
+    "name": "questlog_web_api_v1_lfg_delivery_result",
+    "route": "api/v1/lfg/deliveries/<int:job_id>/"
+  },
+  {
+    "name": "questlog_web_api_v1_progression_events",
+    "route": "api/v1/progression/events/"
+  },
+  {
+    "name": "youtube_disconnect",
+    "route": "api/youtube/disconnect/<str:guild_id>/"
+  },
+  {
+    "name": "youtube_oauth_callback",
+    "route": "api/youtube/oauth/callback/"
+  },
+  {
+    "name": "youtube_oauth_initiate",
+    "route": "api/youtube/oauth/initiate/<str:guild_id>/"
+  },
+  {
+    "name": "questlog_web_articles",
+    "route": "articles/"
+  },
+  {
+    "name": "discord_callback",
+    "route": "auth/discord/callback/"
+  },
+  {
+    "name": "questlog_web_discord_dashboard_callback",
+    "route": "auth/discord/dashboard/callback/"
+  },
+  {
+    "name": "questlog_web_discord_dashboard_login",
+    "route": "auth/discord/dashboard/login/"
+  },
+  {
+    "name": "questlog_web_discord_link",
+    "route": "auth/discord/link/"
+  },
+  {
+    "name": "questlog_web_discord_link_callback",
+    "route": "auth/discord/link/callback/"
+  },
+  {
+    "name": "discord_login",
+    "route": "auth/discord/login/"
+  },
+  {
+    "name": "discord_logout",
+    "route": "auth/discord/logout/"
+  },
+  {
+    "name": "discord_refresh_guilds",
+    "route": "auth/discord/refresh-guilds/"
+  },
+  {
+    "name": "questlog_web_discord_sso",
+    "route": "auth/discord/sso/"
+  },
+  {
+    "name": "questlog_web_discord_sso_callback",
+    "route": "auth/discord/sso/callback/"
+  },
+  {
+    "name": "questlog_web_discord_unlink",
+    "route": "auth/discord/unlink/"
+  },
+  {
+    "name": "questlog_web_fluxer_dashboard_callback",
+    "route": "auth/fluxer/dashboard/callback/"
+  },
+  {
+    "name": "questlog_web_fluxer_dashboard_login",
+    "route": "auth/fluxer/dashboard/login/"
+  },
+  {
+    "name": "questlog_web_fluxer_link",
+    "route": "auth/fluxer/link/"
+  },
+  {
+    "name": "questlog_web_fluxer_link_callback",
+    "route": "auth/fluxer/link/callback/"
+  },
+  {
+    "name": "questlog_web_fluxer_sso",
+    "route": "auth/fluxer/sso/"
+  },
+  {
+    "name": "questlog_web_fluxer_sso_callback",
+    "route": "auth/fluxer/sso/callback/"
+  },
+  {
+    "name": "questlog_web_fluxer_unlink",
+    "route": "auth/fluxer/unlink/"
+  },
+  {
+    "name": "questlog_web_kick_callback",
+    "route": "auth/kick/callback/"
+  },
+  {
+    "name": "questlog_web_kick_link",
+    "route": "auth/kick/link/"
+  },
+  {
+    "name": "questlog_web_kick_unlink",
+    "route": "auth/kick/unlink/"
+  },
+  {
+    "name": "questlog_web_steam_callback",
+    "route": "auth/steam/callback/"
+  },
+  {
+    "name": "site_steam_callback",
+    "route": "auth/steam/callback/"
+  },
+  {
+    "name": "questlog_web_steam_link",
+    "route": "auth/steam/link/"
+  },
+  {
+    "name": "site_steam_link",
+    "route": "auth/steam/link/"
+  },
+  {
+    "name": "questlog_web_steam_unlink",
+    "route": "auth/steam/unlink/"
+  },
+  {
+    "name": "questlog_web_twitch_callback",
+    "route": "auth/twitch/callback/"
+  },
+  {
+    "name": "questlog_web_twitch_link",
+    "route": "auth/twitch/link/"
+  },
+  {
+    "name": "questlog_web_twitch_unlink",
+    "route": "auth/twitch/unlink/"
+  },
+  {
+    "name": "questlog_web_youtube_callback",
+    "route": "auth/youtube/callback/"
+  },
+  {
+    "name": "questlog_web_youtube_link",
+    "route": "auth/youtube/link/"
+  },
+  {
+    "name": "questlog_web_youtube_unlink",
+    "route": "auth/youtube/unlink/"
+  },
+  {
+    "name": "questlog_web_blog",
+    "route": "blog/"
+  },
+  {
+    "name": "questlog_web_blog_detail",
+    "route": "blog/<slug:slug>/"
+  },
+  {
+    "name": "questlog_web_blog_edit",
+    "route": "blog/<slug:slug>/edit/"
+  },
+  {
+    "name": "questlog_web_blog_new",
+    "route": "blog/new/"
+  },
+  {
+    "name": "bot_install_callback",
+    "route": "bot/install/callback/"
+  },
+  {
+    "name": "questlog_web_communities",
+    "route": "communities/"
+  },
+  {
+    "name": "questlog_web_community_detail",
+    "route": "communities/<int:community_id>/"
+  },
+  {
+    "name": "questlog_web_community_detail_slug",
+    "route": "communities/<slug:slug>/"
+  },
+  {
+    "name": "questlog_web_community_register",
+    "route": "communities/register/"
+  },
+  {
+    "name": "questlog_web_community_guidelines",
+    "route": "community-guidelines/"
+  },
+  {
+    "name": "contactus",
+    "route": "contactus/"
+  },
+  {
+    "name": "content",
+    "route": "content/"
+  },
+  {
+    "name": "questlog_web_creator_register",
+    "route": "creator/register/"
+  },
+  {
+    "name": "questlog_web_creator_os",
+    "route": "creatoros/"
+  },
+  {
+    "name": "questlog_web_creator_os_calendar_feed",
+    "route": "creatoros/calendar/<str:token>.ics"
+  },
+  {
+    "name": "questlog_web_creator_os_export",
+    "route": "creatoros/export/"
+  },
+  {
+    "name": "questlog_web_creators",
+    "route": "creators/"
+  },
+  {
+    "name": "questlog_web_creator_profile",
+    "route": "creators/<str:username>/"
+  },
+  {
+    "name": "questlog_web_credits",
+    "route": "credits/"
+  },
+  {
+    "name": "csp_violations",
+    "route": "csp-violations/"
+  },
+  {
+    "name": "dashboard",
+    "route": "dashboard/"
+  },
+  {
+    "name": "questlog_web_dashboard",
+    "route": "dashboard/"
+  },
+  {
+    "name": "ql_discord_dashboard",
+    "route": "dashboard/discord/"
+  },
+  {
+    "name": "ql_discord_guild_dashboard",
+    "route": "dashboard/discord/<str:guild_id>/"
+  },
+  {
+    "name": "ql_discord_guild_attendance",
+    "route": "dashboard/discord/<str:guild_id>/attendance/"
+  },
+  {
+    "name": "ql_discord_guild_audit",
+    "route": "dashboard/discord/<str:guild_id>/audit/"
+  },
+  {
+    "name": "ql_discord_guild_bridge",
+    "route": "dashboard/discord/<str:guild_id>/bridge/"
+  },
+  {
+    "name": "ql_discord_guild_discovery",
+    "route": "dashboard/discord/<str:guild_id>/discovery/"
+  },
+  {
+    "name": "ql_discord_guild_featured_creators",
+    "route": "dashboard/discord/<str:guild_id>/featured-creators/"
+  },
+  {
+    "name": "ql_discord_guild_flair_management",
+    "route": "dashboard/discord/<str:guild_id>/flair-management/"
+  },
+  {
+    "name": "ql_discord_guild_leaderboards",
+    "route": "dashboard/discord/<str:guild_id>/leaderboards/"
+  },
+  {
+    "name": "ql_discord_guild_levelup",
+    "route": "dashboard/discord/<str:guild_id>/levelup/"
+  },
+  {
+    "name": "ql_discord_guild_lfg",
+    "route": "dashboard/discord/<str:guild_id>/lfg/"
+  },
+  {
+    "name": "ql_discord_guild_lfg_browser",
+    "route": "dashboard/discord/<str:guild_id>/lfg/browser/"
+  },
+  {
+    "name": "ql_discord_guild_lfg_calendar",
+    "route": "dashboard/discord/<str:guild_id>/lfg/calendar/"
+  },
+  {
+    "name": "ql_discord_guild_live_alerts",
+    "route": "dashboard/discord/<str:guild_id>/live-alerts/"
+  },
+  {
+    "name": "ql_discord_guild_messages",
+    "route": "dashboard/discord/<str:guild_id>/messages/"
+  },
+  {
+    "name": "ql_discord_guild_moderation",
+    "route": "dashboard/discord/<str:guild_id>/moderation/"
+  },
+  {
+    "name": "ql_discord_guild_moderation_settings",
+    "route": "dashboard/discord/<str:guild_id>/moderation/settings/"
+  },
+  {
+    "name": "ql_discord_guild_profile",
+    "route": "dashboard/discord/<str:guild_id>/profile/"
+  },
+  {
+    "name": "ql_discord_guild_raffle_browser",
+    "route": "dashboard/discord/<str:guild_id>/raffle-browser/"
+  },
+  {
+    "name": "ql_discord_guild_raffles",
+    "route": "dashboard/discord/<str:guild_id>/raffles/"
+  },
+  {
+    "name": "ql_discord_guild_reaction_roles",
+    "route": "dashboard/discord/<str:guild_id>/reaction-roles/"
+  },
+  {
+    "name": "ql_discord_guild_roles",
+    "route": "dashboard/discord/<str:guild_id>/roles/"
+  },
+  {
+    "name": "ql_discord_guild_rss_articles",
+    "route": "dashboard/discord/<str:guild_id>/rss-articles/"
+  },
+  {
+    "name": "ql_discord_guild_rss_feeds",
+    "route": "dashboard/discord/<str:guild_id>/rss-feeds/"
+  },
+  {
+    "name": "ql_discord_guild_settings",
+    "route": "dashboard/discord/<str:guild_id>/settings/"
+  },
+  {
+    "name": "ql_discord_guild_spotlight",
+    "route": "dashboard/discord/<str:guild_id>/spotlight/"
+  },
+  {
+    "name": "ql_discord_guild_templates",
+    "route": "dashboard/discord/<str:guild_id>/templates/"
+  },
+  {
+    "name": "ql_discord_guild_trackers",
+    "route": "dashboard/discord/<str:guild_id>/trackers/"
+  },
+  {
+    "name": "ql_discord_guild_verification",
+    "route": "dashboard/discord/<str:guild_id>/verification/"
+  },
+  {
+    "name": "ql_discord_guild_welcome",
+    "route": "dashboard/discord/<str:guild_id>/welcome/"
+  },
+  {
+    "name": "ql_discord_guild_xp",
+    "route": "dashboard/discord/<str:guild_id>/xp/"
+  },
+  {
+    "name": "questlog_web_fluxer_dashboard",
+    "route": "dashboard/fluxer/"
+  },
+  {
+    "name": "questlog_web_fluxer_guild_dashboard",
+    "route": "dashboard/fluxer/<str:guild_id>/"
+  },
+  {
+    "name": "fluxer_guild_audit",
+    "route": "dashboard/fluxer/<str:guild_id>/audit/"
+  },
+  {
+    "name": "fluxer_guild_bridge",
+    "route": "dashboard/fluxer/<str:guild_id>/bridge/"
+  },
+  {
+    "name": "fluxer_guild_discovery",
+    "route": "dashboard/fluxer/<str:guild_id>/discovery/"
+  },
+  {
+    "name": "fluxer_guild_featured_creators",
+    "route": "dashboard/fluxer/<str:guild_id>/featured-creators/"
+  },
+  {
+    "name": "fluxer_guild_flair",
+    "route": "dashboard/fluxer/<str:guild_id>/flairs/"
+  },
+  {
+    "name": "fluxer_guild_found_games",
+    "route": "dashboard/fluxer/<str:guild_id>/found-games/"
+  },
+  {
+    "name": "fluxer_guild_leaderboards",
+    "route": "dashboard/fluxer/<str:guild_id>/leaderboards/"
+  },
+  {
+    "name": "fluxer_guild_lfg",
+    "route": "dashboard/fluxer/<str:guild_id>/lfg/"
+  },
+  {
+    "name": "fluxer_guild_lfg_attendance",
+    "route": "dashboard/fluxer/<str:guild_id>/lfg/attendance/"
+  },
+  {
+    "name": "fluxer_guild_lfg_browse_admin",
+    "route": "dashboard/fluxer/<str:guild_id>/lfg/browse/"
+  },
+  {
+    "name": "fluxer_guild_lfg_calendar",
+    "route": "dashboard/fluxer/<str:guild_id>/lfg/calendar/"
+  },
+  {
+    "name": "fluxer_guild_live_alerts",
+    "route": "dashboard/fluxer/<str:guild_id>/live-alerts/"
+  },
+  {
+    "name": "fluxer_guild_messages",
+    "route": "dashboard/fluxer/<str:guild_id>/messages/"
+  },
+  {
+    "name": "fluxer_guild_moderation",
+    "route": "dashboard/fluxer/<str:guild_id>/moderation/"
+  },
+  {
+    "name": "fluxer_guild_member_profile_page",
+    "route": "dashboard/fluxer/<str:guild_id>/profile/"
+  },
+  {
+    "name": "fluxer_guild_raffles",
+    "route": "dashboard/fluxer/<str:guild_id>/raffles/"
+  },
+  {
+    "name": "fluxer_guild_reaction_roles",
+    "route": "dashboard/fluxer/<str:guild_id>/reaction-roles/"
+  },
+  {
+    "name": "fluxer_guild_roles",
+    "route": "dashboard/fluxer/<str:guild_id>/roles/"
+  },
+  {
+    "name": "fluxer_guild_rss_articles",
+    "route": "dashboard/fluxer/<str:guild_id>/rss-articles/"
+  },
+  {
+    "name": "fluxer_guild_settings_page",
+    "route": "dashboard/fluxer/<str:guild_id>/settings/"
+  },
+  {
+    "name": "fluxer_guild_spotlight",
+    "route": "dashboard/fluxer/<str:guild_id>/spotlight/"
+  },
+  {
+    "name": "fluxer_guild_templates",
+    "route": "dashboard/fluxer/<str:guild_id>/templates/"
+  },
+  {
+    "name": "fluxer_guild_trackers",
+    "route": "dashboard/fluxer/<str:guild_id>/trackers/"
+  },
+  {
+    "name": "fluxer_guild_verification",
+    "route": "dashboard/fluxer/<str:guild_id>/verification/"
+  },
+  {
+    "name": "fluxer_guild_welcome",
+    "route": "dashboard/fluxer/<str:guild_id>/welcome/"
+  },
+  {
+    "name": "fluxer_guild_xp",
+    "route": "dashboard/fluxer/<str:guild_id>/xp/"
+  },
+  {
+    "name": "questlog_web_discover",
+    "route": "discover/"
+  },
+  {
+    "name": "questlog_web_games",
+    "route": "discover/games/"
+  },
+  {
+    "name": "questlog_web_member_people_suggestions",
+    "route": "discover/people-suggestions/"
+  },
+  {
+    "name": "dragonwilds",
+    "route": "dragonwilds/"
+  },
+  {
+    "name": "questlog_web_earlyaccess_login",
+    "route": "earlyaccess/login/"
+  },
+  {
+    "name": null,
+    "route": "eso"
+  },
+  {
+    "name": "eso",
+    "route": "eso/"
+  },
+  {
+    "name": "eso_apply",
+    "route": "eso/apply/"
+  },
+  {
+    "name": "eso_builds",
+    "route": "eso/builds/"
+  },
+  {
+    "name": "questlog_web_eso_builds",
+    "route": "eso/builds/"
+  },
+  {
+    "name": "eso_build_detail",
+    "route": "eso/builds/<slug:slug>/"
+  },
+  {
+    "name": "questlog_web_eso_build_detail",
+    "route": "eso/builds/<slug:slug>/"
+  },
+  {
+    "name": "eso_build_edit",
+    "route": "eso/builds/<slug:slug>/edit/"
+  },
+  {
+    "name": "questlog_web_eso_build_edit",
+    "route": "eso/builds/<slug:slug>/edit/"
+  },
+  {
+    "name": "eso_build_create",
+    "route": "eso/builds/create/"
+  },
+  {
+    "name": "questlog_web_eso_build_create",
+    "route": "eso/builds/create/"
+  },
+  {
+    "name": "faq",
+    "route": "faq/"
+  },
+  {
+    "name": "favicon",
+    "route": "favicon.ico"
+  },
+  {
+    "name": "features",
+    "route": "features/"
+  },
+  {
+    "name": "features_detail",
+    "route": "features/<slug:slug>/"
+  },
+  {
+    "name": "questlog_web_feed",
+    "route": "feed/"
+  },
+  {
+    "name": "questlog_web_feedback",
+    "route": "feedback/"
+  },
+  {
+    "name": null,
+    "route": "ffxiv"
+  },
+  {
+    "name": "ffxiv",
+    "route": "ffxiv/"
+  },
+  {
+    "name": "ffxiv_apply",
+    "route": "ffxiv/apply/"
+  },
+  {
+    "name": null,
+    "route": "ffxiv/builds/"
+  },
+  {
+    "name": "ffxiv_tools",
+    "route": "ffxiv/tools/"
+  },
+  {
+    "name": "ffxiv_collection",
+    "route": "ffxiv/tools/collection/"
+  },
+  {
+    "name": "ffxiv_deep_dungeon",
+    "route": "ffxiv/tools/deep-dungeon/"
+  },
+  {
+    "name": "ffxiv_fc",
+    "route": "ffxiv/tools/fc/"
+  },
+  {
+    "name": "ffxiv_field_ops",
+    "route": "ffxiv/tools/field-ops/"
+  },
+  {
+    "name": "ffxiv_gathering",
+    "route": "ffxiv/tools/gathering/"
+  },
+  {
+    "name": "ffxiv_housing",
+    "route": "ffxiv/tools/housing/"
+  },
+  {
+    "name": "ffxiv_hunt_board",
+    "route": "ffxiv/tools/hunt-board/"
+  },
+  {
+    "name": "ffxiv_job_guides",
+    "route": "ffxiv/tools/job-guides/"
+  },
+  {
+    "name": "ffxiv_job_hub",
+    "route": "ffxiv/tools/job-guides/<str:job_key>/"
+  },
+  {
+    "name": "ffxiv_guide_create",
+    "route": "ffxiv/tools/job-guides/<str:job_key>/create/"
+  },
+  {
+    "name": "ffxiv_guide_detail",
+    "route": "ffxiv/tools/job-guides/guide/<slug:slug>/"
+  },
+  {
+    "name": "ffxiv_guide_edit",
+    "route": "ffxiv/tools/job-guides/guide/<slug:slug>/edit/"
+  },
+  {
+    "name": "ffxiv_market_board",
+    "route": "ffxiv/tools/market-board/"
+  },
+  {
+    "name": "ffxiv_ocean_fishing",
+    "route": "ffxiv/tools/ocean-fishing/"
+  },
+  {
+    "name": "ffxiv_resets",
+    "route": "ffxiv/tools/resets/"
+  },
+  {
+    "name": "ffxiv_triple_triad",
+    "route": "ffxiv/tools/triple-triad/"
+  },
+  {
+    "name": "questlog_web_fluxer_member_portal",
+    "route": "fluxer/<str:guild_id>/"
+  },
+  {
+    "name": "questlog_web_fluxer_member_featured_creators",
+    "route": "fluxer/<str:guild_id>/featured-creators/"
+  },
+  {
+    "name": "questlog_web_fluxer_member_flairs",
+    "route": "fluxer/<str:guild_id>/flairs/"
+  },
+  {
+    "name": "questlog_web_fluxer_member_found_games",
+    "route": "fluxer/<str:guild_id>/found-games/"
+  },
+  {
+    "name": "questlog_web_fluxer_member_games",
+    "route": "fluxer/<str:guild_id>/games/"
+  },
+  {
+    "name": "questlog_web_fluxer_member_leaderboards",
+    "route": "fluxer/<str:guild_id>/leaderboards/"
+  },
+  {
+    "name": null,
+    "route": "fluxer/<str:guild_id>/lfg/"
+  },
+  {
+    "name": "questlog_web_fluxer_member_lfg_browse",
+    "route": "fluxer/<str:guild_id>/lfg/browse/"
+  },
+  {
+    "name": "questlog_web_fluxer_member_lfg_calendar",
+    "route": "fluxer/<str:guild_id>/lfg/calendar/"
+  },
+  {
+    "name": "questlog_web_fluxer_member_profile",
+    "route": "fluxer/<str:guild_id>/profile/"
+  },
+  {
+    "name": "questlog_web_fluxer_member_raffles",
+    "route": "fluxer/<str:guild_id>/raffles/"
+  },
+  {
+    "name": "questlog_web_fluxer_member_rss",
+    "route": "fluxer/<str:guild_id>/rss/"
+  },
+  {
+    "name": "questlog_web_game_hubs",
+    "route": "game-hubs/"
+  },
+  {
+    "name": "questlog_web_gamers",
+    "route": "gamers/"
+  },
+  {
+    "name": null,
+    "route": "games/"
+  },
+  {
+    "name": "questlog_web_gameservers_legacy_redirect",
+    "route": "gameservers/"
+  },
+  {
+    "name": "gameshype",
+    "route": "gameshype/"
+  },
+  {
+    "name": "gamesuggest",
+    "route": "gamesuggest/"
+  },
+  {
+    "name": null,
+    "route": "gameswefound/"
+  },
+  {
+    "name": "games_we_play",
+    "route": "gamesweplay/"
+  },
+  {
+    "name": "questlog_web_getting_started",
+    "route": "getting-started/"
+  },
+  {
+    "name": "questlog_web_giveaways",
+    "route": "giveaways/"
+  },
+  {
+    "name": "guides",
+    "route": "guides/"
+  },
+  {
+    "name": "questlog_web_helldivers_2",
+    "route": "helldivers-2/"
+  },
+  {
+    "name": "questlog_web_helldivers_2_armory",
+    "route": "helldivers-2/armory/"
+  },
+  {
+    "name": "questlog_web_helldivers_2_builder",
+    "route": "helldivers-2/builder/"
+  },
+  {
+    "name": "questlog_web_helldivers_2_command",
+    "route": "helldivers-2/command/"
+  },
+  {
+    "name": "questlog_web_helldivers_2_destroyer",
+    "route": "helldivers-2/destroyer/"
+  },
+  {
+    "name": "questlog_web_helldivers_2_embed",
+    "route": "helldivers-2/embed/"
+  },
+  {
+    "name": "questlog_web_helldivers_2_planets",
+    "route": "helldivers-2/planets/"
+  },
+  {
+    "name": "questlog_web_helldivers_2_war_records",
+    "route": "helldivers-2/war-records/"
+  },
+  {
+    "name": "questlog_web_hero_subscribe",
+    "route": "hero/"
+  },
+  {
+    "name": "questlog_web_hero_return",
+    "route": "hero/return/"
+  },
+  {
+    "name": "questlog_web_hero_success",
+    "route": "hero/success/"
+  },
+  {
+    "name": "questlog_web_gameservers",
+    "route": "hosted-games/"
+  },
+  {
+    "name": "hosting",
+    "route": "hosting/"
+  },
+  {
+    "name": "icarus",
+    "route": "icaurs/"
+  },
+  {
+    "name": "questlog_web_indie_heroes",
+    "route": "indie-heroes/"
+  },
+  {
+    "name": "questlog_web_indie_game_detail",
+    "route": "indie-heroes/<slug:slug>/"
+  },
+  {
+    "name": "questlog_web_labs",
+    "route": "labs/"
+  },
+  {
+    "name": "questlog_web_leaderboard",
+    "route": "leaderboard/"
+  },
+  {
+    "name": "questlog_web_learning_os",
+    "route": "learningos/"
+  },
+  {
+    "name": "questlog_web_learning_os_calendar_feed",
+    "route": "learningos/calendar/<str:token>.ics"
+  },
+  {
+    "name": "questlog_web_learning_os_export",
+    "route": "learningos/export/"
+  },
+  {
+    "name": "questlog_web_legacy",
+    "route": "legacy/"
+  },
+  {
+    "name": "questlog_web_legacy_hall",
+    "route": "legacy/hall/"
+  },
+  {
+    "name": "questlog_web_legacy_nominate",
+    "route": "legacy/nominate/"
+  },
+  {
+    "name": "questlog_web_lfg_browse",
+    "route": "lfg/"
+  },
+  {
+    "name": "questlog_web_lfg_detail",
+    "route": "lfg/<int:group_id>/"
+  },
+  {
+    "name": "questlog_web_lfg_delete",
+    "route": "lfg/<int:group_id>/delete/"
+  },
+  {
+    "name": "questlog_web_lfg_edit",
+    "route": "lfg/<int:group_id>/edit/"
+  },
+  {
+    "name": "questlog_web_lfg_join",
+    "route": "lfg/<int:group_id>/join/"
+  },
+  {
+    "name": "questlog_web_lfg_kick",
+    "route": "lfg/<int:group_id>/kick/<int:user_id>/"
+  },
+  {
+    "name": "questlog_web_lfg_leave",
+    "route": "lfg/<int:group_id>/leave/"
+  },
+  {
+    "name": "questlog_web_lfg_set_co_leader",
+    "route": "lfg/<int:group_id>/set-co-leaders/"
+  },
+  {
+    "name": "questlog_web_lfg_update_member",
+    "route": "lfg/<int:group_id>/update-member/"
+  },
+  {
+    "name": "questlog_web_lfg_detail_token",
+    "route": "lfg/<slug:share_token>/"
+  },
+  {
+    "name": "questlog_web_lfg_calendar",
+    "route": "lfg/calendar/"
+  },
+  {
+    "name": "questlog_web_lfg_create",
+    "route": "lfg/create/"
+  },
+  {
+    "name": "questlog_web_lfg_my_groups",
+    "route": "lfg/my-groups/"
+  },
+  {
+    "name": "questlog_web_library",
+    "route": "library/"
+  },
+  {
+    "name": "listener_auth_page",
+    "route": "listener/auth/"
+  },
+  {
+    "name": "questlog_web_login",
+    "route": "login/"
+  },
+  {
+    "name": "questlog_web_logout",
+    "route": "logout/"
+  },
+  {
+    "name": "site_logout",
+    "route": "logout/"
+  },
+  {
+    "name": "questlog_web_messages",
+    "route": "messages/"
+  },
+  {
+    "name": "questlog_web_messages_thread",
+    "route": "messages/<int:conversation_id>/"
+  },
+  {
+    "name": "questlog_web_messages_new",
+    "route": "messages/new/<int:to_user_id>/"
+  },
+  {
+    "name": null,
+    "route": "mockup/game-library/"
+  },
+  {
+    "name": "questlog_web_my_questlog",
+    "route": "my-questlog/"
+  },
+  {
+    "name": "questlog_web_network",
+    "route": "network/"
+  },
+  {
+    "name": "questlog_web_password_reset",
+    "route": "password-reset/"
+  },
+  {
+    "name": "questlog_web_password_reset_confirm",
+    "route": "password-reset/confirm/<str:token>/"
+  },
+  {
+    "name": "questlog_web_play_together_request_new",
+    "route": "play-together/request/<int:to_user_id>/"
+  },
+  {
+    "name": "questlog_web_play_together_request",
+    "route": "play-together/requests/<slug:token>/"
+  },
+  {
+    "name": "questlog_web_post_detail",
+    "route": "post/<str:public_id>/"
+  },
+  {
+    "name": "privacy",
+    "route": "privacy/"
+  },
+  {
+    "name": "questlog_web_profile",
+    "route": "profile/"
+  },
+  {
+    "name": "user_profile",
+    "route": "profile/"
+  },
+  {
+    "name": "questlog_web_profile_edit",
+    "route": "profile/edit/"
+  },
+  {
+    "name": null,
+    "route": "ql/"
+  },
+  {
+    "name": "ql_legacy_redirect",
+    "route": "ql/<path:rest>"
+  },
+  {
+    "name": "questlog_dashboard",
+    "route": "questlog/"
+  },
+  {
+    "name": "invalidate_cache",
+    "route": "questlog/api/guild/<str:guild_id>/invalidate-cache/"
+  },
+  {
+    "name": "force_sync_guild",
+    "route": "questlog/api/guild/<str:guild_id>/sync/"
+  },
+  {
+    "name": "creator_of_the_month",
+    "route": "questlog/creatorofthemonth/"
+  },
+  {
+    "name": "creator_of_the_week",
+    "route": "questlog/creatoroftheweek/"
+  },
+  {
+    "name": "guild_dashboard",
+    "route": "questlog/guild/<str:guild_id>/"
+  },
+  {
+    "name": "guild_attendance",
+    "route": "questlog/guild/<str:guild_id>/attendance/"
+  },
+  {
+    "name": "guild_audit_logs",
+    "route": "questlog/guild/<str:guild_id>/audit/"
+  },
+  {
+    "name": "guild_billing",
+    "route": "questlog/guild/<str:guild_id>/billing/"
+  },
+  {
+    "name": "guild_cotm",
+    "route": "questlog/guild/<str:guild_id>/cotm/"
+  },
+  {
+    "name": "guild_cotw",
+    "route": "questlog/guild/<str:guild_id>/cotw/"
+  },
+  {
+    "name": "creator_profile_register",
+    "route": "questlog/guild/<str:guild_id>/creator/register/"
+  },
+  {
+    "name": "guild_discovery_network",
+    "route": "questlog/guild/<str:guild_id>/discovery-network/"
+  },
+  {
+    "name": "guild_discovery",
+    "route": "questlog/guild/<str:guild_id>/discovery/"
+  },
+  {
+    "name": "guild_featured_creators",
+    "route": "questlog/guild/<str:guild_id>/featured-creators/"
+  },
+  {
+    "name": "flair_management",
+    "route": "questlog/guild/<str:guild_id>/flair-management/"
+  },
+  {
+    "name": "flair_store",
+    "route": "questlog/guild/<str:guild_id>/flair-store/"
+  },
+  {
+    "name": "guild_found_games",
+    "route": "questlog/guild/<str:guild_id>/found-games/"
+  },
+  {
+    "name": "guild_leaderboards",
+    "route": "questlog/guild/<str:guild_id>/leaderboards/"
+  },
+  {
+    "name": "guild_levelup",
+    "route": "questlog/guild/<str:guild_id>/levelup/"
+  },
+  {
+    "name": "guild_lfg",
+    "route": "questlog/guild/<str:guild_id>/lfg/"
+  },
+  {
+    "name": "guild_lfg_browser",
+    "route": "questlog/guild/<str:guild_id>/lfg/browser/"
+  },
+  {
+    "name": "guild_messages",
+    "route": "questlog/guild/<str:guild_id>/messages/"
+  },
+  {
+    "name": "guild_moderation",
+    "route": "questlog/guild/<str:guild_id>/moderation/"
+  },
+  {
+    "name": "guild_moderation_settings",
+    "route": "questlog/guild/<str:guild_id>/moderation/settings/"
+  },
+  {
+    "name": "member_profile",
+    "route": "questlog/guild/<str:guild_id>/profile/"
+  },
+  {
+    "name": "guild_raffle_browser",
+    "route": "questlog/guild/<str:guild_id>/raffle-browser/"
+  },
+  {
+    "name": "guild_raffles",
+    "route": "questlog/guild/<str:guild_id>/raffles/"
+  },
+  {
+    "name": "guild_reaction_roles",
+    "route": "questlog/guild/<str:guild_id>/reaction-roles/"
+  },
+  {
+    "name": "guild_roles",
+    "route": "questlog/guild/<str:guild_id>/roles/"
+  },
+  {
+    "name": "guild_rss_articles",
+    "route": "questlog/guild/<str:guild_id>/rss-articles/"
+  },
+  {
+    "name": "guild_rss_feeds",
+    "route": "questlog/guild/<str:guild_id>/rss-feeds/"
+  },
+  {
+    "name": "guild_settings",
+    "route": "questlog/guild/<str:guild_id>/settings/"
+  },
+  {
+    "name": "site_activity_tracker_admin",
+    "route": "questlog/guild/<str:guild_id>/site-activity-tracker/"
+  },
+  {
+    "name": "guild_templates",
+    "route": "questlog/guild/<str:guild_id>/templates/"
+  },
+  {
+    "name": "guild_trackers",
+    "route": "questlog/guild/<str:guild_id>/trackers/"
+  },
+  {
+    "name": "guild_verification",
+    "route": "questlog/guild/<str:guild_id>/verification/"
+  },
+  {
+    "name": "guild_welcome",
+    "route": "questlog/guild/<str:guild_id>/welcome/"
+  },
+  {
+    "name": "guild_xp",
+    "route": "questlog/guild/<str:guild_id>/xp/"
+  },
+  {
+    "name": "questlog_login",
+    "route": "questlog/login/"
+  },
+  {
+    "name": "questlog_overview",
+    "route": "questlog/overview/"
+  },
+  {
+    "name": "questlog_web_register",
+    "route": "register/"
+  },
+  {
+    "name": "site_register",
+    "route": "register/"
+  },
+  {
+    "name": "questlog_web_resend_verification",
+    "route": "resend-verification/"
+  },
+  {
+    "name": "site_resend_verification",
+    "route": "resend-verification/"
+  },
+  {
+    "name": "robots_txt",
+    "route": "robots.txt"
+  },
+  {
+    "name": "security_policy",
+    "route": "security/"
+  },
+  {
+    "name": "security_hof",
+    "route": "security/hall-of-fame/"
+  },
+  {
+    "name": "questlog_web_settings",
+    "route": "settings/"
+  },
+  {
+    "name": "questlog_web_shop",
+    "route": "shop/"
+  },
+  {
+    "name": "sitemap_xml",
+    "route": "sitemap.xml"
+  },
+  {
+    "name": "questlog_web_soulslike",
+    "route": "soulslike/"
+  },
+  {
+    "name": "questlog_web_soulslike_builder",
+    "route": "soulslike/builder/"
+  },
+  {
+    "name": "questlog_web_sl_builds_browse",
+    "route": "soulslike/builds/"
+  },
+  {
+    "name": "sl_checklist_landing",
+    "route": "soulslike/checklist/"
+  },
+  {
+    "name": "questlog_web_sl_community_runs",
+    "route": "soulslike/community-runs/"
+  },
+  {
+    "name": "questlog_web_soulslike_crimson_desert",
+    "route": "soulslike/crimson-desert/"
+  },
+  {
+    "name": "questlog_web_crimson_desert_builder",
+    "route": "soulslike/crimson-desert/builder/"
+  },
+  {
+    "name": "questlog_web_crimson_desert_builds",
+    "route": "soulslike/crimson-desert/builds/"
+  },
+  {
+    "name": "questlog_web_crimson_desert_build_detail",
+    "route": "soulslike/crimson-desert/builds/<str:share_token>/"
+  },
+  {
+    "name": "questlog_web_soulslike_database",
+    "route": "soulslike/database/"
+  },
+  {
+    "name": "questlog_web_wiki_home",
+    "route": "soulslike/database/<slug:game_slug>/"
+  },
+  {
+    "name": "questlog_web_wiki_entity_index",
+    "route": "soulslike/database/<slug:game_slug>/<slug:entity_type>/"
+  },
+  {
+    "name": "questlog_web_wiki_entity_detail",
+    "route": "soulslike/database/<slug:game_slug>/<slug:entity_type>/<str:route_key>/"
+  },
+  {
+    "name": "questlog_web_wiki_player_action",
+    "route": "soulslike/database/<slug:game_slug>/<slug:entity_type>/<str:route_key>/progress/"
+  },
+  {
+    "name": "questlog_web_wiki_map",
+    "route": "soulslike/database/<slug:game_slug>/map/"
+  },
+  {
+    "name": "questlog_web_wiki_search",
+    "route": "soulslike/database/<slug:game_slug>/search/"
+  },
+  {
+    "name": "questlog_web_wiki_spoilers",
+    "route": "soulslike/database/<slug:game_slug>/spoilers/"
+  },
+  {
+    "name": "questlog_web_soulslike_boss_detail",
+    "route": "soulslike/database/bosses/<path:boss_key>/"
+  },
+  {
+    "name": "questlog_web_database_crimson_desert",
+    "route": "soulslike/database/crimson-desert/"
+  },
+  {
+    "name": "questlog_web_database_crimson_desert_category",
+    "route": "soulslike/database/crimson-desert/<slug:category>/"
+  },
+  {
+    "name": "questlog_web_database_dragons_dogma_2",
+    "route": "soulslike/database/dragons-dogma-2/"
+  },
+  {
+    "name": "questlog_web_database_err",
+    "route": "soulslike/database/elden-ring-reforged/"
+  },
+  {
+    "name": "questlog_web_err_catalog_detail",
+    "route": "soulslike/database/elden-ring-reforged/<slug:entity_type>/<str:route_key>/"
+  },
+  {
+    "name": "questlog_web_err_map",
+    "route": "soulslike/database/elden-ring-reforged/map/"
+  },
+  {
+    "name": "questlog_web_err_spell_detail",
+    "route": "soulslike/database/elden-ring-reforged/spells/<int:spell_id>/"
+  },
+  {
+    "name": "questlog_web_database_elden_ring",
+    "route": "soulslike/database/elden-ring/"
+  },
+  {
+    "name": "questlog_web_er_catalog_detail",
+    "route": "soulslike/database/elden-ring/<slug:entity_type>/<str:route_key>/"
+  },
+  {
+    "name": "questlog_web_er_map",
+    "route": "soulslike/database/elden-ring/map/"
+  },
+  {
+    "name": "questlog_web_er_spell_detail",
+    "route": "soulslike/database/elden-ring/spells/<int:spell_id>/"
+  },
+  {
+    "name": "questlog_web_database_ms2",
+    "route": "soulslike/database/mortal-shell-2/"
+  },
+  {
+    "name": "questlog_web_database_nrftw",
+    "route": "soulslike/database/no-rest-for-the-wicked/"
+  },
+  {
+    "name": "questlog_web_database_nrftw_boss_detail",
+    "route": "soulslike/database/no-rest-for-the-wicked/bosses/<slug:boss_slug>/"
+  },
+  {
+    "name": "questlog_web_database_nrftw_item_detail",
+    "route": "soulslike/database/no-rest-for-the-wicked/items/<slug:item_slug>/"
+  },
+  {
+    "name": "questlog_web_database_remnant_2",
+    "route": "soulslike/database/remnant-2/"
+  },
+  {
+    "name": "questlog_web_database_r2_detail",
+    "route": "soulslike/database/remnant-2/<str:category>/<int:item_id>/"
+  },
+  {
+    "name": "questlog_web_soulslike_weapon_detail",
+    "route": "soulslike/database/weapons/<path:weapon_name>/"
+  },
+  {
+    "name": "questlog_web_soulslike_dragons_dogma_2",
+    "route": "soulslike/dragons-dogma-2/"
+  },
+  {
+    "name": "questlog_web_soulslike_elden_ring",
+    "route": "soulslike/elden-ring/"
+  },
+  {
+    "name": "questlog_web_soulslike_err",
+    "route": "soulslike/err/"
+  },
+  {
+    "name": "questlog_web_sl_guides",
+    "route": "soulslike/guides/"
+  },
+  {
+    "name": "questlog_web_sl_guide_detail",
+    "route": "soulslike/guides/<slug:slug>/"
+  },
+  {
+    "name": "questlog_web_sl_guide_edit",
+    "route": "soulslike/guides/<slug:slug>/edit/"
+  },
+  {
+    "name": "questlog_web_sl_guide_new",
+    "route": "soulslike/guides/new/"
+  },
+  {
+    "name": "questlog_web_sl_intelligence",
+    "route": "soulslike/intelligence/"
+  },
+  {
+    "name": "questlog_web_sl_boss_wall_intelligence",
+    "route": "soulslike/intelligence/boss-walls/<str:token>/"
+  },
+  {
+    "name": "questlog_web_sl_run_comparison",
+    "route": "soulslike/intelligence/compare/<str:token>/"
+  },
+  {
+    "name": "questlog_web_sl_play_session_comparison",
+    "route": "soulslike/intelligence/sessions/<str:token>/"
+  },
+  {
+    "name": "questlog_web_sl_leaderboards",
+    "route": "soulslike/leaderboards/"
+  },
+  {
+    "name": "questlog_web_soulslike_listener",
+    "route": "soulslike/listener/"
+  },
+  {
+    "name": "questlog_web_soulslike_mortal_shell_2",
+    "route": "soulslike/mortal-shell-2/"
+  },
+  {
+    "name": "questlog_web_ms2_bosses",
+    "route": "soulslike/mortal-shell-2/bosses/"
+  },
+  {
+    "name": "questlog_web_ms2_boss_detail",
+    "route": "soulslike/mortal-shell-2/bosses/<str:source_id>/"
+  },
+  {
+    "name": "questlog_web_ms2_builder_legacy",
+    "route": "soulslike/mortal-shell-2/builder/"
+  },
+  {
+    "name": "questlog_web_ms2_builds",
+    "route": "soulslike/mortal-shell-2/builds/"
+  },
+  {
+    "name": "questlog_web_ms2_build_detail",
+    "route": "soulslike/mortal-shell-2/builds/<str:share_token>/"
+  },
+  {
+    "name": "questlog_web_ms2_data",
+    "route": "soulslike/mortal-shell-2/data/"
+  },
+  {
+    "name": "questlog_web_ms2_items",
+    "route": "soulslike/mortal-shell-2/items/"
+  },
+  {
+    "name": "questlog_web_ms2_shells",
+    "route": "soulslike/mortal-shell-2/shells/"
+  },
+  {
+    "name": "questlog_web_ms2_tarstones",
+    "route": "soulslike/mortal-shell-2/tarstones/"
+  },
+  {
+    "name": "questlog_web_ms2_weapons",
+    "route": "soulslike/mortal-shell-2/weapons/"
+  },
+  {
+    "name": "questlog_web_ms2_weapon_detail",
+    "route": "soulslike/mortal-shell-2/weapons/<str:weapon_id>/"
+  },
+  {
+    "name": "questlog_web_soulslike_mortal_shell_2_legacy_redirect",
+    "route": "soulslike/mortal-shell-ii/"
+  },
+  {
+    "name": "questlog_web_sl_my_builds",
+    "route": "soulslike/my-builds/"
+  },
+  {
+    "name": "questlog_web_soulslike_wicked_legacy_redirect",
+    "route": "soulslike/no-rest-for-the-wicked/"
+  },
+  {
+    "name": "questlog_web_soulslike_wicked",
+    "route": "soulslike/nrftw/"
+  },
+  {
+    "name": "questlog_web_nrftw_armor",
+    "route": "soulslike/nrftw/armor/"
+  },
+  {
+    "name": "questlog_web_nrftw_bosses",
+    "route": "soulslike/nrftw/bosses/"
+  },
+  {
+    "name": "questlog_web_nrftw_boss_detail",
+    "route": "soulslike/nrftw/bosses/<slug:boss_slug>/"
+  },
+  {
+    "name": "questlog_web_nrftw_builder",
+    "route": "soulslike/nrftw/builder/"
+  },
+  {
+    "name": "questlog_web_nrftw_data",
+    "route": "soulslike/nrftw/data/"
+  },
+  {
+    "name": "questlog_web_nrftw_gems",
+    "route": "soulslike/nrftw/gems/"
+  },
+  {
+    "name": "questlog_web_nrftw_items",
+    "route": "soulslike/nrftw/items/"
+  },
+  {
+    "name": "questlog_web_nrftw_item_detail",
+    "route": "soulslike/nrftw/items/<slug:item_slug>/"
+  },
+  {
+    "name": "questlog_web_nrftw_quivers",
+    "route": "soulslike/nrftw/quivers/"
+  },
+  {
+    "name": "questlog_web_nrftw_rings",
+    "route": "soulslike/nrftw/rings/"
+  },
+  {
+    "name": "questlog_web_nrftw_runes",
+    "route": "soulslike/nrftw/runes/"
+  },
+  {
+    "name": "questlog_web_nrftw_weapons",
+    "route": "soulslike/nrftw/weapons/"
+  },
+  {
+    "name": "questlog_web_nrftw_world",
+    "route": "soulslike/nrftw/world/"
+  },
+  {
+    "name": "questlog_web_nrftw_world_domain",
+    "route": "soulslike/nrftw/world/<slug:domain>/"
+  },
+  {
+    "name": "questlog_web_sl_overlay_collection",
+    "route": "soulslike/overlay/<str:token>/collection/"
+  },
+  {
+    "name": "questlog_web_sl_overlay_combined",
+    "route": "soulslike/overlay/<str:token>/combined/"
+  },
+  {
+    "name": "questlog_web_sl_overlay_deaths",
+    "route": "soulslike/overlay/<str:token>/deaths/"
+  },
+  {
+    "name": "questlog_web_sl_overlay_hollow",
+    "route": "soulslike/overlay/<str:token>/hollow/"
+  },
+  {
+    "name": "questlog_web_sl_overlay_mortality",
+    "route": "soulslike/overlay/<str:token>/mortality/"
+  },
+  {
+    "name": "questlog_web_soulslike_r2",
+    "route": "soulslike/r2/"
+  },
+  {
+    "name": "questlog_web_r2_my_builds",
+    "route": "soulslike/r2/my-builds/"
+  },
+  {
+    "name": "questlog_web_sl_runs",
+    "route": "soulslike/runs/"
+  },
+  {
+    "name": "questlog_web_sl_run_detail",
+    "route": "soulslike/runs/<str:token>/"
+  },
+  {
+    "name": "sl_run_manifest",
+    "route": "soulslike/runs/<str:token>/manifest.json"
+  },
+  {
+    "name": "questlog_web_sl_journey_planner",
+    "route": "soulslike/runs/<str:token>/planner/"
+  },
+  {
+    "name": "soulslike_service_worker",
+    "route": "soulslike/sw.js"
+  },
+  {
+    "name": "questlog_web_soulslike_tracker",
+    "route": "soulslike/tracker/"
+  },
+  {
+    "name": "questlog_web_steamquest",
+    "route": "steamquest/"
+  },
+  {
+    "name": "questlog_web_stream_arena_play",
+    "route": "stream-arena/<str:public_id>/"
+  },
+  {
+    "name": "questlog_web_stream_arena_loadout",
+    "route": "stream-arena/loadout/"
+  },
+  {
+    "name": "questlog_web_stream_arena_play_legacy",
+    "route": "stream-arena/play/<str:public_id>/"
+  },
+  {
+    "name": "questlog_web_stream_arena_scene_bridge",
+    "route": "stream-arena/scene-bridge/<str:public_id>/<str:mode>/"
+  },
+  {
+    "name": "questlog_web_stream_arena_control",
+    "route": "stream-tools/arena/"
+  },
+  {
+    "name": "questlog_web_stream_panel",
+    "route": "stream-tools/twitch-panel/"
+  },
+  {
+    "name": "survival_hub",
+    "route": "survival/"
+  },
+  {
+    "name": "survival_enshourded_legacy_redirect",
+    "route": "survival/enshourded/"
+  },
+  {
+    "name": "survival_enshrouded",
+    "route": "survival/enshrouded/"
+  },
+  {
+    "name": "enshrouded_builder",
+    "route": "survival/enshrouded/builder/"
+  },
+  {
+    "name": "enshrouded_world_map",
+    "route": "survival/enshrouded/map/"
+  },
+  {
+    "name": "enshrouded_wiki_home",
+    "route": "survival/enshrouded/wiki/"
+  },
+  {
+    "name": "enshrouded_catalog_index",
+    "route": "survival/enshrouded/wiki/<slug:category>/"
+  },
+  {
+    "name": "enshrouded_catalog_detail",
+    "route": "survival/enshrouded/wiki/<slug:category>/<slug:route_key>/"
+  },
+  {
+    "name": "enshrouded_wiki_search",
+    "route": "survival/enshrouded/wiki/search/"
+  },
+  {
+    "name": "survival_palworld",
+    "route": "survival/palworld/"
+  },
+  {
+    "name": "questlog_web_synapse_profile",
+    "route": "synapse/"
+  },
+  {
+    "name": "terms",
+    "route": "terms/"
+  },
+  {
+    "name": "questlog_web_public_profile",
+    "route": "u/<str:username>/"
+  },
+  {
+    "name": "questlog_web_public_profile_followers",
+    "route": "u/<str:username>/followers/"
+  },
+  {
+    "name": "questlog_web_public_profile_following",
+    "route": "u/<str:username>/following/"
+  },
+  {
+    "name": "questlog_web_public_legacy",
+    "route": "u/<str:username>/legacy/"
+  },
+  {
+    "name": "api_questlink_device_revoke",
+    "route": "v1/questlink/devices/revoke"
+  },
+  {
+    "name": "api_questlink_receipts",
+    "route": "v1/questlink/receipts"
+  },
+  {
+    "name": "api_questlink_ticket_next",
+    "route": "v1/questlink/tickets/next"
+  },
+  {
+    "name": "questlog_web_verify_email",
+    "route": "verify-email/<str:token>/"
+  },
+  {
+    "name": "site_verify_email",
+    "route": "verify-email/<str:token>/"
+  },
+  {
+    "name": "vrising",
+    "route": "vrising/"
+  },
+  {
+    "name": "stripe_webhook",
+    "route": "webhooks/stripe/"
+  },
+  {
+    "name": "questlog_web_whats_new",
+    "route": "whats-new/"
+  },
+  {
+    "name": "wow",
+    "route": "wow/"
+  }
+]

@@ -127,7 +127,7 @@ def _present_build_snapshot(
     if not snapshot:
         return None
     if game == NRFTW_GAME_KEY:
-        from .nrftw_releases import item_name, load_release_dataset, valid_item_id
+        from app.no_rest_for_the_wicked.releases import item_name, load_release_dataset, valid_item_id
 
         release_id = str(snapshot.get("snapshot") or "")
         catalog = load_release_dataset(release_id, "nrftw_items") or {}

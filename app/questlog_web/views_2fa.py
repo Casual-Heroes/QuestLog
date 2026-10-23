@@ -96,7 +96,8 @@ def totp_verify(request):
 
             if not rec:
                 # 2FA record disappeared - allow through
-                _complete_2fa_login(request, pending_user_id, db)
+                if not _complete_2fa_login(request, pending_user_id, db):
+                    return redirect('questlog_web_login')
                 next_url = request.session.pop('web_2fa_pending_next', '')
                 request.session.pop('web_2fa_pending_user_id', None)
                 request.session.pop('web_2fa_pending_is_admin', None)
@@ -117,7 +118,8 @@ def totp_verify(request):
                 verified = _verify_totp_code(rec, code)
 
             if verified:
-                _complete_2fa_login(request, pending_user_id, db)
+                if not _complete_2fa_login(request, pending_user_id, db):
+                    return redirect('questlog_web_login')
                 next_url = request.session.pop('web_2fa_pending_next', '')
                 # Clear pending keys
                 request.session.pop('web_2fa_pending_user_id', None)
@@ -139,8 +141,9 @@ def totp_verify(request):
 def _complete_2fa_login(request, user_id, db):
     """Write the full session keys once 2FA passes."""
     user = db.query(WebUser).filter_by(id=user_id).first()
-    if not user:
-        return
+    if not user or user.is_banned or user.is_disabled:
+        auth.logout(request)
+        return False
     try:
         django_user = DjangoUser.objects.get(username=user.username)
         auth.login(
@@ -157,6 +160,7 @@ def _complete_2fa_login(request, user_id, db):
     request.session['web_user_avatar']   = user.avatar_url or ''
     request.session['web_user_is_admin'] = bool(user.is_admin)
     request.session.modified = True
+    return True
 
 
 # ---------------------------------------------------------------------------

@@ -1,0 +1,4885 @@
+{
+  "schema_version": 1,
+  "release": "ERR 2.3.6.3",
+  "status": "baseline_superseded_by_2026_10_18_evidence_update",
+  "current_evidence_file": "map_evidence_update_2026_10_18.json",
+  "note": "The missing_evidence arrays below are the pre-update baseline retained for comparison. Use the current evidence file and Markdown status report for active counts.",
+  "scope": [
+    "bosses",
+    "enemy_drops",
+    "shops",
+    "quests",
+    "pickups"
+  ],
+  "source_archives": [
+    "err_2_3_6_3_site_eldentracker_handoff_v2.zip",
+    "err_2_3_6_3_regulation_delta_xml.zip"
+  ],
+  "corrections": {
+    "active_markers_before_supplement": 4362,
+    "pickup_category_corrections": 37,
+    "enemy_drop_markers_added": 4764,
+    "enemy_drop_names_added": 150,
+    "named_shop_markers_added": 63,
+    "shop_rows_excluded_for_item_identity_conflict": 23,
+    "boss_markers_added": 1,
+    "unresolved": {
+      "bosses_without_exact_safe_anchor": 61,
+      "named_merchants_without_unique_exact_npc_anchor": 79,
+      "quest_steps_without_safe_map_coordinate": 210
+    }
+  },
+  "missing_evidence": {
+    "bosses": [
+      {
+        "key": "Abductor Virgins (Duo) (Volcano Manor)",
+        "name": "Abductor Virgins (Duo)",
+        "location": "",
+        "region": null
+      },
+      {
+        "key": "Alabaster Lord (East of the Church of the Plague)",
+        "name": "Alabaster Lord",
+        "location": "",
+        "region": null
+      },
+      {
+        "key": "Alabaster Lord (Royal Grave Evergaol)",
+        "name": "Alabaster Lord",
+        "location": "",
+        "region": null
+      },
+      {
+        "key": "Ancestor Spirit (Hallowhorn Grounds)",
+        "name": "Ancestor Spirit",
+        "location": "",
+        "region": null
+      },
+      {
+        "key": "Azash, Pride of the Redmanes (Redmane Castle)",
+        "name": "Azash, Pride of the Redmanes",
+        "location": "Redmane Castle",
+        "region": "Caelid"
+      },
+      {
+        "key": "Blackgaol Knight (Gravesite Plain)",
+        "name": "Blackgaol Knight",
+        "location": "Western Nameless Mausoleum",
+        "region": "Shadow of the Erdtree"
+      },
+      {
+        "key": "Borealis, the Freezing Fog (Mountaintops of the Giants)",
+        "name": "Borealis, the Freezing Fog",
+        "location": "",
+        "region": null
+      },
+      {
+        "key": "Crazed Duelist (Serpentine Depths)",
+        "name": "Crazed Duelist",
+        "location": "",
+        "region": null
+      },
+      {
+        "key": "Crucible Knight & Crucible Knight Ordovis (Auriza Hero's Grave)",
+        "name": "Crucible Knight & Crucible Knight Ordovis",
+        "location": "",
+        "region": null
+      },
+      {
+        "key": "Crucible Knight Hirnan (Four Belfries)",
+        "name": "Crucible Knight Hirnan",
+        "location": "",
+        "region": null
+      },
+      {
+        "key": "Crucible Knight Rhyacis (Gilded Cave of Knowledge)",
+        "name": "Crucible Knight Rhyacis",
+        "location": "",
+        "region": null
+      },
+      {
+        "key": "Crucible Knight Siluria (Deeproot Depths)",
+        "name": "Crucible Knight Siluria",
+        "location": "",
+        "region": null
+      },
+      {
+        "key": "Crystalians (Duo) (Sellia Crystal Tunnel)",
+        "name": "Crystalians (Duo)",
+        "location": "",
+        "region": null
+      },
+      {
+        "key": "Crystalians (Spear & Ringblade) (Altus Tunnel)",
+        "name": "Crystalians (Spear & Ringblade)",
+        "location": "",
+        "region": null
+      },
+      {
+        "key": "Crystalians (Spear & Staff) (Raya Lucaria Crystal Tunnel)",
+        "name": "Crystalians (Spear & Staff)",
+        "location": "",
+        "region": null
+      },
+      {
+        "key": "Demi-Human Chiefs (Coastal Cave)",
+        "name": "Demi-Human Chiefs",
+        "location": "",
+        "region": null
+      },
+      {
+        "key": "Dismounted Tree Sentinel (Bridge of Sacrifice)",
+        "name": "Dismounted Tree Sentinel",
+        "location": "",
+        "region": null
+      },
+      {
+        "key": "Divine Bridge Golem (Leyndell, Royal Capital)",
+        "name": "Divine Bridge Golem",
+        "location": "",
+        "region": null
+      },
+      {
+        "key": "Elden Beast (Elden Throne)",
+        "name": "Elden Beast",
+        "location": "",
+        "region": null
+      },
+      {
+        "key": "Elder Dragon Greyoll (Dragonbarrow)",
+        "name": "Elder Dragon Greyoll",
+        "location": "",
+        "region": null
+      },
+      {
+        "key": "Elder Lion (Stormveil Castle)",
+        "name": "Elder Lion",
+        "location": "",
+        "region": null
+      },
+      {
+        "key": "Equilibrious Beast (Subterranean Shunning-Grounds)",
+        "name": "Equilibrious Beast",
+        "location": "",
+        "region": null
+      },
+      {
+        "key": "Fallen Cavalry (Northern Limgrave)",
+        "name": "Fallen Cavalry",
+        "location": "",
+        "region": null
+      },
+      {
+        "key": "Fell Twins (Capital Outskirts)",
+        "name": "Fell Twins",
+        "location": "",
+        "region": null
+      },
+      {
+        "key": "Fell Twins (Leyndell, Royal Capital)",
+        "name": "Fell Twins",
+        "location": "",
+        "region": null
+      },
+      {
+        "key": "Fellthorn Spirit (Giant's Gravepost)",
+        "name": "Fellthorn Spirit",
+        "location": "",
+        "region": null
+      },
+      {
+        "key": "Flamelost Knight (Serpentine Depths)",
+        "name": "Flamelost Knight",
+        "location": "Serpentine Depths",
+        "region": "Mt. Gelmir"
+      },
+      {
+        "key": "Frenzied Flame Troll (Serpentine Depths)",
+        "name": "Frenzied Flame Troll",
+        "location": "",
+        "region": null
+      },
+      {
+        "key": "Fulghor, Champion of Rauh (Ancient Ruins of Rauh)",
+        "name": "Fulghor, Champion of Rauh",
+        "location": "",
+        "region": null
+      },
+      {
+        "key": "Fulminating Runebear (Liurnia of the Lakes)",
+        "name": "Fulminating Runebear",
+        "location": "",
+        "region": null
+      },
+      {
+        "key": "Gnoster, the False Sky (Siofra Aqueduct)",
+        "name": "Gnoster, the False Sky",
+        "location": "",
+        "region": null
+      },
+      {
+        "key": "God-Devouring Serpent / Rykard (Volcano Manor)",
+        "name": "God-Devouring Serpent / Rykard",
+        "location": "",
+        "region": null
+      },
+      {
+        "key": "Godskin Apostle & Godskin Noble (Spiritcaller's Cave)",
+        "name": "Godskin Apostle & Godskin Noble",
+        "location": "",
+        "region": null
+      },
+      {
+        "key": "Grafted Scion (Academy Gate Town)",
+        "name": "Grafted Scion",
+        "location": "",
+        "region": null
+      },
+      {
+        "key": "Grafted Scion (Chapel of Anticipation)",
+        "name": "Grafted Scion",
+        "location": "",
+        "region": null
+      },
+      {
+        "key": "Grafted Scion (Mt. Gelmir)",
+        "name": "Grafted Scion",
+        "location": "",
+        "region": null
+      },
+      {
+        "key": "Grafted Scion (Stormveil Castle)",
+        "name": "Grafted Scion",
+        "location": "",
+        "region": null
+      },
+      {
+        "key": "Grave Sentinel Wyngrant (Sainted Hero's Grave)",
+        "name": "Grave Sentinel Wyngrant",
+        "location": "",
+        "region": null
+      },
+      {
+        "key": "Hallowed Avatar (Erdtree (Post-Game))",
+        "name": "Hallowed Avatar",
+        "location": "",
+        "region": null
+      },
+      {
+        "key": "Hoarah Loux / Godfrey (Leyndell, Ashen Capital)",
+        "name": "Hoarah Loux / Godfrey",
+        "location": "",
+        "region": null
+      },
+      {
+        "key": "Messmer the Impaler (Scadu Altus)",
+        "name": "Messmer the Impaler",
+        "location": "",
+        "region": null
+      },
+      {
+        "key": "Morion, the Unbound Death (Farum Greatbridge)",
+        "name": "Morion, the Unbound Death",
+        "location": "",
+        "region": null
+      },
+      {
+        "key": "Nox Nightmaiden (Night's Sacred Ground)",
+        "name": "Nox Nightmaiden",
+        "location": "",
+        "region": null
+      },
+      {
+        "key": "Nox Swordstress & Nox Priest (Sellia, Town of Sorcery)",
+        "name": "Nox Swordstress & Nox Priest",
+        "location": "",
+        "region": null
+      },
+      {
+        "key": "Omenkiller & Miranda the Blighted (Perfumer's Grotto)",
+        "name": "Omenkiller & Miranda the Blighted",
+        "location": "",
+        "region": null
+      },
+      {
+        "key": "Perfumer Tricia & Misbegotten (Unsightly Catacombs)",
+        "name": "Perfumer Tricia & Misbegotten",
+        "location": "",
+        "region": null
+      },
+      {
+        "key": "Promised Consort Radahn (Enir-Ilim)",
+        "name": "Promised Consort Radahn",
+        "location": "",
+        "region": null
+      },
+      {
+        "key": "Radagon of the Golden Order (Elden Throne)",
+        "name": "Radagon of the Golden Order",
+        "location": "",
+        "region": null
+      },
+      {
+        "key": "Regal Ancestor Spirit (Nokron, Eternal City)",
+        "name": "Regal Ancestor Spirit",
+        "location": "",
+        "region": null
+      },
+      {
+        "key": "Royal Guardian Helicos (Erdtree Sanctuary)",
+        "name": "Royal Guardian Helicos",
+        "location": "",
+        "region": null
+      },
+      {
+        "key": "Scadutree Avatar (Scaduview)",
+        "name": "Scadutree Avatar",
+        "location": "",
+        "region": null
+      },
+      {
+        "key": "Spirit-Caller Snail (Road's End Catacombs)",
+        "name": "Spirit-Caller Snail",
+        "location": "",
+        "region": null
+      },
+      {
+        "key": "Thief-Taker Acacio (Malefactor's Evergaol)",
+        "name": "Thief-Taker Acacio",
+        "location": "Malefactor's Evergaol",
+        "region": "Liurnia of the Lakes"
+      },
+      {
+        "key": "Gaping Jaw (Yelough Anix Tunnel)",
+        "name": "Gaping Jaw",
+        "location": "",
+        "region": null
+      },
+      {
+        "key": "Asimi, the Sovereign Eternal (Eternal City of the Black Cradle)",
+        "name": "Asimi, the Sovereign Eternal",
+        "location": "Eternal City of the Black Cradle",
+        "region": "The Black Cradle"
+      },
+      {
+        "key": "Count Ymir, Mother of Fingers (Scadu Altus)",
+        "name": "Count Ymir, Mother of Fingers",
+        "location": "Scadu Altus",
+        "region": "Shadow of the Erdtree",
+        "anchor": {
+          "id": "reference:n1838",
+          "kind": "npc",
+          "label": "Count Ymir, Mother of Fingers",
+          "layer": "shadow_realm",
+          "x": 5921.1,
+          "y": 4998.6
+        },
+        "reason": "candidate_is_not_exact_boss_arena_evidence"
+      },
+      {
+        "key": "Dryleaf Dane (Scadu Altus)",
+        "name": "Dryleaf Dane",
+        "location": "Scadu Altus",
+        "region": "Shadow of the Erdtree",
+        "anchor": {
+          "id": "reference:n1621",
+          "kind": "npc",
+          "label": "Dryleaf Dane",
+          "layer": "shadow_realm",
+          "x": 4125.1,
+          "y": 5411.6
+        },
+        "reason": "candidate_is_not_exact_boss_arena_evidence"
+      },
+      {
+        "key": "Fia's Champions (Deeproot Depths)",
+        "name": "Fia's Champions",
+        "location": "Deeproot Depths",
+        "region": "Underground",
+        "anchor": {
+          "id": "reference:g71233",
+          "kind": "grace",
+          "label": "Deeproot Depths",
+          "layer": "underground",
+          "x": 4232.6,
+          "y": 3525.9
+        },
+        "reason": "candidate_is_not_exact_boss_arena_evidence"
+      },
+      {
+        "key": "Needle Knight Leda & Allies (Enir-Ilim)",
+        "name": "Needle Knight Leda & Allies",
+        "location": "Enir-Ilim",
+        "region": "Shadow of the Erdtree",
+        "anchor": {
+          "id": "reference:r-M10-enir-ilim",
+          "kind": "region",
+          "label": "Enir-Ilim",
+          "layer": "shadow_realm",
+          "x": 4131.2,
+          "y": 5207.2
+        },
+        "reason": "candidate_is_not_exact_boss_arena_evidence"
+      },
+      {
+        "key": "Perfumer Tricia (Unsightly Catacombs)",
+        "name": "Perfumer Tricia",
+        "location": "",
+        "region": null,
+        "anchor": {
+          "id": "reference:i917",
+          "kind": "spirit",
+          "label": "Perfumer Tricia",
+          "layer": "lands_between",
+          "x": 2184.1,
+          "y": 3213.2
+        },
+        "reason": "candidate_is_not_exact_boss_arena_evidence"
+      },
+      {
+        "key": "Stray Mimic Tear (Hidden Path to the Haligtree)",
+        "name": "Stray Mimic Tear",
+        "location": "Hidden Path to the Haligtree",
+        "region": "Forbidden Lands",
+        "anchor": {
+          "id": "reference:g73020",
+          "kind": "grace",
+          "label": "Hidden Path to the Haligtree",
+          "layer": "lands_between",
+          "x": 5399.1,
+          "y": 2827.2
+        },
+        "reason": "candidate_is_not_exact_boss_arena_evidence"
+      }
+    ],
+    "enemy_drops": {
+      "interior_only": [
+        {
+          "stable_id": "err:weapon:16080000",
+          "name": "Torchpole",
+          "category": "weapon",
+          "map_ids": [
+            "m10_00_00_00",
+            "m11_00_00_00"
+          ]
+        },
+        {
+          "stable_id": "err:weapon:14010000",
+          "name": "Forked Hatchet",
+          "category": "weapon",
+          "map_ids": [
+            "m11_00_00_00",
+            "m18_00_00_00",
+            "m30_01_00_00",
+            "m30_02_00_00",
+            "m30_03_00_00",
+            "m30_04_00_00",
+            "m30_06_00_00",
+            "m30_07_00_00",
+            "m30_08_00_00",
+            "m30_13_00_00",
+            "m30_14_00_00",
+            "m30_16_00_00",
+            "m30_17_00_00",
+            "m30_18_00_00",
+            "m30_19_00_00",
+            "m35_00_00_00"
+          ]
+        },
+        {
+          "stable_id": "err:weapon:3010000",
+          "name": "Forked Greatsword",
+          "category": "weapon",
+          "map_ids": [
+            "m11_00_00_00",
+            "m18_00_00_00",
+            "m30_01_00_00",
+            "m30_02_00_00",
+            "m30_03_00_00",
+            "m30_06_00_00",
+            "m30_07_00_00",
+            "m30_08_00_00",
+            "m30_13_00_00",
+            "m30_14_00_00",
+            "m30_17_00_00",
+            "m30_18_00_00",
+            "m30_19_00_00",
+            "m35_00_00_00"
+          ]
+        },
+        {
+          "stable_id": "err:weapon:1170000",
+          "name": "Night's Edge",
+          "category": "weapon",
+          "map_ids": [
+            "m12_01_00_00",
+            "m12_02_00_00"
+          ]
+        },
+        {
+          "stable_id": "err:goods:20825",
+          "name": "Silver Tear Husk",
+          "category": "item",
+          "map_ids": [
+            "m12_01_00_00",
+            "m12_02_00_00",
+            "m12_07_00_00",
+            "m30_07_00_00",
+            "m30_20_00_00"
+          ]
+        },
+        {
+          "stable_id": "err:goods:1781",
+          "name": "Putrid Crystal Chakram",
+          "category": "item",
+          "map_ids": [
+            "m15_00_00_00"
+          ]
+        },
+        {
+          "stable_id": "err:weapon:16160000",
+          "name": "Rotten Crystal Spear",
+          "category": "weapon",
+          "map_ids": [
+            "m15_00_00_00"
+          ]
+        },
+        {
+          "stable_id": "err:weapon:33270000",
+          "name": "Rotten Crystal Staff",
+          "category": "weapon",
+          "map_ids": [
+            "m15_00_00_00"
+          ]
+        },
+        {
+          "stable_id": "err:weapon:12010000",
+          "name": "Greathorn Hammer",
+          "category": "weapon",
+          "map_ids": [
+            "m12_01_00_00",
+            "m12_02_00_00"
+          ]
+        },
+        {
+          "stable_id": "err:weapon:12020000",
+          "name": "Battle Hammer",
+          "category": "weapon",
+          "map_ids": [
+            "m11_00_00_00"
+          ]
+        },
+        {
+          "stable_id": "err:weapon:3020000",
+          "name": "Iron Greatsword",
+          "category": "weapon",
+          "map_ids": [
+            "m11_00_00_00",
+            "m15_00_00_00"
+          ]
+        },
+        {
+          "stable_id": "err:weapon:7150000",
+          "name": "Grossmesser",
+          "category": "weapon",
+          "map_ids": [
+            "m22_00_00_00",
+            "m30_00_00_00",
+            "m30_05_00_00",
+            "m30_09_00_00",
+            "m30_10_00_00",
+            "m30_15_00_00"
+          ]
+        },
+        {
+          "stable_id": "err:weapon:41000000",
+          "name": "Longbow",
+          "category": "weapon",
+          "map_ids": [
+            "m22_00_00_00",
+            "m30_00_00_00",
+            "m30_02_00_00",
+            "m30_05_00_00",
+            "m30_09_00_00",
+            "m30_10_00_00",
+            "m30_11_00_00",
+            "m30_15_00_00"
+          ]
+        },
+        {
+          "stable_id": "err:weapon:3070000",
+          "name": "Alabaster Lord's Sword",
+          "category": "weapon",
+          "map_ids": [
+            "m12_01_00_00",
+            "m32_11_00_00"
+          ]
+        },
+        {
+          "stable_id": "err:weapon:11100000",
+          "name": "Envoy's Horn",
+          "category": "weapon",
+          "map_ids": [
+            "m11_00_00_00",
+            "m15_00_00_00"
+          ]
+        },
+        {
+          "stable_id": "err:weapon:12160000",
+          "name": "Envoy's Long Horn",
+          "category": "weapon",
+          "map_ids": [
+            "m11_00_00_00",
+            "m15_00_00_00"
+          ]
+        },
+        {
+          "stable_id": "err:weapon:23030000",
+          "name": "Envoy's Greathorn",
+          "category": "weapon",
+          "map_ids": [
+            "m15_00_00_00"
+          ]
+        },
+        {
+          "stable_id": "err:goods:20810",
+          "name": "Silver Firefly",
+          "category": "item",
+          "map_ids": [
+            "m12_01_00_00",
+            "m12_02_00_00",
+            "m12_07_00_00"
+          ]
+        },
+        {
+          "stable_id": "err:weapon:16030000",
+          "name": "Clayman's Harpoon",
+          "category": "weapon",
+          "map_ids": [
+            "m12_01_00_00",
+            "m12_02_00_00",
+            "m12_07_00_00"
+          ]
+        },
+        {
+          "stable_id": "err:protector:351000",
+          "name": "Blackflame Monk Hood",
+          "category": "armor",
+          "map_ids": [
+            "m16_00_00_00",
+            "m30_17_00_00",
+            "m34_13_00_00"
+          ]
+        },
+        {
+          "stable_id": "err:weapon:20030000",
+          "name": "Magma Whip Candlestick",
+          "category": "weapon",
+          "map_ids": [
+            "m16_00_00_00"
+          ]
+        },
+        {
+          "stable_id": "err:weapon:30020000",
+          "name": "Man-Serpent's Shield",
+          "category": "weapon",
+          "map_ids": [
+            "m16_00_00_00"
+          ]
+        },
+        {
+          "stable_id": "err:weapon:7050000",
+          "name": "Magma Blade",
+          "category": "weapon",
+          "map_ids": [
+            "m16_00_00_00"
+          ]
+        },
+        {
+          "stable_id": "err:weapon:33050000",
+          "name": "Gelmir Glintstone Staff",
+          "category": "weapon",
+          "map_ids": [
+            "m16_00_00_00"
+          ]
+        },
+        {
+          "stable_id": "err:weapon:7010000",
+          "name": "Beastman's Curved Sword",
+          "category": "weapon",
+          "map_ids": [
+            "m13_00_00_00"
+          ]
+        },
+        {
+          "stable_id": "err:goods:1770",
+          "name": "Azula Throwing Chakram",
+          "category": "item",
+          "map_ids": [
+            "m13_00_00_00"
+          ]
+        },
+        {
+          "stable_id": "err:goods:1771",
+          "name": "Azula Lightning Chakram",
+          "category": "item",
+          "map_ids": [
+            "m13_00_00_00"
+          ]
+        },
+        {
+          "stable_id": "err:weapon:8080000",
+          "name": "Beastman's Cleaver",
+          "category": "weapon",
+          "map_ids": [
+            "m13_00_00_00"
+          ]
+        },
+        {
+          "stable_id": "err:weapon:34030000",
+          "name": "Gravel Stone Seal",
+          "category": "weapon",
+          "map_ids": [
+            "m13_00_00_00",
+            "m31_10_00_00"
+          ]
+        },
+        {
+          "stable_id": "err:goods:10913",
+          "name": "Ghost Glovewort [4]",
+          "category": "item",
+          "map_ids": [
+            "m31_08_00_00",
+            "m31_19_00_00",
+            "m40_00_00_00"
+          ]
+        },
+        {
+          "stable_id": "err:weapon:4010000",
+          "name": "Watchdog's Greatsword",
+          "category": "weapon",
+          "map_ids": [
+            "m30_17_00_00",
+            "m30_18_00_00",
+            "m30_19_00_00"
+          ]
+        },
+        {
+          "stable_id": "err:protector:1750000",
+          "name": "Haligtree Helm",
+          "category": "armor",
+          "map_ids": [
+            "m15_00_00_00"
+          ]
+        },
+        {
+          "stable_id": "err:protector:1880000",
+          "name": "Sacred Crown Helm",
+          "category": "armor",
+          "map_ids": [
+            "m15_00_00_00"
+          ]
+        },
+        {
+          "stable_id": "err:weapon:33120000",
+          "name": "Digger's Staff",
+          "category": "weapon",
+          "map_ids": [
+            "m31_11_00_00",
+            "m32_02_00_00",
+            "m32_05_00_00",
+            "m32_08_00_00"
+          ]
+        },
+        {
+          "stable_id": "err:weapon:23140000",
+          "name": "Rotten Staff",
+          "category": "weapon",
+          "map_ids": [
+            "m15_00_00_00"
+          ]
+        },
+        {
+          "stable_id": "err:protector:1890000",
+          "name": "Omensmirk Mask",
+          "category": "armor",
+          "map_ids": [
+            "m11_00_00_00"
+          ]
+        },
+        {
+          "stable_id": "err:weapon:8120000",
+          "name": "Putrescent Bonesmasher",
+          "category": "weapon",
+          "map_ids": [
+            "m22_00_00_00"
+          ]
+        },
+        {
+          "stable_id": "err:goods:10910",
+          "name": "Ghost Glovewort [1]",
+          "category": "item",
+          "map_ids": [
+            "m30_05_00_00",
+            "m31_08_00_00",
+            "m31_19_00_00"
+          ]
+        },
+        {
+          "stable_id": "err:goods:10916",
+          "name": "Ghost Glovewort [7]",
+          "category": "item",
+          "map_ids": [
+            "m40_01_00_00",
+            "m40_02_00_00"
+          ]
+        },
+        {
+          "stable_id": "err:weapon:4520000",
+          "name": "Fire Knight's Greatsword",
+          "category": "weapon",
+          "map_ids": [
+            "m21_00_00_00",
+            "m21_01_00_00"
+          ]
+        },
+        {
+          "stable_id": "err:protector:5180000",
+          "name": "Fire Knight Helm",
+          "category": "armor",
+          "map_ids": [
+            "m21_01_00_00"
+          ]
+        },
+        {
+          "stable_id": "err:weapon:1510000",
+          "name": "Fire Knight's Shortsword",
+          "category": "weapon",
+          "map_ids": [
+            "m21_01_00_00"
+          ]
+        },
+        {
+          "stable_id": "err:weapon:21540000",
+          "name": "Golem Fist",
+          "category": "weapon",
+          "map_ids": [
+            "m42_03_00_00"
+          ]
+        },
+        {
+          "stable_id": "err:goods:2001700",
+          "name": "Innard Meat",
+          "category": "item",
+          "map_ids": [
+            "m21_02_00_00",
+            "m30_12_00_00",
+            "m30_18_00_00",
+            "m35_00_00_00",
+            "m41_00_00_00",
+            "m41_01_00_00",
+            "m41_02_00_00"
+          ]
+        },
+        {
+          "stable_id": "err:weapon:14540000",
+          "name": "Forked-Tongue Hatchet",
+          "category": "weapon",
+          "map_ids": [
+            "m30_08_00_00",
+            "m40_00_00_00",
+            "m40_01_00_00",
+            "m40_02_00_00"
+          ]
+        },
+        {
+          "stable_id": "err:weapon:3520000",
+          "name": "Lizard Greatsword",
+          "category": "weapon",
+          "map_ids": [
+            "m30_08_00_00",
+            "m40_00_00_00",
+            "m40_01_00_00",
+            "m40_02_00_00"
+          ]
+        },
+        {
+          "stable_id": "err:weapon:16150000",
+          "name": "Iron Spear",
+          "category": "weapon",
+          "map_ids": [
+            "m12_02_00_00",
+            "m12_07_00_00"
+          ]
+        },
+        {
+          "stable_id": "err:weapon:32210000",
+          "name": "Inverted Hawk Towershield",
+          "category": "weapon",
+          "map_ids": [
+            "m12_02_00_00",
+            "m12_07_00_00"
+          ]
+        }
+      ],
+      "no_placement_link": [
+        {
+          "stable_id": "err:protector:10000",
+          "name": "Head",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:goods:1010",
+          "name": "Flask of Crimson Tears +5",
+          "category": "item",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:goods:1013",
+          "name": "Flask of Crimson Tears +6",
+          "category": "item",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:goods:1023",
+          "name": "Flask of Crimson Tears +11",
+          "category": "item",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:goods:1001",
+          "name": "Flask of Crimson Tears",
+          "category": "item",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:goods:3010",
+          "name": "Omen Bairn",
+          "category": "item",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:190100",
+          "name": "Exile Armor",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:190200",
+          "name": "Exile Gauntlets",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:190300",
+          "name": "Exile Greaves",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:weapon:31030000",
+          "name": "Banished Knight's Shield",
+          "category": "weapon",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:201000",
+          "name": "Banished Knight Helm (Altered)",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:201100",
+          "name": "Banished Knight Armor (Altered)",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:200200",
+          "name": "Banished Knight Gauntlets",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:200300",
+          "name": "Banished Knight Greaves",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:weapon:34080000",
+          "name": "Dragon Communion Seal",
+          "category": "weapon",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:200000",
+          "name": "Banished Knight Helm",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:200100",
+          "name": "Banished Knight Armor",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:801100",
+          "name": "Festive Garb (Altered)",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:800000",
+          "name": "Festive Hood",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:802000",
+          "name": "Blue Festive Hood",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:802100",
+          "name": "Blue Festive Garb",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:800100",
+          "name": "Festive Garb",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:goods:20831",
+          "name": "Blood-Tainted Excrement",
+          "category": "item",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:240100",
+          "name": "Blue Silver Mail Armor",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:240200",
+          "name": "Blue Silver Bracelets",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:240300",
+          "name": "Blue Silver Mail Skirt",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:3010300",
+          "name": "Gaius's Greaves",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:weapon:7130000",
+          "name": "Red Wolf's Fang",
+          "category": "weapon",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:250100",
+          "name": "Nomadic Merchant's Finery",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:250300",
+          "name": "Nomadic Merchant's Trousers",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:weapon:21050000",
+          "name": "Nox Flowing Fists",
+          "category": "weapon",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:290000",
+          "name": "Nox Monk Hood",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:290100",
+          "name": "Nox Monk Armor",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:290200",
+          "name": "Nox Bracelets",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:290300",
+          "name": "Nox Greaves",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:goods:20710",
+          "name": "Dewkissed Herba",
+          "category": "item",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:292000",
+          "name": "Nox Swordstress Crown",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:292100",
+          "name": "Nox Swordstress Armor",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:293000",
+          "name": "Night Maiden Twin Crown",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:293100",
+          "name": "Night Maiden Armor",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:300100",
+          "name": "Fur Raiment",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:300300",
+          "name": "Fur Leggings",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:300000",
+          "name": "Great Horned Headband",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:301300",
+          "name": "Shaman Leggings",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:310000",
+          "name": "Duelist Helm",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:310300",
+          "name": "Duelist Greaves",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:2000000",
+          "name": "Rotten Duelist Helm",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:2000300",
+          "name": "Rotten Duelist Greaves",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:weapon:1120000",
+          "name": "Iron Spike",
+          "category": "weapon",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:weapon:31050000",
+          "name": "Sun Realm Shield",
+          "category": "weapon",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:weapon:30080000",
+          "name": "Scripture Wooden Shield",
+          "category": "weapon",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:weapon:50180000",
+          "name": "Sleepbone Arrow",
+          "category": "weapon",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:330000",
+          "name": "Guardian Mask",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:331100",
+          "name": "Guardian Garb",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:330200",
+          "name": "Guardian Bracers",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:330300",
+          "name": "Guardian Greaves",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:330100",
+          "name": "Guardian Garb (Full Bloom)",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:810100",
+          "name": "Commoner's Garb",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:810300",
+          "name": "Commoner's Shoes",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:540100",
+          "name": "Depraved Perfumer Robe",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:540200",
+          "name": "Depraved Perfumer Gloves",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:540300",
+          "name": "Depraved Perfumer Trousers",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:goods:20681",
+          "name": "Altus Bloom",
+          "category": "item",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:weapon:30010000",
+          "name": "Perfumer's Shield",
+          "category": "weapon",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:90100",
+          "name": "Perfumer Robe",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:90200",
+          "name": "Perfumer Gloves",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:90300",
+          "name": "Perfumer Sarong",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:830100",
+          "name": "Raya Lucarian Robe",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:830200",
+          "name": "Sorcerer Manchettes",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:830300",
+          "name": "Sorcerer Leggings",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:2030000",
+          "name": "Lazuli Robe",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:220100",
+          "name": "Page Garb",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:220300",
+          "name": "Page Trousers",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:weapon:40020000",
+          "name": "Red Branch Shortbow",
+          "category": "weapon",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:1990000",
+          "name": "High Page Hood",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:1990100",
+          "name": "High Page Clothes",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:1000100",
+          "name": "Battlemage Robe",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:1000200",
+          "name": "Battlemage Manchettes",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:1000300",
+          "name": "Battlemage Legwraps",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:weapon:5010000",
+          "name": "Cleanrot Knight's Sword",
+          "category": "weapon",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:340000",
+          "name": "Cleanrot Helm",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:340100",
+          "name": "Cleanrot Armor",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:340200",
+          "name": "Cleanrot Gauntlets",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:340300",
+          "name": "Cleanrot Greaves",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:840000",
+          "name": "Marionette Soldier Helm",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:840100",
+          "name": "Marionette Soldier Armor",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:850000",
+          "name": "Marionette Soldier Birdhelm",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:350000",
+          "name": "Fire Monk Hood",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:350100",
+          "name": "Fire Monk Armor",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:350200",
+          "name": "Fire Monk Gauntlets",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:350300",
+          "name": "Fire Monk Greaves",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:351100",
+          "name": "Blackflame Monk Armor",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:351200",
+          "name": "Blackflame Monk Gauntlets",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:351300",
+          "name": "Blackflame Monk Greaves",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:361100",
+          "name": "Fire Prelate Armor (Altered)",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:360200",
+          "name": "Fire Prelate Gauntlets",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:360300",
+          "name": "Fire Prelate Greaves",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:361000",
+          "name": "Fire Prelate Helm (Altered)",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:360100",
+          "name": "Fire Prelate Armor",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:weapon:30060000",
+          "name": "Beastman's Jar-Shield",
+          "category": "weapon",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:goods:10911",
+          "name": "Ghost Glovewort [2]",
+          "category": "item",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:goods:10918",
+          "name": "Ghost Glovewort [9]",
+          "category": "item",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:50000",
+          "name": "Kaiden Helm",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:50100",
+          "name": "Kaiden Armor",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:50200",
+          "name": "Kaiden Gauntlets",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:50300",
+          "name": "Kaiden Trousers",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:goods:810",
+          "name": "Rowa Raisin",
+          "category": "item",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:goods:811",
+          "name": "Sweet Raisin",
+          "category": "item",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:goods:812",
+          "name": "Frozen Raisin",
+          "category": "item",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:goods:2020017",
+          "name": "Swollen Grape",
+          "category": "item",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:weapon:30030000",
+          "name": "Rickety Shield",
+          "category": "weapon",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:goods:10902",
+          "name": "Grave Glovewort [3]",
+          "category": "item",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:goods:10908",
+          "name": "Grave Glovewort [9]",
+          "category": "item",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:goods:2020015",
+          "name": "Nectarblood Burgeon",
+          "category": "item",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:weapon:22020000",
+          "name": "Bloodhound Claws",
+          "category": "weapon",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:370300",
+          "name": "Aristocrat Boots",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:goods:20680",
+          "name": "Erdleaf Flower",
+          "category": "item",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:380000",
+          "name": "Aristocrat Hat",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:380100",
+          "name": "Aristocrat Coat",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:370000",
+          "name": "Aristocrat Headband",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:370100",
+          "name": "Aristocrat Garb",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:390100",
+          "name": "Old Aristocrat Gown",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:390300",
+          "name": "Old Aristocrat Shoes",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:1700100",
+          "name": "Tree-and-Beast Surcoat",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:1700200",
+          "name": "Godrick Soldier Gauntlets",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:1700300",
+          "name": "Godrick Soldier Greaves",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:weapon:43030000",
+          "name": "Heavy Crossbow",
+          "category": "weapon",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:1710100",
+          "name": "Cuckoo Surcoat",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:1710200",
+          "name": "Raya Lucarian Gauntlets",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:1710300",
+          "name": "Raya Lucarian Greaves",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:1720100",
+          "name": "Erdtree Surcoat",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:1720200",
+          "name": "Leyndell Soldier Gauntlets",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:1720300",
+          "name": "Leyndell Soldier Greaves",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:1730100",
+          "name": "Redmane Surcoat",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:1730200",
+          "name": "Radahn Soldier Gauntlets",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:1730300",
+          "name": "Radahn Soldier Greaves",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:1740200",
+          "name": "Mausoleum Gauntlets",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:1740300",
+          "name": "Mausoleum Greaves",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:1750100",
+          "name": "Haligtree Crest Surcoat",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:1750200",
+          "name": "Haligtree Gauntlets",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:1750300",
+          "name": "Haligtree Greaves",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:420000",
+          "name": "Vulgar Militia Helm",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:420100",
+          "name": "Vulgar Militia Armor",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:420200",
+          "name": "Vulgar Militia Gauntlets",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:420300",
+          "name": "Vulgar Militia Greaves",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:5280000",
+          "name": "Shadow Militiaman Helm",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:5280100",
+          "name": "Shadow Militiaman Armor",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:5280200",
+          "name": "Shadow Militiaman Gauntlets",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:5280300",
+          "name": "Shadow Militiaman Greaves",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:440000",
+          "name": "Pumpkin Helm",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:1770100",
+          "name": "Godrick Knight Armor",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:1770200",
+          "name": "Godrick Knight Gauntlets",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:1770300",
+          "name": "Godrick Knight Greaves",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:gem:60300",
+          "name": "Ash of War: Golden Vow",
+          "category": "ash_of_war",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:1780000",
+          "name": "Cuckoo Knight Helm",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:1780100",
+          "name": "Cuckoo Knight Armor",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:1780200",
+          "name": "Cuckoo Knight Gauntlets",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:1780300",
+          "name": "Cuckoo Knight Greaves",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:1790000",
+          "name": "Leyndell Knight Helm",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:1790100",
+          "name": "Leyndell Knight Armor",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:1790200",
+          "name": "Leyndell Knight Gauntlets",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:1790300",
+          "name": "Leyndell Knight Greaves",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:goods:8864",
+          "name": "Dragon Cult Prayerbook",
+          "category": "item",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:1800000",
+          "name": "Redmane Knight Helm",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:1800100",
+          "name": "Redmane Knight Armor",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:1800200",
+          "name": "Redmane Knight Gauntlets",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:1800300",
+          "name": "Redmane Knight Greaves",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:weapon:32240000",
+          "name": "Eclipse Crest Greatshield",
+          "category": "weapon",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:1810100",
+          "name": "Mausoleum Knight Armor",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:1810200",
+          "name": "Mausoleum Knight Gauntlets",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:1810300",
+          "name": "Mausoleum Knight Greaves",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:weapon:32280000",
+          "name": "Haligtree Crest Greatshield",
+          "category": "weapon",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:1820100",
+          "name": "Haligtree Knight Armor",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:1820200",
+          "name": "Haligtree Knight Gauntlets",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:1820300",
+          "name": "Haligtree Knight Greaves",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:1830000",
+          "name": "Foot Soldier Cap",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:1830100",
+          "name": "Chain-Draped Tabard",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:1830200",
+          "name": "Foot Soldier Gauntlets",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:1830300",
+          "name": "Foot Soldier Greaves",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:1840100",
+          "name": "Foot Soldier Tabard",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:1850100",
+          "name": "Leather-Draped Tabard",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:1860100",
+          "name": "Scarlet Tabard",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:1880100",
+          "name": "Ivory-Draped Tabard",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:1980000",
+          "name": "Highwayman Hood",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:1980100",
+          "name": "Highwayman Cloth Armor",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:1980200",
+          "name": "Highwayman Gauntlets",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:goods:4900",
+          "name": "Briars of Sin",
+          "category": "spell",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:goods:1830",
+          "name": "Explosive Stone",
+          "category": "item",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:goods:1831",
+          "name": "Explosive Stone Clump",
+          "category": "item",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:goods:1840",
+          "name": "Poisoned Stone",
+          "category": "item",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:goods:1841",
+          "name": "Poisoned Stone Clump",
+          "category": "item",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:goods:1000",
+          "name": "Flask of Crimson Tears",
+          "category": "item",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:goods:3050",
+          "name": "Glintstone Scrap",
+          "category": "item",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:goods:3051",
+          "name": "Large Glintstone Scrap",
+          "category": "item",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:goods:15150",
+          "name": "Miranda Powder",
+          "category": "item",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:accessory:1191",
+          "name": "Prince of Death's Cyst",
+          "category": "talisman",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:weapon:51010000",
+          "name": "Golem's Great Arrow",
+          "category": "weapon",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:weapon:51030000",
+          "name": "Golem's Magic Arrow",
+          "category": "weapon",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:1890200",
+          "name": "Omenkiller Long Gloves",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:1890300",
+          "name": "Omenkiller Boots",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:weapon:32310000",
+          "name": "Ambassador's Towershield",
+          "category": "weapon",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:5210000",
+          "name": "Curseblade Mask",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:5210100",
+          "name": "Ascetic's Loincloth",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:5210200",
+          "name": "Ascetic's Wrist Guards",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:5210300",
+          "name": "Ascetic's Ankle Guards",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:goods:2020033",
+          "name": "Nailstone",
+          "category": "item",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:goods:2020024",
+          "name": "Finger Mimic",
+          "category": "item",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:weapon:12530000",
+          "name": "Bloodfiend's Arm",
+          "category": "weapon",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:weapon:16550000",
+          "name": "Bloodfiend's Sacred Spear",
+          "category": "weapon",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:goods:10912",
+          "name": "Ghost Glovewort [3]",
+          "category": "item",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:goods:10917",
+          "name": "Ghost Glovewort [8]",
+          "category": "item",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:5180100",
+          "name": "Fire Knight Armor",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:5180200",
+          "name": "Fire Knight Gauntlets",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:5180300",
+          "name": "Fire Knight Greaves",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:goods:2020016",
+          "name": "Winter-Lantern Fly",
+          "category": "item",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:goods:2003160",
+          "name": "Surging Frenzied Flame",
+          "category": "item",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:goods:2009341",
+          "name": "Antiquity Scholar's Cookbook [1]",
+          "category": "item",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:5250000",
+          "name": "Horned Warrior Helm",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:5250100",
+          "name": "Horned Warrior Armor",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:5250200",
+          "name": "Horned Warrior Gauntlets",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:5250300",
+          "name": "Horned Warrior Greaves",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:5253000",
+          "name": "Divine Bird Helm",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:5253100",
+          "name": "Divine Bird Warrior Armor",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:5253200",
+          "name": "Divine Bird Warrior Gauntlets",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:5253300",
+          "name": "Divine Bird Warrior Greaves",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:5252000",
+          "name": "Divine Beast Helm",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:5252100",
+          "name": "Divine Beast Warrior Armor",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:goods:2020023",
+          "name": "Dragon's Calorbloom",
+          "category": "item",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:5240000",
+          "name": "Common Soldier Helm",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:5240100",
+          "name": "Common Soldier Cloth Armor",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:5240200",
+          "name": "Common Soldier Gauntlets",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:5240300",
+          "name": "Common Soldier Greaves",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:goods:2002000",
+          "name": "Polter Stone",
+          "category": "item",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:weapon:31500000",
+          "name": "Messmer Soldier Shield",
+          "category": "weapon",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:5140000",
+          "name": "Messmer Soldier Helm",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:5140100",
+          "name": "Messmer Soldier Armor",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:5140200",
+          "name": "Messmer Soldier Gauntlets",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:5140300",
+          "name": "Messmer Soldier Greaves",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:5150100",
+          "name": "Black Knight Armor",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:5150200",
+          "name": "Black Knight Gauntlets",
+          "category": "armor",
+          "map_ids": []
+        },
+        {
+          "stable_id": "err:protector:5150300",
+          "name": "Black Knight Greaves",
+          "category": "armor",
+          "map_ids": []
+        }
+      ]
+    },
+    "shops": {
+      "unresolved_merchants": [
+        {
+          "merchant": "Alteration",
+          "shop_rows": 166,
+          "reason": "no_exact_npc_anchor",
+          "candidate_markers": []
+        },
+        {
+          "merchant": "Blackguard Big Boggart",
+          "shop_rows": 3,
+          "reason": "no_exact_npc_anchor",
+          "candidate_markers": []
+        },
+        {
+          "merchant": "Brother Corhyn",
+          "shop_rows": 8,
+          "reason": "multiple_npc_lifecycle_positions",
+          "candidate_markers": [
+            {
+              "id": "reference:n1567",
+              "layer": "lands_between",
+              "x": 1703.23,
+              "y": 7462.38
+            },
+            {
+              "id": "reference:n1719",
+              "layer": "lands_between",
+              "x": 3082,
+              "y": 3278.8
+            }
+          ]
+        },
+        {
+          "merchant": "Brother Corhyn - Altus Plateau",
+          "shop_rows": 2,
+          "reason": "no_exact_npc_anchor",
+          "candidate_markers": []
+        },
+        {
+          "merchant": "Brother Corhyn - Ancient Dragon Prayerbook",
+          "shop_rows": 2,
+          "reason": "no_exact_npc_anchor",
+          "candidate_markers": []
+        },
+        {
+          "merchant": "Brother Corhyn - Assassin's Prayerbook",
+          "shop_rows": 2,
+          "reason": "no_exact_npc_anchor",
+          "candidate_markers": []
+        },
+        {
+          "merchant": "Brother Corhyn - Dragon Cult Prayerbook",
+          "shop_rows": 3,
+          "reason": "no_exact_npc_anchor",
+          "candidate_markers": []
+        },
+        {
+          "merchant": "Brother Corhyn - Erdtree Sanctuary",
+          "shop_rows": 1,
+          "reason": "no_exact_npc_anchor",
+          "candidate_markers": []
+        },
+        {
+          "merchant": "Brother Corhyn - Fire Monks' Prayerbook",
+          "shop_rows": 2,
+          "reason": "no_exact_npc_anchor",
+          "candidate_markers": []
+        },
+        {
+          "merchant": "Brother Corhyn - Giant's Prayerbook",
+          "shop_rows": 2,
+          "reason": "no_exact_npc_anchor",
+          "candidate_markers": []
+        },
+        {
+          "merchant": "Brother Corhyn - Godskin Prayerbook",
+          "shop_rows": 2,
+          "reason": "no_exact_npc_anchor",
+          "candidate_markers": []
+        },
+        {
+          "merchant": "Brother Corhyn - Golden Order Principia",
+          "shop_rows": 2,
+          "reason": "no_exact_npc_anchor",
+          "candidate_markers": []
+        },
+        {
+          "merchant": "Brother Corhyn - Goldmask",
+          "shop_rows": 1,
+          "reason": "no_exact_npc_anchor",
+          "candidate_markers": []
+        },
+        {
+          "merchant": "Brother Corhyn - Two Fingers' Prayerbook",
+          "shop_rows": 2,
+          "reason": "no_exact_npc_anchor",
+          "candidate_markers": []
+        },
+        {
+          "merchant": "D Hunter of The Dead",
+          "shop_rows": 2,
+          "reason": "no_exact_npc_anchor",
+          "candidate_markers": []
+        },
+        {
+          "merchant": "Dragon Communion",
+          "shop_rows": 16,
+          "reason": "no_exact_npc_anchor",
+          "candidate_markers": []
+        },
+        {
+          "merchant": "Enia - Commander Gaius",
+          "shop_rows": 3,
+          "reason": "no_exact_npc_anchor",
+          "candidate_markers": []
+        },
+        {
+          "merchant": "Enia - Commander Niall",
+          "shop_rows": 4,
+          "reason": "no_exact_npc_anchor",
+          "candidate_markers": []
+        },
+        {
+          "merchant": "Enia - Elemer of the Briar",
+          "shop_rows": 4,
+          "reason": "no_exact_npc_anchor",
+          "candidate_markers": []
+        },
+        {
+          "merchant": "Enia - Forging",
+          "shop_rows": 15,
+          "reason": "no_exact_npc_anchor",
+          "candidate_markers": []
+        },
+        {
+          "merchant": "Enia - Godfrey",
+          "shop_rows": 4,
+          "reason": "no_exact_npc_anchor",
+          "candidate_markers": []
+        },
+        {
+          "merchant": "Enia - Malenia",
+          "shop_rows": 4,
+          "reason": "no_exact_npc_anchor",
+          "candidate_markers": []
+        },
+        {
+          "merchant": "Enia - Maliketh",
+          "shop_rows": 4,
+          "reason": "no_exact_npc_anchor",
+          "candidate_markers": []
+        },
+        {
+          "merchant": "Enia - Margit",
+          "shop_rows": 1,
+          "reason": "no_exact_npc_anchor",
+          "candidate_markers": []
+        },
+        {
+          "merchant": "Enia - Messmer the Impaler",
+          "shop_rows": 4,
+          "reason": "no_exact_npc_anchor",
+          "candidate_markers": []
+        },
+        {
+          "merchant": "Enia - Mohg",
+          "shop_rows": 1,
+          "reason": "no_exact_npc_anchor",
+          "candidate_markers": []
+        },
+        {
+          "merchant": "Enia - Radahn",
+          "shop_rows": 5,
+          "reason": "no_exact_npc_anchor",
+          "candidate_markers": []
+        },
+        {
+          "merchant": "Enia - Radahn, Consort of Miquella",
+          "shop_rows": 4,
+          "reason": "no_exact_npc_anchor",
+          "candidate_markers": []
+        },
+        {
+          "merchant": "Enia - Rellana, Twin Moon Knight",
+          "shop_rows": 4,
+          "reason": "no_exact_npc_anchor",
+          "candidate_markers": []
+        },
+        {
+          "merchant": "Enia - Rennala",
+          "shop_rows": 4,
+          "reason": "no_exact_npc_anchor",
+          "candidate_markers": []
+        },
+        {
+          "merchant": "Enia - Royal Knight Loretta",
+          "shop_rows": 4,
+          "reason": "no_exact_npc_anchor",
+          "candidate_markers": []
+        },
+        {
+          "merchant": "Gatekeeper Gostoc",
+          "shop_rows": 11,
+          "reason": "multiple_npc_lifecycle_positions",
+          "candidate_markers": [
+            {
+              "id": "reference:n1533",
+              "layer": "lands_between",
+              "x": 3208.8,
+              "y": 6793.2
+            },
+            {
+              "id": "reference:n1534",
+              "layer": "lands_between",
+              "x": 3055.3,
+              "y": 6727.5
+            },
+            {
+              "id": "reference:n1535",
+              "layer": "lands_between",
+              "x": 3078.5,
+              "y": 6443.3
+            }
+          ]
+        },
+        {
+          "merchant": "Gowry",
+          "shop_rows": 4,
+          "reason": "no_exact_npc_anchor",
+          "candidate_markers": []
+        },
+        {
+          "merchant": "Hermit Merchant - Leyndell",
+          "shop_rows": 15,
+          "reason": "no_exact_npc_anchor",
+          "candidate_markers": []
+        },
+        {
+          "merchant": "Iji",
+          "shop_rows": 5,
+          "reason": "no_exact_npc_anchor",
+          "candidate_markers": []
+        },
+        {
+          "merchant": "Imprisoned Merchant - Mohgwyn",
+          "shop_rows": 8,
+          "reason": "no_exact_npc_anchor",
+          "candidate_markers": []
+        },
+        {
+          "merchant": "Incantation",
+          "shop_rows": 25,
+          "reason": "no_exact_npc_anchor",
+          "candidate_markers": []
+        },
+        {
+          "merchant": "Isolated Merchant - Dragonbarrow",
+          "shop_rows": 15,
+          "reason": "no_exact_npc_anchor",
+          "candidate_markers": []
+        },
+        {
+          "merchant": "Isolated Merchant - Weeping Peninsula",
+          "shop_rows": 9,
+          "reason": "no_exact_npc_anchor",
+          "candidate_markers": []
+        },
+        {
+          "merchant": "Merchant - Academy of Raya Lucaria",
+          "shop_rows": 17,
+          "reason": "no_exact_npc_anchor",
+          "candidate_markers": []
+        },
+        {
+          "merchant": "Merchant - Ainsel River",
+          "shop_rows": 9,
+          "reason": "no_exact_npc_anchor",
+          "candidate_markers": []
+        },
+        {
+          "merchant": "Merchant - Altus Plateau",
+          "shop_rows": 11,
+          "reason": "no_exact_npc_anchor",
+          "candidate_markers": []
+        },
+        {
+          "merchant": "Merchant - Caelid (Aeonia Swamp)",
+          "shop_rows": 4,
+          "reason": "no_exact_npc_anchor",
+          "candidate_markers": []
+        },
+        {
+          "merchant": "Merchant - Coastal Cave",
+          "shop_rows": 11,
+          "reason": "no_exact_npc_anchor",
+          "candidate_markers": []
+        },
+        {
+          "merchant": "Merchant - East Limgrave",
+          "shop_rows": 12,
+          "reason": "no_exact_npc_anchor",
+          "candidate_markers": []
+        },
+        {
+          "merchant": "Merchant - East Weeping Peninsula",
+          "shop_rows": 15,
+          "reason": "no_exact_npc_anchor",
+          "candidate_markers": []
+        },
+        {
+          "merchant": "Merchant - Liurnia of the Lakes",
+          "shop_rows": 13,
+          "reason": "no_exact_npc_anchor",
+          "candidate_markers": []
+        },
+        {
+          "merchant": "Merchant - Mountaintops of the Giants",
+          "shop_rows": 9,
+          "reason": "no_exact_npc_anchor",
+          "candidate_markers": []
+        },
+        {
+          "merchant": "Merchant - Mt. Gelmir",
+          "shop_rows": 9,
+          "reason": "no_exact_npc_anchor",
+          "candidate_markers": []
+        },
+        {
+          "merchant": "Merchant - North Limgrave",
+          "shop_rows": 8,
+          "reason": "no_exact_npc_anchor",
+          "candidate_markers": []
+        },
+        {
+          "merchant": "Merchant - North Liurnia",
+          "shop_rows": 9,
+          "reason": "no_exact_npc_anchor",
+          "candidate_markers": []
+        },
+        {
+          "merchant": "Merchant - Siofra River",
+          "shop_rows": 8,
+          "reason": "no_exact_npc_anchor",
+          "candidate_markers": []
+        },
+        {
+          "merchant": "Merchant - South Caelid",
+          "shop_rows": 10,
+          "reason": "no_exact_npc_anchor",
+          "candidate_markers": []
+        },
+        {
+          "merchant": "Merchant Kale",
+          "shop_rows": 16,
+          "reason": "no_exact_npc_anchor",
+          "candidate_markers": []
+        },
+        {
+          "merchant": "Miriel",
+          "shop_rows": 5,
+          "reason": "no_exact_npc_anchor",
+          "candidate_markers": []
+        },
+        {
+          "merchant": "Miriel - Academy Scroll",
+          "shop_rows": 2,
+          "reason": "no_exact_npc_anchor",
+          "candidate_markers": []
+        },
+        {
+          "merchant": "Miriel - Ancient Dragon Prayerbook",
+          "shop_rows": 2,
+          "reason": "no_exact_npc_anchor",
+          "candidate_markers": []
+        },
+        {
+          "merchant": "Miriel - Assassin's Prayerbook",
+          "shop_rows": 2,
+          "reason": "no_exact_npc_anchor",
+          "candidate_markers": []
+        },
+        {
+          "merchant": "Miriel - Conspectus Scroll",
+          "shop_rows": 2,
+          "reason": "no_exact_npc_anchor",
+          "candidate_markers": []
+        },
+        {
+          "merchant": "Miriel - Dragon Cult Prayerbook",
+          "shop_rows": 3,
+          "reason": "no_exact_npc_anchor",
+          "candidate_markers": []
+        },
+        {
+          "merchant": "Miriel - Fire Monks' Prayerbook",
+          "shop_rows": 2,
+          "reason": "no_exact_npc_anchor",
+          "candidate_markers": []
+        },
+        {
+          "merchant": "Miriel - Giant's Prayerbook",
+          "shop_rows": 2,
+          "reason": "no_exact_npc_anchor",
+          "candidate_markers": []
+        },
+        {
+          "merchant": "Miriel - Godskin Prayerbook",
+          "shop_rows": 2,
+          "reason": "no_exact_npc_anchor",
+          "candidate_markers": []
+        },
+        {
+          "merchant": "Miriel - Golden Order Principia",
+          "shop_rows": 2,
+          "reason": "no_exact_npc_anchor",
+          "candidate_markers": []
+        },
+        {
+          "merchant": "Miriel - Two Fingers' Prayerbook",
+          "shop_rows": 2,
+          "reason": "no_exact_npc_anchor",
+          "candidate_markers": []
+        },
+        {
+          "merchant": "Patches",
+          "shop_rows": 17,
+          "reason": "multiple_npc_lifecycle_positions",
+          "candidate_markers": [
+            {
+              "id": "reference:n1604",
+              "layer": "lands_between",
+              "x": 2215.8,
+              "y": 2867.1
+            },
+            {
+              "id": "reference:n1636",
+              "layer": "lands_between",
+              "x": 4008.6,
+              "y": 6970.7
+            },
+            {
+              "id": "reference:n1657",
+              "layer": "lands_between",
+              "x": 6180.4,
+              "y": 6838.5
+            },
+            {
+              "id": "reference:n1690",
+              "layer": "lands_between",
+              "x": 2340.2,
+              "y": 5728
+            },
+            {
+              "id": "reference:n1697",
+              "layer": "lands_between",
+              "x": 2531.6,
+              "y": 2772.2
+            },
+            {
+              "id": "reference:n1718",
+              "layer": "lands_between",
+              "x": 2930.6,
+              "y": 2634.5
+            }
+          ]
+        },
+        {
+          "merchant": "Pidia Carian Servant",
+          "shop_rows": 11,
+          "reason": "no_exact_npc_anchor",
+          "candidate_markers": []
+        },
+        {
+          "merchant": "Preceptor Seluvis",
+          "shop_rows": 13,
+          "reason": "multiple_npc_lifecycle_positions",
+          "candidate_markers": [
+            {
+              "id": "reference:n1663",
+              "layer": "lands_between",
+              "x": 1608.8,
+              "y": 3682.6
+            },
+            {
+              "id": "reference:n1664",
+              "layer": "lands_between",
+              "x": 1733.1,
+              "y": 3800.8
+            }
+          ]
+        },
+        {
+          "merchant": "Preceptor Seluvis - Dung Eater Quest",
+          "shop_rows": 1,
+          "reason": "no_exact_npc_anchor",
+          "candidate_markers": []
+        },
+        {
+          "merchant": "Preceptor Seluvis - Ranni Quest",
+          "shop_rows": 3,
+          "reason": "no_exact_npc_anchor",
+          "candidate_markers": []
+        },
+        {
+          "merchant": "Reversion",
+          "shop_rows": 166,
+          "reason": "no_exact_npc_anchor",
+          "candidate_markers": []
+        },
+        {
+          "merchant": "Sorcerer Rogier",
+          "shop_rows": 2,
+          "reason": "multiple_npc_lifecycle_positions",
+          "candidate_markers": [
+            {
+              "id": "reference:n1536",
+              "layer": "lands_between",
+              "x": 3058,
+              "y": 6632.1
+            },
+            {
+              "id": "reference:n1537",
+              "layer": "lands_between",
+              "x": 3353.4,
+              "y": 6818.7
+            },
+            {
+              "id": "reference:n1565",
+              "layer": "lands_between",
+              "x": 1723.43,
+              "y": 7468.38
+            },
+            {
+              "id": "reference:n1581",
+              "layer": "underground",
+              "x": 4461.4,
+              "y": 3112.1
+            }
+          ]
+        },
+        {
+          "merchant": "Sorceress Sellen",
+          "shop_rows": 9,
+          "reason": "multiple_npc_lifecycle_positions",
+          "candidate_markers": [
+            {
+              "id": "reference:n1592",
+              "layer": "lands_between",
+              "x": 1849.8,
+              "y": 4821.5
+            },
+            {
+              "id": "reference:n1595",
+              "layer": "lands_between",
+              "x": 1927.4,
+              "y": 5024
+            },
+            {
+              "id": "reference:n1665",
+              "layer": "lands_between",
+              "x": 1660.3,
+              "y": 3670.2
+            },
+            {
+              "id": "reference:n1726",
+              "layer": "lands_between",
+              "x": 3503.6,
+              "y": 8071.6
+            },
+            {
+              "id": "reference:n1754",
+              "layer": "lands_between",
+              "x": 4242,
+              "y": 7276.9
+            }
+          ]
+        },
+        {
+          "merchant": "Sorceress Sellen - Academy Scroll",
+          "shop_rows": 2,
+          "reason": "no_exact_npc_anchor",
+          "candidate_markers": []
+        },
+        {
+          "merchant": "Sorceress Sellen - Conspectus Scroll",
+          "shop_rows": 2,
+          "reason": "no_exact_npc_anchor",
+          "candidate_markers": []
+        },
+        {
+          "merchant": "Sorcery",
+          "shop_rows": 11,
+          "reason": "no_exact_npc_anchor",
+          "candidate_markers": []
+        },
+        {
+          "merchant": "Twin Maiden Husks - Haligtree",
+          "shop_rows": 2,
+          "reason": "no_exact_npc_anchor",
+          "candidate_markers": []
+        },
+        {
+          "merchant": "Twin Maiden Husks - Mohg",
+          "shop_rows": 1,
+          "reason": "no_exact_npc_anchor",
+          "candidate_markers": []
+        },
+        {
+          "merchant": "Twin Maiden Husks - Mohgwyn",
+          "shop_rows": 1,
+          "reason": "no_exact_npc_anchor",
+          "candidate_markers": []
+        }
+      ]
+    },
+    "quests": {
+      "unresolved_steps": [
+        {
+          "quest_id": "ranni",
+          "quest_name": "Ranni the Witch",
+          "step_id": "ranni:001",
+          "title": "Meet \"Renna\" and take the Spirit Calling Bell",
+          "location_text": "Church of Elleh, at night (Site of Grace: Church of Elleh)",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "ranni",
+          "quest_name": "Ranni the Witch",
+          "step_id": "ranni:002",
+          "title": "Clear Caria Manor",
+          "location_text": "Caria Manor (Site of Grace: Main Caria Manor Gate → Manor Upper Level)",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "ranni",
+          "quest_name": "Ranni the Witch",
+          "step_id": "ranni:003",
+          "title": "Enter Ranni's service",
+          "location_text": "Ranni's Rise — the middle tower (Site of Grace: Ranni's Rise)",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "ranni",
+          "quest_name": "Ranni the Witch",
+          "step_id": "ranni:004",
+          "title": "Speak with all three spectral advisors",
+          "location_text": "Ranni's Rise, lower floors",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "ranni",
+          "quest_name": "Ranni the Witch",
+          "step_id": "ranni:005",
+          "title": "Find Blaidd in Siofra River",
+          "location_text": "Siofra River — the cliff overlook northeast of the Siofra River Bank grace, near a spiritspring",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "ranni",
+          "quest_name": "Ranni the Witch",
+          "step_id": "ranni:008",
+          "title": "Give Ranni the Fingerslayer Blade",
+          "location_text": "Ranni's Rise, top floor",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "ranni",
+          "quest_name": "Ranni the Witch",
+          "step_id": "ranni:009",
+          "title": "Grab the Snow Witch set; take the portal",
+          "location_text": "Renna's Rise — the northeast tower, now unsealed",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "ranni",
+          "quest_name": "Ranni the Witch",
+          "step_id": "ranni:010",
+          "title": "Take the doll; talk to it three times",
+          "location_text": "Ainsel River Main — the arrival ledge (Site of Grace: Ainsel River Main)",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "ranni",
+          "quest_name": "Ranni the Witch",
+          "step_id": "ranni:013",
+          "title": "Cross the Lake of Rot; defeat Astel",
+          "location_text": "Lake of Rot → Grand Cloister (Site of Grace: Lake of Rot Shoreside)",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "ranni",
+          "quest_name": "Ranni the Witch",
+          "step_id": "ranni:014",
+          "title": "Put the ring on Ranni's true body",
+          "location_text": "Moonlight Altar → Cathedral of Manus Celes (behind Astel's arena, ride the long lift up; Site of Grace: Cathedral of Manus Celes)",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "ranni",
+          "quest_name": "Ranni the Witch",
+          "step_id": "ranni:015",
+          "title": "Summon Ranni for the Age of Stars",
+          "location_text": "The Elden Throne — after the final boss falls",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "blaidd",
+          "quest_name": "Blaidd the Half-Wolf",
+          "step_id": "blaidd:001",
+          "title": "Learn the snap; call him down",
+          "location_text": "Church of Elleh → Mistwood Ruins (Site of Grace: Mistwood Outskirts)",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "blaidd",
+          "quest_name": "Blaidd the Half-Wolf",
+          "step_id": "blaidd:002",
+          "title": "Defeat Darriwil with Blaidd",
+          "location_text": "Forlorn Hound Evergaol, southern Limgrave cliffs (Site of Grace: Agheel Lake South)",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "blaidd",
+          "quest_name": "Blaidd the Half-Wolf",
+          "step_id": "blaidd:003",
+          "title": "His counsel in Ranni's tower",
+          "location_text": "Ranni's Rise, lower floor (after pledging to Ranni)",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "blaidd",
+          "quest_name": "Blaidd the Half-Wolf",
+          "step_id": "blaidd:004",
+          "title": "Meet him in Siofra; run the counsel loop",
+          "location_text": "The cliff overlook northeast of the Siofra River Bank grace, near a spiritspring",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "blaidd",
+          "quest_name": "Blaidd the Half-Wolf",
+          "step_id": "blaidd:005",
+          "title": "Fight Radahn side by side",
+          "location_text": "Redmane Castle plaza → Wailing Dunes",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "blaidd",
+          "quest_name": "Blaidd the Half-Wolf",
+          "step_id": "blaidd:006",
+          "title": "Part ways at the crater",
+          "location_text": "The Nokron crater's rim, south of Mistwood (Site of Grace: Fort Haight West)",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "blaidd",
+          "quest_name": "Blaidd the Half-Wolf",
+          "step_id": "blaidd:007",
+          "title": "Free Blaidd from the evergaol",
+          "location_text": "Forlorn Hound Evergaol — after you deliver the Fingerslayer Blade",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "blaidd",
+          "quest_name": "Blaidd the Half-Wolf",
+          "step_id": "blaidd:008",
+          "title": "Face Blaidd, broken",
+          "location_text": "Outside Ranni's Rise — after Astel, Naturalborn of the Void dies",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "iji",
+          "quest_name": "War Counselor Iji",
+          "step_id": "iji:001",
+          "title": "Meet Iji the smith",
+          "location_text": "Road to the Manor grace, past the Kingsrealm Ruins",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "iji",
+          "quest_name": "War Counselor Iji",
+          "step_id": "iji:002",
+          "title": "Counsel during Ranni's service",
+          "location_text": "Ranni's Rise, lower floor (as a projection)",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "iji",
+          "quest_name": "War Counselor Iji",
+          "step_id": "iji:003",
+          "title": "Learn what he did to Blaidd",
+          "location_text": "Road to the Manor grace — after the Fingerslayer Blade is delivered",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "iji",
+          "quest_name": "War Counselor Iji",
+          "step_id": "iji:004",
+          "title": "The counselor's last watch",
+          "location_text": "Road to the Manor grace — after you kill hostile Blaidd",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "seluvis",
+          "quest_name": "Preceptor Seluvis",
+          "step_id": "seluvis:001",
+          "title": "Take the potion job",
+          "location_text": "Seluvis's Rise — the southern tower of the Three Sisters",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "seluvis",
+          "quest_name": "Preceptor Seluvis",
+          "step_id": "seluvis:002",
+          "title": "Deal with the potion — give it to Gideon",
+          "location_text": "Gideon's study, Roundtable Hold (recommended) — or Nepheli on the lower stair / the Dung Eater's cell",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "seluvis",
+          "quest_name": "Preceptor Seluvis",
+          "step_id": "seluvis:005",
+          "title": "The charm — and the scheme",
+          "location_text": "Seluvis's Rise",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "seluvis",
+          "quest_name": "Preceptor Seluvis",
+          "step_id": "seluvis:006",
+          "title": "Aftermath: collect what he leaves",
+          "location_text": "Seluvis's Rise + the cellar — after Ranni receives the Fingerslayer Blade",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "rogier",
+          "quest_name": "Sorcerer Rogier",
+          "step_id": "rogier:001",
+          "title": "Meet Rogier (and borrow him for Margit)",
+          "location_text": "The chapel by the altar, below the Rampart Tower grace",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "rogier",
+          "quest_name": "Sorcerer Rogier",
+          "step_id": "rogier:002",
+          "title": "Take the rapier; open his shop",
+          "location_text": "Roundtable Hold — the balcony railing over the entrance hall (after Godrick falls)",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "rogier",
+          "quest_name": "Sorcerer Rogier",
+          "step_id": "rogier:003",
+          "title": "Witness the face beneath the castle",
+          "location_text": "Beneath Stormveil — from the Liftside Chamber grace, out to the courtyard, down the ledges and wooden platforms into the rat cellar, then drop into the cave",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "rogier",
+          "quest_name": "Sorcerer Rogier",
+          "step_id": "rogier:004",
+          "title": "Take up his investigation",
+          "location_text": "Roundtable Hold — the balcony",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "rogier",
+          "quest_name": "Sorcerer Rogier",
+          "step_id": "rogier:006",
+          "title": "Deliver the knifeprint; hear the truth",
+          "location_text": "Roundtable Hold — the balcony",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "rogier",
+          "quest_name": "Sorcerer Rogier",
+          "step_id": "rogier:007",
+          "title": "Rogier's rest",
+          "location_text": "Roundtable Hold — the balcony, after you serve Ranni",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "fia",
+          "quest_name": "Fia, Deathbed Companion",
+          "step_id": "fia:001",
+          "title": "Let Fia hold you",
+          "location_text": "Roundtable Hold — the bedchamber off the main hall",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "fia",
+          "quest_name": "Fia, Deathbed Companion",
+          "step_id": "fia:003",
+          "title": "Give D the dagger; see what follows",
+          "location_text": "D in the main hall, then the side room past Hewg",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "fia",
+          "quest_name": "Fia, Deathbed Companion",
+          "step_id": "fia:004",
+          "title": "Open the way to Deeproot Depths",
+          "location_text": "Nokron — Ancestral Woods → Aqueduct-Facing Cliffs → Siofra Aqueduct → Great Waterfall Basin",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "fia",
+          "quest_name": "Fia, Deathbed Companion",
+          "step_id": "fia:005",
+          "title": "Beat Fia's champions",
+          "location_text": "Deeproot Depths — cross the great roots northwest to the Across the Roots grace",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "fia",
+          "quest_name": "Fia, Deathbed Companion",
+          "step_id": "fia:006",
+          "title": "Invert the Study Hall",
+          "location_text": "Carian Study Hall (Site of Grace: Study Hall Entrance) — with Ranni's Carian Inverted Statue",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "fia",
+          "quest_name": "Fia, Deathbed Companion",
+          "step_id": "fia:008",
+          "title": "Give her the cursemark; enter the dream",
+          "location_text": "Fia, at the Prince of Death's Throne",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "d-hunter",
+          "quest_name": "D, Hunter of the Dead",
+          "step_id": "d-hunter:001",
+          "title": "Meet D on the road",
+          "location_text": "The road north of Saintsbridge, just NW of the Summonwater Village Outskirts grace",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "d-hunter",
+          "quest_name": "D, Hunter of the Dead",
+          "step_id": "d-hunter:002",
+          "title": "Fell the Tibia Mariner",
+          "location_text": "Summonwater Village (Site of Grace: Summonwater Village Outskirts)",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "d-hunter",
+          "quest_name": "D, Hunter of the Dead",
+          "step_id": "d-hunter:003",
+          "title": "Take D's directions to the Beast Clergyman",
+          "location_text": "Behind the Third Church of Marika: head north to the shallow river, follow it east, and search the foliage along the eastern cliffs for the glowing waygate",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "d-hunter",
+          "quest_name": "D, Hunter of the Dead",
+          "step_id": "d-hunter:004",
+          "title": "Comrades-in-arms; buy his incantations",
+          "location_text": "Roundtable Hold — main hall, near the entrance corridor",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "d-hunter",
+          "quest_name": "D, Hunter of the Dead",
+          "step_id": "d-hunter:006",
+          "title": "Arm the silent twin",
+          "location_text": "East of the Great Waterfall Basin grace — slumped against the balcony railing outside the Valiant Gargoyles' arena",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "d-hunter",
+          "quest_name": "D, Hunter of the Dead",
+          "step_id": "d-hunter:007",
+          "title": "The brother's vengeance",
+          "location_text": "Fia's body, Prince of Death's Throne — after the Mending Rune is taken",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "varre",
+          "quest_name": "White Mask Varré",
+          "step_id": "varre:001",
+          "title": "Get called maidenless",
+          "location_text": "The First Step (your very first grace)",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "varre",
+          "quest_name": "White Mask Varré",
+          "step_id": "varre:002",
+          "title": "Trigger his move: Great Rune + Enia",
+          "location_text": "Roundtable Hold — take any Great Rune, then meet Finger Reader Enia",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "varre",
+          "quest_name": "White Mask Varré",
+          "step_id": "varre:003",
+          "title": "Answer his question; take the fingers",
+          "location_text": "Rose Church — the islet in the southern lake, SW of the Fallen Ruins of the Lake grace",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "varre",
+          "quest_name": "White Mask Varré",
+          "step_id": "varre:007",
+          "title": "Be knighted; lose a finger",
+          "location_text": "Rose Church",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "varre",
+          "quest_name": "White Mask Varré",
+          "step_id": "varre:008",
+          "title": "Farm the White Mask BEFORE Mohg",
+          "location_text": "Mohgwyn Palace — use the medal from anywhere (arrive at the Palace Approach Ledge-Road grace)",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "varre",
+          "quest_name": "White Mask Varré",
+          "step_id": "varre:009",
+          "title": "Answer Varré's last sign",
+          "location_text": "Dynasty Mausoleum — the corridor just before the Dynasty Mausoleum Midpoint grace",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "yura-shabriri",
+          "quest_name": "Yura & Shabriri",
+          "step_id": "yura-shabriri:002",
+          "title": "Repel Bloody Finger Nerijus",
+          "location_text": "Murkwater ravine — the riverbed running north from Agheel Lake (Site of Grace: Agheel Lake North)",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "yura-shabriri",
+          "quest_name": "Yura & Shabriri",
+          "step_id": "yura-shabriri:003",
+          "title": "Fight the Ravenmount Assassin in his world",
+          "location_text": "The Great Bridge east of the Main Academy Gate grace — red summon sign at the first break in the bridge",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "yura-shabriri",
+          "quest_name": "Yura & Shabriri",
+          "step_id": "yura-shabriri:004",
+          "title": "Avenge Yura against Eleonora",
+          "location_text": "Second Church of Marika, western Altus (NW of the Altus Highway Junction grace; the church has its own grace)",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "yura-shabriri",
+          "quest_name": "Yura & Shabriri",
+          "step_id": "yura-shabriri:005",
+          "title": "Meet the thing wearing Yura",
+          "location_text": "Zamor Ruins grace, at the top of the Grand Lift of Rold",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "hyetta",
+          "quest_name": "Hyetta",
+          "step_id": "hyetta:002",
+          "title": "First feeding",
+          "location_text": "Lake-Facing Cliffs grace",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "hyetta",
+          "quest_name": "Hyetta",
+          "step_id": "hyetta:003",
+          "title": "Second feeding — dig up the cellar",
+          "location_text": "Purified Ruins, the east lakeshore (Site of Grace: Purified Ruins)",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "hyetta",
+          "quest_name": "Hyetta",
+          "step_id": "hyetta:004",
+          "title": "Third feeding — and the truth",
+          "location_text": "North of the Gate Town Bridge grace, on the causeway",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "hyetta",
+          "quest_name": "Hyetta",
+          "step_id": "hyetta:006",
+          "title": "Open the way below the capital",
+          "location_text": "Subterranean Shunning-Grounds → Cathedral of the Forsaken (enter via the well by Leyndell's west rampart near the Avenue Balcony; descend Underground Roadside → Forsaken Depths)",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "hyetta",
+          "quest_name": "Hyetta",
+          "step_id": "hyetta:007",
+          "title": "Decide: the embrace, or restraint",
+          "location_text": "The Frenzied Flame Proscription",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "irina-edgar",
+          "quest_name": "Irina & Edgar",
+          "step_id": "irina-edgar:001",
+          "title": "Take Irina's letter",
+          "location_text": "Just south of the Bridge of Sacrifice grace, west side of the road",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "irina-edgar",
+          "quest_name": "Irina & Edgar",
+          "step_id": "irina-edgar:002",
+          "title": "Deliver the letter to Edgar",
+          "location_text": "Castle Morne — ride the lift (Site of Grace: Castle Morne Lift), pass the burning mound, turn right at the giant Pumpkin Head, ladder to the ramparts, then the stairs circling the southwest sea-facing tower",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "irina-edgar",
+          "quest_name": "Irina & Edgar",
+          "step_id": "irina-edgar:003",
+          "title": "Slay the Leonine Misbegotten",
+          "location_text": "The beach at the Cape of Morne (drop to the shore from the Behind the Castle grace)",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "irina-edgar",
+          "quest_name": "Irina & Edgar",
+          "step_id": "irina-edgar:004",
+          "title": "Find what became of Irina",
+          "location_text": "Bridge of Sacrifice — Irina's spot",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "irina-edgar",
+          "quest_name": "Irina & Edgar",
+          "step_id": "irina-edgar:005",
+          "title": "Face Edgar the Revenger",
+          "location_text": "Revenger's Shack, west Liurnia north of the Minor Erdtree (the shack has its own grace)",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "kenneth",
+          "quest_name": "Kenneth Haight",
+          "step_id": "kenneth:001",
+          "title": "Hear Kenneth's grievance",
+          "location_text": "The ruined arch spanning the road just north of the Mistwood Outskirts grace (ladder on its side)",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "kenneth",
+          "quest_name": "Kenneth Haight",
+          "step_id": "kenneth:002",
+          "title": "Retake Fort Haight",
+          "location_text": "Fort Haight, far southeast Limgrave (Site of Grace: Fort Haight West)",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "kenneth",
+          "quest_name": "Kenneth Haight",
+          "step_id": "kenneth:003",
+          "title": "Meet him at his fort",
+          "location_text": "Fort Haight — courtyard (reload after reporting)",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "kenneth",
+          "quest_name": "Kenneth Haight",
+          "step_id": "kenneth:004",
+          "title": "A lord for Limgrave",
+          "location_text": "Godrick's throne room, Stormveil (just past the Godrick the Grafted grace) — after Nepheli's questline concludes",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "roderika",
+          "quest_name": "Roderika",
+          "step_id": "roderika:001",
+          "title": "Sit with Roderika",
+          "location_text": "Stormhill Shack (Site of Grace: Stormhill Shack)",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "roderika",
+          "quest_name": "Roderika",
+          "step_id": "roderika:004",
+          "title": "Broker the apprenticeship",
+          "location_text": "Roundtable Hold — the fireplace opposite Hewg's smithy",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "roderika",
+          "quest_name": "Roderika",
+          "step_id": "roderika:005",
+          "title": "Keep visiting the pair",
+          "location_text": "Hewg's smithy corner — through the rest of the game",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "boc",
+          "quest_name": "Boc the Seamster",
+          "step_id": "boc:001",
+          "title": "Free Boc from the bush",
+          "location_text": "The cliff path just south of the Agheel Lake North grace, by the telescope",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "boc",
+          "quest_name": "Boc the Seamster",
+          "step_id": "boc:002",
+          "title": "Recover his needle from the chiefs",
+          "location_text": "Coastal Cave, the west coast north of the Church of Elleh beach (grace just inside; Boc sits near it)",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "boc",
+          "quest_name": "Boc the Seamster",
+          "step_id": "boc:003",
+          "title": "Visit his roadside stands",
+          "location_text": "Beside the Lake-Facing Cliffs grace, then the East Raya Lucaria Gate grace",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "boc",
+          "quest_name": "Boc the Seamster",
+          "step_id": "boc:005",
+          "title": "\"My lord\"",
+          "location_text": "Beside the Altus Highway Junction grace",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "boc",
+          "quest_name": "Boc the Seamster",
+          "step_id": "boc:006",
+          "title": "Choose his ending: pate, or tear",
+          "location_text": "Beside the East Capital Rampart grace — with the Prattling Pate \"You're beautiful\" from Hermit Village in your bag",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "thops",
+          "quest_name": "Thops",
+          "step_id": "thops:001",
+          "title": "Meet Thops; hear his plight",
+          "location_text": "Church of Irith (Site of Grace: Church of Irith)",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "thops",
+          "quest_name": "Thops",
+          "step_id": "thops:002",
+          "title": "Take the second key from the chandelier",
+          "location_text": "From the Debate Parlor grace: exit to the courtyard, climb the rubble on the LEFT to the balustrade, cross the rooftops northeast (Marionette Soldiers ambush), enter the arched window into the Church of the Cuckoo's ceiling, and walk the rafters",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "thops",
+          "quest_name": "Thops",
+          "step_id": "thops:003",
+          "title": "Give Thops the key",
+          "location_text": "Church of Irith",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "thops",
+          "quest_name": "Thops",
+          "step_id": "thops:004",
+          "title": "Visit Thops's seat",
+          "location_text": "Schoolhouse Classroom grace — exit through the doorway toward the great water-wheel shaft and hug the right wall a few steps",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "nepheli",
+          "quest_name": "Nepheli Loux",
+          "step_id": "nepheli:001",
+          "title": "Meet Nepheli; storm Godrick together",
+          "location_text": "The side room on the path to the Secluded Cell grace",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "nepheli",
+          "quest_name": "Nepheli Loux",
+          "step_id": "nepheli:003",
+          "title": "The village, and the Omenkiller",
+          "location_text": "Village of the Albinaurics — she stands by the stone bridge at the village approach (Site of Grace: Village of the Albinaurics)",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "nepheli",
+          "quest_name": "Nepheli Loux",
+          "step_id": "nepheli:004",
+          "title": "Find her hollowed at the Hold",
+          "location_text": "The bottom of the stairs by Smithing Master Hewg",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "nepheli",
+          "quest_name": "Nepheli Loux",
+          "step_id": "nepheli:006",
+          "title": "Give her the Stormhawk King",
+          "location_text": "Nepheli's stair",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "nepheli",
+          "quest_name": "Nepheli Loux",
+          "step_id": "nepheli:008",
+          "title": "Hail the new lord of Limgrave",
+          "location_text": "Godrick's throne room (past the Godrick the Grafted grace)",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "gostoc",
+          "quest_name": "Gatekeeper Gostoc",
+          "step_id": "gostoc:001",
+          "title": "Choose your gate",
+          "location_text": "Stormveil Main Gate",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "gostoc",
+          "quest_name": "Gatekeeper Gostoc",
+          "step_id": "gostoc:002",
+          "title": "Tolerate the little thief",
+          "location_text": "His lurk spots through the castle (storeroom with the Rusty Key, the cliffside, the western wall)",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "gostoc",
+          "quest_name": "Gatekeeper Gostoc",
+          "step_id": "gostoc:003",
+          "title": "Let him stomp; shop the survivor",
+          "location_text": "Godrick's throne room, after the fight",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "gostoc",
+          "quest_name": "Gatekeeper Gostoc",
+          "step_id": "gostoc:004",
+          "title": "See him land on his feet",
+          "location_text": "Godrick's throne room, at the questline's end",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "ensha",
+          "quest_name": "Ensha of the Royal Remains",
+          "step_id": "ensha:001",
+          "title": "Note the silent one",
+          "location_text": "Outside Gideon's study",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "ensha",
+          "quest_name": "Ensha of the Royal Remains",
+          "step_id": "ensha:002",
+          "title": "Survive his ambush",
+          "location_text": "Anywhere in the Hold — on your next arrival while carrying a Haligtree Secret Medallion half",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "ensha",
+          "quest_name": "Ensha of the Royal Remains",
+          "step_id": "ensha:003",
+          "title": "Collect the set; hear Gideon out",
+          "location_text": "His spot by the study door",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "gideon",
+          "quest_name": "Sir Gideon Ofnir, the All-Knowing",
+          "step_id": "gideon:001",
+          "title": "Introduce yourself to the All-Knowing",
+          "location_text": "Gideon's study",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "gideon",
+          "quest_name": "Sir Gideon Ofnir, the All-Knowing",
+          "step_id": "gideon:002",
+          "title": "Trade secrets for spells",
+          "location_text": "His study, at four key beats",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "gideon",
+          "quest_name": "Sir Gideon Ofnir, the All-Knowing",
+          "step_id": "gideon:003",
+          "title": "Face what all-knowing becomes",
+          "location_text": "Inside the Erdtree Sanctuary's ground-floor hall, on the climb from the Leyndell, Capital of Ash grace",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "sellen",
+          "quest_name": "Sorceress Sellen",
+          "step_id": "sellen:001",
+          "title": "Become Sellen's apprentice",
+          "location_text": "Waypoint Ruins cellar (Site of Grace: Waypoint Ruins Cellar)",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "sellen",
+          "quest_name": "Sorceress Sellen",
+          "step_id": "sellen:003",
+          "title": "Reach Master Lusat",
+          "location_text": "Sellia Hideaway (from the Church of the Plague grace, north up the hill, then northeast to the small graveyard — roll into the cliff face behind the main headstone: illusory)",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "sellen",
+          "quest_name": "Sorceress Sellen",
+          "step_id": "sellen:004",
+          "title": "See Jerren off from Redmane",
+          "location_text": "Redmane Castle chapel (Site of Grace: Chamber Outside the Plaza) — after Starscourge Radahn is dead",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "sellen",
+          "quest_name": "Sorceress Sellen",
+          "step_id": "sellen:005",
+          "title": "Find Sellen's true body; take her soul",
+          "location_text": "Witchbane Ruins cellar, Weeping Peninsula (Site of Grace: Isolated Merchant's Shack, ride east)",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "sellen",
+          "quest_name": "Sorceress Sellen",
+          "step_id": "sellen:007",
+          "title": "PICK YOUR SIDE in the last duel",
+          "location_text": "The door to the Grand Library (Site of Grace: Raya Lucaria Grand Library — Rennala must be defeated)",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "sellen",
+          "quest_name": "Sorceress Sellen",
+          "step_id": "sellen:008",
+          "title": "The primeval current's price",
+          "location_text": "Inside the Grand Library (Sellen path)",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "alexander",
+          "quest_name": "Iron Fist Alexander",
+          "step_id": "alexander:001",
+          "title": "Knock Alexander loose",
+          "location_text": "Stormhill hillside west of the river, north of the Agheel Lake North grace (southwest of Saintsbridge)",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "alexander",
+          "quest_name": "Iron Fist Alexander",
+          "step_id": "alexander:002",
+          "title": "Fight Radahn together",
+          "location_text": "Redmane Castle plaza → Wailing Dunes",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "alexander",
+          "quest_name": "Iron Fist Alexander",
+          "step_id": "alexander:003",
+          "title": "Unstick him again — with oil",
+          "location_text": "The clifftop road above Jarburg, just south of the Artist's Shack grace (toward the Carian Study Hall)",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "alexander",
+          "quest_name": "Iron Fist Alexander",
+          "step_id": "alexander:004",
+          "title": "Join him at the magma bath",
+          "location_text": "The lava lake south of Fort Laiedd, Mt. Gelmir (Site of Grace: Seethewater Terminus) — behind the Magma Wyrm",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "alexander",
+          "quest_name": "Iron Fist Alexander",
+          "step_id": "alexander:005",
+          "title": "Grant him the warrior's end",
+          "location_text": "The flat round platform off the archway just south of the Dragon Temple Lift grace, Crumbling Farum Azula",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "millicent",
+          "quest_name": "Millicent & Gowry",
+          "step_id": "millicent:001",
+          "title": "Hear Gowry's plea",
+          "location_text": "Gowry's Shack (Site of Grace: Gowry's Shack, south of Sellia)",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "millicent",
+          "quest_name": "Millicent & Gowry",
+          "step_id": "millicent:004",
+          "title": "Meet her on the plateau",
+          "location_text": "Just north-northeast of the Erdtree-Gazing Hill grace, near the cliff edge (west Altus)",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "millicent",
+          "quest_name": "Millicent & Gowry",
+          "step_id": "millicent:005",
+          "title": "Fetch the Valkyrie's Prosthesis; give it to her",
+          "location_text": "The Shaded Castle (Site of Grace: Shaded Castle Inner Gate — hop the broken west wall, follow the rampart to the castle's northwesternmost chamber; a Cleanrot Knight guards the chest)",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "millicent",
+          "quest_name": "Millicent & Gowry",
+          "step_id": "millicent:007",
+          "title": "A cold conversation",
+          "location_text": "Beside the Ancient Snow Valley Ruins grace",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "millicent",
+          "quest_name": "Millicent & Gowry",
+          "step_id": "millicent:008",
+          "title": "Meet her inside the Haligtree",
+          "location_text": "Prayer Room, Elphael (Site of Grace: Prayer Room)",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "millicent",
+          "quest_name": "Millicent & Gowry",
+          "step_id": "millicent:009",
+          "title": "Clear the way: Putrid Tree Spirit",
+          "location_text": "Below the Drainage Channel grace — the scarlet-rot lake outside",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "millicent",
+          "quest_name": "Millicent & Gowry",
+          "step_id": "millicent:010",
+          "title": "THE CHOICE: defend her, or claim her strength",
+          "location_text": "The ledge northwest of the rot lake",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "millicent",
+          "quest_name": "Millicent & Gowry",
+          "step_id": "millicent:011",
+          "title": "Sheathe the needle in the scarlet bloom",
+          "location_text": "Malenia's boss arena — after Malenia, Blade of Miquella falls",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "gurranq",
+          "quest_name": "Gurranq, Beast Clergyman",
+          "step_id": "gurranq:001",
+          "title": "First root; meet the Beast Clergyman",
+          "location_text": "Bestial Sanctum, north Dragonbarrow — via the waygate hidden in the bushes behind the Third Church of Marika (Limgrave); first root: Summonwater Village's Tibia Mariner",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "gurranq",
+          "quest_name": "Gurranq, Beast Clergyman",
+          "step_id": "gurranq:002",
+          "title": "Root 2 — Deathtouched Catacombs",
+          "location_text": "Deathtouched Catacombs, north Stormhill west of Saintsbridge",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "gurranq",
+          "quest_name": "Gurranq, Beast Clergyman",
+          "step_id": "gurranq:003",
+          "title": "Root 3 — Black Knife Catacombs",
+          "location_text": "Black Knife Catacombs, northeast Liurnia cliffs",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "gurranq",
+          "quest_name": "Gurranq, Beast Clergyman",
+          "step_id": "gurranq:004",
+          "title": "Root 4 — Liurnia's mariner",
+          "location_text": "The graveyard grove on the east-Liurnia plateau road, southeast of the Artist's Shack grace (near the Carian Study Hall)",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "gurranq",
+          "quest_name": "Gurranq, Beast Clergyman",
+          "step_id": "gurranq:005",
+          "title": "Root 5 — Gelmir Hero's Grave",
+          "location_text": "Gelmir Hero's Grave, southwest Mt. Gelmir below the Volcano Manor road",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "gurranq",
+          "quest_name": "Gurranq, Beast Clergyman",
+          "step_id": "gurranq:006",
+          "title": "Root 6 — Wyndham's mariner",
+          "location_text": "Wyndham Ruins, atop the hill beside the Wyndham Ruins grace",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "gurranq",
+          "quest_name": "Gurranq, Beast Clergyman",
+          "step_id": "gurranq:007",
+          "title": "Root 7 — the ghost-ship mariner",
+          "location_text": "The snow valley south of Castle Sol (between the Castle Sol Main Gate and Snow Valley Ruins Overlook graces)",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "gurranq",
+          "quest_name": "Gurranq, Beast Clergyman",
+          "step_id": "gurranq:008",
+          "title": "Root 8 — the giants' catacombs",
+          "location_text": "Giants' Mountaintop Catacombs, up the frozen valley northeast of the Freezing Lake",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "gurranq",
+          "quest_name": "Gurranq, Beast Clergyman",
+          "step_id": "gurranq:009",
+          "title": "Root 9 — sate the beast",
+          "location_text": "Hidden Path to the Haligtree (via \"hoist secret medallion\" at the Grand Lift of Rold) — the catacomb section below the invisible-bridge area",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "corhyn-goldmask",
+          "quest_name": "Brother Corhyn & Goldmask",
+          "step_id": "corhyn-goldmask:002",
+          "title": "Find Corhyn on the plateau",
+          "location_text": "Beside the Altus map-monument, just north of the Altus Highway Junction grace",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "corhyn-goldmask",
+          "quest_name": "Brother Corhyn & Goldmask",
+          "step_id": "corhyn-goldmask:005",
+          "title": "Take the Golden Order Principia",
+          "location_text": "The suspended stone throne above the Erdtree Sanctuary (after Morgott: exit the sanctuary's east side, climb the curling root to the 2nd floor, out the door, left along the roof, in the window, up the next root onto the hanging throne)",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "corhyn-goldmask",
+          "quest_name": "Brother Corhyn & Goldmask",
+          "step_id": "corhyn-goldmask:006",
+          "title": "\"Regression alone reveals secrets\"",
+          "location_text": "The arms-spread Radagon statue on the landing west of the Erdtree Sanctuary (take the sanctuary's west exit, ride the elevator down, descend toward the avenue)",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "corhyn-goldmask",
+          "quest_name": "Brother Corhyn & Goldmask",
+          "step_id": "corhyn-goldmask:007",
+          "title": "The pair in the snow",
+          "location_text": "The stone overpass-bridge just south of Stargazers' Ruins (directly above the Ancient Snow Valley Ruins grace)",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "corhyn-goldmask",
+          "quest_name": "Brother Corhyn & Goldmask",
+          "step_id": "corhyn-goldmask:008",
+          "title": "Two endings for one faith",
+          "location_text": "Ashen Capital — Corhyn at the base of the Bolt of Gransax; Goldmask at the bottom of the colosseum cliffs (their old spot)",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "dung-eater",
+          "quest_name": "Dung Eater",
+          "step_id": "dung-eater:002",
+          "title": "Meet the Dung Eater's spirit",
+          "location_text": "The side chamber beyond the Twin Maiden Husks",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "boggart",
+          "quest_name": "Blackguard Big Boggart",
+          "step_id": "boggart:001",
+          "title": "Buy prawn — and a hot necklace",
+          "location_text": "Boilprawn Shack (just north of the Scenic Isle grace)",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "boggart",
+          "quest_name": "Blackguard Big Boggart",
+          "step_id": "boggart:002",
+          "title": "Visit his capital comeback",
+          "location_text": "The Outer Moat northwest of the capital walls (follow the moat north from the Capital Rampart's west gate, or southeast from the Outer Wall Battleground grace)",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "boggart",
+          "quest_name": "Blackguard Big Boggart",
+          "step_id": "boggart:003",
+          "title": "The curse comes for him",
+          "location_text": "The moat — after the Dung Eater's body is freed",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "latenna",
+          "quest_name": "Latenna the Albinauric",
+          "step_id": "latenna:001",
+          "title": "Crack the pot, gently",
+          "location_text": "Village of the Albinaurics — follow the village path uphill northwest; just past the shack with the Depraved Perfumer ambush, a conspicuous large pot sits by the rocks",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "latenna",
+          "quest_name": "Latenna the Albinauric",
+          "step_id": "latenna:003",
+          "title": "Win the LEFT half at Castle Sol",
+          "location_text": "Castle Sol, far north Mountaintops (Site of Grace: Castle Sol Main Gate; up through the courtyard and the Church of the Eclipse to the top plaza)",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "latenna",
+          "quest_name": "Latenna the Albinauric",
+          "step_id": "latenna:004",
+          "title": "Hoist the SECRET medallion",
+          "location_text": "Grand Lift of Rold",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "latenna",
+          "quest_name": "Latenna the Albinauric",
+          "step_id": "latenna:005",
+          "title": "Deliver Latenna home",
+          "location_text": "Apostate Derelict — the ruined church at the snowfield's far northwest corner (follow the western cliffs north through the blizzard)",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "volcano-rya",
+          "quest_name": "Rya & Volcano Manor",
+          "step_id": "volcano-rya:002",
+          "title": "Let her spirit you away",
+          "location_text": "Top of the Grand Lift of Dectus (or inside the Lux Ruins if you climbed the precipice)",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "volcano-rya",
+          "quest_name": "Rya & Volcano Manor",
+          "step_id": "volcano-rya:003",
+          "title": "Join the Manor",
+          "location_text": "Volcano Manor hall — Lady Tanith, then the drawing room (first door on the LEFT down the west hallway)",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "volcano-rya",
+          "quest_name": "Rya & Volcano Manor",
+          "step_id": "volcano-rya:004",
+          "title": "Kill Old Knight Istvan",
+          "location_text": "LETTER 1 — north of the Warmaster's Shack grace, Stormhill: the red sign in the field before the sealed colosseum",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "volcano-rya",
+          "quest_name": "Rya & Volcano Manor",
+          "step_id": "volcano-rya:005",
+          "title": "See Rya as she is",
+          "location_text": "The first door on the RIGHT off the manor hallway — unlocked after your first report (rest and reload)",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "volcano-rya",
+          "quest_name": "Rya & Volcano Manor",
+          "step_id": "volcano-rya:006",
+          "title": "The amnion, the tonic, the choice",
+          "location_text": "Rya's room → her new chamber above the Temple of Eiglay (from the temple grace: lift up, out the eastern balcony past the Abductor Virgin, into the small chamber)",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "volcano-rya",
+          "quest_name": "Rya & Volcano Manor",
+          "step_id": "volcano-rya:007",
+          "title": "Kill Rileigh the Idle",
+          "location_text": "LETTER 2 — the ravine leading north toward the Shaded Castle, northeast of the Old Altus Tunnel (graces: Old Altus Tunnel / Bridge of Iniquity)",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "volcano-rya",
+          "quest_name": "Rya & Volcano Manor",
+          "step_id": "volcano-rya:008",
+          "title": "Kill Juno Hoslow",
+          "location_text": "RED LETTER — the red sign just east of the Shack of the Lofty grace (needs Leyndell beaten + the Grand Lift of Rold)",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "volcano-rya",
+          "quest_name": "Rya & Volcano Manor",
+          "step_id": "volcano-rya:009",
+          "title": "Slay Rykard, Lord of Blasphemy",
+          "location_text": "The Audience Pathway (Tanith's teleport) → Rykard's arena",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "volcano-rya",
+          "quest_name": "Rya & Volcano Manor",
+          "step_id": "volcano-rya:010",
+          "title": "Tanith's communion — and every goodbye",
+          "location_text": "The manor lobby, then Rykard's boss arena",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "patches",
+          "quest_name": "Patches",
+          "step_id": "patches:001",
+          "title": "Spare the ambusher; shop the emporium",
+          "location_text": "Murkwater Cave (up the river north from Agheel Lake; grace inside)",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "patches",
+          "quest_name": "Patches",
+          "step_id": "patches:002",
+          "title": "Bad advice by the lake",
+          "location_text": "Just north of the Scenic Isle grace, kneeling by the lake",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "patches",
+          "quest_name": "Patches",
+          "step_id": "patches:003",
+          "title": "The rainbow-stone \"shortcut\"",
+          "location_text": "First Mount Gelmir Campsite grace — follow the rainbow stones to the ledge",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "patches",
+          "quest_name": "Patches",
+          "step_id": "patches:006",
+          "title": "Full circle at Murkwater",
+          "location_text": "Murkwater Cave, one more time",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "bernahl",
+          "quest_name": "Knight Bernahl",
+          "step_id": "bernahl:001",
+          "title": "Learn from the warmaster",
+          "location_text": "Warmaster's Shack, Stormhill (Site of Grace: Warmaster's Shack) — by day",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "bernahl",
+          "quest_name": "Knight Bernahl",
+          "step_id": "bernahl:002",
+          "title": "Reunion among recusants",
+          "location_text": "Volcano Manor — the drawing room (after you join Tanith)",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "bernahl",
+          "quest_name": "Knight Bernahl",
+          "step_id": "bernahl:003",
+          "title": "Invade beside Bernahl",
+          "location_text": "Fortified Manor, First Floor grace, west Leyndell — the red sign in the entrance hall (the Roundtable Hold's mirror)",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "bernahl",
+          "quest_name": "Knight Bernahl",
+          "step_id": "bernahl:004",
+          "title": "Answer his final blasphemy",
+          "location_text": "The long bridge northeast from the Beside the Great Bridge grace, toward the isolated tower with the Old Lord's Talisman chest",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "diallos-jarbairn",
+          "quest_name": "Diallos & Jar-Bairn",
+          "step_id": "diallos-jarbairn:001",
+          "title": "Meet Diallos, seeking Lanya",
+          "location_text": "Roundtable Hold — main hall",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "diallos-jarbairn",
+          "quest_name": "Diallos & Jar-Bairn",
+          "step_id": "diallos-jarbairn:002",
+          "title": "Find Lanya — and tell him",
+          "location_text": "Academy Gate Town — northeast section, atop a raised stone platform (climb the rubble)",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "diallos-jarbairn",
+          "quest_name": "Diallos & Jar-Bairn",
+          "step_id": "diallos-jarbairn:003",
+          "title": "Watch revenge curdle",
+          "location_text": "Volcano Manor — the drawing room",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "diallos-jarbairn",
+          "quest_name": "Diallos & Jar-Bairn",
+          "step_id": "diallos-jarbairn:005",
+          "title": "A fool becomes Potentate",
+          "location_text": "Jarburg — Diallos's hut near the village center (after his manor departure)",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "diallos-jarbairn",
+          "quest_name": "Diallos & Jar-Bairn",
+          "step_id": "diallos-jarbairn:006",
+          "title": "Console the dying knight",
+          "location_text": "Jarburg, after several more reload cycles",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "diallos-jarbairn",
+          "quest_name": "Diallos & Jar-Bairn",
+          "step_id": "diallos-jarbairn:007",
+          "title": "Raise a warrior jar",
+          "location_text": "Jarburg — Jar-Bairn at the Potentate's spot",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "diallos-jarbairn",
+          "quest_name": "Diallos & Jar-Bairn",
+          "step_id": "diallos-jarbairn:008",
+          "title": "The Companion Jar",
+          "location_text": "Jarburg",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "leda",
+          "quest_name": "Needle Knight Leda",
+          "step_id": "leda:002",
+          "title": "Follow her trail (and borrow her blade)",
+          "location_text": "Her messages: Belurat's grand staircase (after the Dancing Lion) and the cross by the Castle Ensis Checkpoint grace",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "leda",
+          "quest_name": "Needle Knight Leda",
+          "step_id": "leda:003",
+          "title": "Attend the company gathering",
+          "location_text": "Highroad Cross grace, just past Castle Ensis",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "leda",
+          "quest_name": "Needle Knight Leda",
+          "step_id": "leda:004",
+          "title": "Her traitor question",
+          "location_text": "Highroad Cross — after the charm breaks",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "leda",
+          "quest_name": "Needle Knight Leda",
+          "step_id": "leda:007",
+          "title": "Burn the sealing tree",
+          "location_text": "Church of the Bud, Ancient Ruins of Rauh — after Romina, Saint of the Bud",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "leda",
+          "quest_name": "Needle Knight Leda",
+          "step_id": "leda:008",
+          "title": "The gauntlet of former friends",
+          "location_text": "The top of the great staircase past the Cleansing Chamber Anteroom grace",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "leda",
+          "quest_name": "Needle Knight Leda",
+          "step_id": "leda:009",
+          "title": "The last summons",
+          "location_text": "Divine Gate Front Staircase — the final fog",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "freyja",
+          "quest_name": "Redmane Freyja",
+          "step_id": "freyja:001",
+          "title": "Meet the Redmane",
+          "location_text": "Three-Path Cross grace",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "freyja",
+          "quest_name": "Redmane Freyja",
+          "step_id": "freyja:002",
+          "title": "Talk at the gathering",
+          "location_text": "Highroad Cross gathering",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "freyja",
+          "quest_name": "Redmane Freyja",
+          "step_id": "freyja:003",
+          "title": "The stone tablets",
+          "location_text": "Storehouse, Seventh Floor grace, Specimen Storehouse — after the charm breaks",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "freyja",
+          "quest_name": "Redmane Freyja",
+          "step_id": "freyja:004",
+          "title": "Deliver Ansbach's letter",
+          "location_text": "Storehouse, Seventh Floor",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "freyja",
+          "quest_name": "Redmane Freyja",
+          "step_id": "freyja:005",
+          "title": "Face her at the last",
+          "location_text": "The Enir-Ilim gauntlet",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "hornsent",
+          "quest_name": "The Hornsent",
+          "step_id": "hornsent:001",
+          "title": "Meet the horned survivor",
+          "location_text": "The cross beside the Three-Path Cross grace",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "hornsent",
+          "quest_name": "The Hornsent",
+          "step_id": "hornsent:002",
+          "title": "The gathering — and the grudge",
+          "location_text": "Highroad Cross gathering",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "hornsent",
+          "quest_name": "The Hornsent",
+          "step_id": "hornsent:003",
+          "title": "Survive Leda's needle (your choice)",
+          "location_text": "The burning-boats rampart before the Storehouse elevator — Leda's judgment",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "hornsent",
+          "quest_name": "The Hornsent",
+          "step_id": "hornsent:005",
+          "title": "The avenger, avenged and empty",
+          "location_text": "The staircase top near the Church of the Bud's main approach (the road to Romina)",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "ansbach",
+          "quest_name": "Sir Ansbach",
+          "step_id": "ansbach:001",
+          "title": "Meet Mohg's old servant",
+          "location_text": "Main Gate Cross grace",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "ansbach",
+          "quest_name": "Sir Ansbach",
+          "step_id": "ansbach:002",
+          "title": "A clear mind asks sharp questions",
+          "location_text": "The northeast chamber past the giant corpse — up the stairs, last left, room on the right (Storehouse, First Floor grace)",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "ansbach",
+          "quest_name": "Sir Ansbach",
+          "step_id": "ansbach:004",
+          "title": "Survive Leda (defend him!)",
+          "location_text": "Outside his chamber, Storehouse, First Floor — Leda's confrontation",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "ansbach",
+          "quest_name": "Sir Ansbach",
+          "step_id": "ansbach:005",
+          "title": "Stand together at the end",
+          "location_text": "The gauntlet, then the Divine Gate Front Staircase",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "ansbach",
+          "quest_name": "Sir Ansbach",
+          "step_id": "ansbach:006",
+          "title": "His bequest",
+          "location_text": "Just inside the arena entrance, after the fight",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "thiollier",
+          "quest_name": "Thiollier & St. Trina",
+          "step_id": "thiollier:004",
+          "title": "Drink the nectar four times",
+          "location_text": "St. Trina's flowers, Garden of Deep Purple",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "thiollier",
+          "quest_name": "Thiollier & St. Trina",
+          "step_id": "thiollier:005",
+          "title": "Give him her words — twice — and take his fury",
+          "location_text": "Thiollier, beside her",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "thiollier",
+          "quest_name": "Thiollier & St. Trina",
+          "step_id": "thiollier:006",
+          "title": "Reconcile — and give him purpose",
+          "location_text": "The garden, after his invasion",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "thiollier",
+          "quest_name": "Thiollier & St. Trina",
+          "step_id": "thiollier:007",
+          "title": "For St. Trina",
+          "location_text": "The gauntlet, then the Divine Gate",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "moore",
+          "quest_name": "Moore",
+          "step_id": "moore:001",
+          "title": "Meet Moore; shop the forage",
+          "location_text": "Main Gate Cross — his tarp-covered post",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "moore",
+          "quest_name": "Moore",
+          "step_id": "moore:003",
+          "title": "Answer the sadness question",
+          "location_text": "Main Gate Cross — after the charm breaks",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "moore",
+          "quest_name": "Moore",
+          "step_id": "moore:004",
+          "title": "If he moved on: the gauntlet",
+          "location_text": "The Enir-Ilim gauntlet (only if told to put it behind him)",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "dane",
+          "quest_name": "Dryleaf Dane",
+          "step_id": "dane:001",
+          "title": "Take the missive; learn the salute",
+          "location_text": "Highroad Cross — the missive on the ground beside seated Dane",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "dane",
+          "quest_name": "Dryleaf Dane",
+          "step_id": "dane:002",
+          "title": "Offer the duel",
+          "location_text": "Moorth Ruins, east Scadu Altus above the Bonny Village road (Site of Grace: Moorth Ruins)",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "dane",
+          "quest_name": "Dryleaf Dane",
+          "step_id": "dane:003",
+          "title": "The rematch you can't refuse",
+          "location_text": "The Enir-Ilim gauntlet",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "igon",
+          "quest_name": "Igon",
+          "step_id": "igon:001",
+          "title": "Meet what Bayle left",
+          "location_text": "The paved path just west of the Pillar Path Waypoint grace",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "igon",
+          "quest_name": "Igon",
+          "step_id": "igon:003",
+          "title": "Find him crawled impossibly far",
+          "location_text": "The main path past the Foot of the Jagged Peak grace — by the red smoke near the arena where two drakes duel",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "igon",
+          "quest_name": "Igon",
+          "step_id": "igon:004",
+          "title": "CURSE YOU, BAYLE — summon Igon",
+          "location_text": "Bayle the Dread's arena, Jagged Peak Summit",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "igon",
+          "quest_name": "Igon",
+          "step_id": "igon:005",
+          "title": "Grudge, discharged",
+          "location_text": "His spot by the twin-drake arena, after",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "ymir",
+          "quest_name": "Count Ymir & Jolán",
+          "step_id": "ymir:001",
+          "title": "Meet the High Priest",
+          "location_text": "Cathedral of Manus Metyr — Ymir on his high chair",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "ymir",
+          "quest_name": "Count Ymir & Jolán",
+          "step_id": "ymir:006",
+          "title": "Unseat the would-be mother",
+          "location_text": "Cathedral of Manus Metyr, after",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "ymir",
+          "quest_name": "Count Ymir & Jolán",
+          "step_id": "ymir:007",
+          "title": "Jolán's mercy — and the sisters reunited",
+          "location_text": "Jolán at her pillar, after a rest — then the secret top of Rabbath's Rise (the cliffside path at the back of Shaman Village)",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "queelign",
+          "quest_name": "Fire Knight Queelign",
+          "step_id": "queelign:001",
+          "title": "Beat his first invasion",
+          "location_text": "The circular courtyard with the dead tree, northeast of the Small Private Altar grace",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "queelign",
+          "quest_name": "Fire Knight Queelign",
+          "step_id": "queelign:002",
+          "title": "Beat his second invasion",
+          "location_text": "Inside the Church of the Crusade, northeast Scadu Altus (its own grace)",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "queelign",
+          "quest_name": "Fire Knight Queelign",
+          "step_id": "queelign:003",
+          "title": "Find the kneeling knight",
+          "location_text": "The Prayer Room, Church District (cross the flooded district's rooftops to the central church's roof, drop through the hole, northeast to the locked door — the Prayer Room grace is adjacent)",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "queelign",
+          "quest_name": "Fire Knight Queelign",
+          "step_id": "queelign:004",
+          "title": "Judge him: Grace, or Occultation",
+          "location_text": "His cell, the Prayer Room",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "asimi-silver-tear",
+          "quest_name": "Asimi, Silver Tear",
+          "step_id": "asimi-silver-tear:003",
+          "title": "Nokstella chalice",
+          "location_text": "m12_02_00_00",
+          "map_id": "m12_02_00_00",
+          "reason": "interior_map_requires_verified_atlas_anchor"
+        },
+        {
+          "quest_id": "asimi-silver-tear",
+          "quest_name": "Asimi, Silver Tear",
+          "step_id": "asimi-silver-tear:004",
+          "title": "Nokron chalice",
+          "location_text": "m12_01_00_00 (exact interaction entity known; transform not safely recovered)",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "asimi-silver-tear",
+          "quest_name": "Asimi, Silver Tear",
+          "step_id": "asimi-silver-tear:005",
+          "title": "Defeat Maliketh",
+          "location_text": "Crumbling Farum Azula",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "asimi-silver-tear",
+          "quest_name": "Asimi, Silver Tear",
+          "step_id": "asimi-silver-tear:006",
+          "title": "Defeat the Sovereign Eternal",
+          "location_text": "Black Cradle, m12_02_00_00",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "trina-follower",
+          "quest_name": "St. Trina Follower / Reeling Rico",
+          "step_id": "trina-follower:002",
+          "title": "Defeat Starscourge Radahn",
+          "location_text": "Caelid",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "trina-follower",
+          "quest_name": "St. Trina Follower / Reeling Rico",
+          "step_id": "trina-follower:003",
+          "title": "Reach Altus Plateau",
+          "location_text": "Altus Plateau",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "trina-follower",
+          "quest_name": "St. Trina Follower / Reeling Rico",
+          "step_id": "trina-follower:006",
+          "title": "Exhaust Rico's dialogue",
+          "location_text": "Shack of the Reeling, m60_35_46_00",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        },
+        {
+          "quest_id": "trina-follower",
+          "quest_name": "St. Trina Follower / Reeling Rico",
+          "step_id": "trina-follower:008",
+          "title": "Enter the fateful slumber",
+          "location_text": "Shack of the Reeling",
+          "map_id": null,
+          "reason": "no_safe_coordinate_in_handoff"
+        }
+      ]
+    }
+  }
+}

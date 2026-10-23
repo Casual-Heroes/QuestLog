@@ -4,7 +4,7 @@
 {% block web_content %}
 <main class="workshop-page mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-9">
   <div class="mb-3 flex items-center gap-2 text-xs text-neutral-400">
-    <a href="/soulslike/" class="transition hover:text-white">SoulsLike Hub</a>
+    <a href="{% url 'questlog_web_my_questlog' %}" class="transition hover:text-white">My QuestLog</a>
     <span>/</span>
     <span class="text-white">My Builds</span>
   </div>
@@ -13,11 +13,12 @@
     <div>
       <p class="text-[11px] font-black uppercase tracking-[0.2em] text-violet-300">Your character workshop</p>
       <h1 class="mt-2 text-3xl font-black text-white sm:text-5xl">Build Workshop</h1>
-      <p class="mt-3 max-w-2xl text-sm leading-6 text-neutral-300">Shape new character ideas, return to builds currently in play, and see which setups have real journey evidence behind them.</p>
+      <p class="mt-3 max-w-2xl text-sm leading-6 text-neutral-300">Every supported build—Soulslike or Survival—in one workshop. Return to builds currently in play and see which setups have Journey history behind them.</p>
     </div>
     <div class="flex flex-wrap gap-2">
       <a href="/soulslike/runs/" class="inline-flex items-center gap-2 rounded-lg border border-neutral-700 bg-neutral-900 px-4 py-2.5 text-xs font-black text-white transition hover:border-emerald-500 hover:text-emerald-200"><i class="fas fa-route text-emerald-300" aria-hidden="true"></i>My Journeys</a>
-      <a href="/soulslike/builder/" class="inline-flex items-center gap-2 rounded-lg bg-amber-500 px-4 py-2.5 text-xs font-black text-neutral-950 transition hover:bg-amber-400"><i class="fas fa-plus" aria-hidden="true"></i>Create a Build</a>
+      <a href="/soulslike/builder/" class="inline-flex items-center gap-2 rounded-lg border border-neutral-700 bg-neutral-900 px-4 py-2.5 text-xs font-black text-white transition hover:border-amber-500 hover:text-amber-200"><i class="fas fa-shield-halved text-amber-300" aria-hidden="true"></i>Soulslike Builder</a>
+      <a href="/survival/enshrouded/builder/" class="inline-flex items-center gap-2 rounded-lg bg-amber-500 px-4 py-2.5 text-xs font-black text-neutral-950 transition hover:bg-amber-400"><i class="fas fa-fire" aria-hidden="true"></i>Enshrouded Builder</a>
     </div>
   </header>
 
@@ -89,7 +90,10 @@
     <span class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-amber-500/10 text-amber-300"><i class="fas fa-shield-halved" aria-hidden="true"></i></span>
     <h2 class="mt-4 text-xl font-black text-white">Your workshop is ready.</h2>
     <p class="mx-auto mt-2 max-w-lg text-sm leading-6 text-neutral-300">Start with a character idea. You can refine the build privately, share it with QuestLog, or take it directly into a journey.</p>
-    <a href="/soulslike/builder/" class="mt-5 inline-flex items-center gap-2 rounded-lg bg-amber-500 px-4 py-2.5 text-xs font-black text-neutral-950 hover:bg-amber-400"><i class="fas fa-plus" aria-hidden="true"></i>Create Your First Build</a>
+    <div class="mt-5 flex flex-wrap justify-center gap-2">
+      <a href="/soulslike/builder/" class="inline-flex items-center gap-2 rounded-lg border border-neutral-700 bg-neutral-900 px-4 py-2.5 text-xs font-black text-white hover:border-amber-500"><i class="fas fa-shield-halved text-amber-300" aria-hidden="true"></i>Soulslike Builder</a>
+      <a href="/survival/enshrouded/builder/" class="inline-flex items-center gap-2 rounded-lg bg-amber-500 px-4 py-2.5 text-xs font-black text-neutral-950 hover:bg-amber-400"><i class="fas fa-fire" aria-hidden="true"></i>Enshrouded Builder</a>
+    </div>
   </section>
   {% endif %}
 
@@ -138,6 +142,7 @@
 .workshop-card-accent.is-mortal_shell_2 { background: radial-gradient(circle at 100% 0, #dc2626, transparent 46%); }
 .workshop-card-accent.is-remnant_2 { background: radial-gradient(circle at 100% 0, #9333ea, transparent 46%); }
 .workshop-card-accent.is-crimson_desert { background: radial-gradient(circle at 100% 0, #d97706, transparent 46%); }
+.workshop-card-accent.is-enshrouded { background: radial-gradient(circle at 100% 0, #eab308, transparent 46%); }
 .workshop-game-group { border: 1px solid #262626; border-radius: .9rem; background: rgba(10,10,10,.3); padding: 1rem; }
 .workshop-game-group-heading { display: flex; align-items: center; gap: .7rem; margin-bottom: .85rem; padding: 0 .15rem; }
 .workshop-game-group-heading h3 { color: #f5f5f5; font-size: .8rem; font-weight: 800; }
@@ -148,6 +153,7 @@
 .workshop-game.is-mortal_shell_2 { border-color: rgba(248,113,113,.45); color: #fecaca; }
 .workshop-game.is-remnant_2 { border-color: rgba(192,132,252,.45); color: #e9d5ff; }
 .workshop-game.is-crimson_desert { border-color: rgba(251,191,36,.45); color: #fde68a; }
+.workshop-game.is-enshrouded { border-color: rgba(250,204,21,.45); color: #fef08a; }
 .workshop-status.is-in_use { border-color: rgba(52,211,153,.4); color: #a7f3d0; }
 .workshop-status.is-tested { border-color: rgba(34,211,238,.4); color: #a5f3fc; }
 .workshop-status.is-draft { border-color: rgba(167,139,250,.4); color: #ddd6fe; }
@@ -211,6 +217,7 @@ function buildDeleteUrl(id,gameKey){
   if(gameKey==='mortal_shell_2')return '/api/soulslike/mortal-shell-2/builds/'+id+'/delete/';
   if(gameKey==='remnant_2')return '/api/r2/builds/'+id+'/delete/';
   if(gameKey==='crimson_desert')return '/api/soulslike/crimson-desert/builds/'+id+'/delete/';
+  if(gameKey==='enshrouded')return '/api/survival/enshrouded/builds/'+id+'/delete/';
   if(gameKey==='elden_ring'||gameKey==='err')return '/api/soulslike/builds/'+id+'/delete/?game='+gameKey;
   return '';
 }

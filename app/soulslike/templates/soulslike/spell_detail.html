@@ -1,0 +1,69 @@
+{% extends "questlog_web/base_web.html" %}
+{% block title %}{{ spell.name }} - {{ spell_game_name }} Database - QuestLog{% endblock %}
+{% block og_title %}{{ spell.name }} - {{ spell_game_name }}{% endblock %}
+{% block og_description %}{{ spell.description|default:"Spell details, requirements, costs, and acquisition."|truncatechars:180 }}{% endblock %}
+
+{% block web_content %}
+<main class="mx-auto max-w-5xl px-4 py-10 sm:px-6">
+  <a href="{{ spell_back_url }}" class="text-sm font-bold text-amber-300 hover:text-amber-200">
+    <i class="fas fa-arrow-left mr-2" aria-hidden="true"></i>Back to {{ spell_game_name }} Magic
+  </a>
+
+  <section class="mt-6 rounded-2xl border border-amber-900/50 bg-neutral-950 p-6 shadow-2xl sm:p-8">
+    <div class="flex flex-col gap-6 sm:flex-row sm:items-start">
+      {% if spell.image_url %}<img src="{{ spell.image_url }}" alt="" class="h-28 w-28 rounded-xl border border-neutral-800 bg-black object-contain p-2">{% endif %}
+      <div class="min-w-0 flex-1">
+        <p class="text-xs font-black uppercase tracking-[.18em] text-amber-400">{{ spell.spell_type }}{% if spell.school %} · {{ spell.school }}{% endif %}</p>
+        <h1 class="mt-2 text-3xl font-black text-white sm:text-5xl">{{ spell.name }}</h1>
+        {% if spell.description %}<p class="mt-4 max-w-3xl text-sm leading-7 text-neutral-300">{{ spell.description }}</p>{% endif %}
+        <div class="mt-4 flex flex-wrap gap-2 text-xs font-bold">
+          {% if spell.damage_type %}<span class="rounded-full border border-neutral-700 px-3 py-1 text-neutral-200">{{ spell.damage_type }}</span>{% endif %}
+          {% if spell.is_missable %}<span class="rounded-full border border-red-800 px-3 py-1 text-red-300">Missable</span>{% endif %}
+          {% if spell.ng_plus_only %}<span class="rounded-full border border-violet-800 px-3 py-1 text-violet-300">New Game Plus</span>{% endif %}
+          {% if spell.regulation_verified %}<span class="rounded-full border border-emerald-800 px-3 py-1 text-emerald-300">Regulation verified</span>{% endif %}
+          {% if spell.is_err_exclusive %}<span class="rounded-full border border-violet-800 px-3 py-1 text-violet-300">Reforged exclusive</span>{% endif %}
+          {% if spell.is_generator %}<span class="rounded-full border border-sky-800 px-3 py-1 text-sky-300">Generator</span>{% endif %}
+          {% if spell.is_mystic_ash %}<span class="rounded-full border border-fuchsia-800 px-3 py-1 text-fuchsia-300">Mystic Ash</span>{% endif %}
+        </div>
+      </div>
+    </div>
+
+    <dl class="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div class="rounded-xl border border-neutral-800 bg-black/30 p-4"><dt class="text-xs uppercase text-neutral-500">FP cost</dt><dd class="mt-2 text-xl font-black text-white">{{ spell.fp_cost }}{% if spell.fp_cost_charged %} <span class="text-sm font-normal text-neutral-400">· {{ spell.fp_cost_charged }} charged</span>{% endif %}</dd></div>
+      <div class="rounded-xl border border-neutral-800 bg-black/30 p-4"><dt class="text-xs uppercase text-neutral-500">Stamina cost</dt><dd class="mt-2 text-xl font-black text-white">{{ spell.stamina_cost|default:"Not listed" }}</dd></div>
+      <div class="rounded-xl border border-neutral-800 bg-black/30 p-4"><dt class="text-xs uppercase text-neutral-500">Memory slots</dt><dd class="mt-2 text-xl font-black text-white">{{ spell.slots_required }}</dd></div>
+      <div class="rounded-xl border border-neutral-800 bg-black/30 p-4"><dt class="text-xs uppercase text-neutral-500">Requirements</dt><dd class="mt-2 font-black text-white">INT {{ spell.int_requirement }} · FAI {{ spell.fai_requirement }} · ARC {{ spell.arc_requirement }}</dd></div>
+    </dl>
+  </section>
+
+  {% if spell.combat_profile_rows %}
+  <section class="mt-6 rounded-2xl border border-neutral-800 bg-neutral-950 p-6 sm:p-8">
+    <p class="text-xs font-black uppercase tracking-[.18em] text-amber-400">Verified combat data</p>
+    <h2 class="mt-2 text-2xl font-black text-white">Stance-break data</h2>
+    <p class="mt-3 max-w-3xl text-sm leading-6 text-neutral-300">Stance damage is the hidden pressure each contact applies toward staggering an enemy and opening them to a critical attack.</p>
+    <div class="mt-5 overflow-x-auto">
+      <table class="w-full min-w-[540px] text-left text-sm">
+        <thead class="border-b border-neutral-800 text-xs uppercase text-neutral-500"><tr><th class="p-3">Spell contact</th><th class="p-3">Stance damage</th></tr></thead>
+        <tbody>{% for profile in spell.combat_profile_rows %}<tr class="border-b border-neutral-900"><td class="p-3 font-bold text-white">{{ profile.label }}</td><td class="p-3 text-neutral-200">{{ profile.stance_damage|floatformat:-2 }}</td></tr>{% endfor %}</tbody>
+      </table>
+    </div>
+    {% if spell.combat_profile_note %}<p class="mt-4 text-xs leading-5 text-neutral-400">{{ spell.combat_profile_note }}</p>{% endif %}
+    {% if spell.combat_profile.verification_note %}<p class="mt-4 text-xs leading-5 text-neutral-400">{{ spell.combat_profile.verification_note }}</p>{% endif %}
+  </section>
+  {% endif %}
+
+  {% if spell.location_region or spell.location_subarea or spell.acquisition_type or spell.acquisition_detail or spell.map_url %}<section class="mt-6 rounded-2xl border border-neutral-800 bg-neutral-950 p-6 sm:p-8">
+    <h2 class="text-2xl font-black text-white">Where to find it</h2>
+    <dl class="mt-5 grid gap-4 sm:grid-cols-2">
+      {% if spell.location_region or spell.location_subarea %}<div><dt class="text-xs uppercase text-neutral-500">Region</dt><dd class="mt-1 font-bold text-neutral-200">{{ spell.location_region }}{% if spell.location_subarea %} · {{ spell.location_subarea }}{% endif %}</dd></div>{% endif %}
+      {% if spell.acquisition_type %}<div><dt class="text-xs uppercase text-neutral-500">Acquisition</dt><dd class="mt-1 font-bold text-neutral-200">{{ spell.acquisition_type }}</dd></div>{% endif %}
+      {% if spell.boss_required %}<div class="sm:col-span-2"><dt class="text-xs uppercase text-neutral-500">Required encounter</dt><dd class="mt-1 font-bold text-neutral-200">{{ spell.boss_required }}</dd></div>{% endif %}
+      {% if spell.acquisition_detail %}<div class="sm:col-span-2"><dt class="text-xs uppercase text-neutral-500">Directions</dt><dd class="mt-1 whitespace-pre-line text-sm leading-7 text-neutral-300">{{ spell.acquisition_detail }}</dd></div>{% endif %}
+      {% if spell.notes %}<div class="sm:col-span-2"><dt class="text-xs uppercase text-neutral-500">Notes</dt><dd class="mt-1 whitespace-pre-line text-sm leading-7 text-neutral-300">{{ spell.notes }}</dd></div>{% endif %}
+    </dl>
+    {% if spell.map_url %}<a href="{{ spell.map_url }}" class="mt-5 inline-flex min-h-11 items-center rounded-lg border border-amber-700 px-4 py-2 text-sm font-black text-amber-200 hover:border-amber-400 hover:text-white"><i class="fas fa-map-location-dot mr-2" aria-hidden="true"></i>View acquisition on the world map</a>{% endif %}
+  </section>{% endif %}
+
+  <p class="mt-6 text-xs text-neutral-500">{{ spell_game_name }} {{ spell.regulation_version|default:"current" }}{% if spell.regulation_id %} · Regulation ID {{ spell.regulation_id }}{% endif %}</p>
+</main>
+{% endblock %}

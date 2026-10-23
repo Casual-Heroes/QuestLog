@@ -73,10 +73,10 @@ class SupplementalBossCatalogTests(SimpleTestCase):
             for detail in group['details']
         }
 
-        self.assertEqual(history['current'], '2.3.5.3')
-        self.assertEqual(history['compared_with'], '2.3.5.2')
-        self.assertTrue(any('Madness effects' in row for row in details))
-        self.assertTrue(any('Erdtree’s Favor +2' in row for row in details))
+        self.assertEqual(history['current'], '2.3.6.3')
+        self.assertEqual(history['compared_with'], '2.3.5.3')
+        self.assertTrue(any('Gilded Note' in row for row in details))
+        self.assertTrue(any('Astel NPC rows' in row for row in details))
         self.assertIn('Reforged developers', history['attribution'])
         previous = history['previous_releases'][0]
         previous_details = {
@@ -84,9 +84,15 @@ class SupplementalBossCatalogTests(SimpleTestCase):
             for group in previous['groups']
             for detail in group['details']
         }
-        self.assertEqual(previous['version'], '2.3.5.2')
-        self.assertTrue(any('Backhand Blades' in row for row in previous_details))
-        older = history['previous_releases'][1]
+        self.assertEqual(previous['version'], '2.3.5.3')
+        self.assertTrue(any('Madness effects' in row for row in previous_details))
+        prior = history['previous_releases'][1]
+        prior_details = {
+            detail for group in prior['groups'] for detail in group['details']
+        }
+        self.assertEqual(prior['version'], '2.3.5.2')
+        self.assertTrue(any('Backhand Blades' in row for row in prior_details))
+        older = history['previous_releases'][2]
         older_details = {
             detail for group in older['groups'] for detail in group['details']
         }
@@ -261,7 +267,7 @@ class SupplementalBossCatalogTests(SimpleTestCase):
     def test_err_boss_export_is_audited_for_active_release(self):
         data = _soulslike_boss_combat()['games']['err']
 
-        self.assertEqual(data['regulation_version'], '2.3.5.3')
+        self.assertEqual(data['regulation_version'], '2.3.6.3')
         self.assertEqual(
             data['verification']['status'],
             'carried_forward_after_exact_source_row_audit',

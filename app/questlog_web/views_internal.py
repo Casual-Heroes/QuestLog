@@ -90,27 +90,81 @@ def _check_bot_auth(request) -> bool:
     return hmac.compare_digest(provided, secret)
 
 
+def _quest_control_bot_platform(request) -> str | None:
+    """Return the platform bound to this Quest Control credential.
+
+    Quest Control exposes server passwords and lifecycle actions, so it must
+    not use the generic secret shared by unrelated internal bot APIs.
+    """
+    import hmac
+
+    remote_ip = request.META.get('REMOTE_ADDR', '')
+    if remote_ip not in _INTERNAL_ALLOWED_IPS:
+        logger.warning("Quest Control rejected non-local IP: %s", remote_ip)
+        return None
+    discord_secret = getattr(settings, 'QUEST_CONTROL_DISCORD_SECRET', '')
+    fluxer_secret = getattr(settings, 'QUEST_CONTROL_FLUXER_SECRET', '')
+    generic_secret = getattr(settings, 'BOT_INTERNAL_SECRET', '')
+    if (
+        not discord_secret
+        or not fluxer_secret
+        or hmac.compare_digest(discord_secret, fluxer_secret)
+        or (
+            generic_secret
+            and (
+                hmac.compare_digest(discord_secret, generic_secret)
+                or hmac.compare_digest(fluxer_secret, generic_secret)
+            )
+        )
+    ):
+        logger.error(
+            "Quest Control credentials are missing or not independently distinct"
+        )
+        return None
+    provided = request.META.get('HTTP_X_BOT_SECRET', '')
+    if hmac.compare_digest(provided, discord_secret):
+        return 'discord'
+    if hmac.compare_digest(provided, fluxer_secret):
+        return 'fluxer'
+    return None
+
+
 _QUEST_CONTROL_INSTANCE_RE = re.compile(r'^[A-Za-z0-9_-]{1,64}$')
 
 
-def _fluxer_quest_control_instance(instance_name: str, guild_id: str) -> dict | None:
-    """Return a configured instance only when it belongs to this Fluxer guild."""
+def _quest_control_instance_for_guild(
+    instance_name: str,
+    guild_id: str,
+    platform: str,
+) -> dict | None:
+    """Return a configured instance only when it belongs to this platform guild."""
     if (
         not _QUEST_CONTROL_INSTANCE_RE.fullmatch(instance_name or '')
         or not str(guild_id or '').isdigit()
     ):
         return None
+    guild_column = {
+        'discord': 'discord_guild_id',
+        'fluxer': 'fluxer_guild_id',
+    }.get(platform)
+    if not guild_column:
+        return None
     with get_db_session() as db:
         row = db.execute(sa_text(
             "SELECT instance_name, public_ip, show_password, server_password, backups_enabled "
             "FROM gamebot_configs "
-            "WHERE instance_name=:instance AND fluxer_guild_id=:guild "
+            f"WHERE instance_name=:instance AND {guild_column}=:guild "
             "AND configured=1 LIMIT 1"
         ), {
             'instance': instance_name,
             'guild': str(guild_id),
         }).fetchone()
     return dict(row._mapping) if row else None
+
+
+def _fluxer_quest_control_instance(instance_name: str, guild_id: str) -> dict | None:
+    """Compatibility wrapper for existing Fluxer callers and tests."""
+    return _quest_control_instance_for_guild(instance_name, guild_id, 'fluxer')
 
 
 async def _fetch_quest_control_status(instance_name: str, public_ip: str | None) -> dict:
@@ -198,14 +252,24 @@ async def _fetch_quest_control_status(instance_name: str, public_ip: str | None)
 @csrf_exempt
 @require_http_methods(['GET', 'POST'])
 def api_internal_quest_control_server(request):
-    """Tenant-bound FluxerBot gateway for Quest Control status and actions."""
-    if not _check_bot_auth(request):
+    """Tenant-bound bot gateway for Quest Control status and actions."""
+    authenticated_platform = _quest_control_bot_platform(request)
+    if authenticated_platform is None:
         return JsonResponse({'ok': False, 'error': 'Unauthorized'}, status=401)
 
     if request.method == 'GET':
         instance_name = request.GET.get('instance', '').strip()
         guild_id = request.GET.get('guild_id', '').strip()
-        config = _fluxer_quest_control_instance(instance_name, guild_id)
+        platform = request.GET.get('platform', 'fluxer').strip().lower()
+        if platform not in ('discord', 'fluxer'):
+            return JsonResponse({'ok': False, 'error': 'Invalid platform'}, status=400)
+        if platform != authenticated_platform:
+            return JsonResponse({'ok': False, 'error': 'Unauthorized platform'}, status=403)
+        config = (
+            _fluxer_quest_control_instance(instance_name, guild_id)
+            if platform == 'fluxer'
+            else _quest_control_instance_for_guild(instance_name, guild_id, platform)
+        )
         if not config:
             return JsonResponse({'ok': False, 'error': 'Instance not available for this guild'}, status=404)
         try:
@@ -231,10 +295,19 @@ def api_internal_quest_control_server(request):
 
     instance_name = str(body.get('instance') or '').strip()
     guild_id = str(body.get('guild_id') or '').strip()
+    platform = str(body.get('platform') or 'fluxer').strip().lower()
     action = str(body.get('action') or '').strip().lower()
+    if platform not in ('discord', 'fluxer'):
+        return JsonResponse({'ok': False, 'error': 'Invalid platform'}, status=400)
+    if platform != authenticated_platform:
+        return JsonResponse({'ok': False, 'error': 'Unauthorized platform'}, status=403)
     if action not in {'start', 'stop', 'restart', 'backup'}:
         return JsonResponse({'ok': False, 'error': 'Unsupported action'}, status=400)
-    config = _fluxer_quest_control_instance(instance_name, guild_id)
+    config = (
+        _fluxer_quest_control_instance(instance_name, guild_id)
+        if platform == 'fluxer'
+        else _quest_control_instance_for_guild(instance_name, guild_id, platform)
+    )
     if not config:
         return JsonResponse({'ok': False, 'error': 'Instance not available for this guild'}, status=404)
     if action == 'backup' and not config.get('backups_enabled'):

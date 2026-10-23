@@ -66,8 +66,14 @@ class SoulslikeWriteSecurityTests(SimpleTestCase):
     def test_cookie_authenticated_dual_auth_write_requires_csrf(self):
         request = RequestFactory().post('/api/soulslike/session/test/death/')
         request.session = {'web_user_id': 7}
+        db = MagicMock()
+        db.execute.return_value.fetchone.return_value = (7,)
 
-        self.assertIsNone(_owner_uid_from_request(request))
+        with patch(
+            'app.questlog_web.views_soulslike.get_db_session',
+            return_value=nullcontext(db),
+        ):
+            self.assertIsNone(_owner_uid_from_request(request))
 
     def test_cookie_authenticated_dual_auth_write_accepts_valid_csrf(self):
         request = RequestFactory().post('/api/soulslike/session/test/death/')
@@ -75,8 +81,29 @@ class SoulslikeWriteSecurityTests(SimpleTestCase):
         csrf_token = _get_new_csrf_string()
         request.COOKIES[settings.CSRF_COOKIE_NAME] = csrf_token
         request.META['HTTP_X_CSRFTOKEN'] = csrf_token
+        db = MagicMock()
+        db.execute.return_value.fetchone.return_value = (7,)
 
-        self.assertEqual(_owner_uid_from_request(request), 7)
+        with patch(
+            'app.questlog_web.views_soulslike.get_db_session',
+            return_value=nullcontext(db),
+        ):
+            self.assertEqual(_owner_uid_from_request(request), 7)
+
+    def test_restricted_cookie_session_is_flushed_before_csrf_or_write(self):
+        request = RequestFactory().post('/api/soulslike/session/test/death/')
+        request.session = MagicMock()
+        request.session.get.return_value = 7
+        db = MagicMock()
+        db.execute.return_value.fetchone.return_value = None
+
+        with patch(
+            'app.questlog_web.views_soulslike.get_db_session',
+            return_value=nullcontext(db),
+        ):
+            self.assertIsNone(_owner_uid_from_request(request))
+
+        request.session.flush.assert_called_once_with()
 
     @patch(
         'app.questlog_web.views_soulslike._resolve_listener_key',

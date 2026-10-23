@@ -12,6 +12,7 @@ import xml.etree.ElementTree as ET
 from django.core.management.base import BaseCommand, CommandError
 from django.utils.text import slugify
 
+from app.elden_ring.catalogs import catalog_root
 from app.questlog_web.er_err_site_release import ARCHIVE_SHA256
 
 
@@ -66,13 +67,14 @@ class Command(BaseCommand):
         archive = Path(options["archive"]).resolve()
         if not archive.is_file() or _sha256(archive) != ARCHIVE_SHA256:
             raise CommandError("The ER/ERR handoff archive hash is not approved.")
-        output = Path(__file__).resolve().parents[2] / "questlog_web" / "data" / "er_err_catalogs"
-        output.mkdir(parents=True, exist_ok=True)
+        legacy_data = Path(__file__).resolve().parents[2] / "questlog_web" / "data"
         reference = json.loads(
-            (output.parent / "er_map_reference_markers_v1.json").read_text(encoding="utf-8")
+            (legacy_data / "er_map_reference_markers_v1.json").read_text(encoding="utf-8")
         )
         with zipfile.ZipFile(archive) as bundle:
             for game, source in (("elden_ring", "er"), ("err", "err")):
+                output = catalog_root(game)
+                output.mkdir(parents=True, exist_ok=True)
                 rows = json.loads(bundle.read(f"data/{source}/items_public_v2.json"))
                 spirit_hp = self._spirit_hp(bundle, source)
                 event_lot_sources = self._event_lot_sources(bundle, source)
@@ -156,11 +158,16 @@ class Command(BaseCommand):
                         "locations": locations,
                     })
                 self._write(output / f"{game}_npcs.json", npcs)
-                # The handoff has no normalized, ordered quest-step dataset.
-                # Never relabel unordered NPC map markers as player guidance.
-                self._write(output / f"{game}_quests.json", [])
+                # Quest routes come from their own reviewed handoff. A catalog
+                # refresh must never erase that independently versioned data.
+                quest_path = output / f"{game}_quests.json"
+                quest_count = 0
+                if quest_path.is_file():
+                    existing = json.loads(quest_path.read_text(encoding="utf-8"))
+                    quest_rows = existing.get("records", []) if isinstance(existing, dict) else existing
+                    quest_count = len(quest_rows) if isinstance(quest_rows, list) else 0
                 self.stdout.write(self.style.SUCCESS(
-                    f"{game}: {len(goods)} goods, {len(npcs)} NPCs, 0 quest routes"
+                    f"{game}: {len(goods)} goods, {len(npcs)} NPCs, {quest_count} preserved quest routes"
                 ))
 
     @staticmethod

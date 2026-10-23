@@ -169,7 +169,10 @@ class DesktopHeaderNavigationTests(SimpleTestCase):
             Path(__file__).resolve().parent
             / 'questlog_web/templates/questlog_web'
         )
-        creators = (template_root / 'creators.html').read_text(encoding='utf-8')
+        creators = (
+            Path(__file__).resolve().parent
+            / 'communities_social/templates/questlog_web/creators.html'
+        ).read_text(encoding='utf-8')
         legacy_sidebar = (
             template_root / 'partials/web_sidebar.html'
         ).read_text(encoding='utf-8')
@@ -183,7 +186,7 @@ class FeedCreateExperienceTests(SimpleTestCase):
     def feed_template(self):
         return (
             Path(__file__).resolve().parent
-            / 'questlog_web'
+            / 'communities_social'
             / 'templates'
             / 'questlog_web'
             / 'feed.html'

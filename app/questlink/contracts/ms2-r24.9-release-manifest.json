@@ -1,0 +1,33 @@
+{
+  "schema": "questlink.ms2.release-manifest.v1",
+  "release": "r24.9",
+  "adapter_version": "native-last-stand-1",
+  "game_build": "25478144",
+  "windows_executable": {
+    "path": "dist/QuestLink-r24.9/QuestLink-MS2-v5-r24.9.exe",
+    "sha256": "cbc1802b687b7d0baeefe0d00c75e9db4f120f4cf8a4d1bb432ab2fcb884e7c2",
+    "size": 40797202
+  },
+  "adapter": {
+    "path": "questlink/adapters/ms2/QuestLinkMS2/Scripts/main.lua",
+    "sha256": "920222c924e4ac2d84945b4889fbeae6d24d6def896f73b34db5cb83266dc72a",
+    "size": 83132,
+    "installation_status": "pending_game_close"
+  },
+  "capability_tiers": {
+    "validated_count": 7,
+    "testable_count": 38,
+    "validated_contract": "questlink/contracts/ms2_capability_tiers_v1.json",
+    "testable_contract": "questlink/contracts/ms2_r24_server_heartbeat_allowlist.json"
+  },
+  "compatibility": {
+    "adapter_identity_changed": false,
+    "ticket_schema_changed": false,
+    "receipt_schemas_changed": false,
+    "server_accepts_new_optional_testable_capabilities_field": "required_before_client_rollout"
+  },
+  "verification": {
+    "questlink_tests_passed": 88,
+    "questlink_tests_failed": 0
+  }
+}

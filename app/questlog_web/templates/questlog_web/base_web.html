@@ -314,6 +314,7 @@ body.text-white, #ql-main-content { color: var(--ql-text-primary) !important; }
           {% elif active_page == 'communities' or active_page == 'gamers' %}<i class="fas fa-shield-alt shrink-0 text-purple-400"></i>
           {% elif active_page == 'creators' or active_page == 'featured_creators' or active_page == 'creator_register' %}<i class="fas fa-video shrink-0 text-rose-400"></i>
           {% elif active_page == 'survival_hub' or active_page == 'survival_palworld' or active_page == 'hosted_games' %}<i class="fas fa-server shrink-0 text-emerald-400"></i>
+          {% elif active_page == 'helldivers_2' %}<i class="fas fa-satellite-dish shrink-0 text-yellow-300"></i>
           {% elif active_page == 'shop' or active_page == 'hero' %}<i class="fas fa-gem shrink-0 text-violet-400"></i>
           {% elif active_page == 'legacy' or active_page == 'legacy_hall' %}<i class="fas fa-crown shrink-0 text-amber-400"></i>
           {% elif active_page == 'feed' %}<i class="fas fa-stream shrink-0 text-indigo-400"></i>
@@ -525,6 +526,7 @@ body.text-white, #ql-main-content { color: var(--ql-text-primary) !important; }
 
   <!-- Main Content Area -->
   <div id="ql-main-content" class="flex-1 min-w-0 overflow-x-hidden pb-20 md:pb-0">
+    {% include "questlog_web/partials/hub_landing_access.html" %}
     {% block web_content %}
     <!-- Page content goes here -->
     {% endblock %}

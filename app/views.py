@@ -2207,221 +2207,23 @@ def wow_page(request):
 
 
 
-def eso_page(request):
-    from app.questlog_web.helpers import get_web_user
-    web_user = get_web_user(request)
-    eso_data = {"total": "-", "online": "-", "active": "-"}
-    try:
-        all_activity = get_fluxer_activity()
-        raw = all_activity.get("ESO", {})
-        eso_data["total"]  = int(raw["total"])  if str(raw.get("total",  "")).isdigit() else "-"
-        eso_data["online"] = int(raw["online"]) if str(raw.get("online", "")).isdigit() else "-"
-        eso_data["active"] = int(raw["active"]) if str(raw.get("active", "")).isdigit() else "-"
-    except Exception:
-        pass
-    return render(request, "eso.html", {"eso_activity": eso_data, "web_user": web_user, "active_page": "eso"})
 
 
-def ffxiv_page(request):
-    from app.questlog_web.helpers import get_web_user
-    web_user = get_web_user(request)
-    ffxiv_data = {"total": "-", "online": "-", "active": "-"}
-    try:
-        all_activity = get_fluxer_activity()
-        raw = all_activity.get("FFXIV", {})
-        ffxiv_data["total"]  = int(raw["total"])  if str(raw.get("total",  "")).isdigit() else "-"
-        ffxiv_data["online"] = int(raw["online"]) if str(raw.get("online", "")).isdigit() else "-"
-        ffxiv_data["active"] = int(raw["active"]) if str(raw.get("active", "")).isdigit() else "-"
-    except Exception:
-        pass
-    return render(request, "ffxiv.html", {"ffxiv_activity": ffxiv_data, "web_user": web_user, "active_page": "ffxiv"})
 
+from app.ffxiv.views_landing import (
+    api_ffxiv_news, api_ffxiv_world_status, ffxiv_page,
+)
 
-_FFXIV_STATUS_CACHE_KEY = 'ffxiv_world_status'
-_FFXIV_NEWS_CACHE_KEY   = 'ffxiv_news'
-_ESO_STATUS_CACHE_KEY   = 'eso_server_status'
-_FFXIV_STATUS_TTL       = 300    # 5 min
-_FFXIV_NEWS_TTL         = 3600   # 1 hour
-_ESO_STATUS_TTL         = 300    # 5 min
-
-_LODESTONE_HEADERS = {
-    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+_ESO_STATUS_CACHE_KEY = 'eso_server_status'
+_ESO_STATUS_TTL = 300
+_ESO_STATUS_HEADERS = {
+    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) '
+                  'AppleWebKit/537.36 Chrome/124.0.0.0 Safari/537.36',
     'Accept-Language': 'en-US,en;q=0.9',
 }
 
 
-_DC_REGIONS = {
-    'Aether': 'North America', 'Crystal': 'North America',
-    'Dynamis': 'North America', 'Primal': 'North America',
-    'Chaos': 'Europe', 'Light': 'Europe',
-    'Materia': 'Oceania',
-    'Elemental': 'Japan', 'Gaia': 'Japan', 'Mana': 'Japan', 'Meteor': 'Japan',
-}
 
-# Canonical DC -> world mapping. Lodestone now serves all worlds in one block per region,
-# so we use this to assign each world to its correct DC regardless of what Lodestone groups them under.
-_WORLD_TO_DC = {
-    # NA - Aether
-    'Adamantoise': 'Aether', 'Cactuar': 'Aether', 'Faerie': 'Aether', 'Gilgamesh': 'Aether',
-    'Jenova': 'Aether', 'Midgardsormr': 'Aether', 'Sargatanas': 'Aether', 'Siren': 'Aether',
-    # NA - Crystal
-    'Balmung': 'Crystal', 'Brynhildr': 'Crystal', 'Coeurl': 'Crystal', 'Diabolos': 'Crystal',
-    'Goblin': 'Crystal', 'Malboro': 'Crystal', 'Mateus': 'Crystal', 'Zalera': 'Crystal',
-    # NA - Dynamis
-    'Cuchulainn': 'Dynamis', 'Golem': 'Dynamis', 'Halicarnassus': 'Dynamis', 'Kraken': 'Dynamis',
-    'Maduin': 'Dynamis', 'Marilith': 'Dynamis', 'Phantom': 'Dynamis', 'Rafflesia': 'Dynamis', 'Seraph': 'Dynamis',
-    # NA - Primal
-    'Behemoth': 'Primal', 'Excalibur': 'Primal', 'Exodus': 'Primal', 'Famfrit': 'Primal',
-    'Hyperion': 'Primal', 'Lamia': 'Primal', 'Leviathan': 'Primal', 'Ultros': 'Primal',
-    # EU - Chaos
-    'Cerberus': 'Chaos', 'Louisoix': 'Chaos', 'Moogle': 'Chaos', 'Omega': 'Chaos',
-    'Ragnarok': 'Chaos', 'Sagittarius': 'Chaos', 'Spriggan': 'Chaos',
-    # EU - Light
-    'Alpha': 'Light', 'Lich': 'Light', 'Odin': 'Light', 'Phoenix': 'Light',
-    'Raiden': 'Light', 'Shiva': 'Light', 'Twintania': 'Light', 'Zodiark': 'Light',
-    # OC - Materia
-    'Bismarck': 'Materia', 'Ravana': 'Materia', 'Sephirot': 'Materia', 'Sophia': 'Materia', 'Zurvan': 'Materia',
-    # JP - Elemental
-    'Aegis': 'Elemental', 'Atomos': 'Elemental', 'Carbuncle': 'Elemental', 'Garuda': 'Elemental',
-    'Gungnir': 'Elemental', 'Kujata': 'Elemental', 'Tonberry': 'Elemental', 'Typhon': 'Elemental',
-    # JP - Gaia
-    'Alexander': 'Gaia', 'Bahamut': 'Gaia', 'Durandal': 'Gaia', 'Fenrir': 'Gaia',
-    'Ifrit': 'Gaia', 'Ridill': 'Gaia', 'Tiamat': 'Gaia', 'Ultima': 'Gaia',
-    # JP - Mana
-    'Anima': 'Mana', 'Asura': 'Mana', 'Chocobo': 'Mana', 'Hades': 'Mana',
-    'Ixion': 'Mana', 'Masamune': 'Mana', 'Pandaemonium': 'Mana', 'Titan': 'Mana',
-    # JP - Meteor
-    'Belias': 'Meteor', 'Mandragora': 'Meteor', 'Ramuh': 'Meteor', 'Shinryu': 'Meteor',
-    'Unicorn': 'Meteor', 'Valefor': 'Meteor', 'Yojimbo': 'Meteor', 'Zeromus': 'Meteor',
-}
-
-def api_ffxiv_world_status(request):
-    """GET /api/ffxiv/world-status/ - cached Lodestone world status."""
-    from .discord_cache import get_cache
-    from bs4 import BeautifulSoup
-
-    cache = get_cache()
-    cached = cache.get(_FFXIV_STATUS_CACHE_KEY)
-    if cached is not None:
-        return JsonResponse(cached)
-
-    try:
-        resp = requests.get(
-            'https://na.finalfantasyxiv.com/lodestone/worldstatus/',
-            headers=_LODESTONE_HEADERS, timeout=8
-        )
-        resp.raise_for_status()
-        soup = BeautifulSoup(resp.text, 'html.parser')
-
-        # Lodestone serves all worlds in one block per region - use _WORLD_TO_DC to split correctly
-        dc_worlds_map = {}  # dc_name -> [world_dict]
-        for item in soup.select('.world-list__item'):
-            w_name = item.select_one('.world-list__world_name p')
-            w_cat  = item.select_one('.world-list__world_category p')
-            icon   = item.select_one('.world-list__status_icon i')
-            if not w_name:
-                continue
-            world_name = w_name.get_text(strip=True)
-            category   = w_cat.get_text(strip=True) if w_cat else 'Standard'
-            online_tip = (icon.get('data-tooltip', '') if icon else '').strip()
-            is_online  = 'online' in online_tip.lower()
-            status = 'congested' if 'Congested' in category else \
-                     'preferred' if 'Preferred' in category else 'standard'
-            dc_name = _WORLD_TO_DC.get(world_name, 'Other')
-            dc_worlds_map.setdefault(dc_name, []).append({
-                'name':   world_name,
-                'status': status,
-                'label':  category or 'Standard',
-                'online': is_online,
-            })
-
-        regions_map = {}
-        for dc_name, worlds in dc_worlds_map.items():
-            region = _DC_REGIONS.get(dc_name, 'Other')
-            regions_map.setdefault(region, []).append({'name': dc_name, 'worlds': worlds})
-
-        region_order = ['North America', 'Europe', 'Oceania', 'Japan', 'Other']
-        regions = [{'name': r, 'dcs': regions_map[r]} for r in region_order if r in regions_map]
-
-        result = {'ok': True, 'regions': regions}
-        cache.set(_FFXIV_STATUS_CACHE_KEY, result, ttl=_FFXIV_STATUS_TTL)
-        return JsonResponse(result)
-
-    except Exception as e:
-        logger.error(f'FFXIV world status fetch failed: {e}')
-        return JsonResponse({'ok': False, 'regions': []})
-
-
-def api_ffxiv_news(request):
-    """GET /api/ffxiv/news/ - cached Lodestone news + maintenance detection."""
-    from .discord_cache import get_cache
-    import feedparser, re
-
-    cache = get_cache()
-    cached = cache.get(_FFXIV_NEWS_CACHE_KEY)
-    if cached is not None:
-        return JsonResponse(cached)
-
-    news_items = []
-    maintenance = None
-
-    feeds = [
-        'https://na.finalfantasyxiv.com/lodestone/news/news.xml',
-        'https://na.finalfantasyxiv.com/lodestone/topics/feed/',
-    ]
-    for feed_url in feeds:
-        try:
-            feed = feedparser.parse(feed_url)
-            for entry in feed.entries[:6]:
-                title = entry.get('title', '')
-                link  = entry.get('link', '')
-                date  = entry.get('published', entry.get('updated', ''))
-                is_maintenance = bool(re.search(r'maintenance|update|patch|hotfix', title, re.I))
-                if is_maintenance and not maintenance:
-                    maintenance = {'title': title, 'url': link, 'date': date}
-                news_items.append({'title': title, 'url': link, 'date': date, 'is_maintenance': is_maintenance})
-            if news_items:
-                break
-        except Exception as e:
-            logger.warning(f'FFXIV news feed {feed_url} failed: {e}')
-
-    result = {'ok': True, 'news': news_items[:5], 'maintenance': maintenance}
-    cache.set(_FFXIV_NEWS_CACHE_KEY, result, ttl=_FFXIV_NEWS_TTL)
-    return JsonResponse(result)
-
-
-def api_eso_server_status(request):
-    """GET /api/eso/server-status/ - ESO server status from official ZOS realms API."""
-    from .discord_cache import get_cache
-
-    cache = get_cache()
-    cached = cache.get(_ESO_STATUS_CACHE_KEY)
-    if cached is not None:
-        return JsonResponse(cached)
-
-    servers = {'PC NA': 'unknown', 'PC EU': 'unknown'}
-    try:
-        resp = requests.get(
-            'https://live-services.elderscrollsonline.com/status/realms',
-            headers=_LODESTONE_HEADERS, timeout=8
-        )
-        resp.raise_for_status()
-        data = resp.json()
-        realms = data.get('zos_platform_response', {}).get('response', {})
-        # Keys: "The Elder Scrolls Online (NA)", "The Elder Scrolls Online (EU)", PS4/XBox/PTS variants
-        na_key = 'The Elder Scrolls Online (NA)'
-        eu_key = 'The Elder Scrolls Online (EU)'
-        if na_key in realms:
-            servers['PC NA'] = 'up' if realms[na_key] == 'UP' else 'down'
-        if eu_key in realms:
-            servers['PC EU'] = 'up' if realms[eu_key] == 'UP' else 'down'
-        result = {'ok': True, 'servers': servers}
-    except Exception as e:
-        logger.warning(f'ESO server status fetch failed: {e}')
-        result = {'ok': False, 'servers': servers}
-
-    cache.set(_ESO_STATUS_CACHE_KEY, result, ttl=_ESO_STATUS_TTL)
-    return JsonResponse(result)
 
 
 def get_discord_activity_counts():
@@ -2544,6 +2346,20 @@ def login_view(request):
         password = request.POST.get("password")
         user = authenticate(request, username=username, password=password)
         if user is not None:
+            from .db import get_db_session
+            from .questlog_web.models import WebUser
+            with get_db_session() as db:
+                web_user = db.query(WebUser).filter_by(
+                    username=user.username,
+                ).first()
+                restricted = bool(
+                    web_user
+                    and (web_user.is_banned or web_user.is_disabled)
+                )
+            if restricted:
+                request.session.flush()
+                messages.error(request, "This account has been suspended.")
+                return render(request, "auth/login.html", status=403)
             login(request, user)
             return redirect("dashboard")
         else:
@@ -3065,6 +2881,38 @@ def discord_callback(request):
 
         # Get Discord user info
         discord_user = get_discord_user(access_token)
+
+        # A provider dashboard identity that is linked to a suspended QuestLog
+        # account inherits that restriction. Unlinked provider-only users keep
+        # the existing dashboard workflow.
+        from .db import get_db_session as _get_questlog_db_session
+        from .questlog_web.models import WebUser as _QuestLogWebUser
+        from .questlog_web.views_auth import (
+            _find_restricted_web_user_by_verified_email,
+        )
+        with _get_questlog_db_session() as _db:
+            _linked_web_user = _db.query(_QuestLogWebUser).filter_by(
+                discord_id=str(discord_user['id']),
+            ).first()
+            _restricted_email_user = None
+            if (
+                discord_user.get('email')
+                and discord_user.get('verified') is True
+            ):
+                _restricted_email_user = (
+                    _find_restricted_web_user_by_verified_email(
+                        _db, discord_user['email'],
+                    )
+                )
+            if (
+                (_linked_web_user and (
+                    _linked_web_user.is_banned or _linked_web_user.is_disabled
+                ))
+                or _restricted_email_user
+            ):
+                request.session.flush()
+                messages.error(request, "This account has been suspended.")
+                return redirect('home')
 
         # Get user's guilds
         discord_guilds = get_discord_guilds(access_token)
@@ -20783,7 +20631,7 @@ def api_lfg_browser_create(request, guild_id):
                 try:
                     from .questlog_web.models import WebUser, WebLFGGroup, WebLFGMember
                     from .questlog_web.views_discovery import _parse_role_schema as _prs
-                    from .questlog_web.fluxer_webhooks import build_lfg_embed_data as _blfg
+                    from .fluxer_guild.webhooks import build_lfg_embed_data as _blfg
                     import time as _time
 
                     with get_db_session() as web_db:

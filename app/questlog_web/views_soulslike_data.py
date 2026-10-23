@@ -12,12 +12,14 @@ from pathlib import Path
 
 from django.http import HttpResponse, JsonResponse
 from django.views.decorators.http import require_GET
+
+from app.elden_ring_reforged.data_paths import data_file as err_data_file
 from django_ratelimit.decorators import ratelimit
 from sqlalchemy import text
 
 from app.db import get_db_session
 from .soulslike_boss_catalog import supplemental_bosses
-from .nrftw_releases import (
+from app.no_rest_for_the_wicked.releases import (
     DATASET_FILES as NRFTW_DATASET_FILES,
     active_artifact as nrftw_active_artifact,
     active_release as nrftw_active_release,
@@ -55,10 +57,7 @@ _STATIC_DATASETS = {
         'game': 'elden_ring_and_err',
     },
     'err_maps': {
-        'path': (
-            _APP_ROOT / 'questlog_web' / 'data'
-            / 'err_map_entities_v2_3_2_2.json'
-        ),
+        'path': err_data_file('err_map_entities_v2_3_2_2.json'),
         'schema_version': 1,
         'dataset': 'err_maps',
         'game': 'err',
@@ -146,22 +145,59 @@ def _dataset_payload(dataset):
     if dataset == 'bosses_vanilla':
         return _boss_dataset('vanilla')
     if dataset == 'ms2_reference':
-        from .mortal_shell_2_releases import (
+        from app.mortal_shell_2.mortal_shell_2_releases import (
             active_release as ms2_active_release,
             mortal_shell_2_boss_registry,
         )
-        from .mortal_shell_2_reference import (
+        from app.mortal_shell_2.mortal_shell_2_reference import (
+            build_reference_data,
             character_progression_reference,
             item_reference_rows,
             permanent_pickup_reference,
             shell_reference_rows,
             tarstone_reference_rows,
-            weapon_reference_rows,
         )
         release = ms2_active_release()
         if not release:
             return None
         items = item_reference_rows(release)
+        references = build_reference_data(release)
+        weapons = []
+        weapon_tarstones = {}
+        for weapon in references.get('weapons') or []:
+            row = {
+                key: value for key, value in weapon.items()
+                if key != 'compatible_upgrades'
+            }
+            compatible = []
+            system_class_by_color = {
+                'blue': 'combat',
+                'purple': 'ability',
+                'red': 'infusion',
+            }
+            for source_stone in weapon.get('compatible_upgrades') or []:
+                stone = dict(source_stone)
+                stone['system_class'] = system_class_by_color.get(
+                    str(stone.get('color') or '').casefold(),
+                    str(stone.get('system_class') or '').casefold(),
+                )
+                compatible.append(stone)
+            for stone in compatible:
+                source_id = str(stone.get('source_id') or '')
+                if source_id:
+                    weapon_tarstones.setdefault(source_id, stone)
+            row['compatible_upgrade_ids'] = [
+                str(stone.get('source_id') or '')
+                for stone in compatible if stone.get('source_id')
+            ]
+            row['compatible_upgrade_count'] = len(
+                row['compatible_upgrade_ids']
+            )
+            # Keep the verified records on the weapon as a defensive client
+            # fallback. The normalized top-level lookup remains available for
+            # clients that want the smaller ID-based relationship.
+            row['compatible_upgrades'] = compatible
+            weapons.append(row)
         return {
             'schema_version': CATALOG_SCHEMA_VERSION,
             'dataset': dataset,
@@ -169,7 +205,17 @@ def _dataset_payload(dataset):
             'steam_build_id': str(release.get('steam_build_id') or ''),
             'release_id': str(release.get('release_id') or ''),
             'source_manifest_sha256': str(release.get('manifest_sha256') or ''),
-            'weapons': weapon_reference_rows(release),
+            # Expose both normalized records and weapon-local fallbacks so a
+            # partial/stale client cache cannot turn valid IDs into an empty
+            # compatible-Tarstone list.
+            'weapons': weapons,
+            'weapon_tarstones': sorted(
+                weapon_tarstones.values(),
+                key=lambda stone: (
+                    str(stone.get('name') or '').casefold(),
+                    str(stone.get('source_id') or ''),
+                ),
+            ),
             'shells': shell_reference_rows(release),
             'tarstones': tarstone_reference_rows(release),
             'items': items,

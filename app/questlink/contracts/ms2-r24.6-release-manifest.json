@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "release": "r24.6",
+  "game_id": "mortal_shell_2",
+  "game_build": "25478144",
+  "adapter_id": "questlog.ms2.ue4ss",
+  "adapter_version": "native-last-stand-1",
+  "windows_executable": "QuestLink-MS2-v5-r24.6.exe",
+  "windows_executable_sha256": "911815fd0872eab561d6d61548e6b449f8fa2d650f7af04f3f60caec487b1ebf",
+  "adapter_lua_sha256": "5aab3629cd723cc81e9ae1e0c305c6df0f71e37fe32f5f26eef860f863052851",
+  "heartbeat_allowlist_sha256": "0d027dd85ea139929df32f070e69a10ebd3cf24643031161e0b2cc10528d2016",
+  "supersedes": "r24.5 / audit-ready-1-6",
+  "receipt_schema_changed": true,
+  "heartbeat_capabilities": 31,
+  "quarantined_capabilities": 7,
+  "tests": {
+    "focused_native_path_passed": 34,
+    "full_questlink_passed": 87
+  },
+  "live_verification": {
+    "capability_id": "ms2.shell_last_stand",
+    "status": "required",
+    "native_path": "BP_InteractionInfinitySealPrologue.PreventShellDeath",
+    "effect_level": 0
+  }
+}

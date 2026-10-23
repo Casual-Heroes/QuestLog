@@ -39,12 +39,26 @@ class EnshroudedRealmReaderTests(SimpleTestCase):
                 roots, [Path(first).resolve(), Path(second).resolve()],
             )
 
+    def test_unreadable_server_root_returns_an_unavailable_snapshot(self):
+        with (
+            patch.dict(
+                os.environ,
+                {'ENSHROUDED_SERVER_ROOTS': '/srv/unreadable-enshrouded'},
+                clear=True,
+            ),
+            patch.object(Path, 'is_file', side_effect=PermissionError),
+        ):
+            snapshot = realm_snapshot()
+
+        self.assertFalse(snapshot['available'])
+        self.assertEqual(snapshot['progression']['state'], 'unavailable')
+
     def make_root(self, parent: str) -> Path:
         root = Path(parent)
         (root / 'savegame').mkdir()
         (root / 'logs').mkdir()
         (root / 'logs' / 'enshrouded_server.log').write_text(
-            '[I 00:00:00,474] Game Version (SVN): 1024233\n',
+            '[I 00:00:00,474] Game Version (SVN): 1265863\n',
             encoding='utf-8',
         )
         (root / 'enshrouded_server.json').write_text(json.dumps({
@@ -132,11 +146,11 @@ class EnshroudedRealmReaderTests(SimpleTestCase):
         self.assertTrue(snapshot['available'])
         self.assertEqual(snapshot['config']['name'], 'ShroudQuest')
         self.assertTrue(snapshot['kfc']['available'])
-        self.assertEqual(snapshot['kfc']['item_records'], 3_609)
+        self.assertEqual(snapshot['kfc']['item_records'], 4_207)
         self.assertEqual(snapshot['progression']['state'], 'prepared')
         self.assertEqual(
             [(stage['player_cap'], stage['item_cap']) for stage in snapshot['progression']['schedule']],
-            [(17, 18), (28, 30), (39, 40), (50, 50)],
+            [(28, 30), (39, 40), (50, 55)],
         )
 
     def test_kfc_catalog_is_hidden_when_the_server_revision_changes(self):
@@ -164,10 +178,13 @@ class EnshroudedRealmReaderTests(SimpleTestCase):
                 'PlayerLevelCap = 17\nItemLevelCap = 18\nMaxFlameAltars_Cap = 21\n',
                 encoding='utf-8',
             )
-            (root / 'logs' / 'enshrouded_server.log').write_text(
-                'Game Version (SVN): 1024233\n'
-                'BalancingTable patchedFields=3\n'
-                'altarsPerFlameLevel scanned=21 changed=21\n',
+            (root / 'logs' / '2026-10-15.eml.log').write_text(
+                '{"fields":{"message":"Running lua with options: patch"}}\n'
+                '{"fields":{"message":"Running mod","mod_id":"EMBER"}}\n'
+                '{"fields":{"message":"altarsPerFlameLevel scanned=21 changed=20 skipped=1 failed=0 multiplier=1.3125 cap=21"}}\n'
+                '{"fields":{"message":"BalancingTable patchedFields=3 playerLevelMax=100 playerLevelCap=17 itemLevelCap=18"}}\n'
+                '{"fields":{"message":"Applied 1 patches"}}\n'
+                '{"fields":{"message":"Attaching runtime loader"}}\n',
                 encoding='utf-8',
             )
 
@@ -177,6 +194,31 @@ class EnshroudedRealmReaderTests(SimpleTestCase):
         self.assertEqual(status['active_caps'], {
             'player_cap': 17, 'item_cap': 18, 'altar_cap': 21,
         })
+
+    def test_progression_rejects_an_old_eml_session_with_different_caps(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = self.make_root(directory)
+            (root / 'dbghelp.dll').write_bytes(b'loader')
+            ember = root / 'mods' / 'Ember'
+            (ember / 'src').mkdir(parents=True)
+            (ember / 'mod.json').write_text('{}', encoding='utf-8')
+            (ember / 'src' / 'User_Config_Overrides.lua').write_text(
+                'PlayerLevelCap = 17\nItemLevelCap = 18\nMaxFlameAltars_Cap = 21\n',
+                encoding='utf-8',
+            )
+            (root / 'logs' / '2026-10-15.eml.log').write_text(
+                '{"fields":{"message":"Running lua with options: patch"}}\n'
+                '{"fields":{"message":"Running mod","mod_id":"EMBER"}}\n'
+                '{"fields":{"message":"altarsPerFlameLevel scanned=21 changed=20 skipped=1 failed=0 multiplier=1.0 cap=16"}}\n'
+                '{"fields":{"message":"BalancingTable patchedFields=3 playerLevelMax=100 playerLevelCap=28 itemLevelCap=30"}}\n'
+                '{"fields":{"message":"Applied 1 patches"}}\n'
+                '{"fields":{"message":"Attaching runtime loader"}}\n',
+                encoding='utf-8',
+            )
+
+            status = progression_status(root, kfc_catalog(root))
+
+        self.assertEqual(status['state'], 'pending')
 
 
 class EnshroudedHubRouteTests(SimpleTestCase):
@@ -204,7 +246,7 @@ class EnshroudedHubRouteTests(SimpleTestCase):
         self.assertIn('Community bases', template)
         self.assertIn('Leveling and world progression', template)
         self.assertIn('Weekly level locks', template)
-        self.assertIn('Expanded Flame Altars', template)
+        self.assertIn('Standard game rules', template)
         self.assertNotIn('What the KFC game data can add', template)
         self.assertNotIn('Indexed resources', template)
         self.assertIn('realm.config.challenge_groups', template)

@@ -1,0 +1,790 @@
+{% extends "questlog_web/fluxer_base_guild.html" %}
+{% load static %}
+
+{% block title %}Flair Management - {{ guild_name }} - Fluxer Dashboard{% endblock %}
+
+{% block guild_content %}
+<style nonce="{{ request.csp_nonce }}">
+  .flair-admin-shell { max-width: 82rem; margin: 0 auto; }
+  .flair-summary-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .75rem; }
+  .flair-summary-card { border: 1px solid rgb(64 64 64); border-radius: .75rem; background: rgb(23 23 23); padding: 1rem; }
+  .flair-summary-label { color: rgb(163 163 163); font-size: .72rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+  .flair-summary-value { color: white; font-size: 1.5rem; font-weight: 800; line-height: 1.25; margin-top: .25rem; }
+  .flair-editor-columns,
+  .flair-editor-row {
+    display: grid;
+    grid-template-columns: 7rem minmax(16rem, 1fr) 8rem 10rem 8rem 5rem;
+    align-items: center;
+    gap: .75rem;
+  }
+  .flair-editor-columns { padding: .65rem 1rem; background: rgb(38 38 38); color: rgb(163 163 163); font-size: .7rem; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; }
+  .flair-editor-row { padding: .8rem 1rem; border-top: 1px solid rgb(38 38 38); transition: background-color .15s ease, opacity .15s ease; }
+  .flair-editor-row:hover { background: rgb(38 38 38 / .45); }
+  .flair-editor-row.is-disabled { opacity: .62; }
+  .flair-editor-cell { min-width: 0; }
+  .flair-editor-input { width: 100%; border: 1px solid rgb(64 64 64); border-radius: .5rem; background: rgb(38 38 38); color: white; padding: .5rem .65rem; font-size: .875rem; }
+  .flair-editor-input:focus { border-color: rgb(217 70 239); outline: 2px solid rgb(217 70 239 / .22); outline-offset: 1px; }
+  .flair-checkbox-line { display: inline-flex; align-items: center; gap: .5rem; color: rgb(212 212 212); font-size: .78rem; font-weight: 600; }
+  .flair-checkbox-line input { width: 1.05rem; height: 1.05rem; accent-color: rgb(192 38 211); }
+  .flair-name-wrap { display: flex; align-items: center; gap: .6rem; }
+  .flair-emoji { display: inline-grid; place-items: center; flex: 0 0 2rem; width: 2rem; height: 2rem; border: 1px solid rgb(64 64 64); border-radius: .5rem; background: rgb(10 10 10); }
+  .flair-empty-state { padding: 2rem 1rem; border-top: 1px solid rgb(38 38 38); color: rgb(115 115 115); text-align: center; font-size: .875rem; }
+  .flair-section[hidden] { display: none; }
+  @media (max-width: 1100px) {
+    .flair-editor-columns { display: none; }
+    .flair-editor-row { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 1rem; gap: .9rem 1rem; }
+    .flair-editor-cell::before { content: attr(data-label); display: block; margin-bottom: .35rem; color: rgb(115 115 115); font-size: .66rem; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; }
+    .flair-editor-cell[data-field="name"] { grid-column: 1 / -1; }
+  }
+  @media (max-width: 700px) {
+    .flair-summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .flair-editor-row { grid-template-columns: 1fr; }
+    .flair-editor-cell[data-field="name"] { grid-column: auto; }
+  }
+</style>
+
+<!-- Header -->
+<div class="bg-gradient-to-br from-neutral-900 to-neutral-950 border-b border-neutral-800 p-6">
+  <div class="flair-admin-shell">
+    <div class="flex items-center justify-between flex-wrap gap-4">
+      <div>
+        <h1 class="text-3xl font-bold bg-gradient-to-r from-pink-400 to-purple-400 bg-clip-text text-transparent">
+          <i class="fas fa-palette mr-2"></i>Flair Management
+        </h1>
+        <p class="text-gray-400 mt-1">Control what members can equip, what it costs, and how it appears in the store.</p>
+      </div>
+      <div class="flex items-center gap-3 flex-wrap">
+        <button data-csp-click="openCreateFlairModal()"
+                class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
+          <i class="fas fa-plus mr-2"></i>Create Custom Flair
+        </button>
+        <button data-csp-click="openBulkCreateFlairModal()"
+                class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm">
+          <i class="fas fa-layer-group mr-2"></i>Bulk Create Flairs
+        </button>
+        <button data-csp-click="saveAllChanges()" id="save-btn"
+                class="bg-gradient-to-r from-pink-600 to-purple-600 hover:from-pink-700 hover:to-purple-700 text-white px-4 py-2 rounded-lg font-medium transition text-sm flex items-center gap-2">
+          <i class="fas fa-save"></i>Save All Changes
+        </button>
+      </div>
+    </div>
+    <p id="save-state" class="text-xs text-gray-500 mt-3" role="status">All changes saved</p>
+  </div>
+</div>
+
+<!-- Main Content -->
+<div class="p-6 flair-admin-shell">
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed top-4 right-4 z-50 space-y-2"></div>
+
+  <!-- Summary -->
+  <div class="flair-summary-grid mb-6" aria-label="Flair summary">
+    <div class="flair-summary-card"><p class="flair-summary-label">Total flairs</p><p id="summary-total" class="flair-summary-value">0</p></div>
+    <div class="flair-summary-card"><p class="flair-summary-label">Enabled</p><p id="summary-enabled" class="flair-summary-value text-green-400">0</p></div>
+    <div class="flair-summary-card"><p class="flair-summary-label">In member store</p><p id="summary-store" class="flair-summary-value text-pink-400">0</p></div>
+    <div class="flair-summary-card"><p class="flair-summary-label">Custom</p><p id="summary-custom" class="flair-summary-value text-purple-400">0</p></div>
+  </div>
+
+  <div class="grid lg:grid-cols-2 gap-4 mb-6">
+    <div class="p-4 rounded-xl bg-purple-900/20 border border-purple-700/40 flex items-start gap-3">
+      <i class="fas fa-info-circle text-purple-400 mt-0.5 flex-shrink-0"></i>
+      <div>
+        <p class="text-white text-sm font-semibold">How flair availability works</p>
+        <p class="text-gray-400 text-xs mt-1">Enabled flairs can be used. Admin-only flairs stay out of the member store and must be assigned by an administrator. Costs affect new purchases.</p>
+      </div>
+    </div>
+    <div class="p-4 rounded-xl bg-neutral-900 border border-neutral-800 flex items-center justify-between gap-4">
+      <div>
+        <p class="text-white text-sm font-semibold flex items-center gap-2"><i class="fas fa-sync-alt text-purple-400"></i>Flair Role Sync</p>
+        <p class="text-gray-500 text-xs mt-1">Create and assign a Fluxer role when a member equips a flair.</p>
+        <p class="text-amber-500/80 text-xs mt-1">Place generated flair roles manually in your server's role order.</p>
+      </div>
+      <label class="relative inline-flex items-center cursor-pointer flex-shrink-0" aria-label="Toggle Flair Role Sync">
+        <input type="checkbox" id="flair-sync-toggle" class="sr-only peer" data-csp-change="saveFlairSyncSetting(this.checked)">
+        <span class="w-11 h-6 bg-neutral-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-purple-600"></span>
+      </label>
+    </div>
+  </div>
+
+  <!-- Search and filters -->
+  <div class="mb-4 p-4 rounded-xl bg-neutral-900 border border-neutral-800 flex flex-col md:flex-row md:items-center gap-3">
+    <label class="relative flex-1">
+      <span class="sr-only">Search flairs</span>
+      <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-gray-500"></i>
+      <input id="flair-search" type="search" placeholder="Search flair names..." data-csp-input="renderFlairs()"
+             class="w-full bg-neutral-950 border border-neutral-700 rounded-lg py-2 pl-10 pr-3 text-white text-sm focus:outline-none focus:ring-2 focus:ring-purple-500">
+    </label>
+    <label>
+      <span class="sr-only">Filter by availability</span>
+      <select id="flair-status-filter" data-csp-change="renderFlairs()"
+              class="w-full md:w-48 bg-neutral-950 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:ring-2 focus:ring-purple-500">
+        <option value="all">All availability</option>
+        <option value="enabled">Enabled</option>
+        <option value="disabled">Disabled</option>
+        <option value="admin">Admin only</option>
+        <option value="store">Member store</option>
+      </select>
+    </label>
+  </div>
+
+  <!-- Flair editor -->
+  <div class="bg-neutral-900 rounded-xl border border-neutral-800 overflow-hidden">
+    <div id="loading-state" class="flex items-center justify-center py-16">
+      <div class="text-center">
+        <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-pink-400 mx-auto mb-4"></div>
+        <p class="text-gray-400">Loading flairs...</p>
+      </div>
+    </div>
+    <div id="flairs-error" class="hidden py-16 px-6 text-center" role="alert">
+      <i class="fas fa-exclamation-triangle text-red-400 text-3xl mb-3"></i>
+      <p class="text-white font-semibold">Flairs could not be loaded</p>
+      <p id="flairs-error-message" class="text-gray-500 text-sm mt-1">Try again in a moment.</p>
+      <button data-csp-click="loadFlairs()" class="mt-4 px-4 py-2 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-white text-sm">Try Again</button>
+    </div>
+
+    <div id="flairs-container" class="hidden">
+      <div class="flair-editor-columns" aria-hidden="true"><span>Status</span><span>Flair name</span><span>Cost (HP)</span><span>Visibility</span><span>Order</span><span>Action</span></div>
+
+      <section class="flair-section" data-flair-section="normal">
+        <div class="border-t border-neutral-800 p-4 bg-neutral-800/50 flex items-center justify-between gap-3">
+          <div><h3 class="text-lg font-bold text-white"><i class="fas fa-star text-yellow-400 mr-2"></i>Normal Flairs</h3><p class="text-sm text-gray-400 mt-1">Permanent flairs available to this community</p></div>
+          <span id="normal-flair-count" class="text-xs font-semibold text-gray-400 bg-neutral-950 border border-neutral-700 rounded-full px-2.5 py-1">0</span>
+        </div>
+        <div id="normal-flairs-body"></div>
+      </section>
+
+      <section class="flair-section" data-flair-section="seasonal">
+        <div class="border-t border-neutral-800 p-4 bg-neutral-800/50 flex items-center justify-between gap-3">
+          <div><h3 class="text-lg font-bold text-white"><i class="fas fa-snowflake text-blue-400 mr-2"></i>Seasonal Flairs</h3><p class="text-sm text-gray-400 mt-1">Limited-time and event rewards</p></div>
+          <span id="seasonal-flair-count" class="text-xs font-semibold text-gray-400 bg-neutral-950 border border-neutral-700 rounded-full px-2.5 py-1">0</span>
+        </div>
+        <div id="seasonal-flairs-body"></div>
+      </section>
+
+      <section class="flair-section" data-flair-section="custom">
+        <div class="border-t border-neutral-800 p-4 bg-neutral-800/50 flex items-center justify-between gap-3">
+          <div><h3 class="text-lg font-bold text-white"><i class="fas fa-crown text-purple-400 mr-2"></i>Custom Flairs</h3><p class="text-sm text-gray-400 mt-1">Flairs created specifically for this community</p></div>
+          <span id="custom-flair-count" class="text-xs font-semibold text-gray-400 bg-neutral-950 border border-neutral-700 rounded-full px-2.5 py-1">0</span>
+        </div>
+        <div id="custom-flairs-body"></div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<!-- Create Custom Flair Modal -->
+<div id="create-flair-modal" class="fixed inset-0 z-50 hidden">
+  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" data-csp-click="closeCreateFlairModal()"></div>
+  <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-lg px-4">
+    <div class="bg-neutral-900 rounded-xl border border-neutral-700 shadow-2xl p-6">
+      <div class="flex items-center justify-between mb-5">
+        <h3 class="text-lg font-bold text-white">
+          <i class="fas fa-plus text-green-400 mr-2"></i>Create Custom Flair
+        </h3>
+        <button data-csp-click="closeCreateFlairModal()" class="text-gray-400 hover:text-white transition">
+          <i class="fas fa-times"></i>
+        </button>
+      </div>
+
+      <form data-csp-submit="createFlair(event)" class="space-y-4">
+        <div>
+          <label class="block text-sm font-medium text-gray-300 mb-1.5">
+            Flair Name
+            <i class="fas fa-info-circle text-gray-500 text-xs ml-1"
+               title="Include emoji for best results, e.g. [🎯 Marksman]"></i>
+          </label>
+          <input type="text"
+                 id="new-flair-name"
+                 placeholder="e.g. [🎯 Marksman]"
+                 maxlength="100"
+                 required
+                 class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-4 py-2 text-white focus:outline-none focus:ring-2 focus:ring-pink-500">
+          <p class="text-xs text-gray-500 mt-1">Tip: Use emoji and brackets for the best look. E.g. [🔥 Pyromancer]</p>
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium text-gray-300 mb-1.5">Cost (Hero Points)</label>
+          <input type="number"
+                 id="new-flair-cost"
+                 placeholder="100"
+                 min="0"
+                 value="100"
+                 required
+                 class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-4 py-2 text-white focus:outline-none focus:ring-2 focus:ring-pink-500">
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium text-gray-300 mb-1.5">Display Order</label>
+          <input type="number"
+                 id="new-flair-order"
+                 placeholder="0"
+                 min="0"
+                 value="0"
+                 class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-4 py-2 text-white focus:outline-none focus:ring-2 focus:ring-pink-500">
+          <p class="text-xs text-gray-500 mt-1">Lower numbers appear first in the shop</p>
+        </div>
+
+        <div class="flex gap-3 pt-2">
+          <button type="button"
+                  data-csp-click="closeCreateFlairModal()"
+                  class="flex-1 px-4 py-2 bg-neutral-800 hover:bg-neutral-700 text-white rounded-lg transition text-sm">
+            Cancel
+          </button>
+          <button type="submit"
+                  class="flex-1 px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg transition text-sm font-medium">
+            <i class="fas fa-plus mr-2"></i>Create
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Bulk Create Flairs Modal -->
+<div id="bulk-create-flair-modal" class="fixed inset-0 z-50 hidden">
+  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" data-csp-click="closeBulkCreateFlairModal()"></div>
+  <div class="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-2xl max-h-screen overflow-y-auto py-6 px-4">
+    <div class="bg-neutral-900 rounded-xl border border-neutral-700 shadow-2xl">
+      <div class="p-5 border-b border-neutral-800 flex items-center justify-between sticky top-0 bg-neutral-900 z-10 rounded-t-xl">
+        <h3 class="text-lg font-bold text-white">
+          <i class="fas fa-layer-group text-indigo-400 mr-2"></i>Bulk Create Custom Flairs
+        </h3>
+        <div class="flex items-center gap-3">
+          <button data-csp-click="addBulkFlairRow()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded-lg text-sm font-medium transition">
+            <i class="fas fa-plus mr-1"></i>Add Flair
+          </button>
+          <button data-csp-click="closeBulkCreateFlairModal()" class="text-gray-400 hover:text-white">
+            <i class="fas fa-times text-xl"></i>
+          </button>
+        </div>
+      </div>
+      <div class="p-5">
+        <p class="text-gray-400 text-sm mb-4">Build multiple custom flairs at once. Each row is one flair.</p>
+
+        <div class="grid grid-cols-12 gap-2 mb-2 px-1">
+          <div class="col-span-5 text-xs text-gray-500 font-medium uppercase tracking-wide">Flair Name <span class="text-red-400">*</span></div>
+          <div class="col-span-3 text-xs text-gray-500 font-medium uppercase tracking-wide">Cost (HP)</div>
+          <div class="col-span-2 text-xs text-gray-500 font-medium uppercase tracking-wide">Order</div>
+          <div class="col-span-2"></div>
+        </div>
+
+        <div id="bulk-flair-rows" class="space-y-2 mb-5">
+          <!-- rows injected by JS -->
+        </div>
+
+        <div id="bulk-flair-result" class="hidden p-3 rounded-lg text-sm mb-4"></div>
+
+        <div class="bg-neutral-800 rounded-lg p-3 text-xs text-gray-500 mb-4">
+          <i class="fas fa-lightbulb text-yellow-400 mr-1"></i>
+          Include emoji in the name for best results - e.g. <span class="text-pink-400">[🔥 Pyromancer]</span>
+        </div>
+
+        <div class="flex justify-end gap-3 pt-4 border-t border-neutral-800">
+          <button data-csp-click="closeBulkCreateFlairModal()" class="px-4 py-2 text-gray-400 hover:text-white transition">Cancel</button>
+          <button data-csp-click="submitBulkFlairCreate()" id="bulk-flair-create-btn"
+                  class="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-2 rounded-lg font-medium transition">
+            <i class="fas fa-layer-group mr-2"></i>Create All Flairs
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script nonce="{{ request.csp_nonce }}">
+const GUILD_ID = '{{ guild_id }}';
+const FLAIRS_API = '/api/dashboard/fluxer/' + GUILD_ID + '/flairs/';
+const CREATE_API = '/api/dashboard/fluxer/' + GUILD_ID + '/flairs/create/';
+const SETTINGS_API = '/api/dashboard/fluxer/' + GUILD_ID + '/settings/';
+
+let flairsData = [];
+let unsavedChanges = false;
+
+document.addEventListener('DOMContentLoaded', () => {
+  loadFlairs();
+  loadFlairSyncSetting();
+});
+
+async function loadFlairSyncSetting() {
+  try {
+    const res = await fetch(SETTINGS_API);
+    const data = await res.json();
+    const toggle = document.getElementById('flair-sync-toggle');
+    const val = data.settings ? data.settings.flair_sync_enabled : data.flair_sync_enabled;
+    if (toggle && val !== undefined) {
+      toggle.checked = val;
+    }
+  } catch(e) {}
+}
+
+async function saveFlairSyncSetting(enabled) {
+  try {
+    const res = await csrfFetch(SETTINGS_API, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({flair_sync_enabled: enabled}),
+    });
+    const data = await res.json();
+    showToast(data.success ? (enabled ? 'Flair role sync enabled' : 'Flair role sync disabled') : (data.error || 'Failed to save'), data.success ? 'success' : 'error');
+  } catch(e) {
+    showToast('Error saving setting', 'error');
+  }
+}
+
+// ---- Load ----
+
+async function loadFlairs() {
+  const loading = document.getElementById('loading-state');
+  const container = document.getElementById('flairs-container');
+  const errorState = document.getElementById('flairs-error');
+  loading.classList.remove('hidden');
+  container.classList.add('hidden');
+  errorState.classList.add('hidden');
+  try {
+    const res = await csrfFetch(FLAIRS_API);
+    const data = await res.json();
+    if (!res.ok || !data.success || !Array.isArray(data.flairs)) {
+      throw new Error(data.error || 'The server returned an invalid flair list.');
+    }
+    flairsData = data.flairs;
+    renderFlairs();
+    loading.classList.add('hidden');
+    container.classList.remove('hidden');
+  } catch (e) {
+    loading.classList.add('hidden');
+    errorState.classList.remove('hidden');
+    document.getElementById('flairs-error-message').textContent = e.message || 'Try again in a moment.';
+  }
+}
+
+// ---- Render ----
+
+function renderFlairs() {
+  updateFlairSummary();
+  const search = String(document.getElementById('flair-search')?.value || '').trim().toLowerCase();
+  const status = document.getElementById('flair-status-filter')?.value || 'all';
+  const filtered = flairsData.filter(flair => {
+    const searchable = `${flair.emoji || ''} ${flair.flair_name || ''}`.toLowerCase();
+    if (search && !searchable.includes(search)) return false;
+    if (status === 'enabled' && !flair.enabled) return false;
+    if (status === 'disabled' && flair.enabled) return false;
+    if (status === 'admin' && !flair.admin_only) return false;
+    if (status === 'store' && (!flair.enabled || flair.admin_only)) return false;
+    return true;
+  });
+
+  const sections = {
+    normal: document.getElementById('normal-flairs-body'),
+    seasonal: document.getElementById('seasonal-flairs-body'),
+    custom: document.getElementById('custom-flairs-body'),
+  };
+  Object.values(sections).forEach(body => body.replaceChildren());
+
+  Object.entries(sections).forEach(([type, body]) => {
+    const rows = filtered.filter(flair => normalizedFlairType(flair) === type);
+    document.getElementById(`${type}-flair-count`).textContent = String(rows.length);
+    if (!rows.length) {
+      const empty = document.createElement('div');
+      empty.className = 'flair-empty-state';
+      empty.textContent = search || status !== 'all'
+        ? 'No flairs in this section match the current filters.'
+        : type === 'custom'
+          ? 'No custom flairs yet. Create one when you are ready.'
+          : `No ${type} flairs are configured.`;
+      body.appendChild(empty);
+      return;
+    }
+    rows.forEach(flair => body.appendChild(buildRow(flair)));
+  });
+}
+
+function normalizedFlairType(flair) {
+  return flair.flair_type === 'seasonal' || flair.flair_type === 'custom'
+    ? flair.flair_type
+    : 'normal';
+}
+
+function updateFlairSummary() {
+  document.getElementById('summary-total').textContent = String(flairsData.length);
+  document.getElementById('summary-enabled').textContent = String(flairsData.filter(flair => flair.enabled).length);
+  document.getElementById('summary-store').textContent = String(flairsData.filter(flair => flair.enabled && !flair.admin_only).length);
+  document.getElementById('summary-custom').textContent = String(flairsData.filter(flair => normalizedFlairType(flair) === 'custom').length);
+}
+
+function createEditorCell(label, field) {
+  const cell = document.createElement('div');
+  cell.className = 'flair-editor-cell';
+  cell.dataset.label = label;
+  cell.dataset.field = field;
+  return cell;
+}
+
+function createNumberInput(flairId, field, value, max) {
+  const input = document.createElement('input');
+  input.type = 'number';
+  input.min = '0';
+  input.max = String(max);
+  input.value = String(value);
+  input.className = 'flair-editor-input';
+  input.setAttribute('aria-label', field === 'hp_cost' ? 'Hero Point cost' : 'Display order');
+  input.setAttribute('data-csp-change', `updateFlair(${flairId}, '${field}', parseInt(this.value, 10) || 0)`);
+  return input;
+}
+
+function buildRow(flair) {
+  const isCustom = flair.flair_type === 'custom';
+  const flairId = Number.parseInt(flair.id, 10);
+  if (!Number.isSafeInteger(flairId) || flairId < 1) {
+    throw new TypeError('Invalid flair identifier');
+  }
+  const row = document.createElement('div');
+  row.className = `flair-editor-row${flair.enabled ? '' : ' is-disabled'}`;
+  row.dataset.id = String(flairId);
+  const hpCost = Number.isFinite(Number(flair.hp_cost)) ? Number(flair.hp_cost) : 0;
+  const displayOrder = Number.isFinite(Number(flair.display_order)) ? Number(flair.display_order) : 0;
+
+  const statusCell = createEditorCell('Status', 'enabled');
+  const statusLabel = document.createElement('label');
+  statusLabel.className = 'flair-checkbox-line';
+  const enabledInput = document.createElement('input');
+  enabledInput.type = 'checkbox';
+  enabledInput.checked = Boolean(flair.enabled);
+  enabledInput.setAttribute('data-csp-change', `toggleFlairEnabled(${flairId}, this)`);
+  const enabledText = document.createElement('span');
+  enabledText.textContent = flair.enabled ? 'Enabled' : 'Disabled';
+  statusLabel.append(enabledInput, enabledText);
+  statusCell.appendChild(statusLabel);
+
+  const nameCell = createEditorCell('Flair name', 'name');
+  const nameWrap = document.createElement('div');
+  nameWrap.className = 'flair-name-wrap';
+  if (flair.emoji) {
+    const emoji = document.createElement('span');
+    emoji.className = 'flair-emoji';
+    emoji.textContent = String(flair.emoji);
+    emoji.setAttribute('aria-hidden', 'true');
+    nameWrap.appendChild(emoji);
+  }
+  const nameInput = document.createElement('input');
+  nameInput.type = 'text';
+  nameInput.maxLength = 100;
+  nameInput.value = String(flair.flair_name || '');
+  nameInput.className = 'flair-editor-input';
+  nameInput.setAttribute('aria-label', 'Flair name');
+  nameInput.setAttribute('data-csp-change', `updateFlair(${flairId}, 'flair_name', this.value)`);
+  nameWrap.appendChild(nameInput);
+  nameCell.appendChild(nameWrap);
+
+  const costCell = createEditorCell('Cost (HP)', 'cost');
+  costCell.appendChild(createNumberInput(flairId, 'hp_cost', hpCost, 100000));
+
+  const visibilityCell = createEditorCell('Visibility', 'visibility');
+  const visibilityLabel = document.createElement('label');
+  visibilityLabel.className = 'flair-checkbox-line';
+  const adminInput = document.createElement('input');
+  adminInput.type = 'checkbox';
+  adminInput.checked = Boolean(flair.admin_only);
+  adminInput.setAttribute('data-csp-change', `toggleFlairAdminOnly(${flairId}, this)`);
+  const visibilityText = document.createElement('span');
+  visibilityText.textContent = flair.admin_only ? 'Admin only' : 'Member store';
+  visibilityLabel.append(adminInput, visibilityText);
+  visibilityCell.appendChild(visibilityLabel);
+
+  const orderCell = createEditorCell('Display order', 'order');
+  orderCell.appendChild(createNumberInput(flairId, 'display_order', displayOrder, 9999));
+
+  const actionCell = createEditorCell('Action', 'action');
+  if (isCustom) {
+    const deleteButton = document.createElement('button');
+    deleteButton.type = 'button';
+    deleteButton.className = 'text-red-400 hover:text-red-300 transition px-2 py-1 rounded hover:bg-red-900/20';
+    deleteButton.title = 'Delete custom flair';
+    deleteButton.setAttribute('aria-label', 'Delete custom flair');
+    deleteButton.setAttribute('data-csp-click', `deleteFlair(${flairId})`);
+    const icon = document.createElement('i');
+    icon.className = 'fas fa-trash text-sm';
+    deleteButton.appendChild(icon);
+    actionCell.appendChild(deleteButton);
+  } else {
+    const fixed = document.createElement('span');
+    fixed.className = 'text-xs text-gray-600';
+    fixed.textContent = 'Fixed';
+    actionCell.appendChild(fixed);
+  }
+
+  row.append(statusCell, nameCell, costCell, visibilityCell, orderCell, actionCell);
+  return row;
+}
+
+// ---- Local state update ----
+
+function updateFlair(flairId, field, value) {
+  const flair = flairsData.find(f => Number(f.id) === flairId);
+  if (!flair) return;
+  flair[field] = value;
+  unsavedChanges = true;
+  updateFlairSummary();
+  markUnsaved();
+}
+
+function toggleFlairEnabled(flairId, input) {
+  updateFlair(flairId, 'enabled', input.checked);
+  input.nextElementSibling.textContent = input.checked ? 'Enabled' : 'Disabled';
+  input.closest('.flair-editor-row')?.classList.toggle('is-disabled', !input.checked);
+}
+
+function toggleFlairAdminOnly(flairId, input) {
+  updateFlair(flairId, 'admin_only', input.checked);
+  input.nextElementSibling.textContent = input.checked ? 'Admin only' : 'Member store';
+}
+
+function markUnsaved() {
+  const btn = document.getElementById('save-btn');
+  const state = document.getElementById('save-state');
+  state.textContent = 'Unsaved changes';
+  state.className = 'text-xs text-yellow-400 mt-3';
+  if (btn && !btn.querySelector('.unsaved-dot')) {
+    const dot = document.createElement('span');
+    dot.className = 'unsaved-dot inline-block w-2 h-2 bg-yellow-400 rounded-full';
+    btn.prepend(dot);
+  }
+}
+
+// ---- Save all ----
+
+async function saveAllChanges() {
+  const btn = document.getElementById('save-btn');
+  const origHTML = btn.innerHTML;
+  btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
+  btn.disabled = true;
+
+  try {
+    const res = await csrfFetch(FLAIRS_API, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({flairs: flairsData}),
+    });
+    const data = await res.json();
+    if (data.success) {
+      showToast(`Saved ${data.updated} flair${data.updated !== 1 ? 's' : ''} successfully`, 'success');
+      unsavedChanges = false;
+      const state = document.getElementById('save-state');
+      state.textContent = 'All changes saved';
+      state.className = 'text-xs text-green-400 mt-3';
+      btn.innerHTML = origHTML;
+      btn.disabled = false;
+      // Remove unsaved dot
+      btn.querySelectorAll('.unsaved-dot').forEach(el => el.remove());
+    } else {
+      showToast(data.error || 'Failed to save', 'error');
+      btn.innerHTML = origHTML;
+      btn.disabled = false;
+    }
+  } catch (e) {
+    showToast('Error saving changes', 'error');
+    btn.innerHTML = origHTML;
+    btn.disabled = false;
+  }
+}
+
+// ---- Create custom flair ----
+
+function openCreateFlairModal() {
+  document.getElementById('create-flair-modal').classList.remove('hidden');
+  document.getElementById('new-flair-name').value = '';
+  document.getElementById('new-flair-cost').value = 100;
+  document.getElementById('new-flair-order').value = 0;
+  setTimeout(() => document.getElementById('new-flair-name').focus(), 50);
+}
+
+function closeCreateFlairModal() {
+  document.getElementById('create-flair-modal').classList.add('hidden');
+}
+
+// ---- Bulk create custom flairs ----
+
+let bulkFlairCounter = 0;
+
+function openBulkCreateFlairModal() {
+  document.getElementById('bulk-create-flair-modal').classList.remove('hidden');
+  document.getElementById('bulk-flair-rows').innerHTML = '';
+  document.getElementById('bulk-flair-result').classList.add('hidden');
+  bulkFlairCounter = 0;
+  for (let i = 0; i < 5; i++) addBulkFlairRow();
+}
+
+function closeBulkCreateFlairModal() {
+  document.getElementById('bulk-create-flair-modal').classList.add('hidden');
+  document.getElementById('bulk-flair-rows').innerHTML = '';
+  document.getElementById('bulk-flair-result').classList.add('hidden');
+  bulkFlairCounter = 0;
+}
+
+function addBulkFlairRow() {
+  const id = bulkFlairCounter++;
+  const html = `
+    <div class="grid grid-cols-12 gap-2 items-center" id="bulk-flair-row-${id}">
+      <div class="col-span-5">
+        <input type="text" class="bulk-flair-name w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-indigo-500 focus:outline-none"
+               placeholder="[🎯 Marksman]" maxlength="100">
+      </div>
+      <div class="col-span-3">
+        <input type="number" class="bulk-flair-cost w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-indigo-500 focus:outline-none"
+               value="100" min="0" max="100000">
+      </div>
+      <div class="col-span-2">
+        <input type="number" class="bulk-flair-order w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-indigo-500 focus:outline-none"
+               value="0" min="0" max="9999">
+      </div>
+      <div class="col-span-2 flex justify-end">
+        <button type="button" data-csp-click="removeBulkFlairRow(${id})" class="text-red-400 hover:text-red-300 px-2">
+          <i class="fas fa-trash text-sm"></i>
+        </button>
+      </div>
+    </div>
+  `;
+  document.getElementById('bulk-flair-rows').insertAdjacentHTML('beforeend', html);
+}
+
+function removeBulkFlairRow(id) {
+  document.getElementById(`bulk-flair-row-${id}`)?.remove();
+}
+
+async function submitBulkFlairCreate() {
+  const rows = document.querySelectorAll('#bulk-flair-rows > div[id^="bulk-flair-row-"]');
+  if (rows.length === 0) { alert('Add at least one flair'); return; }
+
+  const flairs = [];
+  rows.forEach(row => {
+    const name = row.querySelector('.bulk-flair-name')?.value.trim();
+    if (!name) return;
+    const cost = parseInt(row.querySelector('.bulk-flair-cost')?.value) || 0;
+    const order = parseInt(row.querySelector('.bulk-flair-order')?.value) || 0;
+    flairs.push({ flair_name: name, cost, display_order: order });
+  });
+
+  if (flairs.length === 0) { alert('At least one flair needs a name'); return; }
+
+  const btn = document.getElementById('bulk-flair-create-btn');
+  const resultDiv = document.getElementById('bulk-flair-result');
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Creating...';
+
+  let created = 0;
+  let failed = 0;
+  for (const flair of flairs) {
+    try {
+      const res = await csrfFetch(CREATE_API, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(flair),
+      });
+      const data = await res.json();
+      if (data.success) created++;
+      else failed++;
+    } catch (e) {
+      failed++;
+    }
+  }
+
+  resultDiv.className = failed > 0
+    ? 'p-3 rounded-lg text-sm bg-yellow-600/20 text-yellow-400'
+    : 'p-3 rounded-lg text-sm bg-green-600/20 text-green-400';
+  resultDiv.innerHTML = `<i class="fas fa-check-circle mr-2"></i>Created ${created} flair(s)${failed > 0 ? `, ${failed} failed` : ''}!`;
+  resultDiv.classList.remove('hidden');
+
+  if (created > 0) {
+    await loadFlairs();
+    if (failed === 0) setTimeout(() => closeBulkCreateFlairModal(), 1500);
+  }
+
+  btn.disabled = false;
+  btn.innerHTML = '<i class="fas fa-layer-group mr-2"></i>Create All Flairs';
+}
+
+async function createFlair(event) {
+  event.preventDefault();
+  const name = document.getElementById('new-flair-name').value.trim();
+  const cost = parseInt(document.getElementById('new-flair-cost').value) || 0;
+  const order = parseInt(document.getElementById('new-flair-order').value) || 0;
+
+  if (!name) {
+    showToast('Flair name is required', 'error');
+    return;
+  }
+
+  try {
+    const res = await csrfFetch(CREATE_API, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({flair_name: name, cost, display_order: order}),
+    });
+    const data = await res.json();
+    if (data.success) {
+      showToast('Custom flair created!', 'success');
+      closeCreateFlairModal();
+      await loadFlairs();
+    } else {
+      showToast(data.error || 'Failed to create flair', 'error');
+    }
+  } catch (e) {
+    showToast('Error creating flair', 'error');
+  }
+}
+
+// ---- Delete custom flair ----
+
+async function deleteFlair(flairId) {
+  if (!confirm('Delete this custom flair? This cannot be undone.')) return;
+  try {
+    const res = await csrfFetch(FLAIRS_API + flairId + '/', {method: 'DELETE'});
+    const data = await res.json();
+    if (data.success) {
+      showToast('Flair deleted', 'success');
+      await loadFlairs();
+    } else {
+      showToast(data.error || 'Failed to delete flair', 'error');
+    }
+  } catch (e) {
+    showToast('Error deleting flair', 'error');
+  }
+}
+
+// ---- Toast ----
+
+function showToast(message, type) {
+  const container = document.getElementById('toast-container');
+  const id = 'toast-' + Date.now();
+  const bg = type === 'success' ? 'bg-green-600' : type === 'error' ? 'bg-red-600' : 'bg-blue-600';
+  const icon = type === 'success' ? 'fa-check-circle' : type === 'error' ? 'fa-exclamation-circle' : 'fa-info-circle';
+  const el = document.createElement('div');
+  el.id = id;
+  el.className = `${bg} text-white px-5 py-3 rounded-lg shadow-xl flex items-center gap-3 transform transition-all duration-300 translate-x-full max-w-sm`;
+  el.innerHTML = `
+    <i class="fas ${icon}"></i>
+    <span class="flex-1 text-sm font-medium">${escapeHtml(message)}</span>
+    <button data-csp-click="removeToast('${id}')" class="hover:bg-white/20 rounded p-0.5 ml-1">
+      <i class="fas fa-times text-xs"></i>
+    </button>
+  `;
+  container.appendChild(el);
+  requestAnimationFrame(() => el.classList.remove('translate-x-full'));
+  setTimeout(() => removeToast(id), 4500);
+}
+
+function removeToast(id) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.classList.add('translate-x-full');
+  setTimeout(() => el.remove(), 300);
+}
+
+// Warn on unsaved changes
+window.addEventListener('beforeunload', e => {
+  if (unsavedChanges) {
+    e.preventDefault();
+    e.returnValue = '';
+  }
+});
+</script>
+{% endblock %}

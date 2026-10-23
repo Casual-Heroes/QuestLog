@@ -1,0 +1,5598 @@
+{
+  "game": "err",
+  "version": "2.3.6.3",
+  "canvas": 10496,
+  "markers": [
+    {
+      "id": "err:boss:e1accc099b0f3223",
+      "boss_key": "Tree Sentinel (Limgrave)",
+      "name": "Tree Sentinel",
+      "label": "Tree Sentinel \u2014 Limgrave",
+      "location": "Limgrave",
+      "region": "Limgrave",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 3975.9,
+      "y": 7051.1,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:r-M00-limgrave",
+        "legacy_label": "Limgrave"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Tree%20Sentinel%20%28Limgrave%29"
+    },
+    {
+      "id": "err:boss:eec67bf4b3919633",
+      "boss_key": "Flying Dragon Agheel (Limgrave)",
+      "name": "Flying Dragon Agheel",
+      "label": "Flying Dragon Agheel \u2014 Limgrave",
+      "location": "Limgrave",
+      "region": "Limgrave",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 3872.5,
+      "y": 7215.8,
+      "source": "existing_boss_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:b1043360800",
+        "legacy_label": "Flying Dragon Agheel"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Flying%20Dragon%20Agheel%20%28Limgrave%29"
+    },
+    {
+      "id": "err:boss:38681e43ac4ec222",
+      "boss_key": "Erdtree Burial Watchdog (Stormfoot Catacombs)",
+      "name": "Erdtree Burial Watchdog",
+      "label": "Erdtree Burial Watchdog \u2014 Stormfoot Catacombs",
+      "location": "Stormfoot Catacombs",
+      "region": "Limgrave",
+      "tier": "enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 3488.8,
+      "y": 7034.2,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:g73002",
+        "legacy_label": "Stormfoot Catacombs"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Erdtree%20Burial%20Watchdog%20%28Stormfoot%20Catacombs%29"
+    },
+    {
+      "id": "err:boss:eab4c45ccab158e4",
+      "boss_key": "Stonedigger Troll (Limgrave Tunnels)",
+      "name": "Stonedigger Troll",
+      "label": "Stonedigger Troll \u2014 Limgrave Tunnels",
+      "location": "Limgrave Tunnels",
+      "region": "Limgrave",
+      "tier": "enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 3822.8,
+      "y": 7023.1,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:g73201",
+        "legacy_label": "Limgrave Tunnels"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Stonedigger%20Troll%20%28Limgrave%20Tunnels%29"
+    },
+    {
+      "id": "err:boss:eec5be0acb4198f2",
+      "boss_key": "Beastman of Farum Azula (Groveside Cave)",
+      "name": "Beastman of Farum Azula",
+      "label": "Beastman of Farum Azula \u2014 Groveside Cave",
+      "location": "Groveside Cave",
+      "region": "Limgrave",
+      "tier": "enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 3647.7,
+      "y": 7042.6,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:g73103",
+        "legacy_label": "Groveside Cave"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Beastman%20of%20Farum%20Azula%20%28Groveside%20Cave%29"
+    },
+    {
+      "id": "err:boss:33e0b2635a5192c4",
+      "boss_key": "Demi-Human Chiefs (Coastal Cave)",
+      "name": "Demi-Human Chiefs",
+      "label": "Demi-Human Chiefs \u2014 Coastal Cave",
+      "location": "Coastal Cave",
+      "region": "Limgrave",
+      "tier": "enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 3501.8,
+      "y": 7314.7,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:g73115",
+        "legacy_label": "Coastal Cave"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Demi-Human%20Chiefs%20%28Coastal%20Cave%29"
+    },
+    {
+      "id": "err:boss:64b84ea928d61684",
+      "boss_key": "Bell Bearing Hunter (Warmaster's Shack)",
+      "name": "Bell Bearing Hunter",
+      "label": "Bell Bearing Hunter \u2014 Warmaster's Shack",
+      "location": "Warmaster's Shack",
+      "region": "Limgrave",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 3720.3,
+      "y": 6684.7,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:g76118",
+        "legacy_label": "Warmaster's Shack"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Bell%20Bearing%20Hunter%20%28Warmaster%27s%20Shack%29"
+    },
+    {
+      "id": "err:boss:f9bdc4a40853422b",
+      "boss_key": "Grave Warden Duelist (Murkwater Catacombs)",
+      "name": "Grave Warden Duelist",
+      "label": "Grave Warden Duelist \u2014 Murkwater Catacombs",
+      "location": "Murkwater Catacombs",
+      "region": "Limgrave",
+      "tier": "enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 4041.3,
+      "y": 6731.0,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:g73004",
+        "legacy_label": "Murkwater Catacombs"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Grave%20Warden%20Duelist%20%28Murkwater%20Catacombs%29"
+    },
+    {
+      "id": "err:boss:8b5e64af2af69ed5",
+      "boss_key": "Mad Pumpkin Head (Waypoint Ruins)",
+      "name": "Mad Pumpkin Head",
+      "label": "Mad Pumpkin Head \u2014 Waypoint Ruins",
+      "location": "Waypoint Ruins",
+      "region": "Limgrave",
+      "tier": "enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 3818.5,
+      "y": 6972.727,
+      "source": "region_fallback_anchor",
+      "coordinate_anchor": {
+        "region": "Limgrave",
+        "anchor_count": 15
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Mad%20Pumpkin%20Head%20%28Waypoint%20Ruins%29"
+    },
+    {
+      "id": "err:boss:18d16f14f075ad24",
+      "boss_key": "Crucible Knight (Stormhill Evergaol)",
+      "name": "Crucible Knight",
+      "label": "Crucible Knight \u2014 Stormhill Evergaol",
+      "location": "Stormhill Evergaol",
+      "region": "Limgrave",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 3818.5,
+      "y": 6972.727,
+      "source": "region_fallback_anchor",
+      "coordinate_anchor": {
+        "region": "Limgrave",
+        "anchor_count": 15
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Crucible%20Knight%20%28Stormhill%20Evergaol%29"
+    },
+    {
+      "id": "err:boss:406afd030cbaeac8",
+      "boss_key": "Bloodhound Knight Darriwil (Forlorn Hound Evergaol)",
+      "name": "Bloodhound Knight Darriwil",
+      "label": "Bloodhound Knight Darriwil \u2014 Forlorn Hound Evergaol",
+      "location": "Forlorn Hound Evergaol",
+      "region": "Limgrave",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 4206.6,
+      "y": 7688.2,
+      "source": "existing_boss_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:b1044350800",
+        "legacy_label": "Bloodhound Knight Darriwil"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Bloodhound%20Knight%20Darriwil%20%28Forlorn%20Hound%20Evergaol%29"
+    },
+    {
+      "id": "err:boss:3760b685b9030344",
+      "boss_key": "Night's Cavalry (Limgrave)",
+      "name": "Night's Cavalry",
+      "label": "Night's Cavalry \u2014 Limgrave",
+      "location": "Limgrave",
+      "region": "Limgrave",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 3975.9,
+      "y": 7051.1,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:r-M00-limgrave",
+        "legacy_label": "Limgrave"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Night%27s%20Cavalry%20%28Limgrave%29"
+    },
+    {
+      "id": "err:boss:53ecadd8add2a40b",
+      "boss_key": "Black Knife Assassin (Deathtouched Catacombs)",
+      "name": "Black Knife Assassin",
+      "label": "Black Knife Assassin \u2014 Deathtouched Catacombs",
+      "location": "Deathtouched Catacombs",
+      "region": "Limgrave",
+      "tier": "enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 3863.8,
+      "y": 6499.3,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:g73011",
+        "legacy_label": "Deathtouched Catacombs"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Black%20Knife%20Assassin%20%28Deathtouched%20Catacombs%29"
+    },
+    {
+      "id": "err:boss:ae36e45a81c7a6de",
+      "boss_key": "Tibia Mariner (Summonwater Village)",
+      "name": "Tibia Mariner",
+      "label": "Tibia Mariner \u2014 Summonwater Village",
+      "location": "Summonwater Village",
+      "region": "Limgrave",
+      "tier": "enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 3818.5,
+      "y": 6972.727,
+      "source": "region_fallback_anchor",
+      "coordinate_anchor": {
+        "region": "Limgrave",
+        "anchor_count": 15
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Tibia%20Mariner%20%28Summonwater%20Village%29"
+    },
+    {
+      "id": "err:boss:484acc50d67a255b",
+      "boss_key": "Margit, the Fell Omen (Stormveil Castle Gate)",
+      "name": "Margit, the Fell Omen",
+      "label": "Margit, the Fell Omen \u2014 Stormveil Castle Gate",
+      "location": "Stormveil Castle Gate",
+      "region": "Limgrave",
+      "tier": "legend",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 3314.1,
+      "y": 6827.6,
+      "source": "existing_boss_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:b10000850",
+        "legacy_label": "Margit, the Fell Omen"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Margit%2C%20the%20Fell%20Omen%20%28Stormveil%20Castle%20Gate%29"
+    },
+    {
+      "id": "err:boss:d7ea2f6c9264b5df",
+      "boss_key": "Ulcerated Tree Spirit (Fringefolk Hero's Grave)",
+      "name": "Ulcerated Tree Spirit",
+      "label": "Ulcerated Tree Spirit \u2014 Fringefolk Hero's Grave",
+      "location": "Fringefolk Hero's Grave",
+      "region": "Limgrave",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 3818.5,
+      "y": 6972.727,
+      "source": "region_fallback_anchor",
+      "coordinate_anchor": {
+        "region": "Limgrave",
+        "anchor_count": 15
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Ulcerated%20Tree%20Spirit%20%28Fringefolk%20Hero%27s%20Grave%29"
+    },
+    {
+      "id": "err:boss:efcfb1f9d499ed10",
+      "boss_key": "Deathbird (Limgrave)",
+      "name": "Deathbird",
+      "label": "Deathbird \u2014 Limgrave",
+      "location": "Limgrave",
+      "region": "Limgrave",
+      "tier": "enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 3975.9,
+      "y": 7051.1,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:r-M00-limgrave",
+        "legacy_label": "Limgrave"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Deathbird%20%28Limgrave%29"
+    },
+    {
+      "id": "err:boss:bf70c6a9bc8af4c8",
+      "boss_key": "Guardian Golem (Highroad Cave)",
+      "name": "Guardian Golem",
+      "label": "Guardian Golem \u2014 Highroad Cave",
+      "location": "Highroad Cave",
+      "region": "Limgrave",
+      "tier": "enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 4042.4,
+      "y": 6379.3,
+      "source": "existing_boss_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:b31170800",
+        "legacy_label": "Guardian Golem"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Guardian%20Golem%20%28Highroad%20Cave%29"
+    },
+    {
+      "id": "err:boss:b388b7d4461b909c",
+      "boss_key": "Patches (Murkwater Cave)",
+      "name": "Patches",
+      "label": "Patches \u2014 Murkwater Cave",
+      "location": "Murkwater Cave",
+      "region": "Limgrave",
+      "tier": "enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 3827.7,
+      "y": 6997.1,
+      "source": "existing_boss_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:b31000800",
+        "legacy_label": "Patches"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Patches%20%28Murkwater%20Cave%29"
+    },
+    {
+      "id": "err:boss:9d7e3ce84c3610a3",
+      "boss_key": "Grafted Scion (Chapel of Anticipation)",
+      "name": "Grafted Scion",
+      "label": "Grafted Scion \u2014 Chapel of Anticipation",
+      "location": "Chapel of Anticipation",
+      "region": "Limgrave",
+      "tier": "enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 3818.5,
+      "y": 6972.727,
+      "source": "region_fallback_anchor",
+      "coordinate_anchor": {
+        "region": "Limgrave",
+        "anchor_count": 15
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Grafted%20Scion%20%28Chapel%20of%20Anticipation%29"
+    },
+    {
+      "id": "err:boss:12592e4d5b3e6b07",
+      "boss_key": "Grafted Scion (Stormveil Castle)",
+      "name": "Grafted Scion",
+      "label": "Grafted Scion \u2014 Stormveil Castle",
+      "location": "Stormveil Castle",
+      "region": "Stormveil Castle",
+      "tier": "enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 3134.4,
+      "y": 6662.5,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:r-M00-stormveil-castle",
+        "legacy_label": "Stormveil Castle"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Grafted%20Scion%20%28Stormveil%20Castle%29"
+    },
+    {
+      "id": "err:boss:9989e35a35b85211",
+      "boss_key": "Crucible Knight (Stormveil Castle)",
+      "name": "Crucible Knight",
+      "label": "Crucible Knight \u2014 Stormveil Castle",
+      "location": "Stormveil Castle",
+      "region": "Stormveil Castle",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 3134.4,
+      "y": 6662.5,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:r-M00-stormveil-castle",
+        "legacy_label": "Stormveil Castle"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Crucible%20Knight%20%28Stormveil%20Castle%29"
+    },
+    {
+      "id": "err:boss:676b9e87a7c2dc72",
+      "boss_key": "Elder Lion (Stormveil Castle)",
+      "name": "Elder Lion",
+      "label": "Elder Lion \u2014 Stormveil Castle",
+      "location": "Stormveil Castle",
+      "region": "Stormveil Castle",
+      "tier": "enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 3134.4,
+      "y": 6662.5,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:r-M00-stormveil-castle",
+        "legacy_label": "Stormveil Castle"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Elder%20Lion%20%28Stormveil%20Castle%29"
+    },
+    {
+      "id": "err:boss:ec08a325deee2992",
+      "boss_key": "Godrick the Grafted (Stormveil Castle)",
+      "name": "Godrick the Grafted",
+      "label": "Godrick the Grafted \u2014 Stormveil Castle",
+      "location": "Stormveil Castle",
+      "region": "Stormveil Castle",
+      "tier": "demigod",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 3097.4,
+      "y": 6460.4,
+      "source": "existing_boss_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:b10000800",
+        "legacy_label": "Godrick the Grafted"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Godrick%20the%20Grafted%20%28Stormveil%20Castle%29"
+    },
+    {
+      "id": "err:boss:f3da458ecf95545c",
+      "boss_key": "Erdtree Burial Watchdog (Impaler's Catacombs)",
+      "name": "Erdtree Burial Watchdog",
+      "label": "Erdtree Burial Watchdog \u2014 Impaler's Catacombs",
+      "location": "Impaler's Catacombs",
+      "region": "Weeping Peninsula",
+      "tier": "enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 4433.1,
+      "y": 7870.0,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:g73001",
+        "legacy_label": "Impaler's Catacombs"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Erdtree%20Burial%20Watchdog%20%28Impaler%27s%20Catacombs%29"
+    },
+    {
+      "id": "err:boss:8651ff35143c4a89",
+      "boss_key": "Runebear (Earthbore Cave)",
+      "name": "Runebear",
+      "label": "Runebear \u2014 Earthbore Cave",
+      "location": "Earthbore Cave",
+      "region": "Weeping Peninsula",
+      "tier": "enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 4080.1,
+      "y": 7954.6,
+      "source": "existing_boss_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:b31010800",
+        "legacy_label": "Runebear"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Runebear%20%28Earthbore%20Cave%29"
+    },
+    {
+      "id": "err:boss:0916e007bfd0f48d",
+      "boss_key": "Night's Cavalry (Weeping Peninsula)",
+      "name": "Night's Cavalry",
+      "label": "Night's Cavalry \u2014 Weeping Peninsula",
+      "location": "Weeping Peninsula",
+      "region": "Weeping Peninsula",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 4000.1,
+      "y": 8148.6,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:r-M00-weeping-peninsula",
+        "legacy_label": "Weeping Peninsula"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Night%27s%20Cavalry%20%28Weeping%20Peninsula%29"
+    },
+    {
+      "id": "err:boss:66989a9f442637e9",
+      "boss_key": "Scaly Misbegotten (Morne Tunnel)",
+      "name": "Scaly Misbegotten",
+      "label": "Scaly Misbegotten \u2014 Morne Tunnel",
+      "location": "Morne Tunnel",
+      "region": "Weeping Peninsula",
+      "tier": "enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 4051.3,
+      "y": 8088.2,
+      "source": "existing_boss_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:b32000800",
+        "legacy_label": "Scaly Misbegotten"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Scaly%20Misbegotten%20%28Morne%20Tunnel%29"
+    },
+    {
+      "id": "err:boss:572607a60b03b6d2",
+      "boss_key": "Cemetery Shade (Tombsward Catacombs)",
+      "name": "Cemetery Shade",
+      "label": "Cemetery Shade \u2014 Tombsward Catacombs",
+      "location": "Tombsward Catacombs",
+      "region": "Weeping Peninsula",
+      "tier": "enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 3872.3,
+      "y": 7976.0,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:g73000",
+        "legacy_label": "Tombsward Catacombs"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Cemetery%20Shade%20%28Tombsward%20Catacombs%29"
+    },
+    {
+      "id": "err:boss:080575818539242a",
+      "boss_key": "Ancient Hero of Zamor (Weeping Evergaol)",
+      "name": "Ancient Hero of Zamor",
+      "label": "Ancient Hero of Zamor \u2014 Weeping Evergaol",
+      "location": "Weeping Evergaol",
+      "region": "Weeping Peninsula",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 4013.978,
+      "y": 7490.7,
+      "source": "region_fallback_anchor",
+      "coordinate_anchor": {
+        "region": "Weeping Peninsula",
+        "anchor_count": 9
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Ancient%20Hero%20of%20Zamor%20%28Weeping%20Evergaol%29"
+    },
+    {
+      "id": "err:boss:f9a458bcf6d80e63",
+      "boss_key": "Erdtree Avatar (Weeping Peninsula)",
+      "name": "Erdtree Avatar",
+      "label": "Erdtree Avatar \u2014 Weeping Peninsula",
+      "location": "Weeping Peninsula",
+      "region": "Weeping Peninsula",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 4000.1,
+      "y": 8148.6,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:r-M00-weeping-peninsula",
+        "legacy_label": "Weeping Peninsula"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Erdtree%20Avatar%20%28Weeping%20Peninsula%29"
+    },
+    {
+      "id": "err:boss:ead4e8904d53f13c",
+      "boss_key": "Deathbird (Weeping Peninsula)",
+      "name": "Deathbird",
+      "label": "Deathbird \u2014 Weeping Peninsula",
+      "location": "Weeping Peninsula",
+      "region": "Weeping Peninsula",
+      "tier": "enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 4000.1,
+      "y": 8148.6,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:r-M00-weeping-peninsula",
+        "legacy_label": "Weeping Peninsula"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Deathbird%20%28Weeping%20Peninsula%29"
+    },
+    {
+      "id": "err:boss:41ea0d598fcce13f",
+      "boss_key": "Miranda the Blighted Bloom (Tombsward Cave)",
+      "name": "Miranda the Blighted Bloom",
+      "label": "Miranda the Blighted Bloom \u2014 Tombsward Cave",
+      "location": "Tombsward Cave",
+      "region": "Weeping Peninsula",
+      "tier": "enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 3361.7,
+      "y": 3274.3,
+      "source": "existing_boss_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:b31180800",
+        "legacy_label": "Miranda the Blighted Bloom"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Miranda%20the%20Blighted%20Bloom%20%28Tombsward%20Cave%29"
+    },
+    {
+      "id": "err:boss:cd8a7ed8f06cb358",
+      "boss_key": "Grafted Scion (Academy Gate Town)",
+      "name": "Grafted Scion",
+      "label": "Grafted Scion \u2014 Academy Gate Town",
+      "location": "Academy Gate Town",
+      "region": "Liurnia of the Lakes",
+      "tier": "enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 2401.9,
+      "y": 5345.8,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:g76204",
+        "legacy_label": "Academy Gate Town"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Grafted%20Scion%20%28Academy%20Gate%20Town%29"
+    },
+    {
+      "id": "err:boss:389ff2f839a34b10",
+      "boss_key": "Cleanrot Knight (Stillwater Cave)",
+      "name": "Cleanrot Knight",
+      "label": "Cleanrot Knight \u2014 Stillwater Cave",
+      "location": "Stillwater Cave",
+      "region": "Liurnia of the Lakes",
+      "tier": "enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 2970.1,
+      "y": 6331.3,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:g73104",
+        "legacy_label": "Stillwater Cave"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Cleanrot%20Knight%20%28Stillwater%20Cave%29"
+    },
+    {
+      "id": "err:boss:9e69754673570a70",
+      "boss_key": "Tibia Mariner (Liurnia of the Lakes)",
+      "name": "Tibia Mariner",
+      "label": "Tibia Mariner \u2014 Liurnia of the Lakes",
+      "location": "Liurnia of the Lakes",
+      "region": "Liurnia of the Lakes",
+      "tier": "enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 2236.7,
+      "y": 4954.3,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:r-M00-liurnia-of-the-lakes",
+        "legacy_label": "Liurnia of the Lakes"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Tibia%20Mariner%20%28Liurnia%20of%20the%20Lakes%29"
+    },
+    {
+      "id": "err:boss:9941afe2741063cb",
+      "boss_key": "Erdtree Burial Watchdog (Cliffbottom Catacombs)",
+      "name": "Erdtree Burial Watchdog",
+      "label": "Erdtree Burial Watchdog \u2014 Cliffbottom Catacombs",
+      "location": "Cliffbottom Catacombs",
+      "region": "Liurnia of the Lakes",
+      "tier": "enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 3001.6,
+      "y": 5947.9,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:g73006",
+        "legacy_label": "Cliffbottom Catacombs"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Erdtree%20Burial%20Watchdog%20%28Cliffbottom%20Catacombs%29"
+    },
+    {
+      "id": "err:boss:24fdbc2ab8c4123c",
+      "boss_key": "Night's Cavalry (Liurnia of the Lakes)",
+      "name": "Night's Cavalry",
+      "label": "Night's Cavalry \u2014 Liurnia of the Lakes",
+      "location": "Liurnia of the Lakes",
+      "region": "Liurnia of the Lakes",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 2236.7,
+      "y": 4954.3,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:r-M00-liurnia-of-the-lakes",
+        "legacy_label": "Liurnia of the Lakes"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Night%27s%20Cavalry%20%28Liurnia%20of%20the%20Lakes%29"
+    },
+    {
+      "id": "err:boss:359da18c6a351456",
+      "boss_key": "Erdtree Avatar (Liurnia of the Lakes)",
+      "name": "Erdtree Avatar",
+      "label": "Erdtree Avatar \u2014 Liurnia of the Lakes",
+      "location": "Liurnia of the Lakes",
+      "region": "Liurnia of the Lakes",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 2236.7,
+      "y": 4954.3,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:r-M00-liurnia-of-the-lakes",
+        "legacy_label": "Liurnia of the Lakes"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Erdtree%20Avatar%20%28Liurnia%20of%20the%20Lakes%29"
+    },
+    {
+      "id": "err:boss:717064644c7662ce",
+      "boss_key": "Crystalian (Academy Crystal Cave)",
+      "name": "Crystalian",
+      "label": "Crystalian \u2014 Academy Crystal Cave",
+      "location": "Academy Crystal Cave",
+      "region": "Liurnia of the Lakes",
+      "tier": "enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 1749.2,
+      "y": 4896.7,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:g73106",
+        "legacy_label": "Academy Crystal Cave"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Crystalian%20%28Academy%20Crystal%20Cave%29"
+    },
+    {
+      "id": "err:boss:7b44980098bd0ed2",
+      "boss_key": "Crystalians (Spear & Staff) (Raya Lucaria Crystal Tunnel)",
+      "name": "Crystalians (Spear & Staff)",
+      "label": "Crystalians (Spear & Staff) \u2014 Raya Lucaria Crystal Tunnel",
+      "location": "Raya Lucaria Crystal Tunnel",
+      "region": "Liurnia of the Lakes",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 2374.8,
+      "y": 4457.4,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:g73202",
+        "legacy_label": "Raya Lucaria Crystal Tunnel"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Crystalians%20%28Spear%20%26%20Staff%29%20%28Raya%20Lucaria%20Crystal%20Tunnel%29"
+    },
+    {
+      "id": "err:boss:b1945c4bb10b5584",
+      "boss_key": "Red Wolf of Radagon (Raya Lucaria Academy)",
+      "name": "Red Wolf of Radagon",
+      "label": "Red Wolf of Radagon \u2014 Raya Lucaria Academy",
+      "location": "Raya Lucaria Academy",
+      "region": "Liurnia of the Lakes",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 1959.2,
+      "y": 5021.0,
+      "source": "existing_boss_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:b14000850",
+        "legacy_label": "Red Wolf of Radagon"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Red%20Wolf%20of%20Radagon%20%28Raya%20Lucaria%20Academy%29"
+    },
+    {
+      "id": "err:boss:48cbf5dbcfb1ae70",
+      "boss_key": "Rennala, Queen of the Full Moon (Raya Lucaria Academy)",
+      "name": "Rennala, Queen of the Full Moon",
+      "label": "Rennala, Queen of the Full Moon \u2014 Raya Lucaria Academy",
+      "location": "Raya Lucaria Academy",
+      "region": "Liurnia of the Lakes",
+      "tier": "demigod",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 1878.4,
+      "y": 4821.4,
+      "source": "existing_boss_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:b14000800",
+        "legacy_label": "Rennala, Queen of the Full Moon"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Rennala%2C%20Queen%20of%20the%20Full%20Moon%20%28Raya%20Lucaria%20Academy%29"
+    },
+    {
+      "id": "err:boss:5f380e94da872ab5",
+      "boss_key": "Alabaster Lord (Royal Grave Evergaol)",
+      "name": "Alabaster Lord",
+      "label": "Alabaster Lord \u2014 Royal Grave Evergaol",
+      "location": "Royal Grave Evergaol",
+      "region": "Liurnia of the Lakes",
+      "tier": "enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 2152.119,
+      "y": 4933.215,
+      "source": "region_fallback_anchor",
+      "coordinate_anchor": {
+        "region": "Liurnia of the Lakes",
+        "anchor_count": 26
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Alabaster%20Lord%20%28Royal%20Grave%20Evergaol%29"
+    },
+    {
+      "id": "err:boss:148bf086bc06c0d0",
+      "boss_key": "Royal Revenant (Kingsrealm Ruins)",
+      "name": "Royal Revenant",
+      "label": "Royal Revenant \u2014 Kingsrealm Ruins",
+      "location": "Kingsrealm Ruins",
+      "region": "Liurnia of the Lakes",
+      "tier": "enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 1710.2,
+      "y": 4147.0,
+      "source": "existing_boss_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:b1034480800",
+        "legacy_label": "Royal Revenant"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Royal%20Revenant%20%28Kingsrealm%20Ruins%29"
+    },
+    {
+      "id": "err:boss:a1151bac655aa695",
+      "boss_key": "Royal Knight Loretta (Caria Manor)",
+      "name": "Royal Knight Loretta",
+      "label": "Royal Knight Loretta \u2014 Caria Manor",
+      "location": "Caria Manor",
+      "region": "Liurnia of the Lakes",
+      "tier": "legend",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 1888.1,
+      "y": 3611.4,
+      "source": "existing_boss_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:b1035500800",
+        "legacy_label": "Royal Knight Loretta"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Royal%20Knight%20Loretta%20%28Caria%20Manor%29"
+    },
+    {
+      "id": "err:boss:7e7a0a969be883f3",
+      "boss_key": "Bols, Carian Knight (Cuckoo's Evergaol)",
+      "name": "Bols, Carian Knight",
+      "label": "Bols, Carian Knight \u2014 Cuckoo's Evergaol",
+      "location": "Cuckoo's Evergaol",
+      "region": "Liurnia of the Lakes",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 1355.7,
+      "y": 5021.6,
+      "source": "existing_boss_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:b1033450800",
+        "legacy_label": "Bols, Carian Knight"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Bols%2C%20Carian%20Knight%20%28Cuckoo%27s%20Evergaol%29"
+    },
+    {
+      "id": "err:boss:8482da5e9f05faee",
+      "boss_key": "Alecto, Black Knife Ringleader (Ringleader's Evergaol)",
+      "name": "Alecto, Black Knife Ringleader",
+      "label": "Alecto, Black Knife Ringleader \u2014 Ringleader's Evergaol",
+      "location": "Ringleader's Evergaol",
+      "region": "Liurnia of the Lakes",
+      "tier": "legend",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 1367.4,
+      "y": 5673.8,
+      "source": "existing_boss_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:b1033420800",
+        "legacy_label": "Alecto, Black Knife Ringleader"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Alecto%2C%20Black%20Knife%20Ringleader%20%28Ringleader%27s%20Evergaol%29"
+    },
+    {
+      "id": "err:boss:e2cf096e809439a4",
+      "boss_key": "Spirit-Caller Snail (Road's End Catacombs)",
+      "name": "Spirit-Caller Snail",
+      "label": "Spirit-Caller Snail \u2014 Road's End Catacombs",
+      "location": "Road's End Catacombs",
+      "region": "Liurnia of the Lakes",
+      "tier": "enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 1424.8,
+      "y": 5528.0,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:g73003",
+        "legacy_label": "Road's End Catacombs"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Spirit-Caller%20Snail%20%28Road%27s%20End%20Catacombs%29"
+    },
+    {
+      "id": "err:boss:6918c896995ff7b4",
+      "boss_key": "Omenkiller (Village of the Albinaurics)",
+      "name": "Omenkiller",
+      "label": "Omenkiller \u2014 Village of the Albinaurics",
+      "location": "Village of the Albinaurics",
+      "region": "Liurnia of the Lakes",
+      "tier": "enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 1881.4,
+      "y": 5777.9,
+      "source": "existing_boss_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:b1035420800",
+        "legacy_label": "Omenkiller"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Omenkiller%20%28Village%20of%20the%20Albinaurics%29"
+    },
+    {
+      "id": "err:boss:d4ac69ec3a001ea4",
+      "boss_key": "Glintstone Dragon Adula (Liurnia of the Lakes)",
+      "name": "Glintstone Dragon Adula",
+      "label": "Glintstone Dragon Adula \u2014 Liurnia of the Lakes",
+      "location": "Liurnia of the Lakes",
+      "region": "Liurnia of the Lakes",
+      "tier": "legend",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 2236.7,
+      "y": 4954.3,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:r-M00-liurnia-of-the-lakes",
+        "legacy_label": "Liurnia of the Lakes"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Glintstone%20Dragon%20Adula%20%28Liurnia%20of%20the%20Lakes%29"
+    },
+    {
+      "id": "err:boss:1d5b186248447dc6",
+      "boss_key": "Glintstone Dragon Smarag (Liurnia of the Lakes)",
+      "name": "Glintstone Dragon Smarag",
+      "label": "Glintstone Dragon Smarag \u2014 Liurnia of the Lakes",
+      "location": "Liurnia of the Lakes",
+      "region": "Liurnia of the Lakes",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 1655.9,
+      "y": 5002.6,
+      "source": "existing_boss_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:b1034450800",
+        "legacy_label": "Glintstone Dragon Smarag"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Glintstone%20Dragon%20Smarag%20%28Liurnia%20of%20the%20Lakes%29"
+    },
+    {
+      "id": "err:boss:95d28d340d28aa08",
+      "boss_key": "Death Rite Bird (Liurnia of the Lakes)",
+      "name": "Death Rite Bird",
+      "label": "Death Rite Bird \u2014 Liurnia of the Lakes",
+      "location": "Liurnia of the Lakes",
+      "region": "Liurnia of the Lakes",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 2236.7,
+      "y": 4954.3,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:r-M00-liurnia-of-the-lakes",
+        "legacy_label": "Liurnia of the Lakes"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Death%20Rite%20Bird%20%28Liurnia%20of%20the%20Lakes%29"
+    },
+    {
+      "id": "err:boss:1440fcf7e5068975",
+      "boss_key": "Bell Bearing Hunter (Church of Vows)",
+      "name": "Bell Bearing Hunter",
+      "label": "Bell Bearing Hunter \u2014 Church of Vows",
+      "location": "Church of Vows",
+      "region": "Liurnia of the Lakes",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 2422.1,
+      "y": 4713.0,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:g76224",
+        "legacy_label": "Church of Vows"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Bell%20Bearing%20Hunter%20%28Church%20of%20Vows%29"
+    },
+    {
+      "id": "err:boss:f77447e2c6e2ce46",
+      "boss_key": "Deathbird (Liurnia of the Lakes)",
+      "name": "Deathbird",
+      "label": "Deathbird \u2014 Liurnia of the Lakes",
+      "location": "Liurnia of the Lakes",
+      "region": "Liurnia of the Lakes",
+      "tier": "enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 2236.7,
+      "y": 4954.3,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:r-M00-liurnia-of-the-lakes",
+        "legacy_label": "Liurnia of the Lakes"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Deathbird%20%28Liurnia%20of%20the%20Lakes%29"
+    },
+    {
+      "id": "err:boss:751ca0e72a6848a2",
+      "boss_key": "Black Knife Assassin (Black Knife Catacombs)",
+      "name": "Black Knife Assassin",
+      "label": "Black Knife Assassin \u2014 Black Knife Catacombs",
+      "location": "Black Knife Catacombs",
+      "region": "Liurnia of the Lakes",
+      "tier": "enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 2870.9,
+      "y": 4103.3,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:g73005",
+        "legacy_label": "Black Knife Catacombs"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Black%20Knife%20Assassin%20%28Black%20Knife%20Catacombs%29"
+    },
+    {
+      "id": "err:boss:b9558441e7856919",
+      "boss_key": "Bloodhound Knight (Lakeside Crystal Cave)",
+      "name": "Bloodhound Knight",
+      "label": "Bloodhound Knight \u2014 Lakeside Crystal Cave",
+      "location": "Lakeside Crystal Cave",
+      "region": "Liurnia of the Lakes",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 2265.3,
+      "y": 6034.6,
+      "source": "existing_boss_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:b31050800",
+        "legacy_label": "Bloodhound Knight"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Bloodhound%20Knight%20%28Lakeside%20Crystal%20Cave%29"
+    },
+    {
+      "id": "err:boss:3ef104f0983092ee",
+      "boss_key": "Cemetery Shade (Black Knife Catacombs)",
+      "name": "Cemetery Shade",
+      "label": "Cemetery Shade \u2014 Black Knife Catacombs",
+      "location": "Black Knife Catacombs",
+      "region": "Liurnia of the Lakes",
+      "tier": "enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 2870.9,
+      "y": 4103.3,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:g73005",
+        "legacy_label": "Black Knife Catacombs"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Cemetery%20Shade%20%28Black%20Knife%20Catacombs%29"
+    },
+    {
+      "id": "err:boss:fd57d7a532e5784f",
+      "boss_key": "Godskin Noble (Temple of Eiglay)",
+      "name": "Godskin Noble",
+      "label": "Godskin Noble \u2014 Temple of Eiglay",
+      "location": "Temple of Eiglay",
+      "region": "Liurnia of the Lakes",
+      "tier": "legend",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 2250.3,
+      "y": 3045.5,
+      "source": "existing_boss_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:b16000850",
+        "legacy_label": "Godskin Noble"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Godskin%20Noble%20%28Temple%20of%20Eiglay%29"
+    },
+    {
+      "id": "err:boss:38044ff44cc0f4d3",
+      "boss_key": "Magma Wyrm (Gael Tunnel)",
+      "name": "Magma Wyrm",
+      "label": "Magma Wyrm \u2014 Gael Tunnel",
+      "location": "Gael Tunnel",
+      "region": "Caelid",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 4794.7,
+      "y": 6437.8,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:g73207",
+        "legacy_label": "Gael Tunnel"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Magma%20Wyrm%20%28Gael%20Tunnel%29"
+    },
+    {
+      "id": "err:boss:e33071ae3eaa202b",
+      "boss_key": "Erdtree Avatar (Caelid)",
+      "name": "Erdtree Avatar",
+      "label": "Erdtree Avatar \u2014 Caelid",
+      "location": "Caelid",
+      "region": "Caelid",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 5382.6,
+      "y": 6655.6,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:r-M00-caelid",
+        "legacy_label": "Caelid"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Erdtree%20Avatar%20%28Caelid%29"
+    },
+    {
+      "id": "err:boss:8a9511d29e74dd94",
+      "boss_key": "Mad Pumpkin Head (Caelid)",
+      "name": "Mad Pumpkin Head",
+      "label": "Mad Pumpkin Head \u2014 Caelid",
+      "location": "Caelid",
+      "region": "Caelid",
+      "tier": "enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 5382.6,
+      "y": 6655.6,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:r-M00-caelid",
+        "legacy_label": "Caelid"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Mad%20Pumpkin%20Head%20%28Caelid%29"
+    },
+    {
+      "id": "err:boss:52bb83f33907ca64",
+      "boss_key": "Erdtree Burial Watchdog (Caelid Catacombs)",
+      "name": "Erdtree Burial Watchdog",
+      "label": "Erdtree Burial Watchdog \u2014 Caelid Catacombs",
+      "location": "Caelid Catacombs",
+      "region": "Caelid",
+      "tier": "enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 5324.1,
+      "y": 7215.1,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:g73015",
+        "legacy_label": "Caelid Catacombs"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Erdtree%20Burial%20Watchdog%20%28Caelid%20Catacombs%29"
+    },
+    {
+      "id": "err:boss:a13966e677ef92cd",
+      "boss_key": "Decaying Ekzykes (Caelid)",
+      "name": "Decaying Ekzykes",
+      "label": "Decaying Ekzykes \u2014 Caelid",
+      "location": "Caelid",
+      "region": "Caelid",
+      "tier": "legend",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 5199.9,
+      "y": 7082.7,
+      "source": "existing_boss_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:b1048370800",
+        "legacy_label": "Decaying Ekzykes"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Decaying%20Ekzykes%20%28Caelid%29"
+    },
+    {
+      "id": "err:boss:7381d9f81f8b1d8f",
+      "boss_key": "Night's Cavalry (Caelid)",
+      "name": "Night's Cavalry",
+      "label": "Night's Cavalry \u2014 Caelid",
+      "location": "Caelid",
+      "region": "Caelid",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 5382.6,
+      "y": 6655.6,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:r-M00-caelid",
+        "legacy_label": "Caelid"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Night%27s%20Cavalry%20%28Caelid%29"
+    },
+    {
+      "id": "err:boss:40af756818e650b1",
+      "boss_key": "Commander O'Neil (Swamp of Aeonia)",
+      "name": "Commander O'Neil",
+      "label": "Commander O'Neil \u2014 Swamp of Aeonia",
+      "location": "Swamp of Aeonia",
+      "region": "Caelid",
+      "tier": "legend",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 5478.8,
+      "y": 6733.4,
+      "source": "existing_boss_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:b1049380800",
+        "legacy_label": "Commander O'Neil"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Commander%20O%27Neil%20%28Swamp%20of%20Aeonia%29"
+    },
+    {
+      "id": "err:boss:344569127c5998f8",
+      "boss_key": "Nox Swordstress & Nox Priest (Sellia, Town of Sorcery)",
+      "name": "Nox Swordstress & Nox Priest",
+      "label": "Nox Swordstress & Nox Priest \u2014 Sellia, Town of Sorcery",
+      "location": "Sellia, Town of Sorcery",
+      "region": "Caelid",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 5325.65,
+      "y": 6758.067,
+      "source": "region_fallback_anchor",
+      "coordinate_anchor": {
+        "region": "Caelid",
+        "anchor_count": 18
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Nox%20Swordstress%20%26%20Nox%20Priest%20%28Sellia%2C%20Town%20of%20Sorcery%29"
+    },
+    {
+      "id": "err:boss:db29eeb16129412e",
+      "boss_key": "Black Blade Kindred (Bestial Sanctum)",
+      "name": "Black Blade Kindred",
+      "label": "Black Blade Kindred \u2014 Bestial Sanctum",
+      "location": "Bestial Sanctum",
+      "region": "Caelid",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 5968.9,
+      "y": 5488.4,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:g76454",
+        "legacy_label": "Bestial Sanctum"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Black%20Blade%20Kindred%20%28Bestial%20Sanctum%29"
+    },
+    {
+      "id": "err:boss:8f4a2b58cdcc098c",
+      "boss_key": "Fallingstar Beast (Sellia Crystal Tunnel)",
+      "name": "Fallingstar Beast",
+      "label": "Fallingstar Beast \u2014 Sellia Crystal Tunnel",
+      "location": "Sellia Crystal Tunnel",
+      "region": "Caelid",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 5517.1,
+      "y": 6385.0,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:g73208",
+        "legacy_label": "Sellia Crystal Tunnel"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Fallingstar%20Beast%20%28Sellia%20Crystal%20Tunnel%29"
+    },
+    {
+      "id": "err:boss:96bd4530d1180156",
+      "boss_key": "Starscourge Radahn (Wailing Dunes)",
+      "name": "Starscourge Radahn",
+      "label": "Starscourge Radahn \u2014 Wailing Dunes",
+      "location": "Wailing Dunes",
+      "region": "Caelid",
+      "tier": "demigod",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 6228.5,
+      "y": 6825.9,
+      "source": "existing_boss_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "err:boss:starscourge-radahn:wailing-dunes",
+        "legacy_label": "Starscourge Radahn (Wailing Dunes)"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Starscourge%20Radahn%20%28Wailing%20Dunes%29"
+    },
+    {
+      "id": "err:boss:e0fa829c35a83b97",
+      "boss_key": "Death Rite Bird (Caelid)",
+      "name": "Death Rite Bird",
+      "label": "Death Rite Bird \u2014 Caelid",
+      "location": "Caelid",
+      "region": "Caelid",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 5382.6,
+      "y": 6655.6,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:r-M00-caelid",
+        "legacy_label": "Caelid"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Death%20Rite%20Bird%20%28Caelid%29"
+    },
+    {
+      "id": "err:boss:95889525107a2389",
+      "boss_key": "Frenzied Duelist (Gaol Cave)",
+      "name": "Frenzied Duelist",
+      "label": "Frenzied Duelist \u2014 Gaol Cave",
+      "location": "Gaol Cave",
+      "region": "Caelid",
+      "tier": "enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 4828.0,
+      "y": 6727.0,
+      "source": "existing_boss_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:b31210800",
+        "legacy_label": "Frenzied Duelist"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Frenzied%20Duelist%20%28Gaol%20Cave%29"
+    },
+    {
+      "id": "err:boss:4b7faef2b7ece4d0",
+      "boss_key": "Cleanrot Knight (Abandoned Cave)",
+      "name": "Cleanrot Knight",
+      "label": "Cleanrot Knight \u2014 Abandoned Cave",
+      "location": "Abandoned Cave",
+      "region": "Caelid",
+      "tier": "enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 5417.2,
+      "y": 6488.8,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:g73120",
+        "legacy_label": "Abandoned Cave"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Cleanrot%20Knight%20%28Abandoned%20Cave%29"
+    },
+    {
+      "id": "err:boss:4360d3f1c0aa708d",
+      "boss_key": "Battlemage Hugues (Sellia Evergaol)",
+      "name": "Battlemage Hugues",
+      "label": "Battlemage Hugues \u2014 Sellia Evergaol",
+      "location": "Sellia Evergaol",
+      "region": "Caelid",
+      "tier": "enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 5414.5,
+      "y": 6529.1,
+      "source": "existing_boss_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:b1049390850",
+        "legacy_label": "Battlemage Hugues"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Battlemage%20Hugues%20%28Sellia%20Evergaol%29"
+    },
+    {
+      "id": "err:boss:16055e0ff4f03c15",
+      "boss_key": "Cemetery Shade (Caelid Catacombs)",
+      "name": "Cemetery Shade",
+      "label": "Cemetery Shade \u2014 Caelid Catacombs",
+      "location": "Caelid Catacombs",
+      "region": "Caelid",
+      "tier": "enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 5324.1,
+      "y": 7215.1,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:g73015",
+        "legacy_label": "Caelid Catacombs"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Cemetery%20Shade%20%28Caelid%20Catacombs%29"
+    },
+    {
+      "id": "err:boss:3085aaa4423458d3",
+      "boss_key": "Crystalians (Duo) (Sellia Crystal Tunnel)",
+      "name": "Crystalians (Duo)",
+      "label": "Crystalians (Duo) \u2014 Sellia Crystal Tunnel",
+      "location": "Sellia Crystal Tunnel",
+      "region": "Caelid",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 5517.1,
+      "y": 6385.0,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:g73208",
+        "legacy_label": "Sellia Crystal Tunnel"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Crystalians%20%28Duo%29%20%28Sellia%20Crystal%20Tunnel%29"
+    },
+    {
+      "id": "err:boss:6120f95f51216436",
+      "boss_key": "Putrid Avatar (Caelid)",
+      "name": "Putrid Avatar",
+      "label": "Putrid Avatar \u2014 Caelid",
+      "location": "Caelid",
+      "region": "Caelid",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 5382.6,
+      "y": 6655.6,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:r-M00-caelid",
+        "legacy_label": "Caelid"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Putrid%20Avatar%20%28Caelid%29"
+    },
+    {
+      "id": "err:boss:58b6629f68cda166",
+      "boss_key": "Elder Dragon Greyoll (Dragonbarrow)",
+      "name": "Elder Dragon Greyoll",
+      "label": "Elder Dragon Greyoll \u2014 Dragonbarrow",
+      "location": "Dragonbarrow",
+      "region": "Dragonbarrow",
+      "tier": "legend",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 5841.864,
+      "y": 6337.923,
+      "source": "existing_boss_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "err:boss:evidence:elder-dragon-greyoll",
+        "legacy_label": "Elder Dragon Greyoll"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Elder%20Dragon%20Greyoll%20%28Dragonbarrow%29"
+    },
+    {
+      "id": "err:boss:8ccf358f1c48a41b",
+      "boss_key": "Godskin Apostle (Dragon Temple)",
+      "name": "Godskin Apostle",
+      "label": "Godskin Apostle \u2014 Dragon Temple",
+      "location": "Dragon Temple",
+      "region": "Dragonbarrow",
+      "tier": "legend",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 6708.6,
+      "y": 2539.3,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:g71306",
+        "legacy_label": "Dragon Temple"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Godskin%20Apostle%20%28Dragon%20Temple%29"
+    },
+    {
+      "id": "err:boss:8ac81ba2f0ad1d8d",
+      "boss_key": "Beastman of Farum Azula (Farum Azula Ruins)",
+      "name": "Beastman of Farum Azula",
+      "label": "Beastman of Farum Azula \u2014 Farum Azula Ruins",
+      "location": "Farum Azula Ruins",
+      "region": "Dragonbarrow",
+      "tier": "enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 6007.338,
+      "y": 5643.746,
+      "source": "region_fallback_anchor",
+      "coordinate_anchor": {
+        "region": "Dragonbarrow",
+        "anchor_count": 7
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Beastman%20of%20Farum%20Azula%20%28Farum%20Azula%20Ruins%29"
+    },
+    {
+      "id": "err:boss:4d0b6c298f8f750a",
+      "boss_key": "Flying Dragon Greyll (Dragonbarrow)",
+      "name": "Flying Dragon Greyll",
+      "label": "Flying Dragon Greyll \u2014 Dragonbarrow",
+      "location": "Dragonbarrow",
+      "region": "Dragonbarrow",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 6161.5,
+      "y": 5908.5,
+      "source": "existing_boss_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:b1052410800",
+        "legacy_label": "Flying Dragon Greyll"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Flying%20Dragon%20Greyll%20%28Dragonbarrow%29"
+    },
+    {
+      "id": "err:boss:afeadcccf6cfc2c6",
+      "boss_key": "Bell Bearing Hunter (Dragonbarrow)",
+      "name": "Bell Bearing Hunter",
+      "label": "Bell Bearing Hunter \u2014 Dragonbarrow",
+      "location": "Dragonbarrow",
+      "region": "Dragonbarrow",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 6007.338,
+      "y": 5643.746,
+      "source": "region_fallback_anchor",
+      "coordinate_anchor": {
+        "region": "Dragonbarrow",
+        "anchor_count": 7
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Bell%20Bearing%20Hunter%20%28Dragonbarrow%29"
+    },
+    {
+      "id": "err:boss:c5728387007fc9cb",
+      "boss_key": "Black Blade Kindred (Dragonbarrow)",
+      "name": "Black Blade Kindred",
+      "label": "Black Blade Kindred \u2014 Dragonbarrow",
+      "location": "Dragonbarrow",
+      "region": "Dragonbarrow",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 6007.338,
+      "y": 5643.746,
+      "source": "region_fallback_anchor",
+      "coordinate_anchor": {
+        "region": "Dragonbarrow",
+        "anchor_count": 7
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Black%20Blade%20Kindred%20%28Dragonbarrow%29"
+    },
+    {
+      "id": "err:boss:f1254fc0646459a7",
+      "boss_key": "Putrid Avatar (Dragonbarrow)",
+      "name": "Putrid Avatar",
+      "label": "Putrid Avatar \u2014 Dragonbarrow",
+      "location": "Dragonbarrow",
+      "region": "Dragonbarrow",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 6007.338,
+      "y": 5643.746,
+      "source": "region_fallback_anchor",
+      "coordinate_anchor": {
+        "region": "Dragonbarrow",
+        "anchor_count": 7
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Putrid%20Avatar%20%28Dragonbarrow%29"
+    },
+    {
+      "id": "err:boss:aa1779bbb7e1ae86",
+      "boss_key": "Night's Cavalry (Dragonbarrow)",
+      "name": "Night's Cavalry",
+      "label": "Night's Cavalry \u2014 Dragonbarrow",
+      "location": "Dragonbarrow",
+      "region": "Dragonbarrow",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 6007.338,
+      "y": 5643.746,
+      "source": "region_fallback_anchor",
+      "coordinate_anchor": {
+        "region": "Dragonbarrow",
+        "anchor_count": 7
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Night%27s%20Cavalry%20%28Dragonbarrow%29"
+    },
+    {
+      "id": "err:boss:ca2b4749c204b515",
+      "boss_key": "Putrid Tree Spirit (War-Dead Catacombs)",
+      "name": "Putrid Tree Spirit",
+      "label": "Putrid Tree Spirit \u2014 War-Dead Catacombs",
+      "location": "War-Dead Catacombs",
+      "region": "Dragonbarrow",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 6144.6,
+      "y": 6105.5,
+      "source": "existing_boss_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:b30160800",
+        "legacy_label": "Putrid Tree Spirit"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Putrid%20Tree%20Spirit%20%28War-Dead%20Catacombs%29"
+    },
+    {
+      "id": "err:boss:02edb1e04749bb08",
+      "boss_key": "Cleanrot Knight (Duo) (Abandoned Cave)",
+      "name": "Cleanrot Knight (Duo)",
+      "label": "Cleanrot Knight (Duo) \u2014 Abandoned Cave",
+      "location": "Abandoned Cave",
+      "region": "Dragonbarrow",
+      "tier": "enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 5417.2,
+      "y": 6488.8,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:g73120",
+        "legacy_label": "Abandoned Cave"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Cleanrot%20Knight%20%28Duo%29%20%28Abandoned%20Cave%29"
+    },
+    {
+      "id": "err:boss:ba5499116a8ee9a4",
+      "boss_key": "Putrid Crystalian (Trio) (Sellia Hideaway)",
+      "name": "Putrid Crystalian (Trio)",
+      "label": "Putrid Crystalian (Trio) \u2014 Sellia Hideaway",
+      "location": "Sellia Hideaway",
+      "region": "Dragonbarrow",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 5614.2,
+      "y": 6392.3,
+      "source": "existing_boss_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:b31110800",
+        "legacy_label": "Putrid Crystalian (Spear)"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Putrid%20Crystalian%20%28Trio%29%20%28Sellia%20Hideaway%29"
+    },
+    {
+      "id": "err:boss:1c1e7dae33eba48e",
+      "boss_key": "Stonedigger Troll (Old Altus Tunnel)",
+      "name": "Stonedigger Troll",
+      "label": "Stonedigger Troll \u2014 Old Altus Tunnel",
+      "location": "Old Altus Tunnel",
+      "region": "Altus Plateau",
+      "tier": "enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 2748.0,
+      "y": 3039.4,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:g73204",
+        "legacy_label": "Old Altus Tunnel"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Stonedigger%20Troll%20%28Old%20Altus%20Tunnel%29"
+    },
+    {
+      "id": "err:boss:64af9f29fb7bb4a1",
+      "boss_key": "Elemer of the Briar (The Shaded Castle)",
+      "name": "Elemer of the Briar",
+      "label": "Elemer of the Briar \u2014 The Shaded Castle",
+      "location": "The Shaded Castle",
+      "region": "Altus Plateau",
+      "tier": "legend",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 2890.3,
+      "y": 2631.5,
+      "source": "existing_boss_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:b1039540800",
+        "legacy_label": "Elemer of the Briar"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Elemer%20of%20the%20Briar%20%28The%20Shaded%20Castle%29"
+    },
+    {
+      "id": "err:boss:5530a74a39a47995",
+      "boss_key": "Black Knife Assassin (Sage's Cave)",
+      "name": "Black Knife Assassin",
+      "label": "Black Knife Assassin \u2014 Sage's Cave",
+      "location": "Sage's Cave",
+      "region": "Altus Plateau",
+      "tier": "enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 2557.0,
+      "y": 3252.5,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:g73119",
+        "legacy_label": "Sage's Cave"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Black%20Knife%20Assassin%20%28Sage%27s%20Cave%29"
+    },
+    {
+      "id": "err:boss:235bd0bd8c26f402",
+      "boss_key": "Black Knife Assassin (Sainted Hero's Grave)",
+      "name": "Black Knife Assassin",
+      "label": "Black Knife Assassin \u2014 Sainted Hero's Grave",
+      "location": "Sainted Hero's Grave",
+      "region": "Altus Plateau",
+      "tier": "enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 3226.0,
+      "y": 3212.5,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:g73008",
+        "legacy_label": "Sainted Hero's Grave"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Black%20Knife%20Assassin%20%28Sainted%20Hero%27s%20Grave%29"
+    },
+    {
+      "id": "err:boss:46cfaf9eb0819ead",
+      "boss_key": "Godskin Apostle (Dominula, Windmill Village)",
+      "name": "Godskin Apostle",
+      "label": "Godskin Apostle \u2014 Dominula, Windmill Village",
+      "location": "Dominula, Windmill Village",
+      "region": "Altus Plateau",
+      "tier": "legend",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 3275.396,
+      "y": 3335.208,
+      "source": "region_fallback_anchor",
+      "coordinate_anchor": {
+        "region": "Altus Plateau",
+        "anchor_count": 26
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Godskin%20Apostle%20%28Dominula%2C%20Windmill%20Village%29"
+    },
+    {
+      "id": "err:boss:eba139026668150c",
+      "boss_key": "Tibia Mariner (Altus Plateau)",
+      "name": "Tibia Mariner",
+      "label": "Tibia Mariner \u2014 Altus Plateau",
+      "location": "Altus Plateau",
+      "region": "Altus Plateau",
+      "tier": "enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 2743.8,
+      "y": 3629.1,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:g76301",
+        "legacy_label": "Altus Plateau"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Tibia%20Mariner%20%28Altus%20Plateau%29"
+    },
+    {
+      "id": "err:boss:0ea9075c0371d702",
+      "boss_key": "Necromancer Garris (Hidden Path to the Haligtree)",
+      "name": "Necromancer Garris",
+      "label": "Necromancer Garris \u2014 Hidden Path to the Haligtree",
+      "location": "Hidden Path to the Haligtree",
+      "region": "Altus Plateau",
+      "tier": "enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 2540.3,
+      "y": 3245.2,
+      "source": "existing_boss_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:b31190850",
+        "legacy_label": "Necromancer Garris"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Necromancer%20Garris%20%28Hidden%20Path%20to%20the%20Haligtree%29"
+    },
+    {
+      "id": "err:boss:867df500f3997437",
+      "boss_key": "Erdtree Burial Watchdog (Unsightly Catacombs)",
+      "name": "Erdtree Burial Watchdog",
+      "label": "Erdtree Burial Watchdog \u2014 Unsightly Catacombs",
+      "location": "Unsightly Catacombs",
+      "region": "Altus Plateau",
+      "tier": "enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 2139.9,
+      "y": 3334.9,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:g73012",
+        "legacy_label": "Unsightly Catacombs"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Erdtree%20Burial%20Watchdog%20%28Unsightly%20Catacombs%29"
+    },
+    {
+      "id": "err:boss:953477f65cd046c0",
+      "boss_key": "Tree Sentinel (Duo) (Altus Plateau)",
+      "name": "Tree Sentinel (Duo)",
+      "label": "Tree Sentinel (Duo) \u2014 Altus Plateau",
+      "location": "Altus Plateau",
+      "region": "Altus Plateau",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 2743.8,
+      "y": 3629.1,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:g76301",
+        "legacy_label": "Altus Plateau"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Tree%20Sentinel%20%28Duo%29%20%28Altus%20Plateau%29"
+    },
+    {
+      "id": "err:boss:d7466ef7c69328d3",
+      "boss_key": "Draconic Tree Sentinel (Capital Outskirts)",
+      "name": "Draconic Tree Sentinel",
+      "label": "Draconic Tree Sentinel \u2014 Capital Outskirts",
+      "location": "Capital Outskirts",
+      "region": "Altus Plateau",
+      "tier": "legend",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 4507.7,
+      "y": 3156.1,
+      "source": "existing_boss_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:b1045520800",
+        "legacy_label": "Draconic Tree Sentinel"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Draconic%20Tree%20Sentinel%20%28Capital%20Outskirts%29"
+    },
+    {
+      "id": "err:boss:33c0246591d812a2",
+      "boss_key": "Godefroy the Grafted (Golden Lineage Evergaol)",
+      "name": "Godefroy the Grafted",
+      "label": "Godefroy the Grafted \u2014 Golden Lineage Evergaol",
+      "location": "Golden Lineage Evergaol",
+      "region": "Altus Plateau",
+      "tier": "legend",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 2898.4,
+      "y": 3798.1,
+      "source": "existing_boss_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:b1039500800",
+        "legacy_label": "Godefroy the Grafted"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Godefroy%20the%20Grafted%20%28Golden%20Lineage%20Evergaol%29"
+    },
+    {
+      "id": "err:boss:f5881b7f8273affa",
+      "boss_key": "Demi-Human Queen Gilika (Lux Ruins)",
+      "name": "Demi-Human Queen Gilika",
+      "label": "Demi-Human Queen Gilika \u2014 Lux Ruins",
+      "location": "Lux Ruins",
+      "region": "Altus Plateau",
+      "tier": "enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 2655.5,
+      "y": 3455.5,
+      "source": "existing_boss_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:b1038510800",
+        "legacy_label": "Demi-Human Queen Gilika"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Demi-Human%20Queen%20Gilika%20%28Lux%20Ruins%29"
+    },
+    {
+      "id": "err:boss:f0a15120d4d6718c",
+      "boss_key": "Night's Cavalry (Altus Plateau)",
+      "name": "Night's Cavalry",
+      "label": "Night's Cavalry \u2014 Altus Plateau",
+      "location": "Altus Plateau",
+      "region": "Altus Plateau",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 2743.8,
+      "y": 3629.1,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:g76301",
+        "legacy_label": "Altus Plateau"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Night%27s%20Cavalry%20%28Altus%20Plateau%29"
+    },
+    {
+      "id": "err:boss:c16813fbc5a6a787",
+      "boss_key": "Sanguine Noble (Writheblood Ruins)",
+      "name": "Sanguine Noble",
+      "label": "Sanguine Noble \u2014 Writheblood Ruins",
+      "location": "Writheblood Ruins",
+      "region": "Altus Plateau",
+      "tier": "enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 3107.2,
+      "y": 2872.9,
+      "source": "existing_boss_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:b1040530800",
+        "legacy_label": "Sanguine Noble"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Sanguine%20Noble%20%28Writheblood%20Ruins%29"
+    },
+    {
+      "id": "err:boss:09b23fceff3513f7",
+      "boss_key": "Wormface (Altus Plateau)",
+      "name": "Wormface",
+      "label": "Wormface \u2014 Altus Plateau",
+      "location": "Altus Plateau",
+      "region": "Altus Plateau",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 3378.5,
+      "y": 2914.8,
+      "source": "existing_boss_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:b1041530800",
+        "legacy_label": "Wormface"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Wormface%20%28Altus%20Plateau%29"
+    },
+    {
+      "id": "err:boss:77728051cf910dbf",
+      "boss_key": "Crystalians (Spear & Ringblade) (Altus Tunnel)",
+      "name": "Crystalians (Spear & Ringblade)",
+      "label": "Crystalians (Spear & Ringblade) \u2014 Altus Tunnel",
+      "location": "Altus Tunnel",
+      "region": "Altus Plateau",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 3405.3,
+      "y": 3187.1,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:g73205",
+        "legacy_label": "Altus Tunnel"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Crystalians%20%28Spear%20%26%20Ringblade%29%20%28Altus%20Tunnel%29"
+    },
+    {
+      "id": "err:boss:120b90a3cb4e649c",
+      "boss_key": "Omenkiller & Miranda the Blighted (Perfumer's Grotto)",
+      "name": "Omenkiller & Miranda the Blighted",
+      "label": "Omenkiller & Miranda the Blighted \u2014 Perfumer's Grotto",
+      "location": "Perfumer's Grotto",
+      "region": "Altus Plateau",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 3505.3,
+      "y": 3415.6,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:g73118",
+        "legacy_label": "Perfumer's Grotto"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Omenkiller%20%26%20Miranda%20the%20Blighted%20%28Perfumer%27s%20Grotto%29"
+    },
+    {
+      "id": "err:boss:d632c6a02fa95dfe",
+      "boss_key": "Fallingstar Beast (Capital Outskirts)",
+      "name": "Fallingstar Beast",
+      "label": "Fallingstar Beast \u2014 Capital Outskirts",
+      "location": "Capital Outskirts",
+      "region": "Altus Plateau",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 4067.1,
+      "y": 3475.8,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:r-M00-capital-outskirts",
+        "legacy_label": "Capital Outskirts"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Fallingstar%20Beast%20%28Capital%20Outskirts%29"
+    },
+    {
+      "id": "err:boss:d5bab633fe9bb4d9",
+      "boss_key": "Perfumer Tricia & Misbegotten (Unsightly Catacombs)",
+      "name": "Perfumer Tricia & Misbegotten",
+      "label": "Perfumer Tricia & Misbegotten \u2014 Unsightly Catacombs",
+      "location": "Unsightly Catacombs",
+      "region": "Altus Plateau",
+      "tier": "enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 2139.9,
+      "y": 3334.9,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:g73012",
+        "legacy_label": "Unsightly Catacombs"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Perfumer%20Tricia%20%26%20Misbegotten%20%28Unsightly%20Catacombs%29"
+    },
+    {
+      "id": "err:boss:8db656f4036a2922",
+      "boss_key": "Ancient Dragon Lansseax (Altus Plateau)",
+      "name": "Ancient Dragon Lansseax",
+      "label": "Ancient Dragon Lansseax \u2014 Altus Plateau",
+      "location": "Altus Plateau",
+      "region": "Altus Plateau",
+      "tier": "legend",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 2743.8,
+      "y": 3629.1,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:g76301",
+        "legacy_label": "Altus Plateau"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Ancient%20Dragon%20Lansseax%20%28Altus%20Plateau%29"
+    },
+    {
+      "id": "err:boss:dc104c0da3c8f444",
+      "boss_key": "Bell Bearing Hunter (Capital Outskirts)",
+      "name": "Bell Bearing Hunter",
+      "label": "Bell Bearing Hunter \u2014 Capital Outskirts",
+      "location": "Capital Outskirts",
+      "region": "Altus Plateau",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 4067.1,
+      "y": 3475.8,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:r-M00-capital-outskirts",
+        "legacy_label": "Capital Outskirts"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Bell%20Bearing%20Hunter%20%28Capital%20Outskirts%29"
+    },
+    {
+      "id": "err:boss:b506f71f964c8de9",
+      "boss_key": "Fell Twins (Capital Outskirts)",
+      "name": "Fell Twins",
+      "label": "Fell Twins \u2014 Capital Outskirts",
+      "location": "Capital Outskirts",
+      "region": "Altus Plateau",
+      "tier": "legend",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 4067.1,
+      "y": 3475.8,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:r-M00-capital-outskirts",
+        "legacy_label": "Capital Outskirts"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Fell%20Twins%20%28Capital%20Outskirts%29"
+    },
+    {
+      "id": "err:boss:5e958ce29b970050",
+      "boss_key": "Crucible Knight & Crucible Knight Ordovis (Auriza Hero's Grave)",
+      "name": "Crucible Knight & Crucible Knight Ordovis",
+      "label": "Crucible Knight & Crucible Knight Ordovis \u2014 Auriza Hero's Grave",
+      "location": "Auriza Hero's Grave",
+      "region": "Altus Plateau",
+      "tier": "legend",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 4543.8,
+      "y": 3359.4,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:g73010",
+        "legacy_label": "Auriza Hero's Grave"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Crucible%20Knight%20%26%20Crucible%20Knight%20Ordovis%20%28Auriza%20Hero%27s%20Grave%29"
+    },
+    {
+      "id": "err:boss:60b73bfc58738547",
+      "boss_key": "Grave Warden Duelist (Auriza Side Tomb)",
+      "name": "Grave Warden Duelist",
+      "label": "Grave Warden Duelist \u2014 Auriza Side Tomb",
+      "location": "Auriza Side Tomb",
+      "region": "Altus Plateau",
+      "tier": "enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 4566.2,
+      "y": 3165.3,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:g73013",
+        "legacy_label": "Auriza Side Tomb"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Grave%20Warden%20Duelist%20%28Auriza%20Side%20Tomb%29"
+    },
+    {
+      "id": "err:boss:67f8794143bf20e9",
+      "boss_key": "Onyx Lord (Sealed Tunnel)",
+      "name": "Onyx Lord",
+      "label": "Onyx Lord \u2014 Sealed Tunnel",
+      "location": "Sealed Tunnel",
+      "region": "Altus Plateau",
+      "tier": "enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 3881.4,
+      "y": 3707.6,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:g73431",
+        "legacy_label": "Sealed Tunnel"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Onyx%20Lord%20%28Sealed%20Tunnel%29"
+    },
+    {
+      "id": "err:boss:464456fabf210113",
+      "boss_key": "Deathbird (Capital Outskirts)",
+      "name": "Deathbird",
+      "label": "Deathbird \u2014 Capital Outskirts",
+      "location": "Capital Outskirts",
+      "region": "Altus Plateau",
+      "tier": "enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 4067.1,
+      "y": 3475.8,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:r-M00-capital-outskirts",
+        "legacy_label": "Capital Outskirts"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Deathbird%20%28Capital%20Outskirts%29"
+    },
+    {
+      "id": "err:boss:d6d91d7810dd26be",
+      "boss_key": "Ancient Dragon Lansseax (Mt. Gelmir)",
+      "name": "Ancient Dragon Lansseax",
+      "label": "Ancient Dragon Lansseax \u2014 Mt. Gelmir",
+      "location": "Mt. Gelmir",
+      "region": "Mt. Gelmir",
+      "tier": "legend",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 2426.5,
+      "y": 2888.3,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:r-M00-mt-gelmir",
+        "legacy_label": "Mt. Gelmir"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Ancient%20Dragon%20Lansseax%20%28Mt.%20Gelmir%29"
+    },
+    {
+      "id": "err:boss:a7e3906423fc893a",
+      "boss_key": "Perfumer Tricia (Unsightly Catacombs)",
+      "name": "Perfumer Tricia",
+      "label": "Perfumer Tricia \u2014 Unsightly Catacombs",
+      "location": "Unsightly Catacombs",
+      "region": "Mt. Gelmir",
+      "tier": "enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 2139.9,
+      "y": 3334.9,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:g73012",
+        "legacy_label": "Unsightly Catacombs"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Perfumer%20Tricia%20%28Unsightly%20Catacombs%29"
+    },
+    {
+      "id": "err:boss:3fadc0fd72b2d91e",
+      "boss_key": "Grafted Scion (Mt. Gelmir)",
+      "name": "Grafted Scion",
+      "label": "Grafted Scion \u2014 Mt. Gelmir",
+      "location": "Mt. Gelmir",
+      "region": "Mt. Gelmir",
+      "tier": "enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 2426.5,
+      "y": 2888.3,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:r-M00-mt-gelmir",
+        "legacy_label": "Mt. Gelmir"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Grafted%20Scion%20%28Mt.%20Gelmir%29"
+    },
+    {
+      "id": "err:boss:7cc1863a0d2b046a",
+      "boss_key": "Ulcerated Tree Spirit (Mt. Gelmir)",
+      "name": "Ulcerated Tree Spirit",
+      "label": "Ulcerated Tree Spirit \u2014 Mt. Gelmir",
+      "location": "Mt. Gelmir",
+      "region": "Mt. Gelmir",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 2426.5,
+      "y": 2888.3,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:r-M00-mt-gelmir",
+        "legacy_label": "Mt. Gelmir"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Ulcerated%20Tree%20Spirit%20%28Mt.%20Gelmir%29"
+    },
+    {
+      "id": "err:boss:41de01cfdcc70e44",
+      "boss_key": "Full-Grown Fallingstar Beast (Mt. Gelmir)",
+      "name": "Full-Grown Fallingstar Beast",
+      "label": "Full-Grown Fallingstar Beast \u2014 Mt. Gelmir",
+      "location": "Mt. Gelmir",
+      "region": "Mt. Gelmir",
+      "tier": "legend",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 2276.6,
+      "y": 2729.8,
+      "source": "existing_boss_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:b1036540800",
+        "legacy_label": "Full-Grown Fallingstar Beast"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Full-Grown%20Fallingstar%20Beast%20%28Mt.%20Gelmir%29"
+    },
+    {
+      "id": "err:boss:463067c6d7da2aae",
+      "boss_key": "Kindred of Rot (Duo) (Seethewater Cave)",
+      "name": "Kindred of Rot (Duo)",
+      "label": "Kindred of Rot (Duo) \u2014 Seethewater Cave",
+      "location": "Seethewater Cave",
+      "region": "Mt. Gelmir",
+      "tier": "enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 2304.7,
+      "y": 2683.8,
+      "source": "existing_boss_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:b31070800",
+        "legacy_label": "Kindred of Rot"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Kindred%20of%20Rot%20%28Duo%29%20%28Seethewater%20Cave%29"
+    },
+    {
+      "id": "err:boss:989789f97b93404f",
+      "boss_key": "Demi-Human Queen Maggie (Hermit Village)",
+      "name": "Demi-Human Queen Maggie",
+      "label": "Demi-Human Queen Maggie \u2014 Hermit Village",
+      "location": "Hermit Village",
+      "region": "Mt. Gelmir",
+      "tier": "enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 2484.8,
+      "y": 3032.3,
+      "source": "existing_boss_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:b1037530800",
+        "legacy_label": "Demi-Human Queen Maggie"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Demi-Human%20Queen%20Maggie%20%28Hermit%20Village%29"
+    },
+    {
+      "id": "err:boss:b471650717745349",
+      "boss_key": "Abductor Virgins (Duo) (Volcano Manor)",
+      "name": "Abductor Virgins (Duo)",
+      "label": "Abductor Virgins (Duo) \u2014 Volcano Manor",
+      "location": "Volcano Manor",
+      "region": "Mt. Gelmir",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 2228.9,
+      "y": 2894.3,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:g71602",
+        "legacy_label": "Volcano Manor"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Abductor%20Virgins%20%28Duo%29%20%28Volcano%20Manor%29"
+    },
+    {
+      "id": "err:boss:fa39c470764c27a4",
+      "boss_key": "Omenkiller (Volcano Manor)",
+      "name": "Omenkiller",
+      "label": "Omenkiller \u2014 Volcano Manor",
+      "location": "Volcano Manor",
+      "region": "Mt. Gelmir",
+      "tier": "enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 1881.4,
+      "y": 5777.9,
+      "source": "existing_boss_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:b1035420800",
+        "legacy_label": "Omenkiller"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Omenkiller%20%28Volcano%20Manor%29"
+    },
+    {
+      "id": "err:boss:01389dd547e8eddf",
+      "boss_key": "Demi-Human Queen Margot (Volcano Cave)",
+      "name": "Demi-Human Queen Margot",
+      "label": "Demi-Human Queen Margot \u2014 Volcano Cave",
+      "location": "Volcano Cave",
+      "region": "Mt. Gelmir",
+      "tier": "enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 2368.1,
+      "y": 2507.1,
+      "source": "existing_boss_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:b31090800",
+        "legacy_label": "Demi-Human Queen Margot"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Demi-Human%20Queen%20Margot%20%28Volcano%20Cave%29"
+    },
+    {
+      "id": "err:boss:4e0a001f503c356a",
+      "boss_key": "God-Devouring Serpent / Rykard (Volcano Manor)",
+      "name": "God-Devouring Serpent / Rykard",
+      "label": "God-Devouring Serpent / Rykard \u2014 Volcano Manor",
+      "location": "Volcano Manor",
+      "region": "Mt. Gelmir",
+      "tier": "demigod",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 2228.9,
+      "y": 2894.3,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:g71602",
+        "legacy_label": "Volcano Manor"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=God-Devouring%20Serpent%20/%20Rykard%20%28Volcano%20Manor%29"
+    },
+    {
+      "id": "err:boss:1eaa98c14d429709",
+      "boss_key": "Magma Wyrm (Fort Laiedd)",
+      "name": "Magma Wyrm",
+      "label": "Magma Wyrm \u2014 Fort Laiedd",
+      "location": "Fort Laiedd",
+      "region": "Mt. Gelmir",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 2286.692,
+      "y": 3108.6,
+      "source": "region_fallback_anchor",
+      "coordinate_anchor": {
+        "region": "Mt. Gelmir",
+        "anchor_count": 13
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Magma%20Wyrm%20%28Fort%20Laiedd%29"
+    },
+    {
+      "id": "err:boss:b0ec92ed48010776",
+      "boss_key": "Red Wolf of the Champion (Gelmir Hero's Grave)",
+      "name": "Red Wolf of the Champion",
+      "label": "Red Wolf of the Champion \u2014 Gelmir Hero's Grave",
+      "location": "Gelmir Hero's Grave",
+      "region": "Mt. Gelmir",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 2283.9,
+      "y": 2847.0,
+      "source": "existing_boss_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:b30090800",
+        "legacy_label": "Red Wolf of the Champion"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Red%20Wolf%20of%20the%20Champion%20%28Gelmir%20Hero%27s%20Grave%29"
+    },
+    {
+      "id": "err:boss:155e70cbf7ea8796",
+      "boss_key": "Godskin Noble (Volcano Manor)",
+      "name": "Godskin Noble",
+      "label": "Godskin Noble \u2014 Volcano Manor",
+      "location": "Volcano Manor",
+      "region": "Mt. Gelmir",
+      "tier": "legend",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 2250.3,
+      "y": 3045.5,
+      "source": "existing_boss_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:b16000850",
+        "legacy_label": "Godskin Noble"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Godskin%20Noble%20%28Volcano%20Manor%29"
+    },
+    {
+      "id": "err:boss:cef9d5ce5efa9ad1",
+      "boss_key": "Divine Bridge Golem (Leyndell, Royal Capital)",
+      "name": "Divine Bridge Golem",
+      "label": "Divine Bridge Golem \u2014 Leyndell, Royal Capital",
+      "location": "Leyndell, Royal Capital",
+      "region": "Leyndell",
+      "tier": "enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 4325.2,
+      "y": 3590.0,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:r-M00-leyndell-royal-capital",
+        "legacy_label": "Leyndell, Royal Capital"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Divine%20Bridge%20Golem%20%28Leyndell%2C%20Royal%20Capital%29"
+    },
+    {
+      "id": "err:boss:b68d26f7f2edf76a",
+      "boss_key": "Bell Bearing Hunter (Leyndell, Royal Capital)",
+      "name": "Bell Bearing Hunter",
+      "label": "Bell Bearing Hunter \u2014 Leyndell, Royal Capital",
+      "location": "Leyndell, Royal Capital",
+      "region": "Leyndell",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 4325.2,
+      "y": 3590.0,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:r-M00-leyndell-royal-capital",
+        "legacy_label": "Leyndell, Royal Capital"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Bell%20Bearing%20Hunter%20%28Leyndell%2C%20Royal%20Capital%29"
+    },
+    {
+      "id": "err:boss:617a0541946dd8e2",
+      "boss_key": "Draconic Tree Sentinel (Leyndell, Royal Capital)",
+      "name": "Draconic Tree Sentinel",
+      "label": "Draconic Tree Sentinel \u2014 Leyndell, Royal Capital",
+      "location": "Leyndell, Royal Capital",
+      "region": "Leyndell",
+      "tier": "legend",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 4507.7,
+      "y": 3156.1,
+      "source": "existing_boss_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:b1045520800",
+        "legacy_label": "Draconic Tree Sentinel"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Draconic%20Tree%20Sentinel%20%28Leyndell%2C%20Royal%20Capital%29"
+    },
+    {
+      "id": "err:boss:63268e0718326c7f",
+      "boss_key": "Crucible Knight Ordovis (Auriza Hero's Grave)",
+      "name": "Crucible Knight Ordovis",
+      "label": "Crucible Knight Ordovis \u2014 Auriza Hero's Grave",
+      "location": "Auriza Hero's Grave",
+      "region": "Leyndell",
+      "tier": "legend",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 4371.2,
+      "y": 3112.3,
+      "source": "existing_boss_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:b30100800",
+        "legacy_label": "Crucible Knight Ordovis"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Crucible%20Knight%20Ordovis%20%28Auriza%20Hero%27s%20Grave%29"
+    },
+    {
+      "id": "err:boss:c711a0d642755672",
+      "boss_key": "Fell Twins (Leyndell, Royal Capital)",
+      "name": "Fell Twins",
+      "label": "Fell Twins \u2014 Leyndell, Royal Capital",
+      "location": "Leyndell, Royal Capital",
+      "region": "Leyndell",
+      "tier": "legend",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 4325.2,
+      "y": 3590.0,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:r-M00-leyndell-royal-capital",
+        "legacy_label": "Leyndell, Royal Capital"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Fell%20Twins%20%28Leyndell%2C%20Royal%20Capital%29"
+    },
+    {
+      "id": "err:boss:4bd341919e8c859b",
+      "boss_key": "Morgott, the Omen King (Leyndell, Royal Capital)",
+      "name": "Morgott, the Omen King",
+      "label": "Morgott, the Omen King \u2014 Leyndell, Royal Capital",
+      "location": "Leyndell, Royal Capital",
+      "region": "Leyndell",
+      "tier": "demigod",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 4564.4,
+      "y": 3776.2,
+      "source": "existing_boss_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:b11000800",
+        "legacy_label": "Morgott, the Omen King"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Morgott%2C%20the%20Omen%20King%20%28Leyndell%2C%20Royal%20Capital%29"
+    },
+    {
+      "id": "err:boss:131d8ecf4790b0ef",
+      "boss_key": "Onyx Lord (Leyndell, Royal Capital)",
+      "name": "Onyx Lord",
+      "label": "Onyx Lord \u2014 Leyndell, Royal Capital",
+      "location": "Leyndell, Royal Capital",
+      "region": "Leyndell",
+      "tier": "enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 4325.2,
+      "y": 3590.0,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:r-M00-leyndell-royal-capital",
+        "legacy_label": "Leyndell, Royal Capital"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Onyx%20Lord%20%28Leyndell%2C%20Royal%20Capital%29"
+    },
+    {
+      "id": "err:boss:70bf3bd5161d7889",
+      "boss_key": "Erdtree Avatar (Leyndell, Royal Capital)",
+      "name": "Erdtree Avatar",
+      "label": "Erdtree Avatar \u2014 Leyndell, Royal Capital",
+      "location": "Leyndell, Royal Capital",
+      "region": "Leyndell",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 4325.2,
+      "y": 3590.0,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:r-M00-leyndell-royal-capital",
+        "legacy_label": "Leyndell, Royal Capital"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Erdtree%20Avatar%20%28Leyndell%2C%20Royal%20Capital%29"
+    },
+    {
+      "id": "err:boss:9b27f9061bc8b21c",
+      "boss_key": "Godfrey, First Elden Lord (Shade) (Leyndell, Royal Capital)",
+      "name": "Godfrey, First Elden Lord (Shade)",
+      "label": "Godfrey, First Elden Lord (Shade) \u2014 Leyndell, Royal Capital",
+      "location": "Leyndell, Royal Capital",
+      "region": "Leyndell",
+      "tier": "legend",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 4325.2,
+      "y": 3590.0,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:r-M00-leyndell-royal-capital",
+        "legacy_label": "Leyndell, Royal Capital"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Godfrey%2C%20First%20Elden%20Lord%20%28Shade%29%20%28Leyndell%2C%20Royal%20Capital%29"
+    },
+    {
+      "id": "err:boss:fdef7a0551024c4b",
+      "boss_key": "Deathbird (Leyndell, Royal Capital)",
+      "name": "Deathbird",
+      "label": "Deathbird \u2014 Leyndell, Royal Capital",
+      "location": "Leyndell, Royal Capital",
+      "region": "Leyndell",
+      "tier": "enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 4325.2,
+      "y": 3590.0,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:r-M00-leyndell-royal-capital",
+        "legacy_label": "Leyndell, Royal Capital"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Deathbird%20%28Leyndell%2C%20Royal%20Capital%29"
+    },
+    {
+      "id": "err:boss:bce5f67f77b6c995",
+      "boss_key": "Margit, the Fell Omen (Leyndell, Royal Capital)",
+      "name": "Margit, the Fell Omen",
+      "label": "Margit, the Fell Omen \u2014 Leyndell, Royal Capital",
+      "location": "Leyndell, Royal Capital",
+      "region": "Leyndell",
+      "tier": "legend",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 3314.1,
+      "y": 6827.6,
+      "source": "existing_boss_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:b10000850",
+        "legacy_label": "Margit, the Fell Omen"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Margit%2C%20the%20Fell%20Omen%20%28Leyndell%2C%20Royal%20Capital%29"
+    },
+    {
+      "id": "err:boss:3bfb6e75bc6e97bd",
+      "boss_key": "Grave Warden Duelist (Leyndell, Royal Capital)",
+      "name": "Grave Warden Duelist",
+      "label": "Grave Warden Duelist \u2014 Leyndell, Royal Capital",
+      "location": "Leyndell, Royal Capital",
+      "region": "Leyndell",
+      "tier": "enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 4325.2,
+      "y": 3590.0,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:r-M00-leyndell-royal-capital",
+        "legacy_label": "Leyndell, Royal Capital"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Grave%20Warden%20Duelist%20%28Leyndell%2C%20Royal%20Capital%29"
+    },
+    {
+      "id": "err:boss:261667d0d5bb0b69",
+      "boss_key": "Frenzied Duelist (Leyndell, Royal Capital)",
+      "name": "Frenzied Duelist",
+      "label": "Frenzied Duelist \u2014 Leyndell, Royal Capital",
+      "location": "Leyndell, Royal Capital",
+      "region": "Leyndell",
+      "tier": "enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 4828.0,
+      "y": 6727.0,
+      "source": "existing_boss_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:b31210800",
+        "legacy_label": "Frenzied Duelist"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Frenzied%20Duelist%20%28Leyndell%2C%20Royal%20Capital%29"
+    },
+    {
+      "id": "err:boss:d94c544db172e6a0",
+      "boss_key": "Esgar, Priest of Blood (Leyndell, Royal Capital)",
+      "name": "Esgar, Priest of Blood",
+      "label": "Esgar, Priest of Blood \u2014 Leyndell, Royal Capital",
+      "location": "Leyndell, Royal Capital",
+      "region": "Leyndell",
+      "tier": "enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 4293.2,
+      "y": 3627.9,
+      "source": "existing_boss_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:b35000850",
+        "legacy_label": "Esgar, Priest of Blood"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Esgar%2C%20Priest%20of%20Blood%20%28Leyndell%2C%20Royal%20Capital%29"
+    },
+    {
+      "id": "err:boss:288fce7265532c95",
+      "boss_key": "Mohg, the Omen (Leyndell, Royal Capital)",
+      "name": "Mohg, the Omen",
+      "label": "Mohg, the Omen \u2014 Leyndell, Royal Capital",
+      "location": "Leyndell, Royal Capital",
+      "region": "Leyndell",
+      "tier": "legend",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 4571.5,
+      "y": 3401.6,
+      "source": "existing_boss_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:b35000800",
+        "legacy_label": "Mohg, the Omen"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Mohg%2C%20the%20Omen%20%28Leyndell%2C%20Royal%20Capital%29"
+    },
+    {
+      "id": "err:boss:bf0de626faf36d36",
+      "boss_key": "Black Blade Kindred (Forbidden Lands)",
+      "name": "Black Blade Kindred",
+      "label": "Black Blade Kindred \u2014 Forbidden Lands",
+      "location": "Forbidden Lands",
+      "region": "Forbidden Lands",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 4987.4,
+      "y": 3480.2,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:g76500",
+        "legacy_label": "Forbidden Lands"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Black%20Blade%20Kindred%20%28Forbidden%20Lands%29"
+    },
+    {
+      "id": "err:boss:e19d85a696c5285d",
+      "boss_key": "Night's Cavalry (Forbidden Lands)",
+      "name": "Night's Cavalry",
+      "label": "Night's Cavalry \u2014 Forbidden Lands",
+      "location": "Forbidden Lands",
+      "region": "Forbidden Lands",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 4987.4,
+      "y": 3480.2,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:g76500",
+        "legacy_label": "Forbidden Lands"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Night%27s%20Cavalry%20%28Forbidden%20Lands%29"
+    },
+    {
+      "id": "err:boss:4ef932c27a81f814",
+      "boss_key": "Stray Mimic Tear (Hidden Path to the Haligtree)",
+      "name": "Stray Mimic Tear",
+      "label": "Stray Mimic Tear \u2014 Hidden Path to the Haligtree",
+      "location": "Hidden Path to the Haligtree",
+      "region": "Forbidden Lands",
+      "tier": "legend",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 5399.1,
+      "y": 2827.2,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:g73020",
+        "legacy_label": "Hidden Path to the Haligtree"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Stray%20Mimic%20Tear%20%28Hidden%20Path%20to%20the%20Haligtree%29"
+    },
+    {
+      "id": "err:boss:58fba4343ea9629a",
+      "boss_key": "Borealis, the Freezing Fog (Mountaintops of the Giants)",
+      "name": "Borealis, the Freezing Fog",
+      "label": "Borealis, the Freezing Fog \u2014 Mountaintops of the Giants",
+      "location": "Mountaintops of the Giants",
+      "region": "Mountaintops of the Giants",
+      "tier": "legend",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 6182.7,
+      "y": 2100.3,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:r-M00-mountaintops-of-the-giants",
+        "legacy_label": "Mountaintops of the Giants"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Borealis%2C%20the%20Freezing%20Fog%20%28Mountaintops%20of%20the%20Giants%29"
+    },
+    {
+      "id": "err:boss:745f249ce2b177e0",
+      "boss_key": "Godskin Apostle & Godskin Noble (Spiritcaller's Cave)",
+      "name": "Godskin Apostle & Godskin Noble",
+      "label": "Godskin Apostle & Godskin Noble \u2014 Spiritcaller's Cave",
+      "location": "Spiritcaller's Cave",
+      "region": "Mountaintops of the Giants",
+      "tier": "legend",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 6129.062,
+      "y": 2392.088,
+      "source": "region_fallback_anchor",
+      "coordinate_anchor": {
+        "region": "Mountaintops of the Giants",
+        "anchor_count": 8
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Godskin%20Apostle%20%26%20Godskin%20Noble%20%28Spiritcaller%27s%20Cave%29"
+    },
+    {
+      "id": "err:boss:76228a09f82ade32",
+      "boss_key": "Erdtree Avatar (Mountaintops of the Giants)",
+      "name": "Erdtree Avatar",
+      "label": "Erdtree Avatar \u2014 Mountaintops of the Giants",
+      "location": "Mountaintops of the Giants",
+      "region": "Mountaintops of the Giants",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 6182.7,
+      "y": 2100.3,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:r-M00-mountaintops-of-the-giants",
+        "legacy_label": "Mountaintops of the Giants"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Erdtree%20Avatar%20%28Mountaintops%20of%20the%20Giants%29"
+    },
+    {
+      "id": "err:boss:2e20c70d1fc63197",
+      "boss_key": "Fire Giant (Mountaintops of the Giants)",
+      "name": "Fire Giant",
+      "label": "Fire Giant \u2014 Mountaintops of the Giants",
+      "location": "Mountaintops of the Giants",
+      "region": "Mountaintops of the Giants",
+      "tier": "demigod",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 6376.6,
+      "y": 3141.3,
+      "source": "existing_boss_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:b1052520800",
+        "legacy_label": "Fire Giant"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Fire%20Giant%20%28Mountaintops%20of%20the%20Giants%29"
+    },
+    {
+      "id": "err:boss:7ef913dba45c2290",
+      "boss_key": "Commander Niall (Castle Sol)",
+      "name": "Commander Niall",
+      "label": "Commander Niall \u2014 Castle Sol",
+      "location": "Castle Sol",
+      "region": "Mountaintops of the Giants",
+      "tier": "legend",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 6094.1,
+      "y": 1709.8,
+      "source": "existing_boss_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:b1051570800",
+        "legacy_label": "Commander Niall"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Commander%20Niall%20%28Castle%20Sol%29"
+    },
+    {
+      "id": "err:boss:e838939fff6518ce",
+      "boss_key": "Roundtable Knight Vyke (Lord Contender's Evergaol)",
+      "name": "Roundtable Knight Vyke",
+      "label": "Roundtable Knight Vyke \u2014 Lord Contender's Evergaol",
+      "location": "Lord Contender's Evergaol",
+      "region": "Mountaintops of the Giants",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 6475.5,
+      "y": 2292.3,
+      "source": "existing_boss_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:b1053560800",
+        "legacy_label": "Roundtable Knight Vyke"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Roundtable%20Knight%20Vyke%20%28Lord%20Contender%27s%20Evergaol%29"
+    },
+    {
+      "id": "err:boss:00956436219f5217",
+      "boss_key": "Death Rite Bird (Mountaintops of the Giants)",
+      "name": "Death Rite Bird",
+      "label": "Death Rite Bird \u2014 Mountaintops of the Giants",
+      "location": "Mountaintops of the Giants",
+      "region": "Mountaintops of the Giants",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 6182.7,
+      "y": 2100.3,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:r-M00-mountaintops-of-the-giants",
+        "legacy_label": "Mountaintops of the Giants"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Death%20Rite%20Bird%20%28Mountaintops%20of%20the%20Giants%29"
+    },
+    {
+      "id": "err:boss:ed88ff1161f315d3",
+      "boss_key": "Ancient Hero of Zamor (Giants' Mountaintop Catacombs)",
+      "name": "Ancient Hero of Zamor",
+      "label": "Ancient Hero of Zamor \u2014 Giants' Mountaintop Catacombs",
+      "location": "Giants' Mountaintop Catacombs",
+      "region": "Mountaintops of the Giants",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 5769.1,
+      "y": 2846.2,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:g73018",
+        "legacy_label": "Giants' Mountaintop Catacombs"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Ancient%20Hero%20of%20Zamor%20%28Giants%27%20Mountaintop%20Catacombs%29"
+    },
+    {
+      "id": "err:boss:1c28f0983661b3f0",
+      "boss_key": "Ulcerated Tree Spirit (Giants' Mountaintop Catacombs)",
+      "name": "Ulcerated Tree Spirit",
+      "label": "Ulcerated Tree Spirit \u2014 Giants' Mountaintop Catacombs",
+      "location": "Giants' Mountaintop Catacombs",
+      "region": "Mountaintops of the Giants",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 5769.1,
+      "y": 2846.2,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:g73018",
+        "legacy_label": "Giants' Mountaintop Catacombs"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Ulcerated%20Tree%20Spirit%20%28Giants%27%20Mountaintop%20Catacombs%29"
+    },
+    {
+      "id": "err:boss:9a47d53147149aad",
+      "boss_key": "Night's Cavalry (Duo) (Consecrated Snowfield)",
+      "name": "Night's Cavalry (Duo)",
+      "label": "Night's Cavalry (Duo) \u2014 Consecrated Snowfield",
+      "location": "Consecrated Snowfield",
+      "region": "Consecrated Snowfield",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 5406.3,
+      "y": 2691.7,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:g76550",
+        "legacy_label": "Consecrated Snowfield"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Night%27s%20Cavalry%20%28Duo%29%20%28Consecrated%20Snowfield%29"
+    },
+    {
+      "id": "err:boss:c093cc8a69654e04",
+      "boss_key": "Putrid Grave Warden Duelist (Consecrated Snowfield)",
+      "name": "Putrid Grave Warden Duelist",
+      "label": "Putrid Grave Warden Duelist \u2014 Consecrated Snowfield",
+      "location": "Consecrated Snowfield",
+      "region": "Consecrated Snowfield",
+      "tier": "enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 5828.3,
+      "y": 2592.6,
+      "source": "existing_boss_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:b30190800",
+        "legacy_label": "Putrid Grave Warden Duelist"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Putrid%20Grave%20Warden%20Duelist%20%28Consecrated%20Snowfield%29"
+    },
+    {
+      "id": "err:boss:a48fc4b7dcda083a",
+      "boss_key": "Death Rite Bird (Consecrated Snowfield)",
+      "name": "Death Rite Bird",
+      "label": "Death Rite Bird \u2014 Consecrated Snowfield",
+      "location": "Consecrated Snowfield",
+      "region": "Consecrated Snowfield",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 5406.3,
+      "y": 2691.7,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:g76550",
+        "legacy_label": "Consecrated Snowfield"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Death%20Rite%20Bird%20%28Consecrated%20Snowfield%29"
+    },
+    {
+      "id": "err:boss:75ef6b02670ec8c8",
+      "boss_key": "Putrid Avatar (Consecrated Snowfield)",
+      "name": "Putrid Avatar",
+      "label": "Putrid Avatar \u2014 Consecrated Snowfield",
+      "location": "Consecrated Snowfield",
+      "region": "Consecrated Snowfield",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 5406.3,
+      "y": 2691.7,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:g76550",
+        "legacy_label": "Consecrated Snowfield"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Putrid%20Avatar%20%28Consecrated%20Snowfield%29"
+    },
+    {
+      "id": "err:boss:3371f48bb4f21bfb",
+      "boss_key": "Gaping Jaw (Yelough Anix Tunnel)",
+      "name": "Gaping Jaw",
+      "label": "Gaping Jaw \u2014 Yelough Anix Tunnel",
+      "location": "Yelough Anix Tunnel",
+      "region": "Consecrated Snowfield",
+      "tier": "legend",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 5035.6,
+      "y": 2448.9,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:g73211",
+        "legacy_label": "Yelough Anix Tunnel"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Gaping%20Jaw%20%28Yelough%20Anix%20Tunnel%29"
+    },
+    {
+      "id": "err:boss:24635be23b734af3",
+      "boss_key": "Great Wyrm Theodorix (Consecrated Snowfield)",
+      "name": "Great Wyrm Theodorix",
+      "label": "Great Wyrm Theodorix \u2014 Consecrated Snowfield",
+      "location": "Consecrated Snowfield",
+      "region": "Consecrated Snowfield",
+      "tier": "legend",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 5775.4,
+      "y": 2166.4,
+      "source": "existing_boss_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:b1050560800",
+        "legacy_label": "Great Wyrm Theodorix"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Great%20Wyrm%20Theodorix%20%28Consecrated%20Snowfield%29"
+    },
+    {
+      "id": "err:boss:5cf6c3fb86963a5d",
+      "boss_key": "Misbegotten Crusader (Cave of the Forlorn)",
+      "name": "Misbegotten Crusader",
+      "label": "Misbegotten Crusader \u2014 Cave of the Forlorn",
+      "location": "Cave of the Forlorn",
+      "region": "Consecrated Snowfield",
+      "tier": "enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 5737.0,
+      "y": 2063.1,
+      "source": "existing_boss_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:b31120800",
+        "legacy_label": "Misbegotten Crusader"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Misbegotten%20Crusader%20%28Cave%20of%20the%20Forlorn%29"
+    },
+    {
+      "id": "err:boss:7177493015b43941",
+      "boss_key": "Loretta, Knight of the Haligtree (Miquella's Haligtree)",
+      "name": "Loretta, Knight of the Haligtree",
+      "label": "Loretta, Knight of the Haligtree \u2014 Miquella's Haligtree",
+      "location": "Miquella's Haligtree",
+      "region": "Miquella's Haligtree",
+      "tier": "legend",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 5788.4,
+      "y": 1061.1,
+      "source": "existing_boss_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:b15000850",
+        "legacy_label": "Loretta, Knight of the Haligtree"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Loretta%2C%20Knight%20of%20the%20Haligtree%20%28Miquella%27s%20Haligtree%29"
+    },
+    {
+      "id": "err:boss:fc7c531ee39b2e43",
+      "boss_key": "Malenia, Blade of Miquella (Elphael, Brace of the Haligtree)",
+      "name": "Malenia, Blade of Miquella",
+      "label": "Malenia, Blade of Miquella \u2014 Elphael, Brace of the Haligtree",
+      "location": "Elphael, Brace of the Haligtree",
+      "region": "Miquella's Haligtree",
+      "tier": "god",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 5588.1,
+      "y": 891.6,
+      "source": "existing_boss_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:b15000800",
+        "legacy_label": "Malenia, Blade of Miquella"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Malenia%2C%20Blade%20of%20Miquella%20%28Elphael%2C%20Brace%20of%20the%20Haligtree%29"
+    },
+    {
+      "id": "err:boss:9e84d1be9d8c2e41",
+      "boss_key": "Ancestor Spirit (Hallowhorn Grounds)",
+      "name": "Ancestor Spirit",
+      "label": "Ancestor Spirit \u2014 Hallowhorn Grounds",
+      "location": "Hallowhorn Grounds",
+      "region": "Underground",
+      "tier": "legend",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 5248.0,
+      "y": 5248.0,
+      "source": "region_fallback_anchor",
+      "coordinate_anchor": {
+        "region": "Underground",
+        "anchor_count": 1
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Ancestor%20Spirit%20%28Hallowhorn%20Grounds%29"
+    },
+    {
+      "id": "err:boss:3b0c7089311626d4",
+      "boss_key": "Dragonkin Soldier (Siofra River)",
+      "name": "Dragonkin Soldier",
+      "label": "Dragonkin Soldier \u2014 Siofra River",
+      "location": "Siofra River",
+      "region": "Underground",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 5248.0,
+      "y": 5248.0,
+      "source": "region_fallback_anchor",
+      "coordinate_anchor": {
+        "region": "Underground",
+        "anchor_count": 1
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Dragonkin%20Soldier%20%28Siofra%20River%29"
+    },
+    {
+      "id": "err:boss:0ac1e22c7d3bc13c",
+      "boss_key": "Mohg, Lord of Blood (Mohgwyn Palace)",
+      "name": "Mohg, Lord of Blood",
+      "label": "Mohg, Lord of Blood \u2014 Mohgwyn Palace",
+      "location": "Mohgwyn Palace",
+      "region": "Underground",
+      "tier": "demigod",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 5248.0,
+      "y": 5248.0,
+      "source": "region_fallback_anchor",
+      "coordinate_anchor": {
+        "region": "Underground",
+        "anchor_count": 1
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Mohg%2C%20Lord%20of%20Blood%20%28Mohgwyn%20Palace%29"
+    },
+    {
+      "id": "err:boss:15eb35ddd206fb27",
+      "boss_key": "Mimic Tear (Night's Sacred Ground)",
+      "name": "Mimic Tear",
+      "label": "Mimic Tear \u2014 Night's Sacred Ground",
+      "location": "Night's Sacred Ground",
+      "region": "Underground",
+      "tier": "legend",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 5248.0,
+      "y": 5248.0,
+      "source": "region_fallback_anchor",
+      "coordinate_anchor": {
+        "region": "Underground",
+        "anchor_count": 1
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Mimic%20Tear%20%28Night%27s%20Sacred%20Ground%29"
+    },
+    {
+      "id": "err:boss:ae4c5470aeabd069",
+      "boss_key": "Regal Ancestor Spirit (Nokron, Eternal City)",
+      "name": "Regal Ancestor Spirit",
+      "label": "Regal Ancestor Spirit \u2014 Nokron, Eternal City",
+      "location": "Nokron, Eternal City",
+      "region": "Underground",
+      "tier": "legend",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 5248.0,
+      "y": 5248.0,
+      "source": "region_fallback_anchor",
+      "coordinate_anchor": {
+        "region": "Underground",
+        "anchor_count": 1
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Regal%20Ancestor%20Spirit%20%28Nokron%2C%20Eternal%20City%29"
+    },
+    {
+      "id": "err:boss:5b75a856c515bba4",
+      "boss_key": "Dragonkin Soldier of Nokstella (Ainsel River)",
+      "name": "Dragonkin Soldier of Nokstella",
+      "label": "Dragonkin Soldier of Nokstella \u2014 Ainsel River",
+      "location": "Ainsel River",
+      "region": "Underground",
+      "tier": "legend",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 5248.0,
+      "y": 5248.0,
+      "source": "region_fallback_anchor",
+      "coordinate_anchor": {
+        "region": "Underground",
+        "anchor_count": 1
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Dragonkin%20Soldier%20of%20Nokstella%20%28Ainsel%20River%29"
+    },
+    {
+      "id": "err:boss:cb0d7e6c9192a698",
+      "boss_key": "Fia's Champions (Deeproot Depths)",
+      "name": "Fia's Champions",
+      "label": "Fia's Champions \u2014 Deeproot Depths",
+      "location": "Deeproot Depths",
+      "region": "Underground",
+      "tier": "legend",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 5248.0,
+      "y": 5248.0,
+      "source": "region_fallback_anchor",
+      "coordinate_anchor": {
+        "region": "Underground",
+        "anchor_count": 1
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Fia%27s%20Champions%20%28Deeproot%20Depths%29"
+    },
+    {
+      "id": "err:boss:57b84a96ecc49c4a",
+      "boss_key": "Crucible Knight Siluria (Deeproot Depths)",
+      "name": "Crucible Knight Siluria",
+      "label": "Crucible Knight Siluria \u2014 Deeproot Depths",
+      "location": "Deeproot Depths",
+      "region": "Underground",
+      "tier": "legend",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 5248.0,
+      "y": 5248.0,
+      "source": "region_fallback_anchor",
+      "coordinate_anchor": {
+        "region": "Underground",
+        "anchor_count": 1
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Crucible%20Knight%20Siluria%20%28Deeproot%20Depths%29"
+    },
+    {
+      "id": "err:boss:4b72893b8c0a8130",
+      "boss_key": "Lichdragon Fortissax (Deeproot Depths)",
+      "name": "Lichdragon Fortissax",
+      "label": "Lichdragon Fortissax \u2014 Deeproot Depths",
+      "location": "Deeproot Depths",
+      "region": "Underground",
+      "tier": "legend",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 5248.0,
+      "y": 5248.0,
+      "source": "region_fallback_anchor",
+      "coordinate_anchor": {
+        "region": "Underground",
+        "anchor_count": 1
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Lichdragon%20Fortissax%20%28Deeproot%20Depths%29"
+    },
+    {
+      "id": "err:boss:a6275544ffa7e133",
+      "boss_key": "Erdtree Avatar (Deeproot Depths)",
+      "name": "Erdtree Avatar",
+      "label": "Erdtree Avatar \u2014 Deeproot Depths",
+      "location": "Deeproot Depths",
+      "region": "Underground",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 5248.0,
+      "y": 5248.0,
+      "source": "region_fallback_anchor",
+      "coordinate_anchor": {
+        "region": "Underground",
+        "anchor_count": 1
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Erdtree%20Avatar%20%28Deeproot%20Depths%29"
+    },
+    {
+      "id": "err:boss:b422938d857fe1d5",
+      "boss_key": "Dragonkin Soldier (Lake of Rot)",
+      "name": "Dragonkin Soldier",
+      "label": "Dragonkin Soldier \u2014 Lake of Rot",
+      "location": "Lake of Rot",
+      "region": "Underground",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 5248.0,
+      "y": 5248.0,
+      "source": "region_fallback_anchor",
+      "coordinate_anchor": {
+        "region": "Underground",
+        "anchor_count": 1
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Dragonkin%20Soldier%20%28Lake%20of%20Rot%29"
+    },
+    {
+      "id": "err:boss:cbc5ba20ada0684d",
+      "boss_key": "Astel, Naturalborn of the Void (Grand Cloister)",
+      "name": "Astel, Naturalborn of the Void",
+      "label": "Astel, Naturalborn of the Void \u2014 Grand Cloister",
+      "location": "Grand Cloister",
+      "region": "Underground",
+      "tier": "legend",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 5248.0,
+      "y": 5248.0,
+      "source": "region_fallback_anchor",
+      "coordinate_anchor": {
+        "region": "Underground",
+        "anchor_count": 1
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Astel%2C%20Naturalborn%20of%20the%20Void%20%28Grand%20Cloister%29"
+    },
+    {
+      "id": "err:boss:288a9e40fc0d4984",
+      "boss_key": "Godskin Duo (Crumbling Farum Azula)",
+      "name": "Godskin Duo",
+      "label": "Godskin Duo \u2014 Crumbling Farum Azula",
+      "location": "Crumbling Farum Azula",
+      "region": "Crumbling Farum Azula",
+      "tier": "legend",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 6780.5,
+      "y": 2537.5,
+      "source": "existing_boss_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:b13000850",
+        "legacy_label": "Godskin Duo"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Godskin%20Duo%20%28Crumbling%20Farum%20Azula%29"
+    },
+    {
+      "id": "err:boss:b6556a27a31c842a",
+      "boss_key": "Maliketh, the Black Blade (Crumbling Farum Azula)",
+      "name": "Maliketh, the Black Blade",
+      "label": "Maliketh, the Black Blade \u2014 Crumbling Farum Azula",
+      "location": "Crumbling Farum Azula",
+      "region": "Crumbling Farum Azula",
+      "tier": "demigod",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 6981.2,
+      "y": 2569.2,
+      "source": "existing_boss_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:b13000800",
+        "legacy_label": "Maliketh, the Black Blade"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Maliketh%2C%20the%20Black%20Blade%20%28Crumbling%20Farum%20Azula%29"
+    },
+    {
+      "id": "err:boss:246efab6c8f1108f",
+      "boss_key": "Dragonlord Placidusax (Crumbling Farum Azula)",
+      "name": "Dragonlord Placidusax",
+      "label": "Dragonlord Placidusax \u2014 Crumbling Farum Azula",
+      "location": "Crumbling Farum Azula",
+      "region": "Crumbling Farum Azula",
+      "tier": "god",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 6798.4,
+      "y": 2614.5,
+      "source": "existing_boss_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:b13000830",
+        "legacy_label": "Dragonlord Placidusax"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Dragonlord%20Placidusax%20%28Crumbling%20Farum%20Azula%29"
+    },
+    {
+      "id": "err:boss:6732bb6d6a8c6e27",
+      "boss_key": "Draconic Tree Sentinel (Crumbling Farum Azula)",
+      "name": "Draconic Tree Sentinel",
+      "label": "Draconic Tree Sentinel \u2014 Crumbling Farum Azula",
+      "location": "Crumbling Farum Azula",
+      "region": "Crumbling Farum Azula",
+      "tier": "legend",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 4507.7,
+      "y": 3156.1,
+      "source": "existing_boss_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:b1045520800",
+        "legacy_label": "Draconic Tree Sentinel"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Draconic%20Tree%20Sentinel%20%28Crumbling%20Farum%20Azula%29"
+    },
+    {
+      "id": "err:boss:5959f59699156e61",
+      "boss_key": "Sir Gideon Ofnir, the All-Knowing (Leyndell, Ashen Capital)",
+      "name": "Sir Gideon Ofnir, the All-Knowing",
+      "label": "Sir Gideon Ofnir, the All-Knowing \u2014 Leyndell, Ashen Capital",
+      "location": "Leyndell, Ashen Capital",
+      "region": "Leyndell",
+      "tier": "legend",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 4364.7,
+      "y": 3707.6,
+      "source": "existing_boss_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:b11050850",
+        "legacy_label": "Sir Gideon Ofnir, the All-Knowing"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Sir%20Gideon%20Ofnir%2C%20the%20All-Knowing%20%28Leyndell%2C%20Ashen%20Capital%29"
+    },
+    {
+      "id": "err:boss:0553880eb1e7b110",
+      "boss_key": "Hoarah Loux / Godfrey (Leyndell, Ashen Capital)",
+      "name": "Hoarah Loux / Godfrey",
+      "label": "Hoarah Loux / Godfrey \u2014 Leyndell, Ashen Capital",
+      "location": "Leyndell, Ashen Capital",
+      "region": "Leyndell",
+      "tier": "demigod",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 4373.7,
+      "y": 3589.5,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:r-M00-leyndell-ashen-capital",
+        "legacy_label": "Leyndell, Ashen Capital"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Hoarah%20Loux%20/%20Godfrey%20%28Leyndell%2C%20Ashen%20Capital%29"
+    },
+    {
+      "id": "err:boss:4a8b7c8170289cc4",
+      "boss_key": "Radagon of the Golden Order (Elden Throne)",
+      "name": "Radagon of the Golden Order",
+      "label": "Radagon of the Golden Order \u2014 Elden Throne",
+      "location": "Elden Throne",
+      "region": "Leyndell",
+      "tier": "god",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 4534.3,
+      "y": 3737.0,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:g71100",
+        "legacy_label": "Elden Throne"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Radagon%20of%20the%20Golden%20Order%20%28Elden%20Throne%29"
+    },
+    {
+      "id": "err:boss:9497618956653f4d",
+      "boss_key": "Elden Beast (Elden Throne)",
+      "name": "Elden Beast",
+      "label": "Elden Beast \u2014 Elden Throne",
+      "location": "Elden Throne",
+      "region": "Leyndell",
+      "tier": "god",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 4534.3,
+      "y": 3737.0,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:g71100",
+        "legacy_label": "Elden Throne"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Elden%20Beast%20%28Elden%20Throne%29"
+    },
+    {
+      "id": "err:boss:daf82bc06c9a272b",
+      "boss_key": "Blackgaol Knight (Gravesite Plain)",
+      "name": "Blackgaol Knight",
+      "label": "Blackgaol Knight \u2014 Gravesite Plain",
+      "location": "Gravesite Plain",
+      "region": "Shadow of the Erdtree",
+      "tier": "enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "shadow_realm",
+      "x": 3300.15,
+      "y": 5990.4,
+      "source": "matched_shadow_map_anchor",
+      "coordinate_anchor": {
+        "point_id": 68454100,
+        "name": "Gravesite Plain - Prospect Town",
+        "match_score": 2
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Blackgaol%20Knight%20%28Gravesite%20Plain%29"
+    },
+    {
+      "id": "err:boss:adddc4cfa737b772",
+      "boss_key": "Ghostflame Dragon (Gravesite Plain)",
+      "name": "Ghostflame Dragon",
+      "label": "Ghostflame Dragon \u2014 Gravesite Plain",
+      "location": "Gravesite Plain",
+      "region": "Shadow of the Erdtree",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "shadow_realm",
+      "x": 3300.15,
+      "y": 5990.4,
+      "source": "matched_shadow_map_anchor",
+      "coordinate_anchor": {
+        "point_id": 68454100,
+        "name": "Gravesite Plain - Prospect Town",
+        "match_score": 2
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Ghostflame%20Dragon%20%28Gravesite%20Plain%29"
+    },
+    {
+      "id": "err:boss:c9bc127053db144c",
+      "boss_key": "Death Knight (Gravesite Plain)",
+      "name": "Death Knight",
+      "label": "Death Knight \u2014 Gravesite Plain",
+      "location": "Gravesite Plain",
+      "region": "Shadow of the Erdtree",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "shadow_realm",
+      "x": 3300.15,
+      "y": 5990.4,
+      "source": "matched_shadow_map_anchor",
+      "coordinate_anchor": {
+        "point_id": 68454100,
+        "name": "Gravesite Plain - Prospect Town",
+        "match_score": 2
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Death%20Knight%20%28Gravesite%20Plain%29"
+    },
+    {
+      "id": "err:boss:fd5206e062225a8b",
+      "boss_key": "Demi-Human Swordmaster Onze (Gravesite Plain)",
+      "name": "Demi-Human Swordmaster Onze",
+      "label": "Demi-Human Swordmaster Onze \u2014 Gravesite Plain",
+      "location": "Gravesite Plain",
+      "region": "Shadow of the Erdtree",
+      "tier": "enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "shadow_realm",
+      "x": 3300.15,
+      "y": 5990.4,
+      "source": "matched_shadow_map_anchor",
+      "coordinate_anchor": {
+        "point_id": 68454100,
+        "name": "Gravesite Plain - Prospect Town",
+        "match_score": 2
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Demi-Human%20Swordmaster%20Onze%20%28Gravesite%20Plain%29"
+    },
+    {
+      "id": "err:boss:20041e31fc11280d",
+      "boss_key": "Ancient Dragon-Man (Gravesite Plain)",
+      "name": "Ancient Dragon-Man",
+      "label": "Ancient Dragon-Man \u2014 Gravesite Plain",
+      "location": "Gravesite Plain",
+      "region": "Shadow of the Erdtree",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "shadow_realm",
+      "x": 3300.15,
+      "y": 5990.4,
+      "source": "matched_shadow_map_anchor",
+      "coordinate_anchor": {
+        "point_id": 68454100,
+        "name": "Gravesite Plain - Prospect Town",
+        "match_score": 2
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Ancient%20Dragon-Man%20%28Gravesite%20Plain%29"
+    },
+    {
+      "id": "err:boss:c5107772a8530c63",
+      "boss_key": "Divine Beast Dancing Lion (Gravesite Plain)",
+      "name": "Divine Beast Dancing Lion",
+      "label": "Divine Beast Dancing Lion \u2014 Gravesite Plain",
+      "location": "Gravesite Plain",
+      "region": "Shadow of the Erdtree",
+      "tier": "demigod",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "shadow_realm",
+      "x": 3300.15,
+      "y": 5990.4,
+      "source": "matched_shadow_map_anchor",
+      "coordinate_anchor": {
+        "point_id": 68454100,
+        "name": "Gravesite Plain - Prospect Town",
+        "match_score": 2
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Divine%20Beast%20Dancing%20Lion%20%28Gravesite%20Plain%29"
+    },
+    {
+      "id": "err:boss:9a718d8015e80cb3",
+      "boss_key": "Rellana, Twin Moon Knight (Gravesite Plain)",
+      "name": "Rellana, Twin Moon Knight",
+      "label": "Rellana, Twin Moon Knight \u2014 Gravesite Plain",
+      "location": "Gravesite Plain",
+      "region": "Shadow of the Erdtree",
+      "tier": "legend",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "shadow_realm",
+      "x": 3300.15,
+      "y": 5990.4,
+      "source": "matched_shadow_map_anchor",
+      "coordinate_anchor": {
+        "point_id": 68454100,
+        "name": "Gravesite Plain - Prospect Town",
+        "match_score": 2
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Rellana%2C%20Twin%20Moon%20Knight%20%28Gravesite%20Plain%29"
+    },
+    {
+      "id": "err:boss:5d4c3324ec3a6d9b",
+      "boss_key": "Dancer of Ranah (Cerulean Coast)",
+      "name": "Dancer of Ranah",
+      "label": "Dancer of Ranah \u2014 Cerulean Coast",
+      "location": "Cerulean Coast",
+      "region": "Shadow of the Erdtree",
+      "tier": "enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "shadow_realm",
+      "x": 3580.89,
+      "y": 6718.71,
+      "source": "matched_shadow_map_anchor",
+      "coordinate_anchor": {
+        "point_id": 68463800,
+        "name": "Cerulean Coast - Southern Nameless Mausoleum",
+        "match_score": 2
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Dancer%20of%20Ranah%20%28Cerulean%20Coast%29"
+    },
+    {
+      "id": "err:boss:c2d17e25a8180421",
+      "boss_key": "Demi-Human Queen Marigga (Cerulean Coast)",
+      "name": "Demi-Human Queen Marigga",
+      "label": "Demi-Human Queen Marigga \u2014 Cerulean Coast",
+      "location": "Cerulean Coast",
+      "region": "Shadow of the Erdtree",
+      "tier": "enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "shadow_realm",
+      "x": 3580.89,
+      "y": 6718.71,
+      "source": "matched_shadow_map_anchor",
+      "coordinate_anchor": {
+        "point_id": 68463800,
+        "name": "Cerulean Coast - Southern Nameless Mausoleum",
+        "match_score": 2
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Demi-Human%20Queen%20Marigga%20%28Cerulean%20Coast%29"
+    },
+    {
+      "id": "err:boss:41d8bcf397de49bc",
+      "boss_key": "Ghostflame Dragon (Cerulean Coast)",
+      "name": "Ghostflame Dragon",
+      "label": "Ghostflame Dragon \u2014 Cerulean Coast",
+      "location": "Cerulean Coast",
+      "region": "Shadow of the Erdtree",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "shadow_realm",
+      "x": 3580.89,
+      "y": 6718.71,
+      "source": "matched_shadow_map_anchor",
+      "coordinate_anchor": {
+        "point_id": 68463800,
+        "name": "Cerulean Coast - Southern Nameless Mausoleum",
+        "match_score": 2
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Ghostflame%20Dragon%20%28Cerulean%20Coast%29"
+    },
+    {
+      "id": "err:boss:76c2b1ec39509488",
+      "boss_key": "Putrescent Knight (Cerulean Coast)",
+      "name": "Putrescent Knight",
+      "label": "Putrescent Knight \u2014 Cerulean Coast",
+      "location": "Cerulean Coast",
+      "region": "Shadow of the Erdtree",
+      "tier": "legend",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "shadow_realm",
+      "x": 3580.89,
+      "y": 6718.71,
+      "source": "matched_shadow_map_anchor",
+      "coordinate_anchor": {
+        "point_id": 68463800,
+        "name": "Cerulean Coast - Southern Nameless Mausoleum",
+        "match_score": 2
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Putrescent%20Knight%20%28Cerulean%20Coast%29"
+    },
+    {
+      "id": "err:boss:917fe4e10dd357ba",
+      "boss_key": "Ralva the Great Red Bear (Scadu Altus)",
+      "name": "Ralva the Great Red Bear",
+      "label": "Ralva the Great Red Bear \u2014 Scadu Altus",
+      "location": "Scadu Altus",
+      "region": "Shadow of the Erdtree",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "shadow_realm",
+      "x": 3838.15,
+      "y": 4674.27,
+      "source": "matched_shadow_map_anchor",
+      "coordinate_anchor": {
+        "point_id": 69474600,
+        "name": "Scadu Altus - Church of the Crusade",
+        "match_score": 2
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Ralva%20the%20Great%20Red%20Bear%20%28Scadu%20Altus%29"
+    },
+    {
+      "id": "err:boss:ca1e7e012b95fe19",
+      "boss_key": "Red Bear (Scadu Altus)",
+      "name": "Red Bear",
+      "label": "Red Bear \u2014 Scadu Altus",
+      "location": "Scadu Altus",
+      "region": "Shadow of the Erdtree",
+      "tier": "enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "shadow_realm",
+      "x": 3838.15,
+      "y": 4674.27,
+      "source": "matched_shadow_map_anchor",
+      "coordinate_anchor": {
+        "point_id": 69474600,
+        "name": "Scadu Altus - Church of the Crusade",
+        "match_score": 2
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Red%20Bear%20%28Scadu%20Altus%29"
+    },
+    {
+      "id": "err:boss:0e0d39d2181d0017",
+      "boss_key": "Black Knight Garrew (Scadu Altus)",
+      "name": "Black Knight Garrew",
+      "label": "Black Knight Garrew \u2014 Scadu Altus",
+      "location": "Scadu Altus",
+      "region": "Shadow of the Erdtree",
+      "tier": "enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "shadow_realm",
+      "x": 3838.15,
+      "y": 4674.27,
+      "source": "matched_shadow_map_anchor",
+      "coordinate_anchor": {
+        "point_id": 69474600,
+        "name": "Scadu Altus - Church of the Crusade",
+        "match_score": 2
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Black%20Knight%20Garrew%20%28Scadu%20Altus%29"
+    },
+    {
+      "id": "err:boss:c219fe0e3de18931",
+      "boss_key": "Black Knight Edredd (Scadu Altus)",
+      "name": "Black Knight Edredd",
+      "label": "Black Knight Edredd \u2014 Scadu Altus",
+      "location": "Scadu Altus",
+      "region": "Shadow of the Erdtree",
+      "tier": "enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "shadow_realm",
+      "x": 3838.15,
+      "y": 4674.27,
+      "source": "matched_shadow_map_anchor",
+      "coordinate_anchor": {
+        "point_id": 69474600,
+        "name": "Scadu Altus - Church of the Crusade",
+        "match_score": 2
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Black%20Knight%20Edredd%20%28Scadu%20Altus%29"
+    },
+    {
+      "id": "err:boss:70b24648fdee927e",
+      "boss_key": "Curseblade Labirith (Scadu Altus)",
+      "name": "Curseblade Labirith",
+      "label": "Curseblade Labirith \u2014 Scadu Altus",
+      "location": "Scadu Altus",
+      "region": "Shadow of the Erdtree",
+      "tier": "enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "shadow_realm",
+      "x": 3838.15,
+      "y": 4674.27,
+      "source": "matched_shadow_map_anchor",
+      "coordinate_anchor": {
+        "point_id": 69474600,
+        "name": "Scadu Altus - Church of the Crusade",
+        "match_score": 2
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Curseblade%20Labirith%20%28Scadu%20Altus%29"
+    },
+    {
+      "id": "err:boss:924d63ac28f5899f",
+      "boss_key": "Dryleaf Dane (Scadu Altus)",
+      "name": "Dryleaf Dane",
+      "label": "Dryleaf Dane \u2014 Scadu Altus",
+      "location": "Scadu Altus",
+      "region": "Shadow of the Erdtree",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "shadow_realm",
+      "x": 3838.15,
+      "y": 4674.27,
+      "source": "matched_shadow_map_anchor",
+      "coordinate_anchor": {
+        "point_id": 69474600,
+        "name": "Scadu Altus - Church of the Crusade",
+        "match_score": 2
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Dryleaf%20Dane%20%28Scadu%20Altus%29"
+    },
+    {
+      "id": "err:boss:20f51c57550cbac5",
+      "boss_key": "Ghostflame Dragon (Scadu Altus)",
+      "name": "Ghostflame Dragon",
+      "label": "Ghostflame Dragon \u2014 Scadu Altus",
+      "location": "Scadu Altus",
+      "region": "Shadow of the Erdtree",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "shadow_realm",
+      "x": 3838.15,
+      "y": 4674.27,
+      "source": "matched_shadow_map_anchor",
+      "coordinate_anchor": {
+        "point_id": 69474600,
+        "name": "Scadu Altus - Church of the Crusade",
+        "match_score": 2
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Ghostflame%20Dragon%20%28Scadu%20Altus%29"
+    },
+    {
+      "id": "err:boss:04756d4099fb9edd",
+      "boss_key": "Jori, Elder Inquisitor (Scadu Altus)",
+      "name": "Jori, Elder Inquisitor",
+      "label": "Jori, Elder Inquisitor \u2014 Scadu Altus",
+      "location": "Scadu Altus",
+      "region": "Shadow of the Erdtree",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "shadow_realm",
+      "x": 3838.15,
+      "y": 4674.27,
+      "source": "matched_shadow_map_anchor",
+      "coordinate_anchor": {
+        "point_id": 69474600,
+        "name": "Scadu Altus - Church of the Crusade",
+        "match_score": 2
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Jori%2C%20Elder%20Inquisitor%20%28Scadu%20Altus%29"
+    },
+    {
+      "id": "err:boss:0c1dd6a13a174fc3",
+      "boss_key": "Rakshasa (Scadu Altus)",
+      "name": "Rakshasa",
+      "label": "Rakshasa \u2014 Scadu Altus",
+      "location": "Scadu Altus",
+      "region": "Shadow of the Erdtree",
+      "tier": "enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "shadow_realm",
+      "x": 3838.15,
+      "y": 4674.27,
+      "source": "matched_shadow_map_anchor",
+      "coordinate_anchor": {
+        "point_id": 69474600,
+        "name": "Scadu Altus - Church of the Crusade",
+        "match_score": 2
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Rakshasa%20%28Scadu%20Altus%29"
+    },
+    {
+      "id": "err:boss:9565bd5dbb49cabb",
+      "boss_key": "Count Ymir, Mother of Fingers (Scadu Altus)",
+      "name": "Count Ymir, Mother of Fingers",
+      "label": "Count Ymir, Mother of Fingers \u2014 Scadu Altus",
+      "location": "Scadu Altus",
+      "region": "Shadow of the Erdtree",
+      "tier": "enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "shadow_realm",
+      "x": 3838.15,
+      "y": 4674.27,
+      "source": "matched_shadow_map_anchor",
+      "coordinate_anchor": {
+        "point_id": 69474600,
+        "name": "Scadu Altus - Church of the Crusade",
+        "match_score": 2
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Count%20Ymir%2C%20Mother%20of%20Fingers%20%28Scadu%20Altus%29"
+    },
+    {
+      "id": "err:boss:a4e60d3083c2cadd",
+      "boss_key": "Golden Hippopotamus (Scadu Altus)",
+      "name": "Golden Hippopotamus",
+      "label": "Golden Hippopotamus \u2014 Scadu Altus",
+      "location": "Scadu Altus",
+      "region": "Shadow of the Erdtree",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "shadow_realm",
+      "x": 3838.15,
+      "y": 4674.27,
+      "source": "matched_shadow_map_anchor",
+      "coordinate_anchor": {
+        "point_id": 69474600,
+        "name": "Scadu Altus - Church of the Crusade",
+        "match_score": 2
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Golden%20Hippopotamus%20%28Scadu%20Altus%29"
+    },
+    {
+      "id": "err:boss:54573d05f4b95e72",
+      "boss_key": "Messmer the Impaler (Scadu Altus)",
+      "name": "Messmer the Impaler",
+      "label": "Messmer the Impaler \u2014 Scadu Altus",
+      "location": "Scadu Altus",
+      "region": "Shadow of the Erdtree",
+      "tier": "demigod",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "shadow_realm",
+      "x": 3838.15,
+      "y": 4674.27,
+      "source": "matched_shadow_map_anchor",
+      "coordinate_anchor": {
+        "point_id": 69474600,
+        "name": "Scadu Altus - Church of the Crusade",
+        "match_score": 2
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Messmer%20the%20Impaler%20%28Scadu%20Altus%29"
+    },
+    {
+      "id": "err:boss:7c289e8444ce40a1",
+      "boss_key": "Chief Bloodfiend (Scadu Altus)",
+      "name": "Chief Bloodfiend",
+      "label": "Chief Bloodfiend \u2014 Scadu Altus",
+      "location": "Scadu Altus",
+      "region": "Shadow of the Erdtree",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "shadow_realm",
+      "x": 3838.15,
+      "y": 4674.27,
+      "source": "matched_shadow_map_anchor",
+      "coordinate_anchor": {
+        "point_id": 69474600,
+        "name": "Scadu Altus - Church of the Crusade",
+        "match_score": 2
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Chief%20Bloodfiend%20%28Scadu%20Altus%29"
+    },
+    {
+      "id": "err:boss:bb101e0dc72ccc5f",
+      "boss_key": "Midra, Lord of Frenzied Flame (Abyssal Woods)",
+      "name": "Midra, Lord of Frenzied Flame",
+      "label": "Midra, Lord of Frenzied Flame \u2014 Abyssal Woods",
+      "location": "Abyssal Woods",
+      "region": "Shadow of the Erdtree",
+      "tier": "demigod",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "shadow_realm",
+      "x": 4135.61,
+      "y": 5460.97,
+      "source": "matched_shadow_map_anchor",
+      "coordinate_anchor": {
+        "point_id": 68484300,
+        "name": "Abyssal Woods - Miquella's Cross",
+        "match_score": 2
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Midra%2C%20Lord%20of%20Frenzied%20Flame%20%28Abyssal%20Woods%29"
+    },
+    {
+      "id": "err:boss:b0a4196c5d47a35c",
+      "boss_key": "Death Knight (Rauh Base)",
+      "name": "Death Knight",
+      "label": "Death Knight \u2014 Rauh Base",
+      "location": "Rauh Base",
+      "region": "Shadow of the Erdtree",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "shadow_realm",
+      "x": 3474.32,
+      "y": 4860.47,
+      "source": "matched_shadow_map_anchor",
+      "coordinate_anchor": {
+        "point_id": 69464500,
+        "name": "Rauh Base - Temple Town Ruins",
+        "match_score": 2
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Death%20Knight%20%28Rauh%20Base%29"
+    },
+    {
+      "id": "err:boss:201f8a39df9157a2",
+      "boss_key": "Rugalea the Great Red Bear (Rauh Base)",
+      "name": "Rugalea the Great Red Bear",
+      "label": "Rugalea the Great Red Bear \u2014 Rauh Base",
+      "location": "Rauh Base",
+      "region": "Shadow of the Erdtree",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "shadow_realm",
+      "x": 3474.32,
+      "y": 4860.47,
+      "source": "matched_shadow_map_anchor",
+      "coordinate_anchor": {
+        "point_id": 69464500,
+        "name": "Rauh Base - Temple Town Ruins",
+        "match_score": 2
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Rugalea%20the%20Great%20Red%20Bear%20%28Rauh%20Base%29"
+    },
+    {
+      "id": "err:boss:950badc89be11484",
+      "boss_key": "Tree Sentinel (Scaduview)",
+      "name": "Tree Sentinel",
+      "label": "Tree Sentinel \u2014 Scaduview",
+      "location": "Scaduview",
+      "region": "Shadow of the Erdtree",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "shadow_realm",
+      "x": 4582.36,
+      "y": 5437.05,
+      "source": "matched_shadow_map_anchor",
+      "coordinate_anchor": {
+        "point_id": 69494300,
+        "name": "Scadu Altus - Scaduview Cross (Miquella's Cross)",
+        "match_score": 1
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Tree%20Sentinel%20%28Scaduview%29"
+    },
+    {
+      "id": "err:boss:6099779e39be1fb8",
+      "boss_key": "Fallingstar Beast (Scaduview)",
+      "name": "Fallingstar Beast",
+      "label": "Fallingstar Beast \u2014 Scaduview",
+      "location": "Scaduview",
+      "region": "Shadow of the Erdtree",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "shadow_realm",
+      "x": 4582.36,
+      "y": 5437.05,
+      "source": "matched_shadow_map_anchor",
+      "coordinate_anchor": {
+        "point_id": 69494300,
+        "name": "Scadu Altus - Scaduview Cross (Miquella's Cross)",
+        "match_score": 1
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Fallingstar%20Beast%20%28Scaduview%29"
+    },
+    {
+      "id": "err:boss:16853587ddbb053f",
+      "boss_key": "Scadutree Avatar (Scaduview)",
+      "name": "Scadutree Avatar",
+      "label": "Scadutree Avatar \u2014 Scaduview",
+      "location": "Scaduview",
+      "region": "Shadow of the Erdtree",
+      "tier": "demigod",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "shadow_realm",
+      "x": 4371.14,
+      "y": 3724.91,
+      "source": "matched_shadow_map_anchor",
+      "coordinate_anchor": {
+        "point_id": 69494901,
+        "name": "Scaduview - Scadutree Chalice",
+        "match_score": 2
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Scadutree%20Avatar%20%28Scaduview%29"
+    },
+    {
+      "id": "err:boss:cd88dc86ae4443e5",
+      "boss_key": "Commander Gaius (Scaduview)",
+      "name": "Commander Gaius",
+      "label": "Commander Gaius \u2014 Scaduview",
+      "location": "Scaduview",
+      "region": "Shadow of the Erdtree",
+      "tier": "legend",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "shadow_realm",
+      "x": 4582.36,
+      "y": 5437.05,
+      "source": "matched_shadow_map_anchor",
+      "coordinate_anchor": {
+        "point_id": 69494300,
+        "name": "Scadu Altus - Scaduview Cross (Miquella's Cross)",
+        "match_score": 1
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Commander%20Gaius%20%28Scaduview%29"
+    },
+    {
+      "id": "err:boss:895fb1ce5122f6d9",
+      "boss_key": "Jagged Peak Drake (Foot of Jagged Peak)",
+      "name": "Jagged Peak Drake",
+      "label": "Jagged Peak Drake \u2014 Foot of Jagged Peak",
+      "location": "Foot of Jagged Peak",
+      "region": "Shadow of the Erdtree",
+      "tier": "enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "shadow_realm",
+      "x": 5113.59,
+      "y": 6217.25,
+      "source": "matched_shadow_map_anchor",
+      "coordinate_anchor": {
+        "point_id": 88524000,
+        "name": "Jagged Peak: Foot of the Jagged Peak - Igon",
+        "match_score": 3
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Jagged%20Peak%20Drake%20%28Foot%20of%20Jagged%20Peak%29"
+    },
+    {
+      "id": "err:boss:803f975c3a56c425",
+      "boss_key": "Jagged Peak Drake (Jagged Peak Mountainside)",
+      "name": "Jagged Peak Drake",
+      "label": "Jagged Peak Drake \u2014 Jagged Peak Mountainside",
+      "location": "Jagged Peak Mountainside",
+      "region": "Shadow of the Erdtree",
+      "tier": "enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "shadow_realm",
+      "x": 4424.31,
+      "y": 6525.84,
+      "source": "matched_shadow_map_anchor",
+      "coordinate_anchor": {
+        "point_id": 68493900,
+        "name": "Jagged Peak - Grand Altar of Dragon Communion",
+        "match_score": 2
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Jagged%20Peak%20Drake%20%28Jagged%20Peak%20Mountainside%29"
+    },
+    {
+      "id": "err:boss:c5d479305e983406",
+      "boss_key": "Ancient Dragon-Man (Jagged Peak)",
+      "name": "Ancient Dragon-Man",
+      "label": "Ancient Dragon-Man \u2014 Jagged Peak",
+      "location": "Jagged Peak",
+      "region": "Shadow of the Erdtree",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "shadow_realm",
+      "x": 4424.31,
+      "y": 6525.84,
+      "source": "matched_shadow_map_anchor",
+      "coordinate_anchor": {
+        "point_id": 68493900,
+        "name": "Jagged Peak - Grand Altar of Dragon Communion",
+        "match_score": 3
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Ancient%20Dragon-Man%20%28Jagged%20Peak%29"
+    },
+    {
+      "id": "err:boss:d386bdec4195ad76",
+      "boss_key": "Death Rite Bird (Jagged Peak)",
+      "name": "Death Rite Bird",
+      "label": "Death Rite Bird \u2014 Jagged Peak",
+      "location": "Jagged Peak",
+      "region": "Shadow of the Erdtree",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "shadow_realm",
+      "x": 4424.31,
+      "y": 6525.84,
+      "source": "matched_shadow_map_anchor",
+      "coordinate_anchor": {
+        "point_id": 68493900,
+        "name": "Jagged Peak - Grand Altar of Dragon Communion",
+        "match_score": 2
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Death%20Rite%20Bird%20%28Jagged%20Peak%29"
+    },
+    {
+      "id": "err:boss:5998109518704473",
+      "boss_key": "Ancient Dragon Senessax (Jagged Peak)",
+      "name": "Ancient Dragon Senessax",
+      "label": "Ancient Dragon Senessax \u2014 Jagged Peak",
+      "location": "Jagged Peak",
+      "region": "Shadow of the Erdtree",
+      "tier": "legend",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "shadow_realm",
+      "x": 4424.31,
+      "y": 6525.84,
+      "source": "matched_shadow_map_anchor",
+      "coordinate_anchor": {
+        "point_id": 68493900,
+        "name": "Jagged Peak - Grand Altar of Dragon Communion",
+        "match_score": 3
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Ancient%20Dragon%20Senessax%20%28Jagged%20Peak%29"
+    },
+    {
+      "id": "err:boss:d93e94fee3140150",
+      "boss_key": "Bayle the Dread (Jagged Peak)",
+      "name": "Bayle the Dread",
+      "label": "Bayle the Dread \u2014 Jagged Peak",
+      "location": "Jagged Peak",
+      "region": "Shadow of the Erdtree",
+      "tier": "god",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "shadow_realm",
+      "x": 4424.31,
+      "y": 6525.84,
+      "source": "matched_shadow_map_anchor",
+      "coordinate_anchor": {
+        "point_id": 68493900,
+        "name": "Jagged Peak - Grand Altar of Dragon Communion",
+        "match_score": 2
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Bayle%20the%20Dread%20%28Jagged%20Peak%29"
+    },
+    {
+      "id": "err:boss:d5bde0e0a4d420c2",
+      "boss_key": "Death Rite Bird (Charo's Hidden Grave)",
+      "name": "Death Rite Bird",
+      "label": "Death Rite Bird \u2014 Charo's Hidden Grave",
+      "location": "Charo's Hidden Grave",
+      "region": "Shadow of the Erdtree",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "shadow_realm",
+      "x": 3613.04,
+      "y": 6149.98,
+      "source": "matched_shadow_map_anchor",
+      "coordinate_anchor": {
+        "point_id": 68464001,
+        "name": "Gravesite Plain - Artist's Shack",
+        "match_score": 1
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Death%20Rite%20Bird%20%28Charo%27s%20Hidden%20Grave%29"
+    },
+    {
+      "id": "err:boss:00ec791ac973557b",
+      "boss_key": "Tibia Mariner (Charo's Hidden Grave)",
+      "name": "Tibia Mariner",
+      "label": "Tibia Mariner \u2014 Charo's Hidden Grave",
+      "location": "Charo's Hidden Grave",
+      "region": "Shadow of the Erdtree",
+      "tier": "enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "shadow_realm",
+      "x": 3613.04,
+      "y": 6149.98,
+      "source": "matched_shadow_map_anchor",
+      "coordinate_anchor": {
+        "point_id": 68464001,
+        "name": "Gravesite Plain - Artist's Shack",
+        "match_score": 1
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Tibia%20Mariner%20%28Charo%27s%20Hidden%20Grave%29"
+    },
+    {
+      "id": "err:boss:1357f287da2467bb",
+      "boss_key": "Lamenter (Charo's Hidden Grave)",
+      "name": "Lamenter",
+      "label": "Lamenter \u2014 Charo's Hidden Grave",
+      "location": "Charo's Hidden Grave",
+      "region": "Shadow of the Erdtree",
+      "tier": "legend",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "shadow_realm",
+      "x": 3613.04,
+      "y": 6149.98,
+      "source": "matched_shadow_map_anchor",
+      "coordinate_anchor": {
+        "point_id": 68464001,
+        "name": "Gravesite Plain - Artist's Shack",
+        "match_score": 1
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Lamenter%20%28Charo%27s%20Hidden%20Grave%29"
+    },
+    {
+      "id": "err:boss:0f4c18cde6a11713",
+      "boss_key": "Demi-Human Queen Marigga (Charo's Hidden Grave)",
+      "name": "Demi-Human Queen Marigga",
+      "label": "Demi-Human Queen Marigga \u2014 Charo's Hidden Grave",
+      "location": "Charo's Hidden Grave",
+      "region": "Shadow of the Erdtree",
+      "tier": "enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "shadow_realm",
+      "x": 3613.04,
+      "y": 6149.98,
+      "source": "matched_shadow_map_anchor",
+      "coordinate_anchor": {
+        "point_id": 68464001,
+        "name": "Gravesite Plain - Artist's Shack",
+        "match_score": 1
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Demi-Human%20Queen%20Marigga%20%28Charo%27s%20Hidden%20Grave%29"
+    },
+    {
+      "id": "err:boss:4c1cea9b535e479e",
+      "boss_key": "Divine Beast Dancing Lion (Ancient Ruins of Rauh)",
+      "name": "Divine Beast Dancing Lion",
+      "label": "Divine Beast Dancing Lion \u2014 Ancient Ruins of Rauh",
+      "location": "Ancient Ruins of Rauh",
+      "region": "Shadow of the Erdtree",
+      "tier": "demigod",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "shadow_realm",
+      "x": 3732.53,
+      "y": 4308.11,
+      "source": "matched_shadow_map_anchor",
+      "coordinate_anchor": {
+        "point_id": 95902,
+        "name": "Guidance of Grace: Ancient Ruins of Rauh - Viaduct Minor Tower",
+        "match_score": 3
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Divine%20Beast%20Dancing%20Lion%20%28Ancient%20Ruins%20of%20Rauh%29"
+    },
+    {
+      "id": "err:boss:8b0b32f16fb17565",
+      "boss_key": "Romina, Saint of the Bud (Ancient Ruins of Rauh)",
+      "name": "Romina, Saint of the Bud",
+      "label": "Romina, Saint of the Bud \u2014 Ancient Ruins of Rauh",
+      "location": "Ancient Ruins of Rauh",
+      "region": "Shadow of the Erdtree",
+      "tier": "demigod",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "shadow_realm",
+      "x": 3024.5,
+      "y": 4664.69,
+      "source": "matched_shadow_map_anchor",
+      "coordinate_anchor": {
+        "point_id": 95905,
+        "name": "Guidance of Grace: Ancient Ruins of Rauh - Church of the Bud, Main Entrance",
+        "match_score": 4
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Romina%2C%20Saint%20of%20the%20Bud%20%28Ancient%20Ruins%20of%20Rauh%29"
+    },
+    {
+      "id": "err:boss:defb553e52ff16c1",
+      "boss_key": "Metyr, Mother of Fingers (Ancient Ruins of Rauh)",
+      "name": "Metyr, Mother of Fingers",
+      "label": "Metyr, Mother of Fingers \u2014 Ancient Ruins of Rauh",
+      "location": "Ancient Ruins of Rauh",
+      "region": "Shadow of the Erdtree",
+      "tier": "demigod",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "shadow_realm",
+      "x": 3732.53,
+      "y": 4308.11,
+      "source": "matched_shadow_map_anchor",
+      "coordinate_anchor": {
+        "point_id": 95902,
+        "name": "Guidance of Grace: Ancient Ruins of Rauh - Viaduct Minor Tower",
+        "match_score": 3
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Metyr%2C%20Mother%20of%20Fingers%20%28Ancient%20Ruins%20of%20Rauh%29"
+    },
+    {
+      "id": "err:boss:8834092f77c88fad",
+      "boss_key": "Needle Knight Leda & Allies (Enir-Ilim)",
+      "name": "Needle Knight Leda & Allies",
+      "label": "Needle Knight Leda & Allies \u2014 Enir-Ilim",
+      "location": "Enir-Ilim",
+      "region": "Shadow of the Erdtree",
+      "tier": "legend",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "shadow_realm",
+      "x": 3732.53,
+      "y": 4308.11,
+      "source": "shadow_map_fallback_anchor",
+      "coordinate_anchor": {
+        "point_id": 95902,
+        "name": "Guidance of Grace: Ancient Ruins of Rauh - Viaduct Minor Tower",
+        "match_score": 0
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Needle%20Knight%20Leda%20%26%20Allies%20%28Enir-Ilim%29"
+    },
+    {
+      "id": "err:boss:5eabe8cc47dffe02",
+      "boss_key": "Promised Consort Radahn (Enir-Ilim)",
+      "name": "Promised Consort Radahn",
+      "label": "Promised Consort Radahn \u2014 Enir-Ilim",
+      "location": "Enir-Ilim",
+      "region": "Shadow of the Erdtree",
+      "tier": "god",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "shadow_realm",
+      "x": 3732.53,
+      "y": 4308.11,
+      "source": "shadow_map_fallback_anchor",
+      "coordinate_anchor": {
+        "point_id": 95902,
+        "name": "Guidance of Grace: Ancient Ruins of Rauh - Viaduct Minor Tower",
+        "match_score": 0
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Promised%20Consort%20Radahn%20%28Enir-Ilim%29"
+    },
+    {
+      "id": "err:boss:bc46af00ac22d452",
+      "boss_key": "Crucible Knight Rhyacis (Gilded Cave of Knowledge)",
+      "name": "Crucible Knight Rhyacis",
+      "label": "Crucible Knight Rhyacis \u2014 Gilded Cave of Knowledge",
+      "location": "Gilded Cave of Knowledge",
+      "region": "Limgrave",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 3818.5,
+      "y": 6972.727,
+      "source": "region_fallback_anchor",
+      "coordinate_anchor": {
+        "region": "Limgrave",
+        "anchor_count": 15
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Crucible%20Knight%20Rhyacis%20%28Gilded%20Cave%20of%20Knowledge%29"
+    },
+    {
+      "id": "err:boss:5b8a7b157421f8b8",
+      "boss_key": "Fallen Cavalry (Northern Limgrave)",
+      "name": "Fallen Cavalry",
+      "label": "Fallen Cavalry \u2014 Northern Limgrave",
+      "location": "Northern Limgrave",
+      "region": "Limgrave",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 3818.5,
+      "y": 6972.727,
+      "source": "region_fallback_anchor",
+      "coordinate_anchor": {
+        "region": "Limgrave",
+        "anchor_count": 15
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Fallen%20Cavalry%20%28Northern%20Limgrave%29"
+    },
+    {
+      "id": "err:boss:b3226ed208543432",
+      "boss_key": "Dismounted Tree Sentinel (Bridge of Sacrifice)",
+      "name": "Dismounted Tree Sentinel",
+      "label": "Dismounted Tree Sentinel \u2014 Bridge of Sacrifice",
+      "location": "Bridge of Sacrifice",
+      "region": "Weeping Peninsula",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 4327.0,
+      "y": 7807.4,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:g76157",
+        "legacy_label": "Bridge of Sacrifice"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Dismounted%20Tree%20Sentinel%20%28Bridge%20of%20Sacrifice%29"
+    },
+    {
+      "id": "err:boss:fd4638692a00dc14",
+      "boss_key": "Fulminating Runebear (Liurnia of the Lakes)",
+      "name": "Fulminating Runebear",
+      "label": "Fulminating Runebear \u2014 Liurnia of the Lakes",
+      "location": "Liurnia of the Lakes",
+      "region": "Liurnia of the Lakes",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 2236.7,
+      "y": 4954.3,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:r-M00-liurnia-of-the-lakes",
+        "legacy_label": "Liurnia of the Lakes"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Fulminating%20Runebear%20%28Liurnia%20of%20the%20Lakes%29"
+    },
+    {
+      "id": "err:boss:dceb49faa5d2bf7d",
+      "boss_key": "Thief-Taker Acacio (Malefactor's Evergaol)",
+      "name": "Thief-Taker Acacio",
+      "label": "Thief-Taker Acacio \u2014 Malefactor's Evergaol",
+      "location": "Malefactor's Evergaol",
+      "region": "Liurnia of the Lakes",
+      "tier": "enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 2152.119,
+      "y": 4933.215,
+      "source": "region_fallback_anchor",
+      "coordinate_anchor": {
+        "region": "Liurnia of the Lakes",
+        "anchor_count": 26
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Thief-Taker%20Acacio%20%28Malefactor%27s%20Evergaol%29"
+    },
+    {
+      "id": "err:boss:9c23b4d28e046fab",
+      "boss_key": "Crucible Knight Hirnan (Four Belfries)",
+      "name": "Crucible Knight Hirnan",
+      "label": "Crucible Knight Hirnan \u2014 Four Belfries",
+      "location": "Four Belfries",
+      "region": "Liurnia of the Lakes",
+      "tier": "legend",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 2152.119,
+      "y": 4933.215,
+      "source": "region_fallback_anchor",
+      "coordinate_anchor": {
+        "region": "Liurnia of the Lakes",
+        "anchor_count": 26
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Crucible%20Knight%20Hirnan%20%28Four%20Belfries%29"
+    },
+    {
+      "id": "err:boss:66e50dba0e5a9225",
+      "boss_key": "Azash, Pride of the Redmanes (Redmane Castle)",
+      "name": "Azash, Pride of the Redmanes",
+      "label": "Azash, Pride of the Redmanes \u2014 Redmane Castle",
+      "location": "Redmane Castle",
+      "region": "Caelid",
+      "tier": "legend",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 5325.65,
+      "y": 6758.067,
+      "source": "region_fallback_anchor",
+      "coordinate_anchor": {
+        "region": "Caelid",
+        "anchor_count": 18
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Azash%2C%20Pride%20of%20the%20Redmanes%20%28Redmane%20Castle%29"
+    },
+    {
+      "id": "err:boss:8546e66f003a591d",
+      "boss_key": "Alabaster Lord (East of the Church of the Plague)",
+      "name": "Alabaster Lord",
+      "label": "Alabaster Lord \u2014 East of the Church of the Plague",
+      "location": "East of the Church of the Plague",
+      "region": "Caelid",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 5325.65,
+      "y": 6758.067,
+      "source": "region_fallback_anchor",
+      "coordinate_anchor": {
+        "region": "Caelid",
+        "anchor_count": 18
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Alabaster%20Lord%20%28East%20of%20the%20Church%20of%20the%20Plague%29"
+    },
+    {
+      "id": "err:boss:29bc3a33c31fbef4",
+      "boss_key": "Leonine Misbegotten (War-Dead Catacombs)",
+      "name": "Leonine Misbegotten",
+      "label": "Leonine Misbegotten \u2014 War-Dead Catacombs",
+      "location": "War-Dead Catacombs",
+      "region": "Caelid",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 3935.8,
+      "y": 8853.9,
+      "source": "existing_boss_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:b1043300800",
+        "legacy_label": "Leonine Misbegotten"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Leonine%20Misbegotten%20%28War-Dead%20Catacombs%29"
+    },
+    {
+      "id": "err:boss:0f0bfd81f7a145bd",
+      "boss_key": "Morion, the Unbound Death (Farum Greatbridge)",
+      "name": "Morion, the Unbound Death",
+      "label": "Morion, the Unbound Death \u2014 Farum Greatbridge",
+      "location": "Farum Greatbridge",
+      "region": "Dragonbarrow",
+      "tier": "legend",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 6163.4,
+      "y": 5733.9,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:g76456",
+        "legacy_label": "Farum Greatbridge"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Morion%2C%20the%20Unbound%20Death%20%28Farum%20Greatbridge%29"
+    },
+    {
+      "id": "err:boss:ccbada1c3709b32f",
+      "boss_key": "Flamelost Knight (Serpentine Depths)",
+      "name": "Flamelost Knight",
+      "label": "Flamelost Knight \u2014 Serpentine Depths",
+      "location": "Serpentine Depths",
+      "region": "Mt. Gelmir",
+      "tier": "legend",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 2286.692,
+      "y": 3108.6,
+      "source": "region_fallback_anchor",
+      "coordinate_anchor": {
+        "region": "Mt. Gelmir",
+        "anchor_count": 13
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Flamelost%20Knight%20%28Serpentine%20Depths%29"
+    },
+    {
+      "id": "err:boss:2f6e5839516da542",
+      "boss_key": "Fellthorn Spirit (Giant's Gravepost)",
+      "name": "Fellthorn Spirit",
+      "label": "Fellthorn Spirit \u2014 Giant's Gravepost",
+      "location": "Giant's Gravepost",
+      "region": "Mt. Gelmir",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 2286.692,
+      "y": 3108.6,
+      "source": "region_fallback_anchor",
+      "coordinate_anchor": {
+        "region": "Mt. Gelmir",
+        "anchor_count": 13
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Fellthorn%20Spirit%20%28Giant%27s%20Gravepost%29"
+    },
+    {
+      "id": "err:boss:2df7e616e61b02ad",
+      "boss_key": "Royal Guardian Helicos (Erdtree Sanctuary)",
+      "name": "Royal Guardian Helicos",
+      "label": "Royal Guardian Helicos \u2014 Erdtree Sanctuary",
+      "location": "Erdtree Sanctuary",
+      "region": "Leyndell",
+      "tier": "legend",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 4365.0,
+      "y": 3707.5,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:g71101",
+        "legacy_label": "Erdtree Sanctuary"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Royal%20Guardian%20Helicos%20%28Erdtree%20Sanctuary%29"
+    },
+    {
+      "id": "err:boss:4f9424e64d3e1d45",
+      "boss_key": "Equilibrious Beast (Subterranean Shunning-Grounds)",
+      "name": "Equilibrious Beast",
+      "label": "Equilibrious Beast \u2014 Subterranean Shunning-Grounds",
+      "location": "Subterranean Shunning-Grounds",
+      "region": "Leyndell",
+      "tier": "demigod",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 4470.0,
+      "y": 3461.9,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:r-M00-subterranean-shunning-grounds",
+        "legacy_label": "Subterranean Shunning-Grounds"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Equilibrious%20Beast%20%28Subterranean%20Shunning-Grounds%29"
+    },
+    {
+      "id": "err:boss:97bdd7c3ca5701f0",
+      "boss_key": "Hallowed Avatar (Erdtree (Post-Game))",
+      "name": "Hallowed Avatar",
+      "label": "Hallowed Avatar \u2014 Erdtree (Post-Game)",
+      "location": "Erdtree (Post-Game)",
+      "region": "Leyndell",
+      "tier": "god",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 4366.367,
+      "y": 3870.914,
+      "source": "region_fallback_anchor",
+      "coordinate_anchor": {
+        "region": "Leyndell",
+        "anchor_count": 21
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Hallowed%20Avatar%20%28Erdtree%20%28Post-Game%29%29"
+    },
+    {
+      "id": "err:boss:8107cbbaf215f55c",
+      "boss_key": "Grave Sentinel Wyngrant (Sainted Hero's Grave)",
+      "name": "Grave Sentinel Wyngrant",
+      "label": "Grave Sentinel Wyngrant \u2014 Sainted Hero's Grave",
+      "location": "Sainted Hero's Grave",
+      "region": "Altus Plateau",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 3226.0,
+      "y": 3212.5,
+      "source": "existing_location_anchor",
+      "coordinate_anchor": {
+        "legacy_marker_id": "reference:g73008",
+        "legacy_label": "Sainted Hero's Grave"
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Grave%20Sentinel%20Wyngrant%20%28Sainted%20Hero%27s%20Grave%29"
+    },
+    {
+      "id": "err:boss:57150d320e3bf54e",
+      "boss_key": "Gnoster, the False Sky (Siofra Aqueduct)",
+      "name": "Gnoster, the False Sky",
+      "label": "Gnoster, the False Sky \u2014 Siofra Aqueduct",
+      "location": "Siofra Aqueduct",
+      "region": "Underground",
+      "tier": "legend",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 5248.0,
+      "y": 5248.0,
+      "source": "region_fallback_anchor",
+      "coordinate_anchor": {
+        "region": "Underground",
+        "anchor_count": 1
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Gnoster%2C%20the%20False%20Sky%20%28Siofra%20Aqueduct%29"
+    },
+    {
+      "id": "err:boss:0b76ee958eb15176",
+      "boss_key": "Nox Nightmaiden (Night's Sacred Ground)",
+      "name": "Nox Nightmaiden",
+      "label": "Nox Nightmaiden \u2014 Night's Sacred Ground",
+      "location": "Night's Sacred Ground",
+      "region": "Underground",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 5248.0,
+      "y": 5248.0,
+      "source": "region_fallback_anchor",
+      "coordinate_anchor": {
+        "region": "Underground",
+        "anchor_count": 1
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Nox%20Nightmaiden%20%28Night%27s%20Sacred%20Ground%29"
+    },
+    {
+      "id": "err:boss:74dc0abe4c26d6bb",
+      "boss_key": "Fulghor, Champion of Rauh (Ancient Ruins of Rauh)",
+      "name": "Fulghor, Champion of Rauh",
+      "label": "Fulghor, Champion of Rauh \u2014 Ancient Ruins of Rauh",
+      "location": "Ancient Ruins of Rauh",
+      "region": "Shadow of the Erdtree",
+      "tier": "legend",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "shadow_realm",
+      "x": 3732.53,
+      "y": 4308.11,
+      "source": "matched_shadow_map_anchor",
+      "coordinate_anchor": {
+        "point_id": 95902,
+        "name": "Guidance of Grace: Ancient Ruins of Rauh - Viaduct Minor Tower",
+        "match_score": 3
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Fulghor%2C%20Champion%20of%20Rauh%20%28Ancient%20Ruins%20of%20Rauh%29"
+    },
+    {
+      "id": "err:boss:28a671b06f34cc66",
+      "boss_key": "Crazed Duelist (Serpentine Depths)",
+      "name": "Crazed Duelist",
+      "label": "Crazed Duelist \u2014 Serpentine Depths",
+      "location": "Serpentine Depths",
+      "region": "Mt. Gelmir",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 2286.692,
+      "y": 3108.6,
+      "source": "region_fallback_anchor",
+      "coordinate_anchor": {
+        "region": "Mt. Gelmir",
+        "anchor_count": 13
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Crazed%20Duelist%20%28Serpentine%20Depths%29"
+    },
+    {
+      "id": "err:boss:c694ab2f981e7b16",
+      "boss_key": "Frenzied Flame Troll (Serpentine Depths)",
+      "name": "Frenzied Flame Troll",
+      "label": "Frenzied Flame Troll \u2014 Serpentine Depths",
+      "location": "Serpentine Depths",
+      "region": "Mt. Gelmir",
+      "tier": "great_enemy",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 2286.692,
+      "y": 3108.6,
+      "source": "region_fallback_anchor",
+      "coordinate_anchor": {
+        "region": "Mt. Gelmir",
+        "anchor_count": 13
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Frenzied%20Flame%20Troll%20%28Serpentine%20Depths%29"
+    },
+    {
+      "id": "err:boss:8d5a6e9ff0a1e035",
+      "boss_key": "Asimi, the Sovereign Eternal (Eternal City of the Black Cradle)",
+      "name": "Asimi, the Sovereign Eternal",
+      "label": "Asimi, the Sovereign Eternal \u2014 Eternal City of the Black Cradle",
+      "location": "Eternal City of the Black Cradle",
+      "region": "The Black Cradle",
+      "tier": "legend",
+      "kind": "boss",
+      "kinds": [
+        "boss"
+      ],
+      "layer": "lands_between",
+      "x": 5248.0,
+      "y": 5248.0,
+      "source": "region_fallback_anchor",
+      "coordinate_anchor": {
+        "region": "The Black Cradle",
+        "anchor_count": 1
+      },
+      "url": "/soulslike/database/elden-ring-reforged/?category=bosses&view=detailed&boss_key=Asimi%2C%20the%20Sovereign%20Eternal%20%28Eternal%20City%20of%20the%20Black%20Cradle%29"
+    }
+  ]
+}

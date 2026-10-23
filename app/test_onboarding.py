@@ -204,10 +204,10 @@ class GuestOnboardingTests(SimpleTestCase):
     def test_admin_dashboard_shows_onboarding_before_registration(self):
         admin_template = (
             Path(__file__).parent
-            / 'questlog_web/templates/questlog_web/admin.html'
+            / 'admin_operations/templates/questlog_web/admin.html'
         ).read_text(encoding='utf-8')
         admin_view = (
-            Path(__file__).parent / 'questlog_web/views_admin.py'
+            Path(__file__).parent / 'admin_operations/views_admin.py'
         ).read_text(encoding='utf-8')
 
         self.assertIn('Guest Onboarding', admin_template)

@@ -1,9 +1,11 @@
 import json
 from pathlib import Path
+from urllib.parse import parse_qs, urlparse
 
 from django.test import SimpleTestCase
 
 from app.questlog_web.soulslike_database_release import (
+    _boss_map_url,
     _select_boss_phase,
     _soulslike_boss_combat,
 )
@@ -100,6 +102,16 @@ class ErErrBossPhaseReleaseTests(SimpleTestCase):
         self.assertEqual(phase_two['stance'], 105)
         self.assertEqual(phase_one['damage_negation']['holy'], 25)
         self.assertEqual(phase_two['damage_negation']['holy'], 10)
+
+    def test_mapped_boss_link_filters_map_to_that_boss(self):
+        key = 'Margit, the Fell Omen (Stormveil Castle Gate)'
+        boss = self.combat['games']['elden_ring']['bosses'][key]
+        map_url = _boss_map_url('elden_ring', key, boss)
+        query = parse_qs(urlparse(map_url).query)
+
+        self.assertIn('/elden-ring/map/', map_url)
+        self.assertEqual(query['q'], ['Margit, the Fell Omen'])
+        self.assertEqual(query['kinds'], ['boss'])
 
     def test_separate_phase_pools_and_unbreakable_stance_are_preserved(self):
         key = 'Rennala, Queen of the Full Moon (Raya Lucaria Academy)'

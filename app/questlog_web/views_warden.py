@@ -32,7 +32,7 @@ from app.warden import (
     reserve_agent_usage,
     attach_reservation_to_job,
 )
-from .views_creator_os import creator_os_required
+from app.creator_os.views import creator_os_required
 from .helpers import web_verified_required
 from .soulslike_database_release import _boss_detail_payload
 

@@ -10,7 +10,7 @@ from pathlib import Path
 
 
 MAX_JSON_BYTES = 256 * 1024
-KFC_CATALOG_REVISION = "1024233"
+KFC_CATALOG_REVISION = "1265863"
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -77,8 +77,14 @@ def server_root_candidates() -> list[Path]:
 
 def find_server_root() -> Path | None:
     for root in server_root_candidates():
-        if (root / "enshrouded_server.json").is_file() and (root / "savegame").is_dir():
-            return root
+        try:
+            if (root / "enshrouded_server.json").is_file() and (root / "savegame").is_dir():
+                return root
+        except OSError:
+            # The dedicated-server mount can be temporarily unavailable or
+            # unreadable after a service restart. Treat it like an unavailable
+            # read-only source instead of taking down the public hub.
+            continue
     return None
 
 
@@ -246,18 +252,19 @@ def kfc_catalog(root: Path) -> dict:
     return {
         "available": True,
         "revision": revision,
-        "indexed_resources": 42_599,
-        "item_records": 3_609,
+        "indexed_resources": 43_938,
+        "item_records": 4_207,
         "player_level_max": 100,
-        "player_level_cap": 45,
-        "item_level_cap": 50,
+        "player_level_cap": 50,
+        "item_level_cap": 55,
         "skill_points_per_level": 2,
-        "altars_per_flame_level": "1, 2, 4, 6, 7, 8, 9, then 10",
+        "altars_per_flame_level": "1, 2, 4, 6, 8, 10, 11, 12, 13, 14, 15, then 16",
         "item_bands": [
             {"name": "Tier 3", "armor": "15", "weapons": "16", "tail": "17-18"},
             {"name": "Tier 4", "armor": "20", "weapons": "21", "tail": "22-25"},
             {"name": "Tier 5", "armor": "30", "weapons": "26", "tail": "27-35"},
             {"name": "Tier 6", "armor": "40", "weapons": "36", "tail": "38-44"},
+            {"name": "Tier 7", "armor": "45", "weapons": "46", "tail": "47-50"},
         ],
         "expandable_catalogs": [
             "Items, categories, rarity, and level ranges",
@@ -304,16 +311,89 @@ def _progression_schedule() -> list[dict]:
     return stages
 
 
-def _log_has_runtime_patch(root: Path) -> bool:
+def _log_has_runtime_patch(
+    root: Path, expected_caps: dict | None = None, profile_path: Path | None = None,
+) -> bool:
+    """Verify the latest EML run, including the profile values it applied."""
     try:
-        with (root / "logs" / "enshrouded_server.log").open("rb") as handle:
-            startup = handle.read(2 * 1024 * 1024).decode("utf-8", errors="replace")
-    except OSError:
+        log_path = max(
+            (root / "logs").glob("*.eml.log"),
+            key=lambda path: path.stat().st_mtime,
+        )
+        with log_path.open("rb") as handle:
+            handle.seek(0, 2)
+            size = handle.tell()
+            handle.seek(max(0, size - (2 * 1024 * 1024)))
+            raw_lines = handle.read().decode("utf-8", errors="replace").splitlines()
+    except (OSError, ValueError):
         return False
-    return (
-        "BalancingTable patchedFields=" in startup
-        and "altarsPerFlameLevel" in startup
-    )
+    if profile_path is not None:
+        try:
+            if log_path.stat().st_mtime < profile_path.stat().st_mtime:
+                return False
+        except OSError:
+            return False
+
+    messages = []
+    ember_loaded = False
+    for raw_line in raw_lines:
+        try:
+            record = json.loads(raw_line)
+        except (TypeError, ValueError):
+            continue
+        fields = record.get("fields") if isinstance(record, dict) else None
+        if not isinstance(fields, dict):
+            continue
+        message = str(fields.get("message") or "")
+        if message.startswith("Running lua with options:"):
+            messages = []
+            ember_loaded = False
+        messages.append(message)
+        if message == "Running mod" and fields.get("mod_id") == "EMBER":
+            ember_loaded = True
+
+    level_match = next((
+        re.search(
+            r"BalancingTable patchedFields=(\d+).*?playerLevelCap=(\d+).*?itemLevelCap=(\d+)",
+            message,
+        )
+        for message in reversed(messages)
+        if "BalancingTable patchedFields=" in message
+    ), None)
+    altar_match = next((
+        re.search(
+            r"altarsPerFlameLevel scanned=(\d+) changed=(\d+) skipped=(\d+) "
+            r"failed=(\d+).*?cap=(\d+)",
+            message,
+        )
+        for message in reversed(messages)
+        if "altarsPerFlameLevel" in message
+    ), None)
+    altar_expected = bool(expected_caps and expected_caps.get("altar_cap") is not None)
+    if not (
+        ember_loaded and level_match
+        and int(level_match.group(1)) > 0
+        and any(message.startswith("Applied ") and message.endswith(" patches")
+                for message in messages)
+        and "Attaching runtime loader" in messages
+    ):
+        return False
+    if altar_expected and not (
+        altar_match
+        and int(altar_match.group(1)) > 0
+        and int(altar_match.group(4)) == 0
+    ):
+        return False
+    if expected_caps:
+        levels_match = (
+            int(level_match.group(2)) == expected_caps.get("player_cap")
+            and int(level_match.group(3)) == expected_caps.get("item_cap")
+        )
+        return levels_match and (
+            not altar_expected
+            or int(altar_match.group(5)) == expected_caps.get("altar_cap")
+        )
+    return True
 
 
 def progression_status(root: Path, catalog: dict | None = None) -> dict:
@@ -323,11 +403,6 @@ def progression_status(root: Path, catalog: dict | None = None) -> dict:
     ember_installed = (ember_root / "mod.json").is_file()
     override_path = ember_root / "src" / "User_Config_Overrides.lua"
     override_installed = override_path.is_file()
-    runtime_verified = (
-        loader_installed and ember_installed and override_installed
-        and _log_has_runtime_patch(root)
-    )
-
     active_caps = None
     if override_installed:
         try:
@@ -344,10 +419,16 @@ def progression_status(root: Path, catalog: dict | None = None) -> dict:
                 "altar_cap": altar_cap,
             }
 
+    runtime_verified = (
+        loader_installed and ember_installed and override_installed
+        and active_caps is not None
+        and _log_has_runtime_patch(root, active_caps, override_path)
+    )
+
     if runtime_verified:
         state = "active"
         label = "Campaign progression active"
-        detail = "The current server startup log confirms the progression and Flame Altar patches loaded."
+        detail = "The current server startup log confirms the level and gear progression rules loaded."
     elif loader_installed or ember_installed or override_installed:
         state = "pending"
         label = "Installed, verification pending"

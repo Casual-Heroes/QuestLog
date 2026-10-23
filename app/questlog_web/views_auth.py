@@ -29,7 +29,7 @@ from django.utils.html import escape
 from django.conf import settings as django_settings
 from django.middleware.csrf import get_token
 
-from sqlalchemy import text as sa_text
+from sqlalchemy import or_, text as sa_text
 from .models import WebUser, WebCreatorProfile, WebReferral, WebSiteConfig, WebFlair, WebUserFlair, WebEarlyAccessCode, WebXpEvent, WebHeroPointEvent, WebCommunityMember, WebUserTOTP, WebUserGame
 from app.db import get_db_session
 from app.trusted_client_ip import trusted_client_ip
@@ -1264,6 +1264,19 @@ def ql_register(request):
             errors.append("That username is already taken.")
             failure_details.append('username')
 
+        if not errors:
+            with get_db_session() as db:
+                restricted_email_user = (
+                    _find_restricted_web_user_by_verified_email(db, email)
+                )
+            if restricted_email_user:
+                # Keep the same anti-enumeration response as an existing email.
+                messages.success(
+                    request,
+                    "Account created! Check your email for a verification link.",
+                )
+                return redirect('questlog_web_login')
+
         if not errors and DjangoUser.objects.filter(email__iexact=email).exists():
             # If the only existing account with this email is a passwordless Discord
             # OAuth stub (discord_ prefix, no password), clear its email so the new
@@ -1448,6 +1461,11 @@ def verify_email(request, token):
         web_user = db.query(WebUser).filter_by(username=django_user.username).first()
         if not web_user:
             messages.error(request, "Account not found.")
+            return redirect('questlog_web_login')
+
+        if _web_user_restricted(web_user):
+            request.session.flush()
+            messages.error(request, "This account has been suspended.")
             return redirect('questlog_web_login')
 
         if web_user.email_verified:
@@ -1804,6 +1822,8 @@ def discord_sso_callback(request):
         # 1. Existing account linked to this Discord ID - just log in
         existing = db.query(WebUser).filter_by(discord_id=discord_id).first()
         if existing:
+            if _web_user_restricted(existing):
+                return _restricted_sso_response(request)
             _store_discord_oauth_tokens(existing, token_data)
             if existing.discord_protection_status in BLOCKED_STATUSES:
                 # A shell account denied at creation must pass before access.
@@ -1837,10 +1857,19 @@ def discord_sso_callback(request):
             request.session.pop('questlog_onboarding', None)
             return redirect(safe_redirect_url(next_url) or '/discover/')
 
+        if (
+            discord_email
+            and discord_data.get('verified') is True
+            and _find_restricted_web_user_by_verified_email(db, discord_email)
+        ):
+            return _restricted_sso_response(request)
+
         # 2. No Discord-linked account - check if email matches an existing account
         if discord_email and discord_data.get('verified') is True:
             email_match = _find_web_user_by_verified_email(db, discord_email)
             if email_match:
+                if _web_user_restricted(email_match):
+                    return _restricted_sso_response(request)
                 # Merge: link Discord to their existing account
                 email_match.discord_id       = discord_id
                 email_match.discord_username = discord_username
@@ -2049,6 +2078,8 @@ def fluxer_sso_callback(request):
         # 1. Existing account linked to this Fluxer ID - just log in
         existing = db.query(WebUser).filter_by(fluxer_id=fluxer_id).first()
         if existing:
+            if _web_user_restricted(existing):
+                return _restricted_sso_response(request)
             if _sso_login(
                 request,
                 existing,
@@ -2061,9 +2092,17 @@ def fluxer_sso_callback(request):
 
         # 2. Email matches existing account - merge
         fluxer_email_verified = _fluxer_email_verified(fluxer_data)
+        if (
+            fluxer_email
+            and fluxer_email_verified
+            and _find_restricted_web_user_by_verified_email(db, fluxer_email)
+        ):
+            return _restricted_sso_response(request)
         if fluxer_email and fluxer_email_verified:
             email_match = _find_web_user_by_verified_email(db, fluxer_email)
             if email_match:
+                if _web_user_restricted(email_match):
+                    return _restricted_sso_response(request)
                 email_match.fluxer_id       = fluxer_id
                 email_match.fluxer_username = fluxer_username
                 email_match.updated_at      = now
@@ -2171,8 +2210,9 @@ def _find_web_user_by_verified_email(db, email):
     WebUser.email is an encrypted Python property and cannot be queried safely.
     Django's auth record is the canonical email lookup for SSO account matching.
     """
+    normalized = email.strip().lower()
     usernames = list(
-        DjangoUser.objects.filter(email__iexact=email.strip()).order_by('id')
+        DjangoUser.objects.filter(email__iexact=normalized).order_by('id')
         .values_list('username', flat=True)[:2]
     )
     if len(usernames) != 1:
@@ -2185,8 +2225,44 @@ def _find_web_user_by_verified_email(db, email):
     return web_user
 
 
+def _web_user_restricted(web_user):
+    return bool(
+        web_user
+        and (web_user.is_banned or web_user.is_disabled)
+    )
+
+
+def _find_restricted_web_user_by_verified_email(db, email):
+    """Match a provider-verified email against every restricted account."""
+    normalized = str(email or '').strip().lower()
+    if not normalized:
+        return None
+    candidates = db.query(WebUser).filter(or_(
+        WebUser.is_banned.is_(True),
+        WebUser.is_disabled.is_(True),
+    )).all()
+    for candidate in candidates:
+        if (
+            candidate.email_verified
+            and (candidate.email or '').strip().lower() == normalized
+        ):
+            return candidate
+    return None
+
+
+def _restricted_sso_response(request):
+    """Clear every shared-session identity after a restricted SSO attempt."""
+    django_logout(request)
+    messages.error(request, "This account has been suspended.")
+    return redirect('questlog_web_login')
+
+
 def _sso_login(request, web_user, *, next_url='/discover/', method='sso'):
     """Finish SSO login, or stage the account's required TOTP challenge."""
+    if _web_user_restricted(web_user):
+        django_logout(request)
+        return 'restricted'
+
     with get_db_session() as db:
         totp = db.query(WebUserTOTP).filter_by(
             user_id=web_user.id,
@@ -2940,6 +3016,18 @@ def fluxer_dashboard_callback(request):
         messages.error(request, "Could not read Fluxer ID. Please try again.")
         return redirect('questlog_web_home')
 
+    with get_db_session() as db:
+        linked_user = db.query(WebUser).filter_by(fluxer_id=fluxer_id).first()
+        if _web_user_restricted(linked_user):
+            return _restricted_sso_response(request)
+        fluxer_email = fluxer_data.get('email', '')
+        if (
+            fluxer_email
+            and _fluxer_email_verified(fluxer_data)
+            and _find_restricted_web_user_by_verified_email(db, fluxer_email)
+        ):
+            return _restricted_sso_response(request)
+
     # Rotate session ID before writing auth data (session fixation prevention)
     request.session.cycle_key()
 
@@ -3049,6 +3137,15 @@ def discord_dashboard_callback(request):
 
     with get_db_session() as db:
         known_member = db.query(WebUser).filter_by(discord_id=discord_id).first()
+        if _web_user_restricted(known_member):
+            return _restricted_sso_response(request)
+        discord_email = discord_data.get('email', '')
+        if (
+            discord_email
+            and discord_data.get('verified') is True
+            and _find_restricted_web_user_by_verified_email(db, discord_email)
+        ):
+            return _restricted_sso_response(request)
         assessment = None if known_member else assess_discord_identity(
             discord_data,
             moderation_reasons=moderation_reasons_for(db, discord_id),
@@ -3630,19 +3727,32 @@ def kick_disconnect(request):
 # =============================================================================
 
 def _revoke_account_sessions(
-    *, django_user_id, web_user_id=None, current_session=None,
+    *, django_user_id=None, web_user_id=None, discord_id=None, fluxer_id=None,
+    current_session=None,
 ):
     """Delete every live Django session bound to this QuestLog account."""
-    django_id = str(django_user_id)
+    django_id = str(django_user_id) if django_user_id is not None else None
     web_id = str(web_user_id) if web_user_id is not None else None
+    discord_id = str(discord_id) if discord_id else None
+    fluxer_id = str(fluxer_id) if fluxer_id else None
     for session in Session.objects.filter(expire_date__gt=timezone.now()).iterator():
         try:
             payload = session.get_decoded()
         except Exception:
             continue
+        embedded_discord = payload.get('discord_user')
+        embedded_discord_id = (
+            str(embedded_discord.get('id'))
+            if isinstance(embedded_discord, dict) and embedded_discord.get('id')
+            else None
+        )
         if (
-            str(payload.get('_auth_user_id', '')) == django_id
+            (django_id is not None and str(payload.get('_auth_user_id', '')) == django_id)
             or (web_id is not None and str(payload.get('web_user_id', '')) == web_id)
+            or (web_id is not None and str(payload.get('web_2fa_pending_user_id', '')) == web_id)
+            or (discord_id is not None and str(payload.get('discord_session_id', '')) == discord_id)
+            or (discord_id is not None and embedded_discord_id == discord_id)
+            or (fluxer_id is not None and str(payload.get('fluxer_session_id', '')) == fluxer_id)
         ):
             session.delete()
     if current_session is not None:
@@ -3660,6 +3770,13 @@ def password_reset_request(request):
         if email:
             try:
                 django_user = DjangoUser.objects.filter(email__iexact=email, is_active=True).first()
+                if django_user:
+                    with get_db_session() as db:
+                        web_user = db.query(WebUser).filter_by(
+                            username=django_user.username,
+                        ).first()
+                        if _web_user_restricted(web_user):
+                            django_user = None
                 if django_user:
                     # Include last 8 chars of password hash so token is invalidated after use
                     token = signing.dumps({
@@ -3700,6 +3817,17 @@ def password_reset_confirm(request, token):
         uid = data.get('uid')
         pw_hash_snippet = data.get('ph', '')
         django_user = DjangoUser.objects.get(pk=uid, is_active=True)
+        with get_db_session() as db:
+            web_user = db.query(WebUser).filter_by(
+                username=django_user.username,
+            ).first()
+            if _web_user_restricted(web_user):
+                request.session.flush()
+                return render(
+                    request,
+                    'questlog_web/password_reset_confirm.html',
+                    {'invalid': True},
+                )
         # Invalidate token if password has already been changed since it was issued.
         # We store the last 8 chars of the password hash in the token - if they
         # no longer match, the token has been used or the password changed.

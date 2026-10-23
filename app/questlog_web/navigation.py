@@ -2,17 +2,19 @@
 
 from django.urls import reverse
 
-from .labs import labs_user_allowed
+from app.labs.policy import labs_user_allowed
 
 
 def _item(
     key, label, route_name, icon, active_pages, *, children=(), fragment='',
+    icon_url='',
 ):
     return {
         "key": key,
         "label": label,
         "href": f"{reverse(route_name)}{fragment}",
         "icon": icon,
+        "icon_url": icon_url,
         "active_pages": tuple(active_pages),
         "children": tuple(children),
     }
@@ -45,12 +47,19 @@ def build_primary_navigation(user):
                 "soulslike_err", "soulslike_wicked",
                 "soulslike_mortal_shell_2", "soulslike_remnant_2",
                 "ffxiv", "ffxiv_tools", "survival_hub",
+                "helldivers_2",
             ),
             children=(
                 _item("all_hubs", "All Game Hubs", "questlog_web_game_hubs", "gamepad", ("game_hubs",)),
-                _item("soulslike", "Soulslike", "questlog_web_soulslike", "skull", ("soulslike_hub", "soulslike_elden_ring", "soulslike_err", "soulslike_wicked", "soulslike_mortal_shell_2", "soulslike_remnant_2")),
+                _item("soulslike", "Soulslike Hub", "questlog_web_soulslike", "skull", ("soulslike_hub", "soulslike_elden_ring", "soulslike_err", "soulslike_wicked", "soulslike_mortal_shell_2", "soulslike_remnant_2")),
+                _item("survival", "Survival Hub", "survival_hub", "server", ("survival_hub", "gameservers")),
                 _item("ffxiv", "Final Fantasy XIV", "ffxiv_tools", "meteor", ("ffxiv", "ffxiv_tools")),
-                _item("survival", "Survival & Hosted", "survival_hub", "server", ("survival_hub", "gameservers")),
+                _item(
+                    "helldivers_2", "Helldivers 2",
+                    "questlog_web_helldivers_2", "satellite-dish",
+                    ("helldivers_2",),
+                    icon_url="/static/helldivers_2/img/HD2.png?v=transparent-1",
+                ),
             ),
         ),
         _item(

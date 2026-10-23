@@ -1000,10 +1000,15 @@ body.nrftw-picker-open {
   <div id="view-only-banner" class="hidden bg-neutral-800/80 border border-amber-700/40 rounded-xl px-4 py-2.5 mb-3 flex items-center justify-center gap-3 text-sm text-gray-300 flex-wrap"></div>
 
   <!-- Build Name -->
-  <div class="mb-4">
+  <div class="mb-4 flex flex-wrap items-center gap-3">
     <input type="text" id="build-name" placeholder="Name your build..."
            {% if ms2_builder_mode %}name="name" form="ms2-builder-form" maxlength="200" value="{{ snapshot.name|default:'Untitled build' }}"{% endif %}
            class="bg-transparent border-b border-neutral-700 focus:border-amber-600 text-white text-lg font-bold px-0 py-1 w-full max-w-md focus:outline-none placeholder-neutral-600 transition">
+    {% if not ms2_builder_mode %}
+    <span id="build-change-status" class="hidden rounded-full border border-amber-700/60 bg-amber-950/40 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-amber-300" role="status" aria-live="polite">
+      Unsaved changes · calculations updated
+    </span>
+    {% endif %}
   </div>
 
   <!-- Mobile column tabs - hidden on desktop -->
@@ -1559,6 +1564,7 @@ body.nrftw-picker-open {
                 <i class="fas fa-times mr-0.5"></i>Clear
               </button>
             </div>
+            <div class="mb-1 text-[10px] font-bold text-purple-300">Minor Fortune · conditional effect only</div>
             <span class="text-[10px] text-gray-400" id="minor-fortune-selected-effect"></span>
           </div>
         </div>
@@ -1771,23 +1777,23 @@ body.nrftw-picker-open {
         </div>
         <div class="grid gap-4 p-3 {% if web_user %}lg:grid-cols-[minmax(16rem,.8fr)_minmax(20rem,1.2fr)]{% endif %}">
           {% if web_user %}
-          <div class="overflow-hidden rounded-lg border border-neutral-800 bg-black/20">
+          <div class="flex h-full min-h-0 flex-col overflow-hidden rounded-lg border border-neutral-800 bg-black/20">
             <div class="flex items-center justify-between gap-3 border-b border-neutral-800 px-3 py-2">
               <a href="/soulslike/my-builds/" class="font-bold text-gray-300 hover:text-amber-400 transition">My builds</a>
               <a href="/soulslike/builds/" class="text-[10px] text-gray-500 hover:text-amber-400 transition">Browse public builds ↗</a>
             </div>
-            <div id="my-builds-list" class="p-2 space-y-1 max-h-48 overflow-y-auto">
+            <div id="my-builds-list" class="min-h-0 flex-1 space-y-1 overflow-y-auto p-2">
               <div class="text-gray-600 text-xs text-center py-3">Loading your builds...</div>
             </div>
           </div>
           {% else %}
-          <div class="overflow-hidden rounded-lg border border-neutral-800 bg-black/20">
+          <div class="flex h-full min-h-0 flex-col overflow-hidden rounded-lg border border-neutral-800 bg-black/20">
             <div class="flex items-center justify-between gap-3 border-b border-neutral-800 px-3 py-2">
               <span class="font-bold text-gray-300">Private builds on this device</span>
               <span class="flex items-center gap-3"><button type="button" data-builder-action="import-local-builds" class="text-[10px] text-gray-400 hover:text-white">Restore backup</button><button type="button" data-builder-action="export-local-builds" class="text-[10px] text-amber-300 hover:text-amber-200">Download backup</button></span>
               <input id="device-build-import" type="file" accept="application/json,.json" class="hidden">
             </div>
-            <div id="device-builds-list" class="max-h-48 space-y-1 overflow-y-auto p-2">
+            <div id="device-builds-list" class="min-h-0 flex-1 space-y-1 overflow-y-auto p-2">
               <div class="py-3 text-center text-xs text-gray-600">No builds saved on this device yet</div>
             </div>
           </div>
@@ -2218,7 +2224,7 @@ document.addEventListener('DOMContentLoaded', function() {
     } else {
       Promise.all([
         AR_DATA_READY, CLASSES_READY, WEAPONS_READY,
-        SPELLS_READY, TALISMANS_READY, ARMOR_READY, ENKINDLING_READY,
+        SPELLS_READY, TALISMANS_READY, ARMOR_READY, ENKINDLING_READY, AOW_READY,
       ]).then(() => applyAnonymousSharedBuild(anonymousShare));
     }
   } else if (loadToken || viewToken) {
@@ -2227,7 +2233,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }
     Promise.all([
       AR_DATA_READY, CLASSES_READY, WEAPONS_READY,
-      SPELLS_READY, TALISMANS_READY, ARMOR_READY, ENKINDLING_READY,
+      SPELLS_READY, TALISMANS_READY, ARMOR_READY, ENKINDLING_READY, AOW_READY,
     ]).then(() => {
       if (loadToken) loadBuild(loadToken);
       else loadBuildViewOnly(viewToken);
@@ -2293,6 +2299,7 @@ let SPELLS_READY = Promise.resolve();
 let ALL_TALISMANS = [];
 let TALISMANS_READY = Promise.resolve();
 let ALL_AOW = [];
+let AOW_READY = Promise.resolve();
 let ALL_ARMOR = [];
 let ARMOR_READY = Promise.resolve();
 let ENKINDLING_READY = Promise.resolve();
@@ -3009,7 +3016,7 @@ function loadAow() {
   if (requestedGame === 'err') {
     // ERR's full Ashes of War rebalance table lives in a separate, richer dataset
     // (sl_err_aow_skills) since nearly every AoW's affinity/effect/armament list changed.
-    fetch('/api/soulslike/err/aow-skills/?limit=1000')
+    AOW_READY = fetch('/api/soulslike/err/aow-skills/?limit=1000')
       .then(r => r.json()).then(d => {
         if (BUILD.game !== requestedGame) return;
         ALL_AOW = (d.skills || []).map(s => ({
@@ -3028,12 +3035,13 @@ function loadAow() {
         }));
       }).catch(() => {});
   } else {
-    fetch('/api/soulslike/aow/?game=' + requestedGame + '&limit=1000')
+    AOW_READY = fetch('/api/soulslike/aow/?game=' + requestedGame + '&limit=1000')
       .then(r => r.json()).then(d => {
         if (BUILD.game !== requestedGame) return;
         ALL_AOW = d.aow || [];
       }).catch(() => {});
   }
+  return AOW_READY;
 }
 
 function loadArmor() {
@@ -3211,26 +3219,29 @@ function selectFortune(fortune) {
   const effectEl = document.getElementById('fortune-selected-effect');
   if (disp && nameEl && typeEl) {
     nameEl.textContent = fortune.name;
-    typeEl.textContent = fortune.fortune_type;
+    typeEl.textContent = 'Major Fortune · ' + (fortune.fortune_type || 'common');
     if (effectEl) {
       const lines = [...(fortune.buffs || []), ...(fortune.drawbacks || [])];
       effectEl.textContent = lines.join(' | ') || '';
     }
     disp.classList.remove('hidden');
   }
-  renderFortunePanel();
-  updateDerivedStats();
-  updateAllStatBars();
-  updateAllWeaponARs();
+  refreshFortuneCalculations();
 }
 
 function clearFortune() {
   BUILD.fortune = null;
   document.getElementById('fortune-selected-display')?.classList.add('hidden');
+  refreshFortuneCalculations();
+}
+
+function refreshFortuneCalculations() {
   renderFortunePanel();
-  updateDerivedStats();
   updateAllStatBars();
+  updateDerivedStats();
   updateAllWeaponARs();
+  updateEquipLoad();
+  updatePoise();
 }
 
 function selectMinorFortune(fortune) {
@@ -3984,6 +3995,16 @@ function invalidateSavedMatchupContext() {
   invalidateUnlistedShareLink();
 }
 
+function markBuildChanged() {
+  const status = document.getElementById('build-change-status');
+  if (!status || window._viewOnlyBuild || window._anonymousSharedBuild) return;
+  status.classList.remove('hidden');
+}
+
+function markBuildSaved() {
+  document.getElementById('build-change-status')?.classList.add('hidden');
+}
+
 const BUILD_CALCULATION_ACTIONS = new Set([
   'reset-build', 'select-class', 'equip-ranked-weapon', 'clear-slot',
   'clear-aow', 'clear-spirit-ash', 'clear-tear', 'clear-fortune',
@@ -3993,6 +4014,9 @@ const BUILD_CALCULATION_ACTIONS = new Set([
   'toggle-curio', 'toggle-physick-active', 'toggle-combat-effect', 'select-curio-effect', 'reset-affinity',
   'equip-affinity', 'remove-spell', 'set-tag',
 ]);
+const BUILD_MUTATION_ACTIONS = new Set(
+  [...BUILD_CALCULATION_ACTIONS].filter(action => action !== 'fortune-mode')
+);
 const ANONYMOUS_SHARE_BLOCKED_ACTIONS = new Set([
   ...BUILD_CALCULATION_ACTIONS,
   'reset-build', 'save-build', 'save-private-build', 'publish-build',
@@ -4620,6 +4644,7 @@ function loadBuild(shareToken) {
       document.getElementById('view-only-banner')?.classList.add('hidden');
       window._viewOnlyBuild = null;
       syncBuildHistoryButton();
+      markBuildSaved();
       document.getElementById('build-name')?.removeAttribute('readonly');
       document.getElementById('build-description')?.removeAttribute('readonly');
       // Keep the saved build in the address bar. A browser refresh now reloads
@@ -5681,7 +5706,7 @@ const FORTUNE_DERIVED_MULTS = {
   'Cunning':     { hp: 0.95, stamina: 1.10 },
   'Wise':        { fp: 1.075, stamina: 0.93 },
   'Assassin':    { hp: 0.91 },
-  'Barbarian':   { stamina: 1.15, fp: 0.9 },
+  'Barbarian':   { stamina: 1.15, fp: 0.85 },
   'Cleric':      { hp: 1.1, stamina: 0.85 },
   'Dancer':      { fp: 0.65 },
   'Sage':        { fp: 1.1 },
@@ -5690,7 +5715,9 @@ const FORTUNE_DERIVED_MULTS = {
   'Latenna':     { fp: 1.1 },
   'Brave':       { hp: 1.0 },   // Brave has no HP mult but stat bonuses handled separately
   'Sorcerer':    { stamina: 0.95 },
-  'Crucible':    { },
+  'Sentinel':    { eqload: 1.04 },
+  'Dynasts':     { eqload: 0.86 },
+  'Bulwark':     { eqload: 0.001 },
 };
 
 // Flat stat bonuses granted by ERR Fortunes (only direct +/- stat point effects)
@@ -5881,18 +5908,30 @@ function calcPhysickModifiers() {
   return result;
 }
 
-function calcFortuneStatBonuses() {
+function resolvedFortuneModifiers() {
   if (!BUILD.fortune || BUILD.game !== 'err') return {};
-  return BUILD.fortune.modifiers?.statFlat ||
-    FORTUNE_STAT_BONUSES[BUILD.fortune.name] || {};
+  const fallback = {
+    ...(FORTUNE_DERIVED_MULTS[BUILD.fortune.name] || {}),
+    statFlat: { ...(FORTUNE_STAT_BONUSES[BUILD.fortune.name] || {}) },
+  };
+  const supplied = BUILD.fortune.modifiers || {};
+  return {
+    ...fallback,
+    ...supplied,
+    statFlat: {
+      ...(fallback.statFlat || {}),
+      ...(supplied.statFlat || {}),
+    },
+  };
+}
+
+function calcFortuneStatBonuses() {
+  return resolvedFortuneModifiers().statFlat || {};
 }
 
 function calcFortuneDerivedMults() {
   if (BUILD.game !== 'err') return { hp: 1, fp: 1, stamina: 1 };
-  const fallback = BUILD.fortune
-    ? (FORTUNE_DERIVED_MULTS[BUILD.fortune.name] || {})
-    : {};
-  const m = { ...fallback, ...(BUILD.fortune?.modifiers || {}) };
+  const m = resolvedFortuneModifiers();
   // The 7401020..7401200 rows belong to conditional Minor Fortune behavior,
   // not the always-on character sheet. Applying their x1.01 values here made
   // every selected Minor Fortune inflate HP and Stamina in the builder.
@@ -6169,13 +6208,7 @@ function updateEquipLoad() {
     // Current regulation sources: runes, fortunes, talismans, Enkindling, and
     // the selected Winged Crystal Tear Physick effect.
     const rm = calcRuneDerivedMults();
-    const FORTUNE_EQ_MULTS = ERR_WEIGHT_SOURCES.fortunes || {
-      'Sentinel':  1.04,
-      'Barbarian': 0.84,
-      'Dynasts':   0.86,
-      'Bulwark':   0.001,
-    };
-    const fortuneMult = BUILD.fortune ? (FORTUNE_EQ_MULTS[BUILD.fortune.name] || 1.0) : 1.0;
+    const fortuneMult = Number(resolvedFortuneModifiers().eqload || 1.0);
     const enkindleMods = calcEnkindleModifiers();
     const talismanMods = calcTalismanModifiers();
     const armorMods = calcArmorModifiers();
@@ -9116,6 +9149,7 @@ function loadDeviceBuild(id) {
   } else {
     loadBuildData(record.snapshot);
   }
+  markBuildSaved();
   const banner = document.getElementById('save-banner');
   banner.textContent = `Loaded private device build: ${record.name}`;
   banner.classList.remove('hidden');
@@ -9243,6 +9277,7 @@ function saveBuild(publicVisibility) {
       }
       await window.QuestLogBuilderJourney?.connectSavedBuild(BUILD.id);
       syncBuildHistoryButton();
+      markBuildSaved();
       const banner = document.getElementById('save-banner');
       banner.classList.remove('hidden');
       const visibilityNote = document.getElementById('build-public').checked
@@ -9289,6 +9324,7 @@ function saveBuild() {
     const record = window.QuestLogDeviceBuildVault.save(BUILD.game, data.payload.name, data.payload, data.snapshot, activeDeviceBuildId);
     activeDeviceBuildId = record.id;
     renderDeviceBuilds();
+    markBuildSaved();
     const banner = document.getElementById('save-banner');
     banner.textContent = 'Build saved privately on this device.';
     banner.classList.remove('hidden');
@@ -10006,6 +10042,7 @@ document.addEventListener('click', event => {
   const slot = control.dataset.slot;
   const item = control.dataset.item ? builderDataItem(control) : null;
   if (BUILD_CALCULATION_ACTIONS.has(action)) invalidateSavedMatchupContext();
+  if (BUILD_MUTATION_ACTIONS.has(action)) markBuildChanged();
 
   if (['clear-slot', 'clear-aow', 'clear-spirit-ash', 'clear-tear', 'toggle-curio'].includes(action)) {
     event.stopPropagation();
@@ -10112,9 +10149,11 @@ document.addEventListener('click', event => {
 document.addEventListener('input', event => {
   const input = event.target;
   const action = input.dataset.builderInput;
+  if (['build-name', 'build-description'].includes(input.id)) markBuildChanged();
   if (!action) return;
   if (['optimizer','stat','level-override','spirit-upgrade','scadu'].includes(action)) {
     invalidateSavedMatchupContext();
+    markBuildChanged();
   }
   if (action === 'weapon-rank-boss-search') {
     renderBossTargetOptions(input.value);
@@ -10160,6 +10199,7 @@ document.addEventListener('change', event => {
   if (!action) return;
   if (['stat','weapon-upgrade','enkindle'].includes(action)) {
     invalidateSavedMatchupContext();
+    markBuildChanged();
   }
   if (action === 'picker-weapon-filter') {
     activeTypeFilter = document.getElementById('picker-weapon-type')?.value || '';

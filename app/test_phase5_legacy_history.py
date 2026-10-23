@@ -110,9 +110,13 @@ class LegacyHistoryLifecycleHookTests(SimpleTestCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
-        root = __import__("pathlib").Path(__file__).resolve().parent / "questlog_web"
-        cls.discovery = (root / "views_discovery.py").read_text(encoding="utf-8")
-        cls.pages = (root / "views_pages.py").read_text(encoding="utf-8")
+        app_root = __import__("pathlib").Path(__file__).resolve().parent
+        cls.discovery = (
+            app_root / "discovery_library" / "views_discovery.py"
+        ).read_text(encoding="utf-8")
+        cls.pages = (
+            app_root / "questlog_web" / "views_pages.py"
+        ).read_text(encoding="utf-8")
 
     def test_event_edit_and_cancel_refresh_or_remove_receipt(self):
         self.assertIn("_record_community_event_legacy(db, community, event)", self.discovery)

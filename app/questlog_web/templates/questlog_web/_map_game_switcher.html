@@ -1,0 +1,22 @@
+<style nonce="{{ request.csp_nonce }}">
+  .questlog-map-game-select {
+    color-scheme: dark;
+    background-color: #0d0f0c;
+    color: #fff;
+  }
+  .questlog-map-game-select option {
+    background-color: #0d0f0c;
+    color: #fff;
+  }
+</style>
+<div class="w-full sm:w-72">
+  <label class="block text-xs font-black uppercase tracking-[.12em]" for="questlog-map-game">Switch game map</label>
+  <select class="questlog-map-game-select mt-2 min-h-11 w-full rounded-md border border-[#575843] px-3" id="questlog-map-game" data-current-map="{{ current_map_game }}">
+    <option value="/soulslike/database/elden-ring/map/"{% if current_map_game == 'elden_ring' %} selected{% endif %}>Elden Ring</option>
+    <option value="/soulslike/database/elden-ring-reforged/map/"{% if current_map_game == 'err' %} selected{% endif %}>Elden Ring Reforged</option>
+    <option value="/soulslike/database/dragons-dogma-2/map/"{% if current_map_game == 'dd2' %} selected{% endif %}>Dragon's Dogma 2</option>
+  </select>
+</div>
+<script nonce="{{ request.csp_nonce }}">
+(()=>{const select=document.getElementById('questlog-map-game');if(!select)return;select.addEventListener('change',()=>{const target=new URL(select.value,location.origin),compatible=new Set(['elden_ring','err']),current=select.dataset.currentMap,next=target.pathname.includes('reforged')?'err':target.pathname.includes('elden-ring')?'elden_ring':'dd2';if(compatible.has(current)&&compatible.has(next)){const source=new URLSearchParams(location.search);for(const key of ['layer','x','y','zoom','kinds','q','focus','marker'])if(source.has(key))target.searchParams.set(key,source.get(key))}location.assign(target.pathname+target.search)})})();
+</script>

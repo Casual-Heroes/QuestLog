@@ -287,6 +287,50 @@ class SoulslikeBuilderAffinityUiTests(SimpleTestCase):
         self.assertIn("stamina: m.stamina || 1", calculator)
         self.assertNotIn("BUILD.minor_fortune.minor_modifiers", calculator)
 
+    def test_all_main_fortune_modifiers_use_merged_regulation_payload(self):
+        calculator = self.source.split(
+            "function resolvedFortuneModifiers()", 1
+        )[1].split("// Rune multiplicative effects", 1)[0]
+        self.assertIn("const supplied = BUILD.fortune.modifiers || {};", calculator)
+        self.assertIn("...(fallback.statFlat || {})", calculator)
+        self.assertIn("...(supplied.statFlat || {})", calculator)
+        self.assertIn("'Heretic':    { vigor: -3 }", self.source)
+        self.assertIn("'Barbarian':   { stamina: 1.15, fp: 0.85 }", self.source)
+        self.assertIn("'Bulwark':     { eqload: 0.001 }", self.source)
+
+    def test_fortune_changes_recalculate_immediately_and_show_dirty_state(self):
+        selector = self.source.split("function selectFortune(fortune)", 1)[1].split(
+            "function selectMinorFortune", 1
+        )[0]
+        refresh = self.source.split("function refreshFortuneCalculations()", 1)[1].split(
+            "function selectMinorFortune", 1
+        )[0]
+        self.assertIn("refreshFortuneCalculations();", selector)
+        self.assertIn("updateAllStatBars();", refresh)
+        self.assertIn("updateDerivedStats();", refresh)
+        self.assertIn("updateAllWeaponARs();", refresh)
+        self.assertIn('id="build-change-status"', self.source)
+        self.assertIn("BUILD_MUTATION_ACTIONS.has(action)", self.source)
+        self.assertIn("markBuildSaved();", self.source)
+
+    def test_fortune_slots_explain_major_and_minor_behavior(self):
+        self.assertIn("'Major Fortune · ' +", self.source)
+        self.assertIn("Minor Fortune · conditional effect only", self.source)
+
+    def test_saved_build_lists_use_the_full_management_panel_height(self):
+        self.assertIn(
+            'id="my-builds-list" class="min-h-0 flex-1 space-y-1 overflow-y-auto p-2"',
+            self.source,
+        )
+        self.assertIn(
+            'id="device-builds-list" class="min-h-0 flex-1 space-y-1 overflow-y-auto p-2"',
+            self.source,
+        )
+        self.assertNotIn(
+            'id="my-builds-list" class="p-2 space-y-1 max-h-48',
+            self.source,
+        )
+
     def test_empty_err_api_modifiers_do_not_suppress_talisman_fallback(self):
         calculator = self.source.split(
             "function resolvedTalismanModifier(equipped)", 1
@@ -335,9 +379,13 @@ class SoulslikeBuilderAffinityUiTests(SimpleTestCase):
         self.assertIn("equipped?.equip_load_mult", self.source)
         self.assertIn("function calcPhysickEquipLoadMult()", self.source)
         self.assertIn("'Winged Crystal Tear': 1.10", self.source)
-        self.assertIn("'Sentinel':  1.04", self.source)
-        self.assertIn("'Dynasts':   0.86", self.source)
-        self.assertIn("'Bulwark':   0.001", self.source)
+        self.assertIn("'Sentinel':    { eqload: 1.04 }", self.source)
+        self.assertIn("'Dynasts':     { eqload: 0.86 }", self.source)
+        self.assertIn("'Bulwark':     { eqload: 0.001 }", self.source)
+        self.assertIn(
+            "resolvedFortuneModifiers().eqload || 1.0",
+            self.source,
+        )
         self.assertIn(
             "overlaying ERR regulation",
             self.source,
@@ -372,6 +420,15 @@ class SoulslikeBuilderAffinityUiTests(SimpleTestCase):
             "SPELLS_READY, TALISMANS_READY, ARMOR_READY, ENKINDLING_READY,",
             self.source,
         )
+        self.assertIn("let AOW_READY = Promise.resolve();", self.source)
+        self.assertIn("ENKINDLING_READY, AOW_READY,", self.source)
+
+    def test_aow_loader_exposes_readiness_for_saved_enkindling_restore(self):
+        loader = self.source.split(
+            "function loadAow()", 1
+        )[1].split("function loadArmor()", 1)[0]
+        self.assertEqual(loader.count("AOW_READY = fetch("), 2)
+        self.assertIn("return AOW_READY;", loader)
 
     def test_enkindling_load_recalculates_every_sheet_consumer(self):
         loader = self.source.split(

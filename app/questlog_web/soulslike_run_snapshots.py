@@ -127,7 +127,7 @@ def _insert_segment(
 
 
 def _latest_matching_version(db, game_key, build_id, payload_json):
-    if game_key == "dragons_dogma_2":
+    if game_key in {"dragons_dogma_2", "enshrouded"}:
         return db.execute(text("""
             SELECT version_number FROM sl_wiki_build_versions
             WHERE build_id=:build_id AND state_json=:payload_json
@@ -192,7 +192,7 @@ def capture_run_build_snapshot(
     db, *, session_id, user_id, game, game_mode, build_id, captured_at,
 ):
     """Pin the current owned build to a run without mutating build history."""
-    if game not in {"elden_ring", "nrftw", "mortal_shell_2", "crimson_desert", "dragons_dogma_2"} or not build_id or not snapshot_table_available(db):
+    if game not in {"elden_ring", "nrftw", "mortal_shell_2", "crimson_desert", "dragons_dogma_2", "enshrouded"} or not build_id or not snapshot_table_available(db):
         return False
     if game == "mortal_shell_2":
         game_key = "mortal_shell_2"
@@ -216,15 +216,16 @@ def capture_run_build_snapshot(
             "build_id": build_id,
             "user_id": user_id,
         }).mappings().first()
-    elif game == "dragons_dogma_2":
-        game_key = "dragons_dogma_2"
+    elif game in {"dragons_dogma_2", "enshrouded"}:
+        game_key = game
         build = db.execute(text("""
             SELECT state_json FROM sl_wiki_builds
             WHERE id=:build_id AND user_id=:user_id
-              AND game_id='dragons_dogma_2' LIMIT 1
+              AND game_id=:game_id LIMIT 1
         """), {
             "build_id": build_id,
             "user_id": user_id,
+            "game_id": game,
         }).mappings().first()
     elif game == "nrftw":
         game_key = "no_rest_for_the_wicked"
@@ -246,11 +247,11 @@ def capture_run_build_snapshot(
         ), {"build_id": build_id, "user_id": user_id}).mappings().first()
     if not build:
         return False
-    if game_key in {"no_rest_for_the_wicked", "mortal_shell_2", "crimson_desert", "dragons_dogma_2"}:
+    if game_key in {"no_rest_for_the_wicked", "mortal_shell_2", "crimson_desert", "dragons_dogma_2", "enshrouded"}:
         try:
             payload_column = (
                 "snapshot_json" if game_key in {"mortal_shell_2", "crimson_desert"}
-                else "state_json" if game_key == "dragons_dogma_2"
+                else "state_json" if game_key in {"dragons_dogma_2", "enshrouded"}
                 else "payload_json"
             )
             payload = json.loads(build[payload_column] or "")

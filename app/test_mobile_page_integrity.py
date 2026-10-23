@@ -17,6 +17,7 @@ class MobilePageIntegrityTests(SimpleTestCase):
         '_agent_access_bootstrap.html',
         '_creator_agent_chat.html',
         '_game_agent_boss_chat.html',
+        '_map_game_switcher.html',
         'maintenance.html',
         'sl_overlay_collection.html',
         'sl_overlay_combined.html',
@@ -75,10 +76,12 @@ class MobilePageIntegrityTests(SimpleTestCase):
 
     def test_find_players_and_calendar_have_mobile_layouts(self):
         gamers = (
-            TEMPLATE_ROOT / 'gamers.html'
+            Path(__file__).resolve().parent
+            / 'communities_social/templates/questlog_web/gamers.html'
         ).read_text(encoding='utf-8')
         calendar = (
-            TEMPLATE_ROOT / 'lfg_calendar.html'
+            Path(__file__).resolve().parent
+            / 'lfg/templates/questlog_web/lfg_calendar.html'
         ).read_text(encoding='utf-8')
 
         self.assertIn('grid grid-cols-1 sm:grid-cols-2', gamers)

@@ -20,16 +20,16 @@ class LegacyRankCopyTests(SimpleTestCase):
             template_root / 'public_legacy.html'
         ).read_text(encoding='utf-8')
         cls.interface_templates = '\n'.join(
-            (template_root / relative_path).read_text(encoding='utf-8')
-            for relative_path in (
-                'base_web.html',
-                'getting_started.html',
-                'legacy.html',
-                'legacy_nominate.html',
-                'partials/web_sidebar.html',
-                'profile.html',
-                'public_legacy.html',
-                'public_profile.html',
+            path.read_text(encoding='utf-8')
+            for path in (
+                template_root / 'base_web.html',
+                template_root / 'getting_started.html',
+                template_root / 'legacy.html',
+                template_root / 'legacy_nominate.html',
+                template_root / 'partials/web_sidebar.html',
+                Path(__file__).resolve().parent / 'communities_social/templates/questlog_web/profile.html',
+                template_root / 'public_legacy.html',
+                Path(__file__).resolve().parent / 'communities_social/templates/questlog_web/public_profile.html',
             )
         )
 

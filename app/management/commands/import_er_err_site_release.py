@@ -310,6 +310,8 @@ class Command(BaseCommand):
         if value == "protector": return "armor"
         if value == "accessory": return "talisman"
         if value == "gem": return "ash_of_war"
+        if _name_key(item.get("name")) == "arcane-knot crystal tear":
+            return "crystal"
         return "item"
 
     def _stage_map_images(self, pyramid, staging, asset_receipts):

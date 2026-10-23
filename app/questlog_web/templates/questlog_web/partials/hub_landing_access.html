@@ -1,0 +1,30 @@
+{% if request.hub_landing_access.has_locked_tools %}
+<div class="border-b border-amber-500/30 bg-amber-950/30 px-4 py-3 text-center text-sm text-amber-100" role="status">
+  <i class="fas fa-lock mr-2" aria-hidden="true"></i>
+  {{ request.hub_landing_access.hub_name }} is available to preview. Locked tools require VIP or staff access.
+</div>
+{{ request.hub_landing_access.locked_prefixes|json_script:"hub-locked-prefixes" }}
+<style nonce="{{ request.csp_nonce }}">
+  .ql-hub-tool-locked { position: relative; }
+  .ql-hub-lock-label { display:inline-flex;align-items:center;gap:.3rem;margin-left:.5rem;border:1px solid rgba(245,158,11,.45);border-radius:999px;padding:.15rem .45rem;font-size:.625rem;font-weight:800;line-height:1rem;letter-spacing:.08em;text-transform:uppercase;color:#fcd34d;background:rgba(69,26,3,.82);vertical-align:middle; }
+</style>
+<script nonce="{{ request.csp_nonce }}">
+document.addEventListener('DOMContentLoaded',()=>{
+  const data=document.getElementById('hub-locked-prefixes');
+  if(!data)return;
+  let prefixes=[];
+  try{prefixes=JSON.parse(data.textContent)}catch(_error){return}
+  document.querySelectorAll('#ql-main-content a[href]').forEach(link=>{
+    let path;
+    try{path=new URL(link.href,window.location.origin).pathname}catch(_error){return}
+    if(!prefixes.some(prefix=>path===prefix.replace(/\/$/,'')||path.startsWith(prefix)))return;
+    link.classList.add('ql-hub-tool-locked');
+    if(link.querySelector('.ql-hub-lock-label'))return;
+    const label=document.createElement('span');
+    label.className='ql-hub-lock-label';
+    label.innerHTML='<i class="fas fa-lock" aria-hidden="true"></i> Locked';
+    link.append(label);
+  });
+});
+</script>
+{% endif %}

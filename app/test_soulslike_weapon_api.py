@@ -133,7 +133,7 @@ class SoulslikeWeaponApiTests(SimpleTestCase):
                 api_sl_weapon_ar_variants(request, name).content
             )
             self.assertEqual(len(payload['variants']), 24)
-            self.assertEqual(payload['regulation_version'], '2.3.5.3')
+            self.assertEqual(payload['regulation_version'], '2.3.6.3')
 
     def test_err_2350_classes_have_source_backed_starting_loadouts(self):
         regulation = _err_builder_regulation()
@@ -352,7 +352,7 @@ class SoulslikeWeaponApiTests(SimpleTestCase):
 
         payload = json.loads(response.content)
         reinforce = payload['reinforce']
-        self.assertEqual(payload['regulation_version'], '2.3.5.3')
+        self.assertEqual(payload['regulation_version'], '2.3.6.3')
         self.assertEqual(
             reinforce['12000']['scaling'],
             {'str': 0.6, 'dex': 0.55, 'int': 0.85, 'fai': 0.85, 'arc': 1.0},
@@ -385,6 +385,9 @@ class SoulslikeWeaponApiTests(SimpleTestCase):
         )
 
         self.assertGreater(modified_dagger['ar'], base_dagger['ar'])
+        self.assertIn('weight', base_dagger)
+        self.assertIn('scaling', base_dagger)
+        self.assertIsInstance(base_dagger['scaling'], dict)
         self.assertEqual(
             modified['role_attack_multipliers']['melee']['0'], 1.1
         )
@@ -396,7 +399,7 @@ class SoulslikeWeaponApiTests(SimpleTestCase):
         response = api_sl_weapon_ar_variants(request, 'Ruins Greatsword')
         payload = json.loads(response.content)
         variant = payload['variants'][0]
-        self.assertEqual(payload['regulation_version'], '2.3.5.3')
+        self.assertEqual(payload['regulation_version'], '2.3.6.3')
         self.assertEqual(variant['attack'], {'0': 111, '3': 70})
         self.assertEqual(variant['requirements'], {'str': 50, 'dex': 5, 'int': 25})
         self.assertEqual(variant['max_upgrade'], 10)
@@ -520,7 +523,7 @@ class SoulslikeWeaponApiTests(SimpleTestCase):
         self.assertEqual(armor['id'], 42)
         self.assertEqual(armor['weight'], 13.1)
         self.assertEqual(armor['poise'], 11.0)
-        self.assertEqual(payload['regulation_version'], '2.3.5.3')
+        self.assertEqual(payload['regulation_version'], '2.3.6.3')
         steel = next(
             item for item in payload['armor']
             if item['name'] == 'Steel Armor'
@@ -553,7 +556,33 @@ class SoulslikeWeaponApiTests(SimpleTestCase):
         self.assertEqual(talisman['id'], 7)
         self.assertEqual(talisman['weight'], 0.0)
         self.assertEqual(talisman['equip_load_mult'], 1.06)
-        self.assertEqual(payload['regulation_version'], '2.3.5.3')
+        self.assertEqual(payload['regulation_version'], '2.3.6.3')
+
+    def test_mapped_talisman_exposes_exact_map_deep_link(self):
+        rows = [(8230, 'Blade of Mercy', 'effect', 0, '')]
+
+        @contextmanager
+        def fake_session():
+            yield _FakeDbForRows(rows)
+
+        for game, marker_id in (
+            ('elden_ring', 'er%3Atreasure%3A3531'),
+            ('err', 'err%3Atreasure%3A3733'),
+        ):
+            request = self.factory.get('/api/soulslike/talismans/', {
+                'game': game,
+                'limit': '1000',
+            })
+            with patch(
+                'app.questlog_web.views_pages.get_db_session',
+                side_effect=fake_session,
+            ):
+                response = api_sl_talismans(request)
+
+            talisman = json.loads(response.content)['talismans'][0]
+            self.assertEqual(talisman['map_location_count'], 1)
+            self.assertIn('kinds=talisman', talisman['map_url'])
+            self.assertIn(f'marker={marker_id}', talisman['map_url'])
 
     def test_err_talisman_api_exposes_deterministic_stat_modifiers(self):
         rows = [(7, 'Viridian Amber Medallion', 'effect', 9.9, '')]
@@ -626,7 +655,7 @@ class SoulslikeWeaponApiTests(SimpleTestCase):
         })
         response = api_sl_derived_curves(request)
         payload = json.loads(response.content)
-        self.assertEqual(payload['regulation_version'], '2.3.5.3')
+        self.assertEqual(payload['regulation_version'], '2.3.6.3')
         self.assertEqual(payload['curves']['vigor_hp'][1], 314)
         self.assertEqual(payload['curves']['vigor_hp'][99], 4800)
         self.assertEqual(payload['curves']['mind_fp'][99], 3400)

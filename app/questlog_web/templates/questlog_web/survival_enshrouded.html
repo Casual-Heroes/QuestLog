@@ -16,6 +16,8 @@
       <p class="mt-2 max-w-3xl text-sm leading-6 text-gray-300">See what our Enshrouded community is building, clearing, and discovering together, and what is happening in the realm right now.</p>
       <div class="mt-5 flex flex-wrap gap-2">
         <a href="/lfg/create/?game=Enshrouded" class="inline-flex items-center gap-2 rounded-xl bg-amber-500 px-4 py-2.5 text-sm font-black text-neutral-950 transition hover:bg-amber-400"><i class="fas fa-users"></i> Find an expedition</a>
+        <a href="{% url 'enshrouded_wiki_home' %}" class="inline-flex items-center gap-2 rounded-xl border border-amber-400/30 bg-amber-400/10 px-4 py-2.5 text-sm font-bold text-amber-100 transition hover:border-amber-300/60 hover:text-white"><i class="fas fa-book-open"></i> Open the game wiki</a>
+        <a href="{% url 'enshrouded_world_map' %}" class="inline-flex items-center gap-2 rounded-xl border border-teal-400/25 bg-teal-400/5 px-4 py-2.5 text-sm font-bold text-teal-100 transition hover:border-teal-300/50 hover:text-white"><i class="fas fa-map"></i> World atlas</a>
         <a href="{{ activity_feed_url }}" class="inline-flex items-center gap-2 rounded-xl border border-neutral-700 bg-neutral-900/80 px-4 py-2.5 text-sm font-bold text-gray-200 transition hover:border-teal-500/50 hover:text-white"><i class="fas fa-camera"></i> Share a discovery</a>
       </div>
     </div>
@@ -106,14 +108,14 @@
       <div class="mt-5 grid grid-cols-1 gap-3 md:grid-cols-3">
         <div class="rounded-xl border border-neutral-800 bg-neutral-950/60 p-4"><div class="flex items-center justify-between gap-2"><p class="text-sm font-black text-white">Weekly level locks</p><span class="text-[10px] font-bold uppercase {% if realm.progression.state == 'active' %}text-emerald-300{% else %}text-gray-500{% endif %}">{% if realm.progression.state == 'active' %}Active{% else %}Prepared{% endif %}</span></div><p class="mt-2 text-xs leading-5 text-gray-500">The campaign raises the player-level ceiling in stages so the community advances together.</p></div>
         <div class="rounded-xl border border-neutral-800 bg-neutral-950/60 p-4"><div class="flex items-center justify-between gap-2"><p class="text-sm font-black text-white">Gear progression</p><span class="text-[10px] font-bold uppercase {% if realm.progression.state == 'active' %}text-emerald-300{% else %}text-gray-500{% endif %}">{% if realm.progression.state == 'active' %}Active{% else %}Prepared{% endif %}</span></div><p class="mt-2 text-xs leading-5 text-gray-500">Each stage opens a tested item-level band instead of letting endgame gear skip the shared journey.</p></div>
-        <div class="rounded-xl border border-neutral-800 bg-neutral-950/60 p-4"><div class="flex items-center justify-between gap-2"><p class="text-sm font-black text-white">Expanded Flame Altars</p><span class="text-[10px] font-bold uppercase {% if realm.progression.state == 'active' %}text-emerald-300{% else %}text-gray-500{% endif %}">{% if realm.progression.state == 'active' %}Active{% else %}Prepared{% endif %}</span></div><p class="mt-2 text-xs leading-5 text-gray-500">Capacity grows with Flame progression toward 21 total altars for personal bases, community projects, and experiments.</p></div>
+        <div class="rounded-xl border border-neutral-800 bg-neutral-950/60 p-4"><div class="flex items-center justify-between gap-2"><p class="text-sm font-black text-white">Flame Altars</p><span class="text-[10px] font-bold uppercase text-gray-400">Game rules</span></div><p class="mt-2 text-xs leading-5 text-gray-500">Flame Altars use Enshrouded's standard limits and ownership rules.</p></div>
       </div>
 
       {% if realm.progression.active_caps %}
       <div class="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div class="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-4"><p class="text-[10px] font-bold uppercase text-emerald-400">Current level ceiling</p><p class="mt-2 text-2xl font-black text-white">{{ realm.progression.active_caps.player_cap }}</p></div>
         <div class="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-4"><p class="text-[10px] font-bold uppercase text-emerald-400">Current gear ceiling</p><p class="mt-2 text-2xl font-black text-white">{{ realm.progression.active_caps.item_cap }}</p></div>
-        <div class="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-4"><p class="text-[10px] font-bold uppercase text-emerald-400">Maximum Flame Altars</p><p class="mt-2 text-2xl font-black text-white">{{ realm.progression.active_caps.altar_cap|default:'-' }}</p></div>
+        <div class="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-4"><p class="text-[10px] font-bold uppercase text-emerald-400">Flame Altars</p><p class="mt-2 text-lg font-black text-white">Standard game rules</p></div>
       </div>
       {% endif %}
 
@@ -130,7 +132,6 @@
         </div>
       </div>
 
-      {% if realm.progression.catalog_verified %}<p class="mt-5 text-[10px] text-gray-600"><i class="fas fa-circle-check mr-1 text-cyan-500"></i>Progression values were checked against the game data for the server's current build.</p>{% endif %}
     </div>
   </section>
 

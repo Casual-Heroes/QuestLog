@@ -5,7 +5,7 @@
 {% block web_content %}
 <div class="journeys-page mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-9">
   <div class="mb-3 flex items-center gap-2 text-xs text-neutral-400">
-    <a href="/soulslike/" class="transition hover:text-white">SoulsLike Hub</a>
+    <a href="{% url 'questlog_web_my_questlog' %}" class="transition hover:text-white">My QuestLog</a>
     <span>/</span>
     <span class="text-white">Your Journeys</span>
   </div>
@@ -14,7 +14,7 @@
     <div>
       <p class="text-[11px] font-black uppercase tracking-[0.2em] text-amber-400">Plan the build. Play the journey.</p>
       <h1 class="mt-2 text-3xl font-black text-white sm:text-5xl">Your Journeys</h1>
-      <p class="mt-3 max-w-2xl text-sm leading-6 text-neutral-300">Return to the character you are playing, see what is stopping you, and keep every victory connected to the build that earned it.</p>
+      <p class="mt-3 max-w-2xl text-sm leading-6 text-neutral-300">Every supported Journey—Soulslike or Survival—in one place. Return to what you are playing and keep progress connected to the build that earned it.</p>
     </div>
     <div class="flex flex-wrap gap-2">
       <a href="/soulslike/intelligence/" class="inline-flex items-center gap-2 rounded-lg border border-neutral-700 bg-neutral-900 px-4 py-2.5 text-xs font-black text-white transition hover:border-violet-500 hover:text-violet-200"><i class="fas fa-chart-line text-violet-300" aria-hidden="true"></i>Journey Reports</a>
@@ -102,10 +102,10 @@
         <div class="flex-1 min-w-0">
           <p class="text-[10px] font-black uppercase tracking-wider text-neutral-400">{{ b.game_label }}{% if b.playstyle %} · {{ b.playstyle }}{% endif %}</p>
           <p class="text-white text-sm font-semibold truncate">{{ b.name }}</p>
-          <p class="mt-0.5 text-[11px] text-neutral-300">Level {{ b.level }} · {% if b.is_public %}Shared with QuestLog{% else %}Private{% endif %}</p>
+          <p class="mt-0.5 text-[11px] text-neutral-300">{% if b.level %}Level {{ b.level }} · {% endif %}{% if b.is_public %}Shared with QuestLog{% else %}Private{% endif %}</p>
         </div>
         <div class="flex shrink-0 items-center gap-2">
-          <a href="/soulslike/builder/?load={{ b.share_token }}&game={% if b.game_mode == 'err' %}err{% else %}elden_ring{% endif %}" aria-label="Edit {{ b.name }}" class="rounded-lg border border-neutral-700 px-3 py-2 text-xs font-bold text-white transition hover:border-neutral-500"><i class="fas fa-pen" aria-hidden="true"></i></a>
+          <a href="{{ b.edit_url }}" aria-label="Edit {{ b.name }}" class="rounded-lg border border-neutral-700 px-3 py-2 text-xs font-bold text-white transition hover:border-neutral-500"><i class="fas fa-pen" aria-hidden="true"></i></a>
           <button data-csp-click="quickStartRun('{{ b.id }}', '{{ b.name|escapejs }}', '{{ b.game }}', '{{ b.game_mode }}')"
                   class="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-black text-white transition hover:bg-emerald-500">
             <i class="fas fa-play mr-1" aria-hidden="true"></i>Start Journey

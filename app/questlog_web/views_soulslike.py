@@ -67,7 +67,7 @@ from .soulslike_play_sessions import (
     open_play_session,
 )
 from .soulslike_games import get_soulslike_community_games
-from .journey_state import (
+from app.journeys.state import (
     JourneyStateUnavailable,
     SOURCE_SOULSLIKE,
     delete_owned_journey_state,
@@ -451,6 +451,8 @@ def _normalize_session_game(raw_game, game_mode):
         return 'remnant_2', 'retail'
     if raw_game in {'dragons_dogma_2', 'dragonsdogma2', 'dd2'}:
         return 'dragons_dogma_2', 'vanilla'
+    if raw_game in {'enshrouded', 'shroudquest'}:
+        return 'enshrouded', 'retail'
     return (
         'elden_ring',
         game_mode if game_mode in {'vanilla', 'err'} else 'vanilla',
@@ -553,16 +555,27 @@ def _dd2_session_boss_rows(db):
 
 
 def _session_boss_rows(db, game, game_mode):
+    if game == 'enshrouded':
+        from app.enshrouded.catalog import catalog as enshrouded_catalog
+
+        return [
+            (
+                row['stable_id'], row['label'],
+                str(row.get('location') or 'Embervale'),
+                str(row.get('region') or 'Embervale'), 'boss',
+            )
+            for row in enshrouded_catalog()['by_category']['bosses']
+        ]
     if game == 'dragons_dogma_2':
         return _dd2_session_boss_rows(db)
     if game == 'nrftw':
-        from .nrftw_releases import nrftw_boss_registry
+        from app.no_rest_for_the_wicked.releases import nrftw_boss_registry
         return [
             (row['key'], row['name'], row['location'], row['region'], row['tier'])
             for row in nrftw_boss_registry()
         ]
     if game == 'mortal_shell_2':
-        from .mortal_shell_2_releases import mortal_shell_2_boss_registry
+        from app.mortal_shell_2.mortal_shell_2_releases import mortal_shell_2_boss_registry
         return [
             (row['key'], row['name'], row['location'], row['region'], row['tier'])
             for row in mortal_shell_2_boss_registry()
@@ -631,9 +644,9 @@ def _cached_ms2_overlay_context(payload_json, boss_key=''):
     if not isinstance(snapshot, dict):
         return {}
 
-    from .mortal_shell_2_builds import present_snapshot
-    from .mortal_shell_2_matchup import build_matchup_context
-    from .mortal_shell_2_releases import (
+    from app.mortal_shell_2.mortal_shell_2_builds import present_snapshot
+    from app.mortal_shell_2.mortal_shell_2_matchup import build_matchup_context
+    from app.mortal_shell_2.mortal_shell_2_releases import (
         active_release,
         mortal_shell_2_boss_registry,
     )
@@ -794,7 +807,7 @@ def api_sl_session_create(request):
     timing_mode  = str(data.get('timing_mode', 'listener'))[:10]
     if timing_mode not in ('listener', 'manual'):
         timing_mode = 'listener'
-    if game in {'mortal_shell_2', 'crimson_desert', 'remnant_2', 'dragons_dogma_2'}:
+    if game in {'mortal_shell_2', 'crimson_desert', 'remnant_2', 'dragons_dogma_2', 'enshrouded'}:
         # These games do not have a desktop listener yet. Persist honest
         # manual session boundaries instead of implying automatic detection.
         timing_mode = 'manual'
@@ -835,6 +848,7 @@ def api_sl_session_create(request):
         r2_build = None
         nrftw_build = None
         dd2_build = None
+        enshrouded_build = None
         if game == 'mortal_shell_2' and build_id:
             ms2_build = db.execute(text("""
                 SELECT id, name, snapshot_json, is_public
@@ -870,6 +884,18 @@ def api_sl_session_create(request):
                 return JsonResponse({
                     'ok': False,
                     'error': "That Dragon's Dogma 2 build is not available.",
+                }, status=404)
+        elif game == 'enshrouded' and build_id:
+            enshrouded_build = db.execute(text("""
+                SELECT id, name, is_public
+                FROM sl_wiki_builds
+                WHERE id=:bid AND user_id=:uid
+                  AND game_id='enshrouded' LIMIT 1
+            """), {'bid': build_id, 'uid': user_id}).mappings().first()
+            if not enshrouded_build:
+                return JsonResponse({
+                    'ok': False,
+                    'error': 'That Enshrouded build is not available.',
                 }, status=404)
         elif game == 'elden_ring' and build_id:
             build_table = (
@@ -949,6 +975,8 @@ def api_sl_session_create(request):
             inherited_public = 1 if r2_build['is_public'] else 0
         elif dd2_build:
             inherited_public = 1 if dd2_build['is_public'] else 0
+        elif enshrouded_build:
+            inherited_public = 1 if enshrouded_build['is_public'] else 0
         is_public = _requested_run_visibility(data, inherited_public)
 
         if not bool(getattr(request.web_user, 'email_verified', False)):
@@ -2890,7 +2918,8 @@ def api_sl_active_runs(request):
 
     with get_db_session() as db:
         user = db.execute(text(
-            "SELECT id, username FROM web_users WHERE listener_api_key=:key AND is_banned=0"
+            "SELECT id, username FROM web_users WHERE listener_api_key=:key "
+            "AND is_banned=0 AND is_disabled=0"
         ), {'key': hash_listener_secret(key)}).fetchone()
         if not user:
             return JsonResponse({'error': 'Invalid API key'}, status=401)
@@ -4352,6 +4381,14 @@ def _owner_uid_from_request(request):
     """
     uid = request.session.get('web_user_id') if hasattr(request, 'session') else None
     if uid:
+        with get_db_session() as db:
+            active_user = db.execute(text(
+                "SELECT id FROM web_users "
+                "WHERE id=:uid AND is_banned=0 AND is_disabled=0 LIMIT 1"
+            ), {'uid': uid}).fetchone()
+        if not active_user:
+            request.session.flush()
+            return None
         # These views are csrf_exempt only because the desktop app authenticates
         # with X-Listener-Key. Cookie-authenticated browser writes must still
         # pass Django's normal CSRF token validation.
@@ -4385,7 +4422,8 @@ def _resolve_listener_key(request, api_key):
         return None
     with get_db_session() as db:
         row = db.execute(text(
-            "SELECT id FROM web_users WHERE listener_api_key=:k AND is_banned=0 LIMIT 1"
+            "SELECT id FROM web_users WHERE listener_api_key=:k "
+            "AND is_banned=0 AND is_disabled=0 LIMIT 1"
         ), {'k': hash_listener_secret(api_key)}).fetchone()
         return row[0] if row else None
 
@@ -4520,6 +4558,7 @@ def sl_runs(request):
         ('nrftw', 'No Rest for the Wicked'),
         ('crimson_desert', 'Crimson Desert'),
         ('dragons_dogma_2', "Dragon's Dogma 2"),
+        ('enshrouded', 'Enshrouded'),
     )
     allowed_games = {key for key, _label in journey_games}
     selected_game = str(request.GET.get('game') or 'elden_ring')[:32]
@@ -4601,7 +4640,7 @@ def sl_runs(request):
                    s.build_id
             FROM sl_collection_sessions s
             WHERE s.user_id=:uid AND COALESCE(s.is_archived, 0) != 2
-            ORDER BY s.started_at DESC LIMIT 30
+            ORDER BY s.started_at DESC
         """), {'uid': uid}).fetchall()
 
         # Builds with no active run - ER
@@ -4671,6 +4710,25 @@ def sl_runs(request):
             ORDER BY b.updated_at DESC LIMIT 20
         """), {'uid': uid}).fetchall()
 
+        enshrouded_builds = db.execute(text("""
+            SELECT b.id, b.name, '' AS playstyle_tag, NULL AS total_level,
+                   b.is_public, b.share_token,
+                   'enshrouded' AS game, 'retail' AS game_mode
+            FROM sl_wiki_builds b
+            WHERE b.user_id=:uid AND b.game_id='enshrouded'
+              AND NOT EXISTS (
+                SELECT 1 FROM sl_collection_sessions s
+                WHERE s.user_id=:uid AND s.ended_at IS NULL
+                  AND s.game='enshrouded'
+                  AND (
+                    s.build_id=b.id
+                    OR s.build_name COLLATE utf8mb4_unicode_ci
+                       = b.name COLLATE utf8mb4_unicode_ci
+                  )
+              )
+            ORDER BY b.updated_at DESC LIMIT 20
+        """), {'uid': uid}).fetchall()
+
         build_scopes = {
             'elden_ring': ('elden_ring', 'vanilla'),
             'err': ('elden_ring', 'err'),
@@ -4679,6 +4737,7 @@ def sl_runs(request):
             'nrftw': ('nrftw', 'early_access'),
             'crimson_desert': ('crimson_desert', 'retail'),
             'dragons_dogma_2': ('dragons_dogma_2', 'vanilla'),
+            'enshrouded': ('enshrouded', 'retail'),
         }
         journey_build_choices = {
             game_key: _owned_journey_build_choices(
@@ -4716,6 +4775,7 @@ def sl_runs(request):
                     'crimson_desert': 'Crimson Desert',
                     'remnant_2': 'Remnant 2',
                     'dragons_dogma_2': "Dragon's Dogma 2",
+                    'enshrouded': 'Enshrouded',
                 }.get(
                     str(r[2] or ''),
                     str(r[2] or 'SoulsLike').replace('_', ' ').title(),
@@ -4733,19 +4793,32 @@ def sl_runs(request):
             'id':          r[0],
             'name':        r[1],
             'playstyle':   r[2] or '',
-            'level':       r[3] or 1,
+            'level':       r[3],
             'is_public':   bool(r[4]),
             'share_token': r[5] or '',
             'game':        r[6],
             'game_mode':   r[7],
-            'game_label':  (
-                'CD' if r[6] == 'crimson_desert'
-                else 'ERR' if r[7] == 'err' else 'ER'
+            'game_label':  {
+                'elden_ring': (
+                    'Elden Ring Reforged' if r[7] == 'err'
+                    else 'Elden Ring'
+                ),
+                'crimson_desert': 'Crimson Desert',
+                'dragons_dogma_2': "Dragon's Dogma 2",
+                'enshrouded': 'Enshrouded',
+            }.get(r[6], str(r[6] or '').replace('_', ' ').title()),
+            'edit_url': (
+                f'/survival/enshrouded/builder/?build={r[0]}'
+                if r[6] == 'enshrouded'
+                else f'/soulslike/builder/?game={r[6]}&build={r[0]}'
+                if r[6] in {'crimson_desert', 'dragons_dogma_2'}
+                else f'/soulslike/builder/?load={r[5]}&game='
+                     f'{"err" if r[7] == "err" else "elden_ring"}'
             ),
         }
         for r in (
             list(er_builds) + list(err_builds) + list(cd_builds)
-            + list(dd2_builds)
+            + list(dd2_builds) + list(enshrouded_builds)
         )
     ]
 
@@ -4924,7 +4997,7 @@ def api_sl_delete_run(request, token):
             source_type=SOURCE_SOULSLIKE,
             source_id=canonical_token,
         )
-        from .game_wiki_player import delete_owned_journey_records
+        from app.dragons_dogma_2.player import delete_owned_journey_records
 
         delete_owned_journey_records(
             db, user_id=uid, journey_token=canonical_token,
@@ -5501,17 +5574,8 @@ def _api_sl_leaderboards_snapshot(request):
     game     = request.GET.get('game', 'elden_ring')[:32]
     scope    = request.GET.get('scope', 'community')[:20]
 
-    # Resolve uid from web session OR API key (desktop app)
-    uid = request.session.get('web_user_id') if hasattr(request, 'session') else None
-    if not uid:
-        ak = request.headers.get('X-Listener-Key', '').strip()
-        if ak.startswith('ql_'):
-            with get_db_session() as _db:
-                _u = _db.execute(text(
-                    "SELECT id FROM web_users WHERE listener_api_key=:k AND is_banned=0"
-                ), {'k': hash_listener_secret(ak)}).fetchone()
-                if _u:
-                    uid = _u[0]
+    # Resolve the current, unrestricted owner from web session or desktop key.
+    uid = _owner_uid_from_request(request)
 
     def fmt(sec):
         sec = int(sec or 0)
@@ -6231,6 +6295,21 @@ def _linked_run_build_action(
         }).mappings().first()
         builder_path = '/soulslike/builder/'
         builder_game = 'dragons_dogma_2'
+    elif game == 'enshrouded':
+        row = db.execute(text("""
+            SELECT id AS build_id, share_token, is_public,
+                   NULL AS total_level, NULL AS playstyle_tag
+            FROM sl_wiki_builds
+            WHERE user_id=:owner_user_id AND game_id='enshrouded'
+              AND (id=:build_id OR name=:build_name)
+            ORDER BY (id=:build_id) DESC, updated_at DESC LIMIT 1
+        """), {
+            'build_id': build_id,
+            'build_name': build_name,
+            'owner_user_id': owner_user_id,
+        }).mappings().first()
+        builder_path = '/survival/enshrouded/builder/'
+        builder_game = 'enshrouded'
     else:
         table_name = 'sl_err_builds' if game_mode == 'err' else 'sl_er_builds'
         row = db.execute(text(f"""
@@ -6257,7 +6336,11 @@ def _linked_run_build_action(
     suffix = '' if is_owner else '#build-community'
     return {
         'url': (
-            f"{builder_path}?game={builder_game}&build={row['build_id']}"
+            f"{builder_path}?build={row['build_id']}"
+            if builder_game == 'enshrouded' and is_owner
+            else f"{builder_path}?view={row['share_token']}"
+            if builder_game == 'enshrouded'
+            else f"{builder_path}?game={builder_game}&build={row['build_id']}"
             if builder_game in {'crimson_desert', 'dragons_dogma_2'} and is_owner
             else f"/soulslike/crimson-desert/builds/{row['share_token']}/{suffix}"
             if builder_game == 'crimson_desert'
@@ -6291,6 +6374,12 @@ def _owned_journey_build_choices(db, *, user_id, game, game_mode):
         query, params = (
             "SELECT id, name FROM sl_wiki_builds WHERE user_id=:uid "
             "AND game_id='dragons_dogma_2' ORDER BY updated_at DESC LIMIT 100",
+            {'uid': user_id},
+        )
+    elif game == 'enshrouded':
+        query, params = (
+            "SELECT id, name FROM sl_wiki_builds WHERE user_id=:uid "
+            "AND game_id='enshrouded' ORDER BY updated_at DESC LIMIT 100",
             {'uid': user_id},
         )
     elif game == 'nrftw':
@@ -6341,6 +6430,7 @@ def builder_journey_context(request, game_key):
         'crimson_desert': 'Crimson Desert',
         'remnant_2': 'Remnant II',
         'dragons_dogma_2': "Dragon's Dogma 2",
+        'enshrouded': 'Enshrouded',
     }
     empty = {
         'builder_journeys': [],
@@ -6359,6 +6449,7 @@ def builder_journey_context(request, game_key):
         'crimson_desert': ('crimson_desert', 'retail'),
         'remnant_2': ('remnant_2', 'retail'),
         'dragons_dogma_2': ('dragons_dogma_2', 'vanilla'),
+        'enshrouded': ('enshrouded', 'retail'),
     }
     scope = scopes.get(normalized_key)
     if not scope:
@@ -6423,6 +6514,15 @@ def builder_journey_context(request, game_key):
                     'build_id': load_id,
                     'uid': request.web_user.id,
                 }).scalar(), None, 1)
+            elif normalized_key == 'enshrouded' and load_id:
+                current_build_id = safe_int(db.execute(text("""
+                    SELECT id FROM sl_wiki_builds
+                    WHERE id=:build_id AND user_id=:uid
+                      AND game_id='enshrouded' LIMIT 1
+                """), {
+                    'build_id': load_id,
+                    'uid': request.web_user.id,
+                }).scalar(), None, 1)
             rows = db.execute(text("""
                 SELECT session_token, build_name, build_id, ended_at,
                        COALESCE(is_archived, 0) AS is_archived
@@ -6472,15 +6572,20 @@ def builder_journey_context(request, game_key):
         and int(row.get('is_archived') or 0) != 2
     ]
     linked_journeys = []
-    if normalized_key == 'dragons_dogma_2':
+    if normalized_key in {'dragons_dogma_2', 'enshrouded'}:
+        builder_base = (
+            '/survival/enshrouded/builder/'
+            if normalized_key == 'enshrouded'
+            else '/soulslike/builder/?game=dragons_dogma_2'
+        )
         linked_journeys = [
             {
                 'token': str(row['session_token']),
                 'name': str(row.get('build_name') or 'Untitled Journey'),
                 'build_id': safe_int(row.get('build_id'), None, 1),
                 'url': (
-                    f"/soulslike/builder/?game=dragons_dogma_2"
-                    f"&build={safe_int(row.get('build_id'), 0, 0)}"
+                    f"{builder_base}{'?' if normalized_key == 'enshrouded' else '&'}"
+                    f"build={safe_int(row.get('build_id'), 0, 0)}"
                     f"&journey={row['session_token']}"
                 ),
             }
@@ -6719,7 +6824,7 @@ def sl_run_detail(request, token):
                 logger.warning('DD2 Journey record plan unavailable', exc_info=True)
         ms2_reference_ready = True
         if session[2] == 'mortal_shell_2':
-            from .mortal_shell_2_releases import integration_status
+            from app.mortal_shell_2.mortal_shell_2_releases import integration_status
             ms2_reference_ready = integration_status()['reference_ready']
 
         # Owner streaming info
@@ -7480,7 +7585,7 @@ def sl_intelligence(request):
     trends['chart_height'] = height
     ms2_reference_ready = True
     if game == 'mortal_shell_2':
-        from .mortal_shell_2_releases import integration_status
+        from app.mortal_shell_2.mortal_shell_2_releases import integration_status
         ms2_reference_ready = integration_status()['reference_ready']
         if not ms2_reference_ready:
             intelligence_view = 'journey'
@@ -7621,7 +7726,8 @@ def api_sl_desktop_session_create(request):
 
     with get_db_session() as _db:
         _u = _db.execute(text(
-            "SELECT id FROM web_users WHERE listener_api_key=:k AND is_banned=0"
+            "SELECT id FROM web_users WHERE listener_api_key=:k "
+            "AND is_banned=0 AND is_disabled=0"
         ), {'k': hash_listener_secret(api_key)}).fetchone()
     if not _u:
         return JsonResponse({'error': 'Invalid API key'}, status=401)
@@ -8141,15 +8247,7 @@ def api_sl_tournaments(request):
     if game not in {'all', 'elden_ring', 'err'}:
         game = 'all'
 
-    uid = request.session.get('web_user_id') if hasattr(request, 'session') else None
-    if not uid:
-        ak = request.headers.get('X-Listener-Key', '').strip()
-        if ak.startswith('ql_'):
-            with get_db_session() as _db:
-                _u = _db.execute(text(
-                    "SELECT id FROM web_users WHERE listener_api_key=:k"
-                ), {'k': hash_listener_secret(ak)}).fetchone()
-                if _u: uid = _u[0]
+    uid = _owner_uid_from_request(request)
 
     if status == 'active':
         where = "t.starts_at <= :now AND t.ends_at >= :now AND t.is_active=1"
@@ -8221,15 +8319,7 @@ def api_sl_tournament_detail(request, tournament_id):
     Tournament info + live leaderboard + user's current rank.
     """
     now = int(time.time())
-    uid = request.session.get('web_user_id') if hasattr(request, 'session') else None
-    if not uid:
-        ak = request.headers.get('X-Listener-Key', '').strip()
-        if ak.startswith('ql_'):
-            with get_db_session() as _db:
-                _u = _db.execute(text(
-                    "SELECT id FROM web_users WHERE listener_api_key=:k"
-                ), {'k': hash_listener_secret(ak)}).fetchone()
-                if _u: uid = _u[0]
+    uid = _owner_uid_from_request(request)
 
     with get_db_session() as db:
         t = db.execute(text("""

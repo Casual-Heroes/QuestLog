@@ -192,6 +192,33 @@ INSTALLED_APPS = [
 
     'csp',
     'app',
+    'app.questlink.apps.QuestLinkConfig',
+    'app.creator_os.apps.CreatorOSConfig',
+    'app.journeys.apps.JourneysConfig',
+    'app.discovery_library.apps.DiscoveryLibraryConfig',
+    'app.learning_os.apps.LearningOSConfig',
+    'app.stream_arena.apps.StreamArenaConfig',
+    'app.labs.apps.LabsConfig',
+    'app.creator_gateway.apps.CreatorGatewayConfig',
+    'app.admin_operations.apps.AdminOperationsConfig',
+    'app.lfg.apps.LfgConfig',
+    'app.communities_social.apps.CommunitiesSocialConfig',
+    'app.warden.apps.WardenConfig',
+    'app.helldivers_2.apps.Helldivers2Config',
+    'app.fluxer_guild.apps.FluxerGuildConfig',
+    'app.ffxiv.apps.FfxivConfig',
+    'app.soulslike.apps.SoulslikeConfig',
+    'app.elden_ring.apps.EldenRingConfig',
+    'app.elden_ring_reforged.apps.EldenRingReforgedConfig',
+    'app.enshrouded.apps.EnshroudedConfig',
+    'app.dragons_dogma_2.apps.DragonsDogma2Config',
+    'app.remnant_2.apps.Remnant2Config',
+    'app.mortal_shell_2.apps.MortalShell2Config',
+    'app.no_rest_for_the_wicked.apps.NoRestForTheWickedConfig',
+    'app.crimson_desert.apps.CrimsonDesertConfig',
+    'app.survival_hub.apps.SurvivalHubConfig',
+    'app.game_servers.apps.GameServersConfig',
+    'app.eso.apps.EsoConfig',
 ]
 
 SITE_ID = 1
@@ -212,10 +239,12 @@ MIDDLEWARE = [
     'app.csrf_cookie_middleware.HostOnlyCsrfCookieMigrationMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'app.account_ban_middleware.AccountBanMiddleware',
     'app.warden_observability_middleware.WardenObservabilityMiddleware',
     'app.discord_protection_middleware.DiscordProtectionMiddleware',
     'app.security_middleware.ScrapingProtectionMiddleware',
     'app.security_middleware.MaintenanceMiddleware',
+    'app.questlog_web.hub_access.HubAccessMiddleware',
     'app.pageview_middleware.PageViewMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
@@ -629,6 +658,11 @@ if not BOT_INTERNAL_SECRET:
     raise ImproperlyConfigured(
         "BOT_INTERNAL_SECRET is not set. Set it in /etc/casual-heroes/secrets.env."
     )
+# Quest Control crosses two independent bot/platform trust domains. These
+# credentials intentionally do not fall back to BOT_INTERNAL_SECRET: a shared
+# fallback would let either bot claim the other platform.
+QUEST_CONTROL_DISCORD_SECRET = os.getenv('QUEST_CONTROL_DISCORD_SECRET', '')
+QUEST_CONTROL_FLUXER_SECRET = os.getenv('QUEST_CONTROL_FLUXER_SECRET', '')
 FLUXER_BOT_TOKEN   = os.getenv('FLUXER_BOT_TOKEN', '')
 
 # Early access gate  -  set EARLY_ACCESS_ENABLED=1 in secrets.env to require invite codes at registration

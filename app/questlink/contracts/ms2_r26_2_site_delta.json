@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "release": "QuestLink-MS2-v5-r26.2",
+  "adapter_version": "native-last-stand-1",
+  "site_schema_migration_required": false,
+  "actions": {
+    "ms2.refill_mothers_pulse": {
+      "change": "deferred_native_resource_readback",
+      "receipt_contract": "resource",
+      "exact_result_fields": [
+        "capability_id",
+        "maximum",
+        "resource_after",
+        "resource_before",
+        "resource_changed"
+      ],
+      "live_test": "use with at least one missing Mother's Pulse charge"
+    },
+    "ms2.riposte_rally": {
+      "change": "deferred_GAS_attribute_aggregator_readback",
+      "receipt_contract": "timed_effect",
+      "exact_result_fields": [
+        "capability_id",
+        "duration_seconds",
+        "expires_at",
+        "effect_count",
+        "native_effects",
+        "magnitude_percent"
+      ],
+      "live_test": "apply, execute a comparable riposte, then verify expiry and cleanup"
+    },
+    "ms2.frost_infusion": {
+      "change": "replaced_unlock_only_effect_with_native_wardens_stone_level_1_flow",
+      "native_lifetime": {
+        "connected_melee_strikes": 4
+      },
+      "resolve_cost": 0,
+      "ticket_duration_seconds_semantics": "safety_cleanup_timeout_only",
+      "receipt_contract": "timed_effect_compatibility",
+      "exact_result_fields": [
+        "capability_id",
+        "duration_seconds",
+        "expires_at",
+        "effect_count",
+        "native_effects",
+        "magnitude_percent"
+      ],
+      "native_effects": [
+        "GE_Unlock_Elemental_Weapon_Frost",
+        "GE_Unlock_WeaponBuff",
+        "GA_Melee_InflictElemental_WardensStone_Level1_4Strikes"
+      ],
+      "live_test": "verify native weapon presentation and Frost buildup for four connected melee strikes, no fifth-strike infusion, and unchanged Resolve"
+    }
+  },
+  "fps_guard": {
+    "loop_ms": 100,
+    "idle_game_thread_budget_ms": 8,
+    "action_game_thread_budget_ms": 50,
+    "consecutive_overrun_trip_count": 3,
+    "auto_recovery": false
+  }
+}

@@ -1,0 +1,104 @@
+<article class="ql-connection-card ql-connection-{{ account.key }}">
+  <div class="ql-connection-main">
+    <div class="ql-connection-identity">
+      <span class="ql-connection-icon" aria-hidden="true">
+        {% if account.icon_class %}<i class="{{ account.icon_class }}"></i>{% else %}<strong>{{ account.icon_text }}</strong>{% endif %}
+      </span>
+      <div class="min-w-0">
+        <div class="ql-connection-name-row">
+          <h4>{{ account.name }}</h4>
+          <span class="ql-connection-kind">{{ account.kind }}</span>
+        </div>
+        <p class="ql-connection-description">{{ account.description }}</p>
+        {% if account.connected %}
+        <p class="ql-connection-account">{{ account.account_label }}{% if account.detail_label %}<span>&middot; {{ account.detail_label }}</span>{% endif %}</p>
+        {% if account.last_synced_label %}<p class="ql-connection-synced">Last synced {{ account.last_synced_label }}</p>{% endif %}
+        {% elif account.legacy_note %}
+        <p class="ql-connection-legacy">{{ account.legacy_note }}</p>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="ql-connection-actions">
+      {% if account.connected %}
+      <span class="ql-connection-status"><i class="fas fa-check-circle"></i>Connected</span>
+      <form method="post" action="{% url account.disconnect_route %}" data-confirm="Disconnect {{ account.name }}? You can reconnect it later.">
+        {% csrf_token %}
+        <button type="submit" class="ql-connection-disconnect">Disconnect</button>
+      </form>
+      {% else %}
+      <a href="{% url account.connect_route %}" class="ql-connection-connect">Connect {{ account.name }}</a>
+      {% endif %}
+    </div>
+  </div>
+
+  <details class="ql-connection-details">
+    <summary>What this connection shares with QuestLog</summary>
+    <div class="ql-connection-disclosure-grid">
+      <div>
+        <h5>This connection enables</h5>
+        <ul>{% for item in account.enables %}<li>{{ item }}</li>{% endfor %}</ul>
+      </div>
+      <div>
+        <h5>QuestLog stores</h5>
+        <ul>{% for item in account.stored %}<li>{{ item }}</li>{% endfor %}</ul>
+      </div>
+    </div>
+  </details>
+
+  {% if account.key == 'steam' and account.connected %}
+  <div class="ql-steam-controls">
+    <p class="ql-steam-controls-title"><i class="fas fa-sliders-h"></i>You choose what Steam tracks</p>
+    <div class="ql-steam-options">
+      <label>
+        <input type="checkbox" id="trackAchievements" {% if web_user.track_achievements %}checked{% endif %} data-csp-change="saveSteamPrefs()">
+        <span>Track achievements <em>+5 XP each</em></span>
+      </label>
+      <label>
+        <input type="checkbox" id="trackHoursPlayed" {% if web_user.track_hours_played %}checked{% endif %} data-csp-change="saveSteamPrefs()">
+        <span>Track hours played <em>+1 XP / hour</em></span>
+      </label>
+      <label>
+        <input type="checkbox" id="showPlayingStatus" {% if web_user.show_playing_status %}checked{% endif %} data-csp-change="saveSteamPrefs()">
+        <span>Show the game I am playing</span>
+      </label>
+      <label>
+        <input type="checkbox" id="announceGameLaunches" {% if web_user.announce_game_launches %}checked{% endif %} data-csp-change="saveSteamPrefs()">
+        <span>Announce when I start a game <em>Discord + Fluxer</em></span>
+      </label>
+      <label>
+        <input type="checkbox" id="allowPlayTogetherRequests" {% if web_user.allow_play_together_requests %}checked{% endif %} data-csp-change="saveSteamPrefs()">
+        <span>Let community members request to join</span>
+      </label>
+      <div class="ql-play-together-notifications">
+        <p>Send Play Together requests to:</p>
+        <label>
+          <input type="checkbox" id="notifyPlayTogetherQuestLog" {% if web_user.notify_play_together_questlog %}checked{% endif %} data-csp-change="saveSteamPrefs()">
+          <span>QuestLog messages</span>
+        </label>
+        <label>
+          <input type="checkbox" id="notifyPlayTogetherFluxer" {% if web_user.notify_play_together_fluxer %}checked{% endif %} {% if not web_user.fluxer_id %}disabled{% endif %} data-csp-change="saveSteamPrefs()">
+          <span>Fluxer DM{% if not web_user.fluxer_id %} <em>connect Fluxer first</em>{% endif %}</span>
+        </label>
+        <label>
+          <input type="checkbox" id="notifyPlayTogetherDiscord" {% if web_user.notify_play_together_discord %}checked{% endif %} {% if not web_user.discord_id %}disabled{% endif %} data-csp-change="saveSteamPrefs()">
+          <span>Discord DM{% if not web_user.discord_id %} <em>connect Discord first</em>{% endif %}</span>
+        </label>
+      </div>
+      <label>
+        <input type="checkbox" id="trackGameLaunches" {% if web_user.track_game_launches %}checked{% endif %} data-csp-change="saveSteamPrefs()">
+        <span>Earn XP when launching a game <em>+2 XP</em></span>
+      </label>
+      <label>
+        <input type="checkbox" id="shareSteamLibrary" {% if web_user.share_steam_library %}checked{% endif %} data-csp-change="saveSteamPrefs()">
+        <span>Let people see when we own the same game</span>
+      </label>
+    </div>
+    <p id="steamLibraryWarning" class="hidden ql-steam-warning">
+      <i class="fas fa-exclamation-triangle"></i>
+      <span data-steam-library-warning-text>Steam library status could not be checked.</span>
+    </p>
+    <p id="steamPrefsStatus" class="hidden ql-steam-status"></p>
+  </div>
+  {% endif %}
+</article>

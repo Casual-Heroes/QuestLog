@@ -1,0 +1,590 @@
+[
+  {
+    "name": "questlog_web_api_admin_fluxer_guild_channels",
+    "route": "api/admin/fluxer-guild/<str:guild_id>/channels/"
+  },
+  {
+    "name": "questlog_web_api_admin_fluxer_guild_roles",
+    "route": "api/admin/fluxer-guild/<str:guild_id>/roles/"
+  },
+  {
+    "name": "questlog_web_api_admin_fluxer_guilds",
+    "route": "api/admin/fluxer-guilds/"
+  },
+  {
+    "name": "questlog_web_api_admin_fluxer_subscribers",
+    "route": "api/admin/fluxer-subscribers/"
+  },
+  {
+    "name": "questlog_web_api_admin_fluxer_subscriber_detail",
+    "route": "api/admin/fluxer-subscribers/<int:config_id>/"
+  },
+  {
+    "name": "questlog_web_api_admin_fluxer_guild_detail",
+    "route": "api/admin/fluxer-subscribers/<int:config_id>/detail/"
+  },
+  {
+    "name": "questlog_web_api_admin_fluxer_webhooks",
+    "route": "api/admin/fluxer-webhooks/"
+  },
+  {
+    "name": "questlog_web_api_admin_fluxer_webhook_detail",
+    "route": "api/admin/fluxer-webhooks/<int:config_id>/"
+  },
+  {
+    "name": "questlog_web_api_admin_fluxer_webhook_test",
+    "route": "api/admin/fluxer-webhooks/<int:config_id>/test/"
+  },
+  {
+    "name": "questlog_web_api_admin_site_activity_fluxer_roles",
+    "route": "api/admin/site-activity/fluxer-roles/"
+  },
+  {
+    "name": "questlog_web_api_admin_site_activity_fluxer_role_detail",
+    "route": "api/admin/site-activity/fluxer-roles/<int:role_id>/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_audit_logs",
+    "route": "api/dashboard/fluxer/<str:guild_id>/audit-logs/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_bridges",
+    "route": "api/dashboard/fluxer/<str:guild_id>/bridges/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_bridge_detail",
+    "route": "api/dashboard/fluxer/<str:guild_id>/bridges/<int:bridge_id>/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_channels",
+    "route": "api/dashboard/fluxer/<str:guild_id>/channels/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_discovery_rss",
+    "route": "api/dashboard/fluxer/<str:guild_id>/discovery/rss/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_discovery_rss_detail",
+    "route": "api/dashboard/fluxer/<str:guild_id>/discovery/rss/<int:feed_id>/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_discovery_rss_force_send",
+    "route": "api/dashboard/fluxer/<str:guild_id>/discovery/rss/<int:feed_id>/force-send/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_discovery_rss_preview",
+    "route": "api/dashboard/fluxer/<str:guild_id>/discovery/rss/<int:feed_id>/preview/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_flairs",
+    "route": "api/dashboard/fluxer/<str:guild_id>/flairs/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_flair_detail",
+    "route": "api/dashboard/fluxer/<str:guild_id>/flairs/<int:flair_id>/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_flair_create",
+    "route": "api/dashboard/fluxer/<str:guild_id>/flairs/create/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_force_check_games",
+    "route": "api/dashboard/fluxer/<str:guild_id>/force-check-games/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_found_games",
+    "route": "api/dashboard/fluxer/<str:guild_id>/found-games/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_game_discovery_settings",
+    "route": "api/dashboard/fluxer/<str:guild_id>/game-discovery-settings/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_game_search_configs",
+    "route": "api/dashboard/fluxer/<str:guild_id>/game-search-configs/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_game_search_config_detail",
+    "route": "api/dashboard/fluxer/<str:guild_id>/game-search-configs/<int:config_id>/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_igdb_keywords",
+    "route": "api/dashboard/fluxer/<str:guild_id>/igdb-keywords/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_level_roles",
+    "route": "api/dashboard/fluxer/<str:guild_id>/level-roles/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_level_role_detail",
+    "route": "api/dashboard/fluxer/<str:guild_id>/level-roles/<int:lr_id>/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_level_roles_bulk",
+    "route": "api/dashboard/fluxer/<str:guild_id>/level-roles/bulk/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_levelup_config",
+    "route": "api/dashboard/fluxer/<str:guild_id>/levelup-config/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_lfg_blacklist",
+    "route": "api/dashboard/fluxer/<str:guild_id>/lfg-blacklist/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_lfg_blacklist_action",
+    "route": "api/dashboard/fluxer/<str:guild_id>/lfg-blacklist/<str:user_id>/action/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_lfg_config",
+    "route": "api/dashboard/fluxer/<str:guild_id>/lfg-config/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_lfg_games",
+    "route": "api/dashboard/fluxer/<str:guild_id>/lfg-games/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_lfg_game_detail",
+    "route": "api/dashboard/fluxer/<str:guild_id>/lfg-games/<int:game_id>/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_lfg_stats",
+    "route": "api/dashboard/fluxer/<str:guild_id>/lfg-stats/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_lfg_attendance",
+    "route": "api/dashboard/fluxer/<str:guild_id>/lfg/attendance/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_attendance_export",
+    "route": "api/dashboard/fluxer/<str:guild_id>/lfg/attendance/export/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_lfg_groups",
+    "route": "api/dashboard/fluxer/<str:guild_id>/lfg/groups/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_lfg_group_detail",
+    "route": "api/dashboard/fluxer/<str:guild_id>/lfg/groups/<int:group_id>/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_lfg_group_kick",
+    "route": "api/dashboard/fluxer/<str:guild_id>/lfg/groups/<int:group_id>/kick/<int:member_id>/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_lfg_member_update",
+    "route": "api/dashboard/fluxer/<str:guild_id>/lfg/groups/<int:group_id>/members/<int:member_id>/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_live_info",
+    "route": "api/dashboard/fluxer/<str:guild_id>/live-info/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_member_xp",
+    "route": "api/dashboard/fluxer/<str:guild_id>/member-xp/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_members",
+    "route": "api/dashboard/fluxer/<str:guild_id>/members/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_messages_send_embed",
+    "route": "api/dashboard/fluxer/<str:guild_id>/messages/send-embed/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_network_lfg",
+    "route": "api/dashboard/fluxer/<str:guild_id>/network-lfg/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_raffles",
+    "route": "api/dashboard/fluxer/<str:guild_id>/raffles/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_raffle_detail",
+    "route": "api/dashboard/fluxer/<str:guild_id>/raffles/<int:raffle_id>/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_raffle_pick",
+    "route": "api/dashboard/fluxer/<str:guild_id>/raffles/<int:raffle_id>/pick/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_reaction_roles",
+    "route": "api/dashboard/fluxer/<str:guild_id>/reaction-roles/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_reaction_role_detail",
+    "route": "api/dashboard/fluxer/<str:guild_id>/reaction-roles/<str:message_id>/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_request_sync",
+    "route": "api/dashboard/fluxer/<str:guild_id>/request-sync/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_roles",
+    "route": "api/dashboard/fluxer/<str:guild_id>/roles/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_role_action",
+    "route": "api/dashboard/fluxer/<str:guild_id>/roles/action/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_roles_actions",
+    "route": "api/dashboard/fluxer/<str:guild_id>/roles/actions/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_role_bulk_create",
+    "route": "api/dashboard/fluxer/<str:guild_id>/roles/bulk-create/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_role_create",
+    "route": "api/dashboard/fluxer/<str:guild_id>/roles/create/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_role_import",
+    "route": "api/dashboard/fluxer/<str:guild_id>/roles/import/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_roles_list",
+    "route": "api/dashboard/fluxer/<str:guild_id>/roles/list/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_settings",
+    "route": "api/dashboard/fluxer/<str:guild_id>/settings/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_streamer_subs",
+    "route": "api/dashboard/fluxer/<str:guild_id>/streamer-subs/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_streamer_sub_detail",
+    "route": "api/dashboard/fluxer/<str:guild_id>/streamer-subs/<int:sub_id>/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_template_create",
+    "route": "api/dashboard/fluxer/<str:guild_id>/templates/<str:template_type>/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_template_detail",
+    "route": "api/dashboard/fluxer/<str:guild_id>/templates/<str:template_type>/<int:template_id>/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_template_apply",
+    "route": "api/dashboard/fluxer/<str:guild_id>/templates/<str:template_type>/<int:template_id>/apply/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_templates_list",
+    "route": "api/dashboard/fluxer/<str:guild_id>/templates/list/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_trackers",
+    "route": "api/dashboard/fluxer/<str:guild_id>/trackers/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_tracker_detail",
+    "route": "api/dashboard/fluxer/<str:guild_id>/trackers/<int:tracker_id>/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_warnings",
+    "route": "api/dashboard/fluxer/<str:guild_id>/warnings/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_warning_pardon",
+    "route": "api/dashboard/fluxer/<str:guild_id>/warnings/<int:warning_id>/pardon/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_welcome_config",
+    "route": "api/dashboard/fluxer/<str:guild_id>/welcome/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_welcome_test",
+    "route": "api/dashboard/fluxer/<str:guild_id>/welcome/test/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_xp_boosts",
+    "route": "api/dashboard/fluxer/<str:guild_id>/xp-boosts/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_xp_boost_detail",
+    "route": "api/dashboard/fluxer/<str:guild_id>/xp-boosts/<int:boost_id>/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_igdb_search",
+    "route": "api/dashboard/fluxer/igdb-search/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_flair_buy",
+    "route": "api/fluxer/<str:guild_id>/flairs/<int:flair_id>/buy/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_flair_equip",
+    "route": "api/fluxer/<str:guild_id>/flairs/<int:flair_id>/equip/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_guild_flair_unequip",
+    "route": "api/fluxer/<str:guild_id>/flairs/<int:flair_id>/unequip/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_member_lfg_group_delete",
+    "route": "api/fluxer/<str:guild_id>/lfg/<int:group_id>/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_member_lfg_join",
+    "route": "api/fluxer/<str:guild_id>/lfg/<int:group_id>/join/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_member_lfg_leave",
+    "route": "api/fluxer/<str:guild_id>/lfg/<int:group_id>/leave/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_member_lfg_ban",
+    "route": "api/fluxer/<str:guild_id>/lfg/<int:group_id>/members/<int:member_id>/ban/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_member_lfg_kick",
+    "route": "api/fluxer/<str:guild_id>/lfg/<int:group_id>/members/<int:member_id>/kick/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_member_lfg_groups",
+    "route": "api/fluxer/<str:guild_id>/lfg/groups/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_member_raffles",
+    "route": "api/fluxer/<str:guild_id>/raffles/"
+  },
+  {
+    "name": "questlog_web_api_fluxer_member_raffle_enter",
+    "route": "api/fluxer/<str:guild_id>/raffles/<int:raffle_id>/enter/"
+  },
+  {
+    "name": "questlog_web_api_lfg_fluxer_guild_close",
+    "route": "api/lfg/fluxer-guild/<int:group_id>/close/"
+  },
+  {
+    "name": "questlog_web_api_lfg_fluxer_guild_edit",
+    "route": "api/lfg/fluxer-guild/<int:group_id>/edit/"
+  },
+  {
+    "name": "questlog_web_api_lfg_fluxer_guild_join",
+    "route": "api/lfg/fluxer-guild/<int:group_id>/join/"
+  },
+  {
+    "name": "questlog_web_api_lfg_fluxer_guild_leave",
+    "route": "api/lfg/fluxer-guild/<int:group_id>/leave/"
+  },
+  {
+    "name": "questlog_web_api_lfg_fluxer_guild_reopen",
+    "route": "api/lfg/fluxer-guild/<int:group_id>/reopen/"
+  },
+  {
+    "name": "questlog_web_api_lfg_fluxer_guild_update_member",
+    "route": "api/lfg/fluxer-guild/<int:group_id>/update-member/"
+  },
+  {
+    "name": "questlog_web_api_lfg_fluxer_guild_my_closed",
+    "route": "api/lfg/fluxer-guild/my-closed/"
+  },
+  {
+    "name": "questlog_web_api_lfg_fluxer_close",
+    "route": "api/lfg/fluxer/<int:post_id>/close/"
+  },
+  {
+    "name": "questlog_web_api_lfg_fluxer_edit",
+    "route": "api/lfg/fluxer/<int:post_id>/edit/"
+  },
+  {
+    "name": "questlog_web_api_lfg_fluxer_mark_full",
+    "route": "api/lfg/fluxer/<int:post_id>/mark-full/"
+  },
+  {
+    "name": "questlog_web_api_user_fluxer_guilds",
+    "route": "api/user/fluxer-guilds/"
+  },
+  {
+    "name": "questlog_web_fluxer_dashboard_callback",
+    "route": "auth/fluxer/dashboard/callback/"
+  },
+  {
+    "name": "questlog_web_fluxer_dashboard_login",
+    "route": "auth/fluxer/dashboard/login/"
+  },
+  {
+    "name": "questlog_web_fluxer_link",
+    "route": "auth/fluxer/link/"
+  },
+  {
+    "name": "questlog_web_fluxer_link_callback",
+    "route": "auth/fluxer/link/callback/"
+  },
+  {
+    "name": "questlog_web_fluxer_sso",
+    "route": "auth/fluxer/sso/"
+  },
+  {
+    "name": "questlog_web_fluxer_sso_callback",
+    "route": "auth/fluxer/sso/callback/"
+  },
+  {
+    "name": "questlog_web_fluxer_unlink",
+    "route": "auth/fluxer/unlink/"
+  },
+  {
+    "name": "questlog_web_fluxer_dashboard",
+    "route": "dashboard/fluxer/"
+  },
+  {
+    "name": "questlog_web_fluxer_guild_dashboard",
+    "route": "dashboard/fluxer/<str:guild_id>/"
+  },
+  {
+    "name": "fluxer_guild_audit",
+    "route": "dashboard/fluxer/<str:guild_id>/audit/"
+  },
+  {
+    "name": "fluxer_guild_bridge",
+    "route": "dashboard/fluxer/<str:guild_id>/bridge/"
+  },
+  {
+    "name": "fluxer_guild_discovery",
+    "route": "dashboard/fluxer/<str:guild_id>/discovery/"
+  },
+  {
+    "name": "fluxer_guild_featured_creators",
+    "route": "dashboard/fluxer/<str:guild_id>/featured-creators/"
+  },
+  {
+    "name": "fluxer_guild_flair",
+    "route": "dashboard/fluxer/<str:guild_id>/flairs/"
+  },
+  {
+    "name": "fluxer_guild_found_games",
+    "route": "dashboard/fluxer/<str:guild_id>/found-games/"
+  },
+  {
+    "name": "fluxer_guild_leaderboards",
+    "route": "dashboard/fluxer/<str:guild_id>/leaderboards/"
+  },
+  {
+    "name": "fluxer_guild_lfg",
+    "route": "dashboard/fluxer/<str:guild_id>/lfg/"
+  },
+  {
+    "name": "fluxer_guild_lfg_attendance",
+    "route": "dashboard/fluxer/<str:guild_id>/lfg/attendance/"
+  },
+  {
+    "name": "fluxer_guild_lfg_browse_admin",
+    "route": "dashboard/fluxer/<str:guild_id>/lfg/browse/"
+  },
+  {
+    "name": "fluxer_guild_lfg_calendar",
+    "route": "dashboard/fluxer/<str:guild_id>/lfg/calendar/"
+  },
+  {
+    "name": "fluxer_guild_live_alerts",
+    "route": "dashboard/fluxer/<str:guild_id>/live-alerts/"
+  },
+  {
+    "name": "fluxer_guild_messages",
+    "route": "dashboard/fluxer/<str:guild_id>/messages/"
+  },
+  {
+    "name": "fluxer_guild_moderation",
+    "route": "dashboard/fluxer/<str:guild_id>/moderation/"
+  },
+  {
+    "name": "fluxer_guild_member_profile_page",
+    "route": "dashboard/fluxer/<str:guild_id>/profile/"
+  },
+  {
+    "name": "fluxer_guild_raffles",
+    "route": "dashboard/fluxer/<str:guild_id>/raffles/"
+  },
+  {
+    "name": "fluxer_guild_reaction_roles",
+    "route": "dashboard/fluxer/<str:guild_id>/reaction-roles/"
+  },
+  {
+    "name": "fluxer_guild_roles",
+    "route": "dashboard/fluxer/<str:guild_id>/roles/"
+  },
+  {
+    "name": "fluxer_guild_rss_articles",
+    "route": "dashboard/fluxer/<str:guild_id>/rss-articles/"
+  },
+  {
+    "name": "fluxer_guild_settings_page",
+    "route": "dashboard/fluxer/<str:guild_id>/settings/"
+  },
+  {
+    "name": "fluxer_guild_spotlight",
+    "route": "dashboard/fluxer/<str:guild_id>/spotlight/"
+  },
+  {
+    "name": "fluxer_guild_templates",
+    "route": "dashboard/fluxer/<str:guild_id>/templates/"
+  },
+  {
+    "name": "fluxer_guild_trackers",
+    "route": "dashboard/fluxer/<str:guild_id>/trackers/"
+  },
+  {
+    "name": "fluxer_guild_verification",
+    "route": "dashboard/fluxer/<str:guild_id>/verification/"
+  },
+  {
+    "name": "fluxer_guild_welcome",
+    "route": "dashboard/fluxer/<str:guild_id>/welcome/"
+  },
+  {
+    "name": "fluxer_guild_xp",
+    "route": "dashboard/fluxer/<str:guild_id>/xp/"
+  },
+  {
+    "name": "questlog_web_fluxer_member_portal",
+    "route": "fluxer/<str:guild_id>/"
+  },
+  {
+    "name": "questlog_web_fluxer_member_featured_creators",
+    "route": "fluxer/<str:guild_id>/featured-creators/"
+  },
+  {
+    "name": "questlog_web_fluxer_member_flairs",
+    "route": "fluxer/<str:guild_id>/flairs/"
+  },
+  {
+    "name": "questlog_web_fluxer_member_found_games",
+    "route": "fluxer/<str:guild_id>/found-games/"
+  },
+  {
+    "name": "questlog_web_fluxer_member_games",
+    "route": "fluxer/<str:guild_id>/games/"
+  },
+  {
+    "name": "questlog_web_fluxer_member_leaderboards",
+    "route": "fluxer/<str:guild_id>/leaderboards/"
+  },
+  {
+    "name": null,
+    "route": "fluxer/<str:guild_id>/lfg/"
+  },
+  {
+    "name": "questlog_web_fluxer_member_lfg_browse",
+    "route": "fluxer/<str:guild_id>/lfg/browse/"
+  },
+  {
+    "name": "questlog_web_fluxer_member_lfg_calendar",
+    "route": "fluxer/<str:guild_id>/lfg/calendar/"
+  },
+  {
+    "name": "questlog_web_fluxer_member_profile",
+    "route": "fluxer/<str:guild_id>/profile/"
+  },
+  {
+    "name": "questlog_web_fluxer_member_raffles",
+    "route": "fluxer/<str:guild_id>/raffles/"
+  },
+  {
+    "name": "questlog_web_fluxer_member_rss",
+    "route": "fluxer/<str:guild_id>/rss/"
+  }
+]

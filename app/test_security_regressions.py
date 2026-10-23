@@ -4,6 +4,11 @@ from unittest.mock import patch
 from django.http import JsonResponse
 from django.test import RequestFactory, SimpleTestCase
 
+from app import views as root_views
+from app.account_ban_middleware import (
+    AccountBanMiddleware,
+    _session_identity_filters,
+)
 from app.questlog_web import (
     lfg_api_auth,
     views_2fa,
@@ -28,8 +33,14 @@ class _Query:
     def filter_by(self, **_kwargs):
         return self
 
+    def filter(self, *_args):
+        return self
+
     def first(self):
         return self.value
+
+    def all(self):
+        return self.value if isinstance(self.value, list) else [self.value]
 
 
 class _AuthDb:
@@ -82,6 +93,8 @@ class SsoTotpSecurityTests(SimpleTestCase):
             username='hero',
             avatar_url='',
             is_admin=False,
+            is_banned=False,
+            is_disabled=False,
             last_login_at=None,
         )
 
@@ -150,14 +163,187 @@ class SsoTotpSecurityTests(SimpleTestCase):
             'get',
             return_value=django_user,
         ), patch.object(views_2fa.auth, 'login') as mocked_login:
-            views_2fa._complete_2fa_login(request, self.web_user.id, db)
+            completed = views_2fa._complete_2fa_login(
+                request, self.web_user.id, db,
+            )
 
+        self.assertTrue(completed)
         mocked_login.assert_called_once_with(
             request,
             django_user,
             backend='django.contrib.auth.backends.ModelBackend',
         )
         self.assertEqual(request.session['web_user_id'], self.web_user.id)
+
+    def test_restricted_sso_cannot_stage_or_issue_a_session(self):
+        for flag in ('is_banned', 'is_disabled'):
+            request = self.factory.get('/auth/discord/sso/callback/')
+            request.session = _Session({'web_user_id': 999})
+            user = SimpleNamespace(**vars(self.web_user))
+            setattr(user, flag, True)
+
+            with patch.object(views_auth, 'django_logout', side_effect=lambda req: req.session.flush()), \
+                    patch.object(views_auth, 'get_db_session') as get_db, \
+                    patch.object(views_auth.auth, 'login') as login:
+                result = views_auth._sso_login(request, user)
+
+            self.assertEqual(result, 'restricted')
+            self.assertEqual(request.session, {})
+            get_db.assert_not_called()
+            login.assert_not_called()
+
+    def test_restricted_account_cannot_complete_pending_totp(self):
+        for flag in ('is_banned', 'is_disabled'):
+            request = self.factory.post('/2fa/verify/')
+            request.session = _Session({'web_2fa_pending_user_id': 7})
+            user = SimpleNamespace(**vars(self.web_user))
+            setattr(user, flag, True)
+            db = _AuthDb(totp=None)
+            db.query = lambda _model: _Query(user)
+
+            with patch.object(views_2fa.auth, 'logout', side_effect=lambda req: req.session.flush()), \
+                    patch.object(views_2fa.auth, 'login') as login:
+                completed = views_2fa._complete_2fa_login(request, 7, db)
+
+            self.assertFalse(completed)
+            self.assertEqual(request.session, {})
+            login.assert_not_called()
+
+    def test_verified_email_cannot_create_a_fresh_sso_identity_for_banned_user(self):
+        banned = SimpleNamespace(
+            username='banned', email_verified=True, email='same@example.com',
+            is_banned=True, is_disabled=False,
+        )
+        db = _AuthDb(totp=None)
+        db.query = lambda _model: _Query([banned])
+
+        found = views_auth._find_restricted_web_user_by_verified_email(
+            db, ' SAME@example.com ',
+        )
+
+        self.assertIs(found, banned)
+
+    def test_legacy_password_login_does_not_issue_session_to_banned_user(self):
+        request = self.factory.post('/login/', {
+            'username': 'banned', 'password': 'correct-password',
+        })
+        request.session = _Session({'existing': 'value'})
+        django_user = SimpleNamespace(username='banned')
+        banned = SimpleNamespace(is_banned=True, is_disabled=False)
+        db = _AuthDb(totp=None)
+        db.query = lambda _model: _Query(banned)
+
+        with patch.object(root_views, 'authenticate', return_value=django_user), \
+                patch.object(root_views, 'login') as issue_login, \
+                patch('app.db.get_db_session', return_value=_DbContext(db)), \
+                patch.object(root_views.messages, 'error'), \
+                patch.object(root_views, 'render', return_value=SimpleNamespace(status_code=403)):
+            response = root_views.login_view(request)
+
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(request.session, {})
+        issue_login.assert_not_called()
+
+    def test_legacy_password_login_still_allows_active_user(self):
+        request = self.factory.post('/login/', {
+            'username': 'active', 'password': 'correct-password',
+        })
+        request.session = _Session()
+        django_user = SimpleNamespace(username='active')
+        active = SimpleNamespace(is_banned=False, is_disabled=False)
+        db = _AuthDb(totp=None)
+        db.query = lambda _model: _Query(active)
+        expected = SimpleNamespace(status_code=302)
+
+        with patch.object(root_views, 'authenticate', return_value=django_user), \
+                patch.object(root_views, 'login') as issue_login, \
+                patch('app.db.get_db_session', return_value=_DbContext(db)), \
+                patch.object(root_views, 'redirect', return_value=expected):
+            response = root_views.login_view(request)
+
+        self.assertIs(response, expected)
+        issue_login.assert_called_once_with(request, django_user)
+
+
+class AccountBanMiddlewareTests(SimpleTestCase):
+    def setUp(self):
+        self.factory = RequestFactory()
+        self.downstream = []
+        self.middleware = AccountBanMiddleware(self._get_response)
+
+    def _get_response(self, request):
+        self.downstream.append(request)
+        return JsonResponse({'ok': True})
+
+    def _request(self, path='/', session=None, *, accept=''):
+        request = self.factory.get(path, HTTP_ACCEPT=accept)
+        request.session = _Session(session or {})
+        request.user = SimpleNamespace(is_authenticated=False, username='')
+        return request
+
+    def test_banned_canonical_session_is_flushed_before_the_view(self):
+        request = self._request('/api/profile/', {'web_user_id': 7})
+        with patch(
+            'app.account_ban_middleware.session_has_restricted_account',
+            return_value=True,
+        ):
+            response = self.middleware(request)
+
+        self.assertEqual(response.status_code, 403)
+        self.assertJSONEqual(response.content, {
+            'error': 'account_suspended',
+            'message': 'This account has been suspended.',
+        })
+        self.assertEqual(request.session, {})
+        self.assertEqual(self.downstream, [])
+
+    def test_linked_provider_session_is_subject_to_the_same_guard(self):
+        for session in (
+            {'discord_session_id': '123'},
+            {'fluxer_session_id': '456'},
+            {'discord_user': {'id': '789'}},
+        ):
+            with self.subTest(session=session):
+                request = self._request('/dashboard/', session)
+                with patch(
+                    'app.account_ban_middleware.session_has_restricted_account',
+                    return_value=True,
+                ):
+                    response = self.middleware(request)
+                self.assertEqual(response.status_code, 403)
+                self.assertEqual(request.session, {})
+
+    def test_unlinked_provider_only_session_remains_supported(self):
+        request = self._request('/dashboard/', {'discord_session_id': '123'})
+        with patch(
+            'app.account_ban_middleware.session_has_restricted_account',
+            return_value=False,
+        ):
+            response = self.middleware(request)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(self.downstream), 1)
+
+    def test_every_supported_session_alias_maps_back_to_web_user(self):
+        request = self._request('/dashboard/', {
+            'web_user_id': '7',
+            'discord_session_id': '123',
+            'discord_user': {'id': '456'},
+            'fluxer_session_id': '789',
+        })
+        request.user = SimpleNamespace(
+            is_authenticated=True,
+            username='hero',
+        )
+
+        rendered = ' '.join(
+            str(condition) for condition in _session_identity_filters(request)
+        )
+
+        self.assertIn('web_users.id', rendered)
+        self.assertIn('web_users.discord_id', rendered)
+        self.assertIn('web_users.fluxer_id', rendered)
+        self.assertIn('web_users.username', rendered)
 
 
 class SoulslikeSseSecurityTests(SimpleTestCase):
@@ -279,9 +465,17 @@ class MediumFindingSecurityTests(SimpleTestCase):
 
         django_session = StoredSession({'_auth_user_id': '11'})
         questlog_session = StoredSession({'web_user_id': 22})
+        pending_2fa_session = StoredSession({'web_2fa_pending_user_id': 22})
+        discord_lite_session = StoredSession({'discord_session_id': '44'})
+        discord_legacy_session = StoredSession({'discord_user': {'id': '44'}})
+        fluxer_lite_session = StoredSession({'fluxer_session_id': '55'})
         unrelated = StoredSession({'web_user_id': 23})
         queryset = SimpleNamespace(
-            iterator=lambda: iter([django_session, questlog_session, unrelated]),
+            iterator=lambda: iter([
+                django_session, questlog_session, pending_2fa_session,
+                discord_lite_session, discord_legacy_session,
+                fluxer_lite_session, unrelated,
+            ]),
         )
         manager = SimpleNamespace(filter=lambda **_kwargs: queryset)
         current_session = _Session({'web_user_id': 22})
@@ -290,11 +484,17 @@ class MediumFindingSecurityTests(SimpleTestCase):
             views_auth._revoke_account_sessions(
                 django_user_id=11,
                 web_user_id=22,
+                discord_id='44',
+                fluxer_id='55',
                 current_session=current_session,
             )
 
         self.assertTrue(django_session.deleted)
         self.assertTrue(questlog_session.deleted)
+        self.assertTrue(pending_2fa_session.deleted)
+        self.assertTrue(discord_lite_session.deleted)
+        self.assertTrue(discord_legacy_session.deleted)
+        self.assertTrue(fluxer_lite_session.deleted)
         self.assertFalse(unrelated.deleted)
         self.assertEqual(current_session, {})
 

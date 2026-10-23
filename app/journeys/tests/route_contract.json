@@ -1,0 +1,22 @@
+[
+  {
+    "name": "api_sl_database_weapon_to_journey",
+    "route": "api/soulslike/database/builds/<str:share_token>/weapons/to-journey/"
+  },
+  {
+    "name": "api_sl_journey_link_build",
+    "route": "api/soulslike/session/<str:token>/build/"
+  },
+  {
+    "name": "api_sl_journey_plan",
+    "route": "api/soulslike/session/<str:token>/journey-plan/"
+  },
+  {
+    "name": "api_sl_journey_state",
+    "route": "api/soulslike/session/<str:token>/journey-state/"
+  },
+  {
+    "name": "questlog_web_sl_journey_planner",
+    "route": "soulslike/runs/<str:token>/planner/"
+  }
+]

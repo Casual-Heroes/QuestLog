@@ -198,7 +198,7 @@ class SoulslikeDataSyncTests(SimpleTestCase):
         self.assertEqual(response.status_code, 200)
         payload = json.loads(response.content)
         self.assertEqual(payload['calculation_contract_version'], 1)
-        self.assertEqual(payload['regulation_version'], '2.3.5.3')
+        self.assertEqual(payload['regulation_version'], '2.3.6.3')
         regulation = payload['payload']
         self.assertGreaterEqual(len(regulation['weapons']), 500)
         self.assertGreaterEqual(len(regulation['armor']), 700)
@@ -208,7 +208,7 @@ class SoulslikeDataSyncTests(SimpleTestCase):
         )
         self.assertIn('vigor_hp', regulation['derived_curves'])
         enkindling = regulation['enkindling']
-        self.assertEqual(enkindling['reference_version'], '2.3.4.0')
+        self.assertEqual(enkindling['reference_version'], '2.3.6.3')
         self.assertEqual(
             enkindling['rarity_tiers'],
             {'common': 1, 'rare': 2, 'legendary': 3},
@@ -225,6 +225,15 @@ class SoulslikeDataSyncTests(SimpleTestCase):
         self.assertEqual(
             enkindling['affixes']['Astral']['1']['damage_type'],
             'magic',
+        )
+        self.assertEqual(
+            enkindling['affixes']['Chaotic']['2']['stats'],
+            {
+                'strength': 1,
+                'dexterity': 1,
+                'intelligence': 1,
+                'faith': 1,
+            },
         )
         viridian = regulation['talismans']['Viridian Amber Medallion']
         self.assertEqual(

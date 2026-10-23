@@ -29,7 +29,8 @@
           <a href="{{ child.href }}"
              {% if child|navigation_item_active:active_page %}aria-current="page"{% endif %}
              class="flex items-center gap-2 rounded-lg px-2 py-2 text-[13px] leading-5 transition {% if child|navigation_item_active:active_page %}bg-neutral-800 text-white{% else %}text-gray-400 hover:bg-neutral-800 hover:text-white{% endif %}">
-            <i class="fas fa-{{ child.icon }} w-3.5 text-center" aria-hidden="true"></i>
+            {% if child.icon_url %}<img src="{{ child.icon_url }}" alt="" class="h-4 w-4 object-contain" aria-hidden="true">
+            {% else %}<i class="fas fa-{{ child.icon }} w-3.5 text-center" aria-hidden="true"></i>{% endif %}
             <span>{{ child.label }}</span>
           </a>
           {% endfor %}

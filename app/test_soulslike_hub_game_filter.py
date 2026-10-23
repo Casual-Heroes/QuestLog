@@ -43,9 +43,11 @@ class SoulslikeHubGameFilterTests(SimpleTestCase):
         load_stats.return_value = {'total_runs': 0}
         for game in get_soulslike_community_games():
             with self.subTest(game=game['key']):
-                response = api_sl_hub_stats(self.factory.get(
+                request = self.factory.get(
                     '/api/soulslike/hub-stats/', {'game': game['key']}
-                ))
+                )
+                request.session = {}
+                response = api_sl_hub_stats(request)
                 self.assertEqual(response.status_code, 200)
                 self.assertEqual(json.loads(response.content), {'total_runs': 0})
                 load_stats.assert_called_with(game['key'])

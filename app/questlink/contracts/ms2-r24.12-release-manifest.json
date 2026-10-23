@@ -1,0 +1,40 @@
+{
+  "schema": "questlink.ms2.release-manifest.v1",
+  "release": "r24.12",
+  "adapter_version": "native-last-stand-1",
+  "game_build": "25478144",
+  "windows_executable": {
+    "path": "dist/QuestLink-r24.12/QuestLink-MS2-v5-r24.12.exe",
+    "sha256": "4c816d5eb118b4b6098082e0f8423c7e3bbd17476ed433ca190c3536a4b78e52",
+    "size": 40799537
+  },
+  "adapter": {
+    "path": "questlink/adapters/ms2/QuestLinkMS2/Scripts/main.lua",
+    "sha256": "b708f581a99e9fe4b5a22fc401c3b86a24b7a41e3c7b3afe5df4805af88d4b28",
+    "size": 89193,
+    "installation_status": "pending_game_close"
+  },
+  "capability_tiers": {
+    "testable_count": 38,
+    "testable_roster_changed": false,
+    "testable_contract": "questlink/contracts/ms2_r24_server_heartbeat_allowlist.json"
+  },
+  "compatibility": {
+    "adapter_identity_changed": false,
+    "ticket_schema_changed": false,
+    "receipt_schema_changed": false,
+    "site_validator_change_required": false
+  },
+  "fixes": [
+    "stable Unreal UObject identity across UE4SS wrappers",
+    "reduced active-lease player discovery frequency",
+    "Lost Lock-On native effect and gameplay tag",
+    "fixed bounded runtime-binding diagnostics"
+  ],
+  "verification_tests": {
+    "focused_passed": 34,
+    "failed": 0,
+    "fps_guard_preserved": true,
+    "live_retest_required": true
+  }
+}

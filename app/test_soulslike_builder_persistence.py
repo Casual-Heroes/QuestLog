@@ -8,14 +8,14 @@ from app.questlog_web.views_pages import _sl_validate_equipment_refs
 ROOT = Path(__file__).resolve().parent
 BUILDER = ROOT / 'questlog_web/templates/questlog_web/soulslike_builder.html'
 VIEWS = ROOT / 'questlog_web/views_pages.py'
-R2_BUILDER = ROOT / 'questlog_web/templates/questlog_web/r2_builder.html'
+R2_BUILDER = ROOT / 'remnant_2/templates/questlog_web/r2_builder.html'
 CRIMSON_BUILDER = (
-    ROOT / 'questlog_web/templates/questlog_web/crimson_desert_builder.html'
+    ROOT / 'crimson_desert/templates/questlog_web/crimson_desert_builder.html'
 )
-NRFTW_BUILDER = ROOT / 'questlog_web/static/questlog_web/nrftw_builder.js'
-MS2_BUILDER = ROOT / 'questlog_web/templates/questlog_web/mortal_shell_2_builder.html'
+NRFTW_BUILDER = ROOT / 'no_rest_for_the_wicked/static/questlog_web/nrftw_builder.js'
+MS2_BUILDER = ROOT / 'mortal_shell_2/templates/questlog_web/mortal_shell_2_builder.html'
 SHARE_PARTIAL = ROOT / 'questlog_web/templates/questlog_web/partials/unlisted_build_share.html'
-MS2_BUILDS = ROOT / 'questlog_web/mortal_shell_2_builds.py'
+MS2_BUILDS = ROOT / 'mortal_shell_2/mortal_shell_2_builds.py'
 DEVICE_VAULT = ROOT / 'questlog_web/static/questlog_web/device_build_vault.js'
 DEVICE_IMPORT = ROOT / 'questlog_web/static/questlog_web/device_build_import.js'
 DEVICE_SHARE = ROOT / 'questlog_web/static/questlog_web/device_build_share.js'

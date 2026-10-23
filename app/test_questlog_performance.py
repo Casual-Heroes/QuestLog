@@ -101,13 +101,15 @@ class QuestLogPerformanceBudgetTests(SimpleTestCase):
             base_web,
         )
 
-        templates = REPOSITORY_ROOT / 'app/questlog_web/templates/questlog_web'
-        for filename in (
-            'soulslike_builder.html', 'r2_builder.html',
-            'crimson_desert_builder.html', 'my_questlog_guest.html',
-            'sl_runs_guest.html',
-        ):
-            source = (templates / filename).read_text(encoding='utf-8')
+        templates = (
+            'app/questlog_web/templates/questlog_web/soulslike_builder.html',
+            'app/remnant_2/templates/questlog_web/r2_builder.html',
+            'app/crimson_desert/templates/questlog_web/crimson_desert_builder.html',
+            'app/questlog_web/templates/questlog_web/my_questlog_guest.html',
+            'app/questlog_web/templates/questlog_web/sl_runs_guest.html',
+        )
+        for relative_path in templates:
+            source = (REPOSITORY_ROOT / relative_path).read_text(encoding='utf-8')
             self.assertIn('{% block device_vault_assets %}', source)
 
     def test_production_static_and_media_responses_are_browser_cached(self):

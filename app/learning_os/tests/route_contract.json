@@ -1,0 +1,106 @@
+[
+  {
+    "name": "questlog_web_api_learning_os_calendar_feed_rotate",
+    "route": "api/learningos/calendar-feed/rotate/"
+  },
+  {
+    "name": "questlog_web_api_learning_os_cycle_create",
+    "route": "api/learningos/cycles/"
+  },
+  {
+    "name": "questlog_web_api_learning_os_cycle_checkin",
+    "route": "api/learningos/cycles/<int:cycle_id>/check-in/"
+  },
+  {
+    "name": "questlog_web_api_learning_os_cycle_review",
+    "route": "api/learningos/cycles/<int:cycle_id>/review/"
+  },
+  {
+    "name": "questlog_web_api_learning_os_cycle_update",
+    "route": "api/learningos/cycles/<int:cycle_id>/update/"
+  },
+  {
+    "name": "questlog_web_api_learning_os_dashboard",
+    "route": "api/learningos/dashboard/"
+  },
+  {
+    "name": "questlog_web_api_learning_os_flashcard_create",
+    "route": "api/learningos/flashcards/"
+  },
+  {
+    "name": "questlog_web_api_learning_os_flashcard_review",
+    "route": "api/learningos/flashcards/<int:flashcard_id>/review/"
+  },
+  {
+    "name": "questlog_web_api_learning_os_goal_create",
+    "route": "api/learningos/goals/"
+  },
+  {
+    "name": "questlog_web_api_learning_os_goal_update",
+    "route": "api/learningos/goals/<int:goal_id>/update/"
+  },
+  {
+    "name": "questlog_web_api_learning_os_note_create",
+    "route": "api/learningos/notes/"
+  },
+  {
+    "name": "questlog_web_api_learning_os_plan_create",
+    "route": "api/learningos/plans/"
+  },
+  {
+    "name": "questlog_web_api_learning_os_plan_complete",
+    "route": "api/learningos/plans/<int:plan_id>/complete/"
+  },
+  {
+    "name": "questlog_web_api_learning_os_plan_delete",
+    "route": "api/learningos/plans/<int:plan_id>/delete/"
+  },
+  {
+    "name": "questlog_web_api_learning_os_plan_repeat",
+    "route": "api/learningos/plans/<int:plan_id>/repeat/"
+  },
+  {
+    "name": "questlog_web_api_learning_os_plan_update",
+    "route": "api/learningos/plans/<int:plan_id>/update/"
+  },
+  {
+    "name": "questlog_web_api_learning_os_question_create",
+    "route": "api/learningos/questions/"
+  },
+  {
+    "name": "questlog_web_api_learning_os_test_attempt",
+    "route": "api/learningos/questions/<int:question_id>/attempt/"
+  },
+  {
+    "name": "questlog_web_api_learning_os_reflection_create",
+    "route": "api/learningos/reflections/"
+  },
+  {
+    "name": "questlog_web_api_learning_os_session_create",
+    "route": "api/learningos/sessions/"
+  },
+  {
+    "name": "questlog_web_api_learning_os_subject_create",
+    "route": "api/learningos/subjects/"
+  },
+  {
+    "name": "questlog_web_api_learning_os_starter_subjects",
+    "route": "api/learningos/subjects/starter-set/"
+  },
+  {
+    "name": "questlog_web_api_learning_os_workspace_save",
+    "route": "api/learningos/workspace/"
+  },
+  {
+    "name": "questlog_web_learning_os",
+    "route": "learningos/"
+  },
+  {
+    "name": "questlog_web_learning_os_calendar_feed",
+    "route": "learningos/calendar/<str:token>.ics"
+  },
+  {
+    "name": "questlog_web_learning_os_export",
+    "route": "learningos/export/"
+  }
+]

@@ -1,0 +1,34 @@
+{% extends "questlog_web/base_web.html" %}
+
+{% block title %}Helldivers 2 Hub | QuestLog{% endblock %}
+{% block meta_description %}Build Helldiver loadouts, browse the armory, manage your Super Destroyer, record your service, and follow the Galactic War.{% endblock %}
+{% block og_title %}Helldivers 2: Super Earth Operations Hub | QuestLog{% endblock %}
+{% block og_description %}Build Helldiver loadouts, browse the armory, manage your Super Destroyer, record your service, and follow the Galactic War.{% endblock %}
+{% block og_image %}https://media.base44.com/images/public/6ab8753b8e2cf7418ac6c2c8/690fd4893_generated_image.png{% endblock %}
+{% block og_image_alt %}A Super Destroyer in orbit for the Helldivers 2 Operations Hub{% endblock %}
+{% block og_url %}https://questlog.casual-heroes.com/helldivers-2/{% endblock %}
+{% block twitter_title %}Helldivers 2: Super Earth Operations Hub | QuestLog{% endblock %}
+{% block twitter_description %}Build Helldiver loadouts, browse the armory, manage your Super Destroyer, record your service, and follow the Galactic War.{% endblock %}
+{% block twitter_image %}https://media.base44.com/images/public/6ab8753b8e2cf7418ac6c2c8/690fd4893_generated_image.png{% endblock %}
+
+{% block web_content %}
+<style nonce="{{ request.csp_nonce }}">
+  .hd2-placeholder {
+    background:
+      radial-gradient(circle at 50% 12%, rgba(255, 233, 0, .16), transparent 30rem),
+      #08090b;
+  }
+</style>
+
+<main class="hd2-placeholder flex min-h-[calc(100vh-3.5rem)] items-center px-5 py-16 text-[#ecebe5] sm:px-8">
+  <section class="mx-auto w-full max-w-3xl border border-yellow-300/30 bg-black/55 px-6 py-12 text-center shadow-2xl shadow-black sm:px-12 sm:py-16">
+    <img src="/static/helldivers_2/img/HD2.png?v=transparent-1" alt="Helldivers 2 skull emblem" class="mx-auto h-28 w-28 object-contain sm:h-36 sm:w-36">
+    <p class="mt-8 font-mono text-xs font-black uppercase tracking-[0.3em] text-yellow-300">Super Earth Operations Hub</p>
+    <h1 class="mt-4 text-4xl font-black uppercase tracking-wide text-white sm:text-6xl">Work in Progress</h1>
+    <p class="mx-auto mt-5 max-w-xl text-base leading-7 text-gray-300">The Helldivers 2 Game Hub is under construction and will open soon.</p>
+    <div class="mx-auto mt-8 h-px max-w-md bg-gradient-to-r from-transparent via-yellow-300/60 to-transparent"></div>
+    <p class="mt-7 text-sm text-gray-400">Original Helldivers Hub created by <a href="{% url 'questlog_web_public_profile' 'Drecq' %}" class="font-bold text-white hover:text-yellow-200">Drecq</a> · <a href="{% url 'questlog_web_community_detail_slug' '13th-heavy-infantry-division' %}" class="font-bold text-yellow-300 hover:text-yellow-200">13th Heavy Infantry Division</a> · Integrated with <a href="{% url 'questlog_web_community_detail_slug' 'casual-heroes' %}" class="font-bold text-white hover:text-yellow-200">Casual Heroes</a></p>
+    <p class="mt-8 font-mono text-[10px] uppercase tracking-[0.18em] text-gray-600">Fan-made hub · Not affiliated with Arrowhead</p>
+  </section>
+</main>
+{% endblock %}

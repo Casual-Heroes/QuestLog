@@ -1,0 +1,19 @@
+{% extends "questlog_web/base_web.html" %}
+
+{% block title %}{{ hub_name }} Access | QuestLog{% endblock %}
+
+{% block web_content %}
+<main class="min-h-[calc(100vh-3.5rem)] bg-neutral-950 px-5 py-16 sm:px-8">
+  <section class="mx-auto max-w-2xl rounded-2xl border border-amber-400/25 bg-amber-950/10 p-8 text-center sm:p-12">
+    <span class="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-amber-400/30 bg-amber-400/10 text-amber-300">
+      <i class="fas fa-lock text-xl" aria-hidden="true"></i>
+    </span>
+    <p class="mt-6 text-xs font-black uppercase tracking-[0.22em] text-amber-300">Controlled Preview</p>
+    <h1 class="mt-2 text-3xl font-black text-white">{{ hub_name }}</h1>
+    <p class="mt-4 text-sm leading-6 text-gray-400">This Game Hub is currently available to QuestLog VIP members, moderators, and administrators while it is being integrated and tested.</p>
+    <a href="{% url 'questlog_web_game_hubs' %}" class="mt-7 inline-flex items-center gap-2 rounded-lg border border-neutral-700 bg-neutral-900 px-4 py-2.5 text-sm font-bold text-white transition hover:border-amber-400/50 hover:text-amber-200">
+      <i class="fas fa-arrow-left" aria-hidden="true"></i> Back to Game Hubs
+    </a>
+  </section>
+</main>
+{% endblock %}

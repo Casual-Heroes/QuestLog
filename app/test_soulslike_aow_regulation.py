@@ -76,7 +76,7 @@ class SoulslikeAowRegulationTests(SimpleTestCase):
 
     def test_err_2322_decodes_dlc_weapon_category_bitfields(self):
         err = _soulslike_aow_regulation()['games']['err']
-        self.assertEqual(err['regulation_version'], '2.3.5.3')
+        self.assertEqual(err['regulation_version'], '2.3.6.3')
         ashes = err['ashes']
         self.assertEqual(
             ashes['Piercing Throw']['compatible_weapon_types'],
@@ -123,7 +123,7 @@ class SoulslikeAowRegulationTests(SimpleTestCase):
         catalog = _soulslike_aow_regulation()['games']['err']
         builder_path = (
             Path(__file__).parent
-            / 'questlog_web/data/err_builder_regulation_v2_3_5_2.json'
+            / 'elden_ring_reforged/data/err_builder_regulation_v2_3_5_2.json'
         )
         builder_weapons = json.loads(
             builder_path.read_text(encoding='utf-8')
@@ -260,7 +260,7 @@ class SoulslikeAowRegulationTests(SimpleTestCase):
             side_effect=fake_session,
         ):
             payload = json.loads(api_sl_err_aow_skills(request).content)
-        self.assertEqual(payload['regulation_version'], '2.3.5.3')
+        self.assertEqual(payload['regulation_version'], '2.3.6.3')
 
         cragblade = payload['skills'][0]
         self.assertEqual(cragblade['editorial_armaments'], 'Melee Armaments - No Whips')

@@ -1,0 +1,56 @@
+from pathlib import Path
+
+from django.test import SimpleTestCase
+
+
+APP_ROOT = Path(__file__).resolve().parents[1]
+TEMPLATE_ROOT = APP_ROOT / 'templates' / 'questlog_web'
+
+
+class ProfileMobileLayoutTests(SimpleTestCase):
+    def test_public_profile_uses_the_shared_responsive_structure(self):
+        source = (TEMPLATE_ROOT / 'public_profile.html').read_text(
+            encoding='utf-8'
+        )
+
+        for class_name in (
+            'ql-profile-page',
+            'ql-profile-banner',
+            'ql-profile-card',
+            'ql-profile-identity-row',
+            'ql-profile-actions',
+            'ql-profile-stats',
+            'ql-profile-tabs',
+            'ql-profile-tags',
+            'ql-profile-links',
+        ):
+            self.assertIn(class_name, source)
+        self.assertEqual(source.count('id="profile-live-pill"'), 2)
+        self.assertIn(
+            '{% if profile_user.is_live %}',
+            source,
+        )
+
+    def test_owner_profile_uses_the_same_mobile_primitives(self):
+        source = (TEMPLATE_ROOT / 'profile.html').read_text(encoding='utf-8')
+
+        for class_name in (
+            'ql-profile-page',
+            'ql-profile-banner',
+            'ql-profile-card',
+            'ql-profile-identity-row',
+            'ql-profile-stats',
+            'ql-profile-tabs',
+        ):
+            self.assertIn(class_name, source)
+
+    def test_mobile_styles_stack_actions_and_size_tabs(self):
+        source = (
+            TEMPLATE_ROOT / 'partials' / 'profile_mobile_styles.html'
+        ).read_text(encoding='utf-8')
+
+        self.assertIn('@media (max-width: 640px)', source)
+        self.assertIn('grid-template-columns: minmax(0,1fr) minmax(0,1fr) 2.75rem', source)
+        self.assertIn('grid-template-columns: repeat(2,minmax(0,1fr))', source)
+        self.assertIn('min-width: 4.65rem', source)
+        self.assertIn('overflow-x: auto', source)

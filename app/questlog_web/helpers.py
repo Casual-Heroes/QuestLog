@@ -139,23 +139,36 @@ def _truncate_user_agent(ua_string):
     return 'Other'
 
 
-def log_admin_action(request, action, target_type=None, target_id=None, details=None):
-    """Write one row to the admin audit log. IPs are hashed, UA truncated."""
+def build_admin_audit_log(request, action, target_type=None, target_id=None, details=None):
+    """Build an audit row so security-sensitive callers can commit it atomically."""
     web_user = getattr(request, 'web_user', None)
     if not web_user:
+        return None
+    return AdminAuditLog(
+        admin_user_id=web_user.id,
+        admin_username=web_user.username,
+        action=action,
+        target_type=target_type,
+        target_id=target_id,
+        details=json.dumps(details) if details else None,
+        ip_address=_hash_ip(get_client_ip(request)),
+        user_agent=_truncate_user_agent(request.META.get('HTTP_USER_AGENT', '')),
+        created_at=int(time.time()),
+    )
+
+
+def log_admin_action(request, action, target_type=None, target_id=None, details=None):
+    """Write one row to the admin audit log. IPs are hashed, UA truncated."""
+    log_entry = build_admin_audit_log(
+        request,
+        action,
+        target_type=target_type,
+        target_id=target_id,
+        details=details,
+    )
+    if log_entry is None:
         return
     with get_db_session() as db:
-        log_entry = AdminAuditLog(
-            admin_user_id=web_user.id,
-            admin_username=web_user.username,
-            action=action,
-            target_type=target_type,
-            target_id=target_id,
-            details=json.dumps(details) if details else None,
-            ip_address=_hash_ip(get_client_ip(request)),
-            user_agent=_truncate_user_agent(request.META.get('HTTP_USER_AGENT', '')),
-            created_at=int(time.time()),
-        )
         db.add(log_entry)
         db.commit()
 

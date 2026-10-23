@@ -15,7 +15,7 @@ class SoulslikeBuilderRunStartTests(SimpleTestCase):
         ).read_text(encoding='utf-8')
         cls.ms2_build_detail_source = (
             Path(__file__).parent
-            / 'questlog_web/templates/questlog_web/mortal_shell_2_build_detail.html'
+            / 'mortal_shell_2/templates/questlog_web/mortal_shell_2_build_detail.html'
         ).read_text(encoding='utf-8')
 
     def test_legacy_listener_page_redirects_to_eldentracker(self):

@@ -13,6 +13,8 @@ QUESTLOG_ENVIRONMENT=development
 DJANGO_SECRET_KEY=<development-only value>
 ENCRYPTION_KEY=<development-only Fernet key>
 BOT_INTERNAL_SECRET=<development-only value>
+QUEST_CONTROL_DISCORD_SECRET=<distinct development-only Discord value>
+QUEST_CONTROL_FLUXER_SECRET=<distinct development-only Fluxer value>
 
 DJANGO_DB_NAME=django_webapp_test
 DJANGO_DB_USER=<test-only user>

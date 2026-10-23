@@ -1,4 +1,0 @@
-{
-  "schema_version": 1,
-  "null_policy": "Null means absent or not validated; it must not be coerced to zero."
-}
