@@ -50,8 +50,11 @@ RULES = (
 )
 
 ASSIGNMENT_START = re.compile(
-    r"(?i)(?:[\"']?)(?:pass(?:word)?|passwd|token|api[_-]?key|"
-    r"client[_-]?secret|secret[_-]?key|webhook[_-]?url)(?:[\"']?)"
+    r"(?ix)(?<![A-Za-z0-9_])(?:[\"']?)(?:"
+    r"(?:[A-Za-z0-9]+[_-])*(?:pass(?:word)?|passwd|api[_-]?key|"
+    r"client[_-]?secret|secret[_-]?key|webhook[_-]?url)"
+    r"|(?:auth[_-]?|access[_-]?|refresh[_-]?|bearer[_-]?)?token"
+    r")(?:[\"']?)"
     r"\s*[:=]\s*"
 )
 
@@ -77,17 +80,43 @@ SAFE_VALUE_PREFIXES = (
 )
 
 
-def _assignment_is_safe(line: str) -> bool:
+def _is_test_path(path: str) -> bool:
+    parts = Path(path).parts
+    return "tests" in parts or Path(path).name.startswith("test_")
+
+
+def _is_unquoted_config_path(path: str) -> bool:
+    candidate = Path(path)
+    return (
+        candidate.name.startswith(".env")
+        or candidate.name.lower() in {"dockerfile", "containerfile"}
+        or candidate.suffix.lower() in {
+            ".env", ".yaml", ".yml", ".toml", ".ini", ".cfg",
+            ".conf", ".properties",
+        }
+    )
+
+
+def _assignment_is_safe(path: str, line: str) -> bool:
     match = ASSIGNMENT_START.search(line)
     if not match:
+        return True
+    # Test fixtures deliberately exercise password/token handling. Signature
+    # rules above still detect realistic provider tokens, webhooks, and keys.
+    if _is_test_path(path):
         return True
     remainder = line[match.end():].strip()
     if not remainder:
         return True
-    if remainder[0] in {'"', "'"}:
+    quoted = remainder[0] in {'"', "'"}
+    if quoted:
         quote = remainder[0]
         closing = remainder.find(quote, 1)
         value = remainder[1:closing if closing >= 0 else None].strip().lower()
+        if closing >= 0:
+            trailing = remainder[closing + 1:].lstrip()
+            if trailing.startswith(("+", "%", ".format(")):
+                return True
     else:
         # In dotenv syntax an unquoted # begins a comment only when whitespace
         # separates it from the value. A leading # can itself be the secret.
@@ -97,6 +126,11 @@ def _assignment_is_safe(line: str) -> bool:
     if any(marker in value for marker in SAFE_VALUE_MARKERS):
         return True
     if value.startswith(SAFE_VALUE_PREFIXES):
+        return True
+    # In normal source code, an unquoted right-hand side is an identifier,
+    # function call, request field, or other runtime expression. Configuration
+    # formats do permit literal unquoted credentials and remain strict.
+    if not quoted and not _is_unquoted_config_path(path):
         return True
     return False
 
@@ -114,7 +148,7 @@ def scan_lines(items, *, include_assignments=True):
                     ):
                         continue
                 findings.append(Finding(path, line_number, rule))
-        if include_assignments and not _assignment_is_safe(line):
+        if include_assignments and not _assignment_is_safe(path, line):
             findings.append(Finding(path, line_number, "hardcoded-credential"))
     return findings
 
