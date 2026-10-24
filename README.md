@@ -270,7 +270,6 @@ Copy `.env.example` for the full list. Key variables:
 |---|---|
 | `DISCORD_INVITE_URL` | Your Discord server invite (shown in sidebar and game listings) |
 | `SITE_LOGO_URL` | Your site logo URL for Discord embed thumbnails |
-| `GAME_SUGGESTION_WEBHOOK` | Discord webhook URL for game suggestions (server-side only) |
 
 ### Discord Bot Integration (WardenBot)
 

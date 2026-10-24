@@ -143,6 +143,8 @@ teststats.py
 **/wsgi.py
 *.sql
 *.md
+!SECURITY.md
+!AGENTS.md
 !app/elden_ring/README.md
 !app/elden_ring_reforged/README.md
 !enshrouded-mods/README.md

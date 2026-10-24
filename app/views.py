@@ -47,7 +47,6 @@ from django.shortcuts import redirect, render
 from django.contrib.admin.views.decorators import staff_member_required
 from django.views.decorators.http import require_http_methods
 from django.views.decorators.csrf import csrf_exempt
-from dotenv import load_dotenv
 import asyncio
 import logging
 from urllib.parse import urlencode
@@ -68,14 +67,8 @@ from app.security_logging import redact_text, safe_exception_summary
 from app.utils.secure_http import require_secure_transport
 from app.warden_api_client import warden_api_request
 
-load_dotenv()
-
 # Configure logger for views
 logger = logging.getLogger(__name__)
-
-# Discord webhook for game suggestions (server-side only - never exposed to clients)
-GAME_SUGGESTION_WEBHOOK = os.getenv('GAME_SUGGESTION_WEBHOOK', '')
-
 
 def _safe_int(value, default=0, min_val=None, max_val=None):
     """Parse an integer from a request param safely, returning default on ValueError."""
@@ -2405,13 +2398,13 @@ def gamesuggest(request):
 @ratelimit(key='ip', rate='5/h', method='POST', block=True)
 def api_gamesuggest(request):
     """
-    POST /api/gamesuggest/ - Post game suggestions to Fluxer channel.
+    POST /api/gamesuggest/ - Record a game suggestion and notify moderators.
     Requires QuestLog login. Username pulled from session, not user input.
     """
-    import html as _html
     from app.questlog_web.helpers import get_web_user
+    from app.questlog_web.models import WebIndieSuggestion
+    from app.fluxer_guild.webhooks import notify_game_suggestion
     from app.db import get_db_session
-    from sqlalchemy import text as sa_text
     import time as _time
 
     web_user = get_web_user(request)
@@ -2422,85 +2415,71 @@ def api_gamesuggest(request):
         data = json.loads(request.body)
     except (ValueError, TypeError):
         return JsonResponse({'error': 'Invalid JSON'}, status=400)
+    if not isinstance(data, dict):
+        return JsonResponse({'error': 'Invalid JSON object'}, status=400)
 
-    game_tag_name = str(data.get('game_tag_name', '')).strip()[:200]
+    raw_name = data.get('game_tag_name', '')
+    raw_reason = data.get('whySupport', '')
+    if not isinstance(raw_name, str) or not isinstance(raw_reason, str):
+        return JsonResponse({'error': 'Game and reason must be text'}, status=400)
+
+    game_tag_name = raw_name.strip()[:200]
     game_tag_steam_id = data.get('game_tag_steam_id')
-    why_support = str(data.get('whySupport', '')).strip()[:1000]
-    game_description = str(data.get('game_description', '')).strip()[:500]
-    game_genres = data.get('game_genres', [])
-    game_recommendations = data.get('game_recommendations')
-    game_metacritic = data.get('game_metacritic')
+    why_support = raw_reason.strip()[:1000]
 
     if not game_tag_name:
         return JsonResponse({'error': 'Game is required'}, status=400)
     if not why_support:
         return JsonResponse({'error': 'Please tell us why we should support it'}, status=400)
 
-    if game_tag_steam_id:
+    if game_tag_steam_id not in (None, ''):
         try:
             game_tag_steam_id = int(game_tag_steam_id)
         except (ValueError, TypeError):
-            game_tag_steam_id = None
-
-    FLUXER_CHANNEL_ID = 1499983754188304844
+            return JsonResponse({'error': 'Invalid Steam game ID'}, status=400)
+        if not 1 <= game_tag_steam_id <= 4_294_967_295:
+            return JsonResponse({'error': 'Invalid Steam game ID'}, status=400)
+    else:
+        game_tag_steam_id = None
 
     steam_url = f'https://store.steampowered.com/app/{game_tag_steam_id}/' if game_tag_steam_id else None
-    banner_url = (
-        'https://shared.steamstatic.com/store_item_assets/steam/apps/'
-        f'{game_tag_steam_id}/header.jpg'
-        if game_tag_steam_id else None
-    )
-
-    # Build description: game desc + why support
-    desc_parts = []
-    if game_description:
-        desc_parts.append(_html.escape(game_description))
-    desc_parts.append(f'\n**Why CH should support it:**\n{_html.escape(why_support)}')
-    full_description = '\n'.join(desc_parts)
-
-    # Build fields
-    fields = []
-    if game_genres and isinstance(game_genres, list):
-        fields.append({'name': 'Genres', 'value': ', '.join(_html.escape(g) for g in game_genres[:5]), 'inline': True})
-    if game_recommendations:
-        try:
-            fields.append({'name': 'Steam Reviews', 'value': f'{int(game_recommendations):,}', 'inline': True})
-        except (ValueError, TypeError):
-            pass
-    if game_metacritic:
-        try:
-            fields.append({'name': 'Metacritic', 'value': str(int(game_metacritic)), 'inline': True})
-        except (ValueError, TypeError):
-            pass
-
-    embed = {
-        'title': f'Game Suggestion: {_html.escape(game_tag_name)}',
-        'description': full_description,
-        'color': 0x5865F2,
-        'footer': f'Suggested by {_html.escape(web_user.username)}',
-        'fields': fields,
-    }
-    if steam_url:
-        embed['url'] = steam_url
-    if banner_url:
-        embed['thumbnail'] = banner_url
 
     try:
         with get_db_session() as db:
-            db.execute(sa_text("""
-                INSERT INTO fluxer_pending_broadcasts (guild_id, channel_id, payload, created_at)
-                VALUES (:guild_id, :channel_id, :payload, :now)
-            """), {
-                'guild_id': 0,
-                'channel_id': FLUXER_CHANNEL_ID,
-                'payload': json.dumps(embed),
-                'now': int(_time.time()),
-            })
+            existing = db.query(WebIndieSuggestion).filter(
+                WebIndieSuggestion.suggested_by == web_user.id,
+                WebIndieSuggestion.game_name.ilike(game_tag_name),
+                WebIndieSuggestion.status == 'pending',
+            ).first()
+            if existing:
+                return JsonResponse(
+                    {'error': 'You already suggested this game.'}, status=400,
+                )
+            db.add(WebIndieSuggestion(
+                game_name=game_tag_name,
+                steam_url=steam_url,
+                note=why_support,
+                suggested_by=web_user.id,
+                status='pending',
+                created_at=int(_time.time()),
+            ))
             db.commit()
-        return JsonResponse({'success': True})
     except Exception as exc:
-        logger.error(f"Game suggestion Fluxer queue error: {exc}")
-        return JsonResponse({'error': 'Could not deliver suggestion.'}, status=502)
+        logger.error("Game suggestion persistence error: %s", exc)
+        return JsonResponse({'error': 'Could not save suggestion.'}, status=503)
+
+    broadcast_queued = notify_game_suggestion(
+        username=web_user.username,
+        game_name=game_tag_name,
+        reason=why_support,
+        steam_url=steam_url,
+        steam_app_id=game_tag_steam_id,
+    )
+    return JsonResponse({
+        'success': True,
+        'recorded': True,
+        'broadcast_queued': bool(broadcast_queued),
+    })
 
 
 def enshrouded(request):

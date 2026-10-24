@@ -6,8 +6,13 @@ from pathlib import Path
 import hashlib
 import hmac
 import os
-from dotenv import load_dotenv
+import pwd
 from django.core.exceptions import ImproperlyConfigured
+from casualsite.env_security import (
+    UnsafeSecretFile,
+    load_secret_env,
+    repository_env_allowed,
+)
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -16,26 +21,50 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # production database and service credentials.
 _EXPLICIT_ENV_FILE = os.getenv('QUESTLOG_ENV_FILE', '').strip()
 _SECRETS_FILE = Path('/etc/casual-heroes/secrets.env')
+
+# The deployed QuestLog service files are owned by the dedicated ``nobody``
+# account. Local tools may use their current UID; root-owned files are accepted
+# by the validator independently.
+_SECRET_OWNER_UIDS = {os.geteuid()}
+try:
+    _SECRET_OWNER_UIDS.add(pwd.getpwnam('nobody').pw_uid)
+except KeyError:
+    pass
+
+
+def _load_secret_env(path, *, override):
+    try:
+        load_secret_env(
+            path, override=override, allowed_uids=_SECRET_OWNER_UIDS,
+        )
+    except UnsafeSecretFile as exc:
+        raise ImproperlyConfigured(str(exc)) from exc
+
+
 if _EXPLICIT_ENV_FILE:
     _env_path = Path(_EXPLICIT_ENV_FILE).expanduser()
     if not _env_path.is_absolute():
         _env_path = BASE_DIR / _env_path
-    if not _env_path.is_file():
-        raise ImproperlyConfigured(
-            f"QUESTLOG_ENV_FILE does not exist or is not a file: {_env_path}"
-        )
-    load_dotenv(_env_path, override=True)
+    _load_secret_env(_env_path, override=True)
 elif _SECRETS_FILE.exists():
-    load_dotenv(_SECRETS_FILE, override=True)
+    _load_secret_env(_SECRETS_FILE, override=True)
 else:
-    load_dotenv(BASE_DIR / '.env', override=True)
+    _local_env = BASE_DIR / '.env'
+    if _local_env.exists():
+        _bootstrap_environment = os.getenv(
+            'QUESTLOG_ENVIRONMENT', 'production'
+        ).strip().lower()
+        if not repository_env_allowed(_bootstrap_environment):
+            raise ImproperlyConfigured(
+                'Refusing repository .env in production; configure '
+                'QUESTLOG_ENV_FILE or /etc/casual-heroes/secrets.env'
+            )
+        _load_secret_env(_local_env, override=True)
 
 QUESTLOG_ENVIRONMENT = os.getenv(
     'QUESTLOG_ENVIRONMENT', 'production'
 ).strip().lower()
-IS_NON_PRODUCTION = QUESTLOG_ENVIRONMENT in {
-    'development', 'dev', 'test', 'testing', 'staging',
-}
+IS_NON_PRODUCTION = repository_env_allowed(QUESTLOG_ENVIRONMENT)
 
 # The host-level Warden file contains production credentials. Development,
 # test, and staging must never read it, even with override disabled, because a
@@ -43,7 +72,7 @@ IS_NON_PRODUCTION = QUESTLOG_ENVIRONMENT in {
 # environment boundary.
 _WARDEN_SECRETS = Path('/etc/casual-heroes/warden.env')
 if not IS_NON_PRODUCTION and _WARDEN_SECRETS.exists():
-    load_dotenv(_WARDEN_SECRETS, override=False)
+    _load_secret_env(_WARDEN_SECRETS, override=False)
 
 # CreatorOS ships in the shared application but remains a private, URL-only
 # workspace. Production access is restricted to signed-in QuestLog admins;
@@ -73,9 +102,8 @@ LEARNING_OS_ALLOWLIST = tuple(
     if value.strip()
 )
 
-# Defense in depth: later modules still contain legacy load_dotenv() calls.
-# Keeping these keys present-but-empty stops those calls from filling missing
-# values from a production .env after development settings have loaded.
+# Keep production-only integrations unavailable in non-production even when a
+# developer's shell exports credentials that are absent from the selected file.
 if IS_NON_PRODUCTION:
     for _external_key in (
         'AMP_URL',
@@ -90,7 +118,6 @@ if IS_NON_PRODUCTION:
         'FLUXER_BOT_TOKEN',
         'STRIPE_SECRET_KEY',
         'STRIPE_WEBHOOK_SECRET',
-        'GAME_SUGGESTION_WEBHOOK',
         'EMAIL_HOST_USER',
         'EMAIL_HOST_PASSWORD',
         'DISCORD_CLIENT_ID',

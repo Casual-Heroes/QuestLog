@@ -7,7 +7,6 @@ from django.contrib.auth import authenticate, login
 from django.contrib import messages
 from django.shortcuts import redirect, render
 from django.contrib.admin.views.decorators import staff_member_required
-from dotenv import load_dotenv
 import os
 import asyncio
 import logging
@@ -16,8 +15,6 @@ from ampapi.bridge import Bridge
 from ampapi.controller import AMPControllerInstance
 import json
 from pathlib import Path
-
-load_dotenv()
 
 # Configure logger for views
 logger = logging.getLogger(__name__)

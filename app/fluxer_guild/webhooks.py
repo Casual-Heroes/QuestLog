@@ -103,7 +103,7 @@ def _queue_notification(event_type: str, embed_data: dict, default_color: int):
                 event_type=event_type, is_enabled=True
             ).first()
             if not cfg or not cfg.channel_id:
-                return
+                return False
 
             embed_data['color'] = _hex_to_int(cfg.embed_color, default_color)
 
@@ -124,8 +124,86 @@ def _queue_notification(event_type: str, embed_data: dict, default_color: int):
                 'now': int(time.time()),
             })
             db.commit()
+            return True
     except Exception as e:
         logger.error(f"Failed to queue Fluxer notification for {event_type}: {e}")
+        return False
+
+
+def _safe_chat_text(value, limit):
+    """Bound user text and suppress chat mentions/code formatting."""
+    cleaned = ''.join(
+        char for char in str(value or '')
+        if char in {'\n', '\t'} or ord(char) >= 32
+    )[:limit]
+    return cleaned.replace('@', '@\u200b').replace('`', "'")
+
+
+def notify_game_suggestion(
+    *, username: str, game_name: str, reason: str,
+    steam_url: str | None = None, steam_app_id: int | None = None,
+) -> bool:
+    """Notify the configured Post Broadcasts destinations after durable save."""
+    embed_data = {
+        'title': f"Game Suggestion: {_safe_chat_text(game_name, 200)}",
+        'description': (
+            '**Why CH should support it:**\n'
+            f"{_safe_chat_text(reason, 1000)}"
+        ),
+        'color': BRAND_COLOR,
+        'footer': f"Suggested by {_safe_chat_text(username, 100)}",
+    }
+    if steam_url:
+        embed_data['url'] = steam_url
+    if steam_app_id:
+        embed_data['thumbnail'] = (
+            'https://shared.steamstatic.com/store_item_assets/steam/apps/'
+            f'{steam_app_id}/header.jpg'
+        )
+
+    notified = False
+    try:
+        with get_db_session() as db:
+            cfg = db.query(WebFluxerWebhookConfig).filter_by(
+                event_type='new_post', is_enabled=True,
+            ).first()
+            if not cfg:
+                return False
+
+            embed_data['color'] = _hex_to_int(cfg.embed_color, BRAND_COLOR)
+            if cfg.channel_id:
+                db.execute(text("""
+                    INSERT INTO fluxer_pending_broadcasts
+                        (guild_id, channel_id, payload, created_at)
+                    VALUES (:guild_id, :channel_id, :payload, :now)
+                """), {
+                    'guild_id': int(cfg.guild_id) if cfg.guild_id else 0,
+                    'channel_id': int(cfg.channel_id),
+                    'payload': json.dumps(embed_data),
+                    'now': int(time.time()),
+                })
+                db.commit()
+                notified = True
+            webhook_url = read_webhook_secret(cfg.discord_webhook_url)
+
+        if webhook_url:
+            discord_embed = dict(embed_data)
+            discord_embed['footer'] = {'text': embed_data['footer']}
+            if discord_embed.get('thumbnail'):
+                discord_embed['thumbnail'] = {
+                    'url': discord_embed['thumbnail'],
+                }
+            response = _request_discord_webhook(
+                'POST', webhook_url,
+                {'embeds': [discord_embed], 'allowed_mentions': {'parse': []}},
+                max_attempts=2,
+            )
+            notified = notified or bool(
+                response is not None and 200 <= response.status_code < 300
+            )
+    except Exception as exc:
+        logger.error("Failed to notify moderators of game suggestion: %s", exc)
+    return notified
 
 
 def notify_content_security_alert(
