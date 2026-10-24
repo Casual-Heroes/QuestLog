@@ -446,19 +446,17 @@ if not DEBUG:
     SECURE_HSTS_INCLUDE_SUBDOMAINS = True
     SECURE_HSTS_PRELOAD = True
 
-# Nginx validates Cloudflare source ranges and rewrites REMOTE_ADDR. Client
-# forwarding headers are untrusted input and must never select a rate-limit key.
+# Nginx overwrites X-QuestLog-Client-IP with its validated client address.
+# X-Real-IP remains caller-controlled in some proxy locations and is ignored.
 def get_client_ip(group, request):
     return (
-        request.META.get('HTTP_X_REAL_IP')
-        or request.META.get('HTTP_X_QUESTLOG_CLIENT_IP')
+        request.META.get('HTTP_X_QUESTLOG_CLIENT_IP')
         or request.META.get('REMOTE_ADDR', '')
     )
 
 RATELIMIT_KEY = get_client_ip
 RATELIMIT_IP_META_KEY = lambda r: (
-    r.META.get('HTTP_X_REAL_IP')
-    or r.META.get('HTTP_X_QUESTLOG_CLIENT_IP')
+    r.META.get('HTTP_X_QUESTLOG_CLIENT_IP')
     or r.META.get('REMOTE_ADDR', '')
 )
 

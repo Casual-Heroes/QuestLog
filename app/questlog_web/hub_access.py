@@ -370,10 +370,8 @@ def resolve_hub_access_target(path):
     def matches(prefix):
         return path == prefix.rstrip("/") or path.startswith(prefix)
 
-    candidates = []
     for hub_key, hub in HUB_ACCESS_CATALOG.items():
-        if not any(matches(prefix) for prefix in hub["prefixes"]):
-            continue
+        candidates = []
         for page_key, page in hub["pages"].items():
             for prefix in page["prefixes"]:
                 page_matches = (
@@ -383,12 +381,13 @@ def resolve_hub_access_target(path):
                 if page_matches:
                     candidates.append((len(prefix), hub_key, page_key))
         if candidates:
-            break
-        return hub_key, None
-    if not candidates:
-        return None
-    _, hub_key, page_key = max(candidates, key=lambda item: item[0])
-    return hub_key, page_key
+            _, matched_hub, page_key = max(
+                candidates, key=lambda item: item[0],
+            )
+            return matched_hub, page_key
+        if any(matches(prefix) for prefix in hub["prefixes"]):
+            return hub_key, None
+    return None
 
 
 _SOULSLIKE_GAME_PAGE_ALIASES = {
