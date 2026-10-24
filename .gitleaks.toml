@@ -1,0 +1,45 @@
+title = "QuestLog Gitleaks configuration"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Public game catalog identifiers are not API credentials"
+targetRules = ["generic-api-key"]
+paths = [
+  '''^app/(?:elden_ring|elden_ring_reforged)/data/catalogs/''',
+  '''^app/questlog_web/data/(?:crimson_desert_|er_err_catalogs/|remnant_2_build_)''',
+]
+
+[[allowlists]]
+description = "Known non-secret identifiers used by test fixtures"
+targetRules = ["generic-api-key"]
+condition = "AND"
+regexTarget = "line"
+paths = [
+  '''(?:^|/)test_[^/]*\.py$''',
+  '''(?:^|/)tests/[^/]*\.py$''',
+]
+regexes = [
+  '''["'](?:route_key|session_token|idempotency_key)["']\s*:''',
+  '''["']key["']\s*:\s*["']Situation_''',
+  '''HTTP_IDEMPOTENCY_KEY\s*=''',
+  '''client_id\s*=\s*["']client["']''',
+]
+
+[[allowlists]]
+description = "Owner-approved public journey identifier"
+targetRules = ["generic-api-key"]
+condition = "AND"
+regexTarget = "line"
+paths = ['''^app/questlog_web/landing_context\.py$''']
+regexes = ['''_OWNER_APPROVED_PUBLIC_JOURNEY_TOKEN\s*=''']
+
+[[allowlists]]
+description = "Discord guild and user snowflakes are public identifiers"
+targetRules = ["discord-client-id"]
+regexTarget = "line"
+regexes = [
+  '''discord_guild_id\s*=''',
+  '''request\.session\.discord_user\.id\s*==''',
+]
