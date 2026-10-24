@@ -709,6 +709,15 @@ def web_admin_or_instance_manager_required(view_func):
         return view_func(request, *args, **kwargs)
     return wrapper
 
+
+def _quest_control_rate_key(group, request):
+    """Rate-limit authenticated Quest Control callers safely over Unix sockets."""
+    web_user = getattr(request, 'web_user', None)
+    web_user_id = getattr(web_user, 'id', None)
+    if web_user_id is not None:
+        return f'user:{web_user_id}'
+    return f"ip:{request.META.get('REMOTE_ADDR') or 'local-socket'}"
+
 def _load_preset_from_file(preset_path):
     """Import DAY_EVENT_PRESETS from a bot preset .py file. Returns dict or None."""
     import importlib.util
@@ -1593,7 +1602,7 @@ def api_quest_control_server_settings(request):
 
 
 @web_admin_or_instance_manager_required
-@ratelimit(key='ip', rate='10000/h', method='GET', block=True)
+@ratelimit(key=_quest_control_rate_key, rate='10000/h', method='GET', block=True)
 @require_http_methods(['GET'])
 def api_quest_control_server_status(request):
     """GET: Fetch AMP server status for a game server instance."""
