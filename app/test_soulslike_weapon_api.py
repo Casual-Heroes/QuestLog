@@ -14,12 +14,18 @@ from app.questlog_web.views_pages import (
     api_sl_weapon_ar_variants,
     api_sl_weapons,
     _effective_err_reinforce_type,
+    _err_builder_regulation,
+    _vanilla_builder_regulation,
     _current_err_armor,
     _current_vanilla_talisman,
     _err_weapon_affinities,
     _build_enkindling_save_data,
     _sanitize_enkindling,
     _ENKINDLE_SET_CLAUSE,
+)
+from app.questlog_web.soulslike_database_release import (
+    _err_supplemental,
+    api_sl_weapon_rankings,
 )
 
 
@@ -92,6 +98,102 @@ class SoulslikeWeaponApiTests(SimpleTestCase):
         self.assertEqual(ruins['requirements'], {'str': 50, 'dex': 5, 'int': 25, 'fai': 0, 'arc': 0})
         self.assertEqual(ruins['weight'], 15.5)
         self.assertTrue(ruins['is_somber'])
+
+    def test_err_starting_weapons_have_full_regulation_variants(self):
+        regulation = _err_builder_regulation()
+        expected = {
+            'Idus Sword': (67530000, '04066D10', 11, 15),
+            'Silver Grooved Shield': (31540000, '01E14320', 10, 14),
+            'Hefty Scimitar': (8530000, '00822850', 15, 11),
+        }
+        for name, (regulation_id, save_id, strength, dexterity) in expected.items():
+            variants = regulation['weapons'][name]
+            self.assertEqual(len(variants), 24)
+            self.assertEqual(
+                set(variants),
+                {
+                    'Standard', 'Heavy', 'Keen', 'Quality', 'Fire', 'Fell',
+                    'Lightning', 'Sacred', 'Magic', 'Cold', 'Poison', 'Blood',
+                    'Occult', 'Bolt', 'Soporific', 'Frenzied', 'Magma',
+                    'Rotten', 'Cursed', 'Night', 'Gravitational', 'Blessed',
+                    'Bestial', 'Fated',
+                },
+            )
+            standard = variants['Standard']
+            self.assertEqual(standard['regulation_id'], regulation_id)
+            self.assertEqual(standard['save_item_id_hex'], save_id)
+            self.assertEqual(standard['requirements']['str'], strength)
+            self.assertEqual(standard['requirements']['dex'], dexterity)
+
+            request = self.factory.get(
+                f'/api/soulslike/weapons/{name}/ar-variants/',
+                {'game': 'err'},
+            )
+            payload = json.loads(
+                api_sl_weapon_ar_variants(request, name).content
+            )
+            self.assertEqual(len(payload['variants']), 24)
+            self.assertEqual(payload['regulation_version'], '2.3.6.3')
+
+    def test_err_2350_classes_have_source_backed_starting_loadouts(self):
+        regulation = _err_builder_regulation()
+        classes = {
+            value['name']: value for value in regulation['classes']
+            if int(value['regulation_id']) >= 3010
+        }
+        self.assertEqual(
+            set(classes),
+            {'Idus Knight', 'Heavy Knight', 'Perfumer', 'Scout', 'Gladiator', 'Guide'},
+        )
+        self.assertEqual(
+            [item['name'] for item in classes['Gladiator']['starting_equipment']],
+            ['Caestus', 'Duelist Helm', 'Gravekeeper Cloak', 'Duelist Greaves', "Bull-Goat's Talisman"],
+        )
+        self.assertEqual(
+            [item['name'] for item in classes['Guide']['starting_equipment'][:3]],
+            ['Finger Seal', 'Erdsteel Dagger', 'Round Shield'],
+        )
+        self.assertEqual(
+            [(spell['regulation_id'], spell['name']) for spell in classes['Guide']['starting_spells']],
+            [(6721, ''), (6400, 'Rejection'), (6421, 'Heal')],
+        )
+        self.assertEqual(
+            classes['Guide']['selection_menu'],
+            {
+                'menu_row_id': 2015,
+                'playable_class_row_id': 3130,
+                'image_id': 21,
+                'text_id': 288115,
+                'name_status': 'unresolved_current_fmg',
+            },
+        )
+
+    def test_err_2350_uses_current_fmg_name_for_erdsteel_dagger(self):
+        regulation = _err_builder_regulation()
+        self.assertIn('Erdsteel Dagger', regulation['weapons'])
+        self.assertNotIn('Brass Dagger', regulation['weapons'])
+        self.assertEqual(
+            regulation['weapons']['Erdsteel Dagger']['Standard']['regulation_id'],
+            1150000,
+        )
+
+    def test_err_2350_supplemental_exposes_named_acquisition_evidence(self):
+        supplemental = _err_supplemental()
+        self.assertEqual(supplemental['regulation_version'], '2.3.5.0')
+        self.assertEqual(
+            supplemental['coverage']['weapons_with_named_acquisition'], 452,
+        )
+        erdsteel = supplemental['weapon_acquisition']['Erdsteel Dagger']
+        self.assertEqual(
+            [(row['source_type'], row['source_id']) for row in erdsteel],
+            [('map_pickup', 102200), ('map_pickup', 11000590)],
+        )
+        self.assertEqual(
+            supplemental['class_selection']['3015'][
+                'playable_class_row_id'
+            ],
+            3130,
+        )
 
     def test_multi_affinity_weapon_preserves_every_value(self):
         self.assertEqual(
@@ -207,13 +309,50 @@ class SoulslikeWeaponApiTests(SimpleTestCase):
             },
         )
 
+    def test_err_crystal_tears_expose_stonebarb_and_flame_modifiers(self):
+        class TearDb:
+            def execute(self, statement):
+                return _Rows([
+                    ('Stonebarb Cracked Tear', '', '', 60, 0),
+                    ('Flame-Shrouding Cracked Tear', '', '', 180, 0),
+                ])
+
+        @contextmanager
+        def fake_session():
+            yield TearDb()
+
+        request = self.factory.get(
+            '/api/soulslike/crystal-tears/', {'game': 'err'},
+        )
+        with patch(
+            'app.questlog_web.views_pages.get_db_session',
+            side_effect=fake_session,
+        ):
+            response = api_sl_crystal_tears(request)
+
+        tears = {
+            tear['name']: tear
+            for tear in json.loads(response.content)['tears']
+        }
+        self.assertEqual(
+            tears['Stonebarb Cracked Tear']['modifiers'],
+            {'poiseMult': 1.12, 'staminaDamageMult': 1.24},
+        )
+        self.assertEqual(
+            tears['Flame-Shrouding Cracked Tear']['modifiers'],
+            {
+                'attackPve': {'2': 1.12},
+                'attackPvp': {'2': 1.12},
+            },
+        )
+
     def test_err_ar_data_uses_current_regulation_export(self):
         request = self.factory.get('/api/soulslike/ar-data/', {'game': 'err'})
         response = api_sl_ar_data(request)
 
         payload = json.loads(response.content)
         reinforce = payload['reinforce']
-        self.assertEqual(payload['regulation_version'], '2.3.4.1')
+        self.assertEqual(payload['regulation_version'], '2.3.6.3')
         self.assertEqual(
             reinforce['12000']['scaling'],
             {'str': 0.6, 'dex': 0.55, 'int': 0.85, 'fai': 0.85, 'arc': 1.0},
@@ -223,6 +362,36 @@ class SoulslikeWeaponApiTests(SimpleTestCase):
         self.assertEqual(reinforce['19000']['max_level'], 10)
         self.assertEqual(len(reinforce['19000']['levels']), 11)
 
+    def test_weapon_rankings_apply_full_build_role_multiplier(self):
+        base_request = self.factory.get('/api/soulslike/weapons/rankings/', {
+            'game': 'elden_ring',
+            'affinity': 'Standard',
+            'strength': 20,
+            'dexterity': 20,
+        })
+        modified_request = self.factory.get('/api/soulslike/weapons/rankings/', {
+            'game': 'elden_ring',
+            'affinity': 'Standard',
+            'strength': 20,
+            'dexterity': 20,
+            'role_attack_melee_0': 1.1,
+        })
+
+        base = json.loads(api_sl_weapon_rankings(base_request).content)
+        modified = json.loads(api_sl_weapon_rankings(modified_request).content)
+        base_dagger = next(row for row in base['rankings'] if row['name'] == 'Dagger')
+        modified_dagger = next(
+            row for row in modified['rankings'] if row['name'] == 'Dagger'
+        )
+
+        self.assertGreater(modified_dagger['ar'], base_dagger['ar'])
+        self.assertIn('weight', base_dagger)
+        self.assertIn('scaling', base_dagger)
+        self.assertIsInstance(base_dagger['scaling'], dict)
+        self.assertEqual(
+            modified['role_attack_multipliers']['melee']['0'], 1.1
+        )
+
     def test_err_weapon_variants_use_current_regulation_values(self):
         request = self.factory.get('/api/soulslike/weapons/Ruins/ar-variants/', {
             'game': 'err',
@@ -230,7 +399,7 @@ class SoulslikeWeaponApiTests(SimpleTestCase):
         response = api_sl_weapon_ar_variants(request, 'Ruins Greatsword')
         payload = json.loads(response.content)
         variant = payload['variants'][0]
-        self.assertEqual(payload['regulation_version'], '2.3.4.1')
+        self.assertEqual(payload['regulation_version'], '2.3.6.3')
         self.assertEqual(variant['attack'], {'0': 111, '3': 70})
         self.assertEqual(variant['requirements'], {'str': 50, 'dex': 5, 'int': 25})
         self.assertEqual(variant['max_upgrade'], 10)
@@ -318,6 +487,7 @@ class SoulslikeWeaponApiTests(SimpleTestCase):
         self.assertEqual(armor['type'], 'helm')
         self.assertEqual(armor['weight'], 13.1)
         self.assertEqual(armor['poise'], 11.0)
+        self.assertEqual(_current_err_armor('Silver Grooved Helm')['weight'], 5.2)
 
     def test_err_armor_api_keeps_catalog_id_and_overlays_regulation(self):
         class FakeArmorDb:
@@ -353,7 +523,16 @@ class SoulslikeWeaponApiTests(SimpleTestCase):
         self.assertEqual(armor['id'], 42)
         self.assertEqual(armor['weight'], 13.1)
         self.assertEqual(armor['poise'], 11.0)
-        self.assertEqual(payload['regulation_version'], '2.3.4.1')
+        self.assertEqual(payload['regulation_version'], '2.3.6.3')
+        steel = next(
+            item for item in payload['armor']
+            if item['name'] == 'Steel Armor'
+        )
+        self.assertIsNone(steel['id'])
+        self.assertEqual(steel['regulation_id'], 5370100)
+        self.assertEqual(steel['type'], 'chest')
+        self.assertEqual(steel['weight'], 32.1)
+        self.assertTrue(steel['regulation_verified'])
 
     def test_err_talisman_api_exposes_regulation_equip_load(self):
         rows = [(7, 'Arsenal Charm', 'effect', 0.8, '')]
@@ -377,7 +556,33 @@ class SoulslikeWeaponApiTests(SimpleTestCase):
         self.assertEqual(talisman['id'], 7)
         self.assertEqual(talisman['weight'], 0.0)
         self.assertEqual(talisman['equip_load_mult'], 1.06)
-        self.assertEqual(payload['regulation_version'], '2.3.4.1')
+        self.assertEqual(payload['regulation_version'], '2.3.6.3')
+
+    def test_mapped_talisman_exposes_exact_map_deep_link(self):
+        rows = [(8230, 'Blade of Mercy', 'effect', 0, '')]
+
+        @contextmanager
+        def fake_session():
+            yield _FakeDbForRows(rows)
+
+        for game, marker_id in (
+            ('elden_ring', 'er%3Atreasure%3A3531'),
+            ('err', 'err%3Atreasure%3A3733'),
+        ):
+            request = self.factory.get('/api/soulslike/talismans/', {
+                'game': game,
+                'limit': '1000',
+            })
+            with patch(
+                'app.questlog_web.views_pages.get_db_session',
+                side_effect=fake_session,
+            ):
+                response = api_sl_talismans(request)
+
+            talisman = json.loads(response.content)['talismans'][0]
+            self.assertEqual(talisman['map_location_count'], 1)
+            self.assertIn('kinds=talisman', talisman['map_url'])
+            self.assertIn(f'marker={marker_id}', talisman['map_url'])
 
     def test_err_talisman_api_exposes_deterministic_stat_modifiers(self):
         rows = [(7, 'Viridian Amber Medallion', 'effect', 9.9, '')]
@@ -450,7 +655,7 @@ class SoulslikeWeaponApiTests(SimpleTestCase):
         })
         response = api_sl_derived_curves(request)
         payload = json.loads(response.content)
-        self.assertEqual(payload['regulation_version'], '2.3.4.1')
+        self.assertEqual(payload['regulation_version'], '2.3.6.3')
         self.assertEqual(payload['curves']['vigor_hp'][1], 314)
         self.assertEqual(payload['curves']['vigor_hp'][99], 4800)
         self.assertEqual(payload['curves']['mind_fp'][99], 3400)
@@ -488,6 +693,125 @@ class SoulslikeWeaponApiTests(SimpleTestCase):
             [11, 13, 11, 10, 14, 14, 7, 9],
         )
 
+    def test_err_classes_correct_shifted_names_and_expose_starting_loadout(self):
+        # This row was previously labeled Perfumer in the database. Its exact
+        # Current regulation data identifies CharaInitParam 3010 as Idus Knight.
+        rows = [(81, 'Perfumer', 10, 12, 12, 11, 13, 15, 8, 11, 7)]
+
+        @contextmanager
+        def fake_session():
+            yield _FakeDbForRows(rows)
+
+        request = self.factory.get('/api/soulslike/classes/', {'game': 'err'})
+        with patch(
+            'app.questlog_web.views_pages.get_db_session',
+            side_effect=fake_session,
+        ):
+            response = api_sl_classes(request)
+
+        class_data = json.loads(response.content)['classes'][0]
+        self.assertEqual(class_data['id'], 81)
+        self.assertEqual(class_data['name'], 'Idus Knight')
+        self.assertEqual(class_data['regulation_id'], 3010)
+        self.assertEqual(class_data['class_key'], 'idus_knight')
+        self.assertEqual(
+            [item['name'] for item in class_data['starting_equipment']],
+            [
+                'Idus Sword', 'Silver Grooved Shield',
+                'Silver Grooved Helm', 'Silver Grooved Armor',
+                'Silver Grooved Gauntlets', 'Silver Grooved Greaves',
+                "Erdtree's Favor",
+            ],
+        )
+        self.assertEqual(
+            class_data['starting_items'][0]['save_item_id_hex'],
+            '00000073',
+        )
+
+    def test_vanilla_new_classes_expose_exact_starting_loadouts(self):
+        rows = [
+            (91, 'Idus Knight', 7, 10, 12, 11, 13, 15, 8, 11, 6),
+            (92, 'Heavy Knight', 10, 14, 8, 17, 15, 11, 7, 8, 9),
+        ]
+
+        @contextmanager
+        def fake_session():
+            yield _FakeDbForRows(rows)
+
+        request = self.factory.get(
+            '/api/soulslike/classes/', {'game': 'elden_ring'}
+        )
+        with patch(
+            'app.questlog_web.views_pages.get_db_session',
+            side_effect=fake_session,
+        ):
+            response = api_sl_classes(request)
+
+        classes = {value['name']: value for value in json.loads(response.content)['classes']}
+        self.assertEqual(
+            [item['name'] for item in classes['Idus Knight']['starting_equipment']],
+            [
+                'Idus Sword', 'Silver Grooved Shield', 'Silver Grooved Helm',
+                'Silver Grooved Armor', 'Silver Grooved Gauntlets',
+                'Silver Grooved Greaves',
+            ],
+        )
+        self.assertEqual(
+            [item['name'] for item in classes['Heavy Knight']['starting_equipment']],
+            [
+                'Hefty Scimitar', 'Steel Helm', 'Steel Armor',
+                'Steel Gauntlets', 'Steel Greaves',
+            ],
+        )
+        self.assertEqual(
+            classes['Heavy Knight']['starting_items'][0]['name'],
+            'Memory of Grace',
+        )
+        self.assertFalse(any(
+            item['kind'] == 'talisman'
+            for value in classes.values()
+            for item in value['starting_equipment']
+        ))
+
+    def test_vanilla_new_starting_weapons_use_full_regulation_values(self):
+        regulation = _vanilla_builder_regulation()
+        expected = {
+            'Idus Sword': (67530000, 124, 10, 15),
+            'Silver Grooved Shield': (31540000, 61, 9, 12),
+            'Hefty Scimitar': (8530000, 135, 13, 11),
+        }
+        for name, (regulation_id, physical, strength, dexterity) in expected.items():
+            variants = regulation['weapons'][name]
+            self.assertEqual(len(variants), 13)
+            standard = variants['Standard']
+            self.assertEqual(standard['regulation_id'], regulation_id)
+            self.assertEqual(standard['attack']['0'], physical)
+            self.assertEqual(standard['requirements']['str'], strength)
+            self.assertEqual(standard['requirements']['dex'], dexterity)
+
+    def test_vanilla_new_starting_armor_is_not_hidden_by_old_catalog(self):
+        @contextmanager
+        def fake_session():
+            yield _FakeDbForRows([])
+
+        request = self.factory.get(
+            '/api/soulslike/armor/', {'game': 'elden_ring', 'q': 'Steel'}
+        )
+        with patch(
+            'app.questlog_web.views_pages.get_db_session',
+            side_effect=fake_session,
+        ):
+            response = api_sl_armor(request)
+
+        armor = {value['name']: value for value in json.loads(response.content)['armor']}
+        self.assertEqual(
+            set(armor),
+            {'Steel Helm', 'Steel Armor', 'Steel Gauntlets', 'Steel Greaves'},
+        )
+        self.assertEqual(armor['Steel Armor']['regulation_id'], 5370100)
+        self.assertEqual(armor['Steel Armor']['weight'], 18.5)
+        self.assertTrue(armor['Steel Armor']['regulation_verified'])
+
     def test_vanilla_ar_data_does_not_use_err_scaling_override(self):
         request = self.factory.get('/api/soulslike/ar-data/', {
             'game': 'elden_ring',
@@ -498,7 +822,7 @@ class SoulslikeWeaponApiTests(SimpleTestCase):
         reinforce = payload['reinforce']
         self.assertEqual(
             payload['regulation_sha256'],
-            'fb4afd25e70effc9f9523d3aba89b1fb3e08b0800d8efb9a535cab038c5e8bbd',
+            '377ae1e10b0fb5c7e1c55237d685bb6f0fccde1893743c1b751bcb0c1b50464f',
         )
         self.assertEqual(reinforce['0']['max_level'], 25)
         self.assertEqual(len(reinforce['0']['levels']), 26)

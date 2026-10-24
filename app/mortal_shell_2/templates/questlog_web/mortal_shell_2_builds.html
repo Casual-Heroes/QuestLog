@@ -1,0 +1,23 @@
+{% extends "questlog_web/base_web.html" %}
+{% block title %}My Mortal Shell II Builds - QuestLog{% endblock %}
+{% block og_description %}Your saved Mortal Shell II loadouts and build revisions.{% endblock %}
+{% block web_content %}
+<main class="mx-auto max-w-7xl px-4 py-10 sm:px-6">
+  <div><a href="{% url 'questlog_web_soulslike_mortal_shell_2' %}" class="text-xs font-bold text-gray-500 hover:text-white"><i class="fas fa-arrow-left mr-2"></i>Mortal Shell II</a><p class="mt-5 text-[11px] font-black uppercase tracking-[.18em] text-red-400">Your loadouts</p><h1 class="mt-1 text-4xl font-black text-white">My builds</h1><p class="mt-2 text-sm text-gray-500">Every meaningful save becomes a revision you can return to.</p></div>
+  <div class="mt-6">{% include "questlog_web/partials/ms2_nav.html" %}</div>
+  <div class="mt-7 flex"><a href="{% url 'questlog_web_soulslike_builder' %}?game=mortal_shell_2" class="rounded-xl bg-red-700 px-5 py-3 text-sm font-black text-white hover:bg-red-600"><i class="fas fa-plus mr-2"></i>New build</a></div>
+  {% if builds %}<section class="mt-7 grid gap-4 md:grid-cols-2">{% for build in builds %}<article class="rounded-2xl border border-neutral-800 bg-neutral-900/55 p-5"><div class="flex items-start justify-between gap-3"><div><p class="text-[9px] font-black uppercase tracking-wider {% if build.is_public %}text-emerald-400{% else %}text-gray-600{% endif %}">{% if build.is_public %}Shared build{% else %}Private build{% endif %}</p><h2 class="mt-2 text-xl font-black text-white">{{ build.loadout.name }}</h2></div><i class="fas fa-mask-face text-amber-400"></i></div>{% if build.loadout.description %}<p class="mt-3 line-clamp-2 text-sm leading-6 text-gray-400">{{ build.loadout.description }}</p>{% endif %}<div class="mt-5 grid grid-cols-2 gap-2 text-xs"><div class="rounded-lg bg-black/25 p-3"><p class="text-gray-600">Shell</p><p class="mt-1 truncate font-black text-white">{% if build.loadout.shell %}{{ build.loadout.shell.name }}{% else %}Not chosen{% endif %}</p></div><div class="rounded-lg bg-black/25 p-3"><p class="text-gray-600">Primary</p><p class="mt-1 truncate font-black text-white">{% if build.loadout.primary %}{{ build.loadout.primary.name }} +{{ build.loadout.primary.level }}{% else %}Not chosen{% endif %}</p></div></div><div class="mt-5 flex gap-2"><a href="{% url 'questlog_web_ms2_build_detail' build.share_token %}" class="flex-1 rounded-lg border border-neutral-700 px-4 py-2 text-center text-xs font-black text-gray-200 hover:border-red-600">Open</a><a href="{% url 'questlog_web_soulslike_builder' %}?game=mortal_shell_2&amp;build={{ build.id }}" class="rounded-lg border border-neutral-700 px-4 py-2 text-xs font-black text-gray-400 hover:text-white">Edit</a><button type="button" data-ms2-delete-build="{{ build.id }}" data-ms2-delete-name="{{ build.loadout.name }}" class="rounded-lg border border-red-900/60 px-2.5 py-2 text-xs text-red-300 hover:border-red-600 hover:text-red-100" aria-label="Delete {{ build.loadout.name }}"><i class="fas fa-trash" aria-hidden="true"></i></button></div></article>{% endfor %}</section>{% else %}<section class="mt-8 rounded-2xl border border-dashed border-neutral-700 bg-neutral-900/35 p-10 text-center"><i class="fas fa-shield-halved text-3xl text-red-400"></i><h2 class="mt-4 text-xl font-black text-white">No builds saved yet.</h2><p class="mt-2 text-sm text-gray-500">Start with the setup you are using now. You can fill in only what you know.</p><a href="{% url 'questlog_web_soulslike_builder' %}?game=mortal_shell_2" class="mt-5 inline-flex rounded-xl bg-red-700 px-5 py-3 text-sm font-black text-white">Build my setup</a></section>{% endif %}
+</main>
+<script nonce="{{ request.csp_nonce }}">
+document.querySelectorAll('[data-ms2-delete-build]').forEach(function(button){
+  button.addEventListener('click',function(){
+    var name=this.dataset.ms2DeleteName||'this build';
+    if(!window.confirm('Delete "'+name+'"? This cannot be undone.'))return;
+    csrfFetch('/api/soulslike/mortal-shell-2/builds/'+this.dataset.ms2DeleteBuild+'/delete/',{method:'DELETE'})
+      .then(function(response){return response.json().then(function(data){return {ok:response.ok,data:data};});})
+      .then(function(result){if(!result.ok||!result.data.ok)throw new Error(result.data.error||'Delete failed');window.location.reload();})
+      .catch(function(error){window.alert(error.message||'Delete failed');});
+  });
+});
+</script>
+{% endblock %}

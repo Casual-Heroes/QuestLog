@@ -17,7 +17,6 @@ from app.utils.encryption import encrypt_token, decrypt_token
 
 class PlatformType(enum.Enum):
     """Supported community platforms"""
-    MATRIX = "matrix"
     FLUXER = "fluxer"
     KLOAK = "kloak"
     STOAT = "stoat"
@@ -44,6 +43,13 @@ class WebUser(Base):
     display_name = Column(String(100), nullable=True)
     avatar_url = Column(String(500), nullable=True)
     bio = Column(Text, nullable=True)
+    # Small, denormalized slice of Profile Studio used anywhere an avatar is
+    # rendered. Keeping this on web_users avoids an extra customization-table
+    # query for every person in feeds, comments, search results, and messages.
+    profile_avatar_border = Column(String(7), nullable=True)
+    profile_avatar_glow = Column(String(7), nullable=True)
+    profile_avatar_border_width = Column(SmallInteger, nullable=True)
+    profile_avatar_glow_strength = Column(SmallInteger, nullable=True)
 
     # Steam (optional linked account - unlocks game features)
     steam_id = Column(String(50), unique=True, nullable=True, index=True)
@@ -56,8 +62,6 @@ class WebUser(Base):
     discord_username = Column(String(100), nullable=True)
     fluxer_id = Column(String(50), unique=True, nullable=True, index=True)
     fluxer_username = Column(String(100), nullable=True)
-    matrix_id = Column(String(100), unique=True, nullable=True, index=True)
-    matrix_username = Column(String(100), nullable=True)
     twitch_id = Column(String(50), unique=True, nullable=True, index=True)
     twitch_username = Column(String(100), nullable=True)
     youtube_channel_id = Column(String(100), nullable=True)
@@ -116,6 +120,11 @@ class WebUser(Base):
     steam_achievements_total = Column(Integer, default=0)  # last known total for delta
     steam_hours_total = Column(Integer, default=0)         # last known minutes for delta
     show_playing_status = Column(Boolean, default=False)   # Show currently-playing game on profile/posts
+    announce_game_launches = Column(Boolean, default=False)  # Opt-in: publish launch cards to configured community channels
+    allow_play_together_requests = Column(Boolean, default=False)  # Let scoped members request to join an announced session
+    notify_play_together_questlog = Column(Boolean, default=True)  # Deliver join requests to QuestLog messages
+    notify_play_together_discord = Column(Boolean, default=False)  # Also deliver to the linked Discord account
+    notify_play_together_fluxer = Column(Boolean, default=False)   # Also deliver to the linked Fluxer account
     current_game = Column(String(255), nullable=True)      # Name of game being played right now (null = not playing)
     current_game_appid = Column(Integer, nullable=True)    # Steam app ID for current_game (for direct store link)
     current_game_started_at = Column(BigInteger, nullable=True)  # Unix epoch when current_game session started (only set on game change)
@@ -140,6 +149,11 @@ class WebUser(Base):
     # Preferences
     allow_discovery = Column(Boolean, default=True)  # Show in public directories
     email_notifications = Column(Boolean, default=True)
+    # Saved feed composition. These are account preferences, not temporary UI
+    # filters, so the API can avoid querying and returning unwanted card types.
+    feed_show_posts = Column(Boolean, default=True, nullable=False, server_default='1')
+    feed_show_lfg = Column(Boolean, default=True, nullable=False, server_default='1')
+    feed_show_community = Column(Boolean, default=True, nullable=False, server_default='1')
 
     # Privacy preferences
     show_steam_profile = Column(Boolean, default=True)   # Show Steam profile link on public profile
@@ -306,7 +320,7 @@ class WebReferral(Base):
 
 class WebCommunity(Base):
     """
-    Web-native community (can be Discord, Revolt, Matrix, Root, etc.)
+    Web-native community (can be Discord, Fluxer, Stoat, Root, etc.)
     This replaces the Guild model for non-Discord communities.
     """
     __tablename__ = 'web_communities'
@@ -322,7 +336,7 @@ class WebCommunity(Base):
 
     # Platform info
     platform = Column(Enum(PlatformType, values_callable=lambda obj: [e.value for e in obj]), default=PlatformType.DISCORD)
-    platform_id = Column(String(100), nullable=True)  # Discord guild ID, Matrix room ID, etc.
+    platform_id = Column(String(100), nullable=True)  # Discord/Fluxer guild ID or invite identity
     invite_url = Column(String(500), nullable=True)  # Invite link
 
     # Owner
@@ -617,7 +631,7 @@ class WebLFGGroup(Base):
     server_invite_link = Column(String(500), nullable=True)  # Server invite link shown in embeds
 
     # Status
-    status = Column(String(20), default='open')  # open, full, started, completed, cancelled
+    status = Column(String(20), default='open')  # open, full, started, completed, cancelled, archived
 
     # Discovery
     allow_network_discovery = Column(Boolean, default=True)  # Show in QuestLog Network
@@ -633,6 +647,9 @@ class WebLFGGroup(Base):
 
     # Timestamps
     created_at = Column(BigInteger, nullable=False)
+    # Last time this group was promoted into the social feed. The canonical
+    # group remains open after the seven-day promotion window expires.
+    feed_published_at = Column(BigInteger, nullable=True)
     updated_at = Column(BigInteger, nullable=False)
     started_at = Column(BigInteger, nullable=True)
     completed_at = Column(BigInteger, nullable=True)
@@ -705,7 +722,6 @@ class WebCreatorProfile(Base):
     bluesky_url = Column(String(500), nullable=True)
     website_url = Column(String(500), nullable=True)
     discord_url = Column(String(500), nullable=True)
-    matrix_url = Column(String(500), nullable=True)       # Matrix room/space
     valor_url = Column(String(500), nullable=True)         # Valor chat
     fluxer_url = Column(String(500), nullable=True)        # Fluxer
     kloak_url = Column(String(500), nullable=True)         # Kloak
@@ -716,6 +732,7 @@ class WebCreatorProfile(Base):
     # Twitch OAuth (encrypted tokens)
     twitch_user_id = Column(String(100), nullable=True)
     twitch_display_name = Column(String(100), nullable=True)
+    twitch_avatar_url = Column(String(500), nullable=True)
     twitch_access_token = Column(Text, nullable=True)   # Fernet-encrypted
     twitch_refresh_token = Column(Text, nullable=True)   # Fernet-encrypted
     twitch_token_expires = Column(BigInteger, nullable=True)
@@ -725,6 +742,7 @@ class WebCreatorProfile(Base):
     # YouTube OAuth (encrypted tokens)
     youtube_channel_id = Column(String(100), nullable=True)
     youtube_channel_name = Column(String(200), nullable=True)
+    youtube_avatar_url = Column(String(500), nullable=True)
     youtube_access_token = Column(Text, nullable=True)   # Fernet-encrypted
     youtube_refresh_token = Column(Text, nullable=True)  # Fernet-encrypted
     youtube_token_expires = Column(BigInteger, nullable=True)
@@ -1129,6 +1147,8 @@ class WebPost(Base):
     id = Column(Integer, primary_key=True, autoincrement=True)
     public_id = Column(String(12), nullable=True, unique=True, index=True)  # Short random ID for public URLs
     author_id = Column(Integer, ForeignKey('web_users.id'), nullable=False)
+    # Canonical Play Together reference. Normal posts leave this null.
+    lfg_group_id = Column(Integer, nullable=True, index=True)
 
     # Content
     content = Column(Text, nullable=True)  # Max 2000 chars enforced in code
@@ -1347,7 +1367,7 @@ class WebUserBlock(Base):
 class WebHeroPointEvent(Base):
     """
     Ledger of every Hero Point award.
-    Used for daily cap enforcement, history display, and Matrix/Discord cross-platform tracking.
+    Used for daily cap enforcement, history display, and cross-platform tracking.
     """
     __tablename__ = 'web_hero_point_events'
 
@@ -1355,7 +1375,7 @@ class WebHeroPointEvent(Base):
     user_id = Column(Integer, ForeignKey('web_users.id'), nullable=False)
     action_type = Column(String(50), nullable=False)   # daily_visit, like, follow, share, post, steam_achievement, steam_hours, invite
     points = Column(Integer, nullable=False)
-    source = Column(String(20), default='web')         # web, matrix, discord
+    source = Column(String(20), default='web')         # web, discord, fluxer
     ref_id = Column(String(100), nullable=True)        # e.g. post_id, steam app_id
     created_at = Column(BigInteger, nullable=False)
 
@@ -1375,7 +1395,7 @@ class WebXpEvent(Base):
     user_id = Column(Integer, ForeignKey('web_users.id'), nullable=False)
     action_type = Column(String(50), nullable=False)  # daily_visit, like, follow, post, share, steam_achievement, invite
     xp = Column(Integer, nullable=False)
-    source = Column(String(20), default='web')         # web, discord, matrix
+    source = Column(String(20), default='web')         # web, discord, fluxer
     ref_id = Column(String(100), nullable=True)        # e.g. post_id, steam app_id
     created_at = Column(BigInteger, nullable=False)
 
@@ -1634,35 +1654,6 @@ class WebGiveawayEntry(Base):
         return f"<WebGiveawayEntry giveaway={self.giveaway_id} user={self.user_id}>"
 
 
-class WebFluxerWebhookConfig(Base):
-    """
-    Stores Fluxer webhook URLs for each event type.
-    The web platform posts embeds to these URLs when events occur.
-    One row per event_type; update in place via admin panel.
-    """
-    __tablename__ = 'web_fluxer_webhook_configs'
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    event_type = Column(String(50), nullable=False, unique=True)  # new_post, new_member, giveaway_start, giveaway_winner
-    label = Column(String(100), nullable=False)  # human-friendly name shown in admin
-    webhook_url = Column(String(1000), nullable=True)  # legacy - no longer used
-    discord_webhook_url = Column(String(1000), nullable=True)  # Discord webhook URL for new_post broadcasts
-    is_enabled = Column(Boolean, default=False)
-    guild_id = Column(String(32), nullable=True)
-    channel_id = Column(String(32), nullable=True)
-    channel_name = Column(String(200), nullable=True)
-    embed_color = Column(String(7), nullable=True)      # hex like #5865F2
-    message_template = Column(Text, nullable=True)      # welcome message body (new_member only)
-    embed_title = Column(String(255), nullable=True)    # custom embed title override
-    embed_footer = Column(String(255), nullable=True)   # custom embed footer override
-    mention_role_id = Column(String(32), nullable=True) # Fluxer role ID to @mention on post
-    created_at = Column(BigInteger, nullable=False)
-    updated_at = Column(BigInteger, nullable=False)
-
-    def __repr__(self):
-        return f"<WebFluxerWebhookConfig {self.event_type} enabled={self.is_enabled}>"
-
-
 class WebBroadcastUser(Base):
     """Users whose posts are fanned out to Fluxer and Discord channels."""
     __tablename__ = 'web_broadcast_users'
@@ -1710,55 +1701,6 @@ class WebCommunityBotConfig(Base):
         return f"<WebCommunityBotConfig {self.platform}/{self.guild_id} {self.event_type}>"
 
 
-class WebFluxerGuildChannel(Base):
-    """
-    Cached list of text channels per Fluxer guild.
-    Bot syncs this on startup and guild join.
-    Used by the admin panel channel picker.
-    """
-    __tablename__ = 'web_fluxer_guild_channels'
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    guild_id = Column(String(32), nullable=False)
-    guild_name = Column(String(200), nullable=True)
-    channel_id = Column(String(32), nullable=False)
-    channel_name = Column(String(200), nullable=False)
-    channel_type = Column(Integer, default=0)   # 0=text, 5=news
-    synced_at = Column(BigInteger, nullable=False)
-
-    __table_args__ = (
-        UniqueConstraint('guild_id', 'channel_id', name='uq_fluxer_guild_channel'),
-    )
-
-    def __repr__(self):
-        return f"<WebFluxerGuildChannel {self.guild_id}#{self.channel_name}>"
-
-
-class WebFluxerGuildRole(Base):
-    """
-    Cached list of roles per Fluxer guild.
-    Bot syncs this on startup via /ql/api/internal/guild-roles/.
-    Used by the admin panel role picker (auto-role, LFG notify role, etc.).
-    """
-    __tablename__ = 'web_fluxer_guild_roles'
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    guild_id = Column(String(32), nullable=False)
-    role_id = Column(String(32), nullable=False)
-    role_name = Column(String(200), nullable=False)
-    role_color = Column(Integer, default=0)     # decimal color (0 = no color)
-    position = Column(Integer, default=0)       # higher = higher in hierarchy
-    is_managed = Column(Integer, default=0)     # 1 = bot-managed (can't assign)
-    synced_at = Column(BigInteger, nullable=False)
-
-    __table_args__ = (
-        UniqueConstraint('guild_id', 'role_id', name='uq_fluxer_guild_role'),
-    )
-
-    def __repr__(self):
-        return f"<WebFluxerGuildRole {self.guild_id}#{self.role_name}>"
-
-
 class WebEarlyAccessCode(Base):
     """
     Invite codes for early-access registration gating.
@@ -1787,30 +1729,6 @@ class WebEarlyAccessCode(Base):
         return f"<WebEarlyAccessCode {self.code} platform={self.platform} used={self.used_at is not None}>"
 
 
-class WebFluxerRoleUpdate(Base):
-    """
-    Queue for flair changes that need to be synced to Fluxer roles.
-    Written by the site when a user equips/unequips a flair.
-    Polled by the Fluxer bot every 10s to apply role changes.
-    """
-    __tablename__ = 'fluxer_pending_role_updates'
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    web_user_id = Column(Integer, nullable=False, index=True)
-    action = Column(String(20), nullable=False)      # 'set_flair' or 'clear_flair'
-    flair_emoji = Column(String(20), nullable=True)
-    flair_name = Column(String(100), nullable=True)
-    created_at = Column(BigInteger, nullable=False)
-    processed_at = Column(BigInteger, nullable=True)
-
-    __table_args__ = (
-        Index('idx_role_update_pending', 'processed_at', 'created_at'),
-    )
-
-    def __repr__(self):
-        return f"<WebFluxerRoleUpdate user={self.web_user_id} action={self.action}>"
-
-
 class WebDiscordPendingRoleUpdate(Base):
     """Queue for QuestLog flair -> Discord role sync. Written by web when user equips/unequips a flair.
     Polled by WardenBot's flair_sync cog every 10s. Only processed for guilds with flair_sync_enabled=1."""
@@ -1830,35 +1748,6 @@ class WebDiscordPendingRoleUpdate(Base):
 
     def __repr__(self):
         return f"<WebDiscordPendingRoleUpdate user={self.web_user_id} action={self.action}>"
-
-
-class WebFluxerGuildAction(Base):
-    """
-    Queue for actions the dashboard requests the bot to perform in a Fluxer guild.
-    Written by the site API. Polled by the bot every 15s.
-
-    action_type: 'create_role'
-    payload_json: JSON dict with action params (name, permissions, color, hoist, mentionable)
-    status: 'pending' | 'done' | 'failed'
-    result_json: JSON dict set by bot after execution ({role_id, role_name} on success, {error} on failure)
-    """
-    __tablename__ = 'web_fluxer_guild_actions'
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    guild_id = Column(String(25), nullable=False, index=True)
-    action_type = Column(String(30), nullable=False)
-    payload_json = Column(Text, nullable=False)
-    status = Column(String(20), nullable=False, default='pending')
-    created_at = Column(BigInteger, nullable=False)
-    processed_at = Column(BigInteger, nullable=True)
-    result_json = Column(Text, nullable=True)
-
-    __table_args__ = (
-        Index('idx_guild_action_pending', 'guild_id', 'status', 'created_at'),
-    )
-
-    def __repr__(self):
-        return f"<WebFluxerGuildAction #{self.id} {self.guild_id} {self.action_type} {self.status}>"
 
 
 class WebSubscriptionEvent(Base):
@@ -1882,155 +1771,9 @@ class WebSubscriptionEvent(Base):
         return f"<WebSubscriptionEvent user={self.user_id} type={self.event_type}>"
 
 
-class WebFluxerGuildSettings(Base):
-    """
-    Per-guild configuration for the Fluxer bot dashboard.
-    Stores settings for all feature areas. Features not yet implemented in the bot
-    can still be pre-configured here and will be applied when the bot is updated.
-    """
-    __tablename__ = 'web_fluxer_guild_settings'
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    guild_id = Column(String(25), unique=True, nullable=False, index=True)
-    guild_name = Column(String(100), nullable=True)
-
-    # Guild metadata (synced from bot on join/ready)
-    owner_id = Column(String(25), nullable=True)
-    guild_icon_hash = Column(String(255), nullable=True)
-    member_count = Column(Integer, nullable=False, default=0, server_default='0')
-    online_count = Column(Integer, nullable=False, default=0, server_default='0')
-    cached_channels = Column(Text, nullable=True)   # JSON array of {id, name, type, category_name}
-    cached_emojis = Column(Text, nullable=True)     # JSON array of {id, name, animated}
-    cached_members = Column(Text, nullable=True)    # JSON array of {id, username, display_name, avatar, roles}
-    bot_present = Column(SmallInteger, nullable=False, default=1, server_default='1')
-    left_at = Column(BigInteger, nullable=True)
-    joined_at = Column(BigInteger, nullable=True)
-
-    # Network flags (admin-set)
-    is_vip = Column(SmallInteger, nullable=False, default=0, server_default='0')
-    discovery_enabled = Column(SmallInteger, nullable=False, default=0, server_default='0')
-    audit_logging_enabled = Column(SmallInteger, nullable=False, default=0, server_default='0')
-    audit_log_channel_id = Column(String(32), nullable=True)
-    anti_raid_enabled = Column(SmallInteger, nullable=False, default=0, server_default='0')
-    verification_enabled = Column(SmallInteger, nullable=False, default=0, server_default='0')
-
-    # XP & Leveling (implemented in cogs/xp.py)
-    xp_enabled = Column(SmallInteger, nullable=False, default=1, server_default='1')
-    xp_per_message = Column(Integer, nullable=False, default=2, server_default='2')
-    xp_per_reaction = Column(Integer, nullable=False, default=1, server_default='1')
-    xp_per_voice_minute = Column(Integer, nullable=False, default=1, server_default='1')
-    xp_cooldown_secs = Column(Integer, nullable=False, default=60, server_default='60')
-    xp_media_cooldown_secs = Column(Integer, nullable=False, default=60, server_default='60')
-    xp_reaction_cooldown_secs = Column(Integer, nullable=False, default=60, server_default='60')
-    xp_ignored_channels = Column(Text, nullable=True)   # JSON list of channel IDs
-
-    # Level-Up Messages
-    level_up_enabled = Column(SmallInteger, nullable=False, default=0, server_default='0')
-    level_up_channel_id = Column(String(25), nullable=True)      # null = send in same channel as triggering message
-    level_up_destination = Column(String(20), nullable=False, default='current', server_default='current')  # current|channel|dm|none
-    level_up_message = Column(Text, nullable=True)               # null = use default template
-
-    # Moderation (implemented in cogs/moderation.py)
-    mod_log_channel_id = Column(String(25), nullable=True)
-    warn_threshold = Column(Integer, nullable=False, default=3, server_default='3')
-    auto_ban_after_warns = Column(SmallInteger, nullable=False, default=0, server_default='0')
-
-    # LFG (implemented in cogs/lfg.py)
-    lfg_channel_id = Column(String(25), nullable=True)
-
-    # Welcome Messages (bot update required)
-    welcome_channel_id = Column(String(25), nullable=True)
-    welcome_message = Column(Text, nullable=True)
-    goodbye_channel_id = Column(String(25), nullable=True)
-    goodbye_message = Column(Text, nullable=True)
-
-    # General settings
-    bot_prefix = Column(String(10), nullable=False, default='!', server_default='!')
-    language = Column(String(10), nullable=False, default='en', server_default='en')
-    timezone = Column(String(50), nullable=False, default='UTC', server_default='UTC')
-    token_name = Column(String(50), nullable=False, default='Hero Tokens', server_default='Hero Tokens')
-    token_emoji = Column(String(20), nullable=False, default=':coin:', server_default=':coin:')
-
-    # Member management
-    role_persistence_enabled = Column(SmallInteger, nullable=False, default=0, server_default='0')
-    admin_roles = Column(Text, nullable=True)           # JSON list of role IDs
-    channel_notify_channel_id = Column(String(25), nullable=True)
-    temp_voice_category_ids = Column(Text, nullable=True)  # JSON list of category IDs
-
-    # XP source toggles
-    track_messages = Column(SmallInteger, nullable=False, default=1, server_default='1')
-    track_media = Column(SmallInteger, nullable=False, default=1, server_default='1')
-    track_reactions = Column(SmallInteger, nullable=False, default=1, server_default='1')
-    track_voice = Column(SmallInteger, nullable=False, default=1, server_default='1')
-    track_gaming = Column(SmallInteger, nullable=False, default=0, server_default='0')
-    xp_per_media = Column(Integer, nullable=False, default=3, server_default='3')
-    xp_per_gaming_hour = Column(Integer, nullable=False, default=10, server_default='10')
-
-    # Flair Sync (opt-in - admin must enable before flair roles are created in this guild)
-    flair_sync_enabled = Column(SmallInteger, nullable=False, default=0, server_default='0')
-
-    # Creator Discovery / Spotlight (all settings as JSON blob)
-    creator_discovery_json = Column(Text, nullable=True)   # JSON: enabled, channels, intervals, COTW/COTM, etc.
-
-    # Community Spotlight (Most Helpful nominations + announcements)
-    spotlight_channel_id = Column(String(25), nullable=True)        # Channel for nomination polls + winner announcements
-
-    # Game Discovery (implemented in cogs/discovery.py)
-    game_discovery_enabled = Column(SmallInteger, nullable=False, default=0, server_default='0')
-    game_discovery_channel_id = Column(String(25), nullable=True)   # Channel to post new-game announcements
-    game_discovery_ping_role_id = Column(String(25), nullable=True) # Optional role to ping on announcement
-    game_check_interval_hours = Column(Integer, nullable=False, default=24, server_default='24')
-    last_game_check_at = Column(BigInteger, nullable=True)          # Unix epoch of last IGDB check
-
-    created_at = Column(BigInteger, nullable=False)
-    updated_at = Column(BigInteger, nullable=False)
-
-    def __repr__(self):
-        return f"<WebFluxerGuildSettings guild={self.guild_id}>"
-
-
-class WebFluxerLevelRole(Base):
-    """Per-guild level role rewards: when a member reaches `level_required` they get the role."""
-    __tablename__ = 'web_fluxer_level_roles'
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    guild_id = Column(String(32), nullable=False)
-    level_required = Column(Integer, nullable=False)
-    role_id = Column(String(32), nullable=False)
-    role_name = Column(String(200), nullable=False, default='')
-    remove_previous = Column(Integer, nullable=False, default=0)
-    created_at = Column(BigInteger, nullable=False, default=lambda: int(time.time()))
-
-    __table_args__ = (
-        UniqueConstraint('guild_id', 'level_required', name='uq_fluxer_level_role'),
-        Index('idx_fluxer_lr_guild', 'guild_id'),
-    )
-
-
-class WebFluxerXpBoostEvent(Base):
-    """Timed XP multiplier events for a Fluxer guild. Bot reads these to scale XP awards."""
-    __tablename__ = 'web_fluxer_xp_boost_events'
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    guild_id = Column(String(32), nullable=False)
-    name = Column(String(100), nullable=False)
-    multiplier = Column(Integer, nullable=False, default=2)       # e.g. 2 = 2x XP
-    is_active = Column(SmallInteger, nullable=False, default=0, server_default='0')
-    start_time = Column(BigInteger, nullable=True)                # Unix epoch, null = manual only
-    end_time = Column(BigInteger, nullable=True)                  # Unix epoch, null = no auto-expiry
-    created_at = Column(BigInteger, nullable=False, default=lambda: int(time.time()))
-    created_by = Column(Integer, nullable=True)                   # web_users.id of creator
-
-    __table_args__ = (
-        Index('idx_fluxer_boost_guild', 'guild_id'),
-        Index('idx_fluxer_boost_active', 'guild_id', 'is_active'),
-    )
-
-
 class WebBridgeConfig(Base):
     """
-    Cross-platform bridge: links channels across Discord, Fluxer, and Matrix for bidirectional
-    message relay. Each bridge connects exactly two platforms. Both/all bots poll the relay queue.
+    Cross-platform bridge linking Discord and Fluxer channels bidirectionally.
     """
     __tablename__ = 'web_bridge_configs'
 
@@ -2040,12 +1783,8 @@ class WebBridgeConfig(Base):
     discord_channel_id = Column(String(20), nullable=True)
     fluxer_guild_id = Column(String(20), nullable=True)
     fluxer_channel_id = Column(String(20), nullable=True)
-    matrix_space_id = Column(String(255), nullable=True)
-    matrix_room_id = Column(String(255), nullable=True)
     relay_discord_to_fluxer = Column(SmallInteger, default=1, nullable=False, server_default='1')
     relay_fluxer_to_discord = Column(SmallInteger, default=1, nullable=False, server_default='1')
-    relay_matrix_outbound = Column(SmallInteger, default=1, nullable=False, server_default='1')  # Matrix -> other platforms
-    relay_matrix_inbound = Column(SmallInteger, default=1, nullable=False, server_default='1')   # other platforms -> Matrix
     max_msg_len = Column(Integer, default=2000, nullable=False, server_default='2000')
     enabled = Column(SmallInteger, default=1, nullable=False, server_default='1')
     created_at = Column(BigInteger, nullable=False)
@@ -2053,7 +1792,6 @@ class WebBridgeConfig(Base):
     __table_args__ = (
         Index('idx_bridge_discord_ch', 'discord_channel_id'),
         Index('idx_bridge_fluxer_ch', 'fluxer_channel_id'),
-        Index('idx_bridge_matrix_room', 'matrix_room_id'),
     )
 
     def __repr__(self):
@@ -2069,7 +1807,7 @@ class WebBridgeRelayQueue(Base):
 
     id = Column(Integer, primary_key=True, autoincrement=True)
     bridge_id = Column(Integer, ForeignKey('web_bridge_configs.id'), nullable=False, index=True)
-    source_platform = Column(String(10), nullable=False)   # 'discord', 'fluxer', or 'matrix'
+    source_platform = Column(String(10), nullable=False)   # 'discord' or 'fluxer'
     source_message_id = Column(String(255), nullable=True) # original message ID on source platform
     author_name = Column(String(80), nullable=False)
     author_avatar = Column(String(300), nullable=True)
@@ -2079,7 +1817,7 @@ class WebBridgeRelayQueue(Base):
     attachments_json = Column(Text, nullable=True)         # JSON list of {url, filename, content_type}
     mentions_json = Column(Text, nullable=True)            # JSON list of {id, display_name} (source platform IDs)
     thread_id = Column(String(255), nullable=True)         # source platform thread/channel ID if in a thread
-    target_platform = Column(String(10), nullable=False)   # 'discord', 'fluxer', or 'matrix'
+    target_platform = Column(String(10), nullable=False)   # 'discord' or 'fluxer'
     target_channel_id = Column(String(255), nullable=False)
     created_at = Column(BigInteger, nullable=False)
     delivered_at = Column(BigInteger, nullable=True)
@@ -2104,7 +1842,7 @@ class WebBridgeMessageMap(Base):
 
     id = Column(Integer, primary_key=True, autoincrement=True)
     relay_queue_id = Column(Integer, nullable=False)
-    platform = Column(String(10), nullable=False)   # 'discord', 'fluxer', or 'matrix'
+    platform = Column(String(10), nullable=False)   # 'discord' or 'fluxer'
     message_id = Column(String(255), nullable=False)
     channel_id = Column(String(255), nullable=False)
     created_at = Column(BigInteger, nullable=False)
@@ -2122,7 +1860,6 @@ class WebBridgeThreadMap(Base):
     """
     Maps a thread on one platform to the corresponding thread on another.
     - discord_thread_id: Discord thread channel ID
-    - matrix_thread_event_id: Matrix root event ID that the thread hangs off
     - bridge_id: which bridge this thread belongs to
     Created when the first thread message is delivered to the target platform.
     """
@@ -2132,16 +1869,14 @@ class WebBridgeThreadMap(Base):
     bridge_id = Column(Integer, ForeignKey('web_bridge_configs.id'), nullable=False, index=True)
     discord_thread_id = Column(String(255), nullable=True)          # Discord thread channel ID
     discord_parent_message_id = Column(String(255), nullable=True) # Discord message the thread was created from
-    matrix_thread_event_id = Column(String(255), nullable=True)    # Matrix root event ID
     created_at = Column(BigInteger, nullable=False)
 
     __table_args__ = (
         Index('idx_thread_map_discord', 'discord_thread_id'),
-        Index('idx_thread_map_matrix', 'matrix_thread_event_id'),
     )
 
     def __repr__(self):
-        return f"<WebBridgeThreadMap bridge={self.bridge_id} discord={self.discord_thread_id} matrix={self.matrix_thread_event_id}>"
+        return f"<WebBridgeThreadMap bridge={self.bridge_id} discord={self.discord_thread_id}>"
 
 
 class WebBridgePendingReaction(Base):
@@ -2222,49 +1957,6 @@ class WebBridgePendingEdit(Base):
         return f"<WebBridgePendingEdit {self.source_platform}->{self.target_platform} msg={self.target_message_id}>"
 
 
-class WebFluxerStreamerSub(Base):
-    """
-    A Fluxer guild's subscription to a specific streamer's live alerts.
-    When the streamer goes live on Twitch or YouTube the bot will post an embed
-    to `notify_channel_id` in that guild.
-
-    Deduplication: is_live / last_notified_at prevent double-pinging on the same stream session.
-    """
-    __tablename__ = 'web_fluxer_streamer_subs'
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    guild_id = Column(String(25), nullable=False, index=True)
-    # 'twitch' or 'youtube'
-    streamer_platform = Column(String(20), nullable=False)
-    # The username/channel handle as entered (e.g. "shroud" or "UCxxxxxx")
-    streamer_handle = Column(String(100), nullable=False)
-    # Optional display name override (e.g. "Shroud") - shown in embed
-    streamer_display_name = Column(String(100), nullable=True)
-    # Fluxer channel ID to post the live alert into
-    notify_channel_id = Column(String(25), nullable=False)
-    # Optional custom message prepended before the embed (supports {streamer}, {title}, {url})
-    custom_message = Column(String(500), nullable=True)
-    # Whether this sub is active
-    is_active = Column(SmallInteger, nullable=False, default=1, server_default='1')
-    # Dedupe: 1 while the streamer is currently live (cleared on offline)
-    is_currently_live = Column(SmallInteger, nullable=False, default=0, server_default='0')
-    # Unix timestamp of the last live notification sent (to avoid re-pinging same stream)
-    last_notified_at = Column(BigInteger, nullable=True)
-    created_at = Column(BigInteger, nullable=False, default=lambda: int(time.time()))
-    updated_at = Column(BigInteger, nullable=False, default=lambda: int(time.time()))
-
-    __table_args__ = (
-        # One subscription per guild+platform+handle
-        UniqueConstraint('guild_id', 'streamer_platform', 'streamer_handle',
-                         name='uq_fluxer_streamer_sub'),
-        Index('idx_fluxer_streamer_sub_guild', 'guild_id'),
-        Index('idx_fluxer_streamer_sub_active', 'is_active'),
-    )
-
-    def __repr__(self):
-        return f"<WebFluxerStreamerSub guild={self.guild_id} {self.streamer_platform}:{self.streamer_handle}>"
-
-
 class WebDiscordStreamerSub(Base):
     """
     A Discord guild's subscription to a specific streamer's live alerts.
@@ -2309,573 +2001,6 @@ class WebDiscordStreamerSub(Base):
 # FLUXER GUILD FEATURE MODELS (per-guild bot features: LFG, Welcome, etc.)
 # =============================================================================
 
-class WebFluxerLfgGame(Base):
-    """Games that can be used for LFG in a Fluxer guild."""
-    __tablename__ = 'web_fluxer_lfg_games'
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    guild_id = Column(String(32), nullable=False, index=True)
-    name = Column(String(100), nullable=False)
-    igdb_id = Column(String(20), nullable=True)         # IGDB game ID (null if custom)
-    game_short = Column(String(20), nullable=True)       # short code for bot commands
-    platforms = Column(Text, nullable=True)              # comma-separated platform names
-    emoji = Column(String(100), nullable=True)
-    cover_url = Column(String(500), nullable=True)       # IGDB cover art URL
-    channel_id = Column(String(32), nullable=True)       # per-game LFG channel override
-    notify_role_id = Column(String(32), nullable=True)   # role to @mention on new group
-    max_group_size = Column(Integer, default=5)
-    auto_archive_hours = Column(Integer, default=24)     # thread auto-archive duration
-    has_roles = Column(Integer, default=0)               # 1 = Tank/Healer/DPS/Support
-    tank_slots = Column(Integer, default=0)
-    healer_slots = Column(Integer, default=0)
-    dps_slots = Column(Integer, default=0)
-    support_slots = Column(Integer, default=0)
-    require_rank = Column(Integer, default=0)            # 1 = require rank/level input
-    rank_label = Column(String(50), nullable=True)       # e.g. "Hunter Rank", "Power Level"
-    rank_min = Column(Integer, nullable=True)
-    rank_max = Column(Integer, nullable=True)
-    is_custom_game = Column(Integer, default=0)          # 1 = custom (not from IGDB)
-    enabled = Column(Integer, default=1)                 # 0 = disabled but not deleted
-    options_json = Column(Text, nullable=True)           # JSON: [{name, choices: [{label, role_tag}]}]
-    receive_network_lfg = Column(Integer, default=0)     # 1 = receive network LFG broadcasts for this game
-    is_active = Column(Integer, default=1)               # 0 = soft-deleted
-    created_at = Column(BigInteger, default=0)
-
-    __table_args__ = (
-        Index('idx_fluxer_lfg_game_guild', 'guild_id', 'is_active'),
-    )
-
-    def __repr__(self):
-        return f"<WebFluxerLfgGame {self.name} guild={self.guild_id}>"
-
-
-class WebFluxerLfgGroup(Base):
-    """An active LFG group in a Fluxer guild."""
-    __tablename__ = 'web_fluxer_lfg_groups'
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    guild_id = Column(String(32), nullable=False, index=True)
-    game_id = Column(Integer, nullable=True)  # FK to web_fluxer_lfg_games.id
-    game_name = Column(String(100), nullable=False)
-    title = Column(String(200), nullable=True)
-    description = Column(Text, nullable=True)
-    max_size = Column(Integer, default=5)
-    current_size = Column(Integer, default=1)
-    creator_fluxer_id = Column(String(32), nullable=True)
-    creator_web_user_id = Column(Integer, nullable=True)
-    creator_name = Column(String(100), nullable=True)
-    scheduled_time = Column(BigInteger, nullable=True)
-    recurrence = Column(String(20), default='none')          # none, daily, weekly, monthly
-    publish_override = Column(Integer, nullable=True)        # NULL=follow guild, 0=private, 1=public
-    discord_message_id = Column(String(32), nullable=True)
-    channel_id = Column(String(32), nullable=True)
-    status = Column(String(20), default='open')  # open, full, closed
-    created_at = Column(BigInteger, default=0)
-    closed_at = Column(BigInteger, nullable=True)
-    tanks_needed = Column(Integer, default=0)
-    healers_needed = Column(Integer, default=0)
-    dps_needed = Column(Integer, default=0)
-    support_needed = Column(Integer, default=0)
-    enforce_role_limits = Column(Integer, default=1)
-    role_schema = Column(Text, nullable=True)  # JSON array of 4 slot dicts
-    server_invite_link = Column(String(500), nullable=True)
-
-    __table_args__ = (
-        Index('idx_fluxer_lfg_group_guild_status', 'guild_id', 'status'),
-        Index('idx_fluxer_lfg_group_created', 'guild_id', 'created_at'),
-    )
-
-    def __repr__(self):
-        return f"<WebFluxerLfgGroup {self.game_name!r} status={self.status} guild={self.guild_id}>"
-
-
-class WebFluxerLfgMember(Base):
-    """A member in a Fluxer LFG group."""
-    __tablename__ = 'web_fluxer_lfg_members'
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    group_id = Column(Integer, nullable=False, index=True)
-    fluxer_user_id = Column(String(32), nullable=True)
-    web_user_id = Column(Integer, nullable=True)
-    username = Column(String(100), nullable=True)
-    role = Column(String(20), nullable=True)  # tank, healer, dps, support, member
-    selections_json = Column(Text, nullable=True)  # JSON: {class: 'Mage', spec: 'Frost'}
-    is_creator = Column(Integer, default=0)
-    joined_at = Column(BigInteger, default=0)
-    left_at = Column(BigInteger, nullable=True)
-
-    __table_args__ = (
-        Index('idx_fluxer_lfg_member_user', 'fluxer_user_id'),
-        Index('idx_fluxer_lfg_member_web', 'web_user_id'),
-    )
-
-    def __repr__(self):
-        return f"<WebFluxerLfgMember group={self.group_id} user={self.fluxer_user_id or self.web_user_id}>"
-
-
-class WebFluxerWelcomeConfig(Base):
-    """Welcome/goodbye message configuration per Fluxer guild."""
-    __tablename__ = 'web_fluxer_welcome_config'
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    guild_id = Column(String(32), nullable=False, unique=True)
-    enabled = Column(Integer, default=0)
-    welcome_channel_id = Column(String(32), nullable=True)
-    welcome_message = Column(Text, nullable=True)
-    welcome_embed_enabled = Column(Integer, default=0)
-    welcome_embed_title = Column(String(200), nullable=True)
-    welcome_embed_color = Column(String(10), nullable=True)
-    welcome_embed_footer = Column(String(300), nullable=True)
-    welcome_embed_thumbnail = Column(Integer, default=0)
-    dm_enabled = Column(Integer, default=0)
-    dm_message = Column(Text, nullable=True)
-    goodbye_enabled = Column(Integer, default=0)
-    goodbye_channel_id = Column(String(32), nullable=True)
-    goodbye_message = Column(Text, nullable=True)
-    auto_role_id = Column(String(32), nullable=True)
-    updated_at = Column(BigInteger, default=0)
-
-    def __repr__(self):
-        return f"<WebFluxerWelcomeConfig guild={self.guild_id} enabled={self.enabled}>"
-
-
-class WebFluxerReactionRole(Base):
-    """A reaction role menu in a Fluxer guild."""
-    __tablename__ = 'web_fluxer_reaction_roles'
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    guild_id = Column(String(32), nullable=False, index=True)
-    channel_id = Column(String(32), nullable=False)
-    message_id = Column(String(32), nullable=True)  # set by bot after posting
-    title = Column(String(200), nullable=True)
-    description = Column(Text, nullable=True)
-    mappings_json = Column(Text, nullable=True)  # JSON: [{emoji, role_id, role_name, label}]
-    mention_role_id = Column(String(32), nullable=True)  # role to ping when posting the menu
-    is_exclusive = Column(Integer, default=0)  # 1 = only one role at a time
-    created_at = Column(BigInteger, default=0)
-    updated_at = Column(BigInteger, default=0)
-
-    __table_args__ = (
-        Index('idx_fluxer_react_role_guild', 'guild_id'),
-        Index('idx_fluxer_react_role_msg', 'message_id'),
-    )
-
-    def __repr__(self):
-        return f"<WebFluxerReactionRole guild={self.guild_id} msg={self.message_id}>"
-
-
-class WebFluxerRaffle(Base):
-    """A raffle in a Fluxer guild."""
-    __tablename__ = 'web_fluxer_raffles'
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    guild_id = Column(String(32), nullable=False, index=True)
-    title = Column(String(200), nullable=False)
-    description = Column(Text, nullable=True)
-    prize = Column(String(300), nullable=True)
-    channel_id = Column(String(32), nullable=True)
-    message_id = Column(String(32), nullable=True)
-    max_winners = Column(Integer, default=1)
-    ticket_cost_hp = Column(Integer, default=0)  # 0 = free entry
-    max_entries_per_user = Column(Integer, default=1)
-    winners_json = Column(Text, nullable=True)  # JSON list of winner user IDs
-    status = Column(String(20), default='pending')  # pending, active, ended
-    starts_at = Column(BigInteger, nullable=True)
-    ends_at = Column(BigInteger, nullable=True)
-    created_by = Column(Integer, nullable=True)  # web_user_id
-    created_at = Column(BigInteger, default=0)
-
-    __table_args__ = (
-        Index('idx_fluxer_raffle_guild_status', 'guild_id', 'status'),
-    )
-
-    def __repr__(self):
-        return f"<WebFluxerRaffle {self.title!r} guild={self.guild_id} status={self.status}>"
-
-
-class WebFluxerRaffleEntry(Base):
-    """An entry in a Fluxer guild raffle."""
-    __tablename__ = 'web_fluxer_raffle_entries'
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    raffle_id = Column(Integer, nullable=False, index=True)
-    web_user_id = Column(Integer, nullable=True)
-    fluxer_user_id = Column(String(32), nullable=True)
-    username = Column(String(100), nullable=True)
-    ticket_count = Column(Integer, default=1)
-    entered_at = Column(BigInteger, default=0)
-
-    __table_args__ = (
-        Index('idx_fluxer_raffle_entry_user', 'raffle_id', 'web_user_id'),
-    )
-
-    def __repr__(self):
-        return f"<WebFluxerRaffleEntry raffle={self.raffle_id} user={self.web_user_id or self.fluxer_user_id}>"
-
-
-class WebFluxerModWarning(Base):
-    """A moderation warning issued in a Fluxer guild."""
-    __tablename__ = 'web_fluxer_mod_warnings'
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    guild_id = Column(String(32), nullable=False, index=True)
-    target_user_id = Column(String(32), nullable=False)
-    target_username = Column(String(100), nullable=True)
-    moderator_user_id = Column(String(32), nullable=True)
-    moderator_username = Column(String(100), nullable=True)
-    reason = Column(Text, nullable=True)
-    severity = Column(Integer, default=1)  # 1-3
-    is_active = Column(Integer, default=1)
-    pardoned_at = Column(BigInteger, nullable=True)
-    created_at = Column(BigInteger, default=0)
-
-    __table_args__ = (
-        Index('idx_fluxer_mod_warn_guild_user', 'guild_id', 'target_user_id'),
-        Index('idx_fluxer_mod_warn_guild_active', 'guild_id', 'is_active'),
-    )
-
-    def __repr__(self):
-        return f"<WebFluxerModWarning guild={self.guild_id} target={self.target_user_id} severity={self.severity}>"
-
-
-class WebFluxerVerificationConfig(Base):
-    """Verification settings for a Fluxer guild."""
-    __tablename__ = 'web_fluxer_verification_config'
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    guild_id = Column(String(32), nullable=False, unique=True)
-    verification_type = Column(String(20), default='none')  # none, button, age
-    verification_channel_id = Column(String(32), nullable=True)
-    verified_role_id = Column(String(32), nullable=True)
-    account_age_days = Column(Integer, default=7)
-    verified_message = Column(Text, nullable=True)
-    failed_message = Column(Text, nullable=True)
-    updated_at = Column(BigInteger, default=0)
-
-    def __repr__(self):
-        return f"<WebFluxerVerificationConfig guild={self.guild_id} type={self.verification_type}>"
-
-
-class WebFluxerRssFeed(Base):
-    """An RSS feed subscription for a Fluxer guild."""
-    __tablename__ = 'web_fluxer_rss_feeds'
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    guild_id = Column(String(32), nullable=False, index=True)
-    url = Column(String(500), nullable=False)
-    label = Column(String(200), nullable=True)
-    channel_id = Column(String(32), nullable=False)
-    channel_name = Column(String(100), nullable=True)
-    ping_role_id = Column(String(32), nullable=True)
-    poll_interval_minutes = Column(Integer, nullable=False, default=15, server_default='15')
-    max_age_days = Column(Integer, nullable=True, default=None)
-    category_filter_mode = Column(String(20), nullable=False, default='none', server_default='none')
-    category_filters = Column(Text, nullable=True)   # JSON array
-    embed_config = Column(Text, nullable=True)        # JSON object
-    last_checked_at = Column(BigInteger, nullable=True)
-    last_entry_id = Column(String(200), nullable=True)
-    consecutive_failures = Column(Integer, nullable=False, default=0, server_default='0')
-    last_error = Column(String(500), nullable=True)
-    enabled = Column(Integer, nullable=False, default=1, server_default='1')
-    is_active = Column(Integer, default=1)
-    created_at = Column(BigInteger, default=0)
-
-    __table_args__ = (
-        Index('idx_fluxer_rss_guild_active', 'guild_id', 'is_active'),
-    )
-
-    def __repr__(self):
-        return f"<WebFluxerRssFeed guild={self.guild_id} url={self.url[:50]}>"
-
-
-class WebFluxerRssArticle(Base):
-    """A posted RSS article stored for the member portal articles viewer."""
-    __tablename__ = 'web_fluxer_rss_articles'
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    feed_id = Column(Integer, nullable=False, index=True)
-    guild_id = Column(String(32), nullable=False)
-    entry_guid = Column(String(500), nullable=False)
-    entry_link = Column(String(500), nullable=True)
-    entry_title = Column(String(500), nullable=True)
-    entry_summary = Column(Text, nullable=True)
-    entry_author = Column(String(256), nullable=True)
-    entry_thumbnail = Column(String(500), nullable=True)
-    entry_categories = Column(Text, nullable=True)   # JSON array
-    feed_label = Column(String(200), nullable=True)
-    published_at = Column(BigInteger, nullable=True)
-    posted_at = Column(BigInteger, nullable=False, default=lambda: int(__import__('time').time()))
-
-    __table_args__ = (
-        Index('idx_fluxer_rss_article_guild', 'guild_id', 'posted_at'),
-        Index('idx_fluxer_rss_article_feed', 'feed_id'),
-        UniqueConstraint('feed_id', 'entry_guid', name='uq_fluxer_rss_article_guid'),
-    )
-
-    def __repr__(self):
-        return f"<WebFluxerRssArticle feed={self.feed_id} title={str(self.entry_title or '')[:40]}>"
-
-
-class WebFluxerLfgAttendance(Base):
-    """Attendance record for a member in a Fluxer LFG group."""
-    __tablename__ = 'web_fluxer_lfg_attendance'
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    guild_id = Column(String(32), nullable=False, index=True)
-    group_id = Column(Integer, nullable=False, index=True)   # FK to web_fluxer_lfg_groups
-    fluxer_user_id = Column(String(32), nullable=True)
-    web_user_id = Column(Integer, nullable=True)
-    display_name = Column(String(100), nullable=True)
-    # Status: pending, confirmed, showed, no_show, late, cancelled, pardoned
-    status = Column(String(20), default='pending', nullable=False)
-    selections_json = Column(Text, nullable=True)             # {class, role, rank, etc.}
-    created_at = Column(BigInteger, default=0)
-    updated_at = Column(BigInteger, default=0)
-
-    __table_args__ = (
-        Index('idx_fluxer_attend_group', 'group_id'),
-        Index('idx_fluxer_attend_user', 'guild_id', 'fluxer_user_id'),
-        Index('idx_fluxer_attend_guild_status', 'guild_id', 'status'),
-    )
-
-    def __repr__(self):
-        return f"<WebFluxerLfgAttendance group={self.group_id} user={self.fluxer_user_id} status={self.status}>"
-
-
-class WebFluxerLfgMemberStats(Base):
-    """Aggregated LFG attendance stats per member per guild."""
-    __tablename__ = 'web_fluxer_lfg_member_stats'
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    guild_id = Column(String(32), nullable=False, index=True)
-    fluxer_user_id = Column(String(32), nullable=False)
-    web_user_id = Column(Integer, nullable=True)
-    display_name = Column(String(100), nullable=True)
-    total_signups = Column(Integer, default=0)
-    showed_count = Column(Integer, default=0)
-    no_show_count = Column(Integer, default=0)
-    late_count = Column(Integer, default=0)
-    cancelled_count = Column(Integer, default=0)
-    pardoned_count = Column(Integer, default=0)
-    # reliability_score = 0-100 (showed / (showed + no_show + late) * 100)
-    reliability_score = Column(Integer, default=100)
-    is_blacklisted = Column(Integer, default=0)
-    blacklist_reason = Column(Text, nullable=True)
-    blacklisted_at = Column(BigInteger, nullable=True)
-    global_pardon_at = Column(BigInteger, nullable=True)  # last time stats were reset
-    updated_at = Column(BigInteger, default=0)
-
-    __table_args__ = (
-        Index('idx_fluxer_lfg_stats_guild_user', 'guild_id', 'fluxer_user_id', unique=True),
-    )
-
-    def __repr__(self):
-        return f"<WebFluxerLfgMemberStats guild={self.guild_id} user={self.fluxer_user_id} rel={self.reliability_score}>"
-
-
-class WebFluxerLfgConfig(Base):
-    """Guild-level LFG attendance configuration."""
-    __tablename__ = 'web_fluxer_lfg_config'
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    guild_id = Column(String(32), nullable=False, unique=True)
-    attendance_enabled = Column(Integer, default=0)         # opt-in
-    require_confirmation = Column(Integer, default=0)       # require confirm before showing
-    auto_noshow_hours = Column(Integer, default=1)          # hours after start -> auto no-show
-    warn_at_reliability = Column(Integer, default=50)       # warn when below this %
-    min_required_score = Column(Integer, default=0)         # min % to join groups
-    auto_blacklist_noshow = Column(Integer, default=0)      # 0=disabled
-    publish_to_network = Column(Integer, default=0)         # 1 = show groups on /ql/fluxer/lfg/
-    updated_at = Column(BigInteger, default=0)
-
-    def __repr__(self):
-        return f"<WebFluxerLfgConfig guild={self.guild_id} attendance={self.attendance_enabled}>"
-
-
-class WebFluxerGuildFlair(Base):
-    """Per-guild flair settings. Auto-populated from web_flairs on first admin view."""
-    __tablename__ = 'web_fluxer_guild_flairs'
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    guild_id = Column(String(32), nullable=False)
-    flair_id = Column(Integer, nullable=True)    # None for guild-custom flairs
-    flair_name = Column(String(100), nullable=False)
-    flair_type = Column(String(20), default='normal')  # normal/seasonal/custom
-    emoji = Column(String(20), default='')
-    enabled = Column(Integer, default=1)
-    admin_only = Column(Integer, default=0)      # 1 = admin-assign only, hidden from member store
-    hp_cost = Column(Integer, default=0)         # 0 = free (purchasable), use positive int for cost
-    display_order = Column(Integer, default=0)
-    created_at = Column(BigInteger, nullable=False, default=lambda: int(time.time()))
-
-    __table_args__ = (
-        Index('idx_fluxer_guild_flair_guild', 'guild_id'),
-    )
-
-    def __repr__(self):
-        return f"<WebFluxerGuildFlair guild={self.guild_id} flair={self.flair_name} type={self.flair_type}>"
-
-
-class WebFluxerMemberFlair(Base):
-    """Tracks which guild flairs a member owns and which is currently equipped, per guild."""
-    __tablename__ = 'web_fluxer_member_flairs'
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    guild_id = Column(String(32), nullable=False)
-    web_user_id = Column(Integer, nullable=False)
-    guild_flair_id = Column(Integer, nullable=False)   # FK to web_fluxer_guild_flairs.id
-    equipped = Column(Integer, default=0)               # 1 = currently active for this guild
-    bought_at = Column(BigInteger, nullable=False, default=lambda: int(time.time()))
-
-    __table_args__ = (
-        Index('idx_fluxer_member_flair_guild_user', 'guild_id', 'web_user_id'),
-        UniqueConstraint('guild_id', 'web_user_id', 'guild_flair_id',
-                         name='uq_fluxer_member_flair'),
-    )
-
-    def __repr__(self):
-        return f"<WebFluxerMemberFlair guild={self.guild_id} user={self.web_user_id} flair={self.guild_flair_id}>"
-
-
-class WebFluxerGameSearchConfig(Base):
-    """IGDB-based game search configs for a Fluxer guild (mirrors Discord GameSearchConfig)."""
-    __tablename__ = 'web_fluxer_game_search_configs'
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    guild_id = Column(String(32), nullable=False, index=True)
-    name = Column(String(100), nullable=False)        # e.g. "Souls-like RPGs"
-    enabled = Column(Integer, default=1)              # 1 = active
-
-    # IGDB filters (JSON arrays stored as Text)
-    genres = Column(Text, nullable=True)              # JSON array of genre names
-    themes = Column(Text, nullable=True)              # JSON array of theme names
-    keywords = Column(Text, nullable=True)            # JSON array of IGDB keyword names
-    game_modes = Column(Text, nullable=True)          # JSON array of mode names
-    platforms = Column(Text, nullable=True)           # JSON array of platform names
-
-    # Quality filters
-    min_hype = Column(Integer, nullable=True)         # minimum IGDB hype score
-    min_rating = Column(Float, nullable=True)         # minimum IGDB rating
-
-    # Announcement window
-    days_ahead = Column(Integer, default=30)          # how far ahead to surface games
-
-    # Visibility
-    show_on_website = Column(Integer, default=1)      # 1 = public to members portal
-
-    # Timestamps
-    created_at = Column(BigInteger, default=lambda: int(time.time()))
-    updated_at = Column(BigInteger, default=lambda: int(time.time()))
-
-    __table_args__ = (
-        Index('idx_fluxer_game_search_guild', 'guild_id'),
-        Index('idx_fluxer_game_search_enabled', 'guild_id', 'enabled'),
-    )
-
-    def __repr__(self):
-        return f"<WebFluxerGameSearchConfig guild={self.guild_id} name={self.name}>"
-
-
-class WebFluxerFoundGame(Base):
-    """Cache of IGDB games surfaced by discovery checks for a Fluxer guild."""
-    __tablename__ = 'web_fluxer_found_games'
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    guild_id = Column(String(32), nullable=False, index=True)
-
-    # Game identification
-    igdb_id = Column(Integer, nullable=False)
-    igdb_slug = Column(String(255), nullable=True)
-    game_name = Column(String(255), nullable=False)
-
-    # Game details
-    release_date = Column(BigInteger, nullable=True)  # Unix timestamp
-    summary = Column(Text, nullable=True)
-    genres = Column(Text, nullable=True)              # JSON array
-    themes = Column(Text, nullable=True)              # JSON array
-    keywords = Column(Text, nullable=True)            # JSON array
-    game_modes = Column(Text, nullable=True)          # JSON array
-    platforms_json = Column(Text, nullable=True)      # JSON array (avoids clash with 'platforms')
-
-    # Media & links
-    cover_url = Column(String(500), nullable=True)
-    igdb_url = Column(String(500), nullable=True)
-    steam_url = Column(String(500), nullable=True)
-
-    # Quality metrics
-    hypes = Column(Integer, nullable=True)
-    rating = Column(Float, nullable=True)
-
-    # Discovery metadata
-    search_config_id = Column(Integer, nullable=True)  # FK to WebFluxerGameSearchConfig.id
-    search_config_name = Column(String(100), nullable=True)
-    found_at = Column(BigInteger, nullable=False, default=lambda: int(time.time()))
-    check_id = Column(String(50), nullable=True)      # unique ID per check run
-
-    __table_args__ = (
-        Index('idx_fluxer_found_game_guild', 'guild_id'),
-        Index('idx_fluxer_found_game_igdb', 'guild_id', 'igdb_id'),
-        Index('idx_fluxer_found_game_search', 'guild_id', 'search_config_id'),
-        Index('idx_fluxer_found_game_check', 'guild_id', 'check_id'),
-    )
-
-    def __repr__(self):
-        return f"<WebFluxerFoundGame {self.game_name} guild={self.guild_id}>"
-
-
-class WebFluxerGuildTemplate(Base):
-    """Saved channel or role templates for a Fluxer guild."""
-    __tablename__ = 'web_fluxer_guild_templates'
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    guild_id = Column(String(32), nullable=False)
-    template_type = Column(String(10), nullable=False)  # 'channels' or 'roles'
-    name = Column(String(100), nullable=False)
-    description = Column(String(500), nullable=True)
-    template_data = Column(Text, nullable=False)        # JSON
-    use_count = Column(Integer, default=0)
-    created_by = Column(Integer, nullable=True)         # web_user id
-    created_at = Column(BigInteger, nullable=False, default=lambda: int(time.time()))
-    updated_at = Column(BigInteger, nullable=False, default=lambda: int(time.time()))
-
-    __table_args__ = (
-        Index('idx_fluxer_template_guild', 'guild_id'),
-        Index('idx_fluxer_template_type', 'guild_id', 'template_type'),
-    )
-
-    def __repr__(self):
-        return f"<WebFluxerGuildTemplate {self.name} guild={self.guild_id} type={self.template_type}>"
-
-
-class WebFluxerAnnouncedGame(Base):
-    """
-    Tracks which games have already been announced in a guild's discovery channel.
-    Prevents re-announcing the same game on subsequent check runs.
-    Mirrors WardenBot's AnnouncedGame model.
-    """
-    __tablename__ = 'web_fluxer_announced_games'
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    guild_id = Column(String(32), nullable=False)
-    igdb_id = Column(Integer, nullable=False)
-    igdb_slug = Column(String(255), nullable=True)
-    steam_id = Column(Integer, nullable=True)
-    game_name = Column(String(255), nullable=False)
-    release_date = Column(BigInteger, nullable=True)
-    genres = Column(Text, nullable=True)        # JSON list
-    platforms = Column(Text, nullable=True)     # JSON list
-    cover_url = Column(String(500), nullable=True)
-    announced_at = Column(BigInteger, nullable=False, default=lambda: int(time.time()))
-    announcement_message_id = Column(String(32), nullable=True)  # Fluxer message ID
-
-    __table_args__ = (
-        Index('idx_fluxer_announced_guild', 'guild_id'),
-        Index('idx_fluxer_announced_igdb', 'guild_id', 'igdb_id'),
-    )
-
-    def __repr__(self):
-        return f"<WebFluxerAnnouncedGame {self.game_name} guild={self.guild_id}>"
-
 
 class WebUnifiedLeaderboard(Base):
     """
@@ -2883,14 +2008,14 @@ class WebUnifiedLeaderboard(Base):
     One row per user per guild per platform.
     Only populated for guilds where site_xp_to_guild=True (opted in to unified XP).
     Stats are tracked here for leaderboard display; XP itself lives in web_users.web_xp.
-    Platforms: discord, fluxer, matrix (future)
+    Platforms: discord, fluxer
     """
     __tablename__ = 'web_unified_leaderboard'
 
     id = Column(Integer, primary_key=True, autoincrement=True)
     user_id = Column(Integer, ForeignKey('web_users.id'), nullable=False)
     guild_id = Column(String(32), nullable=False)       # Discord guild ID or Fluxer guild ID
-    platform = Column(String(20), nullable=False)       # 'discord', 'fluxer', 'matrix'
+    platform = Column(String(20), nullable=False)       # 'discord' or 'fluxer'
 
     # Engagement stats (ever-increasing totals)
     messages = Column(Integer, nullable=False, default=0, server_default='0')
@@ -2945,399 +2070,6 @@ class FluxerChannelStatTracker(Base):
 
 
 # ==============================================================================
-# QuestLogMatrix - Matrix Bot Models
-# ==============================================================================
-
-class WebMatrixSpaceSettings(Base):
-    """Per-space configuration for QuestLogMatrix bot. Space = Matrix Space (guild equivalent)."""
-    __tablename__ = 'web_matrix_space_settings'
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    space_id = Column(String(255), nullable=False, unique=True)
-    space_name = Column(String(200), nullable=True)
-    space_avatar_url = Column(String(500), nullable=True)
-    owner_matrix_id = Column(String(100), nullable=True)
-    bot_present = Column(SmallInteger, nullable=False, default=1)
-    joined_at = Column(BigInteger, nullable=True)
-    left_at = Column(BigInteger, nullable=True)
-    # XP
-    xp_enabled = Column(SmallInteger, nullable=False, default=1)
-    xp_per_message = Column(Integer, nullable=False, default=2)
-    xp_cooldown_secs = Column(Integer, nullable=False, default=60)
-    xp_ignored_rooms = Column(Text, nullable=True)
-    level_up_enabled = Column(SmallInteger, nullable=False, default=0)
-    level_up_room_id = Column(String(255), nullable=True)
-    level_up_message = Column(Text, nullable=True)
-    # Moderation
-    mod_log_room_id = Column(String(255), nullable=True)
-    warn_threshold = Column(Integer, nullable=False, default=3)
-    auto_ban_after_warns = Column(SmallInteger, nullable=False, default=0)
-    # Welcome
-    welcome_room_id = Column(String(255), nullable=True)
-    welcome_message = Column(Text, nullable=True)
-    goodbye_room_id = Column(String(255), nullable=True)
-    goodbye_message = Column(Text, nullable=True)
-    # Admin access
-    admin_power_level = Column(Integer, nullable=False, default=50)
-    admin_matrix_ids = Column(Text, nullable=True)
-    # General
-    bot_prefix = Column(String(10), nullable=False, default='!')
-    language = Column(String(10), nullable=False, default='en')
-    timezone = Column(String(50), nullable=False, default='UTC')
-    # Discovery
-    discovery_enabled = Column(SmallInteger, nullable=False, default=0)
-    discovery_room_id = Column(String(255), nullable=True)
-    discovery_ping_matrix_id = Column(String(100), nullable=True)
-    # Audit log
-    audit_log_enabled = Column(SmallInteger, nullable=False, default=0)
-    audit_log_room_id = Column(String(255), nullable=True)
-    audit_event_config = Column(Text, nullable=True)
-    # Verification
-    verification_type = Column(String(20), nullable=False, default='none')
-    verification_room_id = Column(String(255), nullable=True)
-    verification_account_age_days = Column(Integer, nullable=False, default=7)
-    verification_verified_message = Column(Text, nullable=True)
-    verification_failed_message = Column(Text, nullable=True)
-    # Stats (updated by SpaceSyncCog)
-    room_count = Column(Integer, nullable=False, default=0)
-    member_count = Column(Integer, nullable=False, default=0)
-    # Timestamps
-    created_at = Column(BigInteger, nullable=False, default=lambda: int(time.time()))
-    updated_at = Column(BigInteger, nullable=False, default=lambda: int(time.time()))
-
-    def __repr__(self):
-        return f"<WebMatrixSpaceSettings space={self.space_id} name={self.space_name}>"
-
-
-class WebMatrixRoom(Base):
-    """Room cache for a Matrix space (channel equivalent)."""
-    __tablename__ = 'web_matrix_rooms'
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    space_id = Column(String(255), nullable=False)
-    room_id = Column(String(255), nullable=False)
-    room_name = Column(String(200), nullable=True)
-    room_alias = Column(String(200), nullable=True)
-    topic = Column(Text, nullable=True)
-    is_encrypted = Column(SmallInteger, nullable=False, default=0)
-    is_space = Column(SmallInteger, nullable=False, default=0)
-    member_count = Column(Integer, nullable=False, default=0)
-    power_levels_json = Column(Text, nullable=True)
-    last_synced_at = Column(BigInteger, nullable=True)
-    created_at = Column(BigInteger, nullable=False, default=lambda: int(time.time()))
-
-    __table_args__ = (
-        UniqueConstraint('space_id', 'room_id', name='uq_matrix_room'),
-        Index('idx_matrix_rooms_space', 'space_id'),
-    )
-
-    def __repr__(self):
-        return f"<WebMatrixRoom space={self.space_id} room={self.room_id} name={self.room_name}>"
-
-
-class WebMatrixMember(Base):
-    """Member cache for a Matrix space."""
-    __tablename__ = 'web_matrix_members'
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    space_id = Column(String(255), nullable=False)
-    matrix_id = Column(String(100), nullable=False)
-    display_name = Column(String(200), nullable=True)
-    avatar_url = Column(String(500), nullable=True)
-    power_level = Column(Integer, nullable=False, default=0)
-    web_user_id = Column(Integer, nullable=True)
-    joined_at = Column(BigInteger, nullable=True)
-    left_at = Column(BigInteger, nullable=True)
-    last_seen = Column(BigInteger, nullable=True)
-    synced_at = Column(BigInteger, nullable=False, default=lambda: int(time.time()))
-
-    __table_args__ = (
-        UniqueConstraint('space_id', 'matrix_id', name='uq_matrix_member'),
-        Index('idx_matrix_members_space', 'space_id'),
-        Index('idx_matrix_members_mid', 'matrix_id'),
-    )
-
-    def __repr__(self):
-        return f"<WebMatrixMember space={self.space_id} user={self.matrix_id}>"
-
-
-class WebMatrixXpEvent(Base):
-    """Per-member XP tracking within a Matrix space."""
-    __tablename__ = 'web_matrix_xp_events'
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    space_id = Column(String(255), nullable=False)
-    matrix_id = Column(String(100), nullable=False)
-    xp = Column(Integer, nullable=False, default=0)
-    level = Column(Integer, nullable=False, default=1)
-    last_message_at = Column(BigInteger, nullable=True)
-
-    __table_args__ = (
-        UniqueConstraint('space_id', 'matrix_id', name='uq_matrix_xp'),
-        Index('idx_matrix_xp_space', 'space_id'),
-    )
-
-    def __repr__(self):
-        return f"<WebMatrixXpEvent space={self.space_id} user={self.matrix_id} xp={self.xp}>"
-
-
-class WebMatrixModWarning(Base):
-    """Moderation warnings issued in a Matrix space."""
-    __tablename__ = 'web_matrix_mod_warnings'
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    space_id = Column(String(255), nullable=False)
-    target_matrix_id = Column(String(100), nullable=False)
-    moderator_matrix_id = Column(String(100), nullable=False)
-    reason = Column(Text, nullable=False)
-    room_id = Column(String(255), nullable=True)
-    is_active = Column(SmallInteger, nullable=False, default=1)
-    pardoned_by = Column(String(100), nullable=True)
-    pardoned_at = Column(BigInteger, nullable=True)
-    created_at = Column(BigInteger, nullable=False, default=lambda: int(time.time()))
-
-    __table_args__ = (
-        Index('idx_matrix_warn_space', 'space_id'),
-        Index('idx_matrix_warn_target', 'space_id', 'target_matrix_id'),
-    )
-
-    def __repr__(self):
-        return f"<WebMatrixModWarning #{self.id} space={self.space_id} target={self.target_matrix_id}>"
-
-
-class WebMatrixWelcomeConfig(Base):
-    """Welcome/goodbye message configuration for a Matrix space."""
-    __tablename__ = 'web_matrix_welcome_config'
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    space_id = Column(String(255), nullable=False, unique=True)
-    enabled = Column(SmallInteger, nullable=False, default=0)
-    welcome_room_id = Column(String(255), nullable=True)
-    welcome_message = Column(Text, nullable=True)
-    welcome_embed_enabled = Column(SmallInteger, nullable=False, default=0)
-    welcome_embed_title = Column(String(200), nullable=True)
-    welcome_embed_color = Column(String(10), nullable=True)
-    dm_enabled = Column(SmallInteger, nullable=False, default=0)
-    dm_message = Column(Text, nullable=True)
-    goodbye_enabled = Column(SmallInteger, nullable=False, default=0)
-    goodbye_room_id = Column(String(255), nullable=True)
-    goodbye_message = Column(Text, nullable=True)
-    auto_invite_room_ids = Column(Text, nullable=True)
-    updated_at = Column(BigInteger, nullable=False, default=lambda: int(time.time()))
-
-    def __repr__(self):
-        return f"<WebMatrixWelcomeConfig space={self.space_id} enabled={self.enabled}>"
-
-
-class WebMatrixRssFeed(Base):
-    """RSS feed subscription for a Matrix space."""
-    __tablename__ = 'web_matrix_rss_feeds'
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    space_id = Column(String(255), nullable=False)
-    url = Column(String(500), nullable=False)
-    label = Column(String(200), nullable=True)
-    room_id = Column(String(255), nullable=False)
-    room_name = Column(String(100), nullable=True)
-    ping_matrix_id = Column(String(100), nullable=True)
-    poll_interval_minutes = Column(Integer, nullable=False, default=15)
-    max_age_days = Column(Integer, nullable=True)
-    last_checked_at = Column(BigInteger, nullable=True)
-    last_entry_id = Column(String(200), nullable=True)
-    consecutive_failures = Column(Integer, nullable=False, default=0)
-    last_error = Column(String(500), nullable=True)
-    enabled = Column(Integer, nullable=False, default=1)
-    created_at = Column(BigInteger, nullable=False, default=lambda: int(time.time()))
-
-    __table_args__ = (
-        Index('idx_matrix_rss_space', 'space_id', 'enabled'),
-    )
-
-    def __repr__(self):
-        return f"<WebMatrixRssFeed #{self.id} space={self.space_id} url={self.url}>"
-
-
-class WebMatrixRssArticle(Base):
-    """Sent RSS articles for deduplication."""
-    __tablename__ = 'web_matrix_rss_articles'
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    feed_id = Column(Integer, nullable=False)
-    space_id = Column(String(255), nullable=False)
-    entry_guid = Column(String(500), nullable=False)
-    entry_link = Column(String(500), nullable=True)
-    entry_title = Column(String(500), nullable=True)
-    entry_summary = Column(Text, nullable=True)
-    entry_author = Column(String(256), nullable=True)
-    entry_thumbnail = Column(String(500), nullable=True)
-    published_at = Column(BigInteger, nullable=True)
-    posted_at = Column(BigInteger, nullable=False, default=lambda: int(time.time()))
-
-    __table_args__ = (
-        UniqueConstraint('feed_id', 'entry_guid', name='uq_matrix_rss_article'),
-        Index('idx_matrix_rss_article_space', 'space_id', 'posted_at'),
-    )
-
-    def __repr__(self):
-        return f"<WebMatrixRssArticle feed={self.feed_id} guid={self.entry_guid[:40]}>"
-
-
-class WebMatrixGuildAction(Base):
-    """Action queue: dashboard requests executed by the bot (kick, ban, set topic, etc.)."""
-    __tablename__ = 'web_matrix_guild_actions'
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    space_id = Column(String(255), nullable=False)
-    action_type = Column(String(50), nullable=False)
-    payload_json = Column(Text, nullable=False)
-    status = Column(String(20), nullable=False, default='pending')
-    created_at = Column(BigInteger, nullable=False, default=lambda: int(time.time()))
-    processed_at = Column(BigInteger, nullable=True)
-    result_json = Column(Text, nullable=True)
-
-    __table_args__ = (
-        Index('idx_matrix_action_queue', 'space_id', 'status', 'created_at'),
-    )
-
-    def __repr__(self):
-        return f"<WebMatrixGuildAction #{self.id} space={self.space_id} type={self.action_type} status={self.status}>"
-
-
-class WebMatrixPendingDm(Base):
-    """Pending DMs for the bot to send (used for account linking verification)."""
-    __tablename__ = 'web_matrix_pending_dms'
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    matrix_id = Column(String(100), nullable=False)
-    message = Column(Text, nullable=False)
-    status = Column(String(20), nullable=False, default='pending')
-    created_at = Column(BigInteger, nullable=False, default=lambda: int(time.time()))
-    sent_at = Column(BigInteger, nullable=True)
-
-    __table_args__ = (
-        Index('idx_matrix_pending_dm_status', 'status'),
-    )
-
-    def __repr__(self):
-        return f"<WebMatrixPendingDm #{self.id} to={self.matrix_id} status={self.status}>"
-
-
-class WebMatrixBanList(Base):
-    """Draupnir-style shared ban list for a Matrix space."""
-    __tablename__ = 'web_matrix_ban_lists'
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    space_id = Column(String(255), nullable=False)
-    name = Column(String(200), nullable=False)
-    description = Column(Text, nullable=True)
-    is_subscribed = Column(SmallInteger, nullable=False, default=0)
-    sync_paused = Column(SmallInteger, nullable=False, default=0)
-    source_room_id = Column(String(255), nullable=True)
-    last_synced_at = Column(BigInteger, nullable=True)
-    created_at = Column(BigInteger, nullable=False, default=lambda: int(time.time()))
-
-    __table_args__ = (
-        Index('idx_matrix_ban_lists_space', 'space_id'),
-    )
-
-    def __repr__(self):
-        return f"<WebMatrixBanList #{self.id} space={self.space_id} name={self.name}>"
-
-
-class WebMatrixBanListEntry(Base):
-    """Individual entry in a Matrix ban list."""
-    __tablename__ = 'web_matrix_ban_list_entries'
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    list_id = Column(Integer, nullable=False)
-    target_matrix_id = Column(String(100), nullable=False)
-    reason = Column(Text, nullable=True)
-    added_by = Column(String(100), nullable=True)
-    created_at = Column(BigInteger, nullable=False, default=lambda: int(time.time()))
-
-    __table_args__ = (
-        UniqueConstraint('list_id', 'target_matrix_id', name='uq_matrix_ban_entry'),
-        Index('idx_matrix_ban_entry_list', 'list_id'),
-    )
-
-    def __repr__(self):
-        return f"<WebMatrixBanListEntry list={self.list_id} target={self.target_matrix_id}>"
-
-
-class WebMatrixLevelRole(Base):
-    """Power level to assign when a member reaches a certain XP level."""
-    __tablename__ = 'web_matrix_level_roles'
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    space_id = Column(String(255), nullable=False)
-    level = Column(Integer, nullable=False)
-    power_level = Column(Integer, nullable=False, default=0)
-    label = Column(String(100), nullable=True)
-    created_at = Column(BigInteger, nullable=False, default=lambda: int(time.time()))
-
-    __table_args__ = (
-        UniqueConstraint('space_id', 'level', name='uq_matrix_level_role'),
-        Index('idx_matrix_level_roles_space', 'space_id'),
-    )
-
-    def __repr__(self):
-        return f"<WebMatrixLevelRole space={self.space_id} level={self.level} pl={self.power_level}>"
-
-
-class WebMatrixXpBoost(Base):
-    """Timed XP multiplier event for a Matrix space."""
-    __tablename__ = 'web_matrix_xp_boosts'
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    space_id = Column(String(255), nullable=False)
-    label = Column(String(100), nullable=False)
-    multiplier = Column(Float, nullable=False, default=2.0)
-    starts_at = Column(BigInteger, nullable=False, default=lambda: int(time.time()))
-    ends_at = Column(BigInteger, nullable=False, default=lambda: int(time.time()))
-    created_at = Column(BigInteger, nullable=False, default=lambda: int(time.time()))
-
-    __table_args__ = (
-        Index('idx_matrix_xp_boost_space', 'space_id', 'ends_at'),
-    )
-
-    def __repr__(self):
-        return f"<WebMatrixXpBoost #{self.id} space={self.space_id} x{self.multiplier}>"
-
-
-class WebMatrixAuditLog(Base):
-    """Per-event audit log for QuestLogMatrix spaces. Mirrors WardenBot's AuditLog."""
-    __tablename__ = 'web_matrix_audit_log'
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    space_id = Column(String(255), nullable=False, index=True)
-    # Event classification
-    action = Column(String(50), nullable=False)        # e.g. member_join, room_create
-    category = Column(String(20), nullable=True)       # member|room|message|moderation|security
-    # Who did it
-    actor_matrix_id = Column(String(255), nullable=True)
-    actor_display_name = Column(String(200), nullable=True)
-    # What was targeted
-    target_matrix_id = Column(String(255), nullable=True)
-    target_display_name = Column(String(200), nullable=True)
-    target_type = Column(String(20), nullable=True)    # user|room|space
-    # Room context
-    room_id = Column(String(255), nullable=True)
-    room_name = Column(String(255), nullable=True)
-    # Extra detail
-    reason = Column(String(500), nullable=True)
-    details = Column(Text, nullable=True)
-    # Timestamp
-    created_at = Column(BigInteger, nullable=False, default=lambda: int(time.time()), index=True)
-
-    __table_args__ = (
-        Index('idx_matrix_audit_space_time', 'space_id', 'created_at'),
-        Index('idx_matrix_audit_action', 'space_id', 'action'),
-    )
-
-    def __repr__(self):
-        return f"<WebMatrixAuditLog #{self.id} space={self.space_id} action={self.action}>"
-
-
 class WebCustomEmoji(Base):
     """Site-wide custom emoji and stickers. Admin-uploaded, all users can use."""
     __tablename__ = 'web_custom_emoji'
@@ -3612,320 +2344,38 @@ class WebEsoBuildBookmark(Base):
     )
 
 
-class WebFfxivCharacter(Base):
-    """Lodestone character linked to a QuestLog account."""
-    __tablename__ = 'web_ffxiv_characters'
-
-    id             = Column(Integer, primary_key=True, autoincrement=True)
-    user_id        = Column(Integer, ForeignKey('web_users.id'), nullable=False, index=True)
-    lodestone_id   = Column(String(20), nullable=False, index=True)
-    character_name = Column(String(100), nullable=False)
-    world          = Column(String(50), nullable=False)
-    datacenter     = Column(String(50), nullable=False)
-    avatar_url     = Column(String(500), nullable=True)
-    portrait_url   = Column(String(500), nullable=True)
-    title          = Column(String(200), nullable=True)
-    free_company   = Column(String(200), nullable=True)
-    fc_tag         = Column(String(10), nullable=True)
-    active_job     = Column(String(50), nullable=True)
-    # Collection counts
-    mount_count    = Column(Integer, default=0)
-    minion_count   = Column(Integer, default=0)
-    # Raw JSON snapshots from Lodestone scrape
-    mounts_json       = Column(Text, nullable=True)
-    minions_json      = Column(Text, nullable=True)
-    jobs_json         = Column(Text, nullable=True)
-    achievements_json = Column(Text, nullable=True)
-    # Sync state
-    last_synced_at = Column(BigInteger, nullable=True)
-    sync_status    = Column(String(20), default='pending')  # pending, syncing, ok, error, private
-    sync_error     = Column(String(500), nullable=True)
-    is_primary     = Column(Boolean, default=True)
-    created_at     = Column(BigInteger, nullable=False)
-    updated_at     = Column(BigInteger, nullable=False)
-
-    __table_args__ = (
-        UniqueConstraint('user_id', 'lodestone_id', name='uq_user_character'),
-    )
-
-    def __repr__(self):
-        return f"<WebFfxivCharacter {self.character_name}@{self.world}>"
 
 
-class WebFfxivAchievementReward(Base):
-    """Tracks which FFXIV achievements have already granted XP/Legacy to prevent double-award."""
-    __tablename__ = 'web_ffxiv_achievement_rewards'
-
-    id               = Column(Integer, primary_key=True, autoincrement=True)
-    user_id          = Column(Integer, ForeignKey('web_users.id'), nullable=False, index=True)
-    lodestone_id     = Column(String(20), nullable=False)
-    achievement_key  = Column(String(100), nullable=False)
-    achievement_name = Column(String(200), nullable=False)
-    xp_awarded       = Column(Integer, default=0)
-    legacy_awarded   = Column(Integer, default=0)
-    awarded_at       = Column(BigInteger, nullable=False)
-
-    __table_args__ = (
-        UniqueConstraint('user_id', 'achievement_key', name='uq_user_achievement'),
-    )
-
-    def __repr__(self):
-        return f"<WebFfxivAchievementReward user={self.user_id} ach={self.achievement_key}>"
 
 
-class WebFfxivItemName(Base):
-    """Cache table for Lodestone mount/minion tooltip_hash -> name resolution."""
-    __tablename__ = 'web_ffxiv_item_names'
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    tooltip_hash = Column(String(64), nullable=False, unique=True)
-    item_type = Column(String(10), nullable=False)  # 'mount' or 'minion'
-    item_name = Column(String(255), nullable=False)
-    collect_id = Column(Integer)
-    lodestone_url = Column(String(512))
-    created_at = Column(BigInteger, default=lambda: int(time.time()))
-
-    def __repr__(self):
-        return f"<WebFfxivItemName {self.item_type}:{self.item_name}>"
 
 
 # ---------------------------------------------------------------------------
 # FFXIV Job Guides
 # ---------------------------------------------------------------------------
 
-class WebFfxivGuide(Base):
-    """Community-submitted FFXIV job guide."""
-    __tablename__ = 'web_ffxiv_guides'
-
-    id              = Column(Integer, primary_key=True, autoincrement=True)
-    author_id       = Column(Integer, ForeignKey('web_users.id'), nullable=False, index=True)
-
-    # Identity
-    job_key         = Column(String(10), nullable=False, index=True)  # e.g. 'rdm', 'whm', 'pld'
-    title           = Column(String(150), nullable=False)
-    slug            = Column(String(180), nullable=False, unique=True, index=True)
-    summary         = Column(String(300), nullable=True)   # shown on job hub card
-
-    # Classification tags - JSON list e.g. ["Savage", "BiS", "Beginner"]
-    tags            = Column(Text, nullable=True)
-
-    # Patch version this guide targets
-    patch_version   = Column(String(20), nullable=True)   # e.g. "7.1"
-
-    # Blocks - ordered list of content blocks stored as JSON
-    # Each block: {type: text|image|video|gear_table|rotation, content: ..., sort_order: int}
-    blocks          = Column(Text, nullable=True)
-
-    # Moderation
-    is_published    = Column(Boolean, default=True,  nullable=False)
-    is_hidden       = Column(Boolean, default=False, nullable=False)  # admin/mod hide
-    is_pinned       = Column(Boolean, default=False, nullable=False)  # admin pin to top
-
-    # Engagement
-    view_count      = Column(Integer, default=0, nullable=False)
-    like_count      = Column(Integer, default=0, nullable=False)
-    comment_count   = Column(Integer, default=0, nullable=False)
-
-    created_at      = Column(BigInteger, nullable=False)
-    updated_at      = Column(BigInteger, nullable=False)
-
-    __table_args__ = (
-        Index('ix_ffxiv_guides_job_published', 'job_key', 'is_published', 'is_hidden'),
-        Index('ix_ffxiv_guides_author', 'author_id'),
-        Index('ix_ffxiv_guides_pinned', 'is_pinned'),
-    )
-
-    def __repr__(self):
-        return f"<WebFfxivGuide id={self.id} job={self.job_key} title={self.title!r}>"
 
 
-class WebFfxivGuideLike(Base):
-    """Upvote on an FFXIV guide - one per user per guide."""
-    __tablename__ = 'web_ffxiv_guide_likes'
-
-    id         = Column(Integer, primary_key=True, autoincrement=True)
-    guide_id   = Column(Integer, ForeignKey('web_ffxiv_guides.id'), nullable=False, index=True)
-    user_id    = Column(Integer, ForeignKey('web_users.id'), nullable=False)
-    created_at = Column(BigInteger, nullable=False)
-
-    __table_args__ = (
-        UniqueConstraint('guide_id', 'user_id', name='uq_ffxiv_guide_like'),
-    )
 
 
-class WebFfxivGuideComment(Base):
-    """Comment on an FFXIV guide - supports one level of threading."""
-    __tablename__ = 'web_ffxiv_guide_comments'
-
-    id         = Column(Integer, primary_key=True, autoincrement=True)
-    guide_id   = Column(Integer, ForeignKey('web_ffxiv_guides.id'), nullable=False, index=True)
-    author_id  = Column(Integer, ForeignKey('web_users.id'), nullable=False, index=True)
-    parent_id  = Column(Integer, ForeignKey('web_ffxiv_guide_comments.id'), nullable=True)
-    body       = Column(Text, nullable=False)
-    is_deleted = Column(Boolean, default=False, nullable=False)
-    like_count = Column(Integer, default=0, nullable=False)
-    created_at = Column(BigInteger, nullable=False)
-    updated_at = Column(BigInteger, nullable=False)
-
-    def __repr__(self):
-        return f"<WebFfxivGuideComment id={self.id} guide={self.guide_id}>"
 
 
-class WebFfxivGuideCommentLike(Base):
-    """Like on an FFXIV guide comment."""
-    __tablename__ = 'web_ffxiv_guide_comment_likes'
-
-    id         = Column(Integer, primary_key=True, autoincrement=True)
-    comment_id = Column(Integer, ForeignKey('web_ffxiv_guide_comments.id'), nullable=False, index=True)
-    user_id    = Column(Integer, ForeignKey('web_users.id'), nullable=False)
-    created_at = Column(BigInteger, nullable=False)
-
-    __table_args__ = (
-        UniqueConstraint('comment_id', 'user_id', name='uq_ffxiv_guide_comment_like'),
-    )
 
 
-class WebFfxivClear(Base):
-    """Self-reported raid/content clear for FFXIV FC progression tracking."""
-    __tablename__ = 'web_ffxiv_clears'
-
-    id          = Column(Integer, primary_key=True, autoincrement=True)
-    user_id     = Column(Integer, ForeignKey('web_users.id', ondelete='CASCADE'), nullable=False, index=True)
-    content_key = Column(String(32), nullable=False)
-    cleared_at  = Column(BigInteger, nullable=False)
-
-    __table_args__ = (
-        UniqueConstraint('user_id', 'content_key', name='uq_ffxiv_clear'),
-    )
 
 
-class WebFfxivDeepDungeonRun(Base):
-    """A single deep dungeon run attempt logged by a user."""
-    __tablename__ = 'web_ffxiv_dd_runs'
-
-    id           = Column(Integer, primary_key=True, autoincrement=True)
-    user_id      = Column(Integer, ForeignKey('web_users.id', ondelete='CASCADE'), nullable=False, index=True)
-    dungeon      = Column(String(8), nullable=False)       # 'potd' | 'hoh' | 'eo'
-    floor_start  = Column(Integer, nullable=False)         # 1, 21, or 51
-    floor_end    = Column(Integer, nullable=False)         # floor reached when run ended
-    kos          = Column(Integer, nullable=False, default=0)
-    job          = Column(String(32), nullable=True)       # e.g. "Paladin"
-    party_size   = Column(Integer, nullable=False, default=1)  # 1-4
-    is_clear     = Column(Integer, nullable=False, default=0)  # 1 if reached max floor
-    notes        = Column(String(256), nullable=True)
-    run_at       = Column(BigInteger, nullable=False)      # Unix epoch
 
 
-class WebFfxivDeepDungeonPB(Base):
-    """Personal best record per user per dungeon - updated when a run beats it."""
-    __tablename__ = 'web_ffxiv_dd_pb'
-
-    id          = Column(Integer, primary_key=True, autoincrement=True)
-    user_id     = Column(Integer, ForeignKey('web_users.id', ondelete='CASCADE'), nullable=False, index=True)
-    dungeon     = Column(String(8), nullable=False)
-    floor_end   = Column(Integer, nullable=False)
-    kos         = Column(Integer, nullable=False, default=0)
-    job         = Column(String(32), nullable=True)
-    party_size  = Column(Integer, nullable=False, default=1)
-    is_clear    = Column(Integer, nullable=False, default=0)
-    run_at      = Column(BigInteger, nullable=False)
-
-    __table_args__ = (
-        UniqueConstraint('user_id', 'dungeon', name='uq_dd_pb'),
-    )
 
 
-class WebFfxivFieldOps(Base):
-    """Self-reported field operations progression per user per zone."""
-    __tablename__ = 'web_ffxiv_field_ops'
-
-    id               = Column(Integer, primary_key=True, autoincrement=True)
-    user_id          = Column(Integer, ForeignKey('web_users.id', ondelete='CASCADE'), nullable=False, index=True)
-    zone             = Column(String(24), nullable=False)   # eureka_anemos/pagos/pyros/hydatos, bozja, occult_crescent
-    # Eureka fields
-    elemental_level  = Column(Integer, nullable=True)       # 1-60
-    logos_actions    = Column(Integer, nullable=True)       # 0-56 (Pyros/Hydatos)
-    # Bozja fields
-    resistance_rank  = Column(Integer, nullable=True)       # 1-25
-    mettle           = Column(BigInteger, nullable=True)    # 0-25,870,000
-    ces_completed    = Column(Integer, nullable=True)       # count
-    # Occult Crescent fields
-    knowledge_level  = Column(Integer, nullable=True)       # 1-40
-    phantom_unlocked = Column(Integer, nullable=True)       # 0-16
-    phantom_mastered = Column(Integer, nullable=True)       # 0-16
-    forked_clears    = Column(Integer, nullable=True)       # int
-    # Shared
-    relic_stage      = Column(String(64), nullable=True)    # human-readable stage name
-    armor_stage      = Column(String(64), nullable=True)    # human-readable armor stage (Eureka only)
-    updated_at       = Column(BigInteger, nullable=False)   # Unix epoch
-
-    __table_args__ = (
-        UniqueConstraint('user_id', 'zone', name='uq_field_ops'),
-    )
 
 
-class WebFfxivHuntReport(Base):
-    __tablename__ = 'web_ffxiv_hunt_reports'
-
-    id            = Column(Integer, primary_key=True, autoincrement=True)
-    hunt_key      = Column(String(64), nullable=False, index=True)   # e.g. "srank_labarinthia_crystarium"
-    reported_by   = Column(Integer, ForeignKey('web_users.id', ondelete='SET NULL'), nullable=True, index=True)
-    dc            = Column(String(32), nullable=False)                # e.g. "Aether"
-    world         = Column(String(32), nullable=False)                # e.g. "Cactuar"
-    event_type    = Column(String(16), nullable=False)                # "kill" | "sight" | "pull"
-    reported_at   = Column(BigInteger, nullable=False)                # Unix epoch
-    notes         = Column(String(256), nullable=True)
-
-    __table_args__ = (
-        UniqueConstraint('hunt_key', 'world', name='uq_hunt_world'),
-    )
 
 
-class WebFfxivTriadCard(Base):
-    """Triple Triad card ownership per user."""
-    __tablename__ = 'web_ffxiv_triad_cards'
-
-    id         = Column(Integer, primary_key=True, autoincrement=True)
-    user_id    = Column(Integer, ForeignKey('web_users.id', ondelete='CASCADE'), nullable=False, index=True)
-    card_id    = Column(Integer, nullable=False)          # FF Logs / XIVAPI card ID (from static data)
-    obtained_at = Column(BigInteger, nullable=False)      # Unix epoch
-    notes      = Column(String(256), nullable=True)
-
-    __table_args__ = (
-        UniqueConstraint('user_id', 'card_id', name='uq_triad_user_card'),
-    )
 
 
-class WebFfxivHuntSub(Base):
-    """User subscription for FFXIV hunt/event notifications."""
-    __tablename__ = 'web_ffxiv_hunt_subs'
-
-    id              = Column(Integer, primary_key=True, autoincrement=True)
-    user_id         = Column(Integer, ForeignKey('web_users.id', ondelete='CASCADE'), nullable=False, index=True)
-    # What to watch: 'S', 'A', 'B', or a specific hunt_key like 'srank_labarinthia_crystarium'
-    # Also supports event keys like 'fate_odin', 'eureka_nm_penthesilea'
-    watch_key       = Column(String(128), nullable=False)   # 'S' | 'A' | 'all_events' | specific key
-    # Which worlds (comma-separated) - empty = all worlds
-    worlds          = Column(String(512), nullable=True)
-    notify_site     = Column(Boolean, default=True, nullable=False)
-    notify_fluxer   = Column(Boolean, default=False, nullable=False)
-    created_at      = Column(BigInteger, nullable=False)
-
-    __table_args__ = (
-        UniqueConstraint('user_id', 'watch_key', name='uq_hunt_sub_user_key'),
-    )
 
 
-class WebFfxivTriadDeck(Base):
-    """A saved Triple Triad deck belonging to a user."""
-    __tablename__ = 'web_ffxiv_triad_decks'
-
-    id         = Column(Integer, primary_key=True, autoincrement=True)
-    user_id    = Column(Integer, ForeignKey('web_users.id', ondelete='CASCADE'), nullable=False, index=True)
-    name       = Column(String(64), nullable=False)
-    card_ids   = Column(Text, nullable=False)             # JSON array of 5 card_ids
-    created_at = Column(BigInteger, nullable=False)
-    updated_at = Column(BigInteger, nullable=False)
 
 
 # =============================================================================
@@ -4092,37 +2542,6 @@ class WebSiteAnnouncement(Base):
         return f"<WebSiteAnnouncement id={self.id} title={self.title!r}>"
 
 
-class WebFfxivApplication(Base):
-    """FFXIV Free Company membership application."""
-    __tablename__ = 'web_ffxiv_applications'
-
-    id              = Column(Integer, primary_key=True, autoincrement=True)
-    web_user_id     = Column(Integer, ForeignKey('web_users.id', ondelete='SET NULL'), nullable=True)
-    # Character info
-    character_name  = Column(String(100), nullable=False)
-    home_world      = Column(String(50), nullable=False)
-    main_job        = Column(String(50), nullable=False)
-    alt_jobs        = Column(Text, nullable=True)           # JSON list of job names
-    # Experience
-    experience_level = Column(String(50), nullable=False)  # new/leveling/casual/savage/ultimate
-    content_interests = Column(Text, nullable=True)        # JSON list
-    # Availability
-    availability    = Column(Text, nullable=True)          # JSON list of days
-    # Essay questions
-    why_join        = Column(Text, nullable=False)
-    about_me        = Column(Text, nullable=True)
-    referral        = Column(String(100), nullable=True)
-    # Status
-    status          = Column(String(20), nullable=False, default='pending')  # pending/approved/denied
-    admin_notes     = Column(Text, nullable=True)
-    submitted_at    = Column(BigInteger, nullable=False)
-    reviewed_at     = Column(BigInteger, nullable=True)
-    reviewed_by     = Column(Integer, nullable=True)
-
-    __table_args__ = (
-        Index('idx_ffxiv_app_user', 'web_user_id'),
-        Index('idx_ffxiv_app_status', 'status'),
-    )
 
 
 class WebUserGame(Base):
@@ -4299,6 +2718,35 @@ class WebDMReadState(Base):
     )
 
 
+class WebPlayTogetherRequest(Base):
+    """One canonical, session-bound request to join another member's game."""
+    __tablename__ = 'web_play_together_requests'
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    public_token = Column(String(48), nullable=False, unique=True, index=True)
+    requester_id = Column(Integer, ForeignKey('web_users.id', ondelete='CASCADE'), nullable=False)
+    recipient_id = Column(Integer, ForeignKey('web_users.id', ondelete='CASCADE'), nullable=False)
+    game_name = Column(String(200), nullable=False)
+    steam_appid = Column(Integer, nullable=True)
+    session_started_at = Column(BigInteger, nullable=False)
+    note = Column(String(500), nullable=True)
+    status = Column(String(20), nullable=False, default='pending')
+    lfg_group_id = Column(Integer, ForeignKey('web_lfg_groups.id', ondelete='SET NULL'), nullable=True)
+    created_at = Column(BigInteger, nullable=False)
+    expires_at = Column(BigInteger, nullable=False)
+    responded_at = Column(BigInteger, nullable=True)
+
+    requester = relationship('WebUser', foreign_keys=[requester_id])
+    recipient = relationship('WebUser', foreign_keys=[recipient_id])
+    lfg_group = relationship('WebLFGGroup', foreign_keys=[lfg_group_id])
+
+    __table_args__ = (
+        Index('idx_play_request_recipient_status', 'recipient_id', 'status', 'created_at'),
+        Index('idx_play_request_requester_status', 'requester_id', 'status', 'created_at'),
+        Index('idx_play_request_session', 'recipient_id', 'session_started_at'),
+    )
+
+
 class WebIndieGame(Base):
     """
     Indie Heroes - curated indie game spotlight.
@@ -4438,3 +2886,57 @@ class WebSpotlightSlot(Base):
     expires_at = Column(BigInteger, nullable=True)    # NULL = no expiry (pool entries)
     set_by     = Column(Integer, ForeignKey('web_users.id'), nullable=False)
     created_at = Column(BigInteger, nullable=False)
+
+# Compatibility exports while callers transition to app.ffxiv.models.
+# Compatibility exports while callers transition to app.fluxer_guild.models.
+from app.fluxer_guild.models import (
+    WebFluxerWebhookConfig,
+    WebFluxerGuildChannel,
+    WebFluxerGuildRole,
+    WebFluxerRoleUpdate,
+    WebFluxerGuildAction,
+    WebFluxerGuildSettings,
+    WebFluxerLevelRole,
+    WebFluxerXpBoostEvent,
+    WebFluxerStreamerSub,
+    WebFluxerLfgGame,
+    WebFluxerLfgGroup,
+    WebFluxerLfgMember,
+    WebFluxerWelcomeConfig,
+    WebFluxerReactionRole,
+    WebFluxerRaffle,
+    WebFluxerRaffleEntry,
+    WebFluxerModWarning,
+    WebFluxerVerificationConfig,
+    WebFluxerRssFeed,
+    WebFluxerRssArticle,
+    WebFluxerLfgAttendance,
+    WebFluxerLfgMemberStats,
+    WebFluxerLfgConfig,
+    WebFluxerGuildFlair,
+    WebFluxerMemberFlair,
+    WebFluxerGameSearchConfig,
+    WebFluxerFoundGame,
+    WebFluxerGuildTemplate,
+    WebFluxerAnnouncedGame,
+)
+
+
+from app.ffxiv.models import (
+    WebFfxivCharacter,
+    WebFfxivAchievementReward,
+    WebFfxivItemName,
+    WebFfxivGuide,
+    WebFfxivGuideLike,
+    WebFfxivGuideComment,
+    WebFfxivGuideCommentLike,
+    WebFfxivClear,
+    WebFfxivDeepDungeonRun,
+    WebFfxivDeepDungeonPB,
+    WebFfxivFieldOps,
+    WebFfxivHuntReport,
+    WebFfxivTriadCard,
+    WebFfxivHuntSub,
+    WebFfxivTriadDeck,
+    WebFfxivApplication,
+)

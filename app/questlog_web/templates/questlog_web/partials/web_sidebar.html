@@ -1,4 +1,4 @@
-{% load static %}
+{% load static profile_identity %}
 
 <!-- Web QuestLog Sidebar Navigation (No Discord dependency) -->
 <div id="web-sidebar" class="fixed inset-y-0 left-0 z-50 w-56 bg-neutral-900 border-r border-neutral-800 transform -translate-x-full lg:translate-x-0 transition-transform duration-300 ease-in-out flex flex-col overflow-hidden">
@@ -16,10 +16,12 @@
       {% if web_user.avatar_url %}
       <img src="{{ web_user.avatar_url }}"
            alt="{{ web_user.username }}"
+           {% profile_avatar_attrs web_user %}
            id="sidebar-avatar"
            class="w-10 h-10 rounded-lg flex-shrink-0{% if web_user.show_playing_status and web_user.current_game %} ring-2 ring-cyan-400 shadow-[0_0_10px_#22d3ee]{% endif %}">
       {% else %}
       <div id="sidebar-avatar"
+           {% profile_avatar_attrs web_user %}
            class="w-10 h-10 bg-neutral-700 rounded-lg flex items-center justify-center flex-shrink-0{% if web_user.show_playing_status and web_user.current_game %} ring-2 ring-cyan-400 shadow-[0_0_10px_#22d3ee]{% endif %}">
         <span class="text-sm font-bold text-gray-400">{{ web_user.username|slice:":2"|upper }}</span>
       </div>
@@ -207,7 +209,12 @@
   <!-- Navigation Menu -->
   <nav class="p-3 space-y-4">
     <!-- Home -->
-    <div>
+    <div class="space-y-1">
+      <a href="{% url 'questlog_web_home' %}"
+         class="nav-item {% if active_page == 'home' %}active{% endif %} flex items-center gap-3 px-3 py-1.5 rounded-lg text-sm font-medium transition group">
+        <i class="fas fa-home text-gray-400 group-hover:text-indigo-400"></i>
+        <span>Home</span>
+      </a>
       <a href="{% url 'questlog_web_my_questlog' %}"
          class="nav-item {% if active_page == 'my_questlog' %}active{% endif %} flex items-center gap-3 px-3 py-1.5 rounded-lg text-sm font-medium transition group">
         <i class="fas fa-book-open text-gray-400 group-hover:text-indigo-400"></i>
@@ -333,33 +340,16 @@
       </div>
     </div>
 
-    <!-- LFG Section -->
+    <!-- Play Together is one product area. Deeper destinations live in its local navigation. -->
     <div>
       <div class="flex items-center justify-between px-3 mb-1">
-        <h3 class="text-xs font-bold text-gray-500 uppercase tracking-wider">LFG</h3>
+        <h3 class="text-xs font-bold text-gray-500 uppercase tracking-wider">Social</h3>
       </div>
       <div class="space-y-1">
-        <a href="{% if web_user %}{% url 'questlog_web_lfg_create' %}{% else %}{% url 'questlog_web_register' %}{% endif %}"
-           class="nav-item {% if active_page == 'lfg_create' %}active{% endif %} flex items-center gap-3 px-3 py-1.5 rounded-lg text-sm transition group {% if not web_user %}text-gray-500{% endif %}">
-          <i class="fas fa-plus text-gray-400 group-hover:text-green-400"></i>
-          <span>Create Group</span>{% if not web_user %}<i class="fas fa-lock ml-auto text-gray-700 text-xs"></i>{% endif %}
-        </a>
-        {% if web_user %}
-        <a href="{% url 'questlog_web_lfg_my_groups' %}"
-           class="nav-item {% if active_page == 'lfg_my_groups' %}active{% endif %} flex items-center gap-3 px-3 py-1.5 rounded-lg text-sm transition group">
-          <i class="fas fa-user-friends text-gray-400 group-hover:text-blue-400"></i>
-          <span>My Groups</span>
-        </a>
-        {% endif %}
         <a href="{% url 'questlog_web_lfg_browse' %}"
-           class="nav-item {% if active_page == 'lfg_browse' %}active{% endif %} flex items-center gap-3 px-3 py-1.5 rounded-lg text-sm transition group">
+           class="nav-item {% if active_page == 'lfg_browse' or active_page == 'lfg_create' or active_page == 'lfg_calendar' or active_page == 'lfg_my_groups' or active_page == 'gamers' %}active{% endif %} flex items-center gap-3 px-3 py-1.5 rounded-lg text-sm transition group">
           <i class="fas fa-users text-gray-400 group-hover:text-emerald-400"></i>
-          <span>Find Groups</span>
-        </a>
-        <a href="{% url 'questlog_web_lfg_calendar' %}"
-           class="nav-item {% if active_page == 'lfg_calendar' %}active{% endif %} flex items-center gap-3 px-3 py-1.5 rounded-lg text-sm transition group">
-          <i class="fas fa-calendar-alt text-gray-400 group-hover:text-purple-400"></i>
-          <span>LFG Calendar</span>
+          <span>Play Together</span>
         </a>
       </div>
     </div>
@@ -380,13 +370,6 @@
           <i class="fas fa-star text-gray-400 group-hover:text-yellow-400"></i>
           <span>Featured Creators</span>
         </a>
-        {% if web_user.is_admin %}
-        <a href="{% url 'questlog_web_creator_os' %}"
-           class="nav-item {% if active_page == 'creator_os' %}active{% endif %} ml-4 flex items-center gap-3 rounded-lg border-l border-fuchsia-500/30 px-3 py-1.5 text-sm transition group">
-          <i class="fas fa-layer-group text-fuchsia-400 group-hover:text-fuchsia-300"></i>
-          <span>CreatorOS</span>
-        </a>
-        {% endif %}
         <a href="{% url 'questlog_web_gamers' %}"
            class="nav-item {% if active_page == 'gamers' %}active{% endif %} flex items-center gap-3 px-3 py-1.5 rounded-lg text-sm transition group">
           <i class="fas fa-user-friends text-gray-400 group-hover:text-indigo-400"></i>
@@ -490,16 +473,6 @@
            class="nav-item {% if active_page == 'content' %}active{% endif %} flex items-center gap-3 px-3 py-1.5 rounded-lg text-sm transition group">
           <i class="fas fa-photo-video text-gray-400 group-hover:text-rose-400"></i>
           <span>QuestLog Content</span>
-        </a>
-        <a href="{% url 'bot_fluxer' %}"
-           class="nav-item {% if active_page == 'bot_fluxer' %}active{% endif %} flex items-center gap-3 px-3 py-1.5 rounded-lg text-sm transition group">
-          <img src="{% static 'img/siteassets/fluxer-favicon.png' %}" class="w-4 h-4 rounded-sm flex-shrink-0 opacity-60 group-hover:opacity-100" alt="">
-          <span>Fluxer Bot</span>
-        </a>
-        <a href="{% url 'bot_discord' %}"
-           class="nav-item {% if active_page == 'bot_discord' %}active{% endif %} flex items-center gap-3 px-3 py-1.5 rounded-lg text-sm transition group">
-          <i class="fab fa-discord text-gray-400 group-hover:text-indigo-400"></i>
-          <span>Discord Bot</span>
         </a>
       </div>
     </div>
@@ -802,7 +775,7 @@
     <a href="{% url 'questlog_web_register' %}"
        class="flex items-center justify-center gap-2 w-full py-2 px-3 rounded-lg text-sm font-medium bg-indigo-600 hover:bg-indigo-700 text-white transition">
       <i class="fas fa-user-plus"></i>
-      <span>Build My QuestLog</span>
+      <span>Create QuestLog</span>
     </a>
     <a href="{% url 'questlog_web_login' %}"
        class="flex items-center justify-center gap-2 w-full py-2 px-3 rounded-lg text-sm font-medium text-gray-400 hover:text-white hover:bg-neutral-800 transition">
@@ -1133,6 +1106,7 @@ function notificationDestination(notification, actor) {
   const targetId = Number(notification.target_id);
   const hasTargetId = Number.isInteger(targetId) && targetId > 0;
   if (notification.target_type === 'conversation' && hasTargetId) return `/messages/${targetId}/`;
+  if (notification.target_type === 'play_request') return '/messages/';
   if ((notification.target_type === 'lfg' || notification.target_type === 'lfg_group') && hasTargetId) return `/lfg/${targetId}/`;
   if (notification.target_type === 'fluxer_lfg_group') return '/lfg/';
   if (notification.target_type === 'community' && hasTargetId) return `/communities/${targetId}/`;

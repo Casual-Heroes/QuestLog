@@ -3,22 +3,24 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="csp-nonce" content="{{ request.csp_nonce }}">
 <style nonce="{{ request.csp_nonce }}">
 * { margin:0; padding:0; box-sizing:border-box; }
 html, body {
   background: transparent;
-  width: 1920px; height: 1080px;
+  width: 100vw; height: 100vh;
   overflow: hidden;
   font-family: 'Segoe UI', Arial, sans-serif;
-  -webkit-font-smoothing: antialiased;
+  -webkit-font-smoothing: auto;
 }
 
 /* ── Panel ── */
 .panel {
   position: absolute;
   top: 24px; left: 24px;
-  width: 300px;
+  width: min(380px, calc(100vw - 24px));
+  max-height: calc(100vh - 24px);
   background: rgba(9,9,15,0.92);
   border: 1px solid rgba(201,168,76,0.25);
   border-radius: 10px;
@@ -291,6 +293,24 @@ html, body {
 [data-csp-style-5225e5b7d763] { width:0% }
 [data-csp-style-6aa34d7432e7] { display:none }
 [data-csp-style-036a8dab7c30] { color:#374151 }
+.panel, .panel * { filter:none !important; backdrop-filter:none !important; }
+.panel * { text-shadow:none !important; }
+.title { font-size:14px; }
+.status-pill, .death-label, .stat-label, .rage-label, .boss-label,
+.boss-show-btn, .footer-label, .boss-full .boss-region,
+.boss-full .btier { font-size:10px; }
+.stat-value { font-size:16px; }
+.boss-item, .boss-full .bname { font-size:13px; }
+.footer-deaths { font-size:12px; }
+@media (max-width:404px) {
+  .panel { top:0; left:0; width:100vw; max-height:100vh; }
+}
+@media (max-height:650px) {
+  .death-hero { padding:8px 0 6px; }
+  .death-number { font-size:58px; }
+  .rage-section, .boss-section { padding-top:6px; padding-bottom:5px; }
+  .footer { display:none; }
+}
 </style>
 </head>
 <body>

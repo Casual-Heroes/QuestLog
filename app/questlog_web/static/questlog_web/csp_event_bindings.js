@@ -29,10 +29,13 @@
 
   const SAFE_STYLE_PROPERTIES = new Set([
     'animation', 'animationDuration', 'background', 'backgroundImage', 'backgroundPosition',
-    'backgroundSize', 'borderColor', 'color', 'cursor', 'display', 'height',
-    'left', 'marginLeft', 'maskImage', 'maxHeight', 'opacity', 'overflow',
-    'overflowY', 'position', 'top', 'transform', 'transition',
-    'webkitMaskImage', 'width'
+    'backgroundSize', 'border', 'borderColor', 'borderRadius', 'boxShadow', 'color',
+    'cursor', 'display', 'filter', 'fontFamily', 'height', 'left', 'marginLeft',
+    'maskImage', 'maxHeight', 'objectPosition', 'opacity', 'overflow',
+    'overflowY', 'position', 'top', 'transform', 'transition', 'webkitMaskImage',
+    'width', '--ql-profile-accent', '--ql-profile-secondary', '--ql-profile-bg',
+    '--ql-profile-surface', '--ql-profile-text', '--ql-profile-muted', '--ql-profile-radius',
+    '--scale', '--ql-duration', '--x', '--y', '--delay', '--travel', '--size', '--drift'
   ]);
   const runtimeStyleState = new WeakMap();
   const runtimeStyleRules = new Map();
@@ -104,6 +107,127 @@
     element.classList.add(className);
     state.set(property, className);
   };
+
+  const AVATAR_COLOR = /^#[0-9a-f]{6}$/i;
+
+  window.qlAvatarAttrs = function qlAvatarAttrs(user) {
+    const identity = user && user.avatar_identity;
+    if (!identity || !AVATAR_COLOR.test(String(identity.border || ''))) {
+      return ' data-profile-avatar="true"';
+    }
+    const border = String(identity.border).toLowerCase();
+    const glow = AVATAR_COLOR.test(String(identity.glow || ''))
+      ? String(identity.glow).toLowerCase()
+      : border;
+    const width = Math.max(0, Math.min(8, Number(identity.border_width) || 0));
+    const strength = Math.max(0, Math.min(32, Number(identity.glow_strength) || 0));
+    return ' data-profile-avatar="true" data-avatar-border="' + border
+      + '" data-avatar-glow="' + glow
+      + '" data-avatar-border-width="' + width
+      + '" data-avatar-glow-strength="' + strength + '"';
+  };
+
+  const avatarIdentityBySource = new Map();
+
+  function avatarSource(element) {
+    if (!(element instanceof HTMLImageElement)) return '';
+    try {
+      return new URL(element.currentSrc || element.src || '', window.location.href).href;
+    } catch (error) {
+      return '';
+    }
+  }
+
+  function applyAvatarIdentity(root) {
+    const candidates = [];
+    if (root instanceof Element && root.matches('[data-profile-avatar]')) candidates.push(root);
+    if (root && root.querySelectorAll) candidates.push(...root.querySelectorAll('[data-profile-avatar]'));
+    candidates.forEach(element => {
+      const border = String(element.dataset.avatarBorder || '');
+      if (!AVATAR_COLOR.test(border)) return;
+      const glow = AVATAR_COLOR.test(String(element.dataset.avatarGlow || ''))
+        ? element.dataset.avatarGlow
+        : border;
+      // Compact avatars need the same identity color without swallowing the
+      // image in the thicker profile-page frame.
+      const rawWidth = Number(element.dataset.avatarBorderWidth);
+      const rawStrength = Number(element.dataset.avatarGlowStrength);
+      const width = Math.max(0, Math.min(3, Number.isFinite(rawWidth) ? rawWidth : 2));
+      const strength = Math.max(0, Math.min(16, Number.isFinite(rawStrength) ? rawStrength : 0));
+      window.cspSetStyle(element, 'border', width + 'px solid ' + border);
+      window.cspSetStyle(element, 'boxShadow', strength ? '0 0 ' + strength + 'px ' + glow : 'none');
+      const source = avatarSource(element);
+      if (source) avatarIdentityBySource.set(source, { border, glow, width, strength });
+    });
+    const images = [];
+    if (root instanceof HTMLImageElement) images.push(root);
+    if (root && root.querySelectorAll) images.push(...root.querySelectorAll('img'));
+    images.forEach(image => {
+      if (image.hasAttribute('data-profile-avatar')) return;
+      const identity = avatarIdentityBySource.get(avatarSource(image));
+      if (!identity) return;
+      window.cspSetStyle(image, 'border', identity.width + 'px solid ' + identity.border);
+      window.cspSetStyle(image, 'boxShadow', identity.strength
+        ? '0 0 ' + identity.strength + 'px ' + identity.glow
+        : 'none');
+    });
+  }
+
+  window.applyProfileAvatarIdentity = applyAvatarIdentity;
+
+  function applyProfileStudioContrast() {
+    const root = document.getElementById('profile-page');
+    if (!root) return;
+    const surfaceInput = root.querySelector('[data-profile-style="surface"]');
+    const textInput = root.querySelector('[data-profile-style="text"]');
+    const accentInput = root.querySelector('[data-profile-style="accent"]');
+    if (!surfaceInput || !textInput || !accentInput) return;
+    const surface = String(surfaceInput.value || '');
+    const textColor = String(textInput.value || '');
+    const accent = String(accentInput.value || '');
+    if (!AVATAR_COLOR.test(surface) || !AVATAR_COLOR.test(textColor) || !AVATAR_COLOR.test(accent)) return;
+    window.cspSetStyle(root, '--ql-profile-surface', surface);
+    root.querySelectorAll(
+      '.ql-profile-card, [class~="bg-neutral-900/50"], '
+      + '[class~="bg-neutral-900/80"], label[class~="bg-black/20"], '
+      + '.custom-select-trigger, .custom-select-dropdown, '
+      + '.custom-select-options, .custom-select-search'
+    ).forEach(element => {
+      window.cspSetStyle(element, 'background', surface);
+      window.cspSetStyle(element, 'borderColor', accent);
+      window.cspSetStyle(element, 'color', textColor);
+    });
+    root.querySelectorAll(
+      '.custom-select-label, .custom-select-option, .custom-select-option span'
+    ).forEach(element => window.cspSetStyle(element, 'color', textColor));
+    root.querySelectorAll(
+      'input:not([type="color"]):not([type="range"]):not([type="checkbox"]):not([type="file"]):not([type="hidden"]), '
+      + 'textarea, select'
+    ).forEach(control => {
+      window.cspSetStyle(control, 'background', surface);
+      window.cspSetStyle(control, 'color', textColor);
+      window.cspSetStyle(control, 'borderColor', accent);
+    });
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    applyAvatarIdentity(document);
+    applyProfileStudioContrast();
+    const observer = new MutationObserver(records => {
+      records.forEach(record => record.addedNodes.forEach(node => applyAvatarIdentity(node)));
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+  });
+  document.addEventListener('input', event => {
+    if (event.target instanceof Element && event.target.hasAttribute('data-profile-style')) {
+      window.setTimeout(applyProfileStudioContrast, 0);
+    }
+  });
+  document.addEventListener('change', event => {
+    if (event.target instanceof Element && event.target.hasAttribute('data-profile-style')) {
+      window.setTimeout(applyProfileStudioContrast, 0);
+    }
+  });
 
   window.cspGetStyle = function cspGetStyle(element, property) {
     if (!element || !SAFE_STYLE_PROPERTIES.has(property)) return '';
@@ -361,7 +485,9 @@
     if (event.type === 'submit' && event.target.hasAttribute('data-prevent-submit')) {
       event.preventDefault();
     }
-    if (event.type === 'submit' && event.target.dataset.confirm &&
+    const customAsyncForm = event.type === 'submit' &&
+      event.target.matches('[data-learning-form], [data-creator-form]');
+    if (event.type === 'submit' && !customAsyncForm && event.target.dataset.confirm &&
         !window.confirm(event.target.dataset.confirm)) {
       event.preventDefault();
     }
@@ -370,7 +496,11 @@
     }
     if (event.type === 'click') {
       if (event.target.closest('[data-prevent-default]')) event.preventDefault();
-      const confirmButton = event.target.closest('[data-confirm]');
+      // A form's data-confirm belongs to its submit event. Do not treat the
+      // form as a clicked confirmation control too, or one click prompts twice.
+      const confirmButton = event.target.closest(
+        'button[data-confirm], a[data-confirm], input[data-confirm], [role="button"][data-confirm]'
+      );
       if (confirmButton && !window.confirm(confirmButton.dataset.confirm)) {
         event.preventDefault();
         event.stopPropagation();

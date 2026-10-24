@@ -19,7 +19,7 @@ body {
   border: 1px solid rgba(185, 28, 28, 0.4);
   border-radius: 8px;
   overflow: hidden;
-  backdrop-filter: blur(8px);
+  backdrop-filter: none;
   display: inline-flex;
   align-items: center;
   gap: 0;
@@ -33,17 +33,17 @@ body {
   justify-content: center;
   border-right: 1px solid rgba(185,28,28,0.25);
 }
-.skull-icon { font-size: 28px; filter: drop-shadow(0 0 8px rgba(239,68,68,0.6)); }
+.skull-icon { font-size: 28px; filter: none; }
 .count-side { padding: 10px 16px; flex: 1; }
 .death-count {
   font-size: 36px;
   font-weight: 900;
   color: #fca5a5;
   line-height: 1;
-  text-shadow: 0 0 20px rgba(239,68,68,0.4);
+  text-shadow: none;
 }
 .death-label {
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.15em;
   text-transform: uppercase;
@@ -51,7 +51,7 @@ body {
   margin-top: 2px;
 }
 .last-death {
-  font-size: 10px;
+  font-size: 12px;
   color: #6b7280;
   margin-top: 6px;
   border-top: 1px solid rgba(255,255,255,0.05);

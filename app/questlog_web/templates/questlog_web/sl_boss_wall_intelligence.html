@@ -17,7 +17,10 @@
     <div class="relative max-w-3xl">
       <p class="text-[10px] font-black uppercase tracking-[0.24em] text-red-300">QuestLog Intelligence · {{ analysis.game_label }}</p>
       <h1 class="mt-2 text-3xl font-black text-white sm:text-5xl">What is stopping this run?</h1>
-      <p class="mt-3 max-w-2xl text-sm leading-6 text-gray-300">QuestLog follows boss-attributed deaths, clears, survival, play sessions, and build changes. It only calls something a wall when the recorded evidence crosses a clear threshold.</p>
+      <p class="mt-3 max-w-2xl text-sm leading-6 text-gray-300">QuestLog follows boss-attributed deaths, clears, survival, play sessions, and build changes.</p>
+      <p class="mt-3 inline-flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-red-400/20 bg-black/25 px-3 py-2 text-xs font-bold text-red-100">
+        <span>Wall: 5 deaths</span><span class="text-gray-600">or</span><span>3 deaths across 2 sessions</span><span class="text-gray-600">·</span><span>Major wall: 10 deaths</span>
+      </p>
     </div>
   </section>
 

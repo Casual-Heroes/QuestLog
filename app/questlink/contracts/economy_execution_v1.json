@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "contract_id": "questlink.economy-execution.v1",
+  "rule": "Economy mode and execution target are independent controls.",
+  "supported_matrix": [
+    {
+      "economy_mode": "test",
+      "execution_target": "live_game",
+      "runtime_mode": "live",
+      "hero_points_reserved": 0,
+      "dry_run": false,
+      "game_mutation": true
+    },
+    {
+      "economy_mode": "production",
+      "execution_target": "live_game",
+      "runtime_mode": "live",
+      "hero_points_reserved": "configured_price",
+      "dry_run": false,
+      "game_mutation": true
+    },
+    {
+      "economy_mode": "test",
+      "execution_target": "simulator",
+      "runtime_mode": "simulator",
+      "hero_points_reserved": 0,
+      "dry_run": false,
+      "game_mutation": false
+    }
+  ],
+  "live_requirements": [
+    "fresh_authenticated_heartbeat",
+    "runtime_mode_live",
+    "exact_supported_game_build",
+    "exact_supported_adapter_version",
+    "exact_capability_in_verified_capabilities",
+    "canonical_parameters",
+    "offline_single_player",
+    "emergency_stop_clear",
+    "performance_budget_clear"
+  ],
+  "settlement": {
+    "test": "Applied actions settle zero Hero Points; all non-applied outcomes refund zero.",
+    "production": "Applied actions settle the reserved configured price; rejected, failed, expired, and indeterminate actions refund it."
+  },
+  "prohibited_coupling": [
+    "Do not select simulator or dry-run because hero_points_reserved is zero.",
+    "Do not disable live execution because economy_mode is test.",
+    "Do not bypass runtime capability verification because economy_mode is test."
+  ]
+}

@@ -1,0 +1,320 @@
+{% extends "questlog_web/base_web.html" %}
+{% load static %}
+{% block device_vault_assets %}
+<script nonce="{{ request.csp_nonce }}" src="{% static 'questlog_web/device_build_vault.js' %}?v=20260914-2"></script>
+<script nonce="{{ request.csp_nonce }}" src="{% static 'questlog_web/device_journey_vault.js' %}?v=20261002-1"></script>
+{% endblock %}
+{% block title %}Start a Journey | QuestLog{% endblock %}
+
+{% block web_content %}
+<div class="mx-auto max-w-6xl px-4 py-7 sm:px-6 sm:py-10">
+  <div class="mb-4 flex items-center gap-2 text-xs text-neutral-400">
+    <a href="{% url 'questlog_web_my_questlog' %}" class="transition hover:text-white">My QuestLog</a>
+    <span aria-hidden="true">/</span>
+    <span class="text-white">Journeys</span>
+  </div>
+
+  <header class="mb-8 border-b border-neutral-800 pb-7">
+    <p class="text-[11px] font-black uppercase tracking-[0.18em] text-emerald-400">Private on this device</p>
+    <h1 class="mt-2 text-3xl font-black text-white sm:text-5xl">Start a Journey.</h1>
+    <p class="mt-3 max-w-3xl text-sm leading-6 text-neutral-300">Name the playthrough, set your Current Objective and Up Next, and connect a build now or later. This Journey stays private in this browser.</p>
+    <div class="mt-4 flex flex-wrap gap-2 text-[11px] font-bold text-neutral-400">
+      <span class="rounded-full border border-neutral-700 bg-neutral-900 px-3 py-1.5"><i class="fas fa-lock mr-1.5 text-emerald-400" aria-hidden="true"></i>Not public</span>
+      <span class="rounded-full border border-neutral-700 bg-neutral-900 px-3 py-1.5"><i class="fas fa-laptop mr-1.5 text-indigo-300" aria-hidden="true"></i>Saved in this browser</span>
+    </div>
+  </header>
+
+  <div class="grid gap-6 lg:grid-cols-2">
+    <section class="rounded-2xl border border-neutral-800 bg-neutral-900/75 p-5 sm:p-6" aria-labelledby="journey-form-heading">
+      <div class="flex items-start justify-between gap-4">
+        <div>
+          <p class="text-[10px] font-black uppercase tracking-[0.16em] text-amber-400">Journey planner</p>
+          <h2 id="journey-form-heading" class="mt-1 text-2xl font-black text-white">What are you playing?</h2>
+        </div>
+        <button id="guest-journey-new" type="button" class="hidden rounded-lg border border-neutral-700 px-3 py-2 text-[11px] font-black text-white hover:border-neutral-500">New Journey</button>
+      </div>
+
+      <form id="guest-journey-form" class="mt-6 space-y-5" novalidate>
+        <input id="guest-journey-id" type="hidden" value="">
+        <div>
+          <label for="guest-journey-game" class="mb-2 block text-xs font-black text-neutral-200">Game</label>
+          <select id="guest-journey-game" class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-3 text-sm text-white focus:border-indigo-500 focus:outline-none">
+            {% for game_key,game_label in guest_journey_games %}
+            <option value="{{ game_key }}"{% if game_key == selected_game %} selected{% endif %}>{{ game_label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label for="guest-journey-name" class="mb-2 block text-xs font-black text-neutral-200">Journey name</label>
+          <input id="guest-journey-name" type="text" maxlength="200" required placeholder="My first playthrough" class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-3 text-sm text-white placeholder-neutral-600 focus:border-indigo-500 focus:outline-none">
+        </div>
+        <fieldset class="rounded-xl border border-neutral-800 bg-neutral-950/55 p-4">
+          <legend class="px-1 text-xs font-black text-white">Current Objective <span class="font-normal text-neutral-500">optional</span></legend>
+          <div class="mt-2 grid gap-2 sm:grid-cols-[10rem_1fr]">
+            <select id="guest-current-type" aria-label="Current Objective type" class="rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2.5 text-xs text-white focus:border-indigo-500 focus:outline-none">
+              <option value="session_quest">Session Quest</option>
+              <option value="long_term_goal">Long-term Goal</option>
+              <option value="challenge">Challenge</option>
+            </select>
+            <input id="guest-current-text" type="text" maxlength="500" placeholder="Defeat the next boss, find an item…" class="rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2.5 text-xs text-white placeholder-neutral-600 focus:border-indigo-500 focus:outline-none">
+          </div>
+        </fieldset>
+        <fieldset class="rounded-xl border border-neutral-800 bg-neutral-950/55 p-4">
+          <legend class="px-1 text-xs font-black text-white">Up Next <span class="font-normal text-neutral-500">optional</span></legend>
+          <div class="mt-2 grid gap-2 sm:grid-cols-[10rem_1fr]">
+            <select id="guest-next-type" aria-label="Up Next objective type" class="rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2.5 text-xs text-white focus:border-indigo-500 focus:outline-none">
+              <option value="session_quest">Session Quest</option>
+              <option value="long_term_goal">Long-term Goal</option>
+              <option value="challenge">Challenge</option>
+            </select>
+            <input id="guest-next-text" type="text" maxlength="500" placeholder="What should happen after that?" class="rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2.5 text-xs text-white placeholder-neutral-600 focus:border-indigo-500 focus:outline-none">
+          </div>
+        </fieldset>
+        <div id="guest-build-field" class="hidden">
+          <label for="guest-journey-build" class="mb-2 block text-xs font-black text-neutral-200">Private build <span class="font-normal text-neutral-500">optional</span></label>
+          <select id="guest-journey-build" class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-3 text-sm text-white focus:border-indigo-500 focus:outline-none"></select>
+          <p class="mt-2 text-[11px] leading-5 text-neutral-500">Only builds already saved on this device for the selected game appear here.</p>
+        </div>
+        <p id="guest-journey-error" class="hidden rounded-lg border border-rose-500/30 bg-rose-950/30 px-3 py-2 text-xs text-rose-200" role="alert"></p>
+        <button id="guest-journey-save" type="submit" class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-sm font-black text-white transition hover:bg-indigo-500"><i class="fas fa-floppy-disk" aria-hidden="true"></i>Save on This Device</button>
+      </form>
+    </section>
+
+    <section aria-labelledby="private-journeys-heading">
+      <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p class="text-[10px] font-black uppercase tracking-[0.16em] text-indigo-300">Your browser</p>
+          <h2 id="private-journeys-heading" class="mt-1 text-2xl font-black text-white">Private Journeys</h2>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button id="guest-journey-export" type="button" class="rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2 text-[11px] font-black text-white hover:border-neutral-500"><i class="fas fa-download mr-1.5" aria-hidden="true"></i>Download backup</button>
+          <button id="guest-journey-import-button" type="button" class="rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2 text-[11px] font-black text-white hover:border-neutral-500"><i class="fas fa-upload mr-1.5" aria-hidden="true"></i>Restore backup</button>
+          <input id="guest-journey-import" type="file" accept="application/json,.json" class="hidden">
+        </div>
+      </div>
+      <div id="guest-journey-list" class="mt-5 space-y-3" aria-live="polite"></div>
+      <div id="guest-journey-empty" class="mt-5 rounded-2xl border border-dashed border-neutral-700 bg-neutral-900/45 p-8 text-center">
+        <span class="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-amber-500/10 text-amber-300"><i class="fas fa-route" aria-hidden="true"></i></span>
+        <h3 class="mt-4 text-lg font-black text-white">No private Journeys yet.</h3>
+        <p class="mt-2 text-sm leading-6 text-neutral-400">Name the playthrough and save it. You can add or change objectives later.</p>
+      </div>
+      <p id="guest-journey-notice" class="mt-4 hidden rounded-lg border border-emerald-500/25 bg-emerald-950/20 px-3 py-2 text-xs text-emerald-200" role="status"></p>
+    </section>
+  </div>
+
+  <aside class="mt-8 rounded-2xl border border-amber-500/20 bg-amber-950/10 p-5">
+    <h2 class="text-sm font-black text-white"><i class="fas fa-triangle-exclamation mr-2 text-amber-400" aria-hidden="true"></i>Keep a backup of Journeys you care about.</h2>
+    <p class="mt-2 text-xs leading-5 text-neutral-300">Clearing site data, private browsing, browser storage eviction, or changing browser, profile, device, or QuestLog hostname can make these drafts unavailable. Downloading a backup is the only recovery option in this guest phase.</p>
+    <p class="mt-3 text-xs leading-5 text-neutral-400"><a href="{% url 'questlog_web_login' %}?next={% url 'questlog_web_sl_runs' %}" class="font-black text-indigo-300 hover:text-white">Sign in</a> for your existing account Journeys and protected sharing features. Local drafts stay on this browser and are not uploaded automatically.</p>
+  </aside>
+</div>
+
+{{ guest_journey_games|json_script:"guest-journey-games" }}
+<script nonce="{{ request.csp_nonce }}">
+(function () {
+  'use strict';
+  const vault = window.QuestLogDeviceJourneyVault;
+  const buildVault = window.QuestLogDeviceBuildVault;
+  const labels = Object.fromEntries(JSON.parse(document.getElementById('guest-journey-games').textContent));
+  const form = document.getElementById('guest-journey-form');
+  const idField = document.getElementById('guest-journey-id');
+  const gameField = document.getElementById('guest-journey-game');
+  const nameField = document.getElementById('guest-journey-name');
+  const buildField = document.getElementById('guest-build-field');
+  const buildSelect = document.getElementById('guest-journey-build');
+  const errorBox = document.getElementById('guest-journey-error');
+  const notice = document.getElementById('guest-journey-notice');
+
+  function objective(typeId, textId) {
+    const text = document.getElementById(textId).value.trim();
+    return text ? {type: document.getElementById(typeId).value, text} : null;
+  }
+
+  function typeLabel(type) {
+    return {session_quest: 'Session Quest', long_term_goal: 'Long-term Goal', challenge: 'Challenge'}[type] || 'Objective';
+  }
+
+  function statusLabel(status) {
+    return {active: 'Active', paused: 'Paused', completed: 'Completed'}[status] || 'Active';
+  }
+
+  function showMessage(message, isError) {
+    const target = isError ? errorBox : notice;
+    target.textContent = message;
+    target.classList.remove('hidden');
+    if (!isError) errorBox.classList.add('hidden');
+  }
+
+  function resetForm() {
+    idField.value = '';
+    nameField.value = '';
+    document.getElementById('guest-current-type').value = 'session_quest';
+    document.getElementById('guest-current-text').value = '';
+    document.getElementById('guest-next-type').value = 'session_quest';
+    document.getElementById('guest-next-text').value = '';
+    document.getElementById('guest-journey-new').classList.add('hidden');
+    document.getElementById('guest-journey-save').lastChild.textContent = 'Save on This Device';
+    errorBox.classList.add('hidden');
+    refreshBuilds();
+  }
+
+  function refreshBuilds(selectedId) {
+    const game = gameField.value;
+    const builds = buildVault ? buildVault.list(game) : [];
+    buildSelect.replaceChildren();
+    const empty = document.createElement('option');
+    empty.value = '';
+    empty.textContent = 'No build connected';
+    buildSelect.appendChild(empty);
+    builds.forEach(build => {
+      const option = document.createElement('option');
+      option.value = build.id;
+      option.textContent = build.name;
+      if (build.id === selectedId) option.selected = true;
+      buildSelect.appendChild(option);
+    });
+    buildField.classList.toggle('hidden', builds.length === 0);
+  }
+
+  function makeText(tag, className, text) {
+    const node = document.createElement(tag);
+    node.className = className;
+    node.textContent = text;
+    return node;
+  }
+
+  function actionButton(label, action, id, className) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.action = action;
+    button.dataset.id = id;
+    button.className = className;
+    button.textContent = label;
+    return button;
+  }
+
+  function render() {
+    const list = document.getElementById('guest-journey-list');
+    const journeys = vault ? vault.list() : [];
+    list.replaceChildren();
+    document.getElementById('guest-journey-empty').classList.toggle('hidden', journeys.length > 0);
+    journeys.forEach(journey => {
+      const card = document.createElement('article');
+      card.className = 'rounded-2xl border border-neutral-800 bg-neutral-900/75 p-5';
+      const top = document.createElement('div');
+      top.className = 'flex items-start justify-between gap-3';
+      const identity = document.createElement('div');
+      identity.className = 'min-w-0';
+      identity.appendChild(makeText('p', 'text-[10px] font-black uppercase tracking-[0.14em] text-amber-400', labels[journey.game] || journey.game));
+      identity.appendChild(makeText('h3', 'mt-1 truncate text-lg font-black text-white', journey.name));
+      const badge = makeText('span', 'shrink-0 rounded-full border border-neutral-700 bg-neutral-950 px-2.5 py-1 text-[9px] font-black uppercase tracking-wider text-emerald-300', statusLabel(journey.status));
+      top.append(identity, badge);
+      card.appendChild(top);
+      if (journey.current_objective) {
+        const block = document.createElement('div');
+        block.className = 'mt-4 rounded-xl border border-amber-500/20 bg-amber-950/15 p-3';
+        block.appendChild(makeText('p', 'text-[9px] font-black uppercase tracking-wider text-amber-400', 'Current Objective · ' + typeLabel(journey.current_objective.type)));
+        block.appendChild(makeText('p', 'mt-1 text-sm font-semibold text-white', journey.current_objective.text));
+        card.appendChild(block);
+      }
+      if (journey.up_next) {
+        card.appendChild(makeText('p', 'mt-3 text-xs leading-5 text-neutral-300', 'Up Next: ' + journey.up_next.text));
+      }
+      if (journey.build_ref) {
+        card.appendChild(makeText('p', 'mt-2 text-[11px] text-indigo-300', 'Build: ' + journey.build_ref.name));
+      }
+      const actions = document.createElement('div');
+      actions.className = 'mt-4 flex flex-wrap gap-2 border-t border-neutral-800 pt-3';
+      actions.appendChild(actionButton('Edit', 'edit', journey.id, 'rounded-lg border border-neutral-700 px-3 py-2 text-[11px] font-black text-white hover:border-neutral-500'));
+      if (journey.status !== 'completed') {
+        actions.appendChild(actionButton(journey.status === 'paused' ? 'Resume' : 'Pause', 'toggle', journey.id, 'rounded-lg border border-neutral-700 px-3 py-2 text-[11px] font-black text-white hover:border-neutral-500'));
+        actions.appendChild(actionButton('Complete', 'complete', journey.id, 'rounded-lg border border-emerald-500/30 px-3 py-2 text-[11px] font-black text-emerald-200 hover:border-emerald-400'));
+      }
+      actions.appendChild(actionButton('Delete', 'delete', journey.id, 'ml-auto rounded-lg border border-rose-500/25 px-3 py-2 text-[11px] font-black text-rose-300 hover:border-rose-400'));
+      card.appendChild(actions);
+      list.appendChild(card);
+    });
+  }
+
+  function editJourney(journey) {
+    idField.value = journey.id;
+    gameField.value = journey.game;
+    nameField.value = journey.name;
+    document.getElementById('guest-current-type').value = journey.current_objective?.type || 'session_quest';
+    document.getElementById('guest-current-text').value = journey.current_objective?.text || '';
+    document.getElementById('guest-next-type').value = journey.up_next?.type || 'session_quest';
+    document.getElementById('guest-next-text').value = journey.up_next?.text || '';
+    refreshBuilds(journey.build_ref?.id || '');
+    document.getElementById('guest-journey-new').classList.remove('hidden');
+    document.getElementById('guest-journey-save').lastChild.textContent = 'Update Private Journey';
+    form.scrollIntoView({behavior: 'smooth', block: 'start'});
+  }
+
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    if (!vault) return showMessage('Private Journey storage did not load. Reload and try again.', true);
+    try {
+      const build = buildSelect.value && buildVault ? buildVault.get(buildSelect.value, gameField.value) : null;
+      const prior = idField.value ? vault.get(idField.value) : null;
+      vault.save({
+        game: gameField.value,
+        name: nameField.value,
+        status: prior?.status || 'active',
+        current_objective: objective('guest-current-type', 'guest-current-text'),
+        up_next: objective('guest-next-type', 'guest-next-text'),
+        build_ref: build ? {id: build.id, game: build.game, name: build.name} : null,
+      }, idField.value || null);
+      showMessage(idField.value ? 'Private Journey updated.' : 'Private Journey saved on this device.', false);
+      resetForm();
+      render();
+    } catch (error) {
+      showMessage(error.message || 'This browser blocked the Journey save.', true);
+    }
+  });
+
+  document.getElementById('guest-journey-list').addEventListener('click', event => {
+    const button = event.target.closest('button[data-action][data-id]');
+    if (!button || !vault) return;
+    const journey = vault.get(button.dataset.id);
+    if (!journey) return render();
+    if (button.dataset.action === 'edit') return editJourney(journey);
+    if (button.dataset.action === 'delete') {
+      if (!window.confirm('Delete this private Journey from this device?')) return;
+      vault.remove(journey.id, journey.game);
+      if (idField.value === journey.id) resetForm();
+    } else {
+      journey.status = button.dataset.action === 'complete' ? 'completed' : (journey.status === 'paused' ? 'active' : 'paused');
+      vault.save(journey, journey.id);
+    }
+    render();
+  });
+
+  gameField.addEventListener('change', () => {
+    if (idField.value) resetForm();
+    refreshBuilds();
+    const url = new URL(window.location.href);
+    url.searchParams.set('game', gameField.value);
+    window.history.replaceState({}, '', url.pathname + url.search);
+  });
+  document.getElementById('guest-journey-new').addEventListener('click', resetForm);
+  document.getElementById('guest-journey-export').addEventListener('click', () => {
+    try { vault.exportFile(); } catch (error) { showMessage(error.message, true); }
+  });
+  document.getElementById('guest-journey-import-button').addEventListener('click', () => document.getElementById('guest-journey-import').click());
+  document.getElementById('guest-journey-import').addEventListener('change', async event => {
+    try {
+      const count = await vault.importFile(event.target.files?.[0]);
+      showMessage(`${count} private Journey${count === 1 ? '' : 's'} restored.`, false);
+      render();
+    } catch (error) {
+      showMessage(error.message || 'That backup could not be restored.', true);
+    } finally {
+      event.target.value = '';
+    }
+  });
+
+  refreshBuilds();
+  render();
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,26 @@
+<section class="ddw-panel" aria-labelledby="ddm-title">
+  <div class="flex flex-wrap items-start justify-between gap-4">
+    <div>
+      <p class="text-xs font-black uppercase tracking-[.18em] text-[#C8A85A]">Against your build</p>
+      <h2 id="ddm-title" class="mt-1 text-2xl font-black text-white">Test damage against {{ enemy.label }}</h2>
+      <p class="mt-2 max-w-3xl text-base leading-7 text-[#cfc6ad]">Use a saved build, or enter an attack value, to see how much physical or magick damage gets through this enemy's defense.</p>
+    </div>
+    {% if enemy.route_key %}<a class="ddw-focus rounded-lg border border-[#C8A85A] px-4 py-2.5 text-sm font-black text-[#ead48e]" href="{% url 'questlog_web_soulslike_builder' %}?game=dragons_dogma_2&amp;boss={{ enemy.stable_id|urlencode }}">Open in Build Planner</a>{% endif %}
+  </div>
+  <form id="ddm-form" class="mt-6 grid gap-4 lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)]">
+    <div class="ddw-soft space-y-4 p-4">
+      <label class="block text-sm font-bold" for="ddm-mode">Character source<select id="ddm-mode" class="ddw-field ddw-focus mt-1"><option value="manual"{% if not selected_build_id %} selected{% endif %}>Manual attack value</option>{% if saved_builds %}<option value="saved_build"{% if selected_build_id %} selected{% endif %}>Saved build</option>{% endif %}</select></label>
+      <div id="ddm-manual"><label class="block text-sm font-bold" for="ddm-attack">Attack value<input id="ddm-attack" class="ddw-field ddw-focus mt-1" type="number" min="0" max="100000" step="any" inputmode="decimal" required></label></div>
+      {% if saved_builds %}<div id="ddm-saved" hidden><label class="block text-sm font-bold" for="ddm-build">Saved build<select id="ddm-build" class="ddw-field ddw-focus mt-1">{% for build in saved_builds %}<option value="{{ build.id }}"{% if build.id == selected_build_id %} selected{% endif %}>{{ build.name }}</option>{% endfor %}</select></label></div>{% endif %}
+      <label class="block text-sm font-bold" for="ddm-lane">Damage type<select id="ddm-lane" class="ddw-field ddw-focus mt-1"><option value="physical">Physical</option><option value="magick">Magick</option></select></label>
+      <label class="block text-sm font-bold" for="ddm-combat-mode">Enemy difficulty<select id="ddm-combat-mode" class="ddw-field ddw-focus mt-1"><option value="normal">Normal</option><option value="hard">Hard mode</option></select></label>
+      <button class="ddw-focus min-h-11 w-full rounded-lg bg-[#C8A85A] px-5 font-black text-[#11130F]" type="submit">Calculate damage</button>
+    </div>
+    <div class="ddw-soft p-5" aria-labelledby="ddm-result-title">
+      <h3 id="ddm-result-title" class="text-xl font-black text-white">Matchup result</h3>
+      <p id="ddm-status" class="mt-3 text-base leading-7 text-[#cfc6ad]" role="status" aria-live="polite">Choose your damage type and calculate.</p>
+      <dl id="ddm-result" class="mt-5 grid gap-3 sm:grid-cols-2"></dl>
+    </div>
+  </form>
+</section>
+<script nonce="{{ request.csp_nonce }}">(()=>{const form=document.getElementById('ddm-form');if(!form)return;const mode=document.getElementById('ddm-mode'),manual=document.getElementById('ddm-manual'),saved=document.getElementById('ddm-saved'),attack=document.getElementById('ddm-attack'),status=document.getElementById('ddm-status'),result=document.getElementById('ddm-result');function syncMode(){manual.hidden=mode.value!=='manual';if(saved)saved.hidden=mode.value!=='saved_build';attack.required=mode.value==='manual'}function add(label,value,accent){const box=document.createElement('div'),dt=document.createElement('dt'),dd=document.createElement('dd');box.className='rounded-lg border border-[#34372c] bg-black/20 p-4';dt.className='text-sm text-[#aaa187]';dd.className=(accent?'text-[#ead48e] ':'text-white ')+'mt-1 text-xl font-black break-words';dt.textContent=label;dd.textContent=value??'Unavailable';box.append(dt,dd);result.append(box)}mode.addEventListener('change',syncMode);form.addEventListener('submit',async event=>{event.preventDefault();status.textContent='Calculating damage…';result.replaceChildren();const body={enemy_id:'{{ enemy.stable_id|escapejs }}',input_mode:mode.value,lane:document.getElementById('ddm-lane').value,combat_mode:document.getElementById('ddm-combat-mode').value,action_rate:1,attack_base:attack.value,build_id:saved?document.getElementById('ddm-build').value:null};try{const response=await window.csrfFetch('{% url "api_dd2_matchup" %}',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify(body)}),payload=await response.json();if(!response.ok)throw new Error(payload.error||'The matchup is unavailable.');add('Enemy health',payload.enemy.hp);add('Defense used',body.lane==='physical'?payload.enemy.physical_defense:payload.enemy.magick_defense);if(payload.ordinary_hit.available){add('Damage dealt',payload.ordinary_hit.post_defense,true);add('Attack before defense',payload.ordinary_hit.raw_damage);status.textContent='Damage against this enemy.'}else{add('Damage result','Unavailable');add('Reason',payload.ordinary_hit.reason);status.textContent='This attack cannot be calculated from the available data.'}}catch(error){status.textContent=error.message}});syncMode()})();</script>

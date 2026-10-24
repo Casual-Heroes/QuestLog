@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "contract_id": "questlink.ms2.gloom-action-products.v1",
+  "game_id": "mortal_shell_2",
+  "game_build": "25478144",
+  "adapter_id": "questlog.ms2.ue4ss",
+  "adapter_version": "native-last-stand-1",
+  "rounding": "floor",
+  "never_negative": true,
+  "zero_removal_rule": "reject_and_refund",
+  "products": [
+    {
+      "product_id": "ms2.gloom_tax.10",
+      "viewer_name": "Minor Gloom Tax",
+      "capability_id": "ms2.gloom_tax",
+      "parameters": {"current_gloom_percent": 10},
+      "default_hp": 250,
+      "cooldown_seconds": 600
+    },
+    {
+      "product_id": "ms2.gloom_tax.25",
+      "viewer_name": "The Gloom Tax",
+      "capability_id": "ms2.gloom_tax",
+      "parameters": {"current_gloom_percent": 25},
+      "default_hp": 750,
+      "cooldown_seconds": 1200
+    },
+    {
+      "product_id": "ms2.gloom_tax.50",
+      "viewer_name": "Crushing Gloom Tax",
+      "capability_id": "ms2.gloom_tax",
+      "parameters": {"current_gloom_percent": 50},
+      "default_hp": 2000,
+      "cooldown_seconds": 2700
+    },
+    {
+      "product_id": "ms2.gloom_tax.100",
+      "viewer_name": "Devour All Gloom",
+      "capability_id": "ms2.gloom_annihilation",
+      "parameters": {},
+      "default_hp": 5000,
+      "cooldown_seconds": 7200
+    }
+  ],
+  "site_rules": {
+    "render_as_four_distinct_buttons": true,
+    "reserve_product_default_hp_before_delivery": true,
+    "settle_only_after_valid_applied_receipt": true,
+    "refund_on": ["rejected", "indeterminate", "expired"],
+    "require_capability_in_fresh_verified_capabilities": true
+  }
+}

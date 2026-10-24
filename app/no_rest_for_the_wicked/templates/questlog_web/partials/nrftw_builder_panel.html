@@ -1,0 +1,184 @@
+<section id="nrftw-builder-shell" class="hidden space-y-3" aria-label="No Rest for the Wicked builder">
+  {% include "questlog_web/partials/nrftw_release_notice.html" %}
+  <div id="nrftw-builder-notice" class="rounded border border-amber-700/30 bg-amber-900/20 px-3 py-2 text-[10px] leading-5 text-amber-400">
+    Loading Early Access build data...
+  </div>
+
+  <div id="nrftw-builder-grid" class="grid grid-cols-1 gap-4">
+    <!-- LEFT: character foundation, progression, and loadout facts -->
+    <div id="nrftw-col-character" class="space-y-3">
+      <div class="sl-workspace-heading"><span class="sl-workspace-step">2</span><span><strong>Shape the character</strong><br>Set the level, attributes, and progression rules.</span></div>
+      <section class="sl-panel">
+        <div class="sl-panel-title flex items-center gap-0 border-b border-white/5 pb-0 mb-0">
+          <button type="button" class="sl-section-tab active">Character</button>
+        </div>
+        <div class="p-2">
+          <div class="grid grid-cols-2 gap-1.5">
+            <div class="rounded border border-amber-700/50 bg-amber-900/10 p-2">
+              <div class="text-xs font-bold text-white">Cerim</div>
+              <div class="mt-0.5 text-[10px] text-gray-500">Early Access loadout</div>
+            </div>
+            <div class="rounded border border-neutral-800 p-2">
+              <div class="text-xs font-bold text-gray-300">Game build</div>
+              <div id="nrftw-character-build" class="mt-0.5 text-[10px] text-gray-600">Loading build...</div>
+            </div>
+          </div>
+          <div class="mt-3"><div class="mb-1.5 text-[10px] uppercase tracking-wider text-gray-500">Run type</div><div class="grid grid-cols-2 gap-1.5"><button type="button" data-nrftw-mode="leveling" class="sl-tag-btn active">Leveling</button><button type="button" data-nrftw-mode="crucible" class="sl-tag-btn">Crucible</button></div></div>
+        </div>
+      </section>
+
+      <section class="sl-panel">
+        <div class="sl-panel-title">Character Stats</div>
+        <div class="space-y-3 p-3">
+          <div class="flex items-end justify-between gap-3">
+            <label class="text-[9px] uppercase tracking-wider text-gray-500">Character level
+              <input id="nrftw-character-level" type="number" min="1" max="30" value="30" inputmode="numeric" class="mt-1 block w-20 rounded border border-neutral-700 bg-neutral-900 px-2 py-1.5 text-sm font-bold normal-case tracking-normal text-white outline-none focus:border-amber-600">
+            </label>
+            <div class="text-right">
+              <div class="text-[9px] uppercase tracking-wider text-gray-500">Attribute points</div>
+              <strong class="mt-1 block text-sm text-white"><span id="nrftw-character-points-used">0</span> / <span id="nrftw-character-points-available">0</span> used</strong>
+            </div>
+          </div>
+          <div id="nrftw-attribute-inputs" class="grid grid-cols-2 gap-2"></div>
+          <p id="nrftw-character-points-warning" class="hidden text-[10px] leading-4 text-red-400"></p>
+        </div>
+        <div class="grid grid-cols-2 gap-px border-t border-neutral-800 bg-neutral-800 text-center">
+          <div class="bg-neutral-950 p-2"><div class="text-[9px] uppercase tracking-wider text-gray-600">Level cap</div><strong id="nrftw-character-level-cap" class="mt-1 block text-sm text-white">...</strong></div>
+          <div class="bg-neutral-950 p-2"><div class="text-[9px] uppercase tracking-wider text-gray-600">Points / level</div><strong id="nrftw-character-points" class="mt-1 block text-sm text-white">...</strong></div>
+          <div class="bg-neutral-950 p-2"><div class="text-[9px] uppercase tracking-wider text-gray-600">Health</div><strong id="nrftw-derived-health" class="mt-1 block text-xs text-green-300">...</strong></div>
+          <div class="bg-neutral-950 p-2"><div class="text-[9px] uppercase tracking-wider text-gray-600">Stamina</div><strong id="nrftw-derived-stamina" class="mt-1 block text-xs text-green-300">...</strong></div>
+          <div class="bg-neutral-950 p-2"><div class="text-[9px] uppercase tracking-wider text-gray-600">Focus</div><strong id="nrftw-derived-focus" class="mt-1 block text-xs text-cyan-300">...</strong></div>
+          <div class="bg-neutral-950 p-2"><div class="text-[9px] uppercase tracking-wider text-gray-600">Equip load</div><strong id="nrftw-derived-equip-load" class="mt-1 block text-xs text-amber-300">...</strong></div>
+        </div>
+        <div id="nrftw-load-classes" class="grid grid-cols-2 gap-1.5 border-t border-neutral-800 p-2"></div>
+      </section>
+
+      <section class="sl-panel">
+        <div class="sl-panel-title"><span>Progression</span></div>
+        <div class="sl-stat-row"><span class="sl-stat-label">Build</span><div class="h-1 flex-1 rounded bg-neutral-800"><div class="h-1 w-full rounded bg-green-400"></div></div><span id="nrftw-snapshot-build" class="sl-cap-badge ok">...</span></div>
+        <div class="sl-stat-row"><span class="sl-stat-label">Weapons</span><div class="h-1 flex-1 rounded bg-neutral-800"><div class="h-1 w-full rounded bg-green-400"></div></div><span id="nrftw-snapshot-weapons" class="sl-cap-badge ok">0</span></div>
+        <div class="sl-stat-row"><span class="sl-stat-label">Runes</span><div class="h-1 flex-1 rounded bg-neutral-800"><div class="h-1 w-full rounded bg-green-400"></div></div><span id="nrftw-snapshot-runes" class="sl-cap-badge ok">0</span></div>
+        <div class="sl-stat-row"><span class="sl-stat-label">Gems</span><div class="h-1 flex-1 rounded bg-neutral-800"><div class="h-1 w-full rounded bg-green-400"></div></div><span id="nrftw-snapshot-gems" class="sl-cap-badge ok">0</span></div>
+        <div class="sl-stat-row"><span class="sl-stat-label">Armor</span><div class="h-1 flex-1 rounded bg-neutral-800"><div id="nrftw-armor-progress" class="h-1 rounded bg-green-400"></div></div><span id="nrftw-snapshot-armor" class="sl-cap-badge">Checking</span></div>
+        <div class="sl-stat-row"><span class="sl-stat-label">Rings</span><div class="h-1 flex-1 rounded bg-neutral-800"><div id="nrftw-ring-progress" class="h-1 rounded bg-green-400"></div></div><span id="nrftw-snapshot-rings" class="sl-cap-badge">Checking</span></div>
+      </section>
+
+      <section class="sl-panel">
+        <div class="sl-panel-title">Loadout</div>
+        <div class="grid grid-cols-2 gap-px bg-neutral-800">
+          <div class="bg-neutral-950 p-3"><div class="text-[10px] uppercase tracking-wider text-gray-500">Gear</div><div id="nrftw-summary-set-count" class="mt-1 text-sm font-bold text-white">0 / 13</div></div>
+          <div class="bg-neutral-950 p-3"><div class="text-[10px] uppercase tracking-wider text-gray-500">Rune slots</div><div id="nrftw-summary-rune-count" class="mt-1 text-sm font-bold text-white">0 / 16</div><div class="mt-1 text-[9px] leading-4 text-gray-600">12 combat + 4 utility</div></div>
+          <div class="bg-neutral-950 p-3"><div class="text-[10px] uppercase tracking-wider text-gray-500">Gem infusions</div><div id="nrftw-summary-gem-count" class="mt-1 text-sm font-bold text-cyan-300">0</div></div>
+          <div class="bg-neutral-950 p-3"><div class="text-[10px] uppercase tracking-wider text-gray-500">Warnings</div><div id="nrftw-warning-count" class="mt-1 text-sm font-bold text-amber-400">0</div></div>
+          <div class="bg-neutral-950 p-3"><div class="text-[10px] uppercase tracking-wider text-gray-500">Data</div><div id="nrftw-snapshot-label" class="mt-1 text-sm font-bold text-green-400">Early Access</div></div>
+        </div>
+        <div id="nrftw-warning-list" class="border-t border-neutral-800 bg-neutral-950 p-3 text-[10px] leading-5 text-gray-500">No build warnings.</div>
+        <div class="border-t border-neutral-800 bg-neutral-950 p-3 space-y-2">
+          <div class="flex items-center justify-between gap-3"><span class="text-[10px] uppercase tracking-wider text-gray-500">Known equipped weight</span><strong id="nrftw-known-weight" class="text-sm text-white">0</strong></div>
+          <div class="flex items-center justify-between gap-3"><span class="text-[10px] uppercase tracking-wider text-gray-500">Current load</span><strong id="nrftw-current-load" class="text-sm text-amber-300">...</strong></div>
+          <p id="nrftw-weight-coverage" class="text-[9px] leading-4 text-gray-600">Weapon and armor weight are calculated from the active build data.</p>
+        </div>
+      </section>
+
+      <span id="nrftw-version-build" class="hidden"></span><span id="nrftw-version-release" class="hidden"></span><span id="nrftw-version-loaded" class="hidden"></span>
+    </div>
+
+    <!-- CENTER: same armament-slot visual language as ER/ERR -->
+    <div id="nrftw-col-equipment" class="space-y-3">
+      <div class="sl-workspace-heading"><span class="sl-workspace-step">1</span><span><strong>Build the loadout</strong><br>Choose weapons, armor, rings, runes, and gem infusions.</span></div>
+      <section class="sl-panel">
+        <div class="sl-panel-title flex flex-wrap items-center gap-0 border-b border-white/5 pb-0 mb-0">
+          <button type="button" data-nrftw-section="armament" class="sl-section-tab active">Armament</button>
+          <button type="button" data-nrftw-section="armor" class="sl-section-tab">Armor</button>
+          <button type="button" data-nrftw-section="rings" class="sl-section-tab">Rings</button>
+          <button type="button" data-nrftw-section="combat" class="sl-section-tab">Combat Runes</button>
+          <button type="button" data-nrftw-section="utility" class="sl-section-tab">Utility Runes</button>
+          <button type="button" data-nrftw-section="gems" class="sl-section-tab">Gems</button>
+        </div>
+
+        <div id="nrftw-armament-panel" class="p-2">
+          <div class="mb-1.5 flex items-center gap-1.5 text-[9px] uppercase tracking-[.18em] text-gray-600"><i class="fas fa-hand-fist"></i>Main Hand</div>
+          <div id="nrftw-weapon-slots" class="space-y-1.5"></div>
+
+          <div class="mb-1.5 mt-4 flex items-center gap-1.5 text-[9px] uppercase tracking-[.18em] text-gray-600"><i class="fas fa-shield-halved"></i>Off Hand</div>
+          <div id="nrftw-offhand-slots" class="space-y-1.5"></div>
+        </div>
+        <div id="nrftw-armor-panel" class="hidden p-2"><div id="nrftw-armor-slots" class="space-y-1.5"></div><p id="nrftw-armor-empty" class="hidden px-2 py-5 text-center text-xs leading-5 text-amber-500">No armor is available.</p></div>
+        <div id="nrftw-rings-panel" class="hidden p-2"><div id="nrftw-ring-slots" class="space-y-1.5"></div><p id="nrftw-rings-empty" class="hidden px-2 py-5 text-center text-xs leading-5 text-amber-500">No rings are available.</p></div>
+        <div id="nrftw-gems-panel" class="hidden p-2"><div class="mb-2 rounded border border-cyan-900/50 bg-cyan-950/10 p-2 text-[10px] leading-4 text-cyan-100">Gems are infused into weapons, shields, and armor. Their effect changes with the equipment slot.</div><div id="nrftw-rarity-rules" class="mb-3 grid grid-cols-2 gap-1.5 text-[9px] sm:grid-cols-4"></div><div id="nrftw-gem-targets" class="space-y-3"></div><p id="nrftw-gems-empty" class="px-2 py-5 text-center text-xs leading-5 text-amber-500">Equip a weapon, shield, or armor piece to add gem infusions.</p></div>
+      </section>
+
+      <section id="nrftw-crucible-panel" class="sl-panel hidden">
+        <div class="sl-panel-title flex items-center justify-between"><span>Crucible Echoes</span><button type="button" data-nrftw-picker="echoes" class="text-[10px] normal-case tracking-normal text-violet-400 hover:text-violet-300">+ Add Echo</button></div>
+        <div id="nrftw-echo-list" class="space-y-1.5 p-2"></div>
+      </section>
+
+      <section id="nrftw-combat-panel" class="sl-panel hidden">
+        <div class="sl-panel-title flex items-center justify-between"><span>Combat Runes</span><span id="nrftw-active-set-label" class="text-[9px] normal-case tracking-normal text-gray-600">Set 1</span></div>
+        <div id="nrftw-combat-rune-slots" class="grid grid-cols-1 gap-1.5 p-2 sm:grid-cols-2"></div>
+      </section>
+      <section id="nrftw-utility-panel" class="sl-panel hidden">
+        <div class="sl-panel-title flex items-center justify-between"><span>Utility Runes</span><span class="text-[9px] normal-case tracking-normal text-gray-600">0 / 4</span></div>
+        <div id="nrftw-utility-rune-slots" class="space-y-1.5 p-2"></div>
+      </section>
+    </div>
+
+    <!-- RIGHT: rating, contextual picker, saved builds, and build info -->
+    <div id="nrftw-col-summary" class="space-y-3">
+      <div class="sl-workspace-heading sl-summary-wide"><span class="sl-workspace-step">3</span><span><strong>Review the build</strong><br>See calculated results, warnings, and save options.</span></div>
+      <section class="sl-panel sl-summary-wide">
+        <div id="nrftw-calculation-title" class="sl-panel-title">Armament Calculations</div>
+        <div id="nrftw-intrinsic-summary" class="grid grid-cols-2 gap-px bg-neutral-800">
+          <div class="col-span-2 bg-neutral-950 py-6 text-center text-xs text-gray-600">No weapons equipped</div>
+        </div>
+      </section>
+
+      <section class="sl-panel hidden" id="nrftw-equipment-picker" role="dialog" aria-modal="true" aria-labelledby="nrftw-equipment-picker-title">
+        <div class="sl-panel-title flex items-center justify-between gap-3"><span id="nrftw-equipment-picker-title">Choose equipment</span><button type="button" id="nrftw-picker-close" class="normal-case tracking-normal text-gray-500 transition hover:text-gray-300" aria-label="Close equipment picker"><i class="fas fa-times" aria-hidden="true"></i> Close</button></div>
+        <div class="flex flex-wrap border-b border-white/5">
+          <button type="button" data-nrftw-picker="weapons" class="sl-section-tab active">Weapons</button>
+          <button type="button" data-nrftw-picker="shields" class="sl-section-tab">Shields</button>
+          <button type="button" data-nrftw-picker="quivers" class="sl-section-tab">Quivers</button>
+          <button type="button" data-nrftw-picker="armor" class="sl-section-tab">Armor</button>
+          <button type="button" data-nrftw-picker="rings" class="sl-section-tab">Rings</button>
+          <button type="button" data-nrftw-picker="runes" class="sl-section-tab">Equipment Runes</button>
+          <button type="button" data-nrftw-picker="utility" class="sl-section-tab">Utility Runes</button>
+          <button type="button" data-nrftw-picker="gems" class="sl-section-tab">Gems</button>
+          <button type="button" data-nrftw-picker="echoes" class="sl-section-tab hidden">Echoes</button>
+        </div>
+        <div class="grid grid-cols-1 gap-2 p-2 sm:grid-cols-[1fr_auto_auto]">
+          <input id="nrftw-picker-search" type="search" maxlength="100" placeholder="Search..." class="sl-search-input">
+          <select id="nrftw-picker-type-filter" data-native-select class="max-w-36 rounded border border-neutral-700 bg-neutral-900 px-2 text-[10px] text-gray-300"><option value="">All types</option></select>
+          <select id="nrftw-picker-rarity-filter" data-native-select class="max-w-36 rounded border border-neutral-700 bg-neutral-900 px-2 text-[10px] text-gray-300"><option value="">All rarities</option><option value="common">Common</option><option value="rare">Rare</option><option value="plagued">Plagued</option><option value="unique">Unique</option></select>
+        </div>
+        <div id="nrftw-picker-context" class="px-3 pb-2 text-[10px] text-gray-600">Select a slot to browse items</div>
+        <div id="nrftw-picker-list" class="sl-item-list border-t border-white/5"><div class="py-6 text-center text-xs text-gray-600">Select a slot to browse items</div></div>
+      </section>
+
+      {% if web_user %}<section class="sl-panel">
+        <div class="sl-panel-title flex items-center justify-between"><span>My Builds</span><button type="button" id="nrftw-refresh-builds" class="text-[10px] normal-case tracking-normal text-gray-500 hover:text-amber-400"><i class="fas fa-sync-alt mr-1"></i>Refresh</button></div>
+        <div id="nrftw-my-builds" class="max-h-52 space-y-1 overflow-y-auto p-2"><div class="py-3 text-center text-xs text-gray-600">Loading your builds...</div></div>
+      </section>{% endif %}
+
+      <section class="sl-panel">
+        <div class="sl-panel-title">Build Info</div>
+        <div class="space-y-4 p-3">
+          <div>
+            <div class="mb-1.5 text-[10px] uppercase tracking-wider text-gray-500">Playstyle</div>
+            <div id="nrftw-playstyle-tags" class="flex flex-wrap gap-1.5">
+              <button type="button" data-nrftw-tag="pve" class="sl-tag-btn active">PvE</button>
+              <button type="button" data-nrftw-tag="boss" class="sl-tag-btn">Boss</button>
+              <button type="button" data-nrftw-tag="crucible" class="sl-tag-btn">Crucible</button>
+              <button type="button" data-nrftw-tag="co_op" class="sl-tag-btn">Co-op</button>
+              <button type="button" data-nrftw-tag="exploration" class="sl-tag-btn">Exploration</button>
+            </div>
+          </div>
+          <label class="block text-[10px] uppercase tracking-wider text-gray-500">Description
+            <textarea id="nrftw-build-description" maxlength="1000" rows="4" placeholder="Describe your build..." class="mt-1.5 w-full rounded border border-neutral-700 bg-neutral-900 px-3 py-2 text-xs normal-case tracking-normal text-white outline-none focus:border-amber-600"></textarea>
+          </label>
+          {% if web_user %}<input type="checkbox" id="nrftw-build-public" class="hidden"><div class="rounded-lg border border-neutral-800 bg-black/20 p-3"><strong class="block text-xs text-gray-200">Choose visibility when you save</strong><span class="mt-1 block text-[11px] leading-5 text-gray-500">Save privately for only you, or publish the build so other players can discover it on QuestLog. You can make it private again later.</span><div class="mt-3 grid gap-2 sm:grid-cols-2"><button type="button" data-builder-action="save-private-build" class="rounded-lg border border-neutral-700 px-3 py-2 text-xs font-black text-gray-200 hover:border-gray-500"><i class="fas fa-lock mr-1" aria-hidden="true"></i>Save privately</button><button type="button" data-builder-action="publish-build" class="rounded-lg border border-amber-700 bg-amber-950/30 px-3 py-2 text-xs font-black text-amber-200 hover:border-amber-500"><i class="fas fa-globe mr-1" aria-hidden="true"></i>Save &amp; Publish</button></div></div>{% else %}<input type="checkbox" id="nrftw-build-public" class="hidden">{% endif %}
+        </div>
+      </section>
+    </div>
+  </div>
+</section>

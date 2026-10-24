@@ -76,7 +76,7 @@ class SoulslikeAowRegulationTests(SimpleTestCase):
 
     def test_err_2322_decodes_dlc_weapon_category_bitfields(self):
         err = _soulslike_aow_regulation()['games']['err']
-        self.assertEqual(err['regulation_version'], '2.3.4.1')
+        self.assertEqual(err['regulation_version'], '2.3.6.3')
         ashes = err['ashes']
         self.assertEqual(
             ashes['Piercing Throw']['compatible_weapon_types'],
@@ -95,6 +95,19 @@ class SoulslikeAowRegulationTests(SimpleTestCase):
             ashes['Overhead Stance']['compatible_weapon_types'],
         )
 
+    def test_err_2352_parry_and_earthshaker_rows_are_active(self):
+        ashes = _soulslike_aow_regulation()['games']['err']['ashes']
+        self.assertIn(
+            'Backhand Blade', ashes['Parry']['compatible_weapon_types'],
+        )
+        self.assertEqual(
+            ashes["Hoarah Loux's Earthshaker"]['fp_costs'],
+            [
+                {'cost': 300, 'input': 'L2'},
+                {'cost': 300, 'input': 'R2 follow-up'},
+            ],
+        )
+
     def test_err_unnamed_regulation_weapon_aliases_have_exact_aow_rules(self):
         rules = _soulslike_aow_regulation()['games']['err']['weapon_rules']
         for name in (
@@ -110,7 +123,7 @@ class SoulslikeAowRegulationTests(SimpleTestCase):
         catalog = _soulslike_aow_regulation()['games']['err']
         builder_path = (
             Path(__file__).parent
-            / 'questlog_web/data/err_builder_regulation_v2_3_3_2.json'
+            / 'elden_ring_reforged/data/err_builder_regulation_v2_3_5_2.json'
         )
         builder_weapons = json.loads(
             builder_path.read_text(encoding='utf-8')
@@ -247,7 +260,7 @@ class SoulslikeAowRegulationTests(SimpleTestCase):
             side_effect=fake_session,
         ):
             payload = json.loads(api_sl_err_aow_skills(request).content)
-        self.assertEqual(payload['regulation_version'], '2.3.4.1')
+        self.assertEqual(payload['regulation_version'], '2.3.6.3')
 
         cragblade = payload['skills'][0]
         self.assertEqual(cragblade['editorial_armaments'], 'Melee Armaments - No Whips')

@@ -1,0 +1,282 @@
+{% extends "questlog_web/base_web.html" %}
+{% load static %}
+{% block title %}SYNAPSE Profile | QuestLog{% endblock %}
+
+{% block web_content %}
+<div class="max-w-3xl mx-auto px-4 py-8">
+
+  <!-- Header -->
+  <div class="mb-8">
+    <a href="{% url 'questlog_web_gameservers' %}"
+       class="inline-flex items-center gap-2 text-xs text-neutral-500 hover:text-neutral-300 transition mb-4">
+      <i class="fas fa-chevron-left text-[10px]"></i>Hosted Games
+    </a>
+    <div class="flex items-center gap-3 mb-2">
+      <div class="w-8 h-8 rounded-lg bg-emerald-600/30 flex items-center justify-center">
+        <i class="fas fa-dna text-emerald-400 text-sm"></i>
+      </div>
+      <h1 class="text-2xl font-extrabold text-white tracking-tight">SYNAPSE</h1>
+      <span class="text-neutral-600 text-sm font-mono">7 Days to Die</span>
+    </div>
+    <p class="text-neutral-500 text-sm">Your character sheet. Class, subclass loadout, Legacy, and artifact collection.</p>
+  </div>
+
+  {% if no_steam %}
+  <!-- No Steam linked -->
+  <div class="rounded-xl border border-neutral-800 bg-neutral-900 p-8 text-center">
+    <div class="w-14 h-14 rounded-full bg-neutral-800 flex items-center justify-center mx-auto mb-4">
+      <i class="fab fa-steam text-2xl text-neutral-500"></i>
+    </div>
+    <h2 class="text-white font-bold text-lg mb-2">No Steam Account Linked</h2>
+    <p class="text-neutral-400 text-sm mb-5">Link your Steam account in your profile settings to connect your in-game SYNAPSE progress here.</p>
+    <a href="{% url 'questlog_web_profile' %}#edit"
+       class="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold transition">
+      <i class="fas fa-link text-xs"></i>Go to Profile Settings
+    </a>
+  </div>
+
+  {% else %}
+
+  <!-- ── Row 1: Class + Prototype ─────────────────────────────────── -->
+  <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
+
+    <!-- Class Card -->
+    <div class="rounded-xl border {% if class_info %}border-emerald-700/50 bg-emerald-950/20{% else %}border-neutral-800 bg-neutral-900{% endif %} p-5">
+      <div class="flex items-center gap-2 mb-3">
+        <i class="fas fa-shield-halved {% if class_info %}text-emerald-400{% else %}text-neutral-600{% endif %} text-sm"></i>
+        <span class="text-xs font-semibold text-neutral-500 uppercase tracking-widest">Main Class</span>
+      </div>
+      {% if class_info %}
+      <div class="text-xl font-extrabold text-white mb-1">{{ class_info.name|title }}</div>
+      {% if class_info.character_name %}
+      <div class="text-xs text-neutral-500 mb-2">{{ class_info.character_name }}</div>
+      {% endif %}
+      {% if prototype_unlocked %}
+      <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-indigo-700/30 border border-indigo-700/50 text-indigo-300 text-[10px] font-semibold uppercase tracking-wider">
+        <i class="fas fa-rotate text-[9px]"></i>Swappable
+      </span>
+      {% else %}
+      <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-700/30 border border-emerald-700/50 text-emerald-400 text-[10px] font-semibold uppercase tracking-wider">
+        <i class="fas fa-lock text-[9px]"></i>Locked
+      </span>
+      {% endif %}
+      {% else %}
+      <div class="text-neutral-500 text-sm">No class selected.</div>
+      <div class="text-neutral-600 text-xs mt-1">Use <code class="text-emerald-400 bg-neutral-800 px-1 py-0.5 rounded">!class &lt;name&gt;</code> in-game.</div>
+      {% endif %}
+    </div>
+
+    <!-- Prototype Card -->
+    <div class="rounded-xl border {% if prototype_unlocked %}border-indigo-700/50 bg-indigo-950/20{% else %}border-neutral-800 bg-neutral-900{% endif %} p-5">
+      <div class="flex items-center gap-2 mb-3">
+        <i class="fas fa-flask {% if prototype_unlocked %}text-indigo-400{% else %}text-neutral-600{% endif %} text-sm"></i>
+        <span class="text-xs font-semibold text-neutral-500 uppercase tracking-widest">The Prototype</span>
+      </div>
+      {% if prototype_unlocked %}
+      <div class="text-sm font-bold text-indigo-300 mb-1">Active</div>
+      <div class="text-xs text-neutral-400 leading-relaxed">The protocol Voss buried in the injection has activated. She is dead - but she pre-loaded this before Day Zero. She knew someone would survive long enough. Class swapping unlocked.</div>
+      {% else %}
+      <div class="text-sm font-bold text-neutral-500 mb-1">Locked</div>
+      <div class="text-xs text-neutral-600 leading-relaxed">A dormant protocol Voss buried in the injection before Day Zero. She is dead. The protocol is not. It activates at Level 25 - her conditions, not yours.</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- ── Row 2: Legacy ─────────────────────────────────────────────── -->
+  <div class="rounded-xl border border-neutral-800 bg-neutral-900 p-5 mb-4">
+    <div class="flex items-center justify-between mb-4">
+      <div class="flex items-center gap-2">
+        <i class="fas fa-medal text-yellow-500 text-sm"></i>
+        <span class="text-xs font-semibold text-neutral-500 uppercase tracking-widest">Legacy</span>
+      </div>
+      <span class="text-lg font-extrabold text-white">{{ legacy_score }} <span class="text-neutral-600 text-sm font-normal">pts</span></span>
+    </div>
+
+    <!-- Voss trust tier -->
+    <div class="flex items-start gap-3 p-3 rounded-lg bg-neutral-800/60 mb-4">
+      <div class="w-8 h-8 rounded-lg bg-yellow-700/20 flex items-center justify-center flex-shrink-0 mt-0.5">
+        <i class="fas fa-eye text-yellow-600 text-xs"></i>
+      </div>
+      <div>
+        <div class="text-sm font-bold text-white">Voss Trust: {{ tier_label }}</div>
+        <div class="text-xs text-neutral-500 mt-0.5">{{ tier_desc }}</div>
+      </div>
+    </div>
+
+    <!-- War story history -->
+    {% if legacy_history %}
+    <div class="space-y-1.5">
+      <div class="text-xs text-neutral-600 uppercase tracking-wider mb-2">Recent War Stories</div>
+      {% for event in legacy_history %}
+      <div class="flex items-center justify-between text-xs">
+        <span class="text-neutral-400">{{ event.label }}</span>
+        <span class="text-yellow-500 font-semibold">+{{ event.points }}</span>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="text-xs text-neutral-600">Nothing logged yet. The protocol records what you survive - not what you attempt.</div>
+    {% endif %}
+  </div>
+
+  <!-- ── Row 3: Subclass Loadout Slots ─────────────────────────────── -->
+  <div class="rounded-xl border border-neutral-800 bg-neutral-900 p-5 mb-4">
+    <div class="flex items-center justify-between mb-4">
+      <div class="flex items-center gap-2">
+        <i class="fas fa-gem text-indigo-400 text-sm"></i>
+        <span class="text-xs font-semibold text-neutral-500 uppercase tracking-widest">Subclass Loadout</span>
+      </div>
+      <span class="text-xs text-neutral-600 font-mono">{{ slot_count }} slot{% if slot_count > 1 %}s{% endif %} active</span>
+    </div>
+
+    <div class="space-y-3">
+      {% for slot in slots %}
+      <div class="flex items-center gap-3 p-3.5 rounded-lg {% if slot.artifact_id %}bg-indigo-950/30 border border-indigo-700/40{% else %}border border-dashed border-neutral-700{% endif %}">
+        <div class="w-8 h-8 rounded-lg {% if slot.series_id == 'lg' %}bg-emerald-700/30{% elif slot.series_id == 'fs' %}bg-cyan-700/30{% else %}bg-neutral-700/30{% endif %} flex items-center justify-center flex-shrink-0">
+          <span class="text-xs font-bold {% if slot.artifact_id %}{% if slot.series_id == 'lg' %}text-emerald-400{% else %}text-cyan-400{% endif %}{% else %}text-neutral-600{% endif %}">{{ slot.slot }}</span>
+        </div>
+        <div class="flex-1 min-w-0">
+          {% if slot.artifact_id %}
+          <div class="text-white font-semibold text-sm">{{ slot.name }}</div>
+          <div class="text-xs {% if slot.series_id == 'lg' %}text-emerald-600{% else %}text-cyan-700{% endif %}">{{ slot.series }}</div>
+          {% else %}
+          <div class="text-neutral-600 text-sm">Empty slot</div>
+          {% if not prototype_unlocked and slot.slot == 1 %}
+          <div class="text-neutral-700 text-xs">Select an artifact from your collection below.</div>
+          {% endif %}
+          {% endif %}
+        </div>
+        {% if slot.artifact_id %}
+        <button data-csp-click="unequipSlot({{ slot.slot }})"
+                class="flex-shrink-0 px-2.5 py-1 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-neutral-400 text-xs transition">
+          Unequip
+        </button>
+        {% endif %}
+      </div>
+      {% endfor %}
+
+      {% if not slot_2_unlocked %}
+      <div class="flex items-center gap-3 p-3.5 rounded-lg border border-dashed border-neutral-800 opacity-50">
+        <div class="w-8 h-8 rounded-lg bg-neutral-800/50 flex items-center justify-center flex-shrink-0">
+          <i class="fas fa-lock text-neutral-700 text-xs"></i>
+        </div>
+        <div class="flex-1">
+          <div class="text-neutral-600 text-sm">Slot 2 - Locked</div>
+          <div class="text-neutral-700 text-xs">Unlocks at Level 100. The deepest layer Voss built.</div>
+        </div>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- ── Row 4: Artifact Collection ───────────────────────────────── -->
+  <div class="rounded-xl border border-neutral-800 bg-neutral-900 p-5">
+    <div class="flex items-center justify-between mb-4">
+      <div class="flex items-center gap-2">
+        <i class="fas fa-scroll text-yellow-500 text-sm"></i>
+        <span class="text-xs font-semibold text-neutral-500 uppercase tracking-widest">Discovered Artifacts</span>
+      </div>
+      <span class="text-xs text-neutral-500">{{ unlocked_artifacts|length }} found</span>
+    </div>
+
+    {% if unlocked_artifacts %}
+    <div class="space-y-2" id="artifact-list">
+      {% for art in unlocked_artifacts %}
+      <div class="flex items-center gap-3 p-3 rounded-lg {% if art.equipped_in %}bg-indigo-950/30 border border-indigo-700/40{% else %}bg-neutral-800/40 border border-neutral-700/40{% endif %}">
+        <div class="w-8 h-8 rounded-lg {% if art.series_id == 'lg' %}bg-emerald-700/30{% else %}bg-cyan-700/30{% endif %} flex items-center justify-center flex-shrink-0">
+          <i class="fas fa-gem {% if art.series_id == 'lg' %}text-emerald-400{% else %}text-cyan-400{% endif %} text-xs"></i>
+        </div>
+        <div class="flex-1 min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="text-white font-semibold text-sm">{{ art.name }}</span>
+            {% for s in art.equipped_in %}
+            <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-indigo-700/40 text-indigo-300 text-[10px] font-semibold">
+              Slot {{ s }}
+            </span>
+            {% endfor %}
+          </div>
+          <div class="text-xs {% if art.series_id == 'lg' %}text-emerald-700{% else %}text-cyan-800{% endif %}">{{ art.series }}</div>
+          <div class="text-xs text-neutral-600 mt-0.5">{{ art.desc }}</div>
+        </div>
+        {% if not art.equipped_in %}
+        <div class="flex flex-col gap-1 flex-shrink-0">
+          <button data-csp-click="equipArtifact('{{ art.artifact_id }}', 1)"
+                  class="px-2.5 py-1 rounded-lg bg-indigo-700/30 hover:bg-indigo-600/40 border border-indigo-700/50 text-indigo-300 text-xs font-semibold transition">
+            Slot 1
+          </button>
+          {% if slot_2_unlocked %}
+          <button data-csp-click="equipArtifact('{{ art.artifact_id }}', 2)"
+                  class="px-2.5 py-1 rounded-lg bg-indigo-700/20 hover:bg-indigo-600/30 border border-indigo-700/40 text-indigo-400 text-xs transition">
+            Slot 2
+          </button>
+          {% endif %}
+        </div>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="text-center py-8">
+      <div class="w-10 h-10 rounded-full bg-neutral-800 flex items-center justify-center mx-auto mb-3">
+        <i class="fas fa-search text-neutral-600 text-sm"></i>
+      </div>
+      <p class="text-neutral-500 text-sm">No artifacts discovered yet.</p>
+      <p class="text-neutral-600 text-xs mt-1">Explore the SYNAPSE server. Voss left them everywhere.</p>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Status message -->
+  <div id="synapse-msg" class="mt-4 hidden rounded-lg p-3 text-sm text-center font-semibold"></div>
+
+  {% endif %}
+</div>
+
+<script nonce="{{ request.csp_nonce }}">
+document.addEventListener('DOMContentLoaded', function() {
+
+  window.equipArtifact = function(artifactId, slot) {
+    csrfFetch('/api/synapse/equip/', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({artifact_id: artifactId, slot: slot}),
+    }).then(r => r.json()).then(d => {
+      if (d.ok) {
+        showMsg('Equipped: ' + d.name + ' in slot ' + (slot || 1), 'success');
+        setTimeout(() => location.reload(), 700);
+      } else {
+        showMsg(d.error || 'Failed to equip.', 'error');
+      }
+    }).catch(() => showMsg('Request failed.', 'error'));
+  };
+
+  window.unequipSlot = function(slot) {
+    csrfFetch('/api/synapse/unequip/', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({slot: slot}),
+    }).then(r => r.json()).then(d => {
+      if (d.ok) {
+        showMsg('Slot ' + slot + ' cleared.', 'success');
+        setTimeout(() => location.reload(), 600);
+      } else {
+        showMsg(d.error || 'Failed to unequip.', 'error');
+      }
+    }).catch(() => showMsg('Request failed.', 'error'));
+  };
+
+  function showMsg(msg, type) {
+    const el = document.getElementById('synapse-msg');
+    el.textContent = msg;
+    el.className = 'mt-4 rounded-lg p-3 text-sm text-center font-semibold ' + (
+      type === 'success'
+        ? 'bg-emerald-900/40 border border-emerald-700/50 text-emerald-300'
+        : 'bg-red-900/40 border border-red-700/50 text-red-300'
+    );
+    el.classList.remove('hidden');
+    setTimeout(() => el.classList.add('hidden'), 3000);
+  }
+
+});
+</script>
+{% endblock %}

@@ -1,0 +1,1072 @@
+{
+  "schema_version": 1,
+  "source_repository": "https://github.com/hakkache/EldenRingDataE2Project",
+  "source_commit": "f9bcfcc8b1c2d8b12086052281b779c467d6bb0d",
+  "records": [
+    {
+      "name": "Adula's Moonblade",
+      "spell_type": "Sorcery",
+      "acquisition": "Dropped by the Glintstone Dragon Adula located at the Cathedral of Manus Celes."
+    },
+    {
+      "name": "Agheel's Flame",
+      "spell_type": "Incantation",
+      "acquisition": "Can be purchased at the Dragon Communion Altar at the Cathedral of Dragon Communion in Caelid for 2 Dragon Hearts. Players need to defeat Flying Dragon Agheel in order to unlock this Incantation."
+    },
+    {
+      "name": "Ambush Shard",
+      "spell_type": "Sorcery",
+      "acquisition": "Weeping Peninsula: Found on a corpse in the underground jail of the Witchbane Ruins."
+    },
+    {
+      "name": "Ancient Death Rancor",
+      "spell_type": "Sorcery",
+      "acquisition": "Dropped by the Death Rite Bird in Liurnia of the Lakes, to the east of Raya Lucaria Academy at night, south of the Gate Town North site of grace."
+    },
+    {
+      "name": "Ancient Dragons' Lightning Spear",
+      "spell_type": "Incantation",
+      "acquisition": "Purchase from Brother Corhyn or Miriel, Pastor of Vows after giving either the Ancient Dragon Prayerbook for 8,500 Runes."
+    },
+    {
+      "name": "Ancient Dragons' Lightning Strike",
+      "spell_type": "Incantation",
+      "acquisition": "Purchase from Brother Corhyn or Miriel, Pastor of Vows after giving either the Ancient Dragon Prayerbook for 10,000 Runes."
+    },
+    {
+      "name": "Aspects of the Crucible: Bloom",
+      "spell_type": "Incantation",
+      "acquisition": "Can be found on a corpse near the Giant Miranda Sprout near the Ravine North Site of Grace"
+    },
+    {
+      "name": "Aspects of the Crucible: Breath",
+      "spell_type": "Incantation",
+      "acquisition": "Obtained from Tanith's Crucible Knight invasion after attacking Tanith inside Rykard's boss room."
+    },
+    {
+      "name": "Aspects of the Crucible: Horns",
+      "spell_type": "Incantation",
+      "acquisition": "Obtained by defeating Crucible Knight in Stormveil Castle. To reach the Knight you must drop down a series of ledges to the left, outside of Rampart Tower grace."
+    },
+    {
+      "name": "Aspects of the Crucible: Tail",
+      "spell_type": "Incantation",
+      "acquisition": "Obtained by defeating Crucible Knight at the Stormhill Evergaol"
+    },
+    {
+      "name": "Aspects of the Crucible: Thorns",
+      "spell_type": "Incantation",
+      "acquisition": "Dropped by the Golden Hippopotamus by going up the elevator in the Shadow Keep Main Gate."
+    },
+    {
+      "name": "Assassin's Approach",
+      "spell_type": "Incantation",
+      "acquisition": "Starting Incantation for the Confessor ClassPurchase from Brother Corhyn or Miriel, Pastor of Vows after giving either the Assassin's Prayerbook for 2,000 Runes."
+    },
+    {
+      "name": "Barrier of Gold",
+      "spell_type": "Incantation",
+      "acquisition": "Dropped by an invisible Teardrop Scarab in Leyndell, Royal Capital, near where you fight Godfrey, First Elden Lord (Golden Shade). Can be found after heading down the stairs and taking the elevator, right after the fight with Godfrey, First Elden Lord. Elden Ring Interactive Map Link"
+    },
+    {
+      "name": "Bayle's Flame Lightning",
+      "spell_type": "Incantation",
+      "acquisition": "Heart of Bayle can be used to at the Grand Altar of Dragon Communion to trade for Bayle's Flame Lightning or Bayle's Tyranny."
+    },
+    {
+      "name": "Bayle's Tyranny",
+      "spell_type": "Incantation",
+      "acquisition": "Heart of Bayle can be used to at the Grand Altar of Dragon Communion to trade for Bayle's Flame Lightning or Bayle's Tyranny."
+    },
+    {
+      "name": "Beast Claw",
+      "spell_type": "Incantation",
+      "acquisition": "Bestial Sanctum: Reward from Gurranq, Beast Clergyman after giving him the fifth Deathroot. Map Link."
+    },
+    {
+      "name": "Bestial Constitution",
+      "spell_type": "Incantation",
+      "acquisition": "Found by killing a golden scarab along the cliffside North East of the Minor Erdtree in Caelid, close to the bridge to the Bestial Sanctum."
+    },
+    {
+      "name": "Bestial Sling",
+      "spell_type": "Incantation",
+      "acquisition": "Bestial Sanctum: Reward from Gurranq, Beast Clergyman after giving him the first Deathroot."
+    },
+    {
+      "name": "Bestial Vitality",
+      "spell_type": "Incantation",
+      "acquisition": "Bestial Sanctum: Reward from Gurranq, Beast Clergyman after giving him the third Deathroot"
+    },
+    {
+      "name": "Black Blade",
+      "spell_type": "Incantation",
+      "acquisition": "Trade Remembrance of the Black Blade with Enia at Roundtable Hold."
+    },
+    {
+      "name": "Black Flame",
+      "spell_type": "Incantation",
+      "acquisition": "This incantation is unlocked for purchase after giving a Godskin Prayerbook to Brother Corhyn or Miriel, Pastor of Vows for 7,500 Runes."
+    },
+    {
+      "name": "Black Flame Blade",
+      "spell_type": "Incantation",
+      "acquisition": "This incantation is unlocked for purchase after giving a Godskin Prayerbook to Brother Corhyn or Miriel, Pastor of Vows for 6,00 Runes."
+    },
+    {
+      "name": "Black Flame Ritual",
+      "spell_type": "Incantation",
+      "acquisition": "Dropped by Godskin Apostle and Godskin Noble boss fight in Spiritcaller's Cave."
+    },
+    {
+      "name": "Black Flame's Protection",
+      "spell_type": "Incantation",
+      "acquisition": "Received from Gideon Ofnir, after reaching Miquella's Haligtree.Purchasable at Twin Maiden Husks after defeating Maliketh, the Black Blade."
+    },
+    {
+      "name": "Blades of Stone",
+      "spell_type": "Sorcery",
+      "acquisition": "Can be selected as one of the possible rewards when trading Remembrance of the Wild Boar Rider with Enia at the Roundtable Hold."
+    },
+    {
+      "name": "Blessing of the Erdtree",
+      "spell_type": "Incantation",
+      "acquisition": "Found at Queens Bedchamber in Leyndell Royal Capital."
+    },
+    {
+      "name": "Blessing's Boon",
+      "spell_type": "Incantation",
+      "acquisition": "Can be purchased from Miriel, Pastor of Vows at the Church of Vows for 4,000 Runes."
+    },
+    {
+      "name": "Bloodboon",
+      "spell_type": "Incantation",
+      "acquisition": "Trade Remembrance of the Blood Lord with Enia at Roundtable Hold."
+    },
+    {
+      "name": "Bloodflame Blade",
+      "spell_type": "Incantation",
+      "acquisition": "Liurnia of the Lakes: Dropped by a Teardrop Scarab in the marshes near the Rose Church, southwest of the lake.  (Note that there is another scarab in this area that does not drop anything)"
+    },
+    {
+      "name": "Bloodflame Talons",
+      "spell_type": "Incantation",
+      "acquisition": "Dropped by Mohg. the Omen in Forsaken Depths under the Capital."
+    },
+    {
+      "name": "Borealis's Mist",
+      "spell_type": "Incantation",
+      "acquisition": "Can be purchased at the Dragon Communion Altar at the Cathedral of Dragon Communion. Players need to defeat Borealis the Freezing Fog in order to unlock this Incantation."
+    },
+    {
+      "name": "Briars of Punishment",
+      "spell_type": "Sorcery",
+      "acquisition": "Can be found at the leftmost dead tree next to three Lesser Fire Monks just before the long stone bridge with the Golem Archer at the end in the Mountaintops of the Giants region."
+    },
+    {
+      "name": "Briars of Sin",
+      "spell_type": "Sorcery",
+      "acquisition": "Liurnia of the Lakes: Dropped by a Thorn-Fire Sorcerer directly north-west from the Artist's Shack. Jump across the rocks and they'll be by a group of fire slugs."
+    },
+    {
+      "name": "Burn, O Flame!",
+      "spell_type": "Incantation",
+      "acquisition": "Trade Remembrance of the Fire Giant with Enia at Roundtable Hold."
+    },
+    {
+      "name": "Cannon of Haima",
+      "spell_type": "Sorcery",
+      "acquisition": "Can be found in the chest at the top of the Converted Fringe Tower in the northeast of the Liurnia of the Lakes region"
+    },
+    {
+      "name": "Carian Greatsword",
+      "spell_type": "Sorcery",
+      "acquisition": "Can be purchased from Miriel, Pastor of Vows at the Church of Vows for 10,000 Runes. Map Link."
+    },
+    {
+      "name": "Carian Phalanx",
+      "spell_type": "Sorcery",
+      "acquisition": "Sold by Preceptor Seluvis at Seluvis's Rise for 12,000 Runes."
+    },
+    {
+      "name": "Carian Piercer",
+      "spell_type": "Sorcery",
+      "acquisition": "Caria Manor: Dropped by a Teardrop Scarab in an area behind the gardens, to the east."
+    },
+    {
+      "name": "Carian Retaliation",
+      "spell_type": "Sorcery",
+      "acquisition": "Can be purchased from Preceptor Seluvis for 9,000 Runes at Seluvis's Rise"
+    },
+    {
+      "name": "Carian Slicer",
+      "spell_type": "Sorcery",
+      "acquisition": "After giving the Royal House Scroll to Miriel Pastor of Vows, Sorceress Sellen, or Preceptor Seluvis, the spell can be purchased for 1,500 Runes."
+    },
+    {
+      "name": "Catch Flame",
+      "spell_type": "Incantation",
+      "acquisition": "Starting equipment for the Prophet ClassPurchase from Brother Corhyn."
+    },
+    {
+      "name": "Cherishing Fingers",
+      "spell_type": "Sorcery",
+      "acquisition": "Cathedral of Manus Metyr: Located in the nearby graveyard after completing Count Ymir's questline"
+    },
+    {
+      "name": "Collapsing Stars",
+      "spell_type": "Sorcery",
+      "acquisition": "Found in a chest located at the War-Dead Catacombs (Starscourge Radahn arena after defeat)"
+    },
+    {
+      "name": "Comet",
+      "spell_type": "Sorcery",
+      "acquisition": "Found in Raya Lucaria through an Illusory Wall just before the Site of Grace at Debate Parlor."
+    },
+    {
+      "name": "Comet Azur",
+      "spell_type": "Sorcery",
+      "acquisition": "Hermit Village in Mt. Gelmir: Acquired from Primeval Sorcerer Azur sitting near the cliffs in the northeast."
+    },
+    {
+      "name": "Crystal Barrage",
+      "spell_type": "Sorcery",
+      "acquisition": "Can be purchased from Sorceress Sellen for 1,500 Runes. Sellen is located in Limgrave: Waypoint Ruins"
+    },
+    {
+      "name": "Crystal Burst",
+      "spell_type": "Sorcery",
+      "acquisition": "Drops from the Demi-Human Queen mini-boss in the Demi-Human Forest Ruins on the Weeping Peninsula."
+    },
+    {
+      "name": "Crystal Release",
+      "spell_type": "Sorcery",
+      "acquisition": "Dropped by the Crystalians at the Academy Crystal Cave"
+    },
+    {
+      "name": "Crystal Torrent",
+      "spell_type": "Sorcery",
+      "acquisition": "Drops from Putrid Crystalians at Sellia Hideaway."
+    },
+    {
+      "name": "Cure Poison",
+      "spell_type": "Incantation",
+      "acquisition": "Sold by Brother Corhyn at the Roundtable Hold for 1,000 Runes."
+    },
+    {
+      "name": "Darkness",
+      "spell_type": "Incantation",
+      "acquisition": "Purchase from Brother Corhyn or Miriel, Pastor of Vows after giving either the Assassin's Prayerbook for 3,500 Runes."
+    },
+    {
+      "name": "Death Lightning",
+      "spell_type": "Incantation",
+      "acquisition": "Trade Remembrance of the Lichdragon with Enia at Roundtable Hold."
+    },
+    {
+      "name": "Discus of Light",
+      "spell_type": "Incantation",
+      "acquisition": "Purchase from Brother Corhyn for 11,000 Runes after he moves to Goldmask's location at Altus Plateau."
+    },
+    {
+      "name": "Divine Beast Tornado",
+      "spell_type": "Incantation",
+      "acquisition": "The Divine Beast Dancing Lion of the North East from the Temple Town Ruins Site of Grace drops this incantation upon defeat."
+    },
+    {
+      "name": "Divine Bird Feathers",
+      "spell_type": "Incantation",
+      "acquisition": "Location goes here..."
+    },
+    {
+      "name": "Divine Fortification",
+      "spell_type": "Incantation",
+      "acquisition": "Weeping Peninsula: Dropped by a Teardrop Scarab atop a collapsed stone structure overgrown with yellow moss. This structure is found a short distance southwest of the Tombsward Ruins."
+    },
+    {
+      "name": "Dragonbolt Blessing",
+      "spell_type": "Incantation",
+      "acquisition": "Found at Stormcaller Church, inside a chest that's against a wall."
+    },
+    {
+      "name": "Dragonbolt of Florissax",
+      "spell_type": "Incantation",
+      "acquisition": "Location goes here..."
+    },
+    {
+      "name": "Dragonclaw",
+      "spell_type": "Incantation",
+      "acquisition": "Found on the island with the Church of Dragon Communion. You need 1 Dragon Heart in order to acquire it."
+    },
+    {
+      "name": "Dragonfire",
+      "spell_type": "Incantation",
+      "acquisition": "Found on the island with the Church of Dragon Communion. You need 1 Dragon Heart in order to acquire it."
+    },
+    {
+      "name": "Dragonice",
+      "spell_type": "Incantation",
+      "acquisition": "Can be purchased at the Dragon Communion Altar at the Cathedral of Dragon Communion for 1 Dragon Heart."
+    },
+    {
+      "name": "Dragonmaw",
+      "spell_type": "Incantation",
+      "acquisition": "Found on the island with the Church of Dragon Communion. You need 1 Dragon Heart in order to acquire it. Map Link.Can be purchased at the Dragon Communion Altar at the Cathedral of Dragon Communion for 1 Dragon Heart."
+    },
+    {
+      "name": "Ekzykes's Decay",
+      "spell_type": "Incantation",
+      "acquisition": "Can be purchased at the Dragon Communion Altar at the Cathedral of Dragon Communion for 2 Dragon Hearts."
+    },
+    {
+      "name": "Elden Stars",
+      "spell_type": "Incantation",
+      "acquisition": "From the Great Waterfall Crest until you find a pack of Giant Ants. Follow the roots and head inside the cave, you'll find Elden Stars inside."
+    },
+    {
+      "name": "Electrify Armament",
+      "spell_type": "Incantation",
+      "acquisition": "Purchase from Brother Corhyn or Miriel, Pastor of Vows after giving either the Dragon Cult Prayerbook for 4,000 Runes."
+    },
+    {
+      "name": "Electrocharge",
+      "spell_type": "Incantation",
+      "acquisition": "Location goes here..."
+    },
+    {
+      "name": "Erdtree Heal",
+      "spell_type": "Incantation",
+      "acquisition": "Can be found in Queen's Bedchamber in Leyndell, Ashen Capital"
+    },
+    {
+      "name": "Eternal Darkness",
+      "spell_type": "Sorcery",
+      "acquisition": "Found in the Swamp Lookout Tower near Sellia Gateway."
+    },
+    {
+      "name": "Explosive Ghostflame",
+      "spell_type": "Sorcery",
+      "acquisition": "Drops from a Death Rite Bird that spawns at night, southeast of Apostate Derelict."
+    },
+    {
+      "name": "Fia's Mist",
+      "spell_type": "Sorcery",
+      "acquisition": "Obtained by defeating Fia's Champions in Deeproot Depths. After unlocking the Across the Roots Grace, head north and defeat the boss."
+    },
+    {
+      "name": "Fire Serpent",
+      "spell_type": "Incantation",
+      "acquisition": "Shadow Keep: From the Storehouse site of grace, find the ladder and climb it up, pass the enemies, and move forward until you reach the balcony. You will find the item there."
+    },
+    {
+      "name": "Fire's Deadly Sin",
+      "spell_type": "Incantation",
+      "acquisition": "Reward from completing the \"Flightless Bird\" painting puzzle."
+    },
+    {
+      "name": "Flame Fortification",
+      "spell_type": "Incantation",
+      "acquisition": "Purchase from Brother Corhyn for 3,000 Runes."
+    },
+    {
+      "name": "Flame of the Fell God",
+      "spell_type": "Incantation",
+      "acquisition": "Liurnia of the Lakes: Dropped by Adan, Thief of Fire upon defeat."
+    },
+    {
+      "name": "Flame Sling",
+      "spell_type": "Incantation",
+      "acquisition": "Sold by Brother Corhyn at the Roundtable Hold for 800 Runes."
+    },
+    {
+      "name": "Flame, Cleanse Me",
+      "spell_type": "Incantation",
+      "acquisition": "Held by one of the corpses at the Fire Monk camp."
+    },
+    {
+      "name": "Flame, Fall Upon Them",
+      "spell_type": "Incantation",
+      "acquisition": "Purchase from Brother Corhyn or Miriel, Pastor of Vows after giving them the Giant's Prayerbook for 10,000 Runes."
+    },
+    {
+      "name": "Flame, Grant me Strength",
+      "spell_type": "Incantation",
+      "acquisition": "Found behind Fort Gael, on a body between two flame carts"
+    },
+    {
+      "name": "Flame, Protect Me",
+      "spell_type": "Incantation",
+      "acquisition": "Found Behind the double Stone-Key fog door in Giant-Conquering Hero's Grave"
+    },
+    {
+      "name": "Fleeting Microcosm",
+      "spell_type": "Sorcery",
+      "acquisition": "Cathedral of Manus Metyr: Available for purchase from Count Ymir after sounding the second finger bell."
+    },
+    {
+      "name": "Fortissax's Lightning Spear",
+      "spell_type": "Incantation",
+      "acquisition": "Trade Remembrance of the Lichdragon with Enia at Roundtable Hold."
+    },
+    {
+      "name": "Founding Rain of Stars",
+      "spell_type": "Sorcery",
+      "acquisition": "Inside a chest within Heretical Rise, in Mountaintops of the Giants."
+    },
+    {
+      "name": "Freezing Mist",
+      "spell_type": "Sorcery",
+      "acquisition": "Purchased from Preceptor Seluvis in Seluvis's Rise for 6,000 Runes."
+    },
+    {
+      "name": "Frenzied Burst",
+      "spell_type": "Incantation",
+      "acquisition": "Dropped by a Teardrop Scarab in the Liurnia of the Lakes region."
+    },
+    {
+      "name": "Frozen Armament",
+      "spell_type": "Sorcery",
+      "acquisition": "Dropped by a Teardrop Scarab in an area behind Caria Manor. This location is accessible only after completing the manor and defeating Royal Knight Loretta."
+    },
+    {
+      "name": "Frozen Lightning Spear",
+      "spell_type": "Incantation",
+      "acquisition": "Dropped by Dragonkin Soldier of Nokstella"
+    },
+    {
+      "name": "Furious Blade of Ansbach",
+      "spell_type": "Incantation",
+      "acquisition": "Complete Sir Ansbach's questline all the way through the end, and side with him when facing Leda, and then Promised Consort Radahn/ Radahn, Consort of Miquella. After the fight is over, Sir Ansbach's body will be near the site of grace, alongside with his equipment and this Incantation."
+    },
+    {
+      "name": "Gavel of Haima",
+      "spell_type": "Sorcery",
+      "acquisition": "Can be found in the chest at the top of the Converted Fringe Tower in the Liurnia of the Lakes region"
+    },
+    {
+      "name": "Gelmir's Fury",
+      "spell_type": "Sorcery",
+      "acquisition": "Given by Recusant Bernahl at Volcano Manor after completing his contract"
+    },
+    {
+      "name": "Ghostflame Breath",
+      "spell_type": "Incantation",
+      "acquisition": "Location goes here..."
+    },
+    {
+      "name": "Giant Golden Arc",
+      "spell_type": "Incantation",
+      "acquisition": "Obtained by looting a chest in the Ruins of Unte. The chest is inside a building in a flower area that is only accessible after using a Hefty Furnace Pot and throwing it at the head of the deactivated Furnace Golem that blocks the entrance so that it moves away."
+    },
+    {
+      "name": "Giantsflame Take Thee",
+      "spell_type": "Incantation",
+      "acquisition": "Purchase from Brother Corhyn or Miriel, Pastor of Vows after giving them the Giant's Prayerbook for 13,000 Runes."
+    },
+    {
+      "name": "Glintblade Phalanx",
+      "spell_type": "Sorcery",
+      "acquisition": "Can be purchased for 2,500 Runes, after giving the Royal House Scroll to Miriel Pastor of Vows, Sorceress Sellen, or Preceptor Seluvis."
+    },
+    {
+      "name": "Glintblade Trio",
+      "spell_type": "Sorcery",
+      "acquisition": "The Glintblade Trio spell is found by looting it off a corpse inside Castle Ensis. After passing through the iron gate just beyond the chapel in the midpoint of the castle, then dropping off the side of the cliff and climbing up the ladders to the rooftop of the chapel. You can then drop down on the north side of the roof to get to the corpse hanging over a ledge that has the spell."
+    },
+    {
+      "name": "Glintstone Arc",
+      "spell_type": "Sorcery",
+      "acquisition": "Dropped by Teardrop Scarab in the southern portion of the Agheel Lake area in Limgrave, where Giant Crabs dwell. Beware of a Giant Crab ambush!Starting Item for the AstrologerCan be purchased from Sorceress Sellen for 1500 Runes. Sellen is located in Limgrave: Waypoint Ruins Can be purchased from Thops for 1500 Runes. Thops is at the Church of Irith."
+    },
+    {
+      "name": "Glintstone Breath",
+      "spell_type": "Incantation",
+      "acquisition": "Can be purchased at the Dragon Communion Altar at the Cathedral of Dragon Communion for 1 Dragon Heart"
+    },
+    {
+      "name": "Glintstone Cometshard",
+      "spell_type": "Sorcery",
+      "acquisition": "Can be purchased for 12,000 Runes after you deliver the Conspectus Scroll to Miriel Pastor of Vows, Sorceress Sellen, or Preceptor Seluvis."
+    },
+    {
+      "name": "Glintstone Icecrag",
+      "spell_type": "Sorcery",
+      "acquisition": "Purchased from Preceptor Seluvis in Seluvis's Rise for 7,500 Runes."
+    },
+    {
+      "name": "Glintstone Nail",
+      "spell_type": "Sorcery",
+      "acquisition": "Cathedral of Manus Metyr: Available for purchase from Count Ymir after sounding the first finger bell."
+    },
+    {
+      "name": "Glintstone Nails",
+      "spell_type": "Sorcery",
+      "acquisition": "Cathedral of Manus Metyr: Available for purchase from Count Ymir after sounding the first finger bell."
+    },
+    {
+      "name": "Glintstone Pebble",
+      "spell_type": "Sorcery",
+      "acquisition": "Starting Spell for the AstrologerCan be purchased from Sorceress Sellen for 1,000 Runes. Sellen is located in Limgrave: Waypoint Ruins"
+    },
+    {
+      "name": "Glintstone Stars",
+      "spell_type": "Sorcery",
+      "acquisition": "Can be purchased from Sorceress Sellen for 3,000 Runes. Sellen is located in Limgrave: Waypoint Ruins"
+    },
+    {
+      "name": "Golden Arcs",
+      "spell_type": "Incantation",
+      "acquisition": "Head southeast of Moorth Ruins. From the Shattered Stone Talisman chest, drop down to the nearest platform and continue descending until you reach the ground where three Inquisitors are situated. Defeat them and enter the small building nearby to find this item inside a chest."
+    },
+    {
+      "name": "Golden Lightning Fortification",
+      "spell_type": "Incantation",
+      "acquisition": "Crumbling Farum Azula: Dropped by a Teardrop Scarab found by the cliffs south of the fountain plaza. This area is located in the upper level after ascending the Dragon Temple Lift."
+    },
+    {
+      "name": "Golden Vow",
+      "spell_type": "Incantation",
+      "acquisition": "Corpse-Stench Shack, in Mt Gelmir"
+    },
+    {
+      "name": "Gravitational Missile",
+      "spell_type": "Sorcery",
+      "acquisition": "Dropped by the Fallingstar Beast, who can be found in the crater in Fingerstone Hill."
+    },
+    {
+      "name": "Gravity Well",
+      "spell_type": "Sorcery",
+      "acquisition": "Location: Raya Lucaria AcademyNearest Site of Grace: Church of the Cuckoo or Schoolhouse ClassroomDropped by the Monolith Guardian enemy that appears from a gravity portal. The section is near the graveyard and the large rotating lift of Raya Lucaria Academy."
+    },
+    {
+      "name": "Great Glintstone Shard",
+      "spell_type": "Sorcery",
+      "acquisition": "Can be purchased for 2,000 Runes after you deliver the Academy Scroll to Miriel Pastor of Vows, Sorceress Sellen, or Preceptor Seluvis."
+    },
+    {
+      "name": "Great Heal",
+      "spell_type": "Incantation",
+      "acquisition": "Sold by Brother Corhyn for 9,000 Runes after he moves to Altus Plateau."
+    },
+    {
+      "name": "Great Oracular Bubble",
+      "spell_type": "Sorcery",
+      "acquisition": "Obtained by defeating the Teardrop Scarab found inside the large stone ruin at the highest level of the Siofra River. Map Link"
+    },
+    {
+      "name": "Greatblade Phalanx",
+      "spell_type": "Sorcery",
+      "acquisition": "Cuckoo's Evergaol: Dropped by Bols, Carian Knight upon defeat."
+    },
+    {
+      "name": "Greyoll's Roar",
+      "spell_type": "Incantation",
+      "acquisition": "Can be purchased at the Dragon Communion Altar at the Cathedral of Dragon Communion for Dragon Heart. You need to defeat Greyoll in order to unlock this Incantation."
+    },
+    {
+      "name": "Gurranq's Beast Claw",
+      "spell_type": "Incantation",
+      "acquisition": "Bestial Sanctum: Reward from Gurranq, Beast Clergyman after giving him the eighth Deathroot."
+    },
+    {
+      "name": "Heal",
+      "spell_type": "Incantation",
+      "acquisition": "Starting equipment for the Prophet ClassPurchase from Brother Corhyn at Roundtable Hold for 1,500 Runes."
+    },
+    {
+      "name": "Heal from Afar",
+      "spell_type": "Incantation",
+      "acquisition": "This spell can be looted on the ground by the foot of an underground golden tree. It is located in a cave path to the base of the Rauh Ruins, north-northeast of the Moorth Ruins in Scadu Atlus."
+    },
+    {
+      "name": "Honed Bolt",
+      "spell_type": "Incantation",
+      "acquisition": "Purchase from Brother Corhyn or Miriel, Pastor of Vows after giving either the Dragon Cult Prayerbook for 7,000 Runes."
+    },
+    {
+      "name": "Howl of Shabriri",
+      "spell_type": "Incantation",
+      "acquisition": "A stone tower named Frenzy-Flaming Tower between the Great Lift of Dectus and the Frenzied Flame Village."
+    },
+    {
+      "name": "Immutable Shield",
+      "spell_type": "Incantation",
+      "acquisition": "Purchasable from Brother Corhyn as part of his quest to the west of the Erdtree Sanctuary at the Colosseum overlooking Leyndell for 13,000 Runes."
+    },
+    {
+      "name": "Impenetrable Thorns",
+      "spell_type": "Sorcery",
+      "acquisition": "Shadow Keep: Accessible after rotating the specimen statues. From the Storehouse, Seven Floor grace, climb rotated beams until you reach outside. Drop down the ledge to the bat below."
+    },
+    {
+      "name": "Inescapable Frenzy",
+      "spell_type": "Incantation",
+      "acquisition": "Located in Subterranean Shunning-Grounds at Cathedral of the Forsaken Site of Grace just after Mohg, the Omen boss fight; behind the altar in the boss is a hidden path. At the end of the hidden path are a series of drops, and Inescapable Frenzy is towards the very bottom path."
+    },
+    {
+      "name": "Knight's Lightning Spear",
+      "spell_type": "Incantation",
+      "acquisition": "Scorpion River Catacombs: In the big hall with the set of eyes that inflict deathblight upon you, there is a ledge on the right side which lets you cross to the other side. Run across the ledge while hugging the wall and then go inside the opening behind the set of eyes. You can find the incantation in the room directly in front of you."
+    },
+    {
+      "name": "Land of Shadow (Incantation)",
+      "spell_type": "Incantation",
+      "acquisition": "Can be selected as one of the possible rewards when tradingRemembrance of the Shadow Sunflower with Enia at the Roundtable Hold."
+    },
+    {
+      "name": "Lansseax's Glaive",
+      "spell_type": "Incantation",
+      "acquisition": "Dropped by Ancient Dragon Lansseax"
+    },
+    {
+      "name": "Law of Causality",
+      "spell_type": "Incantation",
+      "acquisition": "Given by Gideon Ofnir after beating Mohg, Lord of Blood and asking about the cocoon in the boss arena.Purchasable at Twin Maiden Husks after defeating Maliketh, the Black Blade."
+    },
+    {
+      "name": "Law of Regression",
+      "spell_type": "Incantation",
+      "acquisition": "Purchase from Brother Corhyn or Miriel, Pastor of Vows after giving either the Golden Order Principia for 10,000 Runes."
+    },
+    {
+      "name": "Light of Miquella",
+      "spell_type": "Incantation",
+      "acquisition": "Location goes here..."
+    },
+    {
+      "name": "Lightning Fortification",
+      "spell_type": "Incantation",
+      "acquisition": "Sold by Brother Corhyn for 7,500 Runes after he moves to Altus Plateau."
+    },
+    {
+      "name": "Lightning Spear",
+      "spell_type": "Incantation",
+      "acquisition": "Purchase from Brother Corhyn or Miriel, Pastor of Vows after giving either the Dragon Cult Prayerbook for 6,000 Runes."
+    },
+    {
+      "name": "Lightning Strike",
+      "spell_type": "Incantation",
+      "acquisition": "Weeping Peninsula: Dropped by a Teardrop Scarab"
+    },
+    {
+      "name": "Litany of Proper Death",
+      "spell_type": "Incantation",
+      "acquisition": "Can be purchased from D, Hunter of The Dead for 2,500 RunesCan be purchased from Twin Maiden Husks at the Roundtable Hold after giving them D's Bell Bearing"
+    },
+    {
+      "name": "Lord's Aid",
+      "spell_type": "Incantation",
+      "acquisition": "Purchase from Brother Corhyn or Miriel, Pastor of Vows after giving either the Two Fingers' Prayerbook for 2,500 Runes."
+    },
+    {
+      "name": "Lord's Divine Fortification",
+      "spell_type": "Incantation",
+      "acquisition": "Received from Gideon Ofnir after defeating Malenia, Blade of Miquella.Purchasable at Twin Maiden Husks after defeating Maliketh, the Black Blade."
+    },
+    {
+      "name": "Lord's Heal",
+      "spell_type": "Incantation",
+      "acquisition": "Purchase from Brother Corhyn or Miriel, Pastor of Vows after giving either the Two Fingers' Prayerbook for 8,000 Runes."
+    },
+    {
+      "name": "Loretta's Greatbow",
+      "spell_type": "Sorcery",
+      "acquisition": "Caria Manor: Dropped by Royal Knight Loretta upon defeat."
+    },
+    {
+      "name": "Loretta's Mastery",
+      "spell_type": "Sorcery",
+      "acquisition": "Dropped by Loretta, Knight of the Haligtree upon defeat"
+    },
+    {
+      "name": "Lucidity",
+      "spell_type": "Sorcery",
+      "acquisition": "Dropped by Preceptor Miriam in the secret area of the Carian Study Hall unlocked using the Carian Inverted Statue. Map Link"
+    },
+    {
+      "name": "Magic Downpour",
+      "spell_type": "Sorcery",
+      "acquisition": "Dropped by Preceptor Miriam in the Carian Study Hall."
+    },
+    {
+      "name": "Magic Fortification",
+      "spell_type": "Incantation",
+      "acquisition": "Can be purchased from Brother Corhyn for 3,500 Runes."
+    },
+    {
+      "name": "Magic Glintblade",
+      "spell_type": "Sorcery",
+      "acquisition": "Starting Equipment for the Prisoner ClassCan be purchased from Miriel, Pastor of Vows at the Church of Vows for 3,000 Runes."
+    },
+    {
+      "name": "Magma Breath",
+      "spell_type": "Incantation",
+      "acquisition": "Can be purchased at the Dragon Communion Altar at the Cathedral of Dragon Communion for 1 Dragon Heart after killing the Magma Wyrm located southwest of the Seethewater Terminus grace in Mt. Gelmir."
+    },
+    {
+      "name": "Magma Shot",
+      "spell_type": "Sorcery",
+      "acquisition": "Rewarded by Tanith for completing Volcano Manor's first assassination quest. Map Link."
+    },
+    {
+      "name": "Mantle of Thorns",
+      "spell_type": "Sorcery",
+      "acquisition": "Shadow Keep: This item drops from the Lesser Ulcerated Spirit enemy that emerges beneath the ground, near the large tree."
+    },
+    {
+      "name": "Mass of Putrescence",
+      "spell_type": "Sorcery",
+      "acquisition": "Stone Coffin Fissure: from the Fissure Waypoint grace, jump the small gap and drop down the ledge to the left. Located behind some small stalagmites."
+    },
+    {
+      "name": "Messmer's Orb",
+      "spell_type": "Incantation",
+      "acquisition": "Can be selected as one of the possible rewards when trading Remembrance of the Impaler with Enia at the Roundtable Hold"
+    },
+    {
+      "name": "Meteorite",
+      "spell_type": "Sorcery",
+      "acquisition": "Royal Grave Evergaol: Dropped by the Alabaster Lord upon defeat."
+    },
+    {
+      "name": "Meteorite of Astel",
+      "spell_type": "Sorcery",
+      "acquisition": "Yelough Anix Tunnel: Dropped by the Astel, Stars of Darkness upon defeat."
+    },
+    {
+      "name": "Midra's Flame of Frenzy",
+      "spell_type": "Incantation",
+      "acquisition": "Can be selected as one of the possible rewards when trading Remembrance of the Lord of Frenzied Flame with Enia at the Roundtable Hold."
+    },
+    {
+      "name": "Minor Erdtree",
+      "spell_type": "Incantation",
+      "acquisition": "Located at the Shaman Village in the Scaduview region. The spell can be found in the field of flowers."
+    },
+    {
+      "name": "Miriam's Vanishing",
+      "spell_type": "Sorcery",
+      "acquisition": "Can be purchased from Count Ymir at the Cathedral of Manus Metyr for 10,000 Runes"
+    },
+    {
+      "name": "Multilayered Ring of Light",
+      "spell_type": "Incantation",
+      "acquisition": "Location goes here..."
+    },
+    {
+      "name": "Night Comet",
+      "spell_type": "Sorcery",
+      "acquisition": "Found in Sellia, Town of Sorcery: Found in a chest in the central section of town. This location is initially sealed by a barrier that can be dispelled by lighting a brazier atop a tower in the southwest of town."
+    },
+    {
+      "name": "Night Maiden's Mist",
+      "spell_type": "Sorcery",
+      "acquisition": "Can be purchased from Gowry for 5,000 Runes after completing his quest line."
+    },
+    {
+      "name": "Night Shard",
+      "spell_type": "Sorcery",
+      "acquisition": "Can be purchased from Gowry for 4,000 Runes after completing his quest line."
+    },
+    {
+      "name": "Noble Presence",
+      "spell_type": "Incantation",
+      "acquisition": "Acquired from defeating the Godskin Noble at the Volcano Manor"
+    },
+    {
+      "name": "O, Flame!",
+      "spell_type": "Incantation",
+      "acquisition": "Purchase from Brother Corhyn or Miriel, Pastor of Vows after giving the Fire Monks' Prayerbook for 6,000 Runes."
+    },
+    {
+      "name": "Oracle Bubbles",
+      "spell_type": "Sorcery",
+      "acquisition": "Can be found by killing one of the rolling beetles on top of a broken statue in the first structure on the right from the Siofra River Well Depths site of grace."
+    },
+    {
+      "name": "Order Healing",
+      "spell_type": "Incantation",
+      "acquisition": "Dropped by a Teardrop Scarab found in the Siofra Aqueduct."
+    },
+    {
+      "name": "Order's Blade",
+      "spell_type": "Incantation",
+      "acquisition": "Can be purchased from D, Hunter of The Dead for 3,000 Runes.Can be purchased from Twin Maiden Husks at the Roundtable Hold after giving them D's Bell Bearing"
+    },
+    {
+      "name": "Pest Threads",
+      "spell_type": "Incantation",
+      "acquisition": "Can be purchased from Gowry after progressing in Millicent's questline for 7,500 Runes."
+    },
+    {
+      "name": "Pest-Thread Spears",
+      "spell_type": "Incantation",
+      "acquisition": "From the Church of the Bud, Main Enterance grace, go North back into the cave and down the stairs, then take a right or left (it doesn't matter) and head behind the stairs, the incantation will be directly behind, guarded by one enemy.  [Video Link]"
+    },
+    {
+      "name": "Placidusax's Ruin",
+      "spell_type": "Incantation",
+      "acquisition": "Trade Remembrance of the Dragonlord with Enia at Roundtable Hold."
+    },
+    {
+      "name": "Poison Armament",
+      "spell_type": "Incantation",
+      "acquisition": "Dropped by an invisible scarab beetle on the northeastern shore of the Aeonia Swamp in Caelid, just northwest of Sellia, Town of Sorcery."
+    },
+    {
+      "name": "Poison Mist",
+      "spell_type": "Incantation",
+      "acquisition": "Weeping Peninsula: Dropped by a Teardrop Scarab in a forested area southeast of the Castle Morne Rampart Site of Grace."
+    },
+    {
+      "name": "Protection of the Erdtree",
+      "spell_type": "Incantation",
+      "acquisition": "Dropped by an incantation scarab found on a stone platform slightly east of Goldmask's first location, in Altus Plateau."
+    },
+    {
+      "name": "Radagon's Rings of Light",
+      "spell_type": "Incantation",
+      "acquisition": "Purchase from Brother Corhyn or Miriel, Pastor of Vows after giving either the Golden Order Principia for 7,500 Runes."
+    },
+    {
+      "name": "Rain of Fire",
+      "spell_type": "Incantation",
+      "acquisition": "From the West Rampart Site of Grace, take the bridge all the way. Use Torrent to avoid being trapped in the Rain of Fire. Defeat the Fire Knight at the end to obtain this and Salza's Hood."
+    },
+    {
+      "name": "Rancorcall",
+      "spell_type": "Sorcery",
+      "acquisition": "Stormveil Castle: Dropped from a Teardrop Scarab that can be found at the underground crypt of the castle."
+    },
+    {
+      "name": "Ranni's Dark Moon",
+      "spell_type": "Sorcery",
+      "acquisition": "Chelona's Rise: Found in a chest at the top of the tower after unlocking the seal. Follow Ranni the Witch questline to unlock this area."
+    },
+    {
+      "name": "Rejection",
+      "spell_type": "Incantation",
+      "acquisition": "Can be purchased from Brother Corhyn at the Roundtable Hold for 1,500 Runes."
+    },
+    {
+      "name": "Rellana's Twin Moons",
+      "spell_type": "Sorcery",
+      "acquisition": "Can be selected as one of the possible rewards when trading Remembrance of the Twin Moon Knight with Enia at the Roundtable Hold."
+    },
+    {
+      "name": "Rennala's Full Moon",
+      "spell_type": "Sorcery",
+      "acquisition": "Obtained when unlocking the Remembrance of The Full Moon Queen's power by handing it over to Enia at Roundtable Hold."
+    },
+    {
+      "name": "Rings of Spectral Light",
+      "spell_type": "Sorcery",
+      "acquisition": "Looted from the altar by the giant bird statue after defeating several birds in Charo's Hidden Grave"
+    },
+    {
+      "name": "Roar of Rugalea",
+      "spell_type": "Incantation",
+      "acquisition": "Dropped by a large bear northwest of the Ravine North Site of Grace, in the wooded area where there are many large bears."
+    },
+    {
+      "name": "Rock Blaster",
+      "spell_type": "Sorcery",
+      "acquisition": "Sellia Crystal Tunnel: Found in a chest inside a storage shed in the upper levels of the main cavern."
+    },
+    {
+      "name": "Rock Sling",
+      "spell_type": "Sorcery",
+      "acquisition": "Found in a chest in an underground cellar just north of the Street of Sages Ruins icon on the map. It is surrounded by poison mages, but otherwise is free to be picked up."
+    },
+    {
+      "name": "Roiling Magma",
+      "spell_type": "Sorcery",
+      "acquisition": "Found on a corpse inside the Hermit's Shack in Mt. Gelmir."
+    },
+    {
+      "name": "Rotten Breath",
+      "spell_type": "Incantation",
+      "acquisition": "Can be purchased at the Dragon Communion Altar at the Cathedral of Dragon Communion for 1 Dragon Heart"
+    },
+    {
+      "name": "Rotten Butterflies",
+      "spell_type": "Incantation",
+      "acquisition": "Can be selected as one of the possible rewards when trading Remembrance of the Saint of the Bud with Enia at the Roundtable Hold."
+    },
+    {
+      "name": "Rykard's Rancor",
+      "spell_type": "Sorcery",
+      "acquisition": "Obtained when unlocking the Remembrance of the Blasphemous power by handing it over to Enia at Roundtable Hold"
+    },
+    {
+      "name": "Scarlet Aeonia",
+      "spell_type": "Incantation",
+      "acquisition": "Trade Remembrance of the Rot Goddess with Enia at Roundtable Hold."
+    },
+    {
+      "name": "Scholar's Armament",
+      "spell_type": "Sorcery",
+      "acquisition": "Can be purchased from Sorceress Sellen for 3,000 Runes. Sellen is located in Limgrave: Waypoint Ruins"
+    },
+    {
+      "name": "Scholar's Shield",
+      "spell_type": "Sorcery",
+      "acquisition": "Can be purchased from Sorceress Sellen for 2500 Runes. Sellen is located in Limgrave: Waypoint Ruins"
+    },
+    {
+      "name": "Scouring Black Flame",
+      "spell_type": "Incantation",
+      "acquisition": "Dropped by Godskin Apostle."
+    },
+    {
+      "name": "Shadow Bait",
+      "spell_type": "Incantation",
+      "acquisition": "Can be found on a corpse at Subterranean Shunning-Grounds, after going through the pipe room to a room with the corpse sitting at the center, next to a not very well hidden Ogre ready to strike."
+    },
+    {
+      "name": "Shard Spiral",
+      "spell_type": "Sorcery",
+      "acquisition": "Available for purchase from the Sorcery Instruction of Sorceress Sellen for 8,000 Runes after progressing through her questline and choosing to side with her."
+    },
+    {
+      "name": "Shatter Earth",
+      "spell_type": "Sorcery",
+      "acquisition": "Found on a corpse in the second-to-last level of the Raya Lucaria Crystal Tunnel, inside an opening in the north."
+    },
+    {
+      "name": "Shattering Crystal",
+      "spell_type": "Sorcery",
+      "acquisition": "Looted off a corpse on the second floor, west side, of the Church of the Cuckoo in Raya Lucaria Academy. The only way to reach this is going through the broken glass window of the church via the rooftops."
+    },
+    {
+      "name": "Smarag's Glintstone Breath",
+      "spell_type": "Incantation",
+      "acquisition": "Can be purchased at the Dragon Communion Altar at the Cathedral of Dragon Communion in Caelid for 2 Dragon Hearts. Glintstone Dragon Smarag must first be defeated in order to unlock this Incantation."
+    },
+    {
+      "name": "Spira",
+      "spell_type": "Incantation",
+      "acquisition": "Past the impenetrable thorns at the end of Belurat, Tower Settlement. It would be on a small altar that is directly in front of statue."
+    },
+    {
+      "name": "Star Shower",
+      "spell_type": "Sorcery",
+      "acquisition": "Can be purchased for 10,000 Runes after you deliver the Conspectus Scroll to Miriel Pastor of Vows, Sorceress Sellen, or Preceptor Seluvis."
+    },
+    {
+      "name": "Starlight",
+      "spell_type": "Sorcery",
+      "acquisition": "Starlight can be learned from Thops at the Church of Irith."
+    },
+    {
+      "name": "Stars of Ruin",
+      "spell_type": "Sorcery",
+      "acquisition": "Given by Primeval Sorcerer Lusat in Sellia Hideaway. You must follow Sorceress Sellen questline to unlock this NPC."
+    },
+    {
+      "name": "Stone of Gurranq",
+      "spell_type": "Incantation",
+      "acquisition": "Bestial Sanctum: Reward from Gurranq, Beast Clergyman after giving him the sixth Deathroot. Map Link."
+    },
+    {
+      "name": "Surge, O Flame!",
+      "spell_type": "Incantation",
+      "acquisition": "Purchase from Brother Corhyn or Miriel, Pastor of Vows after giving either the Fire Monks' Prayerbook for 5,500 Runes."
+    },
+    {
+      "name": "Swarm of Flies",
+      "spell_type": "Incantation",
+      "acquisition": "Found on a corpse along the east wall of the Mohgwyn Palace blood marsh, directly north from the Palace Approach Ledge-Road Site of Grace."
+    },
+    {
+      "name": "Swift Glintstone Shard",
+      "spell_type": "Sorcery",
+      "acquisition": "Can be purchased for 600 Runes after you deliver the Academy Scroll to Miriel Pastor of Vows, Sorceress Sellen, or Preceptor Seluvis."
+    },
+    {
+      "name": "Terra Magica",
+      "spell_type": "Sorcery",
+      "acquisition": "Take the elevator behind the Crystalians and climb the stairs, to find it inside a chest."
+    },
+    {
+      "name": "The Flame of Frenzy",
+      "spell_type": "Incantation",
+      "acquisition": "Callu Baptismal Church in the Weeping Peninsula. Found on a corpse by a pillar on the left side of the church."
+    },
+    {
+      "name": "Theodorix's Magma",
+      "spell_type": "Incantation",
+      "acquisition": "Dropped by Great Wyrm Theodorix"
+    },
+    {
+      "name": "Thops's Barrier",
+      "spell_type": "Sorcery",
+      "acquisition": "Looted from Thops's body.You must give him the Academy Glintstone Key first.Once he has it, fast travel to the Schoolhouse Classroom site of grace of Raya Lucaria Academy, you'll find him dead outside the room. Go outside and turn right, you'll find him, sitting in a chair. Map Link."
+    },
+    {
+      "name": "Tibia's Summons",
+      "spell_type": "Sorcery",
+      "acquisition": "Drops from Tibia Mariner located in Wyndham Ruins. Map Link"
+    },
+    {
+      "name": "Triple Rings of Light",
+      "spell_type": "Incantation",
+      "acquisition": "Elphael, Brace of The Haligtree: From the Prayer Room grace, head out onto the northeastern walkway and drop down one level by using the roofs on the right. There is a sealed treasure room just under the Prayer Room that requires one Stonesword Key to unlock. The chest containing the spell is inside."
+    },
+    {
+      "name": "Unendurable Frenzy",
+      "spell_type": "Incantation",
+      "acquisition": "Yelough Anix Ruins: Found in a chest in an underground treasure room in the central section of the ruins. Its entrance is in a door-less building that you must jump to from the larger ruined church building."
+    },
+    {
+      "name": "Unseen Blade",
+      "spell_type": "Sorcery",
+      "acquisition": "This sorcery can be found at the top of the Tower after completing the Mirage Rise puzzle."
+    },
+    {
+      "name": "Unseen Form",
+      "spell_type": "Sorcery",
+      "acquisition": "This sorcery can be found at the top of the Tower after completing the Mirage Rise puzzle."
+    },
+    {
+      "name": "Urgent Heal",
+      "spell_type": "Incantation",
+      "acquisition": "Starting equipment for the Confessor ClassPurchased from Brother Corhyn for 1,000 Runes."
+    },
+    {
+      "name": "Vortex of Putrescence",
+      "spell_type": "Sorcery",
+      "acquisition": "Can be selected as one of the possible rewards when trading Remembrance of Putrescence with Enia at the Roundtable Hold."
+    },
+    {
+      "name": "Vyke's Dragonbolt",
+      "spell_type": "Incantation",
+      "acquisition": "Received after defeating Vyke, Knight of the roundtable at Lord Contender's Evergaol."
+    },
+    {
+      "name": "Watchful Spirit",
+      "spell_type": "Incantation",
+      "acquisition": "Given by Hornsent Grandam after defeating the Divine Beast Dancing Lion. Talk to her twice with the Divine Beast Head equipped, to receive this incantation."
+    },
+    {
+      "name": "Whirl, O Flame!",
+      "spell_type": "Incantation",
+      "acquisition": "Dropped from a Teardrop Scarab on the road between Rotview Balcony and Caelem Ruins next to the wagon."
+    },
+    {
+      "name": "Wrath from Afar",
+      "spell_type": "Incantation",
+      "acquisition": "Take the elevator at the Storehouse, Loft site of grace in Shadow Keep. Once you are on the upper level, turn left, and turn left again. As soon as you can turn right. Beware of the bat hanging from the ceiling. Reach the other side, and take the ladder up. Turn left and move towards the area in which there is a giant gear (the one that does not have a bat on it), once you are aligned fall down to find the spell behind the column."
+    },
+    {
+      "name": "Wrath of Gold",
+      "spell_type": "Incantation",
+      "acquisition": "Found at Woodfolk Ruins. Among the enemies, there is a staircase that goes down and leads to a chest that contains this incantation."
+    },
+    {
+      "name": "Zamor Ice Storm",
+      "spell_type": "Sorcery",
+      "acquisition": "Found in Zamor Ruins"
+    }
+  ]
+}

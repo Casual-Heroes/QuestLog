@@ -1,0 +1,115 @@
+#!/bin/sh
+set -eu
+
+CONFIRM=${1:-}
+EXPECTED=ENABLE-QUESTLINK-SIMULATOR
+CODE_ROOT=/srv/ch-webserver
+PYTHON=$CODE_ROOT/chwebsiteprj/bin/python
+SECRET_FILE=/etc/casual-heroes/secrets.env
+SERVICE=casualheroes.service
+SOCKET=/run/casualheroes/casualheroes.sock
+BACKUP_DIR=/var/backups/casualheroes
+BACKUP=
+TEMP_DIR=
+SECRET_UPDATED=false
+
+fail() {
+    echo "ERROR: $1" >&2
+    exit 1
+}
+
+cleanup() {
+    status=$?
+    if [ "$status" -ne 0 ] && [ "$SECRET_UPDATED" = true ] && [ -f "$BACKUP" ]; then
+        install -o root -g www-data -m 0640 "$BACKUP" "$SECRET_FILE"
+        systemctl restart "$SERVICE" >/dev/null 2>&1 || true
+        echo "QuestLink secret configuration rolled back after provisioning failure." >&2
+    fi
+    if [ -n "$TEMP_DIR" ] && [ -d "$TEMP_DIR" ]; then
+        rm -f "$TEMP_DIR/secrets.env"
+        rmdir "$TEMP_DIR"
+    fi
+    exit "$status"
+}
+trap cleanup EXIT
+trap 'exit 1' HUP INT TERM
+
+[ "$CONFIRM" = "$EXPECTED" ] || fail "usage: $0 $EXPECTED"
+[ "$(id -u)" -eq 0 ] || fail "this command must run as root"
+[ -x "$PYTHON" ] || fail "QuestLog Python environment is missing"
+[ -f "$SECRET_FILE" ] || fail "production secrets file is missing"
+[ ! -L "$SECRET_FILE" ] || fail "refusing to replace a symlinked secrets file"
+systemctl is-active --quiet mariadb.service || fail "MariaDB is not active"
+systemctl is-active --quiet "$SERVICE" || fail "QuestLog is not active"
+
+if ! grep -q '^QUESTLINK_CREDENTIAL_ENCRYPTION_KEY=.' "$SECRET_FILE"; then
+    install -d -o root -g root -m 0700 "$BACKUP_DIR"
+    stamp=$(date -u +%Y%m%dT%H%M%SZ)
+    BACKUP=$BACKUP_DIR/secrets-before-questlink-$stamp.env
+    install -o root -g root -m 0600 "$SECRET_FILE" "$BACKUP"
+
+    TEMP_DIR=$(mktemp -d)
+    signing_key=$($PYTHON -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode("ascii"))')
+    awk -v signing_key="$signing_key" '
+        BEGIN { replaced = 0 }
+        /^QUESTLINK_CREDENTIAL_ENCRYPTION_KEY=/ {
+            if (!replaced) {
+                print "QUESTLINK_CREDENTIAL_ENCRYPTION_KEY=" signing_key
+                replaced = 1
+            }
+            next
+        }
+        { print }
+        END {
+            if (!replaced) {
+                print "QUESTLINK_CREDENTIAL_ENCRYPTION_KEY=" signing_key
+            }
+        }
+    ' "$SECRET_FILE" > "$TEMP_DIR/secrets.env"
+    unset signing_key
+    install -o root -g www-data -m 0640 "$TEMP_DIR/secrets.env" "$SECRET_FILE"
+    SECRET_UPDATED=true
+fi
+
+cd "$CODE_ROOT"
+runuser -u www-data -- env DJANGO_SETTINGS_MODULE=casualsite.settings \
+    "$PYTHON" manage.py ensure_questlink_schema
+runuser -u www-data -- env DJANGO_SETTINGS_MODULE=casualsite.settings \
+    "$PYTHON" manage.py check
+
+systemctl restart "$SERVICE"
+attempt=0
+while [ "$attempt" -lt 15 ]; do
+    if systemctl is-active --quiet "$SERVICE" && [ -S "$SOCKET" ]; then
+        break
+    fi
+    attempt=$((attempt + 1))
+    sleep 1
+done
+systemctl is-active --quiet "$SERVICE" || fail "QuestLog failed to restart"
+[ -S "$SOCKET" ] || fail "QuestLog socket is missing after restart"
+
+site_status=$(curl --silent --output /dev/null --write-out '%{http_code}' \
+    --unix-socket "$SOCKET" -H 'Host: questlog.casual-heroes.com' \
+    -H 'X-Forwarded-Proto: https' \
+    http://localhost/)
+case "$site_status" in
+    2??|3??) ;;
+    *) fail "QuestLog health check returned HTTP $site_status" ;;
+esac
+
+questlink_status=$(curl --silent --output /dev/null --write-out '%{http_code}' \
+    --unix-socket "$SOCKET" -H 'Host: questlog.casual-heroes.com' \
+    -H 'X-Forwarded-Proto: https' \
+    -H 'X-Forwarded-For: 127.0.0.1' \
+    -H 'Content-Type: application/json' -X POST --data '{}' \
+    http://localhost/v1/questlink/tickets/next)
+[ "$questlink_status" = 401 ] || \
+    fail "QuestLink endpoint check returned HTTP $questlink_status"
+
+SECRET_UPDATED=false
+echo "QuestLink simulator production foundation is active."
+echo "Encryption key: configured (value withheld)"
+echo "Schema: ready"
+echo "QuestLink unauthenticated endpoint check: HTTP 401 (expected)"
+[ -z "$BACKUP" ] || echo "Secrets backup: $BACKUP"

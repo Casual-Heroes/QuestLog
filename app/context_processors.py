@@ -3,6 +3,7 @@ Custom context processors for adding data to all templates
 """
 import json
 import time
+from django.conf import settings
 
 _emoji_cache = None
 _emoji_cache_at = 0
@@ -48,6 +49,18 @@ def subscription_info(request):
         'user_network_status': None,
         'custom_emoji_map_json': _get_emoji_map_json(),
     }
+
+    # Discord dashboard pages use the shared QuestLog shell. Resolve the
+    # linked QuestLog identity only for that route family so public QuestLog
+    # pages and unrelated site views retain their existing context behavior.
+    if request.path.startswith('/dashboard/discord/'):
+        context['is_discord_dashboard'] = True
+        context['questlog_origin'] = f'https://{settings.QUESTLOG_DOMAIN}'
+        try:
+            from .questlog_web.helpers import get_web_user
+            context['web_user'] = get_web_user(request)
+        except Exception:
+            context['web_user'] = None
 
     # If we have a guild_id, fetch the subscription info and network status
     if guild_id:

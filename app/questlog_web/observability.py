@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 import time
 import uuid
+from app.trusted_client_ip import trusted_client_ip
 
 from app.warden.capture import CaptureResult, try_capture_catalog_event
 
@@ -20,12 +21,7 @@ def _request_id(request) -> str:
 
 
 def _network_identifier(request) -> str:
-    return (
-        str(request.META.get("HTTP_CF_CONNECTING_IP") or "").strip()
-        or str(request.META.get("HTTP_X_FORWARDED_FOR") or "").split(",")[0].strip()
-        or str(request.META.get("REMOTE_ADDR") or "").strip()
-        or "unknown"
-    )
+    return trusted_client_ip(request, "unknown")
 
 
 def capture_request_event(

@@ -1,0 +1,1 @@
+from app.stream_arena.management.commands.provision_stream_arena import Command

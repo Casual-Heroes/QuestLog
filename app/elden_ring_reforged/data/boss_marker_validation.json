@@ -1,0 +1,19 @@
+{
+  "game": "err",
+  "version": "2.3.6.3",
+  "catalog_count": 252,
+  "marker_count": 252,
+  "unique_boss_keys": 252,
+  "missing_keys": [],
+  "duplicate_keys": [],
+  "legacy_live_marker_count": 150,
+  "sources": {
+    "existing_boss_anchor": 63,
+    "existing_location_anchor": 100,
+    "matched_shadow_map_anchor": 45,
+    "region_fallback_anchor": 42,
+    "shadow_map_fallback_anchor": 2
+  },
+  "release_gate_passed": true,
+  "warning": "Fallback anchors identify the correct area/layer but are not claimed as exact arena coordinates."
+}

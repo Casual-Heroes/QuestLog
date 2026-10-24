@@ -1,0 +1,18 @@
+<div id="unlisted-build-share" class="rounded-lg border border-cyan-900/60 bg-cyan-950/10 p-3">
+  <div>
+    <p class="text-xs font-bold text-cyan-200">Share an unlisted read-only copy</p>
+    <p class="mt-1 max-w-2xl text-[10px] leading-4 text-gray-400">Anyone with the link can view and copy this snapshot. It is not posted to QuestLog or shown in community search.</p>
+  </div>
+  <label class="mt-3 block">
+    <span class="mb-1 block text-[9px] font-bold uppercase tracking-wider text-gray-500">Optional creator name</span>
+    <input id="unlisted-share-creator" type="text" maxlength="60" autocomplete="off" class="sl-search-input" placeholder="Name shown with the shared build">
+  </label>
+  <div class="mt-3 flex justify-end">
+    <button id="unlisted-share-create" type="button" class="rounded border border-cyan-800 bg-cyan-950/50 px-3 py-1.5 text-[10px] font-bold text-cyan-200 hover:border-cyan-500">Create share link</button>
+  </div>
+  <div id="unlisted-share-result" class="mt-3 hidden gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
+    <input id="unlisted-share-url" type="text" readonly class="sl-search-input" aria-label="Unlisted build share link">
+    <button id="unlisted-share-copy" type="button" class="rounded bg-cyan-800 px-3 py-2 text-xs font-bold text-white hover:bg-cyan-700">Copy link</button>
+  </div>
+  <p class="mt-2 text-[9px] leading-4 text-gray-500">Anyone who receives an encoded link can keep a copy, so anonymous links cannot be revoked.</p>
+</div>

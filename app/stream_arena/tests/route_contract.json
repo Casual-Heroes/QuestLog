@@ -1,0 +1,70 @@
+[
+  {
+    "name": "questlog_web_api_stream_arena_control",
+    "route": "api/stream-arena/control/"
+  },
+  {
+    "name": "questlog_web_api_stream_arena_loadout",
+    "route": "api/stream-arena/loadout/"
+  },
+  {
+    "name": "questlog_web_api_stream_arena_play_action",
+    "route": "api/stream-arena/play/<str:public_id>/action/"
+  },
+  {
+    "name": "questlog_web_api_stream_arena_feedback",
+    "route": "api/stream-arena/play/<str:public_id>/feedback/"
+  },
+  {
+    "name": "questlog_web_api_stream_arena_questlink",
+    "route": "api/stream-arena/play/<str:public_id>/questlink/"
+  },
+  {
+    "name": "questlog_web_api_stream_arena_redeem",
+    "route": "api/stream-arena/play/<str:public_id>/redeem/"
+  },
+  {
+    "name": "questlog_web_api_stream_arena_purchase",
+    "route": "api/stream-arena/shop/purchase/"
+  },
+  {
+    "name": "questlog_web_api_stream_arena_session",
+    "route": "api/stream/v1/sessions/<str:public_id>/"
+  },
+  {
+    "name": "questlog_web_api_stream_arena_command",
+    "route": "api/stream/v1/sessions/<str:public_id>/commands/"
+  },
+  {
+    "name": "questlog_web_api_stream_arena_events",
+    "route": "api/stream/v1/sessions/<str:public_id>/events/"
+  },
+  {
+    "name": "questlog_web_api_stream_arena_scene_mode",
+    "route": "api/stream/v1/sessions/<str:public_id>/scene-mode/"
+  },
+  {
+    "name": "questlog_web_api_stream_arena_twitch_eventsub",
+    "route": "api/stream/v1/twitch/eventsub/"
+  },
+  {
+    "name": "questlog_web_stream_arena_play",
+    "route": "stream-arena/<str:public_id>/"
+  },
+  {
+    "name": "questlog_web_stream_arena_loadout",
+    "route": "stream-arena/loadout/"
+  },
+  {
+    "name": "questlog_web_stream_arena_play_legacy",
+    "route": "stream-arena/play/<str:public_id>/"
+  },
+  {
+    "name": "questlog_web_stream_arena_scene_bridge",
+    "route": "stream-arena/scene-bridge/<str:public_id>/<str:mode>/"
+  },
+  {
+    "name": "questlog_web_stream_arena_control",
+    "route": "stream-tools/arena/"
+  }
+]

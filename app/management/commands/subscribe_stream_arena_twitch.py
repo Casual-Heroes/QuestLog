@@ -1,0 +1,1 @@
+from app.stream_arena.management.commands.subscribe_stream_arena_twitch import Command

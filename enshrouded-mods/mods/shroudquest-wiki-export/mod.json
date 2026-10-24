@@ -1,0 +1,13 @@
+{
+  "id": "shroudquest-wiki-export",
+  "name": "ShroudQuest Wiki Export",
+  "version": "0.11.4",
+  "capabilities": [
+    "export"
+  ],
+  "description": "Full-capture export of current-build Enshrouded wiki data and the model/material payloads required to render model-backed item icons.",
+  "authors": [
+    "Casual Heroes"
+  ],
+  "license": "MIT"
+}

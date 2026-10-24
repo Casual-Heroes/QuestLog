@@ -1,0 +1,1620 @@
+{% extends "questlog_web/base_web.html" %}
+{% block title %}Stream Arena Control · QuestLog{% endblock %}
+{% block og_description %}Control your QuestLog stream encounter and monitor the party live.{% endblock %}
+
+{% block web_content %}
+<div class="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:py-10">
+  <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <div>
+      <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-amber-400">Creator tools</p>
+      <h1 class="mt-2 text-3xl font-black text-white sm:text-4xl">Stream Arena Control</h1>
+      <p class="mt-3 max-w-2xl text-sm leading-relaxed text-gray-400">
+        Start encounters here, then let viewers join and fight from chat. QuestLog remains authoritative for health, damage, equipment, and rewards.
+      </p>
+    </div>
+    <a href="{% if arena_session %}{% url 'questlog_web_stream_arena_play' arena_session.public_id %}?tab=loadout{% else %}{% url 'questlog_web_stream_arena_loadout' %}{% endif %}" class="inline-flex items-center justify-center gap-2 rounded-xl border border-purple-500/30 bg-purple-500/10 px-4 py-2.5 text-sm font-bold text-purple-200 transition hover:bg-purple-500/20">
+      <i class="fas fa-shield-alt" aria-hidden="true"></i> {% if arena_session %}Open viewer hub{% else %}My Arena collection{% endif %}
+    </a>
+  </div>
+
+  {% if arena_session %}
+  <nav class="mt-7 rounded-2xl border border-neutral-800 bg-neutral-900/80 p-2" aria-label="Live experience">
+    <div class="grid gap-2 sm:grid-cols-2">
+      <button type="button" data-arena-mode="souls" class="arena-mode-tab rounded-xl px-4 py-3 text-left transition">
+        <span class="block text-[10px] font-black uppercase tracking-[0.16em]">Souls Live</span>
+        <span class="mt-1 block text-xs opacity-70">Encounters, bosses, spells, curses, and the Souls Chaos wheel</span>
+      </button>
+      <button type="button" data-arena-mode="horror" class="arena-mode-tab rounded-xl px-4 py-3 text-left transition">
+        <span class="block text-[10px] font-black uppercase tracking-[0.16em]">Horror Live</span>
+        <span class="mt-1 block text-xs opacity-70">Sanity, rituals, hunts, scares, and the Horror Chaos wheel</span>
+      </button>
+    </div>
+    <p id="arena-mode-status" class="px-3 pb-1 pt-2 text-xs text-gray-500" role="status">Changing this mode locks chat and viewer actions immediately.</p>
+  </nav>
+
+  <nav id="arena-admin-nav" class="sticky top-3 z-30 mt-3 overflow-x-auto rounded-2xl border border-neutral-700 bg-neutral-950/95 p-2 shadow-2xl shadow-black/50 backdrop-blur" aria-label="Arena administration">
+    <div class="flex min-w-max items-center gap-1">
+      <span class="mr-2 rounded-lg bg-emerald-500/10 px-3 py-2 text-[10px] font-black uppercase tracking-wider text-emerald-300">Admin workspace</span>
+      <a href="#overview" data-admin-route="overview" class="arena-admin-route rounded-lg px-3 py-2 text-xs font-black text-gray-300 hover:bg-neutral-800">Overview</a>
+      <a href="#live" data-admin-route="live" class="arena-admin-route rounded-lg px-3 py-2 text-xs font-black text-gray-300 hover:bg-neutral-800">Live</a>
+      <a href="#actions/help" data-admin-route="actions" class="arena-admin-route rounded-lg px-3 py-2 text-xs font-black text-gray-300 hover:bg-neutral-800">Actions</a>
+      <a href="#overlays" data-admin-route="overlays" class="arena-admin-route rounded-lg px-3 py-2 text-xs font-black text-gray-300 hover:bg-neutral-800">Overlays</a>
+      <a href="#automation" data-admin-route="automation" class="arena-admin-route rounded-lg px-3 py-2 text-xs font-black text-gray-300 hover:bg-neutral-800">Automation</a>
+      <a href="#audience" data-admin-route="audience" class="arena-admin-route rounded-lg px-3 py-2 text-xs font-black text-gray-300 hover:bg-neutral-800">Audience</a>
+      <a href="#analytics" data-admin-route="analytics" class="arena-admin-route rounded-lg px-3 py-2 text-xs font-black text-gray-300 hover:bg-neutral-800">Analytics</a>
+      <a href="#events" data-admin-route="events" class="arena-admin-route rounded-lg px-3 py-2 text-xs font-black text-gray-300 hover:bg-neutral-800">Events</a>
+    </div>
+  </nav>
+
+  <section id="arena-overlays" class="mt-4 scroll-mt-24 rounded-2xl border border-cyan-500/20 bg-cyan-950/10 p-5 sm:p-6">
+    <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+      <div>
+        <p class="text-[10px] font-black uppercase tracking-[0.16em] text-cyan-400">Automatic MELD scene sync</p>
+        <h2 class="mt-1 text-xl font-black text-white">Lock actions to the scene on air</h2>
+        <p class="mt-2 max-w-3xl text-xs leading-relaxed text-gray-400">Enable <strong class="text-gray-200">Settings → Advanced → Allow remote connections</strong> in MELD. Add each URL as a tiny browser layer in its matching scene. The bridge reads MELD’s local current-scene state and can only activate its assigned QuestLog mode. Keep MELD’s WebSocket on localhost; do not expose port 13376 to your network.</p>
+        <label class="mt-3 block text-[10px] font-black uppercase tracking-wider text-gray-500" for="meld-command-ingest-token">Private command-ingest token</label>
+        <div class="mt-1 flex gap-2"><input id="meld-command-ingest-token" readonly value="{{ command_ingest_token }}" class="min-w-0 flex-1 rounded-lg border border-neutral-800 bg-black/40 px-3 py-2 font-mono text-[9px] text-gray-500"><button type="button" data-copy-chaos="meld-command-ingest-token" class="rounded-lg border border-cyan-500/30 px-3 text-[10px] font-black text-cyan-200">Copy token</button></div>
+        <p class="mt-1 text-[10px] text-gray-600">Set this as <code>ingestToken</code> in the private Meld adapter config. Rotating scene links revokes it.</p>
+      </div>
+      <button id="rotate-scene-bridge-key" type="button" class="shrink-0 rounded-xl border border-neutral-700 px-4 py-2.5 text-xs font-black text-gray-300 hover:bg-neutral-800">Rotate bridge links</button>
+    </div>
+    <div class="mt-4 grid gap-3 lg:grid-cols-2">
+      <div class="rounded-xl border border-amber-500/20 bg-neutral-950/60 p-4">
+        <label for="souls-scene-bridge-url" class="text-[10px] font-black uppercase tracking-wider text-amber-300">Souls Live scene</label>
+        <div class="mt-2 flex gap-2">
+          <input id="souls-scene-bridge-url" readonly value="{{ scene_bridge_urls.souls }}" class="min-w-0 flex-1 rounded-lg border border-neutral-700 bg-black/40 px-3 py-2 font-mono text-[10px] text-gray-400">
+          <button type="button" data-copy-bridge="souls-scene-bridge-url" class="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 text-xs font-black text-amber-200">Copy</button>
+        </div>
+      </div>
+      <div class="rounded-xl border border-red-500/20 bg-neutral-950/60 p-4">
+        <label for="horror-scene-bridge-url" class="text-[10px] font-black uppercase tracking-wider text-red-300">Horror Live scene</label>
+        <div class="mt-2 flex gap-2">
+          <input id="horror-scene-bridge-url" readonly value="{{ scene_bridge_urls.horror }}" class="min-w-0 flex-1 rounded-lg border border-neutral-700 bg-black/40 px-3 py-2 font-mono text-[10px] text-gray-400">
+          <button type="button" data-copy-bridge="horror-scene-bridge-url" class="rounded-lg border border-red-500/30 bg-red-500/10 px-3 text-xs font-black text-red-200">Copy</button>
+        </div>
+      </div>
+    </div>
+    <p id="scene-bridge-status" class="mt-3 min-h-[1.25rem] text-xs text-gray-500" role="status">The URL token is stored after #, so browsers do not send it in ordinary page requests or referrer headers.</p>
+  </section>
+
+  <section id="arena-overview" class="mt-4 scroll-mt-24 rounded-2xl border border-fuchsia-500/20 bg-fuchsia-950/10 p-5 sm:p-6">
+    <div>
+      <p class="text-[10px] font-black uppercase tracking-[0.16em] text-fuchsia-400">Chaos engine</p>
+      <h2 class="mt-1 text-xl font-black text-white">Separate meters, separate consequences</h2>
+      <p class="mt-2 text-xs leading-relaxed text-gray-400">Only the active scene’s controls can change its meter. Test fill creates an audited zero-cost broadcaster event; it does not spend Hero Points.</p>
+    </div>
+    <div class="mt-4 grid gap-4 lg:grid-cols-2">
+      <article id="chaos-souls-card" class="rounded-xl border border-amber-500/20 bg-neutral-950/60 p-4" data-chaos-mode="souls">
+        <div class="flex items-start justify-between gap-3"><div><p class="text-[10px] font-black uppercase tracking-wider text-amber-300">Souls Live</p><p id="chaos-souls-value" class="mt-1 text-2xl font-black text-white">0 / 500</p></div><span id="chaos-souls-status" class="rounded-full bg-neutral-800 px-2.5 py-1 text-[9px] font-black uppercase tracking-wider text-gray-400">Building</span></div>
+        <div class="mt-3 h-3 overflow-hidden rounded-full bg-neutral-800"><div id="chaos-souls-bar" class="h-full w-0 rounded-full bg-gradient-to-r from-red-700 via-amber-600 to-yellow-300 transition-all duration-300"></div></div>
+        <div class="mt-4 grid grid-cols-[1fr_auto] gap-2"><input id="chaos-souls-threshold" type="text" inputmode="numeric" pattern="[0-9]+" value="500" aria-label="Souls Chaos goal" class="rounded-lg border border-neutral-700 bg-black/40 px-3 py-2 text-xs text-white"><button type="button" data-chaos-action="configure" data-mode="souls" class="rounded-lg border border-amber-500/30 px-3 text-xs font-black text-amber-200">Save goal</button></div>
+        <div class="mt-2 flex gap-2"><button type="button" data-chaos-action="test" data-mode="souls" class="flex-1 rounded-lg bg-amber-500 px-3 py-2 text-xs font-black text-neutral-950">Test +25</button><button type="button" data-chaos-action="reset" data-mode="souls" class="rounded-lg border border-neutral-700 px-3 py-2 text-xs font-black text-gray-300">Reset cycle</button></div>
+        <div class="mt-3 flex gap-2"><input id="souls-chaos-overlay-url" readonly value="{{ request.scheme }}://{{ request.get_host }}/static/questlog_web/meld_stream_chaos_overlay_v1.html?session={{ arena_session.public_id }}&amp;mode=souls&amp;v=ed9bfe0e" class="min-w-0 flex-1 rounded-lg border border-neutral-800 bg-black/40 px-3 py-2 font-mono text-[9px] text-gray-500"><button type="button" data-copy-chaos="souls-chaos-overlay-url" class="rounded-lg border border-amber-500/30 px-3 text-[10px] font-black text-amber-200">Copy overlay</button></div>
+      </article>
+      <article id="chaos-horror-card" class="rounded-xl border border-red-500/20 bg-neutral-950/60 p-4" data-chaos-mode="horror">
+        <div class="flex items-start justify-between gap-3"><div><p class="text-[10px] font-black uppercase tracking-wider text-red-300">Horror Live</p><p id="chaos-horror-value" class="mt-1 text-2xl font-black text-white">0 / 500</p></div><span id="chaos-horror-status" class="rounded-full bg-neutral-800 px-2.5 py-1 text-[9px] font-black uppercase tracking-wider text-gray-400">Building</span></div>
+        <div class="mt-3 h-3 overflow-hidden rounded-full bg-neutral-800"><div id="chaos-horror-bar" class="h-full w-0 rounded-full bg-gradient-to-r from-red-950 via-red-700 to-rose-300 transition-all duration-300"></div></div>
+        <div class="mt-4 grid grid-cols-[1fr_auto] gap-2"><input id="chaos-horror-threshold" type="text" inputmode="numeric" pattern="[0-9]+" value="500" aria-label="Horror Chaos goal" class="rounded-lg border border-neutral-700 bg-black/40 px-3 py-2 text-xs text-white"><button type="button" data-chaos-action="configure" data-mode="horror" class="rounded-lg border border-red-500/30 px-3 text-xs font-black text-red-200">Save goal</button></div>
+        <div class="mt-2 flex gap-2"><button type="button" data-chaos-action="test" data-mode="horror" class="flex-1 rounded-lg bg-red-600 px-3 py-2 text-xs font-black text-white">Test +25</button><button type="button" data-chaos-action="reset" data-mode="horror" class="rounded-lg border border-neutral-700 px-3 py-2 text-xs font-black text-gray-300">Reset cycle</button></div>
+        <div class="mt-3 flex gap-2"><input id="horror-chaos-overlay-url" readonly value="{{ request.scheme }}://{{ request.get_host }}/static/questlog_web/meld_stream_chaos_overlay_v1.html?session={{ arena_session.public_id }}&amp;mode=horror&amp;v=ed9bfe0e" class="min-w-0 flex-1 rounded-lg border border-neutral-800 bg-black/40 px-3 py-2 font-mono text-[9px] text-gray-500"><button type="button" data-copy-chaos="horror-chaos-overlay-url" class="rounded-lg border border-red-500/30 px-3 text-[10px] font-black text-red-200">Copy overlay</button></div>
+      </article>
+    </div>
+    <p id="chaos-control-status" class="mt-3 min-h-[1.25rem] text-xs text-gray-500" role="status"></p>
+  </section>
+
+  <div id="souls-control-panel">
+  <div id="arena-live-workspace" class="scroll-mt-24">
+  <div class="mt-7 grid gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(300px,.65fr)]">
+    <section class="rounded-2xl border border-neutral-800 bg-neutral-900/70 p-5 sm:p-6">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p class="text-[10px] font-bold uppercase tracking-[0.15em] text-gray-500">Current session</p>
+          <h2 class="mt-1 text-xl font-black text-white">{{ arena_session.title|default:"QuestLog Stream Arena" }}</h2>
+          <p class="mt-1 font-mono text-xs text-gray-500">{{ arena_session.public_id }}</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <span class="rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3 py-1 text-[10px] font-black uppercase tracking-wider text-emerald-300">{{ arena_session.status }}</span>
+          {% if arena_session.rewards_enabled %}
+          <span class="rounded-full border border-amber-500/25 bg-amber-500/10 px-3 py-1 text-[10px] font-black uppercase tracking-wider text-amber-300">Rewards active</span>
+          {% else %}
+          <span class="rounded-full border border-sky-500/25 bg-sky-500/10 px-3 py-1 text-[10px] font-black uppercase tracking-wider text-sky-300">Test mode · no rewards</span>
+          {% endif %}
+        </div>
+      </div>
+
+      <div id="arena-live" class="mt-6 rounded-2xl border border-neutral-800 bg-neutral-950/70 p-5" aria-live="polite">
+        <div id="arena-event-wrap" class="mb-4 hidden items-center gap-3 rounded-xl border border-amber-500/20 bg-amber-500/10 px-4 py-3">
+          <div id="arena-event-progress" class="min-w-0 flex-1 text-xs font-bold text-amber-200"></div>
+          <button id="cancel-event" type="button" class="hidden shrink-0 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-1.5 text-[10px] font-black uppercase tracking-wider text-red-200 hover:bg-red-500/20">End event</button>
+        </div>
+        <div class="flex items-center justify-between gap-3">
+          <div>
+            <p class="text-[10px] font-black uppercase tracking-[0.15em] text-gray-500">Live encounter</p>
+            <p id="arena-name" class="mt-1 text-lg font-black text-white">Checking arena…</p>
+            <p id="arena-game" class="mt-1 text-xs text-gray-500"></p>
+          </div>
+          <span id="arena-party" class="rounded-full bg-neutral-800 px-3 py-1.5 text-xs font-bold text-gray-300">0 joined</span>
+        </div>
+        <div id="arena-health" class="mt-5 hidden">
+          <div class="mb-2 flex items-center justify-between text-xs">
+            <span class="font-bold uppercase tracking-wider text-gray-400">Enemy health</span>
+            <span id="arena-hp" class="font-mono font-bold text-white">0 / 0</span>
+          </div>
+          <div class="h-3 overflow-hidden rounded-full bg-neutral-800">
+            <div id="arena-hp-bar" class="h-full rounded-full bg-gradient-to-r from-fuchsia-700 to-purple-400 transition-all duration-300"></div>
+          </div>
+          <p id="arena-scale" class="mt-2 text-xs text-gray-500"></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="rounded-2xl border border-amber-500/20 bg-amber-950/10 p-5 sm:p-6">
+      <p class="text-[10px] font-bold uppercase tracking-[0.15em] text-amber-400">Broadcaster action</p>
+      <h2 class="mt-1 text-xl font-black text-white">Start an encounter</h2>
+      <p class="mt-2 text-sm leading-relaxed text-gray-400">Choose an enemy or boss. Starting is blocked while another encounter is active.</p>
+
+      <div class="mt-5 grid gap-2 sm:grid-cols-2">
+        <div class="sm:col-span-2">
+          <label for="encounter-search" class="block text-[10px] font-bold uppercase tracking-[0.14em] text-gray-500">Search 70 encounters</label>
+          <input id="encounter-search" type="search" placeholder="Name, game, tier, or encounter key…" class="mt-2 w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2.5 text-sm text-white placeholder:text-gray-700 focus:border-amber-500 focus:outline-none">
+        </div>
+        <select id="encounter-game-filter" aria-label="Filter encounters by game" class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2.5 text-xs text-white focus:border-amber-500 focus:outline-none">
+          <option value="">All 11 games</option>
+          {% for game in encounter_games %}<option value="{{ game }}">{{ game }}</option>{% endfor %}
+        </select>
+        <select id="encounter-type-filter" aria-label="Filter encounters by type" class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2.5 text-xs text-white focus:border-amber-500 focus:outline-none">
+          <option value="">Enemies and bosses</option>
+          <option value="enemy">50 regular enemies</option>
+          <option value="boss">20 bosses</option>
+        </select>
+      </div>
+      <div class="mt-3 flex items-center justify-between gap-3">
+        <label for="encounter-key" class="block text-[10px] font-bold uppercase tracking-[0.14em] text-gray-500">Encounter</label>
+        <span id="encounter-result-count" class="text-[10px] font-bold text-gray-600">70 available</span>
+      </div>
+      <select id="encounter-key" class="mt-2 w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-3 text-sm text-white focus:border-amber-500 focus:outline-none">
+        <option value="">Random encounter</option>
+      </select>
+      <button id="spawn-encounter" type="button" class="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-amber-500 px-4 py-3 text-sm font-black text-neutral-950 transition hover:bg-amber-400 disabled:cursor-not-allowed disabled:opacity-50">
+        <i class="fas fa-bolt" aria-hidden="true"></i> Spawn encounter
+      </button>
+      <p id="arena-action-status" class="mt-3 min-h-[1.25rem] text-xs text-gray-400" role="status"></p>
+
+      <div class="mt-5 rounded-xl border border-neutral-800 bg-neutral-950/60 p-4 text-xs leading-relaxed text-gray-400">
+        Viewers use <strong class="text-white">!join</strong>, then <strong class="text-white">!attack</strong>, <strong class="text-white">!cast</strong>, or <strong class="text-white">!roll</strong>. Enemy HP rises once for each unique viewer who joins.
+      </div>
+    </section>
+  </div>
+
+  </div>
+
+  <section id="arena-actions" class="mt-6 scroll-mt-24 rounded-2xl border border-fuchsia-500/20 bg-fuchsia-950/10 p-5 sm:p-6">
+    <div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+      <div>
+        <p class="text-[10px] font-bold uppercase tracking-[0.15em] text-fuchsia-400">Viewer access</p>
+        <h2 class="mt-1 text-2xl font-black text-white">Share the action buttons</h2>
+        <p class="mt-2 max-w-3xl text-sm text-gray-400">Signed-in viewers can join, attack, cast, roll, and check Hero Points from a phone or browser. These buttons use the same combat engine and cooldowns as chat.</p>
+      </div>
+      <a href="{% url 'questlog_web_stream_arena_play' arena_session.public_id %}" target="_blank" rel="noopener" class="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-fuchsia-500 px-4 py-2.5 text-sm font-black text-neutral-950 hover:bg-fuchsia-400"><i class="fas fa-external-link-alt" aria-hidden="true"></i>Open viewer page</a>
+    </div>
+    <div class="mt-4 rounded-xl border border-neutral-800 bg-neutral-950/60 p-4">
+      <p class="text-[10px] font-black uppercase tracking-[0.14em] text-gray-500">Available stream platforms</p>
+      <p class="mt-1 text-xs text-gray-400">Viewers must connect and choose one of the platforms you enable here. Enable both when you are simulcasting.</p>
+      <div class="mt-3 flex flex-wrap items-center gap-3">
+        <label class="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-purple-500/25 bg-purple-500/10 px-3 py-2 text-xs font-black text-purple-200">
+          <input id="allow-twitch-actions" type="checkbox" {% if arena_session.allow_twitch_actions %}checked{% endif %} class="h-4 w-4 rounded border-neutral-600 bg-neutral-900 text-purple-500 focus:ring-purple-500">
+          <i class="fab fa-twitch" aria-hidden="true"></i> Twitch
+        </label>
+        <label class="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-red-500/25 bg-red-500/10 px-3 py-2 text-xs font-black text-red-200">
+          <input id="allow-youtube-actions" type="checkbox" {% if arena_session.allow_youtube_actions %}checked{% endif %} class="h-4 w-4 rounded border-neutral-600 bg-neutral-900 text-red-500 focus:ring-red-500">
+          <i class="fab fa-youtube" aria-hidden="true"></i> YouTube
+        </label>
+        <label class="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-xs font-black text-amber-200">
+          <input id="allow-stream-rewards" type="checkbox" {% if arena_session.allow_stream_rewards %}checked{% endif %} class="h-4 w-4 rounded border-neutral-600 bg-neutral-900 text-amber-500 focus:ring-amber-500">
+          <i class="fas fa-magic" aria-hidden="true"></i> Hero Invocations
+        </label>
+        <button id="save-action-platforms" type="button" class="rounded-lg border border-fuchsia-500/30 bg-fuchsia-500/10 px-4 py-2 text-xs font-black text-fuchsia-200 hover:bg-fuchsia-500/20">Save platforms</button>
+        <span id="action-platform-status" class="text-xs text-gray-500" role="status"></span>
+      </div>
+    </div>
+    <div class="mt-4 rounded-xl border border-cyan-500/20 bg-cyan-950/10 p-4">
+      <div class="flex items-start gap-3">
+        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-cyan-500/10 text-cyan-300"><i class="fas fa-layer-group" aria-hidden="true"></i></span>
+        <div>
+          <p class="text-xs font-black text-white">Dedicated Hero Invocation layer</p>
+          <p class="mt-1 text-xs leading-relaxed text-gray-400">Keep this browser element at 1920×1080 and positioned at 0,0. The broadcast-safe layout keeps its visible art and hero name in a side lane while leaving the gameplay center clear.</p>
+        </div>
+      </div>
+      <div class="mt-4 rounded-xl border border-emerald-400/30 bg-emerald-500/10 p-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p class="text-xs font-black text-emerald-200">Universal Souls Invocation Engine</p>
+            <p class="mt-1 text-xs text-gray-400">Primary live Meld source · 1920×1080 at position 0,0</p>
+          </div>
+          <span class="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2.5 py-1 text-[9px] font-black uppercase tracking-wider text-emerald-200">Production source</span>
+        </div>
+        <div class="mt-3 flex flex-col gap-2 sm:flex-row">
+          <input id="universal-souls-invocation-link" readonly value="{{ souls_meld_invocation_overlay.url }}" class="min-w-0 flex-1 rounded-xl border border-emerald-500/30 bg-neutral-950 px-4 py-3 font-mono text-xs text-gray-300 focus:border-emerald-400 focus:outline-none">
+          <button type="button" data-copy-rewards-overlay="universal-souls-invocation-link" data-copy-label="Universal Souls" class="rounded-xl border border-emerald-400/30 bg-emerald-400/10 px-5 py-3 text-xs font-black text-emerald-100 hover:bg-emerald-400/20">Copy production URL</button>
+        </div>
+        <p class="mt-2 text-xs leading-relaxed text-amber-200">Keep the native QuestLog invocation layer disabled while this source is active, or every applied action will appear twice.</p>
+      </div>
+      <div class="mt-4 flex flex-wrap items-end gap-3">
+        <label class="block">
+          <span class="mb-1 block text-[10px] font-black uppercase tracking-wider text-cyan-300">Native fallback duration</span>
+          <select id="rewards-overlay-duration" class="rounded-xl border border-neutral-700 bg-neutral-950 px-4 py-3 text-sm font-bold text-white focus:border-cyan-500 focus:outline-none">
+            <option value="6">6 seconds</option>
+            <option value="8">8 seconds</option>
+            <option value="10" selected>10 seconds</option>
+            <option value="12">12 seconds</option>
+            <option value="15">15 seconds</option>
+            <option value="20">20 seconds</option>
+          </select>
+        </label>
+        <p class="max-w-xl pb-2 text-xs leading-relaxed text-gray-500">This controls only the native emergency-fallback URLs below. The Universal Meld engine owns its production animation timing.</p>
+      </div>
+      <div class="mt-4 rounded-xl border border-neutral-800 bg-black/30 p-3">
+        <div class="flex items-center justify-between gap-3"><p class="text-xs font-black text-white">Native fallback · Landscape</p><span class="text-[10px] font-bold uppercase tracking-wider text-gray-500">Keep disabled</span></div>
+        <div class="mt-2 flex flex-col gap-2 sm:flex-row">
+          <input id="rewards-overlay-landscape-link" readonly value="{{ request.scheme }}://{{ request.get_host }}/static/questlog_web/meld_stream_rewards_overlay_v1.html?session={{ arena_session.public_id }}&amp;mode=souls&amp;layout=safe&amp;anchor=left&amp;orientation=landscape&amp;duration=10&amp;v=invocation1" class="min-w-0 flex-1 rounded-xl border border-neutral-700 bg-neutral-950 px-4 py-3 font-mono text-xs text-gray-300 focus:border-cyan-500 focus:outline-none">
+          <button type="button" data-copy-rewards-overlay="rewards-overlay-landscape-link" class="rounded-xl border border-cyan-500/30 bg-cyan-500/10 px-5 py-3 text-xs font-black text-cyan-200 hover:bg-cyan-500/20">Copy landscape URL</button>
+        </div>
+      </div>
+      <div class="mt-3 rounded-xl border border-fuchsia-500/20 bg-black/30 p-3">
+        <div class="flex items-center justify-between gap-3"><p class="text-xs font-black text-white">Native fallback · Portrait</p><span class="text-[10px] font-bold uppercase tracking-wider text-fuchsia-300">1080×1920</span></div>
+        <div class="mt-2 flex flex-col gap-2 sm:flex-row">
+          <input id="rewards-overlay-portrait-link" readonly value="{{ request.scheme }}://{{ request.get_host }}/static/questlog_web/meld_stream_rewards_overlay_v1.html?session={{ arena_session.public_id }}&amp;mode=souls&amp;layout=safe&amp;anchor=left&amp;orientation=portrait&amp;duration=10&amp;v=invocation1" class="min-w-0 flex-1 rounded-xl border border-neutral-700 bg-neutral-950 px-4 py-3 font-mono text-xs text-gray-300 focus:border-fuchsia-500 focus:outline-none">
+          <button type="button" data-copy-rewards-overlay="rewards-overlay-portrait-link" class="rounded-xl border border-fuchsia-500/30 bg-fuchsia-500/10 px-5 py-3 text-xs font-black text-fuchsia-200 hover:bg-fuchsia-500/20">Copy portrait URL</button>
+        </div>
+      </div>
+      <p id="rewards-overlay-link-status" class="mt-2 min-h-[1.25rem] text-xs text-gray-500" role="status">In Meld, set the landscape browser element to 1920×1080 and the portrait browser element to 1080×1920. Keep both at position 0,0. Never resize one orientation into the other.</p>
+      <div class="mt-4 rounded-xl border border-violet-500/20 bg-violet-950/10 p-4">
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-end">
+          <label class="min-w-0 flex-1">
+            <span class="mb-1 block text-[10px] font-black uppercase tracking-wider text-violet-300">Invocation presentation</span>
+            <select id="invocation-presentation-mode" class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2.5 text-sm font-bold text-white">
+              <option value="premade" {% if arena_session.invocation_presentation_mode != 'dynamic' %}selected{% endif %}>Premade · production templates</option>
+              <option value="dynamic" {% if arena_session.invocation_presentation_mode == 'dynamic' %}selected{% endif %}>On-the-fly · automatic premade fallback</option>
+            </select>
+          </label>
+          <button id="save-invocation-presentation" type="button" class="rounded-xl border border-violet-500/30 bg-violet-500/10 px-4 py-2.5 text-xs font-black text-violet-200 hover:bg-violet-500/20">Save presentation mode</button>
+        </div>
+        <p class="mt-2 text-xs leading-relaxed text-gray-500">On-the-fly events use live receipt values and dynamic presentation fields. If generated content is unavailable, Meld receives the premade action immediately, never an empty or delayed alert.</p>
+        <p id="invocation-presentation-status" class="mt-2 min-h-[1.25rem] text-xs text-gray-500" role="status"></p>
+      </div>
+      <div class="mt-4 min-w-0 overflow-hidden rounded-xl border border-emerald-500/20 bg-emerald-950/10 p-4">
+        <details class="mb-4 rounded-xl border border-emerald-500/20 bg-black/20 p-3">
+          <summary class="cursor-pointer list-none text-xs font-black text-emerald-200"><i class="fas fa-sliders-h mr-2" aria-hidden="true"></i>Economy, prices, and enable switches <span class="ml-2 font-normal text-gray-500">Open only when editing configuration</span></summary>
+        <div class="mt-4 grid gap-3 border-t border-emerald-500/15 pt-4 lg:grid-cols-[190px_190px_minmax(0,1fr)_auto] lg:items-end">
+          <label class="block">
+            <span class="mb-1 block text-[10px] font-black uppercase tracking-wider text-emerald-300">Hero Point mode</span>
+            <select id="questlink-economy-mode" class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2.5 text-sm font-bold text-white">
+              <option value="test" {% if arena_session.questlink_economy_mode != 'production' %}selected{% endif %}>Test · always 0 HP</option>
+              <option value="production" {% if arena_session.questlink_economy_mode == 'production' %}selected{% endif %}>Production · charge configured prices</option>
+            </select>
+          </label>
+          <label class="block">
+            <span class="mb-1 block text-[10px] font-black uppercase tracking-wider text-sky-300">Execution target</span>
+            <select id="questlink-execution-mode" class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2.5 text-sm font-bold text-white">
+              <option value="live" {% if arena_session.questlink_execution_mode == 'live' %}selected{% endif %}>Live Mortal Shell II · native-last-stand-1</option>
+              <option value="simulator" {% if arena_session.questlink_execution_mode != 'live' %}selected{% endif %}>Simulator · no game mutation</option>
+            </select>
+            <p class="mt-1 text-[10px] leading-relaxed text-gray-500">Execution is independent from pricing. Test + Live runs the real action for 0 HP.</p>
+          </label>
+          <div class="grid gap-2 sm:grid-cols-2">
+            <label class="sm:col-span-2 flex items-center gap-3 rounded-xl border border-red-500/30 bg-red-950/20 p-3 text-xs font-black text-red-200">
+              <input id="questlink-hard-troll-enabled" type="checkbox" {% if arena_session.questlink_hard_troll_enabled %}checked{% endif %}>
+              Enable dangerous and Hard Troll actions for this session
+            </label>
+            {% for action in questlink_action_list %}
+            <div class="flex items-center gap-2 rounded-xl border border-neutral-800 bg-neutral-950/70 p-2.5">
+              <input type="checkbox" data-questlink-enabled="{{ action.capability_id }}" {% if action.enabled %}checked{% endif %} aria-label="Enable {{ action.label }}">
+              <label class="min-w-0 flex-1 text-xs font-bold text-gray-200" for="questlink-cost-{{ forloop.counter }}">{{ action.label }}{% if action.hard_troll %} · Hard Troll{% endif %}</label>
+              <input id="questlink-cost-{{ forloop.counter }}" data-questlink-price="{{ action.capability_id }}" data-questlink-label="{{ action.label }}" type="number" min="0" max="10000" step="1" value="{{ action.hero_points_cost }}" class="w-24 rounded-lg border border-neutral-700 bg-black px-2 py-2 text-right text-xs font-bold text-white" aria-label="{{ action.label }} production Hero Point cost">
+              <span class="text-[10px] font-bold text-gray-500">HP</span>
+            </div>
+            {% endfor %}
+          </div>
+          <button id="save-questlink-economy" type="button" class="rounded-xl border border-emerald-500/30 px-4 py-2.5 text-xs font-black text-emerald-200">Save mode &amp; prices</button>
+        </div>
+        </details>
+        <div class="min-w-0">
+          <div class="max-w-3xl">
+            <p class="text-[10px] font-black uppercase tracking-wider text-emerald-300">QuestLink live controls</p>
+            <p class="mt-1 text-sm font-black text-white">Send Hero Point actions into the connected game</p>
+            <p id="questlink-economy-explanation" class="mt-1 max-w-2xl text-xs leading-relaxed text-gray-400">Test mode queues signed tickets at 0 HP. Production mode reserves the configured price; applied actions keep it and rejected, indeterminate, or expired actions refund it automatically.</p>
+          </div>
+          <div class="mt-4 grid gap-2 lg:grid-cols-[minmax(220px,1fr)_auto] lg:items-center">
+            <input id="questlink-action-search" type="search" placeholder="Search 70 actions…" class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2.5 text-sm text-white placeholder:text-gray-600 focus:border-emerald-500 focus:outline-none">
+            <div class="flex gap-1 overflow-x-auto" aria-label="Filter QuestLink actions">
+              <button type="button" data-questlink-filter="help" class="questlink-action-filter rounded-lg px-3 py-2 text-xs font-black">Help</button>
+              <button type="button" data-questlink-filter="hinder" class="questlink-action-filter rounded-lg px-3 py-2 text-xs font-black">Hinder</button>
+              <button type="button" data-questlink-filter="settings" class="questlink-action-filter rounded-lg px-3 py-2 text-xs font-black">Settings</button>
+              <button type="button" data-questlink-filter="dangerous" class="questlink-action-filter rounded-lg px-3 py-2 text-xs font-black">Dangerous</button>
+              <button type="button" data-questlink-filter="all" class="questlink-action-filter rounded-lg px-3 py-2 text-xs font-black">All</button>
+            </div>
+          </div>
+          <p id="questlink-action-count" class="mt-2 text-[10px] font-bold uppercase tracking-wider text-gray-500"></p>
+          <div id="questlink-action-grid" class="mt-3 grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
+            {% for action in questlink_action_list %}
+            <button type="button" data-questlink-test="{{ action.capability_id }}" data-questlink-label="{{ action.label }}" data-questlink-description="{{ action.description }}" data-questlink-cost="{{ action.hero_points_cost }}" data-questlink-config-enabled="{% if action.enabled %}true{% else %}false{% endif %}" data-questlink-alignment="{{ action.alignment }}" data-questlink-pack="{% if action.setting_group %}settings{% else %}native{% endif %}" data-questlink-dangerous="{% if action.hard_troll %}true{% else %}false{% endif %}" class="flex w-full min-w-0 flex-col items-start rounded-xl px-4 py-3 text-left transition {% if action.alignment == 'help' %}border border-emerald-500/40 bg-emerald-500/15 text-emerald-100 hover:bg-emerald-500/25{% elif action.setting_group %}border border-violet-500/40 bg-violet-500/10 text-violet-100 hover:bg-violet-500/20{% else %}border border-red-500/40 bg-red-500/10 text-red-100 hover:bg-red-500/20{% endif %} disabled:cursor-not-allowed disabled:opacity-40" {% if not action.enabled or arena_session.questlink_execution_mode == 'live' %}disabled{% endif %}>
+              <span data-questlink-action-title class="text-xs font-black leading-tight">{% if arena_session.questlink_economy_mode == 'production' %}Spend {{ action.hero_points_cost }} HP · {% else %}Free test · {% endif %}{{ action.label }}</span>
+              <span class="mt-2 text-[11px] font-normal leading-relaxed text-gray-300">{{ action.description }}</span>
+              <span class="mt-2 text-[9px] font-black uppercase tracking-wider {% if action.expected_rejection_code %}text-amber-300{% else %}text-gray-500{% endif %}">
+                {{ action.category_label }} · {% if action.expected_rejection_code %}Transport test · expected binding rejection{% else %}{{ action.effect_lifetime_label }}{% endif %}
+              </span>
+            </button>
+            {% endfor %}
+          </div>
+        </div>
+        <p id="questlink-connection-status" class="mt-3 min-h-[1.25rem] text-xs text-gray-500" role="status">Checking the QuestLink connection…</p>
+        <p id="questlink-test-status" class="mt-1 min-h-[1.25rem] text-xs text-gray-500" role="status"></p>
+      </div>
+    </div>
+    <div class="mt-4 flex flex-col gap-2 sm:flex-row">
+      <input id="viewer-action-link" readonly value="{{ request.scheme }}://{{ request.get_host }}{% url 'questlog_web_stream_arena_play' arena_session.public_id %}" class="min-w-0 flex-1 rounded-xl border border-neutral-700 bg-neutral-950 px-4 py-3 font-mono text-xs text-gray-300 focus:border-fuchsia-500 focus:outline-none">
+      <button id="copy-viewer-action-link" type="button" class="rounded-xl border border-fuchsia-500/30 bg-fuchsia-500/10 px-5 py-3 text-xs font-black text-fuchsia-200 hover:bg-fuchsia-500/20">Copy viewer link</button>
+    </div>
+    <p id="viewer-link-status" class="mt-2 min-h-[1.25rem] text-xs text-gray-500" role="status">Use this as a chat link, panel link, or browser dock while we validate demand.</p>
+  </section>
+
+  <section id="arena-analytics" class="mt-6 scroll-mt-24 rounded-2xl border border-neutral-800 bg-neutral-900/70 p-5 sm:p-6">
+    <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <div>
+        <p class="text-[10px] font-bold uppercase tracking-[0.15em] text-amber-400">Arena insights · last 30 days</p>
+        <h2 class="mt-1 text-2xl font-black text-white">How are viewers using the Arena?</h2>
+        <p class="mt-2 max-w-3xl text-sm text-gray-400">Track participation, repeat play, button usage, victories, rewards, purchases, and viewer feedback.</p>
+      </div>
+    </div>
+    <div class="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+      <div class="rounded-xl border border-neutral-800 bg-neutral-950/70 p-4"><p class="text-2xl font-black text-white">{{ arena_analytics.active_days|default:0 }}</p><p class="mt-1 text-[9px] font-bold uppercase tracking-wider text-gray-500">Active days</p></div>
+      <div class="rounded-xl border border-neutral-800 bg-neutral-950/70 p-4"><p class="text-2xl font-black text-white">{{ arena_analytics.unique_viewers|default:0 }}</p><p class="mt-1 text-[9px] font-bold uppercase tracking-wider text-gray-500">Unique viewers</p></div>
+      <div class="rounded-xl border border-neutral-800 bg-neutral-950/70 p-4"><p class="text-2xl font-black text-white">{{ arena_analytics.returning_viewers|default:0 }}</p><p class="mt-1 text-[9px] font-bold uppercase tracking-wider text-gray-500">Returning viewers</p></div>
+      <div class="rounded-xl border border-neutral-800 bg-neutral-950/70 p-4"><p class="text-2xl font-black text-white">{{ arena_analytics.button_actions|default:0 }}</p><p class="mt-1 text-[9px] font-bold uppercase tracking-wider text-gray-500">Button actions</p></div>
+      <div class="rounded-xl border border-neutral-800 bg-neutral-950/70 p-4"><p class="text-2xl font-black text-white">{{ arena_analytics.victories|default:0 }}/{{ arena_analytics.encounters|default:0 }}</p><p class="mt-1 text-[9px] font-bold uppercase tracking-wider text-gray-500">Wins / battles</p></div>
+      <div class="rounded-xl border border-neutral-800 bg-neutral-950/70 p-4"><p class="text-2xl font-black text-white">{{ arena_analytics.positive_feedback|default:0 }}/{{ arena_analytics.feedback_total|default:0 }}</p><p class="mt-1 text-[9px] font-bold uppercase tracking-wider text-gray-500">Positive feedback</p></div>
+    </div>
+    <div class="mt-4 grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto]">
+      <div class="rounded-xl border border-amber-500/20 bg-amber-500/10 px-4 py-3 text-xs leading-relaxed text-amber-100/80">
+        Suggested engagement milestone: <strong class="text-white">3 active stream days</strong>, <strong class="text-white">25 unique viewers</strong>, visible repeat participation, earned Hero Point use, and direct “play again” feedback. Current totals also include {{ arena_analytics.actions_applied|default:0 }} applied actions, {{ arena_analytics.multi_round_events|default:0 }} multi-round events, {{ arena_analytics.hero_points_awarded|default:0 }} Hero Points awarded, {{ arena_analytics.arena_purchases|default:0 }} Arena-shop purchases, and {{ arena_analytics.stream_redemptions|default:0 }} live-effect redemptions.
+        {% if arena_session.status == 'testing' %}<strong class="mt-2 block text-sky-200">This session is in testing mode, so its activity is included as a baseline.</strong>{% endif %}
+      </div>
+      <button id="creator-tools-interest" type="button" class="rounded-xl border border-purple-500/30 bg-purple-500/10 px-5 py-3 text-xs font-black text-purple-200 hover:bg-purple-500/20" {% if broadcaster_feedback == 'creator_tools' %}disabled{% endif %}>{% if broadcaster_feedback == 'creator_tools' %}Creator-tool interest saved{% else %}I want more creator tools{% endif %}</button>
+    </div>
+    <p id="creator-tools-status" class="mt-2 min-h-[1.25rem] text-xs text-gray-500" role="status"></p>
+  </section>
+
+  <section id="arena-automation" class="mt-6 scroll-mt-24 rounded-2xl border border-sky-500/20 bg-sky-950/10 p-5 sm:p-6">
+    <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <div>
+        <p class="text-[10px] font-bold uppercase tracking-[0.15em] text-sky-400">Encounter automation</p>
+        <h2 class="mt-1 text-2xl font-black text-white">Automation timers</h2>
+        <p class="mt-2 max-w-3xl text-sm text-gray-400">Create separate recurring timers for random battles, gauntlets, boss rushes, raids, elite hunts, or marathons. Due timers queue safely while the arena is busy.</p>
+      </div>
+      <span class="rounded-full border border-sky-500/20 bg-sky-500/10 px-3 py-1.5 text-[10px] font-black uppercase tracking-wider text-sky-100">Up to 12 timers</span>
+    </div>
+    <input id="automation-rule-id" type="hidden" value="">
+    <div class="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+      <div>
+        <label for="automation-name" class="block text-[10px] font-bold uppercase tracking-[0.14em] text-gray-500">Timer name</label>
+        <input id="automation-name" maxlength="80" placeholder="e.g. Hourly boss rush" class="mt-2 w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-3 text-sm text-white placeholder:text-gray-700 focus:border-sky-500 focus:outline-none">
+      </div>
+      <div>
+        <label for="automation-target" class="block text-[10px] font-bold uppercase tracking-[0.14em] text-gray-500">Activity</label>
+        <select id="automation-target" class="mt-2 w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-3 text-sm text-white focus:border-sky-500 focus:outline-none">
+          <option value="encounter">Random encounter</option>
+          {% for arena_event in arena_events %}<option value="event:{{ arena_event.key }}">{{ arena_event.short_name }} · {{ arena_event.rounds }} rounds</option>{% endfor %}
+        </select>
+      </div>
+      <div>
+        <label for="automation-interval" class="block text-[10px] font-bold uppercase tracking-[0.14em] text-gray-500">Frequency</label>
+        <select id="automation-interval" class="mt-2 w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-3 text-sm text-white focus:border-sky-500 focus:outline-none">
+          <option value="300">Every 5 minutes</option>
+          <option value="600">Every 10 minutes</option>
+          <option value="900">Every 15 minutes</option>
+          <option value="1200">Every 20 minutes</option>
+          <option value="1800">Every 30 minutes</option>
+          <option value="3600">Every 60 minutes</option>
+          <option value="5400">Every 90 minutes</option>
+          <option value="7200">Every 120 minutes</option>
+        </select>
+      </div>
+      <div class="automation-encounter-filter">
+        <label for="automation-type" class="block text-[10px] font-bold uppercase tracking-[0.14em] text-gray-500">Encounter pool</label>
+        <select id="automation-type" class="mt-2 w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-3 text-sm text-white focus:border-sky-500 focus:outline-none">
+          <option value="mixed">Enemies and bosses</option>
+          <option value="enemy">Enemies only</option>
+          <option value="boss">Bosses only</option>
+        </select>
+      </div>
+      <div class="automation-encounter-filter">
+        <label for="automation-game" class="block text-[10px] font-bold uppercase tracking-[0.14em] text-gray-500">Game universe</label>
+        <select id="automation-game" class="mt-2 w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-3 text-sm text-white focus:border-sky-500 focus:outline-none">
+          <option value="">All 11 games</option>
+          {% for game in encounter_games %}<option value="{{ game }}">{{ game }}</option>{% endfor %}
+        </select>
+      </div>
+    </div>
+    <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
+      <label class="inline-flex cursor-pointer items-center gap-3 rounded-xl border border-sky-500/20 bg-sky-500/10 px-4 py-2.5">
+        <input id="automation-enabled" type="checkbox" checked class="h-4 w-4 rounded border-neutral-600 bg-neutral-900 text-sky-500 focus:ring-sky-500">
+        <span class="text-xs font-black uppercase tracking-wider text-sky-100">Timer enabled</span>
+      </label>
+      <div class="flex gap-2">
+        <button id="cancel-automation-edit" type="button" class="hidden rounded-xl border border-neutral-700 px-4 py-2.5 text-xs font-black text-gray-300 hover:bg-neutral-800">Cancel edit</button>
+        <button id="save-automation" type="button" class="inline-flex items-center justify-center gap-2 rounded-xl bg-sky-500 px-5 py-2.5 text-sm font-black text-neutral-950 transition hover:bg-sky-400 disabled:cursor-not-allowed disabled:opacity-50">
+          <i class="fas fa-plus" aria-hidden="true"></i> <span id="save-automation-label">Add timer</span>
+        </button>
+      </div>
+    </div>
+    <p id="automation-status" class="mt-3 min-h-[1.25rem] text-xs text-gray-400" role="status"></p>
+    <div id="automation-rules" class="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3"></div>
+  </section>
+
+  <section id="arena-audience" class="mt-6 scroll-mt-24 rounded-2xl border border-emerald-500/20 bg-emerald-950/10 p-5 sm:p-6">
+    <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <div>
+        <p class="text-[10px] font-bold uppercase tracking-[0.15em] text-emerald-400">Viewer rewards</p>
+        <h2 class="mt-1 text-2xl font-black text-white">Twitch and YouTube Hero Points</h2>
+        <p class="mt-2 max-w-3xl text-sm text-gray-400">See viewers detected in this session and grant points to linked QuestLog accounts. Every grant is recorded in the shared Hero Point ledger.</p>
+      </div>
+      <span class="rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-1.5 text-[10px] font-black uppercase tracking-wider text-emerald-200">500 HP daily grant cap per viewer</span>
+    </div>
+    <p id="viewer-points-status" class="mt-4 min-h-[1.25rem] text-xs text-gray-400" role="status"></p>
+    <div class="mt-2 grid gap-3 lg:grid-cols-2">
+      {% for viewer in arena_viewers %}
+      <article class="viewer-points-row rounded-xl border border-neutral-800 bg-neutral-950/70 p-4" data-viewer-identity-id="{{ viewer.id }}">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="rounded-full bg-neutral-800 px-2 py-1 text-[9px] font-black uppercase tracking-wider {% if viewer.platform == 'twitch' %}text-purple-300{% else %}text-red-300{% endif %}">{{ viewer.platform }}</span>
+              <h3 class="font-black text-white">{{ viewer.display_name|default:viewer.platform_user_id }}</h3>
+            </div>
+            {% if viewer.web_user_id %}
+            <p class="mt-1 text-xs text-gray-500">Linked to {{ viewer.username }}</p>
+            {% else %}
+            <p class="mt-1 text-xs text-amber-300">Not linked to a QuestLog account</p>
+            {% endif %}
+          </div>
+          <div class="text-right">
+            <p class="viewer-hp text-xl font-black text-emerald-300">{% if viewer.web_user_id %}{{ viewer.hero_points }}{% else %}N/A{% endif %}</p>
+            <p class="text-[9px] font-bold uppercase tracking-wider text-gray-600">Hero Points</p>
+          </div>
+        </div>
+        {% if viewer.web_user_id %}
+        <div class="mt-4 grid grid-cols-[90px_minmax(0,1fr)_auto] gap-2">
+          <input class="viewer-grant-amount rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2 text-sm text-white focus:border-emerald-500 focus:outline-none" type="number" min="1" max="100" value="10" aria-label="Hero Points to grant">
+          <input class="viewer-grant-reason rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2 text-sm text-white placeholder:text-gray-700 focus:border-emerald-500 focus:outline-none" maxlength="120" placeholder="Reward reason" value="Stream reward">
+          <button type="button" class="grant-viewer-points rounded-lg bg-emerald-500 px-4 py-2 text-xs font-black text-neutral-950 hover:bg-emerald-400">Grant</button>
+        </div>
+        {% else %}
+        <p class="mt-4 rounded-lg border border-amber-500/20 bg-amber-500/10 px-3 py-2 text-xs text-amber-100/80">Ask this viewer to sign in to QuestLog and connect the same {{ viewer.platform|title }} account before points can be credited.</p>
+        {% endif %}
+      </article>
+      {% empty %}
+      <p class="rounded-xl border border-dashed border-neutral-700 p-4 text-xs text-gray-500 lg:col-span-2">No Twitch or YouTube viewers have sent a recognized Arena command in this session yet.</p>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section id="arena-events" class="mt-6 scroll-mt-24 rounded-2xl border border-purple-500/20 bg-purple-950/10 p-5 sm:p-6">
+    <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <div>
+        <p class="text-[10px] font-bold uppercase tracking-[0.15em] text-purple-400">Event director</p>
+        <h2 class="mt-1 text-2xl font-black text-white">Run a multi-round stream event</h2>
+        <p class="mt-2 max-w-3xl text-sm text-gray-400">The party carries into the next round automatically. A loss or timeout ends the run; victories advance after a short results screen.</p>
+      </div>
+      <span class="rounded-full border border-purple-500/20 bg-purple-500/10 px-3 py-1.5 text-[10px] font-black uppercase tracking-wider text-purple-200">Persistent event queue</span>
+    </div>
+    <div class="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+      {% for arena_event in arena_events %}
+      <article class="flex flex-col rounded-2xl border border-neutral-800 bg-neutral-950/70 p-4">
+        <div class="flex items-start justify-between gap-2">
+          <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-purple-500/10 text-purple-300"><i class="fas {{ arena_event.icon }}" aria-hidden="true"></i></span>
+          <span class="rounded-full bg-neutral-800 px-2 py-1 text-[9px] font-black uppercase tracking-wider text-gray-400">{{ arena_event.difficulty }}</span>
+        </div>
+        <h3 class="mt-3 font-black text-white">{{ arena_event.short_name }}</h3>
+        <p class="mt-2 flex-1 text-xs leading-relaxed text-gray-500">{{ arena_event.description }}</p>
+        <p class="mt-3 text-[10px] font-bold uppercase tracking-wider text-purple-300">{{ arena_event.rounds }} round{{ arena_event.rounds|pluralize }}</p>
+        <button type="button" data-event-key="{{ arena_event.key }}" class="start-event mt-4 w-full rounded-xl border border-purple-500/30 bg-purple-500/10 px-3 py-2.5 text-xs font-black text-purple-100 transition hover:bg-purple-500/20 disabled:cursor-not-allowed disabled:opacity-40">Start {{ arena_event.short_name }}</button>
+      </article>
+      {% endfor %}
+    </div>
+  </section>
+  </div>
+
+  <section id="horror-control-panel" class="mt-7 hidden scroll-mt-24 rounded-2xl border border-red-900/50 bg-gradient-to-br from-red-950/30 via-neutral-950 to-black p-6 sm:p-8">
+    <p class="text-[10px] font-black uppercase tracking-[0.18em] text-red-400">Horror Live</p>
+    <h2 class="mt-2 text-2xl font-black text-white">The nightmare controls are live</h2>
+    <p class="mt-3 max-w-3xl text-sm leading-relaxed text-gray-400">QuestLog owns identity, Hero Points, cooldowns, safety, and the audit trail. Streamer.bot will execute only the fixed action mapped to each capability. Meld renders the fun after a successful execution receipt.</p>
+    <div class="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      {% for horror_action in horror_action_list %}
+      <article class="rounded-xl border border-red-900/40 bg-black/30 p-4">
+        <div class="flex items-center gap-2 text-red-200"><i class="fas {{ horror_action.icon }}" aria-hidden="true"></i><p class="text-xs font-black">{{ horror_action.name }} · {{ horror_action.cost }} HP</p></div>
+        <p class="mt-2 text-xs leading-relaxed text-gray-500">{{ horror_action.description }}</p>
+        <p class="mt-2 text-[10px] font-bold uppercase tracking-wider text-gray-600">!{{ horror_action.command }} · +{{ horror_action.chaos_points }} Chaos · {{ horror_action.cooldown_seconds }}s cooldown</p>
+      </article>
+      {% endfor %}
+    </div>
+    <div class="mt-5 rounded-xl border border-red-500/20 bg-black/30 p-4">
+      <p class="text-[10px] font-black uppercase tracking-wider text-red-300">Meld Horror presentation registry</p>
+      <p class="mt-1 max-w-3xl text-xs leading-relaxed text-gray-500">These are renderer URLs only. They must consume the verified QuestLog event feed below and ignore raw chat commands. QuestLog remains authoritative for identity, HP, cooldowns, Chaos, and attribution.</p>
+      <div class="mt-4 grid gap-3 lg:grid-cols-2">
+        {% for overlay in horror_meld_overlays %}
+        <article class="min-w-0 rounded-xl border border-neutral-800 bg-neutral-950/70 p-3">
+          <p class="text-xs font-black text-white">{{ overlay.name }}</p>
+          <p class="mt-1 text-[10px] text-gray-500">{{ overlay.description }}</p>
+          <div class="mt-3 flex gap-2">
+            <input id="horror-meld-{{ overlay.key }}-url" readonly value="{{ overlay.url }}" class="min-w-0 flex-1 rounded-lg border border-neutral-800 bg-black/40 px-3 py-2 font-mono text-[9px] text-gray-500">
+            <button type="button" data-copy-chaos="horror-meld-{{ overlay.key }}-url" class="shrink-0 rounded-lg border border-red-500/30 px-3 text-[10px] font-black text-red-200">Copy URL</button>
+          </div>
+        </article>
+        {% endfor %}
+      </div>
+      <div class="mt-3 rounded-xl border border-emerald-500/20 bg-emerald-950/10 p-3">
+        <label for="horror-event-feed-url" class="text-[10px] font-black uppercase tracking-wider text-emerald-300">Verified QuestLog event feed</label>
+        <p class="mt-1 text-[10px] leading-relaxed text-gray-500">Poll with <span class="font-mono">?after=latest</span> once, then advance the returned numeric cursor. Render only events where <span class="font-mono">type === "horror_action"</span>.</p>
+        <div class="mt-2 flex gap-2"><input id="horror-event-feed-url" readonly value="{{ horror_event_feed_url }}" class="min-w-0 flex-1 rounded-lg border border-neutral-800 bg-black/40 px-3 py-2 font-mono text-[9px] text-gray-500"><button type="button" data-copy-chaos="horror-event-feed-url" class="shrink-0 rounded-lg border border-emerald-500/30 px-3 text-[10px] font-black text-emerald-200">Copy feed</button></div>
+      </div>
+    </div>
+  </section>
+
+  {{ arena_session.public_id|json_script:"arena-public-id" }}
+  {{ arena_session.active_mode|json_script:"arena-active-mode" }}
+  {{ encounters|json_script:"arena-encounter-catalog" }}
+  {{ arena_automation_rules|json_script:"arena-automation-rules" }}
+  {{ arena_events|json_script:"arena-event-catalog" }}
+  <script nonce="{{ request.csp_nonce }}">
+  (function () {
+    const publicId = JSON.parse(document.getElementById('arena-public-id').textContent);
+    const snapshotUrl = '/api/stream/v1/sessions/' + encodeURIComponent(publicId) + '/';
+    const controlUrl = '{% url "questlog_web_api_stream_arena_control" %}';
+    let activeMode = JSON.parse(document.getElementById('arena-active-mode').textContent);
+    const modeTabs = Array.from(document.querySelectorAll('[data-arena-mode]'));
+    const modeStatus = document.getElementById('arena-mode-status');
+    const soulsControlPanel = document.getElementById('souls-control-panel');
+    const horrorControlPanel = document.getElementById('horror-control-panel');
+    const sceneBridgeStatus = document.getElementById('scene-bridge-status');
+    const rotateSceneBridgeKey = document.getElementById('rotate-scene-bridge-key');
+    const chaosControlStatus = document.getElementById('chaos-control-status');
+    const chaosButtons = Array.from(document.querySelectorAll('[data-chaos-action]'));
+    const name = document.getElementById('arena-name');
+    const game = document.getElementById('arena-game');
+    const health = document.getElementById('arena-health');
+    const hp = document.getElementById('arena-hp');
+    const bar = document.getElementById('arena-hp-bar');
+    const scale = document.getElementById('arena-scale');
+    const party = document.getElementById('arena-party');
+    const button = document.getElementById('spawn-encounter');
+    const select = document.getElementById('encounter-key');
+    const encounterCatalog = JSON.parse(document.getElementById('arena-encounter-catalog').textContent);
+    const encounterByKey = new Map(encounterCatalog.map(function (item) { return [item.key, item]; }));
+    const encounterSearch = document.getElementById('encounter-search');
+    const encounterGameFilter = document.getElementById('encounter-game-filter');
+    const encounterTypeFilter = document.getElementById('encounter-type-filter');
+    const encounterResultCount = document.getElementById('encounter-result-count');
+    const status = document.getElementById('arena-action-status');
+    const eventProgress = document.getElementById('arena-event-progress');
+    const eventWrap = document.getElementById('arena-event-wrap');
+    const cancelEvent = document.getElementById('cancel-event');
+    const eventButtons = Array.from(document.querySelectorAll('.start-event'));
+    const viewerPointsStatus = document.getElementById('viewer-points-status');
+    const viewerActionLink = document.getElementById('viewer-action-link');
+    const copyViewerActionLink = document.getElementById('copy-viewer-action-link');
+    const viewerLinkStatus = document.getElementById('viewer-link-status');
+    const rewardsOverlayLandscapeLink = document.getElementById('rewards-overlay-landscape-link');
+    const rewardsOverlayPortraitLink = document.getElementById('rewards-overlay-portrait-link');
+    const rewardsOverlayDuration = document.getElementById('rewards-overlay-duration');
+    const copyRewardsOverlayLinks = Array.from(document.querySelectorAll('[data-copy-rewards-overlay]'));
+    const rewardsOverlayLinkStatus = document.getElementById('rewards-overlay-link-status');
+    const invocationPresentationMode = document.getElementById('invocation-presentation-mode');
+    const saveInvocationPresentation = document.getElementById('save-invocation-presentation');
+    const invocationPresentationStatus = document.getElementById('invocation-presentation-status');
+    const questlinkTestButtons = Array.from(document.querySelectorAll('[data-questlink-test]'));
+    const questlinkActionSearch = document.getElementById('questlink-action-search');
+    const questlinkActionFilters = Array.from(document.querySelectorAll('[data-questlink-filter]'));
+    const questlinkActionCount = document.getElementById('questlink-action-count');
+    const adminRouteLinks = Array.from(document.querySelectorAll('[data-admin-route]'));
+    const questlinkConnectionStatus = document.getElementById('questlink-connection-status');
+    const questlinkTestStatus = document.getElementById('questlink-test-status');
+    const questlinkEconomyMode = document.getElementById('questlink-economy-mode');
+    const questlinkExecutionMode = document.getElementById('questlink-execution-mode');
+    const questlinkHardTrollEnabled = document.getElementById('questlink-hard-troll-enabled');
+    const questlinkPriceInputs = Array.from(document.querySelectorAll('[data-questlink-price]'));
+    const questlinkEnabledInputs = Array.from(document.querySelectorAll('[data-questlink-enabled]'));
+    const saveQuestlinkEconomy = document.getElementById('save-questlink-economy');
+    let questlinkSettingsDirty = false;
+    const questlinkTestsInFlight = new Set();
+    let questlinkRuntimeReady = false;
+    let questlinkVerifiedCapabilities = new Set();
+    const creatorToolsInterest = document.getElementById('creator-tools-interest');
+    const creatorToolsStatus = document.getElementById('creator-tools-status');
+    const allowTwitchActions = document.getElementById('allow-twitch-actions');
+    const allowYouTubeActions = document.getElementById('allow-youtube-actions');
+    const allowStreamRewards = document.getElementById('allow-stream-rewards');
+    const saveActionPlatforms = document.getElementById('save-action-platforms');
+    const actionPlatformStatus = document.getElementById('action-platform-status');
+    const feedbackUrl = '/api/stream-arena/play/' + encodeURIComponent(publicId) + '/feedback/';
+    let automationRules = JSON.parse(document.getElementById('arena-automation-rules').textContent);
+    const automationEvents = JSON.parse(document.getElementById('arena-event-catalog').textContent);
+    const eventByKey = new Map(automationEvents.map(function (item) { return [item.key, item]; }));
+    const automationRuleId = document.getElementById('automation-rule-id');
+    const automationName = document.getElementById('automation-name');
+    const automationTarget = document.getElementById('automation-target');
+    const automationEnabled = document.getElementById('automation-enabled');
+    const automationInterval = document.getElementById('automation-interval');
+    const automationType = document.getElementById('automation-type');
+    const automationGame = document.getElementById('automation-game');
+    const automationSave = document.getElementById('save-automation');
+    const automationSaveLabel = document.getElementById('save-automation-label');
+    const automationCancelEdit = document.getElementById('cancel-automation-edit');
+    const automationStatus = document.getElementById('automation-status');
+    const automationRuleList = document.getElementById('automation-rules');
+    const automationEncounterFilters = Array.from(document.querySelectorAll('.automation-encounter-filter'));
+
+    let activeQuestlinkFilter = 'help';
+
+    function renderQuestlinkActionFilter() {
+      const query = String(questlinkActionSearch.value || '').trim().toLowerCase();
+      let visible = 0;
+      questlinkTestButtons.forEach(function (button) {
+        const alignment = button.dataset.questlinkAlignment;
+        const pack = button.dataset.questlinkPack;
+        const dangerous = button.dataset.questlinkDangerous === 'true';
+        const matchesGroup = activeQuestlinkFilter === 'all'
+          || (activeQuestlinkFilter === 'help' && alignment === 'help')
+          || (activeQuestlinkFilter === 'hinder' && alignment === 'hinder' && pack !== 'settings')
+          || (activeQuestlinkFilter === 'settings' && pack === 'settings')
+          || (activeQuestlinkFilter === 'dangerous' && dangerous);
+        const matchesSearch = !query
+          || String(button.dataset.questlinkLabel || '').toLowerCase().includes(query)
+          || String(button.dataset.questlinkTest || '').toLowerCase().includes(query)
+          || String(button.dataset.questlinkDescription || '').toLowerCase().includes(query);
+        button.classList.toggle('hidden', !(matchesGroup && matchesSearch));
+        if (matchesGroup && matchesSearch) visible += 1;
+      });
+      questlinkActionCount.textContent = visible + ' action' + (visible === 1 ? '' : 's') + ' shown';
+      questlinkActionFilters.forEach(function (button) {
+        const active = button.dataset.questlinkFilter === activeQuestlinkFilter;
+        button.className = 'questlink-action-filter rounded-lg px-3 py-2 text-xs font-black ' + (
+          active ? 'bg-white text-black' : 'border border-neutral-700 text-gray-300 hover:bg-neutral-800'
+        );
+      });
+    }
+
+    function setQuestlinkActionFilter(filter, updateHash) {
+      const allowed = ['help', 'hinder', 'settings', 'dangerous', 'all'];
+      activeQuestlinkFilter = allowed.includes(filter) ? filter : 'help';
+      renderQuestlinkActionFilter();
+      if (updateHash && window.location.hash !== '#actions/' + activeQuestlinkFilter) {
+        window.history.pushState(null, '', '#actions/' + activeQuestlinkFilter);
+        applyAdminRoute({skipScroll: true});
+      }
+    }
+
+    function applyAdminRoute(options) {
+      const skipScroll = Boolean(options && options.skipScroll);
+      const route = decodeURIComponent(window.location.hash.replace(/^#/, '') || 'overview');
+      const parts = route.split('/');
+      const panel = parts[0];
+      const targets = {
+        overview: 'arena-overview', live: 'arena-live-workspace',
+        actions: 'arena-actions', overlays: 'arena-overlays',
+        automation: 'arena-automation', audience: 'arena-audience',
+        analytics: 'arena-analytics', events: 'arena-events',
+      };
+      if (panel === 'actions') setQuestlinkActionFilter(parts[1] || 'help', false);
+      adminRouteLinks.forEach(function (link) {
+        const active = link.dataset.adminRoute === panel;
+        link.classList.toggle('bg-neutral-800', active);
+        link.classList.toggle('text-white', active);
+      });
+      const target = document.getElementById(targets[panel] || targets.overview);
+      if (!skipScroll && target && !target.classList.contains('hidden')) {
+        window.requestAnimationFrame(function () {
+          target.scrollIntoView({behavior: 'smooth', block: 'start'});
+        });
+      }
+    }
+
+    questlinkActionFilters.forEach(function (button) {
+      button.addEventListener('click', function () {
+        setQuestlinkActionFilter(button.dataset.questlinkFilter, true);
+      });
+    });
+    questlinkActionSearch.addEventListener('input', renderQuestlinkActionFilter);
+    window.addEventListener('hashchange', applyAdminRoute);
+    window.addEventListener('popstate', applyAdminRoute);
+    renderQuestlinkActionFilter();
+    window.addEventListener('load', applyAdminRoute, {once: true});
+
+    function renderMode(mode) {
+      activeMode = mode;
+      soulsControlPanel.classList.toggle('hidden', mode !== 'souls');
+      horrorControlPanel.classList.toggle('hidden', mode !== 'horror');
+      modeTabs.forEach(function (tab) {
+        const selected = tab.dataset.arenaMode === mode;
+        tab.setAttribute('aria-pressed', selected ? 'true' : 'false');
+        tab.className = 'arena-mode-tab rounded-xl border px-4 py-3 text-left transition ' + (
+          selected
+            ? (mode === 'souls' ? 'border-amber-400/50 bg-amber-500/15 text-amber-100' : 'border-red-500/50 bg-red-500/15 text-red-100')
+            : 'border-transparent bg-neutral-950/40 text-gray-500 hover:border-neutral-700 hover:text-gray-300'
+        );
+      });
+      document.querySelectorAll('[data-chaos-mode]').forEach(function (card) {
+        const selected = card.dataset.chaosMode === mode;
+        card.classList.remove('ring-amber-400/50', 'ring-red-400/50');
+        card.classList.toggle('ring-1', selected);
+        if (selected) card.classList.add(mode === 'souls' ? 'ring-amber-400/50' : 'ring-red-400/50');
+      });
+      chaosButtons.forEach(function (control) {
+        control.disabled = control.dataset.mode !== mode;
+        control.classList.toggle('opacity-40', control.disabled);
+        control.classList.toggle('cursor-not-allowed', control.disabled);
+      });
+    }
+
+    modeTabs.forEach(function (tab) {
+      tab.addEventListener('click', async function () {
+        const mode = tab.dataset.arenaMode;
+        if (mode === activeMode) return;
+        modeTabs.forEach(function (item) { item.disabled = true; });
+        modeStatus.className = 'px-3 pb-1 pt-2 text-xs text-gray-400';
+        modeStatus.textContent = 'Activating ' + (mode === 'souls' ? 'Souls Live' : 'Horror Live') + '…';
+        try {
+          const response = await window.csrfFetch(controlUrl, {
+            method: 'POST', headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+            body: JSON.stringify({action: 'set_active_mode', mode: mode})
+          });
+          const payload = await response.json();
+          if (!response.ok || !payload.ok) throw new Error(payload.error || 'Could not change the live mode.');
+          renderMode(payload.result.active_mode);
+          modeStatus.className = 'px-3 pb-1 pt-2 text-xs text-emerald-300';
+          modeStatus.textContent = (mode === 'souls' ? 'Souls Live' : 'Horror Live') + ' is active. Other-mode actions are now locked.';
+          await refresh();
+        } catch (error) {
+          modeStatus.className = 'px-3 pb-1 pt-2 text-xs text-red-300';
+          modeStatus.textContent = error.message || 'Could not change the live mode.';
+        } finally {
+          modeTabs.forEach(function (item) { item.disabled = false; });
+        }
+      });
+    });
+    renderMode(activeMode);
+
+    document.querySelectorAll('[data-copy-bridge]').forEach(function (copyButton) {
+      copyButton.addEventListener('click', async function () {
+        const input = document.getElementById(copyButton.dataset.copyBridge);
+        try {
+          await navigator.clipboard.writeText(input.value);
+          sceneBridgeStatus.className = 'mt-3 min-h-[1.25rem] text-xs text-emerald-300';
+          sceneBridgeStatus.textContent = 'MELD scene bridge URL copied.';
+        } catch (error) {
+          input.select();
+          sceneBridgeStatus.className = 'mt-3 min-h-[1.25rem] text-xs text-amber-300';
+          sceneBridgeStatus.textContent = 'The bridge URL is selected. Copy it from the field.';
+        }
+      });
+    });
+
+    rotateSceneBridgeKey.addEventListener('click', async function () {
+      if (!window.confirm('Rotate both MELD scene bridge links? Existing bridge layers will stop switching modes.')) return;
+      rotateSceneBridgeKey.disabled = true;
+      sceneBridgeStatus.className = 'mt-3 min-h-[1.25rem] text-xs text-gray-400';
+      sceneBridgeStatus.textContent = 'Rotating bridge links…';
+      try {
+        const response = await window.csrfFetch(controlUrl, {
+          method: 'POST', headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+          body: JSON.stringify({action: 'rotate_scene_bridge_key'})
+        });
+        const payload = await response.json();
+        if (!response.ok || !payload.ok) throw new Error(payload.error || 'Could not rotate bridge links.');
+        window.location.reload();
+      } catch (error) {
+        rotateSceneBridgeKey.disabled = false;
+        sceneBridgeStatus.className = 'mt-3 min-h-[1.25rem] text-xs text-red-300';
+        sceneBridgeStatus.textContent = error.message || 'Could not rotate bridge links.';
+      }
+    });
+
+    function renderChaos(meters) {
+      ['souls', 'horror'].forEach(function (mode) {
+        const meter = meters && meters[mode] ? meters[mode] : {current_points: 0, threshold_points: 500, progress_percent: 0, status: 'building'};
+        const currentText = meter.current_points_text || String(meter.current_points);
+        const thresholdText = meter.threshold_points_text || String(meter.threshold_points);
+        document.getElementById('chaos-' + mode + '-value').textContent = currentText + ' / ' + thresholdText;
+        cspSetStyle(document.getElementById('chaos-' + mode + '-bar'), 'width', Math.max(0, Math.min(100, Number(meter.progress_percent || 0))) + '%');
+        document.getElementById('chaos-' + mode + '-threshold').value = thresholdText;
+        const statusBadge = document.getElementById('chaos-' + mode + '-status');
+        statusBadge.textContent = meter.status === 'triggered'
+          ? ((meter.wheel && meter.wheel.outcome_label) || 'Wheel ready')
+          : 'Building';
+        statusBadge.className = 'rounded-full px-2.5 py-1 text-[9px] font-black uppercase tracking-wider ' + (meter.status === 'triggered' ? 'bg-fuchsia-500/20 text-fuchsia-200' : 'bg-neutral-800 text-gray-400');
+      });
+    }
+
+    chaosButtons.forEach(function (control) {
+      control.addEventListener('click', async function () {
+        const mode = control.dataset.mode;
+        const operation = control.dataset.chaosAction;
+        if (mode !== activeMode) return;
+        if (operation === 'reset' && !window.confirm('Reset the active ' + mode + ' Chaos cycle to zero?')) return;
+        chaosButtons.forEach(function (item) { item.disabled = true; });
+        chaosControlStatus.className = 'mt-3 min-h-[1.25rem] text-xs text-gray-400';
+        chaosControlStatus.textContent = 'Updating ' + mode + ' Chaos…';
+        const body = {action: operation === 'configure' ? 'configure_chaos' : (operation === 'test' ? 'test_chaos' : 'reset_chaos'), mode: mode};
+        if (operation === 'configure') {
+          const rawGoal = document.getElementById('chaos-' + mode + '-threshold').value.trim();
+          if (!/^\d+$/.test(rawGoal) || BigInt(rawGoal) < 1n) {
+            chaosControlStatus.className = 'mt-3 min-h-[1.25rem] text-xs text-red-300';
+            chaosControlStatus.textContent = 'Enter a positive whole-number Chaos goal.';
+            renderMode(activeMode);
+            return;
+          }
+          body.threshold_points = rawGoal;
+        }
+        if (operation === 'test') body.points = 25;
+        try {
+          const response = await window.csrfFetch(controlUrl, {
+            method: 'POST', headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+            body: JSON.stringify(body)
+          });
+          const payload = await response.json();
+          if (!response.ok || !payload.ok) throw new Error(payload.error || 'Could not update Chaos.');
+          chaosControlStatus.className = 'mt-3 min-h-[1.25rem] text-xs text-emerald-300';
+          chaosControlStatus.textContent = operation === 'reset' ? 'A new Chaos cycle has started.' : 'Chaos meter updated.';
+          await refresh();
+        } catch (error) {
+          chaosControlStatus.className = 'mt-3 min-h-[1.25rem] text-xs text-red-300';
+          chaosControlStatus.textContent = error.message || 'Could not update Chaos.';
+        } finally {
+          renderMode(activeMode);
+        }
+      });
+    });
+
+    document.querySelectorAll('[data-copy-chaos]').forEach(function (copyButton) {
+      copyButton.addEventListener('click', async function () {
+        const input = document.getElementById(copyButton.dataset.copyChaos);
+        try {
+          await navigator.clipboard.writeText(input.value);
+          chaosControlStatus.className = 'mt-3 min-h-[1.25rem] text-xs text-emerald-300';
+          chaosControlStatus.textContent = 'Scene-specific Chaos overlay URL copied.';
+        } catch (error) {
+          input.select();
+          chaosControlStatus.className = 'mt-3 min-h-[1.25rem] text-xs text-amber-300';
+          chaosControlStatus.textContent = 'The overlay URL is selected. Copy it from the field.';
+        }
+      });
+    });
+
+    copyViewerActionLink.addEventListener('click', async function () {
+      try {
+        await navigator.clipboard.writeText(viewerActionLink.value);
+        viewerLinkStatus.className = 'mt-2 min-h-[1.25rem] text-xs text-emerald-300';
+        viewerLinkStatus.textContent = 'Viewer action link copied.';
+      } catch (error) {
+        viewerActionLink.select();
+        viewerLinkStatus.className = 'mt-2 min-h-[1.25rem] text-xs text-amber-300';
+        viewerLinkStatus.textContent = 'The link is selected. Copy it from the field.';
+      }
+    });
+
+    const rewardDurationStorageKey = 'questlog:reward-overlay-duration:' + publicId;
+
+    function updateRewardOverlayDuration(announce) {
+      [rewardsOverlayLandscapeLink, rewardsOverlayPortraitLink].forEach(function (input) {
+        const url = new URL(input.value);
+        url.searchParams.set('duration', rewardsOverlayDuration.value);
+        input.value = url.toString();
+      });
+      try {
+        window.localStorage.setItem(rewardDurationStorageKey, rewardsOverlayDuration.value);
+      } catch (error) {
+        // The URLs still update when browser storage is unavailable.
+      }
+      if (announce !== false) {
+        rewardsOverlayLinkStatus.className = 'mt-2 min-h-[1.25rem] text-xs text-cyan-300';
+        rewardsOverlayLinkStatus.textContent = 'Duration set to ' + rewardsOverlayDuration.value + ' seconds. Copy the updated URLs into Meld.';
+      }
+    }
+
+    try {
+      const savedRewardDuration = window.localStorage.getItem(rewardDurationStorageKey);
+      if (['6', '8', '10', '12', '15', '20'].includes(savedRewardDuration)) {
+        rewardsOverlayDuration.value = savedRewardDuration;
+      }
+    } catch (error) {
+      // Use the safe default when browser storage is unavailable.
+    }
+    updateRewardOverlayDuration(false);
+    rewardsOverlayDuration.addEventListener('change', function () {
+      updateRewardOverlayDuration(true);
+    });
+    saveInvocationPresentation.addEventListener('click', async function () {
+      saveInvocationPresentation.disabled = true;
+      invocationPresentationStatus.className = 'mt-2 min-h-[1.25rem] text-xs text-gray-400';
+      invocationPresentationStatus.textContent = 'Saving presentation mode…';
+      try {
+        const response = await window.csrfFetch(controlUrl, {
+          method: 'POST', headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+          body: JSON.stringify({
+            action: 'configure_invocation_presentation',
+            presentation_mode: invocationPresentationMode.value,
+          })
+        });
+        const payload = await response.json();
+        if (!response.ok || !payload.ok) throw new Error(payload.error || 'Could not save presentation mode.');
+        invocationPresentationStatus.className = 'mt-2 min-h-[1.25rem] text-xs text-emerald-300';
+        invocationPresentationStatus.textContent = payload.result.presentation_mode === 'dynamic'
+          ? 'On-the-fly mode active · premade fallback remains instant.'
+          : 'Premade production alerts active.';
+      } catch (error) {
+        invocationPresentationStatus.className = 'mt-2 min-h-[1.25rem] text-xs text-red-300';
+        invocationPresentationStatus.textContent = error.message || 'Could not save presentation mode.';
+      } finally {
+        saveInvocationPresentation.disabled = false;
+      }
+    });
+    copyRewardsOverlayLinks.forEach(function (copyButton) {
+      copyButton.addEventListener('click', async function () {
+        const input = document.getElementById(copyButton.dataset.copyRewardsOverlay);
+        try {
+          await navigator.clipboard.writeText(input.value);
+          rewardsOverlayLinkStatus.className = 'mt-2 min-h-[1.25rem] text-xs text-emerald-300';
+          const copyLabel = copyButton.dataset.copyLabel || (input === rewardsOverlayPortraitLink ? 'Portrait' : 'Landscape');
+          rewardsOverlayLinkStatus.textContent = copyLabel + ' Hero Invocation URL copied.';
+        } catch (error) {
+          input.select();
+          rewardsOverlayLinkStatus.className = 'mt-2 min-h-[1.25rem] text-xs text-amber-300';
+          rewardsOverlayLinkStatus.textContent = 'The URL is selected. Copy it from the field.';
+        }
+      });
+    });
+
+    function finishQuestlinkTest(capabilityId) {
+      questlinkTestsInFlight.delete(capabilityId);
+      renderQuestlinkEconomyControls();
+    }
+
+    function waitForQuestLinkTest(ticketId, capabilityId, attemptsRemaining) {
+      window.setTimeout(async function () {
+        const actionButton = questlinkTestButtons.find(function (button) { return button.dataset.questlinkTest === capabilityId; });
+        const actionLabel = actionButton ? actionButton.dataset.questlinkLabel : capabilityId;
+        try {
+          const response = await window.csrfFetch(controlUrl, {
+            method: 'POST', headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+            body: JSON.stringify({action: 'questlink_test_status', ticket_id: ticketId})
+          });
+          const payload = await response.json();
+          if (!response.ok || !payload.ok) throw new Error(payload.error || 'Could not check the QuestLink test.');
+          const result = payload.result;
+          if (result.outcome === 'applied' || result.status === 'applied') {
+            questlinkTestStatus.className = 'mt-3 min-h-[1.25rem] text-xs text-emerald-300';
+            questlinkTestStatus.textContent = actionLabel + ' applied successfully · ' + (result.hero_points_reserved ? result.hero_points_reserved + ' HP charged' : 'Test mode · 0 HP') + ' · balance ' + result.hero_points_balance + ' HP · Meld event ' + result.overlay_event_id;
+            finishQuestlinkTest(capabilityId);
+            return;
+          }
+          if (['rejected', 'indeterminate'].includes(result.outcome) || ['rejected', 'indeterminate', 'reconciled', 'expired'].includes(result.status) || ['refunded', 'unreserved'].includes(result.settlement_status) && ['rejected', 'indeterminate', 'reconciled', 'expired'].includes(result.status)) {
+            questlinkTestStatus.className = 'mt-3 min-h-[1.25rem] text-xs text-amber-300';
+            const hpResult = Number(result.hero_points_reserved || 0) > 0
+              ? result.hero_points_reserved + ' HP refunded'
+              : '0 HP charged';
+            const receiptReason = result.receipt_error || result.result_code || '';
+            questlinkTestStatus.textContent = actionLabel + ' ' + (result.outcome || result.status) + ' · ' + hpResult + ' · balance ' + result.hero_points_balance + ' HP' + (receiptReason ? ' · ' + receiptReason : '');
+            finishQuestlinkTest(capabilityId);
+            return;
+          }
+          if (attemptsRemaining <= 1) throw new Error('QuestLink did not reach a terminal receipt result within 60 seconds. Check the Windows app status.');
+          questlinkTestStatus.textContent = result.status === 'delivered' ? 'Delivered to QuestLink; waiting for its signed receipt…' : 'Queued; waiting for QuestLink…';
+          waitForQuestLinkTest(ticketId, capabilityId, attemptsRemaining - 1);
+        } catch (error) {
+          finishQuestlinkTest(capabilityId);
+          questlinkTestStatus.className = 'mt-3 min-h-[1.25rem] text-xs text-red-300';
+          questlinkTestStatus.textContent = error.message || 'QuestLink test failed.';
+        }
+      }, 1000);
+    }
+
+    questlinkTestButtons.forEach(function (testButton) {
+      testButton.addEventListener('click', async function () {
+        const testCost = Number(testButton.dataset.questlinkCost || 0);
+        const testLabel = testButton.dataset.questlinkLabel || 'this action';
+        if (questlinkEconomyMode.value === 'production' && !window.confirm('Spend ' + testCost + ' real Hero Points to run ' + testLabel + '? Successful execution keeps the charge.')) return;
+        const capabilityId = testButton.dataset.questlinkTest;
+        if (questlinkTestsInFlight.has(capabilityId)) return;
+        questlinkTestsInFlight.add(capabilityId);
+        renderQuestlinkEconomyControls();
+        questlinkTestStatus.className = 'mt-3 min-h-[1.25rem] text-xs text-gray-300';
+        questlinkTestStatus.textContent = 'Testing ' + testLabel + ' · ' + (testButton.dataset.questlinkDescription || 'Sending the fixed live action.') + ' Creating a signed QuestLink ticket…';
+        try {
+          const response = await window.csrfFetch(controlUrl, {
+            method: 'POST', headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+            body: JSON.stringify({action: 'test_questlink', capability_id: testButton.dataset.questlinkTest})
+          });
+          const payload = await response.json();
+          if (!response.ok || !payload.ok) throw new Error(payload.error || 'Could not start the QuestLink test.');
+          questlinkTestStatus.textContent = payload.result.hero_points_reserved + ' HP reserved · balance ' + payload.result.hero_points_balance + ' HP · waiting for QuestLink…';
+          waitForQuestLinkTest(payload.result.ticket_id, capabilityId, 60);
+        } catch (error) {
+          finishQuestlinkTest(capabilityId);
+          questlinkTestStatus.className = 'mt-3 min-h-[1.25rem] text-xs text-red-300';
+          questlinkTestStatus.textContent = error.message || 'QuestLink test failed.';
+        }
+      });
+    });
+
+    function renderQuestlinkEconomyControls() {
+      const production = questlinkEconomyMode.value === 'production';
+      const priceByCapability = new Map(questlinkPriceInputs.map(function (input) {
+        return [input.dataset.questlinkPrice, Number(input.value || 0)];
+      }));
+      const enabledByCapability = new Map(questlinkEnabledInputs.map(function (input) {
+        return [input.dataset.questlinkEnabled, input.checked];
+      }));
+      questlinkTestButtons.forEach(function (button) {
+        const cost = priceByCapability.get(button.dataset.questlinkTest) || 0;
+        button.dataset.questlinkCost = String(cost);
+        const title = button.querySelector('[data-questlink-action-title]');
+        if (title) title.textContent = (production ? 'Spend ' + cost + ' HP · ' : 'Free test · ') + button.dataset.questlinkLabel;
+        const configured = Boolean(enabledByCapability.get(button.dataset.questlinkTest));
+        const actionPending = questlinkTestsInFlight.has(button.dataset.questlinkTest);
+        // This is the private creator test console. Keep configured actions
+        // clickable while the runtime is connected; the ticket endpoint is
+        // still the fail-closed authority and requires this exact capability
+        // in the latest fresh authenticated heartbeat before it creates a
+        // ticket. A temporarily empty roster must not visually lock the
+        // entire admin catalog.
+        button.disabled = questlinkSettingsDirty || actionPending || !configured || !questlinkRuntimeReady;
+      });
+    }
+
+    function markQuestlinkSettingsDirty() {
+      questlinkSettingsDirty = true;
+      questlinkTestStatus.className = 'mt-1 min-h-[1.25rem] text-xs text-amber-300';
+      questlinkTestStatus.textContent = 'Unsaved mode or price changes. Save them before sending an action.';
+      renderQuestlinkEconomyControls();
+    }
+
+    questlinkEconomyMode.addEventListener('change', markQuestlinkSettingsDirty);
+    questlinkExecutionMode.addEventListener('change', markQuestlinkSettingsDirty);
+    questlinkHardTrollEnabled.addEventListener('change', markQuestlinkSettingsDirty);
+    questlinkPriceInputs.forEach(function (input) { input.addEventListener('input', markQuestlinkSettingsDirty); });
+    questlinkEnabledInputs.forEach(function (input) { input.addEventListener('change', markQuestlinkSettingsDirty); });
+    renderQuestlinkEconomyControls();
+
+    saveQuestlinkEconomy.addEventListener('click', async function () {
+      const actions = {};
+      questlinkPriceInputs.forEach(function (input) {
+        const capabilityId = input.dataset.questlinkPrice;
+        const enabledInput = questlinkEnabledInputs.find(function (item) { return item.dataset.questlinkEnabled === capabilityId; });
+        actions[capabilityId] = {enabled: Boolean(enabledInput && enabledInput.checked), hero_points_cost: Number(input.value)};
+      });
+      saveQuestlinkEconomy.disabled = true;
+      questlinkTestStatus.className = 'mt-3 min-h-[1.25rem] text-xs text-gray-300';
+      questlinkTestStatus.textContent = 'Saving QuestLink mode and prices…';
+      try {
+        const response = await window.csrfFetch(controlUrl, {
+          method: 'POST', headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+          body: JSON.stringify({action: 'configure_questlink_economy', economy_mode: questlinkEconomyMode.value, execution_mode: questlinkExecutionMode.value, hard_troll_enabled: questlinkHardTrollEnabled.checked, actions: actions})
+        });
+        const payload = await response.json();
+        if (!response.ok || !payload.ok) throw new Error(payload.error || 'Could not save QuestLink economy settings.');
+        questlinkSettingsDirty = false;
+        renderQuestlinkEconomyControls();
+        questlinkTestStatus.className = 'mt-3 min-h-[1.25rem] text-xs text-emerald-300';
+        questlinkTestStatus.textContent = (payload.result.execution_mode === 'live' ? 'Live game target saved · native-last-stand-1. ' : 'Simulator target saved · no game mutation. ') + (payload.result.economy_mode === 'production' ? 'Configured prices will be charged.' : 'Test economy is active at 0 HP.');
+      } catch (error) {
+        questlinkTestStatus.className = 'mt-3 min-h-[1.25rem] text-xs text-red-300';
+        questlinkTestStatus.textContent = error.message || 'Could not save QuestLink economy settings.';
+      } finally {
+        saveQuestlinkEconomy.disabled = false;
+      }
+    });
+
+    async function refreshQuestlinkConnection() {
+      try {
+        const response = await window.csrfFetch(controlUrl, {
+          method: 'POST', headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+          body: JSON.stringify({action: 'questlink_connection_status'})
+        });
+        const payload = await response.json();
+        if (!response.ok || !payload.ok) throw new Error(payload.error || 'Connection status unavailable.');
+        const connection = payload.result || {};
+        if (connection.connected) {
+          const expectedLive = questlinkExecutionMode.value === 'live';
+          const runtimeMatches = expectedLive
+            ? connection.runtime_mode === 'live' && connection.adapter_version === 'native-last-stand-1'
+            : connection.runtime_mode === 'simulator' && connection.adapter_version === 'simulator-1';
+          questlinkRuntimeReady = runtimeMatches;
+          const productionEconomy = questlinkEconomyMode.value === 'production';
+          const selectedRoster = productionEconomy
+            ? connection.verified_capabilities
+            : connection.testable_capabilities;
+          questlinkVerifiedCapabilities = new Set(Array.isArray(selectedRoster) ? selectedRoster : []);
+          if (!runtimeMatches) {
+            questlinkConnectionStatus.className = 'mt-3 min-h-[1.25rem] text-xs text-red-300';
+            questlinkConnectionStatus.textContent = 'Execution target mismatch · QuestLink reports runtime '
+              + (connection.runtime_mode || 'unknown') + ' and adapter '
+              + (connection.adapter_version || 'unknown') + '. Expected '
+              + (expectedLive ? 'live / native-last-stand-1.' : 'simulator / simulator-1.');
+            renderQuestlinkEconomyControls();
+            return;
+          }
+          const advertisedCount = questlinkVerifiedCapabilities.size;
+          const lifeState = connection.life_state || {};
+          const gameState = lifeState.game_state || '';
+          const stateLabel = gameState === 'severed'
+            ? 'Severed (Dark Form)'
+            : gameState ? gameState.replaceAll('_', ' ') : '';
+          questlinkConnectionStatus.className = advertisedCount > 0
+            ? 'mt-3 min-h-[1.25rem] text-xs text-emerald-300'
+            : 'mt-3 min-h-[1.25rem] text-xs text-amber-300';
+          const latestAction = connection.latest_action || {};
+          const performanceLatched = advertisedCount === 0
+            && latestAction.error === 'performance_budget_exceeded';
+          questlinkConnectionStatus.textContent = 'QuestLink connected · ' + (expectedLive ? 'live adapter ' : 'simulator ') + connection.adapter_version + ' · build ' + connection.game_build + ' · device ' + connection.device_suffix + (stateLabel ? ' · ' + stateLabel : '') + ' · ' + advertisedCount + (productionEconomy ? ' production-validated' : ' testable') + ' action binding' + (advertisedCount === 1 ? '' : 's') + ' advertised'
+            + (performanceLatched
+              ? ' · FPS safety breaker is latched after performance_budget_exceeded. Restart QuestLink, then reconnect with the game already loaded.'
+              : advertisedCount === 0
+                ? (gameState === 'severed'
+                  ? ' · Dark Form is connected. No actions are currently advertised; recover your Shell or check the action-specific bindings in QuestLink.'
+                  : ' · QuestLink is fail-closed. Read the Game connection line in the Windows app. Dead requires a normal in-game respawn; loading, menus, unavailable life-state evidence, Emergency Stop, or the FPS breaker also block execution.')
+                : '');
+        } else if (connection.registered) {
+          questlinkRuntimeReady = false;
+          questlinkVerifiedCapabilities = new Set();
+          questlinkConnectionStatus.className = 'mt-3 min-h-[1.25rem] text-xs text-amber-300';
+          questlinkConnectionStatus.textContent = connection.seconds_since_poll === null
+            ? 'QuestLink device registered, but the app has not started a valid runtime poll.'
+            : 'QuestLink device registered, but not currently connected · last valid poll ' + connection.seconds_since_poll + 's ago.';
+        } else {
+          questlinkRuntimeReady = false;
+          questlinkVerifiedCapabilities = new Set();
+          questlinkConnectionStatus.className = 'mt-3 min-h-[1.25rem] text-xs text-red-300';
+          questlinkConnectionStatus.textContent = 'No active QuestLink device is registered to this account.';
+        }
+      } catch (error) {
+        questlinkRuntimeReady = false;
+        questlinkVerifiedCapabilities = new Set();
+        questlinkConnectionStatus.className = 'mt-3 min-h-[1.25rem] text-xs text-red-300';
+        questlinkConnectionStatus.textContent = error.message || 'Could not read the QuestLink connection.';
+      } finally {
+        renderQuestlinkEconomyControls();
+        window.setTimeout(refreshQuestlinkConnection, 3000);
+      }
+    }
+    // The base template installs window.csrfFetch after this content block.
+    // Start signed status polling only once every footer script is available.
+    window.addEventListener('load', refreshQuestlinkConnection, {once: true});
+
+    saveActionPlatforms.addEventListener('click', async function () {
+      if (!allowTwitchActions.checked && !allowYouTubeActions.checked) {
+        actionPlatformStatus.className = 'text-xs text-amber-300';
+        actionPlatformStatus.textContent = 'Enable Twitch, YouTube, or both.';
+        return;
+      }
+      saveActionPlatforms.disabled = true;
+      actionPlatformStatus.className = 'text-xs text-gray-400';
+      actionPlatformStatus.textContent = 'Saving…';
+      try {
+        const response = await window.csrfFetch(controlUrl, {
+          method: 'POST', headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+          body: JSON.stringify({
+            action: 'configure_action_platforms',
+            allow_twitch: allowTwitchActions.checked,
+            allow_youtube: allowYouTubeActions.checked,
+            allow_stream_rewards: allowStreamRewards.checked
+          })
+        });
+        const payload = await response.json();
+        if (!response.ok || !payload.ok) throw new Error(payload.error || 'Could not save platforms.');
+        actionPlatformStatus.className = 'text-xs text-emerald-300';
+        actionPlatformStatus.textContent = 'Viewer platforms saved.';
+      } catch (error) {
+        actionPlatformStatus.className = 'text-xs text-red-300';
+        actionPlatformStatus.textContent = error.message || 'Could not save platforms.';
+      } finally {
+        saveActionPlatforms.disabled = false;
+      }
+    });
+
+    if (creatorToolsInterest) creatorToolsInterest.addEventListener('click', async function () {
+      creatorToolsInterest.disabled = true;
+      creatorToolsStatus.textContent = 'Saving your interest…';
+      try {
+        const response = await window.csrfFetch(feedbackUrl, {
+          method: 'POST', headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+          body: JSON.stringify({audience: 'broadcaster', signal: 'creator_tools'})
+        });
+        const payload = await response.json();
+        if (!response.ok || !payload.ok) throw new Error(payload.error || 'Could not save your response.');
+        creatorToolsInterest.textContent = 'Creator-tool interest saved';
+        creatorToolsStatus.className = 'mt-2 min-h-[1.25rem] text-xs text-emerald-300';
+        creatorToolsStatus.textContent = 'Saved. This signal will guide the broadcaster roadmap.';
+      } catch (error) {
+        creatorToolsInterest.disabled = false;
+        creatorToolsStatus.className = 'mt-2 min-h-[1.25rem] text-xs text-red-300';
+        creatorToolsStatus.textContent = error.message || 'Could not save your response.';
+      }
+    });
+
+    function resetAutomationEditor() {
+      automationRuleId.value = '';
+      automationName.value = '';
+      automationTarget.value = 'encounter';
+      automationInterval.value = '900';
+      automationType.value = 'mixed';
+      automationGame.value = '';
+      automationEnabled.checked = true;
+      automationSaveLabel.textContent = 'Add timer';
+      automationCancelEdit.classList.add('hidden');
+      updateAutomationFilterVisibility();
+    }
+
+    function updateAutomationFilterVisibility() {
+      const show = automationTarget.value === 'encounter';
+      automationEncounterFilters.forEach(function (element) { element.classList.toggle('hidden', !show); });
+    }
+
+    function renderAutomationRules(rules, arenaBusy) {
+      automationRules = Array.isArray(rules) ? rules : [];
+      automationRuleList.replaceChildren();
+      if (!automationRules.length) {
+        const empty = document.createElement('p');
+        empty.className = 'rounded-xl border border-dashed border-neutral-700 p-4 text-xs text-gray-500 md:col-span-2 xl:col-span-3';
+        empty.textContent = 'No timers yet. Add one above for a recurring encounter or multi-round event.';
+        automationRuleList.appendChild(empty);
+      }
+      automationRules.forEach(function (rule) {
+        const card = document.createElement('article');
+        card.className = 'rounded-xl border border-neutral-800 bg-neutral-950/70 p-4';
+        const top = document.createElement('div');
+        top.className = 'flex items-start justify-between gap-3';
+        const heading = document.createElement('div');
+        const title = document.createElement('h3');
+        title.className = 'font-black text-white';
+        title.textContent = rule.rule_name;
+        const activity = document.createElement('p');
+        activity.className = 'mt-1 text-xs text-gray-500';
+        const eventDefinition = eventByKey.get(rule.event_key);
+        activity.textContent = rule.target_type === 'event'
+          ? ((eventDefinition && eventDefinition.name) || rule.event_key)
+          : ((rule.encounter_type === 'mixed' ? 'Enemies and bosses' : rule.encounter_type + 's') + (rule.game_filter ? ' · ' + rule.game_filter : ' · All games'));
+        heading.append(title, activity);
+        const badge = document.createElement('span');
+        badge.className = rule.enabled
+          ? 'rounded-full bg-emerald-500/10 px-2 py-1 text-[9px] font-black uppercase tracking-wider text-emerald-300'
+          : 'rounded-full bg-neutral-800 px-2 py-1 text-[9px] font-black uppercase tracking-wider text-gray-500';
+        badge.textContent = rule.enabled ? 'Enabled' : 'Paused';
+        top.append(heading, badge);
+        const schedule = document.createElement('p');
+        schedule.className = 'mt-3 text-xs text-sky-200';
+        const minutes = Math.round(Number(rule.interval_seconds) / 60);
+        const due = Number(rule.next_run_at || 0);
+        schedule.textContent = rule.enabled
+          ? 'Every ' + minutes + ' min · Next ' + (due ? new Date(due * 1000).toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'}) : 'after enabling')
+          : 'Every ' + minutes + ' min · Timer paused';
+        const actions = document.createElement('div');
+        actions.className = 'mt-4 flex gap-2';
+        [['edit', 'Edit'], ['toggle', rule.enabled ? 'Pause' : 'Enable'], ['delete', 'Delete']].forEach(function (definition) {
+          const actionButton = document.createElement('button');
+          actionButton.type = 'button';
+          actionButton.dataset.ruleAction = definition[0];
+          actionButton.dataset.ruleId = String(rule.id);
+          actionButton.className = 'rounded-lg border border-neutral-700 px-3 py-1.5 text-[10px] font-black uppercase tracking-wider text-gray-300 hover:bg-neutral-800';
+          actionButton.textContent = definition[1];
+          actions.appendChild(actionButton);
+        });
+        card.append(top, schedule, actions);
+        automationRuleList.appendChild(card);
+      });
+      const enabledCount = automationRules.filter(function (rule) { return rule.enabled; }).length;
+      automationStatus.className = 'mt-3 min-h-[1.25rem] text-xs ' + (enabledCount ? 'text-sky-300' : 'text-gray-500');
+      automationStatus.textContent = enabledCount
+        ? enabledCount + ' timer' + (enabledCount === 1 ? '' : 's') + ' enabled' + (arenaBusy ? ' · due activities will wait for the arena.' : '.')
+        : 'All automation timers are paused.';
+    }
+
+    automationTarget.addEventListener('change', updateAutomationFilterVisibility);
+    automationCancelEdit.addEventListener('click', resetAutomationEditor);
+    resetAutomationEditor();
+
+    function rebuildEncounterOptions() {
+      const previous = select.value;
+      const query = encounterSearch.value.trim().toLowerCase();
+      const gameValue = encounterGameFilter.value;
+      const typeValue = encounterTypeFilter.value;
+      const filtered = encounterCatalog.filter(function (item) {
+        if (gameValue && item.game !== gameValue) return false;
+        if (typeValue === 'boss' && !item.is_boss) return false;
+        if (typeValue === 'enemy' && item.is_boss) return false;
+        if (!query) return true;
+        return [item.name, item.game, item.tier, item.key].join(' ').toLowerCase().includes(query);
+      });
+      select.replaceChildren();
+      const random = document.createElement('option');
+      random.value = '';
+      random.textContent = 'Random encounter';
+      select.appendChild(random);
+      const grouped = new Map();
+      filtered.forEach(function (item) {
+        if (!grouped.has(item.game)) grouped.set(item.game, []);
+        grouped.get(item.game).push(item);
+      });
+      grouped.forEach(function (items, gameName) {
+        const group = document.createElement('optgroup');
+        group.label = gameName;
+        items.forEach(function (item) {
+          const option = document.createElement('option');
+          option.value = item.key;
+          option.textContent = (item.is_boss ? 'Boss · ' : '') + item.name + ' (' + item.max_hp + ' base HP)';
+          group.appendChild(option);
+        });
+        select.appendChild(group);
+      });
+      if (filtered.some(function (item) { return item.key === previous; })) select.value = previous;
+      encounterResultCount.textContent = filtered.length + ' available';
+    }
+
+    encounterSearch.addEventListener('input', rebuildEncounterOptions);
+    encounterGameFilter.addEventListener('change', rebuildEncounterOptions);
+    encounterTypeFilter.addEventListener('change', rebuildEncounterOptions);
+    rebuildEncounterOptions();
+
+    function render(data) {
+      if (data.session && data.session.active_mode && data.session.active_mode !== activeMode) {
+        renderMode(data.session.active_mode);
+      }
+      renderChaos(data.chaos || {});
+      const count = Number(data.party_size || (data.party || []).length || 0);
+      party.textContent = count + (count === 1 ? ' joined' : ' joined');
+      const activeEvent = data.event && data.event.status === 'active';
+      renderAutomationRules(data.automation_rules, Boolean(data.encounter) || activeEvent);
+      if (data.event) {
+        const label = activeEvent ? data.event.event_name : 'Last event · ' + data.event.event_name;
+        eventProgress.textContent = label + ' · Round ' + data.event.current_round + '/' + data.event.rounds_total + ' · ' + data.event.wins + ' wins · ' + data.event.status;
+        eventWrap.classList.remove('hidden');
+        eventWrap.classList.add('flex');
+        cancelEvent.classList.toggle('hidden', !activeEvent);
+      } else {
+        eventWrap.classList.add('hidden');
+        eventWrap.classList.remove('flex');
+      }
+      eventButtons.forEach(function (eventButton) { eventButton.disabled = Boolean(data.encounter) || activeEvent; });
+      if (!data.encounter) {
+        name.textContent = activeEvent ? 'Next event round incoming…' : 'No active encounter';
+        game.textContent = activeEvent ? 'The results break lasts nine seconds.' : 'Choose one to begin the next battle.';
+        health.classList.add('hidden');
+        button.disabled = activeEvent;
+        return;
+      }
+      const encounter = data.encounter;
+      const current = Number(encounter.current_hp || 0);
+      const maximum = Math.max(1, Number(encounter.max_hp || 1));
+      name.textContent = encounter.encounter_name;
+      game.textContent = encounter.game_name + ' · ' + encounter.tier;
+      hp.textContent = current + ' / ' + maximum;
+      cspSetStyle(bar, 'width', Math.max(0, Math.min(100, (current / maximum) * 100)) + '%');
+      scale.textContent = count > 1 ? 'Health scaled for ' + count + ' unique participants.' : 'Solo base health; it scales as new viewers join.';
+      health.classList.remove('hidden');
+      button.disabled = true;
+    }
+
+    async function refresh() {
+      try {
+        const response = await fetch(snapshotUrl, {credentials: 'same-origin', cache: 'no-store'});
+        const payload = await response.json();
+        if (response.ok && payload.data) render(payload.data);
+      } catch (error) {
+        name.textContent = 'Arena status unavailable';
+      }
+    }
+
+    button.addEventListener('click', async function () {
+      button.disabled = true;
+      status.className = 'mt-3 min-h-[1.25rem] text-xs text-gray-400';
+      status.textContent = 'Starting encounter…';
+      try {
+        const response = await window.csrfFetch(controlUrl, {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+          body: JSON.stringify({action: 'spawn', encounter_key: select.value})
+        });
+        const data = await response.json();
+        if (!response.ok || !data.ok) throw new Error(data.error || (data.result && data.result.reason) || 'Could not start the encounter.');
+        status.className = 'mt-3 min-h-[1.25rem] text-xs text-emerald-300';
+        status.textContent = 'Encounter started. The overlay will update automatically.';
+        await refresh();
+      } catch (error) {
+        status.className = 'mt-3 min-h-[1.25rem] text-xs text-red-300';
+        status.textContent = error.message || 'Could not start the encounter.';
+        await refresh();
+      }
+    });
+
+    eventButtons.forEach(function (eventButton) {
+      eventButton.addEventListener('click', async function () {
+        button.disabled = true;
+        eventButtons.forEach(function (item) { item.disabled = true; });
+        status.className = 'mt-3 min-h-[1.25rem] text-xs text-gray-400';
+        status.textContent = 'Building the event queue…';
+        try {
+          const eventPayload = {action: 'start_event', event_key: eventButton.dataset.eventKey};
+          const selectedEncounter = encounterByKey.get(select.value);
+          if (eventButton.dataset.eventKey === 'community_raid' && selectedEncounter && selectedEncounter.is_boss) {
+            eventPayload.encounter_key = selectedEncounter.key;
+          }
+          const response = await window.csrfFetch(controlUrl, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+            body: JSON.stringify(eventPayload)
+          });
+          const data = await response.json();
+          if (!response.ok || !data.ok) throw new Error(data.error || (data.result && data.result.reason) || 'Could not start the event.');
+          status.className = 'mt-3 min-h-[1.25rem] text-xs text-emerald-300';
+          status.textContent = data.result.event_name + ' started.';
+          await refresh();
+        } catch (error) {
+          status.className = 'mt-3 min-h-[1.25rem] text-xs text-red-300';
+          status.textContent = error.message || 'Could not start the event.';
+          await refresh();
+        }
+      });
+    });
+
+    cancelEvent.addEventListener('click', async function () {
+      if (!window.confirm('End the active Stream Arena event? The current round will be cancelled.')) return;
+      cancelEvent.disabled = true;
+      status.className = 'mt-3 min-h-[1.25rem] text-xs text-gray-400';
+      status.textContent = 'Ending event…';
+      try {
+        const response = await window.csrfFetch(controlUrl, {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+          body: JSON.stringify({action: 'cancel_event'})
+        });
+        const data = await response.json();
+        if (!response.ok || !data.ok) throw new Error(data.error || (data.result && data.result.reason) || 'Could not end the event.');
+        status.className = 'mt-3 min-h-[1.25rem] text-xs text-emerald-300';
+        status.textContent = 'Event ended.';
+        await refresh();
+      } catch (error) {
+        status.className = 'mt-3 min-h-[1.25rem] text-xs text-red-300';
+        status.textContent = error.message || 'Could not end the event.';
+      } finally {
+        cancelEvent.disabled = false;
+      }
+    });
+
+    automationSave.addEventListener('click', async function () {
+      automationSave.disabled = true;
+      automationStatus.className = 'mt-3 min-h-[1.25rem] text-xs text-gray-400';
+      automationStatus.textContent = 'Saving automation timer…';
+      try {
+        const targetParts = automationTarget.value.split(':');
+        const response = await window.csrfFetch(controlUrl, {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+          body: JSON.stringify({
+            action: 'save_automation_rule',
+            rule_id: automationRuleId.value || null,
+            rule_name: automationName.value,
+            enabled: automationEnabled.checked,
+            target_type: targetParts[0],
+            event_key: targetParts[1] || '',
+            interval_seconds: Number(automationInterval.value),
+            encounter_type: automationType.value,
+            game_filter: automationGame.value
+          })
+        });
+        const data = await response.json();
+        if (!response.ok || !data.ok) throw new Error(data.error || 'Could not save the automation timer.');
+        resetAutomationEditor();
+        await refresh();
+      } catch (error) {
+        automationStatus.className = 'mt-3 min-h-[1.25rem] text-xs text-red-300';
+        automationStatus.textContent = error.message || 'Could not save the automation timer.';
+      } finally {
+        automationSave.disabled = false;
+      }
+    });
+
+    automationRuleList.addEventListener('click', async function (event) {
+      const actionButton = event.target.closest('[data-rule-action]');
+      if (!actionButton) return;
+      const rule = automationRules.find(function (item) { return String(item.id) === actionButton.dataset.ruleId; });
+      if (!rule) return;
+      const action = actionButton.dataset.ruleAction;
+      if (action === 'edit') {
+        automationRuleId.value = String(rule.id);
+        automationName.value = rule.rule_name;
+        automationTarget.value = rule.target_type === 'event' ? 'event:' + rule.event_key : 'encounter';
+        automationInterval.value = String(rule.interval_seconds);
+        automationType.value = rule.encounter_type || 'mixed';
+        automationGame.value = rule.game_filter || '';
+        automationEnabled.checked = Boolean(rule.enabled);
+        automationSaveLabel.textContent = 'Update timer';
+        automationCancelEdit.classList.remove('hidden');
+        updateAutomationFilterVisibility();
+        automationName.focus();
+        return;
+      }
+      if (action === 'delete' && !window.confirm('Delete the “' + rule.rule_name + '” timer?')) return;
+      actionButton.disabled = true;
+      try {
+        let requestBody;
+        if (action === 'delete') {
+          requestBody = {action: 'delete_automation_rule', rule_id: rule.id};
+        } else {
+          requestBody = {
+            action: 'save_automation_rule', rule_id: rule.id,
+            rule_name: rule.rule_name, enabled: !rule.enabled,
+            target_type: rule.target_type, event_key: rule.event_key || '',
+            interval_seconds: Number(rule.interval_seconds),
+            encounter_type: rule.encounter_type || 'mixed', game_filter: rule.game_filter || ''
+          };
+        }
+        const response = await window.csrfFetch(controlUrl, {
+          method: 'POST', headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+          body: JSON.stringify(requestBody)
+        });
+        const data = await response.json();
+        if (!response.ok || !data.ok) throw new Error(data.error || 'Could not update the timer.');
+        if (automationRuleId.value === String(rule.id)) resetAutomationEditor();
+        await refresh();
+      } catch (error) {
+        automationStatus.className = 'mt-3 min-h-[1.25rem] text-xs text-red-300';
+        automationStatus.textContent = error.message || 'Could not update the timer.';
+      } finally {
+        actionButton.disabled = false;
+      }
+    });
+
+    document.querySelectorAll('.grant-viewer-points').forEach(function (grantButton) {
+      grantButton.addEventListener('click', async function () {
+        const row = grantButton.closest('.viewer-points-row');
+        const amount = Number(row.querySelector('.viewer-grant-amount').value);
+        const reason = row.querySelector('.viewer-grant-reason').value;
+        grantButton.disabled = true;
+        viewerPointsStatus.className = 'mt-4 min-h-[1.25rem] text-xs text-gray-400';
+        viewerPointsStatus.textContent = 'Crediting Hero Points…';
+        try {
+          const response = await window.csrfFetch(controlUrl, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+            body: JSON.stringify({
+              action: 'grant_hero_points',
+              viewer_identity_id: Number(row.dataset.viewerIdentityId),
+              amount: amount,
+              reason: reason
+            })
+          });
+          const data = await response.json();
+          if (!response.ok || !data.ok) throw new Error(data.error || 'Could not grant Hero Points.');
+          row.querySelector('.viewer-hp').textContent = String(data.result.hero_points);
+          viewerPointsStatus.className = 'mt-4 min-h-[1.25rem] text-xs text-emerald-300';
+          viewerPointsStatus.textContent = 'Added ' + data.result.amount + ' Hero Points to ' + data.result.display_name + '.';
+        } catch (error) {
+          viewerPointsStatus.className = 'mt-4 min-h-[1.25rem] text-xs text-red-300';
+          viewerPointsStatus.textContent = error.message || 'Could not grant Hero Points.';
+        } finally {
+          grantButton.disabled = false;
+        }
+      });
+    });
+
+    refresh();
+    window.setInterval(refresh, 3000);
+  })();
+  </script>
+  {% else %}
+  <section class="mt-7 rounded-2xl border border-amber-500/20 bg-amber-950/10 p-6 sm:p-8">
+    <p class="text-[10px] font-bold uppercase tracking-[0.15em] text-amber-400">Setup required</p>
+    <h2 class="mt-2 text-2xl font-black text-white">No Stream Arena session was found</h2>
+    <p class="mt-3 max-w-2xl text-sm leading-relaxed text-gray-400">Connect and configure your stream session first. Once it is in testing or active mode, this page becomes your encounter controller.</p>
+    <a href="{% url 'questlog_web_settings' %}" class="mt-5 inline-flex rounded-xl bg-amber-500 px-4 py-2.5 text-sm font-black text-neutral-950 hover:bg-amber-400">Open account settings</a>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

@@ -3,9 +3,11 @@ from unittest import TestCase
 
 from django.test import RequestFactory, SimpleTestCase
 from django.urls import reverse
+from django.urls import resolve
 
 from app.questlog_web.views_soulslike import (
     SOULSLIKE_SERVICE_WORKER_PATH,
+    _featured_journey_first,
     soulslike_service_worker,
 )
 
@@ -20,6 +22,44 @@ PREFERENCES_COMMAND = (
 
 
 class SoulslikeRunSectionTests(TestCase):
+    def test_run_action_bar_boss_matchup_has_real_catalog_fallback(self):
+        source = (TEMPLATES / 'sl_run_detail.html').read_text(
+            encoding='utf-8'
+        )
+
+        self.assertNotIn('id="run-boss-matchup" href="#"', source)
+        self.assertIn(
+            '/soulslike/database/elden-ring-reforged/', source,
+        )
+        self.assertIn('?category=bosses&amp;build=', source)
+        self.assertIn(
+            "matchupLink.dataset.catalogUrl = matchupLink.href", source,
+        )
+        self.assertIn("matchupUrl.hash = 'against-build'", source)
+
+    def test_run_boss_death_correction_button_has_registered_route(self):
+        path = '/api/soulslike/session/example/boss/clear-deaths/'
+        match = resolve(path)
+
+        self.assertEqual(match.url_name, 'api_sl_boss_clear_deaths')
+        self.assertEqual(
+            reverse(match.url_name, kwargs={'token': 'example'}), path,
+        )
+
+    def test_home_journey_is_first_without_reordering_other_runs(self):
+        runs = [
+            {'token': 'newest', 'is_featured': False},
+            {'token': 'home', 'is_featured': True},
+            {'token': 'oldest', 'is_featured': False},
+        ]
+
+        ordered = _featured_journey_first(runs)
+
+        self.assertEqual(
+            [run['token'] for run in ordered],
+            ['home', 'newest', 'oldest'],
+        )
+
     def test_item_manifest_unhides_when_status_contains_items(self):
         source = (TEMPLATES / 'sl_run_detail.html').read_text(
             encoding='utf-8'
@@ -95,7 +135,8 @@ class SoulslikeRunSectionTests(TestCase):
             TEMPLATES / 'sl_community_runs.html'
         ).read_text(encoding='utf-8')
 
-        self.assertIn('Active Journeys', source)
+        self.assertIn('Playing Now', source)
+        self.assertIn('Paused Journeys', source)
         self.assertIn('Completed Journeys', source)
         self.assertIn(
             'partials/sl_community_run_card.html',
@@ -114,13 +155,105 @@ class SoulslikeRunSectionTests(TestCase):
         self.assertIn('FROM sl_collection_sessions s', community_source)
         self.assertIn('WHERE s.is_public=1 AND u.is_banned=0', community_source)
         self.assertIn(
-            "active_runs = [run for run in runs if run['is_active']]",
+            "playing_runs = [run for run in runs if run['activity_state'] == 'playing']",
             community_source,
         )
         self.assertIn(
-            "completed_runs = [run for run in runs if not run['is_active']]",
+            "paused_runs = [run for run in runs if run['activity_state'] == 'paused']",
             community_source,
         )
+        self.assertIn(
+            "completed_runs = [run for run in runs if run['activity_state'] == 'completed']",
+            community_source,
+        )
+
+    def test_personal_journeys_use_their_own_name_and_display_game_label(self):
+        source = VIEWS.read_text(encoding='utf-8')
+        personal_start = source.index('def sl_runs(request):')
+        personal_end = source.index('def sl_community_runs(request):', personal_start)
+        personal_source = source[personal_start:personal_end]
+        self.assertIn('SELECT s.session_token,\n                   s.build_name,', personal_source)
+        self.assertNotIn('COALESCE(eb.name, vb.name, s.build_name)', personal_source)
+        self.assertIn("'game_label':", personal_source)
+        template = (TEMPLATES / 'partials/sl_personal_run_card.html').read_text(
+            encoding='utf-8'
+        )
+        self.assertIn('{{ run.game_label }}', template)
+        self.assertNotIn('{{ run.game|title }}', template)
+
+    def test_personal_builds_and_journeys_include_enshrouded(self):
+        run_source = VIEWS.read_text(encoding='utf-8')
+        personal_start = run_source.index('def sl_runs(request):')
+        personal_end = run_source.index(
+            'def sl_community_runs(request):', personal_start,
+        )
+        personal_source = run_source[personal_start:personal_end]
+        build_source = PAGES.read_text(encoding='utf-8')
+        builds_start = build_source.index('def sl_my_builds(request):')
+        builds_end = build_source.index(
+            'def api_sl_classes(request):', builds_start,
+        )
+        builds_source = build_source[builds_start:builds_end]
+        build_template = (TEMPLATES / 'sl_my_builds.html').read_text(
+            encoding='utf-8'
+        )
+        run_template = (TEMPLATES / 'sl_runs.html').read_text(
+            encoding='utf-8'
+        )
+
+        self.assertIn("('enshrouded', 'Enshrouded')", personal_source)
+        self.assertIn("game_id='enshrouded'", personal_source)
+        self.assertIn("'enshrouded': ('enshrouded', 'retail')", personal_source)
+        self.assertNotIn('ORDER BY s.started_at DESC LIMIT 30', personal_source)
+        self.assertIn("game_id='enshrouded'", builds_source)
+        self.assertIn("key='enshrouded'", builds_source)
+        self.assertIn('/survival/enshrouded/builder/', builds_source)
+        self.assertIn('/api/survival/enshrouded/builds/', builds_source)
+        self.assertIn('My QuestLog', build_template)
+        self.assertIn('My QuestLog', run_template)
+        self.assertNotIn('SoulsLike Hub', build_template)
+        self.assertNotIn('SoulsLike Hub', run_template)
+
+    def test_personal_journey_list_does_not_block_on_intelligence_reports(self):
+        source = VIEWS.read_text(encoding='utf-8')
+        personal_start = source.index('def sl_runs(request):')
+        personal_end = source.index(
+            'def api_sl_feature_run(request):', personal_start,
+        )
+        personal_source = source[personal_start:personal_end]
+        card = (TEMPLATES / 'partials/sl_personal_run_card.html').read_text(
+            encoding='utf-8'
+        )
+
+        self.assertNotIn('load_owned_boss_wall_analysis(', personal_source)
+        self.assertNotIn('load_owned_play_sessions(', personal_source)
+        self.assertNotIn('run.current_fight', card)
+        self.assertIn('/soulslike/intelligence/sessions/', card)
+
+    def test_journey_rename_is_one_click_and_syncs_to_app_payloads(self):
+        template = (TEMPLATES / 'sl_run_detail.html').read_text(
+            encoding='utf-8'
+        )
+        source = VIEWS.read_text(encoding='utf-8')
+        rename_start = source.index('def api_sl_rename_run(')
+        rename_end = source.index(
+            '@csrf_exempt', rename_start,
+        )
+        rename_source = source[rename_start:rename_end]
+
+        self.assertEqual(
+            reverse('api_sl_rename_run', kwargs={'token': 'journey-token'}),
+            '/api/soulslike/session/journey-token/rename/',
+        )
+        self.assertIn('id="run-rename-open"', template)
+        self.assertIn('id="run-rename-form"', template)
+        self.assertIn("openButton.addEventListener('click'", template)
+        self.assertIn("form.addEventListener('submit'", template)
+        self.assertIn("body: JSON.stringify({name})", template)
+        self.assertIn('UPDATE sl_collection_sessions SET build_name=:name', rename_source)
+        self.assertIn("'event': 'journey_renamed'", rename_source)
+        self.assertIn("'app_sync': sync", rename_source)
+        self.assertGreaterEqual(source.count("'journey_name':"), 4)
 
     def test_manual_session_controls_do_not_depend_on_status_polling(self):
         source = (TEMPLATES / 'sl_run_detail.html').read_text(
@@ -164,13 +297,14 @@ class SoulslikeRunSectionTests(TestCase):
         source = (TEMPLATES / 'sl_run_detail.html').read_text(
             encoding='utf-8'
         )
-        formatter = source[source.index('function renderRunDuration(secs)'):
-                           source.index('setInterval(function()', source.index(
-                               'function renderRunDuration(secs)'
-                           ))]
+        formatter_start = source.index('function renderRunDuration(secs)')
+        formatter = source[
+            formatter_start:
+            source.index("document.addEventListener('DOMContentLoaded'", formatter_start)
+        ]
 
         self.assertIn('var totalHours = Math.floor(secs / 3600)', formatter)
-        self.assertIn("totalHours + 'h '", formatter)
+        self.assertIn("String(totalHours).padStart(2, '0') + ':'", formatter)
         self.assertNotIn("days + 'd '", formatter)
 
     def test_run_items_can_be_toggled_or_removed_with_visible_errors(self):

@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://questlog.casual-heroes.com/contracts/game_invocation_event_v1.schema.json",
+  "title": "QuestLog Game Invocation Event v1",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "schema_version",
+    "status",
+    "execution_id",
+    "game",
+    "mode",
+    "capability_id",
+    "presentation_mode",
+    "render_mode",
+    "fallback_used",
+    "hero",
+    "action",
+    "fallback_action",
+    "result"
+  ],
+  "properties": {
+    "schema_version": {"const": 1},
+    "status": {"const": "applied"},
+    "execution_id": {"type": "string", "minLength": 1, "maxLength": 160},
+    "game": {"const": "mortal_shell_2"},
+    "mode": {"const": "souls"},
+    "capability_id": {"type": "string", "pattern": "^ms2\\.[a-z0-9_]+$"},
+    "presentation_mode": {"enum": ["premade", "dynamic"]},
+    "render_mode": {"enum": ["premade", "dynamic"]},
+    "fallback_used": {"type": "boolean"},
+    "hero": {"$ref": "#/$defs/hero"},
+    "action": {"$ref": "#/$defs/action"},
+    "fallback_action": {"$ref": "#/$defs/action"},
+    "result": {"type": "object"},
+    "expires_at": {"type": "integer", "minimum": 0}
+  },
+  "$defs": {
+    "hero": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["display_name", "avatar_url", "badge", "platform"],
+      "properties": {
+        "display_name": {"type": "string", "maxLength": 100},
+        "avatar_url": {"type": "string", "maxLength": 1000},
+        "badge": {"type": "string", "maxLength": 40},
+        "platform": {"type": "string", "maxLength": 40}
+      }
+    },
+    "action": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "headline",
+        "ability_name",
+        "category",
+        "description",
+        "flavor_text",
+        "value_label",
+        "theme_color",
+        "secondary_color",
+        "sigil_icon",
+        "sound_effect"
+      ],
+      "properties": {
+        "headline": {"type": "string", "maxLength": 60},
+        "ability_name": {"type": "string", "maxLength": 120},
+        "category": {"type": "string", "pattern": "^[a-z0-9_]{1,60}$"},
+        "description": {"type": "string", "maxLength": 240},
+        "flavor_text": {"type": "string", "maxLength": 240},
+        "value_label": {"type": "string", "maxLength": 80},
+        "theme_color": {"type": "string", "pattern": "^#[0-9A-Fa-f]{6}$"},
+        "secondary_color": {"type": "string", "pattern": "^#[0-9A-Fa-f]{6}$"},
+        "sigil_icon": {"type": "string", "pattern": "^[a-z0-9_]{1,60}$"},
+        "sound_effect": {"type": "string", "pattern": "^[a-z0-9_]{1,60}$"}
+      }
+    }
+  }
+}

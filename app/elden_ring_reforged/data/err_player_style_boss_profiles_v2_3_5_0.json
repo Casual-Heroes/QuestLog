@@ -1,0 +1,2612 @@
+{
+  "bosses": {
+    "Ancient Dragon-Man (Gravesite Plain)": {
+      "area_scaling": {},
+      "damage_negation": {
+        "fire": 0.8856,
+        "holy": 0.8856,
+        "lightning": 0.8856,
+        "magic": 0.8856,
+        "physical": 0.0,
+        "pierce": -1.8676,
+        "slash": -1.8676,
+        "strike": -1.8676
+      },
+      "damage_negation_verified": true,
+      "flat_defense_verified": false,
+      "hp": 1551,
+      "hp_kind": "player_style_npc_base",
+      "hp_verified": false,
+      "location": "Gravesite Plain",
+      "name": "Ancient Dragon-Man",
+      "notes": [
+        "Invader row."
+      ],
+      "npc_param_id": 544070081,
+      "player_style_source": {
+        "armor": [],
+        "calculation_limits": [
+          "Flat defense, final HP, stance, and final status thresholds still require player-style encounter scaling.",
+          "Generic Physical should not be ranked as the best lane when Standard is neutral; rank Standard/Strike/Slash/Pierce separately."
+        ],
+        "chara_init_id": 2024071,
+        "chara_init_name": "Ancient Dragon-Man (Invader) (Gravesite Plain - North of Scorched Ruins)",
+        "level": 50,
+        "resolution": "damage_absorption_verified_flat_defense_stance_status_pending",
+        "spells": [
+          "[NPC: Incantation] Magma Breath",
+          "[NPC: Incantation] Dragonmaw"
+        ],
+        "stats": {
+          "arcane": 40,
+          "dexterity": 40,
+          "endurance": 20,
+          "faith": 30,
+          "intelligence": 20,
+          "mind": 20,
+          "strength": 40,
+          "vigor": 60
+        },
+        "status_resistance_inputs": {
+          "bleed": 0,
+          "death_blight": 0,
+          "frost": 0,
+          "madness": 0,
+          "poison": 0,
+          "scarlet_rot": 0,
+          "sleep": 0
+        },
+        "talismans": [
+          "Dragoncrest Shield Talisman",
+          "Pearldrake Talisman"
+        ],
+        "weapons": [
+          "Dragon-Hunter's Great Katana"
+        ]
+      },
+      "profile_type": "static_player_style",
+      "region": "Shadow of the Erdtree",
+      "scope": "player_style_source_profile",
+      "source_archive_sha256": "cbce1c0832bcb00ff64451849950cc6ecae2075c884df860ef770438ed268942",
+      "stance_verified": false,
+      "status_resistance_verified": false,
+      "tier": "great_enemy"
+    },
+    "Ancient Dragon-Man (Jagged Peak)": {
+      "area_scaling": {},
+      "damage_negation": {
+        "fire": 0.8856,
+        "holy": 0.8856,
+        "lightning": 0.8856,
+        "magic": 0.8856,
+        "physical": 0.0,
+        "pierce": -1.8676,
+        "slash": -1.8676,
+        "strike": -1.8676
+      },
+      "damage_negation_verified": true,
+      "flat_defense_verified": false,
+      "hp": 1551,
+      "hp_kind": "player_style_npc_base",
+      "hp_verified": false,
+      "location": "Jagged Peak",
+      "name": "Ancient Dragon-Man",
+      "notes": [
+        "Export labels this Dragon's Pit boss row; catalog key uses Jagged Peak."
+      ],
+      "npc_param_id": 524070081,
+      "player_style_source": {
+        "armor": [],
+        "calculation_limits": [
+          "Flat defense, final HP, stance, and final status thresholds still require player-style encounter scaling.",
+          "Generic Physical should not be ranked as the best lane when Standard is neutral; rank Standard/Strike/Slash/Pierce separately."
+        ],
+        "chara_init_id": 2024070,
+        "chara_init_name": "Ancient Dragon-Man (Boss) (Dragon's Pit)",
+        "level": 100,
+        "resolution": "damage_absorption_verified_flat_defense_stance_status_pending",
+        "spells": [
+          "[NPC: Incantation] Magma Breath",
+          "[NPC: Incantation] Dragonmaw"
+        ],
+        "stats": {
+          "arcane": 50,
+          "dexterity": 50,
+          "endurance": 20,
+          "faith": 30,
+          "intelligence": 20,
+          "mind": 20,
+          "strength": 50,
+          "vigor": 90
+        },
+        "status_resistance_inputs": {
+          "bleed": 0,
+          "death_blight": 0,
+          "frost": 0,
+          "madness": 0,
+          "poison": 0,
+          "scarlet_rot": 0,
+          "sleep": 0
+        },
+        "talismans": [
+          "Dragoncrest Shield Talisman",
+          "Pearldrake Talisman",
+          "Godfrey Icon",
+          "Talisman of the Dread"
+        ],
+        "weapons": [
+          "Dragon-Hunter's Great Katana"
+        ]
+      },
+      "profile_type": "static_player_style",
+      "region": "Shadow of the Erdtree",
+      "scope": "player_style_source_profile",
+      "source_archive_sha256": "cbce1c0832bcb00ff64451849950cc6ecae2075c884df860ef770438ed268942",
+      "stance_verified": false,
+      "status_resistance_verified": false,
+      "tier": "great_enemy"
+    },
+    "Azash, Pride of the Redmanes (Redmane Castle)": {
+      "area_scaling": {},
+      "damage_negation": {
+        "fire": 43.0383,
+        "holy": 25.3517,
+        "lightning": 28.9888,
+        "magic": 26.1738,
+        "physical": 0.0,
+        "pierce": 34.9886,
+        "slash": 34.9886,
+        "strike": 38.2139
+      },
+      "damage_negation_verified": false,
+      "flat_defense_verified": false,
+      "hp": 1551,
+      "hp_kind": "player_style_npc_base",
+      "hp_verified": false,
+      "location": "Redmane Castle",
+      "name": "Azash, Pride of the Redmanes",
+      "notes": [
+        "ERR catalog display maps to the Great Horned Tragoth row family in the regulation export. Use Azash as site display; keep source row for traceability."
+      ],
+      "npc_param_id": 523440040,
+      "player_style_source": {
+        "armor": [
+          "Bull-Goat Helm",
+          "Bull-Goat Armor",
+          "Bull-Goat Gauntlets",
+          "Bull-Goat Greaves"
+        ],
+        "calculation_limits": [
+          "Flat defense, final HP, stance, and final status thresholds still require player-style encounter scaling.",
+          "Generic Physical should not be ranked as the best lane when Standard is neutral; rank Standard/Strike/Slash/Pierce separately."
+        ],
+        "chara_init_id": 23440,
+        "chara_init_name": "Great Horned Tragoth",
+        "level": 75,
+        "resolution": "identity_conflict_review_required",
+        "spells": [],
+        "stats": {
+          "arcane": 20,
+          "dexterity": 20,
+          "endurance": 20,
+          "faith": 20,
+          "intelligence": 20,
+          "mind": 20,
+          "strength": 60,
+          "vigor": 80
+        },
+        "status_resistance_inputs": {
+          "bleed": 394,
+          "death_blight": 260,
+          "frost": 394,
+          "madness": 220,
+          "poison": 340,
+          "scarlet_rot": 340,
+          "sleep": 220
+        },
+        "talismans": [
+          "Flamedrake Talisman +2"
+        ],
+        "weapons": []
+      },
+      "profile_type": "static_player_style_review_required",
+      "region": "Caelid",
+      "scope": "player_style_source_profile",
+      "source_archive_sha256": "cbce1c0832bcb00ff64451849950cc6ecae2075c884df860ef770438ed268942",
+      "stance_verified": false,
+      "status_resistance_verified": false,
+      "tier": "legend"
+    },
+    "Blackgaol Knight (Gravesite Plain)": {
+      "area_scaling": {},
+      "damage_negation": {
+        "fire": 28.3492,
+        "holy": 27.0669,
+        "lightning": 26.501,
+        "magic": 26.1738,
+        "physical": 0.0,
+        "pierce": 33.5628,
+        "slash": 34.9886,
+        "strike": 33.9374
+      },
+      "damage_negation_verified": true,
+      "flat_defense_verified": false,
+      "hp": 1551,
+      "hp_kind": "player_style_npc_base",
+      "hp_verified": false,
+      "location": "Western Nameless Mausoleum",
+      "name": "Blackgaol Knight",
+      "notes": [
+        "ERR export names this Knight of the Solitary Gaol."
+      ],
+      "npc_param_id": 524240080,
+      "player_style_source": {
+        "armor": [
+          "Helm of Solitude",
+          "Armor of Solitude",
+          "Gauntlets of Solitude",
+          "Greaves of Solitude"
+        ],
+        "calculation_limits": [
+          "Flat defense, final HP, stance, and final status thresholds still require player-style encounter scaling.",
+          "Generic Physical should not be ranked as the best lane when Standard is neutral; rank Standard/Strike/Slash/Pierce separately."
+        ],
+        "chara_init_id": 2024240,
+        "chara_init_name": "Knight of the Solitary Gaol (Boss) (Western Nameless Mausoleum)",
+        "level": 150,
+        "resolution": "damage_absorption_verified_flat_defense_stance_status_pending",
+        "spells": [],
+        "stats": {
+          "arcane": 20,
+          "dexterity": 30,
+          "endurance": 20,
+          "faith": 20,
+          "intelligence": 20,
+          "mind": 20,
+          "strength": 60,
+          "vigor": 90
+        },
+        "status_resistance_inputs": {
+          "bleed": 300,
+          "death_blight": 240,
+          "frost": 300,
+          "madness": 470,
+          "poison": 286,
+          "scarlet_rot": 286,
+          "sleep": 470
+        },
+        "talismans": [
+          "Arrow's Soaring Sting Talisman",
+          "Talisman of Lord's Bestowal",
+          "Blue-Feathered Branchsword"
+        ],
+        "weapons": [
+          "Greatsword of Solitude",
+          "Repeating Crossbow"
+        ]
+      },
+      "profile_type": "static_player_style",
+      "region": "Shadow of the Erdtree",
+      "scope": "player_style_source_profile",
+      "source_archive_sha256": "cbce1c0832bcb00ff64451849950cc6ecae2075c884df860ef770438ed268942",
+      "stance_verified": false,
+      "status_resistance_verified": false,
+      "tier": "great_enemy"
+    },
+    "Count Ymir, Mother of Fingers (Scadu Altus)": {
+      "area_scaling": {},
+      "damage_negation": {
+        "fire": 25.1156,
+        "holy": 25.1156,
+        "lightning": 24.7842,
+        "magic": 25.5229,
+        "physical": 0.0,
+        "pierce": 6.9503,
+        "slash": 9.5903,
+        "strike": 12.9953
+      },
+      "damage_negation_verified": true,
+      "flat_defense_verified": false,
+      "hp": 1551,
+      "hp_kind": "player_style_npc_base",
+      "hp_verified": false,
+      "location": "Scadu Altus",
+      "name": "Count Ymir, Mother of Fingers",
+      "notes": [
+        "Uses boss row, not NPC row 2024200."
+      ],
+      "npc_param_id": 524200190,
+      "player_style_source": {
+        "armor": [
+          "High Priest Hat",
+          "Finger Robe",
+          "High Priest Gloves",
+          "High Priest Undergarments"
+        ],
+        "calculation_limits": [
+          "Flat defense, final HP, stance, and final status thresholds still require player-style encounter scaling.",
+          "Generic Physical should not be ranked as the best lane when Standard is neutral; rank Standard/Strike/Slash/Pierce separately."
+        ],
+        "chara_init_id": 2024201,
+        "chara_init_name": "Count Ymir, Mother of Fingers (Boss)",
+        "level": 100,
+        "resolution": "damage_absorption_verified_flat_defense_stance_status_pending",
+        "spells": [
+          "[NPC: Sorcery] Miriam's Vanishing",
+          "[NPC: Sorcery] Glintstone Nails",
+          "[NPC: Sorcery] Cherishing Fingers",
+          "[NPC: Sorcery] Fleeting Microcosm",
+          "[NPC: Sorcery] Fleeting Microcosm"
+        ],
+        "stats": {
+          "arcane": 50,
+          "dexterity": 30,
+          "endurance": 20,
+          "faith": 50,
+          "intelligence": 50,
+          "mind": 40,
+          "strength": 20,
+          "vigor": 80
+        },
+        "status_resistance_inputs": {
+          "bleed": 106,
+          "death_blight": 374,
+          "frost": 106,
+          "madness": 302,
+          "poison": 200,
+          "scarlet_rot": 200,
+          "sleep": 302
+        },
+        "talismans": [
+          "Graven-School Talisman",
+          "Faithful's Canvas Talisman",
+          "Beloved Stardust"
+        ],
+        "weapons": [
+          "Maternal Staff"
+        ]
+      },
+      "profile_type": "static_player_style",
+      "region": "Shadow of the Erdtree",
+      "scope": "player_style_source_profile",
+      "source_archive_sha256": "cbce1c0832bcb00ff64451849950cc6ecae2075c884df860ef770438ed268942",
+      "stance_verified": false,
+      "status_resistance_verified": false,
+      "tier": "enemy"
+    },
+    "Dancer of Ranah (Cerulean Coast)": {
+      "area_scaling": {},
+      "damage_negation": {
+        "fire": 24.9428,
+        "holy": 24.4544,
+        "lightning": 23.6187,
+        "magic": 24.9428,
+        "physical": 0.0,
+        "pierce": 5.3077,
+        "slash": 12.3505,
+        "strike": 5.3077
+      },
+      "damage_negation_verified": true,
+      "flat_defense_verified": false,
+      "hp": 1551,
+      "hp_kind": "player_style_npc_base",
+      "hp_verified": false,
+      "location": "Southern Nameless Mausoleum",
+      "name": "Dancer of Ranah",
+      "notes": [],
+      "npc_param_id": 524220083,
+      "player_style_source": {
+        "armor": [
+          "Dancer's Hood",
+          "Dancer's Dress",
+          "Dancer's Bracer",
+          "Dancer's Trousers"
+        ],
+        "calculation_limits": [
+          "Flat defense, final HP, stance, and final status thresholds still require player-style encounter scaling.",
+          "Generic Physical should not be ranked as the best lane when Standard is neutral; rank Standard/Strike/Slash/Pierce separately."
+        ],
+        "chara_init_id": 2024220,
+        "chara_init_name": "Dancer of Ranah (Boss) (Southern Nameless Mausoleum)",
+        "level": 150,
+        "resolution": "damage_absorption_verified_flat_defense_stance_status_pending",
+        "spells": [],
+        "stats": {
+          "arcane": 30,
+          "dexterity": 60,
+          "endurance": 30,
+          "faith": 30,
+          "intelligence": 30,
+          "mind": 20,
+          "strength": 40,
+          "vigor": 70
+        },
+        "status_resistance_inputs": {
+          "bleed": 108,
+          "death_blight": 288,
+          "frost": 108,
+          "madness": 272,
+          "poison": 174,
+          "scarlet_rot": 174,
+          "sleep": 272
+        },
+        "talismans": [
+          "Blue Dancer Charm",
+          "Warrior Jar Shard",
+          "Blue-Feathered Branchsword"
+        ],
+        "weapons": [
+          "Dancing Blade of Ranah"
+        ]
+      },
+      "profile_type": "static_player_style",
+      "region": "Shadow of the Erdtree",
+      "scope": "player_style_source_profile",
+      "source_archive_sha256": "cbce1c0832bcb00ff64451849950cc6ecae2075c884df860ef770438ed268942",
+      "stance_verified": false,
+      "status_resistance_verified": false,
+      "tier": "great_enemy"
+    },
+    "Dryleaf Dane (Scadu Altus)": {
+      "area_scaling": {},
+      "damage_negation": {
+        "fire": 23.6205,
+        "holy": 27.6298,
+        "lightning": 24.9438,
+        "magic": 27.6298,
+        "physical": 0.0,
+        "pierce": 8.6366,
+        "slash": 8.6366,
+        "strike": 13.7128
+      },
+      "damage_negation_verified": false,
+      "flat_defense_verified": false,
+      "hp": 1551,
+      "hp_kind": "player_style_npc_base",
+      "hp_verified": false,
+      "location": "Scadu Altus",
+      "name": "Dryleaf Dane",
+      "notes": [
+        "Uses Enir-Ilim boss row, not Moorth Ruins NPC/miniboss row."
+      ],
+      "npc_param_id": 524250190,
+      "player_style_source": {
+        "armor": [
+          "Dane's Hat",
+          "Dryleaf Robe",
+          "Dryleaf Arm Wraps",
+          "Dryleaf Cuissardes"
+        ],
+        "calculation_limits": [
+          "Flat defense, final HP, stance, and final status thresholds still require player-style encounter scaling.",
+          "Generic Physical should not be ranked as the best lane when Standard is neutral; rank Standard/Strike/Slash/Pierce separately."
+        ],
+        "chara_init_id": 2024252,
+        "chara_init_name": "Dryleaf Dane (Boss) (Enir-Ilim)",
+        "level": 97,
+        "resolution": "identity_conflict_review_required",
+        "spells": [
+          "[NPC: Incantation] Discus of Light",
+          "[NPC: Incantation] Lord's Heal",
+          "[NPC: Incantation] Golden Vow"
+        ],
+        "stats": {
+          "arcane": 30,
+          "dexterity": 30,
+          "endurance": 20,
+          "faith": 40,
+          "intelligence": 20,
+          "mind": 20,
+          "strength": 30,
+          "vigor": 31
+        },
+        "status_resistance_inputs": {
+          "bleed": 118,
+          "death_blight": 340,
+          "frost": 118,
+          "madness": 362,
+          "poison": 182,
+          "scarlet_rot": 182,
+          "sleep": 362
+        },
+        "talismans": [],
+        "weapons": [
+          "Finger Seal"
+        ]
+      },
+      "profile_type": "static_player_style_review_required",
+      "region": "Shadow of the Erdtree",
+      "scope": "player_style_source_profile",
+      "source_archive_sha256": "cbce1c0832bcb00ff64451849950cc6ecae2075c884df860ef770438ed268942",
+      "stance_verified": false,
+      "status_resistance_verified": false,
+      "tier": "great_enemy"
+    },
+    "Esgar, Priest of Blood (Leyndell, Royal Capital)": {
+      "area_scaling": {},
+      "damage_negation": {
+        "fire": 33.4834,
+        "holy": 36.275,
+        "lightning": 35.2187,
+        "magic": 35.5117,
+        "physical": 0.0,
+        "pierce": 10.8089,
+        "slash": 10.9939,
+        "strike": 10.8089
+      },
+      "damage_negation_verified": true,
+      "flat_defense_verified": false,
+      "hp": 1551,
+      "hp_kind": "player_style_npc_base",
+      "hp_verified": false,
+      "location": "Leyndell, Royal Capital",
+      "name": "Esgar, Priest of Blood",
+      "notes": [],
+      "npc_param_id": 523860000,
+      "player_style_source": {
+        "armor": [
+          "Sanguine Noble Robe",
+          "Sanguine Noble Waistcloth"
+        ],
+        "calculation_limits": [
+          "Flat defense, final HP, stance, and final status thresholds still require player-style encounter scaling.",
+          "Generic Physical should not be ranked as the best lane when Standard is neutral; rank Standard/Strike/Slash/Pierce separately."
+        ],
+        "chara_init_id": 23860,
+        "chara_init_name": "Esgar, Priest of Blood",
+        "level": 100,
+        "resolution": "damage_absorption_verified_flat_defense_stance_status_pending",
+        "spells": [
+          "[Incantation] Bloodflame Talons",
+          "[Incantation] Swarm of Flies"
+        ],
+        "stats": {
+          "arcane": 40,
+          "dexterity": 60,
+          "endurance": 20,
+          "faith": 50,
+          "intelligence": 20,
+          "mind": 20,
+          "strength": 30,
+          "vigor": 70
+        },
+        "status_resistance_inputs": {
+          "bleed": 214,
+          "death_blight": 328,
+          "frost": 104,
+          "madness": 348,
+          "poison": 224,
+          "scarlet_rot": 224,
+          "sleep": 348
+        },
+        "talismans": [
+          "Lord of Blood's Exultation",
+          "Stalwart Horn Charm +1",
+          "Pearldrake Talisman +2",
+          "Godskin Swaddling Cloth"
+        ],
+        "weapons": [
+          "Reduvia"
+        ]
+      },
+      "profile_type": "static_player_style",
+      "region": "Leyndell",
+      "scope": "player_style_source_profile",
+      "source_archive_sha256": "cbce1c0832bcb00ff64451849950cc6ecae2075c884df860ef770438ed268942",
+      "stance_verified": false,
+      "status_resistance_verified": false,
+      "tier": "enemy"
+    },
+    "Fia's Champions (Deeproot Depths)": {
+      "damage_negation_verified": false,
+      "flat_defense_verified": false,
+      "hp_verified": false,
+      "location": "Deeproot Depths",
+      "name": "Fia's Champions",
+      "notes": [
+        "Multi-component fight. Site should show component selector or aggregate notes; do not collapse into a single fake profile."
+      ],
+      "player_style_components": [
+        {
+          "armor": [
+            "Spellblade's Pointed Hat",
+            "Spellblade's Traveling Attire",
+            "Spellblade's Gloves",
+            "Spellblade's Trousers"
+          ],
+          "calculation_limits": [
+            "Flat defense, final HP, stance, and final status thresholds still require player-style encounter scaling.",
+            "Generic Physical should not be ranked as the best lane when Standard is neutral; rank Standard/Strike/Slash/Pierce separately."
+          ],
+          "chara_init_id": 23252,
+          "chara_init_name": "Sorcerer Rogier (Fia's Champions Boss)",
+          "component_name": "Sorcerer Rogier",
+          "damage_negation": {
+            "fire": 22.6177,
+            "holy": 25.1105,
+            "lightning": 23.5396,
+            "magic": 25.1105,
+            "physical": 0.0,
+            "pierce": 8.9188,
+            "slash": 8.9188,
+            "strike": 5.9773
+          },
+          "level": 50,
+          "npc_param_id": 523250066,
+          "optional_or_branch": false,
+          "role": "enemy",
+          "spells": [
+            "[NPC: Sorcery] Glintstone Pebble",
+            "[NPC: Sorcery] Magic Downpour 1",
+            "[NPC: Sorcery] Scholar's Armament"
+          ],
+          "stats": {
+            "arcane": 20,
+            "dexterity": 40,
+            "endurance": 30,
+            "faith": 20,
+            "intelligence": 80,
+            "mind": 20,
+            "strength": 20,
+            "vigor": 60
+          },
+          "status_resistance_inputs": {
+            "bleed": 88,
+            "death_blight": 412,
+            "frost": 88,
+            "madness": 282,
+            "poison": 172,
+            "scarlet_rot": 172,
+            "sleep": 282
+          },
+          "talismans": [
+            "Prince of Death's Cyst",
+            "Magic Scorpion Charm"
+          ],
+          "weapons": []
+        },
+        {
+          "armor": [
+            "Lionel's Helm",
+            "Lionel's Armor",
+            "Lionel's Gauntlets",
+            "Lionel's Greaves"
+          ],
+          "calculation_limits": [
+            "Flat defense, final HP, stance, and final status thresholds still require player-style encounter scaling.",
+            "Generic Physical should not be ranked as the best lane when Standard is neutral; rank Standard/Strike/Slash/Pierce separately."
+          ],
+          "chara_init_id": 23290,
+          "chara_init_name": "Lionel the Lionhearted",
+          "component_name": "Lionel the Lionhearted",
+          "damage_negation": {
+            "fire": 26.0835,
+            "holy": 23.4409,
+            "lightning": 22.5152,
+            "magic": 23.4409,
+            "physical": 0.0,
+            "pierce": 34.7088,
+            "slash": 33.8766,
+            "strike": 28.8254
+          },
+          "level": 75,
+          "npc_param_id": 523290066,
+          "optional_or_branch": false,
+          "role": "enemy",
+          "spells": [
+            "[NPC: Sorcery] Rancorcall",
+            "[NPC: Sorcery] Fia's Mist"
+          ],
+          "stats": {
+            "arcane": 20,
+            "dexterity": 40,
+            "endurance": 20,
+            "faith": 40,
+            "intelligence": 40,
+            "mind": 20,
+            "strength": 40,
+            "vigor": 40
+          },
+          "status_resistance_inputs": {
+            "bleed": 470,
+            "death_blight": 350,
+            "frost": 470,
+            "madness": 200,
+            "poison": 300,
+            "scarlet_rot": 300,
+            "sleep": 200
+          },
+          "talismans": [
+            "Prince of Death's Cyst",
+            "Red-Feathered Branchsword",
+            "Blue-Feathered Branchsword"
+          ],
+          "weapons": []
+        },
+        {
+          "armor": [
+            "Banished Knight Helm (Altered)",
+            "Black Knife Armor",
+            "Black Knife Gauntlets",
+            "Raging Wolf Greaves"
+          ],
+          "calculation_limits": [
+            "Flat defense, final HP, stance, and final status thresholds still require player-style encounter scaling.",
+            "Generic Physical should not be ranked as the best lane when Standard is neutral; rank Standard/Strike/Slash/Pierce separately."
+          ],
+          "chara_init_id": 23610,
+          "chara_init_name": "Fia's Champion 1",
+          "component_name": "Fia Champion 1",
+          "damage_negation": {
+            "fire": 20.6156,
+            "holy": 21.5138,
+            "lightning": 15.3873,
+            "magic": 19.1594,
+            "physical": 0.0,
+            "pierce": 25.3799,
+            "slash": 25.8588,
+            "strike": 22.6487
+          },
+          "level": 50,
+          "npc_param_id": 523610066,
+          "optional_or_branch": false,
+          "role": "enemy",
+          "spells": [],
+          "stats": {
+            "arcane": 40,
+            "dexterity": 40,
+            "endurance": 30,
+            "faith": 40,
+            "intelligence": 40,
+            "mind": 20,
+            "strength": 40,
+            "vigor": 50
+          },
+          "status_resistance_inputs": {
+            "bleed": 244,
+            "death_blight": 199,
+            "frost": 244,
+            "madness": 107,
+            "poison": 151,
+            "scarlet_rot": 151,
+            "sleep": 107
+          },
+          "talismans": [
+            "Prince of Death's Pustule"
+          ],
+          "weapons": []
+        },
+        {
+          "armor": [
+            "Pumpkin Helm",
+            "Bloodhound Knight Armor",
+            "Gelmir Knight Gauntlets",
+            "Gelmir Knight Greaves"
+          ],
+          "calculation_limits": [
+            "Flat defense, final HP, stance, and final status thresholds still require player-style encounter scaling.",
+            "Generic Physical should not be ranked as the best lane when Standard is neutral; rank Standard/Strike/Slash/Pierce separately."
+          ],
+          "chara_init_id": 23700,
+          "chara_init_name": "Fia's Champion 2",
+          "component_name": "Fia Champion 2",
+          "damage_negation": {
+            "fire": 23.3655,
+            "holy": 21.8119,
+            "lightning": 18.5156,
+            "magic": 21.2851,
+            "physical": 0.0,
+            "pierce": 27.9679,
+            "slash": 28.7647,
+            "strike": 24.2293
+          },
+          "level": 50,
+          "npc_param_id": 523700000,
+          "optional_or_branch": false,
+          "role": "enemy",
+          "spells": [],
+          "stats": {
+            "arcane": 30,
+            "dexterity": 30,
+            "endurance": 10,
+            "faith": 30,
+            "intelligence": 30,
+            "mind": 20,
+            "strength": 30,
+            "vigor": 20
+          },
+          "status_resistance_inputs": {
+            "bleed": 288,
+            "death_blight": 216,
+            "frost": 288,
+            "madness": 180,
+            "poison": 186,
+            "scarlet_rot": 186,
+            "sleep": 180
+          },
+          "talismans": [
+            "Prince of Death's Pustule"
+          ],
+          "weapons": []
+        },
+        {
+          "armor": [
+            "High Page Hood",
+            "Godskin Apostle Robe",
+            "Astrologer Gloves",
+            "Traveling Maiden Boots"
+          ],
+          "calculation_limits": [
+            "Flat defense, final HP, stance, and final status thresholds still require player-style encounter scaling.",
+            "Generic Physical should not be ranked as the best lane when Standard is neutral; rank Standard/Strike/Slash/Pierce separately."
+          ],
+          "chara_init_id": 23712,
+          "chara_init_name": "Fia's Champion 3",
+          "component_name": "Fia Champion 3",
+          "damage_negation": {
+            "fire": 24.2686,
+            "holy": 26.3732,
+            "lightning": 25.0142,
+            "magic": 25.5033,
+            "physical": 0.0,
+            "pierce": 6.831,
+            "slash": 10.3426,
+            "strike": 11.1568
+          },
+          "level": 50,
+          "npc_param_id": 523710000,
+          "optional_or_branch": false,
+          "role": "enemy",
+          "spells": [
+            "[NPC: Sorcery] Carian Slicer 2"
+          ],
+          "stats": {
+            "arcane": 30,
+            "dexterity": 30,
+            "endurance": 10,
+            "faith": 30,
+            "intelligence": 30,
+            "mind": 20,
+            "strength": 30,
+            "vigor": 20
+          },
+          "status_resistance_inputs": {
+            "bleed": 102,
+            "death_blight": 414,
+            "frost": 102,
+            "madness": 330,
+            "poison": 200,
+            "scarlet_rot": 200,
+            "sleep": 330
+          },
+          "talismans": [
+            "Prince of Death's Pustule"
+          ],
+          "weapons": []
+        }
+      ],
+      "player_style_source": {
+        "component_count": 5,
+        "resolution": "component_selection_required"
+      },
+      "profile_type": "multi_component_player_style",
+      "region": "Underground",
+      "scope": "player_style_source_profile",
+      "source_archive_sha256": "cbce1c0832bcb00ff64451849950cc6ecae2075c884df860ef770438ed268942",
+      "stance_verified": false,
+      "status_resistance_verified": false,
+      "tier": "legend"
+    },
+    "Flamelost Knight (Serpentine Depths)": {
+      "area_scaling": {},
+      "damage_negation": {
+        "fire": 39.453,
+        "holy": 22.0376,
+        "lightning": 21.3394,
+        "magic": 22.5606,
+        "physical": 0.0,
+        "pierce": 9.5857,
+        "slash": 7.6098,
+        "strike": 9.7729
+      },
+      "damage_negation_verified": true,
+      "flat_defense_verified": false,
+      "hp": 1551,
+      "hp_kind": "player_style_npc_base",
+      "hp_verified": false,
+      "location": "Serpentine Depths",
+      "name": "Flamelost Knight",
+      "notes": [
+        "ERR catalog display maps to Flame Guardian row family in the regulation export."
+      ],
+      "npc_param_id": 523830050,
+      "player_style_source": {
+        "armor": [
+          "Guardian Mask",
+          "Cloth Garb",
+          "Cloth Trousers"
+        ],
+        "calculation_limits": [
+          "Flat defense, final HP, stance, and final status thresholds still require player-style encounter scaling.",
+          "Generic Physical should not be ranked as the best lane when Standard is neutral; rank Standard/Strike/Slash/Pierce separately."
+        ],
+        "chara_init_id": 23830,
+        "chara_init_name": "Flame Guardian",
+        "level": 25,
+        "resolution": "damage_absorption_verified_flat_defense_stance_status_pending",
+        "spells": [
+          "[NPC: Incantation] Whirl, O Flame!"
+        ],
+        "stats": {
+          "arcane": 20,
+          "dexterity": 50,
+          "endurance": 20,
+          "faith": 80,
+          "intelligence": 20,
+          "mind": 20,
+          "strength": 50,
+          "vigor": 20
+        },
+        "status_resistance_inputs": {
+          "bleed": 118,
+          "death_blight": 242,
+          "frost": 118,
+          "madness": 246,
+          "poison": 202,
+          "scarlet_rot": 202,
+          "sleep": 246
+        },
+        "talismans": [
+          "Flock's Canvas Talisman",
+          "Flamedrake Talisman +2"
+        ],
+        "weapons": []
+      },
+      "profile_type": "static_player_style",
+      "region": "Mt. Gelmir",
+      "scope": "player_style_source_profile",
+      "source_archive_sha256": "cbce1c0832bcb00ff64451849950cc6ecae2075c884df860ef770438ed268942",
+      "stance_verified": false,
+      "status_resistance_verified": false,
+      "tier": "legend"
+    },
+    "Lamenter (Charo's Hidden Grave)": {
+      "area_scaling": {},
+      "damage_negation": {
+        "fire": -9.706,
+        "holy": -9.706,
+        "lightning": -9.706,
+        "magic": -9.706,
+        "physical": 0.0,
+        "pierce": -9.706,
+        "slash": -9.706,
+        "strike": -9.706
+      },
+      "damage_negation_verified": true,
+      "flat_defense_verified": false,
+      "hp": 1551,
+      "hp_kind": "player_style_npc_base",
+      "hp_verified": false,
+      "location": "Lamenter's Gaol",
+      "name": "Lamenter",
+      "notes": [
+        "Primary boss row; illusion row 2024271 is not the main profile."
+      ],
+      "npc_param_id": 524270084,
+      "player_style_source": {
+        "armor": [],
+        "calculation_limits": [
+          "Flat defense, final HP, stance, and final status thresholds still require player-style encounter scaling.",
+          "Generic Physical should not be ranked as the best lane when Standard is neutral; rank Standard/Strike/Slash/Pierce separately."
+        ],
+        "chara_init_id": 2024270,
+        "chara_init_name": "Lamenter (Boss) (Lamenter's Gaol)",
+        "level": 100,
+        "resolution": "damage_absorption_verified_flat_defense_stance_status_pending",
+        "spells": [],
+        "stats": {
+          "arcane": 20,
+          "dexterity": 30,
+          "endurance": 30,
+          "faith": 20,
+          "intelligence": 20,
+          "mind": 20,
+          "strength": 30,
+          "vigor": 80
+        },
+        "status_resistance_inputs": {
+          "bleed": 0,
+          "death_blight": 0,
+          "frost": 0,
+          "madness": 0,
+          "poison": 0,
+          "scarlet_rot": 0,
+          "sleep": 0
+        },
+        "talismans": [
+          "Ailment Talisman",
+          "Mottled Necklace"
+        ],
+        "weapons": []
+      },
+      "profile_type": "static_player_style",
+      "region": "Shadow of the Erdtree",
+      "scope": "player_style_source_profile",
+      "source_archive_sha256": "cbce1c0832bcb00ff64451849950cc6ecae2075c884df860ef770438ed268942",
+      "stance_verified": false,
+      "status_resistance_verified": false,
+      "tier": "great_enemy"
+    },
+    "Mimic Tear (Night's Sacred Ground)": {
+      "damage_negation_verified": false,
+      "flat_defense_verified": false,
+      "hp_verified": false,
+      "location": "Night's Sacred Ground",
+      "name": "Mimic Tear",
+      "notes": [
+        "Dynamic player copy encounter; this patch resolves behavior as dynamic instead of leaving the boss missing."
+      ],
+      "player_style_source": {
+        "dynamic_copy": true,
+        "resolution": "runtime_player_copy_required"
+      },
+      "profile_type": "dynamic_player_copy",
+      "region": "Underground",
+      "scope": "player_style_source_profile",
+      "source_archive_sha256": "cbce1c0832bcb00ff64451849950cc6ecae2075c884df860ef770438ed268942",
+      "stance_verified": false,
+      "status_resistance_verified": false,
+      "tier": "legend"
+    },
+    "Necromancer Garris (Hidden Path to the Haligtree)": {
+      "area_scaling": {},
+      "damage_negation": {
+        "fire": 18.8054,
+        "holy": 20.074,
+        "lightning": 19.351,
+        "magic": 20.074,
+        "physical": 0.0,
+        "pierce": 5.637,
+        "slash": 8.917,
+        "strike": 8.917
+      },
+      "damage_negation_verified": true,
+      "flat_defense_verified": false,
+      "hp": 1551,
+      "hp_kind": "player_style_npc_base",
+      "hp_verified": false,
+      "location": "Hidden Path to the Haligtree",
+      "name": "Necromancer Garris",
+      "notes": [],
+      "npc_param_id": 523760930,
+      "player_style_source": {
+        "armor": [
+          "Sage Robe",
+          "Sage Trousers"
+        ],
+        "calculation_limits": [
+          "Flat defense, final HP, stance, and final status thresholds still require player-style encounter scaling.",
+          "Generic Physical should not be ranked as the best lane when Standard is neutral; rank Standard/Strike/Slash/Pierce separately."
+        ],
+        "chara_init_id": 23760,
+        "chara_init_name": "Necromancer Garris",
+        "level": 100,
+        "resolution": "damage_absorption_verified_flat_defense_stance_status_pending",
+        "spells": [
+          "[NPC: Incantation] Tibia's Summons"
+        ],
+        "stats": {
+          "arcane": 20,
+          "dexterity": 40,
+          "endurance": 20,
+          "faith": 50,
+          "intelligence": 50,
+          "mind": 20,
+          "strength": 40,
+          "vigor": 70
+        },
+        "status_resistance_inputs": {
+          "bleed": 72,
+          "death_blight": 234,
+          "frost": 72,
+          "madness": 220,
+          "poison": 120,
+          "scarlet_rot": 120,
+          "sleep": 220
+        },
+        "talismans": [
+          "Red-Feathered Branchsword",
+          "Blue-Feathered Branchsword",
+          "Mottled Necklace +1",
+          "Radagon Icon"
+        ],
+        "weapons": [
+          "Family Heads"
+        ]
+      },
+      "profile_type": "static_player_style",
+      "region": "Altus Plateau",
+      "scope": "player_style_source_profile",
+      "source_archive_sha256": "cbce1c0832bcb00ff64451849950cc6ecae2075c884df860ef770438ed268942",
+      "stance_verified": false,
+      "status_resistance_verified": false,
+      "tier": "enemy"
+    },
+    "Needle Knight Leda & Allies (Enir-Ilim)": {
+      "damage_negation_verified": false,
+      "flat_defense_verified": false,
+      "hp_verified": false,
+      "location": "Enir-Ilim",
+      "name": "Needle Knight Leda & Allies",
+      "notes": [
+        "Quest-dependent multi-fight. Patch includes every named possible component from the export; site should not present one blended defense profile."
+      ],
+      "player_style_components": [
+        {
+          "armor": [
+            "Oathseeker Knight Helm",
+            "Leda's Armor",
+            "Oathseeker Knight Gauntlets",
+            "Oathseeker Knight Greaves"
+          ],
+          "calculation_limits": [
+            "Flat defense, final HP, stance, and final status thresholds still require player-style encounter scaling.",
+            "Generic Physical should not be ranked as the best lane when Standard is neutral; rank Standard/Strike/Slash/Pierce separately."
+          ],
+          "chara_init_id": 2024183,
+          "chara_init_name": "Needle knight Leda (Boss) (Enir-Ilim)",
+          "component_name": "Needle Knight Leda",
+          "damage_negation": {
+            "fire": 20.3274,
+            "holy": 20.3274,
+            "lightning": 14.3485,
+            "magic": 21.6082,
+            "physical": 0.0,
+            "pierce": 23.2873,
+            "slash": 24.2819,
+            "strike": 22.3635
+          },
+          "level": 97,
+          "npc_param_id": 524180189,
+          "optional_or_branch": false,
+          "role": "enemy",
+          "spells": [
+            "[NPC: Incantation] Multilayered Ring of Light"
+          ],
+          "stats": {
+            "arcane": 30,
+            "dexterity": 22,
+            "endurance": 20,
+            "faith": 26,
+            "intelligence": 20,
+            "mind": 20,
+            "strength": 24,
+            "vigor": 31
+          },
+          "status_resistance_inputs": {
+            "bleed": 254,
+            "death_blight": 106,
+            "frost": 254,
+            "madness": 110,
+            "poison": 144,
+            "scarlet_rot": 144,
+            "sleep": 110
+          },
+          "talismans": [],
+          "weapons": [
+            "Leda's Sword",
+            "Dryleaf Seal"
+          ]
+        },
+        {
+          "armor": [
+            "Dane's Hat",
+            "Dryleaf Robe",
+            "Dryleaf Arm Wraps",
+            "Dryleaf Cuissardes"
+          ],
+          "calculation_limits": [
+            "Flat defense, final HP, stance, and final status thresholds still require player-style encounter scaling.",
+            "Generic Physical should not be ranked as the best lane when Standard is neutral; rank Standard/Strike/Slash/Pierce separately."
+          ],
+          "chara_init_id": 2024252,
+          "chara_init_name": "Dryleaf Dane (Boss) (Enir-Ilim)",
+          "component_name": "Dryleaf Dane",
+          "damage_negation": {
+            "fire": 23.6205,
+            "holy": 27.6298,
+            "lightning": 24.9438,
+            "magic": 27.6298,
+            "physical": 0.0,
+            "pierce": 8.6366,
+            "slash": 8.6366,
+            "strike": 13.7128
+          },
+          "level": 97,
+          "npc_param_id": 524250189,
+          "optional_or_branch": true,
+          "role": "enemy",
+          "spells": [
+            "[NPC: Incantation] Discus of Light",
+            "[NPC: Incantation] Lord's Heal",
+            "[NPC: Incantation] Golden Vow"
+          ],
+          "stats": {
+            "arcane": 30,
+            "dexterity": 30,
+            "endurance": 20,
+            "faith": 40,
+            "intelligence": 20,
+            "mind": 20,
+            "strength": 30,
+            "vigor": 31
+          },
+          "status_resistance_inputs": {
+            "bleed": 118,
+            "death_blight": 340,
+            "frost": 118,
+            "madness": 362,
+            "poison": 182,
+            "scarlet_rot": 182,
+            "sleep": 362
+          },
+          "talismans": [],
+          "weapons": [
+            "Finger Seal"
+          ]
+        },
+        {
+          "armor": [
+            "Caterpillar Mask",
+            "Braided Cord Robe",
+            "Braided Arm Wraps",
+            "Soiled Loincloth"
+          ],
+          "calculation_limits": [
+            "Flat defense, final HP, stance, and final status thresholds still require player-style encounter scaling.",
+            "Generic Physical should not be ranked as the best lane when Standard is neutral; rank Standard/Strike/Slash/Pierce separately."
+          ],
+          "chara_init_id": 2024140,
+          "chara_init_name": "Hornsent (NPC)",
+          "component_name": "Hornsent",
+          "damage_negation": {
+            "fire": 22.1593,
+            "holy": 26.379,
+            "lightning": 24.1664,
+            "magic": 25.7226,
+            "physical": 0.0,
+            "pierce": 4.9481,
+            "slash": 8.4817,
+            "strike": 8.4817
+          },
+          "level": 64,
+          "npc_param_id": 524140189,
+          "optional_or_branch": true,
+          "role": "enemy",
+          "spells": [],
+          "stats": {
+            "arcane": 20,
+            "dexterity": 22,
+            "endurance": 20,
+            "faith": 20,
+            "intelligence": 25,
+            "mind": 20,
+            "strength": 20,
+            "vigor": 22
+          },
+          "status_resistance_inputs": {
+            "bleed": 84,
+            "death_blight": 276,
+            "frost": 84,
+            "madness": 490,
+            "poison": 176,
+            "scarlet_rot": 176,
+            "sleep": 490
+          },
+          "talismans": [],
+          "weapons": [
+            "Falx"
+          ]
+        },
+        {
+          "armor": [
+            "Verdigris Helm",
+            "Verdigris Armor",
+            "Verdigris Gauntlets",
+            "Verdigris Greaves"
+          ],
+          "calculation_limits": [
+            "Flat defense, final HP, stance, and final status thresholds still require player-style encounter scaling.",
+            "Generic Physical should not be ranked as the best lane when Standard is neutral; rank Standard/Strike/Slash/Pierce separately."
+          ],
+          "chara_init_id": 2024152,
+          "chara_init_name": "Moore (Boss) (Enir-Ilim)",
+          "component_name": "Moore",
+          "damage_negation": {
+            "fire": 26.1738,
+            "holy": 26.1738,
+            "lightning": 28.3492,
+            "magic": 26.501,
+            "physical": 0.0,
+            "pierce": 35.5884,
+            "slash": 37.2779,
+            "strike": 33.9374
+          },
+          "level": 89,
+          "npc_param_id": 524150189,
+          "optional_or_branch": true,
+          "role": "enemy",
+          "spells": [],
+          "stats": {
+            "arcane": 20,
+            "dexterity": 22,
+            "endurance": 30,
+            "faith": 20,
+            "intelligence": 20,
+            "mind": 20,
+            "strength": 49,
+            "vigor": 31
+          },
+          "status_resistance_inputs": {
+            "bleed": 490,
+            "death_blight": 230,
+            "frost": 490,
+            "madness": 162,
+            "poison": 414,
+            "scarlet_rot": 414,
+            "sleep": 162
+          },
+          "talismans": [],
+          "weapons": [
+            "Verdigris Greatshield"
+          ]
+        },
+        {
+          "armor": [
+            "Freyja's Helm",
+            "Freyja's Armor",
+            "Freyja's Gauntlets",
+            "Freyja's Greaves"
+          ],
+          "calculation_limits": [
+            "Flat defense, final HP, stance, and final status thresholds still require player-style encounter scaling.",
+            "Generic Physical should not be ranked as the best lane when Standard is neutral; rank Standard/Strike/Slash/Pierce separately."
+          ],
+          "chara_init_id": 2024174,
+          "chara_init_name": "Redmane Freyja (Boss) (Enir-Ilim)",
+          "component_name": "Redmane Freyja",
+          "damage_negation": {
+            "fire": 19.8691,
+            "holy": 19.8691,
+            "lightning": 17.0846,
+            "magic": 18.5723,
+            "physical": 0.0,
+            "pierce": 23.3436,
+            "slash": 23.3436,
+            "strike": 19.8691
+          },
+          "level": 69,
+          "npc_param_id": 524170189,
+          "optional_or_branch": true,
+          "role": "enemy",
+          "spells": [],
+          "stats": {
+            "arcane": 20,
+            "dexterity": 22,
+            "endurance": 30,
+            "faith": 20,
+            "intelligence": 20,
+            "mind": 20,
+            "strength": 25,
+            "vigor": 31
+          },
+          "status_resistance_inputs": {
+            "bleed": 278,
+            "death_blight": 114,
+            "frost": 278,
+            "madness": 60,
+            "poison": 118,
+            "scarlet_rot": 118,
+            "sleep": 60
+          },
+          "talismans": [],
+          "weapons": []
+        },
+        {
+          "armor": [
+            "Wise Man's Mask",
+            "Ansbach's Attire",
+            "Ansbach's Manchettes",
+            "Ansbach's Boots"
+          ],
+          "calculation_limits": [
+            "Flat defense, final HP, stance, and final status thresholds still require player-style encounter scaling.",
+            "Generic Physical should not be ranked as the best lane when Standard is neutral; rank Standard/Strike/Slash/Pierce separately."
+          ],
+          "chara_init_id": 2024162,
+          "chara_init_name": "Pureblood Knight Ansbach (NPC) (Enir-Ilim)",
+          "component_name": "Sir Ansbach / Pureblood Knight Ansbach",
+          "damage_negation": {
+            "fire": 25.1353,
+            "holy": 24.4335,
+            "lightning": 23.2148,
+            "magic": 24.4335,
+            "physical": 0.0,
+            "pierce": 11.0458,
+            "slash": 14.5845,
+            "strike": 13.8697
+          },
+          "level": 95,
+          "npc_param_id": 524160289,
+          "optional_or_branch": true,
+          "role": "enemy",
+          "spells": [
+            "[NPC: Incantation] Furious Blade of Ansbach"
+          ],
+          "stats": {
+            "arcane": 30,
+            "dexterity": 50,
+            "endurance": 20,
+            "faith": 40,
+            "intelligence": 20,
+            "mind": 20,
+            "strength": 20,
+            "vigor": 31
+          },
+          "status_resistance_inputs": {
+            "bleed": 146,
+            "death_blight": 372,
+            "frost": 146,
+            "madness": 314,
+            "poison": 172,
+            "scarlet_rot": 172,
+            "sleep": 314
+          },
+          "talismans": [],
+          "weapons": [
+            "Obsidian Lamina"
+          ]
+        },
+        {
+          "armor": [
+            "Thiollier's Mask",
+            "Thiollier's Garb",
+            "Thiollier's Gloves",
+            "Thiollier's Trousers"
+          ],
+          "calculation_limits": [
+            "Flat defense, final HP, stance, and final status thresholds still require player-style encounter scaling.",
+            "Generic Physical should not be ranked as the best lane when Standard is neutral; rank Standard/Strike/Slash/Pierce separately."
+          ],
+          "chara_init_id": 2024194,
+          "chara_init_name": "Thiollier (NPC) (Enir-Ilim)",
+          "component_name": "Thiollier",
+          "damage_negation": {
+            "fire": 18.9491,
+            "holy": 20.08,
+            "lightning": 20.5511,
+            "magic": 15.7917,
+            "physical": 0.0,
+            "pierce": 15.6635,
+            "slash": 15.8388,
+            "strike": 18.0633
+          },
+          "level": 57,
+          "npc_param_id": 524190189,
+          "optional_or_branch": true,
+          "role": "enemy",
+          "spells": [],
+          "stats": {
+            "arcane": 20,
+            "dexterity": 22,
+            "endurance": 20,
+            "faith": 20,
+            "intelligence": 20,
+            "mind": 20,
+            "strength": 20,
+            "vigor": 22
+          },
+          "status_resistance_inputs": {
+            "bleed": 140,
+            "death_blight": 150,
+            "frost": 140,
+            "madness": 268,
+            "poison": 308,
+            "scarlet_rot": 308,
+            "sleep": 268
+          },
+          "talismans": [
+            "St. Trina's Smile"
+          ],
+          "weapons": [
+            "Deadly Poison Perfume Bottle",
+            "Thiollier's Hidden Needle"
+          ]
+        }
+      ],
+      "player_style_source": {
+        "component_count": 7,
+        "resolution": "component_selection_required"
+      },
+      "profile_type": "multi_component_player_style",
+      "region": "Shadow of the Erdtree",
+      "scope": "player_style_source_profile",
+      "source_archive_sha256": "cbce1c0832bcb00ff64451849950cc6ecae2075c884df860ef770438ed268942",
+      "stance_verified": false,
+      "status_resistance_verified": false,
+      "tier": "legend"
+    },
+    "Patches (Murkwater Cave)": {
+      "area_scaling": {},
+      "damage_negation": {
+        "fire": 15.9004,
+        "holy": 16.9789,
+        "lightning": 16.9789,
+        "magic": 15.9004,
+        "physical": 0.0,
+        "pierce": 14.7204,
+        "slash": 13.4401,
+        "strike": 15.9004
+      },
+      "damage_negation_verified": true,
+      "flat_defense_verified": false,
+      "hp": 1551,
+      "hp_kind": "player_style_npc_base",
+      "hp_verified": false,
+      "location": "Murkwater Cave",
+      "name": "Patches",
+      "notes": [
+        "Boss row selected; other Patches rows are quest/NPC states."
+      ],
+      "npc_param_id": 523090010,
+      "player_style_source": {
+        "armor": [
+          "Leather Armor",
+          "Leather Gloves",
+          "Leather Boots"
+        ],
+        "calculation_limits": [
+          "Flat defense, final HP, stance, and final status thresholds still require player-style encounter scaling.",
+          "Generic Physical should not be ranked as the best lane when Standard is neutral; rank Standard/Strike/Slash/Pierce separately."
+        ],
+        "chara_init_id": 23090,
+        "chara_init_name": "Patches",
+        "level": 25,
+        "resolution": "damage_absorption_verified_flat_defense_stance_status_pending",
+        "spells": [],
+        "stats": {
+          "arcane": 99,
+          "dexterity": 80,
+          "endurance": 20,
+          "faith": 20,
+          "intelligence": 20,
+          "mind": 20,
+          "strength": 80,
+          "vigor": 50
+        },
+        "status_resistance_inputs": {
+          "bleed": 134,
+          "death_blight": 190,
+          "frost": 134,
+          "madness": 158,
+          "poison": 226,
+          "scarlet_rot": 226,
+          "sleep": 158
+        },
+        "talismans": [
+          "Great-Jar's Arsenal",
+          "Longtail Cat Talisman"
+        ],
+        "weapons": []
+      },
+      "profile_type": "static_player_style",
+      "region": "Limgrave",
+      "scope": "player_style_source_profile",
+      "source_archive_sha256": "cbce1c0832bcb00ff64451849950cc6ecae2075c884df860ef770438ed268942",
+      "stance_verified": false,
+      "status_resistance_verified": false,
+      "tier": "enemy"
+    },
+    "Rakshasa (Scadu Altus)": {
+      "area_scaling": {},
+      "damage_negation": {
+        "fire": 24.6121,
+        "holy": 22.6994,
+        "lightning": 21.7709,
+        "magic": 22.6994,
+        "physical": 0.0,
+        "pierce": 26.501,
+        "slash": 27.4667,
+        "strike": 23.6205
+      },
+      "damage_negation_verified": true,
+      "flat_defense_verified": false,
+      "hp": 1551,
+      "hp_kind": "player_style_npc_base",
+      "hp_verified": false,
+      "location": "Western Nameless Mausoleum",
+      "name": "Rakshasa",
+      "notes": [],
+      "npc_param_id": 524230091,
+      "player_style_source": {
+        "armor": [
+          "Rakshasa Helm",
+          "Rakshasa Armor",
+          "Rakshasa Gauntlets",
+          "Rakshasa Greaves"
+        ],
+        "calculation_limits": [
+          "Flat defense, final HP, stance, and final status thresholds still require player-style encounter scaling.",
+          "Generic Physical should not be ranked as the best lane when Standard is neutral; rank Standard/Strike/Slash/Pierce separately."
+        ],
+        "chara_init_id": 2024230,
+        "chara_init_name": "Rakshasa (Boss) (Western Nameless Mausoleum)",
+        "level": 150,
+        "resolution": "damage_absorption_verified_flat_defense_stance_status_pending",
+        "spells": [],
+        "stats": {
+          "arcane": 50,
+          "dexterity": 60,
+          "endurance": 30,
+          "faith": 20,
+          "intelligence": 20,
+          "mind": 20,
+          "strength": 50,
+          "vigor": 70
+        },
+        "status_resistance_inputs": {
+          "bleed": 286,
+          "death_blight": 132,
+          "frost": 286,
+          "madness": 132,
+          "poison": 168,
+          "scarlet_rot": 168,
+          "sleep": 132
+        },
+        "talismans": [
+          "Two-Handed Sword Talisman",
+          "Godskin Swaddling Cloth",
+          "Blue-Feathered Branchsword"
+        ],
+        "weapons": [
+          "Rakshasa's Great Katana"
+        ]
+      },
+      "profile_type": "static_player_style",
+      "region": "Shadow of the Erdtree",
+      "scope": "player_style_source_profile",
+      "source_archive_sha256": "cbce1c0832bcb00ff64451849950cc6ecae2075c884df860ef770438ed268942",
+      "stance_verified": false,
+      "status_resistance_verified": false,
+      "tier": "great_enemy"
+    },
+    "Red Bear (Scadu Altus)": {
+      "area_scaling": {},
+      "damage_negation": {
+        "fire": 0.8248,
+        "holy": 0.1998,
+        "lightning": 1.9874,
+        "magic": 1.8029,
+        "physical": -25.0,
+        "pierce": -2.3703,
+        "slash": -1.937,
+        "strike": -2.8842
+      },
+      "damage_negation_verified": true,
+      "flat_defense_verified": false,
+      "hp": 1551,
+      "hp_kind": "player_style_npc_base",
+      "hp_verified": false,
+      "location": "Northern Nameless Mausoleum",
+      "name": "Red Bear",
+      "notes": [],
+      "npc_param_id": 524210095,
+      "player_style_source": {
+        "armor": [
+          "Pelt of Ralva",
+          "Iron Rivet Armor",
+          "Iron Rivet Gauntlets",
+          "Iron Rivet Greaves"
+        ],
+        "calculation_limits": [
+          "Flat defense, final HP, stance, and final status thresholds still require player-style encounter scaling.",
+          "Generic Physical should not be ranked as the best lane when Standard is neutral; rank Standard/Strike/Slash/Pierce separately."
+        ],
+        "chara_init_id": 2024210,
+        "chara_init_name": "(Tarnished) Red Bear (Boss) (Northern Nameless Mausoleum)",
+        "level": 150,
+        "resolution": "damage_absorption_verified_flat_defense_stance_status_pending",
+        "spells": [
+          "[NPC: Incantation] Roar of Rugalea"
+        ],
+        "stats": {
+          "arcane": 30,
+          "dexterity": 50,
+          "endurance": 20,
+          "faith": 60,
+          "intelligence": 20,
+          "mind": 20,
+          "strength": 60,
+          "vigor": 80
+        },
+        "status_resistance_inputs": {
+          "bleed": 250,
+          "death_blight": 158,
+          "frost": 250,
+          "madness": 158,
+          "poison": 218,
+          "scarlet_rot": 218,
+          "sleep": 158
+        },
+        "talismans": [
+          "Crucible Feather Talisman",
+          "Claw Talisman",
+          "Blue-Feathered Branchsword"
+        ],
+        "weapons": [
+          "Red Bear's Claw"
+        ]
+      },
+      "profile_type": "static_player_style",
+      "region": "Shadow of the Erdtree",
+      "scope": "player_style_source_profile",
+      "source_archive_sha256": "cbce1c0832bcb00ff64451849950cc6ecae2075c884df860ef770438ed268942",
+      "stance_verified": false,
+      "status_resistance_verified": false,
+      "tier": "great_enemy"
+    },
+    "Roundtable Knight Vyke (Mountaintops of the Giants)": {
+      "area_scaling": {},
+      "damage_negation": {
+        "fire": 36.2022,
+        "holy": 31.32,
+        "lightning": 26.6559,
+        "magic": 31.32,
+        "physical": 0.0,
+        "pierce": 35.0775,
+        "slash": 35.0775,
+        "strike": 35.0775
+      },
+      "damage_negation_verified": true,
+      "flat_defense_verified": false,
+      "hp": 1551,
+      "hp_kind": "player_style_npc_base",
+      "hp_verified": false,
+      "location": "Lord Contender's Evergaol",
+      "name": "Roundtable Knight Vyke",
+      "notes": [
+        "Absorption is equipment-derived from Fingerprint set plus talismans. Generic Physical lane must not be ranked above Strike/Slash/Pierce as if it were the whole physical category."
+      ],
+      "npc_param_id": 523040050,
+      "player_style_source": {
+        "armor": [
+          "Fingerprint Helm",
+          "Fingerprint Armor",
+          "Fingerprint Gauntlets",
+          "Fingerprint Greaves"
+        ],
+        "calculation_limits": [
+          "Flat defense, final HP, stance, and final status thresholds still require player-style encounter scaling.",
+          "Generic Physical should not be ranked as the best lane when Standard is neutral; rank Standard/Strike/Slash/Pierce separately."
+        ],
+        "chara_init_id": 23040,
+        "chara_init_name": "Roundtable Knight Vyke",
+        "level": 100,
+        "resolution": "damage_absorption_verified_flat_defense_stance_status_pending",
+        "spells": [
+          "[NPC: Incantation] Lightning Strike",
+          "[NPC: Incantation] Fortissax's Lightning Spear",
+          "[NPC: Incantation] Vyke's Dragonbolt"
+        ],
+        "stats": {
+          "arcane": 10,
+          "dexterity": 50,
+          "endurance": 20,
+          "faith": 50,
+          "intelligence": 20,
+          "mind": 20,
+          "strength": 40,
+          "vigor": 70
+        },
+        "status_resistance_inputs": {
+          "bleed": 286,
+          "death_blight": 110,
+          "frost": 286,
+          "madness": 54,
+          "poison": 154,
+          "scarlet_rot": 154,
+          "sleep": 54
+        },
+        "talismans": [
+          "Dragoncrest Greatshield Talisman",
+          "Pearldrake Talisman +2",
+          "Erdtree's Favor +2",
+          "Two Fingers Heirloom"
+        ],
+        "weapons": []
+      },
+      "profile_type": "static_player_style",
+      "region": "Mountaintops of the Giants",
+      "scope": "player_style_source_profile",
+      "source_archive_sha256": "cbce1c0832bcb00ff64451849950cc6ecae2075c884df860ef770438ed268942",
+      "stance_verified": false,
+      "status_resistance_verified": false,
+      "tier": "great_enemy"
+    },
+    "Sir Gideon Ofnir, the All-Knowing (Leyndell, Ashen Capital)": {
+      "damage_negation_verified": false,
+      "flat_defense_verified": false,
+      "hp_verified": false,
+      "location": "Leyndell, Ashen Capital",
+      "name": "Sir Gideon Ofnir, the All-Knowing",
+      "notes": [
+        "Export contains ten Gideon CharaInit variants. Site should preserve variants instead of flattening to one profile."
+      ],
+      "player_style_components": [
+        {
+          "armor": [
+            "All-Knowing Helm",
+            "All-Knowing Armor",
+            "All-Knowing Gauntlets",
+            "All-Knowing Greaves"
+          ],
+          "calculation_limits": [
+            "Flat defense, final HP, stance, and final status thresholds still require player-style encounter scaling.",
+            "Generic Physical should not be ranked as the best lane when Standard is neutral; rank Standard/Strike/Slash/Pierce separately."
+          ],
+          "chara_init_id": 23240,
+          "chara_init_name": "Sir Gideon Ofnir, the All-Knowing",
+          "component_name": "Gideon Variant 23240",
+          "damage_negation": {
+            "fire": 17.0055,
+            "holy": 15.6815,
+            "lightning": 18.1453,
+            "magic": 21.837,
+            "physical": 0.0,
+            "pierce": 20.9074,
+            "slash": 23.5153,
+            "strike": 20.9074
+          },
+          "level": 100,
+          "npc_param_id": 523240000,
+          "optional_or_branch": false,
+          "role": "enemy",
+          "spells": [],
+          "stats": {
+            "arcane": 30,
+            "dexterity": 30,
+            "endurance": 20,
+            "faith": 70,
+            "intelligence": 70,
+            "mind": 20,
+            "strength": 30,
+            "vigor": 99
+          },
+          "status_resistance_inputs": {
+            "bleed": 194,
+            "death_blight": 88,
+            "frost": 194,
+            "madness": 88,
+            "poison": 116,
+            "scarlet_rot": 116,
+            "sleep": 88
+          },
+          "talismans": [],
+          "weapons": []
+        },
+        {
+          "armor": [
+            "All-Knowing Helm",
+            "All-Knowing Armor",
+            "All-Knowing Gauntlets",
+            "All-Knowing Greaves"
+          ],
+          "calculation_limits": [
+            "Flat defense, final HP, stance, and final status thresholds still require player-style encounter scaling.",
+            "Generic Physical should not be ranked as the best lane when Standard is neutral; rank Standard/Strike/Slash/Pierce separately."
+          ],
+          "chara_init_id": 23241,
+          "chara_init_name": "Sir Gideon Ofnir, the All-Knowing",
+          "component_name": "Gideon Variant 23241",
+          "damage_negation": {
+            "fire": 31.5295,
+            "holy": 30.4372,
+            "lightning": 32.4699,
+            "magic": 35.5155,
+            "physical": 0.0,
+            "pierce": 20.9074,
+            "slash": 23.5153,
+            "strike": 20.9074
+          },
+          "level": 100,
+          "npc_param_id": 523240000,
+          "optional_or_branch": true,
+          "role": "enemy",
+          "spells": [
+            "[NPC: Sorcery] Comet",
+            "[NPC: Sorcery] Comet Azur",
+            "[NPC: Sorcery] Carian Phalanx",
+            "[NPC: Incantation] Black Flame Ritual",
+            "[NPC: Incantation] Triple Rings of Light 1",
+            "[NPC: Incantation] Law of Causality"
+          ],
+          "stats": {
+            "arcane": 30,
+            "dexterity": 30,
+            "endurance": 20,
+            "faith": 60,
+            "intelligence": 60,
+            "mind": 20,
+            "strength": 30,
+            "vigor": 90
+          },
+          "status_resistance_inputs": {
+            "bleed": 194,
+            "death_blight": 88,
+            "frost": 194,
+            "madness": 88,
+            "poison": 116,
+            "scarlet_rot": 116,
+            "sleep": 88
+          },
+          "talismans": [
+            "Spelldrake Talisman",
+            "Flamedrake Talisman",
+            "Boltdrake Talisman",
+            "Haligdrake Talisman"
+          ],
+          "weapons": [
+            "Scepter of the All-Knowing"
+          ]
+        },
+        {
+          "armor": [
+            "All-Knowing Helm",
+            "All-Knowing Armor",
+            "All-Knowing Gauntlets",
+            "All-Knowing Greaves"
+          ],
+          "calculation_limits": [
+            "Flat defense, final HP, stance, and final status thresholds still require player-style encounter scaling.",
+            "Generic Physical should not be ranked as the best lane when Standard is neutral; rank Standard/Strike/Slash/Pierce separately."
+          ],
+          "chara_init_id": 23242,
+          "chara_init_name": "Sir Gideon Ofnir, the All-Knowing",
+          "component_name": "Gideon Variant 23242",
+          "damage_negation": {
+            "fire": 31.5295,
+            "holy": 30.4372,
+            "lightning": 32.4699,
+            "magic": 35.5155,
+            "physical": 0.0,
+            "pierce": 20.9074,
+            "slash": 23.5153,
+            "strike": 20.9074
+          },
+          "level": 100,
+          "npc_param_id": 523240000,
+          "optional_or_branch": true,
+          "role": "enemy",
+          "spells": [
+            "[NPC: Sorcery] Comet",
+            "[NPC: Sorcery] Comet Azur",
+            "[NPC: Sorcery] Carian Phalanx",
+            "[NPC: Incantation] Black Flame Ritual",
+            "[NPC: Incantation] Triple Rings of Light 1",
+            "[NPC: Incantation] Law of Causality",
+            "[NPC: Sorcery] Rykard's Rancor"
+          ],
+          "stats": {
+            "arcane": 30,
+            "dexterity": 30,
+            "endurance": 20,
+            "faith": 60,
+            "intelligence": 60,
+            "mind": 20,
+            "strength": 30,
+            "vigor": 90
+          },
+          "status_resistance_inputs": {
+            "bleed": 194,
+            "death_blight": 88,
+            "frost": 194,
+            "madness": 88,
+            "poison": 116,
+            "scarlet_rot": 116,
+            "sleep": 88
+          },
+          "talismans": [
+            "Spelldrake Talisman",
+            "Flamedrake Talisman",
+            "Boltdrake Talisman",
+            "Haligdrake Talisman"
+          ],
+          "weapons": [
+            "Scepter of the All-Knowing"
+          ]
+        },
+        {
+          "armor": [
+            "All-Knowing Helm",
+            "All-Knowing Armor",
+            "All-Knowing Gauntlets",
+            "All-Knowing Greaves"
+          ],
+          "calculation_limits": [
+            "Flat defense, final HP, stance, and final status thresholds still require player-style encounter scaling.",
+            "Generic Physical should not be ranked as the best lane when Standard is neutral; rank Standard/Strike/Slash/Pierce separately."
+          ],
+          "chara_init_id": 23243,
+          "chara_init_name": "Sir Gideon Ofnir, the All-Knowing",
+          "component_name": "Gideon Variant 23243",
+          "damage_negation": {
+            "fire": 31.5295,
+            "holy": 30.4372,
+            "lightning": 32.4699,
+            "magic": 35.5155,
+            "physical": 0.0,
+            "pierce": 20.9074,
+            "slash": 23.5153,
+            "strike": 20.9074
+          },
+          "level": 100,
+          "npc_param_id": 523240000,
+          "optional_or_branch": true,
+          "role": "enemy",
+          "spells": [
+            "[NPC: Sorcery] Comet",
+            "[NPC: Sorcery] Comet Azur",
+            "[NPC: Sorcery] Carian Phalanx",
+            "[NPC: Incantation] Black Flame Ritual",
+            "[NPC: Incantation] Triple Rings of Light 1",
+            "[NPC: Incantation] Law of Causality",
+            "[NPC: Incantation] Scarlet Aeonia"
+          ],
+          "stats": {
+            "arcane": 30,
+            "dexterity": 30,
+            "endurance": 20,
+            "faith": 60,
+            "intelligence": 60,
+            "mind": 20,
+            "strength": 30,
+            "vigor": 90
+          },
+          "status_resistance_inputs": {
+            "bleed": 194,
+            "death_blight": 88,
+            "frost": 194,
+            "madness": 88,
+            "poison": 116,
+            "scarlet_rot": 116,
+            "sleep": 88
+          },
+          "talismans": [
+            "Spelldrake Talisman",
+            "Flamedrake Talisman",
+            "Boltdrake Talisman",
+            "Haligdrake Talisman"
+          ],
+          "weapons": [
+            "Scepter of the All-Knowing"
+          ]
+        },
+        {
+          "armor": [
+            "All-Knowing Helm",
+            "All-Knowing Armor",
+            "All-Knowing Gauntlets",
+            "All-Knowing Greaves"
+          ],
+          "calculation_limits": [
+            "Flat defense, final HP, stance, and final status thresholds still require player-style encounter scaling.",
+            "Generic Physical should not be ranked as the best lane when Standard is neutral; rank Standard/Strike/Slash/Pierce separately."
+          ],
+          "chara_init_id": 23244,
+          "chara_init_name": "Sir Gideon Ofnir, the All-Knowing",
+          "component_name": "Gideon Variant 23244",
+          "damage_negation": {
+            "fire": 31.5295,
+            "holy": 30.4372,
+            "lightning": 32.4699,
+            "magic": 35.5155,
+            "physical": 0.0,
+            "pierce": 20.9074,
+            "slash": 23.5153,
+            "strike": 20.9074
+          },
+          "level": 100,
+          "npc_param_id": 523240000,
+          "optional_or_branch": true,
+          "role": "enemy",
+          "spells": [
+            "[NPC: Sorcery] Comet",
+            "[NPC: Sorcery] Comet Azur",
+            "[NPC: Sorcery] Carian Phalanx",
+            "[NPC: Incantation] Black Flame Ritual",
+            "[NPC: Incantation] Triple Rings of Light 1",
+            "[NPC: Incantation] Law of Causality",
+            "[NPC: Incantation] Bloodboon"
+          ],
+          "stats": {
+            "arcane": 30,
+            "dexterity": 30,
+            "endurance": 20,
+            "faith": 60,
+            "intelligence": 60,
+            "mind": 20,
+            "strength": 30,
+            "vigor": 90
+          },
+          "status_resistance_inputs": {
+            "bleed": 194,
+            "death_blight": 88,
+            "frost": 194,
+            "madness": 88,
+            "poison": 116,
+            "scarlet_rot": 116,
+            "sleep": 88
+          },
+          "talismans": [
+            "Spelldrake Talisman",
+            "Flamedrake Talisman",
+            "Boltdrake Talisman",
+            "Haligdrake Talisman"
+          ],
+          "weapons": [
+            "Scepter of the All-Knowing"
+          ]
+        },
+        {
+          "armor": [
+            "All-Knowing Helm",
+            "All-Knowing Armor",
+            "All-Knowing Gauntlets",
+            "All-Knowing Greaves"
+          ],
+          "calculation_limits": [
+            "Flat defense, final HP, stance, and final status thresholds still require player-style encounter scaling.",
+            "Generic Physical should not be ranked as the best lane when Standard is neutral; rank Standard/Strike/Slash/Pierce separately."
+          ],
+          "chara_init_id": 23245,
+          "chara_init_name": "Sir Gideon Ofnir, the All-Knowing",
+          "component_name": "Gideon Variant 23245",
+          "damage_negation": {
+            "fire": 31.5295,
+            "holy": 30.4372,
+            "lightning": 32.4699,
+            "magic": 35.5155,
+            "physical": 0.0,
+            "pierce": 20.9074,
+            "slash": 23.5153,
+            "strike": 20.9074
+          },
+          "level": 100,
+          "npc_param_id": 523240000,
+          "optional_or_branch": true,
+          "role": "enemy",
+          "spells": [
+            "[NPC: Sorcery] Comet",
+            "[NPC: Sorcery] Rykard's Rancor",
+            "[NPC: Sorcery] Carian Phalanx",
+            "[NPC: Incantation] Black Flame Ritual",
+            "[NPC: Incantation] Triple Rings of Light 1",
+            "[NPC: Incantation] Law of Causality",
+            "[NPC: Incantation] Scarlet Aeonia"
+          ],
+          "stats": {
+            "arcane": 30,
+            "dexterity": 30,
+            "endurance": 20,
+            "faith": 60,
+            "intelligence": 60,
+            "mind": 20,
+            "strength": 30,
+            "vigor": 90
+          },
+          "status_resistance_inputs": {
+            "bleed": 194,
+            "death_blight": 88,
+            "frost": 194,
+            "madness": 88,
+            "poison": 116,
+            "scarlet_rot": 116,
+            "sleep": 88
+          },
+          "talismans": [
+            "Spelldrake Talisman",
+            "Flamedrake Talisman",
+            "Boltdrake Talisman",
+            "Haligdrake Talisman"
+          ],
+          "weapons": [
+            "Scepter of the All-Knowing"
+          ]
+        },
+        {
+          "armor": [
+            "All-Knowing Helm",
+            "All-Knowing Armor",
+            "All-Knowing Gauntlets",
+            "All-Knowing Greaves"
+          ],
+          "calculation_limits": [
+            "Flat defense, final HP, stance, and final status thresholds still require player-style encounter scaling.",
+            "Generic Physical should not be ranked as the best lane when Standard is neutral; rank Standard/Strike/Slash/Pierce separately."
+          ],
+          "chara_init_id": 23246,
+          "chara_init_name": "Sir Gideon Ofnir, the All-Knowing",
+          "component_name": "Gideon Variant 23246",
+          "damage_negation": {
+            "fire": 31.5295,
+            "holy": 30.4372,
+            "lightning": 32.4699,
+            "magic": 35.5155,
+            "physical": 0.0,
+            "pierce": 20.9074,
+            "slash": 23.5153,
+            "strike": 20.9074
+          },
+          "level": 100,
+          "npc_param_id": 523240000,
+          "optional_or_branch": true,
+          "role": "enemy",
+          "spells": [
+            "[NPC: Sorcery] Comet",
+            "[NPC: Incantation] Bloodboon",
+            "[NPC: Sorcery] Carian Phalanx",
+            "[NPC: Incantation] Black Flame Ritual",
+            "[NPC: Incantation] Triple Rings of Light 1",
+            "[NPC: Incantation] Law of Causality",
+            "[NPC: Incantation] Scarlet Aeonia"
+          ],
+          "stats": {
+            "arcane": 30,
+            "dexterity": 30,
+            "endurance": 20,
+            "faith": 60,
+            "intelligence": 60,
+            "mind": 20,
+            "strength": 30,
+            "vigor": 90
+          },
+          "status_resistance_inputs": {
+            "bleed": 194,
+            "death_blight": 88,
+            "frost": 194,
+            "madness": 88,
+            "poison": 116,
+            "scarlet_rot": 116,
+            "sleep": 88
+          },
+          "talismans": [
+            "Spelldrake Talisman",
+            "Flamedrake Talisman",
+            "Boltdrake Talisman",
+            "Haligdrake Talisman"
+          ],
+          "weapons": [
+            "Scepter of the All-Knowing"
+          ]
+        },
+        {
+          "armor": [
+            "All-Knowing Helm",
+            "All-Knowing Armor",
+            "All-Knowing Gauntlets",
+            "All-Knowing Greaves"
+          ],
+          "calculation_limits": [
+            "Flat defense, final HP, stance, and final status thresholds still require player-style encounter scaling.",
+            "Generic Physical should not be ranked as the best lane when Standard is neutral; rank Standard/Strike/Slash/Pierce separately."
+          ],
+          "chara_init_id": 23247,
+          "chara_init_name": "Sir Gideon Ofnir, the All-Knowing",
+          "component_name": "Gideon Variant 23247",
+          "damage_negation": {
+            "fire": 31.5295,
+            "holy": 30.4372,
+            "lightning": 32.4699,
+            "magic": 35.5155,
+            "physical": 0.0,
+            "pierce": 20.9074,
+            "slash": 23.5153,
+            "strike": 20.9074
+          },
+          "level": 100,
+          "npc_param_id": 523240000,
+          "optional_or_branch": true,
+          "role": "enemy",
+          "spells": [
+            "[NPC: Sorcery] Comet",
+            "[NPC: Sorcery] Rykard's Rancor",
+            "[NPC: Sorcery] Carian Phalanx",
+            "[NPC: Incantation] Black Flame Ritual",
+            "[NPC: Incantation] Triple Rings of Light 1",
+            "[NPC: Incantation] Law of Causality",
+            "[NPC: Incantation] Bloodboon"
+          ],
+          "stats": {
+            "arcane": 30,
+            "dexterity": 30,
+            "endurance": 20,
+            "faith": 60,
+            "intelligence": 60,
+            "mind": 20,
+            "strength": 30,
+            "vigor": 90
+          },
+          "status_resistance_inputs": {
+            "bleed": 194,
+            "death_blight": 88,
+            "frost": 194,
+            "madness": 88,
+            "poison": 116,
+            "scarlet_rot": 116,
+            "sleep": 88
+          },
+          "talismans": [
+            "Spelldrake Talisman",
+            "Flamedrake Talisman",
+            "Boltdrake Talisman",
+            "Haligdrake Talisman"
+          ],
+          "weapons": [
+            "Scepter of the All-Knowing"
+          ]
+        },
+        {
+          "armor": [
+            "All-Knowing Helm",
+            "All-Knowing Armor",
+            "All-Knowing Gauntlets",
+            "All-Knowing Greaves"
+          ],
+          "calculation_limits": [
+            "Flat defense, final HP, stance, and final status thresholds still require player-style encounter scaling.",
+            "Generic Physical should not be ranked as the best lane when Standard is neutral; rank Standard/Strike/Slash/Pierce separately."
+          ],
+          "chara_init_id": 23248,
+          "chara_init_name": "Sir Gideon Ofnir, the All-Knowing",
+          "component_name": "Gideon Variant 23248",
+          "damage_negation": {
+            "fire": 31.5295,
+            "holy": 30.4372,
+            "lightning": 32.4699,
+            "magic": 35.5155,
+            "physical": 0.0,
+            "pierce": 20.9074,
+            "slash": 23.5153,
+            "strike": 20.9074
+          },
+          "level": 100,
+          "npc_param_id": 523240000,
+          "optional_or_branch": true,
+          "role": "enemy",
+          "spells": [
+            "[NPC: Sorcery] Comet",
+            "[NPC: Sorcery] Rykard's Rancor",
+            "[NPC: Sorcery] Carian Phalanx",
+            "[NPC: Incantation] Black Flame Ritual",
+            "[NPC: Incantation] Bloodboon",
+            "[NPC: Incantation] Law of Causality",
+            "[NPC: Incantation] Scarlet Aeonia"
+          ],
+          "stats": {
+            "arcane": 30,
+            "dexterity": 30,
+            "endurance": 20,
+            "faith": 60,
+            "intelligence": 60,
+            "mind": 20,
+            "strength": 30,
+            "vigor": 90
+          },
+          "status_resistance_inputs": {
+            "bleed": 194,
+            "death_blight": 88,
+            "frost": 194,
+            "madness": 88,
+            "poison": 116,
+            "scarlet_rot": 116,
+            "sleep": 88
+          },
+          "talismans": [
+            "Spelldrake Talisman",
+            "Flamedrake Talisman",
+            "Boltdrake Talisman",
+            "Haligdrake Talisman"
+          ],
+          "weapons": [
+            "Scepter of the All-Knowing"
+          ]
+        },
+        {
+          "armor": [
+            "All-Knowing Helm",
+            "All-Knowing Armor",
+            "All-Knowing Gauntlets",
+            "All-Knowing Greaves"
+          ],
+          "calculation_limits": [
+            "Flat defense, final HP, stance, and final status thresholds still require player-style encounter scaling.",
+            "Generic Physical should not be ranked as the best lane when Standard is neutral; rank Standard/Strike/Slash/Pierce separately."
+          ],
+          "chara_init_id": 23249,
+          "chara_init_name": "Sir Gideon Ofnir, the All-Knowing",
+          "component_name": "Gideon Variant 23249",
+          "damage_negation": {
+            "fire": 17.0055,
+            "holy": 15.6815,
+            "lightning": 18.1453,
+            "magic": 21.837,
+            "physical": 0.0,
+            "pierce": 20.9074,
+            "slash": 23.5153,
+            "strike": 20.9074
+          },
+          "level": 100,
+          "npc_param_id": 523240000,
+          "optional_or_branch": true,
+          "role": "enemy",
+          "spells": [],
+          "stats": {
+            "arcane": 30,
+            "dexterity": 30,
+            "endurance": 20,
+            "faith": 70,
+            "intelligence": 70,
+            "mind": 20,
+            "strength": 30,
+            "vigor": 99
+          },
+          "status_resistance_inputs": {
+            "bleed": 194,
+            "death_blight": 88,
+            "frost": 194,
+            "madness": 88,
+            "poison": 116,
+            "scarlet_rot": 116,
+            "sleep": 88
+          },
+          "talismans": [],
+          "weapons": []
+        }
+      ],
+      "player_style_source": {
+        "component_count": 10,
+        "resolution": "component_selection_required"
+      },
+      "profile_type": "multi_component_player_style",
+      "region": "Leyndell",
+      "scope": "player_style_source_profile",
+      "source_archive_sha256": "cbce1c0832bcb00ff64451849950cc6ecae2075c884df860ef770438ed268942",
+      "stance_verified": false,
+      "status_resistance_verified": false,
+      "tier": "legend"
+    },
+    "Stray Mimic Tear (Hidden Path to the Haligtree)": {
+      "damage_negation_verified": false,
+      "flat_defense_verified": false,
+      "hp_verified": false,
+      "location": "Hidden Path to the Haligtree",
+      "name": "Stray Mimic Tear",
+      "notes": [
+        "Dynamic player copy encounter; this patch resolves behavior as dynamic instead of leaving the boss missing."
+      ],
+      "player_style_source": {
+        "dynamic_copy": true,
+        "resolution": "runtime_player_copy_required"
+      },
+      "profile_type": "dynamic_player_copy",
+      "region": "Forbidden Lands",
+      "scope": "player_style_source_profile",
+      "source_archive_sha256": "cbce1c0832bcb00ff64451849950cc6ecae2075c884df860ef770438ed268942",
+      "stance_verified": false,
+      "status_resistance_verified": false,
+      "tier": "legend"
+    },
+    "Thief-Taker Acacio (Malefactor's Evergaol)": {
+      "area_scaling": {},
+      "damage_negation": {
+        "fire": 34.4017,
+        "holy": 24.2082,
+        "lightning": 23.7908,
+        "magic": 25.0156,
+        "physical": 0.0,
+        "pierce": 32.4522,
+        "slash": 32.5929,
+        "strike": 30.4945
+      },
+      "damage_negation_verified": false,
+      "flat_defense_verified": false,
+      "hp": 20,
+      "hp_kind": "player_style_npc_base",
+      "hp_verified": false,
+      "location": "Malefactor's Evergaol",
+      "name": "Thief-Taker Acacio",
+      "notes": [
+        "ERR catalog display maps to Adan, Thief of Fire boss row in the regulation export."
+      ],
+      "npc_param_id": 523560020,
+      "player_style_source": {
+        "armor": [
+          "Fire Monk Hood",
+          "Fire Prelate Armor (Altered)",
+          "Fire Prelate Gauntlets",
+          "Fire Prelate Greaves"
+        ],
+        "calculation_limits": [
+          "Flat defense, final HP, stance, and final status thresholds still require player-style encounter scaling.",
+          "Generic Physical should not be ranked as the best lane when Standard is neutral; rank Standard/Strike/Slash/Pierce separately."
+        ],
+        "chara_init_id": 23560,
+        "chara_init_name": "Adan, Thief of Fire",
+        "level": 100,
+        "resolution": "identity_conflict_review_required",
+        "spells": [
+          "[NPC: Incantation] O, Flame!",
+          "[NPC: Incantation] Flame of The Fell God"
+        ],
+        "stats": {
+          "arcane": 20,
+          "dexterity": 30,
+          "endurance": 20,
+          "faith": 40,
+          "intelligence": 20,
+          "mind": 20,
+          "strength": 30,
+          "vigor": 1
+        },
+        "status_resistance_inputs": {
+          "bleed": 268,
+          "death_blight": 198,
+          "frost": 268,
+          "madness": 340,
+          "poison": 262,
+          "scarlet_rot": 262,
+          "sleep": 340
+        },
+        "talismans": [
+          "Bull-Goat's Talisman",
+          "Warrior Jar Shard",
+          "Fire Scorpion Charm",
+          "Faithful's Canvas Talisman"
+        ],
+        "weapons": []
+      },
+      "profile_type": "static_player_style_review_required",
+      "region": "Liurnia of the Lakes",
+      "scope": "player_style_source_profile",
+      "source_archive_sha256": "cbce1c0832bcb00ff64451849950cc6ecae2075c884df860ef770438ed268942",
+      "stance_verified": false,
+      "status_resistance_verified": false,
+      "tier": "enemy"
+    }
+  },
+  "coverage": {
+    "covered": 21,
+    "dynamic_player_copy": 2,
+    "multi_component_player_style": 3,
+    "player_style_bosses_total": 21,
+    "static_player_style": 16,
+    "unresolved": 0
+  },
+  "game": "err",
+  "regulation_version": "2.3.6.3",
+  "schema_version": 1,
+  "source": "ERR 2.3.4.1 player-style source profiles, carried forward after exact audits through 2.3.6.3 verified that no referenced player-style NPC or area-scaling row changed",
+  "source_archive_sha256": "cbce1c0832bcb00ff64451849950cc6ecae2075c884df860ef770438ed268942",
+  "verification": {
+    "status": "carried_forward_after_exact_source_row_audit",
+    "from_version": "2.3.5.3",
+    "to_version": "2.3.6.3",
+    "referenced_npc_rows_checked": 203,
+    "changed_referenced_npc_rows": 0,
+    "referenced_area_scaling_effects_checked": 20,
+    "changed_referenced_area_scaling_effects": 0,
+    "site_handoff_manifest_sha256": "58eeb442481162505ed600ea9cdaf4abd2fabeb4179a2ecf628ef4e90e6db6fb",
+    "release_delta_sha256": "c26979d978465860f0d2cfd2017ef07fa8299ce3954dabbcfd5479df41205aa1",
+    "release_audit_npc_param_sha256": "bff60de033e33ad3c69f2942dae6eaef183c903568f4ad2c8a1c196c458198c4"
+  }
+}

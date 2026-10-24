@@ -11,7 +11,7 @@ from app.security_middleware import (
     ScrapingProtectionMiddleware,
     SecurityMiddleware,
 )
-from app.views import robots_txt
+from app.views import robots_txt, sitemap_xml
 
 
 @override_settings(CACHES={
@@ -127,7 +127,30 @@ class ScrapingProtectionMiddlewareTests(SimpleTestCase):
             body,
         )
         self.assertIn('User-agent: GPTBot\nDisallow: /', body)
+        self.assertIn(
+            'Sitemap: https://questlog.casual-heroes.com/sitemap.xml',
+            body,
+        )
         self.assertEqual(response['Cache-Control'], 'public, max-age=3600')
+
+    @override_settings(ALLOWED_HOSTS=['questlog.casual-heroes.com'])
+    def test_questlog_sitemap_uses_current_public_canonical_urls(self):
+        response = sitemap_xml(self.factory.get(
+            '/sitemap.xml',
+            HTTP_HOST='questlog.casual-heroes.com',
+        ))
+        body = response.content.decode('utf-8')
+
+        self.assertIn(
+            '<loc>https://questlog.casual-heroes.com/</loc>',
+            body,
+        )
+        self.assertIn(
+            '<loc>https://questlog.casual-heroes.com/soulslike/elden-ring/</loc>',
+            body,
+        )
+        self.assertNotIn('https://casual-heroes.com/ql/', body)
+        self.assertNotIn('<lastmod>', body)
 
 
 class ArchivedEsoVisibilityTests(SimpleTestCase):
@@ -181,9 +204,9 @@ class ArchivedEsoVisibilityTests(SimpleTestCase):
     def test_public_navigation_has_no_eso_entry_points(self):
         for relative_path in (
             'app/templates/base.html',
-            'app/templates/questlog/base_guild.html',
+            'app/warden/templates/questlog/base_guild.html',
             'app/questlog_web/templates/questlog_web/base_web.html',
-            'app/questlog_web/templates/questlog_web/fluxer_base_guild.html',
+            'app/fluxer_guild/templates/questlog_web/fluxer_base_guild.html',
             'app/questlog_web/templates/questlog_web/partials/web_sidebar.html',
             'app/questlog_web/templates/questlog_web/getting_started.html',
         ):

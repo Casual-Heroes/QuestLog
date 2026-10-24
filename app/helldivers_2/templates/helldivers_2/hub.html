@@ -1,0 +1,71 @@
+{% extends "questlog_web/base_web.html" %}
+
+{% block title %}Helldivers 2 Hub | QuestLog{% endblock %}
+{% block meta_description %}Build Helldiver loadouts, browse the armory, manage your Super Destroyer, record your service, and follow the Galactic War.{% endblock %}
+{% block og_title %}Helldivers 2: Super Earth Operations Hub | QuestLog{% endblock %}
+{% block og_description %}Build Helldiver loadouts, browse the armory, manage your Super Destroyer, record your service, and follow the Galactic War.{% endblock %}
+{% block og_image %}https://media.base44.com/images/public/6ab8753b8e2cf7418ac6c2c8/690fd4893_generated_image.png{% endblock %}
+{% block og_image_alt %}A Super Destroyer in orbit for the Helldivers 2 Operations Hub{% endblock %}
+{% block og_url %}https://questlog.casual-heroes.com/helldivers-2/{% endblock %}
+{% block twitter_title %}Helldivers 2: Super Earth Operations Hub | QuestLog{% endblock %}
+{% block twitter_description %}Build Helldiver loadouts, browse the armory, manage your Super Destroyer, record your service, and follow the Galactic War.{% endblock %}
+{% block twitter_image %}https://media.base44.com/images/public/6ab8753b8e2cf7418ac6c2c8/690fd4893_generated_image.png{% endblock %}
+
+{% block web_content %}
+<style nonce="{{ request.csp_nonce }}">
+  .hd2-shell { --hd-yellow:#ffe900; --hd-bg:#08090b; --hd-panel:#101114; background:var(--hd-bg); color:#ecebe5; font-family:Arial, Helvetica, sans-serif; }
+  .hd2-display { font-family:"Arial Narrow", "Roboto Condensed", Arial, sans-serif; font-stretch:condensed; }
+  .hd2-hero-image { height:min(60vh, 650px); min-height:420px; width:100%; object-fit:cover; }
+  .hd2-hero-shade { background:linear-gradient(to top, var(--hd-bg) 3%, rgba(8,9,11,.68) 45%, rgba(8,9,11,.08)); }
+  .hd2-panel { background:#08090b; }
+  .hd2-card-corner::before,.hd2-card-corner::after { content:""; position:absolute; width:12px; height:12px; border-color:rgba(255,233,0,.72); transition:width .2s ease,height .2s ease; }
+  .hd2-card-corner::before { left:-1px; top:-1px; border-left:2px solid rgba(255,233,0,.72); border-top:2px solid rgba(255,233,0,.72); }
+  .hd2-card-corner::after { bottom:-1px; right:-1px; border-bottom:2px solid rgba(255,233,0,.72); border-right:2px solid rgba(255,233,0,.72); }
+  .hd2-card-corner:hover::before,.hd2-card-corner:hover::after { width:22px; height:22px; }
+</style>
+
+<main class="hd2-shell min-h-[calc(100vh-3.5rem)]">
+  <header class="sticky top-0 z-30 border-b border-neutral-800 bg-black/90 backdrop-blur-xl">
+    <div class="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-4 sm:px-8">
+      <a href="{% url 'questlog_web_helldivers_2' %}" class="flex items-center gap-3">
+        <img src="/static/helldivers_2/img/HD2.png?v=transparent-1" alt="" class="h-9 w-9 object-contain">
+        <span class="hd2-display text-lg font-black uppercase tracking-[0.18em] text-white sm:text-xl">Helldivers Hub</span>
+      </a>
+    </div>
+  </header>
+
+  <section class="relative overflow-hidden">
+    <img src="https://media.base44.com/images/public/6ab8753b8e2cf7418ac6c2c8/690fd4893_generated_image.png" alt="Super Destroyer in orbit" class="hd2-hero-image" referrerpolicy="no-referrer">
+    <div class="hd2-hero-shade absolute inset-0"></div>
+    <div class="absolute inset-x-0 bottom-0 mx-auto max-w-7xl px-5 pb-12 sm:px-8">
+      <p class="font-mono text-xs font-bold uppercase tracking-[0.35em] text-yellow-300">Super Earth Operations Hub</p>
+      <h1 class="hd2-display mt-3 max-w-4xl text-5xl font-black uppercase leading-[0.88] tracking-wide text-white sm:text-7xl lg:text-8xl">Spread Managed Democracy</h1>
+      <p class="mt-5 max-w-2xl text-sm leading-6 text-gray-300 sm:text-base">Drecq's original Helldivers 2 experience is being integrated into QuestLog with its design, voice, and feature set preserved.</p>
+    </div>
+  </section>
+
+  <div class="mx-auto max-w-7xl px-5 pb-16 sm:px-8">
+    <div class="mb-10 border border-yellow-300/25 bg-yellow-300/5 p-5 sm:p-7">
+      <div>
+        <p class="text-xs font-black uppercase tracking-[0.24em] text-yellow-300">Controlled preview</p>
+        <h2 class="hd2-display mt-2 text-2xl font-black uppercase tracking-wide text-white sm:text-3xl">Operations hub online</h2>
+        <p class="mt-2 max-w-3xl text-sm leading-6 text-gray-400">Drecq’s supplied tools and data are now structured inside QuestLog. Player storage is import-ready for any existing Base44 records supplied later.</p>
+      </div>
+    </div>
+
+    <div class="grid gap-px border border-neutral-800 bg-neutral-800 md:grid-cols-2">
+      <a href="{% url 'questlog_web_helldivers_2_command' %}" class="hd2-card-corner hd2-panel relative flex min-h-64 flex-col justify-between p-8 sm:p-10" aria-label="Open Command Center"><span class="font-mono text-xs text-gray-600">01 · Online</span><div><h2 class="hd2-display text-3xl font-black uppercase tracking-wide text-white sm:text-4xl">Command Center</h2><p class="mt-2 text-sm text-gray-500">Major Orders, live campaigns and Strohmann News.</p><span class="mt-5 inline-block text-xs font-black uppercase tracking-[0.2em] text-yellow-300">Open Command Center →</span></div></a>
+      <a href="{% url 'questlog_web_helldivers_2_builder' %}" class="hd2-card-corner hd2-panel relative flex min-h-64 flex-col justify-between p-8 sm:p-10"><span class="font-mono text-xs text-gray-600">02 · Online</span><div><h2 class="hd2-display text-3xl font-black uppercase tracking-wide text-white sm:text-4xl">Character Builder</h2><p class="mt-2 text-sm text-gray-500">Log your Helldivers and their loadouts.</p><span class="mt-5 inline-block text-xs font-black uppercase tracking-[0.2em] text-yellow-300">Open Character Builder →</span></div></a>
+      <a href="{% url 'questlog_web_helldivers_2_armory' %}" class="hd2-card-corner hd2-panel relative flex min-h-64 flex-col justify-between p-8 sm:p-10"><span class="font-mono text-xs text-gray-600">03 · Online</span><div><h2 class="hd2-display text-3xl font-black uppercase tracking-wide text-white sm:text-4xl">Armory</h2><p class="mt-2 text-sm text-gray-500">Armor, weapons, throwables and capes, with stats.</p><span class="mt-5 inline-block text-xs font-black uppercase tracking-[0.2em] text-yellow-300">Open Armory →</span></div></a>
+      <a href="{% url 'questlog_web_helldivers_2_destroyer' %}" class="hd2-card-corner hd2-panel relative flex min-h-64 flex-col justify-between p-8 sm:p-10"><span class="font-mono text-xs text-gray-600">04 · Online</span><div><h2 class="hd2-display text-3xl font-black uppercase tracking-wide text-white sm:text-4xl">Super Destroyer</h2><p class="mt-2 text-sm text-gray-500">Name your ship and track its upgrades.</p><span class="mt-5 inline-block text-xs font-black uppercase tracking-[0.2em] text-yellow-300">Open Super Destroyer →</span></div></a>
+      <a href="{% url 'questlog_web_helldivers_2_war_records' %}" class="hd2-card-corner hd2-panel relative flex min-h-64 flex-col justify-between p-8 sm:p-10"><span class="font-mono text-xs text-gray-600">05 · Online</span><div><h2 class="hd2-display text-3xl font-black uppercase tracking-wide text-white sm:text-4xl">War Records</h2><p class="mt-2 text-sm text-gray-500">Publish your campaign stats and showcase your service record.</p><span class="mt-5 inline-block text-xs font-black uppercase tracking-[0.2em] text-yellow-300">Open War Records →</span></div></a>
+      <a href="{% url 'questlog_web_helldivers_2_planets' %}" class="hd2-card-corner hd2-panel relative flex min-h-64 flex-col justify-between p-8 sm:p-10" aria-label="Open Planetary Database"><span class="font-mono text-xs text-gray-600">06 · Online</span><div><h2 class="hd2-display text-3xl font-black uppercase tracking-wide text-white sm:text-4xl">Planetary Database</h2><p class="mt-2 text-sm text-gray-500">Survey every planet: owner, active fronts, liberation ETA and Major Orders.</p><span class="mt-5 inline-block text-xs font-black uppercase tracking-[0.2em] text-yellow-300">Open Planetary Database →</span></div></a>
+    </div>
+  </div>
+
+  <footer class="border-t border-neutral-800 px-5 py-8 text-center sm:px-8">
+    <p class="font-mono text-[11px] uppercase tracking-[0.2em] text-gray-500">For Super Earth · Fan-made hub · Not affiliated with Arrowhead</p>
+    <p class="mt-3 text-xs text-gray-400">Original Helldivers Hub created by <a href="{% url 'questlog_web_public_profile' 'Drecq' %}" class="font-bold text-white hover:text-yellow-200">Drecq</a> · <a href="{% url 'questlog_web_community_detail_slug' '13th-heavy-infantry-division' %}" class="font-bold text-yellow-300 hover:text-yellow-200">13th Heavy Infantry Division</a> · Integrated with <a href="{% url 'questlog_web_community_detail_slug' 'casual-heroes' %}" class="font-bold text-white hover:text-yellow-200">Casual Heroes</a></p>
+  </footer>
+</main>
+{% endblock %}

@@ -5,22 +5,22 @@ Reusable guest conversion gate. Include with:
 gate_context options: soulslike | ffxiv | discover | community_runs | builds
 {% endcomment %}
 {% if not web_user %}
+{% if gate_context == "soulslike" or gate_context == "builds" %}
+<aside class="flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] leading-4 text-gray-500" aria-label="Guest access">
+  <p class="min-w-0">
+    <strong class="mr-1 text-gray-300"><i class="fas fa-unlock mr-1 text-emerald-500" aria-hidden="true"></i>No account required.</strong>
+    {% if gate_context == "builds" %}Builds stay on this device; back them up before clearing browser data.{% else %}Browse data, plan builds, and compare bosses freely.{% endif %}
+  </p>
+  <a href="/ql/login/{% if request.path %}?next={{ request.path|urlencode }}{% endif %}"
+     class="font-semibold text-gray-400 underline decoration-neutral-700 underline-offset-2 transition hover:text-white">
+    Sign in for account features
+  </a>
+</aside>
+{% else %}
 <div class="my-4 flex flex-wrap items-start justify-between gap-4 rounded-2xl border border-indigo-500/30 bg-gradient-to-br from-indigo-500/10 to-purple-700/10 px-6 py-5">
   <div class="min-w-[260px] flex-1">
 
-    {% if gate_context == "soulslike" %}
-    <p class="mb-2 text-[15px] font-extrabold text-indigo-300">
-      <i class="fas fa-skull mr-2 text-red-400"></i>You're missing the full experience
-    </p>
-    <p class="mb-2.5 text-[13px] text-gray-400">Signed-in players get the complete SoulsLike toolkit:</p>
-    <ul class="m-0 list-disc pl-[18px] text-[13px] leading-[1.9] text-gray-400">
-      <li><span class="text-violet-300">Track your runs</span> - death counts, bosses killed, items collected, live overlays</li>
-      <li><span class="text-violet-300">Save your builds</span> - share them with the community, get upvotes</li>
-      <li><span class="text-violet-300">Leaderboards</span> - compete for longest life, most bosses, Deaths/Boss</li>
-      <li><span class="text-violet-300">Find a group</span> - post LFG for any zone or boss</li>
-    </ul>
-
-    {% elif gate_context == "ffxiv" %}
+    {% if gate_context == "ffxiv" %}
     <p class="mb-2 text-[15px] font-extrabold text-indigo-300">
       <i class="fas fa-dragon mr-2 text-indigo-400"></i>You're using FFXIV Tools as a guest
     </p>
@@ -30,31 +30,6 @@ gate_context options: soulslike | ffxiv | discover | community_runs | builds
       <li><span class="text-violet-300">Community guides</span> - write and share FFXIV guides</li>
       <li><span class="text-violet-300">Find a static</span> - post LFG for raids, trials, and hunts</li>
       <li><span class="text-violet-300">Your gaming profile</span> - show off your clears and achievements</li>
-    </ul>
-
-    {% elif gate_context == "community_runs" %}
-    <p class="mb-2 text-[15px] font-extrabold text-indigo-300">
-      <i class="fas fa-eye mr-2 text-cyan-400"></i>You're watching - now start playing
-    </p>
-    <p class="mb-2.5 text-[13px] text-gray-400">Join the community and track your own runs:</p>
-    <ul class="m-0 list-disc pl-[18px] text-[13px] leading-[1.9] text-gray-400">
-      <li><span class="text-violet-300">Your run on this feed</span> - share live with the community</li>
-      <li><span class="text-violet-300">Stream overlays</span> - death tracker, boss progress, rage meter</li>
-      <li><span class="text-violet-300">Leaderboards</span> - prove you're the best</li>
-      <li><span class="text-violet-300">Find a group</span> - LFG for any boss or zone</li>
-    </ul>
-
-    {% elif gate_context == "builds" %}
-    <p class="mb-2 text-[15px] font-extrabold text-indigo-300">
-      <i class="fas fa-shield-halved mr-2 text-amber-500"></i>You can plan builds for free - but you're missing the good stuff
-    </p>
-    <p class="mb-2.5 text-[13px] text-gray-400">A free account unlocks everything:</p>
-    <ul class="m-0 list-disc pl-[18px] text-[13px] leading-[1.9] text-gray-400">
-      <li><span class="text-violet-300">Save your builds</span> - refresh or close the browser and they're gone without an account</li>
-      <li><span class="text-violet-300">Searchable by the community</span> - get your build discovered and upvoted</li>
-      <li><span class="text-violet-300">Favorites and loadouts</span> - save other players' builds to swap between</li>
-      <li><span class="text-violet-300">Public or private</span> - share a link or keep it for yourself</li>
-      <li><span class="text-violet-300">Start a run from your build</span> - track deaths, bosses, items live</li>
     </ul>
 
     {% else %}{# discover / generic #}
@@ -83,4 +58,5 @@ gate_context options: soulslike | ffxiv | discover | community_runs | builds
     </a>
   </div>
 </div>
+{% endif %}
 {% endif %}

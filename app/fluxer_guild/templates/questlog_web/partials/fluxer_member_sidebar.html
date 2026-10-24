@@ -1,0 +1,71 @@
+<aside id="fluxer-member-sidebar" aria-label="Fluxer member navigation"
+       class="fixed inset-y-0 left-0 z-50 flex w-64 -translate-x-full flex-col border-r border-neutral-800 bg-neutral-950 transition-transform duration-200 lg:translate-x-0">
+  <div class="border-b border-neutral-800 p-3">
+    <details class="group">
+      <summary class="flex cursor-pointer list-none items-center gap-3 rounded-xl p-2 hover:bg-neutral-900">
+        {% if guild_icon_url %}<img src="{{ guild_icon_url }}" alt="" class="h-10 w-10 rounded-xl object-cover">
+        {% else %}<span class="flex h-10 w-10 items-center justify-center rounded-xl bg-purple-500/15 text-sm font-bold text-purple-300">{{ guild_name|slice:":2"|upper }}</span>{% endif %}
+        <span class="min-w-0 flex-1"><span class="block truncate text-sm font-bold text-white">{{ guild_name }}</span><span class="block text-[10px] text-gray-500">{% if is_owner %}Fluxer administrator{% else %}Fluxer member{% endif %}</span></span>
+        <i class="fas fa-chevron-down text-[10px] text-gray-600 transition group-open:rotate-180"></i>
+      </summary>
+      <div class="mt-2 max-h-64 space-y-1 overflow-y-auto rounded-xl border border-neutral-800 bg-neutral-900/80 p-2">
+        <a href="{% url 'questlog_web_fluxer_dashboard' %}" class="fluxer-member-nav-item"><i class="fas fa-server"></i><span>All servers</span></a>
+        {% for g in web_user.owned_fluxer_guilds %}{% if g.id != guild_id %}
+        <a href="{% url 'questlog_web_fluxer_member_portal' g.id %}" class="fluxer-member-nav-item"><i class="fas fa-crown text-amber-400"></i><span class="truncate">{{ g.name }}</span></a>
+        {% endif %}{% endfor %}
+        {% for g in web_user.member_fluxer_guilds %}{% if g.id != guild_id %}
+        <a href="{% url 'questlog_web_fluxer_member_portal' g.id %}" class="fluxer-member-nav-item"><i class="fas fa-user-group text-blue-400"></i><span class="truncate">{{ g.name }}</span></a>
+        {% endif %}{% endfor %}
+      </div>
+    </details>
+  </div>
+
+  <nav class="min-h-0 flex-1 space-y-5 overflow-y-auto p-3 text-sm">
+    <a href="{% url 'questlog_web_fluxer_member_portal' guild_id %}" class="fluxer-member-nav-item {% if active_page == 'dashboard' %}is-active{% endif %}"><i class="fas fa-gauge-high"></i><span>Overview</span></a>
+    <section>
+      <h2 class="fluxer-member-nav-heading">Play together</h2>
+      <a href="{% url 'questlog_web_fluxer_member_lfg_browse' guild_id %}" class="fluxer-member-nav-item {% if active_page == 'lfg_browser' %}is-active{% endif %}"><i class="fas fa-user-group"></i><span>Find Groups</span></a>
+      <a href="{% url 'questlog_web_fluxer_member_lfg_calendar' guild_id %}" class="fluxer-member-nav-item {% if active_page == 'lfg_calendar' %}is-active{% endif %}"><i class="fas fa-calendar-days"></i><span>LFG Calendar</span></a>
+      <a href="{% url 'questlog_web_fluxer_member_found_games' guild_id %}" class="fluxer-member-nav-item {% if active_page == 'found_games' or active_page == 'games' %}is-active{% endif %}"><i class="fas fa-gamepad"></i><span>Found Games</span></a>
+    </section>
+    <section>
+      <h2 class="fluxer-member-nav-heading">Community</h2>
+      <a href="{% url 'questlog_web_fluxer_member_featured_creators' guild_id %}" class="fluxer-member-nav-item {% if active_page == 'featured_creators' %}is-active{% endif %}"><i class="fas fa-video"></i><span>Featured Creators</span></a>
+      <a href="{% url 'questlog_web_fluxer_member_raffles' guild_id %}" class="fluxer-member-nav-item {% if active_page == 'raffles' %}is-active{% endif %}"><i class="fas fa-ticket"></i><span>Giveaways</span></a>
+      <a href="{% url 'questlog_web_fluxer_member_flairs' guild_id %}" class="fluxer-member-nav-item {% if active_page == 'flairs' %}is-active{% endif %}"><i class="fas fa-gem"></i><span>Flair Store</span></a>
+      <a href="{% url 'questlog_web_fluxer_member_leaderboards' guild_id %}" class="fluxer-member-nav-item {% if active_page == 'leaderboards' %}is-active{% endif %}"><i class="fas fa-trophy"></i><span>Leaderboards</span></a>
+      <a href="{% url 'questlog_web_fluxer_member_rss' guild_id %}" class="fluxer-member-nav-item {% if active_page == 'rss' %}is-active{% endif %}"><i class="fas fa-newspaper"></i><span>RSS Articles</span></a>
+      <a href="{% url 'questlog_web_fluxer_member_profile' guild_id %}" class="fluxer-member-nav-item {% if active_page == 'profile' %}is-active{% endif %}"><i class="fas fa-user"></i><span>Member Profile</span></a>
+      {% if is_network_approved %}<a href="{% url 'questlog_web_network' %}" class="fluxer-member-nav-item"><i class="fas fa-globe"></i><span>QuestLog Network</span></a>{% endif %}
+    </section>
+    {% if is_owner %}
+    <section>
+      <h2 class="fluxer-member-nav-heading">Administration</h2>
+      <a href="{% url 'questlog_web_fluxer_guild_dashboard' guild_id %}" class="fluxer-member-nav-item"><i class="fas fa-sliders"></i><span>Manage server</span></a>
+    </section>
+    {% endif %}
+  </nav>
+
+  <div class="space-y-1 border-t border-neutral-800 p-3">
+    <a href="{% url 'questlog_web_fluxer_dashboard' %}" class="fluxer-member-nav-item"><i class="fas fa-server"></i><span>All Servers</span></a>
+    <a href="{% url 'questlog_web_home' %}" class="fluxer-member-nav-item"><i class="fas fa-arrow-left"></i><span>Back to QuestLog</span></a>
+  </div>
+</aside>
+<div id="fluxer-member-sidebar-overlay" class="fixed inset-0 z-40 hidden bg-black/60 backdrop-blur-sm lg:hidden" data-csp-click="toggleFluxerMemberSidebar()"></div>
+<button id="fluxer-member-sidebar-mobile-toggle" data-csp-click="toggleFluxerMemberSidebar()" type="button" aria-label="Open Fluxer member navigation" class="fixed left-4 z-50 rounded-lg border border-neutral-700 bg-neutral-900 p-2 text-white shadow-lg lg:hidden"><i class="fas fa-bars"></i></button>
+<style nonce="{{ request.csp_nonce }}">
+  .fluxer-member-nav-heading { margin: 0 0 .35rem; padding: 0 .75rem; color: #666; font-size: .65rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+  .fluxer-member-nav-item { display: flex; align-items: center; gap: .7rem; border-left: 2px solid transparent; border-radius: .5rem; padding: .5rem .75rem; color: #9ca3af; transition: .15s; }
+  .fluxer-member-nav-item > i { width: 1rem; color: #737373; text-align: center; }
+  .fluxer-member-nav-item:hover { background: rgba(38,38,38,.8); color: #fff; }
+  .fluxer-member-nav-item.is-active { border-left-color: #c084fc; background: rgba(168,85,247,.15); color: #fff; }
+  .fluxer-member-nav-item.is-active > i { color: #d8b4fe; }
+</style>
+<script nonce="{{ request.csp_nonce }}">
+function toggleFluxerMemberSidebar() {
+  const sidebar = document.getElementById('fluxer-member-sidebar');
+  const overlay = document.getElementById('fluxer-member-sidebar-overlay');
+  if (sidebar) sidebar.classList.toggle('-translate-x-full');
+  if (overlay) overlay.classList.toggle('hidden');
+}
+</script>

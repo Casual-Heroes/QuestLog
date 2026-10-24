@@ -1,0 +1,1235 @@
+{% extends "questlog_web/base_web.html" %}
+{% load static %}
+
+{% block title %}Register Community - QuestLog{% endblock %}
+
+{% block web_content %}
+<!-- csp-static-style-migration -->
+<style nonce="{{ request.csp_nonce }}">
+[data-csp-style-642fb0646901] { width:1em;height:1em;object-fit:contain;vertical-align:middle;display:inline-block; }
+[data-csp-style-118894084204] { width:1rem;height:1rem;object-fit:contain; }
+[data-csp-style-f906f27f333a] { width:0.75rem;height:0.75rem;object-fit:contain; }
+</style>
+
+<script nonce="{{ request.csp_nonce }}">
+  const CSRF_TOKEN = '{{ csrf_token }}';
+</script>
+
+<!-- Header -->
+<div class="bg-gradient-to-br from-neutral-900 to-neutral-950 border-b border-neutral-800 p-6 mb-6">
+  <div class="max-w-4xl mx-auto">
+    <div class="flex items-center gap-3">
+      <a href="{% url 'questlog_web_communities' %}" class="text-gray-400 hover:text-white transition">
+        <i class="fas fa-arrow-left"></i>
+      </a>
+      <div>
+        <h1 class="text-3xl font-bold text-white flex items-center gap-3">
+          <i class="fas fa-plus-circle text-purple-400"></i>
+          Register Your Community
+        </h1>
+        <p class="text-gray-400 mt-1">Add your community to the QuestLog Network</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="max-w-4xl mx-auto px-4 pb-12 space-y-6">
+
+{% if show_status_page %}
+<!-- ── STATUS PAGE ────────────────────────────────────────────────────────── -->
+{{ fluxer_guilds_json|json_script:"fluxer-guilds-data" }}
+{{ discord_guilds_json|json_script:"discord-guilds-data" }}
+{{ registered_fluxer_ids_json|json_script:"reg-fluxer-data" }}
+{{ registered_discord_ids_json|json_script:"reg-discord-data" }}
+
+<!-- Summary banner -->
+{% if has_approved %}
+<div class="bg-neutral-900/50 rounded-lg border border-green-700/40 p-6">
+  <div class="flex items-start gap-4">
+    <div class="w-12 h-12 bg-green-500/20 border border-green-500/40 rounded-lg flex items-center justify-center flex-shrink-0">
+      <i class="fas fa-check-circle text-green-400 text-lg"></i>
+    </div>
+    <div class="flex-1">
+      <h2 class="text-xl font-bold text-white mb-1">You're in the Network!</h2>
+      <p class="text-gray-400 text-sm">Your registered communities are approved and visible in the directory.</p>
+    </div>
+  </div>
+</div>
+{% elif active_communities %}
+<div class="bg-neutral-900/50 rounded-lg border border-orange-700/40 p-6">
+  <div class="flex items-start gap-4">
+    <div class="w-12 h-12 bg-orange-500/20 border border-orange-500/40 rounded-lg flex items-center justify-center flex-shrink-0">
+      <i class="fas fa-clock text-orange-400 text-lg"></i>
+    </div>
+    <div class="flex-1">
+      <h2 class="text-xl font-bold text-white mb-1">Application Pending Review</h2>
+      <p class="text-gray-400 text-sm">Your application is being reviewed against our guidelines. This usually takes 24-48 hours.</p>
+    </div>
+  </div>
+</div>
+{% else %}
+<div class="bg-neutral-900/50 rounded-lg border border-indigo-700/40 p-6">
+  <div class="flex items-start gap-4">
+    <div class="w-12 h-12 bg-indigo-500/20 border border-indigo-500/40 rounded-lg flex items-center justify-center flex-shrink-0">
+      <i class="fas fa-undo text-indigo-400 text-lg"></i>
+    </div>
+    <div class="flex-1">
+      <h2 class="text-xl font-bold text-white mb-1">Welcome Back!</h2>
+      <p class="text-gray-400 text-sm">You can rejoin the network without a new application within 90 days of leaving.</p>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<!-- Communities list -->
+<div class="bg-neutral-900/50 rounded-lg border border-neutral-800 p-6">
+  <h2 class="text-lg font-semibold text-white mb-4">
+    <i class="fas fa-server text-gray-400 mr-2"></i>Your Communities
+  </h2>
+  <div class="space-y-3" {% if active_communities %}data-community-name="{{ active_communities.0.name|escapejs }}"{% endif %}>
+
+    {% for c in active_communities %}
+    <div class="flex items-center gap-4 p-3 rounded-lg {% if c.is_primary %}bg-purple-900/20 border border-purple-700/40{% else %}bg-neutral-800/50 border border-neutral-700{% endif %}">
+      {% if c.icon_url %}
+      <img src="{{ c.icon_url }}" alt="{{ c.name }}" class="w-12 h-12 rounded-lg flex-shrink-0">
+      {% else %}
+      <div class="w-12 h-12 bg-neutral-700 rounded-lg flex items-center justify-center flex-shrink-0">
+        <i class="fas fa-server text-gray-500"></i>
+      </div>
+      {% endif %}
+      <div class="flex-1 min-w-0">
+        <div class="flex items-center gap-2 flex-wrap">
+          <p class="text-white font-semibold truncate">{{ c.name }}</p>
+          {% if c.is_primary %}<span class="px-2 py-0.5 bg-purple-600/30 border border-purple-600/50 text-purple-300 text-xs rounded-full">Primary</span>{% endif %}
+        </div>
+        <p class="text-gray-500 text-sm">{{ c.platform.value|capfirst }}</p>
+      </div>
+      <div class="flex items-center gap-2 flex-shrink-0">
+        {% if c.network_status == 'approved' %}
+        <span class="px-2.5 py-1 bg-green-500/20 border border-green-500/40 text-green-400 text-xs font-semibold rounded-lg">Approved</span>
+        {% else %}
+        <span class="px-2.5 py-1 bg-orange-500/20 border border-orange-500/40 text-orange-400 text-xs font-semibold rounded-lg">Pending</span>
+        {% endif %}
+        {% if not c.is_primary %}
+        <button data-csp-click="setPrimary({{ c.id }})"
+                class="px-2.5 py-1 bg-neutral-700 hover:bg-purple-600/30 hover:border-purple-600/50 border border-neutral-600 text-gray-400 hover:text-purple-300 text-xs rounded-lg transition">
+          Set Primary
+        </button>
+        {% endif %}
+        {% if c.network_status == 'approved' %}
+        <button data-csp-click="leaveNetwork({{ c.id }})"
+                class="px-2.5 py-1 bg-red-900/20 hover:bg-red-900/40 border border-red-700/40 text-red-400 text-xs rounded-lg transition">
+          Leave
+        </button>
+        {% else %}
+        <button data-csp-click="leaveNetwork({{ c.id }})"
+                class="px-2.5 py-1 bg-red-900/20 hover:bg-red-900/40 border border-red-700/40 text-red-400 text-xs rounded-lg transition">
+          Withdraw
+        </button>
+        {% endif %}
+      </div>
+    </div>
+    {% endfor %}
+
+    {% for c in rejoinable_communities %}
+    <div class="flex items-center gap-4 p-3 rounded-lg bg-neutral-800/50 border border-neutral-700 opacity-75">
+      {% if c.icon_url %}
+      <img src="{{ c.icon_url }}" alt="{{ c.name }}" class="w-12 h-12 rounded-lg flex-shrink-0">
+      {% else %}
+      <div class="w-12 h-12 bg-neutral-700 rounded-lg flex items-center justify-center flex-shrink-0">
+        <i class="fas fa-server text-gray-500"></i>
+      </div>
+      {% endif %}
+      <div class="flex-1 min-w-0">
+        <p class="text-white font-semibold truncate">{{ c.name }}</p>
+        <p class="text-gray-500 text-sm">{{ c.platform.value|capfirst }}</p>
+      </div>
+      <div class="flex items-center gap-2 flex-shrink-0">
+        <span class="px-2.5 py-1 bg-neutral-700 text-gray-400 text-xs font-semibold rounded-lg">Left</span>
+        <button data-csp-click="rejoinNetwork({{ c.id }})"
+                class="px-2.5 py-1 bg-indigo-600/30 hover:bg-indigo-600/50 border border-indigo-600/40 text-indigo-300 text-xs font-semibold rounded-lg transition">
+          Rejoin
+        </button>
+      </div>
+    </div>
+    {% endfor %}
+
+  </div>
+</div>
+
+<!-- Actions -->
+<div class="flex flex-wrap gap-3">
+  <a href="{% url 'questlog_web_communities' %}"
+     class="flex items-center gap-2 bg-purple-600 hover:bg-purple-500 text-white px-5 py-2.5 rounded-lg text-sm font-medium transition">
+    <i class="fas fa-compass"></i>View Directory
+  </a>
+  <button data-toggle-hidden="addPlatformSection"
+          class="flex items-center gap-2 bg-neutral-700 hover:bg-neutral-600 border border-neutral-600 text-gray-300 px-5 py-2.5 rounded-lg text-sm font-medium transition">
+    <i class="fas fa-plus"></i>Add Platform
+  </button>
+  {% if community_can_create_another %}
+  <a href="?new=1"
+     class="flex items-center gap-2 bg-indigo-700 hover:bg-indigo-600 border border-indigo-600 text-white px-5 py-2.5 rounded-lg text-sm font-medium transition">
+    <i class="fas fa-users"></i>Create Another Community
+  </a>
+  {% elif community_next_slot_reward %}
+  <a href="{% url 'questlog_web_legacy' %}"
+     class="flex items-center gap-2 bg-neutral-800 border border-neutral-700 text-gray-400 px-5 py-2.5 rounded-lg text-sm font-medium hover:text-white transition">
+    <i class="fas fa-lock"></i>Next community slot at {{ community_next_slot_reward.threshold }} Legacy
+  </a>
+  {% endif %}
+</div>
+
+<!-- Add platform form (hidden by default) -->
+<div id="addPlatformSection" class="hidden space-y-6">
+  <div class="bg-neutral-900/50 rounded-lg border border-purple-700/40 p-5">
+    <h2 class="text-lg font-semibold text-white mb-1">
+      <i class="fas fa-plus-circle text-purple-400 mr-2"></i>Add Another Platform
+    </h2>
+    <p class="text-sm text-gray-500 mb-5">Link an additional platform to an existing community registration.</p>
+
+    <!-- Fluxer servers -->
+    <div id="addFluxerPickerSection" class="hidden mb-5">
+      <p class="text-xs text-cyan-400 font-semibold uppercase tracking-wider mb-3">
+        <img src="{% static 'img/siteassets/fluxer-favicon.png' %}" data-csp-style-642fb0646901 alt="Fluxer">Fluxer Servers
+      </p>
+      <div id="addFluxerPickerGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+      <button type="button" id="addClearFluxerBtn" data-csp-click="addClearFluxer()" class="hidden mt-2 text-xs text-gray-500 hover:text-gray-300 underline transition">Clear selection</button>
+    </div>
+
+    <!-- Discord servers -->
+    <div id="addDiscordPickerSection" class="hidden mb-5">
+      <p class="text-xs text-indigo-400 font-semibold uppercase tracking-wider mb-3">
+        <i class="fab fa-discord mr-1"></i>Discord Servers
+      </p>
+      <div id="addDiscordPickerGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+      <button type="button" id="addClearDiscordBtn" data-csp-click="addClearDiscord()" class="hidden mt-2 text-xs text-gray-500 hover:text-gray-300 underline transition">Clear selection</button>
+    </div>
+
+    <div id="addPlatformError" class="hidden bg-red-900/20 border border-red-700/40 rounded-lg p-4 text-red-400 text-sm mb-4"></div>
+    <div id="addPlatformInviteSection" class="hidden space-y-3 mb-4">
+      <div id="addFluxerInviteRow" class="hidden">
+        <label class="text-sm text-gray-300 mb-1.5 block">Fluxer Invite URL <span class="text-gray-500 font-normal">(optional)</span></label>
+        <input type="url" id="addFluxerInviteUrl" placeholder="https://fluxer.gg/invite/..."
+               class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-cyan-500 focus:outline-none">
+      </div>
+      <div id="addDiscordInviteRow" class="hidden">
+        <label class="text-sm text-gray-300 mb-1.5 block">Discord Invite URL <span class="text-gray-500 font-normal">(optional)</span></label>
+        <input type="url" id="addDiscordInviteUrl" placeholder="https://discord.gg/..."
+               class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-indigo-500 focus:outline-none">
+      </div>
+    </div>
+    <button id="addPlatformBtn" data-csp-click="submitAddPlatform()" class="flex items-center gap-2 bg-purple-600 hover:bg-purple-700 disabled:opacity-50 text-white px-6 py-2.5 rounded-lg font-semibold text-sm transition">
+      <i class="fas fa-link"></i>Link Platform
+    </button>
+  </div>
+</div>
+
+{% elif community_creation_locked %}
+<!-- ── LEGACY CREATION GATE ──────────────────────────────────────────────── -->
+<div class="overflow-hidden rounded-2xl border border-purple-500/30 bg-neutral-900/70">
+  <div class="p-6 sm:p-8">
+    <div class="flex flex-col sm:flex-row sm:items-start gap-5">
+      <div class="w-12 h-12 rounded-xl border border-amber-500/30 bg-amber-500/10 flex items-center justify-center flex-shrink-0">
+        <i class="fas fa-lock text-amber-400"></i>
+      </div>
+      <div class="flex-1">
+        <p class="text-xs font-bold uppercase tracking-widest text-purple-400 mb-2">Community builder</p>
+        <h2 class="text-2xl font-bold text-white mb-2">Build some Legacy first.</h2>
+        <p class="text-sm text-gray-400 leading-relaxed max-w-2xl">
+          Communities affect discovery, invites, LFG, and real players. Spend a little time in QuestLog before opening one so people know there is a real member behind it.
+        </p>
+
+        <div class="mt-6 rounded-xl border border-neutral-700 bg-neutral-950/70 p-4">
+          <div class="flex items-center justify-between gap-4 mb-3">
+            <span class="text-sm font-semibold text-white">Your Legacy</span>
+            <span class="text-sm text-gray-300"><strong class="text-purple-300">{{ community_creation_legacy_score }}</strong> / {{ community_creation_min_legacy }}</span>
+          </div>
+          <progress max="{{ community_creation_min_legacy }}" value="{{ community_creation_legacy_score }}" class="block h-2 w-full overflow-hidden rounded-full accent-purple-500"></progress>
+          <p class="mt-3 text-xs text-gray-500">{{ community_creation_legacy_needed }} more Legacy unlocks community creation.</p>
+        </div>
+
+        <div class="mt-5 flex flex-col sm:flex-row gap-3">
+          <a href="{% url 'questlog_web_legacy' %}" class="inline-flex items-center justify-center gap-2 rounded-xl bg-purple-600 hover:bg-purple-500 px-5 py-2.5 text-sm font-semibold text-white transition">
+            <i class="fas fa-route"></i>See how Legacy works
+          </a>
+          <a href="{% url 'questlog_web_communities' %}" class="inline-flex items-center justify-center gap-2 rounded-xl border border-neutral-700 bg-neutral-800 hover:bg-neutral-700 px-5 py-2.5 text-sm font-semibold text-gray-200 transition">
+            Browse communities
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% else %}
+<!-- ── REGISTRATION FORM ──────────────────────────────────────────────────── -->
+{% include 'questlog/partials/custom_select.html' %}
+{{ fluxer_guilds_json|json_script:"fluxer-guilds-data" }}
+{{ discord_guilds_json|json_script:"discord-guilds-data" }}
+{{ registered_fluxer_ids_json|json_script:"reg-fluxer-data" }}
+{{ registered_discord_ids_json|json_script:"reg-discord-data" }}
+<script nonce="{{ request.csp_nonce }}">
+  const FLUXER_GUILDS = JSON.parse(document.getElementById('fluxer-guilds-data').textContent);
+  const DISCORD_GUILDS = JSON.parse(document.getElementById('discord-guilds-data').textContent);
+  const REGISTERED_FLUXER_IDS = new Set(JSON.parse(document.getElementById('reg-fluxer-data').textContent));
+  const REGISTERED_DISCORD_IDS = new Set(JSON.parse(document.getElementById('reg-discord-data').textContent));
+</script>
+
+<!-- Step 1: Connect Platforms -->
+<div class="bg-neutral-900/50 rounded-lg border border-neutral-800 p-6">
+  <h2 class="text-lg font-semibold text-white mb-1">
+    <i class="fas fa-link text-purple-400 mr-2"></i>Link Your Community Platforms <span class="text-red-400">*</span>
+  </h2>
+  <p class="text-sm text-gray-500 mb-5">Connect at least one platform so players know how to join. You can link multiple.</p>
+
+  <div class="space-y-4">
+
+    <!-- Discord -->
+    <div class="rounded-lg border border-neutral-700 bg-neutral-800/50 p-4">
+      <div class="flex items-center justify-between gap-3 flex-wrap">
+        <div class="flex items-center gap-3">
+          <div class="w-8 h-8 bg-indigo-500/20 rounded-lg flex items-center justify-center flex-shrink-0">
+            <i class="fab fa-discord text-indigo-400"></i>
+          </div>
+          <div>
+            <p class="text-sm font-semibold text-white">Discord</p>
+            {% if has_discord %}
+            <p class="text-xs text-green-400"><i class="fas fa-check-circle mr-1"></i>Account linked</p>
+            {% else %}
+            <p class="text-xs text-gray-500">Not connected</p>
+            {% endif %}
+          </div>
+        </div>
+        {% if not has_discord %}
+        <a href="{% url 'questlog_web_discord_link' %}?next={% url 'questlog_web_community_register' %}"
+           class="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-1.5 rounded-lg text-xs font-semibold transition">
+          <i class="fab fa-discord text-xs"></i>Connect Discord
+        </a>
+        {% endif %}
+      </div>
+      {% if has_discord and discord_guilds_json != '[]' %}
+      <div id="discordPickerSection" class="hidden mt-4">
+        <p class="text-xs text-indigo-400 font-semibold uppercase tracking-wider mb-3">Select your Discord server</p>
+        <div id="discordPickerGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+        <button type="button" id="clearDiscordBtn" data-csp-click="clearDiscordSelection()"
+                class="hidden mt-2 text-xs text-gray-500 hover:text-gray-300 underline transition">Clear selection</button>
+      </div>
+      {% elif has_discord and discord_guilds_json == '[]' %}
+      <p class="text-xs text-gray-500 mt-3">No Discord servers found where you are the owner with the bot present.</p>
+      <div class="mt-3">
+        <label class="text-xs text-gray-400 mb-1.5 block">Discord Invite URL <span class="text-gray-600">(manual)</span></label>
+        <input type="url" id="manualDiscordUrl" placeholder="https://discord.gg/..."
+               data-csp-input="updatePlatformLink()"
+               class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-indigo-500 focus:outline-none">
+      </div>
+      {% else %}
+      <div class="mt-3">
+        <label class="text-xs text-gray-400 mb-1.5 block">Discord Invite URL</label>
+        <input type="url" id="manualDiscordUrl" placeholder="https://discord.gg/..."
+               data-csp-input="updatePlatformLink()"
+               class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-indigo-500 focus:outline-none">
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- Fluxer -->
+    <div class="rounded-lg border border-neutral-700 bg-neutral-800/50 p-4">
+      <div class="flex items-center justify-between gap-3 flex-wrap">
+        <div class="flex items-center gap-3">
+          <div class="w-8 h-8 bg-cyan-500/20 rounded-lg flex items-center justify-center flex-shrink-0">
+            <img src="{% static 'img/siteassets/fluxer-favicon.png' %}" data-csp-style-118894084204 alt="Fluxer">
+          </div>
+          <div>
+            <p class="text-sm font-semibold text-white">Fluxer</p>
+            {% if has_fluxer %}
+            <p class="text-xs text-green-400"><i class="fas fa-check-circle mr-1"></i>Account linked</p>
+            {% else %}
+            <p class="text-xs text-gray-500">Not connected</p>
+            {% endif %}
+          </div>
+        </div>
+        {% if not has_fluxer %}
+        <a href="{% url 'questlog_web_fluxer_link' %}?next={% url 'questlog_web_community_register' %}"
+           class="flex items-center gap-2 bg-cyan-600 hover:bg-cyan-500 text-white px-4 py-1.5 rounded-lg text-xs font-semibold transition">
+          <img src="{% static 'img/siteassets/fluxer-favicon.png' %}" data-csp-style-642fb0646901 alt="Fluxer">Connect Fluxer
+        </a>
+        {% endif %}
+      </div>
+      {% if has_fluxer and fluxer_guilds_json != '[]' %}
+      <div id="fluxerPickerSection" class="hidden mt-4">
+        <p class="text-xs text-cyan-400 font-semibold uppercase tracking-wider mb-3">Select your Fluxer server</p>
+        <div id="fluxerPickerGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+        <button type="button" id="clearFluxerBtn" data-csp-click="clearFluxerSelection()"
+                class="hidden mt-2 text-xs text-gray-500 hover:text-gray-300 underline transition">Clear selection</button>
+      </div>
+      {% else %}
+      <div class="mt-3">
+        <label class="text-xs text-gray-400 mb-1.5 block">Fluxer Invite URL</label>
+        <input type="url" id="manualFluxerUrl" placeholder="https://fluxer.gg/invite/..."
+               data-csp-input="updatePlatformLink()"
+               class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-cyan-500 focus:outline-none">
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- Stoat -->
+    <div class="rounded-lg border border-neutral-700 bg-neutral-800/50 p-4">
+      <div class="flex items-center gap-3 mb-3">
+        <div class="w-8 h-8 bg-orange-500/20 rounded-lg flex items-center justify-center flex-shrink-0">
+          <i class="fas fa-paw text-orange-400"></i>
+        </div>
+        <div>
+          <p class="text-sm font-semibold text-white">Stoat</p>
+          <p class="text-xs text-gray-500">Invite link only</p>
+        </div>
+      </div>
+      <input type="url" id="manualStoatUrl" placeholder="https://stoat.gg/invite/..."
+             data-csp-input="updatePlatformLink(); saveStoatRoot()"
+             value="{{ existing_revolt_url }}"
+             class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-orange-500 focus:outline-none">
+      <p class="text-xs text-green-400 mt-1 {% if not existing_revolt_url %}hidden{% endif %}" id="stoatSavedMsg"><i class="fas fa-check-circle mr-1"></i>Saved to your profile</p>
+    </div>
+
+    <!-- Root -->
+    <div class="rounded-lg border border-neutral-700 bg-neutral-800/50 p-4">
+      <div class="flex items-center gap-3 mb-3">
+        <div class="w-8 h-8 bg-rose-500/20 rounded-lg flex items-center justify-center flex-shrink-0">
+          <i class="fas fa-seedling text-rose-400"></i>
+        </div>
+        <div>
+          <p class="text-sm font-semibold text-white">Root</p>
+          <p class="text-xs text-gray-500">Invite link only</p>
+        </div>
+      </div>
+      <input type="url" id="manualRootUrl" placeholder="https://rootapp.gg/invite/..."
+             data-csp-input="updatePlatformLink(); saveStoatRoot()"
+             value="{{ existing_root_url }}"
+             class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-rose-500 focus:outline-none">
+      {% if existing_root_url %}<p class="text-xs text-green-400 mt-1" id="rootSavedMsg"><i class="fas fa-check-circle mr-1"></i>Saved to your profile</p>{% else %}<p class="text-xs text-gray-600 mt-1 hidden" id="rootSavedMsg"><i class="fas fa-check-circle mr-1"></i>Saved to your profile</p>{% endif %}
+    </div>
+
+  </div>
+
+  <p id="platformLinkStatus" class="text-xs text-red-400 mt-4 hidden"><i class="fas fa-exclamation-circle mr-1"></i>At least one platform link is required to submit.</p>
+</div>
+
+<!-- Form section: always visible -->
+<div id="formSection" class="block space-y-6">
+
+  <!-- Selection summary -->
+  <div id="selectionSummary" class="bg-neutral-800/50 rounded-lg border border-neutral-700 p-4 flex flex-wrap gap-3 items-center">
+    <span class="text-xs text-gray-500 uppercase tracking-wider font-semibold">Linking:</span>
+    <span id="summaryFluxer" class="hidden items-center gap-2 bg-cyan-900/30 border border-cyan-700/50 text-cyan-300 text-xs px-3 py-1 rounded-full">
+      <img src="{% static 'img/siteassets/fluxer-favicon.png' %}" data-csp-style-f906f27f333a alt="Fluxer">
+      <span id="summaryFluxerName"></span>
+    </span>
+    <span id="summaryDiscord" class="hidden items-center gap-2 bg-indigo-900/30 border border-indigo-700/50 text-indigo-300 text-xs px-3 py-1 rounded-full">
+      <i class="fab fa-discord text-xs"></i>
+      <span id="summaryDiscordName"></span>
+    </span>
+  </div>
+
+  <!-- Community info -->
+  <div class="bg-neutral-900/50 rounded-lg border border-neutral-800 p-6">
+    <h2 class="text-lg font-semibold text-white mb-4">
+      <i class="fas fa-info-circle text-purple-400 mr-2"></i>Community Info
+    </h2>
+    <div class="space-y-4">
+      <div>
+        <label class="text-sm text-gray-300 mb-1.5 block">Community Name <span class="text-red-400">*</span></label>
+        <input type="text" id="communityName" maxlength="200" required
+               placeholder="e.g. Night Owls"
+               class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-purple-500 focus:outline-none">
+      </div>
+      <div>
+        <label class="text-sm text-gray-300 mb-1.5 block">Short Tagline <span class="text-gray-500 font-normal">(shown in directory listing)</span></label>
+        <input type="text" id="shortDescription" maxlength="200"
+               placeholder="A quick one-liner about your community"
+               class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-purple-500 focus:outline-none">
+      </div>
+      <div>
+        <label class="text-sm text-gray-300 mb-1.5 block">About Your Community <span class="text-red-400">*</span></label>
+        <textarea id="fullDescription" rows="5" minlength="100" maxlength="1000"
+                  placeholder="Tell us about your community, what you play, what kind of gamers you're looking for... (100-1000 characters)"
+                  data-csp-input="updateCharCount()"
+                  class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-purple-500 focus:outline-none resize-none"></textarea>
+        <p id="charCount" class="text-xs text-gray-500 mt-1">0 / 1000 characters (minimum 100)</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Social links -->
+  <div class="bg-neutral-900/50 rounded-lg border border-neutral-800 p-6">
+    <h2 class="text-lg font-semibold text-white mb-4">
+      <i class="fas fa-link text-purple-400 mr-2"></i>Links <span class="text-gray-500 font-normal text-sm">(all optional)</span>
+    </h2>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div>
+        <label class="text-sm text-gray-300 mb-1.5 block">Twitch</label>
+        <input type="url" id="twitchUrl" placeholder="https://twitch.tv/yourchannel"
+               class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-purple-500 focus:outline-none">
+      </div>
+      <div>
+        <label class="text-sm text-gray-300 mb-1.5 block">YouTube</label>
+        <input type="url" id="youtubeUrl" placeholder="https://youtube.com/@yourchannel"
+               class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-purple-500 focus:outline-none">
+      </div>
+      <div>
+        <label class="text-sm text-gray-300 mb-1.5 block">Twitter / X</label>
+        <input type="url" id="twitterUrl" placeholder="https://x.com/yourhandle"
+               class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-purple-500 focus:outline-none">
+      </div>
+      <div>
+        <label class="text-sm text-gray-300 mb-1.5 block">Website</label>
+        <input type="url" id="websiteUrl" placeholder="https://yourcommunity.com"
+               class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-purple-500 focus:outline-none">
+      </div>
+      <div>
+        <label class="text-sm text-gray-300 mb-1.5 block">Bluesky</label>
+        <input type="url" id="blueskyUrl" placeholder="https://bsky.app/profile/yourhandle"
+               class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-purple-500 focus:outline-none">
+      </div>
+      <div>
+        <label class="text-sm text-gray-300 mb-1.5 block">TikTok</label>
+        <input type="url" id="tiktokUrl" placeholder="https://tiktok.com/@yourhandle"
+               class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-purple-500 focus:outline-none">
+      </div>
+      <div>
+        <label class="text-sm text-gray-300 mb-1.5 block">Instagram</label>
+        <input type="url" id="instagramUrl" placeholder="https://instagram.com/yourhandle"
+               class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-purple-500 focus:outline-none">
+      </div>
+      <div>
+        <label class="text-sm text-gray-300 mb-1.5 block">Instagram</label>
+        <input type="url" id="instagramUrl" placeholder="https://instagram.com/yourhandle"
+               class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-purple-500 focus:outline-none">
+      </div>
+    </div>
+
+    <!-- Platform invite + member count (shown when server selected) -->
+    <div id="fluxerInviteField" class="hidden mt-4 pt-4 border-t border-neutral-800">
+      <p class="text-xs text-cyan-400 font-semibold uppercase tracking-wider mb-3"><img src="{% static 'img/siteassets/fluxer-favicon.png' %}" data-csp-style-642fb0646901 alt="Fluxer">Fluxer</p>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div>
+          <label class="text-sm text-gray-300 mb-1.5 block">Fluxer Invite URL</label>
+          <input type="url" id="fluxerInviteUrl" placeholder="https://fluxer.gg/invite/..."
+                 class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-cyan-500 focus:outline-none">
+        </div>
+        <div>
+          <label class="text-sm text-gray-300 mb-1.5 block">Fluxer Member Count</label>
+          <input type="number" id="fluxerMemberCount" min="0" value=""
+                 class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-cyan-500 focus:outline-none">
+        </div>
+      </div>
+    </div>
+
+    <div id="discordInviteField" class="hidden mt-4 pt-4 border-t border-neutral-800">
+      <p class="text-xs text-indigo-400 font-semibold uppercase tracking-wider mb-3"><i class="fab fa-discord mr-1"></i>Discord</p>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div>
+          <label class="text-sm text-gray-300 mb-1.5 block">Discord Invite URL</label>
+          <input type="url" id="discordInviteUrl" placeholder="https://discord.gg/..."
+                 class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-indigo-500 focus:outline-none">
+        </div>
+        <div>
+          <label class="text-sm text-gray-300 mb-1.5 block">Discord Member Count</label>
+          <input type="number" id="discordMemberCount" min="0" value=""
+                 class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-indigo-500 focus:outline-none">
+        </div>
+      </div>
+    </div>
+
+    <!-- Platform invite + member count (shown when server selected) -->
+    <div id="fluxerInviteField" class="hidden mt-4 pt-4 border-t border-neutral-800">
+      <p class="text-xs text-cyan-400 font-semibold uppercase tracking-wider mb-3"><img src="{% static 'img/siteassets/fluxer-favicon.png' %}" data-csp-style-642fb0646901 alt="Fluxer">Fluxer</p>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div>
+          <label class="text-sm text-gray-300 mb-1.5 block">Fluxer Invite URL</label>
+          <input type="url" id="fluxerInviteUrl" placeholder="https://fluxer.gg/invite/..."
+                 class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-cyan-500 focus:outline-none">
+        </div>
+        <div>
+          <label class="text-sm text-gray-300 mb-1.5 block">Fluxer Member Count</label>
+          <input type="number" id="fluxerMemberCount" min="0" value=""
+                 class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-cyan-500 focus:outline-none">
+        </div>
+      </div>
+    </div>
+
+    <div id="discordInviteField" class="hidden mt-4 pt-4 border-t border-neutral-800">
+      <p class="text-xs text-indigo-400 font-semibold uppercase tracking-wider mb-3"><i class="fab fa-discord mr-1"></i>Discord</p>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div>
+          <label class="text-sm text-gray-300 mb-1.5 block">Discord Invite URL</label>
+          <input type="url" id="discordInviteUrl" placeholder="https://discord.gg/..."
+                 class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-indigo-500 focus:outline-none">
+        </div>
+        <div>
+          <label class="text-sm text-gray-300 mb-1.5 block">Discord Member Count</label>
+          <input type="number" id="discordMemberCount" min="0" value=""
+                 class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-indigo-500 focus:outline-none">
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Tags -->
+  <div class="bg-neutral-900/50 rounded-lg border border-neutral-800 p-6">
+    <h2 class="text-lg font-semibold text-white mb-1">
+      <i class="fas fa-tags text-purple-400 mr-2"></i>Community Tags <span class="text-gray-500 font-normal text-sm">(up to 8)</span>
+    </h2>
+    <p class="text-sm text-gray-500 mb-4">Tags help players find your community in the directory.</p>
+    <div id="tagGrid" class="grid grid-cols-2 md:grid-cols-4 gap-2"></div>
+    <p id="tagCount" class="text-xs text-gray-500 mt-3">0 / 8 selected</p>
+  </div>
+
+  <!-- In-Game Guild -->
+  <div class="bg-neutral-900/50 rounded-lg border border-neutral-800 p-6">
+    <h2 class="text-lg font-semibold text-white mb-1">
+      <i class="fas fa-swords text-purple-400 mr-2"></i>In-Game Guild <span class="text-gray-500 font-normal text-sm">(optional)</span>
+    </h2>
+    <p class="text-sm text-gray-500 mb-4">If your community is also an in-game guild, FC, or clan - select every game that applies.</p>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div>
+        <label class="text-sm text-gray-300 mb-1.5 block">Game(s)</label>
+        <div id="guildGameContainer"></div>
+      </div>
+      <div>
+        <label class="text-sm text-gray-300 mb-1.5 block">Guild / FC / Clan Name <span class="text-gray-600">(as it appears in-game)</span></label>
+        <input type="text" id="guildGameName" maxlength="200"
+               placeholder="e.g. Night Owls &lt;NO&gt;"
+               class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-purple-500 focus:outline-none">
+      </div>
+    </div>
+  </div>
+
+  <!-- Games We Play -->
+  <div class="bg-neutral-900/50 rounded-lg border border-neutral-800 p-6">
+    <h2 class="text-lg font-semibold text-white mb-1">
+      <i class="fas fa-gamepad text-indigo-400 mr-2"></i>Games We Play <span class="text-gray-500 font-normal text-sm">(optional)</span>
+    </h2>
+    <p class="text-sm text-gray-500 mb-4">Tag the games your community plays so players can find you from game pages. Up to 20 games.</p>
+    <div class="relative mb-2">
+      <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 text-xs"></i>
+      <input type="text" id="communityGamesSearch" placeholder="Search a game to add..."
+        class="w-full bg-neutral-800 border border-neutral-700 rounded-lg pl-8 pr-4 py-2 text-white text-sm focus:border-indigo-500 focus:outline-none">
+      <div id="communityGamesSuggestions" class="hidden absolute left-0 right-0 top-full mt-1 bg-neutral-900 border border-neutral-700 rounded-lg shadow-xl z-50 max-h-48 overflow-y-auto"></div>
+    </div>
+    <div id="communityGamesTags" class="flex flex-wrap gap-2 mt-2 min-h-[28px]"></div>
+    <p id="communityGamesCount" class="text-xs text-gray-600 mt-2">0 / 20 games tagged</p>
+  </div>
+
+  <!-- Discovery settings -->
+  <div class="bg-neutral-900/50 rounded-lg border border-neutral-800 p-6">
+    <h2 class="text-lg font-semibold text-white mb-4">
+      <i class="fas fa-eye text-purple-400 mr-2"></i>Discovery Settings
+    </h2>
+    <div class="space-y-4">
+      <label class="flex items-start gap-3 cursor-pointer">
+        <input type="checkbox" id="allowDiscovery" class="mt-0.5 w-4 h-4 rounded bg-neutral-700 border-neutral-600 text-purple-500 focus:ring-purple-500">
+        <div>
+          <p class="text-white text-sm font-medium">Show in public directory</p>
+          <p class="text-gray-500 text-xs mt-0.5">Your community will appear in the community browser.</p>
+        </div>
+      </label>
+      <label class="flex items-start gap-3 cursor-pointer">
+        <input type="checkbox" id="allowJoins" class="mt-0.5 w-4 h-4 rounded bg-neutral-700 border-neutral-600 text-purple-500 focus:ring-purple-500">
+        <div>
+          <p class="text-white text-sm font-medium">Allow players to join via the directory</p>
+          <p class="text-gray-500 text-xs mt-0.5">Your invite link will be shown publicly. You can disable this at any time.</p>
+        </div>
+      </label>
+      <label class="flex items-start gap-3 cursor-pointer">
+        <input type="checkbox" id="siteXpToGuild" class="mt-0.5 w-4 h-4 rounded bg-neutral-700 border-neutral-600 text-blue-500 focus:ring-blue-500">
+        <div>
+          <p class="text-white text-sm font-medium">Enable Unified XP <span class="text-blue-400 text-xs ml-1">requires approval</span></p>
+          <p class="text-gray-500 text-xs mt-0.5">XP members earn on QuestLog will also count toward your server's leaderboard. Activated once your community is approved.</p>
+        </div>
+      </label>
+    </div>
+  </div>
+
+  <!-- Guidelines + ToS -->
+  <div class="bg-yellow-900/10 border border-yellow-700/40 rounded-lg p-5">
+    <h3 class="text-yellow-400 font-semibold text-sm mb-3">
+      <i class="fas fa-clipboard-check mr-2"></i>Required - please read before submitting
+    </h3>
+    <div class="space-y-3">
+      <label class="flex items-start gap-3 cursor-pointer">
+        <input type="checkbox" id="agreeGuidelines" class="mt-0.5 w-4 h-4 rounded bg-neutral-700 border-neutral-600 text-yellow-500">
+        <span class="text-sm text-gray-300">I have read and agree to the <a href="/community-guidelines/" class="text-yellow-400 hover:text-yellow-300 underline" target="_blank">Community Guidelines</a></span>
+      </label>
+      <label class="flex items-start gap-3 cursor-pointer">
+        <input type="checkbox" id="agreeToS" class="mt-0.5 w-4 h-4 rounded bg-neutral-700 border-neutral-600 text-yellow-500">
+        <span class="text-sm text-gray-300">I accept the <a href="/terms/" class="text-yellow-400 hover:text-yellow-300 underline" target="_blank">Terms of Service</a></span>
+      </label>
+    </div>
+  </div>
+
+  <!-- Important notice -->
+  <div class="bg-orange-900/10 border border-orange-700/40 rounded-lg p-5">
+    <h3 class="text-orange-400 font-semibold text-sm mb-2">
+      <i class="fas fa-exclamation-triangle mr-2"></i>Important
+    </h3>
+    <ul class="text-sm text-gray-400 space-y-1 list-disc list-inside">
+      <li>All listings are reviewed before appearing publicly</li>
+      <li>Communities must comply with the Community Guidelines</li>
+      <li>NSFW content in your listing will result in automatic removal</li>
+      <li>Violations may result in a permanent ban from the directory</li>
+    </ul>
+  </div>
+
+  <!-- Submit -->
+  <div class="flex justify-end">
+    <button id="submitBtn" data-csp-click="submitForm()" disabled
+            class="flex items-center gap-2 bg-purple-600 hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed text-white px-8 py-3 rounded-lg font-semibold text-sm transition">
+      <i class="fas fa-paper-plane"></i>Submit Application
+    </button>
+  </div>
+  <div id="submitError" class="hidden bg-red-900/20 border border-red-700/40 rounded-lg p-4 text-red-400 text-sm"></div>
+
+</div><!-- end #formSection -->
+
+<script nonce="{{ request.csp_nonce }}">
+// ── Server pickers ──────────────────────────────────────────────────────────
+let selectedFluxerId = null, selectedFluxerName = null;
+let selectedDiscordId = null, selectedDiscordName = null;
+
+function buildPickerGrid(guilds, registeredIds, gridId, sectionId, onSelectFn, accentColor) {
+  if (!guilds || guilds.length === 0) return;
+  const section = document.getElementById(sectionId);
+  const grid = document.getElementById(gridId);
+  if (!section || !grid) return;
+  section.classList.remove('hidden');
+  grid.innerHTML = guilds.map(function(g) {
+    const alreadyReg = registeredIds.has(String(g.id));
+    const initials = (g.name || '?').slice(0, 2).toUpperCase();
+    return `<button type="button" data-guild-id="${escapeHtml(String(g.id))}"
+        data-guild-name="${escapeHtml(g.name)}"
+        data-member-count="${parseInt(g.member_count) || 0}"
+        data-already-reg="${alreadyReg ? '1' : ''}"
+        data-csp-click="${onSelectFn}(this)"
+        ${alreadyReg ? 'disabled' : ''}
+        class="picker-card-${accentColor} flex items-center gap-3 p-3 rounded-lg border text-left transition
+               ${alreadyReg
+                 ? 'border-neutral-700 bg-neutral-800/30 opacity-50 cursor-not-allowed'
+                 : 'border-neutral-700 bg-neutral-800 hover:border-' + accentColor + '-500/50 cursor-pointer'}">
+      <div class="w-10 h-10 rounded-lg bg-neutral-700 flex items-center justify-center flex-shrink-0 text-white font-bold text-sm">
+        ${escapeHtml(initials)}
+      </div>
+      <div class="min-w-0 flex-1">
+        <p class="text-white font-medium text-sm truncate">${escapeHtml(g.name)}</p>
+        <p class="text-gray-500 text-xs">${parseInt(g.member_count) || 0} members</p>
+      </div>
+      ${alreadyReg
+        ? '<span class="text-xs text-orange-400 font-medium flex-shrink-0">Registered</span>'
+        : '<i class="fas fa-chevron-right text-gray-600 text-xs flex-shrink-0"></i>'}
+    </button>`;
+  }).join('');
+}
+
+const GUILD_GAME_ITEMS = [
+  {value: 'ffxiv',    label: 'Final Fantasy XIV'},
+  {value: 'wow',      label: 'World of Warcraft'},
+  {value: 'gw2',      label: 'Guild Wars 2'},
+  {value: 'lost_ark', label: 'Lost Ark'},
+  {value: 'bdo',      label: 'Black Desert Online'},
+  {value: 'swtor',    label: 'Star Wars: The Old Republic'},
+  {value: 'other',    label: 'Other MMO'},
+];
+let _guildGameSel = null;
+let _communityGames = [];
+let _communityGamesTimer = null;
+
+function _renderCommunityGamesTags() {
+  const container = document.getElementById('communityGamesTags');
+  const countEl = document.getElementById('communityGamesCount');
+  container.innerHTML = _communityGames.map(name =>
+    `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-indigo-900/50 text-indigo-300 border border-indigo-700/40">
+      ${escapeHtml(name)}
+      <button data-remove-game="${escapeHtml(name)}" class="comm-game-remove text-indigo-400 hover:text-white transition ml-0.5"><i class="fas fa-times text-[10px]"></i></button>
+    </span>`
+  ).join('');
+  countEl.textContent = `${_communityGames.length} / 20 games tagged`;
+  container.querySelectorAll('.comm-game-remove').forEach(btn => {
+    btn.addEventListener('click', function() {
+      _communityGames = _communityGames.filter(g => g !== this.dataset.removeGame);
+      _renderCommunityGamesTags();
+    });
+  });
+}
+function _addCommunityGame(name) {
+  if (!name || _communityGames.includes(name) || _communityGames.length >= 20) return;
+  _communityGames.push(name);
+  _renderCommunityGamesTags();
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+  buildPickerGrid(FLUXER_GUILDS, REGISTERED_FLUXER_IDS, 'fluxerPickerGrid', 'fluxerPickerSection', 'selectFluxer', 'cyan');
+  buildPickerGrid(DISCORD_GUILDS, REGISTERED_DISCORD_IDS, 'discordPickerGrid', 'discordPickerSection', 'selectDiscord', 'indigo');
+  buildTagGrid();
+  updateSubmitBtn();
+  _guildGameSel = createCustomSelect({
+    container: '#guildGameContainer',
+    name: 'guild_game_sel',
+    placeholder: 'Select games...',
+    items: GUILD_GAME_ITEMS,
+    selected: [],
+    color: 'purple',
+    multiSelect: true,
+    maxSelections: 8,
+    onSelect: function() {},
+  });
+
+  // Games We Play IGDB search
+  const cgSearch = document.getElementById('communityGamesSearch');
+  const cgSug = document.getElementById('communityGamesSuggestions');
+  if (cgSearch && cgSug) {
+    cgSearch.addEventListener('input', function() {
+      clearTimeout(_communityGamesTimer);
+      cgSug.classList.add('hidden');
+      const q = this.value.trim();
+      if (!q) return;
+      _communityGamesTimer = setTimeout(function() {
+        csrfFetch(`/api/igdb/search/?q=${encodeURIComponent(q)}&limit=6`)
+          .then(r => r.json()).then(data => {
+            const games = data.games || [];
+            cgSug.innerHTML = '';
+            if (!games.length) { cgSug.classList.add('hidden'); return; }
+            games.forEach(g => {
+              const btn = document.createElement('button');
+              btn.type = 'button';
+              btn.className = 'w-full flex items-center gap-3 px-4 py-2.5 hover:bg-neutral-800 text-left transition';
+              btn.innerHTML = (g.cover_url
+                ? `<img src="${escapeHtml(g.cover_url)}" class="w-7 h-9 object-cover rounded flex-shrink-0">`
+                : `<div class="w-7 h-9 bg-neutral-700 rounded flex-shrink-0 flex items-center justify-center"><i class="fas fa-gamepad text-gray-500 text-xs"></i></div>`)
+                + `<div><p class="text-sm text-white truncate">${escapeHtml(g.name)}</p><p class="text-[10px] text-gray-500">${escapeHtml(String(g.release_year||''))}</p></div>`;
+              btn.addEventListener('click', function() {
+                _addCommunityGame(g.name);
+                cgSearch.value = '';
+                cgSug.classList.add('hidden');
+              });
+              cgSug.appendChild(btn);
+            });
+            cgSug.classList.remove('hidden');
+          }).catch(() => {});
+      }, 350);
+    });
+    document.addEventListener('click', function(e) {
+      if (!e.target.closest('#communityGamesSearch') && !e.target.closest('#communityGamesSuggestions')) {
+        cgSug.classList.add('hidden');
+      }
+    });
+  }
+});
+
+function getManualUrl(id) {
+  const el = document.getElementById(id);
+  if (!el) return null;
+  const v = el.value.trim();
+  return (v && v.startsWith('https://')) ? v : null;
+}
+
+function updatePlatformLink() {
+  updateSubmitBtn();
+  const statusEl = document.getElementById('platformLinkStatus');
+  if (statusEl) statusEl.classList.add('hidden');
+}
+
+let _stoatRootSaveTimer = null;
+function saveStoatRoot() {
+  clearTimeout(_stoatRootSaveTimer);
+  _stoatRootSaveTimer = setTimeout(async function() {
+    const stoat = (document.getElementById('manualStoatUrl') || {}).value || '';
+    const root  = (document.getElementById('manualRootUrl')  || {}).value || '';
+    try {
+      await csrfFetch('{% url "questlog_web_api_profile_update" %}', {
+        method: 'PUT',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ revolt_url: stoat.trim() || null, root_url: root.trim() || null }),
+      });
+      const stoatSaved = document.getElementById('stoatSavedMsg');
+      const rootSaved  = document.getElementById('rootSavedMsg');
+      if (stoatSaved) stoatSaved.classList.remove('hidden');
+      if (rootSaved)  rootSaved.classList.remove('hidden');
+    } catch(e) {}
+  }, 800);
+}
+
+function updateSubmitBtn() {
+  const btn = document.getElementById('submitBtn');
+  if (!btn) return;
+  const hasLinked = !!(selectedFluxerId || selectedDiscordId ||
+                       getManualUrl('manualDiscordUrl') || getManualUrl('manualFluxerUrl') ||
+                       getManualUrl('manualStoatUrl') || getManualUrl('manualRootUrl'));
+  btn.disabled = !hasLinked;
+}
+
+function updateFormVisibility() {
+  // formSection is always visible now - just update summary badges and submit btn
+  updateSubmitBtn();
+  const sf = document.getElementById('summaryFluxer');
+  const sd = document.getElementById('summaryDiscord');
+  if (sf) {
+    if (selectedFluxerId) { document.getElementById('summaryFluxerName').textContent = selectedFluxerName; sf.classList.remove('hidden'); sf.classList.add('inline-flex'); }
+    else { sf.classList.add('hidden'); sf.classList.remove('inline-flex'); }
+  }
+  if (sd) {
+    if (selectedDiscordId) { document.getElementById('summaryDiscordName').textContent = selectedDiscordName; sd.classList.remove('hidden'); sd.classList.add('inline-flex'); }
+    else { sd.classList.add('hidden'); sd.classList.remove('inline-flex'); }
+  }
+}
+
+function selectFluxer(btn) {
+  if (btn.dataset.alreadyReg) return;
+  document.querySelectorAll('.picker-card-cyan').forEach(function(c) {
+    c.classList.remove('border-cyan-500', 'bg-cyan-500/10');
+    c.classList.add('border-neutral-700', 'bg-neutral-800');
+  });
+  btn.classList.add('border-cyan-500', 'bg-cyan-500/10');
+  btn.classList.remove('border-neutral-700', 'bg-neutral-800');
+  selectedFluxerId = btn.dataset.guildId;
+  selectedFluxerName = btn.dataset.guildName;
+  if (!document.getElementById('communityName').value.trim())
+    document.getElementById('communityName').value = selectedFluxerName || '';
+  const fmc = document.getElementById('fluxerMemberCount');
+  if (!fmc.value) fmc.value = btn.dataset.memberCount || '';
+  document.getElementById('fluxerInviteField').classList.remove('hidden');
+  document.getElementById('clearFluxerBtn').classList.remove('hidden');
+  updateFormVisibility();
+}
+
+function clearFluxerSelection() {
+  selectedFluxerId = null; selectedFluxerName = null;
+  document.querySelectorAll('.picker-card-cyan').forEach(function(c) {
+    c.classList.remove('border-cyan-500', 'bg-cyan-500/10');
+    c.classList.add('border-neutral-700', 'bg-neutral-800');
+  });
+  document.getElementById('fluxerInviteField').classList.add('hidden');
+  document.getElementById('clearFluxerBtn').classList.add('hidden');
+  updateFormVisibility();
+}
+
+function selectDiscord(btn) {
+  if (btn.dataset.alreadyReg) return;
+  document.querySelectorAll('.picker-card-indigo').forEach(function(c) {
+    c.classList.remove('border-indigo-500', 'bg-indigo-500/10');
+    c.classList.add('border-neutral-700', 'bg-neutral-800');
+  });
+  btn.classList.add('border-indigo-500', 'bg-indigo-500/10');
+  btn.classList.remove('border-neutral-700', 'bg-neutral-800');
+  selectedDiscordId = btn.dataset.guildId;
+  selectedDiscordName = btn.dataset.guildName;
+  if (!document.getElementById('communityName').value.trim())
+    document.getElementById('communityName').value = selectedDiscordName || '';
+  const dmc = document.getElementById('discordMemberCount');
+  if (!dmc.value) dmc.value = btn.dataset.memberCount || '';
+  document.getElementById('discordInviteField').classList.remove('hidden');
+  document.getElementById('clearDiscordBtn').classList.remove('hidden');
+  updateFormVisibility();
+}
+
+function clearDiscordSelection() {
+  selectedDiscordId = null; selectedDiscordName = null;
+  document.querySelectorAll('.picker-card-indigo').forEach(function(c) {
+    c.classList.remove('border-indigo-500', 'bg-indigo-500/10');
+    c.classList.add('border-neutral-700', 'bg-neutral-800');
+  });
+  document.getElementById('discordInviteField').classList.add('hidden');
+  document.getElementById('clearDiscordBtn').classList.add('hidden');
+  updateFormVisibility();
+}
+
+
+// ── Char counter ────────────────────────────────────────────────────────────
+function updateCharCount() {
+  const len = document.getElementById('fullDescription').value.length;
+  const el = document.getElementById('charCount');
+  el.textContent = `${len} / 1000 characters (minimum 100)`;
+  el.className = len < 100 ? 'text-xs text-red-400 mt-1' : 'text-xs text-green-400 mt-1';
+}
+
+// ── Tags ────────────────────────────────────────────────────────────────────
+const TAGS = [
+  { label: 'Casual',            icon: 'fas fa-couch' },
+  { label: 'Competitive',       icon: 'fas fa-trophy' },
+  { label: 'PvE',               icon: 'fas fa-shield-alt' },
+  { label: 'PvP',               icon: 'fas fa-fist-raised' },
+  { label: 'Raiding',           icon: 'fas fa-users' },
+  { label: 'Social',            icon: 'fas fa-comments' },
+  { label: 'Content Creators',  icon: 'fas fa-video' },
+  { label: 'eSports',           icon: 'fas fa-gamepad' },
+  { label: 'Beginners Welcome', icon: 'fas fa-seedling' },
+  { label: 'Adults Only (18+)', icon: 'fas fa-exclamation-triangle' },
+  { label: 'LGBTQ+ Friendly',   icon: 'fas fa-rainbow' },
+  { label: 'Family Friendly',   icon: 'fas fa-heart' },
+  { label: 'Active LFG',        icon: 'fas fa-user-friends' },
+  { label: 'Regular Events',    icon: 'fas fa-calendar-alt' },
+];
+const selectedTags = new Set();
+
+function buildTagGrid() {
+  const grid = document.getElementById('tagGrid');
+  grid.innerHTML = TAGS.map(t => `
+    <button type="button" data-tag="${t.label}" data-csp-click="toggleTag(this)"
+      class="tag-btn flex items-center gap-2 px-3 py-2 rounded-lg border border-neutral-700 bg-neutral-800 text-gray-300 text-sm hover:border-purple-500/50 transition text-left">
+      <input type="checkbox" class="rounded pointer-events-none flex-shrink-0">
+      <i class="${t.icon} text-xs w-4 text-center"></i>
+      <span>${t.label}</span>
+    </button>
+  `).join('');
+}
+
+function toggleTag(btn) {
+  const tag = btn.dataset.tag;
+  const cb = btn.querySelector('input[type=checkbox]');
+  if (selectedTags.has(tag)) {
+    selectedTags.delete(tag);
+    btn.classList.remove('border-purple-500', 'bg-purple-500/10', 'text-white');
+    btn.classList.add('border-neutral-700', 'bg-neutral-800', 'text-gray-300');
+    cb.checked = false;
+  } else {
+    if (selectedTags.size >= 8) return;
+    selectedTags.add(tag);
+    btn.classList.add('border-purple-500', 'bg-purple-500/10', 'text-white');
+    btn.classList.remove('border-neutral-700', 'bg-neutral-800', 'text-gray-300');
+    cb.checked = true;
+  }
+  document.getElementById('tagCount').textContent = `${selectedTags.size} / 8 selected`;
+}
+// buildTagGrid() is called inside DOMContentLoaded
+
+// ── Submit ──────────────────────────────────────────────────────────────────
+function showSubmitError(msg) {
+  const el = document.getElementById('submitError');
+  el.textContent = msg;
+  el.classList.remove('hidden');
+  el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+async function submitForm() {
+  document.getElementById('submitError').classList.add('hidden');
+  const name = document.getElementById('communityName').value.trim();
+  const description = document.getElementById('fullDescription').value.trim();
+
+  if (!name) { showSubmitError('Community name is required.'); return; }
+  if (description.length < 100) { showSubmitError('Description must be at least 100 characters.'); return; }
+  if (!document.getElementById('agreeGuidelines').checked) { showSubmitError('Please agree to the Community Guidelines.'); return; }
+  if (!document.getElementById('agreeToS').checked) { showSubmitError('Please accept the Terms of Service.'); return; }
+
+  // Build platform list from bot-linked pickers + manual invite URLs
+  const platforms = [];
+  if (selectedFluxerId) platforms.push({
+    platform: 'fluxer', platform_id: selectedFluxerId,
+    invite_url: document.getElementById('fluxerInviteUrl') ? document.getElementById('fluxerInviteUrl').value.trim() || null : null,
+    member_count: document.getElementById('fluxerMemberCount') ? parseInt(document.getElementById('fluxerMemberCount').value) || 0 : 0,
+  });
+  if (selectedDiscordId) platforms.push({
+    platform: 'discord', platform_id: selectedDiscordId,
+    invite_url: document.getElementById('discordInviteUrl') ? document.getElementById('discordInviteUrl').value.trim() || null : null,
+    member_count: document.getElementById('discordMemberCount') ? parseInt(document.getElementById('discordMemberCount').value) || 0 : 0,
+  });
+  // Manual invite-link platforms (no bot picker used)
+  const mDiscord = !selectedDiscordId ? getManualUrl('manualDiscordUrl') : null;
+  const mFluxer  = !selectedFluxerId  ? getManualUrl('manualFluxerUrl')  : null;
+  const mStoat   = getManualUrl('manualStoatUrl');
+  const mRoot    = getManualUrl('manualRootUrl');
+  if (mDiscord) platforms.push({ platform: 'discord', platform_id: mDiscord, invite_url: mDiscord, member_count: 0 });
+  if (mFluxer)  platforms.push({ platform: 'fluxer',  platform_id: mFluxer,  invite_url: mFluxer,  member_count: 0 });
+  if (mStoat)   platforms.push({ platform: 'stoat',   platform_id: mStoat,   invite_url: mStoat,   member_count: 0 });
+  if (mRoot)    platforms.push({ platform: 'root',    platform_id: mRoot,    invite_url: mRoot,    member_count: 0 });
+
+  if (platforms.length === 0) {
+    const s = document.getElementById('platformLinkStatus');
+    if (s) { s.classList.remove('hidden'); s.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+    return;
+  }
+
+  const btn = document.getElementById('submitBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Submitting...';
+
+  const payload = {
+    name,
+    platforms,
+    short_description: document.getElementById('shortDescription').value.trim() || null,
+    description,
+    twitch_url:    document.getElementById('twitchUrl').value.trim() || null,
+    youtube_url:   document.getElementById('youtubeUrl').value.trim() || null,
+    twitter_url:   document.getElementById('twitterUrl').value.trim() || null,
+    website_url:   document.getElementById('websiteUrl').value.trim() || null,
+    bluesky_url:   document.getElementById('blueskyUrl').value.trim() || null,
+    tiktok_url:    document.getElementById('tiktokUrl').value.trim() || null,
+    instagram_url: document.getElementById('instagramUrl').value.trim() || null,
+    tags:          [...selectedTags],
+    allow_discovery:  document.getElementById('allowDiscovery').checked,
+    allow_joins:      document.getElementById('allowJoins').checked,
+    site_xp_to_guild: document.getElementById('siteXpToGuild').checked,
+    guild_game:      _guildGameSel ? (Array.isArray(_guildGameSel.getValue()) ? _guildGameSel.getValue() : (_guildGameSel.getValue() ? [_guildGameSel.getValue()] : [])) : [],
+    guild_game_name: document.getElementById('guildGameName').value.trim() || null,
+    games:           [..._communityGames],
+  };
+
+  try {
+    const r = await csrfFetch('{% url "questlog_web_api_communities" %}', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const d = await r.json();
+    if (d.id) {
+      window.location.reload();
+    } else {
+      showSubmitError(d.error || 'Failed to register community.');
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fas fa-paper-plane mr-2"></i>Submit Application';
+    }
+  } catch (e) {
+    showSubmitError('Failed to submit. Please try again.');
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fas fa-paper-plane mr-2"></i>Submit Application';
+  }
+}
+</script>
+
+{% endif %}{# end status block #}
+
+<script nonce="{{ request.csp_nonce }}">
+// ── Add Platform (status page) ───────────────────────────────────────────────
+function _parseJsonScript(id, fallback) {
+  var el = document.getElementById(id);
+  return el ? JSON.parse(el.textContent) : fallback;
+}
+const ADD_FLUXER_GUILDS = _parseJsonScript('fluxer-guilds-data', []);
+const ADD_DISCORD_GUILDS = _parseJsonScript('discord-guilds-data', []);
+const ADD_REG_FLUXER = new Set(_parseJsonScript('reg-fluxer-data', []));
+const ADD_REG_DISCORD = new Set(_parseJsonScript('reg-discord-data', []));
+
+let addFluxerId = null, addFluxerName = null;
+let addDiscordId = null, addDiscordName = null;
+
+function buildAddPickerGrid(guilds, registeredIds, gridId, sectionId, onSelectFn, accentColor) {
+  if (!guilds || guilds.length === 0) return;
+  const section = document.getElementById(sectionId);
+  if (!section) return;
+  section.classList.remove('hidden');
+  const grid = document.getElementById(gridId);
+  if (!grid) return;
+  grid.innerHTML = guilds.map(function(g) {
+    const alreadyReg = registeredIds.has(String(g.id));
+    const initials = (g.name || '?').slice(0, 2).toUpperCase();
+    return `<button type="button" data-guild-id="${escapeHtml(String(g.id))}"
+        data-guild-name="${escapeHtml(g.name)}"
+        data-member-count="${parseInt(g.member_count) || 0}"
+        data-already-reg="${alreadyReg ? '1' : ''}"
+        data-csp-click="${onSelectFn}(this)"
+        ${alreadyReg ? 'disabled' : ''}
+        class="add-picker-${accentColor} flex items-center gap-3 p-3 rounded-lg border text-left transition
+               ${alreadyReg
+                 ? 'border-neutral-700 bg-neutral-800/30 opacity-50 cursor-not-allowed'
+                 : 'border-neutral-700 bg-neutral-800 hover:border-' + accentColor + '-500/50 cursor-pointer'}">
+      <div class="w-10 h-10 rounded-lg bg-neutral-700 flex items-center justify-center flex-shrink-0 text-white font-bold text-sm">
+        ${escapeHtml(initials)}
+      </div>
+      <div class="min-w-0 flex-1">
+        <p class="text-white font-medium text-sm truncate">${escapeHtml(g.name)}</p>
+        <p class="text-gray-500 text-xs">${parseInt(g.member_count) || 0} members</p>
+      </div>
+      ${alreadyReg
+        ? '<span class="text-xs text-orange-400 font-medium flex-shrink-0">Registered</span>'
+        : '<i class="fas fa-chevron-right text-gray-600 text-xs flex-shrink-0"></i>'}
+    </button>`;
+  }).join('');
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+  buildAddPickerGrid(ADD_FLUXER_GUILDS, ADD_REG_FLUXER, 'addFluxerPickerGrid', 'addFluxerPickerSection', 'addSelectFluxer', 'cyan');
+  buildAddPickerGrid(ADD_DISCORD_GUILDS, ADD_REG_DISCORD, 'addDiscordPickerGrid', 'addDiscordPickerSection', 'addSelectDiscord', 'indigo');
+});
+
+function addSelectFluxer(btn) {
+  if (btn.dataset.alreadyReg) return;
+  document.querySelectorAll('.add-picker-cyan').forEach(c => { c.classList.remove('border-cyan-500','bg-cyan-500/10'); c.classList.add('border-neutral-700','bg-neutral-800'); });
+  btn.classList.add('border-cyan-500','bg-cyan-500/10'); btn.classList.remove('border-neutral-700','bg-neutral-800');
+  addFluxerId = btn.dataset.guildId; addFluxerName = btn.dataset.guildName;
+  document.getElementById('addFluxerInviteRow').classList.remove('hidden');
+  document.getElementById('addPlatformInviteSection').classList.remove('hidden');
+  document.getElementById('addClearFluxerBtn').classList.remove('hidden');
+}
+function addClearFluxer() {
+  addFluxerId = null; addFluxerName = null;
+  document.querySelectorAll('.add-picker-cyan').forEach(c => { c.classList.remove('border-cyan-500','bg-cyan-500/10'); c.classList.add('border-neutral-700','bg-neutral-800'); });
+  document.getElementById('addFluxerInviteRow').classList.add('hidden');
+  document.getElementById('addClearFluxerBtn').classList.add('hidden');
+  if (!addDiscordId) document.getElementById('addPlatformInviteSection').classList.add('hidden');
+}
+function addSelectDiscord(btn) {
+  if (btn.dataset.alreadyReg) return;
+  document.querySelectorAll('.add-picker-indigo').forEach(c => { c.classList.remove('border-indigo-500','bg-indigo-500/10'); c.classList.add('border-neutral-700','bg-neutral-800'); });
+  btn.classList.add('border-indigo-500','bg-indigo-500/10'); btn.classList.remove('border-neutral-700','bg-neutral-800');
+  addDiscordId = btn.dataset.guildId; addDiscordName = btn.dataset.guildName;
+  document.getElementById('addDiscordInviteRow').classList.remove('hidden');
+  document.getElementById('addPlatformInviteSection').classList.remove('hidden');
+  document.getElementById('addClearDiscordBtn').classList.remove('hidden');
+}
+function addClearDiscord() {
+  addDiscordId = null; addDiscordName = null;
+  document.querySelectorAll('.add-picker-indigo').forEach(c => { c.classList.remove('border-indigo-500','bg-indigo-500/10'); c.classList.add('border-neutral-700','bg-neutral-800'); });
+  document.getElementById('addDiscordInviteRow').classList.add('hidden');
+  document.getElementById('addClearDiscordBtn').classList.add('hidden');
+  if (!addFluxerId) document.getElementById('addPlatformInviteSection').classList.add('hidden');
+}
+
+async function submitAddPlatform() {
+  const errEl = document.getElementById('addPlatformError');
+  errEl.classList.add('hidden');
+  if (!addFluxerId && !addDiscordId) {
+    errEl.textContent = 'Select at least one platform to add.';
+    errEl.classList.remove('hidden');
+    return;
+  }
+  const btn = document.getElementById('addPlatformBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Linking...';
+  const platforms = [];
+  if (addFluxerId) platforms.push({ platform: 'fluxer', platform_id: addFluxerId, invite_url: document.getElementById('addFluxerInviteUrl').value.trim() || null, member_count: 0 });
+  if (addDiscordId) platforms.push({ platform: 'discord', platform_id: addDiscordId, invite_url: document.getElementById('addDiscordInviteUrl').value.trim() || null, member_count: 0 });
+  try {
+    const r = await csrfFetch('{% url "questlog_web_api_communities" %}', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ existing_community_id: {{ active_communities.0.id|default:'null' }}, name: document.querySelector('.space-y-3[data-community-name]')?.dataset.communityName || (addDiscordName || addFluxerName || 'Community'), platforms }),
+    });
+    const d = await r.json();
+    if (d.id) { window.location.reload(); }
+    else { errEl.textContent = d.error || 'Failed to add platform.'; errEl.classList.remove('hidden'); btn.disabled = false; btn.innerHTML = '<i class="fas fa-link mr-2"></i>Link Platform'; }
+  } catch(e) { errEl.textContent = 'Failed. Please try again.'; errEl.classList.remove('hidden'); btn.disabled = false; btn.innerHTML = '<i class="fas fa-link mr-2"></i>Link Platform'; }
+}
+
+async function leaveNetwork(communityId) {
+  if (!confirm('Are you sure? You can rejoin within 90 days without reapplying.')) return;
+  const res = await csrfFetch(`/api/communities/${communityId}/leave-network/`, { method: 'POST' });
+  const d = await res.json();
+  if (d.success) { window.location.reload(); }
+  else { alert(d.error || 'Failed to leave network.'); }
+}
+
+async function rejoinNetwork(communityId) {
+  const res = await csrfFetch(`/api/communities/${communityId}/rejoin-network/`, { method: 'POST' });
+  const d = await res.json();
+  if (d.success) { window.location.reload(); }
+  else { alert(d.error || 'Failed to rejoin network.'); }
+}
+
+async function setPrimary(communityId) {
+  const res = await csrfFetch(`/api/communities/${communityId}/set-primary/`, { method: 'POST' });
+  const d = await res.json();
+  if (d.success) { window.location.reload(); }
+  else { alert(d.error || 'Failed to set primary.'); }
+}
+</script>
+
+</div>
+{% endblock %}

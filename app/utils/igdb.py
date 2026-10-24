@@ -8,10 +8,22 @@ import asyncio
 from datetime import datetime, timedelta
 from typing import List, Optional
 import logging
+import re
 
 from app.security_logging import redact_text, safe_exception_summary
 
 logger = logging.getLogger(__name__)
+
+
+def normalize_igdb_search_query(value: str, max_length: int = 100) -> str:
+    """Return a bounded single-line search term safe to embed in Apicalypse."""
+    cleaned = re.sub(r'[\x00-\x1f\x7f]+', ' ', str(value or ''))
+    return re.sub(r'\s+', ' ', cleaned).strip()[:max_length]
+
+
+def escape_igdb_string(value: str) -> str:
+    """Escape an Apicalypse quoted string after normalizing user input."""
+    return normalize_igdb_search_query(value).replace('\\', '\\\\').replace('"', '\\"')
 
 
 class IGDBGame:
@@ -29,6 +41,24 @@ class IGDBGame:
             self.cover_url = f"https://images.igdb.com/igdb/image/upload/t_cover_big/{image_id}.jpg" if image_id else None
         else:
             self.cover_url = None
+
+        # Prefer a true landscape screenshot for banners. Artwork is a useful
+        # secondary source when IGDB does not provide screenshots.
+        self.banner_url = None
+        for collection, size in (
+            (data.get('screenshots', []), 't_screenshot_big'),
+            (data.get('artworks', []), 't_1080p'),
+        ):
+            for image in collection or []:
+                if not isinstance(image, dict) or not image.get('image_id'):
+                    continue
+                self.banner_url = (
+                    'https://images.igdb.com/igdb/image/upload/'
+                    f'{size}/{image["image_id"]}.jpg'
+                )
+                break
+            if self.banner_url:
+                break
 
         # Platforms
         platforms = data.get('platforms', [])
@@ -103,24 +133,30 @@ class IGDBClient:
 
                 data = await resp.json()
                 self.access_token = data['access_token']
-                expires_in = data.get('expires_in', 3600)
-                self.token_expires_at = datetime.now() + timedelta(seconds=expires_in - 300)  # 5 min buffer
+                expires_in = max(60, int(data.get('expires_in', 3600) or 3600))
+                refresh_after = max(30, expires_in - 300)
+                self.token_expires_at = datetime.now() + timedelta(seconds=refresh_after)
 
                 return self.access_token
 
     async def search_games(self, query: str, limit: int = 10) -> List[IGDBGame]:
         """Search for games on IGDB"""
+        normalized_query = normalize_igdb_search_query(query)
+        if len(normalized_query) < 2:
+            return []
         if not self.client_id or not self.client_secret:
             logger.error("IGDB credentials not configured")
             return []
 
         try:
             token = await self.get_access_token()
+            safe_query = escape_igdb_string(normalized_query)
+            safe_limit = max(1, min(10, int(limit or 10)))
 
             query_body = f"""
-                search "{query}";
-                fields name, slug, summary, cover.image_id, platforms.name, first_release_date, external_games.uid, external_games.url, game_modes.name;
-                limit {limit};
+                search "{safe_query}";
+                fields name, slug, summary, cover.image_id, screenshots.image_id, artworks.image_id, platforms.name, first_release_date, external_games.uid, external_games.url, game_modes.name;
+                limit {safe_limit};
                 where version_parent = null;
             """.strip()
 

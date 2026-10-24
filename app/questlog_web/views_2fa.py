@@ -8,6 +8,8 @@ import logging
 import bcrypt
 import pyotp
 
+from django.contrib import auth
+from django.contrib.auth.models import User as DjangoUser
 from django.shortcuts import render, redirect
 from django.http import JsonResponse
 from django.views.decorators.http import require_http_methods
@@ -94,8 +96,14 @@ def totp_verify(request):
 
             if not rec:
                 # 2FA record disappeared - allow through
-                _complete_2fa_login(request, pending_user_id, db)
-                return redirect(request.session.pop('web_2fa_pending_next', ''))
+                if not _complete_2fa_login(request, pending_user_id, db):
+                    return redirect('questlog_web_login')
+                next_url = request.session.pop('web_2fa_pending_next', '')
+                request.session.pop('web_2fa_pending_user_id', None)
+                request.session.pop('web_2fa_pending_is_admin', None)
+                request.session.pop('web_2fa_pending_method', None)
+                request.session.modified = True
+                return redirect(next_url)
 
             verified = False
 
@@ -110,11 +118,13 @@ def totp_verify(request):
                 verified = _verify_totp_code(rec, code)
 
             if verified:
-                _complete_2fa_login(request, pending_user_id, db)
+                if not _complete_2fa_login(request, pending_user_id, db):
+                    return redirect('questlog_web_login')
                 next_url = request.session.pop('web_2fa_pending_next', '')
                 # Clear pending keys
                 request.session.pop('web_2fa_pending_user_id', None)
                 request.session.pop('web_2fa_pending_is_admin', None)
+                request.session.pop('web_2fa_pending_method', None)
                 request.session.modified = True
                 return redirect(next_url)
             else:
@@ -131,13 +141,26 @@ def totp_verify(request):
 def _complete_2fa_login(request, user_id, db):
     """Write the full session keys once 2FA passes."""
     user = db.query(WebUser).filter_by(id=user_id).first()
-    if not user:
-        return
+    if not user or user.is_banned or user.is_disabled:
+        auth.logout(request)
+        return False
+    try:
+        django_user = DjangoUser.objects.get(username=user.username)
+        auth.login(
+            request,
+            django_user,
+            backend='django.contrib.auth.backends.ModelBackend',
+        )
+    except DjangoUser.DoesNotExist:
+        # Legacy WebUser-only accounts retain their existing custom-session
+        # behavior; normal password and SSO accounts restore Django auth too.
+        pass
     request.session['web_user_id']       = user.id
     request.session['web_user_name']     = user.username
     request.session['web_user_avatar']   = user.avatar_url or ''
     request.session['web_user_is_admin'] = bool(user.is_admin)
     request.session.modified = True
+    return True
 
 
 # ---------------------------------------------------------------------------

@@ -15,7 +15,7 @@ from app.db import get_db_session
 from .helpers import (
     web_login_required, add_web_user_context,
     sanitize_text, sanitize_article_html,
-    award_xp, safe_int,
+    award_xp, safe_int, get_client_ip,
 )
 
 logger = logging.getLogger(__name__)
@@ -172,8 +172,7 @@ def sl_guide_detail(request, slug):
         # Stored permanently in sl_guide_views - cannot be gamed by clearing cookies/sessions
         guide_id = row[0]
         import hashlib
-        # Use REMOTE_ADDR (set by Nginx) not X-Forwarded-For which can be spoofed
-        ip = request.META.get('REMOTE_ADDR', '')
+        ip = get_client_ip(request)
         ip_hash = hashlib.sha256(ip.encode()).hexdigest()
 
         if uid:

@@ -86,7 +86,7 @@ class ImageFallbackTests(SimpleTestCase):
     def test_feed_images_open_in_lightbox_without_cropping(self):
         post_card = (
             Path(__file__).resolve().parent
-            / 'questlog_web' / 'templates' / 'questlog_web'
+            / 'communities_social' / 'templates' / 'questlog_web'
             / 'partials' / 'post_card.html'
         ).read_text(encoding='utf-8')
         render_images = post_card.split(
@@ -101,3 +101,43 @@ class ImageFallbackTests(SimpleTestCase):
         self.assertIn('object-contain', render_images)
         self.assertNotIn('object-cover', render_images)
         self.assertNotIn('data-open-url=', render_images)
+
+    def test_community_wall_images_open_in_lightbox_without_cropping(self):
+        community_detail = (
+            Path(__file__).resolve().parent
+            / 'communities_social' / 'templates' / 'questlog_web'
+            / 'community_detail.html'
+        ).read_text(encoding='utf-8')
+        render_wall_content = community_detail.split(
+            'function renderWallContent(p) {', 1
+        )[1].split('// Per-reply composer state', 1)[0]
+
+        self.assertIn(
+            'const previewSource = image.thumbnail_url || fullSource;',
+            render_wall_content,
+        )
+        self.assertEqual(render_wall_content.count('data-lightbox-src='), 2)
+        self.assertEqual(
+            render_wall_content.count(
+                'data-csp-click="openLightbox(this.dataset.lightboxSrc)"'
+            ),
+            2,
+        )
+        self.assertIn('object-contain', render_wall_content)
+        self.assertNotIn('object-cover', render_wall_content)
+
+    def test_lightbox_image_is_restored_after_global_image_error_handling(self):
+        base_web = (
+            Path(__file__).resolve().parent
+            / 'questlog_web' / 'templates' / 'questlog_web'
+            / 'base_web.html'
+        ).read_text(encoding='utf-8')
+        lightbox = base_web.split('<!-- Global lightbox -->', 1)[1].split(
+            '<script nonce="{{ request.csp_nonce }}">', 2
+        )[0:2]
+        lightbox_source = ''.join(lightbox)
+
+        self.assertIn('image.classList.remove(\'hidden\');', lightbox_source)
+        self.assertIn("image.src = src;", lightbox_source)
+        self.assertIn("removeAttribute('src')", lightbox_source)
+        self.assertNotIn('id="ql-lightbox-img" src=""', lightbox_source)

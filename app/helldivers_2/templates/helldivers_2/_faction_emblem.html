@@ -1,0 +1,13 @@
+<span class="hd2-faction-badge inline-flex h-10 w-10 items-center justify-center overflow-hidden rounded-full border" aria-label="{{ planet.enemy }} emblem" title="{{ planet.enemy }}">
+  {% if planet.enemy == 'Terminids' %}
+    <svg viewBox="0 0 512 512" class="h-full w-full" aria-hidden="true"><path fill="#ffb901" d="M333 27c31.449 70-3.276 122.972-59 142-41 14-89.448 30-121 90 18-15 45-24 81-24h99s52-51 52-104-52-104-52-104" transform="translate(-337.655 -59.586) scale(2.2069)"/><path fill="#ffb901" d="M196 187c-8-47 11-92 74-116-26 32-23 62-3 84-25 7-51 17-71 32" transform="translate(-337.655 -59.586) scale(2.2069)"/></svg>
+  {% elif planet.enemy == 'Automaton' %}
+    <svg viewBox="0 0 512 512" class="h-full w-full" aria-hidden="true"><path fill="#ff6161" d="M672 0v167l-71 52zm-38.866 68-15.393 47.48L552 68zM688 0l71 219-71-52zm38.866 68H808l-65.741 47.48z" transform="matrix(2 0 0 2 -1104 37)"/></svg>
+  {% elif planet.enemy == 'Illuminate' %}
+    <svg viewBox="0 0 512 512" class="h-full w-full" aria-hidden="true"><path fill="#cd8aea" d="M1345.5 50c27.596 0 50 22.404 50 50s-22.404 50-50 50-50-22.404-50-50 22.404-50 50-50m70.101 30.515C1437.61 99.944 1451.5 128.363 1451.5 160c0 58.503-47.497 106-106 106s-106-47.497-106-106c0-31.637 13.89-60.056 35.899-79.485A72 72 0 0 0 1273.5 97c0 39.738 32.262 72 72 72s72-32.262 72-72c0-5.671-.657-11.19-1.899-16.485" transform="translate(-2933.333 -118.519) scale(2.37037)"/></svg>
+  {% else %}
+    <svg viewBox="0 0 512 512" class="h-full w-full" aria-hidden="true">
+      <circle cx="256" cy="256" r="256" fill="#4a6da7"/><circle cx="256" cy="240" r="92" fill="#d8e3f0"/><g fill="#4a6da7"><path d="M250 250q-12 20-4 46 16 12 32 2 12-20 2-40-12-14-30-8Z"/><path d="M230 226q-10-4-2-14 18-1 24 12-4 10-22 2Z"/><path d="M268 214q28-4 42 18-4 22-24 16-14-12-18-34Z"/></g><circle cx="256" cy="240" r="92" fill="none" stroke="#2f4a78" stroke-width="6"/><g fill="#fff"><rect x="206" y="142" width="100" height="12"/><rect x="214" y="114" width="84" height="28"/><path d="m206 114 50-26 50 26Z"/><circle cx="256" cy="80" r="12"/><circle cx="256" cy="62" r="4"/></g><g fill="none" stroke="#fde047" stroke-width="14" stroke-linecap="round"><path d="M152 250q54 80 112 126"/><path d="M360 250q-54 80-112 126"/></g><text x="256" y="448" fill="#fff" font-size="62" text-anchor="middle" letter-spacing="5">★★★★★★★</text>
+    </svg>
+  {% endif %}
+</span>

@@ -22,21 +22,26 @@
   position: relative;
   overflow: hidden;
   background: rgb(23 23 23);
-  aspect-ratio: 16 / 9;
+  aspect-ratio: 3 / 4;
 }
 .ih-cover img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
-  object-position: center top;
   transition: transform 0.4s ease;
 }
-.ih-card:hover .ih-cover img {
-  transform: scale(1.04);
+.ih-cover .ih-cover-image {
+  position: relative;
+  z-index: 1;
+  object-fit: contain;
+  object-position: center top;
+}
+.ih-card:hover .ih-cover .ih-cover-image {
+  transform: scale(1.025);
 }
 .ih-cover-overlay {
   position: absolute;
   inset: 0;
+  z-index: 2;
   background: linear-gradient(to top, rgba(10,10,10,0.86) 0%, rgba(10,10,10,0.15) 55%, transparent 100%);
 }
 .ih-status-badge {
@@ -597,7 +602,7 @@ function reviewBar(score) {
 
 function renderGameCard(g) {
   const cover = g.cover_url
-    ? `<img src="${escapeHtml(g.cover_url)}" alt="${escapeHtml(g.name)}" loading="lazy" class="js-hide-on-error">`
+    ? `<img src="${escapeHtml(g.cover_url)}" alt="${escapeHtml(g.name)} cover" loading="lazy" class="js-hide-on-error ih-cover-image">`
     : `<div class="w-full h-full flex items-center justify-center"><i class="fas fa-gamepad text-5xl text-neutral-700"></i></div>`;
 
   const adminGear = _ihIsAdmin
@@ -635,7 +640,7 @@ function renderGameCard(g) {
 
 function renderCuratedCard(g) {
   const cover = g.cover_url
-    ? `<img src="${escapeHtml(g.cover_url)}" alt="${escapeHtml(g.name)}" loading="lazy" class="js-hide-on-error w-full h-full object-cover object-top transition-transform duration-300 group-hover:scale-105">`
+    ? `<img src="${escapeHtml(g.cover_url)}" alt="${escapeHtml(g.name)} cover" loading="lazy" class="js-hide-on-error ih-cover-image">`
     : `<div class="w-full h-full flex items-center justify-center"><i class="fas fa-gamepad text-3xl text-neutral-700"></i></div>`;
 
   const adminGear = _ihIsAdmin

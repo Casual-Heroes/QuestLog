@@ -3,16 +3,17 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="csp-nonce" content="{{ request.csp_nonce }}">
 <style nonce="{{ request.csp_nonce }}">
 * { margin:0; padding:0; box-sizing:border-box; }
 html, body {
   background: transparent;
-  width: 1920px;
-  height: 1080px;
-  overflow: visible;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
   font-family: 'Segoe UI', Arial, sans-serif;
-  -webkit-font-smoothing: antialiased;
+  -webkit-font-smoothing: auto;
 }
 .panel {
   position: absolute;
@@ -361,20 +362,332 @@ html, body {
   justify-content: space-between;
 }
 
+/* ── Relic experiment ─────────────────────────────────────────────────────
+   Isolated behind body.theme-relic. The original overlay remains available
+   with ?theme=classic, so this treatment can be reverted without undoing the
+   live-data or interaction code below. */
+body.theme-relic {
+  color: #d8cfbe;
+  font-family: Georgia, 'Palatino Linotype', 'Book Antiqua', serif;
+}
+body.theme-relic .panel {
+  top: 22px;
+  right: 22px;
+  width: 348px;
+  border: 1px solid #59472d;
+  border-top: 1px solid #7b6030;
+  border-radius: 0;
+  background:
+    radial-gradient(circle at 48% 8%, rgba(112,82,40,.18), transparent 34%),
+    repeating-linear-gradient(102deg, rgba(255,255,255,.012) 0 1px, transparent 1px 7px),
+    linear-gradient(145deg, rgba(34,29,23,.97), rgba(13,12,10,.98) 68%);
+  outline: 1px solid rgba(12,9,7,.9);
+  outline-offset: -6px;
+  clip-path: polygon(0 13px, 13px 0, calc(100% - 13px) 0, 100% 13px, 100% calc(100% - 13px), calc(100% - 13px) 100%, 13px 100%, 0 calc(100% - 13px));
+  box-shadow: 0 14px 34px rgba(0,0,0,.84), inset 0 0 42px rgba(0,0,0,.58);
+}
+body.theme-relic .panel::before {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  border: 1px solid rgba(151,115,54,.16);
+  clip-path: inherit;
+  pointer-events: none;
+}
+body.theme-relic .header {
+  min-height: 42px;
+  padding: 11px 17px 8px;
+  border-bottom: 0;
+  position: relative;
+}
+body.theme-relic .header::after,
+body.theme-relic .section::before,
+body.theme-relic .bottom-stats::before {
+  content: '◆';
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: -5px;
+  height: 10px;
+  overflow: hidden;
+  color: #9b7622;
+  font-size: 8px;
+  line-height: 10px;
+  text-align: center;
+  background: linear-gradient(90deg, transparent, #69512a 43%, transparent 43% 57%, #69512a 57%, transparent);
+}
+body.theme-relic .build-name {
+  color: #d3b968;
+  font-size: 12px;
+  letter-spacing: .09em;
+  text-shadow: 0 1px 0 #000;
+}
+body.theme-relic .live-badge {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #78988b;
+  font-size: 8px;
+  letter-spacing: .16em;
+}
+body.theme-relic .deaths-row {
+  justify-content: center;
+  gap: 20px;
+  padding: 17px 18px 12px;
+  border: 0;
+  background: linear-gradient(180deg, rgba(92,17,17,.22), transparent 88%);
+}
+body.theme-relic .death-count {
+  position: relative;
+  min-width: 86px;
+  color: #bd3933;
+  font-size: 55px;
+  font-family: 'Palatino Linotype', Georgia, serif;
+  font-weight: 700;
+  text-shadow: 0 0 15px rgba(138,24,24,.52), 0 2px 0 #160808;
+}
+body.theme-relic .death-count::before {
+  content: '☠';
+  margin-right: 6px;
+  color: #79534a;
+  font-size: 20px;
+  vertical-align: 10px;
+  text-shadow: none;
+}
+body.theme-relic .death-label,
+body.theme-relic .mini-key,
+body.theme-relic .rage-label,
+body.theme-relic .section-title,
+body.theme-relic .bottom-stat-key,
+body.theme-relic .total-deaths-label {
+  color: #9e8d75;
+  font-family: Georgia, 'Palatino Linotype', serif;
+  letter-spacing: .19em;
+}
+body.theme-relic .mini-val,
+body.theme-relic .bottom-stat-val {
+  color: #d8cfbe;
+  font-family: 'Palatino Linotype', Georgia, serif;
+}
+body.theme-relic .rage-section {
+  padding: 9px 17px 13px;
+  border: 0;
+}
+body.theme-relic .rage-name {
+  font-style: italic;
+  letter-spacing: .04em;
+}
+body.theme-relic .rage-bar-bg,
+body.theme-relic .boss-progress-bg {
+  height: 4px;
+  border: 1px solid rgba(111,87,53,.45);
+  border-radius: 0;
+  background: #090806;
+}
+body.theme-relic .rage-bar-fill,
+body.theme-relic .boss-progress-fill {
+  border-radius: 0;
+  box-shadow: 0 0 8px rgba(197,155,39,.25);
+}
+body.theme-relic #fighting-boss {
+  margin: 2px 10px 8px;
+  border: 1px solid rgba(138,24,24,.72) !important;
+  border-left: 3px solid #9f2925 !important;
+  background: linear-gradient(90deg, rgba(92,17,17,.62), rgba(26,12,10,.72)) !important;
+  color: #e2b7a7 !important;
+  font-family: Georgia, serif;
+  font-size: 12px !important;
+  letter-spacing: .09em !important;
+  text-align: center;
+  text-shadow: 0 0 10px rgba(138,24,24,.7);
+}
+body.theme-relic .hollow-alert {
+  color: #d95b50;
+  text-shadow: 0 0 10px rgba(138,24,24,.65);
+}
+body.theme-relic .section {
+  position: relative;
+  padding: 10px 17px 13px;
+  border: 0;
+}
+body.theme-relic .boss-count {
+  color: #c59b27;
+  font-family: 'Palatino Linotype', Georgia, serif;
+}
+body.theme-relic .boss-progress-fill {
+  background: linear-gradient(90deg, #6d5018, #c59b27);
+}
+body.theme-relic .recent-boss-row {
+  padding: 4px 2px;
+  border-bottom: 1px solid rgba(216,207,190,.045);
+}
+body.theme-relic .boss-check-icon {
+  width: 11px;
+  height: 11px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  transform: rotate(45deg);
+}
+body.theme-relic .boss-check-icon::after {
+  width: 7px;
+  height: 7px;
+  border-radius: 0;
+  background: #9b7622;
+  box-shadow: 0 0 7px rgba(197,155,39,.38);
+}
+body.theme-relic .recent-boss-name {
+  color: #6e665a;
+  font-family: Georgia, serif;
+  font-style: italic;
+  text-decoration: line-through;
+  text-decoration-color: #7b211d;
+  text-decoration-thickness: 1px;
+}
+body.theme-relic .boss-tier-badge {
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  color: #8f7a5c;
+  font-style: italic;
+}
+body.theme-relic .item-row {
+  padding: 4px 2px;
+  border-bottom: 1px solid rgba(216,207,190,.045);
+}
+body.theme-relic .item-dot {
+  width: 8px;
+  height: 8px;
+  border: 1px solid #71624d;
+  border-radius: 0;
+  transform: rotate(45deg);
+}
+body.theme-relic .item-dot.done {
+  width: 10px;
+  height: 10px;
+  border: 1px solid #527b6c;
+  border-radius: 0;
+  background: #3a5f56;
+}
+body.theme-relic .item-dot.done::after { content: ''; }
+body.theme-relic .item-row.just-collected {
+  border-left: 2px solid #4f7769;
+  background: linear-gradient(90deg, rgba(58,95,86,.3), transparent);
+}
+body.theme-relic .item-name { color: #cfc3ae; font-family: Georgia, serif; }
+body.theme-relic .item-name.done { color: #8fb7a7; }
+body.theme-relic .item-type { color: #7f705b; letter-spacing: .12em; }
+body.theme-relic .bottom-stats {
+  position: relative;
+  padding: 11px 17px 9px;
+  border: 0;
+}
+body.theme-relic .total-deaths-row {
+  margin: 1px 12px 8px;
+  padding: 8px 7px 3px;
+  border-top: 1px solid rgba(116,83,48,.38);
+}
+body.theme-relic .total-deaths-val {
+  color: #a93631;
+  font-family: 'Palatino Linotype', Georgia, serif;
+  text-shadow: 0 0 9px rgba(138,24,24,.35);
+}
+body.theme-relic .footer { display: none; }
+
 [data-csp-style-318d65315ac4] { width:0%; background:linear-gradient(90deg,#92400e,#c9a84c) }
 [data-csp-style-3d5f45c803f2] { display:none;padding:5px 12px 4px;font-size:11px;font-weight:800;
        color:#ef4444;background:rgba(153,27,27,0.2);border-bottom:1px solid rgba(239,68,68,0.2);
        letter-spacing:0.04em;text-transform:uppercase;animation:pulse 1s ease-in-out infinite; }
 .section-hidden { display:none; }
+.ms2-grid { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+.ms2-cell { min-width:0; padding:7px 8px; border:1px solid rgba(255,255,255,.06); background:rgba(0,0,0,.2); }
+.ms2-key { display:block; margin-bottom:2px; color:#777; font-size:8px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; }
+.ms2-value { display:block; overflow:hidden; color:#ddd; font-size:10px; font-weight:700; text-overflow:ellipsis; white-space:nowrap; }
+.ms2-wide { grid-column:1 / -1; }
+body.game-ms2 .panel { border-top-color:#9f1239; }
+body.game-ms2 .boss-progress-fill { background:linear-gradient(90deg,#7f1d1d,#e11d48); }
 [data-csp-style-5225e5b7d763] { width:0% }
 [data-csp-style-8d32dbee3c4c] { color:#22c55e }
+
+/* The browser-source viewport owns sizing. Native-pixel text stays crisp when
+   users switch between narrow portrait and wider landscape source sizes. */
+.panel {
+  top:12px;
+  right:12px;
+  width:min(410px, calc(100vw - 24px));
+  max-height:calc(100vh - 24px);
+  overflow:hidden;
+}
+body.theme-relic { font-family:'Segoe UI', Arial, sans-serif; }
+body.theme-relic .panel {
+  top:12px;
+  right:12px;
+  width:min(410px, calc(100vw - 24px));
+}
+.panel, .panel * { filter:none !important; backdrop-filter:none !important; }
+.panel * { text-shadow:none !important; }
+.build-name, body.theme-relic .build-name { font-size:14px; }
+.live-badge, body.theme-relic .live-badge { font-size:10px; }
+.death-label, .mini-key, .rage-label, .section-title,
+.bottom-stat-key, .item-type, .boss-tier-badge { font-size:10px; }
+.mini-val { font-size:15px; }
+.rage-name, .recent-boss-name, .item-name, .bottom-stat-val { font-size:13px; }
+.no-kills, .items-more, .items-complete { font-size:11px; }
+.total-deaths-label { font-size:11px; }
+.footer { font-size:10px; }
+body.theme-relic .death-label,
+body.theme-relic .mini-key,
+body.theme-relic .rage-label,
+body.theme-relic .section-title,
+body.theme-relic .bottom-stat-key,
+body.theme-relic .total-deaths-label,
+body.theme-relic .mini-val,
+body.theme-relic .bottom-stat-val,
+body.theme-relic #fighting-boss,
+body.theme-relic .recent-boss-name,
+body.theme-relic .item-name,
+body.theme-relic .total-deaths-val { font-family:'Segoe UI', Arial, sans-serif; }
+body.theme-relic #fighting-boss { font-size:13px !important; }
+.ms2-key { color:#999; font-size:10px; }
+.ms2-value { color:#eee; font-size:12px; }
+@media (max-width:430px) {
+  .panel, body.theme-relic .panel { top:0; right:0; width:100vw; max-height:100vh; }
+}
+@media (max-height:650px) {
+  .footer { display:none; }
+  .header, body.theme-relic .header { min-height:0; padding-top:7px; padding-bottom:6px; }
+  .deaths-row, body.theme-relic .deaths-row { padding-top:8px; padding-bottom:6px; }
+  .rage-section, body.theme-relic .rage-section,
+  .section, body.theme-relic .section { padding-top:6px; padding-bottom:7px; }
+  .recent-boss-row, body.theme-relic .recent-boss-row,
+  .item-row, body.theme-relic .item-row { padding-top:2px; padding-bottom:2px; }
+}
+@media (min-width:640px) and (max-height:600px) {
+  .panel, body.theme-relic .panel {
+    width:min(760px, calc(100vw - 24px));
+    display:grid;
+    grid-template-columns:minmax(0, 1fr) minmax(0, 1fr);
+    align-items:start;
+  }
+  .header { grid-column:1 / -1; grid-row:1; }
+  .deaths-row { grid-column:1; grid-row:2; }
+  .rage-section { grid-column:1; grid-row:3; }
+  #fighting-boss { grid-column:1; grid-row:4; }
+  #boss-section { grid-column:1; grid-row:5; }
+  #items-section { grid-column:2; grid-row:2 / span 3; }
+  #ms2-build-section { grid-column:2; grid-row:2; }
+  #ms2-matchup-section { grid-column:2; grid-row:3 / span 2; }
+  .bottom-stats { grid-column:2; grid-row:5; }
+  .total-deaths-row { grid-column:2; grid-row:6; }
+  .footer { grid-column:1 / -1; }
+}
 </style>
 </head>
-<body>
+<body class="theme-{{ overlay_theme|default:'relic' }}">
 <div class="panel" id="panel">
   <div class="header">
     <span class="build-name" id="bname">Loading...</span>
-    <span class="live-badge">● LIVE</span>
+    <span class="live-badge" id="live-badge">● LIVE</span>
   </div>
 
   <!-- Deaths + mini stats -->
@@ -398,7 +711,7 @@ html, body {
   </div>
 
   <!-- Rage -->
-  <div class="rage-section">
+  <div class="rage-section" id="rage-section">
     <div class="rage-header">
       <span class="rage-label">Tarnished Fury</span>
       <span class="rage-name" id="rage-name">Maiden's Grace</span>
@@ -413,10 +726,27 @@ html, body {
   <div id="fighting-boss" data-csp-style-3d5f45c803f2>
   </div>
 
+  <!-- MS2 uses its pinned build and verified focused-boss matchup. -->
+  <div class="section section-hidden" id="ms2-build-section">
+    <div class="section-header">
+      <span class="section-title">Harbinger Loadout</span>
+      <span class="boss-count" id="ms2-level"></span>
+    </div>
+    <div class="ms2-grid" id="ms2-build-grid"></div>
+  </div>
+
+  <div class="section section-hidden" id="ms2-matchup-section">
+    <div class="section-header">
+      <span class="section-title">Focused Boss Matchup</span>
+      <span class="boss-count">Verified stats</span>
+    </div>
+    <div class="ms2-grid" id="ms2-matchup-grid"></div>
+  </div>
+
   <!-- Boss tracker -->
   <div class="section section-hidden" id="boss-section">
     <div class="section-header">
-      <span class="section-title">Boss Tracker</span>
+      <span class="section-title">Last 3 Bosses Defeated</span>
       <span class="boss-count" id="boss-count">0/0</span>
     </div>
     <div class="boss-progress-bg">
@@ -461,15 +791,28 @@ html, body {
 <script nonce="{{ request.csp_nonce }}" src="{% static 'questlog_web/csp_event_bindings.js' %}"></script>
 <script nonce="{{ request.csp_nonce }}">
 var POLL_URL = '{{ poll_url|escapejs }}';
+var RELIC_THEME = '{{ overlay_theme|default:"relic"|escapejs }}' === 'relic';
 
-var RAGE_COLORS = {
+var RAGE_COLORS = RELIC_THEME ? {
+  "Maiden's Grace": 'linear-gradient(90deg,#6b511f,#b18a2a)',
+  'Staggered':      'linear-gradient(90deg,#75521d,#bc7e26)',
+  'Frenzied':       'linear-gradient(90deg,#7c321c,#b95726)',
+  'Cursed':         'linear-gradient(90deg,#5c1111,#9d2925)',
+  'HOLLOW':         'linear-gradient(90deg,#491010,#8a1818)',
+} : {
   "Maiden's Grace": 'linear-gradient(90deg,#92400e,#c9a84c)',
   'Staggered':      'linear-gradient(90deg,#92400e,#f59e0b)',
   'Frenzied':       'linear-gradient(90deg,#c2410c,#f97316)',
   'Cursed':         'linear-gradient(90deg,#991b1b,#ef4444)',
   'HOLLOW':         'linear-gradient(90deg,#7f1d1d,#dc2626)',
 };
-var RAGE_TEXT_COLORS = {
+var RAGE_TEXT_COLORS = RELIC_THEME ? {
+  "Maiden's Grace": '#c3a45d',
+  'Staggered':      '#c08a42',
+  'Frenzied':       '#c76635',
+  'Cursed':         '#c44942',
+  'HOLLOW':         '#a93631',
+} : {
   "Maiden's Grace": '#c9a84c',
   'Staggered':      '#f59e0b',
   'Frenzied':       '#f97316',
@@ -478,7 +821,79 @@ var RAGE_TEXT_COLORS = {
 };
 
 function esc(s) {
-  return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;').replace(/'/g,'&#039;');
+}
+
+function ms2Cell(label, value, wide) {
+  if (!value) return '';
+  return '<div class="ms2-cell'+(wide?' ms2-wide':'')+'">' +
+    '<span class="ms2-key">'+esc(label)+'</span>' +
+    '<span class="ms2-value" title="'+esc(value)+'">'+esc(value)+'</span></div>';
+}
+
+function renderMs2Context(d) {
+  var isMs2 = d.overlay_profile === 'mortal_shell_2' || d.game === 'mortal_shell_2';
+  var isCd = d.overlay_profile === 'crimson_desert' || d.game === 'crimson_desert';
+  document.body.classList.toggle('game-ms2', isMs2);
+  var rageSection = document.getElementById('rage-section');
+  var buildSection = document.getElementById('ms2-build-section');
+  var matchupSection = document.getElementById('ms2-matchup-section');
+  var liveBadge = document.getElementById('live-badge');
+  if (isCd) {
+    rageSection.classList.add('section-hidden');
+    buildSection.classList.add('section-hidden');
+    matchupSection.classList.add('section-hidden');
+    document.getElementById('boss-section')?.classList.add('section-hidden');
+    liveBadge.textContent = '● CD LIVE';
+    return;
+  }
+  if (!isMs2) {
+    rageSection.classList.remove('section-hidden');
+    buildSection.classList.add('section-hidden');
+    matchupSection.classList.add('section-hidden');
+    liveBadge.textContent = '● LIVE';
+    return;
+  }
+
+  rageSection.classList.add('section-hidden');
+  liveBadge.textContent = '● MS2 LIVE';
+  // Keep the rolling clears in the same prominent position used by ER/ERR;
+  // the richer MS2 loadout and matchup cards belong underneath it.
+  var bossSection = document.getElementById('boss-section');
+  if (bossSection && buildSection && bossSection.nextElementSibling !== buildSection) {
+    buildSection.parentNode.insertBefore(bossSection, buildSection);
+  }
+  var context = d.ms2_overlay || {};
+  var build = context.build || {};
+  var buildHtml = '';
+  buildHtml += ms2Cell('Shell', build.shell, false);
+  buildHtml += ms2Cell('Primary', build.primary, false);
+  buildHtml += ms2Cell('Second weapon', build.sidearm, false);
+  buildHtml += ms2Cell('Seal', build.seal, false);
+  buildHtml += ms2Cell('Active pickup', build.active_pickup, false);
+  buildHtml += ms2Cell('Passive pickup', build.passive_pickup, false);
+  if (buildHtml) {
+    document.getElementById('ms2-level').textContent = build.level ? 'Level '+build.level : '';
+    document.getElementById('ms2-build-grid').innerHTML = buildHtml;
+    buildSection.classList.remove('section-hidden');
+  } else {
+    buildSection.classList.add('section-hidden');
+  }
+
+  var boss = context.boss || null;
+  if (!boss) {
+    matchupSection.classList.add('section-hidden');
+    return;
+  }
+  var matchupHtml = '';
+  matchupHtml += ms2Cell('Boss max HP', boss.health, false);
+  matchupHtml += ms2Cell('Poise', boss.poise, false);
+  matchupHtml += ms2Cell('Break resistance', boss.break_resistance, false);
+  matchupHtml += ms2Cell('Lowest status resistance', boss.weakest_status, false);
+  matchupHtml += ms2Cell('Weakness', boss.weakness, true);
+  document.getElementById('ms2-matchup-grid').innerHTML = matchupHtml;
+  matchupSection.classList.toggle('section-hidden', !matchupHtml);
 }
 
 var overlayItemState = null;
@@ -486,7 +901,7 @@ var overlayItemFades = {};
 var overlayItemsSnapshot = [];
 var overlayItemsSignature = null;
 var ITEM_FADE_MS = 8000;
-var MAX_OVERLAY_ITEMS = 10;
+var MAX_OVERLAY_ITEMS = window.innerHeight < 650 ? 4 : (window.innerHeight < 850 ? 6 : 10);
 
 function overlayItemKey(it) {
   return String(it.type||'item') + '\u0000' + String(it.name||'');
@@ -573,6 +988,7 @@ function load() {
       document.getElementById('longest-life').textContent = d.longest_life_fmt  || '00:00:00';
       document.getElementById('total-deaths-big').textContent = d.deaths || 0;
       document.getElementById('footer-time').textContent  = new Date().toLocaleTimeString();
+      renderMs2Context(d);
 
       // Fighting boss indicator (from status poll fallback)
       var fightEl = document.getElementById('fighting-boss');
@@ -613,15 +1029,16 @@ function load() {
         document.getElementById('boss-section').classList.remove('section-hidden');
         document.getElementById('boss-count').textContent = bDef + '/' + bTotal;
         cspSetStyle(document.getElementById('boss-bar'), 'width', Math.round(bDef/bTotal*100) + '%');
-        // Top 3 most recently defeated. This is a live activity list, not a
-        // difficulty ranking: sorting by tier pinned the same major bosses and
-        // made later kills look as though the overlay had stopped updating.
-        var killed = bosses.filter(function(b){ return b.defeated; })
-          .sort(function(a,b){
-            var sequenceDifference = (Number(b.display_order)||0) - (Number(a.display_order)||0);
-            return sequenceDifference || ((Number(b.defeated_at)||0) - (Number(a.defeated_at)||0));
-          })
-          .slice(0,3);
+        // The server provides newest-first clear order. Fall back for older
+        // status payloads so existing browser sources upgrade without a gap.
+        var killed = Array.isArray(d.recent_bosses)
+          ? d.recent_bosses.slice(0,3)
+          : bosses.filter(function(b){ return b.defeated; })
+            .sort(function(a,b){
+              var sequenceDifference = (Number(b.display_order)||0) - (Number(a.display_order)||0);
+              return sequenceDifference || ((Number(b.defeated_at)||0) - (Number(a.defeated_at)||0));
+            })
+            .slice(0,3);
         var html = '';
         if (killed.length) {
           killed.forEach(function(b) {

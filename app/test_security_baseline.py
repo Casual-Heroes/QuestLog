@@ -26,14 +26,16 @@ class SecurityDependencyBaselineTests(SimpleTestCase):
         self.assertNotIn('\nsafety-schemas==', requirements.casefold())
         self.assertNotIn('\nnltk==', requirements.casefold())
 
-    def test_dompurify_is_patched_and_integrity_pinned(self):
+    def test_dompurify_is_patched_and_served_locally(self):
         template = (ROOT / 'app/templates/base.html').read_text(encoding='utf-8')
-        self.assertIn('dompurify@3.4.14/dist/purify.min.js', template)
         self.assertIn(
-            'integrity="sha384-46dPGH1XlTmj7bc50bqLjTdORXs/3EP2QpA/'
-            '6EWbelYWOY9VGp+87RT61S3Mcslb"',
+            "vendor/dompurify/purify.min.js' %}?v=3.4.16",
             template,
         )
+        self.assertTrue(
+            (ROOT / 'app/static/vendor/dompurify/purify.min.js').is_file()
+        )
+        self.assertNotIn('cdn.jsdelivr.net/npm/dompurify', template)
         self.assertNotIn('dompurify@3.0.6', template)
 
     def test_alpine_uses_the_local_csp_build(self):

@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "contract_id": "questlink.ms2.life-state-actions.v1",
+  "game_id": "mortal_shell_2",
+  "game_build": "25478144",
+  "adapter_id": "questlog.ms2.ue4ss",
+  "adapter_version": "native-last-stand-1",
+  "global_rules": {
+    "default_site_state": "disabled_until_individually_live_verified",
+    "dangerous_session_opt_in_required": true,
+    "enable_requires": [
+      "fresh_authenticated_heartbeat",
+      "exact_adapter_version",
+      "exact_capability_advertised",
+      "server_release_flag",
+      "streamer_dangerous_actions_opt_in"
+    ],
+    "fixed_parameters_only": true,
+    "free_form_values": false,
+    "reject_during": ["dead", "loading", "menu", "player_unavailable", "online"],
+    "refund_on": ["rejected", "indeterminate", "expired"]
+  },
+  "actions": [
+    {
+      "capability_id": "ms2.shell_eject",
+      "name": "Knocked From Your Shell",
+      "alignment": "hinder",
+      "description": "Consume the current Shell life through MS2's native severed-shell ability, leaving the player alive in Dark Form.",
+      "parameters": {},
+      "price_hp": {"default": 650, "min": 400, "max": 1500},
+      "cooldown_seconds": {"default": 900, "min": 600, "max": 1800},
+      "risk": "extreme",
+      "status": "live_verification_required",
+      "preconditions": {"shell_severed": false, "player_dead": false},
+      "result_fields": ["shell_severed_before", "shell_severed_after", "activation_accepted", "player_dead"],
+      "native_evidence": [
+        "Ability.Shell.Severed.Handler",
+        "Event.Shell.Severed",
+        "State.Severed",
+        "GA_ShellSeveredBase",
+        "AbilitySystemBlueprintLibrary.SendGameplayEventToActor"
+      ]
+    },
+    {
+      "capability_id": "ms2.instant_fate",
+      "name": "The Unfound Claims You",
+      "alignment": "hinder",
+      "description": "Kill the living player through MS2's native death flow, whether currently in a Shell or already in Dark Form.",
+      "parameters": {},
+      "price_hp": {"default": 2000, "min": 1250, "max": 5000},
+      "cooldown_seconds": {"default": 3600, "min": 1800, "max": 7200},
+      "risk": "extreme",
+      "status": "live_verification_required",
+      "preconditions": {"player_dead": false},
+      "result_fields": [
+        "activation_accepted",
+        "death_event",
+        "death_state_after",
+        "death_state_before",
+        "health_after",
+        "health_before",
+        "is_dead_or_dying",
+        "shell_severed_before"
+      ],
+      "native_evidence": [
+        "GA_Death_Player GameplayEvent trigger Event.Death.Instant",
+        "GE_DeathState grants State.Death",
+        "USpartaHealthComponent.IsDeadOrDying"
+      ]
+    }
+  ]
+}

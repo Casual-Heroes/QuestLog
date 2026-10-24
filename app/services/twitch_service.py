@@ -41,6 +41,9 @@ class TwitchService:
         scopes = [
             'user:read:email',
             'channel:read:subscriptions',
+            'user:read:chat',
+            'user:bot',
+            'channel:bot',
         ]
 
         params = {

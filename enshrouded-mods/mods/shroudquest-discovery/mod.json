@@ -1,0 +1,13 @@
+{
+  "id": "shroudquest-discovery",
+  "name": "ShroudQuest Discovery",
+  "version": "0.1.0",
+  "capabilities": [
+    "export"
+  ],
+  "description": "Exports resource and balancing metadata for the installed Enshrouded build without changing game data.",
+  "authors": [
+    "Casual Heroes"
+  ],
+  "license": "MIT"
+}

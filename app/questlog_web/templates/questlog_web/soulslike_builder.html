@@ -1,5 +1,10 @@
 {% extends "questlog_web/base_web.html" %}
 {% load static %}
+{% block device_vault_assets %}
+<script nonce="{{ request.csp_nonce }}" src="{% static 'questlog_web/device_build_vault.js' %}?v=20260914-2"></script>
+<script nonce="{{ request.csp_nonce }}" src="{% static 'questlog_web/device_build_share.js' %}?v=20260914-2"></script>
+{% if web_user %}<script nonce="{{ request.csp_nonce }}" defer src="{% static 'questlog_web/device_build_import.js' %}?v=20260914-1"></script>{% endif %}
+{% endblock %}
 {% block title %}SoulsLike Build Planner | QuestLog{% endblock %}
 {% block og_title %}SoulsLike Build Planner | QuestLog{% endblock %}
 {% block og_description %}Plan version-aware builds for Elden Ring, Elden Ring Reforged, and No Rest for the Wicked.{% endblock %}
@@ -347,6 +352,7 @@ body.nrftw-picker-open {
   background: rgba(180,140,60,0.13);
   color: #dec990;
 }
+.sl-catalog-icon{width:34px;height:34px;float:left;margin-right:9px;border:1px solid rgba(255,255,255,.12);border-radius:6px;background:#080808;object-fit:contain}
 .sl-gear-option-meta {
   display: block;
   margin-top: 0.18rem;
@@ -864,8 +870,6 @@ body.nrftw-picker-open {
       {% endif %}
     </div>
 
-    {% include "questlog_web/partials/guest_gate.html" with gate_context="builds" %}
-
     <!-- Row 2: game selector + action buttons -->
     <div class="flex items-center gap-2 flex-wrap">
       <!-- Game selector -->
@@ -879,53 +883,116 @@ body.nrftw-picker-open {
         </div>
       </div>
 
-      <div class="flex items-center gap-1.5 ml-auto">
-        {% if ms2_builder_mode %}
-        <button type="button" id="ms2-reset-build" class="px-2.5 py-1.5 bg-neutral-800 hover:bg-red-900/40 border border-neutral-700 hover:border-red-700/60 text-gray-400 hover:text-red-400 text-xs font-bold rounded transition" title="Reset build">
-          <i class="fas fa-rotate-left sm:mr-1"></i><span class="hidden sm:inline">Reset</span>
-        </button>
-        {% if build_share_token %}
-        <a href="{% url 'questlog_web_ms2_build_detail' build_share_token %}" class="px-2.5 py-1.5 bg-neutral-800 hover:bg-amber-900/30 border border-neutral-700 hover:border-amber-700/60 text-gray-300 hover:text-amber-300 text-xs font-bold rounded transition" title="Build version history">
-          <i class="fas fa-clock-rotate-left sm:mr-1"></i><span class="hidden sm:inline">History</span>
-        </a>
+      <div class="ml-auto flex max-w-full flex-wrap items-end gap-x-4 gap-y-2">
+        {% if web_user or not ms2_builder_mode %}
+        <div class="min-w-0">
+          <span class="mb-1 block px-1 text-[9px] font-black uppercase tracking-[.14em] text-neutral-500">Explore</span>
+          <div class="flex flex-wrap gap-1.5">
+            {% if web_user %}
+            <button type="button"
+                    data-context-post-game="{% if builder_game == 'err' %}Elden Ring Reforged{% elif builder_game == 'nrftw' %}No Rest for the Wicked{% elif builder_game == 'mortal_shell_2' or ms2_builder_mode %}Mortal Shell II{% else %}Elden Ring{% endif %}"
+                    data-context-post-url="{{ request.get_full_path }}"
+                    class="px-2.5 py-1.5 bg-indigo-950/60 hover:bg-indigo-900/70 border border-indigo-800/70 hover:border-indigo-500 text-indigo-200 hover:text-white text-xs font-bold rounded transition"
+                    title="Share this builder page in a normal QuestLog post">
+              <i class="fas fa-share-nodes mr-1" aria-hidden="true"></i><span>Post</span>
+            </button>
+            {% endif %}
+            {% if ms2_builder_mode %}
+              {% if web_user and build_share_token %}
+              <a href="{% url 'questlog_web_ms2_build_detail' build_share_token %}" class="px-2.5 py-1.5 bg-neutral-800 hover:bg-amber-900/30 border border-neutral-700 hover:border-amber-700/60 text-gray-300 hover:text-amber-300 text-xs font-bold rounded transition" title="Build version history">
+                <i class="fas fa-clock-rotate-left mr-1"></i><span>History</span>
+              </a>
+              {% endif %}
+            {% else %}
+            <button data-builder-action="open-game-database" class="px-2.5 py-1.5 bg-neutral-800 hover:bg-cyan-900/30 border border-neutral-700 hover:border-cyan-700/60 text-gray-300 hover:text-cyan-200 text-xs font-bold rounded transition" title="Browse and compare the game database">
+              <i class="fas fa-table-list mr-1"></i><span>Database</span>
+            </button>
+              {% if web_user %}
+              <button id="build-history-button" data-builder-action="open-history"
+                      class="hidden px-2.5 py-1.5 bg-neutral-800 hover:bg-amber-900/30 border border-neutral-700 hover:border-amber-700/60 text-gray-300 hover:text-amber-300 text-xs font-bold rounded transition"
+                      title="Build version history">
+                <i class="fas fa-clock-rotate-left mr-1"></i><span>History</span>
+              </button>
+              <button id="build-intelligence-button" data-builder-action="open-build-intelligence"
+                      class="hidden px-2.5 py-1.5 bg-violet-950/50 hover:bg-violet-900/60 border border-violet-800/70 hover:border-violet-500/70 text-violet-200 hover:text-white text-xs font-bold rounded transition"
+                      title="Compare saved build revisions">
+                <i class="fas fa-code-compare mr-1"></i><span>Intelligence</span>
+              </button>
+              {% endif %}
+            {% endif %}
+          </div>
+        </div>
         {% endif %}
-        <button type="submit" form="ms2-builder-form" class="px-2.5 py-1.5 bg-neutral-700 hover:bg-neutral-600 text-white text-xs font-bold rounded transition">
-          <i class="fas fa-save sm:mr-1"></i><span class="hidden sm:inline">Save</span>
-        </button>
-        <button type="submit" form="ms2-builder-form" name="builder_action" value="start_run" class="px-2.5 py-1.5 bg-green-700 hover:bg-green-600 text-white text-xs font-bold rounded transition">
-          <i class="fas fa-play sm:mr-1"></i><span class="hidden sm:inline">Start Run</span>
-        </button>
-        {% else %}
-        <button data-builder-action="open-game-database" class="px-2.5 py-1.5 bg-neutral-800 hover:bg-cyan-900/30 border border-neutral-700 hover:border-cyan-700/60 text-gray-300 hover:text-cyan-200 text-xs font-bold rounded transition" title="Browse and compare the game database">
-          <i class="fas fa-table-list sm:mr-1"></i><span class="hidden sm:inline">Database</span>
-        </button>
-        <button data-builder-action="reset-build" class="px-2.5 py-1.5 bg-neutral-800 hover:bg-red-900/40 border border-neutral-700 hover:border-red-700/60 text-gray-400 hover:text-red-400 text-xs font-bold rounded transition" title="Reset build">
-          <i class="fas fa-rotate-left sm:mr-1"></i><span class="hidden sm:inline">Reset</span>
-        </button>
-        {% if web_user %}
-        <button id="build-history-button" data-builder-action="open-history"
-                class="hidden px-2.5 py-1.5 bg-neutral-800 hover:bg-amber-900/30 border border-neutral-700 hover:border-amber-700/60 text-gray-300 hover:text-amber-300 text-xs font-bold rounded transition"
-                title="Build version history">
-          <i class="fas fa-clock-rotate-left sm:mr-1"></i><span class="hidden sm:inline">History</span>
-        </button>
-        <button id="build-intelligence-button" data-builder-action="open-build-intelligence"
-                class="hidden px-2.5 py-1.5 bg-violet-950/50 hover:bg-violet-900/60 border border-violet-800/70 hover:border-violet-500/70 text-violet-200 hover:text-white text-xs font-bold rounded transition"
-                title="Compare saved build revisions">
-          <i class="fas fa-code-compare sm:mr-1"></i><span class="hidden sm:inline">Intelligence</span>
-        </button>
-        <button data-builder-action="save-build" class="px-2.5 py-1.5 bg-neutral-700 hover:bg-neutral-600 text-white text-xs font-bold rounded transition">
-          <i class="fas fa-save sm:mr-1"></i><span class="hidden sm:inline">Save</span>
-        </button>
-        <button id="header-start-run" data-builder-action="start-run" class="px-2.5 py-1.5 bg-green-700 hover:bg-green-600 text-white text-xs font-bold rounded transition">
-          <i class="fas fa-play sm:mr-1"></i><span class="hidden sm:inline">Start Run</span>
-        </button>
-        {% else %}
-        <a href="/register/?next=/soulslike/builder/" class="px-3 py-1.5 bg-amber-700/60 hover:bg-amber-700 text-white text-xs font-bold rounded transition">
-          <i class="fas fa-user-plus sm:mr-1"></i><span class="hidden sm:inline">Sign in to Save</span>
-        </a>
+
+        {% if not web_user %}
+        <div>
+          <span class="mb-1 block px-1 text-[9px] font-black uppercase tracking-[.14em] text-neutral-500">Save</span>
+          <div class="flex flex-wrap gap-1.5">
+            {% if ms2_builder_mode %}
+              <button type="button" id="ms2-device-save" class="px-3 py-1.5 bg-amber-700/60 hover:bg-amber-700 text-white text-xs font-bold rounded transition">
+                <i class="fas fa-hard-drive mr-1"></i><span>Save on This Device</span>
+              </button>
+            {% else %}
+              <button data-builder-action="save-build" class="px-3 py-1.5 bg-amber-700/60 hover:bg-amber-700 text-white text-xs font-bold rounded transition">
+                <i class="fas fa-hard-drive mr-1"></i><span>Save on This Device</span>
+              </button>
+            {% endif %}
+          </div>
+        </div>
         {% endif %}
-        {% endif %}
-      </div><!-- end action buttons -->
+
+        <div>
+          <span class="mb-1 block px-1 text-[9px] font-black uppercase tracking-[.14em] text-emerald-500">Play</span>
+          {% if ms2_builder_mode %}
+            {% if web_user %}
+            <button type="submit" form="ms2-builder-form" name="builder_action" value="start_run" class="px-3 py-1.5 bg-green-700 hover:bg-green-600 text-white text-xs font-bold rounded transition">
+              <i class="fas fa-play mr-1"></i><span>Start Run</span>
+            </button>
+            {% else %}
+            <a href="/soulslike/runs/?game=mortal_shell_2" class="inline-flex px-3 py-1.5 bg-green-700 hover:bg-green-600 text-white text-xs font-bold rounded transition">
+              <i class="fas fa-play mr-1" aria-hidden="true"></i><span>Start Journey</span>
+            </a>
+            {% endif %}
+          {% else %}
+            {% if web_user %}
+            <button id="header-start-run" data-builder-action="start-run" class="px-3 py-1.5 bg-green-700 hover:bg-green-600 text-white text-xs font-bold rounded transition">
+              <i class="fas fa-play mr-1"></i><span>Start Run</span>
+            </button>
+            {% else %}
+            <a href="/soulslike/runs/?game={% if builder_game == 'err' %}err{% elif builder_game == 'nrftw' %}nrftw{% else %}elden_ring{% endif %}" class="inline-flex px-3 py-1.5 bg-green-700 hover:bg-green-600 text-white text-xs font-bold rounded transition">
+              <i class="fas fa-play mr-1" aria-hidden="true"></i><span>Start Journey</span>
+            </a>
+            {% endif %}
+          {% endif %}
+        </div>
+
+        <div>
+          <span class="mb-1 block px-1 text-[9px] font-black uppercase tracking-[.14em] text-neutral-500">Reset</span>
+          <div class="flex flex-wrap gap-1.5">
+            {% if ms2_builder_mode %}
+            <button type="button" id="ms2-reset-build" class="rounded border border-neutral-700 bg-neutral-800 px-2.5 py-1.5 text-xs font-bold text-gray-300 transition hover:border-red-800 hover:bg-red-950/40 hover:text-red-300" title="Reset build">
+              <i class="fas fa-rotate-left mr-1"></i><span>Reset build</span>
+            </button>
+              {% if web_user and is_editing %}
+              <button type="button" id="ms2-delete-current-build" class="rounded border border-red-900/70 bg-red-950/20 px-2.5 py-1.5 text-xs font-bold text-red-300 transition hover:border-red-700 hover:bg-red-950/60 hover:text-red-100" title="Delete this build">
+                <i class="fas fa-trash mr-1"></i><span>Delete build</span>
+              </button>
+              {% endif %}
+            {% else %}
+            <button data-builder-action="reset-build" class="rounded border border-neutral-700 bg-neutral-800 px-2.5 py-1.5 text-xs font-bold text-gray-300 transition hover:border-red-800 hover:bg-red-950/40 hover:text-red-300" title="Reset build">
+              <i class="fas fa-rotate-left mr-1"></i><span>Reset build</span>
+            </button>
+              {% if web_user %}
+              <button id="delete-current-build-button" data-builder-action="delete-current-build"
+                      class="hidden rounded border border-red-900/70 bg-red-950/20 px-2.5 py-1.5 text-xs font-bold text-red-300 transition hover:border-red-700 hover:bg-red-950/60 hover:text-red-100"
+                      title="Delete this build">
+                <i class="fas fa-trash mr-1"></i><span>Delete build</span>
+              </button>
+              {% endif %}
+            {% endif %}
+          </div>
+        </div>
+      </div><!-- end builder actions -->
     </div><!-- end row 2 -->
   </div><!-- end header -->
 
@@ -933,10 +1000,15 @@ body.nrftw-picker-open {
   <div id="view-only-banner" class="hidden bg-neutral-800/80 border border-amber-700/40 rounded-xl px-4 py-2.5 mb-3 flex items-center justify-center gap-3 text-sm text-gray-300 flex-wrap"></div>
 
   <!-- Build Name -->
-  <div class="mb-4">
+  <div class="mb-4 flex flex-wrap items-center gap-3">
     <input type="text" id="build-name" placeholder="Name your build..."
            {% if ms2_builder_mode %}name="name" form="ms2-builder-form" maxlength="200" value="{{ snapshot.name|default:'Untitled build' }}"{% endif %}
            class="bg-transparent border-b border-neutral-700 focus:border-amber-600 text-white text-lg font-bold px-0 py-1 w-full max-w-md focus:outline-none placeholder-neutral-600 transition">
+    {% if not ms2_builder_mode %}
+    <span id="build-change-status" class="hidden rounded-full border border-amber-700/60 bg-amber-950/40 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-amber-300" role="status" aria-live="polite">
+      Unsaved changes · calculations updated
+    </span>
+    {% endif %}
   </div>
 
   <!-- Mobile column tabs - hidden on desktop -->
@@ -1492,6 +1564,7 @@ body.nrftw-picker-open {
                 <i class="fas fa-times mr-0.5"></i>Clear
               </button>
             </div>
+            <div class="mb-1 text-[10px] font-bold text-purple-300">Minor Fortune · conditional effect only</div>
             <span class="text-[10px] text-gray-400" id="minor-fortune-selected-effect"></span>
           </div>
         </div>
@@ -1610,55 +1683,79 @@ body.nrftw-picker-open {
         </div>
       </div>
 
-      <!-- Every weapon ranked for the current attribute spread -->
-      <div class="sl-panel sl-summary-wide" id="weapon-rank-panel">
-        <div class="sl-panel-title flex items-center justify-between gap-2">
-          <span>Compare weapons</span>
-          <button type="button" data-builder-action="refresh-weapon-rankings" class="text-[10px] font-normal normal-case tracking-normal text-gray-400 hover:text-cyan-300" title="Recalculate weapon rankings"><i class="fas fa-rotate mr-1"></i>Refresh</button>
+      <div id="build-analysis-launcher" class="sl-panel sl-summary-wide">
+        <div class="grid gap-2 p-3 sm:grid-cols-2">
+          <button type="button" data-builder-action="open-weapon-analysis" aria-controls="weapon-rank-panel" aria-expanded="false"
+            class="rounded-lg border border-amber-800/50 bg-amber-950/10 p-3 text-left transition hover:border-amber-500 hover:bg-amber-950/20">
+            <span class="block text-xs font-black text-amber-300"><i class="fas fa-scale-balanced mr-1.5" aria-hidden="true"></i>Compare weapons</span>
+            <span class="mt-1 block text-[10px] leading-4 text-gray-400">Find alternatives that fit this build's attributes, upgrade progress, and playstyle.</span>
+          </button>
+          <button type="button" data-builder-action="open-boss-analysis" aria-controls="weapon-rank-panel" aria-expanded="false"
+            class="rounded-lg border border-violet-800/50 bg-violet-950/10 p-3 text-left transition hover:border-violet-500 hover:bg-violet-950/20">
+            <span class="block text-xs font-black text-violet-300"><i class="fas fa-skull mr-1.5" aria-hidden="true"></i>Prepare for a boss</span>
+            <span class="mt-1 block text-[10px] leading-4 text-gray-400">Choose an encounter when you want defense, status, and matchup-aware results.</span>
+          </button>
         </div>
-        <div class="space-y-2 border-b border-white/5 p-2">
-          <div class="grid grid-cols-2 gap-2">
-            <label><span class="sr-only">Weapon group</span><select id="weapon-rank-group" data-builder-change="weapon-rank-filter" class="sl-search-input"><option value="melee">Melee</option><option value="ranged">Ranged</option><option value="casting">Casting tools</option><option value="shields">Shields</option><option value="all">All weapons</option></select></label>
-            <label><span class="sr-only">Compare equipped slot</span><select id="weapon-rank-compare-slot" data-builder-change="weapon-rank-filter" class="sl-search-input"><option value="rh1">Compare RH1</option><option value="rh2">Compare RH2</option><option value="rh3">Compare RH3</option><option value="lh1">Compare LH1</option><option value="lh2">Compare LH2</option><option value="lh3">Compare LH3</option></select></label>
-          </div>
-          <div class="grid grid-cols-2 gap-2">
-            <label><span class="mb-1 block px-1 text-[9px] font-bold text-gray-500">UPGRADE COMPARISON</span><select id="weapon-rank-investment" data-builder-change="weapon-rank-query" class="sl-search-input"><option value="equal">Equal investment</option><option value="maximum">Maximum potential</option></select></label>
-            <label><span class="mb-1 block px-1 text-[9px] font-bold text-gray-500">AFFINITY COMPARISON</span><select id="weapon-rank-affinity" data-builder-change="weapon-rank-query" class="sl-search-input"><option value="same">Same as equipped</option><option value="best">Best valid affinity</option></select></label>
-          </div>
-          <div class="grid grid-cols-2 gap-2">
-            <label><span class="mb-1 block px-1 text-[9px] font-bold text-gray-500">RANK RESULTS BY</span><select id="weapon-rank-mode" data-builder-change="weapon-rank-filter" class="sl-search-input"><option value="auto">Build focus (automatic)</option><option value="damage">Direct damage</option><option value="casting">Casting power</option><option value="status">Status application</option></select></label>
-            <label class="opacity-50"><span class="mb-1 block px-1 text-[9px] font-bold text-gray-500">STATUS EFFECT</span><select id="weapon-rank-status" data-builder-change="weapon-rank-filter" class="sl-search-input" disabled><option value="best">Best status on each weapon</option><option value="bleed">Blood Loss</option><option value="frost">Frostbite</option><option value="poison">Poison</option><option value="scarlet_rot">Scarlet Rot</option><option value="sleep">Sleep</option><option value="madness">Madness</option><option value="death_blight">Death Blight</option></select></label>
-          </div>
-          <label class="block">
-            <span id="weapon-rank-boss-label" class="mb-1 block px-1 text-[9px] font-black uppercase tracking-wider text-violet-300">Target boss</span>
-            <div id="weapon-rank-boss-combobox" class="relative">
-              <div class="relative">
-                <input id="weapon-rank-boss" type="search" role="combobox"
-                  aria-autocomplete="list" aria-controls="weapon-rank-boss-options"
-                  aria-expanded="false" autocomplete="off"
-                  data-builder-input="weapon-rank-boss-search"
-                  class="sl-search-input pr-8" placeholder="General ERR weapon ranking">
-                <button id="weapon-rank-boss-clear" type="button"
-                  data-builder-action="clear-boss-target"
-                  class="hidden absolute inset-y-0 right-0 px-2 text-gray-400 hover:text-white"
-                  aria-label="Clear target boss"><i class="fas fa-times"></i></button>
-              </div>
-              <div id="weapon-rank-boss-options" role="listbox"
-                class="hidden absolute z-40 mt-1 max-h-64 w-full overflow-y-auto rounded border border-violet-800 bg-neutral-950 p-1 shadow-2xl">
-              </div>
+      </div>
+
+      <!-- Every weapon ranked for the current attribute spread -->
+      <div class="sl-panel sl-summary-wide hidden" id="weapon-rank-panel">
+        <div class="sl-panel-title flex items-center justify-between gap-2">
+          <span id="weapon-rank-panel-title">Compare weapons</span>
+          <span class="flex items-center gap-3">
+            <button type="button" data-builder-action="refresh-weapon-rankings" class="text-[10px] font-normal normal-case tracking-normal text-gray-400 hover:text-cyan-300" title="Recalculate weapon rankings"><i class="fas fa-rotate mr-1"></i>Refresh</button>
+            <button type="button" data-builder-action="close-build-analysis" class="text-[10px] font-normal normal-case tracking-normal text-gray-400 hover:text-white" aria-label="Close build analysis"><i class="fas fa-times mr-1" aria-hidden="true"></i>Close</button>
+          </span>
+        </div>
+        <div class="flex flex-col gap-2 border-b border-white/5 p-2">
+          <div id="weapon-rank-primary-filters" class="space-y-2">
+            <div class="grid grid-cols-2 gap-2">
+              <label><span class="sr-only">Weapon group</span><select id="weapon-rank-group" data-builder-change="weapon-rank-filter" class="sl-search-input"><option value="melee">Melee</option><option value="ranged">Ranged</option><option value="casting">Casting tools</option><option value="shields">Shields</option><option value="all">All weapons</option></select></label>
+              <label><span class="sr-only">Compare equipped slot</span><select id="weapon-rank-compare-slot" data-builder-change="weapon-rank-filter" class="sl-search-input"><option value="rh1">Compare RH1</option><option value="rh2">Compare RH2</option><option value="rh3">Compare RH3</option><option value="lh1">Compare LH1</option><option value="lh2">Compare LH2</option><option value="lh3">Compare LH3</option></select></label>
             </div>
-          </label>
-          <label class="block"><span class="mb-1 block px-1 text-[9px] font-black uppercase tracking-wider text-amber-300">Journey cycle</span><select id="weapon-rank-ng-plus" data-builder-change="journey-cycle" class="sl-search-input"><option value="0">New Game</option>{% for level in '1234567'|make_list %}<option value="{{ level }}">NG+{{ level }}</option>{% endfor %}</select><span class="mt-1 block px-1 text-[10px] leading-4 text-gray-400">Applied only when a target boss is selected.</span></label>
-          <input id="weapon-rank-search" data-builder-input="weapon-rank-filter" type="search" maxlength="100" class="sl-search-input" placeholder="Search ranked weapons..." autocomplete="off">
-          <label class="flex items-center gap-2 px-1 text-[10px] font-bold text-gray-300"><input id="weapon-rank-usable" data-builder-change="weapon-rank-filter" type="checkbox" class="rounded border-neutral-600" checked>Only weapons this build can wield</label>
-          <p id="weapon-rank-method" class="px-1 text-[9px] leading-4 text-gray-400">Equal investment compares ordinary and special weapons at the same completed upgrade progress. AR is direct damage only. Choose Status application to rank buildup separately instead of mixing incompatible units.</p>
+            <div class="grid grid-cols-2 gap-2">
+              <label><span class="mb-1 block px-1 text-[9px] font-bold text-gray-500">UPGRADE COMPARISON</span><select id="weapon-rank-investment" data-builder-change="weapon-rank-query" class="sl-search-input"><option value="equal">Equal investment</option><option value="maximum">Maximum potential</option></select></label>
+              <label><span class="mb-1 block px-1 text-[9px] font-bold text-gray-500">AFFINITY COMPARISON</span><select id="weapon-rank-affinity" data-builder-change="weapon-rank-query" class="sl-search-input"><option value="same">Same as equipped</option><option value="best">Best valid affinity</option></select></label>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <label><span class="mb-1 block px-1 text-[9px] font-bold text-gray-500">RANK RESULTS BY</span><select id="weapon-rank-mode" data-builder-change="weapon-rank-filter" class="sl-search-input"><option value="auto">Build focus (automatic)</option><option value="damage">Direct damage</option><option value="casting">Casting power</option><option value="status">Status application</option></select></label>
+              <label class="opacity-50"><span class="mb-1 block px-1 text-[9px] font-bold text-gray-500">STATUS EFFECT</span><select id="weapon-rank-status" data-builder-change="weapon-rank-filter" class="sl-search-input" disabled><option value="best">Best status on each weapon</option><option value="bleed">Blood Loss</option><option value="frost">Frostbite</option><option value="poison">Poison</option><option value="scarlet_rot">Scarlet Rot</option><option value="sleep">Sleep</option><option value="madness">Madness</option><option value="death_blight">Death Blight</option></select></label>
+            </div>
+          </div>
+          <div id="weapon-rank-boss-controls" class="order-first hidden space-y-2 rounded-lg border border-violet-900/50 bg-violet-950/10 p-2">
+            <label class="block">
+              <span id="weapon-rank-boss-label" class="mb-1 block px-1 text-[9px] font-black uppercase tracking-wider text-violet-300">Target boss</span>
+              <div id="weapon-rank-boss-combobox" class="relative">
+                <div class="relative">
+                  <input id="weapon-rank-boss" type="search" role="combobox"
+                    aria-autocomplete="list" aria-controls="weapon-rank-boss-options"
+                    aria-expanded="false" autocomplete="off"
+                    data-builder-input="weapon-rank-boss-search"
+                    class="sl-search-input pr-8" placeholder="Choose the boss you are fighting...">
+                  <button id="weapon-rank-boss-clear" type="button"
+                    data-builder-action="clear-boss-target"
+                    class="hidden absolute inset-y-0 right-0 px-2 text-gray-400 hover:text-white"
+                    aria-label="Clear target boss"><i class="fas fa-times"></i></button>
+                </div>
+                <div id="weapon-rank-boss-options" role="listbox"
+                  class="hidden absolute z-40 mt-1 max-h-64 w-full overflow-y-auto rounded border border-violet-800 bg-neutral-950 p-1 shadow-2xl">
+                </div>
+              </div>
+            </label>
+            <label id="weapon-rank-cycle-control" class="hidden block"><span class="mb-1 block px-1 text-[9px] font-black uppercase tracking-wider text-amber-300">Journey cycle</span><select id="weapon-rank-ng-plus" data-builder-change="journey-cycle" class="sl-search-input"><option value="0">New Game</option>{% for level in '1234567'|make_list %}<option value="{{ level }}">NG+{{ level }}</option>{% endfor %}</select><span class="mt-1 block px-1 text-[10px] leading-4 text-gray-400">Scales this selected encounter.</span></label>
+          </div>
+          <div id="weapon-rank-secondary-filters" class="space-y-2">
+            <input id="weapon-rank-search" data-builder-input="weapon-rank-filter" type="search" maxlength="100" class="sl-search-input" placeholder="Search ranked weapons..." autocomplete="off">
+            <label class="flex items-center gap-2 px-1 text-[10px] font-bold text-gray-300"><input id="weapon-rank-usable" data-builder-change="weapon-rank-filter" type="checkbox" class="rounded border-neutral-600" checked>Only weapons this build can wield</label>
+            <p id="weapon-rank-method" class="px-1 text-[9px] leading-4 text-gray-400">Equal investment compares ordinary and special weapons at the same completed upgrade progress. AR is direct damage only. Choose Status application to rank buildup separately instead of mixing incompatible units.</p>
+          </div>
         </div>
         <div id="weapon-rank-boss-context" class="ql-copy-secondary hidden border-b border-violet-900/50 bg-violet-950/20 px-3 py-2 text-[10px] leading-4"></div>
         <div id="weapon-rank-summary" class="border-b border-white/5 px-3 py-2 text-[10px] text-gray-400">Waiting for build data...</div>
         <div id="weapon-rank-results" class="max-h-80 overflow-y-auto p-2">
           <div class="py-5 text-center text-xs text-gray-400">Choose a class or adjust attributes to rank every weapon.</div>
         </div>
-        <div class="grid gap-1 border-t border-white/5 px-2 py-2">
+        <div id="weapon-rank-footer" class="grid gap-1 border-t border-white/5 px-2 py-2">
           <a id="weapon-rank-boss-detail" href="#" class="hidden w-full rounded border border-violet-800/60 py-1.5 text-center text-[10px] font-bold text-violet-200 hover:border-violet-500 hover:text-white">Open full boss breakdown <i class="fas fa-arrow-right ml-1"></i></a>
           <button type="button" data-builder-action="open-game-database" class="w-full rounded border border-cyan-900/50 py-1.5 text-[10px] font-bold text-cyan-300 hover:border-cyan-600 hover:text-cyan-200">Open the full Game Database <i class="fas fa-arrow-right ml-1"></i></button>
         </div>
@@ -1680,17 +1777,29 @@ body.nrftw-picker-open {
         </div>
         <div class="grid gap-4 p-3 {% if web_user %}lg:grid-cols-[minmax(16rem,.8fr)_minmax(20rem,1.2fr)]{% endif %}">
           {% if web_user %}
-          <div class="overflow-hidden rounded-lg border border-neutral-800 bg-black/20">
+          <div class="flex h-full min-h-0 flex-col overflow-hidden rounded-lg border border-neutral-800 bg-black/20">
             <div class="flex items-center justify-between gap-3 border-b border-neutral-800 px-3 py-2">
               <a href="/soulslike/my-builds/" class="font-bold text-gray-300 hover:text-amber-400 transition">My builds</a>
               <a href="/soulslike/builds/" class="text-[10px] text-gray-500 hover:text-amber-400 transition">Browse public builds ↗</a>
             </div>
-            <div id="my-builds-list" class="p-2 space-y-1 max-h-48 overflow-y-auto">
+            <div id="my-builds-list" class="min-h-0 flex-1 space-y-1 overflow-y-auto p-2">
               <div class="text-gray-600 text-xs text-center py-3">Loading your builds...</div>
+            </div>
+          </div>
+          {% else %}
+          <div class="flex h-full min-h-0 flex-col overflow-hidden rounded-lg border border-neutral-800 bg-black/20">
+            <div class="flex items-center justify-between gap-3 border-b border-neutral-800 px-3 py-2">
+              <span class="font-bold text-gray-300">Private builds on this device</span>
+              <span class="flex items-center gap-3"><button type="button" data-builder-action="import-local-builds" class="text-[10px] text-gray-400 hover:text-white">Restore backup</button><button type="button" data-builder-action="export-local-builds" class="text-[10px] text-amber-300 hover:text-amber-200">Download backup</button></span>
+              <input id="device-build-import" type="file" accept="application/json,.json" class="hidden">
+            </div>
+            <div id="device-builds-list" class="min-h-0 flex-1 space-y-1 overflow-y-auto p-2">
+              <div class="py-3 text-center text-xs text-gray-600">No builds saved on this device yet</div>
             </div>
           </div>
           {% endif %}
           <div class="space-y-3">
+          {% include "questlog_web/partials/builder_journey_connection.html" %}
           <div>
             <div class="text-[10px] text-gray-500 uppercase tracking-wider mb-1.5">Playstyle</div>
             <div class="flex flex-wrap gap-1.5" id="playstyle-tags">
@@ -1706,15 +1815,15 @@ body.nrftw-picker-open {
           </div>
           <div>
             {% if web_user %}
-            <div class="flex items-center gap-2">
-              <input type="checkbox" id="build-public" class="rounded border-neutral-600">
-              <label for="build-public" class="text-xs text-gray-400">Share With QuestLog</label>
+            <input type="checkbox" id="build-public" class="hidden">
+            <div class="rounded-lg border border-neutral-800 bg-black/20 p-3">
+              <p class="text-xs font-bold text-gray-200">Choose visibility when you save</p>
+              <p class="mt-1 text-[11px] leading-5 text-gray-500">Save privately for only you, or publish the build so other players can discover it on QuestLog. You can make it private again later.</p>
+              <div class="mt-3 grid gap-2 sm:grid-cols-2">
+                <button type="button" data-builder-action="save-private-build" class="rounded-lg border border-neutral-700 px-3 py-2 text-xs font-black text-gray-200 hover:border-gray-500"><i class="fas fa-lock mr-1" aria-hidden="true"></i>Save privately</button>
+                <button type="button" data-builder-action="publish-build" class="rounded-lg border border-amber-700 bg-amber-950/30 px-3 py-2 text-xs font-black text-amber-200 hover:border-amber-500"><i class="fas fa-globe mr-1" aria-hidden="true"></i>Save &amp; Publish</button>
+              </div>
             </div>
-            <p class="text-[10px] text-white-600 mt-1 ml-5">
-              <i class="fas fa-trophy text-amber-700 mr-0.5"></i>
-              Let other players discover your build and include it in community leaderboards. Private builds are visible only to you.
-
-            </p>
             {% else %}
             <a href="/login/?next={{ request.path|urlencode }}" class="flex items-center gap-2 text-xs text-indigo-400 hover:text-indigo-300 transition">
               <i class="fas fa-sign-in-alt"></i> Sign in to share builds with the community
@@ -1722,6 +1831,7 @@ body.nrftw-picker-open {
             <input type="checkbox" id="build-public" class="hidden">
             {% endif %}
           </div>
+          {% include "questlog_web/partials/unlisted_build_share.html" %}
           </div>
         </div>
       </div>
@@ -1817,6 +1927,7 @@ body.nrftw-picker-open {
 
   <!-- Data sources / attribution -->
   <div id="builder-attribution" class="mt-10 pt-6 border-t border-neutral-800">
+    <div class="mb-3">{% include "questlog_web/partials/guest_gate.html" with gate_context="builds" %}</div>
     <p class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-4">Data Sources &amp; Credits</p>
     <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-[11px]">
 
@@ -1874,7 +1985,7 @@ body.nrftw-picker-open {
     <div>
       <p id="build-history-eyebrow" class="text-[10px] font-black uppercase tracking-[0.16em] text-amber-500">ER / ERR build versions</p>
       <h2 id="build-history-title" class="mt-1 text-lg font-black text-white">Build history</h2>
-      <p id="build-history-intro" class="mt-1 text-xs text-gray-500">Current, previous, and archived snapshots of this build.</p>
+      <p id="build-history-intro" class="mt-1 text-xs text-gray-500">Played revisions are kept. Saved-only revisions can be removed.</p>
     </div>
     <button type="button" data-builder-action="close-history" aria-label="Close build history"
             class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-neutral-900 text-gray-500 hover:text-white transition">
@@ -1889,7 +2000,7 @@ body.nrftw-picker-open {
       <i data-history-owner-only class="fas fa-arrow-right text-gray-700"></i>
       <span data-history-owner-only class="rounded-full bg-neutral-800 px-2 py-1 font-bold text-gray-400">Archived</span>
     </div>
-    <p id="build-history-lifecycle-note" data-history-owner-only class="mt-2 text-[10px] leading-relaxed text-gray-600">Archived versions remain for six months. The three newest archived versions are always kept.</p>
+      <p id="build-history-lifecycle-note" data-history-owner-only class="mt-2 text-[10px] leading-relaxed text-gray-600">A revision with recorded play is protected. You can delete older revisions that were saved but never played.</p>
     <p data-history-public-only class="hidden mt-2 text-[10px] leading-relaxed text-gray-600">Compare the current build with its previous public version.</p>
   </div>
   <div id="build-history-list" class="flex-1 space-y-3 overflow-y-auto p-4">
@@ -1906,7 +2017,7 @@ body.nrftw-picker-open {
     <div>
       <p class="text-[10px] font-black uppercase tracking-[0.16em] text-violet-400">QuestLog Intelligence</p>
       <h2 id="build-intelligence-title" class="mt-1 text-lg font-black text-white">Compare build revisions</h2>
-      <p class="mt-1 text-xs leading-relaxed text-gray-500">See what changed, then see whether the activity recorded under each version changed too.</p>
+      <p class="mt-1 text-xs leading-relaxed text-gray-500">Compare saved revisions without ending your run, then see whether the activity recorded under each version changed too.</p>
     </div>
     <button type="button" data-builder-action="close-build-intelligence" aria-label="Close build intelligence"
             class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-neutral-900 text-gray-500 hover:text-white transition">
@@ -1994,6 +2105,14 @@ body.nrftw-picker-open {
 
       <div id="nrftw-run-note" class="hidden p-2.5 bg-violet-900/20 border border-violet-700/30 rounded-lg"><p class="text-[10px] text-violet-300"><i class="fas fa-clock mr-1"></i>Manual run tracking is ready. Realm and local save synchronization will be added through the NRFTW save reader.</p></div>
 
+      <label class="flex cursor-pointer items-start gap-2 rounded-lg border border-neutral-700 bg-neutral-800/50 p-3">
+        <input type="checkbox" id="run-public" class="mt-0.5 rounded border-neutral-600 accent-violet-600">
+        <span>
+          <strong class="block text-xs text-gray-200">Share this journey with QuestLog</strong>
+          <span class="mt-1 block text-[10px] leading-4 text-gray-500">Allow other players to open it and include it in community journeys and live leaderboards.</span>
+        </span>
+      </label>
+
       <div class="flex gap-2 justify-end">
         <button data-builder-action="close-run-modal" class="px-4 py-2 text-xs text-gray-400 hover:text-white transition">Cancel</button>
         <button id="start-run-btn" data-builder-action="confirm-run" class="px-5 py-2 bg-amber-700 hover:bg-amber-600 text-white text-xs font-bold rounded-lg transition">
@@ -2038,12 +2157,22 @@ document.addEventListener('DOMContentLoaded', function() {
   if (gameLabel) gameLabel.textContent = initialGameLabel;
   document.getElementById('check-' + BUILD.game)?.classList.remove('hidden');
   window.nrftwBuilderSetVisible?.(BUILD.game === 'nrftw');
+  document.getElementById('unlisted-build-share')?.classList.toggle(
+    'hidden', !['elden_ring', 'err', 'nrftw'].includes(BUILD.game)
+  );
   if (BUILD.game === 'nrftw') {
     const params = new URLSearchParams(window.location.search);
     window.nrftwBuilderInitialize?.().then(() => {
-      if (params.get('load')) window.nrftwBuilderLoad?.(params.get('load'));
+      let shared = null;
+      try { shared = window.QuestLogBuildShare?.readLink(window.location.href) || null; }
+      catch (error) { showAnonymousShareError(error.message); }
+      if (shared) applyAnonymousSharedBuild(shared);
+      else if (params.get('load')) window.nrftwBuilderLoad?.(params.get('load'));
       else if (params.get('view')) window.nrftwBuilderLoadViewOnly?.(params.get('view'));
     }).catch(() => {});
+    document.getElementById('unlisted-share-creator')?.addEventListener('input', invalidateUnlistedShareLink);
+    document.getElementById('unlisted-share-create')?.addEventListener('click', createUnlistedShare);
+    document.getElementById('unlisted-share-copy')?.addEventListener('click', copyUnlistedShare);
     return;
   }
   ['tab-curios', 'equip-tab-fortunes', 'tab-runeforging'].forEach(function(id) {
@@ -2069,21 +2198,42 @@ document.addEventListener('DOMContentLoaded', function() {
   loadAffinities();
   loadArData();
   loadEnkindlingAffixes();
+  initializeBuildAnalysisDisclosure();
   loadBossTargets(INITIAL_BOSS_TARGET);
   updateDerivedStats();
+  {% if not web_user %}renderDeviceBuilds();{% endif %}
+  document.getElementById('device-build-import')?.addEventListener('change', event => importDeviceBackup(event.target));
+  document.getElementById('unlisted-share-creator')?.addEventListener('input', invalidateUnlistedShareLink);
+  document.getElementById('unlisted-share-create')?.addEventListener('click', createUnlistedShare);
+  document.getElementById('unlisted-share-copy')?.addEventListener('click', copyUnlistedShare);
 
   // Check URL params - ?load= for edit, ?view= for view-only
   const urlParams = new URLSearchParams(window.location.search);
   const loadToken = urlParams.get('load');
   const viewToken = urlParams.get('view');
   const gameParam = urlParams.get('game') || urlParams.get('mode');
-  if (loadToken || viewToken) {
+  let anonymousShare = null;
+  try {
+    anonymousShare = window.QuestLogBuildShare?.readLink(window.location.href) || null;
+  } catch (error) {
+    showAnonymousShareError(error.message);
+  }
+  if (anonymousShare) {
+    if (anonymousShare.game === 'nrftw') {
+      window.nrftwBuilderInitialize?.().then(() => applyAnonymousSharedBuild(anonymousShare));
+    } else {
+      Promise.all([
+        AR_DATA_READY, CLASSES_READY, WEAPONS_READY,
+        SPELLS_READY, TALISMANS_READY, ARMOR_READY, ENKINDLING_READY, AOW_READY,
+      ]).then(() => applyAnonymousSharedBuild(anonymousShare));
+    }
+  } else if (loadToken || viewToken) {
     if (gameParam && gameParam !== BUILD.game) {
       selectGame(gameParam, gameParam === 'err' ? 'Elden Ring Reforged' : 'Elden Ring', true);
     }
     Promise.all([
       AR_DATA_READY, CLASSES_READY, WEAPONS_READY,
-      SPELLS_READY, TALISMANS_READY, ARMOR_READY, ENKINDLING_READY,
+      SPELLS_READY, TALISMANS_READY, ARMOR_READY, ENKINDLING_READY, AOW_READY,
     ]).then(() => {
       if (loadToken) loadBuild(loadToken);
       else loadBuildViewOnly(viewToken);
@@ -2102,6 +2252,7 @@ function openGameDatabase() {
 const BUILD = {
   id: null,                     // saved build id used to hydrate linked run items
   share_token: null,            // keeps the active saved build reloadable by URL
+  is_owner: false,
   game: (function() {
     const requestedGame = new URLSearchParams(window.location.search).get('game')
       || new URLSearchParams(window.location.search).get('mode');
@@ -2148,6 +2299,7 @@ let SPELLS_READY = Promise.resolve();
 let ALL_TALISMANS = [];
 let TALISMANS_READY = Promise.resolve();
 let ALL_AOW = [];
+let AOW_READY = Promise.resolve();
 let ALL_ARMOR = [];
 let ARMOR_READY = Promise.resolve();
 let ENKINDLING_READY = Promise.resolve();
@@ -2173,15 +2325,19 @@ let AR_REINFORCE = {};    // { reinforceTypeId: { attack:{0:mult,...}, scaling:{
 let AR_VARIANTS_CACHE = {}; // { weaponName: [ {affinity, base, correct_type, correct, aec_base_id} ] }
 let EQUIPPED_AR_CACHE = {}; // { slot: {variant, result} }
 let WEAPON_RANKINGS = [];
+let VISIBLE_WEAPON_RECOMMENDATION = null;
 let WEAPON_RANK_TIMER = null;
 let WEAPON_RANK_REQUEST = 0;
 const WEAPON_RANK_CACHE = new Map();
 let WEAPON_RANK_VERSION = '';
 let WEAPON_COMPARE_AR = null;
 let BOSS_TARGETS = [];
+let BOSS_TARGET_NOTICE = '';
 let ACTIVE_BOSS_MATCHUP = null;
 let ACTIVE_BOSS_TARGET_KEY = '';
 const INITIAL_BOSS_TARGET = new URLSearchParams(window.location.search).get('boss') || '';
+const BUILD_ANALYSIS_STORAGE_KEY = 'questlog.builder.analysis-mode.v1';
+let ACTIVE_BUILD_ANALYSIS_MODE = 'closed';
 
 let activePicker = null;   // { category, slot }
 let activePickerTab = 'weapons';
@@ -2206,6 +2362,61 @@ function bossTargetDisplay(boss) {
   return `${boss.name}${boss.location ? ' · ' + boss.location : ''}`;
 }
 
+function storedBuildAnalysisMode() {
+  try {
+    const stored = window.localStorage.getItem(BUILD_ANALYSIS_STORAGE_KEY);
+    return stored === 'compare' || stored === 'boss' ? stored : 'closed';
+  } catch (error) {
+    return 'closed';
+  }
+}
+
+function setBuildAnalysisMode(mode, options = {}) {
+  const nextMode = ['compare', 'boss'].includes(mode) ? mode : 'closed';
+  const panel = document.getElementById('weapon-rank-panel');
+  const bossControls = document.getElementById('weapon-rank-boss-controls');
+  const cycleControl = document.getElementById('weapon-rank-cycle-control');
+  const bossReport = document.getElementById('build-boss-report');
+  const panelTitle = document.getElementById('weapon-rank-panel-title');
+  const comparisonReady = nextMode === 'compare' || (nextMode === 'boss' && Boolean(ACTIVE_BOSS_TARGET_KEY));
+
+  if (nextMode === 'compare' && ACTIVE_BOSS_TARGET_KEY) clearBossTarget(false);
+  ACTIVE_BUILD_ANALYSIS_MODE = nextMode;
+  panel?.classList.toggle('hidden', nextMode === 'closed');
+  bossControls?.classList.toggle('hidden', nextMode !== 'boss');
+  cycleControl?.classList.toggle('hidden', nextMode !== 'boss' || !ACTIVE_BOSS_TARGET_KEY);
+  document.getElementById('weapon-rank-primary-filters')?.classList.toggle('hidden', !comparisonReady);
+  document.getElementById('weapon-rank-secondary-filters')?.classList.toggle('hidden', !comparisonReady);
+  document.getElementById('weapon-rank-summary')?.classList.toggle('hidden', !comparisonReady);
+  document.getElementById('weapon-rank-results')?.classList.toggle('hidden', !comparisonReady);
+  document.getElementById('weapon-rank-footer')?.classList.toggle('hidden', !comparisonReady);
+  if (nextMode === 'closed') bossReport?.classList.add('hidden');
+  if (panelTitle) panelTitle.textContent = nextMode === 'boss' ? 'Prepare for a boss' : 'Compare weapons';
+
+  document.querySelectorAll('[data-builder-action="open-weapon-analysis"]').forEach(button => {
+    button.setAttribute('aria-expanded', nextMode === 'compare' ? 'true' : 'false');
+  });
+  document.querySelectorAll('[data-builder-action="open-boss-analysis"]').forEach(button => {
+    button.setAttribute('aria-expanded', nextMode === 'boss' ? 'true' : 'false');
+  });
+
+  if (options.remember !== false) {
+    try {
+      if (nextMode === 'closed') window.localStorage.removeItem(BUILD_ANALYSIS_STORAGE_KEY);
+      else window.localStorage.setItem(BUILD_ANALYSIS_STORAGE_KEY, nextMode);
+    } catch (error) {}
+  }
+  if (nextMode !== 'closed' && options.recalculate !== false) loadWeaponRankings();
+  if (nextMode === 'boss' && options.focus === true) {
+    window.requestAnimationFrame(() => document.getElementById('weapon-rank-boss')?.focus());
+  }
+}
+
+function initializeBuildAnalysisDisclosure() {
+  const initialMode = INITIAL_BOSS_TARGET ? 'boss' : storedBuildAnalysisMode();
+  setBuildAnalysisMode(initialMode, {remember:false, recalculate:false});
+}
+
 function closeBossTargetOptions() {
   document.getElementById('weapon-rank-boss-options')?.classList.add('hidden');
   document.getElementById('weapon-rank-boss')?.setAttribute('aria-expanded', 'false');
@@ -2221,9 +2432,10 @@ function renderBossTargetOptions(search = '') {
   const generalLabel = BUILD.game === 'err'
     ? 'General ERR weapon ranking'
     : 'General Elden Ring weapon ranking';
+  const emptyMessage = BOSS_TARGET_NOTICE || 'No verified bosses match that search.';
   options.innerHTML = `<button type="button" role="option" data-builder-action="clear-boss-target" class="block w-full rounded px-3 py-2 text-left text-xs font-bold text-cyan-200 hover:bg-neutral-800">${generalLabel}</button>` +
     (matches.map(boss => `<button type="button" role="option" data-builder-action="select-boss-target" data-boss-key="${encodeURIComponent(boss.key)}" class="block w-full rounded px-3 py-2 text-left hover:bg-violet-950/70"><strong class="block text-xs text-white">${escapeHtml(boss.name)}</strong><span class="mt-0.5 block text-[9px] text-gray-300">${escapeHtml([boss.location, boss.region].filter(Boolean).join(' · '))}</span></button>`).join('') ||
-      '<div class="px-3 py-4 text-center text-xs text-gray-300">No verified bosses match that search.</div>');
+      `<div class="px-3 py-4 text-center text-xs text-gray-300">${escapeHtml(emptyMessage)}</div>`);
   options.classList.remove('hidden');
   document.getElementById('weapon-rank-boss')?.setAttribute('aria-expanded', 'true');
 }
@@ -2235,6 +2447,8 @@ function selectBossTarget(bossKey, recalculate = true) {
   const input = document.getElementById('weapon-rank-boss');
   if (input) input.value = bossTargetDisplay(boss);
   document.getElementById('weapon-rank-boss-clear')?.classList.remove('hidden');
+  setBuildAnalysisMode('boss', {recalculate:false});
+  document.getElementById('weapon-rank-cycle-control')?.classList.remove('hidden');
   closeBossTargetOptions();
   if (recalculate) loadWeaponRankings();
 }
@@ -2244,6 +2458,10 @@ function clearBossTarget(recalculate = true) {
   const input = document.getElementById('weapon-rank-boss');
   if (input) input.value = '';
   document.getElementById('weapon-rank-boss-clear')?.classList.add('hidden');
+  document.getElementById('weapon-rank-cycle-control')?.classList.add('hidden');
+  if (ACTIVE_BUILD_ANALYSIS_MODE === 'boss' && recalculate) {
+    setBuildAnalysisMode('boss', {remember:false, recalculate:false});
+  }
   closeBossTargetOptions();
   if (recalculate) loadWeaponRankings();
 }
@@ -2253,6 +2471,7 @@ function loadBossTargets(preferredKey = '') {
   const label = document.getElementById('weapon-rank-boss-label');
   if (!input || !['elden_ring','err'].includes(BUILD.game)) return Promise.resolve();
   const requestedGame = BUILD.game;
+  BOSS_TARGET_NOTICE = '';
   input.disabled = true;
   input.value = '';
   input.placeholder = 'Loading verified bosses...';
@@ -2265,10 +2484,16 @@ function loadBossTargets(preferredKey = '') {
     .then(data => {
       if (BUILD.game !== requestedGame) return;
       BOSS_TARGETS = (data.bosses || []).filter(boss => boss.combat_verified);
+      if ((data.bosses || []).length && !BOSS_TARGETS.length) {
+        BOSS_TARGET_NOTICE = data.combat_data?.message ||
+          'Boss matchup data is temporarily unavailable for this game release. General weapon ranking still works.';
+      }
       const version = data.combat_data?.regulation_version || '';
       const gameLabel = requestedGame === 'err' ? 'ERR' : 'Elden Ring';
       if (label) label.textContent = `Target boss · ${gameLabel}${version ? ' ' + version : ''}`;
-      input.placeholder = `Search ${BOSS_TARGETS.length} verified ${gameLabel} bosses...`;
+      input.placeholder = BOSS_TARGET_NOTICE
+        ? 'Boss matchups temporarily unavailable · general ranking still works'
+        : `Search ${BOSS_TARGETS.length} verified ${gameLabel} bosses...`;
       input.disabled = false;
       if (preferredKey && BOSS_TARGETS.some(boss => boss.key === preferredKey)) {
         selectBossTarget(preferredKey, false);
@@ -2278,6 +2503,7 @@ function loadBossTargets(preferredKey = '') {
     .catch(() => {
       if (BUILD.game !== requestedGame) return;
       BOSS_TARGETS = [];
+      BOSS_TARGET_NOTICE = 'Boss matchup data could not be loaded. General weapon ranking still works.';
       input.value = '';
       input.placeholder = requestedGame === 'err' ? 'General ERR weapon ranking' : 'General Elden Ring weapon ranking';
       input.disabled = false;
@@ -2350,6 +2576,11 @@ function weaponRequirementText(weapon) {
     .filter(([key]) => Number(requirements[key] || 0) > 0)
     .map(([key, label]) => `${label} ${requirements[key]}`);
   return labels.length ? labels.join(' · ') : 'No stat requirements';
+}
+
+function formatArmorWeight(value) {
+  const weight = Number(value);
+  return Number.isFinite(weight) ? weight.toFixed(1) : '0.0';
 }
 
 function weaponCatalogIndex(weapon) {
@@ -2445,6 +2676,14 @@ function renderWeaponComboboxMenu(slot, search = '') {
       option.dataset.slot = slot;
       option.dataset.weaponIndex = String(index);
       option.setAttribute('aria-selected', index === selectedIndex ? 'true' : 'false');
+      if (weapon.image_url) {
+        const image = document.createElement('img');
+        image.className = 'sl-catalog-icon';
+        image.src = weapon.image_url;
+        image.alt = '';
+        image.loading = 'lazy';
+        option.appendChild(image);
+      }
       const name = document.createElement('span');
       name.textContent = weapon.name;
       option.appendChild(name);
@@ -2536,7 +2775,7 @@ function gearComboboxData(slot) {
       groups: ['Light','Medium','Heavy'],
       meta: item => [
         `Poise ${item.poise || 0}`,
-        `${item.weight || 0} weight`,
+        `${formatArmorWeight(item.weight)} weight`,
         ...(item.passive_effects || []),
       ].join(' · '),
       choose: item => { activePicker = {category:'armor', slot}; equipItem('armor', item); },
@@ -2679,6 +2918,14 @@ function renderGearComboboxMenu(slot, search = '') {
       option.dataset.slot = slot;
       option.dataset.gearIndex = String(index);
       option.setAttribute('aria-selected', data.selected?.name === item.name ? 'true' : 'false');
+      if (item.image_url) {
+        const image = document.createElement('img');
+        image.className = 'sl-catalog-icon';
+        image.src = item.image_url;
+        image.alt = '';
+        image.loading = 'lazy';
+        option.appendChild(image);
+      }
       const name = document.createElement('span');
       name.textContent = item.name;
       option.appendChild(name);
@@ -2769,7 +3016,7 @@ function loadAow() {
   if (requestedGame === 'err') {
     // ERR's full Ashes of War rebalance table lives in a separate, richer dataset
     // (sl_err_aow_skills) since nearly every AoW's affinity/effect/armament list changed.
-    fetch('/api/soulslike/err/aow-skills/?limit=1000')
+    AOW_READY = fetch('/api/soulslike/err/aow-skills/?limit=1000')
       .then(r => r.json()).then(d => {
         if (BUILD.game !== requestedGame) return;
         ALL_AOW = (d.skills || []).map(s => ({
@@ -2780,7 +3027,7 @@ function loadAow() {
           compatible_weapon_types: s.compatible_weapon_types || [],
           allowed_affinities: s.allowed_affinities || [],
           enkindling_variants: s.enkindling_variants || [],
-          compatibility_label: s.compatibility_label || s.armaments || '', image_url: '',
+          compatibility_label: s.compatibility_label || s.armaments || '', image_url: s.image_url || '',
           description: s.description || s.effect || '', effect: s.effect,
           regulation_verified: Boolean(s.regulation_verified), scaling_note: s.scaling_note,
           acquisition: s.acquisition, is_new: s.is_new, is_unique_skill: s.is_unique_skill,
@@ -2788,12 +3035,13 @@ function loadAow() {
         }));
       }).catch(() => {});
   } else {
-    fetch('/api/soulslike/aow/?game=' + requestedGame + '&limit=1000')
+    AOW_READY = fetch('/api/soulslike/aow/?game=' + requestedGame + '&limit=1000')
       .then(r => r.json()).then(d => {
         if (BUILD.game !== requestedGame) return;
         ALL_AOW = d.aow || [];
       }).catch(() => {});
   }
+  return AOW_READY;
 }
 
 function loadArmor() {
@@ -2971,26 +3219,29 @@ function selectFortune(fortune) {
   const effectEl = document.getElementById('fortune-selected-effect');
   if (disp && nameEl && typeEl) {
     nameEl.textContent = fortune.name;
-    typeEl.textContent = fortune.fortune_type;
+    typeEl.textContent = 'Major Fortune · ' + (fortune.fortune_type || 'common');
     if (effectEl) {
       const lines = [...(fortune.buffs || []), ...(fortune.drawbacks || [])];
       effectEl.textContent = lines.join(' | ') || '';
     }
     disp.classList.remove('hidden');
   }
-  renderFortunePanel();
-  updateDerivedStats();
-  updateAllStatBars();
-  updateAllWeaponARs();
+  refreshFortuneCalculations();
 }
 
 function clearFortune() {
   BUILD.fortune = null;
   document.getElementById('fortune-selected-display')?.classList.add('hidden');
+  refreshFortuneCalculations();
+}
+
+function refreshFortuneCalculations() {
   renderFortunePanel();
-  updateDerivedStats();
   updateAllStatBars();
+  updateDerivedStats();
   updateAllWeaponARs();
+  updateEquipLoad();
+  updatePoise();
 }
 
 function selectMinorFortune(fortune) {
@@ -3680,9 +3931,17 @@ function appendWeaponComparisonModifiers(query, compareSlot) {
   [0,1,2,3,4].forEach(index => {
     query.set(`attack_${index}`, String(context.attack[index] || 1));
   });
-  [['melee','melee'],['ranged','ranged'],['casting','casting'],['shields','shield']].forEach(([clientRole,apiRole]) => {
+  ['melee','ranged','casting','shields'].forEach(role => {
     [0,1,2,3,4].forEach(index => {
-      query.set(`role_attack_${apiRole}_${index}`, String(context.roleAttack?.[clientRole]?.[index] || 1));
+      const value = String(
+        context.roleAttack?.[role]?.[index]
+        ?? (role === 'shields' ? context.roleAttack?.shield?.[index] : undefined)
+        ?? 1
+      );
+      query.set(`role_attack_${role}_${index}`, value);
+      // Read compatibility for links generated before the role name was
+      // normalized to the regulation's canonical plural form.
+      if (role === 'shields') query.set(`role_attack_shield_${index}`, value);
     });
   });
   if (context.physicalCurve) query.set('equip_physical_curve', context.physicalCurve);
@@ -3733,6 +3992,17 @@ function scheduleWeaponRankings() {
 
 function invalidateSavedMatchupContext() {
   BUILD.saved_matchup_context = null;
+  invalidateUnlistedShareLink();
+}
+
+function markBuildChanged() {
+  const status = document.getElementById('build-change-status');
+  if (!status || window._viewOnlyBuild || window._anonymousSharedBuild) return;
+  status.classList.remove('hidden');
+}
+
+function markBuildSaved() {
+  document.getElementById('build-change-status')?.classList.add('hidden');
 }
 
 const BUILD_CALCULATION_ACTIONS = new Set([
@@ -3744,6 +4014,15 @@ const BUILD_CALCULATION_ACTIONS = new Set([
   'toggle-curio', 'toggle-physick-active', 'toggle-combat-effect', 'select-curio-effect', 'reset-affinity',
   'equip-affinity', 'remove-spell', 'set-tag',
 ]);
+const BUILD_MUTATION_ACTIONS = new Set(
+  [...BUILD_CALCULATION_ACTIONS].filter(action => action !== 'fortune-mode')
+);
+const ANONYMOUS_SHARE_BLOCKED_ACTIONS = new Set([
+  ...BUILD_CALCULATION_ACTIONS,
+  'reset-build', 'save-build', 'save-private-build', 'publish-build',
+  'start-run', 'confirm-run', 'select-game',
+  'create-unlisted-share', 'load-device-build', 'delete-device-build',
+]);
 
 async function loadWeaponRankings() {
   if (!['elden_ring','err'].includes(BUILD.game)) return;
@@ -3753,6 +4032,8 @@ async function loadWeaponRankings() {
   if (requestId !== WEAPON_RANK_REQUEST || BUILD.game !== requestedGame) return;
   const stats = getEffectiveStats();
   const query = new URLSearchParams({game: BUILD.game, ...stats});
+  const weaponGroup = document.getElementById('weapon-rank-group')?.value || 'melee';
+  query.set('scope', weaponGroup);
   const compareSlot = document.getElementById('weapon-rank-compare-slot')?.value || 'rh1';
   const modifierContext = appendWeaponComparisonModifiers(query, compareSlot);
   const referenceWeapon = BUILD.slots[compareSlot];
@@ -3807,7 +4088,19 @@ async function loadWeaponRankings() {
       const endpoint = bossKey
         ? '/api/soulslike/boss-matchup/'
         : '/api/soulslike/weapons/rankings/';
-      const response = await fetch(endpoint + '?' + query.toString(), {headers:{Accept:'application/json'}});
+      const requestOptions = bossKey ? {
+        method:'POST',
+        headers:{
+          Accept:'application/json',
+          'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8',
+          'X-CSRFToken':document.querySelector('meta[name="csrf-token"]')?.content || '',
+        },
+        body:query.toString(),
+      } : {headers:{Accept:'application/json'}};
+      const response = await fetch(
+        bossKey ? endpoint : endpoint + '?' + query.toString(),
+        requestOptions,
+      );
       if (!response.ok) throw new Error('Weapon ranking request failed');
       data = await response.json();
       WEAPON_RANK_CACHE.set(cacheKey, data);
@@ -3906,7 +4199,7 @@ async function renderBuildBossReport(matchup) {
   const body = document.getElementById('build-boss-report-body');
   const version = document.getElementById('build-boss-report-version');
   if (!panel || !body) return;
-  if (!matchup?.boss || !ACTIVE_BOSS_TARGET_KEY) {
+  if (ACTIVE_BUILD_ANALYSIS_MODE !== 'boss' || !matchup?.boss || !ACTIVE_BOSS_TARGET_KEY) {
     panel.classList.add('hidden');
     body.innerHTML = '';
     return;
@@ -3948,7 +4241,10 @@ async function renderBuildBossReport(matchup) {
   if (!best) suggestions.push('Equip a weapon to compare the build with this boss.');
   if (weakestRequirement) suggestions.push(`Meet ${weakestRequirement.missing} before relying on ${weakestRequirement.name}.`);
   if (bestLane) suggestions.push(`${bestLane.label} is this boss's most open damage lane (${bestLane.response_detail.toLowerCase()}).`);
-  const finderBest = WEAPON_RANKINGS[0];
+  // Keep narrative advice tied to the exact ranked set visible below it.
+  // Raw API order can be broader than local usability, search, and metric
+  // filters, and must never leak a hidden weapon into the recommendation.
+  const finderBest = VISIBLE_WEAPON_RECOMMENDATION?.item || null;
   if (finderBest && best && finderBest.name !== best.name) {
     suggestions.push(`The finder currently favors ${finderBest.name} at +${finderBest.upgrade_level ?? finderBest.max_upgrade} with ${finderBest.affinity}; compare its moveset and requirements before changing gear.`);
   }
@@ -4105,6 +4401,14 @@ function renderWeaponRankings(data = null) {
         || left.name.localeCompare(right.name)
       : 0);
   const rows = rowsMatchingFilters.slice(0, 60);
+  VISIBLE_WEAPON_RECOMMENDATION = rowsMatchingFilters.length ? {
+    item: rowsMatchingFilters[0],
+    rankMode,
+    selectedStatus,
+    group,
+    onlyUsable,
+    query,
+  } : null;
   const version = data?.regulation_version || WEAPON_RANK_VERSION;
   const target = ACTIVE_BOSS_MATCHUP?.boss?.name;
   const upgradeRead = data?.upgrade_scope === 'equal'
@@ -4340,6 +4644,7 @@ function loadBuild(shareToken) {
       document.getElementById('view-only-banner')?.classList.add('hidden');
       window._viewOnlyBuild = null;
       syncBuildHistoryButton();
+      markBuildSaved();
       document.getElementById('build-name')?.removeAttribute('readonly');
       document.getElementById('build-description')?.removeAttribute('readonly');
       // Keep the saved build in the address bar. A browser refresh now reloads
@@ -4442,6 +4747,7 @@ function forkBuild() {
 function loadBuildData(d) {
   BUILD.id = Number.isFinite(parseInt(d.id, 10)) ? parseInt(d.id, 10) : null;
   BUILD.share_token = d.share_token || null;
+  BUILD.is_owner = Boolean(d.is_owner);
   BUILD.level_override_enabled = false;
   BUILD.level_override = null;
   BUILD.level_minimum_anchor = null;
@@ -4723,9 +5029,18 @@ function deleteBuild(buildId) {
   if (!confirm('Delete this build? This cannot be undone.')) return;
   csrfFetch('/api/soulslike/builds/' + buildId + '/delete/?game=' + BUILD.game, { method: 'DELETE' })
     .then(r => r.json()).then(d => {
-      if (d.ok) loadMyBuilds();
+      if (d.ok && Number(BUILD.id) === Number(buildId)) {
+        window.location.assign('/soulslike/my-builds/');
+      } else if (d.ok) loadMyBuilds();
       else alert(d.error || 'Delete failed');
     }).catch(() => alert('Delete failed'));
+}
+
+function deleteCurrentBuild() {
+  const buildId = BUILD.game === 'nrftw'
+    ? window.nrftwBuilderBuildId?.()
+    : BUILD.id;
+  if (buildId) deleteBuild(Number(buildId));
 }
 
 function loadSpiritAshes() {
@@ -5391,7 +5706,7 @@ const FORTUNE_DERIVED_MULTS = {
   'Cunning':     { hp: 0.95, stamina: 1.10 },
   'Wise':        { fp: 1.075, stamina: 0.93 },
   'Assassin':    { hp: 0.91 },
-  'Barbarian':   { stamina: 1.15, fp: 0.9 },
+  'Barbarian':   { stamina: 1.15, fp: 0.85 },
   'Cleric':      { hp: 1.1, stamina: 0.85 },
   'Dancer':      { fp: 0.65 },
   'Sage':        { fp: 1.1 },
@@ -5400,7 +5715,9 @@ const FORTUNE_DERIVED_MULTS = {
   'Latenna':     { fp: 1.1 },
   'Brave':       { hp: 1.0 },   // Brave has no HP mult but stat bonuses handled separately
   'Sorcerer':    { stamina: 0.95 },
-  'Crucible':    { },
+  'Sentinel':    { eqload: 1.04 },
+  'Dynasts':     { eqload: 0.86 },
+  'Bulwark':     { eqload: 0.001 },
 };
 
 // Flat stat bonuses granted by ERR Fortunes (only direct +/- stat point effects)
@@ -5435,9 +5752,9 @@ const ERR_TALISMAN_MODIFIERS = {
   'Viridian Amber Medallion +1': { statFlat: { endurance: 2 }, stamina: 1.059999942779541 },
   'Viridian Amber Medallion +2': { stamina: 1.1200000047683716 },
   'Viridian Amber Medallion +3': { stamina: 1.1299999952316284 },
-  "Erdtree's Favor":    { hp: 1.0299999713897705, stamina: 1.059999942779541, eqload: 1.0099999904632568 },
-  "Erdtree's Favor +1": { hp: 1.0449999570846558, stamina: 1.090000033378601, eqload: 1.0149999856948853 },
-  "Erdtree's Favor +2": { hp: 1.059999942779541, stamina: 1.1200000047683716, eqload: 1.0199999809265137 },
+  "Erdtree's Favor":    { hp: 1.0399999618530273, stamina: 1.059999942779541, eqload: 1.0099999904632568 },
+  "Erdtree's Favor +1": { hp: 1.0499999523162842, stamina: 1.0800000429153442, eqload: 1.0149999856948853 },
+  "Erdtree's Favor +2": { hp: 1.059999942779541, stamina: 1.100000023841858, eqload: 1.0199999809265137 },
   'Arsenal Charm':       { eqload: 1.059999942779541 },
   'Arsenal Charm +1':    { eqload: 1.0700000524520874 },
   "Great-Jar's Arsenal": { eqload: 1.0800000429153442 },
@@ -5577,9 +5894,7 @@ function calcPhysickModifiers() {
       result.statFlat[stat] = (result.statFlat[stat] || 0) + value;
     });
     ['hp','fp','stamina','eqload','poiseMult'].forEach(key => {
-      const fallbackValue = key === 'poiseMult' && tear.name === 'Stonebarb Cracked Tear'
-        ? 1.12 : null;
-      const value = modifier[key] ?? fallbackValue;
+      const value = modifier[key];
       if (value != null) result[key] *= value;
     });
     result.poiseFlat += modifier.poiseFlat || 0;
@@ -5593,18 +5908,30 @@ function calcPhysickModifiers() {
   return result;
 }
 
-function calcFortuneStatBonuses() {
+function resolvedFortuneModifiers() {
   if (!BUILD.fortune || BUILD.game !== 'err') return {};
-  return BUILD.fortune.modifiers?.statFlat ||
-    FORTUNE_STAT_BONUSES[BUILD.fortune.name] || {};
+  const fallback = {
+    ...(FORTUNE_DERIVED_MULTS[BUILD.fortune.name] || {}),
+    statFlat: { ...(FORTUNE_STAT_BONUSES[BUILD.fortune.name] || {}) },
+  };
+  const supplied = BUILD.fortune.modifiers || {};
+  return {
+    ...fallback,
+    ...supplied,
+    statFlat: {
+      ...(fallback.statFlat || {}),
+      ...(supplied.statFlat || {}),
+    },
+  };
+}
+
+function calcFortuneStatBonuses() {
+  return resolvedFortuneModifiers().statFlat || {};
 }
 
 function calcFortuneDerivedMults() {
   if (BUILD.game !== 'err') return { hp: 1, fp: 1, stamina: 1 };
-  const fallback = BUILD.fortune
-    ? (FORTUNE_DERIVED_MULTS[BUILD.fortune.name] || {})
-    : {};
-  const m = { ...fallback, ...(BUILD.fortune?.modifiers || {}) };
+  const m = resolvedFortuneModifiers();
   // The 7401020..7401200 rows belong to conditional Minor Fortune behavior,
   // not the always-on character sheet. Applying their x1.01 values here made
   // every selected Minor Fortune inflate HP and Stamina in the builder.
@@ -5881,13 +6208,7 @@ function updateEquipLoad() {
     // Current regulation sources: runes, fortunes, talismans, Enkindling, and
     // the selected Winged Crystal Tear Physick effect.
     const rm = calcRuneDerivedMults();
-    const FORTUNE_EQ_MULTS = ERR_WEIGHT_SOURCES.fortunes || {
-      'Sentinel':  1.04,
-      'Barbarian': 0.84,
-      'Dynasts':   0.86,
-      'Bulwark':   0.001,
-    };
-    const fortuneMult = BUILD.fortune ? (FORTUNE_EQ_MULTS[BUILD.fortune.name] || 1.0) : 1.0;
+    const fortuneMult = Number(resolvedFortuneModifiers().eqload || 1.0);
     const enkindleMods = calcEnkindleModifiers();
     const talismanMods = calcTalismanModifiers();
     const armorMods = calcArmorModifiers();
@@ -6068,6 +6389,8 @@ function clearSlot(slot) {
 function resetBuildSilent() {
   BUILD.id = null;
   BUILD.share_token = null;
+  BUILD.is_owner = false;
+  activeDeviceBuildId = null;
   syncBuildHistoryButton();
   // Clear all slots (clearSlot handles AoW rows for weapon slots)
   Object.keys(BUILD.slots).forEach(s => clearSlot(s));
@@ -6163,6 +6486,7 @@ function selectGame(gameKey, label, preserveBuildUrl = false) {
   AR_VARIANTS_CACHE = {};  // clear per-weapon cache - variants differ between ER and ERR
   WEAPON_RANK_REQUEST += 1;
   WEAPON_RANKINGS = [];
+  VISIBLE_WEAPON_RECOMMENDATION = null;
   WEAPON_COMPARE_AR = null;
   BOSS_TARGETS = [];
   ACTIVE_BOSS_MATCHUP = null;
@@ -6187,6 +6511,9 @@ function selectGame(gameKey, label, preserveBuildUrl = false) {
   document.getElementById('game-selector-label').textContent = label;
   document.getElementById('game-menu').classList.add('hidden');
   window.nrftwBuilderSetVisible?.(gameKey === 'nrftw');
+  document.getElementById('unlisted-build-share')?.classList.toggle(
+    'hidden', !['elden_ring', 'err', 'nrftw'].includes(gameKey)
+  );
   if (gameKey === 'nrftw') {
     resetBuildSilent();
     window.nrftwBuilderInitialize?.().then(() => window.nrftwBuilderLoadMyBuilds?.()).catch(() => {});
@@ -6215,7 +6542,7 @@ function selectGame(gameKey, label, preserveBuildUrl = false) {
   loadCrystalTears();
   ACTIVE_BOSS_MATCHUP = null;
   loadBossTargets();
-  {% if web_user %}loadMyBuilds();{% endif %}
+  {% if web_user %}loadMyBuilds();{% else %}renderDeviceBuilds();{% endif %}
   resetBuildSilent();
   if (!preserveBuildUrl) setActiveBuildUrl(null, null);
   // Curios, Fortunes, and Runeforging are ERR-only; Affinities exist in both games
@@ -7152,7 +7479,7 @@ function renderPickerResults() {
             ${a.defense.phy > 0 ? `<span class="text-gray-600">Phy ${a.defense.phy}</span>` : ''}
           </div>
         </div>
-        <div class="text-right flex-shrink-0 text-[10px] text-gray-500 ml-2">${a.weight > 0 ? a.weight + ' wt' : ''}</div>
+        <div class="text-right flex-shrink-0 text-[10px] text-gray-500 ml-2">${a.weight > 0 ? formatArmorWeight(a.weight) + ' wt' : ''}</div>
       </div>`).join('') || '<div class="text-gray-600 text-xs text-center py-4">No armor found</div>';
 
   } else if (activePickerTab === 'talismans') {
@@ -8131,6 +8458,18 @@ function syncBuildHistoryButton() {
   button?.classList.toggle('hidden', !available);
   const intelligenceAvailable = !!BUILD.id && ['elden_ring', 'err'].includes(BUILD.game) && !window._viewOnlyBuild;
   intelligenceButton?.classList.toggle('hidden', !intelligenceAvailable);
+  syncCurrentBuildDeleteButton();
+}
+
+function syncCurrentBuildDeleteButton() {
+  const button = document.getElementById('delete-current-build-button');
+  const buildId = BUILD.game === 'nrftw'
+    ? window.nrftwBuilderBuildId?.()
+    : BUILD.id;
+  const canDelete = BUILD.game === 'nrftw'
+    ? Boolean(buildId)
+    : Boolean(buildId && BUILD.is_owner && !window._viewOnlyBuild);
+  button?.classList.toggle('hidden', !canDelete);
 }
 
 function configureBuildHistoryPanel({eyebrow, intro, middleStatus, lifecycleNote, publicView = false}) {
@@ -8146,6 +8485,7 @@ function configureBuildHistoryPanel({eyebrow, intro, middleStatus, lifecycleNote
   document.querySelectorAll('[data-history-public-only]').forEach(element => element.classList.toggle('hidden', !publicView));
 }
 window.syncBuildHistoryButton = syncBuildHistoryButton;
+window.syncCurrentBuildDeleteButton = syncCurrentBuildDeleteButton;
 window.configureBuildHistoryPanel = configureBuildHistoryPanel;
 
 function closeBuildHistory() {
@@ -8221,12 +8561,24 @@ function renderBuildHistory(versions, canRestore = false) {
               ${version.reason === 'restore' ? '<span class="text-[9px] font-bold text-sky-300"><i class="fas fa-rotate-left mr-1"></i>Restored</span>' : ''}
             </div>
             <p class="mt-2 text-[10px] text-gray-500">${escapeHtml(historyDate(version.created_at))}</p>
+            <p class="mt-1 text-[9px] font-bold ${version.has_play_time ? 'text-emerald-400' : 'text-gray-600'}">
+              ${version.has_play_time
+                ? `<i class="fas fa-gamepad mr-1"></i>${escapeHtml(buildIntelligenceDuration(version.play_seconds))} played`
+                : '<i class="fas fa-clock mr-1"></i>No play time'}
+            </p>
           </div>
-          ${version.status === 'current' || !canRestore ? '' : `
-          <button type="button" data-builder-action="restore-history" data-history-version="${Number(version.version)}"
-                  class="shrink-0 rounded-lg bg-amber-700 px-2.5 py-1.5 text-[10px] font-bold text-white hover:bg-amber-600 transition">
-            <i class="fas fa-rotate-left mr-1"></i>Restore
-          </button>`}
+          <div class="flex shrink-0 gap-2">
+            ${version.status === 'current' || !canRestore ? '' : `
+            <button type="button" data-builder-action="restore-history" data-history-version="${Number(version.version)}"
+                    class="rounded-lg bg-amber-700 px-2.5 py-1.5 text-[10px] font-bold text-white hover:bg-amber-600 transition">
+              <i class="fas fa-rotate-left mr-1"></i>Restore
+            </button>`}
+            ${version.can_delete ? `
+            <button type="button" data-builder-action="delete-history" data-history-version="${Number(version.version)}"
+                    class="rounded-lg border border-red-800/70 bg-red-950/30 px-2.5 py-1.5 text-[10px] font-bold text-red-300 hover:bg-red-900/40 transition">
+              <i class="fas fa-trash mr-1"></i>Delete
+            </button>` : ''}
+          </div>
         </div>
         <div class="mt-3 rounded-lg border border-white/5 bg-black/20 p-3">
           <h3 class="truncate text-sm font-black text-white" title="${escapeHtml(summary.name || 'Untitled Build')}">${escapeHtml(summary.name || 'Untitled Build')}</h3>
@@ -8268,9 +8620,9 @@ async function openBuildHistory() {
   const list = document.getElementById('build-history-list');
   configureBuildHistoryPanel({
     eyebrow: 'ER / ERR build versions',
-    intro: publicView ? 'See how this public build has evolved.' : 'Current, previous, and archived snapshots of this build.',
+    intro: publicView ? 'See how this public build has evolved.' : 'Played revisions are kept. Saved-only revisions can be removed.',
     middleStatus: 'Old',
-    lifecycleNote: 'Archived versions remain for six months. The three newest archived versions are always kept.',
+    lifecycleNote: 'A revision with recorded play is protected. You can delete older revisions that were saved but never played.',
     publicView,
   });
   overlay?.classList.remove('hidden');
@@ -8287,6 +8639,22 @@ async function openBuildHistory() {
     renderBuildHistory(data.versions || [], !!data.can_restore);
   } catch (error) {
     if (list) list.innerHTML = `<div class="rounded-xl border border-red-900/50 bg-red-950/20 p-4 text-xs text-red-300">${escapeHtml(error.message)}</div>`;
+  }
+}
+
+async function deleteBuildHistoryVersion(version) {
+  if (!BUILD.id || !BUILD.is_owner || window._viewOnlyBuild) return;
+  if (!confirm(`Delete Version ${version}? It has no recorded play time.`)) return;
+  try {
+    const response = await csrfFetch(
+      `/api/soulslike/builds/${BUILD.id}/history/${Number(version)}/?game=${encodeURIComponent(BUILD.game)}`,
+      {method: 'DELETE'}
+    );
+    const data = await readBuildHistoryResponse(response);
+    if (!response.ok || !data.ok) throw new Error(data.error || 'Could not delete revision');
+    await openBuildHistory();
+  } catch (error) {
+    alert(error.message || 'Could not delete revision');
   }
 }
 
@@ -8319,6 +8687,7 @@ function buildIntelligenceSummaryCard(side, label) {
 
 function buildIntelligenceDuration(seconds) {
   const total = Math.max(0, Number(seconds) || 0);
+  if (total < 60) return `${Math.floor(total)}s`;
   const hours = Math.floor(total / 3600);
   const minutes = Math.floor((total % 3600) / 60);
   if (hours) return `${hours}h ${String(minutes).padStart(2, '0')}m`;
@@ -8356,7 +8725,7 @@ function renderBuildIntelligence(data) {
   const leftSelect = document.getElementById('build-intelligence-left');
   const rightSelect = document.getElementById('build-intelligence-right');
   const options = buildIntelligenceVersions.map(version =>
-    `<option value="${Number(version.version)}">Version ${Number(version.version)} · ${escapeHtml(version.summary?.name || 'Untitled Build')}</option>`
+    `<option value="${Number(version.version)}">Version ${Number(version.version)} · ${escapeHtml(buildIntelligenceDuration(version.play_seconds))} played · ${escapeHtml(version.summary?.name || 'Untitled Build')}</option>`
   ).join('');
   if (leftSelect) {
     leftSelect.innerHTML = options;
@@ -8377,8 +8746,8 @@ function renderBuildIntelligence(data) {
     results.innerHTML = `
       <div class="rounded-xl border border-violet-900/50 bg-violet-950/15 p-5 text-center">
         <i class="fas fa-code-branch text-2xl text-violet-400"></i>
-        <h3 class="mt-3 text-sm font-black text-white">Save another revision to compare</h3>
-        <p class="mt-1 text-xs leading-relaxed text-gray-500">This build has one saved version. Change the build and save it again; QuestLog will preserve both versions without ending your run.</p>
+        <h3 class="mt-3 text-sm font-black text-white">Play another revision to compare</h3>
+        <p class="mt-1 text-xs leading-relaxed text-gray-500">Only versions with recorded play time appear here.</p>
       </div>`;
     return;
   }
@@ -8507,13 +8876,342 @@ async function restoreBuildHistoryVersion(version) {
 }
 
 // ── Save ──────────────────────────────────────────────────────────────────────
-{% if web_user %}
-function saveBuild() {
+let activeDeviceBuildId = null;
+
+function buildDeviceSaveData() {
+  const weaponSlots = ['rh1','rh2','rh3','lh1','lh2','lh3'];
+  const payload = {
+    name: document.getElementById('build-name').value.trim() || 'Untitled Build',
+    description: document.getElementById('build-description').value.trim(),
+    class_id: BUILD.class_id,
+    ...BUILD.stats,
+    total_level: parseInt(document.getElementById('total-level').textContent, 10) || 1,
+    level_override_enabled: BUILD.level_override_enabled === true,
+    weapon_upgrade_levels: Object.fromEntries(weaponSlots.filter(slot => BUILD.slots[slot]).map(slot => [slot, Math.max(0, Number(BUILD.slots[slot].upgradeLevel) || 0)])),
+    spells: BUILD.spells.map(spell => spell.id),
+    playstyle_tag: BUILD.playstyle_tag,
+    is_public: false,
+    spirit_ash_name: BUILD.spirit_ash?.name || null,
+    spirit_ash_upgrade: BUILD.spirit_ash_upgrade || 0,
+    tear_1_name: BUILD.tears[0]?.name || null,
+    tear_2_name: BUILD.tears[1]?.name || null,
+    scadutree_level: BUILD.scadutree || 0,
+    fortune_name: BUILD.fortune?.name || null,
+    minor_fortune_name: BUILD.minor_fortune?.name || null,
+    curio_selections: BUILD.curioSelections || null,
+    rune_inventory: BUILD.runeInventory || null,
+    collection_items: buildCollectionItems(),
+  };
+  weaponSlots.forEach(slot => {
+    payload[slot + '_weapon_id'] = BUILD.slots[slot]?.id || null;
+    payload[slot + '_aow_name'] = BUILD.aow[slot]?.name || BUILD.slots[slot]?.default_skill || null;
+    payload[slot + '_affinity'] = BUILD.slots[slot]?.equippedAffinity || null;
+    payload[slot + '_enkindle_affix'] = BUILD.enkindle[slot]?.affix || null;
+    payload[slot + '_enkindle_rarity'] = BUILD.enkindle[slot]?.rarity || null;
+  });
+  payload.helm_id = BUILD.slots.helm?.id || null;
+  payload.chest_id = BUILD.slots.chest?.id || null;
+  payload.gauntlet_id = BUILD.slots.gauntlet?.id || null;
+  payload.leg_id = BUILD.slots.leg?.id || null;
+  ['talisman1','talisman2','talisman3','talisman4'].forEach((slot, index) => {
+    payload['talisman_' + (index + 1) + '_id'] = BUILD.slots[slot]?.id || null;
+  });
+  const weapons = {};
+  weaponSlots.forEach(slot => {
+    weapons[slot] = BUILD.slots[slot] ? {...BUILD.slots[slot]} : null;
+    weapons[slot + '_aow'] = payload[slot + '_aow_name'];
+    weapons[slot + '_affinity'] = payload[slot + '_affinity'];
+    weapons[slot + '_upgrade_level'] = payload.weapon_upgrade_levels[slot];
+    weapons[slot + '_enkindle_affix'] = payload[slot + '_enkindle_affix'];
+    weapons[slot + '_enkindle_rarity'] = payload[slot + '_enkindle_rarity'];
+  });
+  return {payload, snapshot: {
+    name: payload.name, description: payload.description, class_id: payload.class_id,
+    stats: {...BUILD.stats}, total_level: payload.total_level,
+    level_override_enabled: payload.level_override_enabled, tag: payload.playstyle_tag,
+    is_public: false, weapons, weapon_upgrade_levels: payload.weapon_upgrade_levels,
+    armor: Object.fromEntries(['helm','chest','gauntlet','leg'].map(slot => [slot, BUILD.slots[slot] ? {...BUILD.slots[slot]} : null])),
+    talismans: ['talisman1','talisman2','talisman3','talisman4'].map(slot => BUILD.slots[slot] ? {...BUILD.slots[slot]} : null),
+    spells: BUILD.spells.map(spell => ({...spell})),
+    spirit_ash_name: payload.spirit_ash_name, spirit_ash_upgrade: payload.spirit_ash_upgrade,
+    tear_1_name: payload.tear_1_name, tear_2_name: payload.tear_2_name,
+    scadutree_level: payload.scadutree_level, fortune_name: payload.fortune_name,
+    minor_fortune_name: payload.minor_fortune_name,
+    curio_selections: payload.curio_selections, rune_inventory: payload.rune_inventory,
+  }};
+}
+
+function sharedSnapshotToSavePayload(snapshot) {
+  const payload = {
+    build_id: null,
+    device_local_import: true,
+    name: snapshot.name || 'Untitled Build',
+    description: snapshot.description || '',
+    class_id: snapshot.class_id || null,
+    ...(snapshot.stats || {}),
+    total_level: snapshot.total_level || 1,
+    level_override_enabled: snapshot.level_override_enabled === true,
+    weapon_upgrade_levels: snapshot.weapon_upgrade_levels || {},
+    spells: (snapshot.spells || []).map(spell => spell?.id).filter(Boolean),
+    playstyle_tag: snapshot.tag || 'pve',
+    is_public: false,
+    spirit_ash_name: snapshot.spirit_ash_name || null,
+    spirit_ash_upgrade: snapshot.spirit_ash_upgrade || 0,
+    tear_1_name: snapshot.tear_1_name || null,
+    tear_2_name: snapshot.tear_2_name || null,
+    scadutree_level: snapshot.scadutree_level || 0,
+    fortune_name: snapshot.fortune_name || null,
+    minor_fortune_name: snapshot.minor_fortune_name || null,
+    curio_selections: snapshot.curio_selections || null,
+    rune_inventory: snapshot.rune_inventory || null,
+  };
+  ['rh1','rh2','rh3','lh1','lh2','lh3'].forEach(slot => {
+    payload[slot + '_weapon_id'] = snapshot.weapons?.[slot]?.id || null;
+    payload[slot + '_aow_name'] = snapshot.weapons?.[slot + '_aow'] || null;
+    payload[slot + '_affinity'] = snapshot.weapons?.[slot + '_affinity'] || null;
+    payload[slot + '_enkindle_affix'] = snapshot.weapons?.[slot + '_enkindle_affix'] || null;
+    payload[slot + '_enkindle_rarity'] = snapshot.weapons?.[slot + '_enkindle_rarity'] || null;
+  });
+  payload.helm_id = snapshot.armor?.helm?.id || null;
+  payload.chest_id = snapshot.armor?.chest?.id || null;
+  payload.gauntlet_id = snapshot.armor?.gauntlet?.id || null;
+  payload.leg_id = snapshot.armor?.leg?.id || null;
+  [0, 1, 2, 3].forEach(index => {
+    payload['talisman_' + (index + 1) + '_id'] = snapshot.talismans?.[index]?.id || null;
+  });
+  return payload;
+}
+
+function createUnlistedShare() {
+  try {
+    if (!['elden_ring', 'err', 'nrftw'].includes(BUILD.game)) throw new Error('This game does not support unlisted links here.');
+    if (window._anonymousSharedBuild) throw new Error('Copy this shared build privately before creating a new link.');
+    if (!window.QuestLogBuildShare) throw new Error('Build sharing is unavailable. Refresh the page and try again.');
+    const snapshot = BUILD.game === 'nrftw'
+      ? window.nrftwBuilderDeviceSnapshot?.()
+      : buildDeviceSaveData().snapshot;
+    if (!snapshot) throw new Error('The build is still loading. Try again in a moment.');
+    const creator = document.getElementById('unlisted-share-creator')?.value || '';
+    const version = BUILD.game === 'nrftw'
+      ? document.getElementById('nrftw-version-release')?.textContent.trim()
+      : WEAPON_CATALOG_VERSION;
+    const link = window.QuestLogBuildShare.createLink(
+      BUILD.game, creator, snapshot, version
+    );
+    const result = document.getElementById('unlisted-share-result');
+    const output = document.getElementById('unlisted-share-url');
+    if (output) output.value = link;
+    result?.classList.remove('hidden');
+    result?.classList.add('grid');
+    copyUnlistedShare();
+  } catch (error) {
+    alert(error.message || 'The unlisted link could not be created.');
+  }
+}
+
+function invalidateUnlistedShareLink() {
+  const result = document.getElementById('unlisted-share-result');
+  const output = document.getElementById('unlisted-share-url');
+  if (output) output.value = '';
+  result?.classList.add('hidden');
+  result?.classList.remove('grid');
+}
+
+function copyUnlistedShare() {
+  const output = document.getElementById('unlisted-share-url');
+  if (!output?.value) return;
+  if (!navigator.clipboard?.writeText) {
+    output.focus();
+    output.select();
+    alert('The link is selected. Use your browser copy command.');
+    return;
+  }
+  navigator.clipboard.writeText(output.value).then(() => {
+    const banner = document.getElementById('save-banner');
+    banner.textContent = 'Unlisted read-only link copied.';
+    banner.classList.remove('hidden');
+    setTimeout(() => banner.classList.add('hidden'), 3000);
+  }).catch(() => {
+    output.focus();
+    output.select();
+    alert('The link is selected. Use your browser copy command.');
+  });
+}
+
+function showAnonymousShareError(message) {
+  const banner = document.getElementById('view-only-banner');
+  if (!banner) return;
+  banner.textContent = message || 'This anonymous build link is invalid or damaged.';
+  banner.classList.remove('hidden');
+  banner.classList.add('border-red-700/50', 'text-red-200');
+}
+
+function setAnonymousShareReadOnly(readOnly) {
+  document.querySelectorAll('#er-builder-shell input, #er-builder-shell select, #er-builder-shell textarea, #nrftw-builder-shell input, #nrftw-builder-shell select, #nrftw-builder-shell textarea, #nrftw-builder-shell button').forEach(control => {
+    if (readOnly && !control.disabled) {
+      control.disabled = true;
+      control.dataset.anonymousShareLocked = '1';
+    } else if (!readOnly && control.dataset.anonymousShareLocked === '1') {
+      control.disabled = false;
+      delete control.dataset.anonymousShareLocked;
+    }
+  });
+  ['build-name', 'build-description'].forEach(id => {
+    const control = document.getElementById(id);
+    if (readOnly) control?.setAttribute('readonly', true);
+    else control?.removeAttribute('readonly');
+  });
+}
+
+async function applyAnonymousSharedBuild(shared) {
+  if (!shared || shared.game !== BUILD.game || !['elden_ring', 'err', 'nrftw'].includes(shared.game)) {
+    showAnonymousShareError('The shared build does not match this game.');
+    return;
+  }
+  if (shared.game === 'nrftw') await window.nrftwBuilderLoadDeviceSnapshot?.(shared.build);
+  else loadBuildData(shared.build);
+  BUILD.id = null;
+  BUILD.share_token = null;
+  window._anonymousSharedBuild = shared;
+  window._viewOnlyBuild = {is_public: false, anonymous: true};
+  document.getElementById('build-community')?.classList.add('hidden');
+  setAnonymousShareReadOnly(true);
+  const creator = shared.creator
+    ? escapeHtml(shared.creator)
+    : '<span class="text-gray-500">Anonymous creator</span>';
+  const banner = document.getElementById('view-only-banner');
+  if (banner) {
+    const version = shared.dataVersion
+      ? `<span class="text-gray-500">· data ${escapeHtml(shared.dataVersion)}</span>` : '';
+    banner.innerHTML = `<i class="fas fa-link text-cyan-300"></i><span>Viewing <strong class="text-white">${escapeHtml(shared.build.name)}</strong> by ${creator} ${version}</span><button type="button" data-builder-action="copy-shared-build" class="rounded bg-cyan-800 px-3 py-1.5 text-xs font-bold text-white hover:bg-cyan-700">{% if web_user %}Save private copy{% else %}Copy to this device{% endif %}</button>`;
+    banner.classList.remove('hidden');
+  }
+}
+
+async function copyAnonymousSharedBuild() {
+  const shared = window._anonymousSharedBuild;
+  if (!shared) return;
+  const payload = shared.game === 'nrftw'
+    ? {
+        build_id:null, device_local_import:true,
+        name:shared.build.name || 'Untitled Build',
+        description:shared.build.description || '',
+        playstyle_tag:shared.build.playstyle_tag || 'pve',
+        is_public:false, payload:shared.build.payload || {},
+      }
+    : sharedSnapshotToSavePayload(shared.build);
+  {% if web_user %}
+  try {
+    const endpoint = shared.game === 'nrftw'
+      ? '/api/soulslike/nrftw/builds/'
+      : '/api/soulslike/builds/?game=' + encodeURIComponent(shared.game);
+    const response = await csrfFetch(endpoint, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(payload),
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || !result.ok) throw new Error(result.error || 'The private copy could not be saved.');
+    window.location.assign('/soulslike/builder/?game=' + encodeURIComponent(shared.game) + '&load=' + encodeURIComponent(result.share_token));
+  } catch (error) {
+    alert(error.message || 'The private copy could not be saved.');
+  }
+  {% else %}
+  try {
+    const vault = window.QuestLogDeviceBuildVault;
+    if (!vault) throw new Error('Private device storage is unavailable. Refresh the page and try again.');
+    vault.save(shared.game, shared.build.name, payload, shared.build, null);
+    window.location.assign('/soulslike/builder/?game=' + encodeURIComponent(shared.game));
+  } catch (error) {
+    alert(error.message || 'The private copy could not be saved on this device.');
+  }
+  {% endif %}
+}
+
+function renderDeviceBuilds() {
+  const list = document.getElementById('device-builds-list');
+  const vault = window.QuestLogDeviceBuildVault;
+  if (!list || !vault || !['elden_ring', 'err', 'nrftw'].includes(BUILD.game)) return;
+  const records = vault.list(BUILD.game);
+  if (!records.length) {
+    list.innerHTML = '<div class="py-3 text-center text-xs text-gray-600">No builds saved on this device yet</div>';
+    return;
+  }
+  list.innerHTML = records.map(record => `<div class="flex items-center justify-between gap-2 rounded px-2 py-1.5 hover:bg-white/5"><button type="button" data-builder-action="load-device-build" data-device-build-id="${escapeHtml(record.id)}" class="min-w-0 flex-1 text-left"><span class="block truncate text-xs font-medium text-gray-200">${escapeHtml(record.name)}</span><span class="block text-[10px] text-gray-500">Private · ${escapeHtml(new Date(record.updated_at).toLocaleString())}</span></button><button type="button" data-builder-action="delete-device-build" data-device-build-id="${escapeHtml(record.id)}" class="px-1 text-xs text-gray-600 hover:text-red-400" aria-label="Delete ${escapeHtml(record.name)}"><i class="fas fa-trash"></i></button></div>`).join('');
+}
+
+function loadDeviceBuild(id) {
+  const record = window.QuestLogDeviceBuildVault?.get(id, BUILD.game);
+  if (!record?.snapshot) return;
+  activeDeviceBuildId = record.id;
   if (BUILD.game === 'nrftw') {
-    window.nrftwBuilderSave?.();
+    window.nrftwBuilderLoadDeviceSnapshot?.(record.snapshot);
+  } else {
+    loadBuildData(record.snapshot);
+  }
+  markBuildSaved();
+  const banner = document.getElementById('save-banner');
+  banner.textContent = `Loaded private device build: ${record.name}`;
+  banner.classList.remove('hidden');
+  setTimeout(() => banner.classList.add('hidden'), 3500);
+}
+
+function deleteDeviceBuild(id) {
+  const record = window.QuestLogDeviceBuildVault?.get(id, BUILD.game);
+  if (!record || !confirm(`Delete "${record.name}" from this device? This cannot be undone unless you downloaded a backup.`)) return;
+  window.QuestLogDeviceBuildVault.remove(id, BUILD.game);
+  if (activeDeviceBuildId === id) activeDeviceBuildId = null;
+  renderDeviceBuilds();
+}
+
+async function importDeviceBackup(input) {
+  const file = input?.files?.[0];
+  if (!file) return;
+  try {
+    const count = await window.QuestLogDeviceBuildVault.importFile(file);
+    renderDeviceBuilds();
+    alert(`${count} private build${count === 1 ? '' : 's'} restored from the backup.`);
+  } catch (error) {
+    alert(error.message || 'That backup could not be restored.');
+  } finally {
+    input.value = '';
+  }
+}
+
+{% if web_user %}
+function saveBuild(publicVisibility) {
+  if (typeof publicVisibility === 'boolean') {
+    const visibilityControl = document.getElementById('build-public');
+    if (visibilityControl) visibilityControl.checked = publicVisibility;
+  }
+  if (BUILD.game === 'nrftw') {
+    window.nrftwBuilderSave?.(publicVisibility);
     return;
   }
   const name = document.getElementById('build-name').value.trim() || 'Untitled Build';
+  const equipmentSlots = [
+    'rh1','rh2','rh3','lh1','lh2','lh3',
+    'helm','chest','gauntlet','leg',
+    'talisman1','talisman2','talisman3','talisman4',
+  ];
+  const equipmentRefs = Object.fromEntries(
+    equipmentSlots
+      .filter(slot => BUILD.slots[slot])
+      .map(slot => [slot, {
+        id: BUILD.slots[slot].id || null,
+        name: BUILD.slots[slot].name || slot,
+      }])
+  );
+  const unsaveableEquipment = Object.values(equipmentRefs)
+    .filter(item => !Number.isInteger(Number(item.id)) || Number(item.id) < 1)
+    .map(item => item.name);
+  if (unsaveableEquipment.length) {
+    alert(
+      'These equipped items are missing a catalog ID and cannot be saved yet: ' +
+      unsaveableEquipment.join(', ') + '. Refresh the builder and select them again.'
+    );
+    return;
+  }
   const payload = {
     build_id: BUILD.id,
     name,
@@ -8563,21 +9261,28 @@ function saveBuild() {
     curio_selections:   BUILD.curioSelections || null,
     rune_inventory:     BUILD.runeInventory || null,
     collection_items:   buildCollectionItems(),
+    equipment_refs:     equipmentRefs,
   };
   csrfFetch('/api/soulslike/builds/?game=' + BUILD.game, {
     method: 'POST',
     body: JSON.stringify(payload),
-  }).then(r => r.json()).then(d => {
+  }).then(r => r.json()).then(async d => {
     if (d.ok) {
       BUILD.id = Number.isFinite(parseInt(d.build_id, 10))
         ? parseInt(d.build_id, 10) : BUILD.id;
       BUILD.share_token = d.share_token || BUILD.share_token;
+      BUILD.is_owner = true;
       if (BUILD.share_token) {
         setActiveBuildUrl('load', BUILD.share_token, BUILD.game);
       }
+      await window.QuestLogBuilderJourney?.connectSavedBuild(BUILD.id);
       syncBuildHistoryButton();
+      markBuildSaved();
       const banner = document.getElementById('save-banner');
       banner.classList.remove('hidden');
+      const visibilityNote = document.getElementById('build-public').checked
+        ? ' Published to QuestLog.'
+        : ' Saved privately.';
       if (d.updated) {
         // Show "updated" instead of "saved" for overwrites
         const linkedRuns = parseInt(d.item_sync?.runs ?? d.talisman_sync?.runs, 10) || 0;
@@ -8587,20 +9292,46 @@ function saveBuild() {
           : linkedRuns
           ? ` Linked run${linkedRuns === 1 ? '' : 's'} updated.`
           : '';
-        banner.innerHTML = '<i class="fas fa-check mr-2"></i>Build updated!'+runNote+' <a href="/soulslike/builds/" class="text-green-300 underline ml-1">My Builds</a>';
+        banner.innerHTML = '<i class="fas fa-check mr-2"></i>Build updated!'+visibilityNote+runNote+' <a href="/soulslike/builds/" class="text-green-300 underline ml-1">My Builds</a>';
+      } else {
+        banner.innerHTML = '<i class="fas fa-check mr-2"></i>Build saved!'+visibilityNote+' <a href="/soulslike/builds/" class="text-green-300 underline ml-1">My Builds</a>';
       }
       setTimeout(() => { banner.classList.add('hidden'); banner.innerHTML = '<i class="fas fa-check mr-2"></i>Build saved! <a id="save-link" href="/soulslike/builds/" class="text-green-300 underline ml-1">My Builds</a>'; }, 5000);
       loadMyBuilds();  // refresh the My Builds list
     } else {
       alert(d.error || 'Failed to save build');
     }
-  }).catch(e => { console.error('Save error', e); alert('Save failed - please try again'); });
+  }).catch(e => { console.error('Save error', e); alert(e?.message || 'Save failed - please try again'); });
 }
 {% else %}
 function saveBuild() {
-  const next = BUILD.game === 'nrftw'
-    ? '/soulslike/builder/?game=nrftw' : '/soulslike/builder/';
-  window.location.href = '/register/?next=' + encodeURIComponent(next);
+  try {
+    if (!window.QuestLogDeviceBuildVault) throw new Error('Private device storage is unavailable. Refresh the page and try again.');
+    const data = BUILD.game === 'nrftw'
+      ? (() => {
+          const snapshot = window.nrftwBuilderDeviceSnapshot?.();
+          if (!snapshot) throw new Error('The No Rest for the Wicked builder is still loading.');
+          return {
+            payload: {
+              name:snapshot.name, description:snapshot.description,
+              playstyle_tag:snapshot.playstyle_tag, is_public:false,
+              payload:snapshot.payload,
+            },
+            snapshot,
+          };
+        })()
+      : buildDeviceSaveData();
+    const record = window.QuestLogDeviceBuildVault.save(BUILD.game, data.payload.name, data.payload, data.snapshot, activeDeviceBuildId);
+    activeDeviceBuildId = record.id;
+    renderDeviceBuilds();
+    markBuildSaved();
+    const banner = document.getElementById('save-banner');
+    banner.textContent = 'Build saved privately on this device.';
+    banner.classList.remove('hidden');
+    setTimeout(() => banner.classList.add('hidden'), 4000);
+  } catch (error) {
+    alert(error.message || 'This build could not be saved on this device.');
+  }
 }
 {% endif %}
 
@@ -8670,6 +9401,9 @@ function startCollectionRun() {
     BUILD.game === 'err' ? 'err' : 'vanilla'
   );
   document.getElementById('nrftw-run-note')?.classList.toggle('hidden', BUILD.game !== 'nrftw');
+  const runPublic = document.getElementById('run-public');
+  const buildPublic = document.getElementById('build-public');
+  if (runPublic) runPublic.checked = Boolean(buildPublic?.checked);
   // Reset hardcore toggle to off
   _runHardcore = false;
   const ind = document.getElementById('hc-toggle-indicator');
@@ -8778,6 +9512,7 @@ function confirmStartRun() {
     // Keep them hidden rather than offering incomplete region/guide modes.
     spoiler_mode: 'blind',
     is_hardcore:  _runHardcore ? 1 : 0,
+    is_public:    Boolean(document.getElementById('run-public')?.checked),
     build_id:     BUILD.id,
     items,
   };
@@ -9299,9 +10034,15 @@ document.addEventListener('click', event => {
   const control = event.target.closest('[data-builder-action]');
   if (!control) return;
   const action = control.dataset.builderAction;
+  if (window._anonymousSharedBuild && ANONYMOUS_SHARE_BLOCKED_ACTIONS.has(action)) {
+    event.preventDefault();
+    alert('This is a read-only anonymous snapshot. Copy it privately before making changes.');
+    return;
+  }
   const slot = control.dataset.slot;
   const item = control.dataset.item ? builderDataItem(control) : null;
   if (BUILD_CALCULATION_ACTIONS.has(action)) invalidateSavedMatchupContext();
+  if (BUILD_MUTATION_ACTIONS.has(action)) markBuildChanged();
 
   if (['clear-slot', 'clear-aow', 'clear-spirit-ash', 'clear-tear', 'toggle-curio'].includes(action)) {
     event.stopPropagation();
@@ -9311,7 +10052,17 @@ document.addEventListener('click', event => {
   if (action === 'select-game') selectGame(control.dataset.game, control.dataset.gameLabel);
   if (action === 'reset-build') resetBuild();
   if (action === 'save-build') saveBuild();
+  if (action === 'save-private-build') saveBuild(false);
+  if (action === 'publish-build') saveBuild(true);
+  if (action === 'load-device-build') loadDeviceBuild(control.dataset.deviceBuildId);
+  if (action === 'delete-device-build') deleteDeviceBuild(control.dataset.deviceBuildId);
+  if (action === 'export-local-builds') window.QuestLogDeviceBuildVault?.exportFile(BUILD.game);
+  if (action === 'import-local-builds') document.getElementById('device-build-import')?.click();
+  if (action === 'copy-shared-build') copyAnonymousSharedBuild();
   if (action === 'open-game-database') openGameDatabase();
+  if (action === 'open-weapon-analysis') setBuildAnalysisMode('compare');
+  if (action === 'open-boss-analysis') setBuildAnalysisMode('boss', {focus:true});
+  if (action === 'close-build-analysis') setBuildAnalysisMode('closed');
   if (action === 'refresh-weapon-rankings') loadWeaponRankings();
   if (action === 'select-boss-target') selectBossTarget(decodeURIComponent(control.dataset.bossKey || ''));
   if (action === 'clear-boss-target') clearBossTarget();
@@ -9319,6 +10070,7 @@ document.addEventListener('click', event => {
   if (action === 'open-history') openBuildHistory();
   if (action === 'close-history') closeBuildHistory();
   if (action === 'restore-history') restoreBuildHistoryVersion(Number(control.dataset.historyVersion));
+  if (action === 'delete-history') deleteBuildHistoryVersion(Number(control.dataset.historyVersion));
   if (action === 'open-build-intelligence') openBuildIntelligence();
   if (action === 'close-build-intelligence') closeBuildIntelligence();
   if (action === 'compare-build-revisions') compareBuildRevisions();
@@ -9360,6 +10112,7 @@ document.addEventListener('click', event => {
   if (action === 'select-minor-fortune' && item) selectMinorFortune(item);
   if (action === 'load-build') loadBuild(control.dataset.token);
   if (action === 'delete-build') deleteBuild(Number(control.dataset.buildId));
+  if (action === 'delete-current-build') deleteCurrentBuild();
   if (action === 'fork-build') forkBuild();
   if (action === 'community-vote') castBuildCommunityVote(Number(control.dataset.vote));
   if (action === 'community-comment') submitBuildCommunityComment();
@@ -9396,9 +10149,11 @@ document.addEventListener('click', event => {
 document.addEventListener('input', event => {
   const input = event.target;
   const action = input.dataset.builderInput;
+  if (['build-name', 'build-description'].includes(input.id)) markBuildChanged();
   if (!action) return;
   if (['optimizer','stat','level-override','spirit-upgrade','scadu'].includes(action)) {
     invalidateSavedMatchupContext();
+    markBuildChanged();
   }
   if (action === 'weapon-rank-boss-search') {
     renderBossTargetOptions(input.value);
@@ -9416,9 +10171,12 @@ document.addEventListener('input', event => {
   }
   if (action === 'weapon-rank-filter') {
     preserveManualStatusRanking(input);
-    if (input.id === 'weapon-rank-compare-slot') {
+    if (input.id === 'weapon-rank-compare-slot' || input.id === 'weapon-rank-group') {
       loadWeaponRankings();
-    } else renderWeaponRankings();
+    } else {
+      renderWeaponRankings();
+      renderBuildBossReport(ACTIVE_BOSS_MATCHUP);
+    }
     return;
   }
   if (action === 'weapon-rank-query') {
@@ -9441,6 +10199,7 @@ document.addEventListener('change', event => {
   if (!action) return;
   if (['stat','weapon-upgrade','enkindle'].includes(action)) {
     invalidateSavedMatchupContext();
+    markBuildChanged();
   }
   if (action === 'picker-weapon-filter') {
     activeTypeFilter = document.getElementById('picker-weapon-type')?.value || '';
@@ -9450,9 +10209,12 @@ document.addEventListener('change', event => {
   }
   if (action === 'weapon-rank-filter') {
     preserveManualStatusRanking(input);
-    if (input.id === 'weapon-rank-compare-slot') {
+    if (input.id === 'weapon-rank-compare-slot' || input.id === 'weapon-rank-group') {
       loadWeaponRankings();
-    } else renderWeaponRankings();
+    } else {
+      renderWeaponRankings();
+      renderBuildBossReport(ACTIVE_BOSS_MATCHUP);
+    }
     return;
   }
   if (action === 'weapon-rank-query') {
@@ -9592,6 +10354,6 @@ function escapeHtml(s) {
   return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 }
 </script>
-<script nonce="{{ request.csp_nonce }}" src="{% static 'questlog_web/nrftw_builder_20260811_20.js' %}?v=20260906-3"></script>
+<script nonce="{{ request.csp_nonce }}" src="{% static 'questlog_web/nrftw_builder_20260811_20.js' %}?v=20261003-1"></script>
 {% endif %}
 {% endblock %}

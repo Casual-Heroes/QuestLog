@@ -1,15 +1,24 @@
+from io import BytesIO
+import tempfile
 from types import SimpleNamespace
+from unittest.mock import Mock, patch
 
-from django.test import SimpleTestCase
+from django.test import RequestFactory, SimpleTestCase, override_settings
+from PIL import Image
 
 from app.questlog_web.game_artwork import (
+    cache_igdb_artwork,
+    igdb_artwork_cache_url,
     igdb_preferred_portrait_url,
     is_legacy_steam_header_url,
     normalize_game_artwork_url,
     steam_header_url,
     steam_portrait_url,
 )
-from app.questlog_web.views_game_library import _best_igdb_cover
+from app.questlog_web.views_game_library import (
+    _best_igdb_cover,
+    api_igdb_artwork,
+)
 
 
 class GameArtworkTests(SimpleTestCase):
@@ -36,7 +45,7 @@ class GameArtworkTests(SimpleTestCase):
         igdb = 'https://images.igdb.com/igdb/image/upload/t_cover_big/test.jpg'
         self.assertEqual(
             igdb_preferred_portrait_url('Remnant II', igdb, 1282100),
-            igdb,
+            '/api/game-artwork/igdb/t_cover_big/test.jpg',
         )
         self.assertEqual(
             igdb_preferred_portrait_url(
@@ -48,10 +57,7 @@ class GameArtworkTests(SimpleTestCase):
         )
 
     def test_windrose_uses_current_igdb_art_instead_of_stale_crosswind_art(self):
-        expected = (
-            'https://images.igdb.com/igdb/image/upload/'
-            't_cover_big/cobwn8.jpg'
-        )
+        expected = '/api/game-artwork/igdb/t_cover_big/cobwn8.jpg'
         stale_steam_cover = (
             'https://shared.steamstatic.com/store_item_assets/steam/apps/'
             '3041230/library_600x900.jpg'
@@ -63,10 +69,7 @@ class GameArtworkTests(SimpleTestCase):
         )
 
     def test_darksiders_replaces_the_old_darkside_detective_igdb_cover(self):
-        expected = (
-            'https://images.igdb.com/igdb/image/upload/'
-            't_cover_big/co29t0.jpg'
-        )
+        expected = '/api/game-artwork/igdb/t_cover_big/co29t0.jpg'
         wrong_backfill = (
             'https://images.igdb.com/igdb/image/upload/'
             't_cover_big/co5pao.jpg'
@@ -127,3 +130,105 @@ class GameArtworkTests(SimpleTestCase):
             ),
             current,
         )
+
+    def test_igdb_urls_are_mapped_to_a_constrained_local_cache_route(self):
+        self.assertEqual(
+            igdb_artwork_cache_url(
+                'https://images.igdb.com/igdb/image/upload/'
+                't_screenshot_big/sc1234.jpg'
+            ),
+            '/api/game-artwork/igdb/t_screenshot_big/sc1234.jpg',
+        )
+        self.assertEqual(
+            igdb_artwork_cache_url('https://example.com/image.jpg'),
+            '',
+        )
+
+    def test_igdb_image_bytes_are_downloaded_once_and_reused_locally(self):
+        image_bytes = BytesIO()
+        Image.new('RGB', (2, 2), '#112233').save(image_bytes, format='JPEG')
+        response = Mock(
+            status_code=200,
+            headers={
+                'Content-Type': 'image/jpeg',
+                'Content-Length': str(len(image_bytes.getvalue())),
+            },
+        )
+        response.iter_content.return_value = [image_bytes.getvalue()]
+
+        with tempfile.TemporaryDirectory() as media_root:
+            with override_settings(MEDIA_ROOT=media_root, MEDIA_URL='/media/'):
+                with patch(
+                    'app.questlog_web.game_artwork.requests.get',
+                    return_value=response,
+                ) as fetch:
+                    first = cache_igdb_artwork(
+                        't_cover_big', 'co1234', 'jpg'
+                    )
+                with patch(
+                    'app.questlog_web.game_artwork.requests.get'
+                ) as second_fetch:
+                    second = cache_igdb_artwork(
+                        't_cover_big', 'co1234', 'jpg'
+                    )
+
+        self.assertEqual(
+            first,
+            '/media/game_artwork/igdb/t_cover_big/co1234.jpg',
+        )
+        self.assertEqual(second, first)
+        fetch.assert_called_once()
+        second_fetch.assert_not_called()
+
+    def test_igdb_cache_route_redirects_to_local_media_immutably(self):
+        view = api_igdb_artwork
+        while hasattr(view, '__wrapped__'):
+            view = view.__wrapped__
+        with patch(
+            'app.questlog_web.views_game_library.cache_igdb_artwork',
+            return_value='/media/game_artwork/igdb/t_cover_big/co1234.jpg',
+        ):
+            response = view(
+                RequestFactory().get(
+                    '/api/game-artwork/igdb/t_cover_big/co1234.jpg'
+                ),
+                't_cover_big',
+                'co1234',
+                'jpg',
+            )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            response['Location'],
+            '/media/game_artwork/igdb/t_cover_big/co1234.jpg',
+        )
+        self.assertIn('immutable', response['Cache-Control'])
+
+    def test_failed_igdb_download_uses_a_short_lived_placeholder(self):
+        view = api_igdb_artwork
+        while hasattr(view, '__wrapped__'):
+            view = view.__wrapped__
+        with patch(
+            'app.questlog_web.views_game_library.cache_igdb_artwork',
+            return_value='',
+        ):
+            response = view(
+                RequestFactory().get(
+                    '/api/game-artwork/igdb/t_cover_big/missing.jpg'
+                ),
+                't_cover_big',
+                'missing',
+                'jpg',
+            )
+
+        self.assertIn('game-cover-placeholder.svg', response['Location'])
+        self.assertEqual(response['Cache-Control'], 'public, max-age=300')
+        self.assertNotIn('immutable', response['Cache-Control'])
+
+    @patch('app.questlog_web.game_artwork.requests.get')
+    def test_invalid_igdb_cache_components_never_make_a_request(self, fetch):
+        self.assertEqual(
+            cache_igdb_artwork('../original', 'co1234', 'svg'),
+            '',
+        )
+        fetch.assert_not_called()

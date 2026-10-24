@@ -1,0 +1,564 @@
+{% extends "questlog_web/base_web.html" %}
+{% load static %}
+
+{% block title %}Creator Profile - QuestLog{% endblock %}
+
+{% block web_content %}
+<!-- csp-static-style-migration -->
+<style nonce="{{ request.csp_nonce }}">
+[data-csp-style-642fb0646901] { width:1em;height:1em;object-fit:contain;vertical-align:middle;display:inline-block; }
+</style>
+
+<script nonce="{{ request.csp_nonce }}">
+  const CSRF_TOKEN = '{{ csrf_token }}';
+  async function disconnectPlatform(url, name) {
+    if (!confirm('Disconnect ' + name + '? You can reconnect anytime.')) return;
+    try {
+      const resp = await csrfFetch(url, { method: 'POST' });
+      if (resp.ok || resp.redirected) {
+        window.location.reload();
+      } else {
+        alert('Failed to disconnect ' + name + '. Please try again.');
+      }
+    } catch (e) {
+      alert('Failed to disconnect ' + name + '. Please try again.');
+    }
+  }
+</script>
+
+<!-- Header -->
+<div class="bg-gradient-to-br from-neutral-900 to-neutral-950 border-b border-neutral-800 p-6 mb-6">
+  <div class="max-w-4xl mx-auto">
+    <div class="flex items-center gap-3">
+      <a href="{% url 'questlog_web_creators' %}" class="text-gray-400 hover:text-white transition">
+        <i class="fas fa-arrow-left"></i>
+      </a>
+      <div>
+        <h1 class="text-3xl font-bold text-white flex items-center gap-3">
+          <i class="fas fa-video text-red-400"></i>
+          Creator Profile
+        </h1>
+        <p class="text-gray-400 mt-1">{% if profile %}Edit your creator profile{% else %}Set up your creator profile{% endif %}</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Messages -->
+{% if messages %}
+<div class="max-w-4xl mx-auto px-4 mb-4">
+  {% for msg in messages %}
+  <div class="p-3 rounded-lg text-sm mb-2
+    {% if msg.tags == 'error' %}bg-red-900/30 border border-red-700/50 text-red-300
+    {% elif msg.tags == 'success' %}bg-green-900/30 border border-green-700/50 text-green-300
+    {% else %}bg-blue-900/30 border border-blue-700/50 text-blue-300{% endif %}">
+    {{ msg }}
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+<!-- Form -->
+<div class="max-w-4xl mx-auto px-4 pb-8">
+  <form id="creatorForm" class="space-y-6">
+
+    <!-- Connected Platforms (OAuth) -->
+    <div class="bg-neutral-900/50 rounded-lg border border-neutral-800 p-6">
+      <h2 class="text-lg font-semibold text-white mb-4">
+        <i class="fas fa-plug text-indigo-400 mr-2"></i>Connected Platforms
+      </h2>
+      <p class="text-sm text-gray-400 mb-4">Connect your accounts to automatically sync your channel info and enable live stream tracking.</p>
+
+      <div class="space-y-3">
+        <!-- Twitch -->
+        <div class="flex items-center justify-between p-4 bg-neutral-800/50 rounded-lg border border-neutral-700/50">
+          <div class="flex items-center gap-3">
+            <i class="fab fa-twitch text-2xl text-purple-400"></i>
+            <div>
+              <p class="text-white font-medium">Twitch</p>
+              {% if profile and profile.twitch_user_id %}
+              <p class="text-sm text-purple-300">{{ profile.twitch_display_name }} &middot; {{ profile.twitch_follower_count|default:0 }} followers</p>
+              {% else %}
+              <p class="text-xs text-gray-500">Connect to import your channel info &amp; enable live alerts</p>
+              {% endif %}
+            </div>
+          </div>
+          {% if profile and profile.twitch_user_id %}
+          <div class="flex items-center gap-3">
+            <span class="text-green-400 text-sm"><i class="fas fa-check-circle mr-1"></i>Connected</span>
+            <button type="button" data-csp-click="disconnectPlatform('{% url 'questlog_web_twitch_unlink' %}', 'Twitch')" class="text-red-400 hover:text-red-300 text-xs font-medium transition">Disconnect</button>
+          </div>
+          {% elif twitch_configured %}
+          <div class="flex items-center gap-3">
+            {% if web_user.twitch_username %}
+            <span class="text-gray-400 text-xs"><i class="fas fa-link mr-1"></i>{{ web_user.twitch_username }}</span>
+            {% endif %}
+            <a href="{% url 'questlog_web_twitch_link' %}" class="bg-purple-600 hover:bg-purple-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
+              <i class="fab fa-twitch mr-1"></i>{% if web_user.twitch_username %}Upgrade to OAuth{% else %}Connect{% endif %}
+            </a>
+          </div>
+          {% else %}
+          {% if web_user.twitch_username %}
+          <span class="text-gray-400 text-xs"><i class="fas fa-link mr-1"></i>{{ web_user.twitch_username }} (from profile)</span>
+          {% else %}
+          <span class="text-gray-500 text-sm">Not configured</span>
+          {% endif %}
+          {% endif %}
+        </div>
+
+        <!-- Kick -->
+        <div class="flex items-center justify-between p-4 bg-neutral-800/50 rounded-lg border border-neutral-700/50">
+          <div class="flex items-center gap-3">
+            <i class="fas fa-bolt text-2xl text-green-400"></i>
+            <div>
+              <p class="text-white font-medium">Kick</p>
+              {% if profile and profile.kick_user_id %}
+              <p class="text-sm text-green-300">{{ profile.kick_display_name }} &middot; {{ profile.kick_follower_count|default:0 }} followers</p>
+              {% else %}
+              <p class="text-xs text-gray-500">Connect to import your channel info &amp; enable live alerts</p>
+              {% endif %}
+            </div>
+          </div>
+          {% if profile and profile.kick_user_id %}
+          <div class="flex items-center gap-3">
+            <span class="text-green-400 text-sm"><i class="fas fa-check-circle mr-1"></i>Connected</span>
+            <button type="button" data-csp-click="disconnectPlatform('{% url 'questlog_web_kick_unlink' %}', 'Kick')" class="text-red-400 hover:text-red-300 text-xs font-medium transition">Disconnect</button>
+          </div>
+          {% elif kick_configured %}
+          <a href="{% url 'questlog_web_kick_link' %}" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
+            <i class="fas fa-bolt mr-1"></i>Connect
+          </a>
+          {% else %}
+          <span class="text-gray-500 text-sm">Not configured</span>
+          {% endif %}
+        </div>
+
+        <!-- YouTube -->
+        <div class="flex items-center justify-between p-4 bg-neutral-800/50 rounded-lg border border-neutral-700/50">
+          <div class="flex items-center gap-3">
+            <i class="fab fa-youtube text-2xl text-red-500"></i>
+            <div>
+              <p class="text-white font-medium">YouTube</p>
+              {% if profile and profile.youtube_channel_id %}
+              <p class="text-sm text-red-300">{{ profile.youtube_channel_name }} &middot; {{ profile.youtube_subscriber_count|default:0 }} public subscribers</p>
+              <p class="mt-1 max-w-xl text-[11px] leading-4 text-gray-500">Reported by YouTube's public channel data. YouTube Studio may show a newer or higher private total before the public count catches up.</p>
+              {% else %}
+              <p class="text-xs text-gray-500">Connect to import your channel info &amp; enable live alerts</p>
+              {% endif %}
+            </div>
+          </div>
+          {% if profile and profile.youtube_channel_id %}
+          <div class="flex items-center gap-3">
+            <span class="text-green-400 text-sm"><i class="fas fa-check-circle mr-1"></i>Connected</span>
+            <button type="button" data-csp-click="disconnectPlatform('{% url 'questlog_web_youtube_unlink' %}', 'YouTube')" class="text-red-400 hover:text-red-300 text-xs font-medium transition">Disconnect</button>
+          </div>
+          {% elif youtube_configured %}
+          <div class="flex items-center gap-3">
+            {% if web_user.youtube_channel_name %}
+            <span class="text-gray-400 text-xs"><i class="fas fa-link mr-1"></i>{{ web_user.youtube_channel_name }}</span>
+            {% endif %}
+            <a href="{% url 'questlog_web_youtube_link' %}" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
+              <i class="fab fa-youtube mr-1"></i>{% if web_user.youtube_channel_name %}Upgrade to OAuth{% else %}Connect{% endif %}
+            </a>
+          </div>
+          {% else %}
+          {% if web_user.youtube_channel_name %}
+          <span class="text-gray-400 text-xs"><i class="fas fa-link mr-1"></i>{{ web_user.youtube_channel_name }} (from profile)</span>
+          {% else %}
+          <span class="text-gray-500 text-sm">Not configured</span>
+          {% endif %}
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <!-- Basic Info -->
+    <div class="bg-neutral-900/50 rounded-lg border border-neutral-800 p-6">
+      <h2 class="text-lg font-semibold text-white mb-4">
+        <i class="fas fa-user text-blue-400 mr-2"></i>About You
+      </h2>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div>
+          <label class="text-sm text-gray-300 mb-2 block">Display Name <span class="text-red-400">*</span></label>
+          <input type="text" id="displayName" name="display_name" required
+                 value="{{ profile.display_name|default:web_user.display_name|default:web_user.username }}"
+                 class="w-full bg-neutral-800 border border-neutral-700 rounded px-3 py-2 text-white focus:border-red-500 focus:outline-none">
+        </div>
+        <div>
+          <label class="text-sm text-gray-300 mb-2 block">Avatar URL</label>
+          <input type="url" id="avatarUrl" name="avatar_url"
+                 value="{{ profile.avatar_url|default:web_user.avatar_url|default:'' }}"
+                 placeholder="Direct link to your profile image"
+                 class="w-full bg-neutral-800 border border-neutral-700 rounded px-3 py-2 text-white focus:border-red-500 focus:outline-none">
+        </div>
+        <div class="md:col-span-2">
+          <label class="text-sm text-gray-300 mb-2 block">Profile Banner URL</label>
+          <input type="url" id="bannerUrl" name="banner_url"
+                 value="{{ profile.banner_url|default:'' }}"
+                 placeholder="Paste any image URL"
+                 class="w-full bg-neutral-800 border border-neutral-700 rounded px-3 py-2 text-white focus:border-red-500 focus:outline-none">
+          {% if profile and profile.banner_url %}
+          <div class="mt-2 rounded-lg overflow-hidden h-16 bg-neutral-800">
+            <img src="{{ profile.banner_url }}" class="w-full h-full object-cover" data-hide-parent-on-error>
+          </div>
+          {% endif %}
+        </div>
+      </div>
+      <div class="mt-4">
+        <label class="text-sm text-gray-300 mb-2 block">Bio</label>
+        <textarea id="bio" name="bio" rows="10"
+                  placeholder="Tell people about yourself, what you stream/create, etc."
+                  class="w-full bg-neutral-800 border border-neutral-700 rounded px-3 py-2 text-white focus:border-red-500 focus:outline-none resize-y">{{ profile.bio|default:"" }}</textarea>
+      </div>
+    </div>
+
+    <!-- Creator focus -->
+    <div class="bg-neutral-900/50 rounded-lg border border-neutral-800 p-6">
+      <h2 class="text-lg font-semibold text-white mb-2">
+        <i class="fas fa-bullseye text-emerald-400 mr-2"></i>Help Viewers Find You
+      </h2>
+      <p class="text-sm text-gray-400 mb-5">Choose what you create and list the games you cover. QuestLog uses this to match your profile with players who share those games.</p>
+
+      <div>
+        <label class="text-sm text-gray-300 mb-2 block">Creator types</label>
+        <div class="grid grid-cols-2 md:grid-cols-3 gap-2">
+          {% for value, icon in creator_type_choices %}
+          <label class="flex items-center gap-2 rounded-lg border border-neutral-700 bg-neutral-800/60 px-3 py-2.5 cursor-pointer hover:border-emerald-500/40 transition">
+            <input type="checkbox" class="creator-category rounded bg-neutral-700 border-neutral-600 text-emerald-500 focus:ring-emerald-500"
+                   value="{{ value }}" {% if value in creator_categories %}checked{% endif %}>
+            <i class="{{ icon }} w-4 text-center text-gray-500"></i>
+            <span class="text-xs font-medium text-gray-300">{{ value }}</span>
+          </label>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="mt-5">
+        <label class="text-sm text-gray-300 mb-2 block" for="creatorGames">Games you create content for</label>
+        <input type="text" id="creatorGames" value="{{ creator_games_text }}"
+               placeholder="Elden Ring, Final Fantasy XIV, Palworld"
+               class="w-full bg-neutral-800 border border-neutral-700 rounded px-3 py-2 text-white focus:border-emerald-500 focus:outline-none">
+        <p class="mt-1.5 text-xs text-gray-500">Separate games with commas. Add up to 12. These power game matching and creator filters.</p>
+      </div>
+    </div>
+
+    <!-- Social Links -->
+    <div class="bg-neutral-900/50 rounded-lg border border-neutral-800 p-6">
+      <h2 class="text-lg font-semibold text-white mb-5">
+        <i class="fas fa-share-alt text-purple-400 mr-2"></i>Social Links
+      </h2>
+
+      <!-- Streaming - Twitch/YouTube are OAuth-only. Kick manual until OAuth is configured. -->
+      <p class="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-3">Streaming</p>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+        <div>
+          <label class="text-sm text-gray-300 mb-2 block"><i class="fas fa-bolt text-green-400 mr-1"></i>Kick URL</label>
+          <input type="url" id="kickUrl" name="kick_url" value="{{ profile.kick_url|default:'' }}"
+                 placeholder="https://kick.com/yourchannel"
+                 class="w-full bg-neutral-800 border border-neutral-700 rounded px-3 py-2 text-white focus:border-green-500 focus:outline-none">
+        </div>
+      </div>
+
+      <!-- Community Servers -->
+      <p class="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-3">Community Servers</p>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+        <div>
+          <label class="text-sm text-gray-300 mb-2 block"><img src="{% static 'img/siteassets/fluxer-favicon.png' %}" data-csp-style-642fb0646901 alt="Fluxer">Fluxer</label>
+          <input type="url" id="fluxerUrl" name="fluxer_url" value="{{ profile.fluxer_url|default:'' }}"
+                 placeholder="https://fluxer.gg/yourinvite"
+                 class="w-full bg-neutral-800 border border-neutral-700 rounded px-3 py-2 text-white focus:border-yellow-500 focus:outline-none">
+        </div>
+        <div>
+          <label class="text-sm text-gray-300 mb-2 block"><i class="fab fa-discord text-indigo-400 mr-1"></i>Discord Server</label>
+          <input type="url" id="discordUrl" name="discord_url" value="{{ profile.discord_url|default:'' }}"
+                 placeholder="https://discord.gg/yourinvite"
+                 class="w-full bg-neutral-800 border border-neutral-700 rounded px-3 py-2 text-white focus:border-indigo-500 focus:outline-none">
+        </div>
+        <div>
+          <label class="text-sm text-gray-300 mb-2 block"><i class="fas fa-comment-dots text-amber-400 mr-1"></i>Stoat</label>
+          <input type="url" id="revoltUrl" name="revolt_url" value="{{ profile.revolt_url|default:'' }}"
+                 placeholder="https://stoat.chat/yourinvite"
+                 class="w-full bg-neutral-800 border border-neutral-700 rounded px-3 py-2 text-white focus:border-amber-400 focus:outline-none">
+        </div>
+        <div>
+          <label class="text-sm text-gray-300 mb-2 block"><i class="fas fa-leaf text-rose-400 mr-1"></i>Root</label>
+          <input type="url" id="rootUrl" name="root_url" value="{{ profile.root_url|default:'' }}"
+                 placeholder="https://rootapp.gg/invite/..."
+                 class="w-full bg-neutral-800 border border-neutral-700 rounded px-3 py-2 text-white focus:border-rose-400 focus:outline-none">
+        </div>
+        <div>
+          <label class="text-sm text-gray-300 mb-2 block"><i class="fas fa-mask text-violet-400 mr-1"></i>Kloak</label>
+          <input type="url" id="kloakUrl" name="kloak_url" value="{{ profile.kloak_url|default:'' }}"
+                 placeholder="https://kloak.app/yourinvite"
+                 class="w-full bg-neutral-800 border border-neutral-700 rounded px-3 py-2 text-white focus:border-violet-500 focus:outline-none">
+        </div>
+        <div>
+          <label class="text-sm text-gray-300 mb-2 block"><i class="fas fa-headset text-blue-300 mr-1"></i>TeamSpeak</label>
+          <input type="url" id="teamspeakUrl" name="teamspeak_url" value="{{ profile.teamspeak_url|default:'' }}"
+                 placeholder="ts3server://yourserver.com"
+                 class="w-full bg-neutral-800 border border-neutral-700 rounded px-3 py-2 text-white focus:border-blue-300 focus:outline-none">
+        </div>
+        <div>
+          <label class="text-sm text-gray-300 mb-2 block"><i class="fas fa-shield-alt text-orange-400 mr-1"></i>Valour</label>
+          <input type="url" id="valourUrl" name="valour_url" value="{{ profile.valour_url|default:'' }}"
+                 placeholder="https://valour.gg/yourinvite"
+                 class="w-full bg-neutral-800 border border-neutral-700 rounded px-3 py-2 text-white focus:border-orange-500 focus:outline-none">
+        </div>
+      </div>
+
+      <!-- Other Socials -->
+      <p class="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-3">Other Socials</p>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div>
+          <label class="text-sm text-gray-300 mb-2 block"><i class="fab fa-twitter text-blue-400 mr-1"></i>Twitter / X</label>
+          <input type="url" id="twitterUrl" name="twitter_url" value="{{ profile.twitter_url|default:'' }}"
+                 placeholder="https://x.com/yourhandle"
+                 class="w-full bg-neutral-800 border border-neutral-700 rounded px-3 py-2 text-white focus:border-blue-500 focus:outline-none">
+        </div>
+        <div>
+          <label class="text-sm text-gray-300 mb-2 block"><i class="fas fa-cloud text-sky-400 mr-1"></i>Bluesky</label>
+          <input type="url" id="blueskyUrl" name="bluesky_url" value="{{ profile.bluesky_url|default:'' }}"
+                 placeholder="https://bsky.app/profile/yourhandle"
+                 class="w-full bg-neutral-800 border border-neutral-700 rounded px-3 py-2 text-white focus:border-sky-500 focus:outline-none">
+        </div>
+        <div>
+          <label class="text-sm text-gray-300 mb-2 block"><i class="fab fa-tiktok text-pink-400 mr-1"></i>TikTok</label>
+          <input type="url" id="tiktokUrl" name="tiktok_url" value="{{ profile.tiktok_url|default:'' }}"
+                 placeholder="https://tiktok.com/@yourhandle"
+                 class="w-full bg-neutral-800 border border-neutral-700 rounded px-3 py-2 text-white focus:border-pink-500 focus:outline-none">
+        </div>
+        <div>
+          <label class="text-sm text-gray-300 mb-2 block"><i class="fab fa-instagram text-pink-500 mr-1"></i>Instagram</label>
+          <input type="url" id="instagramUrl" name="instagram_url" value="{{ profile.instagram_url|default:'' }}"
+                 placeholder="https://instagram.com/yourhandle"
+                 class="w-full bg-neutral-800 border border-neutral-700 rounded px-3 py-2 text-white focus:border-pink-500 focus:outline-none">
+        </div>
+        <div>
+          <label class="text-sm text-gray-300 mb-2 block"><i class="fab fa-facebook text-blue-500 mr-1"></i>Facebook</label>
+          <input type="url" id="facebookUrl" name="facebook_url" value="{{ profile.facebook_url|default:'' }}"
+                 placeholder="https://facebook.com/yourpage"
+                 class="w-full bg-neutral-800 border border-neutral-700 rounded px-3 py-2 text-white focus:border-blue-600 focus:outline-none">
+        </div>
+        <div>
+          <label class="text-sm text-gray-300 mb-2 block"><i class="fas fa-globe text-gray-400 mr-1"></i>Website</label>
+          <input type="url" id="websiteUrl" name="website_url" value="{{ profile.website_url|default:'' }}"
+                 placeholder="https://yourwebsite.com"
+                 class="w-full bg-neutral-800 border border-neutral-700 rounded px-3 py-2 text-white focus:border-gray-500 focus:outline-none">
+        </div>
+      </div>
+    </div>
+
+    <!-- Discovery Settings -->
+    <div class="bg-neutral-900/50 rounded-lg border border-neutral-800 p-6">
+      <h2 class="text-lg font-semibold text-white mb-4">
+        <i class="fas fa-eye text-green-400 mr-2"></i>Discovery &amp; Privacy
+      </h2>
+      <div class="space-y-3">
+        <label class="flex items-center gap-3 cursor-pointer">
+          <input type="checkbox" id="allowDiscovery" name="allow_discovery"
+                 {% if not profile or profile.allow_discovery %}checked{% endif %}
+                 class="rounded bg-neutral-700 border-neutral-600 text-red-500 focus:ring-red-500">
+          <div>
+            <span class="text-sm text-gray-300">Show my profile in Creator Discovery and include me in creator spotlights</span>
+            <p class="text-xs text-gray-500 mt-0.5">Spotlights use discoverable profiles with connected creator links, then favor creators who have been featured least recently.</p>
+          </div>
+        </label>
+        <label class="flex items-center gap-3 cursor-pointer">
+          <input type="checkbox" id="showSteamOnProfile" name="show_steam_on_profile"
+                 {% if profile and profile.show_steam_on_profile %}checked{% endif %}
+                 class="rounded bg-neutral-700 border-neutral-600 text-blue-500 focus:ring-blue-500">
+          <div>
+            <span class="text-sm text-gray-300"><i class="fab fa-steam text-blue-400 mr-1"></i>Show current Steam game on my creator card</span>
+            <p class="text-xs text-gray-500 mt-0.5">When you're playing a game on Steam, it will appear on your public creator card</p>
+          </div>
+        </label>
+      </div>
+    </div>
+
+    <!-- Stream Schedule -->
+    <div class="bg-neutral-900 border border-neutral-800 rounded-xl p-5">
+      <h3 class="text-base font-semibold text-white mb-1"><i class="fas fa-clock text-indigo-400 mr-2"></i>Stream Schedule <span class="text-gray-500 font-normal text-sm">(optional)</span></h3>
+      <p class="text-xs text-gray-500 mb-4">Set your usual stream times in your timezone. Viewers will see times converted to their local timezone.</p>
+
+      <div class="mb-4">
+        <label class="block text-xs font-medium text-gray-400 mb-1">Your Timezone</label>
+        <select id="streamTimezone" class="w-full max-w-xs bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-500">
+          <option value="">-- Select your timezone --</option>
+          <optgroup label="United States">
+            <option value="America/New_York">Eastern (ET)</option>
+            <option value="America/Chicago">Central (CT)</option>
+            <option value="America/Denver">Mountain (MT)</option>
+            <option value="America/Los_Angeles">Pacific (PT)</option>
+            <option value="America/Anchorage">Alaska (AKT)</option>
+            <option value="Pacific/Honolulu">Hawaii (HT)</option>
+          </optgroup>
+          <optgroup label="Canada">
+            <option value="America/Toronto">Toronto (ET)</option>
+            <option value="America/Vancouver">Vancouver (PT)</option>
+          </optgroup>
+          <optgroup label="Europe">
+            <option value="Europe/London">London (GMT/BST)</option>
+            <option value="Europe/Paris">Paris / Berlin (CET)</option>
+            <option value="Europe/Amsterdam">Amsterdam (CET)</option>
+            <option value="Europe/Stockholm">Stockholm (CET)</option>
+            <option value="Europe/Helsinki">Helsinki (EET)</option>
+            <option value="Europe/Moscow">Moscow (MSK)</option>
+          </optgroup>
+          <optgroup label="Asia / Pacific">
+            <option value="Asia/Tokyo">Tokyo (JST)</option>
+            <option value="Asia/Seoul">Seoul (KST)</option>
+            <option value="Asia/Shanghai">Shanghai (CST)</option>
+            <option value="Asia/Singapore">Singapore (SGT)</option>
+            <option value="Asia/Kolkata">India (IST)</option>
+            <option value="Australia/Sydney">Sydney (AEST)</option>
+            <option value="Pacific/Auckland">Auckland (NZST)</option>
+          </optgroup>
+        </select>
+      </div>
+
+      <div id="scheduleSlots" class="space-y-2 mb-3"></div>
+      <button type="button" data-csp-click="addScheduleSlot()"
+              class="flex items-center gap-2 text-sm text-indigo-400 hover:text-indigo-300 transition">
+        <i class="fas fa-plus-circle"></i> Add Time Slot
+      </button>
+    </div>
+
+    <!-- Submit -->
+    <div class="flex items-center justify-between">
+      <a href="{% url 'questlog_web_creators' %}" class="text-gray-400 hover:text-white transition">
+        <i class="fas fa-arrow-left mr-2"></i>Back to Creators
+      </a>
+      <button type="submit" id="submitBtn" class="bg-red-600 hover:bg-red-700 text-white px-8 py-3 rounded-lg font-semibold transition">
+        <i class="fas fa-save mr-2"></i>{% if profile %}Update{% else %}Save{% endif %} Creator Profile
+      </button>
+    </div>
+  </form>
+</div>
+
+<script nonce="{{ request.csp_nonce }}">
+document.getElementById('creatorForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+
+  const btn = document.getElementById('submitBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Saving...';
+
+  const val = (id) => { const el = document.getElementById(id); return el ? (el.value || null) : undefined; };
+  const formData = {
+    display_name: document.getElementById('displayName').value,
+    avatar_url: document.getElementById('avatarUrl').value || null,
+    banner_url: document.getElementById('bannerUrl') ? (document.getElementById('bannerUrl').value || null) : undefined,
+    bio: document.getElementById('bio').value || null,
+    categories: Array.from(document.querySelectorAll('.creator-category:checked')).map((el) => el.value),
+    games: document.getElementById('creatorGames').value.split(',').map((value) => value.trim()).filter(Boolean),
+    twitter_url: val('twitterUrl'),
+    bluesky_url: val('blueskyUrl'),
+    tiktok_url: val('tiktokUrl'),
+    instagram_url: val('instagramUrl'),
+    facebook_url: val('facebookUrl'),
+    website_url: val('websiteUrl'),
+    discord_url: val('discordUrl'),
+    valour_url: val('valourUrl'),
+    fluxer_url: val('fluxerUrl'),
+    kloak_url: val('kloakUrl'),
+    teamspeak_url: val('teamspeakUrl'),
+    revolt_url: val('revoltUrl'),
+    root_url: val('rootUrl'),
+    allow_discovery: document.getElementById('allowDiscovery').checked,
+    show_steam_on_profile: document.getElementById('showSteamOnProfile').checked,
+  };
+  // Only send kick URL if the manual field exists (not OAuth-connected)
+  const kickUrl = val('kickUrl');
+  if (kickUrl !== undefined) formData.kick_url = kickUrl;
+
+  // Stream schedule
+  formData.stream_timezone = document.getElementById('streamTimezone').value || '';
+  formData.stream_schedule = collectScheduleSlots();
+
+  try {
+    const response = await csrfFetch('{% url "questlog_web_api_creators" %}', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(formData)
+    });
+
+    const data = await response.json();
+
+    if (data.success || data.id) {
+      btn.innerHTML = '<i class="fas fa-check mr-2"></i>Saved!';
+      btn.classList.remove('bg-red-600', 'hover:bg-red-700');
+      btn.classList.add('bg-green-600');
+      setTimeout(() => {
+        btn.innerHTML = '<i class="fas fa-save mr-2"></i>Update Creator Profile';
+        btn.classList.remove('bg-green-600');
+        btn.classList.add('bg-red-600', 'hover:bg-red-700');
+        btn.disabled = false;
+      }, 2000);
+    } else {
+      alert(data.error || 'Failed to save creator profile');
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fas fa-save mr-2"></i>Save Creator Profile';
+    }
+  } catch (error) {
+    console.error('Failed to save creator profile:', error);
+    alert('Failed to save creator profile. Please try again.');
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fas fa-save mr-2"></i>Save Creator Profile';
+  }
+});
+
+// ---- Stream Schedule ----
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+function addScheduleSlot(day, start, end) {
+  const container = document.getElementById('scheduleSlots');
+  const idx = container.children.length;
+  const d = day !== undefined ? day : 1;
+  const s = start || '18:00';
+  const e = end || '22:00';
+  const dayOpts = DAYS.map((name, i) =>
+    `<option value="${i}" ${i === d ? 'selected' : ''}>${name}</option>`
+  ).join('');
+  const row = document.createElement('div');
+  row.className = 'flex items-center gap-2 flex-wrap';
+  row.innerHTML = `
+    <select class="sch-day bg-neutral-800 border border-neutral-700 rounded-lg px-2 py-1.5 text-sm text-white focus:outline-none">${dayOpts}</select>
+    <input type="time" value="${s}" class="sch-start bg-neutral-800 border border-neutral-700 rounded-lg px-2 py-1.5 text-sm text-white focus:outline-none">
+    <span class="text-gray-500 text-xs">to</span>
+    <input type="time" value="${e}" class="sch-end bg-neutral-800 border border-neutral-700 rounded-lg px-2 py-1.5 text-sm text-white focus:outline-none">
+    <button type="button" data-remove-closest=".flex" class="text-gray-600 hover:text-red-400 transition"><i class="fas fa-trash text-sm"></i></button>
+  `;
+  container.appendChild(row);
+}
+
+function collectScheduleSlots() {
+  const rows = document.getElementById('scheduleSlots').children;
+  const slots = [];
+  for (const row of rows) {
+    const day = parseInt(row.querySelector('.sch-day').value);
+    const start = row.querySelector('.sch-start').value;
+    const end = row.querySelector('.sch-end').value;
+    if (!isNaN(day) && start && end) slots.push({ day, start, end });
+  }
+  return slots;
+}
+
+// Pre-populate from server data
+document.addEventListener('DOMContentLoaded', function() {
+  const tzEl = document.getElementById('streamTimezone');
+  const existingTz = '{{ profile.stream_timezone|default:"" }}';
+  if (existingTz && tzEl) {
+    for (const opt of tzEl.options) {
+      if (opt.value === existingTz) { opt.selected = true; break; }
+    }
+  }
+  const rawSchedule = '{{ profile.stream_schedule|default:""|escapejs }}';
+  if (rawSchedule) {
+    try {
+      const slots = JSON.parse(rawSchedule);
+      slots.forEach(function(s) { addScheduleSlot(s.day, s.start, s.end); });
+    } catch(e) {}
+  }
+});
+</script>
+{% endblock %}

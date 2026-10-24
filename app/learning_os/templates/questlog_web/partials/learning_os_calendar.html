@@ -1,0 +1,185 @@
+<section class="rounded-2xl border border-cyan-500/20 bg-neutral-900/60 p-4 sm:p-5">
+  <div class="flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <p class="text-[10px] font-black uppercase tracking-[.18em] text-cyan-300">Study command center</p>
+      <h2 class="mt-1 text-2xl font-black text-white">Learning calendar</h2>
+      <p class="mt-1 text-sm text-gray-400">Protect time to learn, define what “done” means, and turn completed plans into study history.</p>
+    </div>
+    <div class="flex flex-wrap items-stretch justify-end gap-3">
+      {% if learning_os.capacity_summary %}
+      <div class="rounded-xl border {% if learning_os.capacity_summary.is_over %}border-amber-500/30 bg-amber-950/20{% else %}border-emerald-500/20 bg-emerald-950/10{% endif %} px-4 py-3 text-right text-xs text-gray-400">
+        <p class="font-bold text-white">{{ learning_os.capacity_summary.allocated_hours|floatformat:"-1" }} of {{ learning_os.capacity_summary.capacity_hours|floatformat:"-1" }} study hours planned</p>
+        <p>{{ learning_os.capacity_summary.period_label }}{% if learning_os.capacity_summary.is_over %} · <span class="text-amber-300">{{ learning_os.capacity_summary.overage_hours|floatformat:"-1" }} hours over</span>{% else %} · <span class="text-emerald-300">{{ learning_os.capacity_summary.remaining_hours|floatformat:"-1" }} hours remain</span>{% endif %}</p>
+      </div>
+      {% else %}
+      <a href="?view=today" class="rounded-xl border border-cyan-500/25 bg-cyan-950/10 px-4 py-3 text-xs font-bold text-cyan-300">Set weekly study hours</a>
+      {% endif %}
+      <div class="rounded-xl border border-fuchsia-500/25 bg-fuchsia-950/10 px-4 py-3 text-right text-xs text-gray-400">
+        <p class="font-bold text-white">CreatorOS on {{ learning_os.creator_days_count }} day{{ learning_os.creator_days_count|pluralize }}</p>
+        <p>Day markers only · creator details stay in CreatorOS</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="mt-5 flex flex-wrap items-center justify-between gap-3 border-y border-neutral-800 py-3">
+    <div class="flex items-center gap-2">
+      <a aria-label="Previous period" href="?view=calendar&amp;mode={{ learning_os.calendar_mode }}&amp;date={{ learning_os.calendar_previous_date }}" class="flex h-9 w-9 items-center justify-center rounded-lg border border-neutral-700 text-gray-300"><i class="fas fa-chevron-left"></i></a>
+      <a href="?view=calendar&amp;mode={{ learning_os.calendar_mode }}" class="rounded-lg border border-neutral-700 px-3 py-2 text-xs font-bold text-gray-300">Today</a>
+      <a aria-label="Next period" href="?view=calendar&amp;mode={{ learning_os.calendar_mode }}&amp;date={{ learning_os.calendar_next_date }}" class="flex h-9 w-9 items-center justify-center rounded-lg border border-neutral-700 text-gray-300"><i class="fas fa-chevron-right"></i></a>
+      <h3 class="ml-2 text-base font-black text-white sm:text-lg">{{ learning_os.calendar_label }}</h3>
+    </div>
+    <div class="flex rounded-xl border border-neutral-700 bg-neutral-950 p-1">
+      <a href="?view=calendar&amp;mode=month&amp;date={{ learning_os.calendar_date }}" class="rounded-lg px-3 py-2 text-xs font-black {% if learning_os.calendar_mode == 'month' %}bg-cyan-500 text-neutral-950{% else %}text-gray-400{% endif %}">Month</a>
+      <a href="?view=calendar&amp;mode=week&amp;date={{ learning_os.calendar_date }}" class="rounded-lg px-3 py-2 text-xs font-black {% if learning_os.calendar_mode == 'week' %}bg-cyan-500 text-neutral-950{% else %}text-gray-400{% endif %}">Week</a>
+      <a href="?view=calendar&amp;mode=agenda&amp;date={{ learning_os.calendar_date }}" class="rounded-lg px-3 py-2 text-xs font-black {% if learning_os.calendar_mode == 'agenda' %}bg-cyan-500 text-neutral-950{% else %}text-gray-400{% endif %}">Agenda</a>
+    </div>
+  </div>
+
+  {% if learning_os.calendar_mode != 'agenda' %}
+  <div class="mt-4 overflow-x-auto">
+    <div class="min-w-[900px]">
+      <div class="grid grid-cols-7 border-x border-t border-neutral-800 bg-neutral-950/70">
+        <span class="p-2 text-center text-[10px] font-black uppercase text-gray-500">Mon</span><span class="p-2 text-center text-[10px] font-black uppercase text-gray-500">Tue</span><span class="p-2 text-center text-[10px] font-black uppercase text-gray-500">Wed</span><span class="p-2 text-center text-[10px] font-black uppercase text-gray-500">Thu</span><span class="p-2 text-center text-[10px] font-black uppercase text-gray-500">Fri</span><span class="p-2 text-center text-[10px] font-black uppercase text-gray-500">Sat</span><span class="p-2 text-center text-[10px] font-black uppercase text-gray-500">Sun</span>
+      </div>
+      <div class="grid grid-cols-7 border-l border-t border-neutral-800">
+        {% for day in learning_os.calendar_days %}
+        <article class="min-h-36 border-b border-r border-neutral-800 p-2 {% if day.is_today %}bg-cyan-950/20{% elif learning_os.calendar_mode == 'month' and not day.is_current_month %}bg-black/25 opacity-50{% else %}bg-neutral-950/50{% endif %}">
+          <button type="button" data-learning-calendar-date="{{ day.date_key }}" class="flex w-full items-center justify-between rounded-md p-1 text-left hover:bg-neutral-800">
+            <span class="text-xs font-black {% if day.is_today %}text-cyan-300{% else %}text-gray-300{% endif %}">{{ day.month }} {{ day.day_number }}</span>
+            {% if day.is_today %}<span class="text-[8px] font-black uppercase text-cyan-300">Today</span>{% endif %}
+          </button>
+          <div class="mt-1 space-y-1.5">
+            {% for plan in day.plans %}
+            <a href="#learning-plan-{{ plan.public_id }}" class="block rounded-md border p-2 {% if plan.status == 'completed' %}border-emerald-500/30 bg-emerald-950/20{% elif plan.status == 'skipped' or plan.status == 'cancelled' %}border-neutral-700 bg-neutral-900 opacity-60{% else %}border-indigo-500/30 bg-indigo-950/20{% endif %}">
+              <span class="block text-[8px] font-black uppercase text-gray-400">{{ plan.time_label }} · {{ plan.duration_minutes }} min</span>
+              <strong class="mt-0.5 block text-[10px] leading-4 text-white">{{ plan.title }}</strong>
+            </a>
+            {% empty %}<span class="block px-1 py-2 text-[10px] text-gray-700">Open</span>{% endfor %}
+          </div>
+        </article>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+  {% else %}
+  {% if not learning_os.study_plans %}<p class="mt-4 rounded-xl border border-dashed border-neutral-800 p-5 text-sm text-gray-500">No study is planned in this period.</p>{% endif %}
+  <div class="mt-4 space-y-3">
+    {% for day in learning_os.calendar_days %}{% if day.plans %}
+    <section class="grid gap-3 rounded-xl border border-neutral-800 bg-neutral-950/60 p-4 sm:grid-cols-[150px_1fr]">
+      <button type="button" data-learning-calendar-date="{{ day.date_key }}" class="text-left"><span class="block text-[10px] font-black uppercase text-gray-500">{{ day.weekday }}</span><strong class="text-lg text-white">{{ day.month }} {{ day.day_number }}</strong></button>
+      <div class="space-y-2">{% for plan in day.plans %}<a href="#learning-plan-{{ plan.public_id }}" class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-neutral-700 bg-neutral-900 p-3"><span><span class="block text-[9px] font-black uppercase text-cyan-300">{{ plan.method }} · {{ plan.time_label }} · {{ plan.duration_minutes }} min</span><strong class="mt-1 block text-sm text-white">{{ plan.title }}</strong><span class="mt-1 block text-xs text-gray-500">{{ plan.subject_title }}{% if plan.definition_of_done %} · Done when: {{ plan.definition_of_done }}{% endif %}</span></span><span class="text-xs font-bold text-gray-400">{{ plan.status }}</span></a>{% endfor %}</div>
+    </section>
+    {% endif %}{% endfor %}
+  </div>
+  {% endif %}
+</section>
+
+{% if not learning_os.subjects %}
+<section class="rounded-2xl border border-indigo-500/25 bg-indigo-950/10 p-5">
+  <p class="text-[10px] font-black uppercase tracking-[.18em] text-indigo-300">Organize your learning</p>
+  <div class="mt-2 flex flex-wrap items-center justify-between gap-4">
+    <div><h2 class="text-lg font-black text-white">Add your starter learning areas</h2><p class="mt-1 max-w-3xl text-sm text-gray-400">Security, IAM, IGA, AI Security, Technology, and Other Skills. General Learning remains available for anything uncategorized.</p></div>
+    <form data-learning-form data-endpoint="{% url 'questlog_web_api_learning_os_starter_subjects' %}">{% csrf_token %}<button class="rounded-lg bg-indigo-600 px-4 py-3 text-xs font-black text-white">Add starter subjects</button></form>
+  </div>
+</section>
+{% endif %}
+
+<section class="grid gap-6 lg:grid-cols-[minmax(320px,420px)_minmax(0,1fr)]">
+  <article class="rounded-2xl border border-indigo-500/20 bg-neutral-900/60 p-5">
+    <p class="text-[10px] font-black uppercase text-indigo-300">Protect the time</p>
+    <h2 class="mt-1 text-xl font-black text-white">Plan a study block</h2>
+    <p class="mt-1 text-sm text-gray-400">Schedule what you intend to study. When it is finished, use Complete &amp; log to record the actual study session.</p>
+    <form data-learning-form data-endpoint="{% url 'questlog_web_api_learning_os_plan_create' %}" class="mt-5 space-y-4">{% csrf_token %}
+      <label class="block text-xs font-bold text-gray-300">Study block name
+        <input name="title" required placeholder="For example: Saviynt cybersecurity fundamentals" class="mt-1.5 w-full rounded-lg border border-neutral-600 bg-neutral-950 p-3 text-white focus:border-cyan-400 focus:outline-none">
+      </label>
+      <label class="block text-xs font-bold text-gray-300">Learning subject
+        <select name="subject_id" class="mt-1.5 w-full rounded-lg border border-neutral-600 bg-neutral-950 p-3 text-white focus:border-cyan-400 focus:outline-none"><option value="">General learning / uncategorized</option>{% for subject in learning_os.subjects %}<option value="{{ subject.id }}">{{ subject.title }}</option>{% endfor %}</select>
+      </label>
+      <label class="block text-xs font-bold text-gray-300">Related goal <span class="font-normal text-gray-500">(optional)</span>
+        <select name="goal_id" class="mt-1.5 w-full rounded-lg border border-neutral-600 bg-neutral-950 p-3 text-white focus:border-cyan-400 focus:outline-none"><option value="">No linked goal</option>{% for goal in learning_os.goals %}{% if goal.status == 'active' %}<option value="{{ goal.id }}">{{ goal.title }}</option>{% endif %}{% endfor %}</select>
+      </label>
+      <div class="grid gap-4 sm:grid-cols-2">
+        <label class="block text-xs font-bold text-gray-300">Study method
+          <select name="method" class="mt-1.5 w-full rounded-lg border border-neutral-600 bg-neutral-950 p-3 text-white focus:border-cyan-400 focus:outline-none"><option value="reading">Reading</option><option value="practice">Practice</option><option value="course">Course</option><option value="video">Video or lesson</option><option value="recall">Active recall</option><option value="project">Project</option><option value="other">Other</option></select>
+        </label>
+        <label class="block text-xs font-bold text-gray-300">Planned duration <span class="font-normal text-gray-500">(minutes)</span>
+          <input name="duration_minutes" type="number" min="1" max="1440" value="60" required class="mt-1.5 w-full rounded-lg border border-neutral-600 bg-neutral-950 p-3 text-white focus:border-cyan-400 focus:outline-none">
+          <span class="mt-1 block text-[10px] font-normal text-gray-500">60 minutes equals one hour.</span>
+        </label>
+      </div>
+      <label class="block text-xs font-bold text-gray-300">Study date and start time
+        <span class="mt-1 block text-[10px] font-normal text-cyan-300">Use the visible calendar button or choose a day in the calendar above.</span>
+        <input id="learning-scheduled-at" name="scheduled_at" type="datetime-local" required class="mt-1.5 w-full rounded-lg border border-cyan-500/50 bg-neutral-950 p-3 text-white focus:border-cyan-300 focus:outline-none">
+      </label>
+      <label class="block text-xs font-bold text-gray-300">Definition of done <span class="font-normal text-gray-500">(optional)</span>
+        <textarea name="definition_of_done" rows="2" placeholder="For example: finish module 2 and answer its practice questions" class="mt-1.5 w-full rounded-lg border border-neutral-600 bg-neutral-950 p-3 text-sm text-white focus:border-cyan-400 focus:outline-none"></textarea>
+      </label>
+      <label class="block text-xs font-bold text-gray-300">Materials or preparation <span class="font-normal text-gray-500">(optional)</span>
+        <textarea name="notes" rows="2" placeholder="Links, chapters, labs, or setup reminders" class="mt-1.5 w-full rounded-lg border border-neutral-600 bg-neutral-950 p-3 text-sm text-white focus:border-cyan-400 focus:outline-none"></textarea>
+      </label>
+      <div class="rounded-lg border border-indigo-500/30 bg-indigo-950/10 p-3">
+        <p class="text-xs font-black text-white">Recurring dates</p>
+        <p class="mt-1 text-[10px] text-gray-400">Create separate calendar blocks so each date can be moved or completed independently.</p>
+        <div class="mt-3 grid gap-3 sm:grid-cols-3">
+          <label class="text-[10px] font-bold text-gray-300">Repeat<select name="recurrence_frequency" class="mt-1 w-full rounded-lg border border-neutral-600 bg-neutral-950 p-2 text-xs text-white"><option value="">Does not repeat</option><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option></select></label>
+          <label class="text-[10px] font-bold text-gray-300">Every <span class="font-normal text-gray-500">(days, weeks, or months)</span><input name="recurrence_interval" type="number" min="1" max="12" value="1" class="mt-1 w-full rounded-lg border border-neutral-600 bg-neutral-950 p-2 text-xs text-white"></label>
+          <label class="text-[10px] font-bold text-gray-300">Number of dates <span class="font-normal text-gray-500">(includes first)</span><input name="recurrence_total" type="number" min="1" max="52" value="1" class="mt-1 w-full rounded-lg border border-neutral-600 bg-neutral-950 p-2 text-xs text-white"></label>
+        </div>
+      </div>
+      <button class="w-full rounded-lg bg-indigo-600 p-3 text-sm font-black text-white">Add to learning calendar</button>
+    </form>
+  </article>
+
+  <article class="rounded-2xl border border-neutral-800 bg-neutral-900/60 p-5">
+    <h2 class="font-black text-white">Plans in this view</h2>
+    <div class="mt-4 space-y-3">
+      {% for plan in learning_os.study_plans %}
+      <details id="learning-plan-{{ plan.public_id }}" class="scroll-mt-24 rounded-xl border border-neutral-800 bg-neutral-950/60 p-4">
+        <summary class="cursor-pointer list-none"><div class="flex justify-between gap-3"><span><span class="block text-[9px] font-black uppercase text-indigo-300">{{ plan.subject_title }} · {{ plan.method }}</span><strong class="mt-1 block text-white">{{ plan.title }}</strong><span class="mt-1 block text-xs text-gray-500">{{ plan.date_label }} at {{ plan.time_label }} · {{ plan.duration_minutes }} minutes · {{ plan.status }}</span></span>{% if plan.recurrence_group_id %}<span class="text-[9px] font-black uppercase text-gray-500">{{ plan.recurrence_position }}/{{ plan.recurrence_total }}</span>{% endif %}</div></summary>
+        <div class="mt-4 border-t border-neutral-800 pt-4">
+          {% if plan.definition_of_done %}<p class="text-xs text-gray-400"><strong class="text-white">Done when:</strong> {{ plan.definition_of_done }}</p>{% endif %}
+          <form data-learning-form data-endpoint="{% url 'questlog_web_api_learning_os_plan_update' plan.id %}" class="mt-3 grid gap-3 sm:grid-cols-2">{% csrf_token %}
+            <label class="text-[10px] font-bold text-gray-400 sm:col-span-2">Study block name<input name="title" value="{{ plan.title }}" required class="mt-1 w-full rounded-lg border border-neutral-600 bg-neutral-900 p-2 text-sm text-white"></label>
+            <label class="text-[10px] font-bold text-gray-400">Date and start time<input name="scheduled_at" type="datetime-local" value="{{ plan.scheduled_input }}" required class="mt-1 w-full rounded-lg border border-cyan-500/50 bg-neutral-900 p-2 text-sm text-white"></label>
+            <label class="text-[10px] font-bold text-gray-400">Planned minutes<input name="duration_minutes" type="number" min="1" max="1440" value="{{ plan.duration_minutes }}" required class="mt-1 w-full rounded-lg border border-neutral-600 bg-neutral-900 p-2 text-sm text-white"></label>
+            <label class="text-[10px] font-bold text-gray-400">Study method<select name="method" class="mt-1 w-full rounded-lg border border-neutral-600 bg-neutral-900 p-2 text-sm text-white"><option value="{{ plan.method }}">{{ plan.method }}</option><option value="reading">Reading</option><option value="practice">Practice</option><option value="course">Course</option><option value="video">Video or lesson</option><option value="recall">Active recall</option><option value="project">Project</option><option value="other">Other</option></select></label>
+            <label class="text-[10px] font-bold text-gray-400">Plan status<select name="status" class="mt-1 w-full rounded-lg border border-neutral-600 bg-neutral-900 p-2 text-sm text-white"><option value="planned" {% if plan.status == 'planned' %}selected{% endif %}>Planned</option><option value="completed" {% if plan.status == 'completed' %}selected{% endif %}>Completed</option><option value="skipped" {% if plan.status == 'skipped' %}selected{% endif %}>Skipped</option><option value="cancelled" {% if plan.status == 'cancelled' %}selected{% endif %}>Cancelled</option></select></label>
+            <label class="text-[10px] font-bold text-gray-400 sm:col-span-2">Definition of done<textarea name="definition_of_done" rows="2" class="mt-1 w-full rounded-lg border border-neutral-600 bg-neutral-900 p-2 text-sm text-white">{{ plan.definition_of_done|default:"" }}</textarea></label>
+            <label class="text-[10px] font-bold text-gray-400 sm:col-span-2">Preparation notes<textarea name="notes" rows="2" class="mt-1 w-full rounded-lg border border-neutral-600 bg-neutral-900 p-2 text-sm text-white">{{ plan.notes|default:"" }}</textarea></label>
+            <button class="rounded-lg border border-indigo-500/30 p-2 text-xs font-bold text-indigo-300 sm:col-span-2">Save plan</button>
+          </form>
+          <form data-learning-form data-endpoint="{% url 'questlog_web_api_learning_os_plan_repeat' plan.id %}" class="mt-4 rounded-lg border border-indigo-500/25 bg-indigo-950/10 p-3">{% csrf_token %}
+            <div class="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <p class="text-xs font-black text-white">{% if plan.recurrence_group_id %}Add more dates to this series{% else %}Make this a recurring study block{% endif %}</p>
+                <p class="mt-1 text-[10px] text-gray-400">New dates are added after the latest date in the series. Each date remains an independent study block.</p>
+              </div>
+              {% if plan.recurrence_group_id %}<span class="rounded-full border border-indigo-500/30 px-2 py-1 text-[9px] font-black uppercase text-indigo-300">{{ plan.recurrence_total }} dates now</span>{% endif %}
+            </div>
+            <div class="mt-3 grid gap-3 sm:grid-cols-[1fr_1fr_1fr_auto]">
+              <label class="text-[10px] font-bold text-gray-300">Repeat<select name="recurrence_frequency" class="mt-1 w-full rounded-lg border border-neutral-600 bg-neutral-900 p-2 text-xs text-white"><option value="daily" {% if plan.recurrence_frequency == 'daily' %}selected{% endif %}>Daily</option><option value="weekly" {% if not plan.recurrence_frequency or plan.recurrence_frequency == 'weekly' %}selected{% endif %}>Weekly</option><option value="monthly" {% if plan.recurrence_frequency == 'monthly' %}selected{% endif %}>Monthly</option></select></label>
+              <label class="text-[10px] font-bold text-gray-300">Repeat every<input name="recurrence_interval" type="number" min="1" max="12" value="{{ plan.recurrence_interval|default:1 }}" required class="mt-1 w-full rounded-lg border border-neutral-600 bg-neutral-900 p-2 text-xs text-white"></label>
+              <label class="text-[10px] font-bold text-gray-300">Add future dates<input name="additional_occurrences" type="number" min="1" max="52" value="4" required class="mt-1 w-full rounded-lg border border-neutral-600 bg-neutral-900 p-2 text-xs text-white"></label>
+              <button class="self-end rounded-lg bg-indigo-600 px-3 py-2 text-xs font-black text-white">Add recurring dates</button>
+            </div>
+          </form>
+          {% if plan.status != 'completed' %}
+          <form data-learning-form data-endpoint="{% url 'questlog_web_api_learning_os_plan_complete' plan.id %}" class="mt-4 grid gap-3 sm:grid-cols-[1fr_130px_auto]">{% csrf_token %}
+            <label class="text-[10px] font-bold text-gray-400">What did you learn?<input name="notes" class="mt-1 w-full rounded-lg border border-neutral-600 bg-neutral-900 p-2 text-sm text-white"></label>
+            <label class="text-[10px] font-bold text-gray-400">Actual minutes<input name="duration_minutes" type="number" min="1" max="1440" value="{{ plan.duration_minutes }}" class="mt-1 w-full rounded-lg border border-neutral-600 bg-neutral-900 p-2 text-sm text-white"></label>
+            <button class="self-end rounded-lg bg-emerald-500 px-3 py-2.5 text-xs font-black text-neutral-950">Complete &amp; log</button>
+          </form>
+          {% endif %}
+          <form data-learning-form data-confirm="Delete this study plan? Completed study history will be preserved." data-endpoint="{% url 'questlog_web_api_learning_os_plan_delete' plan.id %}" class="mt-3 text-right">{% csrf_token %}<button class="text-xs font-bold text-red-400">Delete plan</button></form>
+        </div>
+      </details>
+      {% empty %}<p class="text-sm text-gray-500">Choose a day above and plan your first study block.</p>{% endfor %}
+    </div>
+  </article>
+</section>
+
+<section class="rounded-2xl border border-neutral-800 bg-neutral-900/60 p-5">
+  <div class="flex flex-wrap justify-between gap-3"><div><p class="text-[10px] font-black uppercase text-gray-500">Use your plan elsewhere</p><h2 class="mt-1 text-xl font-black text-white">Private calendar subscription</h2><p class="mt-1 text-sm text-gray-400">Subscribe from Google, Apple, or Outlook. LearningOS remains the source of truth.</p></div>{% if learning_os.calendar_feed %}<span class="h-fit rounded-full border border-emerald-500/25 px-3 py-1 text-[10px] font-black uppercase text-emerald-300">Feed active</span>{% endif %}</div>
+  {% if learning_os.calendar_feed %}<div class="mt-4 grid gap-2 lg:grid-cols-[1fr_auto_auto]"><input id="learning-calendar-feed-url" readonly value="{% url 'questlog_web_learning_os_calendar_feed' learning_os.calendar_feed.token %}" aria-label="Private LearningOS calendar subscription URL" class="min-w-0 rounded-lg border border-neutral-700 bg-neutral-950 p-3 text-xs text-gray-300"><button type="button" data-copy-learning-feed class="rounded-lg bg-cyan-500 px-4 py-3 text-xs font-black text-neutral-950">Copy link</button><a href="{% url 'questlog_web_learning_os_calendar_feed' learning_os.calendar_feed.token %}" class="rounded-lg border border-neutral-700 px-4 py-3 text-center text-xs font-black text-white">Download ICS</a></div><form data-learning-form data-confirm="Replace the private subscription link? The old link will stop working." data-endpoint="{% url 'questlog_web_api_learning_os_calendar_feed_rotate' %}" class="mt-3">{% csrf_token %}<button class="text-xs font-bold text-amber-300">Replace private link</button></form>{% else %}<form data-learning-form data-endpoint="{% url 'questlog_web_api_learning_os_calendar_feed_rotate' %}" class="mt-4">{% csrf_token %}<button class="rounded-lg bg-cyan-500 px-4 py-3 text-xs font-black text-neutral-950">Create private subscription link</button></form>{% endif %}
+</section>

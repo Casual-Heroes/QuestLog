@@ -1,0 +1,198 @@
+{% extends "questlog_web/base_web.html" %}
+{% load static %}
+{% block device_vault_assets %}
+<script nonce="{{ request.csp_nonce }}" src="{% static 'questlog_web/device_build_vault.js' %}?v=20260914-2"></script>
+<script nonce="{{ request.csp_nonce }}" src="{% static 'questlog_web/device_journey_vault.js' %}?v=20261002-1"></script>
+{% endblock %}
+{% block title %}My QuestLog | Your Personal Gaming Workspace{% endblock %}
+{% block og_title %}My QuestLog | Pick Up Where You Left Off{% endblock %}
+{% block og_description %}Keep your Journeys, builds, objectives, upcoming plans, and gaming communities together in one personal workspace.{% endblock %}
+
+{% block web_content %}
+<main class="min-h-[calc(100vh-3.5rem)] bg-neutral-950 px-5 py-10 text-white sm:px-8 sm:py-14">
+  <div class="mx-auto max-w-6xl">
+    <header class="grid gap-8 border-b border-neutral-800 pb-10 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-end">
+      <div class="max-w-3xl">
+        <p class="text-xs font-black uppercase tracking-[.2em] text-indigo-400">My QuestLog</p>
+        <h1 class="mt-3 text-4xl font-black leading-tight sm:text-6xl">Come back knowing what to do next.</h1>
+        <p class="mt-5 max-w-2xl text-base leading-7 text-neutral-300">My QuestLog is your personal command center for the Journey you are playing, the objective in front of you, the build connected to it, and the plans you joined.</p>
+        <div class="mt-7 flex flex-wrap gap-3">
+          <a href="{% url 'questlog_web_register' %}" class="rounded-xl bg-indigo-600 px-5 py-3 text-sm font-black hover:bg-indigo-500">Create Your QuestLog</a>
+          <a href="{% url 'questlog_web_login' %}?next={% url 'questlog_web_my_questlog' %}" class="rounded-xl border border-neutral-600 bg-neutral-900 px-5 py-3 text-sm font-bold hover:border-indigo-500">Sign In</a>
+        </div>
+      </div>
+      <aside class="rounded-2xl border border-emerald-500/25 bg-emerald-950/15 p-5">
+        <p class="text-xs font-black uppercase tracking-[.17em] text-emerald-300">Private work is open</p>
+        <p class="mt-3 text-sm leading-6 text-neutral-300">You can start a private Journey or build without an account. It stays in this browser until you download a backup.</p>
+        <a href="{% url 'questlog_web_game_hubs' %}" class="mt-4 inline-flex items-center text-xs font-black text-emerald-300 hover:text-white">Choose a Game Hub <i class="fas fa-arrow-right ml-2" aria-hidden="true"></i></a>
+      </aside>
+    </header>
+
+    <section class="border-b border-neutral-800 py-10" aria-labelledby="device-work-heading">
+      <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p class="text-xs font-black uppercase tracking-[.18em] text-amber-400">This browser</p>
+          <h2 id="device-work-heading" class="mt-2 text-3xl font-black">Your private work on this device</h2>
+          <p class="mt-3 max-w-2xl text-sm leading-6 text-neutral-400">QuestLog checks only this browser for private Journeys and builds. Nothing in this section is public or sent to an account.</p>
+        </div>
+        <a href="{% url 'questlog_web_sl_runs' %}" class="shrink-0 rounded-xl border border-neutral-700 bg-neutral-900 px-4 py-2.5 text-xs font-black hover:border-amber-500">Open Private Journeys</a>
+      </div>
+
+      <div id="guest-device-work" class="mt-6" aria-live="polite">
+        <p id="guest-device-loading" class="rounded-2xl border border-neutral-800 bg-neutral-900/60 p-6 text-sm text-neutral-400">Checking this browser for private work...</p>
+
+        <article id="guest-device-found" class="hidden overflow-hidden rounded-2xl border border-amber-500/30 bg-gradient-to-br from-amber-950/20 via-neutral-900 to-neutral-900">
+          <div class="grid gap-0 lg:grid-cols-[minmax(0,1.45fr)_minmax(16rem,.55fr)]">
+            <div class="p-6 sm:p-7">
+              <div class="flex flex-wrap items-center gap-2">
+                <span id="guest-device-game" class="text-[10px] font-black uppercase tracking-[.16em] text-amber-400"></span>
+                <span class="rounded-full border border-emerald-500/30 bg-emerald-950/30 px-2.5 py-1 text-[9px] font-black uppercase tracking-wider text-emerald-300">Private on this device</span>
+              </div>
+              <h3 id="guest-device-name" class="mt-3 text-2xl font-black"></h3>
+              <div class="mt-5 grid gap-3 sm:grid-cols-2">
+                <div class="rounded-xl border border-neutral-800 bg-neutral-950/65 p-4">
+                  <p class="text-[9px] font-black uppercase tracking-[.15em] text-neutral-500">Current Objective</p>
+                  <p id="guest-device-objective" class="mt-2 text-sm font-bold text-white"></p>
+                </div>
+                <div class="rounded-xl border border-neutral-800 bg-neutral-950/65 p-4">
+                  <p class="text-[9px] font-black uppercase tracking-[.15em] text-neutral-500">Up Next</p>
+                  <p id="guest-device-next" class="mt-2 text-sm font-bold text-white"></p>
+                </div>
+              </div>
+              <div class="mt-5 flex flex-wrap gap-2">
+                <a id="guest-device-open" href="{% url 'questlog_web_sl_runs' %}" class="rounded-lg bg-amber-500 px-4 py-2.5 text-xs font-black text-neutral-950 hover:bg-amber-400">Continue Journey</a>
+                <a id="guest-device-build" href="{% url 'questlog_web_soulslike_builder' %}" class="hidden rounded-lg border border-neutral-700 px-4 py-2.5 text-xs font-black hover:border-indigo-500">Open Linked Build</a>
+              </div>
+            </div>
+            <div class="grid grid-cols-2 border-t border-neutral-800 bg-neutral-950/35 lg:grid-cols-1 lg:border-l lg:border-t-0">
+              <div class="p-5 lg:border-b lg:border-neutral-800">
+                <p id="guest-device-journey-count" class="text-3xl font-black text-amber-300">0</p>
+                <p class="mt-1 text-[10px] font-black uppercase tracking-[.14em] text-neutral-500">Private Journeys</p>
+              </div>
+              <div class="border-l border-neutral-800 p-5 lg:border-l-0">
+                <p id="guest-device-build-count" class="text-3xl font-black text-indigo-300">0</p>
+                <p class="mt-1 text-[10px] font-black uppercase tracking-[.14em] text-neutral-500">Private Builds</p>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <div id="guest-device-empty" class="hidden rounded-2xl border border-dashed border-neutral-700 bg-neutral-900/45 p-6 sm:p-8">
+          <div class="grid gap-6 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
+            <div>
+              <h3 class="text-xl font-black">No private work is saved in this browser yet.</h3>
+              <p class="mt-2 max-w-2xl text-sm leading-6 text-neutral-400">Start with a Journey when you know the goal, or open a builder when you want to plan the loadout first.</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <a href="{% url 'questlog_web_sl_runs' %}" class="rounded-lg bg-amber-500 px-4 py-2.5 text-xs font-black text-neutral-950 hover:bg-amber-400">Start a Journey</a>
+              <a href="{% url 'questlog_web_soulslike_builder' %}" class="rounded-lg border border-neutral-700 px-4 py-2.5 text-xs font-black hover:border-indigo-500">Plan a Build</a>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p class="mt-4 text-[11px] leading-5 text-neutral-500"><i class="fas fa-circle-info mr-1.5" aria-hidden="true"></i>Signing in does not upload or merge private work from this browser. Keep a downloaded backup of anything you care about.</p>
+    </section>
+
+    <section class="py-10" aria-labelledby="workspace-preview-heading">
+      <div class="max-w-3xl">
+        <p class="text-xs font-black uppercase tracking-[.18em] text-indigo-400">Workspace preview, not your data</p>
+        <h2 id="workspace-preview-heading" class="mt-2 text-3xl font-black">A useful return point, not another discovery page.</h2>
+        <p class="mt-3 text-sm leading-6 text-neutral-400">After you sign in, My QuestLog prioritizes the work and plans connected to you.</p>
+      </div>
+
+      <div class="mt-7 rounded-2xl border border-indigo-500/25 bg-gradient-to-br from-indigo-950/20 via-neutral-900 to-neutral-900 p-5 sm:p-7">
+        <div class="grid gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(18rem,.65fr)]">
+          <div>
+            <p class="text-[10px] font-black uppercase tracking-[.17em] text-amber-400">Continue</p>
+            <h3 class="mt-2 text-2xl font-black">Your next useful action</h3>
+            <div class="mt-4 rounded-xl border border-neutral-800 bg-neutral-950/70 p-5">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-[10px] font-black uppercase tracking-[.14em] text-neutral-400">Your active Journey</span>
+                <span class="rounded-full border border-emerald-500/25 px-2 py-1 text-[9px] font-black uppercase text-emerald-300">Active</span>
+              </div>
+              <p class="mt-3 text-lg font-black">The playthrough you want to continue</p>
+              <div class="mt-4 grid gap-3 sm:grid-cols-2">
+                <div class="rounded-lg border border-neutral-800 p-3"><span class="text-[9px] font-black uppercase tracking-wider text-neutral-500">Current Objective</span><p class="mt-1 text-xs font-bold">What you planned to do now</p></div>
+                <div class="rounded-lg border border-neutral-800 p-3"><span class="text-[9px] font-black uppercase tracking-wider text-neutral-500">Up Next</span><p class="mt-1 text-xs font-bold">What should follow</p></div>
+              </div>
+              <div class="mt-4 rounded-lg bg-amber-500 px-4 py-2.5 text-center text-xs font-black text-neutral-950">Resume Journey</div>
+            </div>
+          </div>
+          <div class="space-y-3">
+            <div class="rounded-xl border border-neutral-800 bg-neutral-950/65 p-4"><p class="text-[10px] font-black uppercase tracking-[.15em] text-indigo-300">Your Work</p><p class="mt-2 text-sm font-black">Journeys, builds, and games</p><p class="mt-1 text-xs leading-5 text-neutral-500">Your saved work stays grouped and easy to reopen.</p></div>
+            <div class="rounded-xl border border-neutral-800 bg-neutral-950/65 p-4"><p class="text-[10px] font-black uppercase tracking-[.15em] text-cyan-300">Since You Were Here</p><p class="mt-2 text-sm font-black">Completions and community updates</p><p class="mt-1 text-xs leading-5 text-neutral-500">See relevant activity without losing the main task.</p></div>
+            <div class="rounded-xl border border-neutral-800 bg-neutral-950/65 p-4"><p class="text-[10px] font-black uppercase tracking-[.15em] text-emerald-300">Play Together</p><p class="mt-2 text-sm font-black">Upcoming plans and people</p><p class="mt-1 text-xs leading-5 text-neutral-500">Return to groups you joined and suggestions tied to your games.</p></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="border-t border-neutral-800 py-10" aria-labelledby="account-value-heading">
+      <div class="max-w-3xl">
+        <p class="text-xs font-black uppercase tracking-[.18em] text-emerald-400">When an account helps</p>
+        <h2 id="account-value-heading" class="mt-2 text-3xl font-black">Make your QuestLog available wherever you play.</h2>
+      </div>
+      <div class="mt-7 grid gap-4 md:grid-cols-3">
+        <article class="rounded-2xl border border-neutral-800 bg-neutral-900/60 p-5"><i class="fas fa-route text-amber-400" aria-hidden="true"></i><h3 class="mt-4 text-lg font-black">Return to the plan</h3><p class="mt-2 text-sm leading-6 text-neutral-400">Keep account Journeys, objectives, queues, and connected builds in one return flow.</p></article>
+        <article class="rounded-2xl border border-neutral-800 bg-neutral-900/60 p-5"><i class="fas fa-user-group text-emerald-400" aria-hidden="true"></i><h3 class="mt-4 text-lg font-black">Join the social side</h3><p class="mt-2 text-sm leading-6 text-neutral-400">Join groups, follow players, take part in communities, and see upcoming plans tied to your games.</p></article>
+        <article class="rounded-2xl border border-neutral-800 bg-neutral-900/60 p-5"><i class="fas fa-lock text-indigo-300" aria-hidden="true"></i><h3 class="mt-4 text-lg font-black">Control what you share</h3><p class="mt-2 text-sm leading-6 text-neutral-400">Keep work private by default, then publish a Journey or build only when you choose.</p></article>
+      </div>
+      <div class="mt-8 flex flex-col gap-4 rounded-2xl border border-indigo-500/25 bg-indigo-950/15 p-6 sm:flex-row sm:items-center sm:justify-between">
+        <div><h3 class="text-xl font-black">Ready for your personal QuestLog?</h3><p class="mt-1 text-sm text-neutral-400">Create an account, or sign in to continue what is already yours.</p></div>
+        <div class="flex shrink-0 flex-wrap gap-2"><a href="{% url 'questlog_web_register' %}" class="rounded-lg bg-indigo-600 px-4 py-2.5 text-xs font-black hover:bg-indigo-500">Create Your QuestLog</a><a href="{% url 'questlog_web_login' %}?next={% url 'questlog_web_my_questlog' %}" class="rounded-lg border border-neutral-700 px-4 py-2.5 text-xs font-black hover:border-indigo-500">Sign In</a></div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<script nonce="{{ request.csp_nonce }}">
+(function () {
+  'use strict';
+  const journeyVault = window.QuestLogDeviceJourneyVault;
+  const buildVault = window.QuestLogDeviceBuildVault;
+  const journeys = journeyVault ? journeyVault.list() : [];
+  const builds = buildVault ? buildVault.list() : [];
+  const loading = document.getElementById('guest-device-loading');
+  const found = document.getElementById('guest-device-found');
+  const empty = document.getElementById('guest-device-empty');
+  const gameLabels = {
+    elden_ring: 'Elden Ring',
+    err: 'Elden Ring Reforged',
+    mortal_shell_2: 'Mortal Shell II',
+    remnant_2: 'Remnant II',
+    nrftw: 'No Rest for the Wicked',
+    crimson_desert: 'Crimson Desert'
+  };
+  loading.classList.add('hidden');
+  if (!journeys.length && !builds.length) {
+    empty.classList.remove('hidden');
+    return;
+  }
+  const featured = journeys.find(item => item.status === 'active') || journeys[0] || null;
+  document.getElementById('guest-device-journey-count').textContent = String(journeys.length);
+  document.getElementById('guest-device-build-count').textContent = String(builds.length);
+  if (featured) {
+    document.getElementById('guest-device-game').textContent = gameLabels[featured.game] || 'QuestLog Journey';
+    document.getElementById('guest-device-name').textContent = featured.name;
+    document.getElementById('guest-device-objective').textContent = featured.current_objective?.text || 'Add an objective when you are ready.';
+    document.getElementById('guest-device-next').textContent = featured.up_next?.text || 'Nothing queued yet.';
+    document.getElementById('guest-device-open').href = '{% url "questlog_web_sl_runs" %}?game=' + encodeURIComponent(featured.game);
+    if (featured.build_ref) {
+      const buildLink = document.getElementById('guest-device-build');
+      buildLink.href = '{% url "questlog_web_soulslike_builder" %}?game=' + encodeURIComponent(featured.game) + '&device_build=' + encodeURIComponent(featured.build_ref.id);
+      buildLink.classList.remove('hidden');
+    }
+  } else {
+    const latestBuild = builds[0];
+    document.getElementById('guest-device-game').textContent = gameLabels[latestBuild.game] || 'Private Build';
+    document.getElementById('guest-device-name').textContent = latestBuild.name || 'Saved build';
+    document.getElementById('guest-device-objective').textContent = 'Start a Journey when you want to track the goal behind this build.';
+    document.getElementById('guest-device-next').textContent = 'Your build is ready to reopen on this device.';
+    const primary = document.getElementById('guest-device-open');
+    primary.textContent = 'Open Build';
+    primary.href = '{% url "questlog_web_soulslike_builder" %}?game=' + encodeURIComponent(latestBuild.game) + '&device_build=' + encodeURIComponent(latestBuild.id);
+  }
+  found.classList.remove('hidden');
+})();
+</script>
+{% endblock %}

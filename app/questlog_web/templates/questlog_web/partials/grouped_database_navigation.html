@@ -1,0 +1,59 @@
+<style nonce="{{ request.csp_nonce }}">
+.ql-wiki-nav{--ql-wiki-nav-rgb:var(--gdb-accent-rgb,245,158,11);--ql-wiki-nav-text:var(--gdb-accent-text,#fbbf24)}
+.ql-wiki-nav[data-theme="nrftw"]{--ql-wiki-nav-rgb:244,63,94;--ql-wiki-nav-text:#fda4af}
+.ql-wiki-nav[data-theme="enshrouded"]{--ql-wiki-nav-rgb:245,158,11;--ql-wiki-nav-text:#fbbf24}
+.ql-wiki-nav[data-theme="crimson_desert"]{--ql-wiki-nav-rgb:221,204,154;--ql-wiki-nav-text:#ddcc9a}
+.ql-wiki-nav-group>summary{list-style:none;cursor:pointer;transition:border-color .15s,background .15s,color .15s}
+.ql-wiki-nav-group>summary::-webkit-details-marker{display:none}
+.ql-wiki-nav-group>summary:hover,.ql-wiki-nav-group>summary:focus-visible{border-color:#525252;color:#fff;outline:none}
+.ql-wiki-nav-group[data-active="true"]>summary,.ql-wiki-nav-group[open]>summary{border-color:rgba(var(--ql-wiki-nav-rgb),.72);background:rgba(var(--ql-wiki-nav-rgb),.11);color:var(--ql-wiki-nav-text)}
+.ql-wiki-nav-group[open] .ql-wiki-nav-chevron{transform:rotate(180deg)}
+.ql-wiki-nav-chevron{transition:transform .15s}
+.ql-wiki-nav-popover{position:absolute;left:0;top:calc(100% + .55rem);z-index:30;width:min(22rem,calc(100vw - 2rem));border:1px solid rgba(var(--ql-wiki-nav-rgb),.28);background:rgba(10,10,10,.98);box-shadow:0 22px 55px rgba(0,0,0,.48);backdrop-filter:blur(14px)}
+.ql-wiki-nav-desktop>.ql-wiki-nav-group:last-child .ql-wiki-nav-popover{left:auto;right:0}
+.ql-wiki-nav-link{transition:border-color .15s,background .15s,color .15s}
+.ql-wiki-nav-link:hover{border-color:#525252;background:#171717;color:#fff}
+.ql-wiki-nav-link[aria-current="page"]{border-color:rgb(var(--ql-wiki-nav-rgb));background:rgba(var(--ql-wiki-nav-rgb),.13);color:var(--ql-wiki-nav-text)}
+.ql-wiki-nav-select{color-scheme:dark}
+.ql-wiki-nav-select option,.ql-wiki-nav-select optgroup{background:#111;color:#f5f5f5}
+.ql-wiki-nav-accent{color:var(--ql-wiki-nav-text)}
+</style>
+<div class="ql-wiki-nav" data-theme="{{ database_navigation_theme|default:'' }}">
+  <div class="md:hidden">
+    <label for="database-category-select" class="ql-wiki-nav-accent mb-2 block text-[10px] font-black uppercase tracking-[.18em]">Browse this wiki</label>
+    <select id="database-category-select" class="ql-wiki-nav-select w-full rounded-xl border border-neutral-700 bg-neutral-950 px-4 py-3 text-sm font-bold text-white">
+      {% for group in database_category_groups %}<optgroup label="{{ group.label }}">{% for row in group.categories %}<option value="{{ row.href }}"{% if database_category == row.key %} selected{% endif %}>{{ row.label }}</option>{% endfor %}</optgroup>{% endfor %}
+    </select>
+  </div>
+  <nav class="ql-wiki-nav-desktop hidden items-center gap-2 rounded-2xl border border-neutral-800 bg-neutral-900/45 p-2 md:flex" aria-label="Database categories">
+    {% for group in database_category_groups %}
+    <details class="ql-wiki-nav-group relative flex-1" data-active="{% if group.active %}true{% else %}false{% endif %}">
+      <summary class="flex min-h-[54px] items-center gap-3 rounded-xl border border-neutral-800 bg-neutral-950 px-3 py-2 text-neutral-300">
+        <i class="ql-wiki-nav-accent fas {{ group.icon }} w-4 text-center" aria-hidden="true"></i>
+        <span class="min-w-0 flex-1"><span class="block text-xs font-black">{{ group.label }}</span><span class="mt-0.5 block truncate text-[10px] font-semibold text-neutral-500">{% if group.active_label %}{{ group.active_label }}{% else %}{{ group.categories|length }} section{{ group.categories|length|pluralize }}{% endif %}</span></span>
+        <i class="ql-wiki-nav-chevron fas fa-chevron-down text-[10px]" aria-hidden="true"></i>
+      </summary>
+      <div class="ql-wiki-nav-popover rounded-xl p-2">
+        <p class="px-2 pb-2 pt-1 text-[10px] font-black uppercase tracking-[.16em] text-neutral-500">{{ group.label }}</p>
+        <div class="grid gap-1 {% if group.categories|length > 8 %}grid-cols-2{% endif %}">{% for row in group.categories %}<a href="{{ row.href }}" class="ql-wiki-nav-link rounded-lg border border-transparent px-3 py-2.5 text-xs font-bold text-neutral-300"{% if database_category == row.key %} aria-current="page"{% endif %}>{{ row.label }}</a>{% endfor %}</div>
+      </div>
+    </details>
+    {% endfor %}
+  </nav>
+</div>
+<script nonce="{{ request.csp_nonce }}">
+(() => {
+  const select = document.getElementById('database-category-select');
+  select?.addEventListener('change', event => { if (event.target.value) window.location.assign(event.target.value); });
+  const groups = [...document.querySelectorAll('.ql-wiki-nav-group')];
+  groups.forEach(group => group.addEventListener('toggle', () => {
+    if (group.open) groups.forEach(other => { if (other !== group) other.open = false; });
+  }));
+  document.addEventListener('click', event => {
+    if (!event.target.closest('.ql-wiki-nav-group')) groups.forEach(group => { group.open = false; });
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape') groups.forEach(group => { group.open = false; });
+  });
+})();
+</script>

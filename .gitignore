@@ -51,15 +51,42 @@ QUESTLOG_TESTING_CHECKLIST.md
 
 # Ignore generated files (e.g., from web scraping or data processing)
 *.png
+!app/helldivers_2/static/helldivers_2/img/HD2.png
 *.jpg
 *.xlsx
 *.csv
+!app/enshrouded/data/skill-value-facts.csv
+!app/enshrouded/data/skill-configuration-values.csv
 *.jpeg
 *.svg
 *.json
+!app/fluxer_guild/tests/route_contract.json
+!app/questlink/tests/route_contract.json
+!app/helldivers_2/static/helldivers_2/catalog.json
+!app/elden_ring/data/catalogs/*.json
+!app/elden_ring/data/magic_acquisitions.json
+!app/elden_ring_reforged/data/*.json
+!app/elden_ring_reforged/data/catalogs/*.json
+!enshrouded-mods/mods/*/mod.json
 # Only datasets opened directly by deployed application code belong in Git.
+!app/questlink/contracts/*
 !app/questlog_web/data/err_builder_regulation_v2_3_3_2.json
 !app/questlog_web/data/err_builder_regulation_v2_3_4_0.json
+!app/questlog_web/data/err_builder_regulation_v2_3_4_1.json
+!app/questlog_web/data/err_class_starting_loadouts_v2_3_4_1.json
+!app/questlog_web/data/err_starting_weapons_v2_3_4_1.json
+!app/questlog_web/data/err_2_3_4_1_items_classes_promotion_report.json
+!app/questlog_web/data/err_player_style_boss_profiles_v2_3_4_1.json
+!app/questlog_web/data/err_builder_regulation_v2_3_5_0.json
+!app/questlog_web/data/err_builder_regulation_v2_3_5_2.json
+!app/questlog_web/data/err_builder_regulation_v2_3_5_3.json
+!app/questlog_web/data/err_2_3_5_2_release_report.json
+!app/questlog_web/data/err_2_3_5_3_release_report.json
+!app/questlog_web/data/err_class_starting_loadouts_v2_3_5_0.json
+!app/questlog_web/data/err_player_style_boss_profiles_v2_3_5_0.json
+!app/questlog_web/data/err_supplemental_v2_3_5_0.json
+!app/questlog_web/data/err_difficulty_challenges_v2_3_5_0.json
+!app/questlog_web/data/err_difficulty_modes_v2_3_5_x.json
 !app/questlog_web/data/err_binding_rune_deterministic_v2_3_3_2.json
 !app/questlog_web/data/err_binding_rune_deterministic_v2_3_4_0.json
 !app/questlog_web/data/err_enkindling_deterministic_v2_3_3_2.json
@@ -75,13 +102,25 @@ QUESTLOG_TESTING_CHECKLIST.md
 !app/questlog_web/data/soulslike_stance_moves_v1.json
 !app/questlog_web/data/er_err_combat_contracts_v1.json
 !app/questlog_web/data/vanilla_builder_regulation_v1_17.json
+!app/questlog_web/data/vanilla_1_17_1_weapon_promotion_report.json
+!app/questlog_web/data/vanilla_1_17_1_full_regulation_promotion_report.json
+!app/questlog_web/data/vanilla_class_starting_loadouts_v1_17_1.json
 !app/questlog_web/data/err_map_entities_v2_3_2_2.json
+!app/questlog_web/data/er_map_reference_markers_v1.json
+!app/questlog_web/data/er_err_catalogs/
+!app/questlog_web/data/er_err_catalogs/*.json
 !app/questlog_web/data/mortal_shell_2_site_runtime_25133113.json
 !app/questlog_web/data/mortal_shell_2_harros_profile_25133113.json
 !app/questlog_web/data/mortal_shell_2_permanent_pickups_25133113.json
 !app/questlog_web/data/mortal_shell_2_character_progression_25133113.json
 !app/questlog_web/data/mortal_shell_2_tarstone_system_25133113.json
 !app/questlog_web/data/mortal_shell_2_seals_25133113.json
+!app/questlog_web/data/mortal_shell_2_site_runtime_25478144.json
+!app/questlog_web/data/mortal_shell_2_harros_profile_25478144.json
+!app/questlog_web/data/mortal_shell_2_permanent_pickups_25478144.json
+!app/questlog_web/data/mortal_shell_2_character_progression_25478144.json
+!app/questlog_web/data/mortal_shell_2_tarstone_system_25478144.json
+!app/questlog_web/data/mortal_shell_2_seals_25478144.json
 *.jsonl
 *.gif
 *.css
@@ -104,17 +143,45 @@ teststats.py
 **/wsgi.py
 *.sql
 *.md
+!SECURITY.md
+!AGENTS.md
+!app/elden_ring/README.md
+!app/elden_ring_reforged/README.md
+!enshrouded-mods/README.md
+!enshrouded-mods/audit-*.md
+!enshrouded-mods/research/*.md
 !app/docs/anti_scraping.md
+!app/docs/anonymous_soulslike_builds.md
+!app/docs/anonymous_device_journeys.md
 !app/docs/guide_discord.md
 !app/docs/guide_fluxer.md
+!app/docs/helldivers_2_porting_guide.md
+!app/docs/game_agent_access_matrix.md
+!app/docs/game_agent_enforcement_design.md
 !app/docs/palworld_amp_watchdog.md
 !app/docs/questlog_feature_portfolio_deep_review.md
 !app/docs/questlog_future_product_design.md
+!app/docs/questlog_game_wiki_design.md
+!app/docs/questlog_redesign_audit_and_change_control.md
+!app/docs/questlog_play_together_lfg_experience_audit.md
+!app/docs/questlog_landing_page_audit.md
+!app/docs/questlog_journey_state_foundation.md
+!app/docs/questlog_game_first_landing_and_builder_journey_design.md
+!app/docs/elden_ring_pathing_design.md
+!app/docs/questlog_learningos_product_plan.md
+!app/docs/questlog_focus_cycles_product_spec.md
 !app/docs/questlog_staging_warden_operations.md
+!app/docs/creator_gateway_architecture.md
+!services/creator-gateway-relay/README.md
 !app/docs/questlog_staging_release_2026_09_12.md
 !app/docs/security.md
 !app/docs/selfhost.md
 !app/docs/staging_environment.md
+!app/docs/dd2_v7_reusable_wiki_design.md
+!app/docs/dd2_v7_security_accessibility_evidence.md
+!app/docs/dd2_v7_implementation_receipt.md
+!app/docs/dd2_retention_hub_design.md
+!app/docs/dd2_v7_sbom.cdx.json
 !deploy/warden-private-staging-checklist.md
 !THIRD_PARTY_NOTICES.md
 !ASSET_PROVENANCE.md
@@ -157,6 +224,21 @@ app/questlog_web/data/**/THIRD_PARTY_NOTICES.md
 !app/questlog_web/data/crimson_desert_1_0_0_2760/normalized/consumables.jsonl
 !app/questlog_web/data/crimson_desert_1_0_0_2760/normalized/materials.jsonl
 !app/questlog_web/data/crimson_desert_1_0_0_2760/normalized/tools.jsonl
+!app/questlog_web/data/crimson_desert_1_0_0_2976/build-delta-2760-to-2976.json
+!app/questlog_web/data/crimson_desert_1_0_0_2976/builder-candidates.jsonl
+!app/questlog_web/data/crimson_desert_1_0_0_2976/calculator-config.json
+!app/questlog_web/data/crimson_desert_1_0_0_2976/catalog-audit.json
+!app/questlog_web/data/crimson_desert_1_0_0_2976/domain-extraction-report.json
+!app/questlog_web/data/crimson_desert_1_0_0_2976/ingest-contract.json
+!app/questlog_web/data/crimson_desert_1_0_0_2976/item-icon-manifest.jsonl
+!app/questlog_web/data/crimson_desert_1_0_0_2976/normalized/consumables.jsonl
+!app/questlog_web/data/crimson_desert_1_0_0_2976/normalized/materials.jsonl
+!app/questlog_web/data/crimson_desert_1_0_0_2976/normalized/tools.jsonl
+!app/questlog_web/data/crimson_desert_1_0_0_2976/questlog-promotion-report.json
+!app/questlog_web/data/crimson_desert_1_0_0_2976/release-readiness.json
+!app/questlog_web/data/crimson_desert_1_0_0_2976/remaining-gates.json
+!app/questlog_web/data/crimson_desert_1_0_0_2976/site-manifest.json
+!app/questlog_web/data/crimson_desert_1_0_0_2976/verified-builder-calculation-contract.json
 
 # Local research, extraction, review, and one-time repair material.
 app/docs/eldentracker_*_handoff.md
@@ -174,8 +256,10 @@ app/docs/questlog_soulslike_*.md
 app/docs/remnant_2_*.md
 app/docs/soulslike_journey_*security*.md
 scripts/audit_*.py
+!scripts/audit_repository_ownership.py
 scripts/build_*_report.py
 scripts/build_*_release_from_handoff.py
+!scripts/build_err_release_from_handoff.py
 scripts/build_err_builder_regulation.py
 scripts/build_err_map_catalog.py
 scripts/build_soulslike_aow_regulation.py
@@ -231,9 +315,31 @@ cache/
 **/.pytest_cache/
 **/.coverage
 **/coverage.xml
+/artifacts/
+
+# Local Enshrouded exporter packages and diagnostic captures are reproducible
+# outputs; version the source under enshrouded-mods/mods and scripts instead.
+/enshrouded-mods/dist/
+/enshrouded-mods/diagnostics/
 
 # QuestLog first-party browser assets are runtime source, not generated output.
 !app/questlog_web/static/questlog_web/**
+!app/refactor_contracts/route_contract.json
+!app/refactor_contracts/template_contract.json
+!app/ffxiv/tests/route_contract.json
+!app/journeys/tests/route_contract.json
+!app/discovery_library/tests/route_contract.json
+!app/learning_os/tests/route_contract.json
+!app/stream_arena/tests/route_contract.json
+!app/labs/tests/route_contract.json
+!app/admin_operations/tests/route_contract.json
+!app/ffxiv/static/data/ffxiv_duties.json
+!app/ffxiv/static/data/ffxiv_gathering_nodes.json
+!app/ffxiv/static/data/ffxiv_minions.json
+!app/ffxiv/static/data/ffxiv_mounts.json
+!app/ffxiv/static/img/games/guilds/ffxiv.png
+!app/ffxiv/static/img/games/guilds/ffxiv_logo.png
+!app/ffxiv/static/img/games/guilds/ffxivguild.png
 
 # Superseded NRFTW browser bundles remain local until archived privately. The
 # template loads only the current, cache-busted build below.
@@ -249,3 +355,25 @@ app/questlog_web/static/questlog_web/crimson_desert/*/
 # Legacy local static symlinks are not versioned. Private staging resolves only
 # existing static sources inside its own checkout.
 /app/static
+
+# These pinned browser dependencies are deliberate source assets. Keep the
+# rest of the legacy app/static tree ignored while allowing the exact local
+# files needed by the shared, render-critical QuestLog shell.
+!/app/static/
+/app/static/**
+!/app/static/img/
+!/app/static/img/games/
+!/app/static/img/games/survivalgames/
+!/app/static/img/games/survivalgames/survival-hub-1280.webp
+!/app/static/img/games/survivalgames/survival-hub-1920.webp
+!/app/static/vendor/
+!/app/static/vendor/fontawesome/
+!/app/static/vendor/fontawesome/css/
+!/app/static/vendor/fontawesome/css/all.min.css
+!/app/static/vendor/fontawesome/webfonts/
+!/app/static/vendor/fontawesome/webfonts/*.woff2
+!/app/static/vendor/fontawesome/LICENSE.txt
+!/app/static/vendor/dompurify/
+!/app/static/vendor/dompurify/purify.min.js
+!/app/static/vendor/dompurify/LICENSE
+!/app/static/vendor/dompurify/LICENSE-MPL

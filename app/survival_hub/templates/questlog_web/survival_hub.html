@@ -1,0 +1,213 @@
+{% extends "questlog_web/base_web.html" %}
+{% load static %}
+{% block title %}Survival & Hosted Games - QuestLog{% endblock %}
+{% block og_title %}Survival & Hosted Games - QuestLog{% endblock %}
+{% block og_description %}Find Casual Heroes survival servers, live status, players, communities, and game tools.{% endblock %}
+{% block lcp_preload %}
+<link rel="preload" as="image"
+      href="{% static 'img/games/survivalgames/survival-hub-1920.webp' %}"
+      imagesrcset="{% static 'img/games/survivalgames/survival-hub-1280.webp' %} 1280w, {% static 'img/games/survivalgames/survival-hub-1920.webp' %} 1920w"
+      imagesizes="100vw" type="image/webp" fetchpriority="high">
+{% endblock %}
+{% block extra_css %}
+<style nonce="{{ request.csp_nonce }}">
+  .survival-hub-hero { height: 320px; }
+  .hub-hero-title { text-shadow: 0 2px 20px rgba(0, 0, 0, 0.8); }
+</style>
+{% endblock %}
+
+{% block web_content %}
+
+<!-- Hero -->
+<div class="survival-hub-hero relative w-full overflow-hidden">
+  <picture class="block h-full w-full">
+    <source type="image/webp"
+            srcset="{% static 'img/games/survivalgames/survival-hub-1280.webp' %} 1280w, {% static 'img/games/survivalgames/survival-hub-1920.webp' %} 1920w"
+            sizes="100vw">
+    <img src="{% static 'img/games/survivalgames/survival games.jpg' %}" alt="Survival Hub"
+         width="1920" height="799" fetchpriority="high"
+         class="w-full h-full object-cover object-center">
+  </picture>
+  <div class="absolute inset-0 bg-gradient-to-t from-neutral-950 via-neutral-950/60 to-neutral-950/20"></div>
+  <div class="absolute inset-0 flex items-end">
+    <div class="p-8 sm:p-12 max-w-5xl mx-auto w-full">
+      <div class="flex items-center gap-2 mb-3">
+        <i class="fas fa-campground text-emerald-400"></i>
+        <span class="text-xs font-bold uppercase tracking-widest text-emerald-400">Casual Heroes</span>
+      </div>
+      <h1 class="hub-hero-title text-4xl sm:text-5xl font-black text-white leading-tight mb-3">
+        Survival & Hosted Games
+      </h1>
+      <p class="text-gray-300 text-base max-w-2xl leading-relaxed">
+        Find Casual Heroes servers, check live status, connect with players, and use tools for every supported survival game.
+      </p>
+      <div class="mt-5 flex flex-wrap gap-3">
+        <a href="{% url 'questlog_web_gameservers' %}"
+           class="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-emerald-500">
+          <i class="fas fa-server text-xs"></i> View Hosted Servers
+        </a>
+        <a href="{% url 'questlog_web_lfg_browse' %}"
+           class="inline-flex items-center gap-2 rounded-xl border border-neutral-600 bg-neutral-900/80 px-4 py-2.5 text-sm font-bold text-gray-200 transition hover:border-emerald-500/50 hover:text-white">
+          <i class="fas fa-users text-xs text-emerald-400"></i> Find Players
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="max-w-5xl mx-auto px-4 py-10 space-y-10">
+
+  <!-- Online hosted games configured through Games We Play -->
+  {% if hosted_games %}
+  <div>
+    <div class="mb-3 flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <span class="text-xs text-emerald-400 uppercase tracking-widest font-bold">Play on our servers</span>
+        <h2 class="mt-1 text-2xl font-black text-white">Hosted games</h2>
+      </div>
+      <a href="{% url 'questlog_web_gameservers' %}" class="text-sm font-semibold text-emerald-400 hover:text-emerald-300 transition">
+        All server details <i class="fas fa-arrow-right ml-1 text-[10px]"></i>
+      </a>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      {% for game in hosted_games %}
+      <a href="{% url 'questlog_web_gameservers' %}"
+         data-survival-server="{{ game.id }}"
+         class="group flex items-center gap-3 rounded-xl border border-neutral-800 bg-neutral-900 p-3 transition hover:border-emerald-600/50 hover:bg-neutral-900/80">
+        <div class="h-12 w-12 flex-shrink-0 overflow-hidden rounded-lg bg-neutral-800">
+          {% if game.custom_img %}
+          <img src="{{ game.custom_img }}" alt="{{ game.name }}" loading="lazy" decoding="async" class="h-full w-full object-cover transition duration-500 group-hover:scale-105">
+          {% elif game.steam_header_url %}
+          <img src="{{ game.steam_header_url }}" alt="{{ game.name }}" loading="lazy" decoding="async" class="h-full w-full object-cover transition duration-500 group-hover:scale-105">
+          {% elif game.steam_appid %}
+          <img src="https://shared.steamstatic.com/store_item_assets/steam/apps/{{ game.steam_appid }}/header.jpg"
+               alt="{{ game.name }}" loading="lazy" decoding="async" class="h-full w-full object-cover transition duration-500 group-hover:scale-105">
+          {% else %}
+          <div class="flex h-full items-center justify-center text-lg text-neutral-600"><i class="fas fa-server"></i></div>
+          {% endif %}
+        </div>
+        <div class="min-w-0 flex-1">
+          <div class="flex items-center gap-2">
+            <span data-server-dot class="h-2 w-2 flex-shrink-0 rounded-full {% if game.live_now %}bg-emerald-400{% else %}bg-neutral-600{% endif %}"></span>
+            <p class="truncate font-bold text-white transition group-hover:text-emerald-300">{{ game.name }}</p>
+          </div>
+          <p data-server-status class="mt-0.5 text-xs text-gray-500">
+            {{ game.status_label }}
+            {% if game.live_now and game.online != '-' %}
+            <span class="mx-1 text-neutral-700">|</span>
+            {{ game.online }}{% if game.max != '-' %}/{{ game.max }}{% endif %} players
+            {% endif %}
+          </p>
+        </div>
+        <i class="fas fa-arrow-right flex-shrink-0 text-[10px] text-gray-600 transition group-hover:text-emerald-400"></i>
+      </a>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Game tools -->
+  <div>
+    <span class="text-xs text-gray-500 uppercase tracking-widest font-bold">Game tools</span>
+    <h2 class="mt-1 text-2xl font-black text-white">Go deeper when a game supports it</h2>
+    <p class="mt-1 text-sm text-gray-400">Hosted games share server and community tools. Individual games can add their own tracking and analytics.</p>
+
+    <div class="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+      <a href="/survival/palworld/"
+         class="group relative bg-neutral-900 border border-neutral-800 hover:border-emerald-700/60 rounded-2xl overflow-hidden transition-all hover:shadow-lg hover:shadow-emerald-900/20">
+        <div class="h-28 bg-gradient-to-br from-emerald-950/70 via-neutral-900 to-neutral-950 flex items-center justify-center relative">
+          <span class="text-5xl leading-none">🐾</span>
+          <span class="absolute top-2 right-2 px-2 py-0.5 bg-emerald-600 text-white text-[10px] font-bold uppercase tracking-wide rounded-full">Tools</span>
+        </div>
+        <div class="p-4">
+          <p class="text-white font-bold text-sm mb-1 group-hover:text-emerald-300 transition">Palworld</p>
+          <p class="text-gray-500 text-xs leading-relaxed">Best Pals, top catchers, highest levels, and guild rosters from our hosted worlds.</p>
+        </div>
+      </a>
+
+      <a href="{% url 'survival_enshrouded' %}"
+         class="group relative overflow-hidden rounded-2xl border border-neutral-800 bg-neutral-900 transition-all hover:border-amber-700/60 hover:shadow-lg hover:shadow-amber-900/20">
+        <div class="relative flex h-28 items-center justify-center bg-gradient-to-br from-amber-950/70 via-neutral-900 to-teal-950/50">
+          <img src="{% static 'img/siteassets/homepage/enshrouded.png' %}" alt="" width="80" height="80" loading="lazy" decoding="async" class="h-20 w-20 rounded-2xl object-cover shadow-xl">
+          <span class="absolute right-2 top-2 rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-neutral-950">Realm</span>
+        </div>
+        <div class="p-4">
+          <p class="mb-1 text-sm font-bold text-white transition group-hover:text-amber-300">Enshrouded</p>
+          <p class="text-xs leading-relaxed text-gray-500">ShroudQuest status, world rules, expeditions, community bases, discoveries, and realm milestones.</p>
+        </div>
+      </a>
+
+      <a href="{% url 'questlog_web_lfg_browse' %}"
+         class="group rounded-2xl border border-neutral-800 bg-neutral-900 p-5 transition hover:border-emerald-700/60">
+        <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-400"><i class="fas fa-users"></i></span>
+        <h3 class="mt-4 font-bold text-white group-hover:text-emerald-300 transition">Find survival players</h3>
+        <p class="mt-1 text-xs leading-relaxed text-gray-500">Find a group or create one for the survival game you want to play.</p>
+      </a>
+
+      <a href="{% url 'questlog_web_communities' %}"
+         class="group rounded-2xl border border-neutral-800 bg-neutral-900 p-5 transition hover:border-emerald-700/60">
+        <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-purple-500/10 text-purple-400"><i class="fas fa-shield-alt"></i></span>
+        <h3 class="mt-4 font-bold text-white group-hover:text-emerald-300 transition">Join a community</h3>
+        <p class="mt-1 text-xs leading-relaxed text-gray-500">Meet players, follow community activity, and find a server that fits your pace.</p>
+      </a>
+    </div>
+  </div>
+
+  {% include "questlog_web/partials/contextual_activity.html" with activity_title="Around the campfire" activity_copy="Server stories, survival questions, discoveries, and posts from the games in this hub." activity_primary_game="Palworld" activity_share_url=request.path %}
+
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+{{ block.super }}
+<script nonce="{{ request.csp_nonce }}">
+(() => {
+  const cards = new Map(
+    Array.from(document.querySelectorAll('[data-survival-server]')).map(card => [
+      card.dataset.survivalServer,
+      card,
+    ])
+  );
+  if (!cards.size) return;
+
+  const refreshServerStatus = async () => {
+    try {
+      const response = await fetch('{% url "api_gameservers_status" %}', {
+        headers: { Accept: 'application/json' },
+      });
+      if (!response.ok) return;
+      const payload = await response.json();
+      for (const server of payload.servers || []) {
+        const card = cards.get(String(server.id || ''));
+        if (!card) continue;
+        const dot = card.querySelector('[data-server-dot]');
+        const status = card.querySelector('[data-server-status]');
+        const live = Boolean(server.live_now);
+        if (dot) {
+          dot.classList.toggle('bg-emerald-400', live);
+          dot.classList.toggle('bg-neutral-600', !live);
+        }
+        if (status) {
+          let label = server.status_label || (live ? 'Online' : 'Offline');
+          if (live && server.online !== '-' && server.online != null) {
+            const capacity = server.max !== '-' && server.max != null
+              ? `/${server.max}`
+              : '';
+            label += ` | ${server.online}${capacity} players`;
+          }
+          status.textContent = label;
+        }
+      }
+    } catch (error) {
+      // Cached or placeholder state remains honest when live status is unavailable.
+    }
+  };
+
+  window.addEventListener('load', () => {
+    window.setTimeout(refreshServerStatus, 0);
+  }, { once: true });
+})();
+</script>
+{% endblock %}

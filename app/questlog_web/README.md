@@ -24,7 +24,7 @@ This is the public module extracted from the [Casual Heroes](https://casual-hero
 ### Communities (Discovery Network)
 - Create and join gaming communities
 - Admin approval workflow for new communities
-- Community directory with tags and platform types (Matrix, TeamSpeak, Discord, Mumble, Guilded, and more)
+- Community directory with tags and platform types (Discord, Fluxer, Stoat, Root, and more)
 
 ### XP + Flair + Level System
 - XP awarded for posts, comments, likes, follows, profile updates, and more
@@ -124,7 +124,6 @@ Required:
 Optional:
 - `IGDB_CLIENT_ID` / `IGDB_CLIENT_SECRET` - Game database integration
 - `DISCORD_BOT_TOKEN` - WardenBot integration
-- `GAME_SUGGESTION_WEBHOOK` - Discord webhook for game suggestions (server-side only)
 - `STRIPE_*` - Donation/payment integration
 - `TWITCH_*` / `YOUTUBE_*` - Streaming integrations
 

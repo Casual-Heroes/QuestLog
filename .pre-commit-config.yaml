@@ -1,0 +1,9 @@
+repos:
+  - repo: local
+    hooks:
+      - id: questlog-secret-guard
+        name: QuestLog staged secret guard
+        entry: python3 scripts/security/check_staged_secrets.py
+        language: system
+        pass_filenames: false
+        stages: [pre-commit]

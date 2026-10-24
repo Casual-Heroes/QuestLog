@@ -1,0 +1,2160 @@
+{% extends "questlog_web/base_web.html" %}
+{% load static %}
+
+{% block title %}Start a Group | Play Together | QuestLog{% endblock %}
+
+{% block web_content %}
+{% include 'questlog/partials/custom_select.html' %}
+<style nonce="{{ request.csp_nonce }}">
+  #createGroupForm [data-create-step].ql-step-hidden { display: none !important; }
+</style>
+
+<script nonce="{{ request.csp_nonce }}">
+  const CSRF_TOKEN = '{{ csrf_token }}';
+  // XSS protection - was missing, causing silent autocomplete failure
+</script>
+
+{% include 'questlog_web/partials/play_together_nav.html' %}
+
+<div class="mx-auto max-w-4xl px-4 pb-2 pt-8">
+  <a href="{% url 'questlog_web_lfg_browse' %}" class="text-xs font-bold text-neutral-500 hover:text-white"><i class="fas fa-arrow-left mr-2" aria-hidden="true"></i>Back to Groups</a>
+  <p class="mt-5 text-[11px] font-black uppercase tracking-[0.18em] text-emerald-400">Start a Group</p>
+  <h2 class="mt-2 text-3xl font-black text-white">Turn the goal into a plan.</h2>
+  <p class="mt-2 max-w-2xl text-sm leading-6 text-neutral-400">Choose what you are doing first. QuestLog will show only the timing, group, and sharing choices that matter next.</p>
+</div>
+
+<!-- Form -->
+<div class="max-w-4xl mx-auto px-4 pb-8">
+  <ol id="createGroupProgress" class="mb-6 grid grid-cols-5 gap-2" aria-label="Create group progress">
+    <li data-create-progress="1" aria-current="step" class="rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-2 py-2 text-center text-[10px] font-black uppercase tracking-wider text-emerald-300">1 Goal</li>
+    <li data-create-progress="2" class="rounded-lg border border-neutral-800 bg-neutral-900 px-2 py-2 text-center text-[10px] font-black uppercase tracking-wider text-neutral-600">2 Time</li>
+    <li data-create-progress="3" class="rounded-lg border border-neutral-800 bg-neutral-900 px-2 py-2 text-center text-[10px] font-black uppercase tracking-wider text-neutral-600">3 Needs</li>
+    <li data-create-progress="4" class="rounded-lg border border-neutral-800 bg-neutral-900 px-2 py-2 text-center text-[10px] font-black uppercase tracking-wider text-neutral-600">4 Visibility</li>
+    <li data-create-progress="5" class="rounded-lg border border-neutral-800 bg-neutral-900 px-2 py-2 text-center text-[10px] font-black uppercase tracking-wider text-neutral-600">5 Review</li>
+  </ol>
+  <form id="createGroupForm" class="space-y-6">
+    <div id="createFormMessage" class="hidden rounded-xl border px-4 py-3 text-sm" role="alert" aria-live="assertive" tabindex="-1"></div>
+
+    <!-- ── Game & Title ─────────────────────────────────────────────────── -->
+    <div data-create-step="1" class="rounded-2xl border border-emerald-500/20 bg-neutral-900/60 p-6">
+      <h2 class="text-lg font-semibold text-white mb-4">
+        <i class="fas fa-gamepad text-green-400 mr-2"></i>Game Info
+      </h2>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div>
+          <label class="text-sm text-gray-300 mb-2 block">Game <span class="text-red-400">*</span></label>
+          <!-- Hidden fields submitted with form -->
+          <input type="hidden" id="gameName" name="game_name">
+          <input type="hidden" id="gameId" name="game_id">
+          <input type="hidden" id="gameImageUrl" name="game_image_url">
+
+          <!-- Search input -->
+          <div class="relative" id="gameSearchWrapper">
+            <div class="flex items-center bg-neutral-800 border border-neutral-700 rounded-lg px-4 py-2 hover:bg-neutral-700/50 transition-colors focus-within:border-green-500">
+              <i class="fas fa-search text-gray-500 mr-2 text-sm"></i>
+              <input type="text" id="gameSearch" autocomplete="off"
+                     aria-describedby="gameSearchError"
+                     placeholder="Search IGDB for a game..."
+                     class="flex-1 bg-transparent text-white text-sm focus:outline-none placeholder-gray-500">
+              <button type="button" id="gameSearchClear" data-csp-click="clearGameSelection()" class="hidden text-gray-500 hover:text-white transition ml-2">
+                <i class="fas fa-times"></i>
+              </button>
+            </div>
+            <!-- Search results dropdown -->
+            <div id="gameSearchResults" class="hidden absolute z-20 w-full mt-1 bg-neutral-800 border border-neutral-700 rounded-lg shadow-xl overflow-hidden max-h-72 overflow-y-auto"></div>
+          </div>
+          <p id="gameSearchError" class="mt-2 hidden text-xs font-semibold text-red-300"></p>
+
+          <!-- Selected game preview -->
+          <div id="gameSelectedPreview" class="hidden mt-2 flex items-center gap-3 bg-green-900/20 border border-green-800/40 rounded-lg px-3 py-2">
+            <img id="gameSelectedImg" src="" alt="" class="w-8 h-11 rounded object-cover hidden flex-shrink-0">
+            <div class="w-8 h-11 rounded bg-neutral-700 flex items-center justify-center hidden flex-shrink-0" id="gameSelectedImgPlaceholder">
+              <i class="fas fa-gamepad text-gray-500 text-xs"></i>
+            </div>
+            <span id="gameSelectedName" class="text-white text-sm font-medium truncate flex-1"></span>
+            <span id="gameSelectedPlatforms" class="text-gray-500 text-xs hidden"></span>
+            <span id="gameSelectedOwners" class="text-xs text-blue-400 hidden flex-shrink-0"></span>
+            <span class="text-xs text-green-400 flex-shrink-0 flex items-center gap-1"><i class="fas fa-check-circle"></i>Selected</span>
+          </div>
+
+          <!-- Profile game quick-select -->
+          {% if profile_games %}
+          <div id="profileGamesBar" class="mt-3">
+            <p class="text-xs text-gray-600 mb-1.5 uppercase tracking-wider font-medium"><i class="fas fa-users text-orange-400 mr-1"></i>Want to Play Together</p>
+            <div class="flex flex-wrap gap-1.5" id="profileGameButtons"></div>
+          </div>
+          {% endif %}
+          <p class="text-xs text-gray-600 mt-2">Can't find it? Type any name and press Enter.</p>
+        </div>
+        <div>
+          <label class="text-sm text-gray-300 mb-2 block">Group Title <span class="text-red-400">*</span></label>
+          <input type="text" id="groupTitle" name="title" required
+                 aria-describedby="groupTitleError"
+                 placeholder="e.g. Fatalis Hunt - Need Tank"
+                 class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-4 py-2 text-white text-sm focus:border-green-500 focus:outline-none hover:bg-neutral-700/50 transition-colors">
+          <p id="groupTitleError" class="mt-2 hidden text-xs font-semibold text-red-300"></p>
+        </div>
+      </div>
+      <div class="mt-4">
+        <label class="text-sm text-gray-300 mb-2 block">Description</label>
+        <textarea id="groupDescription" name="description" rows="3"
+                  placeholder="Describe what you're looking for, requirements, experience level, etc."
+                  class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-4 py-2 text-white text-sm focus:border-green-500 focus:outline-none hover:bg-neutral-700/50 transition-colors resize-none"></textarea>
+      </div>
+      {% if journey_prefill %}
+      <aside class="mt-4 rounded-xl border border-violet-500/25 bg-violet-950/15 p-4">
+        <p class="text-[10px] font-black uppercase tracking-[0.15em] text-violet-300">From your Journey</p>
+        {% if journey_prefill.current_objective %}
+        <p class="mt-2 text-sm font-semibold text-white">{{ journey_prefill.current_objective }}</p>
+        <p class="mt-1 text-xs leading-5 text-neutral-500">This objective stays private unless you choose to copy it into the public group description.</p>
+        <button type="button" data-csp-click="useJourneyObjective()" class="mt-3 rounded-lg border border-violet-500/40 px-3 py-2 text-xs font-black text-violet-200 transition hover:border-violet-400 hover:text-white">Use this objective</button>
+        {% else %}
+        <p class="mt-2 text-xs leading-5 text-neutral-400">The game is selected from your Journey. Add the activity you want help with.</p>
+        {% endif %}
+      </aside>
+      {% endif %}
+    </div>
+
+    <!-- ── Game-specific options (shown after game is selected) ─────────── -->
+    <div id="gameSpecificOptionsSection" data-create-step="3" class="hidden rounded-2xl border border-neutral-800 bg-neutral-900/60 p-6">
+      <h2 class="text-lg font-semibold text-white mb-1">
+        <i class="fas fa-list text-purple-400 mr-2"></i>Your Info
+      </h2>
+      <p class="text-xs text-gray-500 mb-4">Tell others what you're bringing to the group.</p>
+      <div id="gameSpecificOptions" class="space-y-4"></div>
+    </div>
+
+    <!-- ── Group Size & Schedule ─────────────────────────────────────────── -->
+    <div data-create-step="2" class="hidden rounded-2xl border border-neutral-800 bg-neutral-900/60 p-6">
+      <h2 class="text-lg font-semibold text-white mb-4">
+        <i class="fas fa-users text-blue-400 mr-2"></i>Group Details
+      </h2>
+      <div class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
+        <div>
+          <label id="groupSizeLabel" class="text-sm text-gray-300 mb-2 block">Group Size <span class="text-red-400">*</span></label>
+          <div id="groupSizeContainer"></div>
+        </div>
+        <div>
+          <label class="text-sm text-gray-300 mb-2 block">When</label>
+          <div id="groupWhenContainer"></div>
+        </div>
+        <div id="scheduledTimeContainer" class="hidden">
+          <label class="text-sm text-gray-300 mb-2 block">Scheduled Time</label>
+          <input type="datetime-local" id="scheduledTime" name="scheduled_time"
+                 aria-describedby="scheduledTimeError"
+                 class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-4 py-2 text-white text-sm focus:border-green-500 focus:outline-none hover:bg-neutral-700/50 transition-colors">
+          <p id="scheduledTimeError" class="mt-2 hidden text-xs font-semibold text-red-300"></p>
+          <p class="text-xs text-purple-400 mt-2 flex items-center gap-1">
+            <i class="fas fa-calendar-alt"></i>
+            Your session will appear on the
+            <a href="{% url 'questlog_web_lfg_calendar' %}" target="_blank" class="underline hover:text-purple-300 transition">Group &amp; Raid Planner calendar</a>.
+          </p>
+        </div>
+        <div>
+          <label for="durationHours" class="text-sm text-gray-300 mb-2 block">Expected Duration</label>
+          <select id="durationHours" class="w-full rounded-lg border border-neutral-700 bg-neutral-800 px-4 py-2 text-sm text-white focus:border-emerald-500 focus:outline-none">
+            <option value="1">About 1 hour</option>
+            <option value="2" selected>About 2 hours</option>
+            <option value="3">About 3 hours</option>
+            <option value="4">About 4 hours</option>
+            <option value="6">Long session</option>
+          </select>
+          <p id="createTimezoneLabel" class="mt-2 text-xs text-neutral-500"></p>
+        </div>
+      </div>
+      <div class="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div>
+          <label for="gamingPlatform" class="mb-2 block text-sm text-gray-300">Gaming Platform <span class="text-red-400">*</span></label>
+          <select id="gamingPlatform" aria-describedby="gamingPlatformError" class="w-full rounded-lg border border-neutral-700 bg-neutral-800 px-4 py-2 text-sm text-white focus:border-emerald-500 focus:outline-none">
+            <option value="">Choose where you will play</option>
+            <option value="pc">PC</option>
+            <option value="playstation">PlayStation</option>
+            <option value="xbox">Xbox</option>
+            <option value="switch">Nintendo Switch</option>
+            <option value="mobile">Mobile</option>
+            <option value="cross-platform">Cross-platform</option>
+            <option value="other">Other</option>
+          </select>
+          <p id="gamingPlatformError" class="mt-2 hidden text-xs font-semibold text-red-300"></p>
+        </div>
+        <div>
+          <label for="communicationPreference" class="mb-2 block text-sm text-gray-300">Communication</label>
+          <select id="communicationPreference" class="w-full rounded-lg border border-neutral-700 bg-neutral-800 px-4 py-2 text-sm text-white focus:border-emerald-500 focus:outline-none">
+            <option value="no_preference">No preference</option>
+            <option value="voice_optional">Voice optional</option>
+            <option value="voice_required">Voice required</option>
+            <option value="text_only">Text only</option>
+          </select>
+          <p class="mt-2 text-xs text-neutral-500">This tells joiners whether voice is expected, optional, or not used.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Role Composition (Optional) ─────────────────────────────────── -->
+    <div id="roleCompositionSection" data-create-step="3" class="hidden rounded-2xl border border-neutral-800 bg-neutral-900/60 p-6">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-lg font-semibold text-white">
+          <i class="fas fa-users-cog text-purple-400 mr-2"></i>Role Composition <span class="text-xs font-normal text-gray-500 ml-2">Optional</span>
+        </h2>
+        <label class="flex items-center gap-2 cursor-pointer">
+          <input type="checkbox" id="useRoles" name="use_roles" class="rounded bg-neutral-700 border-neutral-600 text-green-500 focus:ring-green-500">
+          <span class="text-sm text-gray-300">Enable role slots</span>
+        </label>
+      </div>
+      <div id="rolesContainer" class="hidden">
+        <div id="roleSchemaGrid" class="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <!-- Populated by renderRoleSchemaInputs() -->
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Voice Chat (Optional) ─────────────────────────────────────────── -->
+    <div data-create-step="2" class="hidden rounded-2xl border border-neutral-800 bg-neutral-900/60 p-6">
+      <h2 class="text-lg font-semibold text-white mb-4">
+        <i class="fas fa-headset text-cyan-400 mr-2"></i>Voice Service <span class="text-xs font-normal text-gray-500 ml-2">When voice is used</span>
+      </h2>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div>
+          <label class="text-sm text-gray-300 mb-2 block">Voice Service</label>
+          <div id="voicePlatformContainer"></div>
+          <p id="voiceServiceError" class="mt-2 hidden text-xs font-semibold text-red-300"></p>
+        </div>
+        <div id="voiceLinkWrapper">
+          <label class="text-sm text-gray-300 mb-2 block">Voice Link/Info</label>
+          <input type="text" id="voiceLink" name="voice_link"
+                 placeholder="e.g. discord.gg/invite or TS server address"
+                 class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-4 py-2 text-white text-sm focus:border-green-500 focus:outline-none hover:bg-neutral-700/50 transition-colors">
+        </div>
+      </div>
+    </div>
+
+    <div data-create-step="4" class="hidden rounded-2xl border border-neutral-800 bg-neutral-900/60 p-5">
+      <label class="text-sm text-gray-300 mb-2 block">Server Invite Link (optional)</label>
+      <input type="url" id="serverInviteLink" name="server_invite_link"
+             placeholder="https://discord.gg/... or https://fluxer.app/invite/..."
+             class="w-full bg-neutral-800 border border-neutral-600 rounded-lg px-4 py-2 text-white text-sm focus:border-green-500 focus:outline-none hover:bg-neutral-700/50 transition-colors">
+      <p class="text-xs text-gray-500 mt-1">Add an invite link so players in other servers can join yours directly from the broadcast embed</p>
+    </div>
+
+    {% if lfg_communities %}
+    <div data-create-step="4" class="hidden rounded-2xl border border-neutral-800 bg-neutral-900/60 p-5">
+      <label for="communityId" class="text-sm text-gray-300 mb-2 block">Home community {% if not selected_lfg_community %}<span class="text-xs font-normal text-gray-500">Optional</span>{% endif %}</label>
+      <select id="communityId" name="community_id"
+              {% if selected_lfg_community %}disabled aria-describedby="communityOriginHelp"{% endif %}
+              class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-4 py-2.5 text-white text-sm focus:border-green-500 focus:outline-none">
+        {% if not selected_lfg_community %}
+        <option value="">No home community</option>
+        {% endif %}
+        {% for community in lfg_communities %}
+        <option value="{{ community.id }}" {% if community.selected %}selected{% endif %}>{{ community.name }} · {{ community.platform|title }}</option>
+        {% endfor %}
+      </select>
+      {% if selected_lfg_community %}
+      <p id="communityOriginHelp" class="mt-2 text-xs font-semibold text-emerald-300"><i class="fas fa-shield-halved mr-1.5" aria-hidden="true"></i>This group will live on {{ selected_lfg_community.name }}'s wall and appear in feeds as a Community post.</p>
+      {% else %}
+      <p class="text-xs text-gray-500 mt-2">This chooses where the LFG lives. QuestLog uses that community's bot first, then its saved LFG webhook if needed.</p>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    <!-- QuestLog Network broadcast opt-in -->
+    <div data-create-step="4" class="hidden rounded-2xl border border-purple-700/40 bg-purple-950/15 p-5">
+      <label class="flex items-start gap-3 cursor-pointer">
+        <input type="checkbox" id="broadcastNetwork" name="broadcast_network"
+               class="mt-0.5 rounded bg-neutral-700 border-neutral-600 text-purple-500 focus:ring-purple-500">
+        <div>
+          <span class="text-white font-medium flex items-center gap-2">
+            <i class="fas fa-satellite-dish text-purple-400"></i>
+            Also broadcast to QuestLog Network
+          </span>
+          <p class="text-gray-400 text-xs mt-0.5">
+            Send this LFG to communities subscribed to this game through a configured bot or LFG webhook.
+            Your home community receives it only once.
+          </p>
+        </div>
+      </label>
+    </div>
+
+    <section data-create-step="5" class="hidden rounded-2xl border border-emerald-500/25 bg-gradient-to-br from-emerald-950/20 via-neutral-900 to-neutral-900 p-6" aria-labelledby="create-review-heading">
+      <p class="text-[10px] font-black uppercase tracking-[0.16em] text-emerald-400">Review</p>
+      <h2 id="create-review-heading" class="mt-2 text-2xl font-black text-white">This is what players will see.</h2>
+      <div id="createGroupReview" class="mt-5 rounded-xl border border-neutral-800 bg-neutral-950/70 p-5"></div>
+      <p class="mt-4 text-xs leading-5 text-neutral-500">The group is created on QuestLog first. Community delivery and the optional QuestLog Network broadcast happen afterward and do not replace the QuestLog group.</p>
+    </section>
+
+    <div class="flex items-center justify-between border-t border-neutral-800 pt-5">
+      <button type="button" id="createStepBack" class="invisible rounded-lg border border-neutral-700 px-5 py-3 text-sm font-bold text-neutral-300 hover:text-white"><i class="fas fa-arrow-left mr-2" aria-hidden="true"></i>Back</button>
+      <button type="button" id="createStepNext" class="rounded-lg bg-emerald-500 px-6 py-3 text-sm font-black text-neutral-950 hover:bg-emerald-400">Continue <i class="fas fa-arrow-right ml-2" aria-hidden="true"></i></button>
+      <button type="submit" id="submitBtn" class="hidden rounded-lg bg-emerald-500 px-8 py-3 text-sm font-black text-neutral-950 transition hover:bg-emerald-400"><i class="fas fa-check mr-2" aria-hidden="true"></i>Create Group</button>
+    </div>
+
+  </form>
+</div>
+
+{{ profile_games|json_script:"profile-games-lfg-data" }}
+<script nonce="{{ request.csp_nonce }}">
+// ─────────────────────────────────────────────────────────────────────────────
+const lockedCommunityId = {{ selected_lfg_community.id|default:"null" }};
+
+// Built-in game templates (mirrors views.py _get_builtin_game_templates)
+// Used to show Class/Spec/Job options when a known game is selected.
+// ─────────────────────────────────────────────────────────────────────────────
+const BUILTIN_GAME_IDENTIFIERS = {
+  // MMOs - full role composition (Tank/Healer/DPS/Support)
+  wow:       ['world of warcraft', 'wow'],
+  ffxiv:     ['final fantasy xiv', 'final fantasy 14', 'ffxiv', 'ff14'],
+  pantheon:  ['pantheon', 'pantheon: rise of the fallen'],
+  gw2:       ['guild wars 2', 'gw2'],
+  eso:       ['elder scrolls online', 'eso', 'teso'],
+  // Survival - game questions remain available as a compatibility fallback.
+  // Canonical QuestLog schemas decide whether a game actually has roster slots.
+  palworld:  ['palworld', 'pal world'],
+  enshrouded:['enshrouded'],
+  vrising:   ['v rising', 'vrising'],
+  valheim:   ['valheim'],
+  rust:      ['rust'],
+  // ARPGs - no roles
+  diablo:    ['diablo', 'diablo iv', 'diablo 4'],
+  poe:       ['path of exile', 'poe', 'path of exile 2'],
+  grimdawn:  ['grim dawn'],
+  // FPS - no roles
+  cod:       ['call of duty', 'cod', 'warzone', 'modern warfare'],
+  battlefield:['battlefield', 'bf2042', 'bf6'],
+};
+
+const GAME_TEMPLATES = {
+  wow: [
+    { name: 'Class', choices: ['Death Knight','Demon Hunter','Druid','Evoker','Hunter','Mage','Monk','Paladin','Priest','Rogue','Shaman','Warlock','Warrior'] },
+    { name: 'Specialization', depends_on: 'Class', choices: {
+        'Death Knight':  ['Blood','Frost','Unholy'],
+        'Demon Hunter':  ['Havoc','Vengeance'],
+        'Druid':         ['Balance','Feral','Guardian','Restoration'],
+        'Evoker':        ['Devastation','Preservation','Augmentation'],
+        'Hunter':        ['Beast Mastery','Marksmanship','Survival'],
+        'Mage':          ['Arcane','Fire','Frost'],
+        'Monk':          ['Brewmaster','Mistweaver','Windwalker'],
+        'Paladin':       ['Holy','Protection','Retribution'],
+        'Priest':        ['Discipline','Holy','Shadow'],
+        'Rogue':         ['Assassination','Outlaw','Subtlety'],
+        'Shaman':        ['Elemental','Enhancement','Restoration'],
+        'Warlock':       ['Affliction','Demonology','Destruction'],
+        'Warrior':       ['Arms','Fury','Protection'],
+    }},
+  ],
+  ffxiv: [
+    { name: 'Data Center', choices: [
+        'Aether','Crystal','Dynamis','Primal',
+        'Chaos','Light',
+        'Elemental','Gaia','Mana','Meteor',
+        'Materia',
+    ]},
+    { name: 'World', depends_on: 'Data Center', choices: {
+        'Aether':    ['Adamantoise','Cactuar','Faerie','Gilgamesh','Jenova','Midgardsormr','Sargatanas','Siren'],
+        'Crystal':   ['Balmung','Brynhildr','Coeurl','Diabolos','Goblin','Malboro','Mateus','Zalera'],
+        'Dynamis':   ['Cuchulainn','Golem','Halicarnassus','Kraken','Maduin','Marilith','Rafflesia','Seraph'],
+        'Primal':    ['Behemoth','Excalibur','Exodus','Famfrit','Hyperion','Lamia','Leviathan','Ultros'],
+        'Chaos':     ['Cerberus','Louisoix','Moogle','Omega','Phantom','Ragnarok','Sagittarius','Spriggan'],
+        'Light':     ['Alpha','Lich','Odin','Phoenix','Raiden','Shiva','Twintania','Zodiark'],
+        'Elemental': ['Aegis','Atomos','Carbuncle','Garuda','Gungnir','Kujata','Tonberry','Typhon'],
+        'Gaia':      ['Alexander','Bahamut','Durandal','Fenrir','Ifrit','Ridill','Tiamat','Ultima'],
+        'Mana':      ['Anima','Asura','Chocobo','Hades','Ixion','Masamune','Pandaemonium','Titan'],
+        'Meteor':    ['Belias','Mandragora','Ramuh','Shinryu','Unicorn','Valefor','Yojimbo','Zeromus'],
+        'Materia':   ['Bismarck','Ravana','Sephirot','Sophia','Zurvan'],
+    }},
+    { name: 'Job', ffxiv_job_picker: true },
+    { name: 'Min Item Level', freetext: true, placeholder: 'e.g. 710 (optional)' },
+    { name: 'PF Description', freetext: true, placeholder: 'e.g. Fresh prog, 1234 DPS req, no echo...' },
+  ],
+  pantheon: [
+    { name: 'Class', choices: ['Warrior','Dire Lord','Paladin','Cleric','Shaman','Druid','Wizard','Enchanter','Summoner','Rogue','Ranger','Monk','Bard'] },
+  ],
+  gw2: [
+    { name: 'Class', choices: ['Warrior','Guardian','Revenant','Ranger','Thief','Engineer','Necromancer','Elementalist','Mesmer'] },
+    { name: 'Role', choices: [{value:'Tank',role:'tank'},{value:'Healer',role:'healer'},{value:'DPS',role:'dps'},{value:'Support',role:'support'}] },
+  ],
+  eso: [
+    { name: 'Class', choices: ['Dragonknight','Sorcerer','Nightblade','Templar','Warden','Necromancer','Arcanist'] },
+    { name: 'Subclass', exclude_same_as: 'Class', choices: ['Dragonknight','Sorcerer','Nightblade','Templar','Warden','Necromancer','Arcanist'] },
+    { name: 'Role', choices: [{value:'Tank',role:'tank'},{value:'Healer',role:'healer'},{value:'DPS',role:'dps'},{value:'Support',role:'support'}] },
+    { name: 'Alliance', choices: ['Aldmeri Dominion','Daggerfall Covenant','Ebonheart Pact','Any'] },
+    { name: 'Min CP', freetext: true, placeholder: 'e.g. 160 (optional)' },
+    { name: 'Build Notes', freetext: true, placeholder: 'e.g. Farm run, no carries, vHRC prog...' },
+  ],
+  palworld: [
+    { name: 'Platform', choices: ['PC','Xbox','PlayStation','Cross-platform'] },
+    { name: 'Experience', choices: ['New/Learning','Casual','Experienced','Hardcore'] },
+    { name: 'Server Type', multi: true, maxSelections: 5, choices: ['PvE','PvP','PvE-C','Modded','Official','Private','Hardcore','Community/Social','Roleplay','Boosted Rates','Open Join','Vanilla','No Wipe','Seasonal Wipe'] },
+    { name: 'Server Info', freetext: true },
+  ],
+  enshrouded: [
+    { name: 'Platform', choices: ['PC','Xbox','PlayStation','Cross-platform'] },
+    { name: 'Experience', choices: ['New/Learning','Casual','Experienced','Hardcore'] },
+    { name: 'Server Type', multi: true, maxSelections: 5, choices: ['PvE','PvP','PvE-C','Modded','Official','Private','Hardcore','Community/Social','Roleplay','Boosted Rates','Open Join','Vanilla','No Wipe','Seasonal Wipe'] },
+    { name: 'Server Info', freetext: true },
+  ],
+  vrising: [
+    { name: 'Platform', choices: ['PC','PlayStation','Cross-platform'] },
+    { name: 'Experience', choices: ['New/Learning','Casual','Experienced','Hardcore'] },
+    { name: 'Server Type', multi: true, maxSelections: 5, choices: ['PvE','PvP','PvE-C','Modded','Official','Private','Hardcore','Community/Social','Roleplay','Boosted Rates','Open Join','Vanilla','No Wipe','Seasonal Wipe'] },
+    { name: 'Server Info', freetext: true },
+  ],
+  valheim: [
+    { name: 'Platform', choices: ['PC','Xbox','Cross-platform'] },
+    { name: 'Experience', choices: ['New/Learning','Casual','Experienced','Hardcore'] },
+    { name: 'Server Type', multi: true, maxSelections: 5, choices: ['PvE','PvP','PvE-C','Modded','Official','Private','Hardcore','Community/Social','Roleplay','Boosted Rates','Open Join','Vanilla','No Wipe','Seasonal Wipe'] },
+    { name: 'Server Info', freetext: true },
+  ],
+  rust: [
+    { name: 'Platform', choices: ['PC','Xbox','PlayStation','Cross-platform'] },
+    { name: 'Experience', choices: ['New/Learning','Casual','Experienced','Hardcore'] },
+    { name: 'Server Type', multi: true, maxSelections: 5, choices: ['PvE','PvP','PvE-C','Modded','Official','Private','Hardcore','Community/Social','Roleplay','Boosted Rates','Open Join','Vanilla','No Wipe','Seasonal Wipe'] },
+    { name: 'Server Info', freetext: true },
+  ],
+};
+
+// Generic activities for most games (ARPGs, Souls-likes, etc.)
+const ACTIVITY_CHOICES = [
+  'Story/Main Quest','Co-op','PvP','Boss Hunting','Farming/Grinding',
+  'Speedrun','Achievement Hunting','Hardcore/Permadeath','New Game+',
+  'Build Testing','Open World','Social/Chill',
+];
+
+// WoW-specific activities - only shown when WoW is selected
+const WOW_ACTIVITY_CHOICES = [
+  'Raid','Dungeon','Mythic+','PvP','Arena','Battleground',
+  'World Boss','Open World','Story/Questing','Crafting',
+  'Achievement Hunting','Hardcore','Social/Chill',
+];
+
+// ESO activity categories for the card-grid picker
+const ESO_ACTIVITY_CATEGORIES = [
+  {
+    label: 'Trials', icon: 'fa-dungeon', color: 'red',
+    bg: 'bg-red-950/60', border: 'border-red-800/50', text: 'text-red-300', badge: 'bg-red-900/60 text-red-200',
+    items: [
+      {value:'Trial - Normal',            label:'Normal',           sub:'12-person story'},
+      {value:'Trial - Veteran',           label:'Veteran',          sub:'12-person hard'},
+      {value:'Trial - Veteran Hard Mode', label:'Veteran Hard Mode',sub:'12-person HM'},
+    ]
+  },
+  {
+    label: 'Dungeons', icon: 'fa-door-open', color: 'blue',
+    bg: 'bg-blue-950/60', border: 'border-blue-800/50', text: 'text-blue-300', badge: 'bg-blue-900/60 text-blue-200',
+    items: [
+      {value:'Dungeon - Normal',            label:'Normal',           sub:'4-person story'},
+      {value:'Dungeon - Veteran',           label:'Veteran',          sub:'4-person hard'},
+      {value:'Dungeon - Veteran Hard Mode', label:'Veteran Hard Mode',sub:'4-person HM'},
+    ]
+  },
+  {
+    label: 'Arenas', icon: 'fa-trophy', color: 'yellow',
+    bg: 'bg-yellow-950/60', border: 'border-yellow-800/50', text: 'text-yellow-300', badge: 'bg-yellow-900/60 text-yellow-200',
+    items: [
+      {value:'Maelstrom Arena - Normal',      label:'Maelstrom - Normal', sub:'Solo arena'},
+      {value:'Maelstrom Arena - Veteran',     label:'Maelstrom - Veteran',sub:'Solo arena HM'},
+      {value:'Vateshran Hollows - Normal',    label:'Vateshran - Normal',  sub:'Solo arena'},
+      {value:'Vateshran Hollows - Veteran',   label:'Vateshran - Veteran', sub:'Solo arena HM'},
+      {value:'Blackrose Prison - Normal',     label:'Blackrose - Normal',  sub:'4-person arena'},
+      {value:'Blackrose Prison - Veteran',    label:'Blackrose - Veteran', sub:'4-person arena HM'},
+    ]
+  },
+  {
+    label: 'PvP', icon: 'fa-swords', color: 'orange',
+    bg: 'bg-orange-950/60', border: 'border-orange-800/50', text: 'text-orange-300', badge: 'bg-orange-900/60 text-orange-200',
+    items: [
+      {value:'Battlegrounds',          label:'Battlegrounds',    sub:'4v4v4 instanced PvP'},
+      {value:'Cyrodiil',               label:'Cyrodiil',         sub:'Alliance War open PvP'},
+      {value:'Imperial City',          label:'Imperial City',    sub:'PvP + PvE zone'},
+    ]
+  },
+  {
+    label: 'Other', icon: 'fa-star', color: 'emerald',
+    bg: 'bg-emerald-950/60', border: 'border-emerald-800/50', text: 'text-emerald-300', badge: 'bg-emerald-900/60 text-emerald-200',
+    items: [
+      {value:'Public Dungeon',    label:'Public Dungeon',    sub:'Open-world group'},
+      {value:'World Boss',        label:'World Boss',        sub:'Open-world boss'},
+      {value:'Overland/Questing', label:'Overland / Questing',sub:'Story & exploration'},
+      {value:'Housing/Crafting',  label:'Housing / Crafting', sub:'Decorating & crafting'},
+      {value:'Leveling',          label:'Leveling',           sub:'Grinding levels'},
+      {value:'Social/Chill',      label:'Social / Chill',     sub:'Hanging out'},
+    ]
+  },
+];
+
+// Flat list for compatibility with bot delivery
+const ESO_ACTIVITY_CHOICES = ESO_ACTIVITY_CATEGORIES.flatMap(c => c.items.map(i => i.value));
+
+// ESO group size presets
+const ESO_GROUP_SIZES = {
+  'Trial - Normal': 12,
+  'Trial - Veteran': 12,
+  'Trial - Veteran Hard Mode': 12,
+  'Dungeon - Normal': 4,
+  'Dungeon - Veteran': 4,
+  'Dungeon - Veteran Hard Mode': 4,
+  'Blackrose Prison - Normal': 4,
+  'Blackrose Prison - Veteran': 4,
+  'Battlegrounds': 4,
+};
+
+// GW2-specific activities
+const GW2_ACTIVITY_CHOICES = [
+  'Raid','Raid CM (Challenge Mode)',
+  'Fractals','Fractal CM (Challenge Mode)',
+  'Strike Mission','Strike Mission CM',
+  'Dungeon',
+  'World vs World (WvW)','PvP - Structured',
+  'Open World Meta','Dragon\'s End Meta',
+  'Achievement Hunting','Social/Chill',
+];
+
+
+
+const PALWORLD_ACTIVITY_CHOICES = [
+  'Boss',
+  'Dungeon',
+  'Base Building',
+  'Resource Farming',
+  'Breeding',
+  'Casual Co-Op',
+  'Raid',
+  'PvP',
+];
+
+// FFXIV activity categories for the card-grid picker
+const FFXIV_ACTIVITY_CATEGORIES = [
+  {
+    label: 'Raids', icon: 'fa-skull-crossbones', color: 'red',
+    bg: 'bg-red-950/60', border: 'border-red-800/50', text: 'text-red-300', badge: 'bg-red-900/60 text-red-200',
+    items: [
+      {value:'Raid - Normal (4-person)',  label:'Normal Raid',    sub:'4-person content'},
+      {value:'Raid - Alliance (24-person)',label:'Alliance Raid', sub:'24-person content'},
+      {value:'Raid - Savage',             label:'Savage',         sub:'8-person hard mode'},
+      {value:'Raid - Ultimate',           label:'Ultimate',       sub:'Endgame challenge'},
+      {value:'Raid - Chaotic',            label:'Chaotic',        sub:'24-person hard mode'},
+    ]
+  },
+  {
+    label: 'Trials', icon: 'fa-bolt', color: 'yellow',
+    bg: 'bg-yellow-950/60', border: 'border-yellow-800/50', text: 'text-yellow-300', badge: 'bg-yellow-900/60 text-yellow-200',
+    items: [
+      {value:'Trial - Normal',   label:'Normal Trial',  sub:'Story difficulty'},
+      {value:'Trial - Extreme',  label:'Extreme Trial', sub:'Challenge mode'},
+      {value:'Trial - Unreal',   label:'Unreal Trial',  sub:'Synced legacy content'},
+    ]
+  },
+  {
+    label: 'Dungeons', icon: 'fa-dungeon', color: 'blue',
+    bg: 'bg-blue-950/60', border: 'border-blue-800/50', text: 'text-blue-300', badge: 'bg-blue-900/60 text-blue-200',
+    items: [
+      {value:'Dungeon',           label:'Dungeon',          sub:'4-person instanced'},
+      {value:'Variant Dungeon',   label:'Variant Dungeon',  sub:'Solo/flex content'},
+      {value:'Criterion Dungeon', label:'Criterion',        sub:'3-person hard mode'},
+      {value:'Criterion Savage',  label:'Criterion Savage', sub:'3-person savage'},
+    ]
+  },
+  {
+    label: 'Deep Dungeons', icon: 'fa-layer-group', color: 'purple',
+    bg: 'bg-purple-950/60', border: 'border-purple-800/50', text: 'text-purple-300', badge: 'bg-purple-900/60 text-purple-200',
+    items: [
+      {value:'Deep Dungeon - Palace of the Dead', label:'Palace of the Dead', sub:'Floors 1-200'},
+      {value:'Deep Dungeon - Heaven-on-High',     label:'Heaven-on-High',     sub:'Floors 1-100'},
+      {value:'Deep Dungeon - Eureka Orthos',      label:'Eureka Orthos',      sub:'Floors 1-100'},
+    ]
+  },
+  {
+    label: 'Exploration', icon: 'fa-map', color: 'emerald',
+    bg: 'bg-emerald-950/60', border: 'border-emerald-800/50', text: 'text-emerald-300', badge: 'bg-emerald-900/60 text-emerald-200',
+    items: [
+      {value:'Eureka',                    label:'Eureka',              sub:'Exploration zone'},
+      {value:'Bozja / Southern Front',    label:'Bozja',               sub:'Resistance content'},
+      {value:'Bozja - Delubrum Reginae',  label:'Delubrum Reginae',    sub:'24-person raid'},
+      {value:'Bozja - Delubrum Savage',   label:'Delubrum Savage',     sub:'48-person ultimate'},
+      {value:'Occult Crescent',           label:'Occult Crescent',     sub:'New exploration zone'},
+    ]
+  },
+  {
+    label: 'PvP', icon: 'fa-crossed-swords', color: 'orange',
+    bg: 'bg-orange-950/60', border: 'border-orange-800/50', text: 'text-orange-300', badge: 'bg-orange-900/60 text-orange-200',
+    items: [
+      {value:'PvP - Crystalline Conflict', label:'Crystalline Conflict', sub:'5v5 ranked'},
+      {value:'PvP - Frontline',            label:'Frontline',             sub:'24v24v24'},
+      {value:'PvP - Rival Wings',          label:'Rival Wings',           sub:'MOBA-style'},
+    ]
+  },
+  {
+    label: 'Casual / Social', icon: 'fa-star', color: 'pink',
+    bg: 'bg-pink-950/60', border: 'border-pink-800/50', text: 'text-pink-300', badge: 'bg-pink-900/60 text-pink-200',
+    items: [
+      {value:'Ocean Fishing',         label:'Ocean Fishing',      sub:'Timed event'},
+      {value:'Treasure Hunt',         label:'Treasure Hunt',      sub:'Map parties'},
+      {value:'Hunt Train',            label:'Hunt Train',          sub:'Elite marks'},
+      {value:'Open World/FATEs',      label:'Open World / FATEs', sub:'Overworld events'},
+      {value:'Gold Saucer',           label:'Gold Saucer',         sub:'Mini-games & MGP'},
+      {value:'Crafting/Gathering Help', label:'Crafting/Gathering', sub:'Helping out'},
+      {value:'Story/MSQ',             label:'Story / MSQ',         sub:'Main scenario'},
+      {value:'Leveling',              label:'Leveling',            sub:'Grinding levels'},
+      {value:'Social/Chill',          label:'Social / Chill',      sub:'Hanging out'},
+    ]
+  },
+];
+
+// Flat list used for group size lookups and fallback
+const FFXIV_ACTIVITY_CHOICES = FFXIV_ACTIVITY_CATEGORIES.flatMap(c => c.items.map(i => i.value));
+
+// FFXIV content group size presets (auto-fill group size when activity selected)
+const FFXIV_GROUP_SIZES = {
+  'Raid - Chaotic': 24,
+  'Trial - Unreal': 8,
+  'Occult Crescent': 8,
+  'Raid - Normal (4-person)': 4,
+  'Raid - Alliance (24-person)': 24,
+  'Raid - Savage': 8,
+  'Raid - Ultimate': 8,
+  'Trial - Normal': 8,
+  'Trial - Extreme': 8,
+  'Dungeon': 4,
+  'Criterion Dungeon': 3,
+  'Criterion Savage': 3,
+  'Variant Dungeon': 4,
+  'Deep Dungeon - Palace of the Dead': 4,
+  'Deep Dungeon - Heaven-on-High': 4,
+  'Deep Dungeon - Eureka Orthos': 4,
+  'Eureka': 8,
+  'Bozja / Southern Front': 8,
+  'Bozja - Delubrum Reginae': 24,
+  'Bozja - Delubrum Savage': 48,
+  'PvP - Crystalline Conflict': 5,
+  'PvP - Frontline': 24,
+  'PvP - Rival Wings': 24,
+  'Ocean Fishing': 24,
+  'Treasure Hunt': 8,
+};
+
+// FFXIV job definitions with role grouping and official game asset IDs.
+const FFXIV_JOBS = [
+  { role: 'Tank',    color: 'blue',   jobs: [
+    { label: 'Paladin',    abbr: 'PLD', iconId: '062019' },
+    { label: 'Warrior',    abbr: 'WAR', iconId: '062021' },
+    { label: 'Dark Knight',abbr: 'DRK', iconId: '062032' },
+    { label: 'Gunbreaker', abbr: 'GNB', iconId: '062037' },
+  ]},
+  { role: 'Healer',  color: 'green',  jobs: [
+    { label: 'White Mage',  abbr: 'WHM', iconId: '062024' },
+    { label: 'Scholar',     abbr: 'SCH', iconId: '062028' },
+    { label: 'Astrologian', abbr: 'AST', iconId: '062033' },
+    { label: 'Sage',        abbr: 'SGE', iconId: '062040' },
+  ]},
+  { role: 'Melee DPS',  color: 'red', jobs: [
+    { label: 'Monk',    abbr: 'MNK', iconId: '062020' },
+    { label: 'Dragoon', abbr: 'DRG', iconId: '062022' },
+    { label: 'Ninja',   abbr: 'NIN', iconId: '062030' },
+    { label: 'Samurai', abbr: 'SAM', iconId: '062034' },
+    { label: 'Reaper',  abbr: 'RPR', iconId: '062039' },
+    { label: 'Viper',   abbr: 'VPR', iconId: '062041' },
+  ]},
+  { role: 'Ranged DPS', color: 'yellow', jobs: [
+    { label: 'Bard',      abbr: 'BRD', iconId: '062023' },
+    { label: 'Machinist', abbr: 'MCH', iconId: '062031' },
+    { label: 'Dancer',    abbr: 'DNC', iconId: '062038' },
+  ]},
+  { role: 'Caster DPS', color: 'purple', jobs: [
+    { label: 'Black Mage',  abbr: 'BLM', iconId: '062025' },
+    { label: 'Summoner',    abbr: 'SMN', iconId: '062027' },
+    { label: 'Red Mage',    abbr: 'RDM', iconId: '062035' },
+    { label: 'Pictomancer', abbr: 'PCT', iconId: '062042' },
+  ]},
+  { role: 'Limited', color: 'orange', jobs: [
+    { label: 'Blue Mage',   abbr: 'BLU', iconId: '062036' },
+    { label: 'Beast Master',abbr: 'BST', iconId: '062043' },
+  ]},
+];
+const XIVAPI_ASSET_BASE = 'https://v2.xivapi.com/api/asset?format=png&path=';
+
+function ffxivJobIconUrl(iconId) {
+  return XIVAPI_ASSET_BASE
+    + encodeURIComponent(`ui/icon/062000/${iconId}_hr1.tex`);
+}
+
+// ── Game-aware role schemas ───────────────────────────────────────────────────
+// Overrides Tank/Healer/DPS/Support labels per game. Slot keys never change.
+const DEFAULT_ROLE_SCHEMA = [
+  {slot: 'tank',    label: 'Tank',    color: 'blue',   icon: 'shield-alt'},
+  {slot: 'healer',  label: 'Healer',  color: 'green',  icon: 'heart'},
+  {slot: 'dps',     label: 'DPS',     color: 'red',    icon: 'bolt'},
+  {slot: 'support', label: 'Support', color: 'yellow', icon: 'music'},
+];
+
+// Palworld-only emergency fallback when the canonical schema API is unavailable.
+// Other survival games intentionally do not inherit Palworld's Breeder role.
+const SURVIVAL_ROLE_SCHEMA = [
+  {slot: 'tank',    label: 'Combat',   color: 'orange', icon: 'fist-raised'},
+  {slot: 'dps',     label: 'Gatherer', color: 'yellow', icon: 'leaf'},
+  {slot: 'healer',  label: 'Breeder',  color: 'pink',   icon: 'dove'},
+  {slot: 'support', label: 'Builder',  color: 'cyan',   icon: 'hammer'},
+];
+
+// Games that hide the role composition section entirely (no slot system makes sense)
+const NO_ROLES = [
+  'diablo', 'poe', 'grimdawn', 'cod', 'battlefield',
+  'enshrouded', 'vrising', 'valheim', 'rust',
+];
+
+let currentRoleSchema = DEFAULT_ROLE_SCHEMA;
+
+const ROLE_COLOR_CLASSES = {
+  blue:   {text: 'text-blue-400',   border: 'border-blue-900/50'},
+  green:  {text: 'text-green-400',  border: 'border-green-900/50'},
+  red:    {text: 'text-red-400',    border: 'border-red-900/50'},
+  yellow: {text: 'text-yellow-400', border: 'border-yellow-900/50'},
+  orange: {text: 'text-orange-400', border: 'border-orange-900/50'},
+  cyan:   {text: 'text-cyan-400',   border: 'border-cyan-900/50'},
+  pink:   {text: 'text-pink-400',   border: 'border-pink-900/50'},
+  purple: {text: 'text-purple-400', border: 'border-purple-900/50'},
+  gray:   {text: 'text-gray-400',   border: 'border-gray-700'},
+};
+
+const SCHEMA_SLOT_DEFAULTS = {
+  default:  {tank: 1, healer: 1, dps: 3, support: 0},
+  survival: {tank: 2, healer: 1, dps: 2, support: 1},
+};
+let _lastRenderedSchema = null;
+
+function renderRoleSchemaInputs() {
+  const grid = document.getElementById('roleSchemaGrid');
+  if (!grid) return;
+  const schemaChanged = currentRoleSchema !== _lastRenderedSchema;
+  _lastRenderedSchema = currentRoleSchema;
+  const schemaDefaults = currentRoleSchema === SURVIVAL_ROLE_SCHEMA
+    ? SCHEMA_SLOT_DEFAULTS.survival
+    : SCHEMA_SLOT_DEFAULTS.default;
+  grid.innerHTML = currentRoleSchema.map(r => {
+    const colors = ROLE_COLOR_CLASSES[r.color] || ROLE_COLOR_CLASSES.gray;
+    // Only reuse current value if schema hasn't changed; otherwise use per-schema defaults
+    const existing = !schemaChanged ? document.getElementById(r.slot + 'Needed') : null;
+    const val = existing ? existing.value : (r.capacity ?? schemaDefaults[r.slot] ?? 1);
+    return `<div>
+      <label class="text-sm text-gray-300 mb-2 block">
+        <i class="fas fa-${escapeHtml(r.icon)} ${colors.text} mr-1"></i>${escapeHtml(r.label)}
+      </label>
+      <input type="number" id="${r.slot}Needed" name="${r.slot}_needed"
+             min="0" max="20" value="${val}"
+             class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-4 py-2
+                    text-white text-sm text-center focus:border-green-500 focus:outline-none
+                    hover:bg-neutral-700/50 transition-colors">
+    </div>`;
+  }).join('');
+}
+
+function detectGameType(name) {
+  if (!name) return null;
+  const n = name.toLowerCase();
+  for (const [type, aliases] of Object.entries(BUILTIN_GAME_IDENTIFIERS)) {
+    for (const alias of aliases) {
+      if (n.includes(alias) || alias.includes(n)) return type;
+    }
+  }
+  return null;
+}
+
+const SURVIVAL_GAME_TYPES = new Set(['palworld','enshrouded','vrising','valheim','rust']);
+
+let currentGameType = null;
+let currentCanonicalSchema = null;
+let currentCanonicalGameKey = null;
+let conditionalSelects = {}; // cache of custom select instances for conditional fields
+
+// ─── Profile game quick-select ───────────────────────────────────────────────
+
+const PROFILE_GAMES = JSON.parse(document.getElementById('profile-games-lfg-data').textContent);
+
+function _runOnReady(fn) {
+  if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', fn); }
+  else { fn(); }
+}
+
+{% if journey_prefill.current_objective %}
+function useJourneyObjective() {
+  const description = document.getElementById('groupDescription');
+  if (!description) return;
+  description.value = "{{ journey_prefill.current_objective|escapejs }}";
+  description.focus();
+}
+{% endif %}
+
+_runOnReady(function() {
+{% if prefill_game %}
+  (async function() {
+    const name = "{{ prefill_game|escapejs }}";
+    const searchEl = document.getElementById('gameSearch');
+    if (searchEl) searchEl.value = name;
+    selectGame({name, id: '', cover_url: '', platforms: ''});
+    const resolved = await resolvePrefilledGame(name);
+    if (resolved) selectGame(resolved);
+  })();
+{% endif %}
+  const bar = document.getElementById('profileGameButtons');
+  if (!bar || !PROFILE_GAMES.length) return;
+
+  const ownerCounts = {};
+
+  function renderProfileGameButtons() {
+    bar.innerHTML = '';
+    PROFILE_GAMES.forEach(function(g) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'flex items-center gap-2 bg-neutral-800 hover:bg-green-900/30 border border-neutral-700 hover:border-green-600 rounded-lg px-3 py-1.5 text-sm text-gray-300 hover:text-white transition';
+      const count = ownerCounts[g.name];
+      const badge = (count != null && count > 0)
+        ? `<span class="text-xs text-blue-400 font-medium flex-shrink-0">${count} member${count === 1 ? '' : 's'}</span>`
+        : '';
+      if (g.cover_url) {
+        btn.innerHTML = `<img src="${escapeHtml(g.cover_url)}" class="w-6 h-8 rounded object-cover flex-shrink-0" data-steam-app-id="${escapeHtml(g.steam_id || '')}" data-hide-on-error><span class="truncate max-w-[140px]">${escapeHtml(g.name)}</span>${badge}`;
+      } else {
+        btn.innerHTML = `<i class="fas fa-gamepad text-gray-500 text-sm flex-shrink-0"></i><span class="truncate max-w-[140px]">${escapeHtml(g.name)}</span>${badge}`;
+      }
+      btn.addEventListener('click', function() {
+        selectGame({name: g.name, id: g.igdb_id || '', cover_url: g.cover_url || '', platforms: ''});
+      });
+      bar.appendChild(btn);
+    });
+  }
+
+  renderProfileGameButtons();
+
+  // Fetch owner counts in background and re-render with badges
+  (async function() {
+    try {
+      const names = PROFILE_GAMES.map(g => g.name).join('|');
+      const res = await fetch('/api/steamquest/community-owns/?names=' + encodeURIComponent(names));
+      const data = await res.json();
+      if (data.ok && data.counts) {
+        Object.assign(ownerCounts, data.counts);
+        renderProfileGameButtons();
+      }
+    } catch(e) {}
+  })();
+});
+
+// ─── Game search ─────────────────────────────────────────────────────────────
+
+let gameSearchTimeout = null;
+
+document.getElementById('gameSearch').addEventListener('input', function() {
+  clearTimeout(gameSearchTimeout);
+  const q = this.value.trim();
+  if (q.length < 2) { hideGameResults(); return; }
+  gameSearchTimeout = setTimeout(() => searchGames(q), 250);
+});
+
+document.getElementById('gameSearch').addEventListener('keydown', function(e) {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    const q = this.value.trim();
+    if (q) setCustomGameName(q);
+  }
+  if (e.key === 'Escape') hideGameResults();
+});
+
+document.addEventListener('click', function(e) {
+  if (!document.getElementById('gameSearchWrapper').contains(e.target)) hideGameResults();
+});
+
+async function searchGames(q) {
+  const container = document.getElementById('gameSearchResults');
+  container.innerHTML = `<div class="px-4 py-3 text-gray-500 text-sm"><i class="fas fa-spinner fa-spin mr-2"></i>Searching IGDB...</div>`;
+  container.classList.remove('hidden');
+
+  try {
+    const res = await fetch(`/api/igdb/search/?q=${encodeURIComponent(q)}&limit=8`);
+    const data = await res.json();
+    renderGameResults(data.games || [], q);
+  } catch {
+    container.innerHTML = `<div class="px-4 py-3 text-gray-400 text-sm">Search failed - <button type="button" data-csp-click="setCustomGameName('${escapeHtml(q)}')" class="text-green-400 underline">use "${escapeHtml(q)}"</button></div>`;
+  }
+}
+
+async function resolvePrefilledGame(name) {
+  const normalized = name.trim().toLowerCase();
+  try {
+    const res = await fetch(`/api/igdb/search/?q=${encodeURIComponent(name)}&limit=8`);
+    if (res.ok) {
+      const data = await res.json();
+      const games = data.games || [];
+      const exact = games.find(g => (g.name || '').trim().toLowerCase() === normalized);
+      const usable = exact || games.find(g => g.cover_url) || games[0];
+      if (usable && usable.cover_url) {
+        return {
+          name: usable.name || name,
+          id: String(usable.id || ''),
+          steam_id: String(usable.steam_id || ''),
+          cover_url: usable.cover_url,
+          platforms: usable.platforms || '',
+        };
+      }
+    }
+  } catch (e) {
+    console.warn('QuestLog game catalog lookup failed:', e);
+  }
+
+  try {
+    const res = await fetch(`/api/steam/game-search/?q=${encodeURIComponent(name)}`);
+    if (!res.ok) return null;
+    const data = await res.json();
+    const games = data.results || [];
+    const exact = games.find(g => (g.name || '').trim().toLowerCase() === normalized);
+    const usable = exact || games[0];
+    if (!usable) return null;
+    return {
+      name: usable.name || name,
+      id: '',
+      steam_id: String(usable.appid || ''),
+      cover_url: usable.header_url || usable.tiny_image || '',
+      platforms: 'PC',
+    };
+  } catch (e) {
+    console.warn('Steam artwork lookup failed:', e);
+    return null;
+  }
+}
+
+function renderGameResults(games, query) {
+  const container = document.getElementById('gameSearchResults');
+  container.innerHTML = '';
+
+  if (games.length === 0) {
+    container.innerHTML = `
+      <div class="px-4 py-3 text-gray-400 text-sm">No IGDB results for "${escapeHtml(query)}" -
+        <button type="button" data-csp-click="setCustomGameName('${escapeHtml(query)}')"
+          class="text-green-400 hover:text-green-300 underline ml-1">use this name</button>
+      </div>`;
+  } else {
+    games.forEach(game => {
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.className = 'w-full flex items-center gap-3 px-4 py-3 hover:bg-neutral-700 transition text-left border-b border-neutral-700/50 last:border-0';
+      item.innerHTML = `
+        ${game.cover_url
+          ? `<img src="${escapeHtml(game.cover_url)}" class="w-10 h-14 rounded object-cover flex-shrink-0" data-steam-app-id="${escapeHtml(game.steam_id || '')}" data-hide-on-error>`
+          : `<div class="w-10 h-14 rounded bg-neutral-600 flex items-center justify-center flex-shrink-0"><i class="fas fa-gamepad text-gray-400 text-sm"></i></div>`
+        }
+        <div class="min-w-0">
+          <span class="text-white text-sm font-medium block truncate">${escapeHtml(game.name)}</span>
+          ${game.platforms ? `<span class="text-gray-500 text-xs">${escapeHtml(game.platforms)}</span>` : ''}
+          ${game.release_year ? `<span class="text-gray-600 text-xs ml-2">(${game.release_year})</span>` : ''}
+        </div>`;
+      item.addEventListener('click', () => selectGame(game));
+      container.appendChild(item);
+    });
+
+    const custom = document.createElement('div');
+    custom.className = 'border-t border-neutral-700 px-4 py-2 text-xs text-gray-500';
+    custom.innerHTML = `Not listed? <button type="button" data-csp-click="setCustomGameName(document.getElementById('gameSearch').value.trim())" class="text-green-400 hover:text-green-300 underline">Use typed name</button>`;
+    container.appendChild(custom);
+  }
+
+  container.classList.remove('hidden');
+}
+
+function selectGame(game) {
+  document.getElementById('gameName').value = game.name;
+  document.getElementById('gameId').value = game.id || '';
+  document.getElementById('gameImageUrl').value = game.cover_url || '';
+  document.getElementById('gameSearch').value = game.name;
+  showSelectedPreview(game.name, game.cover_url || '', game.platforms || '', game.steam_id || '');
+  hideGameResults();
+  updateGameSpecificOptions(game.name);
+  const titleField = document.getElementById('groupTitle');
+  if (titleField && !titleField.value.trim()) titleField.value = game.name + ' group';
+  // Fetch community ownership count for selected game
+  const ownersBadge = document.getElementById('gameSelectedOwners');
+  ownersBadge.classList.add('hidden');
+  fetch('/api/steamquest/community-owns/?names=' + encodeURIComponent(game.name))
+    .then(r => r.json())
+    .then(function(data) {
+      if (!data.ok || !data.counts) return;
+      const count = data.counts[game.name];
+      if (count && count > 0) {
+        ownersBadge.textContent = count + ' member' + (count === 1 ? '' : 's') + ' have this';
+        ownersBadge.classList.remove('hidden');
+      }
+    }).catch(function() {});
+}
+
+function setCustomGameName(name) {
+  if (!name) return;
+  document.getElementById('gameName').value = name;
+  document.getElementById('gameId').value = '';
+  document.getElementById('gameImageUrl').value = '';
+  document.getElementById('gameSearch').value = name;
+  showSelectedPreview(name, '', '');
+  hideGameResults();
+  updateGameSpecificOptions(name);
+  const titleField = document.getElementById('groupTitle');
+  if (titleField && !titleField.value.trim()) titleField.value = name + ' group';
+}
+
+function showSelectedPreview(name, imgUrl, platforms, steamId) {
+  document.getElementById('gameSelectedName').textContent = name;
+  document.getElementById('gameSelectedPlatforms').textContent = platforms;
+  const img = document.getElementById('gameSelectedImg');
+  const placeholder = document.getElementById('gameSelectedImgPlaceholder');
+  if (imgUrl) {
+    img.onerror = function() {
+      if (this.dataset.fallbackTried === '1') {
+        this.classList.add('hidden');
+        placeholder.classList.remove('hidden');
+        return;
+      }
+      this.dataset.fallbackTried = '1';
+      this.src = '/api/library/cover-fallback/?name=' + encodeURIComponent(name)
+        + (steamId ? '&sid=' + encodeURIComponent(steamId) : '');
+    };
+    delete img.dataset.fallbackTried;
+    img.src = imgUrl; img.classList.remove('hidden'); placeholder.classList.add('hidden');
+  } else {
+    img.classList.add('hidden'); placeholder.classList.remove('hidden');
+  }
+  document.getElementById('gameSelectedPreview').classList.remove('hidden');
+  document.getElementById('gameSearchClear').classList.remove('hidden');
+}
+
+function clearGameSelection() {
+  gameOptionsRequestId += 1;
+  document.getElementById('gameName').value = '';
+  document.getElementById('gameId').value = '';
+  document.getElementById('gameImageUrl').value = '';
+  document.getElementById('gameSearch').value = '';
+  document.getElementById('gameSelectedPreview').classList.add('hidden');
+  // Reset survival overrides
+  const _gsl = document.getElementById('groupSizeLabel');
+  if (_gsl) _gsl.childNodes[0].textContent = 'Group Size ';
+  const _whenCol = document.getElementById('groupWhenContainer') ? document.getElementById('groupWhenContainer').closest('div') : null;
+  if (_whenCol) _whenCol.classList.remove('hidden');
+  document.getElementById('gameSearchClear').classList.add('hidden');
+  document.getElementById('gameSpecificOptionsSection').classList.add('hidden');
+  document.getElementById('roleCompositionSection')?.classList.remove('hidden');
+  document.getElementById('useRoles').checked = false;
+  document.getElementById('rolesContainer').classList.add('hidden');
+  currentRoleSchema = DEFAULT_ROLE_SCHEMA;
+  renderRoleSchemaInputs();
+  hideGameResults();
+  document.getElementById('gameSearch').focus();
+}
+
+function hideGameResults() {
+  document.getElementById('gameSearchResults').classList.add('hidden');
+}
+
+// ─── FFXIV collapsible field shells ──────────────────────────────────────────
+
+const FFXIV_FIELD_META = {
+  'Data_Center':   { icon: 'fa-globe',       color: 'text-blue-400',   label: 'Data Center'      },
+  'World':         { icon: 'fa-map-marker-alt', color: 'text-cyan-400', label: 'World'            },
+  'Job':           { icon: 'fa-shield-alt',   color: 'text-yellow-400', label: 'Job'              },
+  'Min_Item_Level':{ icon: 'fa-tachometer-alt',color: 'text-orange-400',label: 'Min Item Level'   },
+  'PF_Description':{ icon: 'fa-align-left',   color: 'text-gray-400',   label: 'PF Description'  },
+  'Activity':      { icon: 'fa-list',          color: 'text-purple-400', label: 'Activity'        },
+};
+
+function _ffxivCollapsibleShell(field) {
+  const id = _fieldId(field.name);
+  const meta = FFXIV_FIELD_META[id] || { icon: 'fa-cog', color: 'text-gray-400', label: field.name };
+  const innerHtml = field.freetext
+    ? `<div id="opt_wrapper_${id}"></div>`
+    : `<div id="opt_wrapper_${id}"><div id="opt_cs_container_${id}"></div></div>`;
+  return `<div class="rounded-lg border border-neutral-800">
+    <button type="button" data-csp-click="_toggleCollapse('ffxiv_${id}')"
+      class="w-full flex items-center justify-between px-4 py-3 bg-neutral-800/60 hover:bg-neutral-800 rounded-lg transition text-left">
+      <span class="text-sm font-semibold text-white flex items-center gap-2">
+        <i class="fas ${meta.icon} ${meta.color} text-xs"></i>${escapeHtml(meta.label)}
+      </span>
+      <span class="text-xs text-gray-500 mr-2" id="ffxiv_${id}_summary"></span>
+      <i class="fas fa-chevron-down text-gray-400 text-xs transition-transform" id="ffxiv_${id}_chevron"></i>
+    </button>
+    <div id="ffxiv_${id}_body" class="hidden px-4 pb-4 pt-2 border-t border-neutral-800">
+      ${innerHtml}
+    </div>
+  </div>`;
+}
+
+function _toggleCollapse(key) {
+  const body = document.getElementById(key + '_body');
+  const chev = document.getElementById(key + '_chevron');
+  if (!body) return;
+  const isHidden = body.classList.contains('hidden');
+  body.classList.toggle('hidden', !isHidden);
+  if (chev) chev.classList.toggle('rotate-180', isHidden);
+}
+
+function _ffxivSetSummary(fieldId, text) {
+  const el = document.getElementById('ffxiv_' + fieldId + '_summary');
+  if (el) el.textContent = text || '';
+}
+
+// ─── Game-specific options ────────────────────────────────────────────────────
+
+let gameOptionsRequestId = 0;
+
+async function updateGameSpecificOptions(gameName) {
+  const requestId = ++gameOptionsRequestId;
+  currentCanonicalSchema = null;
+  currentCanonicalGameKey = null;
+  const communityId = document.getElementById('communityId')?.value || '';
+  try {
+    const response = await fetch('/api/lfg/schema/?game_name=' + encodeURIComponent(gameName)
+      + (communityId ? '&community_id=' + encodeURIComponent(communityId) : ''), {credentials: 'same-origin'});
+    const data = await response.json();
+    if (requestId !== gameOptionsRequestId) return;
+    if (response.ok && data.schema) {
+      currentCanonicalSchema = data.schema;
+      currentCanonicalGameKey = data.game_key;
+    }
+  } catch (error) {
+    if (requestId !== gameOptionsRequestId) return;
+    console.warn('QuestLog LFG setup could not be loaded; using the legacy form fallback.', error);
+  }
+  if (requestId !== gameOptionsRequestId) return;
+  renderGameSpecificOptions(gameName);
+}
+
+function _canonicalFieldToLegacy(field) {
+  const converted = {
+    key: field.key,
+    name: field.legacy_key || field.label,
+    choices: field.choices || [],
+    depends_on: field.depends_on || null,
+    exclude_same_as: field.exclude_same_as || null,
+    multi: field.input === 'multi_select',
+    maxSelections: field.max_selections || null,
+    freetext: ['text', 'number'].includes(field.input),
+    placeholder: field.placeholder || '',
+    ffxiv_job_picker: field.input === 'ffxiv_job',
+  };
+  return converted;
+}
+
+function _canonicalTemplates(schema) {
+  const converted = [...(schema.member_fields || []), ...(schema.group_fields || [])].map(_canonicalFieldToLegacy);
+  const names = Object.fromEntries(converted.map(field => [field.key, field.name]));
+  converted.forEach(field => {
+    if (field.depends_on) field.depends_on = names[field.depends_on] || field.depends_on;
+    if (field.exclude_same_as) field.exclude_same_as = names[field.exclude_same_as] || field.exclude_same_as;
+  });
+  return converted;
+}
+
+function renderGameSpecificOptions(gameName) {
+  const section = document.getElementById('gameSpecificOptionsSection');
+  const container = document.getElementById('gameSpecificOptions');
+  const roleSection = document.getElementById('roleCompositionSection');
+  const useRoles = document.getElementById('useRoles');
+  const rolesContainer = document.getElementById('rolesContainer');
+  const groupSizeLabel = document.getElementById('groupSizeLabel');
+  if (!section || !container || !roleSection || !useRoles || !rolesContainer || !groupSizeLabel) {
+    console.error('The shared Play Together creation controls are unavailable.');
+    return;
+  }
+  conditionalSelects = {};
+  currentGameType = detectGameType(gameName);
+
+  const templates = currentCanonicalSchema
+    ? _canonicalTemplates(currentCanonicalSchema)
+    : ((currentGameType ? GAME_TEMPLATES[currentGameType] : null) || []);
+
+  // Survival = any game whose template has a 'Server Type' field (DB-driven, no hardcoded list needed)
+  const _isSurvivalGame = templates.some(f => f.name === 'Server Type');
+
+  let html = '';
+
+  // Render wrapper divs for non-conditional fields (custom selects injected after innerHTML set)
+  for (const field of templates) {
+    if (field.depends_on) continue;
+    if (currentGameType === 'ffxiv') {
+      html += _ffxivCollapsibleShell(field);
+    } else if (field.freetext) {
+      html += `<div id="opt_wrapper_${_fieldId(field.name)}"></div>`;
+    } else {
+      html += `<div id="opt_wrapper_${_fieldId(field.name)}"><div id="opt_cs_container_${_fieldId(field.name)}"></div></div>`;
+    }
+  }
+
+  // Activity list: game-specific where we have one, generic for everything else
+  const activityList = currentGameType === 'wow'   ? WOW_ACTIVITY_CHOICES
+                     : currentGameType === 'ffxiv' ? FFXIV_ACTIVITY_CHOICES
+                     : currentGameType === 'eso'   ? ESO_ACTIVITY_CHOICES
+                     : currentGameType === 'gw2'   ? GW2_ACTIVITY_CHOICES
+                     : ACTIVITY_CHOICES;
+
+  // Survival games never show Activity; others show it if the template doesn't already define it
+  const templateHasActivity = templates.some(f => f.name === 'Activity') || _isSurvivalGame;
+  if (!templateHasActivity) {
+    if (currentGameType === 'ffxiv') {
+      html += `<div class="rounded-lg border border-neutral-800">
+        <button type="button" data-csp-click="_toggleCollapse('ffxiv_activity')"
+          class="w-full flex items-center justify-between px-4 py-3 bg-neutral-800/60 hover:bg-neutral-800 rounded-lg transition text-left">
+          <span class="text-sm font-semibold text-white flex items-center gap-2">
+            <i class="fas fa-list text-purple-400 text-xs"></i>Activity
+          </span>
+          <span class="text-xs text-gray-500 mr-2" id="ffxiv_activity_summary">none selected</span>
+          <i class="fas fa-chevron-down text-gray-400 text-xs transition-transform" id="ffxiv_activity_chevron"></i>
+        </button>
+        <div id="ffxiv_activity_body" class="hidden px-4 pb-4 pt-2 border-t border-neutral-800">
+          <div id="opt_wrapper_Activity"><div id="activitySelectContainer"></div></div>
+        </div>
+      </div>`;
+    } else if (currentGameType === 'eso') {
+      html += `<div class="rounded-lg border border-neutral-800">
+        <button type="button" data-csp-click="_toggleCollapse('eso_activity')"
+          class="w-full flex items-center justify-between px-4 py-3 bg-neutral-800/60 hover:bg-neutral-800 rounded-lg transition text-left">
+          <span class="text-sm font-semibold text-white flex items-center gap-2">
+            <i class="fas fa-list text-amber-400 text-xs"></i>Activity
+          </span>
+          <span class="text-xs text-gray-500 mr-2" id="eso_activity_summary">none selected</span>
+          <i class="fas fa-chevron-down text-gray-400 text-xs transition-transform" id="eso_activity_chevron"></i>
+        </button>
+        <div id="eso_activity_body" class="hidden px-4 pb-4 pt-2 border-t border-neutral-800">
+          <div id="opt_wrapper_Activity"><div id="activitySelectContainer"></div></div>
+        </div>
+      </div>`;
+    } else {
+      html += `<div id="opt_wrapper_Activity"><div id="activitySelectContainer"></div></div>`;
+    }
+  }
+
+  container.innerHTML = html;
+  section.classList.remove('hidden');
+
+  const canonicalSlots = currentCanonicalSchema ? (currentCanonicalSchema.roster_slots || []) : null;
+  currentRoleSchema = canonicalSlots
+    ? canonicalSlots.map(slot => ({
+        slot: slot.legacy_slot || slot.slot,
+        label: slot.label,
+        color: slot.color || 'gray',
+        icon: slot.icon || 'user',
+        capacity: Number(slot.capacity || 0),
+      }))
+    : (currentGameType === 'palworld' ? SURVIVAL_ROLE_SCHEMA : DEFAULT_ROLE_SCHEMA);
+  renderRoleSchemaInputs();
+
+  if ((canonicalSlots && canonicalSlots.length === 0) || (!canonicalSlots && NO_ROLES.includes(currentGameType))) {
+    // No-role ARPGs/FPS: hide role section entirely
+    roleSection.classList.add('hidden');
+    useRoles.checked = false;
+    rolesContainer.classList.add('hidden');
+    groupSizeLabel.childNodes[0].textContent = 'Group Size ';
+  } else if (canonicalSlots && canonicalSlots.length) {
+    roleSection.classList.remove('hidden');
+    useRoles.checked = true;
+    rolesContainer.classList.remove('hidden');
+    groupSizeLabel.childNodes[0].textContent = _isSurvivalGame ? 'Server Size ' : 'Group Size ';
+  } else {
+    roleSection.classList.remove('hidden');
+    groupSizeLabel.childNodes[0].textContent = 'Group Size ';
+  }
+
+  // Build all custom selects for static (non-conditional) fields
+  for (const field of templates) {
+    if (field.depends_on) continue;
+    _buildCustomSelectForField(field, templates);  // handles both freetext and dropdown
+  }
+
+  // Activity custom select - only if we injected the generic container (template didn't define Activity)
+  if (!templateHasActivity) {
+    if (currentGameType === 'ffxiv') {
+      renderFFXIVActivityPicker();
+    } else if (currentGameType === 'eso') {
+      renderESOActivityPicker();
+    } else {
+      createCustomSelect({
+        container: '#activitySelectContainer',
+        name: 'opt_Activity',
+        label: 'Activity',
+        placeholder: 'Select activities... (up to 3)',
+        items: activityList.map(c => ({ value: c, label: c })),
+        selected: [],
+        color: 'green',
+        multiSelect: true,
+        maxSelections: 3,
+        onSelect: (val) => { _setDataField('Activity', val); },
+      });
+    }
+
+  }
+}
+
+// ─── FFXIV job icon grid picker ──────────────────────────────────────────────
+
+function renderFFXIVJobPicker(wrapper) {
+  const ROLE_COLORS = {
+    blue:   { header: 'text-blue-300',   headerBg: 'bg-blue-950/40',   ring: 'ring-blue-400',   badge: 'bg-blue-900/80 text-blue-100'   },
+    green:  { header: 'text-green-300',  headerBg: 'bg-green-950/40',  ring: 'ring-green-400',  badge: 'bg-green-900/80 text-green-100'  },
+    red:    { header: 'text-red-300',    headerBg: 'bg-red-950/40',    ring: 'ring-red-400',    badge: 'bg-red-900/80 text-red-100'      },
+    yellow: { header: 'text-yellow-300', headerBg: 'bg-yellow-950/40', ring: 'ring-yellow-400', badge: 'bg-yellow-900/80 text-yellow-100'},
+    purple: { header: 'text-purple-300', headerBg: 'bg-purple-950/40', ring: 'ring-purple-400', badge: 'bg-purple-900/80 text-purple-100'},
+    orange: { header: 'text-orange-300', headerBg: 'bg-orange-950/40', ring: 'ring-orange-400', badge: 'bg-orange-900/80 text-orange-100'},
+  };
+
+  let html = `<div class="space-y-3">
+    <label class="text-sm text-gray-300 font-medium block">Job</label>
+    <input type="hidden" id="sel_Job" data-field="Job" value="">`;
+
+  // "Any" option first
+  html += `<div class="flex flex-wrap gap-2 mb-1">
+    <button type="button" id="ffxiv-job-any"
+      class="ffxiv-job-btn flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-neutral-700 bg-neutral-800 hover:border-green-500 hover:bg-green-950/40 transition-all text-sm text-white"
+      data-job-value="Any">
+      <span class="text-xs font-bold text-gray-400 w-8 text-center">ANY</span>
+      <span class="text-sm">Any Job</span>
+    </button>
+  </div>`;
+
+  for (const group of FFXIV_JOBS) {
+    const c = ROLE_COLORS[group.color] || ROLE_COLORS.blue;
+    html += `<div class="rounded-lg border border-neutral-800 overflow-hidden">
+      <div class="flex items-center gap-2 px-3 py-1.5 ${c.headerBg} border-b border-neutral-800">
+        <span class="text-xs font-semibold ${c.header} uppercase tracking-wide">${escapeHtml(group.role)}</span>
+      </div>
+      <div class="flex flex-wrap gap-2 p-2 bg-neutral-900/40">`;
+
+    for (const job of group.jobs) {
+      const iconUrl = ffxivJobIconUrl(job.iconId);
+      html += `<button type="button"
+        class="ffxiv-job-btn flex flex-col items-center gap-1 w-16 py-2 px-1 rounded-lg border border-neutral-700 bg-neutral-800/60 hover:border-${group.color}-400 hover:bg-${group.color}-950/40 transition-all"
+        data-job-value="${escapeHtml(job.label)}" data-job-color="${group.color}">
+        <img src="${escapeHtml(iconUrl)}" alt="${escapeHtml(job.abbr)}"
+             class="w-9 h-9 rounded object-contain" loading="lazy" data-fallback-on-error>
+        <div class="w-9 h-9 rounded bg-neutral-700 items-center justify-center text-xs text-gray-400 font-bold hidden">${escapeHtml(job.abbr)}</div>
+        <span class="text-xs text-gray-300 leading-tight text-center font-medium">${escapeHtml(job.abbr)}</span>
+      </button>`;
+    }
+
+    html += `</div></div>`;
+  }
+
+  html += `</div>`;
+  wrapper.innerHTML = html;
+
+  wrapper.querySelectorAll('.ffxiv-job-btn').forEach(btn => {
+    btn.addEventListener('click', () => _ffxivSelectJob(btn, wrapper));
+  });
+}
+
+function _ffxivSelectJob(btn, wrapper) {
+  const val = btn.dataset.jobValue;
+  const color = btn.dataset.jobColor || 'green';
+
+  // Deselect all - strip every possible ring/bg selection state
+  const allRings = ['ring-blue-400','ring-green-400','ring-red-400','ring-yellow-400','ring-purple-400','ring-orange-400'];
+  const allBgs   = ['bg-blue-900/60','bg-green-900/60','bg-red-900/60','bg-yellow-900/60','bg-purple-900/60','bg-orange-900/60','bg-green-900/40'];
+  wrapper.querySelectorAll('.ffxiv-job-btn').forEach(b => {
+    b.classList.remove('ring-2', ...allRings, ...allBgs);
+    b.classList.add('border-neutral-700', 'bg-neutral-800/60');
+  });
+
+  // Select this one
+  btn.classList.remove('border-neutral-700', 'bg-neutral-800/60');
+  btn.classList.add('ring-2', `ring-${color}-400`, `bg-${color}-900/60`);
+
+  const hidden = document.getElementById('sel_Job');
+  if (hidden) hidden.value = val;
+  _setDataField('Job', val);
+  _ffxivSetSummary('Job', val);
+  // Auto-collapse job panel after selection
+  const body = document.getElementById('ffxiv_Job_body');
+  if (body && !body.classList.contains('hidden')) _toggleCollapse('ffxiv_Job');
+}
+
+// ─── FFXIV duty browser picker ────────────────────────────────────────────────
+
+let _ffxivDuties = null;          // full list, loaded once
+let _ffxivSelectedDuty = null;    // single selected duty object
+
+const DUTY_TYPE_META = {
+  'Ultimate':    { label: 'Ultimate',     color: 'orange', size: 8  },
+  'Raid':        { label: 'Raid',         color: 'red',    size: 8  },
+  'Trial':       { label: 'Trial',        color: 'yellow', size: 8  },
+  'Dungeon':     { label: 'Dungeon',      color: 'blue',   size: 4  },
+  'Deep Dungeon':{ label: 'Deep Dungeon', color: 'purple', size: 4  },
+};
+const DUTY_TYPE_ORDER = ['Ultimate','Raid','Trial','Dungeon','Deep Dungeon'];
+
+// Savage/Extreme/Hard mode size overrides
+function _dutySize(duty) {
+  const n = duty.name;
+  if (duty.type === 'Ultimate') return 8;
+  if (n.includes('(Savage)')) return 8;
+  if (n.includes('(Extreme)') || n.includes('(Unreal)')) return 8;
+  if (duty.type === 'Raid') return 8;
+  if (duty.type === 'Trial') return 8;
+  if (duty.type === 'Dungeon') return 4;
+  if (duty.type === 'Deep Dungeon') return 4;
+  return 4;
+}
+
+async function renderFFXIVActivityPicker() {
+  const container = document.getElementById('activitySelectContainer');
+  if (!container) return;
+  _ffxivSelectedDuty = null;
+
+  container.innerHTML = `<div class="flex items-center justify-center py-6 text-gray-500 text-sm">
+    <i class="fas fa-spinner fa-spin mr-2"></i>Loading duties...
+  </div>`;
+
+  if (!_ffxivDuties) {
+    try {
+      const r = await fetch('{% static "data/ffxiv_duties.json" %}');
+      _ffxivDuties = await r.json();
+    } catch(e) {
+      container.innerHTML = `<p class="text-red-400 text-sm py-4">Failed to load duty list.</p>`;
+      return;
+    }
+  }
+
+  _renderDutyBrowser(container);
+}
+
+function _renderDutyBrowser(container) {
+  const TYPE_COLOR = {
+    orange: 'bg-orange-950/60 border-orange-700/60 text-orange-200',
+    red:    'bg-red-950/60 border-red-700/60 text-red-200',
+    yellow: 'bg-yellow-950/60 border-yellow-700/60 text-yellow-200',
+    blue:   'bg-blue-950/60 border-blue-700/60 text-blue-200',
+    purple: 'bg-purple-950/60 border-purple-700/60 text-purple-200',
+  };
+  const TYPE_FILTER_BTN = {
+    all:           'All',
+    'Ultimate':    'Ultimate',
+    'Raid':        'Raids',
+    'Trial':       'Trials',
+    'Dungeon':     'Dungeons',
+    'Deep Dungeon':'Deep Dungeons',
+  };
+
+  container.innerHTML = `
+    <div class="space-y-3">
+      <div class="flex items-center gap-2">
+        <div class="relative flex-1">
+          <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 text-xs"></i>
+          <input type="text" id="dutySearch" placeholder="Search duties..."
+            class="w-full bg-neutral-800 border border-neutral-700 rounded-lg pl-8 pr-3 py-2 text-sm text-white placeholder-gray-500 focus:border-green-500 focus:outline-none">
+        </div>
+      </div>
+      <div class="flex flex-wrap gap-1.5" id="dutyTypeFilters">
+        ${Object.entries(TYPE_FILTER_BTN).map(([k, label]) =>
+          `<button type="button" data-filter="${k}"
+            class="duty-filter-btn px-3 py-1 rounded-full text-xs font-medium border transition
+              ${k === 'all' ? 'bg-green-700 border-green-600 text-white' : 'bg-neutral-800 border-neutral-700 text-gray-400 hover:border-neutral-500'}"
+          >${label}</button>`
+        ).join('')}
+      </div>
+      <div id="dutyGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-72 overflow-y-auto pr-1"></div>
+      <div id="dutySelected" class="hidden rounded-lg border border-green-700/50 bg-green-950/30 px-3 py-2 flex items-center gap-3">
+        <img id="dutySelectedBanner" src="" alt="" class="w-12 h-8 rounded object-cover flex-shrink-0">
+        <div class="min-w-0 flex-1">
+          <div id="dutySelectedName" class="text-sm font-semibold text-white truncate"></div>
+          <div id="dutySelectedType" class="text-xs text-gray-400"></div>
+        </div>
+        <button type="button" data-csp-click="_ffxivClearDuty()" class="text-gray-500 hover:text-white flex-shrink-0">
+          <i class="fas fa-times text-xs"></i>
+        </button>
+      </div>
+    </div>`;
+
+  let activeFilter = 'all';
+
+  function renderGrid(filter, query) {
+    const grid = document.getElementById('dutyGrid');
+    if (!grid) return;
+    const q = (query || '').toLowerCase().trim();
+    const visible = _ffxivDuties.filter(d => {
+      if (filter !== 'all' && d.type !== filter) return false;
+      if (q && !d.name.toLowerCase().includes(q)) return false;
+      return true;
+    });
+
+    if (!visible.length) {
+      grid.innerHTML = `<div class="col-span-3 text-center text-gray-500 text-sm py-4">No duties found</div>`;
+      return;
+    }
+
+    grid.innerHTML = visible.map(d => {
+      const meta = DUTY_TYPE_META[d.type] || {};
+      const colorClasses = TYPE_COLOR[meta.color] || TYPE_COLOR.blue;
+      const isSel = _ffxivSelectedDuty && _ffxivSelectedDuty.name === d.name;
+      return `<button type="button"
+        class="duty-card relative rounded-lg border overflow-hidden text-left transition group
+          ${isSel ? 'ring-2 ring-green-500 border-green-600' : 'border-neutral-700 hover:border-neutral-500'}"
+        data-duty-name="${escapeHtml(d.name)}" data-duty-type="${escapeHtml(d.type)}" data-duty-banner="${escapeHtml(d.banner)}">
+        <div class="relative">
+          <img src="${escapeHtml(d.banner)}" alt="${escapeHtml(d.name)}"
+               class="w-full h-14 object-cover" loading="lazy"
+               data-hide-on-error data-parent-error-class="bg-neutral-800">
+          ${isSel ? `<div class="absolute inset-0 bg-green-500/20 flex items-center justify-center">
+            <i class="fas fa-check-circle text-green-400 text-xl"></i>
+          </div>` : ''}
+          <span class="absolute top-1 left-1 text-xs px-1.5 py-0.5 rounded border font-medium ${colorClasses}">${escapeHtml(d.type)}</span>
+        </div>
+        <div class="px-2 py-1.5 bg-neutral-900">
+          <p class="text-xs text-white font-medium leading-tight line-clamp-2">${escapeHtml(d.name)}</p>
+        </div>
+      </button>`;
+    }).join('');
+
+    grid.querySelectorAll('.duty-card').forEach(card => {
+      card.addEventListener('click', () => {
+        _ffxivSelectDuty({ name: card.dataset.dutyName, type: card.dataset.dutyType, banner: card.dataset.dutyBanner });
+        renderGrid(activeFilter, document.getElementById('dutySearch')?.value);
+      });
+    });
+  }
+
+  // Filter buttons
+  container.querySelectorAll('.duty-filter-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      activeFilter = btn.dataset.filter;
+      container.querySelectorAll('.duty-filter-btn').forEach(b => {
+        const active = b.dataset.filter === activeFilter;
+        b.classList.toggle('bg-green-700', active);
+        b.classList.toggle('border-green-600', active);
+        b.classList.toggle('text-white', active);
+        b.classList.toggle('bg-neutral-800', !active);
+        b.classList.toggle('border-neutral-700', !active);
+        b.classList.toggle('text-gray-400', !active);
+      });
+      renderGrid(activeFilter, document.getElementById('dutySearch')?.value);
+    });
+  });
+
+  // Search
+  let searchTimer;
+  container.querySelector('#dutySearch').addEventListener('input', function() {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => renderGrid(activeFilter, this.value), 150);
+  });
+
+  renderGrid('all', '');
+}
+
+function _ffxivSelectDuty(duty) {
+  _ffxivSelectedDuty = duty;
+
+  // Show selected bar
+  const bar = document.getElementById('dutySelected');
+  if (bar) {
+    bar.classList.remove('hidden');
+    document.getElementById('dutySelectedBanner').src = duty.banner;
+    document.getElementById('dutySelectedName').textContent = duty.name;
+    document.getElementById('dutySelectedType').textContent = duty.type;
+  }
+
+  _setDataField('Activity', duty.name);
+  _ffxivSetSummary('activity', duty.name);
+
+  // Auto-fill group size
+  const size = _dutySize(duty);
+  const sizes = [2, 3, 4, 5, 6, 8, 10, 16, 24, 25, 48];
+  const closest = sizes.includes(size) ? size : sizes.reduce((a, b) => Math.abs(b - size) < Math.abs(a - size) ? b : a);
+  groupSizeSelect.setValue(String(closest));
+
+  // Collapse the activity panel
+  const body = document.getElementById('ffxiv_activity_body');
+  if (body && !body.classList.contains('hidden')) _toggleCollapse('ffxiv_activity');
+}
+
+function _ffxivClearDuty() {
+  _ffxivSelectedDuty = null;
+  const bar = document.getElementById('dutySelected');
+  if (bar) bar.classList.add('hidden');
+  _setDataField('Activity', '');
+  _ffxivSetSummary('activity', 'none selected');
+}
+
+// ─── ESO activity card-grid picker ───────────────────────────────────────────
+
+let _esoSelectedActivity = null;
+
+function clearESOActivitySelection() {
+  _esoSelectedActivity = null;
+  _setDataField('Activity', '');
+  document.getElementById('eso_activity_summary').textContent = 'none selected';
+  renderESOActivityPicker();
+}
+
+function renderESOActivityPicker() {
+  const container = document.getElementById('activitySelectContainer');
+  if (!container) return;
+  _esoSelectedActivity = null;
+
+  const SIZES = [2,3,4,5,6,8,10,12,16,24,25,48];
+
+  function setActivity(value) {
+    _esoSelectedActivity = value;
+    _setDataField('Activity', value);
+    const summary = document.getElementById('eso_activity_summary');
+    if (summary) summary.textContent = value || 'none selected';
+    // Auto-fill group size
+    const size = ESO_GROUP_SIZES[value];
+    if (size) {
+      const closest = SIZES.includes(size) ? size : SIZES.reduce((a,b) => Math.abs(b-size) < Math.abs(a-size) ? b : a);
+      groupSizeSelect.setValue(String(closest));
+    }
+    // Collapse panel
+    const body = document.getElementById('eso_activity_body');
+    if (body && !body.classList.contains('hidden')) _toggleCollapse('eso_activity');
+    renderPicker();
+  }
+
+  function renderPicker() {
+    container.innerHTML = ESO_ACTIVITY_CATEGORIES.map(cat => `
+      <div class="mb-3">
+        <div class="flex items-center gap-2 mb-2">
+          <i class="fas ${cat.icon} ${cat.text} text-xs"></i>
+          <span class="text-xs font-semibold uppercase tracking-wide ${cat.text}">${escapeHtml(cat.label)}</span>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+          ${cat.items.map(item => {
+            const sel = _esoSelectedActivity === item.value;
+            return `<button type="button"
+              class="eso-act-btn text-left rounded-lg border px-3 py-2 transition-all
+                ${sel ? `${cat.bg} ${cat.border} ring-1 ring-offset-0` : 'bg-neutral-800/60 border-neutral-700 hover:border-neutral-500'}"
+              data-value="${escapeHtml(item.value)}">
+              <div class="text-xs font-semibold ${sel ? cat.text : 'text-white'} leading-tight">${escapeHtml(item.label)}</div>
+              <div class="text-[10px] text-gray-500 leading-tight mt-0.5">${escapeHtml(item.sub)}</div>
+            </button>`;
+          }).join('')}
+        </div>
+      </div>
+    `).join('') + (_esoSelectedActivity ? `
+      <button type="button" data-csp-click="clearESOActivitySelection()"
+        class="text-xs text-gray-500 hover:text-white mt-1"><i class="fas fa-times mr-1"></i>Clear selection</button>
+    ` : '');
+
+    container.querySelectorAll('.eso-act-btn').forEach(btn => {
+      btn.addEventListener('click', () => setActivity(btn.dataset.value));
+    });
+  }
+
+  renderPicker();
+}
+
+function _setDataField(name, val) {
+  // Store value in a dedicated data-field input separate from the custom select's own hidden input.
+  // The custom select already creates id="opt_${name}" - use "sel_${name}" to avoid collision.
+  // collectSelections() reads [data-field] attributes, not by ID.
+  let hidden = document.getElementById(`sel_${name}`);
+  if (!hidden) {
+    hidden = document.createElement('input');
+    hidden.type = 'hidden';
+    hidden.id = `sel_${name}`;
+    hidden.dataset.field = name;
+    document.getElementById('gameSpecificOptions').appendChild(hidden);
+  }
+  // Store arrays as JSON so the server receives a proper list
+  hidden.value = Array.isArray(val) ? JSON.stringify(val) : val;
+}
+
+function _fieldId(name) { return name.replace(/\s+/g, '_'); }
+
+function _buildCustomSelectForField(field, templates) {
+  const wrapperId = `opt_wrapper_${_fieldId(field.name)}`;
+  const wrapper = document.getElementById(wrapperId);
+  if (!wrapper) return;
+
+  // FFXIV job icon grid picker
+  if (field.ffxiv_job_picker) {
+    renderFFXIVJobPicker(wrapper);
+    return;
+  }
+
+  // Freetext field: render as text input
+  if (field.freetext) {
+    const ph = field.placeholder || 'Enter value...';
+    wrapper.innerHTML = `<label class="text-sm text-gray-300 mb-1 block">${escapeHtml(field.name)} <span class="text-gray-500 text-xs">(optional)</span></label>` +
+      `<input type="text" id="sel_${_fieldId(field.name)}" data-field="${escapeHtml(field.name)}" placeholder="${escapeHtml(ph)}" ` +
+      `class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-4 py-3 text-white placeholder-gray-500 focus:border-green-500 focus:outline-none text-sm">`;
+    wrapper.querySelector('input').addEventListener('input', function() {
+      _setDataField(field.name, this.value);
+      if (currentGameType === 'ffxiv') _ffxivSetSummary(_fieldId(field.name), this.value);
+    });
+    return;
+  }
+
+  const containerId = `opt_cs_container_${_fieldId(field.name)}`;
+  const isMulti = !!field.multi;
+  const choices = Array.isArray(field.choices) ? field.choices : [];
+
+  // Empty choices = freetext input (e.g. Server Info)
+  if (choices.length === 0 && !isMulti) {
+    const fid = _fieldId(field.name);
+    wrapper.innerHTML = `
+      <div>
+        <label class="block text-sm font-medium text-gray-400 mb-2">${escapeHtml(field.name)}</label>
+        <input type="text" id="opt_freetext_${fid}" placeholder="Enter ${field.name.toLowerCase()}..."
+               class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-4 py-3 text-white placeholder-gray-500 focus:border-green-500 focus:outline-none"
+               data-csp-input="_setDataField('${field.name}', this.value)">
+      </div>`;
+    return;
+  }
+
+  const items = choices.map(c => {
+    const val = typeof c === 'object' ? c.value : c;
+    return { value: val, label: val };
+  });
+  if (!isMulti) items.unshift({ value: '', label: `Select ${field.name.toLowerCase()}...` });
+
+  wrapper.innerHTML = `<div id="${containerId}"></div>`;
+
+  const inst = createCustomSelect({
+    container: `#${containerId}`,
+    name: `opt_${_fieldId(field.name)}`,
+    label: field.name,
+    placeholder: isMulti ? `Select ${field.name.toLowerCase()}... (up to ${field.maxSelections || 3})` : `Select ${field.name.toLowerCase()}...`,
+    items,
+    selected: isMulti ? [] : '',
+    color: 'green',
+    multiSelect: isMulti,
+    maxSelections: field.maxSelections || null,
+    onSelect: (val) => {
+      _setDataField(field.name, val);
+      if (currentGameType === 'ffxiv') {
+        const displayVal = Array.isArray(val) ? val.join(', ') : val;
+        _ffxivSetSummary(_fieldId(field.name), displayVal || '');
+      }
+      if (templates.some(f => f.depends_on === field.name)) {
+        _updateConditionalCustomFields(field.name, val, templates);
+      }
+      if (templates.some(f => f.exclude_same_as === field.name)) {
+        _updateExcludedCustomFields(field.name, val, templates);
+      }
+    },
+  });
+  conditionalSelects[field.name] = inst;
+}
+
+function _updateConditionalCustomFields(parentName, parentVal, templates) {
+  for (const field of templates) {
+    if (field.depends_on !== parentName) continue;
+    const wrapperId = `opt_wrapper_${_fieldId(field.name)}`;
+    let wrapper = document.getElementById(wrapperId);
+    const choices = parentVal && typeof field.choices === 'object' && !Array.isArray(field.choices)
+      ? (field.choices[parentVal] || []) : [];
+
+    if (!wrapper) {
+      // Insert after parent wrapper
+      const parentWrapper = document.getElementById(`opt_wrapper_${_fieldId(parentName)}`);
+      if (!parentWrapper || !choices.length) continue;
+      wrapper = document.createElement('div');
+      wrapper.id = wrapperId;
+      parentWrapper.insertAdjacentElement('afterend', wrapper);
+    }
+
+    if (!choices.length) { wrapper.classList.add('hidden'); return; }
+    wrapper.classList.remove('hidden');
+
+    const containerId = `opt_cs_container_${_fieldId(field.name)}`;
+    wrapper.innerHTML = `<div id="${containerId}"></div>`;
+    const items = [
+      { value: '', label: `Select ${field.name.toLowerCase()}...` },
+      ...choices.map(c => ({ value: typeof c === 'object' ? c.value : c, label: typeof c === 'object' ? (c.label || c.value) : c })),
+    ];
+    const inst = createCustomSelect({
+      container: `#${containerId}`,
+      name: `opt_${field.name}`,
+      label: field.name,
+      placeholder: `Select ${field.name.toLowerCase()}...`,
+      items,
+      selected: '',
+      color: 'green',
+      onSelect: (val) => { _setDataField(field.name, val); },
+    });
+    conditionalSelects[field.name] = inst;
+  }
+}
+
+function _updateExcludedCustomFields(parentName, parentVal, templates) {
+  for (const field of templates) {
+    if (field.exclude_same_as !== parentName) continue;
+    const wrapperId = `opt_wrapper_${field.name}`;
+    const wrapper = document.getElementById(wrapperId);
+    if (!wrapper) continue;
+    const allChoices = Array.isArray(field.choices) ? field.choices : [];
+    const filtered = allChoices.filter(c => {
+      const cVal = typeof c === 'object' ? c.value : c;
+      return cVal !== parentVal;
+    });
+    const items = [
+      { value: '', label: `Select ${field.name.toLowerCase()}...` },
+      ...filtered.map(c => { const cVal = typeof c === 'object' ? c.value : c; return { value: cVal, label: cVal }; }),
+    ];
+    // Destroy and recreate - createCustomSelect has no setItems API
+    const containerId = `opt_cs_container_${field.name}`;
+    wrapper.innerHTML = `<div id="${containerId}"></div>`;
+    // Clear stored selection since the previously selected value may now be excluded
+    _setDataField(field.name, '');
+    const inst = createCustomSelect({
+      container: `#${containerId}`,
+      name: `opt_${field.name}`,
+      label: field.name,
+      placeholder: `Select ${field.name.toLowerCase()}...`,
+      items,
+      selected: '',
+      color: 'green',
+      onSelect: (val) => { _setDataField(field.name, val); },
+    });
+    conditionalSelects[field.name] = inst;
+  }
+}
+
+
+function collectSelections() {
+  const out = {};
+  document.querySelectorAll('[data-field]').forEach(el => {
+    if (el.value) {
+      // Multi-select values are stored as JSON arrays
+      try {
+        const parsed = JSON.parse(el.value);
+        out[el.dataset.field] = Array.isArray(parsed) && parsed.length ? parsed : el.value;
+      } catch (_) {
+        out[el.dataset.field] = el.value;
+      }
+    }
+  });
+  return out;
+}
+
+// ─── Custom selects ────────────────────────────────────────────────────────────
+
+const groupSizeSelect = createCustomSelect({
+  container: '#groupSizeContainer',
+  name: 'group_size',
+  placeholder: '4 Players',
+  items: [
+    { value: '2',  label: '2 Players' },
+    { value: '3',  label: '3 Players' },
+    { value: '4',  label: '4 Players' },
+    { value: '5',  label: '5 Players' },
+    { value: '6',  label: '6 Players' },
+    { value: '8',  label: '8 Players' },
+    { value: '10', label: '10 Players' },
+    { value: '16', label: '16 Players' },
+    { value: '24', label: '24 Players' },
+    { value: '25', label: '25 Players' },
+    { value: '48', label: '48 Players' },
+  ],
+  selected: '4',
+  color: 'blue',
+});
+
+const groupWhenSelect = createCustomSelect({
+  container: '#groupWhenContainer',
+  name: 'when',
+  placeholder: 'Playing Now',
+  items: [
+    { value: 'now',       label: 'Playing Now' },
+    { value: 'scheduled', label: 'Schedule for Later' },
+  ],
+  selected: 'now',
+  color: 'blue',
+  onSelect: function(value) {
+    document.getElementById('scheduledTimeContainer').classList.toggle('hidden', value !== 'scheduled');
+  },
+});
+
+const voicePlatformSelect = createCustomSelect({
+  container: '#voicePlatformContainer',
+  name: 'voice_platform',
+  placeholder: 'No Voice Chat',
+  items: [
+    { value: '',          label: 'No Voice Chat' },
+    { value: 'Discord',   label: 'Discord' },
+    { value: 'Fluxer',    label: 'Fluxer' },
+    { value: 'Stoat',     label: 'Stoat' },
+    { value: 'Root',      label: 'Root' },
+    { value: 'TeamSpeak', label: 'TeamSpeak' },
+    { value: 'Mumble',    label: 'Mumble' },
+    { value: 'In-Game',   label: 'In-Game Voice' },
+    { value: 'Other',     label: 'Other' },
+  ],
+  selected: '',
+  color: 'cyan',
+  onSelect: (val) => {
+    document.getElementById('voiceLinkWrapper').classList.toggle('hidden', val === 'In-Game' || val === '');
+  },
+});
+
+document.getElementById('useRoles').addEventListener('change', (e) => {
+  document.getElementById('rolesContainer').classList.toggle('hidden', !e.target.checked);
+});
+
+// Render default role inputs on page load
+renderRoleSchemaInputs();
+
+// Progressive creation keeps advanced options available without presenting
+// the full configuration surface before the player has chosen a goal.
+let currentCreateStep = 1;
+const detectedTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'your local timezone';
+document.getElementById('createTimezoneLabel').textContent = 'Times will be saved with ' + detectedTimezone + '.';
+
+const createFieldErrors = {
+  game_name: ['gameSearch', 'gameSearchError'],
+  'game name': ['gameSearch', 'gameSearchError'],
+  title: ['groupTitle', 'groupTitleError'],
+  group_title: ['groupTitle', 'groupTitleError'],
+  'group title': ['groupTitle', 'groupTitleError'],
+  scheduled_time: ['scheduledTime', 'scheduledTimeError'],
+  gaming_platform: ['gamingPlatform', 'gamingPlatformError'],
+  voice_service: ['voicePlatformContainer', 'voiceServiceError'],
+};
+const createFieldSteps = {
+  game_name: 1,
+  'game name': 1,
+  title: 1,
+  group_title: 1,
+  'group title': 1,
+  scheduled_time: 2,
+  gaming_platform: 2,
+  voice_service: 2,
+};
+
+function clearCreateErrors() {
+  const message = document.getElementById('createFormMessage');
+  message.classList.add('hidden');
+  message.textContent = '';
+  Object.values(createFieldErrors).forEach(([fieldId, errorId]) => {
+    const field = document.getElementById(fieldId);
+    const error = document.getElementById(errorId);
+    field?.classList.remove('border-red-500');
+    field?.removeAttribute('aria-invalid');
+    if (error) {
+      error.textContent = '';
+      error.classList.add('hidden');
+    }
+  });
+}
+
+function showCreateError(message, fieldName) {
+  const safeMessage = message || 'Review the highlighted field and try again.';
+  const target = createFieldErrors[fieldName] || null;
+  const summary = document.getElementById('createFormMessage');
+  summary.textContent = safeMessage;
+  summary.className = 'rounded-xl border border-red-500/40 bg-red-950/30 px-4 py-3 text-sm text-red-200';
+  summary.setAttribute('role', 'alert');
+  if (target) {
+    showCreateStep(createFieldSteps[fieldName] || currentCreateStep, false);
+    const field = document.getElementById(target[0]);
+    const error = document.getElementById(target[1]);
+    field?.classList.add('border-red-500');
+    field?.setAttribute('aria-invalid', 'true');
+    if (error) {
+      error.textContent = safeMessage;
+      error.classList.remove('hidden');
+    }
+    const focusTarget = field?.matches('input, select, textarea, button, [tabindex]')
+      ? field
+      : field?.querySelector('button, input, select, textarea, [tabindex]');
+    focusTarget?.focus();
+  } else {
+    summary.focus();
+  }
+}
+
+function showCreateNotice(message) {
+  const summary = document.getElementById('createFormMessage');
+  summary.textContent = message;
+  summary.className = 'rounded-xl border border-amber-500/40 bg-amber-950/25 px-4 py-3 text-sm text-amber-100';
+  summary.setAttribute('role', 'status');
+  summary.focus();
+}
+
+function validateCreateStep(step) {
+  clearCreateErrors();
+  if (step === 1) {
+    const gameName = document.getElementById('gameName').value || document.getElementById('gameSearch').value.trim();
+    if (!gameName) {
+      showCreateError('Choose a game before continuing.', 'game_name');
+      return false;
+    }
+    if (!document.getElementById('groupTitle').value.trim()) {
+      showCreateError('Give the group a clear title.', 'title');
+      return false;
+    }
+  }
+  if (step === 2 && groupWhenSelect.getValue() === 'scheduled' && !document.getElementById('scheduledTime').value) {
+    showCreateError('Choose a scheduled time or switch to Playing Now.', 'scheduled_time');
+    return false;
+  }
+  if (step === 2 && !document.getElementById('gamingPlatform').value) {
+    showCreateError('Choose the gaming platform for this group.', 'gaming_platform');
+    return false;
+  }
+  if (step === 2 && document.getElementById('communicationPreference').value === 'voice_required' && !voicePlatformSelect.getValue()) {
+    showCreateError('Choose the voice service players are required to use.', 'voice_service');
+    return false;
+  }
+  return true;
+}
+
+function renderCreateReview() {
+  const game = document.getElementById('gameName').value || document.getElementById('gameSearch').value.trim();
+  const title = document.getElementById('groupTitle').value.trim();
+  const description = document.getElementById('groupDescription').value.trim() || 'No extra requirements added.';
+  const whenBase = groupWhenSelect.getValue() === 'scheduled' && document.getElementById('scheduledTime').value
+    ? new Date(document.getElementById('scheduledTime').value).toLocaleString()
+    : 'Playing now or flexible';
+  const when = whenBase + ' · about ' + document.getElementById('durationHours').value + ' hour' + (document.getElementById('durationHours').value === '1' ? '' : 's');
+  const gamingPlatform = document.getElementById('gamingPlatform').selectedOptions[0]?.textContent || 'Platform not specified';
+  const communication = document.getElementById('communicationPreference').selectedOptions[0]?.textContent || 'No preference';
+  const voiceService = voicePlatformSelect.getValue();
+  const communicationSummary = voiceService ? `${communication} via ${voiceService}` : communication;
+  const community = document.getElementById('communityId');
+  const visibility = community && community.value
+    ? `QuestLog and ${community.options[community.selectedIndex].textContent.split(' · ')[0]}`
+    : 'QuestLog';
+  const network = document.getElementById('broadcastNetwork')?.checked
+    ? 'Shared with QuestLog Network'
+    : 'Not broadcast to QuestLog Network';
+  document.getElementById('createGroupReview').innerHTML = `
+    <div class="flex flex-wrap items-start justify-between gap-3"><div><p class="text-[10px] font-black uppercase tracking-[0.15em] text-emerald-400">${escapeHtml(game)}</p><h3 class="mt-1 text-xl font-black text-white">${escapeHtml(title)}</h3></div><span class="rounded-full border border-emerald-500/30 px-2.5 py-1 text-[9px] font-black uppercase tracking-wider text-emerald-300">Open</span></div>
+    <p class="mt-4 text-sm leading-6 text-neutral-300">${escapeHtml(description)}</p>
+    <div class="mt-4 grid gap-2 text-xs text-neutral-400 sm:grid-cols-2"><span><i class="far fa-clock mr-2 text-violet-300"></i>${escapeHtml(when)}</span><span><i class="fas fa-display mr-2 text-indigo-300"></i>${escapeHtml(gamingPlatform)}</span><span><i class="fas fa-headset mr-2 text-cyan-300"></i>${escapeHtml(communicationSummary)}</span><span><i class="fas fa-user-group mr-2 text-emerald-300"></i>${escapeHtml(groupSizeSelect.getValue())} players</span><span><i class="fas fa-house mr-2 text-amber-300"></i>${escapeHtml(visibility)}</span><span><i class="fas fa-satellite-dish mr-2 text-purple-300"></i>${escapeHtml(network)}</span></div>`;
+}
+
+function showCreateStep(step, shouldScroll) {
+  currentCreateStep = Math.max(1, Math.min(5, step));
+  document.querySelectorAll('[data-create-step]').forEach(section => {
+    section.classList.toggle('hidden', Number(section.dataset.createStep) !== currentCreateStep);
+    section.classList.toggle('ql-step-hidden', Number(section.dataset.createStep) !== currentCreateStep);
+  });
+  document.querySelectorAll('[data-create-progress]').forEach(item => {
+    const active = Number(item.dataset.createProgress) === currentCreateStep;
+    const complete = Number(item.dataset.createProgress) < currentCreateStep;
+    if (active) item.setAttribute('aria-current', 'step');
+    else item.removeAttribute('aria-current');
+    item.classList.toggle('border-emerald-500/40', active || complete);
+    item.classList.toggle('bg-emerald-500/10', active);
+    item.classList.toggle('text-emerald-300', active || complete);
+    item.classList.toggle('border-neutral-800', !active && !complete);
+    item.classList.toggle('text-neutral-600', !active && !complete);
+  });
+  document.getElementById('createStepBack').classList.toggle('invisible', currentCreateStep === 1);
+  document.getElementById('createStepNext').classList.toggle('hidden', currentCreateStep === 5);
+  document.getElementById('submitBtn').classList.toggle('hidden', currentCreateStep !== 5);
+  if (currentCreateStep === 5) renderCreateReview();
+  if (shouldScroll !== false) document.getElementById('createGroupProgress').scrollIntoView({behavior: 'smooth', block: 'start'});
+}
+
+document.getElementById('createStepBack').addEventListener('click', () => showCreateStep(currentCreateStep - 1));
+document.getElementById('createStepNext').addEventListener('click', () => {
+  if (validateCreateStep(currentCreateStep)) showCreateStep(currentCreateStep + 1);
+});
+showCreateStep(1, false);
+
+// ─── Form submission ──────────────────────────────────────────────────────────
+
+document.getElementById('createGroupForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+
+  const gameNameVal = document.getElementById('gameName').value || document.getElementById('gameSearch').value.trim();
+  if (!gameNameVal) {
+    showCreateError('Please select or enter a game name.', 'game_name');
+    return;
+  }
+  if (!validateCreateStep(1) || !validateCreateStep(2)) return;
+
+  const btn = document.getElementById('submitBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Creating...';
+
+  const selections = collectSelections();
+  const broadcastChecked = Boolean(document.getElementById('broadcastNetwork')?.checked);
+  // For survival games, Role is a sub-choice label (e.g. "Tank/Defender") - keep it in selections
+  // so the browse/detail survival grid can bucket the creator correctly.
+  // For MMOs (gw2/eso), Role is a generic tank/healer/dps/support - extract to selected_role.
+  const _submitTemplates = currentCanonicalSchema
+    ? _canonicalTemplates(currentCanonicalSchema)
+    : ((currentGameType ? GAME_TEMPLATES[currentGameType] : null) || []);
+  const _submitIsSurvival = _submitTemplates.some(f => f.name === 'Server Type');
+  let roleVal = null;
+  if (!_submitIsSurvival) {
+    const _rv = selections['Role'] || null;
+    roleVal = _rv ? (Array.isArray(_rv) ? _rv[0] : _rv).toLowerCase() : null;
+    delete selections['Role'];
+  }
+
+  const formData = {
+    game_name:      gameNameVal,
+    game_id:        document.getElementById('gameId').value || null,
+    game_image_url: document.getElementById('gameImageUrl').value || null,
+    title:          document.getElementById('groupTitle').value,
+    description:    document.getElementById('groupDescription').value,
+    group_size:     parseInt(groupSizeSelect.getValue()),
+    duration_hours: parseInt(document.getElementById('durationHours').value),
+    timezone:       Intl.DateTimeFormat().resolvedOptions().timeZone || null,
+    gaming_platform: document.getElementById('gamingPlatform').value,
+    communication_preference: document.getElementById('communicationPreference').value,
+    voice_service:  voicePlatformSelect.getValue() || null,
+    voice_platform: voicePlatformSelect.getValue() || null,
+    voice_link:     document.getElementById('voiceLink').value || null,
+    server_invite_link: (document.getElementById('serverInviteLink').value || '').trim() || null,
+    community_id:   lockedCommunityId || document.getElementById('communityId')?.value || null,
+    broadcast_network: broadcastChecked,
+    use_roles:      document.getElementById('useRoles').checked,
+    selections:     selections,
+    selected_role:  roleVal,
+    play_together_request: '{{ play_together_request_token|escapejs }}' || null,
+  };
+
+  const when = groupWhenSelect.getValue();
+  if (when === 'scheduled') {
+    const dt = document.getElementById('scheduledTime').value;
+    if (dt) formData.scheduled_time = Math.floor(new Date(dt).getTime() / 1000);
+  }
+
+  if (formData.use_roles) {
+    formData.tanks_needed    = parseInt(document.getElementById('tankNeeded')?.value    || document.getElementById('tanksNeeded')?.value)    || 0;
+    formData.healers_needed  = parseInt(document.getElementById('healerNeeded')?.value  || document.getElementById('healersNeeded')?.value)  || 0;
+    formData.dps_needed      = parseInt(document.getElementById('dpsNeeded')?.value)    || 0;
+    formData.support_needed  = parseInt(document.getElementById('supportNeeded')?.value) || 0;
+    const isDefault = currentRoleSchema.length === DEFAULT_ROLE_SCHEMA.length &&
+      currentRoleSchema.every((r, i) => DEFAULT_ROLE_SCHEMA[i] && r.label === DEFAULT_ROLE_SCHEMA[i].label);
+    if (!isDefault || currentCanonicalSchema) {
+      formData.role_schema = currentRoleSchema;
+    }
+  }
+
+  try {
+    const response = await csrfFetch('{% url "questlog_web_api_lfg" %}', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(formData),
+    });
+
+    const data = await response.json();
+
+    if (data.success || data.id) {
+      const newLfgId = data.id || (data.group && data.group.id);
+      if (broadcastChecked && data.network_delivery && data.network_delivery.success === false) {
+        showCreateNotice('Your group was created, but the QuestLog Network broadcast could not be queued. Opening the group now.');
+      }
+      const detailSlug = data.share_token || newLfgId;
+      const destination = detailSlug ? `/lfg/${detailSlug}/` : '{% url "questlog_web_lfg_browse" %}';
+      if (broadcastChecked && data.network_delivery && data.network_delivery.success === false) {
+        window.setTimeout(() => { window.location.href = destination; }, 1800);
+      } else {
+        window.location.href = destination;
+      }
+    } else {
+      showCreateError(data.error || 'Failed to create group.', data.details?.field || data.field);
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fas fa-rocket mr-2"></i>Create Group';
+    }
+  } catch (error) {
+    console.error('Failed to create group:', error);
+    showCreateError('Failed to create group. Please try again.');
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fas fa-rocket mr-2"></i>Create Group';
+  }
+});
+</script>
+{% endblock %}

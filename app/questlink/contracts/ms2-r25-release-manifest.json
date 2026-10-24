@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "release": "QuestLink-MS2-v5-r25",
+  "game_build": "25478144",
+  "capability_count": 71,
+  "files": [
+    {
+      "path": "app/QuestLink-MS2-v5-r25.exe",
+      "size": 40805397,
+      "sha256": "2892326c7d4479f4821dec63a5ba2c5c7a50f471fa7b71c25cf10451b4968453"
+    },
+    {
+      "path": "contracts/ms2_actions_v1.json",
+      "size": 31424,
+      "sha256": "115672ec34fc6e6836b2dcb808b931ce1108b5e47acfd94dd60b99da44ed76cb"
+    },
+    {
+      "path": "contracts/ms2_full_71_live_test_contract.json",
+      "size": 47895,
+      "sha256": "a357b7c9054b344593e7fc93afa1ee12a41fb39d842868d4b1a85930e717a39e"
+    },
+    {
+      "path": "contracts/ms2_r24_server_heartbeat_allowlist.json",
+      "size": 2659,
+      "sha256": "76013036abf6578af007f6073edce33fa866a6665678e1b5176538c65202f272"
+    },
+    {
+      "path": "contracts/ms2_settings_mayhem_v1.json",
+      "size": 8620,
+      "sha256": "667d095bab78adea0a771a49a55b24c2f773e57cfce79d058c008ba65d303efd"
+    },
+    {
+      "path": "ms2-r25-live-test-matrix.csv",
+      "size": 6629,
+      "sha256": "436459106fa862822d73fdcc61151aa988fccc49ce326f55e8688e240c170b0d"
+    },
+    {
+      "path": "README.md",
+      "size": 1937,
+      "sha256": "9723411d542c269eb1695b4a223eb0a6320b975646ad89e6aae0af0485499484"
+    },
+    {
+      "path": "source/questlink/adapters/ms2/QuestLinkMS2/Scripts/main.lua",
+      "size": 110621,
+      "sha256": "7a44cdbd60bd9f1f3c02d3b2d85be6d78f427ef410cf8493a190edd35479452a"
+    },
+    {
+      "path": "source/questlink/adapters/ms2_bridge.py",
+      "size": 32626,
+      "sha256": "0f00baf4d0337e56fb8ebdd85ec90645a7da66f0b0d4da1970867d3ec8b20a2b"
+    }
+  ]
+}
+

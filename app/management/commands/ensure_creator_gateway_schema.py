@@ -1,0 +1,1 @@
+from app.creator_gateway.management.commands.ensure_creator_gateway_schema import Command

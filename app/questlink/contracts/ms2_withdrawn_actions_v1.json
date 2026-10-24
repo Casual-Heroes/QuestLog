@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "contract_id": "questlink.ms2.withdrawn-actions.v1",
+  "game_id": "mortal_shell_2",
+  "game_build": "25478144",
+  "updated_at": "2026-10-03",
+  "actions": [
+    {
+      "capability_id": "ms2.gloom_guard",
+      "viewer_facing_name": "Gloom Guard",
+      "status": "withdrawn_failed",
+      "reason": "Live attempts could not safely and reliably bind and verify the active Lost Gloom save record.",
+      "site_action": "Remove the button, product metadata, price, cooldown, entitlement, and redemption route.",
+      "runtime_action": "Do not advertise, accept, execute, or emit receipts for this capability.",
+      "future_handoff_rule": "Exclude from every future active catalog and handoff. Preserve only this tombstone so older packages cannot reintroduce it."
+    }
+  ]
+}

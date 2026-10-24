@@ -1,0 +1,77 @@
+{
+  "schema_version": 1,
+  "contract_id": "questlink.ms2.runtime-moddability-audit.v1",
+  "game_id": "mortal_shell_2",
+  "game_build": "25478144",
+  "adapter_id": "questlog.ms2.ue4ss",
+  "adapter_version": "native-last-stand-1",
+  "scope": "Every handler currently present in the QuestLinkMS2 adapter",
+  "counts": {
+    "implemented_handlers": 38,
+    "production_verified": 2,
+    "exact_runtime_path_live_test_required": 29,
+    "withheld_missing_behavior_readback": 0,
+    "withheld_property_write_only": 0,
+    "withdrawn_failed_binding": 7
+  },
+  "production_verified": [
+    "ms2.second_wind",
+    "ms2.heavy_feet"
+  ],
+  "exact_runtime_path_live_test_required": [
+    "ms2.gloom_tax",
+    "ms2.gloom_annihilation",
+    "ms2.instant_fate",
+    "ms2.shell_last_stand",
+    "ms2.hide_damage_numbers",
+    "ms2.shuffle_damage_numbers",
+    "ms2.hide_ability_prompts",
+    "ms2.hide_enemy_indicators",
+    "ms2.shuffle_language",
+    "ms2.flip_low_hp_vignette",
+    "ms2.shuffle_night_ambience",
+    "ms2.flip_camera_style",
+    "ms2.gloom_rush",
+    "ms2.riposte_rally",
+    "ms2.shell_fury",
+    "ms2.hide_hud",
+    "ms2.contextual_hud",
+    "ms2.shuffle_controller_icons",
+    "ms2.swap_switch_glyphs",
+    "ms2.flip_camera_auto_align",
+    "ms2.max_camera_shake",
+    "ms2.max_sprint_shake",
+    "ms2.invert_camera_y",
+    "ms2.invert_camera_x",
+    "ms2.invert_camera_xy",
+    "ms2.low_sensitivity",
+    "ms2.high_sensitivity",
+    "ms2.high_lock_on_sensitivity",
+    "ms2.shell_eject"
+  ],
+  "withheld_missing_behavior_readback": [],
+  "withheld_property_write_only": [],
+  "withdrawn_failed_binding": [
+    "ms2.bottomless_resolve",
+    "ms2.unbroken",
+    "ms2.sprint_lock",
+    "ms2.lock_on_block",
+    "ms2.sidearm_lockdown",
+    "ms2.seal_silence",
+    "ms2.poise_drought"
+  ],
+  "proof_rules": {
+    "decoded_asset_is_not_runtime_proof": true,
+    "successful_property_write_is_not_behavior_proof": true,
+    "successful_effect_handle_is_not_behavior_proof": true,
+    "required": [
+      "exact_native target",
+      "correct runtime owner",
+      "fixed parameters",
+      "observable state or behavior readback",
+      "cleanup or persistence behavior",
+      "signed receipt",
+      "FPS stability"
+    ]
+  }
+}

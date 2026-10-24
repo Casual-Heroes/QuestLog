@@ -1,0 +1,36 @@
+[Unit]
+Description=QuestLog isolated stream arena API
+After=network.target mariadb.service
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+SupplementaryGroups=nogroup
+WorkingDirectory=/srv/ch-webserver
+Environment="PATH=/srv/ch-webserver/chwebsiteprj/bin"
+Environment="DJANGO_SETTINGS_MODULE=casualsite.settings_stream_arena"
+Environment="QUESTLOG_STREAM_ARENA_INGEST=true"
+ExecStart=/srv/ch-webserver/chwebsiteprj/bin/gunicorn \
+    --workers 2 \
+    --timeout 30 \
+    --bind unix:/run/questlog-stream-arena/arena.sock \
+    --access-logfile /srv/ch-webserver/logs/stream_arena_access.log \
+    --error-logfile - \
+    --log-level warning \
+    --capture-output \
+    --preload casualsite.wsgi_stream_arena:application
+ExecReload=/bin/kill -s HUP $MAINPID
+Restart=on-failure
+RestartSec=2
+RuntimeDirectory=questlog-stream-arena
+RuntimeDirectoryMode=0750
+UMask=0027
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/ch-webserver/logs /srv/ch-webserver/cache /run/questlog-stream-arena
+
+[Install]
+WantedBy=multi-user.target

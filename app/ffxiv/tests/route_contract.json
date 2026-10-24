@@ -1,0 +1,262 @@
+[
+  {
+    "name": "api_admin_ffxiv_applications",
+    "route": "api/admin/ffxiv/applications/"
+  },
+  {
+    "name": "api_admin_ffxiv_application_review",
+    "route": "api/admin/ffxiv/applications/<int:app_id>/review/"
+  },
+  {
+    "name": "api_ffxiv_apply",
+    "route": "api/ffxiv/apply/"
+  },
+  {
+    "name": "api_ffxiv_achievements_ready",
+    "route": "api/ffxiv/characters/achievements-ready/"
+  },
+  {
+    "name": "api_ffxiv_link_character",
+    "route": "api/ffxiv/characters/link/"
+  },
+  {
+    "name": "api_ffxiv_search_characters",
+    "route": "api/ffxiv/characters/search/"
+  },
+  {
+    "name": "api_ffxiv_sync_character",
+    "route": "api/ffxiv/characters/sync/"
+  },
+  {
+    "name": "api_ffxiv_toggle_clear",
+    "route": "api/ffxiv/clears/<str:content_key>/toggle/"
+  },
+  {
+    "name": "api_ffxiv_dd_admin_wipe",
+    "route": "api/ffxiv/dd/admin-wipe/"
+  },
+  {
+    "name": "api_ffxiv_dd_delete_run",
+    "route": "api/ffxiv/dd/delete/"
+  },
+  {
+    "name": "api_ffxiv_dd_edit_run",
+    "route": "api/ffxiv/dd/edit/"
+  },
+  {
+    "name": "api_ffxiv_dd_log_run",
+    "route": "api/ffxiv/dd/log/"
+  },
+  {
+    "name": "api_ffxiv_fo_admin_delete",
+    "route": "api/ffxiv/field-ops/admin-delete/"
+  },
+  {
+    "name": "api_ffxiv_fo_delete",
+    "route": "api/ffxiv/field-ops/delete/"
+  },
+  {
+    "name": "api_ffxiv_fo_update",
+    "route": "api/ffxiv/field-ops/update/"
+  },
+  {
+    "name": "api_ffxiv_guide_comment_delete",
+    "route": "api/ffxiv/guide-comments/<int:comment_id>/delete/"
+  },
+  {
+    "name": "api_ffxiv_guide_comment_like",
+    "route": "api/ffxiv/guide-comments/<int:comment_id>/like/"
+  },
+  {
+    "name": "api_ffxiv_guide_comment",
+    "route": "api/ffxiv/guides/<int:guide_id>/comments/"
+  },
+  {
+    "name": "api_ffxiv_guide_delete",
+    "route": "api/ffxiv/guides/<int:guide_id>/delete/"
+  },
+  {
+    "name": "api_ffxiv_guide_update",
+    "route": "api/ffxiv/guides/<int:guide_id>/edit/"
+  },
+  {
+    "name": "api_ffxiv_guide_hide",
+    "route": "api/ffxiv/guides/<int:guide_id>/hide/"
+  },
+  {
+    "name": "api_ffxiv_guide_like",
+    "route": "api/ffxiv/guides/<int:guide_id>/like/"
+  },
+  {
+    "name": "api_ffxiv_guide_save",
+    "route": "api/ffxiv/guides/<str:job_key>/create/"
+  },
+  {
+    "name": "api_ffxiv_housing_plots",
+    "route": "api/ffxiv/housing/plots/<int:world_id>/"
+  },
+  {
+    "name": "api_ffxiv_housing_sync",
+    "route": "api/ffxiv/housing/sync/"
+  },
+  {
+    "name": "api_ffxiv_housing_worlds",
+    "route": "api/ffxiv/housing/worlds/"
+  },
+  {
+    "name": "api_ffxiv_hunt_clear_all",
+    "route": "api/ffxiv/hunt/clear-all/"
+  },
+  {
+    "name": "api_ffxiv_hunt_clear",
+    "route": "api/ffxiv/hunt/clear/"
+  },
+  {
+    "name": "api_ffxiv_hunt_report",
+    "route": "api/ffxiv/hunt/report/"
+  },
+  {
+    "name": "api_hunt_subs_list",
+    "route": "api/ffxiv/hunt/subs/"
+  },
+  {
+    "name": "api_hunt_sub_delete",
+    "route": "api/ffxiv/hunt/subs/delete/"
+  },
+  {
+    "name": "api_hunt_sub_save",
+    "route": "api/ffxiv/hunt/subs/save/"
+  },
+  {
+    "name": "api_mb_prices",
+    "route": "api/ffxiv/mb/prices/"
+  },
+  {
+    "name": "api_mb_search",
+    "route": "api/ffxiv/mb/search/"
+  },
+  {
+    "name": "api_ffxiv_news",
+    "route": "api/ffxiv/news/"
+  },
+  {
+    "name": "api_ffxiv_ocean_fishing_rsvp",
+    "route": "api/ffxiv/ocean-fishing/rsvp/"
+  },
+  {
+    "name": "api_ffxiv_ocean_fishing_schedule",
+    "route": "api/ffxiv/ocean-fishing/schedule/"
+  },
+  {
+    "name": "api_triad_bulk_mark",
+    "route": "api/ffxiv/triad/bulk-mark/"
+  },
+  {
+    "name": "api_triad_cards",
+    "route": "api/ffxiv/triad/cards/"
+  },
+  {
+    "name": "api_triad_clear_all",
+    "route": "api/ffxiv/triad/clear-all/"
+  },
+  {
+    "name": "api_triad_deck_delete",
+    "route": "api/ffxiv/triad/deck/delete/"
+  },
+  {
+    "name": "api_triad_deck_save",
+    "route": "api/ffxiv/triad/deck/save/"
+  },
+  {
+    "name": "api_triad_toggle",
+    "route": "api/ffxiv/triad/toggle/"
+  },
+  {
+    "name": "api_ffxiv_world_status",
+    "route": "api/ffxiv/world-status/"
+  },
+  {
+    "name": null,
+    "route": "ffxiv"
+  },
+  {
+    "name": "ffxiv",
+    "route": "ffxiv/"
+  },
+  {
+    "name": "ffxiv_apply",
+    "route": "ffxiv/apply/"
+  },
+  {
+    "name": null,
+    "route": "ffxiv/builds/"
+  },
+  {
+    "name": "ffxiv_tools",
+    "route": "ffxiv/tools/"
+  },
+  {
+    "name": "ffxiv_collection",
+    "route": "ffxiv/tools/collection/"
+  },
+  {
+    "name": "ffxiv_deep_dungeon",
+    "route": "ffxiv/tools/deep-dungeon/"
+  },
+  {
+    "name": "ffxiv_fc",
+    "route": "ffxiv/tools/fc/"
+  },
+  {
+    "name": "ffxiv_field_ops",
+    "route": "ffxiv/tools/field-ops/"
+  },
+  {
+    "name": "ffxiv_gathering",
+    "route": "ffxiv/tools/gathering/"
+  },
+  {
+    "name": "ffxiv_housing",
+    "route": "ffxiv/tools/housing/"
+  },
+  {
+    "name": "ffxiv_hunt_board",
+    "route": "ffxiv/tools/hunt-board/"
+  },
+  {
+    "name": "ffxiv_job_guides",
+    "route": "ffxiv/tools/job-guides/"
+  },
+  {
+    "name": "ffxiv_job_hub",
+    "route": "ffxiv/tools/job-guides/<str:job_key>/"
+  },
+  {
+    "name": "ffxiv_guide_create",
+    "route": "ffxiv/tools/job-guides/<str:job_key>/create/"
+  },
+  {
+    "name": "ffxiv_guide_detail",
+    "route": "ffxiv/tools/job-guides/guide/<slug:slug>/"
+  },
+  {
+    "name": "ffxiv_guide_edit",
+    "route": "ffxiv/tools/job-guides/guide/<slug:slug>/edit/"
+  },
+  {
+    "name": "ffxiv_market_board",
+    "route": "ffxiv/tools/market-board/"
+  },
+  {
+    "name": "ffxiv_ocean_fishing",
+    "route": "ffxiv/tools/ocean-fishing/"
+  },
+  {
+    "name": "ffxiv_resets",
+    "route": "ffxiv/tools/resets/"
+  },
+  {
+    "name": "ffxiv_triple_triad",
+    "route": "ffxiv/tools/triple-triad/"
+  }
+]

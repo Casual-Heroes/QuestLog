@@ -1,0 +1,34 @@
+{
+  "schema": "questlink.ms2.release-manifest.v1",
+  "release": "r24.8",
+  "adapter_version": "native-last-stand-1",
+  "game_build": "25478144",
+  "windows_executable": {
+    "path": "dist/QuestLink-r24.8/QuestLink-MS2-v5-r24.8.exe",
+    "sha256": "bde6e7d2e303305e70ade91f5cef0c6896ed53afce47bdd800c4e7ac7b9bad35",
+    "size": 40797534
+  },
+  "adapter": {
+    "path": "questlink/adapters/ms2/QuestLinkMS2/Scripts/main.lua",
+    "sha256": "f150db0cf7fb429a6dc1c2053b5a2d2f6fd40799271c3e7622fabf8430b604e3",
+    "size": 82617,
+    "installed_sha256_matches_source": true
+  },
+  "compatibility": {
+    "server_migration_required": false,
+    "frozen_enabled_roster_count": 31,
+    "shell_last_stand_advertised": true,
+    "shell_last_stand_probe_scope": "request_only",
+    "unrelated_actions_preserved": true
+  },
+  "fps_guard": {
+    "heartbeat_last_stand_probe": false,
+    "new_actions_default_denied": true,
+    "runtime_readiness_required": true,
+    "breaker_latches_until_restart": true
+  },
+  "verification": {
+    "questlink_tests_passed": 88,
+    "questlink_tests_failed": 0
+  }
+}

@@ -1,0 +1,974 @@
+"""Source-backed Items & Goods, NPC, and quest-route pages for ER/ERR."""
+
+from __future__ import annotations
+
+from functools import lru_cache
+import json
+import math
+from pathlib import Path
+import re
+from urllib.parse import quote, urlencode
+
+from django.http import Http404, JsonResponse
+from django.shortcuts import render
+from django.utils.text import slugify
+from django.views.decorators.http import require_GET
+from django_ratelimit.decorators import ratelimit
+
+from app.elden_ring.catalogs import catalog_root
+
+from .er_err_site_release import (
+    ROUNDTABLE_HOLD_MAP_ANCHOR,
+    ROUNDTABLE_HOLD_MAP_OFFSET,
+    item_icon_url,
+    map_item_acquisitions,
+    map_payload,
+)
+from .er_err_regulation_release import apply_goods_release
+from .helpers import add_web_user_context
+
+
+_GAME_SLUGS = {"elden-ring": "elden_ring", "elden-ring-reforged": "err"}
+_ENTITY_FILES = {
+    "goods": "goods", "npcs": "npcs", "quests": "quests",
+    "locations": "locations",
+}
+_ENTITY_LABELS = {
+    "goods": "Items & Goods", "npcs": "NPCs", "quests": "Quests",
+    "locations": "Locations & Dungeons",
+}
+_QUEST_GAME_LABELS = {"elden_ring": "ER", "err": "ERR"}
+_QUEST_MAP_LAYERS = {"M00": "lands_between", "M01": "underground", "M10": "shadow_realm"}
+# The imported text alignment attached several Dung Eater steps to unrelated
+# source markers. Keep the other community-map placements intact and override
+# only these steps with verified markers already present on both ER maps.
+_QUEST_STEP_MAP_ANCHORS = {
+    "dung-eater:001": {
+        "layer": "lands_between", "x": 4464.0, "y": 3401.5,
+        "world": "East Capital Rampart",
+    },
+    "dung-eater:003": {
+        "layer": "lands_between", "x": 4349.6, "y": 3487.0,
+        "world": "Underground Roadside",
+    },
+    "dung-eater:004": {
+        "layer": "lands_between", "x": 4367.3, "y": 3153.6,
+        "world": "Outer Moat",
+    },
+    "dung-eater:005": {
+        "layer": "lands_between", "x": 4349.6, "y": 3487.0,
+        "world": "Underground Roadside",
+    },
+}
+_ROUNDTABLE_HOLD_QUEST_STEP_IDS = frozenset({
+    "fia:002",
+    "d-hunter:005",
+    "nepheli:002",
+    "corhyn-goldmask:001",
+})
+_ROUNDTABLE_HOLD_NPC_MARKER_IDS = frozenset(
+    f"n{marker_id}" for marker_id in range(1553, 1571)
+)
+_NPC_CONSEQUENCE_RE = re.compile(
+    r"\b(?:attack(?:ing)?|hostil(?:e|ity)|kill(?:ed|ing)?|murder|slay|death|dies?|dead)\b",
+    re.I,
+)
+_QUEST_OUTCOME_OVERRIDES = {
+    "alexander": ({
+        "title": "Kill Alexander before the final duel",
+        "when": "At the first meeting, or at another encounter before his requested duel in Crumbling Farum Azula.",
+        "outcome": "Alexander dies and his questline ends for this playthrough.",
+        "rewards": ["Warrior Jar Shard"],
+        "forfeits": ["Shard of Alexander", "Alexander's Innards", "The remaining Alexander and Jar-Bairn quest rewards"],
+    },),
+}
+
+# Verified ERR ShopLineupParam rows. Each exchange also consumes one copy of
+# the remembrance named by the outer goods ID. Keep this explicit until the
+# normalized handoff carries EquipMtrlSetParam relationships directly.
+_ERR_REMEMBRANCE_EXCHANGES = {
+    2960: (
+        {
+            "name": "Fortissax's Lightning Spear",
+            "goods_id": 6941,
+            "rune_cost": 10000,
+            "quantity": 1,
+            "source_id": 102120,
+        },
+        {
+            "name": "Death Lightning",
+            "goods_id": 6980,
+            "rune_cost": 10000,
+            "quantity": 1,
+            "source_id": 102121,
+        },
+    ),
+}
+
+
+def _text_key(value):
+    return " ".join(str(value or "").casefold().replace("’", "'").split())
+
+
+def _phrase_key(value):
+    return " " + re.sub(
+        r"[^a-z0-9']+", " ", str(value or "").casefold().replace("’", "'")
+    ).strip() + " "
+
+
+@lru_cache(maxsize=6)
+def _raw_catalog_rows(game, entity_type):
+    if game not in _GAME_SLUGS.values() or entity_type not in _ENTITY_FILES:
+        return ()
+    try:
+        payload = json.loads(
+            (catalog_root(game) / f"{game}_{_ENTITY_FILES[entity_type]}.json").read_text(encoding="utf-8")
+        )
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+        return ()
+    rows = payload.get("records", ()) if isinstance(payload, dict) else payload
+    return tuple(row for row in rows if isinstance(row, dict)) if isinstance(rows, list) else ()
+
+
+def _quest_coordinate_location(step):
+    anchor = _QUEST_STEP_MAP_ANCHORS.get(str(step.get("step_id") or ""))
+    if anchor:
+        return {
+            **anchor,
+            "label": step.get("title") or "Quest step",
+            "description": step.get("instructions") or "",
+            "step_id": step.get("step_id") or "",
+        }
+    if str(step.get("step_id") or "") in _ROUNDTABLE_HOLD_QUEST_STEP_IDS:
+        coordinate = step.get("coordinate") or {}
+        return {
+            "layer": ROUNDTABLE_HOLD_MAP_ANCHOR["layer"],
+            "x": round(float(coordinate.get("x")) + ROUNDTABLE_HOLD_MAP_OFFSET["x"], 2),
+            "y": round(float(coordinate.get("y")) + ROUNDTABLE_HOLD_MAP_OFFSET["y"], 2),
+            "world": ROUNDTABLE_HOLD_MAP_ANCHOR["world"],
+            "label": step.get("title") or "Quest step",
+            "description": step.get("instructions") or "",
+            "step_id": step.get("step_id") or "",
+        }
+    coordinate = step.get("coordinate")
+    if not isinstance(coordinate, dict):
+        return None
+    layer = _QUEST_MAP_LAYERS.get(coordinate.get("map_layer"))
+    x, y = coordinate.get("x"), coordinate.get("y")
+    map_pixel = coordinate.get("map_pixel")
+    map_id = str(coordinate.get("map_id") or "").casefold()
+    local_xyz = coordinate.get("local_xyz")
+    if (
+        not layer
+        and coordinate.get("space") == "game_map_local"
+        and map_id.startswith(("m60_", "m61_"))
+        and isinstance(local_xyz, list)
+        and len(local_xyz) >= 3
+    ):
+        parts = map_id.split("_")
+        try:
+            grid_x, grid_z = int(parts[1]), int(parts[2])
+            local_x, local_z = float(local_xyz[0]), float(local_xyz[2])
+        except (IndexError, TypeError, ValueError):
+            return None
+        layer = "shadow_realm" if map_id.startswith("m61_") else "lands_between"
+        x = grid_x * 256 + local_x - 32 * 256 + 1152
+        y = 64 * 256 - (grid_z * 256 + local_z) + 128
+    if not layer and isinstance(map_pixel, list) and len(map_pixel) >= 2:
+        layer = "shadow_realm" if map_id.startswith("m61") else (
+            "underground" if map_id.startswith("m12") else "lands_between"
+        )
+        x, y = map_pixel[:2]
+    try:
+        x, y = float(x), float(y)
+    except (TypeError, ValueError):
+        return None
+    if not layer or not math.isfinite(x) or not math.isfinite(y):
+        return None
+    location_text = str(step.get("location_text") or "").strip()
+    location_text = re.sub(
+        r"\s*,?\s*m\d{2}(?:_\d{2}){3}\s*$", "", location_text,
+        flags=re.IGNORECASE,
+    ).strip()
+    if not location_text or "verified" in location_text.casefold():
+        location_text = str(step.get("title") or "Quest location").strip()
+    return {
+        "layer": layer,
+        "x": x,
+        "y": y,
+        "world": location_text,
+        "label": step.get("title") or "Quest step",
+        "description": step.get("instructions") or "",
+        "step_id": step.get("step_id") or "",
+    }
+
+
+def _normalize_quest_row(game, source):
+    if source.get("game") != _QUEST_GAME_LABELS[game]:
+        return None
+    quest_id = str(source.get("quest_id") or "").strip()
+    name = str(source.get("name") or "").strip()
+    if not quest_id or not name:
+        return None
+    row = dict(source)
+    row["steps"] = [dict(step) for step in source.get("steps") or [] if isinstance(step, dict)]
+    row["failure_conditions"] = list(source.get("failure_conditions") or [])
+    if quest_id == "alexander":
+        row = _correct_alexander_route(row)
+    row["route_key"] = f"quest-{slugify(quest_id)}-{slugify(name)}"
+    row["kind"] = "DLC quest" if source.get("group") == "dlc" else "Quest"
+    row["description"] = source.get("summary") or ""
+    row["npc_name"] = source.get("primary_npc") or ""
+    row["locations"] = [
+        location for location in (
+            _quest_coordinate_location(step)
+            for step in row.get("steps") or []
+            if isinstance(step, dict)
+        ) if location
+    ]
+    failure_conditions = [
+        str(value).strip() for value in row.get("failure_conditions") or []
+        if str(value or "").strip()
+    ]
+    row["npc_consequences"] = [
+        value for value in failure_conditions if _NPC_CONSEQUENCE_RE.search(value)
+    ]
+    row["other_failure_conditions"] = [
+        value for value in failure_conditions if value not in row["npc_consequences"]
+    ]
+    row["alternate_outcomes"] = [
+        _prepare_quest_outcome(game, value)
+        for value in _QUEST_OUTCOME_OVERRIDES.get(quest_id, ())
+    ]
+    return row
+
+
+def _correct_alexander_route(row):
+    """Correct two documented route outcomes missing or misstated upstream."""
+    corrected = []
+    for condition in row.get("failure_conditions") or []:
+        if str(condition).startswith("THE STEP EVERYONE MISSES:"):
+            corrected.append(
+                "The Liurnia Oil Pot encounter is optional. Skipping it does not block Alexander's later Mt. Gelmir or Crumbling Farum Azula encounters."
+            )
+        elif str(condition).startswith("Attacking him early"):
+            corrected.append(
+                "Attacking Alexander can make him hostile; Absolution can repair hostility while he is alive. Killing him before the final Farum Azula duel ends the quest and awards Warrior Jar Shard instead of Shard of Alexander."
+            )
+        else:
+            corrected.append(condition)
+    row["failure_conditions"] = corrected
+    for step in row.get("steps") or []:
+        if step.get("step_id") == "alexander:003":
+            step["optional"] = True
+            step["warning_or_failure_condition"] = (
+                "Optional encounter. Freeing Alexander here adds dialogue and Exalted Flesh, but skipping it does not block his later quest stages."
+            )
+        elif step.get("step_id") == "alexander:004":
+            step["prerequisites"] = ["alexander:002"]
+    return row
+
+
+def _prepare_quest_outcome(game, source):
+    slug = "elden-ring-reforged" if game == "err" else "elden-ring"
+    row = dict(source)
+    row["reward_links"] = [{
+        "name": name,
+        "url": f"/soulslike/database/{slug}/?{urlencode({'category': 'talismans', 'q': name})}",
+    } for name in source.get("rewards") or []]
+    row["forfeit_links"] = [{
+        "name": name,
+        "url": (
+            f"/soulslike/database/{slug}/?{urlencode({'category': 'talismans', 'q': name})}"
+            if name in {"Warrior Jar Shard", "Shard of Alexander"} else ""
+        ),
+    } for name in source.get("forfeits") or []]
+    return row
+
+
+def _quest_npc_names(quest):
+    names = [quest.get("primary_npc"), quest.get("name")]
+    for step in quest.get("steps") or []:
+        if isinstance(step, dict):
+            names.extend(step.get("npc_associations") or [])
+    return tuple(dict.fromkeys(str(name).strip() for name in names if str(name or "").strip()))
+
+
+def _npc_name_matches(reference, candidate):
+    """Match character aliases without folding custom NPCs into generic mobs."""
+    reference_key, candidate_key = _phrase_key(reference).strip(), _phrase_key(candidate).strip()
+    if not reference_key or not candidate_key:
+        return False
+    if reference_key == candidate_key:
+        return True
+    aliases = [part.strip() for part in re.split(r"\s*/\s*|\s+&\s+", reference_key) if part.strip()]
+    candidate_tokens = set(candidate_key.split())
+    for alias in aliases:
+        tokens = alias.split()
+        if len(tokens) == 1 and len(tokens[0]) >= 3 and tokens[0] in candidate_tokens:
+            return True
+        if tokens and tokens[0] in candidate_tokens and set(tokens).issubset(candidate_tokens):
+            return True
+    return False
+
+
+def _normalized_quests(game):
+    return tuple(
+        row for row in (
+            _normalize_quest_row(game, source)
+            for source in _raw_catalog_rows(game, "quests")
+        ) if row
+    )
+
+
+def _normalize_location_row(game, source):
+    row = dict(source)
+    wanted = _text_key(source.get("name"))
+    matches = [
+        marker for marker in (map_payload(game) or {}).get("markers", ())
+        if _text_key(marker.get("label")) == wanted
+    ]
+    if not matches:
+        matches = [
+            marker for marker in (map_payload(game) or {}).get("markers", ())
+            if _text_key(marker.get("label")).startswith(wanted + ":")
+        ]
+    if matches:
+        marker = sorted(matches, key=lambda value: value.get("kind") != "grace")[0]
+        row["locations"] = [{
+            "layer": marker.get("layer"), "x": marker.get("x"), "y": marker.get("y"),
+            "world": marker.get("description") or source.get("name"),
+            "label": source.get("name"), "description": marker.get("description") or "",
+            "kind": marker.get("kind") or "dungeon",
+        }]
+    else:
+        row["locations"] = []
+    return row
+
+
+@lru_cache(maxsize=6)
+def catalog_rows(game, entity_type):
+    if game not in _GAME_SLUGS.values() or entity_type not in _ENTITY_FILES:
+        return ()
+    if entity_type == "quests":
+        return _normalized_quests(game)
+    # Detail/list preparation adds player-facing classification below. Clone
+    # the cached source rows so those additions can never leak into another
+    # request or game catalog.
+    rows = [dict(row) for row in _raw_catalog_rows(game, entity_type)]
+    if entity_type == "goods":
+        rows = apply_goods_release(rows, game)
+    if entity_type == "locations":
+        return tuple(_normalize_location_row(game, row) for row in rows if row.get("route_key"))
+    if entity_type == "npcs":
+        for npc in rows:
+            locations = []
+            for location in npc.get("locations") or []:
+                if str(location.get("marker_id") or "") in _ROUNDTABLE_HOLD_NPC_MARKER_IDS:
+                    relocated = dict(location)
+                    relocated.update({
+                        "layer": ROUNDTABLE_HOLD_MAP_ANCHOR["layer"],
+                        "x": round(float(location.get("x")) + ROUNDTABLE_HOLD_MAP_OFFSET["x"], 2),
+                        "y": round(float(location.get("y")) + ROUNDTABLE_HOLD_MAP_OFFSET["y"], 2),
+                        "world": ROUNDTABLE_HOLD_MAP_ANCHOR["world"],
+                        "marker_id": f"reference:{location['marker_id']}",
+                        "kind": "npc",
+                    })
+                    locations.append(relocated)
+                    continue
+                locations.append(dict(location))
+            npc["locations"] = locations
+        for quest in _normalized_quests(game):
+            matches = [
+                npc for npc in rows
+                if any(
+                    _npc_name_matches(reference, npc.get("name"))
+                    for reference in _quest_npc_names(quest)
+                )
+            ]
+            if matches:
+                for npc in matches:
+                    npc["kind"] = "Quest NPC"
+                continue
+            name = str(quest.get("primary_npc") or quest.get("name") or "").strip()
+            if not name:
+                continue
+            rows.append({
+                "route_key": f"npc-quest-{slugify(name)}",
+                "name": name,
+                "kind": "Quest NPC",
+                "description": f"A character in the {quest['name']} questline.",
+                "locations": list(quest.get("locations") or []),
+                "quest_only": True,
+                "map_query": quest["name"],
+            })
+    return tuple(row for row in rows if isinstance(row, dict) and row.get("route_key"))
+
+
+@lru_cache(maxsize=6)
+def _route_index(game, entity_type):
+    return {row["route_key"]: row for row in catalog_rows(game, entity_type)}
+
+
+@lru_cache(maxsize=6)
+def _name_index(game, entity_type):
+    result = {}
+    for row in catalog_rows(game, entity_type):
+        candidate = row.get("name")
+        key = _text_key(candidate)
+        if key and key not in result:
+            result[key] = row
+    return result
+
+
+def catalog_detail_url(game, entity_type, route_key):
+    slug = "elden-ring-reforged" if game == "err" else "elden-ring"
+    return f"/soulslike/database/{slug}/{entity_type}/{route_key}/"
+
+
+def catalog_url_for_name(game, entity_type, name):
+    needle = _text_key(name)
+    if not needle:
+        return ""
+    row = _name_index(game, entity_type).get(needle)
+    return catalog_detail_url(game, entity_type, row["route_key"]) if row else ""
+
+
+@lru_cache(maxsize=2)
+def _quest_reference_index(game):
+    result = {}
+    for row in catalog_rows(game, "quests"):
+        for value in (row.get("quest_id"), row.get("name")):
+            key = _text_key(value)
+            if key and key not in result:
+                result[key] = row
+    return result
+
+
+def _quest_reference(game, value):
+    key = _text_key(value)
+    row = _quest_reference_index(game).get(key)
+    if not row:
+        return {"label": value, "url": ""}
+    return {
+        "label": row["name"],
+        "url": catalog_detail_url(game, "quests", row["route_key"]),
+    }
+
+
+@lru_cache(maxsize=2)
+def _quest_npc_link_index(game):
+    by_quest, by_npc = {}, {}
+    npcs = catalog_rows(game, "npcs")
+    for quest in catalog_rows(game, "quests"):
+        matches = [
+            npc for npc in npcs
+            if any(_npc_name_matches(name, npc.get("name")) for name in _quest_npc_names(quest))
+        ]
+        links = tuple({
+            "name": npc["name"],
+            "url": catalog_detail_url(game, "npcs", npc["route_key"]),
+            "map_url": _map_url(
+                "elden-ring-reforged" if game == "err" else "elden-ring",
+                (npc.get("locations") or [None])[0],
+                query=npc.get("map_query") or npc["name"],
+                kinds=(npc.get("locations") or [{}])[0].get("kind") or (
+                    "quest" if npc.get("quest_only") else "npc"
+                ),
+            ) if npc.get("locations") else "",
+        } for npc in matches)
+        by_quest[quest["route_key"]] = links
+        for npc in matches:
+            by_npc.setdefault(npc["route_key"], []).append(quest)
+    return by_quest, {key: tuple(value) for key, value in by_npc.items()}
+
+
+def _quest_reference_text(quest):
+    """Return player-facing quest copy used for exact catalog relationships."""
+    values = [
+        quest.get("name"), quest.get("summary"), quest.get("start"),
+        *(quest.get("rewards") or []),
+        *(quest.get("failure_conditions") or []),
+    ]
+    for step in quest.get("steps") or []:
+        if not isinstance(step, dict):
+            continue
+        values.extend((
+            step.get("title"), step.get("instructions"),
+            step.get("location_text"), step.get("warning_or_failure_condition"),
+            *(step.get("rewards_text") or []),
+        ))
+    return " ".join(str(value) for value in values if value)
+
+
+@lru_cache(maxsize=2)
+def _quest_goods_link_index(game):
+    """Connect exact item names/IDs stated by the ordered quest handoff."""
+    goods = catalog_rows(game, "goods")
+    goods_by_id = {int(row["id"]): row for row in goods if row.get("id") is not None}
+    prepared_names = tuple(
+        (_phrase_key(row.get("name")), row)
+        for row in goods if len(_phrase_key(row.get("name")).strip()) >= 5
+    )
+    by_quest, by_goods = {}, {}
+    for quest in catalog_rows(game, "quests"):
+        reference_text = _quest_reference_text(quest)
+        searchable = _phrase_key(reference_text)
+        matched = {
+            row["route_key"]: row
+            for phrase, row in prepared_names if phrase in searchable
+        }
+        for goods_id in re.findall(r"\bGoods\s+(\d+)\b", reference_text, flags=re.I):
+            row = goods_by_id.get(int(goods_id))
+            if row:
+                matched[row["route_key"]] = row
+        linked = tuple(sorted(matched.values(), key=lambda row: row["name"].casefold()))
+        by_quest[quest["route_key"]] = linked
+        for row in linked:
+            by_goods.setdefault(row["route_key"], []).append(quest)
+    return by_quest, {key: tuple(value) for key, value in by_goods.items()}
+
+
+def _quest_database_url(game, category, name):
+    game_slug = "elden-ring-reforged" if game == "err" else "elden-ring"
+    if category == "weapons":
+        return (
+            f"/soulslike/database/weapons/{quote(name, safe='')}/?"
+            + urlencode({"game": game})
+        )
+    return (
+        f"/soulslike/database/{game_slug}/?"
+        + urlencode({"category": category, "view": "detailed", "q": name})
+    )
+
+
+@lru_cache(maxsize=2)
+def _quest_relation_catalogs(game):
+    """Load the version-pinned names once for shared quest relationships."""
+    # Imported lazily to avoid the database release module's catalog import
+    # cycle while keeping quest pages on the same version-pinned datasets.
+    from .soulslike_database_release import (
+        _err_builder_regulation,
+        _vanilla_builder_regulation,
+    )
+
+    regulation = (
+        _err_builder_regulation() if game == "err"
+        else _vanilla_builder_regulation()
+    )
+    return (
+        ("weapons", "Weapon", "weapon", tuple(regulation.get("weapons") or {})),
+        ("armor", "Armor", "armor", tuple(regulation.get("armor") or {})),
+        ("talismans", "Talisman", "talisman", tuple(regulation.get("talismans") or {})),
+        ("spells", "Magic", "spell", tuple(regulation.get("magic") or {})),
+    )
+
+
+def _quest_related_catalog_links(game, quest):
+    """Link only exact equipment and magic names present in quest copy."""
+    searchable = _phrase_key(_quest_reference_text(quest))
+    specs = _quest_relation_catalogs(game)
+    matched_phrases = {
+        _phrase_key(name)
+        for _, _, _, rows in specs
+        for name in rows
+        if len(_phrase_key(name).strip()) >= 5
+        and _phrase_key(name) in searchable
+    }
+    matched_phrases.update(
+        _phrase_key(row.get("name"))
+        for row in catalog_rows(game, "goods")
+        if len(_phrase_key(row.get("name")).strip()) >= 5
+        and _phrase_key(row.get("name")) in searchable
+    )
+    links = []
+    for category, label, map_category, rows in specs:
+        for name in rows:
+            name = str(name or "").strip()
+            phrase = _phrase_key(name)
+            if len(phrase.strip()) < 5 or phrase not in searchable:
+                continue
+            if any(
+                len(other) > len(phrase) and phrase.strip() in other.strip()
+                for other in matched_phrases
+            ):
+                # Do not turn WEATHERED DAGGER into an unrelated Dagger link,
+                # or otherwise let a shorter catalog name steal a longer one.
+                continue
+            locations = map_item_acquisitions(game, map_category, name)
+            links.append({
+                "name": name,
+                "kind": label,
+                "image_url": item_icon_url(game, map_category, name),
+                "url": _quest_database_url(game, category, name),
+                "map_url": _map_url(
+                    "elden-ring-reforged" if game == "err" else "elden-ring",
+                    locations[0], query=name,
+                    kinds=locations[0].get("map_kind") or map_category,
+                ) if locations else "",
+                "location_count": len(locations),
+            })
+    return tuple(sorted(
+        links, key=lambda row: (row["kind"].casefold(), row["name"].casefold())
+    ))
+
+
+def _quest_boss_links(game, quest):
+    """Return unambiguous boss matchups explicitly named by quest copy."""
+    from .soulslike_database_release import _soulslike_boss_combat
+
+    searchable = _phrase_key(_quest_reference_text(quest))
+    bosses = (
+        (_soulslike_boss_combat().get("games") or {}).get(game, {}).get("bosses")
+        or {}
+    )
+    candidates = {}
+    for key, profile in bosses.items():
+        name = str(profile.get("name") or "").strip()
+        aliases = {name}
+        duo_name = re.sub(r"\s*\(Duo\)\s*$", "", name, flags=re.I).strip()
+        if duo_name != name:
+            aliases.update((duo_name, f"{duo_name}s"))
+        if not any(
+            len(_phrase_key(alias).strip()) >= 5
+            and _phrase_key(alias) in searchable
+            for alias in aliases
+        ):
+            continue
+        candidates.setdefault(name, []).append((key, profile))
+
+    links = []
+    for name, matches in candidates.items():
+        if len(matches) != 1:
+            # Repeated bosses need location-level evidence; do not guess which
+            # encounter a quest means merely because its display name appears.
+            location_matches = [
+                row for row in matches
+                if _phrase_key(str(row[0]).removeprefix(name).strip(" ()"))
+                in searchable
+            ]
+            if len(location_matches) != 1:
+                continue
+            matches = location_matches
+        key, profile = matches[0]
+        links.append({
+            "name": profile.get("name") or name,
+            "url": (
+                f"/soulslike/database/bosses/{quote(key, safe='')}/?"
+                + urlencode({"game": game})
+            ),
+        })
+    return tuple(sorted(links, key=lambda row: row["name"].casefold()))
+
+
+def _prepared_map_locations(game, entity_type, source):
+    game_slug = "elden-ring-reforged" if game == "err" else "elden-ring"
+    result, seen_locations = [], set()
+    if entity_type == "goods":
+        map_rows = map_item_acquisitions(game, "item", source["name"])
+        piece_kind = {
+            "Rune Piece": "rune_piece",
+            "Ember Piece": "ember_piece",
+        }.get(source.get("name")) if game == "err" else None
+        if piece_kind and len(map_rows) > 100:
+            layer = "shadow_realm" if piece_kind == "ember_piece" else "lands_between"
+            result.append({
+                "display_label": f"{len(map_rows):,} exact mapped placements",
+                "description": "Open the interactive map to browse the overworld placements.",
+                "map_url": (
+                    f"/soulslike/database/{game_slug}/map/?"
+                    + urlencode({
+                        "layer": layer, "zoom": 1,
+                        "kinds": piece_kind, "q": source["name"],
+                        "focus": 1,
+                    })
+                ),
+                "placement_count": len(map_rows),
+            })
+            return result
+        for row in map_rows:
+            entry = dict(row)
+            entry["display_label"] = entry.get("label") or "Map location"
+            entry["map_url"] = _map_url(
+                game_slug, entry, query=source["name"],
+                kinds=entry.get("map_kind") or "item",
+            )
+            result.append(entry)
+            seen_locations.add((
+                entry.get("map_layer"), round(float(entry.get("map_x") or 0)),
+                round(float(entry.get("map_y") or 0)),
+            ))
+        for row in source.get("event_locations") or []:
+            identity = (
+                row.get("layer"), round(float(row.get("x") or 0)),
+                round(float(row.get("y") or 0)),
+            )
+            if identity in seen_locations:
+                continue
+            entry = dict(row)
+            entry["display_label"] = f"{entry.get('label', 'Acquisition area')} · {entry.get('world', '')}".strip(" ·")
+            entry["map_url"] = _map_url(
+                game_slug, entry, query=source["name"],
+                kinds=entry.get("kind") or "item",
+            )
+            result.append(entry)
+    else:
+        kinds = {
+            "npcs": "quest" if source.get("quest_only") else "npc",
+            "quests": "quest",
+            "locations": "dungeon,grace",
+        }.get(entity_type, "")
+        for row in source.get("locations") or []:
+            entry = dict(row)
+            if (
+                entity_type == "quests" and entry.get("step_id")
+                and not entry.get("shared_map_anchor")
+            ):
+                entry["marker_id"] = f"{game}:quest:{entry['step_id']}"
+            entry["display_label"] = entry.get("world") or "Map location"
+            entry["map_url"] = _map_url(
+                game_slug, entry,
+                query=source.get("map_query") or source["name"],
+                kinds=entry.get("kind") or kinds,
+            )
+            result.append(entry)
+    return result
+
+
+def _quest_link(game, quest):
+    locations = _prepared_map_locations(game, "quests", quest)
+    return {
+        "name": quest["name"],
+        "url": catalog_detail_url(game, "quests", quest["route_key"]),
+        "summary": quest.get("summary") or "",
+        "map_url": locations[0]["map_url"] if locations else "",
+        "npc_links": _quest_npc_link_index(game)[0].get(quest["route_key"], ()),
+        "npc_consequence_count": len(quest.get("npc_consequences") or []),
+        "alternate_outcome_count": len(quest.get("alternate_outcomes") or []),
+    }
+
+
+def _goods_link(game, goods):
+    locations = _prepared_map_locations(game, "goods", goods)
+    return {
+        "name": goods["name"], "kind": goods.get("kind") or "Item",
+        "image_url": item_icon_url(game, goods.get("icon_category", "item"), goods["name"]),
+        "url": catalog_detail_url(game, "goods", goods["route_key"]),
+        "map_url": locations[0]["map_url"] if locations else "",
+        "location_count": len(locations),
+    }
+
+
+def _remembrance_exchange_links(game, remembrance):
+    if game != "err" or remembrance.get("kind") != "Remembrance":
+        return ()
+    rows_by_id = {
+        int(row["id"]): row
+        for row in catalog_rows(game, "goods")
+        if row.get("id") is not None
+    }
+    result = []
+    for exchange in _ERR_REMEMBRANCE_EXCHANGES.get(
+        int(remembrance.get("id") or 0), ()
+    ):
+        reward = rows_by_id.get(exchange["goods_id"])
+        if not reward or reward.get("name") != exchange["name"]:
+            continue
+        result.append({
+            **exchange,
+            "rune_cost_display": f"{exchange['rune_cost']:,}",
+            "kind": reward.get("kind") or "Reward",
+            "description": reward.get("description") or "",
+            "image_url": item_icon_url(
+                game, reward.get("icon_category", "item"), reward["name"]
+            ),
+            "url": catalog_detail_url(game, "goods", reward["route_key"]),
+            "remembrance_name": remembrance["name"],
+        })
+    return tuple(result)
+
+
+def _location_item_link(game, source):
+    item_type = source.get("item_type")
+    name = source.get("name") or "Unknown item"
+    icon_category = {
+        "protector": "armor", "accessory": "talisman", "goods": "item",
+        "weapon": "weapon", "magic": "spell",
+    }.get(item_type, "item")
+    url = catalog_url_for_name(game, "goods", name) if item_type == "goods" else ""
+    if not url and item_type in {"weapon", "protector", "accessory", "magic"}:
+        category = {
+            "weapon": "weapons", "protector": "armor",
+            "accessory": "talismans", "magic": "spells",
+        }[item_type]
+        slug = "elden-ring-reforged" if game == "err" else "elden-ring"
+        url = f"/soulslike/database/{slug}/?{urlencode({'category': category, 'q': name})}"
+    row = dict(source)
+    row.update({"image_url": item_icon_url(game, icon_category, name), "url": url})
+    return row
+
+
+def _location_quest_links(game, location):
+    needle = _phrase_key(location.get("name"))
+    return tuple(
+        _quest_link(game, quest) for quest in catalog_rows(game, "quests")
+        if any(
+            needle in _phrase_key(step.get("location_text"))
+            for step in quest.get("steps") or [] if isinstance(step, dict)
+        )
+    )
+
+
+@ratelimit(key="ip", rate="120/m", block=True)
+@require_GET
+def api_er_err_reference_catalog(request, game, entity_type):
+    if game not in _GAME_SLUGS.values() or entity_type not in _ENTITY_FILES:
+        raise Http404("Catalog not found")
+    source_rows = catalog_rows(game, entity_type)
+    kind_filter = _text_key(request.GET.get("kind"))
+    if entity_type == "goods" and kind_filter:
+        source_rows = tuple(
+            row for row in source_rows
+            if _text_key(row.get("kind")) == kind_filter
+            and not str(row.get("name") or "").startswith("[DEV]")
+        )
+    rows = []
+    for source in source_rows:
+        row = {
+            "route_key": source["route_key"], "name": source["name"],
+            "kind": source.get("kind") or _ENTITY_LABELS[entity_type],
+            "description": source.get("description") or "",
+            "detail_url": catalog_detail_url(game, entity_type, source["route_key"]),
+        }
+        if entity_type == "goods":
+            row.update({
+                "image_url": item_icon_url(game, source.get("icon_category", "item"), source["name"]),
+                "max_quantity": source.get("max_quantity", 0),
+                "price": source.get("price", 0), "weight": source.get("weight", 0),
+                "fp_cost": source.get("fp_cost", 0), "hp_cost": source.get("hp_cost", 0),
+                "base_spirit_hp": source.get("base_spirit_hp"),
+            })
+        else:
+            row["location_count"] = len(source.get("locations") or [])
+            if entity_type == "quests":
+                row["step_count"] = len(source.get("steps") or [])
+                row["npc_count"] = len(_quest_npc_link_index(game)[0].get(source["route_key"], ()))
+                row["item_count"] = len(_quest_goods_link_index(game)[0].get(source["route_key"], ()))
+            elif entity_type == "npcs":
+                row["quest_count"] = len(_quest_npc_link_index(game)[1].get(source["route_key"], ()))
+            elif entity_type == "locations":
+                row.update({
+                    "boss_count": len(source.get("bosses") or []),
+                    "enemy_count": len(source.get("enemies") or []),
+                    "item_count": len(source.get("items") or []),
+                })
+        rows.append(row)
+    return JsonResponse({entity_type: rows, "count": len(rows)})
+
+
+@add_web_user_context
+def er_err_catalog_detail(request, game_slug, entity_type, route_key):
+    game = _GAME_SLUGS.get(str(game_slug or "").casefold())
+    if not game or entity_type not in _ENTITY_FILES:
+        raise Http404("Catalog entry not found")
+    source = _route_index(game, entity_type).get(route_key)
+    if not source:
+        raise Http404("Catalog entry not found")
+    item = dict(source)
+    item.setdefault("caption", "")
+    item["image_url"] = item_icon_url(
+        game, item.get("icon_category", "item"), item.get("name")
+    ) if entity_type == "goods" else ""
+    item["map_locations"] = _prepared_map_locations(game, entity_type, item)
+    if entity_type == "quests":
+        item["npc_links"] = _quest_npc_link_index(game)[0].get(item["route_key"], ())
+        item["quest_item_links"] = tuple(
+            _goods_link(game, row)
+            for row in _quest_goods_link_index(game)[0].get(item["route_key"], ())
+        )
+        item["related_catalog_links"] = _quest_related_catalog_links(game, item)
+        item["boss_links"] = _quest_boss_links(game, item)
+        item["related_quest_links"] = [
+            _quest_reference(game, value)
+            for value in item.get("related_quests") or []
+        ]
+        item["prerequisite_links"] = [
+            _quest_reference(game, value)
+            for value in item.get("prerequisites") or []
+        ]
+        step_index = {
+            step.get("step_id"): step
+            for step in item.get("steps") or [] if isinstance(step, dict)
+        }
+        prepared_steps = []
+        for source_step in item.get("steps") or []:
+            if not isinstance(source_step, dict):
+                continue
+            step = dict(source_step)
+            location = _quest_coordinate_location(step)
+            if location and not location.get("shared_map_anchor"):
+                location["marker_id"] = f"{game}:quest:{step.get('step_id') or ''}"
+            step["map_url"] = _map_url(
+                game_slug, location, query=item["name"],
+                kinds=(location or {}).get("kind") or "quest",
+            ) if location else ""
+            step["prerequisite_labels"] = [
+                (step_index.get(step_id) or {}).get("title") or step_id
+                for step_id in step.get("prerequisites") or []
+            ]
+            prepared_steps.append(step)
+        item["steps"] = prepared_steps
+    elif entity_type == "npcs":
+        quests = _quest_npc_link_index(game)[1].get(item["route_key"], ())
+        item["quest_links"] = tuple(_quest_link(game, quest) for quest in quests)
+        linked_goods = {}
+        for quest in quests:
+            for row in _quest_goods_link_index(game)[0].get(quest["route_key"], ()):
+                linked_goods[row["route_key"]] = row
+        item["quest_item_links"] = tuple(
+            _goods_link(game, row)
+            for row in sorted(linked_goods.values(), key=lambda value: value["name"].casefold())
+        )
+    elif entity_type == "goods":
+        item["quest_links"] = tuple(
+            _quest_link(game, quest)
+            for quest in _quest_goods_link_index(game)[1].get(item["route_key"], ())
+        )
+        item["remembrance_exchanges"] = _remembrance_exchange_links(game, item)
+        item["sell_value_display"] = f"{int(item.get('sell_value') or 0):,}"
+        if item.get("kind") == "Remembrance":
+            # Shop rows for remembrance menu availability are not player
+            # purchases. The exchange cards above are the useful transaction.
+            item["acquisitions"] = []
+    elif entity_type == "locations":
+        boss_game = "err" if game == "err" else "elden_ring"
+        item["bosses"] = tuple({
+            **boss,
+            "url": f"/soulslike/database/bosses/{quote(boss['key'], safe='')}/?{urlencode({'game': boss_game})}",
+        } for boss in item.get("bosses") or [])
+        item["items"] = tuple(_location_item_link(game, row) for row in item.get("items") or [])
+        item["quest_links"] = _location_quest_links(game, item)
+    return render(request, "questlog_web/er_err_catalog_detail.html", {
+        "web_user": request.web_user, "active_page": "soulslike_database",
+        "database_game": game,
+        "database_game_label": "Elden Ring Reforged" if game == "err" else "Elden Ring",
+        "database_slug": game_slug, "entity_type": entity_type,
+        "entity_label": _ENTITY_LABELS[entity_type], "item": item,
+    })
+
+
+def _map_url(game_slug, row, query="", kinds=""):
+    params = {
+        "layer": row.get("map_layer") or row.get("layer") or "lands_between",
+        "x": round(float(row.get("map_x", row.get("x", 0)))),
+        "y": round(float(row.get("map_y", row.get("y", 0)))),
+        "zoom": 6,
+        "focus": 1,
+    }
+    if query:
+        params["q"] = str(query)[:100]
+    if kinds:
+        params["kinds"] = kinds
+    if row.get("marker_id"):
+        params["marker"] = str(row["marker_id"])[:190]
+    return f"/soulslike/database/{game_slug}/map/?" + urlencode(params)

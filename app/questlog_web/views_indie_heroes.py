@@ -15,7 +15,9 @@ from .models import WebIndieGame, WebCommunityPost, WebCommunityPostLike, WebUse
 from .helpers import (
     add_web_user_context, web_login_required, web_admin_required, api_login_required,
     safe_int, sanitize_text, _is_valid_giphy_url, validate_admin_image_url,
+    public_game_label,
 )
+from .content_moderation import reject_executable_markup
 
 logger = logging.getLogger(__name__)
 
@@ -37,7 +39,11 @@ def _mirror_cover_url(remote_url):
         ext = os.path.splitext(parsed.path)[1].lower() or '.jpg'
         if ext not in ('.jpg', '.jpeg', '.png', '.webp'):
             ext = '.jpg'
-        fname = hashlib.sha1(remote_url.encode()).hexdigest()[:16] + ext
+        # This digest only creates a stable cache filename; it is not a
+        # signature, credential, or integrity boundary.
+        fname = hashlib.sha1(
+            remote_url.encode(), usedforsecurity=False,
+        ).hexdigest()[:16] + ext
         local_path = os.path.join(_INDIE_COVER_DIR, fname)
         if os.path.exists(local_path):
             return f'/media/uploads/indie/{fname}'
@@ -306,6 +312,11 @@ def api_indie_wall(request, slug):
             except (json.JSONDecodeError, ValueError):
                 return JsonResponse({'error': 'Invalid JSON'}, status=400)
 
+            rejected = reject_executable_markup(
+                request, data.get('content', ''), surface='indie game wall post',
+            )
+            if rejected:
+                return rejected
             content = (data.get('content') or '').strip()[:1000] or None
             gif_url = (data.get('gif_url') or '').strip()[:500]
             image_url = (data.get('image_url') or '').strip()[:500]
@@ -367,7 +378,7 @@ def api_indie_wall(request, slug):
                 'content': post.content or '',
                 'media_url': post.media_url or '',
                 'media_type': post.media_type or '',
-                'game_tag_name': post.game_tag_name or '',
+                'game_tag_name': public_game_label(post.game_tag_name),
                 'game_tag_steam_id': post.game_tag_steam_id or 0,
                 'is_pinned': False,
                 'reply_count': 0,

@@ -1,0 +1,118 @@
+{% extends "questlog_web/base_web.html" %}
+
+{% block title %}Planetary Database | Helldivers 2 | QuestLog{% endblock %}
+
+{% block web_content %}
+<style nonce="{{ request.csp_nonce }}">
+  .hd2-planets { --hd-yellow:#ffe900; --hd-bg:#090a0d; background:radial-gradient(ellipse at top,rgba(255,233,0,.04),transparent 52%),var(--hd-bg);color:#ecebe5;font-family:Barlow,Arial,sans-serif; }
+  .hd2-display { font-family:"Barlow Condensed","Arial Narrow",Arial,sans-serif; }
+  .hd2-mono { font-family:"JetBrains Mono",Consolas,monospace; }
+  .hd2-stripes { background:repeating-linear-gradient(-45deg,var(--hd-yellow) 0 8px,transparent 8px 16px); }
+  .hd2-planet-card { --faction:#38bdf8; border-color:color-mix(in srgb,var(--faction) 42%,transparent); }
+  .hd2-faction-terminids { --faction:#fbbf24; }
+  .hd2-faction-automaton { --faction:#ef4444; }
+  .hd2-faction-illuminate { --faction:#c690f6; }
+  .hd2-faction-humans { --faction:#38bdf8; }
+  .hd2-faction-text { color:var(--faction); }
+  .hd2-faction-bg { background:var(--faction); }
+  .hd2-faction-badge { color:var(--faction);border-color:color-mix(in srgb,var(--faction) 42%,transparent);background:color-mix(in srgb,var(--faction) 10%,transparent); }
+  .hd2-progress { appearance:none;width:100%;height:.375rem;border:0;background:#26272b; }
+  .hd2-progress::-webkit-progress-bar { background:#26272b; }
+  .hd2-progress::-webkit-progress-value { background:var(--hd-yellow); }
+  .hd2-progress::-moz-progress-bar { background:var(--hd-yellow); }
+  .hd2-selected { background:var(--hd-yellow) !important;color:#08090b !important;border-color:var(--hd-yellow) !important; }
+  .hd2-planet-card::before,.hd2-planet-card::after { content:"";position:absolute;width:10px;height:10px;border-color:color-mix(in srgb,var(--hd-yellow) 62%,transparent);pointer-events:none;transition:.3s;z-index:2; }
+  .hd2-planet-card::before { left:-1px;top:-1px;border-left:2px solid;border-top:2px solid; }
+  .hd2-planet-card::after { right:-1px;bottom:-1px;border-right:2px solid;border-bottom:2px solid; }
+</style>
+
+<main class="hd2-planets min-h-[calc(100vh-3.5rem)]">
+  <header class="sticky top-0 z-30 border-b border-neutral-800 bg-black/90 backdrop-blur-xl">
+    <div class="mx-auto flex max-w-7xl flex-col gap-3 px-5 py-4 md:flex-row md:items-center md:justify-between md:px-8">
+      <a href="{% url 'questlog_web_helldivers_2' %}" class="flex items-center gap-3">
+        <img src="/static/helldivers_2/img/HD2.png?v=transparent-1" alt="" class="h-9 w-9 object-contain">
+        <span class="hd2-display text-xl font-bold uppercase tracking-[0.18em] text-white">Helldivers Hub</span>
+      </a>
+      <nav class="flex gap-1 overflow-x-auto" aria-label="Helldivers Hub">
+        <a href="{% url 'questlog_web_helldivers_2_command' %}" class="whitespace-nowrap px-3 py-2 text-sm font-semibold uppercase tracking-widest text-neutral-400 hover:text-white">Command Center</a>
+        <a href="{% url 'questlog_web_helldivers_2_planets' %}" aria-current="page" class="hd2-selected whitespace-nowrap border px-3 py-2 text-sm font-bold uppercase tracking-widest">Planets</a>
+        <a href="{% url 'questlog_web_helldivers_2_builder' %}" class="whitespace-nowrap px-3 py-2 text-sm font-semibold uppercase tracking-widest text-neutral-400 hover:text-white">Builder</a>
+        <a href="{% url 'questlog_web_helldivers_2_armory' %}" class="whitespace-nowrap px-3 py-2 text-sm font-semibold uppercase tracking-widest text-neutral-400 hover:text-white">Armory</a>
+        <a href="{% url 'questlog_web_helldivers_2_destroyer' %}" class="whitespace-nowrap px-3 py-2 text-sm font-semibold uppercase tracking-widest text-neutral-400 hover:text-white">Destroyer</a>
+        <a href="{% url 'questlog_web_helldivers_2_war_records' %}" class="whitespace-nowrap px-3 py-2 text-sm font-semibold uppercase tracking-widest text-neutral-400 hover:text-white">War Records</a>
+        <a href="{% url 'questlog_web_helldivers_2_embed' %}" class="whitespace-nowrap px-3 py-2 text-sm font-semibold uppercase tracking-widest text-neutral-400 hover:text-white">Embed</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="mx-auto max-w-7xl px-5 pb-24 pt-10 md:px-8">
+    <div class="mb-10 flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
+      <div class="max-w-3xl">
+        <div class="mb-3 flex items-center gap-3"><span class="hd2-stripes h-2 w-10"></span><span class="hd2-mono text-xs uppercase tracking-[0.3em] text-yellow-300">Galactic Survey</span></div>
+        <h1 class="hd2-display text-5xl font-bold uppercase leading-none tracking-wide md:text-6xl">Planetary Database</h1>
+        <p class="mt-4 leading-relaxed text-neutral-400">Every planet in the Galactic War: ownership, active fronts, Helldiver presence, estimated liberation, hazards, and Major Order status. Updates every minute.</p>
+      </div>
+      <a href="{% url 'questlog_web_helldivers_2_planets' %}" class="border border-neutral-700 px-4 py-2 text-sm font-bold uppercase tracking-widest text-neutral-300 hover:border-yellow-300 hover:text-yellow-300">↻ Refresh</a>
+    </div>
+
+    {% if data_stale %}<div class="mb-7 border border-red-700/60 bg-red-950/30 px-5 py-4 text-sm text-red-200" role="status">{% if has_planet_data %}Live refresh delayed. Showing the most recent Galactic Survey data.{% else %}Unable to reach the Galactic Survey. Try refreshing shortly.{% endif %}</div>{% endif %}
+
+    <div class="mb-6 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+      <nav class="flex flex-wrap gap-1.5" aria-label="Planet filters">
+        <a href="?filter=all" class="border px-3 py-1.5 text-xs font-semibold uppercase tracking-widest {% if selected_filter == 'all' %}hd2-selected{% else %}border-neutral-700 text-neutral-400 hover:text-white{% endif %}">All</a>
+        <a href="?filter=active" class="border px-3 py-1.5 text-xs font-semibold uppercase tracking-widest {% if selected_filter == 'active' %}hd2-selected{% else %}border-neutral-700 text-neutral-400 hover:text-white{% endif %}">Active fronts</a>
+        <a href="?filter=major" class="border px-3 py-1.5 text-xs font-semibold uppercase tracking-widest {% if selected_filter == 'major' %}hd2-selected{% else %}border-neutral-700 text-neutral-400 hover:text-white{% endif %}">Major Order{% if not major_order_count %} · 0{% endif %}</a>
+        <a href="?filter=humans" class="border px-3 py-1.5 text-xs font-semibold uppercase tracking-widest {% if selected_filter == 'humans' %}hd2-selected{% else %}border-neutral-700 text-neutral-400 hover:text-white{% endif %}">Super Earth</a>
+        <a href="?filter=terminids" class="border px-3 py-1.5 text-xs font-semibold uppercase tracking-widest {% if selected_filter == 'terminids' %}hd2-selected{% else %}border-neutral-700 text-neutral-400 hover:text-white{% endif %}">Terminids</a>
+        <a href="?filter=automaton" class="border px-3 py-1.5 text-xs font-semibold uppercase tracking-widest {% if selected_filter == 'automaton' %}hd2-selected{% else %}border-neutral-700 text-neutral-400 hover:text-white{% endif %}">Automaton</a>
+        <a href="?filter=illuminate" class="border px-3 py-1.5 text-xs font-semibold uppercase tracking-widest {% if selected_filter == 'illuminate' %}hd2-selected{% else %}border-neutral-700 text-neutral-400 hover:text-white{% endif %}">Illuminate</a>
+      </nav>
+      <form method="get" class="flex gap-2">
+        <input type="hidden" name="filter" value="{{ selected_filter }}">
+        <label for="planet-search" class="sr-only">Search planet or sector</label>
+        <input id="planet-search" name="q" value="{{ search_query }}" maxlength="80" placeholder="Search planet or sector..." class="w-full min-w-0 border border-neutral-700 bg-black px-3 py-2 text-sm text-white placeholder:text-neutral-600 focus:border-yellow-300 focus:outline-none lg:w-64">
+        <button class="border border-yellow-300 px-3 py-2 text-xs font-bold uppercase tracking-widest text-yellow-300 hover:bg-yellow-300 hover:text-black">Search</button>
+      </form>
+    </div>
+
+    <p class="hd2-mono mb-4 text-xs uppercase tracking-widest text-neutral-500">{{ planet_count }} planet{{ planet_count|pluralize }}</p>
+
+    {% if planets %}
+      <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {% for planet in planets %}
+          <article class="hd2-planet-card {{ planet.faction_class }} relative flex flex-col overflow-hidden border bg-[#111216]">
+            <div class="relative h-36 overflow-hidden">
+              <img src="{{ planet.biome_image }}" alt="{{ planet.biome }} landscape" loading="lazy" referrerpolicy="no-referrer" class="h-full w-full object-cover">
+              <div class="absolute inset-0 bg-gradient-to-t from-[#111216] via-[#111216]/70 to-transparent"></div>
+              {% if planet.in_major_order %}<span class="hd2-mono absolute left-3 top-3 border border-yellow-300 bg-black/80 px-2 py-0.5 text-[9px] uppercase tracking-widest text-yellow-300">Major Order</span>{% endif %}
+              <div class="absolute right-3 top-3">{% include "helldivers_2/_faction_emblem.html" %}</div>
+              <div class="absolute bottom-2 left-3 right-3"><h2 class="hd2-display text-2xl font-bold uppercase leading-none tracking-wide text-white">{{ planet.name }}</h2><p class="hd2-mono mt-1 text-[10px] uppercase tracking-widest text-neutral-400">{{ planet.sector }} Sector · #{{ planet.index }}</p></div>
+            </div>
+            <div class="flex flex-1 flex-col p-4">
+              <div class="mb-3 flex items-center justify-between"><span class="hd2-faction-badge hd2-mono inline-flex items-center gap-1.5 border px-2 py-0.5 text-[10px] uppercase tracking-widest"><span class="hd2-faction-bg h-1.5 w-1.5 rounded-full"></span>{{ planet.enemy }}</span><span class="hd2-mono text-[10px] uppercase tracking-widest text-neutral-600">Liberation</span></div>
+              <div class="mb-1.5 flex items-baseline justify-between"><span class="text-xs text-neutral-500">Liberation</span><span class="hd2-mono text-sm font-semibold text-yellow-300">{{ planet.liberation|floatformat:1 }}%</span></div>
+              <progress class="hd2-progress block" max="100" value="{{ planet.liberation|stringformat:'f' }}" aria-label="{{ planet.name }} liberation progress">{{ planet.liberation|floatformat:1 }}%</progress>
+              <div class="hd2-mono mt-4 flex flex-wrap items-center gap-4 text-[11px] uppercase tracking-widest text-neutral-500"><span>♟ {{ planet.players }} divers</span><span>◎ {{ planet.biome }}</span></div>
+              {% if planet.eta %}<p class="hd2-mono mt-3 text-[11px] uppercase tracking-widest text-neutral-300">{{ planet.eta }}</p>{% elif planet.owner == 'Humans' and not planet.in_campaign and not planet.is_defense %}<p class="hd2-mono mt-3 text-[11px] uppercase tracking-widest text-neutral-500">Super Earth control</p>{% endif %}
+
+              {% if planet.biome_description or planet.hazards or planet.regions or planet.major_order_title %}
+                <details class="mt-4 border-t border-neutral-800 pt-3"><summary class="cursor-pointer text-xs font-bold uppercase tracking-widest text-neutral-400 hover:text-white">Survey details</summary><div class="mt-4 space-y-4">
+                  {% if planet.biome_description %}<section><h3 class="hd2-mono mb-1 text-[10px] uppercase tracking-widest text-neutral-500">Biome</h3><p class="text-xs leading-relaxed text-neutral-300">{{ planet.biome_description }}</p></section>{% endif %}
+                  {% if planet.hazards %}<section><h3 class="hd2-mono mb-1.5 text-[10px] uppercase tracking-widest text-red-400">△ Hazards</h3><ul class="space-y-2">{% for hazard in planet.hazards %}<li><strong class="text-xs text-white">{{ hazard.name }}</strong>{% if hazard.description %}<p class="text-[11px] leading-relaxed text-neutral-500">{{ hazard.description }}</p>{% endif %}</li>{% endfor %}</ul></section>{% endif %}
+                  {% if planet.regions %}<section><h3 class="hd2-mono mb-1.5 text-[10px] uppercase tracking-widest text-neutral-500">⌖ Points of Interest</h3><ul class="space-y-1">{% for region in planet.regions %}<li class="flex justify-between gap-2 text-xs text-neutral-300"><span>{{ region.name }}</span>{% if region.size %}<span class="hd2-mono border border-neutral-700 px-1.5 text-[9px] uppercase text-neutral-500">{{ region.size }}</span>{% endif %}</li>{% endfor %}</ul></section>{% endif %}
+                  {% if planet.major_order_title %}<section><h3 class="hd2-mono mb-1 text-[10px] uppercase tracking-widest text-yellow-300">⚑ Major Order</h3><p class="text-xs text-neutral-300">{{ planet.major_order_title }}</p></section>{% endif %}
+                </div></details>
+              {% endif %}
+            </div>
+          </article>
+        {% endfor %}
+      </div>
+    {% else %}<div class="border border-dashed border-neutral-700 py-16 text-center text-neutral-500">{% if selected_filter == 'major' and not major_order_count %}No Major Order is active. Await further instructions from High Command.{% else %}No planets match the current filter.{% endif %}</div>{% endif %}
+  </div>
+
+  <footer class="border-t border-neutral-800 px-5 py-8 text-center">
+    <p class="hd2-mono text-[11px] uppercase tracking-[0.2em] text-neutral-500">For Super Earth · Fan-made hub · Not affiliated with Arrowhead</p>
+    <p class="mt-3 text-xs text-neutral-400">Original Helldivers Hub created by <a href="{% url 'questlog_web_public_profile' 'Drecq' %}" class="font-bold text-white hover:text-yellow-200">Drecq</a> · <a href="{% url 'questlog_web_community_detail_slug' '13th-heavy-infantry-division' %}" class="font-bold text-yellow-300 hover:text-yellow-200">13th Heavy Infantry Division</a> · Integrated with <a href="{% url 'questlog_web_community_detail_slug' 'casual-heroes' %}" class="font-bold text-white hover:text-yellow-200">Casual Heroes</a></p>
+  </footer>
+</main>
+{% endblock %}

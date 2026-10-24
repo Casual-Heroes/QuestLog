@@ -6,18 +6,23 @@ import json
 import time
 import secrets
 import logging
+import queue as _queue
 import re
+import html
+import hashlib
+from functools import lru_cache
 from pathlib import Path
 from urllib.parse import urlparse
 
-from django.http import JsonResponse, HttpResponse
+from django.http import JsonResponse, HttpResponse, StreamingHttpResponse
 from django.middleware.csrf import CsrfViewMiddleware
-from django.shortcuts import render, get_object_or_404
+from django.shortcuts import render, get_object_or_404, redirect
 from django.urls import reverse
 from django.views.decorators.http import require_http_methods
 from django.views.decorators.csrf import csrf_exempt
 
 from app.db import get_db_session
+from app.trusted_client_ip import trusted_client_ip
 from sqlalchemy import bindparam, text
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -30,9 +35,11 @@ from .helpers import (
     safe_int,
     sanitize_text,
 )
+from .listener_credentials import hash_listener_secret
 from .soulslike_boss_catalog import (
     boss_is_superseded,
     boss_was_defeated,
+    canonical_boss_key,
     find_supplemental_boss,
     supplemental_bosses,
 )
@@ -44,6 +51,8 @@ from .soulslike_intelligence import (
     owned_run_trends,
 )
 from .soulslike_run_snapshots import (
+    RUN_SEGMENT_TABLE,
+    RUN_SNAPSHOT_TABLE,
     capture_run_build_snapshot,
     close_active_run_build_segment,
 )
@@ -52,11 +61,21 @@ from .soulslike_play_sessions import (
     SCHEMA_VERSION as PLAY_SESSION_SCHEMA_VERSION,
     close_play_session,
     compare_owned_play_sessions,
+    delete_owned_play_session,
     latest_owned_play_session_debrief,
     load_owned_play_sessions,
     open_play_session,
 )
 from .soulslike_games import get_soulslike_community_games
+from app.journeys.state import (
+    JourneyStateUnavailable,
+    SOURCE_SOULSLIKE,
+    delete_owned_journey_state,
+    load_journey_state,
+    mutate_owned_soulslike_plan,
+    save_owned_soulslike_state,
+    validate_state_payload,
+)
 
 logger = logging.getLogger(__name__)
 SL_USER_PREFERENCES_TABLE = 'sl_user_preferences'
@@ -66,6 +85,17 @@ SOULSLIKE_SERVICE_WORKER_PATH = (
     / 'questlog_web'
     / 'sw-soulslike.js'
 )
+ENCOUNTER_OVERLAY_THEME_VERSION = '2026.10.04.1'
+ENCOUNTER_OVERLAY_CSS_RELATIVE_URL = (
+    '/static/questlog_web/overlays/encounter-v1.css?v=20261004-1'
+)
+ENCOUNTER_OVERLAY_CSS_PATH = (
+    Path(__file__).resolve().parent
+    / 'static'
+    / 'questlog_web'
+    / 'overlays'
+    / 'encounter-v1.css'
+)
 
 # Rage tier constants (matching EldenTracker)
 RAGE_TIER_ENEMY       = 'enemy'
@@ -73,6 +103,65 @@ RAGE_TIER_GREAT_ENEMY = 'great_enemy'
 RAGE_TIER_LEGEND      = 'legend'
 RAGE_TIER_DEMIGOD     = 'demigod'
 RAGE_TIER_GOD         = 'god'
+
+# Reconnects inside this window belong to the same sitting. A longer gap is a
+# new play session even when a crash prevented the client from sending the
+# normal ``game_running: false`` heartbeat.
+LISTENER_SESSION_GRACE_SEC = 300
+LISTENER_CONNECTED_SEC = 10
+
+
+def _listener_session_boundary_expired(
+    *, now, was_game_running, last_ping, game_stopped_at,
+):
+    """Return True once a clean stop or crashed heartbeat exceeds grace."""
+    if game_stopped_at:
+        return (
+            int(now) - int(game_stopped_at)
+        ) > LISTENER_SESSION_GRACE_SEC
+    # An app/game crash leaves listener_game_running=1 and never records a
+    # game_stopped_at value. The last successful heartbeat is the only durable
+    # boundary available in that recovery path.
+    if was_game_running and last_ping:
+        return (int(now) - int(last_ping)) > LISTENER_SESSION_GRACE_SEC
+    return False
+
+
+def _listener_reconnect_starts_new_session(
+    *, now, game_running, was_game_running, last_ping, game_stopped_at,
+):
+    """Return True when a running heartbeat crosses a sitting boundary."""
+    return bool(game_running) and _listener_session_boundary_expired(
+        now=now,
+        was_game_running=was_game_running,
+        last_ping=last_ping,
+        game_stopped_at=game_stopped_at,
+    )
+
+
+def _credible_life_duration(
+    *, now, life_start, source, timing_mode, session_start,
+    listener_game_running, listener_session_sec, app_session_sec,
+    app_streak_sec,
+):
+    """Measure one life only inside the active sitting's known time window."""
+    raw_duration = max(0, int(now) - int(life_start)) if life_start else 0
+    if source == 'listener':
+        if not listener_game_running:
+            return 0
+        session_elapsed = max(
+            0, int(listener_session_sec or 0), int(app_session_sec or 0),
+        )
+        if session_elapsed <= 0:
+            return 0
+        # Despite the legacy column name, app_streak_sec is maintained by
+        # QuestLog. Never fall back to wall-clock timestamps for listener play.
+        canonical_streak = max(0, int(app_streak_sec or 0))
+        return min(canonical_streak, session_elapsed)
+    if timing_mode == 'manual' and session_start:
+        manual_elapsed = max(0, int(now) - int(session_start))
+        return min(raw_duration, manual_elapsed)
+    return 0
 
 RAGE_DECAY = {
     RAGE_TIER_ENEMY:       25,
@@ -356,28 +445,285 @@ def _normalize_session_game(raw_game, game_mode):
         return 'nrftw', 'early_access'
     if raw_game in {'mortal_shell_2', 'mortal_shell_ii'}:
         return 'mortal_shell_2', 'retail'
+    if raw_game in {'crimson_desert', 'crimsondesert'}:
+        return 'crimson_desert', 'retail'
+    if raw_game in {'remnant_2', 'remnant2'}:
+        return 'remnant_2', 'retail'
+    if raw_game in {'dragons_dogma_2', 'dragonsdogma2', 'dd2'}:
+        return 'dragons_dogma_2', 'vanilla'
+    if raw_game in {'enshrouded', 'shroudquest'}:
+        return 'enshrouded', 'retail'
     return (
         'elden_ring',
         game_mode if game_mode in {'vanilla', 'err'} else 'vanilla',
     )
 
+
+def _boss_identifier(value, max_length=200):
+    """Normalize a registry identity without HTML-encoding meaningful text.
+
+    Boss keys are compared as exact database identifiers. ``sanitize_text`` is
+    correct for rendered prose but turns ``&`` into ``&amp;``, breaking bosses
+    such as Nox Swordstress & Nox Priest. SQL parameters provide the injection
+    boundary here; remove markup/control characters while preserving the
+    registry's punctuation.
+    """
+    normalized = html.unescape(str(value or ''))[:max_length]
+    normalized = re.sub(r'<[^>]*>', '', normalized)
+    normalized = re.sub(r'[\x00-\x1f\x7f]', '', normalized)
+    return normalized.strip()
+
+
+def _recent_defeated_bosses(bosses, limit=3):
+    """Return newest clears first using the run's durable clear sequence."""
+    defeated = [boss for boss in bosses if boss.get('defeated')]
+    defeated.sort(key=lambda boss: (
+        safe_int(boss.get('display_order'), 0),
+        safe_int(boss.get('defeated_at'), 0),
+        str(boss.get('key') or ''),
+    ), reverse=True)
+    return defeated[:max(0, int(limit or 0))]
+
+
+def _dd2_session_boss_rows(db):
+    """Return one Journey encounter per public DD2 boss family."""
+    rows = db.execute(text("""
+        SELECT e.canonical_label, e.payload_json
+        FROM sl_wiki_releases r
+        JOIN sl_wiki_entities e ON e.release_row_id=r.id
+        WHERE r.game_id='dragons_dogma_2' AND r.status='active'
+          AND e.entity_type='boss' AND e.is_public=1
+        ORDER BY e.canonical_label, e.stable_id
+    """)).mappings().all()
+    families = {}
+    for row in rows:
+        name = str(row.get('canonical_label') or '').strip()
+        if not name:
+            continue
+        try:
+            payload = json.loads(row.get('payload_json') or '{}')
+        except (TypeError, ValueError, json.JSONDecodeError):
+            payload = {}
+        family = families.setdefault(name.casefold(), {
+            'name': name, 'locations': set(), 'catalogs': set(),
+        })
+        location_data = payload.get('locations') or {}
+        areas = (
+            location_data
+            if isinstance(location_data, list)
+            else location_data.get('player_facing_areas') or []
+        )
+        for area in areas:
+            location = (
+                str(area.get('name') or '').strip()
+                if isinstance(area, dict) else ''
+            )
+            if location:
+                family['locations'].add(location)
+        family['catalogs'].update(
+            str(value).strip().casefold()
+            for value in (payload.get('content_catalogs') or [])
+            if str(value).strip()
+        )
+
+    result = []
+    for family in sorted(families.values(), key=lambda row: row['name'].casefold()):
+        locations = sorted(family['locations'], key=str.casefold)
+        if len(locations) == 1:
+            location = locations[0]
+        elif locations:
+            location = f"Multiple locations ({len(locations)})"
+        else:
+            location = 'No mapped location'
+        catalogs = family['catalogs']
+        has_base = not catalogs or 'base' in catalogs
+        has_expansion = any(value != 'base' for value in catalogs)
+        if has_base and has_expansion:
+            region = 'Base game + Dark Arisen'
+        elif has_expansion:
+            region = 'Dark Arisen'
+        else:
+            region = 'Base game'
+        digest = hashlib.sha256(
+            family['name'].casefold().encode('utf-8')
+        ).hexdigest()[:24]
+        result.append((
+            f'dd2:boss-family:{digest}', family['name'], location,
+            region, 'boss',
+        ))
+    return result
+
+
 def _session_boss_rows(db, game, game_mode):
+    if game == 'enshrouded':
+        from app.enshrouded.catalog import catalog as enshrouded_catalog
+
+        return [
+            (
+                row['stable_id'], row['label'],
+                str(row.get('location') or 'Embervale'),
+                str(row.get('region') or 'Embervale'), 'boss',
+            )
+            for row in enshrouded_catalog()['by_category']['bosses']
+        ]
+    if game == 'dragons_dogma_2':
+        return _dd2_session_boss_rows(db)
     if game == 'nrftw':
-        from .nrftw_releases import nrftw_boss_registry
+        from app.no_rest_for_the_wicked.releases import nrftw_boss_registry
         return [
             (row['key'], row['name'], row['location'], row['region'], row['tier'])
             for row in nrftw_boss_registry()
         ]
     if game == 'mortal_shell_2':
-        from .mortal_shell_2_releases import mortal_shell_2_boss_registry
+        from app.mortal_shell_2.mortal_shell_2_releases import mortal_shell_2_boss_registry
         return [
             (row['key'], row['name'], row['location'], row['region'], row['tier'])
             for row in mortal_shell_2_boss_registry()
         ]
-    return db.execute(text(
+    if game == 'crimson_desert':
+        # Build 2976 contains no publication-approved encounter registry.
+        return []
+    rows = list(db.execute(text(
         "SELECT boss_key, boss_name, location, region, tier FROM sl_boss_registry "
         "WHERE game=:g AND game_mode=:gm ORDER BY sort_order"
-    ), {'g': game, 'gm': game_mode}).fetchall()
+    ), {'g': game, 'gm': game_mode}).fetchall())
+    existing_keys = {canonical_boss_key(row[0]) for row in rows}
+    rows.extend(
+        (
+            boss['key'], boss['name'], boss['location'], boss['region'],
+            boss['tier'],
+        )
+        for boss in supplemental_bosses(game, game_mode)
+        if boss['key'] not in existing_keys
+    )
+    return rows
+
+
+def _ms2_run_snapshot_json(db, session_id):
+    """Return the build revision active for an MS2 run, never a later draft."""
+    queries = (
+        f"""
+        SELECT payload_json FROM {RUN_SEGMENT_TABLE}
+        WHERE session_id=:session_id
+          AND game_key='mortal_shell_2'
+          AND ends_at IS NULL
+        ORDER BY starts_at DESC, id DESC LIMIT 1
+        """,
+        f"""
+        SELECT payload_json FROM {RUN_SNAPSHOT_TABLE}
+        WHERE session_id=:session_id AND game_key='mortal_shell_2'
+        LIMIT 1
+        """,
+        """
+        SELECT b.snapshot_json
+        FROM sl_collection_sessions s
+        JOIN ms2_builds b ON b.id=s.build_id AND b.user_id=s.user_id
+        WHERE s.id=:session_id AND s.game='mortal_shell_2'
+        LIMIT 1
+        """,
+    )
+    for query in queries:
+        try:
+            payload = db.execute(
+                text(query), {'session_id': session_id},
+            ).scalar()
+        except SQLAlchemyError:
+            continue
+        if payload:
+            return str(payload)
+    return ''
+
+
+@lru_cache(maxsize=256)
+def _cached_ms2_overlay_context(payload_json, boss_key=''):
+    """Build the compact, verified MS2 overlay model from immutable inputs."""
+    try:
+        snapshot = json.loads(payload_json or '{}')
+    except (TypeError, ValueError, json.JSONDecodeError):
+        return {}
+    if not isinstance(snapshot, dict):
+        return {}
+
+    from app.mortal_shell_2.mortal_shell_2_builds import present_snapshot
+    from app.mortal_shell_2.mortal_shell_2_matchup import build_matchup_context
+    from app.mortal_shell_2.mortal_shell_2_releases import (
+        active_release,
+        mortal_shell_2_boss_registry,
+    )
+
+    release = active_release()
+    try:
+        loadout = present_snapshot(snapshot, release)
+    except (TypeError, ValueError, KeyError):
+        logger.exception('Could not present the MS2 overlay build snapshot')
+        return {}
+
+    def equipped_label(item):
+        if not item:
+            return ''
+        level = safe_int(item.get('level'), 0, 0, 20)
+        return f"{item.get('name') or 'Unknown'} +{level}"
+
+    shell = loadout.get('shell') or {}
+    calculations = loadout.get('calculations') or {}
+    seal = loadout.get('seal') or {}
+    result = {
+        'game_label': 'Mortal Shell II',
+        'build': {
+            'level': safe_int(calculations.get('character_level'), 1, 1, 160),
+            'shell': str(shell.get('name') or ''),
+            'primary': equipped_label(loadout.get('primary')),
+            'sidearm': equipped_label(loadout.get('sidearm')),
+            'seal': str(seal.get('name') or ''),
+            'active_pickup': str(
+                (loadout.get('active_permanent_pickup') or {}).get('name') or ''
+            ),
+            'passive_pickup': str(
+                (loadout.get('passive_permanent_pickup') or {}).get('name') or ''
+            ),
+        },
+        'boss': None,
+    }
+
+    encounter = next((
+        row for row in mortal_shell_2_boss_registry()
+        if str(row.get('key') or '') == str(boss_key or '')
+    ), None)
+    if not encounter:
+        return result
+
+    try:
+        matchup = build_matchup_context(encounter, snapshot, release, ng_plus=0)
+    except (TypeError, ValueError, KeyError):
+        logger.exception('Could not calculate the focused MS2 overlay matchup')
+        return result
+
+    boss = matchup.get('boss') or encounter
+    easiest_statuses = [
+        row for row in matchup.get('status_plan') or []
+        if row.get('easiest') and not row.get('immune')
+    ]
+    weakest_status = ', '.join(
+        str(row.get('label') or '') for row in easiest_statuses
+        if row.get('label')
+    )
+    result['boss'] = {
+        'name': str(boss.get('name') or encounter.get('name') or ''),
+        'tier': str(boss.get('tier') or encounter.get('tier') or ''),
+        # These are verified maximum/static matchup values, not live memory.
+        'health': str(boss.get('health_display') or ' - '),
+        'poise': str(boss.get('poise_display') or ' - '),
+        'break_resistance': str(
+            boss.get('break_resistance_display') or ' - '
+        ),
+        'weakness': str(
+            boss.get('weakness_display')
+            or boss.get('weakness_summary')
+            or ''
+        ),
+        'weakest_status': weakest_status,
+    }
+    return result
 
 
 _JOURNEY_CYCLE_COLUMN_AVAILABLE = None
@@ -396,16 +742,51 @@ def _journey_cycle_column_available(db):
     """)).scalar())
     return _JOURNEY_CYCLE_COLUMN_AVAILABLE
 
+
+def _requested_run_visibility(data, inherited_visibility):
+    """Use an explicit run choice, falling back for older clients."""
+    if 'is_public' not in data:
+        return 1 if inherited_visibility else 0
+    return 1 if data.get('is_public') in (
+        True, 1, '1', 'true', 'True', 'on', 'yes',
+    ) else 0
+
+
+def _locked_build_journey(
+    db, *, user_id, game, game_mode, build_id, exclude_session_id=None,
+):
+    """Return another Journey using this build while locking its game scope."""
+    if not build_id:
+        return None
+    rows = db.execute(text("""
+        SELECT id, session_token, build_name, build_id
+        FROM sl_collection_sessions
+        WHERE user_id=:uid AND game=:game
+          AND COALESCE(game_mode, 'vanilla')=:game_mode
+          AND COALESCE(is_archived, 0) != 2
+        FOR UPDATE
+    """), {
+        'uid': user_id,
+        'game': game,
+        'game_mode': game_mode,
+    }).mappings().all()
+    return next((
+        row for row in rows
+        if safe_int(row.get('build_id'), None, 1) == build_id
+        and (
+            exclude_session_id is None
+            or int(row['id']) != int(exclude_session_id)
+        )
+    ), None)
+
 @web_login_required
+@ratelimit(key='user', rate='10/m', method='POST', block=True)
 @require_http_methods(['POST'])
 def api_sl_session_create(request):
     """
     POST /api/soulslike/session/create/
     Web session auth + CSRF. For desktop app use /api/soulslike/desktop/session/create/ instead.
     """
-    from .helpers import require_verified
-    gate = require_verified(request)
-    if gate: return gate
     try:
         data = json.loads(request.body)
     except Exception:
@@ -413,7 +794,7 @@ def api_sl_session_create(request):
 
     user_id      = request.web_user.id
     raw_game     = str(data.get('game', 'elden_ring'))[:32]
-    build_name   = sanitize_text(str(data.get('build_name', 'My Build'))[:200])
+    build_name   = sanitize_text(str(data.get('build_name', 'My Journey'))[:200]) or 'My Journey'
     spoiler_mode = str(data.get('spoiler_mode', 'region'))[:16]
     game_mode    = str(data.get('game_mode', 'vanilla'))[:32]
     if spoiler_mode not in ('blind', 'region', 'full'):
@@ -426,8 +807,8 @@ def api_sl_session_create(request):
     timing_mode  = str(data.get('timing_mode', 'listener'))[:10]
     if timing_mode not in ('listener', 'manual'):
         timing_mode = 'listener'
-    if game == 'mortal_shell_2':
-        # There is no Mortal Shell II desktop listener yet. Persist honest
+    if game in {'mortal_shell_2', 'crimson_desert', 'remnant_2', 'dragons_dogma_2', 'enshrouded'}:
+        # These games do not have a desktop listener yet. Persist honest
         # manual session boundaries instead of implying automatic detection.
         timing_mode = 'manual'
     is_hardcore  = 1 if data.get('is_hardcore') else 0
@@ -438,6 +819,21 @@ def api_sl_session_create(request):
     journey_cycle = safe_int(data.get('journey_cycle'), 0, 0, 7)
     if game != 'elden_ring':
         journey_cycle = 0
+    initial_state_payload = None
+    if data.get('current_goal') or data.get('next_action'):
+        initial_state_payload = {
+            'current_goal': data.get('current_goal'),
+            'next_action': data.get('next_action'),
+            'current_objective_type': data.get('current_objective_type', 'goal'),
+            'next_objective_type': data.get('next_objective_type', 'goal'),
+            'private_notes': None,
+            'share_current_goal': False,
+            'share_next_action': False,
+        }
+        try:
+            validate_state_payload(initial_state_payload)
+        except ValueError as exc:
+            return JsonResponse({'ok': False, 'error': str(exc)}, status=400)
 
     with get_db_session() as db:
         cycle_column_available = _journey_cycle_column_available(db)
@@ -447,13 +843,13 @@ def api_sl_session_create(request):
                 'error': 'Journey cycle storage is not installed yet.',
             }, status=503)
         ms2_build = None
+        cd_build = None
         er_build = None
-        if game == 'mortal_shell_2':
-            if not build_id:
-                return JsonResponse({
-                    'ok': False,
-                    'error': 'Save a Mortal Shell II build before starting its run.',
-                }, status=400)
+        r2_build = None
+        nrftw_build = None
+        dd2_build = None
+        enshrouded_build = None
+        if game == 'mortal_shell_2' and build_id:
             ms2_build = db.execute(text("""
                 SELECT id, name, snapshot_json, is_public
                 FROM ms2_builds
@@ -465,16 +861,43 @@ def api_sl_session_create(request):
                     'ok': False,
                     'error': 'That Mortal Shell II build is not available.',
                 }, status=404)
-            # The saved build is the run identity. Do not trust a client-supplied
-            # name that can drift away from the revision pinned below.
-            build_name = sanitize_text(str(ms2_build['name'] or '')[:200]) \
-                or 'Mortal Shell II Build'
-        elif game == 'elden_ring':
-            if not build_id:
+        elif game == 'crimson_desert' and build_id:
+            cd_build = db.execute(text("""
+                SELECT id, name, is_public
+                FROM cd_builds
+                WHERE id=:bid AND user_id=:uid
+                LIMIT 1
+            """), {'bid': build_id, 'uid': user_id}).mappings().first()
+            if not cd_build:
                 return JsonResponse({
                     'ok': False,
-                    'error': 'Save this build before starting its run.',
-                }, status=400)
+                    'error': 'That Crimson Desert build is not available.',
+                }, status=404)
+        elif game == 'dragons_dogma_2' and build_id:
+            dd2_build = db.execute(text("""
+                SELECT id, name, is_public
+                FROM sl_wiki_builds
+                WHERE id=:bid AND user_id=:uid
+                  AND game_id='dragons_dogma_2' LIMIT 1
+            """), {'bid': build_id, 'uid': user_id}).mappings().first()
+            if not dd2_build:
+                return JsonResponse({
+                    'ok': False,
+                    'error': "That Dragon's Dogma 2 build is not available.",
+                }, status=404)
+        elif game == 'enshrouded' and build_id:
+            enshrouded_build = db.execute(text("""
+                SELECT id, name, is_public
+                FROM sl_wiki_builds
+                WHERE id=:bid AND user_id=:uid
+                  AND game_id='enshrouded' LIMIT 1
+            """), {'bid': build_id, 'uid': user_id}).mappings().first()
+            if not enshrouded_build:
+                return JsonResponse({
+                    'ok': False,
+                    'error': 'That Enshrouded build is not available.',
+                }, status=404)
+        elif game == 'elden_ring' and build_id:
             build_table = (
                 'sl_err_builds' if game_mode == 'err' else 'sl_er_builds'
             )
@@ -489,22 +912,85 @@ def api_sl_session_create(request):
                     'ok': False,
                     'error': 'That saved build is not available.',
                 }, status=404)
-            build_name = sanitize_text(str(er_build['name'] or '')[:200]) \
-                or ('Reforged Build' if game_mode == 'err' else 'Elden Ring Build')
+        elif game == 'nrftw' and build_id:
+            nrftw_build = db.execute(text("""
+                SELECT id, name, is_public
+                FROM sl_builds_v2
+                WHERE id=:bid AND user_id=:uid
+                  AND game_key='no_rest_for_the_wicked'
+                LIMIT 1
+            """), {'bid': build_id, 'uid': user_id}).mappings().first()
+            if not nrftw_build:
+                return JsonResponse({
+                    'ok': False,
+                    'error': 'That No Rest for the Wicked build is not available.',
+                }, status=404)
+        elif game == 'remnant_2' and build_id:
+            r2_build = db.execute(text("""
+                SELECT id, name, is_public
+                FROM r2_builds
+                WHERE id=:bid AND user_id=:uid
+                LIMIT 1
+            """), {'bid': build_id, 'uid': user_id}).mappings().first()
+            if not r2_build:
+                return JsonResponse({
+                    'ok': False,
+                    'error': 'That Remnant II build is not available.',
+                }, status=404)
 
-        # Inherit is_public from the build if one was linked
-        is_public = 0
+        connected_journey = _locked_build_journey(
+            db,
+            user_id=user_id,
+            game=game,
+            game_mode=game_mode,
+            build_id=build_id,
+        )
+        if connected_journey:
+            return JsonResponse({
+                'ok': False,
+                'error': (
+                    'This build is already connected to '
+                    f"{connected_journey.get('build_name') or 'another Journey'}. "
+                    'Create a new build for a new Journey or NG+.'
+                ),
+                'code': 'build_already_connected',
+                'journey_token': str(connected_journey['session_token']),
+            }, status=409)
+
+        # Journey identity belongs to the Journey. A compatible build enriches
+        # it but must not silently replace the player-supplied Journey name.
+
+        # Older clients inherit build visibility. Current clients submit the
+        # run choice explicitly so an unsaved checkbox change cannot be lost.
+        inherited_public = 0
         if ms2_build:
-            is_public = 1 if ms2_build['is_public'] else 0
+            inherited_public = 1 if ms2_build['is_public'] else 0
+        elif cd_build:
+            inherited_public = 1 if cd_build['is_public'] else 0
         elif er_build:
-            is_public = 1 if er_build['is_public'] else 0
-        elif build_id and game == 'nrftw':
-            pub_row = db.execute(text(
-                "SELECT is_public FROM sl_builds_v2 "
-                "WHERE id=:bid AND user_id=:uid AND game_key='no_rest_for_the_wicked' LIMIT 1"
-            ), {'bid': build_id, 'uid': user_id}).fetchone()
-            if pub_row:
-                is_public = 1 if pub_row[0] else 0
+            inherited_public = 1 if er_build['is_public'] else 0
+        elif nrftw_build:
+            inherited_public = 1 if nrftw_build['is_public'] else 0
+        elif r2_build:
+            inherited_public = 1 if r2_build['is_public'] else 0
+        elif dd2_build:
+            inherited_public = 1 if dd2_build['is_public'] else 0
+        elif enshrouded_build:
+            inherited_public = 1 if enshrouded_build['is_public'] else 0
+        is_public = _requested_run_visibility(data, inherited_public)
+
+        if not bool(getattr(request.web_user, 'email_verified', False)):
+            existing_private = int(db.execute(text("""
+                SELECT COUNT(*) FROM sl_collection_sessions
+                WHERE user_id=:uid AND COALESCE(is_archived, 0) != 2
+            """), {'uid': user_id}).scalar() or 0)
+            if existing_private >= 1:
+                return JsonResponse({
+                    'ok': False,
+                    'error': 'verify_email',
+                    'message': 'Verify your email to create another Journey.',
+                }, status=403)
+            is_public = 0
 
         items = _merge_linked_err_fortunes(
             db, items, build_id, user_id, game_mode
@@ -546,6 +1032,21 @@ def api_sl_session_create(request):
         db.execute(text(
             "UPDATE sl_collection_sessions SET session_token=:tok WHERE id=:sid"
         ), {'tok': token, 'sid': session_id})
+
+        if initial_state_payload:
+            try:
+                save_owned_soulslike_state(
+                    db,
+                    user_id=user_id,
+                    token=token,
+                    payload=initial_state_payload,
+                )
+            except JourneyStateUnavailable:
+                logger.warning('Initial Journey objective could not be stored', exc_info=True)
+                return JsonResponse({
+                    'ok': False,
+                    'error': 'Journey planning is temporarily unavailable. Nothing was saved.',
+                }, status=503)
 
         # Always seed boss list from registry for this game/mode
         boss_rows = _session_boss_rows(db, game, game_mode)
@@ -808,8 +1309,8 @@ def api_sl_death(request, token):
     except Exception:
         return JsonResponse({'error': 'Invalid JSON'}, status=400)
 
-    boss     = sanitize_text(str(data.get('boss', ''))[:200])
-    boss_key = sanitize_text(str(data.get('boss_key', ''))[:200])
+    boss     = _boss_identifier(data.get('boss', ''))
+    boss_key = canonical_boss_key(_boss_identifier(data.get('boss_key', '')))
     area = sanitize_text(str(data.get('area', ''))[:200])
     now  = int(time.time())
 
@@ -819,7 +1320,9 @@ def api_sl_death(request, token):
                    longest_life_sec, rage_pct, hollow_streak,
                    time_in_hollow_sec, hollow_entered_at, session_start_ts,
                    last_attempted_boss, is_hardcore, hc_score, session_death_count,
-                   last_attempted_boss_key, is_paused
+                   last_attempted_boss_key, is_paused, timing_mode,
+                   listener_game_running, listener_session_sec,
+                   app_session_sec, app_streak_sec
             FROM sl_collection_sessions
             WHERE session_token=:tok AND user_id=:uid AND ended_at IS NULL
             FOR UPDATE
@@ -830,7 +1333,9 @@ def api_sl_death(request, token):
         (sid, death_count, life_start, total_survival, longest_life,
          rage_pct, hollow_streak, time_in_hollow, hollow_entered, session_start,
          last_attempted_boss, is_hardcore, hc_score, session_death_count,
-         last_attempted_boss_key, is_paused) = session
+         last_attempted_boss_key, is_paused, timing_mode,
+         listener_game_running, listener_session_sec,
+         app_session_sec, app_streak_sec) = session
 
         if is_paused:
             return JsonResponse({
@@ -970,11 +1475,17 @@ def api_sl_death(request, token):
         # delta since last death, stored in listener_session_sec diff.
         # We use current_life_start only to compute longest life - NOT to add
         # to total_survival (heartbeat already did that second by second).
-        life_start_ts = life_start or now
-        raw_duration = max(0, now - life_start_ts) if life_start else 0
-        # Cap life duration at 12h to prevent stale timestamps inflating survival time
-        MAX_LIFE_SEC = 43200  # 12 hours
-        life_duration = min(raw_duration, MAX_LIFE_SEC)
+        life_duration = _credible_life_duration(
+            now=now,
+            life_start=life_start,
+            source=source,
+            timing_mode=timing_mode,
+            session_start=session_start,
+            listener_game_running=listener_game_running,
+            listener_session_sec=listener_session_sec,
+            app_session_sec=app_session_sec,
+            app_streak_sec=app_streak_sec,
+        )
         new_total_survival = total_survival or 0  # heartbeat owns this, don't touch
         new_longest = max(longest_life or 0, life_duration)
 
@@ -1130,7 +1641,19 @@ def api_sl_session_status(request, token):
         death_count = death_count or 0
 
         # Listener connection: connected if pinged within last 10s
-        listener_connected = bool(listener_last_ping and (now - listener_last_ping) <= 10)
+        listener_connected = bool(
+            listener_last_ping
+            and (now - listener_last_ping) <= LISTENER_CONNECTED_SEC
+        )
+        listener_boundary_expired = _listener_session_boundary_expired(
+            now=now,
+            was_game_running=bool(listener_game_running),
+            last_ping=listener_last_ping,
+            game_stopped_at=game_stopped_at,
+        )
+        effective_session_deaths = (
+            0 if listener_boundary_expired else (session_death_count or 0)
+        )
         # Game running: only true if connected AND game process detected
         is_paused = bool(is_paused)
         game_active = (
@@ -1141,7 +1664,7 @@ def api_sl_session_status(request, token):
         in_grace = False
         if listener_connected and not game_active and game_stopped_at:
             elapsed = now - game_stopped_at
-            grace_remaining = max(0, 180 - elapsed)
+            grace_remaining = max(0, LISTENER_SESSION_GRACE_SEC - elapsed)
             in_grace = grace_remaining > 0
         # A manual session has no heartbeat, so derive its authoritative clocks
         # from the timestamps written by manual-start/death. Returning zero here
@@ -1159,37 +1682,28 @@ def api_sl_session_status(request, token):
             if manual_active else 0
         )
 
-        # Session time - app is authoritative when connected; timestamps are
-        # authoritative for an active web-only manual session.
-        has_app_timers = game_active and (app_session_sec or 0) > 0
+        # QuestLog owns listener clocks. The desktop heartbeat only provides
+        # liveness; a tiny read-time delta keeps the browser smooth between
+        # persisted heartbeats without accepting a second timer authority.
+        listener_live_delta = (
+            max(0, now - listener_last_ping)
+            if game_active and listener_last_ping else 0
+        )
         if is_paused:
-            listener_sec = max(app_session_sec or 0, listener_session_sec or 0)
-        elif has_app_timers:
-            listener_sec = app_session_sec or 0
-        elif listener_connected and game_active:
             listener_sec = listener_session_sec or 0
+        elif listener_connected and game_active:
+            listener_sec = (listener_session_sec or 0) + listener_live_delta
         elif manual_active:
             listener_sec = manual_session_sec
         else:
             listener_sec = 0  # nothing active - don't show stale DB value
 
-        # Current streak - app is authoritative when connected, else server calculates
+        # Legacy app_* columns now mirror QuestLog's canonical listener clocks.
         app_streak  = getattr(session, 'app_streak_sec',  None) or 0
-        app_session = getattr(session, 'app_session_sec', None) or 0
-        app_longest = getattr(session, 'app_longest_sec', None) or 0
-
-        server_life_sec = max(0, now - life_start) if life_start else 0
-        if game_active and app_streak > 0 and life_start:
-            # The app timer remains authoritative during ordinary play, but a
-            # death resets current_life_start immediately. Taking the lower clock
-            # prevents a stale pre-death heartbeat from undoing that reset.
-            current_life_sec = min(app_streak, server_life_sec)
-        elif game_active and app_streak > 0:
-            current_life_sec = app_streak
-        elif game_active and life_start:
-            current_life_sec = server_life_sec
+        if game_active:
+            current_life_sec = app_streak + listener_live_delta
         elif manual_active and life_start:
-            current_life_sec = (app_streak or 0) + server_life_sec
+            current_life_sec = app_streak + max(0, now - life_start)
         elif is_paused:
             current_life_sec = app_streak or 0
         else:
@@ -1199,7 +1713,8 @@ def api_sl_session_status(request, token):
         # Until then, include the active interval in status without writing on
         # every poll so Run Duration and its death rate stay live and stable.
         effective_lifetime_playtime_sec = (
-            (lifetime_playtime_sec or 0) + manual_active_elapsed
+            (lifetime_playtime_sec or 0)
+            + (listener_live_delta if game_active else manual_active_elapsed)
         )
 
         # Deaths per Boss = total deaths / bosses defeated (calculated after boss_rows query below)
@@ -1230,7 +1745,7 @@ def api_sl_session_status(request, token):
         # Keep the web tracker aligned when a desktop release learns about an
         # ERR boss before the database registry is refreshed.  This is a
         # read-time compatibility layer: it does not alter existing run data.
-        existing_boss_keys = {b[6] for b in boss_rows}
+        existing_boss_keys = {canonical_boss_key(b[6]) for b in boss_rows}
         for extra in supplemental_bosses(game, game_mode):
             if extra['key'] not in existing_boss_keys:
                 boss_rows.append((
@@ -1309,6 +1824,18 @@ def api_sl_session_status(request, token):
                 last_attempted_boss = None
                 last_attempted_boss_key = None
 
+        ms2_overlay = {}
+        if game == 'mortal_shell_2':
+            try:
+                ms2_overlay = _cached_ms2_overlay_context(
+                    _ms2_run_snapshot_json(db, sid),
+                    last_attempted_boss_key or '',
+                )
+            except Exception:
+                # Deaths, timers, and boss progress must keep updating even if
+                # one optional build-matchup adapter cannot be presented.
+                logger.exception('Could not build the MS2 overlay context')
+
         deaths_log = db.execute(text("""
             SELECT boss_name, area_name, died_at, life_duration_sec, boss_key
             FROM sl_death_events WHERE session_id=:sid
@@ -1327,8 +1854,15 @@ def api_sl_session_status(request, token):
 
     payload = {
         'build_name':       build_name,
+        'journey_name':     build_name,
         'game':             game,
         'game_mode':        game_mode,
+        'overlay_profile':  (
+            'mortal_shell_2' if game == 'mortal_shell_2'
+            else 'crimson_desert' if game == 'crimson_desert'
+            else 'elden_ring'
+        ),
+        'ms2_overlay':      ms2_overlay,
         'journey_cycle':    journey_cycle,
         'timing_mode':      timing_mode or 'listener',
         'session_state':    (
@@ -1347,6 +1881,7 @@ def api_sl_session_status(request, token):
         'last_death':           last_death or '',
         'last_attempted_boss':  last_attempted_boss or '',
         'last_attempted_boss_key': last_attempted_boss_key or '',
+        'server_time_ms':       int(time.time() * 1000),
         # Rage / Hollow
         'rage_pct':         rage_pct,
         'rage_name':        rage_name,
@@ -1362,14 +1897,18 @@ def api_sl_session_status(request, token):
         'listener_session_sec':  listener_sec,
         'session_time_fmt':      _fmt_time(listener_sec),
         'session_started':       bool(session_start or is_paused),
+        # Stable identities let clients distinguish an intentional reset from
+        # harmless second-boundary rounding in a newer timer snapshot.
+        'session_timer_epoch':   session_start or 0,
+        'life_timer_epoch':      life_start or 0,
         # Survival & timing
         # survival_time = current life streak (resets on death, like "days without accident")
         'survival_time_sec':    current_life_sec,
         'survival_time_fmt':    _fmt_time(current_life_sec),
         'current_life_sec':     current_life_sec,
         'current_life_fmt':     _fmt_time(current_life_sec),
-        'longest_life_sec':     (app_longest_sec or longest_life or 0) if has_app_timers else (longest_life or 0),
-        'longest_life_fmt':     _fmt_time((app_longest_sec or longest_life or 0) if has_app_timers else (longest_life or 0)),
+        'longest_life_sec':     max(longest_life or 0, current_life_sec),
+        'longest_life_fmt':     _fmt_time(max(longest_life or 0, current_life_sec)),
         'total_survival_fmt':   _fmt_time(total_survival or 0),
         # True /played time - never reset, only accumulates while actually playing.
         # This is what "Run Duration" displays, NOT wall-clock since run creation.
@@ -1383,12 +1922,15 @@ def api_sl_session_status(request, token):
         # actual-play clock (never wall-clock/calendar time). Return null only when
         # that clock is still zero; otherwise the site and app can display the rate
         # immediately and let it settle naturally as the session gets longer.
-        'session_deaths_per_hour': _deaths_per_hour(session_death_count, listener_sec),
+        'session_deaths_per_hour': _deaths_per_hour(
+            effective_session_deaths, listener_sec,
+        ),
         'run_deaths_per_hour': _deaths_per_hour(death_count, effective_lifetime_playtime_sec),
         # Boss progress (mortality)
         'bosses_defeated':  bosses_defeated,
         'bosses_total':     bosses_total,
         'bosses':           bosses,
+        'recent_bosses':    _recent_defeated_bosses(bosses),
         # Collection progress
         'progress':     f'{collected}/{total_items}',
         'collected':    collected,
@@ -1409,7 +1951,7 @@ def api_sl_session_status(request, token):
         'hc_completed':  bool(hc_completed),
         # Session vs total deaths
         'deaths':        death_count or 0,          # total for this run
-        'session_deaths': session_death_count or 0, # this sitting only
+        'session_deaths': effective_session_deaths, # this sitting only
     }
     response = JsonResponse(payload)
     response['Access-Control-Allow-Origin'] = '*'
@@ -1445,27 +1987,18 @@ def api_sl_heartbeat(request, token):
     except Exception:
         body = {}
     game_running = bool(body.get('game_running', False))
-    # App reports authoritative timer values - capped at 24h to prevent leaderboard fraud
-    _MAX_TIMER = 86400  # 24 hours in seconds
-    def _safe_timer(key):
-        v = body.get(key, -1)
-        try:
-            v = int(v)
-        except (TypeError, ValueError):
-            return -1
-        return min(v, _MAX_TIMER) if v >= 0 else -1
-    app_session_sec  = _safe_timer('session_sec')
-    app_streak_sec   = _safe_timer('streak_sec')
-    app_longest_sec  = _safe_timer('longest_sec')
-    app_survival_sec = _safe_timer('survival_sec')
-
-    GRACE_PERIOD_SEC = 180  # 3 minutes - covers crashes and alt-tab freezes
+    # The desktop reports liveness only. Any timer fields sent by older clients
+    # are deliberately ignored: QuestLog is the single clock authority.
 
     with get_db_session() as db:
         row = db.execute(text(
             "SELECT id, listener_last_ping, listener_game_running, game_stopped_at, "
-            "       death_count, session_death_count, app_session_sec, "
-            "       rage_pct, rage_name, hollow_streak, is_paused, game_mode "
+            "       death_count, session_death_count, listener_session_sec, "
+            "       app_streak_sec, app_longest_sec, longest_life_sec, "
+            "       total_survival_sec, lifetime_playtime_sec, "
+            "       rage_pct, rage_name, hollow_streak, is_paused, game_mode, "
+            "       build_name, last_attempted_boss, last_attempted_boss_key, "
+            "       session_start_ts, current_life_start "
             "FROM sl_collection_sessions "
             "WHERE session_token=:tok AND user_id=:uid AND ended_at IS NULL"
         ), {'tok': token, 'uid': uid}).fetchone()
@@ -1473,11 +2006,22 @@ def api_sl_heartbeat(request, token):
             return JsonResponse({'error': 'Session not found'}, status=404)
         (
             sid, last_ping, was_game_running, game_stopped_at,
-            total_deaths, session_deaths, app_session_sec_prev,
+            total_deaths, session_deaths, canonical_session_sec,
+            canonical_streak_sec, canonical_session_longest_sec,
+            canonical_longest_sec, canonical_survival_sec,
+            lifetime_playtime_sec,
             rage_pct, rage_name, hollow_streak, is_paused, game_mode,
+            build_name, focused_boss, focused_boss_key,
+            session_timer_epoch, life_timer_epoch,
         ) = row
         total_deaths   = total_deaths or 0
         session_deaths = session_deaths or 0
+        canonical_session_sec = canonical_session_sec or 0
+        canonical_streak_sec = canonical_streak_sec or 0
+        canonical_session_longest_sec = canonical_session_longest_sec or 0
+        canonical_longest_sec = canonical_longest_sec or 0
+        canonical_survival_sec = canonical_survival_sec or 0
+        canonical_lifetime_sec = int(lifetime_playtime_sec or 0)
 
         # Pausing is canonical server state. A connected desktop client may keep
         # polling, but its local clocks and game-process state cannot advance the
@@ -1493,26 +2037,60 @@ def api_sl_heartbeat(request, token):
                 'session_state': 'paused',
                 'is_paused': True,
                 'timer_command': 'hold',
-                'session_sec': app_session_sec_prev or 0,
+                'build_name': build_name,
+                'journey_name': build_name,
+                'server_time_ms': int(time.time() * 1000),
+                'session_sec': canonical_session_sec,
+                'streak_sec': canonical_streak_sec,
+                'longest_sec': canonical_longest_sec,
+                'survival_sec': canonical_survival_sec,
+                'run_duration_sec': canonical_lifetime_sec,
+                'lifetime_playtime_sec': canonical_lifetime_sec,
+                'timer_rebase': {
+                    'session_sec': canonical_session_sec,
+                    'streak_sec': canonical_streak_sec,
+                    'longest_sec': canonical_longest_sec,
+                    'run_duration_sec': canonical_lifetime_sec,
+                    'lifetime_playtime_sec': canonical_lifetime_sec,
+                },
                 'session_deaths': session_deaths,
                 'total_deaths': total_deaths,
                 'rage_pct': rage_pct or 0,
                 'rage_name': rage_name or _rage_name(rage_pct or 0),
                 'is_hollow': (rage_pct or 0) >= 100,
                 'hollow_streak': hollow_streak or 0,
+                'focused_boss': focused_boss or '',
+                'focused_boss_key': focused_boss_key or '',
+                'session_timer_epoch': session_timer_epoch or 0,
+                'life_timer_epoch': life_timer_epoch or 0,
             })
             response['Access-Control-Allow-Origin'] = '*'
             return response
 
-        # Only accumulate time if last ping was recent (within 10s)
+        # Count only time bracketed by two recent running heartbeats. Network
+        # gaps are idle time, not playtime, even when they remain in one sitting.
         delta = 0
-        if last_ping and (now - last_ping) <= 10:
+        if (
+            game_running and was_game_running and last_ping
+            and (now - last_ping) <= LISTENER_CONNECTED_SEC
+        ):
             delta = now - last_ping
 
-        # Detect game relaunch: was stopped (or in grace), now running again after grace expired
-        game_relaunched = (
-            game_running and not was_game_running and
-            game_stopped_at and (now - game_stopped_at) > GRACE_PERIOD_SEC
+        # A clean stop records game_stopped_at. An app/game crash cannot, so a
+        # stale last heartbeat must also split the next connection into a new
+        # sitting. Without this, session deaths remain stuck after a crash.
+        session_boundary_expired = _listener_session_boundary_expired(
+            now=now,
+            was_game_running=was_game_running,
+            last_ping=last_ping,
+            game_stopped_at=game_stopped_at,
+        )
+        game_relaunched = _listener_reconnect_starts_new_session(
+            now=now,
+            game_running=game_running,
+            was_game_running=was_game_running,
+            last_ping=last_ping,
+            game_stopped_at=game_stopped_at,
         )
         # Also reset if this is the very first time game_running goes true (no prior stop)
         game_first_start = game_running and not was_game_running and not game_stopped_at and last_ping is None
@@ -1527,7 +2105,7 @@ def api_sl_heartbeat(request, token):
                     db,
                     run_id=sid,
                     user_id=uid,
-                    ended_at=game_stopped_at or now,
+                    ended_at=game_stopped_at or last_ping or now,
                     status='recovered',
                     tracking_health='recovered',
                 )
@@ -1539,79 +2117,71 @@ def api_sl_heartbeat(request, token):
                 source='listener',
                 started_at=now,
             )
-            if app_session_sec >= 0:
-                # App is the source of truth - use its timer values directly
-                surv = app_survival_sec if app_survival_sec >= 0 else max(0, app_streak_sec)
-                reset_session = "session_death_count=0, session_death_baseline=:tdeath, " if (game_relaunched or game_first_start) else ""
-                extra_params  = {'tdeath': total_deaths} if (game_relaunched or game_first_start) else {}
-                # Lifetime playtime: true /played time, never reset, only ever grows.
-                # App reports absolute session-so-far seconds each heartbeat, so we add
-                # only the delta since our last recorded app_session_sec (not the whole value).
-                app_delta = max(0, app_session_sec - (app_session_sec_prev or 0)) if not (game_relaunched or game_first_start) else app_session_sec
-                db.execute(text(
-                    "UPDATE sl_collection_sessions "
-                    "SET timing_mode='listener', listener_last_ping=:now, listener_game_running=1, "
-                    "    game_stopped_at=NULL, "
-                    f"   {reset_session}"
-                    "    listener_session_sec=:sess, "
-                    "    total_survival_sec=GREATEST(total_survival_sec, :surv), "
-                    "    longest_life_sec=GREATEST(longest_life_sec, :longest), "
-                    "    lifetime_playtime_sec=lifetime_playtime_sec+:app_delta, "
-                    "    app_session_sec=:sess, app_streak_sec=:streak, app_longest_sec=:longest "
-                    "WHERE id=:sid"
-                ), {'now': now, 'sid': sid,
-                    'sess':   app_session_sec,
-                    'surv':   surv,
-                    'streak': max(0, app_streak_sec),
-                    'longest': max(0, app_longest_sec),
-                    'app_delta': app_delta,
-                    **extra_params})
-                if game_relaunched or game_first_start:
-                    session_deaths = 0
-            elif game_stopped_at and (now - game_stopped_at) > GRACE_PERIOD_SEC:
-                # Grace period expired, game relaunched without app timers - fresh session
-                db.execute(text(
-                    "UPDATE sl_collection_sessions "
-                    "SET timing_mode='listener', listener_last_ping=:now, listener_game_running=1, "
-                    "    game_stopped_at=NULL, "
-                    "    session_start_ts=:now, current_life_start=:now, "
-                    "    listener_session_sec=:delta, total_survival_sec=:delta, "
-                    "    lifetime_playtime_sec=lifetime_playtime_sec+:delta, "
-                    "    session_death_count=0, session_death_baseline=:tdeath, "
-                    "    app_session_sec=0, app_streak_sec=0, app_longest_sec=0 "
-                    "WHERE id=:sid"
-                ), {'now': now, 'delta': delta, 'sid': sid, 'tdeath': total_deaths})
+            fresh_session = bool(game_relaunched or game_first_start)
+            if fresh_session:
                 session_deaths = 0
-            else:
-                # Web-only session - server accumulates
-                db.execute(text(
-                    "UPDATE sl_collection_sessions "
-                    "SET timing_mode='listener', listener_last_ping=:now, listener_game_running=1, "
-                    "    game_stopped_at=NULL, "
-                    "    listener_session_sec=listener_session_sec+:delta, "
-                    "    total_survival_sec=total_survival_sec+:delta, "
-                    "    lifetime_playtime_sec=lifetime_playtime_sec+:delta "
-                    "WHERE id=:sid"
-                ), {'now': now, 'delta': delta, 'sid': sid})
+                canonical_session_sec = 0
+                canonical_streak_sec = 0
+                canonical_session_longest_sec = 0
+                canonical_survival_sec = 0
+            canonical_session_sec += delta
+            canonical_streak_sec += delta
+            canonical_survival_sec += delta
+            canonical_lifetime_sec += delta
+            canonical_session_longest_sec = max(
+                canonical_session_longest_sec, canonical_streak_sec,
+            )
+            canonical_longest_sec = max(
+                canonical_longest_sec, canonical_streak_sec,
+            )
+            starting_sitting = bool(
+                fresh_session
+                or (
+                    not was_game_running and not game_stopped_at
+                    and canonical_session_sec == 0
+                )
+            )
+            if starting_sitting:
+                session_timer_epoch = now
+                life_timer_epoch = now
+            db.execute(text(
+                "UPDATE sl_collection_sessions "
+                "SET timing_mode='listener', listener_last_ping=:now, listener_game_running=1, "
+                "    game_stopped_at=NULL, "
+                "    session_start_ts=CASE WHEN :starting=1 THEN :now ELSE session_start_ts END, "
+                "    current_life_start=CASE WHEN :starting=1 THEN :now ELSE current_life_start END, "
+                "    session_death_count=CASE WHEN :fresh=1 THEN 0 ELSE session_death_count END, "
+                "    session_death_baseline=CASE WHEN :fresh=1 THEN :tdeath ELSE session_death_baseline END, "
+                "    listener_session_sec=:session_sec, app_session_sec=:session_sec, "
+                "    app_streak_sec=:streak_sec, app_longest_sec=:session_longest, "
+                "    longest_life_sec=:longest_sec, total_survival_sec=:survival_sec, "
+                "    lifetime_playtime_sec=COALESCE(lifetime_playtime_sec,0)+:delta "
+                "WHERE id=:sid"
+            ), {
+                'now': now, 'sid': sid, 'starting': int(starting_sitting),
+                'fresh': int(fresh_session), 'tdeath': total_deaths,
+                'session_sec': canonical_session_sec,
+                'streak_sec': canonical_streak_sec,
+                'session_longest': canonical_session_longest_sec,
+                'longest_sec': canonical_longest_sec,
+                'survival_sec': canonical_survival_sec,
+                'delta': delta,
+            })
         else:
             # Game not running
-            if was_game_running:
-                # Game just stopped - stamp the stop time, start grace period
-                db.execute(text(
-                    "UPDATE sl_collection_sessions "
-                    "SET timing_mode='listener', listener_last_ping=:now, listener_game_running=0, "
-                    "    game_stopped_at=:stopped "
-                    "WHERE id=:sid"
-                ), {'now': now, 'stopped': now, 'sid': sid})
-            elif game_stopped_at and (now - game_stopped_at) > GRACE_PERIOD_SEC:
-                # Grace period expired - reset session timers, keep run-level stats
+            if session_boundary_expired:
+                # The app can reconnect after a crash before the game itself is
+                # relaunched. Finalize the stale sitting now instead of starting
+                # a second five-minute grace period from this idle heartbeat.
                 play_session_id, _ = close_play_session(
                     db,
                     run_id=sid,
                     user_id=uid,
-                    ended_at=game_stopped_at,
-                    status='completed',
-                    tracking_health='complete',
+                    ended_at=game_stopped_at or last_ping or now,
+                    status='recovered' if not game_stopped_at else 'completed',
+                    tracking_health=(
+                        'recovered' if not game_stopped_at else 'complete'
+                    ),
                 )
                 db.execute(text(
                     "UPDATE sl_collection_sessions "
@@ -1623,6 +2193,21 @@ def api_sl_heartbeat(request, token):
                     "    app_session_sec=0, app_streak_sec=0, app_longest_sec=0 "
                     "WHERE id=:sid"
                 ), {'now': now, 'sid': sid, 'tdeath': total_deaths})
+                session_deaths = 0
+                canonical_session_sec = 0
+                canonical_streak_sec = 0
+                canonical_session_longest_sec = 0
+                canonical_survival_sec = 0
+                session_timer_epoch = 0
+                life_timer_epoch = 0
+            elif was_game_running:
+                # Game just stopped - stamp the stop time, start grace period
+                db.execute(text(
+                    "UPDATE sl_collection_sessions "
+                    "SET timing_mode='listener', listener_last_ping=:now, listener_game_running=0, "
+                    "    game_stopped_at=:stopped "
+                    "WHERE id=:sid"
+                ), {'now': now, 'stopped': now, 'sid': sid})
             else:
                 # Still in grace period or game never ran - just update ping
                 db.execute(text(
@@ -1631,15 +2216,16 @@ def api_sl_heartbeat(request, token):
                 ), {'now': now, 'sid': sid})
         db.commit()
 
-    # Push timer update to browser clients instantly when game is running
-    if game_running and app_session_sec >= 0:
-        surv = app_survival_sec if app_survival_sec >= 0 else max(0, app_streak_sec)
+    # Push the same canonical snapshot returned to the desktop.
+    if game_running:
         sse_publish(token, {
             'event':        'timers',
-            'session_sec':  app_session_sec,
-            'streak_sec':   max(0, app_streak_sec),
-            'longest_sec':  max(0, app_longest_sec),
-            'survival_sec': surv,
+            'session_sec':  canonical_session_sec,
+            'streak_sec':   canonical_streak_sec,
+            'longest_sec':  canonical_longest_sec,
+            'survival_sec': canonical_survival_sec,
+            'run_duration_sec': canonical_lifetime_sec,
+            'lifetime_playtime_sec': canonical_lifetime_sec,
             'game_running': True,
             'listener_connected': True,
         })
@@ -1649,6 +2235,23 @@ def api_sl_heartbeat(request, token):
         'session_state': 'running' if game_running else 'idle',
         'is_paused': False,
         'timer_command': 'run' if game_running else 'hold',
+        'new_session': bool(session_boundary_expired or game_first_start),
+        'build_name': build_name,
+        'journey_name': build_name,
+        'server_time_ms': int(time.time() * 1000),
+        'session_sec': canonical_session_sec,
+        'streak_sec': canonical_streak_sec,
+        'longest_sec': canonical_longest_sec,
+        'survival_sec': canonical_survival_sec,
+        'run_duration_sec': canonical_lifetime_sec,
+        'lifetime_playtime_sec': canonical_lifetime_sec,
+        'timer_rebase': {
+            'session_sec': canonical_session_sec,
+            'streak_sec': canonical_streak_sec,
+            'longest_sec': canonical_longest_sec,
+            'run_duration_sec': canonical_lifetime_sec,
+            'lifetime_playtime_sec': canonical_lifetime_sec,
+        },
         'session_deaths': session_deaths,
         'total_deaths':   total_deaths,
         'rage_pct':       rage_pct or 0,
@@ -1656,9 +2259,151 @@ def api_sl_heartbeat(request, token):
         'is_hollow':      (rage_pct or 0) >= 100,
         'hollow_streak':  hollow_streak or 0,
         'play_session_id': play_session_id,
+        'focused_boss': focused_boss or '',
+        'focused_boss_key': focused_boss_key or '',
+        'session_timer_epoch': session_timer_epoch or 0,
+        'life_timer_epoch': life_timer_epoch or 0,
     })
     response['Access-Control-Allow-Origin'] = '*'
     return response
+
+
+@api_login_required
+@require_http_methods(['POST'])
+def api_sl_rename_run(request, token):
+    """Rename one owned journey without renaming its saved build."""
+    try:
+        body = json.loads(request.body or b'{}')
+    except (TypeError, ValueError, json.JSONDecodeError):
+        return JsonResponse({'ok': False, 'error': 'Invalid JSON'}, status=400)
+    name = sanitize_text(str(body.get('name') or '').strip()[:200])
+    if not name:
+        return JsonResponse({
+            'ok': False, 'error': 'Journey name is required.',
+        }, status=400)
+    now = int(time.time())
+    with get_db_session() as db:
+        row = db.execute(text("""
+            SELECT id, build_name FROM sl_collection_sessions
+            WHERE session_token=:token AND user_id=:user_id
+              AND COALESCE(is_archived,0) != 2
+            LIMIT 1 FOR UPDATE
+        """), {
+            'token': token, 'user_id': request.web_user.id,
+        }).mappings().first()
+        if not row:
+            return JsonResponse({
+                'ok': False, 'error': 'Journey not found.',
+            }, status=404)
+        old_name = row.get('build_name') or ''
+        db.execute(text("""
+            UPDATE sl_collection_sessions SET build_name=:name
+            WHERE id=:session_id AND user_id=:user_id
+        """), {
+            'name': name,
+            'session_id': row['id'],
+            'user_id': request.web_user.id,
+        })
+        db.commit()
+
+    sync = {
+        'resource': 'journey',
+        'token': token,
+        'build_name': name,
+        'journey_name': name,
+        'updated_at': now,
+    }
+    sse_publish(token, {'event': 'journey_renamed', **sync})
+    return JsonResponse({
+        'ok': True,
+        'old_name': old_name,
+        'name': name,
+        'build_name': name,
+        'journey_name': name,
+        'app_sync': sync,
+    })
+
+
+@api_login_required
+@ratelimit(key='user_or_ip', rate='30/m', method='POST', block=True)
+@require_http_methods(['POST'])
+def api_sl_journey_state(request, token):
+    """Replace player-authored state for one owned Soulslike Journey."""
+    if not token or len(token) > 100 or len(request.body) > 16_384:
+        return JsonResponse({
+            'ok': False, 'error': 'Invalid Journey state request.',
+        }, status=400)
+    try:
+        body = json.loads(request.body or b'{}')
+    except (TypeError, ValueError, json.JSONDecodeError):
+        return JsonResponse({'ok': False, 'error': 'Invalid JSON.'}, status=400)
+
+    with get_db_session() as db:
+        try:
+            state = save_owned_soulslike_state(
+                db,
+                user_id=request.web_user.id,
+                token=token,
+                payload=body,
+            )
+        except ValueError as exc:
+            db.rollback()
+            return JsonResponse({'ok': False, 'error': str(exc)}, status=400)
+        except JourneyStateUnavailable:
+            db.rollback()
+            logger.exception('Journey-state write unavailable')
+            return JsonResponse({
+                'ok': False,
+                'error': 'Journey notes are temporarily unavailable.',
+            }, status=503)
+        if state is None:
+            db.rollback()
+            return JsonResponse({
+                'ok': False, 'error': 'Journey not found.',
+            }, status=404)
+        db.commit()
+    return JsonResponse({'ok': True, 'state': state})
+
+
+@api_login_required
+@ratelimit(key='user_or_ip', rate='30/m', method='POST', block=True)
+@require_http_methods(['POST'])
+def api_sl_journey_plan(request, token):
+    """Apply one owner-authored objective transition to a Journey."""
+    if not token or len(token) > 100 or len(request.body) > 16_384:
+        return JsonResponse({
+            'ok': False, 'error': 'Invalid Journey objective request.',
+        }, status=400)
+    try:
+        body = json.loads(request.body or b'{}')
+    except (TypeError, ValueError, json.JSONDecodeError):
+        return JsonResponse({'ok': False, 'error': 'Invalid JSON.'}, status=400)
+
+    with get_db_session() as db:
+        try:
+            state = mutate_owned_soulslike_plan(
+                db,
+                user_id=request.web_user.id,
+                token=token,
+                payload=body,
+            )
+        except ValueError as exc:
+            db.rollback()
+            return JsonResponse({'ok': False, 'error': str(exc)}, status=400)
+        except JourneyStateUnavailable:
+            db.rollback()
+            logger.exception('Journey objective write unavailable')
+            return JsonResponse({
+                'ok': False,
+                'error': 'Journey objectives are temporarily unavailable.',
+            }, status=503)
+        if state is None:
+            db.rollback()
+            return JsonResponse({
+                'ok': False, 'error': 'Journey not found.',
+            }, status=404)
+        db.commit()
+    return JsonResponse({'ok': True, 'state': state})
 
 
 @csrf_exempt
@@ -2173,8 +2918,9 @@ def api_sl_active_runs(request):
 
     with get_db_session() as db:
         user = db.execute(text(
-            "SELECT id, username FROM web_users WHERE listener_api_key=:key AND is_banned=0"
-        ), {'key': key}).fetchone()
+            "SELECT id, username FROM web_users WHERE listener_api_key=:key "
+            "AND is_banned=0 AND is_disabled=0"
+        ), {'key': hash_listener_secret(key)}).fetchone()
         if not user:
             return JsonResponse({'error': 'Invalid API key'}, status=401)
 
@@ -2212,6 +2958,7 @@ def api_sl_active_runs(request):
             run_list.append({
                 'token':          tok,
                 'build_name':     r[1],
+                'journey_name':   r[1],
                 'game':           r[2],
                 'game_mode':      r[3] or 'vanilla',
                 'started_at':     r[4],
@@ -2419,7 +3166,8 @@ def api_sl_pause_session(request, token):
         row = db.execute(text("""
             SELECT id, timing_mode, session_start_ts, current_life_start,
                    listener_game_running, listener_session_sec,
-                   app_session_sec, app_streak_sec, longest_life_sec, is_paused
+                   app_session_sec, app_streak_sec, longest_life_sec, is_paused,
+                   lifetime_playtime_sec
             FROM sl_collection_sessions
             WHERE session_token=:tok AND user_id=:uid AND ended_at IS NULL
             FOR UPDATE
@@ -2428,13 +3176,27 @@ def api_sl_pause_session(request, token):
             return JsonResponse({'error': 'Session not found'}, status=404)
         (sid, timing_mode, session_start, life_start, game_running,
          listener_sec, app_session_sec, app_streak_sec, longest_life,
-         is_paused) = row
+         is_paused, lifetime_playtime_sec) = row
         if is_paused:
+            preserved_session_sec = max(
+                listener_sec or 0, app_session_sec or 0,
+            )
+            preserved_streak_sec = app_streak_sec or 0
+            preserved_run_sec = int(lifetime_playtime_sec or 0)
             return JsonResponse({
                 'ok': True, 'already_paused': True,
                 'session_state': 'paused', 'is_paused': True,
-                'session_sec': max(listener_sec or 0, app_session_sec or 0),
-                'streak_sec': app_streak_sec or 0,
+                'timer_command': 'hold',
+                'session_sec': preserved_session_sec,
+                'streak_sec': preserved_streak_sec,
+                'run_duration_sec': preserved_run_sec,
+                'lifetime_playtime_sec': preserved_run_sec,
+                'timer_rebase': {
+                    'session_sec': preserved_session_sec,
+                    'streak_sec': preserved_streak_sec,
+                    'run_duration_sec': preserved_run_sec,
+                    'lifetime_playtime_sec': preserved_run_sec,
+                },
             })
 
         manual_running = timing_mode == 'manual' and bool(session_start)
@@ -2449,6 +3211,7 @@ def api_sl_pause_session(request, token):
         life_elapsed = max(0, now - life_start) if manual_running and life_start else 0
         session_sec = max(listener_sec or 0, app_session_sec or 0) + manual_elapsed
         streak_sec = (app_streak_sec or 0) + life_elapsed
+        run_duration_sec = int(lifetime_playtime_sec or 0) + manual_elapsed
         db.execute(text("""
             UPDATE sl_collection_sessions SET
                 is_paused=1, session_paused_at=:now,
@@ -2474,6 +3237,14 @@ def api_sl_pause_session(request, token):
         'timing_mode': timing_mode or 'listener',
         'paused_at': now, 'session_sec': session_sec,
         'streak_sec': streak_sec, 'timer_command': 'hold',
+        'run_duration_sec': run_duration_sec,
+        'lifetime_playtime_sec': run_duration_sec,
+        'timer_rebase': {
+            'session_sec': session_sec,
+            'streak_sec': streak_sec,
+            'run_duration_sec': run_duration_sec,
+            'lifetime_playtime_sec': run_duration_sec,
+        },
     }
     sse_publish(token, {'event': 'session_paused', **result})
     return JsonResponse(result)
@@ -2491,19 +3262,36 @@ def api_sl_resume_session(request, token):
     with get_db_session() as db:
         row = db.execute(text("""
             SELECT id, timing_mode, is_paused, listener_session_sec,
-                   app_session_sec, app_streak_sec
+                   app_session_sec, app_streak_sec, lifetime_playtime_sec
             FROM sl_collection_sessions
             WHERE session_token=:tok AND user_id=:uid AND ended_at IS NULL
             FOR UPDATE
         """), {'tok': token, 'uid': uid}).fetchone()
         if not row:
             return JsonResponse({'error': 'Session not found'}, status=404)
-        sid, timing_mode, is_paused, listener_sec, app_session_sec, app_streak_sec = row
+        (sid, timing_mode, is_paused, listener_sec, app_session_sec,
+         app_streak_sec, lifetime_playtime_sec) = row
         if not is_paused:
+            running_session_sec = max(
+                listener_sec or 0, app_session_sec or 0,
+            )
+            running_streak_sec = app_streak_sec or 0
+            running_run_sec = int(lifetime_playtime_sec or 0)
             return JsonResponse({
                 'ok': True, 'already_running': True,
                 'session_state': 'running', 'is_paused': False,
                 'timing_mode': timing_mode or 'listener',
+                'timer_command': 'resume',
+                'session_sec': running_session_sec,
+                'streak_sec': running_streak_sec,
+                'run_duration_sec': running_run_sec,
+                'lifetime_playtime_sec': running_run_sec,
+                'timer_rebase': {
+                    'session_sec': running_session_sec,
+                    'streak_sec': running_streak_sec,
+                    'run_duration_sec': running_run_sec,
+                    'lifetime_playtime_sec': running_run_sec,
+                },
             })
 
         manual = timing_mode == 'manual'
@@ -2530,12 +3318,16 @@ def api_sl_resume_session(request, token):
         'session_start_ts': now if manual else None,
         'session_sec': session_sec,
         'streak_sec': app_streak_sec or 0,
+        'run_duration_sec': int(lifetime_playtime_sec or 0),
+        'lifetime_playtime_sec': int(lifetime_playtime_sec or 0),
         # Desktop must rebase its local absolute timers to these values before
         # sending its next heartbeat so paused wall-clock time is never counted.
         'timer_command': 'resume',
         'timer_rebase': {
             'session_sec': session_sec,
             'streak_sec': app_streak_sec or 0,
+            'run_duration_sec': int(lifetime_playtime_sec or 0),
+            'lifetime_playtime_sec': int(lifetime_playtime_sec or 0),
         },
     }
     sse_publish(token, {'event': 'session_resumed', **result})
@@ -2609,26 +3401,56 @@ def api_sl_set_focus(request, token):
         data = json.loads(request.body)
     except Exception:
         return JsonResponse({'error': 'Invalid JSON'}, status=400)
-    boss_name = sanitize_text(str(data.get('boss_name', ''))[:200]) or None
-    boss_key  = sanitize_text(str(data.get('boss_key', ''))[:200]) or None
+    boss_name = _boss_identifier(data.get('boss_name', '')) or None
+    boss_key  = _boss_identifier(data.get('boss_key', '')) or None
     uid = _owner_uid_from_request(request)
     if not uid:
         return JsonResponse({'error': 'Authentication required'}, status=401)
 
     with get_db_session() as db:
         session = db.execute(text(
-            "SELECT id FROM sl_collection_sessions "
+            "SELECT id, game, game_mode FROM sl_collection_sessions "
             "WHERE session_token=:tok AND user_id=:uid AND ended_at IS NULL"
         ), {'tok': token, 'uid': uid}).fetchone()
         if not session:
             return JsonResponse({'error': 'Session not found'}, status=404)
-        sid = session[0]
+        sid, session_game, session_mode = session
 
         if boss_key:
             canonical_boss = db.execute(text(
                 "SELECT boss_name FROM sl_session_bosses "
                 "WHERE session_id=:sid AND boss_key=:key"
             ), {'sid': sid, 'key': boss_key}).fetchone()
+            if not canonical_boss:
+                # The live registry can gain or correct encounters after a run
+                # begins. The run page renders that current registry, so seed
+                # a valid missing encounter on demand instead of returning a
+                # misleading 404 for an older active run.
+                game, game_mode = _normalize_session_game(
+                    session_game, session_mode,
+                )
+                registry_boss = next((
+                    row for row in _session_boss_rows(db, game, game_mode)
+                    if row[0] == boss_key
+                ), None)
+                if registry_boss:
+                    db.execute(text("""
+                        INSERT IGNORE INTO sl_session_bosses
+                            (session_id, boss_key, boss_name, location, region,
+                             tier, game, game_mode)
+                        VALUES (:sid, :key, :name, :loc, :region, :tier,
+                                :game, :game_mode)
+                    """), {
+                        'sid': sid,
+                        'key': registry_boss[0],
+                        'name': registry_boss[1],
+                        'loc': registry_boss[2],
+                        'region': registry_boss[3],
+                        'tier': registry_boss[4],
+                        'game': game,
+                        'game_mode': game_mode,
+                    })
+                    canonical_boss = (registry_boss[1],)
             if not canonical_boss:
                 return JsonResponse({'error': 'Boss encounter not found'}, status=404)
             boss_name = canonical_boss[0]
@@ -2659,7 +3481,13 @@ def api_sl_set_focus(request, token):
         'boss_key':   boss_key or '',
         'fighting':   bool(boss_name),
     })
-    response = JsonResponse({'ok': True})
+    response = JsonResponse({
+        'ok': True,
+        'focused_boss': boss_name or '',
+        'focused_boss_key': boss_key or '',
+        'fighting': bool(boss_name and boss_key),
+        'server_time_ms': int(time.time() * 1000),
+    })
     response['Access-Control-Allow-Origin'] = '*'
     return response
 
@@ -2672,9 +3500,10 @@ def api_sl_set_focus(request, token):
 def api_sl_seed_bosses(request, token):
     """
     POST /api/soulslike/session/<token>/seed-bosses/
-    Seeds sl_session_bosses from the registry if the session has none.
-    Called by the run page on load when loadBossRegistry() finds bosses in the
-    registry but toggleBoss() would 404 (old pre-unified sessions).
+    Add any registry encounters missing from this active run.
+
+    INSERT IGNORE preserves every existing clear and death relationship while
+    allowing older runs to learn about bosses added to the registry later.
     """
     uid = _owner_uid_from_request(request)
     if not uid:
@@ -2689,14 +3518,11 @@ def api_sl_seed_bosses(request, token):
         if not session:
             return JsonResponse({'error': 'Session not found'}, status=404)
         sid, game, game_mode = session
-        existing = db.execute(text(
+        existing_before = db.execute(text(
             "SELECT COUNT(*) FROM sl_session_bosses WHERE session_id=:sid"
         ), {'sid': sid}).scalar() or 0
-        if existing > 0:
-            return JsonResponse({'ok': True, 'seeded': 0, 'already': existing})
         # Normalize game/mode for old sessions while preserving NRFTW runs.
-        g = 'nrftw' if game == 'nrftw' else 'elden_ring'
-        gm = 'early_access' if g == 'nrftw' else ('err' if game == 'err' else (game_mode or 'vanilla'))
+        g, gm = _normalize_session_game(game, game_mode)
         boss_rows = _session_boss_rows(db, g, gm)
         for b in boss_rows:
             db.execute(text("""
@@ -2705,8 +3531,16 @@ def api_sl_seed_bosses(request, token):
                 VALUES (:sid, :key, :name, :loc, :region, :tier, :g, :gm)
             """), {'sid': sid, 'key': b[0], 'name': b[1], 'loc': b[2],
                    'region': b[3], 'tier': b[4], 'g': g, 'gm': gm})
+        existing_after = db.execute(text(
+            "SELECT COUNT(*) FROM sl_session_bosses WHERE session_id=:sid"
+        ), {'sid': sid}).scalar() or 0
         db.commit()
-    response = JsonResponse({'ok': True, 'seeded': len(boss_rows)})
+    response = JsonResponse({
+        'ok': True,
+        'seeded': max(0, existing_after - existing_before),
+        'already': existing_before,
+        'total': existing_after,
+    })
     response['Access-Control-Allow-Origin'] = '*'
     return response
 
@@ -2727,7 +3561,7 @@ def api_sl_boss_mark(request, token):
     except Exception:
         return JsonResponse({'error': 'Invalid JSON'}, status=400)
 
-    boss_key = sanitize_text(str(data.get('boss_key', ''))[:200])
+    boss_key = canonical_boss_key(_boss_identifier(data.get('boss_key', '')))
     if not boss_key:
         return JsonResponse({'error': 'boss_key required'}, status=400)
 
@@ -2978,7 +3812,7 @@ def api_sl_boss_unmark(request, token):
     except Exception:
         return JsonResponse({'error': 'Invalid JSON'}, status=400)
 
-    boss_key = sanitize_text(str(data.get('boss_key', ''))[:200])
+    boss_key = canonical_boss_key(_boss_identifier(data.get('boss_key', '')))
     if not boss_key:
         return JsonResponse({'error': 'boss_key required'}, status=400)
 
@@ -3046,7 +3880,7 @@ def api_sl_boss_clear_deaths(request, token):
     except Exception:
         return JsonResponse({'error': 'Invalid JSON'}, status=400)
 
-    boss_key = sanitize_text(str(data.get('boss_key', ''))[:200])
+    boss_key = canonical_boss_key(_boss_identifier(data.get('boss_key', '')))
     if not boss_key:
         return JsonResponse({'error': 'boss_key required'}, status=400)
 
@@ -3547,6 +4381,14 @@ def _owner_uid_from_request(request):
     """
     uid = request.session.get('web_user_id') if hasattr(request, 'session') else None
     if uid:
+        with get_db_session() as db:
+            active_user = db.execute(text(
+                "SELECT id FROM web_users "
+                "WHERE id=:uid AND is_banned=0 AND is_disabled=0 LIMIT 1"
+            ), {'uid': uid}).fetchone()
+        if not active_user:
+            request.session.flush()
+            return None
         # These views are csrf_exempt only because the desktop app authenticates
         # with X-Listener-Key. Cookie-authenticated browser writes must still
         # pass Django's normal CSRF token validation.
@@ -3580,9 +4422,108 @@ def _resolve_listener_key(request, api_key):
         return None
     with get_db_session() as db:
         row = db.execute(text(
-            "SELECT id FROM web_users WHERE listener_api_key=:k AND is_banned=0 LIMIT 1"
-        ), {'k': api_key}).fetchone()
+            "SELECT id FROM web_users WHERE listener_api_key=:k "
+            "AND is_banned=0 AND is_disabled=0 LIMIT 1"
+        ), {'k': hash_listener_secret(api_key)}).fetchone()
         return row[0] if row else None
+
+
+@lru_cache(maxsize=1)
+def _encounter_overlay_css_metadata():
+    """Return immutable metadata for the EldenTracker overlay stylesheet."""
+    payload = ENCOUNTER_OVERLAY_CSS_PATH.read_bytes()
+    return {
+        'sha256': hashlib.sha256(payload).hexdigest(),
+        'bytes': len(payload),
+    }
+
+
+@csrf_exempt
+@ratelimit(key='ip', rate='60/m', block=True)
+@require_http_methods(['GET'])
+def api_sl_encounter_overlay_theme(request, token):
+    """Return the owned Journey's local EldenTracker overlay package."""
+    uid = _owner_uid_from_request(request)
+    if not uid:
+        return JsonResponse({'error': 'Authentication required'}, status=401)
+
+    with get_db_session() as db:
+        journey = db.execute(text("""
+            SELECT game, COALESCE(game_mode, 'vanilla') AS game_mode,
+                   build_name
+            FROM sl_collection_sessions
+            WHERE session_token=:token AND user_id=:uid
+              AND COALESCE(is_archived, 0) != 2
+            LIMIT 1
+        """), {'token': token, 'uid': uid}).mappings().first()
+    if not journey:
+        return JsonResponse({'error': 'Journey not found'}, status=404)
+
+    game, game_mode = _normalize_session_game(
+        journey.get('game'), journey.get('game_mode') or 'vanilla',
+    )
+    metadata = _encounter_overlay_css_metadata()
+    response = JsonResponse({
+        'schema': 'questlog.encounter-overlay-theme.v1',
+        'version': ENCOUNTER_OVERLAY_THEME_VERSION,
+        'surface': 'encounter',
+        'journey': {
+            'token': token,
+            'name': journey.get('build_name') or 'Untitled Journey',
+            'game': game,
+            'game_mode': game_mode,
+        },
+        'stylesheet': {
+            'url': request.build_absolute_uri(
+                ENCOUNTER_OVERLAY_CSS_RELATIVE_URL
+            ),
+            'sha256': metadata['sha256'],
+            'bytes': metadata['bytes'],
+            'media_type': 'text/css; charset=utf-8',
+        },
+        'config': {
+            'preset': 'questlog',
+            'accent': '#d8b84e',
+            'background_opacity': 0.92,
+            'scale': 1.0,
+            'maximum_targets': 8,
+            'primary_target_layout': 'expanded',
+            'additional_target_layout': 'compact',
+            'show_player_hp': True,
+            'show_poise': True,
+            'show_damage_modifiers': True,
+            'show_status_buildup': True,
+            'hide_outside_combat': True,
+            'idle_timeout_ms': 5000,
+            'target_retire_ms': 1500,
+            'motion': 'full',
+            'css_variables': {
+                '--ql-accent': '#d8b84e',
+                '--ql-panel': 'rgba(8, 10, 16, .92)',
+                '--ql-panel-strong': 'rgba(10, 12, 19, .97)',
+                '--ql-player': '#20c878',
+                '--ql-health': '#c51f32',
+                '--ql-weakness': '#56e39f',
+                '--ql-resistance': '#ff6878',
+                '--ql-scale': '1',
+            },
+        },
+        'semantics': {
+            'positive_damage_taken': 'weakness',
+            'negative_damage_taken': 'resistance',
+            'unknown_numeric_value': None,
+            'targets_are_ordered': True,
+            'primary_target_first': True,
+        },
+        'cache': {
+            'strategy': 'last-known-good',
+            'revalidate_after_sec': 3600,
+            'allow_bundled_fallback': True,
+        },
+    })
+    response['Cache-Control'] = 'private, max-age=300'
+    response['Access-Control-Allow-Origin'] = '*'
+    return response
 
 
 def _sl_user_preferences_available(db):
@@ -3598,10 +4539,41 @@ def _sl_user_preferences_available(db):
 
 # ── User's run list ───────────────────────────────────────────────────────────
 
-@web_login_required
+def _featured_journey_first(runs):
+    """Put the homepage journey first without disturbing recency order."""
+    return sorted(
+        runs,
+        key=lambda run: 0 if run.get('is_featured') else 1,
+    )
+
+
 @add_web_user_context
 def sl_runs(request):
     """List user's collection runs. Auto-archives completed runs older than 30 days."""
+    journey_games = (
+        ('elden_ring', 'Elden Ring'),
+        ('err', 'Elden Ring Reforged'),
+        ('mortal_shell_2', 'Mortal Shell II'),
+        ('remnant_2', 'Remnant II'),
+        ('nrftw', 'No Rest for the Wicked'),
+        ('crimson_desert', 'Crimson Desert'),
+        ('dragons_dogma_2', "Dragon's Dogma 2"),
+        ('enshrouded', 'Enshrouded'),
+    )
+    allowed_games = {key for key, _label in journey_games}
+    selected_game = str(request.GET.get('game') or 'elden_ring')[:32]
+    if selected_game == 'vanilla':
+        selected_game = 'elden_ring'
+    if selected_game not in allowed_games:
+        selected_game = 'elden_ring'
+    if not request.web_user:
+        return render(request, 'questlog_web/sl_runs_guest.html', {
+            'web_user': None,
+            'active_page': 'questlog_web_sl_runs',
+            'guest_journey_games': journey_games,
+            'selected_game': selected_game,
+        })
+
     uid = request.web_user.id
     archive_cutoff = int(time.time()) - (30 * 24 * 3600)  # 30 days ago
 
@@ -3626,6 +4598,8 @@ def sl_runs(request):
                 'completed_runs': [],
                 'idle_builds': [],
                 'run_tracking_available': False,
+                'journey_games': journey_games,
+                'selected_game': selected_game,
             })
         run_preferences_available = _sl_user_preferences_available(db)
 
@@ -3652,19 +4626,21 @@ def sl_runs(request):
             )
         """ if run_preferences_available else "0"
         rows = db.execute(text(f"""
-            SELECT session_token, build_name, game, started_at, ended_at,
-                   death_count, last_death_boss,
+            SELECT s.session_token,
+                   s.build_name,
+                   s.game, s.started_at, s.ended_at,
+                   s.death_count, s.last_death_boss,
                    (SELECT COUNT(*) FROM sl_collection_item_status WHERE session_id=s.id) as total,
                    (SELECT SUM(is_collected) FROM sl_collection_item_status WHERE session_id=s.id) as done,
                    longest_life_sec, listener_session_sec,
                    (SELECT COUNT(*) FROM sl_session_bosses WHERE session_id=s.id AND is_defeated=1) as bosses_killed,
                    (SELECT COUNT(*) FROM sl_session_bosses WHERE session_id=s.id) as bosses_total,
-                   game_mode, is_public,
+                   s.game_mode, s.is_public,
                    {featured_expression} AS is_featured,
-                   build_id
+                   s.build_id
             FROM sl_collection_sessions s
-            WHERE user_id=:uid AND COALESCE(is_archived, 0) != 2
-            ORDER BY started_at DESC LIMIT 30
+            WHERE s.user_id=:uid AND COALESCE(s.is_archived, 0) != 2
+            ORDER BY s.started_at DESC
         """), {'uid': uid}).fetchall()
 
         # Builds with no active run - ER
@@ -3696,6 +4672,83 @@ def sl_runs(request):
             ORDER BY b.updated_at DESC LIMIT 20
         """), {'uid': uid}).fetchall()
 
+        cd_builds = db.execute(text("""
+            SELECT b.id, b.name, '' AS playstyle_tag, 1 AS total_level,
+                   b.is_public, b.share_token,
+                   'crimson_desert' AS game, 'retail' AS game_mode
+            FROM cd_builds b
+            WHERE b.user_id=:uid
+              AND NOT EXISTS (
+                SELECT 1 FROM sl_collection_sessions s
+                WHERE s.user_id=:uid AND s.ended_at IS NULL
+                  AND s.game='crimson_desert'
+                  AND (
+                    s.build_id=b.id
+                    OR s.build_name COLLATE utf8mb4_unicode_ci
+                       = b.name COLLATE utf8mb4_unicode_ci
+                  )
+              )
+            ORDER BY b.updated_at DESC LIMIT 20
+        """), {'uid': uid}).fetchall()
+
+        dd2_builds = db.execute(text("""
+            SELECT b.id, b.name, '' AS playstyle_tag, 1 AS total_level,
+                   b.is_public, b.share_token,
+                   'dragons_dogma_2' AS game, 'vanilla' AS game_mode
+            FROM sl_wiki_builds b
+            WHERE b.user_id=:uid AND b.game_id='dragons_dogma_2'
+              AND NOT EXISTS (
+                SELECT 1 FROM sl_collection_sessions s
+                WHERE s.user_id=:uid AND s.ended_at IS NULL
+                  AND s.game='dragons_dogma_2'
+                  AND (
+                    s.build_id=b.id
+                    OR s.build_name COLLATE utf8mb4_unicode_ci
+                       = b.name COLLATE utf8mb4_unicode_ci
+                  )
+              )
+            ORDER BY b.updated_at DESC LIMIT 20
+        """), {'uid': uid}).fetchall()
+
+        enshrouded_builds = db.execute(text("""
+            SELECT b.id, b.name, '' AS playstyle_tag, NULL AS total_level,
+                   b.is_public, b.share_token,
+                   'enshrouded' AS game, 'retail' AS game_mode
+            FROM sl_wiki_builds b
+            WHERE b.user_id=:uid AND b.game_id='enshrouded'
+              AND NOT EXISTS (
+                SELECT 1 FROM sl_collection_sessions s
+                WHERE s.user_id=:uid AND s.ended_at IS NULL
+                  AND s.game='enshrouded'
+                  AND (
+                    s.build_id=b.id
+                    OR s.build_name COLLATE utf8mb4_unicode_ci
+                       = b.name COLLATE utf8mb4_unicode_ci
+                  )
+              )
+            ORDER BY b.updated_at DESC LIMIT 20
+        """), {'uid': uid}).fetchall()
+
+        build_scopes = {
+            'elden_ring': ('elden_ring', 'vanilla'),
+            'err': ('elden_ring', 'err'),
+            'mortal_shell_2': ('mortal_shell_2', 'retail'),
+            'remnant_2': ('remnant_2', 'retail'),
+            'nrftw': ('nrftw', 'early_access'),
+            'crimson_desert': ('crimson_desert', 'retail'),
+            'dragons_dogma_2': ('dragons_dogma_2', 'vanilla'),
+            'enshrouded': ('enshrouded', 'retail'),
+        }
+        journey_build_choices = {
+            game_key: _owned_journey_build_choices(
+                db,
+                user_id=uid,
+                game=scope[0],
+                game_mode=scope[1],
+            )
+            for game_key, scope in build_scopes.items()
+        }
+
     runs = [
         {
             'token':        r[0],
@@ -3713,6 +4766,21 @@ def sl_runs(request):
             'bosses_killed': r[11] or 0,
             'bosses_total':  r[12] or 0,
             'game_mode':    r[13] or 'vanilla',
+            'game_label':   (
+                'Elden Ring Reforged' if (r[13] or 'vanilla') == 'err'
+                else {
+                    'elden_ring': 'Elden Ring',
+                    'nrftw': 'No Rest for the Wicked',
+                    'mortal_shell_2': 'Mortal Shell II',
+                    'crimson_desert': 'Crimson Desert',
+                    'remnant_2': 'Remnant 2',
+                    'dragons_dogma_2': "Dragon's Dogma 2",
+                    'enshrouded': 'Enshrouded',
+                }.get(
+                    str(r[2] or ''),
+                    str(r[2] or 'SoulsLike').replace('_', ' ').title(),
+                )
+            ),
             'is_public':    bool(r[14]),
             'is_featured':  bool(r[15]),
             'build_id':     r[16],
@@ -3725,30 +4793,49 @@ def sl_runs(request):
             'id':          r[0],
             'name':        r[1],
             'playstyle':   r[2] or '',
-            'level':       r[3] or 1,
+            'level':       r[3],
             'is_public':   bool(r[4]),
             'share_token': r[5] or '',
             'game':        r[6],
             'game_mode':   r[7],
-            'game_label':  'ERR' if r[7] == 'err' else 'ER',
+            'game_label':  {
+                'elden_ring': (
+                    'Elden Ring Reforged' if r[7] == 'err'
+                    else 'Elden Ring'
+                ),
+                'crimson_desert': 'Crimson Desert',
+                'dragons_dogma_2': "Dragon's Dogma 2",
+                'enshrouded': 'Enshrouded',
+            }.get(r[6], str(r[6] or '').replace('_', ' ').title()),
+            'edit_url': (
+                f'/survival/enshrouded/builder/?build={r[0]}'
+                if r[6] == 'enshrouded'
+                else f'/soulslike/builder/?game={r[6]}&build={r[0]}'
+                if r[6] in {'crimson_desert', 'dragons_dogma_2'}
+                else f'/soulslike/builder/?load={r[5]}&game='
+                     f'{"err" if r[7] == "err" else "elden_ring"}'
+            ),
         }
-        for r in (list(er_builds) + list(err_builds))
+        for r in (
+            list(er_builds) + list(err_builds) + list(cd_builds)
+            + list(dd2_builds) + list(enshrouded_builds)
+        )
     ]
 
-    active_runs = [run for run in runs if run['is_active']]
+    active_runs = _featured_journey_first([
+        run for run in runs if run['is_active']
+    ])
     completed_runs = [run for run in runs if not run['is_active']]
 
-    # A Journey Card should answer what happened and what the player should do
-    # next. Enrich the active journeys with the same canonical boss-wall and
-    # play-session evidence used by Intelligence instead of re-deriving those
-    # facts in the template.
-    for run in runs:
-        run['build_action'] = None
-        run['current_fight'] = None
-        run['latest_clear'] = None
-        run['latest_session'] = None
-        try:
-            with get_db_session() as db:
+    # Keep the list page on the fast return path. Boss-wall analysis and full
+    # play-session presentation are report-grade queries and belong on the
+    # Journey detail and Intelligence routes, not ahead of this page's first
+    # paint. Resolve the lightweight linked-build actions in one session so a
+    # member with many completed Journeys does not open one connection per row.
+    with get_db_session() as db:
+        for run in runs:
+            run['build_action'] = None
+            try:
                 run['build_action'] = _linked_run_build_action(
                     db,
                     build_id=run.get('build_id'),
@@ -3758,40 +4845,13 @@ def sl_runs(request):
                     game_mode=run.get('game_mode') or 'vanilla',
                     is_owner=True,
                 )
-                if run['is_active']:
-                    analysis = load_owned_boss_wall_analysis(
-                        db, uid, run['token'],
-                    ) or {}
-                    current_fight = analysis.get('primary_wall')
-                    if current_fight:
-                        run['current_fight'] = {
-                            'name': current_fight.get('name'),
-                            'severity': current_fight.get('severity'),
-                            'severity_label': current_fight.get('severity_label'),
-                            'attempts': current_fight.get('observed_attempts') or 0,
-                            'deaths': current_fight.get('recorded_deaths') or 0,
-                            'sessions': current_fight.get('session_count') or 0,
-                            'confidence': current_fight.get('confidence'),
-                            'confidence_label': current_fight.get('confidence_label'),
-                            'has_revision_evidence': bool(
-                                current_fight.get('has_revision_evidence')
-                            ),
-                        }
-                    conquered = analysis.get('conquered') or []
-                    if conquered:
-                        run['latest_clear'] = conquered[0]
-                    play_sessions = load_owned_play_sessions(
-                        db, uid, run['token'],
-                    )
-                    if play_sessions:
-                        run['latest_session'] = play_sessions[0]
-        except SQLAlchemyError as exc:
-            # The run remains fully usable if optional Intelligence tables are
-            # still being installed in an isolated preview environment.
-            logger.warning(
-                'Journey card evidence unavailable for %s: %s',
-                run.get('token'), exc,
-            )
+            except SQLAlchemyError as exc:
+                # A missing optional build table must not block the Journey
+                # list. The detail route can still resolve the link later.
+                logger.warning(
+                    'Journey build link unavailable for %s: %s',
+                    run.get('token'), exc,
+                )
 
     return render(request, 'questlog_web/sl_runs.html', {
         'web_user':    request.web_user,
@@ -3802,6 +4862,9 @@ def sl_runs(request):
         'idle_builds': idle_builds,
         'run_tracking_available': True,
         'run_preferences_available': run_preferences_available,
+        'journey_games': journey_games,
+        'selected_game': selected_game,
+        'journey_build_choices': journey_build_choices,
     })
 
 
@@ -3888,7 +4951,7 @@ def api_sl_delete_run(request, token):
     with get_db_session() as db:
         run = db.execute(text("""
             SELECT id, is_public, COALESCE(is_archived, 0),
-                   leaderboard_submitted_at
+                   leaderboard_submitted_at, session_token
             FROM sl_collection_sessions
             WHERE session_token=:token AND user_id=:uid
             LIMIT 1
@@ -3896,7 +4959,7 @@ def api_sl_delete_run(request, token):
         if not run:
             return JsonResponse({'error': 'Run not found'}, status=404)
 
-        run_id, is_public, archived_state, submitted_at = run
+        run_id, is_public, archived_state, submitted_at, canonical_token = run
         retained = bool(not remove_from_leaderboard and is_public)
         leaderboard_timestamp = (submitted_at or now) if retained else None
         db.execute(text("""
@@ -3928,6 +4991,17 @@ def api_sl_delete_run(request, token):
                 WHERE user_id=:uid
                   AND featured_run_token COLLATE utf8mb4_general_ci=:token
             """), {'uid': uid, 'token': token, 'now': now})
+        delete_owned_journey_state(
+            db,
+            user_id=uid,
+            source_type=SOURCE_SOULSLIKE,
+            source_id=canonical_token,
+        )
+        from app.dragons_dogma_2.player import delete_owned_journey_records
+
+        delete_owned_journey_records(
+            db, user_id=uid, journey_token=canonical_token,
+        )
         db.commit()
 
     logger.info(
@@ -3944,6 +5018,24 @@ def api_sl_delete_run(request, token):
         'leaderboard_retained': retained,
         'deleted_at': now,
     })
+
+
+def _community_journey_activity_state(
+    *, ended_at, timing_mode, session_start_ts, listener_game_running,
+    listener_last_ping, now,
+):
+    """Classify public presentation from authoritative current-play evidence."""
+    if ended_at is not None:
+        return 'completed'
+    if timing_mode == 'manual' and session_start_ts:
+        return 'playing'
+    if (
+        listener_game_running
+        and listener_last_ping
+        and int(listener_last_ping) >= int(now) - 90
+    ):
+        return 'playing'
+    return 'paused'
 
 
 @add_web_user_context
@@ -3974,7 +5066,7 @@ def sl_community_runs(request):
                     " AND s.game='elden_ring' "
                     "AND (s.game_mode IS NULL OR s.game_mode!='err')"
                 )
-            elif game in {'nrftw', 'mortal_shell_2'}:
+            elif game in {'nrftw', 'mortal_shell_2', 'crimson_desert'}:
                 filters += " AND s.game=:game"
                 params['game'] = game
             elif game == 'remnant_2':
@@ -3990,7 +5082,9 @@ def sl_community_runs(request):
                    (SELECT SUM(is_collected) FROM sl_collection_item_status WHERE session_id=s.id) as items_collected,
                    (SELECT COUNT(*) FROM sl_collection_item_status WHERE session_id=s.id) as items_total,
                    u.username, u.avatar_url, u.is_live, u.live_platform,
-                   u.twitch_username, u.live_url
+                   u.twitch_username, u.live_url,
+                   s.listener_last_ping, s.listener_game_running,
+                   s.session_start_ts, s.timing_mode
             FROM sl_collection_sessions s
             JOIN web_users u ON u.id = s.user_id
             {filters}
@@ -4054,6 +5148,7 @@ def sl_community_runs(request):
         'err': 'Elden Ring Reforged',
         'nrftw': 'No Rest for the Wicked',
         'mortal_shell_2': 'Mortal Shell II',
+        'crimson_desert': 'Crimson Desert',
         'remnant_2': 'Remnant 2',
     }
 
@@ -4065,6 +5160,14 @@ def sl_community_runs(request):
             else 'err' if r[3] == 'err'
             else 'elden_ring'
         )
+        activity_state = _community_journey_activity_state(
+            ended_at=r[5],
+            listener_last_ping=r[21],
+            listener_game_running=bool(r[22]),
+            session_start_ts=r[23],
+            timing_mode=r[24] or 'listener',
+            now=now,
+        )
         runs.append({
             'token':       r[0],
             'build_name':  r[1],
@@ -4074,6 +5177,9 @@ def sl_community_runs(request):
             'game_label':  game_labels[game_key],
             'deaths':      r[4] or 0,
             'is_active':   r[5] is None,
+            'activity_state': activity_state,
+            'is_playing': activity_state == 'playing',
+            'is_paused': activity_state == 'paused',
             'started_at':  r[6],
             'is_hardcore': bool(r[7]),
             'hc_score':    r[8] or 0,
@@ -4089,15 +5195,23 @@ def sl_community_runs(request):
             'is_live':     bool(r[17]),
             'stream_url':  stream_url(r),
             'detail_url':  f'/soulslike/runs/{r[0]}/',
-            'evidence_label': 'Currently Playing' if r[5] is None else 'Journey Completed',
+            'evidence_label': {
+                'playing': 'Playing now',
+                'paused': 'Journey Paused',
+                'completed': 'Journey Completed',
+            }[activity_state],
         })
 
     for r in remnant_rows:
+        activity_state = 'paused' if r[3] else 'completed'
         runs.append({
             'token': r[0], 'build_name': r[1], 'game': 'remnant_2',
             'game_mode': 'remnant_2', 'game_key': 'remnant_2',
             'game_label': game_labels['remnant_2'], 'deaths': r[2] or 0,
             'is_active': bool(r[3]), 'started_at': r[4],
+            'activity_state': activity_state,
+            'is_playing': False,
+            'is_paused': activity_state == 'paused',
             'is_hardcore': bool(r[5]), 'hc_score': 0,
             'session_sec': 0, 'session_fmt': '',
             'bosses_killed': r[6] or 0, 'bosses_total': 0, 'boss_pct': 0,
@@ -4105,21 +5219,23 @@ def sl_community_runs(request):
             'username': r[8], 'avatar': r[9] or '',
             'is_live': False, 'stream_url': None,
             'detail_url': '/soulslike/r2/',
-            'evidence_label': 'Currently Playing' if r[3] else 'Journey Completed',
+            'evidence_label': 'Journey Paused' if r[3] else 'Journey Completed',
             'is_returning': True,
         })
 
-    active_runs = [run for run in runs if run['is_active']]
-    completed_runs = [run for run in runs if not run['is_active']]
-    active_count = sum(1 for r in runs if r['is_active'])
+    playing_runs = [run for run in runs if run['activity_state'] == 'playing']
+    paused_runs = [run for run in runs if run['activity_state'] == 'paused']
+    completed_runs = [run for run in runs if run['activity_state'] == 'completed']
+    playing_count = len(playing_runs)
 
     return render(request, 'questlog_web/sl_community_runs.html', {
         'web_user':     request.web_user,
         'active_page':  'sl_community_runs',
         'runs':         runs,
-        'active_runs':   active_runs,
+        'playing_runs':  playing_runs,
+        'paused_runs':   paused_runs,
         'completed_runs': completed_runs,
-        'active_count': active_count,
+        'playing_count': playing_count,
         'game_filter':  game,
         'selected_game': game,
         'community_games': get_soulslike_community_games(),
@@ -4458,17 +5574,8 @@ def _api_sl_leaderboards_snapshot(request):
     game     = request.GET.get('game', 'elden_ring')[:32]
     scope    = request.GET.get('scope', 'community')[:20]
 
-    # Resolve uid from web session OR API key (desktop app)
-    uid = request.session.get('web_user_id') if hasattr(request, 'session') else None
-    if not uid:
-        ak = request.headers.get('X-Listener-Key', '').strip()
-        if ak.startswith('ql_'):
-            with get_db_session() as _db:
-                _u = _db.execute(text(
-                    "SELECT id FROM web_users WHERE listener_api_key=:k AND is_banned=0"
-                ), {'k': ak}).fetchone()
-                if _u:
-                    uid = _u[0]
+    # Resolve the current, unrestricted owner from web session or desktop key.
+    uid = _owner_uid_from_request(request)
 
     def fmt(sec):
         sec = int(sec or 0)
@@ -5109,7 +6216,23 @@ def _linked_run_build_action(
     if not build_id and not build_name:
         return None
 
-    if game == 'nrftw':
+    if game == 'remnant_2':
+        row = db.execute(text("""
+            SELECT id AS build_id, share_token, is_public,
+                   NULL AS total_level, playstyle AS playstyle_tag
+            FROM r2_builds
+            WHERE user_id=:owner_user_id
+              AND (id=:build_id OR name=:build_name)
+            ORDER BY (id=:build_id) DESC, updated_at DESC
+            LIMIT 1
+        """), {
+            'build_id': build_id,
+            'build_name': build_name,
+            'owner_user_id': owner_user_id,
+        }).mappings().first()
+        builder_path = '/soulslike/builder/'
+        builder_game = 'remnant_2'
+    elif game == 'nrftw':
         row = db.execute(text("""
             SELECT share_token, is_public, NULL AS total_level, playstyle_tag
             FROM sl_builds_v2
@@ -5127,7 +6250,7 @@ def _linked_run_build_action(
         builder_game = 'nrftw'
     elif game == 'mortal_shell_2':
         row = db.execute(text("""
-            SELECT share_token, is_public, NULL AS total_level,
+            SELECT id AS build_id, share_token, is_public, NULL AS total_level,
                    NULL AS playstyle_tag
             FROM ms2_builds
             WHERE user_id=:owner_user_id
@@ -5141,6 +6264,52 @@ def _linked_run_build_action(
         }).mappings().first()
         builder_path = '/soulslike/builder/'
         builder_game = 'mortal_shell_2'
+    elif game == 'crimson_desert':
+        row = db.execute(text("""
+            SELECT id AS build_id, share_token, is_public, NULL AS total_level,
+                   NULL AS playstyle_tag
+            FROM cd_builds
+            WHERE user_id=:owner_user_id
+              AND (id=:build_id OR name=:build_name)
+            ORDER BY (id=:build_id) DESC, updated_at DESC
+            LIMIT 1
+        """), {
+            'build_id': build_id,
+            'build_name': build_name,
+            'owner_user_id': owner_user_id,
+        }).mappings().first()
+        builder_path = '/soulslike/builder/'
+        builder_game = 'crimson_desert'
+    elif game == 'dragons_dogma_2':
+        row = db.execute(text("""
+            SELECT id AS build_id, share_token, is_public,
+                   NULL AS total_level, NULL AS playstyle_tag
+            FROM sl_wiki_builds
+            WHERE user_id=:owner_user_id AND game_id='dragons_dogma_2'
+              AND (id=:build_id OR name=:build_name)
+            ORDER BY (id=:build_id) DESC, updated_at DESC LIMIT 1
+        """), {
+            'build_id': build_id,
+            'build_name': build_name,
+            'owner_user_id': owner_user_id,
+        }).mappings().first()
+        builder_path = '/soulslike/builder/'
+        builder_game = 'dragons_dogma_2'
+    elif game == 'enshrouded':
+        row = db.execute(text("""
+            SELECT id AS build_id, share_token, is_public,
+                   NULL AS total_level, NULL AS playstyle_tag
+            FROM sl_wiki_builds
+            WHERE user_id=:owner_user_id AND game_id='enshrouded'
+              AND (id=:build_id OR name=:build_name)
+            ORDER BY (id=:build_id) DESC, updated_at DESC LIMIT 1
+        """), {
+            'build_id': build_id,
+            'build_name': build_name,
+            'owner_user_id': owner_user_id,
+        }).mappings().first()
+        builder_path = '/survival/enshrouded/builder/'
+        builder_game = 'enshrouded'
     else:
         table_name = 'sl_err_builds' if game_mode == 'err' else 'sl_er_builds'
         row = db.execute(text(f"""
@@ -5167,8 +6336,18 @@ def _linked_run_build_action(
     suffix = '' if is_owner else '#build-community'
     return {
         'url': (
-            f"{builder_path}?{mode}={row['share_token']}"
-            f"&game={builder_game}{suffix}"
+            f"{builder_path}?build={row['build_id']}"
+            if builder_game == 'enshrouded' and is_owner
+            else f"{builder_path}?view={row['share_token']}"
+            if builder_game == 'enshrouded'
+            else f"{builder_path}?game={builder_game}&build={row['build_id']}"
+            if builder_game in {'crimson_desert', 'dragons_dogma_2'} and is_owner
+            else f"/soulslike/crimson-desert/builds/{row['share_token']}/{suffix}"
+            if builder_game == 'crimson_desert'
+            else f"{builder_path}?game=dragons_dogma_2&view={row['share_token']}"
+            if builder_game == 'dragons_dogma_2'
+            else f"{builder_path}?{mode}={row['share_token']}"
+                 f"&game={builder_game}{suffix}"
         ),
         'label': 'Open Build' if is_owner else 'View Community Build',
         'is_owner_path': bool(is_owner),
@@ -5177,6 +6356,372 @@ def _linked_run_build_action(
         'share_token': row['share_token'],
         'builder_game': builder_game,
     }
+
+
+def _owned_journey_build_choices(db, *, user_id, game, game_mode):
+    """Return only compatible owned builds that may be linked to a Journey."""
+    if game == 'mortal_shell_2':
+        query, params = (
+            "SELECT id, name FROM ms2_builds WHERE user_id=:uid ORDER BY updated_at DESC LIMIT 100",
+            {'uid': user_id},
+        )
+    elif game == 'crimson_desert':
+        query, params = (
+            "SELECT id, name FROM cd_builds WHERE user_id=:uid ORDER BY updated_at DESC LIMIT 100",
+            {'uid': user_id},
+        )
+    elif game == 'dragons_dogma_2':
+        query, params = (
+            "SELECT id, name FROM sl_wiki_builds WHERE user_id=:uid "
+            "AND game_id='dragons_dogma_2' ORDER BY updated_at DESC LIMIT 100",
+            {'uid': user_id},
+        )
+    elif game == 'enshrouded':
+        query, params = (
+            "SELECT id, name FROM sl_wiki_builds WHERE user_id=:uid "
+            "AND game_id='enshrouded' ORDER BY updated_at DESC LIMIT 100",
+            {'uid': user_id},
+        )
+    elif game == 'nrftw':
+        query, params = (
+            "SELECT id, name FROM sl_builds_v2 WHERE user_id=:uid "
+            "AND game_key='no_rest_for_the_wicked' ORDER BY updated_at DESC LIMIT 100",
+            {'uid': user_id},
+        )
+    elif game == 'remnant_2':
+        query, params = (
+            "SELECT id, name FROM r2_builds WHERE user_id=:uid ORDER BY updated_at DESC LIMIT 100",
+            {'uid': user_id},
+        )
+    else:
+        table_name = 'sl_err_builds' if game_mode == 'err' else 'sl_er_builds'
+        query, params = (
+            f"SELECT id, name FROM {table_name} WHERE user_id=:uid ORDER BY updated_at DESC LIMIT 100",
+            {'uid': user_id},
+        )
+    try:
+        rows = db.execute(text(query), params).fetchall()
+    except SQLAlchemyError:
+        logger.warning(
+            'Compatible Journey builds unavailable for %s/%s',
+            game,
+            game_mode,
+            exc_info=True,
+        )
+        return []
+    return [
+        {'id': int(row[0]), 'name': str(row[1] or 'Untitled build')}
+        for row in rows
+    ]
+
+
+def builder_journey_context(request, game_key):
+    """Return active Journeys compatible with one builder.
+
+    The query parameter is only a preselection hint. Ownership, state and game
+    scope are resolved on the server before a token is returned to a template.
+    """
+    normalized_key = str(game_key or '').strip().casefold()
+    game_labels = {
+        'elden_ring': 'Elden Ring',
+        'err': 'Elden Ring Reforged',
+        'nrftw': 'No Rest for the Wicked',
+        'mortal_shell_2': 'Mortal Shell II',
+        'crimson_desert': 'Crimson Desert',
+        'remnant_2': 'Remnant II',
+        'dragons_dogma_2': "Dragon's Dogma 2",
+        'enshrouded': 'Enshrouded',
+    }
+    empty = {
+        'builder_journeys': [],
+        'builder_linked_journeys': [],
+        'connected_builder_journey': None,
+        'selected_journey_token': '',
+        'builder_game_label': game_labels.get(normalized_key, 'this game'),
+    }
+    if not getattr(request, 'web_user', None):
+        return empty
+    scopes = {
+        'elden_ring': ('elden_ring', 'vanilla'),
+        'err': ('elden_ring', 'err'),
+        'nrftw': ('nrftw', 'early_access'),
+        'mortal_shell_2': ('mortal_shell_2', 'retail'),
+        'crimson_desert': ('crimson_desert', 'retail'),
+        'remnant_2': ('remnant_2', 'retail'),
+        'dragons_dogma_2': ('dragons_dogma_2', 'vanilla'),
+        'enshrouded': ('enshrouded', 'retail'),
+    }
+    scope = scopes.get(normalized_key)
+    if not scope:
+        return empty
+    requested = str(request.GET.get('journey') or '')[:64]
+    if requested and not re.fullmatch(r'[A-Za-z0-9_-]{8,64}', requested):
+        requested = ''
+    game, game_mode = scope
+    load_token = str(request.GET.get('load') or '')[:64]
+    load_id = safe_int(request.GET.get('build'), None, 1)
+    current_build_id = None
+    try:
+        with get_db_session() as db:
+            if normalized_key in {'elden_ring', 'err'} and load_token:
+                table_name = (
+                    'sl_err_builds' if normalized_key == 'err'
+                    else 'sl_er_builds'
+                )
+                current_build_id = safe_int(db.execute(text(f"""
+                    SELECT id FROM {table_name}
+                    WHERE share_token=:token AND user_id=:uid LIMIT 1
+                """), {
+                    'token': load_token,
+                    'uid': request.web_user.id,
+                }).scalar(), None, 1)
+            elif normalized_key == 'nrftw' and load_token:
+                current_build_id = safe_int(db.execute(text("""
+                    SELECT id FROM sl_builds_v2
+                    WHERE share_token=:token AND user_id=:uid
+                      AND game_key='no_rest_for_the_wicked'
+                    LIMIT 1
+                """), {
+                    'token': load_token,
+                    'uid': request.web_user.id,
+                }).scalar(), None, 1)
+            elif normalized_key == 'remnant_2' and load_token:
+                current_build_id = safe_int(db.execute(text("""
+                    SELECT id FROM r2_builds
+                    WHERE share_token=:token AND user_id=:uid LIMIT 1
+                """), {
+                    'token': load_token,
+                    'uid': request.web_user.id,
+                }).scalar(), None, 1)
+            elif normalized_key in {'mortal_shell_2', 'crimson_desert'} and load_id:
+                table_name = (
+                    'ms2_builds' if normalized_key == 'mortal_shell_2'
+                    else 'cd_builds'
+                )
+                current_build_id = safe_int(db.execute(text(f"""
+                    SELECT id FROM {table_name}
+                    WHERE id=:build_id AND user_id=:uid LIMIT 1
+                """), {
+                    'build_id': load_id,
+                    'uid': request.web_user.id,
+                }).scalar(), None, 1)
+            elif normalized_key == 'dragons_dogma_2' and load_id:
+                current_build_id = safe_int(db.execute(text("""
+                    SELECT id FROM sl_wiki_builds
+                    WHERE id=:build_id AND user_id=:uid
+                      AND game_id='dragons_dogma_2' LIMIT 1
+                """), {
+                    'build_id': load_id,
+                    'uid': request.web_user.id,
+                }).scalar(), None, 1)
+            elif normalized_key == 'enshrouded' and load_id:
+                current_build_id = safe_int(db.execute(text("""
+                    SELECT id FROM sl_wiki_builds
+                    WHERE id=:build_id AND user_id=:uid
+                      AND game_id='enshrouded' LIMIT 1
+                """), {
+                    'build_id': load_id,
+                    'uid': request.web_user.id,
+                }).scalar(), None, 1)
+            rows = db.execute(text("""
+                SELECT session_token, build_name, build_id, ended_at,
+                       COALESCE(is_archived, 0) AS is_archived
+                FROM sl_collection_sessions
+                WHERE user_id=:uid
+                  AND game=:game AND COALESCE(game_mode, 'vanilla')=:game_mode
+                  AND COALESCE(is_archived, 0) != 2
+                  AND (
+                    ended_at IS NULL
+                    OR (:current_build_id IS NOT NULL AND build_id=:current_build_id)
+                  )
+                ORDER BY started_at DESC
+                LIMIT 100
+            """), {
+                'uid': request.web_user.id,
+                'game': game,
+                'game_mode': game_mode,
+                'current_build_id': current_build_id,
+            }).mappings().all()
+    except SQLAlchemyError:
+        logger.warning(
+            'Builder Journey choices unavailable for %s', game_key,
+            exc_info=True,
+        )
+        return empty
+    connected_rows = [
+        row for row in rows
+        if current_build_id and safe_int(row.get('build_id'), None, 1) == current_build_id
+    ]
+    if len(connected_rows) > 1:
+        logger.warning(
+            'Build %s for %s is connected to %s Journeys; showing the newest',
+            current_build_id,
+            normalized_key,
+            len(connected_rows),
+        )
+    connected = connected_rows[0] if connected_rows else None
+    journeys = [
+        {
+            'token': str(row['session_token']),
+            'name': str(row.get('build_name') or 'Untitled Journey'),
+            'has_build': False,
+        }
+        for row in rows
+        if not row.get('build_id')
+        and row.get('ended_at') is None
+        and int(row.get('is_archived') or 0) != 2
+    ]
+    linked_journeys = []
+    if normalized_key in {'dragons_dogma_2', 'enshrouded'}:
+        builder_base = (
+            '/survival/enshrouded/builder/'
+            if normalized_key == 'enshrouded'
+            else '/soulslike/builder/?game=dragons_dogma_2'
+        )
+        linked_journeys = [
+            {
+                'token': str(row['session_token']),
+                'name': str(row.get('build_name') or 'Untitled Journey'),
+                'build_id': safe_int(row.get('build_id'), None, 1),
+                'url': (
+                    f"{builder_base}{'?' if normalized_key == 'enshrouded' else '&'}"
+                    f"build={safe_int(row.get('build_id'), 0, 0)}"
+                    f"&journey={row['session_token']}"
+                ),
+            }
+            for row in rows
+            if row.get('build_id')
+            and row.get('ended_at') is None
+            and int(row.get('is_archived') or 0) != 2
+            and not (
+                connected
+                and row.get('session_token') == connected.get('session_token')
+            )
+        ]
+    owned_tokens = {journey['token'] for journey in journeys}
+    return {
+        'builder_journeys': journeys,
+        'builder_linked_journeys': linked_journeys,
+        'connected_builder_journey': ({
+            'token': str(connected['session_token']),
+            'name': str(connected.get('build_name') or 'Untitled Journey'),
+            'is_active': connected.get('ended_at') is None,
+            'url': f"/soulslike/runs/{connected['session_token']}/",
+        } if connected else None),
+        'selected_journey_token': (
+            requested if requested in owned_tokens else ''
+        ),
+        'builder_game_label': game_labels[normalized_key],
+    }
+
+
+def attach_owned_journey_build(
+    db, *, user_id, token, build_id, replace=False,
+):
+    """Connect two owned, same-game records in one caller transaction."""
+    source = db.execute(text("""
+        SELECT id, game, game_mode, build_id
+        FROM sl_collection_sessions
+        WHERE session_token=:token AND user_id=:uid
+          AND COALESCE(is_archived, 0) != 2
+        LIMIT 1 FOR UPDATE
+    """), {'token': token, 'uid': user_id}).mappings().first()
+    if not source:
+        return {'ok': False, 'status': 404, 'error': 'Journey not found.'}
+    choices = _owned_journey_build_choices(
+        db,
+        user_id=user_id,
+        game=source['game'],
+        game_mode=source.get('game_mode') or 'vanilla',
+    )
+    if build_id not in {choice['id'] for choice in choices}:
+        return {
+            'ok': False,
+            'status': 404,
+            'error': 'That compatible build is not available.',
+        }
+    # Serialize the owner's compatible Journey set before enforcing the
+    # one-build-to-one-Journey invariant. Completed Journeys remain part of
+    # the build's history; starting NG+ requires a distinct saved build.
+    other_connection = _locked_build_journey(
+        db,
+        user_id=user_id,
+        game=source['game'],
+        game_mode=source.get('game_mode') or 'vanilla',
+        build_id=build_id,
+        exclude_session_id=source['id'],
+    )
+    if other_connection:
+        return {
+            'ok': False,
+            'status': 409,
+            'code': 'build_already_connected',
+            'error': (
+                'This build is already connected to '
+                f"{other_connection.get('build_name') or 'another Journey'}. "
+                'Create a new build for a new Journey or NG+.'
+            ),
+            'journey_token': str(other_connection['session_token']),
+        }
+    existing_id = safe_int(source.get('build_id'), None, 1)
+    if existing_id and existing_id != build_id and not replace:
+        return {
+            'ok': False,
+            'status': 409,
+            'error': (
+                'This Journey already has a build. Confirm replacement first.'
+            ),
+            'code': 'replace_confirmation_required',
+        }
+    db.execute(text("""
+        UPDATE sl_collection_sessions SET build_id=:build_id
+        WHERE id=:session_id AND user_id=:uid
+    """), {
+        'build_id': build_id,
+        'session_id': source['id'],
+        'uid': user_id,
+    })
+    capture_run_build_snapshot(
+        db,
+        session_id=source['id'],
+        user_id=user_id,
+        game=source['game'],
+        game_mode=source.get('game_mode') or 'vanilla',
+        build_id=build_id,
+        captured_at=int(time.time()),
+    )
+    return {'ok': True, 'build_id': build_id}
+
+
+@api_login_required
+@ratelimit(key='user', rate='20/h', method='POST', block=True)
+@require_http_methods(['POST'])
+def api_sl_journey_link_build(request, token):
+    """Attach or replace one compatible owned build on an owned Journey."""
+    try:
+        data = json.loads(request.body or '{}')
+    except (TypeError, ValueError, json.JSONDecodeError):
+        return JsonResponse({'error': 'Invalid JSON'}, status=400)
+    build_id = safe_int(data.get('build_id'), None, 1)
+    if not build_id:
+        return JsonResponse({'error': 'Choose a build to connect.'}, status=400)
+
+    with get_db_session() as db:
+        result = attach_owned_journey_build(
+            db,
+            user_id=request.web_user.id,
+            token=token,
+            build_id=build_id,
+            replace=data.get('replace') is True,
+        )
+        if not result['ok']:
+            return JsonResponse(
+                {key: value for key, value in result.items()
+                 if key not in {'ok', 'status'}},
+                status=result['status'],
+            )
+        db.commit()
+    return JsonResponse(result)
 
 
 @add_web_user_context
@@ -5192,7 +6737,8 @@ def sl_run_detail(request, token):
                    s.is_hardcore, s.hc_score, s.hc_completed, s.is_public,
                    u.username, u.avatar_url, u.is_live, u.live_platform,
                    u.twitch_username, u.youtube_channel_id, u.is_banned, u.live_url,
-                   s.session_start_ts, s.leaderboard_submitted_at, s.build_id
+                   s.session_start_ts, s.leaderboard_submitted_at, s.build_id,
+                   s.session_token
             FROM sl_collection_sessions s
             JOIN web_users u ON u.id = s.user_id
             WHERE s.session_token=:tok AND COALESCE(s.is_archived, 0) != 2
@@ -5236,9 +6782,49 @@ def sl_run_detail(request, token):
             latest_owned_play_session_debrief(db, uid, token)
             if is_owner else None
         )
+        journey_state = load_journey_state(
+            db,
+            source_type=SOURCE_SOULSLIKE,
+            source_id=session[33],
+            owner_user_id=session[8],
+            is_owner=is_owner,
+        )
+        dd2_plan_records = []
+        if is_owner and session[2] == 'dragons_dogma_2':
+            try:
+                rows = db.execute(text("""
+                    SELECT p.record_state, p.purpose, p.personal_note,
+                           p.is_current_objective, p.is_up_next, p.is_checklist,
+                           e.entity_type, e.route_key, e.spoiler_hidden,
+                           CASE WHEN e.spoiler_hidden=1
+                                THEN e.safe_label ELSE e.canonical_label END AS label
+                    FROM sl_wiki_player_records p
+                    JOIN sl_wiki_releases r
+                      ON r.game_id=p.game_id AND r.status='active'
+                    JOIN sl_wiki_entities e
+                      ON e.release_row_id=r.id AND e.stable_id=p.stable_id
+                    WHERE p.user_id=:user_id AND p.game_id='dragons_dogma_2'
+                      AND p.journey_token=:journey_token AND e.is_public=1
+                    ORDER BY p.is_current_objective DESC, p.is_up_next DESC,
+                             p.updated_at DESC LIMIT 50
+                """), {
+                    'user_id': uid, 'journey_token': session[33],
+                }).mappings().all()
+                for row in rows:
+                    value = dict(row)
+                    value['url'] = None if value['spoiler_hidden'] else reverse(
+                        'questlog_web_wiki_entity_detail', kwargs={
+                            'game_slug': 'dragons-dogma-2',
+                            'entity_type': value['entity_type'],
+                            'route_key': value['route_key'],
+                        },
+                    )
+                    dd2_plan_records.append(value)
+            except SQLAlchemyError:
+                logger.warning('DD2 Journey record plan unavailable', exc_info=True)
         ms2_reference_ready = True
         if session[2] == 'mortal_shell_2':
-            from .mortal_shell_2_releases import integration_status
+            from app.mortal_shell_2.mortal_shell_2_releases import integration_status
             ms2_reference_ready = integration_status()['reference_ready']
 
         # Owner streaming info
@@ -5307,7 +6893,7 @@ def sl_run_detail(request, token):
 
     return render(request, 'questlog_web/sl_run_detail.html', {
         'web_user':    request.web_user,
-        'active_page': 'soulslike_hub',
+        'active_page': 'questlog_web_sl_runs',
         'token':       token,
         'build_name':  session[1],
         'game':        session[2],
@@ -5333,8 +6919,144 @@ def sl_run_detail(request, token):
         'leaderboard_submitted': bool(session[31]),
         'social_pulse':    social_pulse,
         'session_debrief': session_debrief,
+        'journey_state': journey_state,
+        'dd2_plan_records': dd2_plan_records,
         'linked_build_action': linked_build_action,
         'ms2_reference_ready': ms2_reference_ready,
+    })
+
+
+@web_login_required
+@ratelimit(key='user_or_ip', rate='30/m', method='POST', block=True)
+@add_web_user_context
+@require_http_methods(['GET', 'POST'])
+def sl_journey_planner(request, token):
+    """Owner-only planning workspace for one existing Soulslike Journey."""
+    from django.http import Http404
+
+    if not token or len(token) > 100:
+        raise Http404
+    planner_error = ''
+    with get_db_session() as db:
+        source = db.execute(text("""
+            SELECT id, user_id, build_name, game, game_mode, session_token,
+                   build_id
+            FROM sl_collection_sessions
+            WHERE session_token=:token AND user_id=:user_id
+              AND COALESCE(is_archived, 0) != 2
+            LIMIT 1
+        """), {
+            'token': token,
+            'user_id': request.web_user.id,
+        }).mappings().first()
+        if not source:
+            raise Http404
+
+        if request.method == 'POST':
+            raw_action = str(request.POST.get('planner_action') or '').strip()
+            action, separator, objective_id = raw_action.partition(':')
+            try:
+                if action in {'save_state', 'save_notes'}:
+                    state = save_owned_soulslike_state(
+                        db,
+                        user_id=request.web_user.id,
+                        token=source['session_token'],
+                        payload={
+                            'current_goal': request.POST.get('current_goal'),
+                            'next_action': request.POST.get('next_action'),
+                            'current_objective_type': request.POST.get(
+                                'current_objective_type',
+                            ),
+                            'next_objective_type': request.POST.get(
+                                'next_objective_type',
+                            ),
+                            'private_notes': request.POST.get('private_notes'),
+                            'share_current_goal': (
+                                'share_current_goal' in request.POST
+                            ),
+                            'share_next_action': (
+                                'share_next_action' in request.POST
+                            ),
+                        },
+                    )
+                else:
+                    plan_payload = {'action': action}
+                    if action == 'add':
+                        plan_payload.update({
+                            'title': request.POST.get('new_objective_title'),
+                            'objective_type': request.POST.get(
+                                'new_objective_type',
+                            ),
+                            'is_public': (
+                                'new_objective_public' in request.POST
+                            ),
+                        })
+                    elif action in {'make_next', 'remove_queued'}:
+                        if not separator:
+                            raise ValueError(
+                                'A valid queued objective is required.',
+                            )
+                        plan_payload['objective_id'] = objective_id
+                    state = mutate_owned_soulslike_plan(
+                        db,
+                        user_id=request.web_user.id,
+                        token=source['session_token'],
+                        payload=plan_payload,
+                    )
+                if state is None:
+                    raise Http404
+                db.commit()
+                planner_url = reverse(
+                    'questlog_web_sl_journey_planner',
+                    kwargs={'token': source['session_token']},
+                )
+                return redirect(f'{planner_url}?updated=1')
+            except ValueError as exc:
+                db.rollback()
+                planner_error = str(exc)
+            except JourneyStateUnavailable:
+                db.rollback()
+                logger.exception('Journey Planner write unavailable')
+                planner_error = 'Journey objectives are temporarily unavailable.'
+
+        journey_state = load_journey_state(
+            db,
+            source_type=SOURCE_SOULSLIKE,
+            source_id=source['session_token'],
+            owner_user_id=request.web_user.id,
+            is_owner=True,
+        )
+        build_choices = _owned_journey_build_choices(
+            db,
+            user_id=request.web_user.id,
+            game=source['game'],
+            game_mode=source.get('game_mode') or 'vanilla',
+        )
+        linked_build_action = _linked_run_build_action(
+            db,
+            build_id=source.get('build_id'),
+            build_name='',
+            owner_user_id=request.web_user.id,
+            game=source['game'],
+            game_mode=source.get('game_mode') or 'vanilla',
+            is_owner=True,
+        )
+
+    return render(request, 'questlog_web/sl_journey_planner.html', {
+        'web_user': request.web_user,
+        'active_page': 'questlog_web_sl_runs',
+        'token': source['session_token'],
+        'build_name': source.get('build_name') or 'Journey',
+        'game': source.get('game') or '',
+        'game_mode': source.get('game_mode') or 'vanilla',
+        'journey_state': journey_state,
+        'build_choices': build_choices,
+        'linked_build_action': linked_build_action,
+        'linked_build_id': source.get('build_id'),
+        'planner_notice': (
+            'Saved.' if request.GET.get('updated') == '1' else ''
+        ),
+        'planner_error': planner_error,
     })
 
 
@@ -5534,6 +7256,26 @@ def api_sl_play_session_comparison(request):
     return JsonResponse(comparison)
 
 
+@api_login_required
+@require_http_methods(['POST'])
+def api_sl_play_session_delete(request, session_id):
+    """Delete one owned play-session record, never its parent journey."""
+    with get_db_session() as db:
+        deleted, error = delete_owned_play_session(
+            db, request.web_user.id, session_id,
+        )
+        if error:
+            db.rollback()
+            messages = {'session_not_found': 'Play session not found.'}
+            return JsonResponse({
+                'ok': False,
+                'error': error,
+                'message': messages[error],
+            }, status=404)
+        db.commit()
+    return JsonResponse({'ok': True, **deleted})
+
+
 @web_login_required
 @add_web_user_context
 def sl_play_session_comparison(request, token):
@@ -5606,6 +7348,7 @@ def sl_play_session_comparison(request, token):
         'intelligence_game_scope': (
             'nrftw' if run_row.get('game') == 'nrftw'
             else 'mortal_shell_2' if run_row.get('game') == 'mortal_shell_2'
+            else 'crimson_desert' if run_row.get('game') == 'crimson_desert'
             else 'err' if run_row.get('game_mode') == 'err'
             else 'elden_ring'
         ),
@@ -5680,6 +7423,7 @@ def sl_run_comparison(request, token):
     anchor_game_scope = (
         'nrftw' if anchor.get('game') == 'nrftw'
         else 'mortal_shell_2' if anchor.get('game') == 'mortal_shell_2'
+        else 'crimson_desert' if anchor.get('game') == 'crimson_desert'
         else 'err' if anchor.get('game_mode') == 'err'
         else 'elden_ring'
     )
@@ -5710,6 +7454,8 @@ def api_sl_run_trends(request):
         game, game_mode = 'nrftw', 'early_access'
     elif requested_game == 'mortal_shell_2':
         game, game_mode = 'mortal_shell_2', 'retail'
+    elif requested_game == 'crimson_desert':
+        game, game_mode = 'crimson_desert', 'retail'
     else:
         game = 'elden_ring'
         game_mode = (
@@ -5740,6 +7486,8 @@ def sl_intelligence(request):
             game, game_mode = 'nrftw', 'early_access'
         elif requested_game == 'mortal_shell_2':
             game, game_mode = 'mortal_shell_2', 'retail'
+        elif requested_game == 'crimson_desert':
+            game, game_mode = 'crimson_desert', 'retail'
         elif requested_game in {'elden_ring', 'err'}:
             game = 'elden_ring'
             game_mode = 'err' if requested_game == 'err' else 'vanilla'
@@ -5753,12 +7501,13 @@ def sl_intelligence(request):
                        CASE
                            WHEN game='nrftw' THEN 'early_access'
                            WHEN game='mortal_shell_2' THEN 'retail'
+                           WHEN game='crimson_desert' THEN 'retail'
                            WHEN game_mode='err' THEN 'err'
                            ELSE 'vanilla'
                        END AS resolved_mode
                 FROM sl_collection_sessions
                 WHERE user_id=:user_id
-                  AND game IN ('elden_ring', 'nrftw', 'mortal_shell_2')
+                  AND game IN ('elden_ring', 'nrftw', 'mortal_shell_2', 'crimson_desert')
                   AND COALESCE(is_archived, 0) != 2
                 ORDER BY CASE WHEN ended_at IS NULL THEN 0 ELSE 1 END,
                          started_at DESC
@@ -5836,7 +7585,7 @@ def sl_intelligence(request):
     trends['chart_height'] = height
     ms2_reference_ready = True
     if game == 'mortal_shell_2':
-        from .mortal_shell_2_releases import integration_status
+        from app.mortal_shell_2.mortal_shell_2_releases import integration_status
         ms2_reference_ready = integration_status()['reference_ready']
         if not ms2_reference_ready:
             intelligence_view = 'journey'
@@ -5849,6 +7598,7 @@ def sl_intelligence(request):
         'selected_game_scope': (
             'nrftw' if game == 'nrftw'
             else 'mortal_shell_2' if game == 'mortal_shell_2'
+            else 'crimson_desert' if game == 'crimson_desert'
             else 'err' if game_mode == 'err'
             else 'elden_ring'
         ),
@@ -5904,8 +7654,13 @@ def sl_overlay_hollow(request, token):
 def sl_overlay_combined(request, token):
     """Combined overlay - Deaths + Rage + Boss Tracker + Items. Single OBS source."""
     poll_url = request.build_absolute_uri(f'/api/soulslike/session/{token}/status/')
+    overlay_theme = (
+        'classic' if request.GET.get('theme') == 'classic' else 'relic'
+    )
     response = render(request, 'questlog_web/sl_overlay_combined.html', {
-        'token': token, 'poll_url': poll_url,
+        'token': token,
+        'poll_url': poll_url,
+        'overlay_theme': overlay_theme,
     })
     response['Access-Control-Allow-Origin'] = '*'
     return response
@@ -5971,8 +7726,9 @@ def api_sl_desktop_session_create(request):
 
     with get_db_session() as _db:
         _u = _db.execute(text(
-            "SELECT id FROM web_users WHERE listener_api_key=:k AND is_banned=0"
-        ), {'k': api_key}).fetchone()
+            "SELECT id FROM web_users WHERE listener_api_key=:k "
+            "AND is_banned=0 AND is_disabled=0"
+        ), {'k': hash_listener_secret(api_key)}).fetchone()
     if not _u:
         return JsonResponse({'error': 'Invalid API key'}, status=401)
 
@@ -6005,7 +7761,7 @@ def _sl_session_create_inner(request):
     timing_mode  = str(data.get('timing_mode', 'listener'))[:10]
     if timing_mode not in ('listener', 'manual'):
         timing_mode = 'listener'
-    if game == 'mortal_shell_2':
+    if game in {'mortal_shell_2', 'crimson_desert', 'dragons_dogma_2'}:
         timing_mode = 'manual'
     is_hardcore  = 1 if data.get('is_hardcore') else 0
     items = data.get('items', [])
@@ -6027,6 +7783,29 @@ def _sl_session_create_inner(request):
                 WHERE id=:bid AND user_id=:uid
                 LIMIT 1
             """), {'bid': build_id, 'uid': user_id}).mappings().first()
+        elif game == 'crimson_desert':
+            if not build_id:
+                return JsonResponse({
+                    'ok': False,
+                    'error': 'Save this Crimson Desert build before starting its journey.',
+                }, status=400)
+            owned_build = db.execute(text("""
+                SELECT id, name, is_public
+                FROM cd_builds
+                WHERE id=:bid AND user_id=:uid
+                LIMIT 1
+            """), {'bid': build_id, 'uid': user_id}).mappings().first()
+        elif game == 'dragons_dogma_2':
+            if not build_id:
+                return JsonResponse({
+                    'ok': False,
+                    'error': "Save this Dragon's Dogma 2 build before starting its journey.",
+                }, status=400)
+            owned_build = db.execute(text("""
+                SELECT id, name, is_public FROM sl_wiki_builds
+                WHERE id=:bid AND user_id=:uid
+                  AND game_id='dragons_dogma_2' LIMIT 1
+            """), {'bid': build_id, 'uid': user_id}).mappings().first()
         elif game == 'elden_ring':
             if not build_id:
                 return JsonResponse({
@@ -6042,7 +7821,10 @@ def _sl_session_create_inner(request):
                 WHERE id=:bid AND user_id=:uid
                 LIMIT 1
             """), {'bid': build_id, 'uid': user_id}).mappings().first()
-        if game in {'elden_ring', 'mortal_shell_2'} and not owned_build:
+        if game in {
+            'elden_ring', 'mortal_shell_2', 'crimson_desert',
+            'dragons_dogma_2',
+        } and not owned_build:
             return JsonResponse({
                 'ok': False,
                 'error': 'That saved build is not available.',
@@ -6051,16 +7833,36 @@ def _sl_session_create_inner(request):
             build_name = sanitize_text(str(owned_build['name'] or '')[:200]) \
                 or 'Saved build'
 
-        is_public = 0
+        connected_journey = _locked_build_journey(
+            db,
+            user_id=user_id,
+            game=game,
+            game_mode=game_mode,
+            build_id=build_id,
+        )
+        if connected_journey:
+            return JsonResponse({
+                'ok': False,
+                'error': (
+                    'This build is already connected to '
+                    f"{connected_journey.get('build_name') or 'another Journey'}. "
+                    'Create a new build for a new Journey or NG+.'
+                ),
+                'code': 'build_already_connected',
+                'journey_token': str(connected_journey['session_token']),
+            }, status=409)
+
+        inherited_public = 0
         if owned_build:
-            is_public = 1 if owned_build['is_public'] else 0
+            inherited_public = 1 if owned_build['is_public'] else 0
         elif build_id and game == 'nrftw':
             pub_row = db.execute(text(
                 "SELECT is_public FROM sl_builds_v2 "
                 "WHERE id=:bid AND user_id=:uid AND game_key='no_rest_for_the_wicked' LIMIT 1"
             ), {'bid': build_id, 'uid': user_id}).fetchone()
             if pub_row:
-                is_public = 1 if pub_row[0] else 0
+                inherited_public = 1 if pub_row[0] else 0
+        is_public = _requested_run_visibility(data, inherited_public)
 
         items = _merge_linked_err_fortunes(
             db, items, build_id, user_id, game_mode
@@ -6147,7 +7949,28 @@ import threading as _threading
 # In-memory registry of active SSE subscribers per session token
 # { token: [queue, queue, ...] }
 _SSE_SUBSCRIBERS = {}
+_SSE_CLIENT_COUNTS = {}
+_SSE_QUEUE_CLIENTS = {}
 _SSE_LOCK = _threading.Lock()
+_SSE_MAX_PER_TOKEN = 20
+_SSE_MAX_PER_CLIENT = 10
+_SSE_MAX_TOTAL = 200
+
+
+def _remove_sse_subscriber_locked(token, subscriber):
+    """Remove a subscriber and its accounting while _SSE_LOCK is held."""
+    subscribers = _SSE_SUBSCRIBERS.get(token, [])
+    if subscriber in subscribers:
+        subscribers.remove(subscriber)
+    client_ip = _SSE_QUEUE_CLIENTS.pop(subscriber, None)
+    if client_ip is not None:
+        remaining = _SSE_CLIENT_COUNTS.get(client_ip, 0) - 1
+        if remaining > 0:
+            _SSE_CLIENT_COUNTS[client_ip] = remaining
+        else:
+            _SSE_CLIENT_COUNTS.pop(client_ip, None)
+    if not subscribers:
+        _SSE_SUBSCRIBERS.pop(token, None)
 
 
 def sse_publish(token, data):
@@ -6162,10 +7985,14 @@ def sse_publish(token, data):
         for q in queues:
             try:
                 q.put_nowait(data)
+            except _queue.Full:
+                # A slow but connected client must remain counted against all
+                # connection limits. Drop this update rather than its quota.
+                continue
             except Exception:
                 dead.append(q)
         for q in dead:
-            queues.remove(q)
+            _remove_sse_subscriber_locked(token, q)
 
 
 @csrf_exempt
@@ -6176,22 +8003,43 @@ def api_sl_stream(request, token):
     Server-Sent Events stream. Browser connects once, server pushes updates instantly.
     Public read-only feed for shared run pages and browser-source overlays.
     """
-    import queue as _queue
+    # Reject fabricated tokens before allocating queues or registry keys. The
+    # token itself remains the capability so cookie-less OBS overlays work.
+    with get_db_session() as db:
+        exists = db.execute(text(
+            "SELECT 1 FROM sl_collection_sessions "
+            "WHERE session_token=:token LIMIT 1"
+        ), {'token': token}).scalar()
+    if not exists:
+        return JsonResponse({'error': 'Session not found'}, status=404)
 
+    client_ip = trusted_client_ip(request, default='unknown') or 'unknown'
     q = _queue.Queue(maxsize=50)
 
     with _SSE_LOCK:
-        if token not in _SSE_SUBSCRIBERS:
-            _SSE_SUBSCRIBERS[token] = []
-        # Cap at 20 concurrent SSE connections per session token (prevents memory exhaustion)
-        if len(_SSE_SUBSCRIBERS[token]) >= 20:
+        token_subscribers = _SSE_SUBSCRIBERS.get(token, [])
+        total_subscribers = sum(
+            len(queues) for queues in _SSE_SUBSCRIBERS.values()
+        )
+        if len(token_subscribers) >= _SSE_MAX_PER_TOKEN:
             return JsonResponse({'error': 'Too many concurrent stream connections'}, status=429)
-        _SSE_SUBSCRIBERS[token].append(q)
+        if _SSE_CLIENT_COUNTS.get(client_ip, 0) >= _SSE_MAX_PER_CLIENT:
+            return JsonResponse({'error': 'Too many concurrent stream connections'}, status=429)
+        if total_subscribers >= _SSE_MAX_TOTAL:
+            return JsonResponse({'error': 'Stream capacity reached'}, status=503)
+        if token not in _SSE_SUBSCRIBERS:
+            _SSE_SUBSCRIBERS[token] = token_subscribers
+        token_subscribers.append(q)
+        _SSE_QUEUE_CLIENTS[q] = client_ip
+        _SSE_CLIENT_COUNTS[client_ip] = (
+            _SSE_CLIENT_COUNTS.get(client_ip, 0) + 1
+        )
 
     def event_stream():
-        # Send initial ping so browser knows it's connected
-        yield 'event: connected\ndata: {"ok":true}\n\n'
         try:
+            # Keep the first yield inside the protected lifecycle so an
+            # immediate disconnect still releases subscriber accounting.
+            yield 'event: connected\ndata: {"ok":true}\n\n'
             while True:
                 try:
                     data = q.get(timeout=25)  # 25s timeout = keep-alive ping
@@ -6203,11 +8051,9 @@ def api_sl_stream(request, token):
             pass
         finally:
             with _SSE_LOCK:
-                subs = _SSE_SUBSCRIBERS.get(token, [])
-                if q in subs:
-                    subs.remove(q)
+                _remove_sse_subscriber_locked(token, q)
 
-    response = HttpResponse(event_stream(), content_type='text/event-stream')
+    response = StreamingHttpResponse(event_stream(), content_type='text/event-stream')
     response['Cache-Control']     = 'no-cache'
     response['X-Accel-Buffering'] = 'no'   # disable nginx buffering
     response['Access-Control-Allow-Origin'] = '*'
@@ -6401,15 +8247,7 @@ def api_sl_tournaments(request):
     if game not in {'all', 'elden_ring', 'err'}:
         game = 'all'
 
-    uid = request.session.get('web_user_id') if hasattr(request, 'session') else None
-    if not uid:
-        ak = request.headers.get('X-Listener-Key', '').strip()
-        if ak.startswith('ql_'):
-            with get_db_session() as _db:
-                _u = _db.execute(text(
-                    "SELECT id FROM web_users WHERE listener_api_key=:k"
-                ), {'k': ak}).fetchone()
-                if _u: uid = _u[0]
+    uid = _owner_uid_from_request(request)
 
     if status == 'active':
         where = "t.starts_at <= :now AND t.ends_at >= :now AND t.is_active=1"
@@ -6481,15 +8319,7 @@ def api_sl_tournament_detail(request, tournament_id):
     Tournament info + live leaderboard + user's current rank.
     """
     now = int(time.time())
-    uid = request.session.get('web_user_id') if hasattr(request, 'session') else None
-    if not uid:
-        ak = request.headers.get('X-Listener-Key', '').strip()
-        if ak.startswith('ql_'):
-            with get_db_session() as _db:
-                _u = _db.execute(text(
-                    "SELECT id FROM web_users WHERE listener_api_key=:k"
-                ), {'k': ak}).fetchone()
-                if _u: uid = _u[0]
+    uid = _owner_uid_from_request(request)
 
     with get_db_session() as db:
         t = db.execute(text("""

@@ -1,0 +1,77 @@
+{% extends "questlog_web/base_web.html" %}
+{% block title %}Dragon's Dogma 2 Game Hub | QuestLog{% endblock %}
+{% block og_title %}Dragon's Dogma 2 Game Hub{% endblock %}
+{% block og_description %}Continue a Dragon's Dogma 2 Journey, plan Arisen and Pawn builds, and find the quests, equipment, characters, monsters, merchants, and locations behind the next objective.{% endblock %}
+
+{% block extra_css %}
+<style nonce="{{ request.csp_nonce }}">
+  .ddh-page{--ddh:#d5b45f;--ddh-soft:#f0d98c;min-height:calc(100vh - 64px);background:#090b08;color:#f5f0df}
+  .ddh-hero{background:radial-gradient(circle at 82% 8%,rgba(213,180,95,.22),transparent 34%),radial-gradient(circle at 10% 92%,rgba(91,111,70,.16),transparent 30%),linear-gradient(145deg,#10150e,#080a08 58%,#18160d)}
+  .ddh-grid{background-image:linear-gradient(rgba(255,255,255,.025) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.025) 1px,transparent 1px);background-size:40px 40px}
+  .ddh-panel{background:linear-gradient(145deg,rgba(24,28,21,.98),rgba(7,9,7,.98))}
+  .ddh-card{transition:transform .18s ease,border-color .18s ease,background .18s ease}.ddh-card:hover{transform:translateY(-2px);border-color:rgba(213,180,95,.58)}
+  .ddh-primary{background:var(--ddh);color:#11130d}.ddh-primary:hover{background:var(--ddh-soft)}
+  .ddh-focus:focus-visible{outline:3px solid var(--ddh-soft);outline-offset:3px}
+</style>
+{% endblock %}
+
+{% block web_content %}
+<div class="ddh-page">
+  <section class="ddh-hero ddh-grid border-b border-[#363323]">
+    <div class="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-14">
+      <a href="{% url 'questlog_web_soulslike' %}" class="ddh-focus inline-flex items-center gap-2 text-xs font-bold text-neutral-500 transition hover:text-white"><i class="fas fa-arrow-left" aria-hidden="true"></i>SoulsLike Hub</a>
+      <div class="mt-7 grid gap-8 lg:grid-cols-[minmax(0,1fr)_430px] lg:items-center">
+        <div>
+          <div class="flex flex-wrap gap-2"><span class="rounded-full border border-emerald-800/60 bg-emerald-950/40 px-3 py-1 text-[9px] font-black uppercase tracking-widest text-emerald-300">Plan your next adventure</span></div>
+          <p class="mt-5 text-[11px] font-black uppercase tracking-[.22em] text-[#d5b45f]">Dragon's Dogma 2</p>
+          <h1 class="mt-2 max-w-4xl text-4xl font-black leading-[1.05] text-white sm:text-6xl">Choose the next step in your journey.</h1>
+          <p class="mt-5 max-w-3xl text-sm leading-7 text-neutral-300 sm:text-base">Keep your objective, Arisen, Main Pawn, equipment, quests, and discoveries together, then return to the same plan when you play again.</p>
+          <div class="mt-7 flex flex-wrap gap-2">
+            {% if retention.featured_journey %}<a href="{{ retention.featured_journey.url }}" class="ddh-primary ddh-focus rounded-lg px-5 py-3 text-sm font-black"><i class="fas fa-play mr-2" aria-hidden="true"></i>Resume Journey</a>{% else %}<a href="{{ journeys_url }}" class="ddh-primary ddh-focus rounded-lg px-5 py-3 text-sm font-black"><i class="fas fa-route mr-2" aria-hidden="true"></i>Start a Journey</a>{% endif %}
+            <a href="{{ builder_url }}" class="ddh-focus rounded-lg border border-amber-800/70 bg-amber-950/20 px-5 py-3 text-sm font-black text-amber-100 transition hover:border-amber-500 hover:text-white"><i class="fas fa-shield-halved mr-2" aria-hidden="true"></i>Plan a Build</a>
+            <a href="{{ lfg_url }}" class="ddh-focus rounded-lg border border-neutral-700 bg-black/30 px-5 py-3 text-sm font-bold text-neutral-200 transition hover:border-emerald-600 hover:text-white"><i class="fas fa-user-group mr-2" aria-hidden="true"></i>Find Players</a>
+          </div>
+        </div>
+
+        {% if retention.featured_journey %}
+        <aside class="ddh-panel overflow-hidden rounded-2xl border border-[#4b4328] shadow-2xl">
+          <div class="border-b border-neutral-800 p-5"><p class="text-[10px] font-black uppercase tracking-[.18em] text-[#d5b45f]">Your Dragon's Dogma 2</p><h2 class="mt-1 text-xl font-black text-white">{{ retention.featured_journey.name }}</h2></div>
+          <dl class="space-y-4 p-5"><div><dt class="text-[9px] font-black uppercase tracking-wider text-neutral-500">Current Objective</dt><dd class="mt-1 text-sm font-bold text-white">{{ retention.featured_journey.state.current_goal|default:"Choose what you want to accomplish next" }}</dd></div><div><dt class="text-[9px] font-black uppercase tracking-wider text-neutral-500">Up Next</dt><dd class="mt-1 text-sm text-neutral-300">{{ retention.featured_journey.state.next_action|default:"Add the next useful step" }}</dd></div></dl>
+          <div class="grid grid-cols-2 gap-px border-t border-neutral-800 bg-neutral-800"><a href="{{ retention.featured_journey.url }}" class="bg-neutral-950 p-4 text-xs font-black text-[#e7cd82] hover:bg-amber-950/20">Open Journey <i class="fas fa-arrow-right ml-1" aria-hidden="true"></i></a><a href="{{ builder_url }}{% if retention.featured_journey.build_id %}&amp;build={{ retention.featured_journey.build_id }}{% endif %}" class="bg-neutral-950 p-4 text-xs font-black text-[#e7cd82] hover:bg-amber-950/20">Open Build <i class="fas fa-arrow-right ml-1" aria-hidden="true"></i></a></div>
+        </aside>
+        {% else %}
+        <aside class="ddh-panel overflow-hidden rounded-2xl border border-[#4b4328] shadow-2xl">
+          <div class="border-b border-neutral-800 p-5"><p class="text-[10px] font-black uppercase tracking-[.18em] text-[#d5b45f]">Ready to explore</p><h2 class="mt-1 text-xl font-black text-white">Dragon's Dogma 2 at a glance</h2></div>
+          <div class="grid grid-cols-2 gap-px bg-neutral-800">{% for stat in hub_stats %}<a href="{{ stat.url }}" class="bg-neutral-950 p-4 transition hover:bg-amber-950/20"><i class="fas {{ stat.icon }} text-[#d5b45f]" aria-hidden="true"></i><strong class="mt-2 block text-2xl text-white">{{ stat.count }}</strong><span class="mt-1 block text-[10px] uppercase tracking-wider text-neutral-500">{{ stat.label }}</span></a>{% endfor %}</div>
+        </aside>
+        {% endif %}
+      </div>
+    </div>
+  </section>
+
+  <nav class="border-b border-neutral-800 bg-neutral-950/95" aria-label="Dragon's Dogma 2 tools"><div class="mx-auto flex max-w-7xl gap-2 overflow-x-auto px-4 py-3 sm:px-6"><a href="{{ request.path }}" aria-current="page" class="whitespace-nowrap rounded-lg border border-[#6d5d30] bg-amber-950/25 px-4 py-2 text-xs font-black text-[#ead48e]">Game Hub</a><a href="{{ search_url }}" class="whitespace-nowrap rounded-lg border border-neutral-800 px-4 py-2 text-xs font-bold text-neutral-400 hover:text-white">Search</a><a href="{{ journeys_url }}" class="whitespace-nowrap rounded-lg border border-neutral-800 px-4 py-2 text-xs font-bold text-neutral-400 hover:text-white">Journeys</a><a href="{{ builder_url }}" class="whitespace-nowrap rounded-lg border border-neutral-800 px-4 py-2 text-xs font-bold text-neutral-400 hover:text-white">Build Planner</a><a href="{{ compare_url }}" class="whitespace-nowrap rounded-lg border border-neutral-800 px-4 py-2 text-xs font-bold text-neutral-400 hover:text-white">Compare Equipment</a><a href="{{ lfg_url }}" class="whitespace-nowrap rounded-lg border border-neutral-800 px-4 py-2 text-xs font-bold text-neutral-400 hover:text-white">Find Players</a></div></nav>
+
+  <main id="main-content" class="mx-auto max-w-7xl space-y-12 px-4 py-9 sm:px-6">
+    {% if not wiki_release %}<div role="status" class="rounded-xl border border-red-900 bg-red-950/20 p-5 text-sm text-red-100">Dragon's Dogma 2 data is temporarily unavailable.</div>{% endif %}
+
+    <section aria-labelledby="ddh-search-heading">
+      <div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between"><div><p class="text-[10px] font-black uppercase tracking-[.18em] text-[#d5b45f]">Find the next useful thing</p><h2 id="ddh-search-heading" class="mt-1 text-3xl font-black text-white">Search quests, gear, people, and places.</h2></div><p class="max-w-xl text-sm leading-6 text-neutral-500">Open a record for the full context, then save it as a Journey objective, Up Next item, note, or build step.</p></div>
+      <form class="ddh-panel mt-5 flex flex-col gap-2 rounded-2xl border border-neutral-800 p-3 sm:flex-row" action="{{ search_url }}" method="get" role="search"><label class="sr-only" for="ddh-search">Search Dragon's Dogma 2</label><input id="ddh-search" name="q" maxlength="100" placeholder="Try a quest, vocation, weapon, NPC, enemy, merchant, or location…" class="ddh-focus min-h-12 min-w-0 flex-1 rounded-xl border border-neutral-700 bg-black/40 px-4 text-sm text-white placeholder-neutral-600"><button class="ddh-primary ddh-focus min-h-12 rounded-xl px-6 text-sm font-black" type="submit"><i class="fas fa-search mr-2" aria-hidden="true"></i>Search</button></form>
+    </section>
+
+    {% if retention.saved_records or retention.recent_records or retention.recent_builds %}
+    <section aria-labelledby="ddh-continue"><div class="flex flex-wrap items-end justify-between gap-3"><div><p class="text-[10px] font-black uppercase tracking-[.18em] text-cyan-400">Your Dragon's Dogma 2</p><h2 id="ddh-continue" class="mt-1 text-3xl font-black text-white">Pick up where you left off.</h2></div><a href="{{ journeys_url }}" class="text-xs font-black text-[#d5b45f] hover:text-white">All Journeys <i class="fas fa-arrow-right ml-1" aria-hidden="true"></i></a></div><div class="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{% for entity in retention.saved_records %}{% if entity.url %}<a class="ddh-card ddh-panel rounded-2xl border border-neutral-800 p-5" href="{{ entity.url }}"><span class="text-[9px] font-black uppercase tracking-wider text-emerald-300">{{ entity.player_state.record_state|default:"Saved" }}</span><strong class="mt-2 block text-white">{{ entity.label }}</strong>{% if entity.player_state.purpose %}<span class="mt-2 block text-xs leading-5 text-neutral-500">{{ entity.player_state.purpose }}</span>{% endif %}</a>{% endif %}{% endfor %}{% for build in retention.recent_builds %}<a class="ddh-card ddh-panel rounded-2xl border border-neutral-800 p-5" href="{{ builder_url }}&amp;build={{ build.id }}"><span class="text-[9px] font-black uppercase tracking-wider text-cyan-300">Saved Build</span><strong class="mt-2 block text-white">{{ build.name }}</strong><span class="mt-2 block text-xs text-neutral-500">Continue the Arisen, Pawn, or party plan.</span></a>{% endfor %}{% for entity in retention.recent_records %}{% if entity.url %}<a class="ddh-card ddh-panel rounded-2xl border border-neutral-800 p-5" href="{{ entity.url }}"><span class="text-[9px] font-black uppercase tracking-wider text-neutral-500">Recently viewed</span><strong class="mt-2 block text-white">{{ entity.label }}</strong><span class="mt-2 block text-xs text-neutral-500">{{ entity.entity_type|cut:"_"|title }}</span></a>{% endif %}{% endfor %}</div></section>
+    {% endif %}
+
+    <section aria-labelledby="ddh-goals"><div><p class="text-[10px] font-black uppercase tracking-[.18em] text-[#d5b45f]">Choose what you need</p><h2 id="ddh-goals" class="mt-1 text-3xl font-black text-white">Move the Journey forward.</h2><p class="mt-2 max-w-3xl text-sm leading-6 text-neutral-500">Start from the objective, build, character, encounter, or discovery that matters right now.</p></div><div class="mt-6 grid gap-4 md:grid-cols-2">{% for item in hub_focus %}<a href="{{ item.url }}" class="ddh-card ddh-panel group rounded-2xl border border-neutral-800 p-6"><div class="flex items-start gap-4"><span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#574a2c] bg-amber-950/25 text-[#d5b45f]"><i class="fas {{ item.icon }}" aria-hidden="true"></i></span><div><p class="text-[9px] font-black uppercase tracking-[.16em] text-neutral-500">{{ item.eyebrow }}</p><h3 class="mt-1 text-xl font-black text-white group-hover:text-[#ead48e]">{{ item.title }}</h3><p class="mt-2 text-sm leading-6 text-neutral-500">{{ item.copy }}</p><span class="mt-4 inline-flex text-xs font-black text-[#d5b45f]">Open <i class="fas fa-arrow-right ml-2" aria-hidden="true"></i></span></div></div></a>{% endfor %}</div></section>
+
+    <section aria-labelledby="ddh-records"><div class="flex flex-wrap items-end justify-between gap-3"><div><p class="text-[10px] font-black uppercase tracking-[.18em] text-violet-400">Game database</p><h2 id="ddh-records" class="mt-1 text-3xl font-black text-white">Explore every connected record.</h2></div><a href="{{ search_url }}" class="text-xs font-black text-violet-300 hover:text-white">Search everything <i class="fas fa-arrow-right ml-1" aria-hidden="true"></i></a></div><div class="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{% for section in wiki_sections %}<a href="{{ section.url }}" class="ddh-card ddh-panel rounded-2xl border border-neutral-800 p-4"><div class="flex items-start justify-between gap-3"><span class="flex h-9 w-9 items-center justify-center rounded-lg bg-neutral-900 text-[#d5b45f]"><i class="fas {{ section.icon }}" aria-hidden="true"></i></span><strong class="text-lg text-white">{{ section.count }}</strong></div><h3 class="mt-4 font-black text-white">{{ section.label }}</h3><p class="mt-1 text-xs leading-5 text-neutral-500">{{ section.description }}</p></a>{% endfor %}</div></section>
+
+    {% include "questlog_web/partials/contextual_activity.html" with activity_title="Latest from Dragon's Dogma 2 players" activity_copy="Questions, discoveries, builds, Pawn setups, and Journey updates stay connected to the game." activity_primary_game="Dragon's Dogma 2" activity_share_url=request.path %}
+
+    <section class="grid gap-4 lg:grid-cols-[1fr_auto] lg:items-center rounded-2xl border border-emerald-900/50 bg-emerald-950/15 p-6"><div><p class="text-[10px] font-black uppercase tracking-[.18em] text-emerald-400">When the objective needs help</p><h2 class="mt-1 text-2xl font-black text-white">Find players without leaving the Journey behind.</h2><p class="mt-2 text-sm leading-6 text-neutral-400">Browse groups, ask about a quest or monster, or share the build and Pawn setup you are using.</p></div><div class="flex flex-wrap gap-2"><a href="{{ lfg_url }}" class="rounded-lg bg-emerald-700 px-4 py-2.5 text-xs font-black text-white hover:bg-emerald-600">Find Players</a><a href="{% url 'questlog_web_feed' %}?game=Dragon%27s%20Dogma%202" class="rounded-lg border border-neutral-700 px-4 py-2.5 text-xs font-black text-neutral-200 hover:text-white">Community Posts</a></div></section>
+
+    <form method="post" action="{% url 'questlog_web_wiki_spoilers' game_slug=wiki_adapter.route_slug %}" class="border-t border-neutral-800 pt-6">{% csrf_token %}<input type="hidden" name="next" value="{{ request.path }}"><input type="hidden" name="reveal" value="{% if spoilers_revealed %}false{% else %}true{% endif %}"><button class="ddh-focus min-h-11 rounded-lg border border-neutral-700 px-4 text-sm font-bold text-neutral-300 hover:border-[#d5b45f] hover:text-white" type="submit">{% if spoilers_revealed %}Hide spoiler details{% else %}Reveal spoiler details{% endif %}</button></form>
+  </main>
+</div>
+{% endblock %}

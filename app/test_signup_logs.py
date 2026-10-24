@@ -133,7 +133,7 @@ class SignupLogDestinationTests(SimpleTestCase):
     def test_admin_template_contains_both_channel_pickers(self):
         template = (
             Path(__file__).resolve().parent
-            / 'questlog_web'
+            / 'admin_operations'
             / 'templates'
             / 'questlog_web'
             / 'admin.html'
@@ -142,3 +142,5 @@ class SignupLogDestinationTests(SimpleTestCase):
         self.assertIn('signup-fluxer-channel-container', template)
         self.assertIn('signup-discord-channel-container', template)
         self.assertIn('function signupSaveChannels()', template)
+        self.assertNotIn('networkData.discord_guilds', template)
+        self.assertIn('networkData.bridge_discord_guilds', template)

@@ -1,0 +1,37 @@
+PLAYER-FACING GAME DATA DESIGN DECISION
+
+Status: Accepted
+Scope: Every QuestLog game page, map popup, search result, embed, and public
+presentation adapter
+
+DECISION
+
+QuestLog describes game content in language a player can understand and act on.
+Implementation and extraction evidence is never player-facing copy.
+
+Never display regulation row IDs, map IDs, item-lot IDs, shop-lineup IDs,
+entity IDs, event flags, internal stable IDs, source filenames, table names,
+coordinate-calibration notes, or phrases such as "verified region anchor."
+
+Technical provenance remains internal for joins, audits, deduplication,
+validation, and tests. It must not be used as a fallback title, label, or
+description in a public interface.
+
+PRESENTATION RULES
+
+- Use named places and practical directions: "Found on a corpse in the Lake of
+  Rot."
+- Use player-facing source labels such as "Map pickup," "Enemy drop,"
+  "Purchased from [merchant]," and "Quest reward."
+- A map link may use an internal anchor, but its copy describes the place
+  naturally and does not claim exact precision the data does not provide.
+- If a source cannot be identified beyond an internal row, omit it until its
+  merchant, enemy, quest, or location is resolved.
+- Never publish placeholders such as "Shop listing," "Item lot," "Shop
+  lineup," or raw identifiers.
+
+VERIFICATION
+
+Public rendering tests include negative assertions that internal IDs and
+technical provenance phrases do not appear in player-facing content. This rule
+applies to every supported game, including Elden Ring and Elden Ring Reforged.

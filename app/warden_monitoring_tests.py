@@ -1,5 +1,6 @@
 import os
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from django.template.loader import get_template
@@ -19,7 +20,11 @@ from app.warden.monitoring_catalog import (
     build_catalog_observation,
     validate_monitoring_catalog,
 )
-from app.questlog_web.views_operations import _is_operations_owner, _owner_ids
+from app.questlog_web.views_operations import (
+    _access_request_snapshot,
+    _is_operations_owner,
+    _owner_ids,
+)
 
 
 PRIVACY_KEY = b"m" * 32
@@ -191,3 +196,60 @@ class OperationsOwnerTests(unittest.TestCase):
 
         admin_source = get_template("questlog_web/admin.html").template.source
         self.assertIn('/admin/platform-monitoring/', admin_source)
+
+    def test_owner_enrollment_has_a_guarded_admin_path(self):
+        denied = get_template("questlog_web/operations_access_required.html")
+        self.assertIn("One-time server enrollment", denied.template.source)
+        self.assertIn("ENROLL-OPERATIONS-OWNER-", denied.template.source)
+        script = (
+            Path(__file__).resolve().parents[1]
+            / "deploy" / "bin" / "enroll-questlog-operations-owner"
+        ).read_text(encoding="utf-8")
+        self.assertIn("validate_warden_operations_owner --candidate-id", script)
+        self.assertIn("secrets-before-operations-owner-", script)
+        self.assertIn("Operations Center owner enrollment rolled back", script)
+        self.assertNotIn("WARDEN_ROLE_EXECUTION_AVAILABLE=true", script)
+
+    @patch("app.questlog_web.views_operations.load_master_key")
+    @patch("app.questlog_web.views_operations.get_engine")
+    def test_empty_access_queue_does_not_require_an_encryption_key(
+        self, get_engine, load_master_key
+    ):
+        connection = get_engine.return_value.connect.return_value.__enter__.return_value
+        connection.execute.return_value.scalar.side_effect = [3]
+        connection.execute.return_value.mappings.return_value.all.return_value = []
+        snapshot = _access_request_snapshot()
+        self.assertTrue(snapshot["installed"])
+        self.assertEqual(snapshot["pending"], ())
+        self.assertIsNone(snapshot["storage_error"])
+        load_master_key.assert_not_called()
+
+    def test_production_approval_preparation_is_explicit_and_fail_closed(self):
+        script = (
+            Path(__file__).resolve().parents[1]
+            / "deploy" / "bin" / "prepare-questlog-production-approvals"
+        ).read_text(encoding="utf-8")
+        self.assertIn("PREPARE-PRODUCTION-APPROVALS-", script)
+        self.assertIn("validate_warden_production_approvals", script)
+        self.assertIn("Production approval configuration rolled back", script)
+        self.assertIn("WARDEN_WEBAUTHN_APPROVALS_AVAILABLE=true", script)
+        self.assertNotIn("WARDEN_ACCESS_REQUESTS_AVAILABLE=true", script)
+        self.assertNotIn("WARDEN_ROLE_EXECUTION_AVAILABLE=true", script)
+
+        validator = (
+            Path(__file__).resolve().parent
+            / "management" / "commands"
+            / "validate_warden_production_approvals.py"
+        ).read_text(encoding="utf-8")
+        schema = (
+            Path(__file__).resolve().parent / "warden" / "schema.py"
+        ).read_text(encoding="utf-8")
+        for table in (
+            "warden_webauthn_credentials",
+            "warden_webauthn_challenges",
+            "warden_receipts",
+            "warden_access_requests",
+        ):
+            self.assertIn(f"CREATE TABLE IF NOT EXISTS {table}", schema)
+            self.assertIn(f"'{table}'", validator)
+        self.assertNotIn("warden_approval_receipts", validator)

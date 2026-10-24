@@ -11,6 +11,7 @@ from django.http import (
     JsonResponse,
 )
 from django.shortcuts import render
+from app.trusted_client_ip import trusted_client_ip
 import hashlib
 import logging
 import os
@@ -187,12 +188,7 @@ class ScrapingProtectionMiddleware:
 
     @staticmethod
     def _client_ip(request):
-        return (
-            request.META.get('HTTP_CF_CONNECTING_IP', '').strip()
-            or request.META.get('HTTP_X_FORWARDED_FOR', '').split(',')[0].strip()
-            or request.META.get('REMOTE_ADDR', '')
-            or 'unknown'
-        )
+        return trusted_client_ip(request, 'unknown')
 
     @staticmethod
     def _blocked_response(path):
@@ -245,8 +241,6 @@ MAINTENANCE_EXEMPT_PREFIXES = [
     '/logout/',
     '/static/',
     '/media/',
-    '/questchat/',
-    '/qc/',            # QuestChat bridge API - app stays accessible during maintenance
     '/auth/discord/',     # Discord OAuth flow must complete before we can check identity
     '/questlog/login/',   # Discord OAuth entry point - must be reachable to initiate auth
 ]
@@ -381,19 +375,6 @@ class SecurityMiddleware:
             response['X-Robots-Tag'] = 'noindex, nofollow, nosnippet'
             return response
 
-        # Matrix / QuestChat is archived rather than erased. Keep admin data
-        # recovery routes available, but hide all public linking, dashboards,
-        # and bridge APIs before Django resolves them.
-        if not settings.PUBLIC_MATRIX_ENABLED and (
-            path.startswith('/auth/matrix/')
-            or path.startswith('/dashboard/matrix/')
-            or path.startswith('/api/dashboard/matrix/')
-            or path.startswith('/qc/')
-        ):
-            response = HttpResponseNotFound()
-            response['X-Robots-Tag'] = 'noindex, nofollow, nosnippet'
-            return response
-
         for pattern in BLOCKED_PATTERNS:
             if pattern in path:
                 logger.warning(f"Blocked probe from {self._client_ip(request)}: {request.path}")
@@ -414,10 +395,4 @@ class SecurityMiddleware:
 
     @staticmethod
     def _client_ip(request):
-        cf_ip = request.META.get('HTTP_CF_CONNECTING_IP', '').strip()
-        if cf_ip:
-            return cf_ip
-        xff = request.META.get('HTTP_X_FORWARDED_FOR')
-        if xff:
-            return xff.split(',')[0].strip()
-        return request.META.get('REMOTE_ADDR', '?')
+        return trusted_client_ip(request, '?')

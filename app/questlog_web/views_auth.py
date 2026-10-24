@@ -18,6 +18,8 @@ from django.contrib import messages, auth
 from django_ratelimit.decorators import ratelimit
 from django.contrib.auth import authenticate, login as django_login, logout as django_logout
 from django.contrib.auth.models import User as DjangoUser
+from django.contrib.sessions.models import Session
+from django.utils import timezone
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
@@ -27,9 +29,10 @@ from django.utils.html import escape
 from django.conf import settings as django_settings
 from django.middleware.csrf import get_token
 
-from sqlalchemy import text as sa_text
+from sqlalchemy import or_, text as sa_text
 from .models import WebUser, WebCreatorProfile, WebReferral, WebSiteConfig, WebFlair, WebUserFlair, WebEarlyAccessCode, WebXpEvent, WebHeroPointEvent, WebCommunityMember, WebUserTOTP, WebUserGame
 from app.db import get_db_session
+from app.trusted_client_ip import trusted_client_ip
 from app.utils.secure_http import require_secure_transport
 from .fluxer_webhooks import notify_member_signup_log as _log_new_member
 from .member_welcome import ensure_member_joined_post
@@ -56,6 +59,31 @@ from .steam_auth import (
 )
 
 logger = logging.getLogger(__name__)
+
+_DISCORD_DASHBOARD_SESSION_KEYS = (
+    'discord_user',
+    'discord_admin_guilds',
+    'discord_all_guilds',
+    'discord_session_id',
+    'discord_session_username',
+    'discord_session_ts',
+)
+
+
+def _capture_discord_dashboard_session(request):
+    """Copy established Discord identity across Django auth rotation."""
+    return {
+        key: request.session[key]
+        for key in _DISCORD_DASHBOARD_SESSION_KEYS
+        if key in request.session
+    }
+
+
+def _restore_discord_dashboard_session(request, values):
+    for key, value in values.items():
+        request.session[key] = value
+    if values:
+        request.session.modified = True
 
 # Discord OAuth constants for the QuestLog account-linking flow.
 # Uses a dedicated redirect URI separate from the bot-dashboard OAuth flow.
@@ -127,9 +155,8 @@ def csrf_token_refresh(request):
 
 
 def _get_remote_ip(request):
-    """Return the real client IP, honouring Cloudflare headers."""
-    xff = request.META.get('HTTP_CF_CONNECTING_IP') or request.META.get('HTTP_X_FORWARDED_FOR')
-    return xff.split(',')[0].strip() if xff else request.META.get('REMOTE_ADDR', '')
+    """Return the client IP already validated and rewritten by nginx."""
+    return trusted_client_ip(request)
 
 
 def _verify_turnstile(token: str, remote_ip: str) -> bool:
@@ -345,8 +372,10 @@ def ql_login(request, early_access_bypass=False):
                 'turnstile_site_key': turnstile_site_key,
             })
 
+        discord_dashboard_session = _capture_discord_dashboard_session(request)
         django_login(request, django_user)
         request.session.cycle_key()
+        _restore_discord_dashboard_session(request, discord_dashboard_session)
         from .observability import capture_request_event
         capture_request_event(
             request,
@@ -523,8 +552,10 @@ def ql_admin_login(request):
                 messages.error(request, "Invalid credentials.")
                 return render(request, 'questlog_web/admin_login.html', ctx)
 
+            discord_dashboard_session = _capture_discord_dashboard_session(request)
             django_login(request, django_user)
             request.session.cycle_key()
+            _restore_discord_dashboard_session(request, discord_dashboard_session)
             user.last_login_at = int(time.time())
             user.updated_at    = int(time.time())
             db.commit()
@@ -1233,6 +1264,19 @@ def ql_register(request):
             errors.append("That username is already taken.")
             failure_details.append('username')
 
+        if not errors:
+            with get_db_session() as db:
+                restricted_email_user = (
+                    _find_restricted_web_user_by_verified_email(db, email)
+                )
+            if restricted_email_user:
+                # Keep the same anti-enumeration response as an existing email.
+                messages.success(
+                    request,
+                    "Account created! Check your email for a verification link.",
+                )
+                return redirect('questlog_web_login')
+
         if not errors and DjangoUser.objects.filter(email__iexact=email).exists():
             # If the only existing account with this email is a passwordless Discord
             # OAuth stub (discord_ prefix, no password), clear its email so the new
@@ -1346,7 +1390,9 @@ def ql_register(request):
         verification_sent = _send_verification_email(request, django_user)
 
         # Auto-login immediately - email_verified=False banner will prompt them to verify
+        discord_dashboard_session = _capture_discord_dashboard_session(request)
         django_login(request, django_user)
+        _restore_discord_dashboard_session(request, discord_dashboard_session)
         request.session['web_user_id']       = user.id
         request.session['web_user_name']     = user.username
         request.session['web_user_avatar']   = user.avatar_url or ''
@@ -1415,6 +1461,11 @@ def verify_email(request, token):
         web_user = db.query(WebUser).filter_by(username=django_user.username).first()
         if not web_user:
             messages.error(request, "Account not found.")
+            return redirect('questlog_web_login')
+
+        if _web_user_restricted(web_user):
+            request.session.flush()
+            messages.error(request, "This account has been suspended.")
             return redirect('questlog_web_login')
 
         if web_user.email_verified:
@@ -1552,13 +1603,18 @@ def check_email(request):
 
 @require_http_methods(["POST"])
 def logout(request):
-    """Clear the QuestLog session and Django session, send user home."""
+    """Log out of QuestLog without discarding Discord dashboard identity."""
     # Drain any pending messages so they don't leak to the login page
     storage = messages.get_messages(request)
     for _ in storage:
         pass
+    discord_dashboard_session = _capture_discord_dashboard_session(request)
     django_logout(request)
-    for key in ('web_user_id', 'web_user_name', 'web_user_avatar'):
+    _restore_discord_dashboard_session(request, discord_dashboard_session)
+    for key in (
+        'web_user_id', 'web_user_name', 'web_user_avatar',
+        'web_user_is_admin',
+    ):
         request.session.pop(key, None)
     messages.info(request, "You've been logged out.")
     return redirect('/')
@@ -1581,7 +1637,7 @@ def steam_link(request):
 
 @web_login_required
 def steam_link_callback(request):
-    """Verify Steam and attach the steam_id to the existing Matrix account."""
+    """Verify Steam and attach the Steam ID to the existing QuestLog account."""
     expected_state = request.session.pop('ql_steam_link_state', '')
     expected_return_to = request.session.pop('ql_steam_link_return_to', '')
     started_at = request.session.pop('ql_steam_link_started_at', 0)
@@ -1644,6 +1700,11 @@ def steam_unlink(request):
         user.steam_username = None
         user.steam_avatar = None
         user.steam_profile_url = None
+        user.show_playing_status = False
+        user.announce_game_launches = False
+        user.current_game = None
+        user.current_game_appid = None
+        user.current_game_started_at = None
         user.updated_at = int(time.time())
         db.commit()
 
@@ -1761,6 +1822,8 @@ def discord_sso_callback(request):
         # 1. Existing account linked to this Discord ID - just log in
         existing = db.query(WebUser).filter_by(discord_id=discord_id).first()
         if existing:
+            if _web_user_restricted(existing):
+                return _restricted_sso_response(request)
             _store_discord_oauth_tokens(existing, token_data)
             if existing.discord_protection_status in BLOCKED_STATUSES:
                 # A shell account denied at creation must pass before access.
@@ -1774,7 +1837,18 @@ def discord_sso_callback(request):
                 _finalize_discord_connection(
                     existing.id, discord_id, 'discord_sso_existing'
                 )
-            _sso_login(request, existing)
+            login_next = (
+                (safe_redirect_url(next_url) or '/discover/')
+                if effective_approval
+                else '/account-protection/'
+            )
+            if _sso_login(
+                request,
+                existing,
+                next_url=login_next,
+                method='discord_sso',
+            ) == '2fa_pending':
+                return redirect('questlog_web_2fa_verify')
             if not effective_approval:
                 messages.error(request, "This Discord account does not meet QuestLog's account protection requirements.")
                 return redirect('questlog_web_discord_protection')
@@ -1783,10 +1857,19 @@ def discord_sso_callback(request):
             request.session.pop('questlog_onboarding', None)
             return redirect(safe_redirect_url(next_url) or '/discover/')
 
+        if (
+            discord_email
+            and discord_data.get('verified') is True
+            and _find_restricted_web_user_by_verified_email(db, discord_email)
+        ):
+            return _restricted_sso_response(request)
+
         # 2. No Discord-linked account - check if email matches an existing account
         if discord_email and discord_data.get('verified') is True:
             email_match = _find_web_user_by_verified_email(db, discord_email)
             if email_match:
+                if _web_user_restricted(email_match):
+                    return _restricted_sso_response(request)
                 # Merge: link Discord to their existing account
                 email_match.discord_id       = discord_id
                 email_match.discord_username = discord_username
@@ -1801,7 +1884,13 @@ def discord_sso_callback(request):
                     _finalize_discord_connection(
                         email_match.id, discord_id, 'discord_sso_email_match'
                     )
-                _sso_login(request, email_match)
+                if _sso_login(
+                    request,
+                    email_match,
+                    next_url=safe_redirect_url(next_url) or '/discover/',
+                    method='discord_sso',
+                ) == '2fa_pending':
+                    return redirect('questlog_web_2fa_verify')
                 if not effective_approval:
                     messages.error(request, "This Discord account does not meet QuestLog's account protection requirements.")
                     return redirect('questlog_web_discord_protection')
@@ -1854,7 +1943,13 @@ def discord_sso_callback(request):
             _finalize_discord_connection(
                 user.id, discord_id, 'discord_sso_new_account'
             )
-        _sso_login(request, user)
+        if _sso_login(
+            request,
+            user,
+            next_url=safe_redirect_url(next_url) or '/discover/',
+            method='discord_sso',
+        ) == '2fa_pending':
+            return redirect('questlog_web_2fa_verify')
 
     _log_new_member(
         username=user.username,
@@ -1983,25 +2078,44 @@ def fluxer_sso_callback(request):
         # 1. Existing account linked to this Fluxer ID - just log in
         existing = db.query(WebUser).filter_by(fluxer_id=fluxer_id).first()
         if existing:
-            _sso_login(request, existing)
+            if _web_user_restricted(existing):
+                return _restricted_sso_response(request)
+            if _sso_login(
+                request,
+                existing,
+                next_url=safe_redirect_url(next_url) or '/discover/',
+                method='fluxer_sso',
+            ) == '2fa_pending':
+                return redirect('questlog_web_2fa_verify')
             messages.success(request, f"Welcome back, {existing.display_name or existing.username}!")
             return redirect(safe_redirect_url(next_url) or '/discover/')
 
         # 2. Email matches existing account - merge
-        fluxer_email_verified = (
-            fluxer_data.get('verified') is True
-            or fluxer_data.get('email_verified') is True
-        )
+        fluxer_email_verified = _fluxer_email_verified(fluxer_data)
+        if (
+            fluxer_email
+            and fluxer_email_verified
+            and _find_restricted_web_user_by_verified_email(db, fluxer_email)
+        ):
+            return _restricted_sso_response(request)
         if fluxer_email and fluxer_email_verified:
             email_match = _find_web_user_by_verified_email(db, fluxer_email)
             if email_match:
+                if _web_user_restricted(email_match):
+                    return _restricted_sso_response(request)
                 email_match.fluxer_id       = fluxer_id
                 email_match.fluxer_username = fluxer_username
                 email_match.updated_at      = now
                 if avatar_url and not email_match.avatar_url:
                     email_match.avatar_url = avatar_url
                 db.commit()
-                _sso_login(request, email_match)
+                if _sso_login(
+                    request,
+                    email_match,
+                    next_url=safe_redirect_url(next_url) or '/discover/',
+                    method='fluxer_sso',
+                ) == '2fa_pending':
+                    return redirect('questlog_web_2fa_verify')
                 messages.success(request, f"Welcome back, {email_match.display_name or email_match.username}! Your Fluxer account has been linked.")
                 return redirect(safe_redirect_url(next_url) or '/discover/')
 
@@ -2029,7 +2143,7 @@ def fluxer_sso_callback(request):
             username=django_user.username,
             display_name=fluxer_username or django_user.username,
             email=fluxer_email or '',
-            email_verified=True,
+            email_verified=bool(fluxer_email and fluxer_email_verified),
             fluxer_id=fluxer_id,
             fluxer_username=fluxer_username,
             avatar_url=avatar_url,
@@ -2042,7 +2156,13 @@ def fluxer_sso_callback(request):
         db.refresh(user)
         ensure_member_joined_post(db, user, created_at=now)
         db.commit()
-        _sso_login(request, user)
+        if _sso_login(
+            request,
+            user,
+            next_url=safe_redirect_url(next_url) or '/discover/',
+            method='fluxer_sso',
+        ) == '2fa_pending':
+            return redirect('questlog_web_2fa_verify')
 
     _record_registration_event(
         request, 'registration_succeeded', funnel_intent,
@@ -2056,7 +2176,7 @@ def fluxer_sso_callback(request):
         event='fluxer_joined',
         method='Fluxer SSO',
         user_id=user.id,
-        email_verified=True,
+        email_verified=bool(user.email_verified),
         remote_ip=_get_remote_ip(request),
     )
 
@@ -2076,28 +2196,99 @@ def _unique_username(db, base):
     return f"{base[:20]}{int(time.time())}"
 
 
+def _fluxer_email_verified(userinfo):
+    """Accept only an explicit boolean provider assertion."""
+    return (
+        userinfo.get('verified') is True
+        or userinfo.get('email_verified') is True
+    )
+
+
 def _find_web_user_by_verified_email(db, email):
     """Return one unambiguous WebUser for a provider-verified Django email.
 
     WebUser.email is an encrypted Python property and cannot be queried safely.
     Django's auth record is the canonical email lookup for SSO account matching.
     """
+    normalized = email.strip().lower()
     usernames = list(
-        DjangoUser.objects.filter(email__iexact=email.strip()).order_by('id')
+        DjangoUser.objects.filter(email__iexact=normalized).order_by('id')
         .values_list('username', flat=True)[:2]
     )
     if len(usernames) != 1:
         return None
-    return db.query(WebUser).filter_by(username=usernames[0]).first()
+    web_user = db.query(WebUser).filter_by(username=usernames[0]).first()
+    if not web_user or not web_user.email_verified:
+        return None
+    if (web_user.email or '').strip().lower() != normalized:
+        return None
+    return web_user
 
 
-def _sso_login(request, web_user):
-    """Set session for SSO-authenticated user."""
+def _web_user_restricted(web_user):
+    return bool(
+        web_user
+        and (web_user.is_banned or web_user.is_disabled)
+    )
+
+
+def _find_restricted_web_user_by_verified_email(db, email):
+    """Match a provider-verified email against every restricted account."""
+    normalized = str(email or '').strip().lower()
+    if not normalized:
+        return None
+    candidates = db.query(WebUser).filter(or_(
+        WebUser.is_banned.is_(True),
+        WebUser.is_disabled.is_(True),
+    )).all()
+    for candidate in candidates:
+        if (
+            candidate.email_verified
+            and (candidate.email or '').strip().lower() == normalized
+        ):
+            return candidate
+    return None
+
+
+def _restricted_sso_response(request):
+    """Clear every shared-session identity after a restricted SSO attempt."""
+    django_logout(request)
+    messages.error(request, "This account has been suspended.")
+    return redirect('questlog_web_login')
+
+
+def _sso_login(request, web_user, *, next_url='/discover/', method='sso'):
+    """Finish SSO login, or stage the account's required TOTP challenge."""
+    if _web_user_restricted(web_user):
+        django_logout(request)
+        return 'restricted'
+
+    with get_db_session() as db:
+        totp = db.query(WebUserTOTP).filter_by(
+            user_id=web_user.id,
+            is_enabled=True,
+        ).first()
+
+    if totp:
+        # SSO proves only the primary factor. Clear any existing QuestLog/Django
+        # identity before staging the same second-factor flow used by passwords.
+        discord_dashboard_session = _capture_discord_dashboard_session(request)
+        django_logout(request)
+        _restore_discord_dashboard_session(request, discord_dashboard_session)
+        request.session['web_2fa_pending_user_id'] = web_user.id
+        request.session['web_2fa_pending_is_admin'] = bool(web_user.is_admin)
+        request.session['web_2fa_pending_next'] = safe_redirect_url(next_url)
+        request.session['web_2fa_pending_method'] = str(method)[:32]
+        request.session.modified = True
+        return '2fa_pending'
+
+    discord_dashboard_session = _capture_discord_dashboard_session(request)
     try:
         django_user = DjangoUser.objects.get(username=web_user.username)
         auth.login(request, django_user)
     except DjangoUser.DoesNotExist:
         pass
+    _restore_discord_dashboard_session(request, discord_dashboard_session)
     request.session['web_user_id']       = web_user.id
     request.session['web_user_name']     = web_user.username
     request.session['web_user_avatar']   = web_user.avatar_url or ''
@@ -2106,6 +2297,7 @@ def _sso_login(request, web_user):
         web_user.last_login_at = int(time.time())
         db.merge(web_user)
         db.commit()
+    return 'complete'
 
 
 def _discord_progress_totals(
@@ -2824,6 +3016,18 @@ def fluxer_dashboard_callback(request):
         messages.error(request, "Could not read Fluxer ID. Please try again.")
         return redirect('questlog_web_home')
 
+    with get_db_session() as db:
+        linked_user = db.query(WebUser).filter_by(fluxer_id=fluxer_id).first()
+        if _web_user_restricted(linked_user):
+            return _restricted_sso_response(request)
+        fluxer_email = fluxer_data.get('email', '')
+        if (
+            fluxer_email
+            and _fluxer_email_verified(fluxer_data)
+            and _find_restricted_web_user_by_verified_email(db, fluxer_email)
+        ):
+            return _restricted_sso_response(request)
+
     # Rotate session ID before writing auth data (session fixation prevention)
     request.session.cycle_key()
 
@@ -2933,6 +3137,15 @@ def discord_dashboard_callback(request):
 
     with get_db_session() as db:
         known_member = db.query(WebUser).filter_by(discord_id=discord_id).first()
+        if _web_user_restricted(known_member):
+            return _restricted_sso_response(request)
+        discord_email = discord_data.get('email', '')
+        if (
+            discord_email
+            and discord_data.get('verified') is True
+            and _find_restricted_web_user_by_verified_email(db, discord_email)
+        ):
+            return _restricted_sso_response(request)
         assessment = None if known_member else assess_discord_identity(
             discord_data,
             moderation_reasons=moderation_reasons_for(db, discord_id),
@@ -3044,7 +3257,10 @@ def twitch_oauth_initiate(request):
         messages.error(request, "Twitch integration is not configured.")
         return redirect('questlog_web_creator_register')
 
-    scopes = 'user:read:email channel:read:subscriptions'
+    scopes = (
+        'user:read:email channel:read:subscriptions '
+        'user:read:chat user:bot channel:bot'
+    )
     auth_url = (
         f"https://id.twitch.tv/oauth2/authorize?"
         f"client_id={client_id}&redirect_uri={redirect_uri}"
@@ -3119,6 +3335,7 @@ def twitch_oauth_callback(request):
 
         profile.twitch_user_id = user_info['id']
         profile.twitch_display_name = user_info['display_name']
+        profile.twitch_avatar_url = user_info.get('profile_image_url') or None
         profile.twitch_access_token = encrypt_token(access_token)
         profile.twitch_refresh_token = encrypt_token(refresh_token) if refresh_token else None
         profile.twitch_token_expires = now + token_data.get('expires_in', 3600)
@@ -3161,6 +3378,7 @@ def twitch_disconnect(request):
 
         profile.twitch_user_id = None
         profile.twitch_display_name = None
+        profile.twitch_avatar_url = None
         profile.twitch_access_token = None
         profile.twitch_refresh_token = None
         profile.twitch_token_expires = None
@@ -3278,6 +3496,7 @@ def youtube_oauth_callback(request):
         custom_url = channel_info.get('custom_url', '')
         profile.youtube_channel_id = channel_info['id']
         profile.youtube_channel_name = channel_info.get('title', '')
+        profile.youtube_avatar_url = channel_info.get('thumbnail_url') or None
         profile.youtube_access_token = encrypt_token(access_token)
         profile.youtube_refresh_token = encrypt_token(refresh_token) if refresh_token else None
         profile.youtube_token_expires = now + token_data.get('expires_in', 3600)
@@ -3319,6 +3538,7 @@ def youtube_disconnect(request):
 
         profile.youtube_channel_id = None
         profile.youtube_channel_name = None
+        profile.youtube_avatar_url = None
         profile.youtube_access_token = None
         profile.youtube_refresh_token = None
         profile.youtube_token_expires = None
@@ -3506,6 +3726,40 @@ def kick_disconnect(request):
 # PASSWORD RESET
 # =============================================================================
 
+def _revoke_account_sessions(
+    *, django_user_id=None, web_user_id=None, discord_id=None, fluxer_id=None,
+    current_session=None,
+):
+    """Delete every live Django session bound to this QuestLog account."""
+    django_id = str(django_user_id) if django_user_id is not None else None
+    web_id = str(web_user_id) if web_user_id is not None else None
+    discord_id = str(discord_id) if discord_id else None
+    fluxer_id = str(fluxer_id) if fluxer_id else None
+    for session in Session.objects.filter(expire_date__gt=timezone.now()).iterator():
+        try:
+            payload = session.get_decoded()
+        except Exception:
+            continue
+        embedded_discord = payload.get('discord_user')
+        embedded_discord_id = (
+            str(embedded_discord.get('id'))
+            if isinstance(embedded_discord, dict) and embedded_discord.get('id')
+            else None
+        )
+        if (
+            (django_id is not None and str(payload.get('_auth_user_id', '')) == django_id)
+            or (web_id is not None and str(payload.get('web_user_id', '')) == web_id)
+            or (web_id is not None and str(payload.get('web_2fa_pending_user_id', '')) == web_id)
+            or (discord_id is not None and str(payload.get('discord_session_id', '')) == discord_id)
+            or (discord_id is not None and embedded_discord_id == discord_id)
+            or (fluxer_id is not None and str(payload.get('fluxer_session_id', '')) == fluxer_id)
+        ):
+            session.delete()
+    if current_session is not None:
+        # The current request may be one of the deleted rows. Flush its in-memory
+        # session too so SessionMiddleware does not try to update that missing row.
+        current_session.flush()
+
 @ratelimit(key='ip', rate='5/h', block=True)
 @require_http_methods(["GET", "POST"])
 def password_reset_request(request):
@@ -3516,6 +3770,13 @@ def password_reset_request(request):
         if email:
             try:
                 django_user = DjangoUser.objects.filter(email__iexact=email, is_active=True).first()
+                if django_user:
+                    with get_db_session() as db:
+                        web_user = db.query(WebUser).filter_by(
+                            username=django_user.username,
+                        ).first()
+                        if _web_user_restricted(web_user):
+                            django_user = None
                 if django_user:
                     # Include last 8 chars of password hash so token is invalidated after use
                     token = signing.dumps({
@@ -3556,6 +3817,17 @@ def password_reset_confirm(request, token):
         uid = data.get('uid')
         pw_hash_snippet = data.get('ph', '')
         django_user = DjangoUser.objects.get(pk=uid, is_active=True)
+        with get_db_session() as db:
+            web_user = db.query(WebUser).filter_by(
+                username=django_user.username,
+            ).first()
+            if _web_user_restricted(web_user):
+                request.session.flush()
+                return render(
+                    request,
+                    'questlog_web/password_reset_confirm.html',
+                    {'invalid': True},
+                )
         # Invalidate token if password has already been changed since it was issued.
         # We store the last 8 chars of the password hash in the token - if they
         # no longer match, the token has been used or the password changed.
@@ -3586,9 +3858,16 @@ def password_reset_confirm(request, token):
         if not error:
             django_user.set_password(password1)
             django_user.save()
-            # Invalidate all other sessions so stolen sessions can't persist after reset
-            from django.contrib.auth import update_session_auth_hash
-            update_session_auth_hash(request, django_user)
+            with get_db_session() as db:
+                web_user = db.query(WebUser).filter_by(
+                    username=django_user.username,
+                ).first()
+                web_user_id = web_user.id if web_user else None
+            _revoke_account_sessions(
+                django_user_id=django_user.pk,
+                web_user_id=web_user_id,
+                current_session=request.session,
+            )
             logger.info(f"Password reset completed for {django_user.username}")
             return render(request, 'questlog_web/password_reset_confirm.html', {'success': True})
 
@@ -3597,153 +3876,3 @@ def password_reset_confirm(request, token):
         'username': django_user.username,
         'error': error,
     })
-
-
-# =========================================================================
-# MATRIX ACCOUNT LINKING (MAS OAuth)
-# =========================================================================
-# Flow:
-#   1. User clicks "Connect" on profile page -> matrix_link_initiate
-#   2. Redirect to MAS authorize endpoint with PKCE state
-#   3. User logs in / authorizes on MAS
-#   4. MAS redirects to auth/matrix/callback/ with ?code=
-#   5. Exchange code for token, fetch userinfo, store matrix_id on web_users
-#   6. auth/matrix/unlink/ clears the fields
-
-_MAS_CLIENT_ID     = getattr(django_settings, 'MAS_CLIENT_ID', '')
-_MAS_CLIENT_SECRET = getattr(django_settings, 'MAS_CLIENT_SECRET', '')
-_MAS_REDIRECT_URI  = getattr(django_settings, 'MAS_REDIRECT_URI', '')
-_MAS_ISSUER        = getattr(django_settings, 'MAS_ISSUER', 'https://sso.casual-heroes.com')
-_MAS_INTERNAL_URL  = require_secure_transport(
-    getattr(django_settings, 'MAS_INTERNAL_URL', 'http://localhost:8181'),
-    allow_loopback_http=True,
-).rstrip('/')
-_MAS_AUTH_URL      = f'{_MAS_ISSUER}/authorize'
-# Token + userinfo use internal URL to bypass Cloudflare on server-to-server calls
-_MAS_TOKEN_URL     = f'{_MAS_INTERNAL_URL}/oauth2/token'
-_MAS_USERINFO_URL  = f'{_MAS_INTERNAL_URL}/oauth2/userinfo'
-
-
-@web_login_required
-def matrix_link_initiate(request):
-    """Redirect user to MAS OAuth authorize endpoint."""
-    if not _MAS_CLIENT_ID or not _MAS_CLIENT_SECRET:
-        messages.error(request, "Matrix linking is not configured on this server.")
-        return redirect('questlog_web_profile')
-
-    state = secrets.token_urlsafe(32)
-    request.session['ql_matrix_link_state'] = state
-    request.session['ql_matrix_link_ts']    = int(time.time())
-
-    from urllib.parse import urlencode
-    params = {
-        'client_id':     _MAS_CLIENT_ID,
-        'redirect_uri':  _MAS_REDIRECT_URI,
-        'response_type': 'code',
-        'scope':         'openid',
-        'state':         state,
-    }
-    return redirect(f"{_MAS_AUTH_URL}?{urlencode(params)}")
-
-
-@web_login_required
-@ratelimit(key='ip', rate='10/h', block=True)
-def matrix_link_verify(request):
-    """MAS redirects here after authorization. Save matrix_id to WebUser."""
-    error = request.GET.get('error')
-    if error:
-        messages.error(request, f"Matrix authorization failed: {error}")
-        return redirect('questlog_web_profile')
-
-    code  = request.GET.get('code', '')
-    state = request.GET.get('state', '')
-
-    stored_state = request.session.pop('ql_matrix_link_state', None)
-    stored_ts    = request.session.pop('ql_matrix_link_ts', 0)
-
-    if not state or not stored_state or not hmac.compare_digest(state, stored_state):
-        messages.error(request, "Invalid OAuth state. Please try again.")
-        return redirect('questlog_web_profile')
-
-    if int(time.time()) - stored_ts > 600:
-        messages.error(request, "OAuth session expired. Please try again.")
-        return redirect('questlog_web_profile')
-
-    if not code:
-        messages.error(request, "No authorization code received.")
-        return redirect('questlog_web_profile')
-
-    # Exchange code for token
-    try:
-        token_resp = _requests.post(_MAS_TOKEN_URL, data={
-            'grant_type':   'authorization_code',
-            'code':         code,
-            'redirect_uri': _MAS_REDIRECT_URI,
-        }, auth=(_MAS_CLIENT_ID, _MAS_CLIENT_SECRET),
-           headers={'Content-Type': 'application/x-www-form-urlencoded'}, timeout=10)
-        token_resp.raise_for_status()
-        access_token = token_resp.json().get('access_token')
-    except Exception as e:
-        logger.error(f"matrix_link_verify: token exchange failed: {e}")
-        messages.error(request, "Failed to connect to Matrix. Please try again.")
-        return redirect('questlog_web_profile')
-
-    # Fetch userinfo to get Matrix ID
-    try:
-        userinfo_resp = _requests.get(_MAS_USERINFO_URL,
-                                      headers={'Authorization': f'Bearer {access_token}'},
-                                      timeout=10)
-        userinfo_resp.raise_for_status()
-        userinfo = userinfo_resp.json()
-    except Exception as e:
-        logger.error(f"matrix_link_verify: userinfo fetch failed: {e}")
-        messages.error(request, "Failed to retrieve Matrix profile. Please try again.")
-        return redirect('questlog_web_profile')
-
-    logger.info(f"matrix_link_verify: userinfo fields: {list(userinfo.keys())} sub={userinfo.get('sub')} username={userinfo.get('username')} preferred_username={userinfo.get('preferred_username')}")
-    # MAS sub is internal user ID - construct Matrix ID from username + homeserver
-    mas_username = userinfo.get('username') or userinfo.get('preferred_username') or ''
-    matrix_id = userinfo.get('matrix_user_id') or (f'@{mas_username}:{_MAS_ISSUER.split("//")[-1].split("/")[0].replace("sso.", "")}' if mas_username else '')
-    matrix_username = mas_username
-
-    if not matrix_id:
-        messages.error(request, "Could not read Matrix ID. Please try again.")
-        return redirect('questlog_web_profile')
-
-    with get_db_session() as db:
-        from .models import WebUser as _WebUser
-        existing = db.query(_WebUser).filter(
-            _WebUser.matrix_id == matrix_id,
-            _WebUser.id != request.web_user.id,
-        ).first()
-        if existing:
-            messages.error(request, "That Matrix account is already linked to another QuestLog account.")
-            return redirect('questlog_web_profile')
-
-        u = db.query(_WebUser).filter_by(id=request.web_user.id).first()
-        if u:
-            u.matrix_id       = matrix_id
-            u.matrix_username = matrix_username
-            u.updated_at      = int(time.time())
-            db.commit()
-
-    logger.info(f"Matrix account linked: user={request.web_user.id} matrix_id={matrix_id}")
-    messages.success(request, f"Matrix account linked! Welcome, {matrix_username}.")
-    return redirect('questlog_web_profile')
-
-
-@require_http_methods(["POST"])
-@web_login_required
-def matrix_unlink(request):
-    """Unlink Matrix account."""
-    with get_db_session() as db:
-        from .models import WebUser as _WebUser
-        u = db.query(_WebUser).filter_by(id=request.web_user.id).first()
-        if u:
-            u.matrix_id       = None
-            u.matrix_username = None
-            u.updated_at      = int(time.time())
-            db.commit()
-    logger.info(f"Matrix account unlinked: user={request.web_user.id}")
-    messages.success(request, "Matrix account disconnected.")
-    return redirect('questlog_web_profile')

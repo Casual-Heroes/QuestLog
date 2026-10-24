@@ -3,6 +3,16 @@
 This file records third-party material retained or adapted by QuestLog. It is
 separate from the license covering QuestLog's original code.
 
+## Enshrouded Skill Planner
+
+Enshrouded skill-value facts used to resolve opaque exported rank placeholders
+were cross-checked against the structured game metadata maintained by the
+[Enshrouded Skill Planner](https://github.com/rossicler/enshrouded-skill-tree),
+revision `45ea8243c9d76c3c083d4d981a7c32be81399814`. The project is licensed
+under GPL-3.0 and retains its own copyright and licensing terms. Those facts
+were then verified against ShroudQuest exporter 0.11.3 output from Enshrouded
+revision `1269579`.
+
 ## Elden Ring Weapon Attack Calculator
 
 QuestLog's weapon attack-rating calculator and associated correction-curve and

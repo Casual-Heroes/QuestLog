@@ -1,0 +1,741 @@
+{% extends "questlog_web/base_web.html" %}
+{% block title %}Play Stream Arena · QuestLog{% endblock %}
+{% block og_description %}Join and fight in a QuestLog Stream Arena from any browser.{% endblock %}
+
+{% block web_content %}
+<div class="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:py-10">
+  {% if arena_session %}
+  <header class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <div>
+      <p id="play-mode-kicker" class="text-[10px] font-black uppercase tracking-[0.18em] {% if arena_session.active_mode == 'horror' %}text-red-400{% else %}text-amber-400{% endif %}">{% if arena_session.active_mode == 'horror' %}Horror Live{% else %}Souls Live{% endif %} · Viewer controls</p>
+      <h1 class="mt-2 text-3xl font-black text-white sm:text-4xl">{{ arena_session.title|default:"QuestLog Stream Arena" }}</h1>
+      <p class="mt-3 max-w-2xl text-sm leading-relaxed text-gray-400">The buttons below send the same server-authoritative actions as chat commands, using the same combat rules and cooldowns.</p>
+    </div>
+    <div class="rounded-xl border border-emerald-500/20 bg-emerald-500/10 px-4 py-3 text-right">
+      <p id="viewer-hero-points" class="text-2xl font-black text-emerald-300">{{ hero_points }}</p>
+      <p class="text-[9px] font-black uppercase tracking-wider text-emerald-200/70">Hero Points</p>
+    </div>
+  </header>
+
+  <nav class="sticky top-2 z-30 mt-6 flex gap-2 overflow-x-auto rounded-2xl border border-neutral-800 bg-neutral-950/95 p-2 shadow-xl shadow-black/30 backdrop-blur" aria-label="Viewer controls">
+    <button type="button" data-viewer-tab="combat" class="viewer-tab whitespace-nowrap rounded-xl px-4 py-2.5 text-xs font-black">{% if arena_session.active_mode == 'horror' %}Scares &amp; sounds{% else %}Combat{% endif %}</button>
+    <button type="button" data-viewer-tab="powers" data-souls-only="true" class="viewer-tab whitespace-nowrap rounded-xl px-4 py-2.5 text-xs font-black {% if arena_session.active_mode != 'souls' %}hidden{% endif %}">Game powers</button>
+    <button type="button" data-viewer-tab="loadout" data-souls-only="true" class="viewer-tab whitespace-nowrap rounded-xl px-4 py-2.5 text-xs font-black {% if arena_session.active_mode == 'horror' %}hidden{% endif %}">My loadout</button>
+    {% if stream_rewards_enabled %}<button type="button" data-viewer-tab="rewards" data-souls-only="true" class="viewer-tab whitespace-nowrap rounded-xl px-4 py-2.5 text-xs font-black">On-screen rewards</button>{% endif %}
+    <button type="button" data-viewer-tab="account" class="viewer-tab whitespace-nowrap rounded-xl px-4 py-2.5 text-xs font-black">My setup</button>
+  </nav>
+
+  <section data-viewer-panel="combat" class="viewer-panel mt-5 overflow-hidden rounded-2xl border border-neutral-800 bg-neutral-900/70">
+    <div class="border-b border-neutral-800 bg-neutral-950/60 p-5 sm:p-6">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p id="play-state-label" class="text-[10px] font-black uppercase tracking-[0.15em] text-gray-500">{% if arena_session.active_mode == 'horror' %}Active nightmare{% else %}Active encounter{% endif %}</p>
+          <h2 id="play-encounter-name" class="mt-1 text-2xl font-black text-white">{% if encounter %}{{ encounter.encounter_name }}{% elif arena_session.active_mode == 'horror' %}Horror Live is active{% else %}Waiting for the broadcaster…{% endif %}</h2>
+          <p id="play-encounter-game" class="mt-1 text-xs text-gray-500">{% if encounter %}{{ encounter.game_name }} · {{ encounter.tier }}{% elif arena_session.active_mode == 'horror' %}Souls controls are locked. Spend Hero Points to disturb the Horror scene and feed its Chaos wheel.{% else %}This page will update automatically when a battle starts.{% endif %}</p>
+        </div>
+        <span id="play-party-size" class="rounded-full border border-neutral-700 bg-neutral-800 px-3 py-1.5 text-xs font-bold text-gray-300">{{ party_size }} joined</span>
+      </div>
+      <div id="play-health" class="mt-5 {% if not encounter %}hidden{% endif %}">
+        <div class="mb-2 flex items-center justify-between text-xs">
+          <span class="font-bold uppercase tracking-wider text-gray-400">Enemy health</span>
+          <span id="play-hp" class="font-mono font-bold text-white">{% if encounter %}{{ encounter.current_hp }} / {{ encounter.max_hp }}{% endif %}</span>
+        </div>
+        <div class="h-3 overflow-hidden rounded-full bg-neutral-800">
+          <div id="play-hp-bar" class="h-full rounded-full bg-gradient-to-r from-fuchsia-700 to-purple-400 transition-all duration-300" {% if encounter %}style="width:{% widthratio encounter.current_hp encounter.max_hp 100 %}%"{% endif %}></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="p-5 sm:p-6">
+      <div id="souls-viewer-actions" class="grid grid-cols-2 gap-3 sm:grid-cols-5 {% if arena_session.active_mode != 'souls' %}hidden{% endif %}">
+        <button type="button" data-arena-command="join" class="arena-action rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-4 text-sm font-black text-emerald-200 transition hover:bg-emerald-500/20 disabled:cursor-not-allowed disabled:opacity-40"><i class="fas fa-users mb-2 block text-lg" aria-hidden="true"></i>Join</button>
+        <button type="button" data-arena-command="attack" class="arena-action rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-4 text-sm font-black text-red-200 transition hover:bg-red-500/20 disabled:cursor-not-allowed disabled:opacity-40"><i class="fas fa-gavel mb-2 block text-lg" aria-hidden="true"></i>Attack</button>
+        <button type="button" data-arena-command="cast" class="arena-action rounded-xl border border-sky-500/30 bg-sky-500/10 px-3 py-4 text-sm font-black text-sky-200 transition hover:bg-sky-500/20 disabled:cursor-not-allowed disabled:opacity-40"><i class="fas fa-magic mb-2 block text-lg" aria-hidden="true"></i>Cast</button>
+        <button type="button" data-arena-command="roll" class="arena-action rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-4 text-sm font-black text-amber-200 transition hover:bg-amber-500/20 disabled:cursor-not-allowed disabled:opacity-40"><i class="fas fa-running mb-2 block text-lg" aria-hidden="true"></i>Roll</button>
+        <button type="button" data-arena-command="points" class="arena-action col-span-2 rounded-xl border border-purple-500/30 bg-purple-500/10 px-3 py-4 text-sm font-black text-purple-200 transition hover:bg-purple-500/20 sm:col-span-1"><i class="fas fa-coins mb-2 block text-lg" aria-hidden="true"></i>My points</button>
+      </div>
+      <div id="horror-viewer-actions" class="grid grid-cols-2 gap-3 sm:grid-cols-3 {% if arena_session.active_mode != 'horror' %}hidden{% endif %}">
+        {% for horror_action in horror_actions %}<button type="button" data-arena-command="{{ horror_action.command }}" data-action-mode="horror" data-arena-name="{{ horror_action.name }}" data-arena-cost="{{ horror_action.cost }}" class="arena-action rounded-xl border border-red-500/30 bg-red-950/30 px-3 py-4 text-sm font-black text-red-100 transition hover:bg-red-950/60 disabled:cursor-not-allowed disabled:opacity-50"><i class="fas {{ horror_action.icon }} mb-2 block text-lg" aria-hidden="true"></i>{{ horror_action.name }}<span class="mt-1 block text-[9px] text-red-200/60">{{ horror_action.cost }} HP · +{{ horror_action.chaos_points }} Chaos</span><span class="mt-2 block text-[10px] font-normal leading-snug text-gray-500">{{ horror_action.description }}</span></button>{% endfor %}
+        <button type="button" data-arena-command="points" class="arena-action rounded-xl border border-purple-500/30 bg-purple-500/10 px-3 py-4 text-sm font-black text-purple-200 transition hover:bg-purple-500/20"><i class="fas fa-coins mb-2 block text-lg" aria-hidden="true"></i>My points</button>
+      </div>
+      <p id="play-action-status" class="mt-4 min-h-[1.5rem] rounded-xl border border-neutral-800 bg-neutral-950/60 px-4 py-3 text-sm text-gray-400" role="status">{% if selected_platform %}{% if arena_session.active_mode == 'horror' %}Choose a Horror action. You will confirm before Hero Points are spent.{% else %}Press Join when an encounter begins.{% endif %}{% else %}Choose or connect an enabled stream platform to use the Arena controls.{% endif %}</p>
+      <div id="souls-viewer-shortcuts" class="mt-4 grid gap-3 sm:grid-cols-2 {% if arena_session.active_mode == 'horror' %}hidden{% endif %}">
+        <a href="{% url 'questlog_web_shop' %}" class="inline-flex items-center justify-center gap-2 rounded-xl border border-neutral-700 px-4 py-3 text-sm font-bold text-gray-200 hover:bg-neutral-800"><i class="fas fa-store" aria-hidden="true"></i>Spend points in the shop</a>
+        <button type="button" data-open-viewer-tab="loadout" class="inline-flex items-center justify-center gap-2 rounded-xl border border-neutral-700 px-4 py-3 text-sm font-bold text-gray-200 hover:bg-neutral-800"><i class="fas fa-shield-alt" aria-hidden="true"></i>Choose my loadout</button>
+      </div>
+    </div>
+  </section>
+
+  <section data-viewer-panel="powers" class="viewer-panel mt-5 hidden rounded-2xl border border-emerald-500/25 bg-gradient-to-br from-emerald-950/30 via-neutral-950 to-black p-5 sm:p-6">
+    <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <div>
+        <p class="text-[10px] font-black uppercase tracking-[0.15em] text-emerald-300">Your permanent power collection</p>
+        <h2 class="mt-1 text-2xl font-black text-white">Mortal Shell II powers</h2>
+        <p class="mt-2 max-w-2xl text-sm text-gray-400">Earn powers by leveling or unlock select powers once with Hero Points. Once owned, they stay in your collection forever. Using one in a live stream has its own activation cost.</p>
+      </div>
+      <span class="rounded-full border border-amber-500/25 bg-amber-500/10 px-3 py-1.5 text-xs font-black text-amber-200">Level {{ viewer_level }}</span>
+    </div>
+    <div class="mt-5 flex gap-2 overflow-x-auto" aria-label="Filter game powers">
+      <button type="button" data-power-filter="all" class="power-filter rounded-full bg-white px-3 py-1.5 text-xs font-black text-black">All</button>
+      <button type="button" data-power-filter="owned" class="power-filter rounded-full border border-neutral-700 px-3 py-1.5 text-xs font-black text-gray-300">Owned</button>
+      <button type="button" data-power-filter="help" class="power-filter rounded-full border border-emerald-500/30 px-3 py-1.5 text-xs font-black text-emerald-200">Help</button>
+      <button type="button" data-power-filter="hinder" class="power-filter rounded-full border border-red-500/30 px-3 py-1.5 text-xs font-black text-red-200">Hinder</button>
+      <button type="button" data-power-filter="locked" class="power-filter rounded-full border border-neutral-700 px-3 py-1.5 text-xs font-black text-gray-300">Locked</button>
+    </div>
+    <div class="mt-4 grid gap-4 lg:grid-cols-2">
+      {% for power in questlink_powers %}
+      <article data-power-card data-alignment="{{ power.alignment }}" data-owned="{% if power.owned %}true{% else %}false{% endif %}" class="rounded-2xl border {% if power.rarity == 'legendary' %}border-amber-400/35 bg-amber-950/10{% elif power.rarity == 'epic' %}border-fuchsia-500/30 bg-fuchsia-950/10{% elif power.rarity == 'rare' %}border-sky-500/25 bg-sky-950/10{% else %}border-neutral-700 bg-neutral-950/70{% endif %} p-4">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-[9px] font-black uppercase tracking-[0.16em] {% if power.rarity == 'legendary' %}text-amber-300{% elif power.rarity == 'epic' %}text-fuchsia-300{% elif power.rarity == 'rare' %}text-sky-300{% else %}text-gray-400{% endif %}">{{ power.rarity }}</span>
+              <span class="rounded-full px-2 py-0.5 text-[9px] font-black uppercase {% if power.alignment == 'help' %}bg-emerald-500/15 text-emerald-300{% else %}bg-red-500/15 text-red-300{% endif %}">{% if power.alignment == 'help' %}Hero{% else %}Harbinger{% endif %}</span>
+            </div>
+            <h3 class="mt-1 text-xl font-black text-white">{{ power.label }}</h3>
+          </div>
+          {% if power.owned %}<span class="rounded-full bg-emerald-400/15 px-2.5 py-1 text-[10px] font-black uppercase text-emerald-300">Owned forever</span>{% endif %}
+        </div>
+        <p class="mt-2 text-sm leading-relaxed text-gray-300">{{ power.description }}</p>
+        <p class="mt-3 text-xs text-gray-500">{{ power.activation_hp_cost }} HP per use · {{ power.cooldown_seconds }}s cooldown · {{ power.effect_lifetime_label }}</p>
+        <div class="mt-4 flex flex-col gap-2 border-t border-white/5 pt-4 sm:flex-row sm:items-center sm:justify-between">
+          <p class="text-xs {% if power.live_verified %}text-emerald-300{% elif power.runtime_available %}text-cyan-300{% else %}text-amber-200/70{% endif %}">{% if power.live_verified %}Live verified{% elif power.capability_id == 'ms2.instant_fate' and power.runtime_available %}Production test · corrected native path{% elif power.runtime_available %}Binding ready · release verification pending{% else %}Unavailable · QuestLink is not advertising this power{% endif %}</p>
+          {% if power.owned %}
+            <button type="button" data-power-action="use" data-capability-id="{{ power.capability_id }}" data-power-name="{{ power.label }}" data-cost="{{ power.activation_hp_cost }}" data-enabled="{% if power.enabled and power.runtime_available %}true{% else %}false{% endif %}" data-cooldown-seconds="{{ power.cooldown_seconds }}" data-cooldown-until="{{ power.cooldown_until }}" data-default-label="Use now · {{ power.activation_hp_cost }} HP" class="power-action rounded-xl bg-gradient-to-r from-emerald-400 to-cyan-300 px-4 py-2.5 text-xs font-black text-neutral-950 disabled:cursor-not-allowed disabled:opacity-35" {% if not power.enabled or not power.runtime_available or power.cooldown_remaining or arena_session.active_mode != 'souls' %}disabled{% endif %}>{% if not power.runtime_available %}Unavailable{% elif power.cooldown_remaining %}On cooldown · {{ power.cooldown_remaining }}s{% else %}Use now · {{ power.activation_hp_cost }} HP{% endif %}</button>
+          {% elif power.can_unlock_with_hp %}
+            <button type="button" data-power-action="unlock" data-capability-id="{{ power.capability_id }}" data-power-name="{{ power.label }}" data-cost="{{ power.unlock.hp_cost }}" class="power-action rounded-xl border border-amber-400/40 bg-amber-400/10 px-4 py-2.5 text-xs font-black text-amber-200">Unlock forever · {{ power.unlock.hp_cost }} HP</button>
+          {% elif power.unlock.type == 'level_or_hp' %}
+            <button type="button" data-power-action="unlock" data-capability-id="{{ power.capability_id }}" data-power-name="{{ power.label }}" data-cost="{{ power.unlock.hp_cost }}" class="power-action rounded-xl border border-amber-400/40 bg-amber-400/10 px-4 py-2.5 text-xs font-black text-amber-200">Unlock at level {{ power.unlock.level_required }} or now · {{ power.unlock.hp_cost }} HP</button>
+          {% elif power.unlock.type == 'hp_only' %}
+            <button type="button" data-power-action="unlock" data-capability-id="{{ power.capability_id }}" data-power-name="{{ power.label }}" data-cost="{{ power.unlock.hp_cost }}" class="power-action rounded-xl border border-amber-400/40 bg-amber-400/10 px-4 py-2.5 text-xs font-black text-amber-200">Unlock forever · {{ power.unlock.hp_cost }} HP</button>
+          {% endif %}
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+    <p id="viewer-questlink-status" class="mt-4 min-h-[1.5rem] rounded-xl border border-neutral-800 bg-neutral-950/70 px-4 py-3 text-sm text-gray-400" role="status">Owned is permanent. Live use is receipt-gated and failed actions refund automatically.</p>
+  </section>
+
+  <section data-viewer-panel="loadout" class="viewer-panel mt-5 hidden rounded-2xl border border-purple-500/25 bg-gradient-to-br from-purple-950/20 via-neutral-950 to-black p-5 sm:p-6">
+    <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <div>
+        <p class="text-[10px] font-black uppercase tracking-[0.15em] text-purple-300">Your account-wide collection</p>
+        <h2 class="mt-1 text-2xl font-black text-white">My loadout</h2>
+        <p class="mt-2 max-w-2xl text-sm text-gray-400">Equip collected gear here without leaving the live Arena. Your linked Twitch or YouTube identity uses it automatically.</p>
+      </div>
+      <a href="{% url 'questlog_web_shop' %}" class="rounded-xl border border-purple-500/30 bg-purple-500/10 px-4 py-2.5 text-xs font-black text-purple-200 hover:bg-purple-500/20">Browse the collection shop</a>
+    </div>
+    {% if arena_session.active_mode == 'souls' %}
+    <div class="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div class="rounded-xl border border-neutral-800 bg-neutral-950/70 p-3"><p class="text-[9px] font-black uppercase text-gray-500">Weapon</p><p id="equipped-weapon" class="mt-1 text-sm font-bold text-white">{{ loadout.equipped_names.weapon }}</p></div>
+      <div class="rounded-xl border border-neutral-800 bg-neutral-950/70 p-3"><p class="text-[9px] font-black uppercase text-gray-500">Spell</p><p id="equipped-spell" class="mt-1 text-sm font-bold text-white">{{ loadout.equipped_names.spell }}</p></div>
+      <div class="rounded-xl border border-neutral-800 bg-neutral-950/70 p-3"><p class="text-[9px] font-black uppercase text-gray-500">Armor</p><p id="equipped-armor" class="mt-1 text-sm font-bold text-white">{{ loadout.equipped_names.armor }}</p></div>
+      <div class="rounded-xl border border-neutral-800 bg-neutral-950/70 p-3"><p class="text-[9px] font-black uppercase text-gray-500">Talisman</p><p id="equipped-talisman" class="mt-1 text-sm font-bold text-white">{{ loadout.equipped_names.talisman }}</p></div>
+    </div>
+    <p id="loadout-status" class="mt-4 min-h-[1.25rem] text-sm text-gray-400" role="status"></p>
+    {% for group in loadout_groups %}
+    <div class="mt-6">
+      <h3 class="text-sm font-black uppercase tracking-wider text-gray-300">{{ group.label }}</h3>
+      <div class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {% for item in group.items %}
+        <article class="loadout-item rounded-xl border {% if item.equipped %}border-purple-500/60 bg-purple-950/20{% elif item.owned %}border-neutral-700 bg-neutral-900/70{% else %}border-neutral-800 bg-neutral-950/50 opacity-60{% endif %} p-4" data-item-key="{{ item.key }}" data-slot="{{ item.type }}" data-item-name="{{ item.name }}">
+          <div class="flex items-start justify-between gap-2"><h4 class="font-black text-white">{{ item.name }}</h4><span class="item-state text-[9px] font-black uppercase {% if item.equipped %}text-purple-300{% elif item.owned %}text-emerald-300{% else %}text-gray-600{% endif %}">{% if item.equipped %}Equipped{% elif item.owned %}Collected{% else %}Locked{% endif %}</span></div>
+          <p class="mt-2 text-xs text-gray-500">{% if item.type == 'armor' %}Blocks an incoming hit{% elif item.type == 'talisman' %}Attack + spell power +{{ item.power }}{% else %}Power bonus +{{ item.power }}{% endif %}</p>
+          {% if item.owned %}<button type="button" class="equip-item mt-3 w-full rounded-lg px-3 py-2 text-xs font-black {% if item.equipped %}bg-purple-500/15 text-purple-200{% else %}bg-white text-black hover:bg-purple-200{% endif %}" {% if item.equipped %}disabled{% endif %}>{% if item.equipped %}Equipped{% else %}Equip{% endif %}</button>{% else %}<div class="mt-3 rounded-lg border border-neutral-800 px-3 py-2 text-center text-xs font-bold text-gray-600">Collect to unlock</div>{% endif %}
+        </article>
+        {% endfor %}
+      </div>
+    </div>
+    {% endfor %}
+    {% else %}
+    <div class="mt-5 rounded-xl border border-red-500/20 bg-red-950/10 p-5">
+      <p class="text-sm font-black text-white">Horror Live uses a separate survival kit</p>
+      <p class="mt-2 text-sm text-gray-400">Souls gear never crosses into Horror Live. Flashlight, ward, ritual, and survival slots will appear here as they become available.</p>
+    </div>
+    {% endif %}
+  </section>
+
+  <section data-viewer-panel="account" class="viewer-panel mt-5 hidden rounded-2xl border {% if button_identity %}border-emerald-500/20 bg-emerald-950/10{% else %}border-amber-500/20 bg-amber-950/10{% endif %} p-5 sm:p-6">
+    <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div>
+        <p class="text-[10px] font-black uppercase tracking-[0.15em] {% if button_identity %}text-emerald-400{% else %}text-amber-400{% endif %}">Combat identity</p>
+        <h2 id="combat-identity-title" class="mt-1 text-lg font-black text-white">{% if button_identity %}Playing as {{ web_user.display_name|default:web_user.username }} via {{ button_identity.label }}{% elif linked_identity_count > 1 %}Choose your stream identity{% else %}Connect an enabled stream account{% endif %}</h2>
+        {% if button_identity %}
+        <p id="combat-identity-description" class="mt-2 text-xs leading-relaxed text-gray-400">Your {{ button_identity.label }} chat commands and these buttons use the same QuestLog account and Hero Point balance.</p>
+        {% elif linked_identity_count > 1 %}
+        <p id="combat-identity-description" class="mt-2 text-xs leading-relaxed text-amber-100/80">This broadcaster is live on both platforms. Choose the chat identity you are using for this stream.</p>
+        {% else %}
+        <p id="combat-identity-description" class="mt-2 text-xs leading-relaxed text-amber-100/80">The broadcaster controls which platforms can participate. Connect one of the enabled accounts shown here to play.</p>
+        {% endif %}
+      </div>
+      <div class="flex shrink-0 flex-wrap gap-2">
+        {% for choice in identity_choices %}
+          {% if choice.linked %}
+          <button type="button" data-identity-platform="{{ choice.platform }}" data-identity-label="{{ choice.label }}" class="identity-option rounded-lg px-3 py-2 text-xs font-black text-white {% if choice.platform == 'twitch' %}bg-purple-600 hover:bg-purple-500{% else %}bg-red-600 hover:bg-red-500{% endif %} {% if choice.platform == selected_platform %}ring-2 ring-emerald-400 ring-offset-2 ring-offset-neutral-950{% endif %}" aria-pressed="{% if choice.platform == selected_platform %}true{% else %}false{% endif %}">Use {{ choice.label }}</button>
+          {% elif choice.platform == 'twitch' %}
+          <a href="{% url 'questlog_web_twitch_link' %}" class="rounded-lg bg-purple-600 px-3 py-2 text-xs font-black text-white hover:bg-purple-500">Connect Twitch</a>
+          {% else %}
+          <a href="{% url 'questlog_web_youtube_link' %}" class="rounded-lg bg-red-600 px-3 py-2 text-xs font-black text-white hover:bg-red-500">Connect YouTube</a>
+          {% endif %}
+        {% endfor %}
+      </div>
+    </div>
+    <p class="mt-3 text-[10px] font-bold uppercase tracking-wider text-gray-500">Broadcaster enabled: {% for platform in allowed_platforms %}{% if not forloop.first %} + {% endif %}{{ platform|title }}{% endfor %}</p>
+  </section>
+
+  {% if stream_rewards_enabled %}
+  <section data-viewer-panel="rewards" class="viewer-panel mt-5 hidden rounded-2xl border border-amber-500/20 bg-amber-950/10 p-5 sm:p-6">
+    <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <div>
+        <p class="text-[10px] font-black uppercase tracking-[0.15em] text-amber-400">Hero Invocations</p>
+        <h2 class="mt-1 text-xl font-black text-white">Claim your moment on stream</h2>
+        <p class="mt-2 max-w-2xl text-sm text-gray-400">Spend Hero Points to put your name at the center of a full-screen cinematic. Every invocation gives you a distinct entrance, legendary deed, and live viewer spotlight.</p>
+      </div>
+      {% if arena_session.status == 'testing' %}<span class="rounded-full border border-sky-500/20 bg-sky-500/10 px-3 py-1.5 text-[10px] font-black uppercase tracking-wider text-sky-200">Preview mode · no HP spent</span>{% endif %}
+    </div>
+    <div class="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {% for reward in stream_rewards %}
+      <article class="group relative overflow-hidden rounded-2xl border {% if reward.rarity == 'Relic' %}border-amber-300/40 bg-gradient-to-br from-amber-950/50 via-neutral-950 to-black{% elif reward.rarity == 'Mythic' %}border-cyan-400/30 bg-gradient-to-br from-cyan-950/40 via-neutral-950 to-black{% elif reward.rarity == 'Legendary' %}border-fuchsia-500/30 bg-gradient-to-br from-fuchsia-950/40 via-neutral-950 to-black{% elif reward.rarity == 'Epic' %}border-purple-500/30 bg-gradient-to-br from-purple-950/35 via-neutral-950 to-black{% else %}border-sky-500/20 bg-gradient-to-br from-sky-950/25 via-neutral-950 to-black{% endif %} p-5 transition duration-300 hover:-translate-y-1 hover:border-amber-300/50">
+        <div class="pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full bg-amber-400/5 blur-2xl transition group-hover:bg-amber-400/10"></div>
+        <div class="flex items-start justify-between gap-3">
+          <span class="flex h-11 w-11 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-lg {% if reward.rarity == 'Relic' %}text-amber-200 shadow-lg shadow-amber-500/20{% elif reward.rarity == 'Mythic' %}text-cyan-200{% elif reward.rarity == 'Legendary' %}text-fuchsia-200{% elif reward.rarity == 'Epic' %}text-purple-200{% else %}text-sky-200{% endif %}"><i class="fas {{ reward.icon }}" aria-hidden="true"></i></span>
+          <span class="rounded-full border border-white/10 bg-black/40 px-2.5 py-1 text-[9px] font-black uppercase tracking-[0.14em] {% if reward.rarity == 'Relic' %}text-amber-200{% elif reward.rarity == 'Mythic' %}text-cyan-200{% elif reward.rarity == 'Legendary' %}text-fuchsia-200{% elif reward.rarity == 'Epic' %}text-purple-200{% else %}text-sky-200{% endif %}">{{ reward.rarity }}</span>
+        </div>
+        <h3 class="mt-4 text-base font-black text-white">{{ reward.name }}</h3>
+        <p class="mt-2 min-h-[2.5rem] text-xs font-bold italic leading-relaxed text-amber-100/80">“{{ reward.tagline }}”</p>
+        <p class="mt-3 min-h-[4rem] text-xs leading-relaxed text-gray-500">{{ reward.description }}</p>
+        <div class="mt-3 rounded-lg border border-white/5 bg-black/30 px-3 py-2.5">
+          <p class="text-[8px] font-black uppercase tracking-[0.16em] text-gray-600">Your live hero reveal</p>
+          <p class="mt-1 truncate text-[10px] font-black uppercase tracking-wider text-amber-100">{{ web_user.display_name|default:web_user.username }} {{ reward.invocation_verb }} {{ reward.name }}</p>
+        </div>
+        <div class="mt-4 flex items-center justify-between border-t border-white/5 pt-3 text-[9px] font-black uppercase tracking-wider text-gray-500">
+          <span><i class="far fa-clock mr-1" aria-hidden="true"></i>{% widthratio reward.duration_ms 1000 1 %} sec takeover</span>
+          <span class="text-amber-300">{{ reward.cost }} HP</span>
+        </div>
+        <button type="button" data-reward-key="{{ reward.key }}" data-reward-name="{{ reward.name }}" data-reward-cost="{{ reward.cost }}" data-reward-cooldown="{{ reward.cooldown_seconds }}" class="reward-redeem mt-4 w-full rounded-xl bg-gradient-to-r from-amber-500 to-yellow-300 px-3 py-3 text-xs font-black text-neutral-950 shadow-lg shadow-amber-950/30 transition hover:from-amber-400 hover:to-yellow-200 disabled:cursor-not-allowed disabled:opacity-40">{% if arena_session.status == 'testing' %}<i class="fas fa-play mr-1.5" aria-hidden="true"></i>Preview my hero reveal{% else %}Claim spotlight · {{ reward.cost }} HP{% endif %}</button>
+      </article>
+      {% endfor %}
+    </div>
+    <p id="reward-redeem-status" class="mt-4 min-h-[1.25rem] text-xs text-gray-400" role="status">Choose a connected stream identity before redeeming.</p>
+  </section>
+  {% else %}
+  <section data-viewer-panel="rewards" class="viewer-panel mt-5 hidden rounded-2xl border border-neutral-800 bg-neutral-900/60 p-5 text-sm text-gray-400">The broadcaster has paused Hero Invocations for this session.</section>
+  {% endif %}
+
+  <section data-viewer-panel="account" class="viewer-panel mt-5 hidden rounded-2xl border border-neutral-800 bg-neutral-900/60 p-5 sm:p-6">
+    <p class="text-[10px] font-black uppercase tracking-[0.15em] text-gray-500">Help shape the Arena</p>
+    <h2 class="mt-1 text-xl font-black text-white">Would you play this again?</h2>
+    <p class="mt-2 text-sm text-gray-400">Your feedback helps improve future Arena sessions. You can update your answer after another stream.</p>
+    <div class="mt-4 flex flex-wrap gap-2">
+      <button type="button" data-feedback-signal="loved_it" class="feedback-button rounded-xl border border-fuchsia-500/30 bg-fuchsia-500/10 px-4 py-2.5 text-xs font-black text-fuchsia-200 hover:bg-fuchsia-500/20">Loved it</button>
+      <button type="button" data-feedback-signal="use_again" class="feedback-button rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-xs font-black text-emerald-200 hover:bg-emerald-500/20">I’d play again</button>
+      <button type="button" data-feedback-signal="needs_work" class="feedback-button rounded-xl border border-neutral-700 px-4 py-2.5 text-xs font-black text-gray-300 hover:bg-neutral-800">Needs work</button>
+    </div>
+    <div class="mt-3 flex flex-col gap-2 sm:flex-row">
+      <input id="feedback-message" maxlength="500" value="{% if viewer_feedback %}{{ viewer_feedback.message|default:'' }}{% endif %}" placeholder="Optional: what should improve?" class="min-w-0 flex-1 rounded-xl border border-neutral-700 bg-neutral-950 px-4 py-2.5 text-sm text-white placeholder:text-gray-700 focus:border-fuchsia-500 focus:outline-none">
+      <span id="feedback-status" class="self-center text-xs text-gray-500">{% if viewer_feedback %}Thanks. Your feedback is saved.{% endif %}</span>
+    </div>
+  </section>
+
+  {{ arena_session.public_id|json_script:"play-public-id" }}
+  {{ arena_session.active_mode|json_script:"play-active-mode" }}
+  {{ selected_platform|json_script:"play-selected-platform" }}
+  {{ web_user.display_name|default:web_user.username|json_script:"play-display-name" }}
+  <script nonce="{{ request.csp_nonce }}">
+  (function () {
+    const publicId = JSON.parse(document.getElementById('play-public-id').textContent);
+    let activeMode = JSON.parse(document.getElementById('play-active-mode').textContent);
+    const snapshotUrl = '/api/stream/v1/sessions/' + encodeURIComponent(publicId) + '/';
+    const actionUrl = '/api/stream-arena/play/' + encodeURIComponent(publicId) + '/action/';
+    const redeemUrl = '/api/stream-arena/play/' + encodeURIComponent(publicId) + '/redeem/';
+    const questlinkUrl = '/api/stream-arena/play/' + encodeURIComponent(publicId) + '/questlink/';
+    const loadoutUrl = '{% url "questlog_web_api_stream_arena_loadout" %}';
+    const feedbackUrl = '/api/stream-arena/play/' + encodeURIComponent(publicId) + '/feedback/';
+    const viewerTabs = Array.from(document.querySelectorAll('[data-viewer-tab]'));
+    const viewerPanels = Array.from(document.querySelectorAll('[data-viewer-panel]'));
+    const powerButtons = Array.from(document.querySelectorAll('[data-power-action]'));
+    const powerCards = Array.from(document.querySelectorAll('[data-power-card]'));
+    const powerFilters = Array.from(document.querySelectorAll('[data-power-filter]'));
+    const questlinkStatus = document.getElementById('viewer-questlink-status');
+    const actionButtons = Array.from(document.querySelectorAll('[data-arena-command]'));
+    const status = document.getElementById('play-action-status');
+    const name = document.getElementById('play-encounter-name');
+    const game = document.getElementById('play-encounter-game');
+    const health = document.getElementById('play-health');
+    const hp = document.getElementById('play-hp');
+    const hpBar = document.getElementById('play-hp-bar');
+    const party = document.getElementById('play-party-size');
+    const modeKicker = document.getElementById('play-mode-kicker');
+    const stateLabel = document.getElementById('play-state-label');
+    const soulsActions = document.getElementById('souls-viewer-actions');
+    const horrorActions = document.getElementById('horror-viewer-actions');
+    const soulsShortcuts = document.getElementById('souls-viewer-shortcuts');
+    const points = document.getElementById('viewer-hero-points');
+    const identityTitle = document.getElementById('combat-identity-title');
+    const identityDescription = document.getElementById('combat-identity-description');
+    const identityOptions = Array.from(document.querySelectorAll('[data-identity-platform]'));
+    const rewardButtons = Array.from(document.querySelectorAll('[data-reward-key]'));
+    const rewardStatus = document.getElementById('reward-redeem-status');
+    const rewardsArePreview = {% if arena_session.status == 'testing' %}true{% else %}false{% endif %};
+    const displayName = JSON.parse(document.getElementById('play-display-name').textContent);
+    let selectedPlatform = JSON.parse(document.getElementById('play-selected-platform').textContent);
+    let encounterActive = {% if encounter %}true{% else %}false{% endif %};
+    let activeViewerTab = 'combat';
+    let questlinkInFlight = false;
+
+    function cooldownRemaining(button) {
+      return Math.max(0, Math.ceil(Number(button.dataset.cooldownUntil || 0) - Date.now() / 1000));
+    }
+
+    function renderPowerCooldown(button) {
+      if (button.dataset.powerAction !== 'use') return;
+      const remaining = cooldownRemaining(button);
+      button.dataset.cooldownActive = remaining > 0 ? 'true' : 'false';
+      button.textContent = remaining > 0
+        ? 'On cooldown · ' + remaining + 's'
+        : button.dataset.defaultLabel;
+    }
+
+    function startPowerCooldown(button, seconds, expiresAt) {
+      const suppliedExpiry = Number(expiresAt || 0);
+      button.dataset.cooldownUntil = String(
+        suppliedExpiry > 0 ? suppliedExpiry : (Date.now() / 1000 + Number(seconds || 0))
+      );
+      renderPowerCooldown(button);
+    }
+
+    function showViewerTab(tabName) {
+      const requestedTab = viewerTabs.find(function (tab) { return tab.dataset.viewerTab === tabName; });
+      if (!requestedTab || (requestedTab.dataset.soulsOnly === 'true' && activeMode === 'horror')) {
+        tabName = 'combat';
+      }
+      activeViewerTab = tabName;
+      viewerPanels.forEach(function (panel) {
+        panel.classList.toggle('hidden', panel.dataset.viewerPanel !== tabName);
+      });
+      viewerTabs.forEach(function (tab) {
+        const selected = tab.dataset.viewerTab === tabName;
+        tab.setAttribute('aria-pressed', selected ? 'true' : 'false');
+        tab.className = 'viewer-tab whitespace-nowrap rounded-xl px-4 py-2.5 text-xs font-black transition ' + (selected
+          ? 'bg-emerald-400 text-neutral-950'
+          : 'text-gray-400 hover:bg-neutral-800 hover:text-white')
+          + (tab.dataset.soulsOnly === 'true' && activeMode === 'horror' ? ' hidden' : '');
+      });
+      try { window.localStorage.setItem('questlog-arena-view:' + publicId, tabName); } catch (error) {}
+    }
+    viewerTabs.forEach(function (tab) {
+      tab.addEventListener('click', function () { showViewerTab(tab.dataset.viewerTab); });
+    });
+    document.querySelectorAll('[data-open-viewer-tab]').forEach(function (button) {
+      button.addEventListener('click', function () { showViewerTab(button.dataset.openViewerTab); });
+    });
+    try {
+      const requestedTab = new URLSearchParams(window.location.search).get('tab');
+      const savedTab = requestedTab || window.localStorage.getItem('questlog-arena-view:' + publicId);
+      if (viewerTabs.some(function (tab) { return tab.dataset.viewerTab === savedTab && !tab.classList.contains('hidden'); })) activeViewerTab = savedTab;
+    } catch (error) {}
+    showViewerTab(activeViewerTab);
+
+    function requestId() {
+      if (window.crypto && window.crypto.randomUUID) return window.crypto.randomUUID();
+      return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (character) {
+        const random = Math.random() * 16 | 0;
+        return (character === 'x' ? random : (random & 3 | 8)).toString(16);
+      });
+    }
+
+    function setCombatEnabled(active) {
+      encounterActive = active;
+      actionButtons.forEach(function (button) {
+        const command = button.dataset.arenaCommand;
+        const isHorrorMutation = button.dataset.actionMode === 'horror';
+        const available = command === 'points'
+          || (activeMode === 'horror' ? isHorrorMutation : (!isHorrorMutation && active));
+        button.disabled = !selectedPlatform || !available;
+      });
+      rewardButtons.forEach(function (button) {
+        button.disabled = !selectedPlatform || button.dataset.cooldownActive === 'true';
+      });
+      powerButtons.forEach(function (button) {
+        renderPowerCooldown(button);
+        if (button.dataset.powerAction === 'use') {
+          button.disabled = button.dataset.enabled !== 'true' || !selectedPlatform || activeMode !== 'souls' || questlinkInFlight || button.dataset.cooldownActive === 'true';
+        } else {
+          button.disabled = questlinkInFlight;
+        }
+      });
+    }
+
+    function selectPlatform(platform, announce) {
+      const option = identityOptions.find(function (item) { return item.dataset.identityPlatform === platform; });
+      if (!option) return;
+      selectedPlatform = platform;
+      identityOptions.forEach(function (item) {
+        const selected = item === option;
+        item.setAttribute('aria-pressed', selected ? 'true' : 'false');
+        ['ring-2', 'ring-emerald-400', 'ring-offset-2', 'ring-offset-neutral-950'].forEach(function (className) {
+          item.classList.toggle(className, selected);
+        });
+      });
+      identityTitle.textContent = 'Playing as ' + displayName + ' via ' + option.dataset.identityLabel;
+      identityDescription.textContent = 'Your ' + option.dataset.identityLabel + ' chat commands and these buttons use the same QuestLog account and Hero Point balance.';
+      try { window.localStorage.setItem('questlog-arena-platform:' + publicId, platform); } catch (error) {}
+      setCombatEnabled(encounterActive);
+      if (announce) {
+        status.className = 'mt-4 min-h-[1.5rem] rounded-xl border border-emerald-500/20 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200';
+        status.textContent = option.dataset.identityLabel + ' selected for Arena actions.';
+      }
+    }
+
+    identityOptions.forEach(function (option) {
+      option.addEventListener('click', function () { selectPlatform(option.dataset.identityPlatform, true); });
+    });
+    if (!selectedPlatform && identityOptions.length > 1) {
+      try { selectPlatform(window.localStorage.getItem('questlog-arena-platform:' + publicId), false); } catch (error) {}
+    }
+
+    function render(data) {
+      const nextMode = data.session && data.session.active_mode ? data.session.active_mode : activeMode;
+      if (nextMode !== activeMode) activeMode = nextMode;
+      const horror = activeMode === 'horror';
+      const combatTab = viewerTabs.find(function (tab) { return tab.dataset.viewerTab === 'combat'; });
+      const powersTab = viewerTabs.find(function (tab) { return tab.dataset.viewerTab === 'powers'; });
+      const loadoutTab = viewerTabs.find(function (tab) { return tab.dataset.viewerTab === 'loadout'; });
+      const rewardsTab = viewerTabs.find(function (tab) { return tab.dataset.viewerTab === 'rewards'; });
+      if (combatTab) combatTab.textContent = horror ? 'Scares & sounds' : 'Combat';
+      if (powersTab) powersTab.classList.toggle('hidden', horror);
+      if (loadoutTab) loadoutTab.classList.toggle('hidden', horror);
+      if (rewardsTab) rewardsTab.classList.toggle('hidden', horror);
+      if (horror && ['powers', 'loadout', 'rewards'].indexOf(activeViewerTab) !== -1) showViewerTab('combat');
+      soulsActions.classList.toggle('hidden', horror);
+      horrorActions.classList.toggle('hidden', !horror);
+      if (soulsShortcuts) soulsShortcuts.classList.toggle('hidden', horror);
+      modeKicker.textContent = (horror ? 'Horror Live' : 'Souls Live') + ' · Viewer controls';
+      modeKicker.className = 'text-[10px] font-black uppercase tracking-[0.18em] ' + (horror ? 'text-red-400' : 'text-amber-400');
+      stateLabel.textContent = horror ? 'Active nightmare' : 'Active encounter';
+      const encounter = data.encounter;
+      const count = Number(data.party_size || 0);
+      party.textContent = count + ' joined';
+      if (!encounter) {
+        name.textContent = horror ? 'Horror Live is active' : (data.event && data.event.status === 'active' ? 'Next event round incoming…' : 'Waiting for the broadcaster…');
+        game.textContent = horror ? 'Souls controls are locked. Horror redemptions feed only the Nightmare wheel.' : 'This page will update automatically when a battle starts.';
+        health.classList.add('hidden');
+        setCombatEnabled(false);
+        return;
+      }
+      const current = Number(encounter.current_hp || 0);
+      const maximum = Math.max(1, Number(encounter.max_hp || 1));
+      name.textContent = encounter.encounter_name;
+      game.textContent = encounter.game_name + ' · ' + encounter.tier;
+      hp.textContent = current + ' / ' + maximum;
+      cspSetStyle(hpBar, 'width', Math.max(0, Math.min(100, current / maximum * 100)) + '%');
+      health.classList.remove('hidden');
+      setCombatEnabled(true);
+    }
+
+    async function refresh() {
+      try {
+        const response = await fetch(snapshotUrl, {credentials: 'same-origin', cache: 'no-store'});
+        const payload = await response.json();
+        if (response.ok && payload.data) render(payload.data);
+      } catch (error) {
+        game.textContent = 'Live status is reconnecting…';
+      }
+    }
+
+    function resultMessage(result) {
+      if (result.command === 'points' && result.identity_linked) return 'You have ' + result.hero_points + ' Hero Points.';
+      if (result.command === 'join' && result.joined) return 'You joined the party. Enemy health is now scaled for ' + result.party_size + ' player' + (Number(result.party_size) === 1 ? '' : 's') + '.';
+      if (result.reason === 'join_required') return 'Join the party before attacking, casting, or rolling.';
+      if (result.reason === 'player_felled') return 'You are felled. Press Join to return to the battle.';
+      if (result.reason === 'cooldown') return 'Action cooling down. Try again in ' + result.retry_after + 's.';
+      if (result.reason === 'linked_account_required') return result.message;
+      if (result.reason === 'insufficient_hero_points') return result.message;
+      if (result.active_mode === 'horror' && result.status === 'applied') return result.test_only
+        ? result.action_name + ' preview sent. No Hero Points spent.'
+        : result.action_name + ' sent for ' + result.hero_points_cost + ' Hero Points.';
+      if (result.reason === 'no_active_encounter') return 'There is no active encounter yet.';
+      if (result.command === 'dodge') return result.dodged ? 'Perfect roll! You avoided the incoming attack.' : 'You rolled, but there was no open attack window.';
+      if (typeof result.damage !== 'undefined') return (result.critical ? 'Critical hit! ' : '') + 'You dealt ' + result.damage + ' damage.';
+      return result.message || 'Action received.';
+    }
+
+    function waitForViewerQuestLink(ticketId, actionName, attemptsRemaining) {
+      window.setTimeout(async function () {
+        try {
+          const response = await window.csrfFetch(questlinkUrl, {
+            method: 'POST', headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+            body: JSON.stringify({operation: 'status', ticket_id: ticketId})
+          });
+          const payload = await response.json();
+          if (!response.ok || !payload.ok) throw new Error(payload.error || 'Could not check ' + actionName + '.');
+          const result = payload.result || {};
+          points.textContent = String(result.hero_points);
+          if (result.outcome === 'applied' && result.settlement_status === 'charged') {
+            questlinkInFlight = false;
+            questlinkStatus.className = 'mt-4 min-h-[1.5rem] rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200';
+            questlinkStatus.textContent = actionName + ' landed! The live effect was proven, ' + result.hero_points_reserved + ' HP was spent, and the on-stream reveal was triggered.';
+            setCombatEnabled(encounterActive);
+            return;
+          }
+          if (['refunded', 'rejected', 'indeterminate', 'expired'].includes(result.settlement_status) || ['rejected', 'indeterminate', 'expired'].includes(result.status)) {
+            questlinkInFlight = false;
+            questlinkStatus.className = 'mt-4 min-h-[1.5rem] rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-100';
+            questlinkStatus.textContent = actionName + ' did not settle. Your ' + result.hero_points_reserved + ' HP reservation was refunded.';
+            setCombatEnabled(encounterActive);
+            return;
+          }
+          if (attemptsRemaining <= 1) throw new Error(actionName + ' is still pending. Your reservation will automatically settle or refund.');
+          questlinkStatus.textContent = result.status === 'delivered' ? actionName + ' reached the game. Waiting for signed proof…' : actionName + ' queued for QuestLink…';
+          waitForViewerQuestLink(ticketId, actionName, attemptsRemaining - 1);
+        } catch (error) {
+          questlinkInFlight = false;
+          questlinkStatus.className = 'mt-4 min-h-[1.5rem] rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-200';
+          questlinkStatus.textContent = error.message || 'Could not complete ' + actionName + '.';
+          setCombatEnabled(encounterActive);
+        }
+      }, 1000);
+    }
+
+    powerButtons.forEach(function (button) { button.addEventListener('click', async function () {
+      const cost = Number(button.dataset.cost || 0);
+      const actionName = button.dataset.powerName;
+      const operation = button.dataset.powerAction;
+      if (operation === 'use' && !selectedPlatform) { showViewerTab('account'); return; }
+      const confirmation = operation === 'unlock'
+        ? 'Unlock ' + actionName + ' forever for ' + cost + ' Hero Points? This is a permanent account unlock.'
+        : 'Use ' + actionName + ' now for ' + cost + ' Hero Points?';
+      if (!window.confirm(confirmation)) return;
+      questlinkInFlight = true;
+      setCombatEnabled(encounterActive);
+      questlinkStatus.className = 'mt-4 min-h-[1.5rem] rounded-xl border border-neutral-700 bg-neutral-950/70 px-4 py-3 text-sm text-gray-300';
+      questlinkStatus.textContent = operation === 'unlock' ? 'Adding ' + actionName + ' to your permanent collection…' : 'Reserving Hero Points and signing ' + actionName + '…';
+      try {
+        const response = await window.csrfFetch(questlinkUrl, {
+          method: 'POST', headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+          body: JSON.stringify({
+            operation: operation === 'unlock' ? 'unlock' : 'queue', capability_id: button.dataset.capabilityId,
+            request_id: requestId(), platform: selectedPlatform
+          })
+        });
+        const payload = await response.json();
+        if (!response.ok || !payload.ok) {
+          if (operation === 'use' && Number(payload.retry_after || 0) > 0) {
+            startPowerCooldown(button, Number(payload.retry_after));
+          }
+          throw new Error(payload.error || 'Could not process ' + actionName + '.');
+        }
+        points.textContent = String(payload.result.hero_points);
+        if (operation === 'unlock') {
+          questlinkInFlight = false;
+          questlinkStatus.className = 'mt-4 min-h-[1.5rem] rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200';
+          questlinkStatus.textContent = actionName + ' is yours forever. Refreshing your collection…';
+          window.setTimeout(function () { window.location.reload(); }, 700);
+          return;
+        }
+        startPowerCooldown(
+          button,
+          Number(payload.result.cooldown_seconds || button.dataset.cooldownSeconds),
+          Number(payload.result.cooldown_until || 0)
+        );
+        questlinkStatus.textContent = payload.result.hero_points_reserved + ' HP reserved. Sending ' + actionName + ' to the live game…';
+        waitForViewerQuestLink(payload.result.ticket_id, actionName, 60);
+      } catch (error) {
+        questlinkInFlight = false;
+        questlinkStatus.className = 'mt-4 min-h-[1.5rem] rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-200';
+        questlinkStatus.textContent = error.message || 'Could not process ' + actionName + '.';
+        setCombatEnabled(encounterActive);
+      }
+    }); });
+
+    powerButtons.forEach(renderPowerCooldown);
+    window.setInterval(function () {
+      powerButtons.forEach(renderPowerCooldown);
+      setCombatEnabled(encounterActive);
+    }, 1000);
+
+    powerFilters.forEach(function (filter) {
+      filter.addEventListener('click', function () {
+        const selected = filter.dataset.powerFilter;
+        powerCards.forEach(function (card) {
+          const owned = card.dataset.owned === 'true';
+          card.classList.toggle('hidden', !(
+            selected === 'all' || selected === card.dataset.alignment ||
+            (selected === 'owned' && owned) || (selected === 'locked' && !owned)
+          ));
+        });
+        powerFilters.forEach(function (item) {
+          const active = item === filter;
+          item.classList.toggle('bg-white', active);
+          item.classList.toggle('text-black', active);
+        });
+      });
+    });
+
+    function updateLoadoutSlot(slot, selectedKey, selectedName) {
+      const slotName = document.getElementById('equipped-' + slot);
+      if (slotName) slotName.textContent = selectedName;
+      document.querySelectorAll('.loadout-item[data-slot="' + slot + '"]').forEach(function (card) {
+        const equipped = card.dataset.itemKey === selectedKey;
+        card.classList.toggle('border-purple-500/60', equipped);
+        card.classList.toggle('bg-purple-950/20', equipped);
+        const state = card.querySelector('.item-state');
+        const button = card.querySelector('.equip-item');
+        if (state) {
+          state.textContent = equipped ? 'Equipped' : 'Collected';
+          state.className = 'item-state text-[9px] font-black uppercase ' + (equipped ? 'text-purple-300' : 'text-emerald-300');
+        }
+        if (button) {
+          button.disabled = equipped;
+          button.textContent = equipped ? 'Equipped' : 'Equip';
+          button.className = 'equip-item mt-3 w-full rounded-lg px-3 py-2 text-xs font-black ' + (equipped ? 'bg-purple-500/15 text-purple-200' : 'bg-white text-black hover:bg-purple-200');
+        }
+      });
+    }
+
+    document.querySelectorAll('.equip-item').forEach(function (button) {
+      button.addEventListener('click', async function () {
+        const card = button.closest('.loadout-item');
+        const loadoutStatus = document.getElementById('loadout-status');
+        button.disabled = true;
+        if (loadoutStatus) loadoutStatus.textContent = 'Saving loadout…';
+        try {
+          const response = await window.csrfFetch(loadoutUrl, {
+            method: 'POST', headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+            body: JSON.stringify({mode: activeMode, slot: card.dataset.slot, item_key: card.dataset.itemKey})
+          });
+          const payload = await response.json();
+          if (!response.ok || !payload.ok) throw new Error(payload.error || 'Could not equip that item.');
+          updateLoadoutSlot(card.dataset.slot, card.dataset.itemKey, card.dataset.itemName);
+          if (loadoutStatus) {
+            loadoutStatus.className = 'mt-4 min-h-[1.25rem] text-sm text-emerald-300';
+            loadoutStatus.textContent = card.dataset.itemName + ' equipped.';
+          }
+        } catch (error) {
+          button.disabled = false;
+          if (loadoutStatus) {
+            loadoutStatus.className = 'mt-4 min-h-[1.25rem] text-sm text-red-300';
+            loadoutStatus.textContent = error.message || 'Could not equip that item.';
+          }
+        }
+      });
+    });
+
+    actionButtons.forEach(function (button) {
+      button.addEventListener('click', async function () {
+        const command = button.dataset.arenaCommand;
+        const cost = Number(button.dataset.arenaCost || 0);
+        if (activeMode === 'horror' && cost > 0 && !rewardsArePreview
+            && !window.confirm('Trigger ' + button.dataset.arenaName + ' on stream for ' + cost + ' Hero Points?')) return;
+        button.disabled = true;
+        status.className = 'mt-4 min-h-[1.5rem] rounded-xl border border-neutral-800 bg-neutral-950/60 px-4 py-3 text-sm text-gray-400';
+        status.textContent = 'Sending ' + command + '…';
+        try {
+          const response = await window.csrfFetch(actionUrl, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+            body: JSON.stringify({command: command, mode: activeMode, request_id: requestId(), platform: selectedPlatform})
+          });
+          const payload = await response.json();
+          const result = payload.result || {};
+          if (typeof result.hero_points !== 'undefined' && result.hero_points !== null) points.textContent = String(result.hero_points);
+          status.className = 'mt-4 min-h-[1.5rem] rounded-xl border px-4 py-3 text-sm ' + (response.ok ? 'border-emerald-500/20 bg-emerald-500/10 text-emerald-200' : 'border-amber-500/20 bg-amber-500/10 text-amber-100');
+          status.textContent = payload.error || resultMessage(result);
+          await refresh();
+        } catch (error) {
+          status.className = 'mt-4 min-h-[1.5rem] rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-200';
+          status.textContent = 'The Arena could not receive that action. Try again.';
+        } finally {
+          setCombatEnabled(encounterActive);
+        }
+      });
+    });
+
+    rewardButtons.forEach(function (button) {
+      button.addEventListener('click', async function () {
+        const cost = Number(button.dataset.rewardCost || 0);
+        if (!rewardsArePreview && !window.confirm('Invoke ' + button.dataset.rewardName + ' on stream for ' + cost + ' Hero Points?')) return;
+        button.disabled = true;
+        if (rewardStatus) {
+          rewardStatus.className = 'mt-4 min-h-[1.25rem] text-xs text-gray-400';
+          rewardStatus.textContent = rewardsArePreview ? 'Preparing your hero reveal…' : 'Claiming your moment on stream…';
+        }
+        try {
+          const response = await window.csrfFetch(redeemUrl, {
+            method: 'POST', headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+            body: JSON.stringify({
+              reward_key: button.dataset.rewardKey,
+              request_id: requestId(),
+              platform: selectedPlatform
+            })
+          });
+          const payload = await response.json();
+          if (!response.ok || !payload.ok) throw Object.assign(new Error(payload.error || 'Could not redeem that reward.'), {retryAfter: Number(payload.retry_after || 0)});
+          points.textContent = String(payload.result.hero_points);
+          if (rewardStatus) {
+            rewardStatus.className = 'mt-4 min-h-[1.25rem] text-xs text-emerald-300';
+            rewardStatus.textContent = payload.result.test_only
+              ? payload.result.reward_name + ' preview sent to the overlay. No Hero Points spent.'
+              : payload.result.reward_name + ' sent to the stream for ' + payload.result.hero_points_cost + ' Hero Points.';
+          }
+          let remaining = Number(payload.result.cooldown_seconds || button.dataset.rewardCooldown || 0);
+          const original = rewardsArePreview ? 'Preview my hero reveal' : 'Claim spotlight · ' + cost + ' HP';
+          button.dataset.cooldownActive = 'true';
+          button.textContent = remaining + 's cooldown';
+          const timer = window.setInterval(function () {
+            remaining -= 1;
+            if (remaining <= 0) {
+              window.clearInterval(timer);
+              button.dataset.cooldownActive = 'false';
+              button.textContent = original;
+              button.disabled = !selectedPlatform;
+            } else {
+              button.textContent = remaining + 's cooldown';
+            }
+          }, 1000);
+        } catch (error) {
+          button.disabled = !selectedPlatform;
+          if (rewardStatus) {
+            rewardStatus.className = 'mt-4 min-h-[1.25rem] text-xs text-red-300';
+            rewardStatus.textContent = error.message || 'Could not redeem that reward.';
+          }
+        }
+      });
+    });
+
+    document.querySelectorAll('[data-feedback-signal]').forEach(function (button) {
+      button.addEventListener('click', async function () {
+        const feedbackStatus = document.getElementById('feedback-status');
+        document.querySelectorAll('[data-feedback-signal]').forEach(function (item) { item.disabled = true; });
+        feedbackStatus.textContent = 'Saving…';
+        try {
+          const response = await window.csrfFetch(feedbackUrl, {
+            method: 'POST', headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+            body: JSON.stringify({signal: button.dataset.feedbackSignal, message: document.getElementById('feedback-message').value})
+          });
+          const payload = await response.json();
+          if (!response.ok || !payload.ok) throw new Error(payload.error || 'Could not save feedback.');
+          feedbackStatus.className = 'self-center text-xs text-emerald-300';
+          feedbackStatus.textContent = 'Thanks. Your feedback is saved.';
+        } catch (error) {
+          feedbackStatus.className = 'self-center text-xs text-red-300';
+          feedbackStatus.textContent = error.message || 'Could not save feedback.';
+        } finally {
+          document.querySelectorAll('[data-feedback-signal]').forEach(function (item) { item.disabled = false; });
+        }
+      });
+    });
+
+    setCombatEnabled(encounterActive);
+    refresh();
+    window.setInterval(refresh, 3000);
+  })();
+  </script>
+  {% else %}
+  <section class="rounded-2xl border border-red-500/20 bg-red-950/10 p-6 sm:p-8">
+    <p class="text-[10px] font-black uppercase tracking-[0.15em] text-red-400">Arena unavailable</p>
+    <h1 class="mt-2 text-3xl font-black text-white">This Stream Arena is not active</h1>
+    <p class="mt-3 text-sm text-gray-400">Ask the broadcaster for their current viewer-action link.</p>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

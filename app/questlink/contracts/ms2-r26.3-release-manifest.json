@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "release": "QuestLink-MS2-v5-r26.3",
+  "game_build": "25478144",
+  "capability_count": 71,
+  "files": [
+    {
+      "path": "app/QuestLink-MS2-v5-r26.3.exe",
+      "size": 40810821,
+      "sha256": "e9b2f09d862b57a9fed1a8a2090f7ac348935f48a514eeddb770e6511ea5f4b8"
+    },
+    {
+      "path": "contracts/ms2_actions_v1.json",
+      "size": 31794,
+      "sha256": "ec78d29b12372fa1f85e6dd6e5414b0c031cd992cf347c39187fbe84be7af82f"
+    },
+    {
+      "path": "contracts/ms2_full_71_live_test_contract.json",
+      "size": 45083,
+      "sha256": "08388950da491f5f6d58fffff22b6c996ef14adea71caad7bb4ee546bfce4493"
+    },
+    {
+      "path": "contracts/ms2_full_71_server_allowlist_v2.json",
+      "size": 8799,
+      "sha256": "274321ea25617132b5ab4f4431871e8fa478c56617cb8fa86f08885729d646c4"
+    },
+    {
+      "path": "contracts/ms2_r24_server_heartbeat_allowlist.json",
+      "size": 2659,
+      "sha256": "76013036abf6578af007f6073edce33fa866a6665678e1b5176538c65202f272"
+    },
+    {
+      "path": "contracts/ms2_r26_3_site_delta.json",
+      "size": 2306,
+      "sha256": "466d9ffa701469bfad48d948258394711ae895daa2dc06b7cdbb73b44ee7a7e0"
+    },
+    {
+      "path": "contracts/ms2_settings_mayhem_v1.json",
+      "size": 8620,
+      "sha256": "667d095bab78adea0a771a49a55b24c2f773e57cfce79d058c008ba65d303efd"
+    },
+    {
+      "path": "contracts/ms2_signed_batch_live_verification_v1.json",
+      "size": 4713,
+      "sha256": "699594b84435a5768977e86240cbab08a1433024cdcefb17095c33a9078440ea"
+    },
+    {
+      "path": "ms2-r26.3-live-test-matrix.csv",
+      "size": 6403,
+      "sha256": "36a79f238042d36ed82dcaf8f880156a76d99d8142d050063fea058a4d2c3c97"
+    },
+    {
+      "path": "README.md",
+      "size": 2348,
+      "sha256": "e5b886006ce886483fb720913b967de3cb38ed58b51ff8729e159b8e444a691b"
+    },
+    {
+      "path": "source/questlink/adapters/ms2/QuestLinkMS2/Scripts/main.lua",
+      "size": 141163,
+      "sha256": "a57cf93b7478c733323d0017475ef44f0a66e9450cf6f6cc34eca01c9c9b3d25"
+    },
+    {
+      "path": "source/questlink/adapters/ms2_bridge.py",
+      "size": 37490,
+      "sha256": "cba15d995a552958c9fbce982c0af0e852d572a2d4dbefe58c735c988c4b623e"
+    }
+  ]
+}

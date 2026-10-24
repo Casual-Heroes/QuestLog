@@ -21,7 +21,7 @@ SCHEMA_COMMAND = (
     ROOT / 'management/commands/ensure_soulslike_build_history.py'
 )
 NRFTW_BUILDER = (
-    ROOT / 'questlog_web/static/questlog_web/nrftw_builder.js'
+    ROOT / 'no_rest_for_the_wicked/static/questlog_web/nrftw_builder.js'
 )
 
 
@@ -44,6 +44,41 @@ class SoulslikeBuildHistoryTests(SimpleTestCase):
         )
         self.assertIs(
             resolve(path).func, views_pages.api_sl_public_build_history,
+        )
+
+    def test_owner_can_delete_only_an_unplayed_noncurrent_revision(self):
+        path = reverse(
+            'api_sl_build_history_delete',
+            kwargs={'build_id': 42, 'version': 7},
+        )
+        self.assertEqual(path, '/api/soulslike/builds/42/history/7/')
+        self.assertIs(
+            resolve(path).func, views_pages.api_sl_build_history_delete,
+        )
+
+        source = (ROOT / 'questlog_web/views_pages.py').read_text(
+            encoding='utf-8'
+        )
+        delete_view = source[
+            source.index('def api_sl_build_history_delete('):
+            source.index('def _sl_build_intelligence_performance(')
+        ]
+        self.assertIn("AND user_id=:uid", delete_view)
+        self.assertIn("if version == max(versions)", delete_view)
+        self.assertIn("if usage.get('has_activity')", delete_view)
+        self.assertIn('DELETE FROM sl_run_build_segments', delete_view)
+
+    def test_comparison_picker_only_includes_versions_with_play_time(self):
+        source = (ROOT / 'questlog_web/views_pages.py').read_text(
+            encoding='utf-8'
+        )
+        intelligence = source[
+            source.index('def api_sl_build_intelligence('):
+            source.index('def api_sl_public_build_history(')
+        ]
+        self.assertIn('usage_by_version', intelligence)
+        self.assertGreaterEqual(
+            intelligence.count(".get('play_seconds') or 0"), 2,
         )
 
     def test_snapshot_captures_er_and_err_build_defining_fields(self):
@@ -148,9 +183,10 @@ class SoulslikeBuildHistoryTests(SimpleTestCase):
         self.assertIn("const publicView = !!window._viewOnlyBuild?.is_public", source)
         self.assertIn("!!data.can_restore", source)
         self.assertIn('See how this public build has evolved', source)
-        self.assertIn('Current, previous, and archived snapshots', source)
-        self.assertIn('Archived versions remain for six months', source)
-        self.assertIn('The three newest archived versions are always kept', source)
+        self.assertIn('Played revisions are kept', source)
+        self.assertIn('Saved-only revisions can be removed', source)
+        self.assertIn('data-builder-action="delete-history"', source)
+        self.assertIn('Only versions with recorded play time appear here', source)
         self.assertIn('Your current build will remain in history', source)
 
     def test_history_panel_stays_above_its_click_to_close_backdrop(self):

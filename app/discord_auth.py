@@ -8,10 +8,6 @@ from functools import wraps
 from django.conf import settings
 from django.shortcuts import redirect
 from django.contrib import messages
-from dotenv import load_dotenv
-
-load_dotenv()
-
 # Discord OAuth2 Configuration
 DISCORD_CLIENT_ID = os.getenv("DISCORD_CLIENT_ID")
 DISCORD_CLIENT_SECRET = os.getenv("DISCORD_CLIENT_SECRET")

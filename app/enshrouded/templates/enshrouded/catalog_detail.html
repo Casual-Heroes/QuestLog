@@ -1,0 +1,237 @@
+{% extends "questlog_web/base_web.html" %}{% load static %}
+{% block title %}{{ record.label }} - Enshrouded Wiki - QuestLog{% endblock %}
+{% block extra_css %}{% include "enshrouded/_styles.html" %}{% endblock %}
+{% block web_content %}
+<div class="ens-db">
+<header class="ens-hero border-b border-neutral-800"><div class="mx-auto max-w-7xl px-4 py-9 sm:px-6">
+  <div class="flex flex-wrap items-center gap-2 text-xs font-bold text-neutral-400"><a href="{% url 'enshrouded_wiki_home' %}" class="hover:text-white">Enshrouded</a><span>/</span><a href="{% url 'enshrouded_catalog_index' category=selected_category %}" class="hover:text-white">{{ category_meta.label }}</a><span>/</span><span class="text-neutral-200">{{ record.label }}</span></div>
+  <div class="mt-6 flex items-center gap-5">{% if record.icon_path %}<img src="{% static record.icon_path %}" alt="{{ record.label }}" width="112" height="112" class="h-24 w-24 shrink-0 rounded-2xl border border-white/10 bg-black object-contain sm:h-28 sm:w-28">{% endif %}<div><p class="ens-accent text-[11px] font-black uppercase tracking-[.2em]">{{ category_meta.label }}</p><h1 class="mt-2 text-4xl font-black text-white sm:text-5xl">{{ record.label }}</h1></div></div>
+  {% if record.kind == 'quest' %}<p class="mt-4 max-w-3xl text-base leading-7 text-neutral-200">Quest details are protected from spoilers until you choose to reveal them.</p>{% elif record.summary %}<p class="mt-4 max-w-3xl text-base leading-7 text-neutral-200">{{ record.summary }}</p>{% elif record.description %}<p class="mt-4 max-w-3xl text-base leading-7 text-neutral-200">{{ record.description|striptags }}</p>{% endif %}
+</div></header>
+<main class="mx-auto max-w-7xl px-4 py-8 sm:px-6">
+  {% include "enshrouded/_nav.html" %}
+
+  {% if record.equipment_profile %}
+  <section class="ens-panel mt-5 rounded-2xl border border-amber-500/30 p-5 sm:p-6" aria-labelledby="equipment-roll-heading">
+    <p class="ens-accent text-[10px] font-black uppercase tracking-[.18em]">Equipment roll planner</p>
+    <h2 id="equipment-roll-heading" class="mt-2 text-2xl font-black text-white">Choose the version you found</h2>
+    <p class="mt-3 max-w-4xl text-sm leading-6 text-neutral-300">Select the dropped level, rarity, and upgrades for this {{ record.equipment_profile.slot_label|lower }}. Rarity controls the maximum enhancement level.</p>
+    <form method="get" class="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_auto] lg:items-end">
+      <label class="text-xs font-bold uppercase tracking-wider text-neutral-400">Dropped level<select name="level" class="ens-focus mt-2 w-full rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-3 text-sm normal-case text-white">{% for value in record.equipment_profile.level_options %}<option value="{{ value }}" {% if value == record.equipment_selection.level %}selected{% endif %}>Level {{ value }}</option>{% endfor %}</select></label>
+      <label class="text-xs font-bold uppercase tracking-wider text-neutral-400">Rarity<select name="rarity" class="ens-focus mt-2 w-full rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-3 text-sm normal-case text-white">{% for option in record.equipment_profile.rarity_options %}<option value="{{ option.value }}" {% if option.value == record.equipment_selection.rarity %}selected{% endif %}>{{ option.value }} (+{{ option.upgrade_cap }} max)</option>{% endfor %}</select></label>
+      <label class="text-xs font-bold uppercase tracking-wider text-neutral-400">Upgrades<select name="upgrade" class="ens-focus mt-2 w-full rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-3 text-sm normal-case text-white">{% for value in record.equipment_selection.upgrade_choices %}<option value="{{ value }}" {% if value == record.equipment_selection.upgrade %}selected{% endif %}>{% if value %}+{{ value }}{% else %}Unupgraded{% endif %}</option>{% endfor %}</select></label>
+      <button class="ens-button rounded-lg border px-5 py-3 text-sm font-bold">Show this version</button>
+    </form>
+    <dl class="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div class="rounded-xl border border-neutral-800 bg-black/20 p-4"><dt class="text-[10px] font-black uppercase tracking-wider text-neutral-500">Equipment slot</dt><dd class="mt-2 text-xl font-black text-white">{{ record.equipment_profile.slot_label }}</dd></div>
+      <div class="rounded-xl border border-neutral-800 bg-black/20 p-4"><dt class="text-[10px] font-black uppercase tracking-wider text-neutral-500">Final item level</dt><dd class="mt-2 text-xl font-black text-white">{{ record.equipment_selection.level }}{% if record.equipment_selection.upgrade %} → {{ record.equipment_selection.effective_level }}{% endif %}</dd></div>
+      <div class="rounded-xl border border-neutral-800 bg-black/20 p-4"><dt class="text-[10px] font-black uppercase tracking-wider text-neutral-500">Selected version</dt><dd class="mt-2 text-xl font-black text-white">{{ record.equipment_selection.rarity }} +{{ record.equipment_selection.upgrade }}</dd><span class="mt-1 block text-xs text-neutral-400">Up to +{{ record.equipment_selection.upgrade_cap }} for this rarity</span></div>
+      <div class="rounded-xl border border-neutral-800 bg-black/20 p-4"><dt class="text-[10px] font-black uppercase tracking-wider text-neutral-500">Class alignment</dt><dd class="mt-2 text-xl font-black text-white">{{ record.equipment_profile.class_alignment|default:'Neutral' }}</dd></div>
+    </dl>
+    {% if record.equipment_selection.armor_distribution %}<div class="mt-5 rounded-xl border border-neutral-800 bg-black/20 p-4"><h3 class="text-xs font-black uppercase tracking-wider text-neutral-500">Protection distribution</h3><div class="mt-3 flex flex-wrap gap-2">{% for entry in record.equipment_selection.armor_distribution %}<span class="rounded-full border border-white/10 bg-black/25 px-3 py-1 text-xs text-gray-300"><strong class="text-white">{{ entry.damage_type|title }}</strong> {{ entry.display }}</span>{% endfor %}</div></div>{% endif %}
+    {% if record.equipment_selection.block_quality %}<div class="mt-5 rounded-xl border border-neutral-800 bg-black/20 p-4"><span class="text-xs font-black uppercase tracking-wider text-neutral-500">Block quality</span><strong class="mt-2 block text-2xl text-white">{{ record.equipment_selection.block_quality }}</strong></div>{% endif %}
+    <div class="mt-6 border-t border-neutral-800 pt-5"><h3 class="text-xs font-black uppercase tracking-wider text-neutral-500">Enhancement path</h3>{% if record.equipment_selection.perk_slots %}<ol class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">{% for perk in record.equipment_selection.perk_slots %}<li class="rounded-xl border border-neutral-700 bg-black/20 p-4"><span class="text-xs font-black text-amber-300">+{{ perk.position }}</span><strong class="mt-3 block text-white">{{ perk.label }}</strong><p class="mt-2 text-xs text-neutral-300">{{ perk.effect }}</p></li>{% endfor %}</ol>{% elif record.equipment_selection.perk_data_exported %}<p class="mt-3 rounded-xl border border-neutral-800 bg-black/20 p-4 text-sm text-neutral-400">No enhancement perks are assigned to this item in the current game data.</p>{% else %}<p class="mt-3 rounded-xl border border-neutral-800 bg-black/20 p-4 text-sm text-neutral-400">Enhancement assignments are not present for this item in the current export. No bonuses are guessed.</p>{% endif %}</div>
+  </section>
+  {% endif %}
+
+  {% if record.weapon_profile %}
+  <section class="ens-panel mt-5 rounded-2xl border border-amber-500/30 p-5 sm:p-6" aria-labelledby="weapon-roll-heading">
+    <p class="ens-accent text-[10px] font-black uppercase tracking-[.18em]">Weapon roll calculator</p>
+    <h2 id="weapon-roll-heading" class="mt-2 text-2xl font-black text-white">Choose the version you found</h2>
+    <p class="mt-3 max-w-4xl text-sm leading-6 text-neutral-300">Select its dropped level, rarity, and upgrades to see the weapon's base tooltip damage. This does not add skill bonuses, enemy defenses, ammunition, gems, or enhancement-perk bonuses.</p>
+    <form method="get" id="ens-weapon-roll" data-damage-modifier="{{ record.weapon_profile.damage_modifier }}" data-speed-modifier="{{ record.weapon_profile.speed_modifier }}" class="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_auto] lg:items-end">
+      <label class="text-xs font-bold uppercase tracking-wider text-neutral-400">Dropped level<select name="level" id="ens-roll-level" class="ens-focus mt-2 w-full rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-3 text-sm normal-case text-white">{% for value in record.weapon_profile.level_options %}<option value="{{ value }}" {% if value == record.weapon_selection.level %}selected{% endif %}>Level {{ value }}</option>{% endfor %}</select></label>
+      <label class="text-xs font-bold uppercase tracking-wider text-neutral-400">Rarity<select name="rarity" id="ens-roll-rarity" class="ens-focus mt-2 w-full rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-3 text-sm normal-case text-white">{% for option in record.weapon_profile.rarity_options %}<option value="{{ option.value }}" data-upgrade-cap="{{ option.upgrade_cap }}" {% if option.value == record.weapon_selection.rarity %}selected{% endif %}>{{ option.value }} (+{{ option.upgrade_cap }} max)</option>{% endfor %}</select></label>
+      <label class="text-xs font-bold uppercase tracking-wider text-neutral-400">Upgrades<select name="upgrade" id="ens-roll-upgrade" class="ens-focus mt-2 w-full rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-3 text-sm normal-case text-white">{% for value in record.weapon_selection.upgrade_choices %}<option value="{{ value }}" {% if value == record.weapon_selection.upgrade %}selected{% endif %}>{% if value %}+{{ value }}{% else %}Unupgraded{% endif %}</option>{% endfor %}</select></label>
+      <button class="ens-button rounded-lg border px-5 py-3 text-sm font-bold">Save this roll to the URL</button>
+    </form>
+    <dl class="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div class="rounded-xl border border-neutral-800 bg-black/20 p-4"><dt class="text-[10px] font-black uppercase tracking-wider text-neutral-500">Base damage</dt><dd id="ens-roll-damage" class="mt-2 text-3xl font-black text-amber-200">{{ record.weapon_selection.base_damage }}</dd><span id="ens-roll-damage-gain" class="mt-1 block text-xs text-emerald-300{% if not record.weapon_selection.upgrade %} hidden{% endif %}">+{{ record.weapon_selection.upgrade_damage_gain }} from upgrades</span></div>
+      <div class="rounded-xl border border-neutral-800 bg-black/20 p-4"><dt class="text-[10px] font-black uppercase tracking-wider text-neutral-500">Item level</dt><dd id="ens-roll-item-level" class="mt-2 text-xl font-black text-white">{{ record.weapon_selection.level }}{% if record.weapon_selection.upgrade %} → {{ record.weapon_selection.effective_level }}{% endif %}</dd><span id="ens-roll-item-level-note" class="mt-1 block text-xs text-neutral-400">Dropped{% if record.weapon_selection.upgrade %} → upgraded{% endif %}</span></div>
+      <div class="rounded-xl border border-neutral-800 bg-black/20 p-4"><dt class="text-[10px] font-black uppercase tracking-wider text-neutral-500">Speed</dt><dd class="mt-2 text-xl font-black text-white">{{ record.weapon_profile.tempo }}</dd><span class="mt-1 block text-xs text-neutral-400">{{ record.weapon_profile.speed_modifier_display }} coefficient</span></div>
+      <div class="rounded-xl border border-neutral-800 bg-black/20 p-4"><dt class="text-[10px] font-black uppercase tracking-wider text-neutral-500">Selected roll</dt><dd id="ens-roll-selected" class="mt-2 text-xl font-black text-white">{{ record.weapon_selection.rarity }} +{{ record.weapon_selection.upgrade }}</dd><span id="ens-roll-selected-note" class="mt-1 block text-xs text-neutral-400">Up to +{{ record.weapon_selection.upgrade_cap }} for this rarity{% if record.weapon_selection.capped_by_item_range %}; item range limits this level{% endif %}</span></div>
+    </dl>
+    <p class="mt-4 text-xs leading-5 text-neutral-400">Base damage is calculated from the game-exported item level, damage coefficient, and speed coefficient. Each upgrade adds one item level and unlocks the matching enhancement position shown below.</p>
+    <div class="mt-6 border-t border-neutral-800 pt-5" aria-labelledby="weapon-rarity-comparison-heading">
+      <h3 id="weapon-rarity-comparison-heading" class="text-xs font-black uppercase tracking-wider text-neutral-500">Rarity comparison at this dropped level</h3>
+      <p class="mt-2 text-sm text-neutral-300">Compare every rarity at its highest available upgrade. Changing the dropped level above updates this table immediately.</p>
+      <div class="mt-4 overflow-x-auto rounded-xl border border-neutral-800">
+        <table class="w-full min-w-[560px] text-left text-sm">
+          <thead class="bg-black/30 text-[10px] uppercase tracking-wider text-neutral-500"><tr><th class="px-4 py-3">Rarity</th><th class="px-4 py-3">Max upgrade</th><th class="px-4 py-3">Final item level</th><th class="px-4 py-3">Base damage</th></tr></thead>
+          <tbody id="ens-rarity-comparison" class="divide-y divide-neutral-800"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="mt-6 border-t border-neutral-800 pt-5" aria-labelledby="weapon-perks-heading">
+      <h3 id="weapon-perks-heading" class="text-xs font-black uppercase tracking-wider text-neutral-500">Enhancement path</h3>
+      <p class="mt-2 text-sm text-neutral-300">This is the fixed perk order exported for this weapon. Rarity determines how many positions can be upgraded.</p>
+      {% if record.weapon_selection.perk_slots %}<ol class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">{% for perk in record.weapon_selection.perk_slots %}<li data-perk-position="{{ perk.position }}" class="rounded-xl border p-4 {% if perk.is_unlocked %}border-amber-400 bg-amber-400/10{% elif perk.is_available %}border-neutral-700 bg-black/20{% else %}border-neutral-800 bg-black/10 opacity-60{% endif %}"><div class="flex items-center justify-between gap-2"><span class="text-xs font-black text-amber-300">+{{ perk.position }}</span><span data-perk-status class="text-[10px] font-bold uppercase tracking-wider {% if perk.is_unlocked %}text-emerald-300{% else %}text-neutral-500{% endif %}">{% if perk.is_unlocked %}Unlocked{% elif perk.is_available %}Available{% else %}Higher rarity{% endif %}</span></div><strong class="mt-3 block text-white">{{ perk.label }}</strong><p class="mt-2 text-xs leading-5 text-neutral-300">{{ perk.effect }}</p></li>{% endfor %}</ol>{% else %}<p class="mt-4 rounded-xl border border-neutral-800 bg-black/20 p-4 text-sm text-neutral-400">No enhancement perks are assigned to this weapon in the current game data.</p>{% endif %}
+    </div>
+    {% if record.weapon_versions|length > 1 %}<div class="mt-6 border-t border-neutral-800 pt-5"><h3 class="text-xs font-black uppercase tracking-wider text-neutral-500">Known game versions</h3><div class="mt-3 flex flex-wrap gap-2">{% for version in record.weapon_versions %}<a href="{% url 'enshrouded_catalog_detail' category='weapons' route_key=version.route_key %}" class="rounded-lg border px-3 py-2 text-xs font-bold {% if version.stable_id == record.stable_id %}border-amber-500 bg-amber-500/10 text-amber-100{% else %}border-neutral-700 bg-black/20 text-neutral-200 hover:border-amber-600/60{% endif %}">{{ version.label }} · Lv. {{ version.level_display }} · {{ version.rarity_display }}</a>{% endfor %}</div></div>{% endif %}
+  </section>
+  {% endif %}
+
+  {% if record.kind == 'enemy' %}<section class="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3" aria-label="Encounter overview"><div class="ens-panel rounded-xl border border-neutral-800 p-4"><span class="text-[10px] font-black uppercase tracking-wider text-neutral-500">Encounter</span><strong class="mt-2 block text-white">{% if record.is_boss %}Boss{% else %}Enemy{% endif %}</strong></div><div class="ens-panel rounded-xl border border-neutral-800 p-4"><span class="text-[10px] font-black uppercase tracking-wider text-neutral-500">Faction</span><strong class="mt-2 block text-white">{{ record.encounter_group }}</strong></div><div class="ens-panel rounded-xl border border-neutral-800 p-4"><span class="text-[10px] font-black uppercase tracking-wider text-neutral-500">Levels</span><strong class="mt-2 block text-white">{{ record.combat.level_display|default:'Varies' }}</strong></div><div class="ens-panel rounded-xl border border-neutral-800 p-4"><span class="text-[10px] font-black uppercase tracking-wider text-neutral-500">Health</span><strong class="mt-2 block text-white">{{ record.combat.health_display|default:'Varies by level' }}</strong></div><div class="ens-panel rounded-xl border border-neutral-800 p-4"><span class="text-[10px] font-black uppercase tracking-wider text-neutral-500">ShroudQuest health</span><strong class="mt-2 block text-white">{{ record.combat.server_health_display|default:'100%' }}</strong></div><div class="ens-panel rounded-xl border border-neutral-800 p-4"><span class="text-[10px] font-black uppercase tracking-wider text-neutral-500">ShroudQuest damage</span><strong class="mt-2 block text-white">{{ record.combat.server_damage_display|default:'100%' }}</strong></div></section>{% endif %}
+  {% if record.kind == 'location' %}<section class="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-label="Location overview"><div class="ens-panel rounded-xl border border-neutral-800 p-4"><span class="text-[10px] font-black uppercase tracking-wider text-neutral-500">Place type</span><strong class="mt-2 block text-white">{{ record.location_type }}</strong></div></section>{% endif %}
+  {% if record.kind == 'npc' %}<section class="mt-5 grid gap-3 sm:grid-cols-3" aria-label="NPC overview"><div class="ens-panel rounded-xl border border-neutral-800 p-4"><span class="text-[10px] font-black uppercase tracking-wider text-neutral-500">Role</span><strong class="mt-2 block text-white">{{ record.role }}</strong></div><div class="ens-panel rounded-xl border border-neutral-800 p-4"><span class="text-[10px] font-black uppercase tracking-wider text-neutral-500">Survivor type</span><strong class="mt-2 block text-white">{{ record.category }}</strong></div><div class="ens-panel rounded-xl border border-neutral-800 p-4"><span class="text-[10px] font-black uppercase tracking-wider text-neutral-500">Found at</span><strong class="mt-2 block text-white">{{ record.location }}</strong></div></section>{% endif %}
+  {% if record.kind == 'item' %}<section class="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-label="Item overview"><div class="ens-panel rounded-xl border border-neutral-800 p-4"><span class="text-[10px] font-black uppercase tracking-wider text-neutral-500">Type</span><strong class="mt-2 block text-white">{{ record.display_type }}</strong></div>{% if record.rarity %}<div class="ens-panel rounded-xl border border-neutral-800 p-4"><span class="text-[10px] font-black uppercase tracking-wider text-neutral-500">Rarity</span><strong class="mt-2 block text-white">{{ record.rarity }}</strong></div>{% endif %}{% if record.level %}<div class="ens-panel rounded-xl border border-neutral-800 p-4"><span class="text-[10px] font-black uppercase tracking-wider text-neutral-500">Item level</span><strong class="mt-2 block text-white">{{ record.level }}</strong></div>{% endif %}{% if record.max_stack_value %}<div class="ens-panel rounded-xl border border-neutral-800 p-4"><span class="text-[10px] font-black uppercase tracking-wider text-neutral-500">Maximum stack</span><strong class="mt-2 block text-white">{{ record.max_stack_value }}</strong></div>{% endif %}</section>{% endif %}
+  {% if record.kind == 'recipe' %}<section class="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3" aria-label="Crafting overview"><div class="ens-panel rounded-xl border border-neutral-800 p-4"><span class="text-[10px] font-black uppercase tracking-wider text-neutral-500">Craft at</span><strong class="mt-2 block text-white">{{ record.workshop_label }}</strong><span class="mt-1 block text-xs text-neutral-400">{{ record.workshop_instruction }}</span></div><div class="ens-panel rounded-xl border border-neutral-800 p-4"><span class="text-[10px] font-black uppercase tracking-wider text-neutral-500">Crafting time</span><strong class="mt-2 block text-white">{{ record.crafting_duration_display }}</strong></div><div class="ens-panel rounded-xl border border-neutral-800 p-4"><span class="text-[10px] font-black uppercase tracking-wider text-neutral-500">Quest connection</span><strong class="mt-2 block text-white">{% if record.is_quest_reward %}Crafted result is a quest reward{% else %}No direct quest reward recorded{% endif %}</strong>{% if record.quest_reward_count %}<span class="mt-1 block text-xs text-neutral-400">Appears in {{ record.quest_reward_count }} quest reward{{ record.quest_reward_count|pluralize }}.</span>{% endif %}</div></section>{% endif %}
+
+  {% if record.kind == 'quest' %}
+    {% include "questlog_web/partials/wiki_quest_spoiler_styles.html" %}
+    <details class="ql-wiki-quest-spoiler ens-panel mt-5 rounded-2xl border border-amber-500/40 bg-neutral-950/80" data-quest-spoilers>
+      {% include "questlog_web/partials/wiki_quest_spoiler_summary.html" %}
+      <div class="border-t border-neutral-800 px-5 pb-6 sm:px-6">
+        <p class="mt-5 text-sm leading-6 text-neutral-300">Quest steps, locations, rewards, and unlocks are hidden until you choose to reveal them.</p>
+        <section class="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-label="Quest overview"><div class="ens-panel rounded-xl border border-neutral-800 p-4"><span class="text-[10px] font-black uppercase tracking-wider text-neutral-500">Quest type</span><strong class="mt-2 block text-white">{{ record.category }}</strong></div><div class="ens-panel rounded-xl border border-neutral-800 p-4"><span class="text-[10px] font-black uppercase tracking-wider text-neutral-500">Given by</span><strong class="mt-2 block text-white">{{ record.source_label }}</strong></div><div class="ens-panel rounded-xl border border-neutral-800 p-4"><span class="text-[10px] font-black uppercase tracking-wider text-neutral-500">Objectives</span><strong class="mt-2 block text-white">{{ record.objectives|length }}</strong></div><div class="ens-panel rounded-xl border border-neutral-800 p-4"><span class="text-[10px] font-black uppercase tracking-wider text-neutral-500">Recommended level</span><strong class="mt-2 block text-white">{{ record.recommended_level_display }}</strong></div></section>
+  {% endif %}
+
+  <div class="space-y-5">
+    {% if record.kind == 'item' and record.acquisition_methods %}
+      <section class="ens-panel mt-5 rounded-2xl border border-neutral-800 p-6">
+        <p class="ens-accent text-[10px] font-black uppercase tracking-[.18em]">Acquisition</p>
+        <h2 class="mt-2 text-2xl font-black text-white">How to get {{ record.label }}</h2>
+        <div class="mt-5 grid gap-4 md:grid-cols-2">
+          {% for method in record.acquisition_methods %}
+            <article class="rounded-xl border border-neutral-800 bg-black/20 p-4">
+              <div class="flex items-start justify-between gap-4"><h3 class="font-bold text-white">{{ method.title }}</h3><span class="shrink-0 rounded-full border border-neutral-700 px-2.5 py-1 text-xs text-neutral-300">{{ method.amount_display }}</span></div>
+              <p class="mt-2 text-sm leading-6 text-neutral-300">{{ method.description }}</p>
+              {% if method.regions %}<p class="mt-3 text-xs text-neutral-400"><strong class="text-neutral-200">Where:</strong> {{ method.regions|join:', ' }}</p>{% endif %}
+            </article>
+          {% endfor %}
+        </div>
+      </section>
+    {% endif %}
+    {% if record.kind == 'enemy' %}<section class="ens-panel mt-5 rounded-2xl border border-neutral-800 p-6"><p class="ens-accent text-[10px] font-black uppercase tracking-[.18em]">Bestiary</p><h2 class="mt-2 text-2xl font-black text-white">About {{ record.label }}</h2><p class="mt-3 max-w-3xl text-sm leading-7 text-neutral-200">{{ record.summary }}</p>{% if record.variant_count > 1 %}<p class="mt-4 text-sm text-neutral-300">This entry combines {{ record.variant_count }} forms of the same encounter so phases and variants stay together.</p>{% endif %}</section>{% endif %}
+    {% if record.kind == 'npc' %}<section class="ens-panel mt-5 rounded-2xl border border-neutral-800 p-6"><p class="ens-accent text-[10px] font-black uppercase tracking-[.18em]">Settlement survivor</p><h2 class="mt-2 text-2xl font-black text-white">What {{ record.label }} does</h2><p class="mt-3 max-w-3xl text-sm leading-7 text-neutral-200">{{ record.summary }}</p>{% if record.assistant_for %}<p class="mt-4 text-sm font-bold text-amber-200">Workshop counterpart: {{ record.assistant_for }}</p>{% endif %}<ul class="mt-5 grid gap-3 md:grid-cols-2">{% for service in record.services %}<li class="rounded-xl border border-neutral-800 bg-black/20 p-4 text-sm leading-6 text-neutral-200"><i class="fas fa-check mr-2 text-emerald-400" aria-hidden="true"></i>{{ service }}</li>{% endfor %}</ul>{% if record.stations %}<h3 class="mt-6 text-xs font-black uppercase tracking-wider text-neutral-500">Workstations and unlocks</h3><div class="mt-3 flex flex-wrap gap-2">{% for station in record.stations %}<span class="rounded-full border border-neutral-700 bg-black/25 px-3 py-1.5 text-xs text-neutral-200">{{ station }}</span>{% endfor %}</div>{% endif %}</section>{% endif %}
+    {% if record.kind == 'npc' and record.recipes %}<section class="rounded-2xl border border-neutral-800 bg-neutral-900/70 p-6"><p class="ens-accent text-[10px] font-black uppercase tracking-[.18em]">Crafting</p><h2 class="mt-2 text-2xl font-black text-white">Recipes available through this role</h2><p class="mt-3 text-sm text-neutral-300">{{ record.recipes|length }} recipes are associated with this workshop in the current game build.</p><div class="mt-5 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{% for recipe in record.recipes|slice:':24' %}<a class="rounded-lg border border-neutral-800 bg-black/20 p-3 text-sm font-bold text-amber-200 hover:border-amber-600/60 hover:text-amber-100" href="{% url 'enshrouded_catalog_detail' category='crafting' route_key=recipe.route_key %}">{{ recipe.label }}</a>{% endfor %}</div>{% if record.recipes|length > 24 %}<p class="mt-4 text-xs text-neutral-400">Showing the first 24 recipes. Search Crafting for the full workshop catalog.</p>{% endif %}</section>{% endif %}
+    {% if record.kind == 'npc' and record.quests %}<section class="rounded-2xl border border-neutral-800 bg-neutral-900/70 p-6"><p class="ens-accent text-[10px] font-black uppercase tracking-[.18em]">Quests</p><h2 class="mt-2 text-2xl font-black text-white">Related quests</h2><div class="mt-5 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{% for quest in record.quests %}<a class="rounded-lg border border-neutral-800 bg-black/20 p-3 text-sm font-bold text-amber-200 hover:border-amber-600/60 hover:text-amber-100" href="{% url 'enshrouded_catalog_detail' category='quests' route_key=quest.route_key %}">{{ quest.label }}</a>{% endfor %}</div></section>{% endif %}
+    {% if record.kind == 'quest' %}<section class="rounded-2xl border border-neutral-800 bg-neutral-900/70 p-6"><p class="ens-accent text-[10px] font-black uppercase tracking-[.18em]">Quest steps</p><h2 class="mt-2 text-2xl font-black text-white">What to do</h2><ol class="mt-5 space-y-4">{% for objective in record.objectives %}<li class="rounded-xl border border-neutral-800 bg-black/20 p-4"><div class="flex items-start gap-3"><span class="ens-accent font-black">{{ forloop.counter }}</span><div><h3 class="font-black text-white">{{ objective.label }}</h3>{% if objective.text %}<p class="mt-2 text-sm leading-6 text-neutral-300">{{ objective.text }}</p>{% endif %}{% if objective.recommended_level %}<p class="mt-2 text-xs font-bold text-neutral-400">Recommended level {{ objective.recommended_level }}</p>{% endif %}</div></div></li>{% empty %}<li class="text-sm text-neutral-400">No objective text is listed for this automatic quest.</li>{% endfor %}</ol></section>{% endif %}
+    {% if record.kind == 'quest' and record.reward_items %}<section class="rounded-2xl border border-neutral-800 bg-neutral-900/70 p-6"><p class="ens-accent text-[10px] font-black uppercase tracking-[.18em]">Rewards</p><h2 class="mt-2 text-2xl font-black text-white">Item rewards</h2><div class="mt-5 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{% for item in record.reward_items %}<a class="rounded-lg border border-neutral-800 bg-black/20 p-3 text-sm font-bold text-amber-200 hover:border-amber-600/60 hover:text-amber-100" href="{% url 'enshrouded_catalog_detail' category='items' route_key=item.route_key %}">{{ item.label }}</a>{% endfor %}</div></section>{% endif %}
+    {% if record.kind == 'quest' and record.recipe_unlocks %}<section class="rounded-2xl border border-neutral-800 bg-neutral-900/70 p-6"><p class="ens-accent text-[10px] font-black uppercase tracking-[.18em]">Unlocks</p><h2 class="mt-2 text-2xl font-black text-white">Recipes unlocked</h2><div class="mt-5 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{% for recipe in record.recipe_unlocks %}<a class="rounded-lg border border-neutral-800 bg-black/20 p-3 text-sm font-bold text-amber-200 hover:border-amber-600/60 hover:text-amber-100" href="{% url 'enshrouded_catalog_detail' category='crafting' route_key=recipe.route_key %}">{{ recipe.label }}</a>{% endfor %}</div></section>{% endif %}
+    {% if record.kind == 'quest' and record.related_npcs %}<section class="rounded-2xl border border-neutral-800 bg-neutral-900/70 p-6"><h2 class="text-xl font-black text-white">Related survivors</h2><div class="mt-4 flex flex-wrap gap-2">{% for npc in record.related_npcs %}<a class="rounded-full border border-neutral-700 bg-black/25 px-3 py-1.5 text-sm font-bold text-amber-200 hover:border-amber-600/60" href="{% url 'enshrouded_catalog_detail' category='npcs' route_key=npc.route_key %}">{{ npc.label }}</a>{% endfor %}</div></section>{% endif %}
+    {% if record.kind == 'quest' %}</div></div></details><div class="space-y-5">{% endif %}
+    {% if record.kind == 'enemy' and record.combat %}
+      <section class="ens-panel rounded-2xl border border-neutral-800 p-6">
+        <p class="ens-accent text-[10px] font-black uppercase tracking-[.18em]">Combat profile</p>
+        <h2 class="mt-2 text-2xl font-black text-white">How this encounter scales</h2>
+        <p class="mt-3 max-w-3xl text-sm leading-7 text-neutral-200">Enshrouded calculates final health from the enemy's level, so one fixed HP number would be misleading. The values below show its combat profile and the active ShroudQuest difficulty multipliers.</p>
+        <dl class="mt-5 grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
+          <div><dt class="text-neutral-500">Supported levels</dt><dd class="mt-1 font-bold text-white">{{ record.combat.level_display }}</dd></div>
+          <div><dt class="text-neutral-500">Base damage modifier</dt><dd class="mt-1 font-bold text-white">{{ record.combat.damage_display }}</dd></div>
+          {% if record.combat.stamina %}<div><dt class="text-neutral-500">Base stamina</dt><dd class="mt-1 font-bold text-white">{{ record.combat.stamina }}</dd></div>{% endif %}
+          <div><dt class="text-neutral-500">Party health scaling</dt><dd class="mt-1 font-bold text-white">{{ record.combat.health_per_extra_player_display }}</dd></div>
+          <div><dt class="text-neutral-500">Party damage scaling</dt><dd class="mt-1 font-bold text-white">{{ record.combat.damage_per_extra_player_display }}</dd></div>
+          <div><dt class="text-neutral-500">Current server tuning</dt><dd class="mt-1 font-bold text-white">{{ record.combat.server_health_display }} health · {{ record.combat.server_damage_display }} damage · {{ record.combat.server_stamina_display }} stamina</dd></div>
+        </dl>
+        {% if record.combat.weaknesses or record.combat.resistances %}
+          <div class="mt-6 grid gap-5 sm:grid-cols-2">
+            <div><h3 class="text-xs font-black uppercase tracking-wider text-neutral-500">Weak against</h3><div class="mt-3 flex flex-wrap gap-2">{% for value in record.combat.weaknesses %}<span class="rounded-full border border-emerald-700/60 bg-emerald-950/30 px-3 py-1 text-xs text-emerald-200">{{ value.name }} {{ value.display }}</span>{% empty %}<span class="text-sm text-neutral-400">No increased damage types recorded.</span>{% endfor %}</div></div>
+            <div><h3 class="text-xs font-black uppercase tracking-wider text-neutral-500">Resists</h3><div class="mt-3 flex flex-wrap gap-2">{% for value in record.combat.resistances %}<span class="rounded-full border border-red-900/60 bg-red-950/30 px-3 py-1 text-xs text-red-200">{{ value.name }} {{ value.display }}</span>{% empty %}<span class="text-sm text-neutral-400">No reduced damage types recorded.</span>{% endfor %}</div></div>
+          </div>
+        {% endif %}
+      </section>
+    {% endif %}
+    {% if record.kind != 'quest' and record.description or record.caption or record.lore %}
+      <section class="rounded-3xl border border-white/10 bg-neutral-900/70 p-6">
+        <h2 class="text-xl font-black text-white">Game description</h2>
+        {% if record.caption %}<p class="mt-3 font-bold text-amber-200">{{ record.caption|striptags }}</p>{% endif %}
+        {% if record.description %}<p class="mt-3 leading-7 text-gray-300">{{ record.description|striptags }}</p>{% endif %}
+        {% if record.lore %}<p class="mt-4 border-l-2 border-amber-400/40 pl-4 italic leading-7 text-gray-400">{{ record.lore|striptags }}</p>{% endif %}
+      </section>
+    {% endif %}
+
+    {% if record.ingredients or record.outputs %}
+      <section class="rounded-3xl border border-white/10 bg-neutral-900/70 p-6">
+        <h2 class="text-xl font-black text-white">Recipe</h2>
+        <div class="mt-5 grid gap-5 sm:grid-cols-2">
+          <div><h3 class="text-xs font-black uppercase tracking-wider text-gray-500">Inputs</h3><ul class="mt-2 space-y-2">{% for value in record.ingredients %}<li class="text-sm text-gray-300"><strong class="text-white">{{ value.count }}×</strong> {% if value.item %}<a class="text-amber-200 hover:text-amber-100" href="{% url 'enshrouded_catalog_detail' category='items' route_key=value.item.route_key %}">{{ value.item.label }}</a>{% else %}Any matching ingredient{% endif %}</li>{% empty %}<li class="text-sm text-gray-500">No listed ingredients.</li>{% endfor %}</ul></div>
+          <div><h3 class="text-xs font-black uppercase tracking-wider text-gray-500">Outputs</h3><ul class="mt-2 space-y-2">{% for value in record.outputs %}<li class="text-sm text-gray-300"><strong class="text-white">{{ value.count }}×</strong> {% if value.item %}<a class="text-amber-200 hover:text-amber-100" href="{% url 'enshrouded_catalog_detail' category='items' route_key=value.item.route_key %}">{{ value.item.label }}</a>{% else %}Unknown output{% endif %}</li>{% endfor %}</ul></div>
+        </div>
+      </section>
+    {% endif %}
+
+    {% if record.kind == 'recipe' %}
+      <section class="rounded-3xl border border-white/10 bg-neutral-900/70 p-6">
+        <p class="ens-accent text-[10px] font-black uppercase tracking-[.18em]">Purpose</p>
+        <h2 class="mt-2 text-xl font-black text-white">Why craft this?</h2>
+        <p class="mt-3 max-w-3xl text-sm leading-7 text-neutral-200">{{ record.purpose }}</p>
+        {% if record.output_uses %}<h3 class="mt-6 text-xs font-black uppercase tracking-wider text-neutral-500">Used in later crafting</h3><div class="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{% for recipe in record.output_uses|slice:':12' %}<a class="rounded-lg border border-neutral-800 bg-black/20 p-3 text-sm font-bold text-amber-200 hover:border-amber-600/60 hover:text-amber-100" href="{% url 'enshrouded_catalog_detail' category='crafting' route_key=recipe.route_key %}">{{ recipe.label }}</a>{% endfor %}</div>{% endif %}
+        {% if record.unlocked_by_quests %}<h3 class="mt-6 text-xs font-black uppercase tracking-wider text-neutral-500">Unlocked through quests</h3><div class="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{% for quest in record.unlocked_by_quests %}<a class="rounded-lg border border-neutral-800 bg-black/20 p-3 text-sm font-bold text-amber-200 hover:border-amber-600/60 hover:text-amber-100" href="{% url 'enshrouded_catalog_detail' category='quests' route_key=quest.route_key %}">{{ quest.label }}</a>{% endfor %}</div>{% endif %}
+        {% if record.rewarded_by_quests %}<h3 class="mt-6 text-xs font-black uppercase tracking-wider text-neutral-500">Crafted item rewarded by quests</h3><div class="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{% for quest in record.rewarded_by_quests %}<a class="rounded-lg border border-neutral-800 bg-black/20 p-3 text-sm font-bold text-amber-200 hover:border-amber-600/60 hover:text-amber-100" href="{% url 'enshrouded_catalog_detail' category='quests' route_key=quest.route_key %}">{{ quest.label }}</a>{% endfor %}</div>{% endif %}
+      </section>
+    {% endif %}
+
+    {% if record.kind == 'item' %}
+      <section class="rounded-3xl border border-white/10 bg-neutral-900/70 p-6">
+        <h2 class="text-xl font-black text-white">Crafting relationships</h2>
+        <div class="mt-5 grid gap-5 sm:grid-cols-2">
+          <div><h3 class="text-xs font-black uppercase tracking-wider text-gray-500">Crafted by</h3><ul class="mt-2 space-y-2">{% for recipe in record.crafted_by|slice:':20' %}<li><a class="text-sm text-amber-200 hover:text-amber-100" href="{% url 'enshrouded_catalog_detail' category='crafting' route_key=recipe.route_key %}">{{ recipe.label }}</a></li>{% empty %}<li class="text-sm text-gray-500">No crafting recipe listed.</li>{% endfor %}</ul></div>
+          <div><h3 class="text-xs font-black uppercase tracking-wider text-gray-500">Used to make</h3><ul class="mt-2 space-y-2">{% for recipe in record.used_by|slice:':20' %}<li><a class="text-sm text-amber-200 hover:text-amber-100" href="{% url 'enshrouded_catalog_detail' category='crafting' route_key=recipe.route_key %}">{{ recipe.label }}</a></li>{% empty %}<li class="text-sm text-gray-500">No crafting uses listed.</li>{% endfor %}</ul></div>
+        </div>
+      </section>
+    {% endif %}
+
+    {% if record.kind == 'item' and record.quest_rewards %}
+      <section class="rounded-3xl border border-white/10 bg-neutral-900/70 p-6">
+        <h2 class="text-xl font-black text-white">Quest rewards</h2>
+        <p class="mt-2 text-sm text-neutral-300">This item is awarded by the following quests.</p>
+        <div class="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{% for quest in record.quest_rewards %}<a class="rounded-lg border border-neutral-800 bg-black/20 p-3 text-sm font-bold text-amber-200 hover:border-amber-600/60 hover:text-amber-100" href="{% url 'enshrouded_catalog_detail' category='quests' route_key=quest.route_key %}">{{ quest.label }}</a>{% endfor %}</div>
+      </section>
+    {% endif %}
+
+    {% if record.kind == 'item' %}
+      <section class="rounded-3xl border border-white/10 bg-neutral-900/70 p-6">
+        <h2 class="text-xl font-black text-white">Gameplay data</h2>
+        <dl class="mt-5 grid gap-4 text-sm sm:grid-cols-2">
+          <div><dt class="text-gray-500">Level range</dt><dd class="mt-1 font-bold text-white">{{ record.min_level|default:'0' }}–{{ record.max_level|default:'0' }}</dd></div>
+          {% if record.has_damage %}<div><dt class="text-gray-500">Damage coefficient</dt><dd class="mt-1 font-bold text-white">{{ record.damage_modifier }}×</dd></div>{% endif %}
+          {% if record.speed_modifier %}<div><dt class="text-gray-500">Speed coefficient</dt><dd class="mt-1 font-bold text-white">{{ record.speed_modifier }}×</dd></div>{% endif %}
+          {% if record.has_block %}<div><dt class="text-gray-500">Block quality</dt><dd class="mt-1 font-bold text-white">{{ record.block_quality }}</dd></div>{% endif %}
+          {% if record.comfort %}<div><dt class="text-gray-500">Comfort</dt><dd class="mt-1 font-bold text-white">{{ record.comfort }}</dd></div>{% endif %}
+          {% if record.class_alignment and record.class_alignment != 'None' %}<div><dt class="text-gray-500">Class alignment</dt><dd class="mt-1 font-bold text-white">{{ record.class_alignment }}</dd></div>{% endif %}
+        </dl>
+        {% if record.equipment_profile.armor_distribution %}
+          <h3 class="mt-6 text-xs font-black uppercase tracking-wider text-gray-500">Armor distribution</h3>
+          <div class="mt-3 flex flex-wrap gap-2">{% for entry in record.equipment_profile.armor_distribution %}<span class="rounded-full border border-white/10 bg-black/25 px-3 py-1 text-xs text-gray-300"><strong class="text-white">{{ entry.damage_type|title }}</strong> {{ entry.display }}</span>{% endfor %}</div>
+        {% endif %}
+        {% if record.acquisition_hint %}<h3 class="mt-6 text-xs font-black uppercase tracking-wider text-gray-500">Acquisition hint</h3><p class="mt-2 text-sm leading-6 text-gray-300">{{ record.acquisition_hint }}</p>{% endif %}
+        {% if record.blueprint %}<h3 class="mt-6 text-xs font-black uppercase tracking-wider text-gray-500">Building blueprint</h3><p class="mt-2 text-sm text-gray-300"><strong class="text-white">Size:</strong> {{ record.blueprint.size }} · <strong class="text-white">Compressed:</strong> {{ record.blueprint.compressed|yesno:'Yes,No' }}</p>{% endif %}
+      </section>
+    {% endif %}
+
+    {% if record.kind == 'recipe' and record.requirements %}
+      <section class="rounded-3xl border border-white/10 bg-neutral-900/70 p-6">
+        <h2 class="text-xl font-black text-white">Crafting requirements</h2>
+        <dl class="mt-5 grid gap-4 text-sm sm:grid-cols-2">
+          {% for label, value in record.requirements %}<div><dt class="text-gray-500">{{ label }}</dt><dd class="mt-1 font-bold text-white">{{ value }}</dd></div>{% endfor %}
+        </dl>
+      </section>
+    {% endif %}
+
+    {% if record.kind == 'recipe' and record.related_npcs %}
+      <section class="rounded-3xl border border-white/10 bg-neutral-900/70 p-6">
+        <h2 class="text-xl font-black text-white">Related survivors</h2>
+        <div class="mt-4 flex flex-wrap gap-2">{% for npc in record.related_npcs %}<a class="rounded-full border border-neutral-700 bg-black/25 px-3 py-1.5 text-sm font-bold text-amber-200 hover:border-amber-600/60" href="{% url 'enshrouded_catalog_detail' category='npcs' route_key=npc.route_key %}">{{ npc.label }}</a>{% endfor %}</div>
+      </section>
+    {% endif %}
+
+    {% if record.kind == 'skill' %}
+      <section class="rounded-3xl border border-white/10 bg-neutral-900/70 p-6">
+        <h2 class="text-xl font-black text-white">Skill data</h2>
+        {% if record.description %}<p class="mt-3 leading-7 text-gray-300">{{ record.description }}</p>{% endif %}
+        <dl class="mt-5 grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
+          <div><dt class="text-gray-500">Type</dt><dd class="mt-1 font-bold text-white">{{ record.display_type }}</dd></div>
+          <div><dt class="text-gray-500">Path</dt><dd class="mt-1 font-bold text-white">{{ record.tree_label|default:'-' }}</dd></div>
+          <div><dt class="text-gray-500">Skill-point cost</dt><dd class="mt-1 font-bold text-white">{{ record.cost_display }}</dd></div>
+          <div><dt class="text-gray-500">Maximum ranks</dt><dd class="mt-1 font-bold text-white">{{ record.rank_display }}</dd></div>
+          {% if record.node_count > 1 %}<div class="sm:col-span-2"><dt class="text-gray-500">Locations in the skill tree</dt><dd class="mt-1 font-bold text-white">{{ record.node_count }}</dd></div>{% endif %}
+          {% if record.active_item %}<div class="sm:col-span-2"><dt class="text-gray-500">Active item</dt><dd class="mt-1"><a class="font-bold text-amber-200 hover:text-amber-100" href="{% url 'enshrouded_catalog_detail' category='items' route_key=record.active_item.route_key %}">{{ record.active_item.label }}</a></dd></div>{% endif %}
+        </dl>
+      </section>
+    {% endif %}
+  </div>
+</main>
+</div>
+{% if record.weapon_profile %}<script src="{% static 'enshrouded/weapon-roll.js' %}?v=20261020-1" defer></script>{% endif %}
+{% endblock %}

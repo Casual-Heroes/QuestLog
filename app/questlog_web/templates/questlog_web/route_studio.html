@@ -1,0 +1,103 @@
+{% extends "questlog_web/base_web.html" %}
+
+{% block title %}Route Studio | QuestLog{% endblock %}
+
+{% block web_content %}
+<main class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+  <div class="hidden" aria-hidden="true">{% csrf_token %}</div>
+  <header class="mb-8 flex flex-col gap-5 border-b border-neutral-800 pb-6 lg:flex-row lg:items-end lg:justify-between">
+    <div>
+      <p class="text-xs font-semibold uppercase tracking-wider text-violet-400">Private research control plane</p>
+      <h1 class="mt-2 text-3xl font-bold text-white">ER + ERR Route Studio</h1>
+      <p class="mt-2 max-w-3xl text-sm text-neutral-400">Build original, proven Get Stronger routes from reviewed facts. Elden Ring and Reforged remain isolated by game and release.</p>
+    </div>
+    <a href="{% url 'questlog_web_admin' %}" class="inline-flex min-h-11 items-center justify-center rounded-lg border border-neutral-700 px-4 text-sm font-semibold text-neutral-200 hover:border-neutral-500">Back to admin</a>
+  </header>
+
+  <section class="mb-8 rounded-xl border border-emerald-500/30 bg-emerald-950/10 p-5">
+    <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div><h2 class="font-bold text-emerald-200">Zero-token foundation</h2><p class="mt-1 text-sm text-neutral-400">No crawler, API client, AI provider, or publishing worker is connected.</p></div>
+      <span class="rounded-full border border-emerald-500/40 px-3 py-1 text-xs font-bold text-emerald-200">0 tokens</span>
+    </div>
+  </section>
+
+  {% if studio.storage_error %}
+  <div class="mb-8 rounded-xl border border-red-500/40 bg-red-950/20 p-4 text-red-200">{{ studio.storage_error }}</div>
+  {% elif not studio.installed %}
+  <section class="mb-8 rounded-xl border border-amber-500/40 bg-amber-950/10 p-5">
+    <h2 class="font-bold text-amber-200">Route Studio storage is not installed</h2>
+    <p class="mt-2 text-sm text-neutral-400">Installation creates private draft and evidence tables only. It does not activate agents or external access.</p>
+    <pre class="mt-4 overflow-x-auto rounded-lg border border-neutral-800 bg-black p-3 text-xs text-cyan-200"><code>python manage.py ensure_soulslike_route_studio --seed-pilot --owner-id {{ web_user.id }} --expected-database warden_staging --confirm INSTALL-ER-ERR-ROUTE-STUDIO-STAGING</code></pre>
+  </section>
+  {% else %}
+  <section aria-label="Route Studio totals" class="mb-8 grid grid-cols-2 gap-4 lg:grid-cols-4">
+    <article class="rounded-xl border border-neutral-800 bg-neutral-950 p-5"><p class="text-xs uppercase text-neutral-500">Sources</p><p class="mt-2 text-2xl font-bold text-white">{{ studio.counts.sources }}</p></article>
+    <article class="rounded-xl border border-neutral-800 bg-neutral-950 p-5"><p class="text-xs uppercase text-neutral-500">Assignments</p><p class="mt-2 text-2xl font-bold text-white">{{ studio.counts.jobs }}</p></article>
+    <article class="rounded-xl border border-neutral-800 bg-neutral-950 p-5"><p class="text-xs uppercase text-neutral-500">Claims</p><p class="mt-2 text-2xl font-bold text-white">{{ studio.counts.claims }}</p></article>
+    <article class="rounded-xl border border-neutral-800 bg-neutral-950 p-5"><p class="text-xs uppercase text-neutral-500">Routes</p><p class="mt-2 text-2xl font-bold text-white">{{ studio.counts.routes }}</p></article>
+  </section>
+
+  <section class="mb-8 grid gap-6 lg:grid-cols-2">
+    <form id="route-source-form" class="rounded-xl border border-cyan-500/30 bg-neutral-900 p-5">
+      <p class="text-xs font-semibold uppercase tracking-wider text-cyan-300">Source registry</p>
+      <h2 class="mt-1 text-xl font-bold text-white">Propose a research source</h2>
+      <p class="mt-1 text-sm text-neutral-400">New sources remain unapproved. Registration never starts collection.</p>
+      <div class="mt-5 space-y-4">
+        <label class="block text-sm text-neutral-300">Display name<input name="display_name" required maxlength="160" class="mt-1 min-h-11 w-full rounded-lg border border-neutral-700 bg-neutral-950 px-3 text-white"></label>
+        <label class="block text-sm text-neutral-300">Domain<input name="domain" required placeholder="example.com" class="mt-1 min-h-11 w-full rounded-lg border border-neutral-700 bg-neutral-950 px-3 text-white"></label>
+        <label class="block text-sm text-neutral-300">Acquisition method<select name="acquisition_mode" class="mt-1 min-h-11 w-full rounded-lg border border-neutral-700 bg-neutral-950 px-3 text-white"><option value="manual_url">Manual URL review</option><option value="api">Approved API</option><option value="feed">Approved feed</option><option value="licensed_dataset">Licensed dataset</option></select></label>
+        <fieldset><legend class="text-sm text-neutral-300">Allowed lanes</legend><div class="mt-2 flex gap-5 text-sm text-neutral-300"><label><input type="checkbox" name="allowed_games" value="elden_ring" checked> Elden Ring</label><label><input type="checkbox" name="allowed_games" value="err" checked> Reforged</label></div></fieldset>
+        <button class="min-h-11 rounded-lg border border-cyan-500/50 px-4 font-bold text-cyan-200" type="submit">Propose source</button>
+        <p class="form-status text-sm text-neutral-400" role="status"></p>
+      </div>
+    </form>
+
+    <form id="route-job-form" class="rounded-xl border border-violet-500/30 bg-neutral-900 p-5">
+      <p class="text-xs font-semibold uppercase tracking-wider text-violet-300">Research queue</p>
+      <h2 class="mt-1 text-xl font-bold text-white">Create a draft assignment</h2>
+      <p class="mt-1 text-sm text-neutral-400">Each assignment is pinned to one game. Create a separate assignment for the other lane.</p>
+      <div class="mt-5 space-y-4">
+        <label class="block text-sm text-neutral-300">Game and release<select name="game_key" class="mt-1 min-h-11 w-full rounded-lg border border-neutral-700 bg-neutral-950 px-3 text-white">{% for game in game_releases %}<option value="{{ game.key }}" data-release="{{ game.release }}">{{ game.label }} · {{ game.release }}</option>{% endfor %}</select></label>
+        <label class="block text-sm text-neutral-300">Assignment title<input name="title" required maxlength="240" class="mt-1 min-h-11 w-full rounded-lg border border-neutral-700 bg-neutral-950 px-3 text-white"></label>
+        <label class="block text-sm text-neutral-300">Research question<textarea name="research_question" required maxlength="2000" rows="4" class="mt-1 w-full rounded-lg border border-neutral-700 bg-neutral-950 p-3 text-white"></textarea></label>
+        <div class="grid grid-cols-3 gap-3"><label class="text-xs text-neutral-400">Max sources<input name="maximum_sources" type="number" min="1" max="10" value="5" class="mt-1 min-h-11 w-full rounded-lg border border-neutral-700 bg-neutral-950 px-3 text-white"></label><label class="text-xs text-neutral-400">Input tokens<input name="maximum_input_tokens" type="number" min="1000" max="100000" value="30000" class="mt-1 min-h-11 w-full rounded-lg border border-neutral-700 bg-neutral-950 px-3 text-white"></label><label class="text-xs text-neutral-400">Output tokens<input name="maximum_output_tokens" type="number" min="250" max="10000" value="3000" class="mt-1 min-h-11 w-full rounded-lg border border-neutral-700 bg-neutral-950 px-3 text-white"></label></div>
+        <button class="min-h-11 rounded-lg border border-violet-500/50 px-4 font-bold text-violet-200" type="submit">Create disabled draft</button>
+        <p class="form-status text-sm text-neutral-400" role="status"></p>
+      </div>
+    </form>
+  </section>
+
+  <section class="mb-8 rounded-xl border border-neutral-800 bg-neutral-900 p-5">
+    <h2 class="text-xl font-bold text-white">Paired pilot assignments</h2>
+    <p class="mt-1 text-sm text-neutral-400">ER and ERR are researched simultaneously but never share evidence automatically.</p>
+<div class="mt-4 grid gap-4 lg:grid-cols-2">{% for job in studio.jobs %}<article class="rounded-lg border {% if job.game_key == 'err' %}border-violet-500/30{% else %}border-amber-500/30{% endif %} bg-neutral-950 p-4"><div class="flex items-start justify-between gap-3"><div><p class="text-xs font-bold uppercase {% if job.game_key == 'err' %}text-violet-300{% else %}text-amber-300{% endif %}">{{ job.game_key }} · {{ job.game_release }}</p><h3 class="mt-1 font-bold text-white">{{ job.title }}</h3></div><span class="rounded-full border border-neutral-700 px-2 py-1 text-xs text-neutral-300">{{ job.state }}</span></div><p class="mt-3 text-sm text-neutral-400">{{ job.research_question }}</p><div class="mt-4 grid grid-cols-3 gap-2 text-xs text-neutral-500"><span>{{ job.maximum_sources }} sources max</span><span>{{ job.maximum_input_tokens }} input max</span><span>{{ job.maximum_output_tokens }} output max</span></div><p class="mt-3 text-xs font-semibold {% if job.external_access_enabled or job.model_access_enabled %}text-amber-300{% else %}text-emerald-300{% endif %}">External access {% if job.external_access_enabled %}on{% else %}off{% endif %} · Model access {% if job.model_access_enabled %}on{% else %}off{% endif %}</p></article>{% empty %}<p class="text-sm text-neutral-500">No draft assignments yet.</p>{% endfor %}</div>
+  </section>
+
+  <section class="rounded-xl border border-neutral-800 bg-neutral-900 p-5">
+    <h2 class="text-xl font-bold text-white">Source proposals</h2>
+    <div class="mt-4 overflow-x-auto"><table class="w-full text-left text-sm"><thead class="text-xs uppercase text-neutral-500"><tr><th class="py-2 pr-4">Source</th><th class="py-2 pr-4">Method</th><th class="py-2 pr-4">Permission</th><th class="py-2">State</th></tr></thead><tbody>{% for source in studio.sources %}<tr class="border-t border-neutral-800"><td class="py-3 pr-4"><p class="font-semibold text-white">{{ source.display_name }}</p><p class="text-xs text-neutral-500">{{ source.domain }}</p></td><td class="py-3 pr-4 text-neutral-300">{{ source.acquisition_mode }}</td><td class="py-3 pr-4 text-amber-200">{{ source.commercial_permission }}</td><td class="py-3 text-neutral-300">{{ source.approval_state }}</td></tr>{% empty %}<tr><td colspan="4" class="py-4 text-neutral-500">No sources proposed.</td></tr>{% endfor %}</tbody></table></div>
+  </section>
+  {% endif %}
+</main>
+{% if studio.installed %}
+<script nonce="{{ request.csp_nonce }}">
+(() => {
+  const csrf = document.querySelector('[name=csrfmiddlewaretoken]')?.value || '';
+  const send = async (url, body) => {
+    const response = await fetch(url, {method: 'POST', credentials: 'same-origin', headers: {'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRFToken': csrf}, body: JSON.stringify(body)});
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || 'Request failed.');
+    return result;
+  };
+  document.getElementById('route-source-form')?.addEventListener('submit', async event => {
+    event.preventDefault(); const form = event.currentTarget; const status = form.querySelector('.form-status'); status.textContent = 'Saving proposal...';
+    try { const data = new FormData(form); const result = await send('{% url "questlog_web_api_route_source_create" %}', {display_name: data.get('display_name'), domain: data.get('domain'), acquisition_mode: data.get('acquisition_mode'), allowed_games: data.getAll('allowed_games')}); status.textContent = result.message; setTimeout(() => location.reload(), 600); } catch (error) { status.textContent = error.message; }
+  });
+  document.getElementById('route-job-form')?.addEventListener('submit', async event => {
+    event.preventDefault(); const form = event.currentTarget; const status = form.querySelector('.form-status'); const data = new FormData(form); const selected = form.elements.game_key.selectedOptions[0]; status.textContent = 'Saving disabled draft...';
+    try { const result = await send('{% url "questlog_web_api_route_research_job_create" %}', {game_key: data.get('game_key'), game_release: selected.dataset.release, title: data.get('title'), research_question: data.get('research_question'), maximum_sources: Number(data.get('maximum_sources')), maximum_input_tokens: Number(data.get('maximum_input_tokens')), maximum_output_tokens: Number(data.get('maximum_output_tokens'))}); status.textContent = result.message; setTimeout(() => location.reload(), 600); } catch (error) { status.textContent = error.message; }
+  });
+})();
+</script>
+{% endif %}
+{% endblock %}

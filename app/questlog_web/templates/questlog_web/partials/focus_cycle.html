@@ -1,0 +1,95 @@
+<section class="mt-6 space-y-6" aria-labelledby="focus-cycle-heading">
+  <header class="rounded-2xl border border-cyan-500/20 bg-gradient-to-br from-cyan-950/20 via-neutral-900/70 to-indigo-950/20 p-6 sm:p-8">
+    <p class="text-[10px] font-black uppercase tracking-[.2em] text-cyan-300">Finite practice, visible evidence</p>
+    <h2 id="focus-cycle-heading" class="mt-2 text-3xl font-black text-white">{{ focus_cycles.name }}</h2>
+    <p class="mt-3 max-w-3xl text-sm leading-6 text-gray-300">{{ focus_cycles.purpose }}</p>
+    <p class="mt-3 max-w-3xl text-xs leading-5 text-gray-500">Choose one outcome, define proof before starting, and run a small practice loop for 4, 8, or 12 weeks. Check-ins measure whether the system ran. Reviews decide what changes next. Work already recorded in this OS counts automatically when it is valid evidence.</p>
+  </header>
+
+  {% if not focus_cycles.available %}
+  <section class="rounded-2xl border border-amber-500/25 bg-amber-950/10 p-6">
+    <h3 class="font-black text-white">Focus Cycles need a schema update</h3>
+    <p class="mt-2 text-sm text-gray-400">Run the existing {% if focus_domain == 'creator' %}CreatorOS{% else %}LearningOS{% endif %} schema command, then return here. Existing records stay intact.</p>
+    <code class="mt-4 block rounded-lg bg-black p-3 text-xs text-amber-200">python manage.py ensure_{% if focus_domain == 'creator' %}creator{% else %}learning{% endif %}_os_schema</code>
+  </section>
+  {% elif not focus_cycles.active %}
+  <div class="grid gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(300px,.8fr)]">
+    <section class="rounded-2xl border border-cyan-500/20 bg-neutral-900/60 p-6">
+      <p class="text-[10px] font-black uppercase text-cyan-300">Design the run</p>
+      <h3 class="mt-1 text-2xl font-black text-white">Start with an observable finish line</h3>
+      <form {% if focus_domain == 'creator' %}data-creator-form{% else %}data-learning-form{% endif %} data-endpoint="{% if focus_domain == 'creator' %}{% url 'questlog_web_api_creator_os_cycle_create' %}{% else %}{% url 'questlog_web_api_learning_os_cycle_create' %}{% endif %}" class="mt-5 grid gap-4 sm:grid-cols-2">{% csrf_token %}
+        <label class="text-xs font-bold text-gray-300 sm:col-span-2">Cycle name
+          <input name="title" placeholder="Name this chapter" class="mt-1.5 w-full rounded-lg border border-neutral-700 bg-neutral-950 p-3 text-white">
+        </label>
+        <label class="text-xs font-bold text-gray-300 sm:col-span-2">Outcome
+          <textarea name="outcome" required rows="3" placeholder="What should be meaningfully different by the end?" class="mt-1.5 w-full rounded-lg border border-neutral-700 bg-neutral-950 p-3 text-sm text-white"></textarea>
+        </label>
+        <label class="text-xs font-bold text-gray-300 sm:col-span-2">Proof
+          <textarea name="proof" required rows="3" placeholder="What artifact, performance, or result will prove the outcome?" class="mt-1.5 w-full rounded-lg border border-neutral-700 bg-neutral-950 p-3 text-sm text-white"></textarea>
+        </label>
+        <label class="text-xs font-bold text-gray-300 sm:col-span-2">Protective boundary
+          <textarea name="boundary" rows="2" placeholder="What will you limit or refuse so this remains sustainable?" class="mt-1.5 w-full rounded-lg border border-neutral-700 bg-neutral-950 p-3 text-sm text-white"></textarea>
+        </label>
+        <label class="text-xs font-bold text-gray-300">Length
+          <select name="duration_weeks" class="mt-1.5 w-full rounded-lg border border-neutral-700 bg-neutral-950 p-3 text-white"><option value="4">4 weeks - test the loop</option><option value="8">8 weeks - deepen the practice</option><option value="12" selected>12 weeks - build a body of evidence</option></select>
+        </label>
+        <label class="text-xs font-bold text-gray-300">Start date
+          <input name="start_on" type="date" class="mt-1.5 w-full rounded-lg border border-neutral-700 bg-neutral-950 p-3 text-white">
+        </label>
+        <button class="rounded-lg bg-cyan-500 p-3 text-sm font-black text-neutral-950 sm:col-span-2">Start focus cycle</button>
+      </form>
+    </section>
+    <aside class="space-y-4">
+      <section class="rounded-2xl border border-neutral-800 bg-neutral-900/60 p-5"><p class="text-[10px] font-black uppercase text-gray-500">Daily</p><h3 class="mt-1 font-black text-white">Practice the smallest useful moves</h3><p class="mt-2 text-xs leading-5 text-gray-400">Three brief actions keep the outcome alive without making every day a performance test.</p></section>
+      <section class="rounded-2xl border border-neutral-800 bg-neutral-900/60 p-5"><p class="text-[10px] font-black uppercase text-gray-500">Weekly</p><h3 class="mt-1 font-black text-white">Produce evidence</h3><p class="mt-2 text-xs leading-5 text-gray-400">Weekly work turns repetition into something you can inspect, use, and improve.</p></section>
+      <section class="rounded-2xl border border-neutral-800 bg-neutral-900/60 p-5"><p class="text-[10px] font-black uppercase text-gray-500">Every four weeks</p><h3 class="mt-1 font-black text-white">Adjust the system</h3><p class="mt-2 text-xs leading-5 text-gray-400">Review the evidence, capacity, and friction. Change the plan deliberately instead of reacting to one day.</p></section>
+    </aside>
+  </div>
+  {% else %}
+  {% with cycle=focus_cycles.active %}
+  <section class="rounded-2xl border border-indigo-500/25 bg-neutral-900/70 p-6">
+    <div class="flex flex-wrap items-start justify-between gap-4">
+      <div><p class="text-[10px] font-black uppercase text-indigo-300">Active cycle · block {{ cycle.block_number }} of {{ cycle.block_count }}</p><h3 class="mt-1 text-2xl font-black text-white">{{ cycle.title }}</h3><p class="mt-2 text-sm text-gray-300">{{ cycle.outcome }}</p></div>
+      <div class="rounded-xl border border-neutral-700 bg-neutral-950 px-4 py-3 text-right"><p class="text-xl font-black text-white">Day {{ cycle.day_number }} / {{ cycle.total_days }}</p><p class="text-[10px] text-gray-500">{{ cycle.start_label }} to {{ cycle.end_label }}</p></div>
+    </div>
+    <div class="mt-5 grid gap-3 sm:grid-cols-3">
+      <div class="rounded-xl border border-neutral-800 bg-neutral-950/60 p-4"><p class="text-[9px] font-black uppercase text-gray-500">Proof</p><p class="mt-2 text-sm text-gray-300">{{ cycle.proof }}</p></div>
+      <div class="rounded-xl border border-neutral-800 bg-neutral-950/60 p-4"><p class="text-[9px] font-black uppercase text-gray-500">Boundary</p><p class="mt-2 text-sm text-gray-300">{{ cycle.boundary_text|default:"No boundary recorded." }}</p></div>
+      <div class="rounded-xl border border-neutral-800 bg-neutral-950/60 p-4"><p class="text-[9px] font-black uppercase text-gray-500">System signal</p><p class="mt-2 text-2xl font-black text-cyan-300">{{ cycle.adherence_percent }}%</p><p class="text-[10px] text-gray-500">{{ cycle.completed_count }} of {{ cycle.expected_count }} available check-ins</p></div>
+    </div>
+    <progress value="{{ cycle.progress_percent }}" max="100" aria-label="Cycle time progress" class="mt-5 h-2 w-full accent-cyan-400">{{ cycle.progress_percent }}%</progress>
+  </section>
+
+  {% if not cycle.has_started %}<p class="rounded-xl border border-sky-500/25 bg-sky-950/10 p-4 text-sm text-sky-200">This cycle has not started yet. Use the time before {{ cycle.start_label }} to protect the schedule and prepare the first action.</p>{% endif %}
+  {% if cycle.has_ended %}<p class="rounded-xl border border-amber-500/25 bg-amber-950/10 p-4 text-sm text-amber-200">The planned window has ended. Record the final review, then mark the cycle complete or stopped.</p>{% endif %}
+
+  <div class="grid gap-6 lg:grid-cols-3">
+    <section class="rounded-2xl border border-cyan-500/20 bg-neutral-900/60 p-5">
+      <p class="text-[10px] font-black uppercase text-cyan-300">Today</p><h3 class="mt-1 text-lg font-black text-white">Keep the outcome in motion</h3>
+      <div class="mt-4 space-y-3">{% for practice in cycle.daily %}<article class="rounded-xl border {% if practice.completed %}border-emerald-500/25 bg-emerald-950/10{% else %}border-neutral-800 bg-neutral-950/60{% endif %} p-4"><h4 class="font-bold text-white">{{ practice.title }}</h4><p class="mt-1 text-xs leading-5 text-gray-500">{{ practice.description }}</p>{% if practice.evidence_detected %}<p class="mt-3 text-xs font-black text-emerald-300"><i class="fas fa-link mr-1" aria-hidden="true"></i>Counted from {{ practice.evidence_label }}</p>{% else %}<form {% if focus_domain == 'creator' %}data-creator-form{% else %}data-learning-form{% endif %} data-endpoint="{% if focus_domain == 'creator' %}{% url 'questlog_web_api_creator_os_cycle_checkin' cycle.id %}{% else %}{% url 'questlog_web_api_learning_os_cycle_checkin' cycle.id %}{% endif %}" class="mt-3">{% csrf_token %}<input type="hidden" name="practice_key" value="{{ practice.key }}"><button class="text-xs font-black {% if practice.manual_completed %}text-emerald-300{% else %}text-cyan-300{% endif %}">{% if practice.manual_completed %}Completed - undo{% else %}Mark complete{% endif %}</button></form>{% endif %}</article>{% endfor %}</div>
+    </section>
+    <section class="rounded-2xl border border-violet-500/20 bg-neutral-900/60 p-5">
+      <p class="text-[10px] font-black uppercase text-violet-300">This week</p><h3 class="mt-1 text-lg font-black text-white">Create evidence, not activity</h3>
+      <div class="mt-4 space-y-3">{% for practice in cycle.weekly %}<article class="rounded-xl border {% if practice.completed %}border-emerald-500/25 bg-emerald-950/10{% else %}border-neutral-800 bg-neutral-950/60{% endif %} p-4"><h4 class="font-bold text-white">{{ practice.title }}</h4><p class="mt-1 text-xs leading-5 text-gray-500">{{ practice.description }}</p>{% if practice.evidence_detected %}<p class="mt-3 text-xs font-black text-emerald-300"><i class="fas fa-link mr-1" aria-hidden="true"></i>Counted from {{ practice.evidence_label }}</p>{% else %}<form {% if focus_domain == 'creator' %}data-creator-form{% else %}data-learning-form{% endif %} data-endpoint="{% if focus_domain == 'creator' %}{% url 'questlog_web_api_creator_os_cycle_checkin' cycle.id %}{% else %}{% url 'questlog_web_api_learning_os_cycle_checkin' cycle.id %}{% endif %}" class="mt-3">{% csrf_token %}<input type="hidden" name="practice_key" value="{{ practice.key }}"><button class="text-xs font-black {% if practice.manual_completed %}text-emerald-300{% else %}text-violet-300{% endif %}">{% if practice.manual_completed %}Completed - undo{% else %}Mark complete{% endif %}</button></form>{% endif %}</article>{% endfor %}</div>
+    </section>
+    <section class="rounded-2xl border border-amber-500/20 bg-neutral-900/60 p-5">
+      <p class="text-[10px] font-black uppercase text-amber-300">Four-week checkpoint</p><h3 class="mt-1 text-lg font-black text-white">Inspect block {{ cycle.block_number }}</h3>{% if not cycle.checkpoint_due %}<p class="mt-2 text-xs leading-5 text-gray-500">The checkpoint becomes timely in the final week of this block. You can still record an item early when the evidence is clear.</p>{% endif %}
+      <div class="mt-4 space-y-3">{% for practice in cycle.checkpoint %}<article class="rounded-xl border {% if practice.completed %}border-emerald-500/25 bg-emerald-950/10{% else %}border-neutral-800 bg-neutral-950/60{% endif %} p-4"><h4 class="font-bold text-white">{{ practice.title }}</h4><p class="mt-1 text-xs leading-5 text-gray-500">{{ practice.description }}</p><form {% if focus_domain == 'creator' %}data-creator-form{% else %}data-learning-form{% endif %} data-endpoint="{% if focus_domain == 'creator' %}{% url 'questlog_web_api_creator_os_cycle_checkin' cycle.id %}{% else %}{% url 'questlog_web_api_learning_os_cycle_checkin' cycle.id %}{% endif %}" class="mt-3">{% csrf_token %}<input type="hidden" name="practice_key" value="{{ practice.key }}"><button {% if not cycle.checkpoint_due %}disabled{% endif %} class="text-xs font-black {% if practice.completed %}text-emerald-300{% elif cycle.checkpoint_due %}text-amber-300{% else %}cursor-not-allowed text-gray-600{% endif %}">{% if practice.completed %}Completed - undo{% elif cycle.checkpoint_due %}Mark complete{% else %}Opens in the final week{% endif %}</button></form></article>{% endfor %}</div>
+    </section>
+  </div>
+
+  <div class="grid gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(300px,.8fr)]">
+    <section class="rounded-2xl border border-emerald-500/20 bg-neutral-900/60 p-6">
+      <p class="text-[10px] font-black uppercase text-emerald-300">Block {{ cycle.block_number }} review</p><h3 class="mt-1 text-xl font-black text-white">Let evidence change the next block</h3>
+      <form {% if focus_domain == 'creator' %}data-creator-form{% else %}data-learning-form{% endif %} data-endpoint="{% if focus_domain == 'creator' %}{% url 'questlog_web_api_creator_os_cycle_review' cycle.id %}{% else %}{% url 'questlog_web_api_learning_os_cycle_review' cycle.id %}{% endif %}" class="mt-4 grid gap-3 sm:grid-cols-2">{% csrf_token %}<input type="hidden" name="block_number" value="{{ cycle.block_number }}"><textarea name="evidence" rows="4" placeholder="What did you finish, demonstrate, retain, or learn?" class="rounded-lg border border-neutral-700 bg-neutral-950 p-3 text-sm text-white"></textarea><textarea name="friction" rows="4" placeholder="Where did the system create avoidable friction?" class="rounded-lg border border-neutral-700 bg-neutral-950 p-3 text-sm text-white"></textarea><textarea name="insight" rows="4" placeholder="What does the evidence suggest?" class="rounded-lg border border-neutral-700 bg-neutral-950 p-3 text-sm text-white"></textarea><textarea name="next_adjustment" rows="4" placeholder="What one adjustment will govern the next block?" class="rounded-lg border border-neutral-700 bg-neutral-950 p-3 text-sm text-white"></textarea><label class="text-xs font-bold text-gray-400">Energy and sustainability, 1 to 5<input name="energy_score" type="number" min="1" max="5" class="mt-1 w-full rounded-lg border border-neutral-700 bg-neutral-950 p-3 text-white"></label><button {% if not cycle.checkpoint_due %}disabled{% endif %} class="rounded-lg p-3 text-sm font-black text-white sm:self-end {% if cycle.checkpoint_due %}bg-emerald-600{% else %}cursor-not-allowed bg-neutral-700 text-gray-500{% endif %}">{% if cycle.checkpoint_due %}Save block review{% else %}Review opens in the final week{% endif %}</button></form>
+    </section>
+    <aside class="space-y-4">
+      <section class="rounded-2xl border border-neutral-800 bg-neutral-900/60 p-5"><h3 class="font-black text-white">Cycle decisions</h3><p class="mt-2 text-xs leading-5 text-gray-500">Complete means the cycle produced enough evidence to close deliberately. Stopped is honest data too; it preserves the record without calling it a failure.</p><form {% if focus_domain == 'creator' %}data-creator-form{% else %}data-learning-form{% endif %} data-endpoint="{% if focus_domain == 'creator' %}{% url 'questlog_web_api_creator_os_cycle_update' cycle.id %}{% else %}{% url 'questlog_web_api_learning_os_cycle_update' cycle.id %}{% endif %}" data-confirm="Close this focus cycle? Its history and check-ins will remain." class="mt-4 grid grid-cols-2 gap-2">{% csrf_token %}<button name="status" value="completed" class="rounded-lg border border-emerald-500/30 p-2 text-xs font-black text-emerald-300">Complete cycle</button><button name="status" value="stopped" class="rounded-lg border border-amber-500/30 p-2 text-xs font-black text-amber-300">Stop cycle</button></form></section>
+      {% if cycle.reviews %}<section class="rounded-2xl border border-neutral-800 bg-neutral-900/60 p-5"><h3 class="font-black text-white">Saved reviews</h3><div class="mt-3 space-y-2">{% for review in cycle.reviews %}<div class="rounded-lg border border-neutral-800 bg-neutral-950 p-3"><p class="text-[9px] font-black uppercase text-emerald-300">Block {{ review.block_number }} · energy {{ review.energy_score|default:"-" }}/5</p><p class="mt-2 text-xs text-gray-400">{{ review.insight|default:review.evidence|default:"Review saved." }}</p></div>{% endfor %}</div></section>{% endif %}
+    </aside>
+  </div>
+  {% endwith %}
+  {% endif %}
+
+  {% if focus_cycles.history %}<details class="rounded-2xl border border-neutral-800 bg-neutral-900/50 p-5"><summary class="cursor-pointer font-black text-white">Past focus cycles</summary><div class="mt-4 grid gap-3 sm:grid-cols-2">{% for item in focus_cycles.history %}<article class="rounded-xl border border-neutral-800 bg-neutral-950/60 p-4"><div class="flex justify-between gap-3"><h3 class="font-bold text-white">{{ item.title }}</h3><span class="text-[9px] font-black uppercase text-gray-500">{{ item.status }}</span></div><p class="mt-2 text-xs text-gray-400">{{ item.outcome }}</p></article>{% endfor %}</div></details>{% endif %}
+</section>

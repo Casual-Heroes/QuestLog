@@ -1,0 +1,26 @@
+{% extends "questlog_web/base_web.html" %}
+{% load static %}
+
+{% block web_content %}
+<style nonce="{{ request.csp_nonce }}">
+  .hd2-page{--hd-yellow:#ffe900;background:radial-gradient(ellipse at top,rgba(255,233,0,.04),transparent 52%),#090a0d;color:#ecebe5;font-family:Barlow,Arial,sans-serif}.hd2-display{font-family:"Barlow Condensed","Arial Narrow",Arial,sans-serif}.hd2-mono{font-family:"JetBrains Mono",Consolas,monospace}.hd2-selected{background:var(--hd-yellow)!important;color:#08090b!important;border-color:var(--hd-yellow)!important}.hd2-panel{background:#111216;border:1px solid #292b31}.hd2-input{width:100%;border:1px solid #3f3f46;background:#050607;padding:.65rem .75rem;color:#fff}.hd2-input:focus{border-color:var(--hd-yellow);outline:none}.hd2-button{display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--hd-yellow);padding:.6rem .9rem;color:var(--hd-yellow);font-family:"Barlow Condensed",Arial,sans-serif;font-weight:700;text-transform:uppercase;letter-spacing:.12em}.hd2-button:hover{background:var(--hd-yellow);color:#08090b}.hd2-button-danger{border-color:#7f1d1d;color:#fca5a5}.hd2-button-danger:hover{background:#7f1d1d;color:#fff}.hd2-card{position:relative}.hd2-card:before,.hd2-card:after{content:"";position:absolute;width:10px;height:10px;border-color:rgba(255,233,0,.6);pointer-events:none}.hd2-card:before{left:-1px;top:-1px;border-left:2px solid;border-top:2px solid}.hd2-card:after{right:-1px;bottom:-1px;border-right:2px solid;border-bottom:2px solid}.hd2-label{display:block;margin-bottom:.35rem;font-family:"JetBrains Mono",monospace;font-size:.68rem;text-transform:uppercase;letter-spacing:.13em;color:#a3a3a3}.hd2-page summary{list-style:none}.hd2-page summary::-webkit-details-marker{display:none}
+</style>
+<main class="hd2-page min-h-[calc(100vh-3.5rem)]">
+  <header class="sticky top-0 z-30 border-b border-neutral-800 bg-black/95 backdrop-blur-xl">
+    <div class="mx-auto flex max-w-7xl flex-col gap-3 px-5 py-4 md:flex-row md:items-center md:justify-between md:px-8">
+      <a href="{% url 'questlog_web_helldivers_2' %}" class="flex items-center gap-3"><img src="{% static 'helldivers_2/img/HD2.png' %}" alt="" class="h-9 w-9 object-contain"><span class="hd2-display text-xl font-bold uppercase tracking-[.18em] text-white">Helldivers Hub</span></a>
+      <nav class="flex gap-1 overflow-x-auto" aria-label="Helldivers Hub">
+        <a href="{% url 'questlog_web_helldivers_2_command' %}" class="whitespace-nowrap border px-3 py-2 text-xs font-bold uppercase tracking-widest {% if hd2_section == 'command' %}hd2-selected{% else %}border-transparent text-neutral-400 hover:text-white{% endif %}">Command</a>
+        <a href="{% url 'questlog_web_helldivers_2_planets' %}" class="whitespace-nowrap border px-3 py-2 text-xs font-bold uppercase tracking-widest {% if hd2_section == 'planets' %}hd2-selected{% else %}border-transparent text-neutral-400 hover:text-white{% endif %}">Planets</a>
+        <a href="{% url 'questlog_web_helldivers_2_builder' %}" class="whitespace-nowrap border px-3 py-2 text-xs font-bold uppercase tracking-widest {% if hd2_section == 'builder' %}hd2-selected{% else %}border-transparent text-neutral-400 hover:text-white{% endif %}">Builder</a>
+        <a href="{% url 'questlog_web_helldivers_2_armory' %}" class="whitespace-nowrap border px-3 py-2 text-xs font-bold uppercase tracking-widest {% if hd2_section == 'armory' %}hd2-selected{% else %}border-transparent text-neutral-400 hover:text-white{% endif %}">Armory</a>
+        <a href="{% url 'questlog_web_helldivers_2_destroyer' %}" class="whitespace-nowrap border px-3 py-2 text-xs font-bold uppercase tracking-widest {% if hd2_section == 'destroyer' %}hd2-selected{% else %}border-transparent text-neutral-400 hover:text-white{% endif %}">Destroyer</a>
+        <a href="{% url 'questlog_web_helldivers_2_war_records' %}" class="whitespace-nowrap border px-3 py-2 text-xs font-bold uppercase tracking-widest {% if hd2_section == 'war_records' %}hd2-selected{% else %}border-transparent text-neutral-400 hover:text-white{% endif %}">War Records</a>
+        <a href="{% url 'questlog_web_helldivers_2_embed' %}" class="whitespace-nowrap border px-3 py-2 text-xs font-bold uppercase tracking-widest {% if hd2_section == 'embed' %}hd2-selected{% else %}border-transparent text-neutral-400 hover:text-white{% endif %}">Embed</a>
+      </nav>
+    </div>
+  </header>
+  <div class="mx-auto max-w-7xl px-5 pb-24 pt-10 md:px-8">{% block hd2_content %}{% endblock %}</div>
+  <footer class="border-t border-neutral-800 px-5 py-8 text-center"><p class="hd2-mono text-[11px] uppercase tracking-[.2em] text-neutral-500">For Super Earth · Fan-made hub · Not affiliated with Arrowhead</p><p class="mt-3 text-xs text-neutral-400">Original Helldivers Hub created by <a href="{% url 'questlog_web_public_profile' 'Drecq' %}" class="font-bold text-white hover:text-yellow-200">Drecq</a> · <a href="{% url 'questlog_web_community_detail_slug' '13th-heavy-infantry-division' %}" class="font-bold text-yellow-300 hover:text-yellow-200">13th Heavy Infantry Division</a> · Integrated with <a href="{% url 'questlog_web_community_detail_slug' 'casual-heroes' %}" class="font-bold text-white hover:text-yellow-200">Casual Heroes</a></p></footer>
+</main>
+{% endblock %}

@@ -1,0 +1,37 @@
+{
+  "schema": "questlink.ms2.release-manifest.v1",
+  "release": "r24.11",
+  "adapter_version": "native-last-stand-1",
+  "game_build": "25478144",
+  "windows_executable": {
+    "path": "dist/QuestLink-r24.11/QuestLink-MS2-v5-r24.11.exe",
+    "sha256": "c58753368dc64c77d9d4265eb174b7c89cba2129a070ae5f6f48cc1d5243b8cf",
+    "size": 40798837
+  },
+  "adapter": {
+    "path": "questlink/adapters/ms2/QuestLinkMS2/Scripts/main.lua",
+    "sha256": "7936e0b2c2e16a77b998a1548658f7255bd6ba0b4075db749072b988a37ba222",
+    "size": 86310,
+    "installation_status": "pending_game_close"
+  },
+  "compatibility": {
+    "adapter_identity_changed": false,
+    "ticket_schema_changed": false,
+    "receipt_schema_changed": false,
+    "instant_fate_result_fields_changed": false,
+    "site_validator_change_required": false
+  },
+  "fix": {
+    "capability_id": "ms2.instant_fate",
+    "observed_ticket": "ticket-bd5b3bd3ae18019f67b5fd142a66d726",
+    "observed_native_result": "player died and State.Death became true",
+    "previous_false_error": "native_death_result_invalid",
+    "verification": "wait for asynchronous State.Death transition before receipt"
+  },
+  "verification_tests": {
+    "focused_passed": 40,
+    "full_repository_passed": 252,
+    "failed": 0,
+    "fps_guard_preserved": true
+  }
+}

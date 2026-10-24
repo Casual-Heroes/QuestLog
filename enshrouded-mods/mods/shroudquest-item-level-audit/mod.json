@@ -1,0 +1,13 @@
+{
+  "id": "shroudquest-item-level-audit",
+  "name": "ShroudQuest Item Level Audit",
+  "version": "0.1.0",
+  "capabilities": [
+    "export"
+  ],
+  "description": "Exports the live-build balancing caps and ItemInfo level ranges without modifying game data.",
+  "authors": [
+    "Casual Heroes"
+  ],
+  "license": "MIT"
+}

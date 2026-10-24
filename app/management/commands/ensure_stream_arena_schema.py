@@ -1,0 +1,1 @@
+from app.stream_arena.management.commands.ensure_stream_arena_schema import Command

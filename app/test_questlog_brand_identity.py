@@ -16,7 +16,10 @@ class QuestLogBrandIdentityTests(SimpleTestCase):
             repo_app / 'questlog_web' / 'static' / 'questlog_web'
             / 'twitch_extension' / 'styles.css'
         ).read_text(encoding='utf-8')
-        cls.gamers_template = (cls.template_root / 'gamers.html').read_text(encoding='utf-8')
+        cls.gamers_template = (
+            repo_app / 'communities_social' / 'templates'
+            / 'questlog_web' / 'gamers.html'
+        ).read_text(encoding='utf-8')
         cls.library_views = (
             repo_app / 'questlog_web' / 'views_game_library.py'
         ).read_text(encoding='utf-8')
@@ -47,13 +50,16 @@ class QuestLogBrandIdentityTests(SimpleTestCase):
     def test_questlog_overrides_parent_brand_metadata(self):
         self.assertIn('{% block og_image_alt %}', self.base_template)
         self.assertIn('{% block favicon %}', self.base_template)
-        self.assertIn('{% block footer_socials %}', self.base_template)
+        self.assertNotIn('Casual Heroes Content', self.base_template)
+        self.assertNotIn('QuestLogBot', self.base_template)
+        self.assertNotIn('{% block footer_socials %}', self.base_template)
         self.assertIn('{% block og_title %}QuestLog - Keep What You Play{% endblock %}', self.base_web_template)
         self.assertIn('{% block og_image_alt %}QuestLog Logo{% endblock %}', self.base_web_template)
         self.assertIn("{% static 'img/siteassets/ql-logo.png' %}", self.base_web_template)
 
     def test_casual_heroes_is_attribution_not_questlog_product_label(self):
-        self.assertIn('Developed by Casual Heroes', self.base_web_template)
+        self.assertNotIn('Casual Heroes Content', self.base_template)
+        self.assertNotIn('QuestLogBot', self.base_template)
         stale_product_copy = (
             'CH Members Playing',
             'See CH members',

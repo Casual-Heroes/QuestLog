@@ -1,0 +1,433 @@
+{
+  "schema_version": "2.0.1",
+  "game": "ERR",
+  "version": "2.3.5.x",
+  "baseline": "reforged",
+  "modes": [
+    {
+      "id": "relaxed",
+      "name": "Relaxed Mode",
+      "selection_flag": 9916,
+      "enemy_effect_id": 161612,
+      "encounter_behavior_route": "reduced",
+      "enemy": {
+        "max_hp": 0.35,
+        "max_stamina": 1.0,
+        "attack_power": {
+          "physicsAttackPowerRate": 1.0,
+          "magicAttackPowerRate": 1.0,
+          "fireAttackPowerRate": 1.0,
+          "thunderAttackPowerRate": 1.0,
+          "darkAttackPowerRate": 1.0
+        },
+        "stamina_damage": 0.5,
+        "poise_damage_received": 3.0,
+        "stance_regeneration_rate": 3.0,
+        "status_scaling": {
+          "poisonDefDamageRate": 3.0,
+          "diseaseDefDamageRate": 3.0,
+          "bloodDefDamageRate": 3.0,
+          "curseDefDamageRate": 3.0,
+          "freezeDefDamageRate": 3.0,
+          "sleepDefDamageRate": 3.0,
+          "madnessDefDamageRate": 3.0
+        },
+        "status_scaling_field_family": "status DefDamageRate fields",
+        "status_proc_damage_percent": {},
+        "special_damage_corrections": {
+          "atkPlayerDmgCorrectRate_Physics": 0.35,
+          "atkPlayerDmgCorrectRate_Magic": 0.35,
+          "atkPlayerDmgCorrectRate_Fire": 0.35,
+          "atkPlayerDmgCorrectRate_Thunder": 0.5,
+          "atkPlayerDmgCorrectRate_Dark": 0.35,
+          "atkEnemyDmgCorrectRate_Physics": 0.35,
+          "atkEnemyDmgCorrectRate_Magic": 0.35,
+          "atkEnemyDmgCorrectRate_Fire": 0.35,
+          "atkEnemyDmgCorrectRate_Thunder": 0.35,
+          "atkEnemyDmgCorrectRate_Dark": 0.35
+        },
+        "effective_damage_dealt_to_player": {
+          "physical": 0.35,
+          "magic": 0.35,
+          "fire": 0.35,
+          "lightning": 0.5,
+          "holy": 0.35
+        }
+      },
+      "player": {
+        "status_buildup_received": {
+          "poisonDefDamageRate": 0.75,
+          "diseaseDefDamageRate": 0.75,
+          "bloodDefDamageRate": 0.75,
+          "curseDefDamageRate": 0.75,
+          "freezeDefDamageRate": 0.75,
+          "sleepDefDamageRate": 0.75,
+          "madnessDefDamageRate": 0.75
+        },
+        "hp_flask_restoration": 1.0,
+        "fp_flask_restoration": 1.0,
+        "max_hp": 1.0,
+        "defense_rates": {},
+        "state_info": 9162,
+        "icon_id": 20740
+      }
+    },
+    {
+      "id": "casual",
+      "name": "Casual Mode",
+      "selection_flag": 9904,
+      "enemy_effect_id": 160412,
+      "encounter_behavior_route": "reduced",
+      "enemy": {
+        "max_hp": 0.6,
+        "max_stamina": 1.0,
+        "attack_power": {
+          "physicsAttackPowerRate": 0.6,
+          "magicAttackPowerRate": 0.6,
+          "fireAttackPowerRate": 0.6,
+          "thunderAttackPowerRate": 0.6,
+          "darkAttackPowerRate": 0.6
+        },
+        "stamina_damage": 0.7,
+        "poise_damage_received": 1.6666666,
+        "stance_regeneration_rate": 1.666667,
+        "status_scaling": {
+          "registPoizonChangeRate": 0.5999999,
+          "registDiseaseChangeRate": 0.6,
+          "registBloodChangeRate": 0.6,
+          "registCurseChangeRate": 0.6,
+          "registFreezeChangeRate": 0.6,
+          "registSleepChangeRate": 0.6,
+          "registMadnessChangeRate": 0.6
+        },
+        "status_scaling_field_family": "status resistance change-rate fields",
+        "status_proc_damage_percent": {},
+        "special_damage_corrections": {},
+        "effective_damage_dealt_to_player": {
+          "physical": 0.6,
+          "magic": 0.6,
+          "fire": 0.6,
+          "lightning": 0.6,
+          "holy": 0.6
+        }
+      },
+      "player": {
+        "status_buildup_received": {
+          "poisonDefDamageRate": 0.8,
+          "diseaseDefDamageRate": 0.8,
+          "bloodDefDamageRate": 0.8,
+          "curseDefDamageRate": 0.8,
+          "freezeDefDamageRate": 0.8,
+          "sleepDefDamageRate": 0.8,
+          "madnessDefDamageRate": 0.8
+        },
+        "hp_flask_restoration": 1.0,
+        "fp_flask_restoration": 1.0,
+        "max_hp": 1.0,
+        "defense_rates": {},
+        "state_info": 9162,
+        "icon_id": 20738
+      }
+    },
+    {
+      "id": "normal",
+      "name": "Normal Mode",
+      "selection_flag": 9902,
+      "enemy_effect_id": 160212,
+      "encounter_behavior_route": "reduced",
+      "enemy": {
+        "max_hp": 0.8,
+        "max_stamina": 1.0,
+        "attack_power": {
+          "physicsAttackPowerRate": 0.8,
+          "magicAttackPowerRate": 0.8,
+          "fireAttackPowerRate": 0.8,
+          "thunderAttackPowerRate": 0.8,
+          "darkAttackPowerRate": 0.8
+        },
+        "stamina_damage": 0.9,
+        "poise_damage_received": 1.25,
+        "stance_regeneration_rate": 1.25,
+        "status_scaling": {
+          "registPoizonChangeRate": 0.8,
+          "registDiseaseChangeRate": 0.8,
+          "registBloodChangeRate": 0.8,
+          "registCurseChangeRate": 0.8,
+          "registFreezeChangeRate": 0.8,
+          "registSleepChangeRate": 0.8,
+          "registMadnessChangeRate": 0.8
+        },
+        "status_scaling_field_family": "status resistance change-rate fields",
+        "status_proc_damage_percent": {},
+        "special_damage_corrections": {},
+        "effective_damage_dealt_to_player": {
+          "physical": 0.8,
+          "magic": 0.8,
+          "fire": 0.8,
+          "lightning": 0.8,
+          "holy": 0.8
+        }
+      },
+      "player": {
+        "status_buildup_received": {
+          "poisonDefDamageRate": 0.9,
+          "diseaseDefDamageRate": 0.9,
+          "bloodDefDamageRate": 0.9,
+          "curseDefDamageRate": 0.9,
+          "freezeDefDamageRate": 0.9,
+          "sleepDefDamageRate": 0.9,
+          "madnessDefDamageRate": 0.9
+        },
+        "hp_flask_restoration": 1.0,
+        "fp_flask_restoration": 1.0,
+        "max_hp": 1.0,
+        "defense_rates": {},
+        "state_info": 9162,
+        "icon_id": 20737
+      }
+    },
+    {
+      "id": "reforged",
+      "name": "Reforged Mode",
+      "selection_flag": 9900,
+      "enemy_effect_id": 160012,
+      "encounter_behavior_route": "standard",
+      "enemy": {
+        "max_hp": 1.0,
+        "max_stamina": 1.0,
+        "attack_power": {
+          "physicsAttackPowerRate": 1.0,
+          "magicAttackPowerRate": 1.0,
+          "fireAttackPowerRate": 1.0,
+          "thunderAttackPowerRate": 1.0,
+          "darkAttackPowerRate": 1.0
+        },
+        "stamina_damage": 1.0,
+        "poise_damage_received": 1.0,
+        "stance_regeneration_rate": 1.0,
+        "status_scaling": {
+          "poisonDefDamageRate": 1.0,
+          "diseaseDefDamageRate": 1.0,
+          "bloodDefDamageRate": 1.0,
+          "curseDefDamageRate": 1.0,
+          "freezeDefDamageRate": 1.0,
+          "sleepDefDamageRate": 1.0,
+          "madnessDefDamageRate": 1.0
+        },
+        "status_scaling_field_family": "baseline/default",
+        "status_proc_damage_percent": {},
+        "special_damage_corrections": {},
+        "effective_damage_dealt_to_player": {
+          "physical": 1.0,
+          "magic": 1.0,
+          "fire": 1.0,
+          "lightning": 1.0,
+          "holy": 1.0
+        }
+      },
+      "player": {
+        "status_buildup_received": {
+          "poisonDefDamageRate": 1.0,
+          "diseaseDefDamageRate": 1.0,
+          "bloodDefDamageRate": 1.0,
+          "curseDefDamageRate": 1.0,
+          "freezeDefDamageRate": 1.0,
+          "sleepDefDamageRate": 1.0,
+          "madnessDefDamageRate": 1.0
+        },
+        "hp_flask_restoration": 1.0,
+        "fp_flask_restoration": 1.0,
+        "max_hp": 1.0,
+        "defense_rates": {},
+        "state_info": 9160,
+        "icon_id": 20736
+      }
+    },
+    {
+      "id": "adept",
+      "name": "Adept Mode",
+      "selection_flag": 9919,
+      "enemy_effect_id": 161912,
+      "encounter_behavior_route": "standard",
+      "enemy": {
+        "max_hp": 1.35,
+        "max_stamina": 1.05,
+        "attack_power": {
+          "physicsAttackPowerRate": 1.1,
+          "magicAttackPowerRate": 1.1,
+          "fireAttackPowerRate": 1.1,
+          "thunderAttackPowerRate": 1.1,
+          "darkAttackPowerRate": 1.1
+        },
+        "stamina_damage": 1.05,
+        "poise_damage_received": 0.851064,
+        "stance_regeneration_rate": 0.851064,
+        "status_scaling": {
+          "poisonDefDamageRate": 0.805556,
+          "diseaseDefDamageRate": 0.805556,
+          "bloodDefDamageRate": 0.805556,
+          "curseDefDamageRate": 0.805556,
+          "freezeDefDamageRate": 0.805556,
+          "sleepDefDamageRate": 0.805556,
+          "madnessDefDamageRate": 0.805556
+        },
+        "status_scaling_field_family": "status DefDamageRate fields",
+        "status_proc_damage_percent": {
+          "bloodDamageRate": 96,
+          "freezeDamageRate": 96,
+          "sleepDamageRate": 96,
+          "madnessDamageRate": 96
+        },
+        "special_damage_corrections": {},
+        "effective_damage_dealt_to_player": {
+          "physical": 1.1,
+          "magic": 1.1,
+          "fire": 1.1,
+          "lightning": 1.1,
+          "holy": 1.1
+        }
+      },
+      "player": {
+        "status_buildup_received": {
+          "poisonDefDamageRate": 1.05,
+          "diseaseDefDamageRate": 1.05,
+          "bloodDefDamageRate": 1.05,
+          "curseDefDamageRate": 1.05,
+          "freezeDefDamageRate": 1.05,
+          "sleepDefDamageRate": 1.05,
+          "madnessDefDamageRate": 1.05
+        },
+        "hp_flask_restoration": 1.0,
+        "fp_flask_restoration": 1.0,
+        "max_hp": 1.0,
+        "defense_rates": {},
+        "state_info": 9160,
+        "icon_id": 20735
+      }
+    },
+    {
+      "id": "hard",
+      "name": "Hard Mode",
+      "selection_flag": 9905,
+      "enemy_effect_id": 160512,
+      "encounter_behavior_route": "hard",
+      "enemy": {
+        "max_hp": 1.6,
+        "max_stamina": 1.1,
+        "attack_power": {
+          "physicsAttackPowerRate": 1.2,
+          "magicAttackPowerRate": 1.2,
+          "fireAttackPowerRate": 1.2,
+          "thunderAttackPowerRate": 1.2,
+          "darkAttackPowerRate": 1.2
+        },
+        "stamina_damage": 1.1,
+        "poise_damage_received": 0.7692308,
+        "stance_regeneration_rate": 0.769231,
+        "status_scaling": {
+          "poisonDefDamageRate": 0.71875,
+          "diseaseDefDamageRate": 0.71875,
+          "bloodDefDamageRate": 0.71875,
+          "curseDefDamageRate": 0.71875,
+          "freezeDefDamageRate": 0.71875,
+          "sleepDefDamageRate": 0.71875,
+          "madnessDefDamageRate": 0.71875
+        },
+        "status_scaling_field_family": "status DefDamageRate fields",
+        "status_proc_damage_percent": {
+          "bloodDamageRate": 93,
+          "freezeDamageRate": 93,
+          "sleepDamageRate": 93,
+          "madnessDamageRate": 93
+        },
+        "special_damage_corrections": {},
+        "effective_damage_dealt_to_player": {
+          "physical": 1.2,
+          "magic": 1.2,
+          "fire": 1.2,
+          "lightning": 1.2,
+          "holy": 1.2
+        }
+      },
+      "player": {
+        "status_buildup_received": {
+          "poisonDefDamageRate": 1.1,
+          "diseaseDefDamageRate": 1.1,
+          "bloodDefDamageRate": 1.1,
+          "curseDefDamageRate": 1.1,
+          "freezeDefDamageRate": 1.1,
+          "sleepDefDamageRate": 1.1,
+          "madnessDefDamageRate": 1.1
+        },
+        "hp_flask_restoration": 1.0,
+        "fp_flask_restoration": 1.0,
+        "max_hp": 1.0,
+        "defense_rates": {},
+        "state_info": 9161,
+        "icon_id": 20734
+      }
+    },
+    {
+      "id": "master",
+      "name": "Master Mode",
+      "selection_flag": 9901,
+      "enemy_effect_id": 160112,
+      "encounter_behavior_route": "hard",
+      "enemy": {
+        "max_hp": 2.0,
+        "max_stamina": 1.2,
+        "attack_power": {
+          "physicsAttackPowerRate": 1.3,
+          "magicAttackPowerRate": 1.3,
+          "fireAttackPowerRate": 1.3,
+          "thunderAttackPowerRate": 1.3,
+          "darkAttackPowerRate": 1.3
+        },
+        "stamina_damage": 1.2,
+        "poise_damage_received": 0.6666667,
+        "stance_regeneration_rate": 0.666667,
+        "status_scaling": {
+          "poisonDefDamageRate": 0.625,
+          "diseaseDefDamageRate": 0.625,
+          "bloodDefDamageRate": 0.625,
+          "curseDefDamageRate": 0.625,
+          "freezeDefDamageRate": 0.625,
+          "sleepDefDamageRate": 0.625,
+          "madnessDefDamageRate": 0.625
+        },
+        "status_scaling_field_family": "status DefDamageRate fields",
+        "status_proc_damage_percent": {
+          "bloodDamageRate": 84,
+          "freezeDamageRate": 84,
+          "sleepDamageRate": 84,
+          "madnessDamageRate": 84
+        },
+        "special_damage_corrections": {},
+        "effective_damage_dealt_to_player": {
+          "physical": 1.3,
+          "magic": 1.3,
+          "fire": 1.3,
+          "lightning": 1.3,
+          "holy": 1.3
+        }
+      },
+      "player": {
+        "status_buildup_received": {
+          "poisonDefDamageRate": 1.15,
+          "diseaseDefDamageRate": 1.15,
+          "bloodDefDamageRate": 1.15,
+          "curseDefDamageRate": 1.15,
+          "freezeDefDamageRate": 1.15,
+          "sleepDefDamageRate": 1.15,
+          "madnessDefDamageRate": 1.15
+        },
+        "hp_flask_restoration": 1.0,
+        "fp_flask_restoration": 1.0,
+        "max_hp": 1.0,
+        "defense_rates": {},
+        "state_info": 9161,
+        "icon_id": 20733
+      }
+    }
+  ]
+}

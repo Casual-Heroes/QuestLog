@@ -1,0 +1,35 @@
+{
+  "schema": "questlink.ms2.release-manifest.v1",
+  "release": "r24.10",
+  "adapter_version": "native-last-stand-1",
+  "game_build": "25478144",
+  "windows_executable": {
+    "path": "dist/QuestLink-r24.10/QuestLink-MS2-v5-r24.10.exe",
+    "sha256": "45a90b3a7840547709998c524b649c163dca5f60bd5849901f2cddb295a74a2c",
+    "size": 40799466
+  },
+  "adapter": {
+    "path": "questlink/adapters/ms2/QuestLinkMS2/Scripts/main.lua",
+    "sha256": "7d2df3be19ed711027d79b89e6d20930bf176007f3c15065398fcd22aa93bdc2",
+    "size": 84658,
+    "installation_status": "pending_game_close"
+  },
+  "life_state_contract": {
+    "path": "questlink/contracts/ms2_player_life_state_v1.json",
+    "sha256": "df8fa2e5742a389aad34f9e49b83a84fc3e8b3a71d7ae549634e24b574347c1f"
+  },
+  "compatibility": {
+    "adapter_identity_changed": false,
+    "ticket_schema_changed": false,
+    "receipt_schemas_changed": false,
+    "heartbeat_game_state_added": "severed",
+    "heartbeat_fallback_state_added": "life_state_unavailable"
+  },
+  "verification": {
+    "questlink_tests_passed": 89,
+    "full_repository_tests_passed": 252,
+    "tests_failed": 0,
+    "fps_guard_preserved": true,
+    "recurring_static_object_scan_added": false
+  }
+}

@@ -5,7 +5,7 @@
 {% block web_content %}
 <div class="journeys-page mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-9">
   <div class="mb-3 flex items-center gap-2 text-xs text-neutral-400">
-    <a href="/soulslike/" class="transition hover:text-white">SoulsLike Hub</a>
+    <a href="{% url 'questlog_web_my_questlog' %}" class="transition hover:text-white">My QuestLog</a>
     <span>/</span>
     <span class="text-white">Your Journeys</span>
   </div>
@@ -14,13 +14,47 @@
     <div>
       <p class="text-[11px] font-black uppercase tracking-[0.2em] text-amber-400">Plan the build. Play the journey.</p>
       <h1 class="mt-2 text-3xl font-black text-white sm:text-5xl">Your Journeys</h1>
-      <p class="mt-3 max-w-2xl text-sm leading-6 text-neutral-300">Return to the character you are playing, see what is stopping you, and keep every victory connected to the build that earned it.</p>
+      <p class="mt-3 max-w-2xl text-sm leading-6 text-neutral-300">Every supported Journey—Soulslike or Survival—in one place. Return to what you are playing and keep progress connected to the build that earned it.</p>
     </div>
     <div class="flex flex-wrap gap-2">
       <a href="/soulslike/intelligence/" class="inline-flex items-center gap-2 rounded-lg border border-neutral-700 bg-neutral-900 px-4 py-2.5 text-xs font-black text-white transition hover:border-violet-500 hover:text-violet-200"><i class="fas fa-chart-line text-violet-300" aria-hidden="true"></i>Journey Reports</a>
-      <a href="/soulslike/builder/" class="inline-flex items-center gap-2 rounded-lg bg-amber-500 px-4 py-2.5 text-xs font-black text-neutral-950 transition hover:bg-amber-400"><i class="fas fa-plus" aria-hidden="true"></i>Plan a Journey</a>
+      <a href="#start-journey" class="inline-flex items-center gap-2 rounded-lg bg-amber-500 px-4 py-2.5 text-xs font-black text-neutral-950 transition hover:bg-amber-400"><i class="fas fa-plus" aria-hidden="true"></i>Start a Journey</a>
     </div>
   </header>
+
+  {% if run_tracking_available != False %}
+  <section id="start-journey" class="mb-9 rounded-2xl border border-amber-500/25 bg-neutral-900/70 p-5 sm:p-6" aria-labelledby="start-journey-title">
+    <p class="text-[10px] font-black uppercase tracking-[.18em] text-amber-400">New Journey</p>
+    <h2 id="start-journey-title" class="mt-1 text-2xl font-black text-white">Start with the game, not a build.</h2>
+    <p class="mt-2 max-w-2xl text-sm leading-6 text-neutral-300">Name the playthrough and add what you want to do now. A build is optional and can be connected later from the Journey Planner.</p>
+    <form id="member-journey-form" class="mt-5 grid gap-3 lg:grid-cols-2" novalidate>
+      <label class="text-xs font-bold text-neutral-200">Game
+        <select id="member-journey-game" class="mt-2 w-full rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2.5 text-sm text-white">
+          {% for game_key,game_label in journey_games %}<option value="{{ game_key }}"{% if game_key == selected_game %} selected{% endif %}>{{ game_label }}</option>{% endfor %}
+        </select>
+      </label>
+      <label class="text-xs font-bold text-neutral-200">Journey name
+        <input id="member-journey-name" maxlength="200" required placeholder="My playthrough" class="mt-2 w-full rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2.5 text-sm text-white placeholder-neutral-600">
+      </label>
+      <label class="text-xs font-bold text-neutral-200">Build <span class="font-normal text-neutral-500">optional</span>
+        <select id="member-journey-build" class="mt-2 w-full rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2.5 text-sm text-white">
+          <option value="">No build yet</option>
+        </select>
+        <span id="member-journey-build-help" class="mt-1 block text-[11px] leading-4 text-neutral-500">Choose a saved build for this game, or connect one later.</span>
+      </label>
+      <label class="text-xs font-bold text-neutral-200">Current Objective <span class="font-normal text-neutral-500">optional</span>
+        <input id="member-journey-goal" maxlength="300" placeholder="Defeat a boss, find an item, unlock an area…" class="mt-2 w-full rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2.5 text-sm text-white placeholder-neutral-600">
+      </label>
+      <label class="text-xs font-bold text-neutral-200">Up Next <span class="font-normal text-neutral-500">optional</span>
+        <input id="member-journey-next" maxlength="300" placeholder="What should happen after that?" class="mt-2 w-full rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2.5 text-sm text-white placeholder-neutral-600">
+      </label>
+      <div class="flex flex-wrap items-center gap-3 lg:col-span-2">
+        <button id="member-journey-submit" type="submit" class="rounded-lg bg-amber-500 px-4 py-2.5 text-xs font-black text-neutral-950 hover:bg-amber-400 disabled:opacity-50"><i class="fas fa-route mr-2" aria-hidden="true"></i>Start Journey</button>
+        <span id="member-journey-status" class="text-xs text-neutral-400" role="status" aria-live="polite"></span>
+      </div>
+    </form>
+  </section>
+  {% endif %}
 
   {% if run_tracking_available == False %}
   <div class="mb-8 rounded-2xl border border-amber-500/25 bg-amber-500/10 p-5">
@@ -48,9 +82,9 @@
   {% elif run_tracking_available != False %}
   <section class="journey-empty mb-10 rounded-2xl border border-neutral-800 p-7 text-center">
     <span class="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-amber-500/10 text-amber-300"><i class="fas fa-route" aria-hidden="true"></i></span>
-    <h2 class="mt-4 text-xl font-black text-white">Your next story starts with a build.</h2>
-    <p class="mx-auto mt-2 max-w-lg text-sm leading-6 text-neutral-300">Choose a character idea, connect it to a save, and QuestLog will remember the journey from the first session onward.</p>
-    <a href="/soulslike/builder/" class="mt-5 inline-flex items-center gap-2 rounded-lg bg-amber-500 px-4 py-2.5 text-xs font-black text-neutral-950 hover:bg-amber-400"><i class="fas fa-shield-halved" aria-hidden="true"></i>Choose a Build</a>
+    <h2 class="mt-4 text-xl font-black text-white">No Journeys yet.</h2>
+    <p class="mx-auto mt-2 max-w-lg text-sm leading-6 text-neutral-300">Start with the game and your next objective. Add a build whenever it becomes useful.</p>
+    <a href="#start-journey" class="mt-5 inline-flex items-center gap-2 rounded-lg bg-amber-500 px-4 py-2.5 text-xs font-black text-neutral-950 hover:bg-amber-400"><i class="fas fa-route" aria-hidden="true"></i>Start a Journey</a>
   </section>
   {% endif %}
 
@@ -68,10 +102,10 @@
         <div class="flex-1 min-w-0">
           <p class="text-[10px] font-black uppercase tracking-wider text-neutral-400">{{ b.game_label }}{% if b.playstyle %} · {{ b.playstyle }}{% endif %}</p>
           <p class="text-white text-sm font-semibold truncate">{{ b.name }}</p>
-          <p class="mt-0.5 text-[11px] text-neutral-300">Level {{ b.level }} · {% if b.is_public %}Shared with QuestLog{% else %}Private{% endif %}</p>
+          <p class="mt-0.5 text-[11px] text-neutral-300">{% if b.level %}Level {{ b.level }} · {% endif %}{% if b.is_public %}Shared with QuestLog{% else %}Private{% endif %}</p>
         </div>
         <div class="flex shrink-0 items-center gap-2">
-          <a href="/soulslike/builder/?load={{ b.share_token }}&game={% if b.game_mode == 'err' %}err{% else %}elden_ring{% endif %}" aria-label="Edit {{ b.name }}" class="rounded-lg border border-neutral-700 px-3 py-2 text-xs font-bold text-white transition hover:border-neutral-500"><i class="fas fa-pen" aria-hidden="true"></i></a>
+          <a href="{{ b.edit_url }}" aria-label="Edit {{ b.name }}" class="rounded-lg border border-neutral-700 px-3 py-2 text-xs font-bold text-white transition hover:border-neutral-500"><i class="fas fa-pen" aria-hidden="true"></i></a>
           <button data-csp-click="quickStartRun('{{ b.id }}', '{{ b.name|escapejs }}', '{{ b.game }}', '{{ b.game_mode }}')"
                   class="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-black text-white transition hover:bg-emerald-500">
             <i class="fas fa-play mr-1" aria-hidden="true"></i>Start Journey
@@ -103,6 +137,7 @@
 </div>
 
 {% include "questlog_web/partials/sl_run_delete_modal.html" %}
+{{ journey_build_choices|json_script:"member-journey-build-data" }}
 
 <!-- Quick Start Journey Modal -->
 <div id="quick-run-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/70">
@@ -261,6 +296,78 @@
 </style>
 
 <script nonce="{{ request.csp_nonce }}">
+var memberJourneyForm = document.getElementById('member-journey-form');
+if (memberJourneyForm) {
+  var memberJourneyBuilds = {};
+  try {
+    memberJourneyBuilds = JSON.parse(document.getElementById('member-journey-build-data').textContent || '{}');
+  } catch (error) {
+    memberJourneyBuilds = {};
+  }
+  var memberJourneyGame = document.getElementById('member-journey-game');
+  var memberJourneyBuild = document.getElementById('member-journey-build');
+  var memberJourneyBuildHelp = document.getElementById('member-journey-build-help');
+  function renderMemberJourneyBuilds() {
+    var builds = memberJourneyBuilds[memberJourneyGame.value] || [];
+    memberJourneyBuild.replaceChildren();
+    var empty = document.createElement('option');
+    empty.value = '';
+    empty.textContent = 'No build yet';
+    memberJourneyBuild.appendChild(empty);
+    builds.forEach(function(build) {
+      var option = document.createElement('option');
+      option.value = String(build.id);
+      option.textContent = build.name;
+      memberJourneyBuild.appendChild(option);
+    });
+    memberJourneyBuild.disabled = builds.length === 0;
+    memberJourneyBuildHelp.textContent = builds.length
+      ? 'Choose a saved build for this game, or connect one later.'
+      : 'No saved builds for this game. You can connect one later.';
+  }
+  memberJourneyGame.addEventListener('change', renderMemberJourneyBuilds);
+  renderMemberJourneyBuilds();
+  memberJourneyForm.addEventListener('submit', function(event) {
+    event.preventDefault();
+    var submit = document.getElementById('member-journey-submit');
+    var status = document.getElementById('member-journey-status');
+    var name = document.getElementById('member-journey-name').value.trim();
+    if (!name) {
+      status.textContent = 'Give this Journey a name.';
+      document.getElementById('member-journey-name').focus();
+      return;
+    }
+    submit.disabled = true;
+    status.textContent = 'Starting Journey…';
+    csrfFetch('/api/soulslike/session/create/', {
+      method: 'POST',
+      body: JSON.stringify({
+        game: document.getElementById('member-journey-game').value,
+        build_id: memberJourneyBuild.value ? Number(memberJourneyBuild.value) : null,
+        build_name: name,
+        current_goal: document.getElementById('member-journey-goal').value,
+        next_action: document.getElementById('member-journey-next').value,
+        current_objective_type: 'goal',
+        next_objective_type: 'goal',
+        timing_mode: 'manual',
+        spoiler_mode: 'region',
+        is_public: false,
+        items: []
+      })
+    }).then(function(response) {
+      return response.json().then(function(data) { return {ok: response.ok, data: data}; });
+    }).then(function(result) {
+      if (!result.ok || !result.data.ok) {
+        throw new Error(result.data.message || result.data.error || 'The Journey could not be started.');
+      }
+      window.location.href = result.data.manage_url;
+    }).catch(function(error) {
+      submit.disabled = false;
+      status.textContent = error.message;
+    });
+  });
+}
+
 var _qrBuildId = null;
 var _qrGame = null;
 var _qrGameMode = null;

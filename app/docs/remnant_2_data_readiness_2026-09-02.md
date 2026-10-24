@@ -3,6 +3,25 @@
 Date: 2026-09-02
 Status: **Wait for the full game-data and image export before rebuilding the database or calculator**
 
+## Status addendum — 2026-10-02
+
+This document records the decision made before the replacement handoff arrived.
+The repository now contains the version-pinned Remnant II build `16320528`
+catalog, release manifests, readiness gates, and original exported image set.
+The shared builder, reference APIs, saved builds, and return-status hub were
+subsequently enabled against that release adapter.
+
+Remnant II must therefore be classified as a Soulslike product with a hub,
+Journeys, and a builder—not as a builder/database-only game. Public legacy
+Journey records remain available through Community Journeys. The personal
+Remnant II Journey pages and Journey write APIs are still deliberately
+unregistered, so restoring Journey creation requires its own authorization,
+CSRF, data-contract, and regression review rather than a landing-page link.
+
+The historical analysis below remains useful as the provenance and release-gate
+record; its statements about the replacement package being absent are no longer
+the current repository state.
+
 ## Decision
 
 QuestLog can preserve and display existing public Remnant 2 builds and journeys when the legacy tables exist. It should not reactivate the old builder, reference APIs, collection writes, or calculator as the foundation of the returning product.

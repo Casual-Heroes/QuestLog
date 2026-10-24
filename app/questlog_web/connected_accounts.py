@@ -78,11 +78,13 @@ PROVIDER_DEFINITIONS = (
         "enables": (
             "Read your Twitch identity and email scope",
             "Read channel subscription information and public channel stats",
+            "Receive chat commands for stream arena encounters when you enable that feature",
             "Show your channel and live presence on QuestLog",
         ),
         "stored": (
             "Twitch user ID, display name, channel link, and follower count",
             "Encrypted authorization credentials and their expiration time",
+            "Provider message and viewer IDs for recognized arena commands; ordinary chat is not retained",
             "The last successful sync time",
         ),
     },
@@ -144,7 +146,7 @@ def _sync_label(timestamp):
 def _account_state(provider, web_user, creator_profile):
     key = provider["key"]
     if key == "steam":
-        return bool(_value(web_user, "steam_id")), _value(web_user, "steam_username") or _value(web_user, "steam_id"), "", "", ""
+        return bool(_value(web_user, "steam_id")), _value(web_user, "steam_username") or "Connected Steam account", "", "", ""
     if key == "discord":
         return bool(_value(web_user, "discord_id")), _value(web_user, "discord_username") or _value(web_user, "discord_id"), "", "", ""
     if key == "fluxer":

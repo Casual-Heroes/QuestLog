@@ -1,0 +1,180 @@
+{
+  "regulation_version": "2.3.3.2",
+  "calculation_scope": "deterministic_build_sheet",
+  "talismans": {
+    "Crimson Amber Medallion": {
+      "statFlat": {
+        "vigor": 3
+      },
+      "hp": 1.0099999904632568
+    },
+    "Crimson Amber Medallion +1": {
+      "statFlat": {
+        "vigor": 2
+      },
+      "hp": 1.0499999523162842
+    },
+    "Crimson Amber Medallion +2": {
+      "hp": 1.100000023841858
+    },
+    "Crimson Amber Medallion +3": {
+      "hp": 1.1100000143051147
+    },
+    "Cerulean Amber Medallion": {
+      "statFlat": {
+        "mind": 3
+      },
+      "fp": 1.0099999904632568
+    },
+    "Cerulean Amber Medallion +1": {
+      "statFlat": {
+        "mind": 2
+      },
+      "fp": 1.0549999475479126
+    },
+    "Cerulean Amber Medallion +2": {
+      "fp": 1.1100000143051147
+    },
+    "Cerulean Amber Medallion +3": {
+      "fp": 1.1200000047683716
+    },
+    "Viridian Amber Medallion": {
+      "statFlat": {
+        "endurance": 3
+      },
+      "stamina": 1.0099999904632568
+    },
+    "Viridian Amber Medallion +1": {
+      "statFlat": {
+        "endurance": 2
+      },
+      "stamina": 1.059999942779541
+    },
+    "Viridian Amber Medallion +2": {
+      "stamina": 1.1200000047683716
+    },
+    "Viridian Amber Medallion +3": {
+      "stamina": 1.1299999952316284
+    },
+    "Erdtree's Favor": {
+      "hp": 1.0299999713897705,
+      "stamina": 1.059999942779541,
+      "eqload": 1.0099999904632568
+    },
+    "Erdtree's Favor +1": {
+      "hp": 1.0449999570846558,
+      "stamina": 1.090000033378601,
+      "eqload": 1.0149999856948853
+    },
+    "Erdtree's Favor +2": {
+      "hp": 1.059999942779541,
+      "stamina": 1.1200000047683716,
+      "eqload": 1.0199999809265137
+    },
+    "Arsenal Charm": {
+      "eqload": 1.059999942779541
+    },
+    "Arsenal Charm +1": {
+      "eqload": 1.0700000524520874
+    },
+    "Great-Jar's Arsenal": {
+      "eqload": 1.0800000429153442
+    },
+    "Radagon's Scarseal": {
+      "statFlat": {
+        "vigor": 2,
+        "endurance": 2,
+        "strength": 2,
+        "dexterity": 2
+      }
+    },
+    "Radagon's Soreseal": {
+      "statFlat": {
+        "vigor": 4,
+        "endurance": 4,
+        "strength": 4,
+        "dexterity": 4
+      }
+    },
+    "Marika's Scarseal": {
+      "statFlat": {
+        "mind": 2,
+        "intelligence": 2,
+        "faith": 2,
+        "arcane": 2
+      }
+    },
+    "Marika's Soreseal": {
+      "statFlat": {
+        "mind": 4,
+        "intelligence": 4,
+        "faith": 4,
+        "arcane": 4
+      }
+    },
+    "Starscourge Heirloom": {
+      "statFlat": {
+        "strength": 6
+      }
+    },
+    "Prosthesis-Wearer Heirloom": {
+      "statFlat": {
+        "dexterity": 6
+      }
+    },
+    "Stargazer Heirloom": {
+      "statFlat": {
+        "intelligence": 6
+      }
+    },
+    "Two Fingers Heirloom": {
+      "statFlat": {
+        "faith": 6
+      }
+    },
+    "Outer God Heirloom": {
+      "statFlat": {
+        "arcane": 6
+      }
+    },
+    "Millicent's Prosthesis": {
+      "statFlat": {
+        "dexterity": 3
+      }
+    },
+    "Primal Glintstone Blade": {
+      "hp": 0.75
+    },
+    "Magic Scorpion Charm": {
+      "attack": {
+        "1": 1.15
+      }
+    },
+    "Fire Scorpion Charm": {
+      "attack": {
+        "2": 1.15
+      }
+    },
+    "Lightning Scorpion Charm": {
+      "attack": {
+        "3": 1.15
+      }
+    },
+    "Sacred Scorpion Charm": {
+      "attack": {
+        "4": 1.15
+      }
+    },
+    "Blue Dancer Charm": {
+      "physicalEquipScaling": true
+    },
+    "Prodigious Crown Pendant": {
+      "elementalEquipScaling": true
+    }
+  },
+  "verification": {
+    "source_archive_sha256": "23e04fbde9abaf085422c5bb7208381ad6a37e1d4e15fc34f7b2e93098b65b4e",
+    "status": "carried_forward_after_binary_diff",
+    "reason": "Every source parameter row used by this deterministic contract is unchanged in ERR 2.3.3.2."
+  }
+}

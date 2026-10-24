@@ -3,9 +3,16 @@ Django settings for the QuestLog / Casual Heroes web app.
 """
 
 from pathlib import Path
+import hashlib
+import hmac
 import os
-from dotenv import load_dotenv
+import pwd
 from django.core.exceptions import ImproperlyConfigured
+from casualsite.env_security import (
+    UnsafeSecretFile,
+    load_secret_env,
+    repository_env_allowed,
+)
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -14,26 +21,50 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # production database and service credentials.
 _EXPLICIT_ENV_FILE = os.getenv('QUESTLOG_ENV_FILE', '').strip()
 _SECRETS_FILE = Path('/etc/casual-heroes/secrets.env')
+
+# The deployed QuestLog service files are owned by the dedicated ``nobody``
+# account. Local tools may use their current UID; root-owned files are accepted
+# by the validator independently.
+_SECRET_OWNER_UIDS = {os.geteuid()}
+try:
+    _SECRET_OWNER_UIDS.add(pwd.getpwnam('nobody').pw_uid)
+except KeyError:
+    pass
+
+
+def _load_secret_env(path, *, override):
+    try:
+        load_secret_env(
+            path, override=override, allowed_uids=_SECRET_OWNER_UIDS,
+        )
+    except UnsafeSecretFile as exc:
+        raise ImproperlyConfigured(str(exc)) from exc
+
+
 if _EXPLICIT_ENV_FILE:
     _env_path = Path(_EXPLICIT_ENV_FILE).expanduser()
     if not _env_path.is_absolute():
         _env_path = BASE_DIR / _env_path
-    if not _env_path.is_file():
-        raise ImproperlyConfigured(
-            f"QUESTLOG_ENV_FILE does not exist or is not a file: {_env_path}"
-        )
-    load_dotenv(_env_path, override=True)
+    _load_secret_env(_env_path, override=True)
 elif _SECRETS_FILE.exists():
-    load_dotenv(_SECRETS_FILE, override=True)
+    _load_secret_env(_SECRETS_FILE, override=True)
 else:
-    load_dotenv(BASE_DIR / '.env', override=True)
+    _local_env = BASE_DIR / '.env'
+    if _local_env.exists():
+        _bootstrap_environment = os.getenv(
+            'QUESTLOG_ENVIRONMENT', 'production'
+        ).strip().lower()
+        if not repository_env_allowed(_bootstrap_environment):
+            raise ImproperlyConfigured(
+                'Refusing repository .env in production; configure '
+                'QUESTLOG_ENV_FILE or /etc/casual-heroes/secrets.env'
+            )
+        _load_secret_env(_local_env, override=True)
 
 QUESTLOG_ENVIRONMENT = os.getenv(
     'QUESTLOG_ENVIRONMENT', 'production'
 ).strip().lower()
-IS_NON_PRODUCTION = QUESTLOG_ENVIRONMENT in {
-    'development', 'dev', 'test', 'testing', 'staging',
-}
+IS_NON_PRODUCTION = repository_env_allowed(QUESTLOG_ENVIRONMENT)
 
 # The host-level Warden file contains production credentials. Development,
 # test, and staging must never read it, even with override disabled, because a
@@ -41,7 +72,7 @@ IS_NON_PRODUCTION = QUESTLOG_ENVIRONMENT in {
 # environment boundary.
 _WARDEN_SECRETS = Path('/etc/casual-heroes/warden.env')
 if not IS_NON_PRODUCTION and _WARDEN_SECRETS.exists():
-    load_dotenv(_WARDEN_SECRETS, override=False)
+    _load_secret_env(_WARDEN_SECRETS, override=False)
 
 # CreatorOS ships in the shared application but remains a private, URL-only
 # workspace. Production access is restricted to signed-in QuestLog admins;
@@ -59,9 +90,20 @@ CREATOR_OS_ALLOWLIST = tuple(
     if value.strip()
 )
 
-# Defense in depth: later modules still contain legacy load_dotenv() calls.
-# Keeping these keys present-but-empty stops those calls from filling missing
-# values from a production .env after development settings have loaded.
+# LearningOS follows the same private-incubation boundary as CreatorOS while
+# keeping an independent feature switch and non-production allowlist.
+_learning_os_default = '1' if not IS_NON_PRODUCTION else ''
+LEARNING_OS_ENABLED = os.getenv('LEARNING_OS_ENABLED', _learning_os_default).strip().lower() in {
+    '1', 'true', 'yes', 'on',
+}
+LEARNING_OS_ALLOWLIST = tuple(
+    value.strip().lower()
+    for value in os.getenv('LEARNING_OS_ALLOWLIST', '').split(',')
+    if value.strip()
+)
+
+# Keep production-only integrations unavailable in non-production even when a
+# developer's shell exports credentials that are absent from the selected file.
 if IS_NON_PRODUCTION:
     for _external_key in (
         'AMP_URL',
@@ -74,20 +116,18 @@ if IS_NON_PRODUCTION:
         'DISCORD_BOT_API_TOKEN',
         'WARDEN_BOT_API_TOKEN',
         'FLUXER_BOT_TOKEN',
-        'MATRIX_ACCESS_TOKEN',
         'STRIPE_SECRET_KEY',
         'STRIPE_WEBHOOK_SECRET',
-        'GAME_SUGGESTION_WEBHOOK',
         'EMAIL_HOST_USER',
         'EMAIL_HOST_PASSWORD',
         'DISCORD_CLIENT_ID',
         'DISCORD_CLIENT_SECRET',
         'FLUXER_CLIENT_ID',
         'FLUXER_CLIENT_SECRET',
-        'MATRIX_OIDC_CLIENT_ID',
-        'MATRIX_OIDC_CLIENT_SECRET',
         'TWITCH_CLIENT_ID',
         'TWITCH_CLIENT_SECRET',
+        'TWITCH_EVENTSUB_SECRET',
+        'STREAM_ARENA_COMBAT_SECRET',
         'YOUTUBE_CLIENT_ID',
         'YOUTUBE_CLIENT_SECRET',
         'KICK_CLIENT_ID',
@@ -107,13 +147,6 @@ DEBUG = False
 # setting PUBLIC_ESO_ENABLED=true restores the existing routes and APIs.
 PUBLIC_ESO_ENABLED = os.getenv(
     'PUBLIC_ESO_ENABLED', 'false'
-).strip().lower() in {'1', 'true', 'yes', 'on'}
-
-# The Matrix-backed QuestChat identity was experimental and is now archived.
-# Preserve its tables and implementation so it can be recovered deliberately,
-# but keep every public page, API, and account-link flow unavailable by default.
-PUBLIC_MATRIX_ENABLED = os.getenv(
-    'PUBLIC_MATRIX_ENABLED', 'false'
 ).strip().lower() in {'1', 'true', 'yes', 'on'}
 
 # Creating a public community is a stewardship unlock, not a first-session
@@ -141,6 +174,7 @@ CACHES = {
 # ---------------------------------------------------------------------------
 BASE_DOMAIN      = os.getenv('BASE_DOMAIN', 'localhost')
 DASHBOARD_DOMAIN = os.getenv('DASHBOARD_DOMAIN', f'dashboard.{BASE_DOMAIN}')
+QUESTLOG_DOMAIN  = os.getenv('QUESTLOG_DOMAIN', f'questlog.{BASE_DOMAIN}')
 
 # Content subdomains used by the main site (informational pages, etc.)
 _CONTENT_SUBDOMAINS = [
@@ -185,6 +219,33 @@ INSTALLED_APPS = [
 
     'csp',
     'app',
+    'app.questlink.apps.QuestLinkConfig',
+    'app.creator_os.apps.CreatorOSConfig',
+    'app.journeys.apps.JourneysConfig',
+    'app.discovery_library.apps.DiscoveryLibraryConfig',
+    'app.learning_os.apps.LearningOSConfig',
+    'app.stream_arena.apps.StreamArenaConfig',
+    'app.labs.apps.LabsConfig',
+    'app.creator_gateway.apps.CreatorGatewayConfig',
+    'app.admin_operations.apps.AdminOperationsConfig',
+    'app.lfg.apps.LfgConfig',
+    'app.communities_social.apps.CommunitiesSocialConfig',
+    'app.warden.apps.WardenConfig',
+    'app.helldivers_2.apps.Helldivers2Config',
+    'app.fluxer_guild.apps.FluxerGuildConfig',
+    'app.ffxiv.apps.FfxivConfig',
+    'app.soulslike.apps.SoulslikeConfig',
+    'app.elden_ring.apps.EldenRingConfig',
+    'app.elden_ring_reforged.apps.EldenRingReforgedConfig',
+    'app.enshrouded.apps.EnshroudedConfig',
+    'app.dragons_dogma_2.apps.DragonsDogma2Config',
+    'app.remnant_2.apps.Remnant2Config',
+    'app.mortal_shell_2.apps.MortalShell2Config',
+    'app.no_rest_for_the_wicked.apps.NoRestForTheWickedConfig',
+    'app.crimson_desert.apps.CrimsonDesertConfig',
+    'app.survival_hub.apps.SurvivalHubConfig',
+    'app.game_servers.apps.GameServersConfig',
+    'app.eso.apps.EsoConfig',
 ]
 
 SITE_ID = 1
@@ -205,10 +266,12 @@ MIDDLEWARE = [
     'app.csrf_cookie_middleware.HostOnlyCsrfCookieMigrationMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'app.account_ban_middleware.AccountBanMiddleware',
     'app.warden_observability_middleware.WardenObservabilityMiddleware',
     'app.discord_protection_middleware.DiscordProtectionMiddleware',
     'app.security_middleware.ScrapingProtectionMiddleware',
     'app.security_middleware.MaintenanceMiddleware',
+    'app.questlog_web.hub_access.HubAccessMiddleware',
     'app.pageview_middleware.PageViewMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
@@ -225,6 +288,9 @@ TEMPLATES = [
         ],
         'APP_DIRS': True,
         'OPTIONS': {
+            'builtins': [
+                'app.templatetags.questlog_ui',
+            ],
             'context_processors': [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
@@ -265,7 +331,9 @@ DATABASES = {
     'warden': {
         'ENGINE': 'django.db.backends.mysql',
         'NAME': os.getenv('WARDEN_DB_NAME', 'warden_db'),
-        'USER': os.getenv('WARDEN_DB_USER', 'root'),
+        # Never silently elevate to the MySQL superuser when deployment
+        # configuration is incomplete.
+        'USER': os.getenv('WARDEN_DB_USER', 'warden'),
         'PASSWORD': _WARDEN_DB_PASSWORD,
         'HOST': os.getenv('WARDEN_DB_HOST', 'localhost'),
         'PORT': os.getenv('WARDEN_DB_PORT', '3306'),
@@ -274,6 +342,11 @@ DATABASES = {
         },
     }
 }
+
+if str(DATABASES['warden']['USER']).strip().casefold() == 'root':
+    raise ImproperlyConfigured(
+        "WARDEN_DB_USER must be a least-privilege application account, never root."
+    )
 
 if IS_NON_PRODUCTION:
     for _alias, _config in DATABASES.items():
@@ -286,14 +359,6 @@ if IS_NON_PRODUCTION:
                 f"Refusing to start {QUESTLOG_ENVIRONMENT}: database "
                 f"{_alias!r} must contain dev, test, or staging in its name."
             )
-
-# =============================================================================
-# MATRIX OIDC (Primary Auth  -  via MAS at sso.casual-heroes.com)
-# =============================================================================
-MATRIX_OIDC_AUTHORITY    = os.getenv('MATRIX_OIDC_AUTHORITY', f'https://sso.{BASE_DOMAIN}')
-MATRIX_OIDC_CLIENT_ID    = os.getenv('MATRIX_OIDC_CLIENT_ID', '')
-MATRIX_OIDC_CLIENT_SECRET= os.getenv('MATRIX_OIDC_CLIENT_SECRET', '')
-MATRIX_OIDC_REDIRECT_URI = os.getenv('MATRIX_OIDC_REDIRECT_URI', f'https://{BASE_DOMAIN}/ql/auth/matrix/callback/')
 
 LOGIN_URL = '/login/'
 LOGIN_REDIRECT_URL = '/ql/'
@@ -381,22 +446,18 @@ if not DEBUG:
     SECURE_HSTS_INCLUDE_SUBDOMAINS = True
     SECURE_HSTS_PRELOAD = True
 
-# Rate limiting  -  Cloudflare sits in front, so the real client IP is the
-# first entry in X-Forwarded-For. Cloudflare's CF-Connecting-IP is also
-# available but not always present in test environments.
+# Nginx overwrites X-QuestLog-Client-IP with its validated client address.
+# X-Real-IP remains caller-controlled in some proxy locations and is ignored.
 def get_client_ip(group, request):
-    x_forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR')
-    if x_forwarded_for:
-        return x_forwarded_for.split(',')[0].strip()
-    return request.META.get('REMOTE_ADDR', '')
+    return (
+        request.META.get('HTTP_X_QUESTLOG_CLIENT_IP')
+        or request.META.get('REMOTE_ADDR', '')
+    )
 
 RATELIMIT_KEY = get_client_ip
-# Callable fallback: CF-Connecting-IP → X-Forwarded-For → REMOTE_ADDR
-# Using a string header here would crash if the Cloudflare header is absent.
 RATELIMIT_IP_META_KEY = lambda r: (
-    r.META.get('HTTP_CF_CONNECTING_IP') or
-    (r.META.get('HTTP_X_FORWARDED_FOR', '').split(',')[0].strip()) or
-    r.META.get('REMOTE_ADDR', '')
+    r.META.get('HTTP_X_QUESTLOG_CLIENT_IP')
+    or r.META.get('REMOTE_ADDR', '')
 )
 
 # Logging Configuration
@@ -562,15 +623,6 @@ DISCORD_CLIENT_SECRET      = os.getenv('DISCORD_CLIENT_SECRET', '')
 DISCORD_REDIRECT_URI_QL        = os.getenv('DISCORD_REDIRECT_URI_QL',        f'https://{BASE_DOMAIN}/ql/auth/discord/link/callback/')
 DISCORD_REDIRECT_URI_DASHBOARD = os.getenv('DISCORD_REDIRECT_URI_DASHBOARD', f'https://{BASE_DOMAIN}/ql/auth/discord/dashboard/callback/')
 
-# Matrix / MAS OAuth (account linking for QuestLog web)
-# ============================================================================
-MAS_CLIENT_ID       = os.getenv('MAS_CLIENT_ID', '')
-MAS_CLIENT_SECRET   = os.getenv('MAS_CLIENT_SECRET', '')
-MAS_REDIRECT_URI    = os.getenv('MAS_REDIRECT_URI', f'https://{BASE_DOMAIN}/ql/auth/matrix/callback/')
-MAS_ISSUER          = os.getenv('MAS_ISSUER', 'https://sso.casual-heroes.com')
-# Internal URL bypasses Cloudflare for server-to-server token/userinfo calls
-MAS_INTERNAL_URL    = os.getenv('MAS_INTERNAL_URL', 'http://localhost:8181')
-
 # Fluxer (account linking for QuestLog web)
 # ============================================================================
 FLUXER_CLIENT_ID           = os.getenv('FLUXER_CLIENT_ID', '')
@@ -582,6 +634,17 @@ FLUXER_REDIRECT_URI_DASHBOARD  = os.getenv('FLUXER_REDIRECT_URI_DASHBOARD',  f'h
 # ============================================================================
 TWITCH_CLIENT_ID = os.getenv('TWITCH_CLIENT_ID', '')
 TWITCH_CLIENT_SECRET = os.getenv('TWITCH_CLIENT_SECRET', '')
+TWITCH_EVENTSUB_SECRET = os.getenv('TWITCH_EVENTSUB_SECRET', '')
+STREAM_ARENA_COMBAT_SECRET = os.getenv('STREAM_ARENA_COMBAT_SECRET', '')
+if not IS_NON_PRODUCTION:
+    # Domain-separated derivation keeps arena keys distinct even when operators
+    # have not yet rotated them into dedicated environment variables.
+    TWITCH_EVENTSUB_SECRET = TWITCH_EVENTSUB_SECRET or hmac.new(
+        SECRET_KEY.encode('utf-8'), b'questlog:twitch-eventsub:v1', hashlib.sha256
+    ).hexdigest()
+    STREAM_ARENA_COMBAT_SECRET = STREAM_ARENA_COMBAT_SECRET or hmac.new(
+        SECRET_KEY.encode('utf-8'), b'questlog:stream-arena-combat:v1', hashlib.sha256
+    ).hexdigest()
 TWITCH_REDIRECT_URI = os.getenv('TWITCH_REDIRECT_URI', f'https://{BASE_DOMAIN}/api/twitch/oauth/callback')
 TWITCH_REDIRECT_URI_QL = os.getenv('TWITCH_REDIRECT_URI_QL', f'https://{BASE_DOMAIN}/ql/auth/twitch/callback/')
 
@@ -620,8 +683,12 @@ if not BOT_INTERNAL_SECRET:
     raise ImproperlyConfigured(
         "BOT_INTERNAL_SECRET is not set. Set it in /etc/casual-heroes/secrets.env."
     )
+# Quest Control crosses two independent bot/platform trust domains. These
+# credentials intentionally do not fall back to BOT_INTERNAL_SECRET: a shared
+# fallback would let either bot claim the other platform.
+QUEST_CONTROL_DISCORD_SECRET = os.getenv('QUEST_CONTROL_DISCORD_SECRET', '')
+QUEST_CONTROL_FLUXER_SECRET = os.getenv('QUEST_CONTROL_FLUXER_SECRET', '')
 FLUXER_BOT_TOKEN   = os.getenv('FLUXER_BOT_TOKEN', '')
-MATRIX_ACCESS_TOKEN = os.getenv('MATRIX_ACCESS_TOKEN', '')
 
 # Early access gate  -  set EARLY_ACCESS_ENABLED=1 in secrets.env to require invite codes at registration
 EARLY_ACCESS_ENABLED = os.getenv('EARLY_ACCESS_ENABLED', '') in ('1', 'true', 'yes', 'True')

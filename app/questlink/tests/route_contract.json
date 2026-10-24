@@ -1,0 +1,34 @@
+[
+  {
+    "name": "api_questlink_auth_exchange",
+    "route": "api/questlink/auth/exchange/"
+  },
+  {
+    "name": "api_questlink_devices",
+    "route": "api/questlink/devices/"
+  },
+  {
+    "name": "api_questlink_account_device_revoke",
+    "route": "api/questlink/devices/<str:device_id>/revoke/"
+  },
+  {
+    "name": "api_questlink_devices_revoke_all",
+    "route": "api/questlink/devices/revoke-all/"
+  },
+  {
+    "name": "questlog_web_api_stream_arena_questlink",
+    "route": "api/stream-arena/play/<str:public_id>/questlink/"
+  },
+  {
+    "name": "api_questlink_device_revoke",
+    "route": "v1/questlink/devices/revoke"
+  },
+  {
+    "name": "api_questlink_receipts",
+    "route": "v1/questlink/receipts"
+  },
+  {
+    "name": "api_questlink_ticket_next",
+    "route": "v1/questlink/tickets/next"
+  }
+]

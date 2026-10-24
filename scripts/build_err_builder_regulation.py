@@ -124,10 +124,13 @@ CLASS_NAMES = {
     3007: "Samurai",
     3008: "Prisoner",
     3009: "Wretch",
-    3010: "Perfumer",
-    3011: "Scout",
-    3012: "Gladiator",
-    3013: "Guide",
+    # ERR 2.3.4.1 shifted the four modded class rows. The two new classes use
+    # 3010/3011; Perfumer and Scout moved to 3012/3013. These names are from
+    # the matching English FMG, not the older ERR wiki ordering.
+    3010: "Idus Knight",
+    3011: "Heavy Knight",
+    3012: "Perfumer",
+    3013: "Scout",
 }
 
 CLASS_STAT_FIELDS = {
@@ -213,6 +216,8 @@ WEAPON_ID_ALIASES = {
     "Grave Spear": 16170000,
     "Greatswords of Radahn": 4530000,
     "Horned Warrior's Swords": 7530000,
+    "Hefty Scimitar": 8530000,
+    "Idus Sword": 67530000,
     "Immortal Coil": 5080000,
     "Iron Spike": 1120000,
     "Lordsworn's Spear": 16180000,
@@ -232,6 +237,7 @@ WEAPON_ID_ALIASES = {
     "Rotten Duelist Greataxe": 23150000,
     "Scepter of Serenity": 12270000,
     "Smithscript Cirques": 64510000,
+    "Silver Grooved Shield": 31540000,
     "Snow Witch Scepter": 33300000,
     "Starcaller Spire": 18170000,
     "Starscourge Greatswords": 4050000,

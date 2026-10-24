@@ -1,0 +1,130 @@
+{% extends "questlog_web/base_web.html" %}
+
+{% block title %}Command Center | Helldivers 2 | QuestLog{% endblock %}
+
+{% block web_content %}
+<style nonce="{{ request.csp_nonce }}">
+  .hd2-command { --hd-yellow:#ffe900; --hd-bg:#090a0d; --hd-card:#111216; --hd-border:#292b31; background:radial-gradient(ellipse at top,rgba(255,233,0,.04),transparent 52%),var(--hd-bg); color:#ecebe5; font-family:Barlow,Arial,sans-serif; }
+  .hd2-display { font-family:"Barlow Condensed","Arial Narrow",Arial,sans-serif; }
+  .hd2-mono { font-family:"JetBrains Mono",Consolas,monospace; }
+  .hd2-stripes { background:repeating-linear-gradient(-45deg,var(--hd-yellow) 0 8px,transparent 8px 16px); }
+  .hd2-corners::before,.hd2-corners::after { content:"";position:absolute;width:10px;height:10px;border-color:rgba(255,233,0,.62);pointer-events:none;transition:.3s; }
+  .hd2-corners::before { left:-1px;top:-1px;border-left:2px solid;border-top:2px solid; }
+  .hd2-corners::after { right:-1px;bottom:-1px;border-right:2px solid;border-bottom:2px solid; }
+  .hd2-corners:hover::before,.hd2-corners:hover::after { width:18px;height:18px; }
+  .hd2-progress { appearance:none;width:100%;height:.375rem;border:0;background:#26272b; }
+  .hd2-progress::-webkit-progress-bar { background:#26272b; }
+  .hd2-progress::-webkit-progress-value { background:var(--hd-yellow); }
+  .hd2-progress::-moz-progress-bar { background:var(--hd-yellow); }
+  .hd2-selected { background:var(--hd-yellow) !important;color:#08090b !important;border-color:var(--hd-yellow) !important; }
+</style>
+
+<main class="hd2-command min-h-[calc(100vh-3.5rem)]">
+  <header class="sticky top-0 z-30 border-b border-neutral-800 bg-black/90 backdrop-blur-xl">
+    <div class="mx-auto flex max-w-7xl flex-col gap-3 px-5 py-4 md:flex-row md:items-center md:justify-between md:px-8">
+      <a href="{% url 'questlog_web_helldivers_2' %}" class="flex items-center gap-3">
+        <img src="/static/helldivers_2/img/HD2.png?v=transparent-1" alt="" class="h-9 w-9 object-contain">
+        <span class="hd2-display text-xl font-bold uppercase tracking-[0.18em] text-white">Helldivers Hub</span>
+      </a>
+      <nav class="flex gap-1 overflow-x-auto" aria-label="Helldivers Hub">
+        <a href="{% url 'questlog_web_helldivers_2_command' %}" aria-current="page" class="hd2-selected whitespace-nowrap border px-3 py-2 text-sm font-bold uppercase tracking-widest">Command Center</a>
+        <a href="{% url 'questlog_web_helldivers_2_planets' %}" class="whitespace-nowrap px-3 py-2 text-sm font-semibold uppercase tracking-widest text-neutral-400 hover:text-white">Planets</a>
+        <a href="{% url 'questlog_web_helldivers_2_builder' %}" class="whitespace-nowrap px-3 py-2 text-sm font-semibold uppercase tracking-widest text-neutral-400 hover:text-white">Builder</a>
+        <a href="{% url 'questlog_web_helldivers_2_armory' %}" class="whitespace-nowrap px-3 py-2 text-sm font-semibold uppercase tracking-widest text-neutral-400 hover:text-white">Armory</a>
+        <a href="{% url 'questlog_web_helldivers_2_destroyer' %}" class="whitespace-nowrap px-3 py-2 text-sm font-semibold uppercase tracking-widest text-neutral-400 hover:text-white">Destroyer</a>
+        <a href="{% url 'questlog_web_helldivers_2_war_records' %}" class="whitespace-nowrap px-3 py-2 text-sm font-semibold uppercase tracking-widest text-neutral-400 hover:text-white">War Records</a>
+        <a href="{% url 'questlog_web_helldivers_2_embed' %}" class="whitespace-nowrap px-3 py-2 text-sm font-semibold uppercase tracking-widest text-neutral-400 hover:text-white">Embed</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="mx-auto max-w-7xl px-5 pb-24 pt-10 md:px-8">
+    <div class="mb-10 flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
+      <div class="max-w-2xl">
+        <div class="mb-3 flex items-center gap-3">
+          <span class="hd2-stripes h-2 w-10"></span>
+          <span class="hd2-mono text-xs uppercase tracking-[0.3em] text-yellow-300">Live Galactic War</span>
+        </div>
+        <h1 class="hd2-display text-5xl font-bold uppercase leading-none tracking-wide md:text-6xl">Command Center</h1>
+        <p class="mt-4 leading-relaxed text-neutral-400">Current Major Orders, active campaigns and the latest dispatches from Super Earth. Updates every minute.</p>
+      </div>
+      <a href="{% url 'questlog_web_helldivers_2_command' %}" class="border border-neutral-700 px-4 py-2 text-sm font-bold uppercase tracking-widest text-neutral-300 hover:border-yellow-300 hover:text-yellow-300">↻ Refresh</a>
+    </div>
+
+    {% if data_stale %}
+      <div class="mb-7 border border-red-700/60 bg-red-950/30 px-5 py-4 text-sm text-red-200" role="status">Unable to reach Super Earth High Command. Displayed intelligence may be delayed.</div>
+    {% endif %}
+
+    <section class="mb-14">
+      <div class="mb-5 flex items-baseline justify-between border-b border-neutral-800 pb-3">
+        <h2 class="hd2-display text-2xl font-bold uppercase tracking-widest">Major Orders</h2>
+      </div>
+      {% if war_status.orders %}
+        <div class="space-y-4">
+          {% for order in war_status.orders %}
+            <article class="relative overflow-hidden border border-yellow-300/40 bg-[#111216] p-6 md:p-8">
+              <div class="hd2-stripes absolute inset-x-0 top-0 h-1 opacity-70"></div>
+              <div class="hd2-mono flex flex-wrap items-center gap-4 text-[11px] uppercase tracking-widest text-neutral-500">
+                <span class="text-yellow-300">{{ order.title }}</span>
+                {% if order.expiration %}<span>◷ Ends {{ order.expiration|timeuntil }} from now</span>{% endif %}
+                {% if order.reward_amount %}<span>◆ {{ order.reward_amount }} Medals</span>{% endif %}
+              </div>
+              <p class="hd2-display mt-4 whitespace-pre-line text-2xl font-semibold uppercase leading-snug tracking-wide md:text-3xl">{{ order.briefing }}</p>
+              {% if order.description %}<p class="mt-3 whitespace-pre-line text-neutral-400">{{ order.description }}</p>{% endif %}
+              {% if order.objectives_total %}<p class="hd2-mono mt-6 text-xs text-neutral-300">{{ order.objectives_done }}/{{ order.objectives_total }} objectives complete</p>{% endif %}
+            </article>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="border border-dashed border-neutral-700 py-12 text-center text-neutral-500">No Major Order is active. Await further instructions from High Command.</div>
+      {% endif %}
+    </section>
+
+    <div class="grid gap-12 lg:grid-cols-[1fr_380px]">
+      <section>
+        <div class="mb-5 flex items-baseline justify-between border-b border-neutral-800 pb-3">
+          <h2 class="hd2-display text-2xl font-bold uppercase tracking-widest">Campaigns</h2>
+          <span class="hd2-mono text-xs text-neutral-500">{{ war_status.fronts|length }} active</span>
+        </div>
+        <div class="grid gap-4 sm:grid-cols-2">
+          {% for front in war_status.fronts %}
+            <article class="hd2-corners relative border border-neutral-800 bg-[#111216] p-5 transition-colors hover:border-yellow-300/30">
+              <div class="hd2-mono flex items-center justify-between text-[10px] uppercase tracking-widest">
+                <span class="text-yellow-300">● {{ front.enemy }}</span>
+                <span class="{% if front.is_defense %}text-red-400{% else %}text-neutral-500{% endif %}">{% if front.is_defense %}Defense{% else %}Liberation{% endif %}</span>
+              </div>
+              <h3 class="hd2-display mt-3 text-2xl font-bold uppercase tracking-wide">{{ front.planet }}</h3>
+              <p class="text-xs text-neutral-500">{{ front.sector }}{% if front.sector and front.biome %} Sector · {% endif %}{{ front.biome }}</p>
+              <div class="mt-5">
+                <div class="hd2-mono mb-1.5 flex justify-between text-xs"><span>{{ front.liberation|floatformat:2 }}%</span><span class="text-neutral-500">♟ {{ front.players }} divers</span></div>
+                <progress class="hd2-progress block" max="100" value="{{ front.liberation|stringformat:'f' }}" aria-label="{{ front.planet }} liberation progress">{{ front.liberation|floatformat:2 }}%</progress>
+              </div>
+            </article>
+          {% empty %}
+            <p class="text-neutral-500">No active campaigns received.</p>
+          {% endfor %}
+        </div>
+      </section>
+
+      <section>
+        <div class="mb-5 border-b border-neutral-800 pb-3"><h2 class="hd2-display text-2xl font-bold uppercase tracking-widest">Strohmann News</h2></div>
+        {% if war_status.news %}
+          <ol class="relative space-y-6 border-l border-neutral-800 pl-6">
+            {% for item in war_status.news %}
+              <li class="relative"><span class="absolute -left-[27px] top-1.5 h-2 w-2 bg-yellow-300"></span>
+                {% if item.published %}<time class="hd2-mono text-[11px] uppercase tracking-widest text-neutral-500" datetime="{{ item.published|date:'c' }}">{{ item.published|date:'M j, Y · H:i' }}</time>{% endif %}
+                <p class="mt-1 whitespace-pre-line text-sm leading-relaxed">{{ item.message }}</p>
+              </li>
+            {% endfor %}
+          </ol>
+        {% else %}<p class="text-neutral-500">No dispatches received.</p>{% endif %}
+      </section>
+    </div>
+  </div>
+
+  <footer class="border-t border-neutral-800 px-5 py-8 text-center">
+    <p class="hd2-mono text-[11px] uppercase tracking-[0.2em] text-neutral-500">For Super Earth · Fan-made hub · Not affiliated with Arrowhead</p>
+    <p class="mt-3 text-xs text-neutral-400">Original Helldivers Hub created by <a href="{% url 'questlog_web_public_profile' 'Drecq' %}" class="font-bold text-white hover:text-yellow-200">Drecq</a> · <a href="{% url 'questlog_web_community_detail_slug' '13th-heavy-infantry-division' %}" class="font-bold text-yellow-300 hover:text-yellow-200">13th Heavy Infantry Division</a> · Integrated with <a href="{% url 'questlog_web_community_detail_slug' 'casual-heroes' %}" class="font-bold text-white hover:text-yellow-200">Casual Heroes</a></p>
+  </footer>
+</main>
+{% endblock %}

@@ -1,0 +1,42 @@
+LEGACY PUBLIC TEMPLATE AUDIT
+Date: October 4, 2026
+
+OUTCOME
+
+- The obsolete Casual Heroes page chrome was removed from app/templates/base.html. It is now a small, neutral QuestLog document foundation with local, versioned frontend dependencies and no public navigation of its own.
+- The current QuestLog shell remains owned by questlog_web/base_web.html.
+- Privacy, Terms, Contact, the Security Hall of Fame, and both supported bot guides now use the current QuestLog shell.
+- /guides/ and /faq/ permanently redirect to /getting-started/. Their disconnected templates were deleted.
+- About QuestLog is available in the lower primary navigation beside Home, Help & Getting Started, and What's New.
+- The old app/templates/security.html public policy was retired and deleted.
+- /security/ remains as a permanent redirect to /privacy/ so old bookmarks and indexed links do not break.
+- Public links now lead to the Privacy Policy or directly to the security-reporting email.
+- The Security Hall of Fame remains a distinct, supported page.
+- app/docs/security.md remains internal operational guidance. It is no longer rendered as a second public policy.
+
+ROOT-TEMPLATE REVIEW
+
+The root app/templates/ directory was compared with Django URL declarations and literal template render calls. This review found several files that are not current public route owners and should be treated as quarantine candidates:
+
+- amp_login.html: no URL or render owner found.
+- dune.html: its view exists, but the public route is commented out.
+- dune_guild.html: no URL or render owner found.
+- gameshype.html: /gameshype/ is now a permanent redirect to the current game directory.
+- gamesuggest.html: the live view renders questlog_web/gamesuggest.html, not this root template.
+- pantheon.html: its view exists, but the public route is commented out.
+- reviews.html: no URL or render owner found.
+- site_activity_tracker_admin.html: no direct render owner was found in the current view path.
+
+These candidates were not deleted during the privacy-policy change because a template can still be referenced by deployment-specific or dynamically selected code. Each should be removed only after its owning feature is explicitly retired and a route-level regression test confirms the replacement behavior.
+
+GUARDRAIL
+
+app/test_legacy_public_shell.py prevents the obsolete chrome and retired Guides and FAQ pages from returning. app/test_privacy_policy.py prevents the retired /security/ page from returning, verifies the permanent redirect, scans public templates for stale links, and checks that the Privacy Policy continues to cover the current QuestLog data flows.
+
+For future removals:
+
+1. Identify the route, view, navigation, sitemap, and direct-link owners.
+2. Replace or redirect the route before deleting the template.
+3. Search both template trees for hard-coded links.
+4. Add a route-level regression test.
+5. Delete only after confirming there is no dynamic or deployment-specific consumer.

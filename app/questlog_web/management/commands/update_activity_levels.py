@@ -81,7 +81,7 @@ def compute_and_update():
                     if agg:
                         score = int(agg[0]) + int(agg[1]) * 2 + int(agg[2]) // 10 + int(agg[3])
 
-                # Matrix: no per-member stats available yet, leave unchanged
+                # Unknown platforms have no per-member stats; leave unchanged.
                 else:
                     continue
 

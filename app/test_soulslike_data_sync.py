@@ -198,7 +198,7 @@ class SoulslikeDataSyncTests(SimpleTestCase):
         self.assertEqual(response.status_code, 200)
         payload = json.loads(response.content)
         self.assertEqual(payload['calculation_contract_version'], 1)
-        self.assertEqual(payload['regulation_version'], '2.3.4.1')
+        self.assertEqual(payload['regulation_version'], '2.3.6.3')
         regulation = payload['payload']
         self.assertGreaterEqual(len(regulation['weapons']), 500)
         self.assertGreaterEqual(len(regulation['armor']), 700)
@@ -208,7 +208,7 @@ class SoulslikeDataSyncTests(SimpleTestCase):
         )
         self.assertIn('vigor_hp', regulation['derived_curves'])
         enkindling = regulation['enkindling']
-        self.assertEqual(enkindling['reference_version'], '2.3.4.0')
+        self.assertEqual(enkindling['reference_version'], '2.3.6.3')
         self.assertEqual(
             enkindling['rarity_tiers'],
             {'common': 1, 'rare': 2, 'legendary': 3},
@@ -225,6 +225,15 @@ class SoulslikeDataSyncTests(SimpleTestCase):
         self.assertEqual(
             enkindling['affixes']['Astral']['1']['damage_type'],
             'magic',
+        )
+        self.assertEqual(
+            enkindling['affixes']['Chaotic']['2']['stats'],
+            {
+                'strength': 1,
+                'dexterity': 1,
+                'intelligence': 1,
+                'faith': 1,
+            },
         )
         viridian = regulation['talismans']['Viridian Amber Medallion']
         self.assertEqual(
@@ -287,13 +296,34 @@ class SoulslikeDataSyncTests(SimpleTestCase):
         self.assertEqual(payload['calculation_contract_version'], 1)
         self.assertEqual(
             payload['regulation_sha256'],
-            'fb4afd25e70effc9f9523d3aba89b1fb3e08b0800d8efb9a535cab038c5e8bbd',
+            '377ae1e10b0fb5c7e1c55237d685bb6f0fccde1893743c1b751bcb0c1b50464f',
         )
         regulation = payload['payload']
-        self.assertEqual(len(regulation['weapons']), 480)
+        self.assertEqual(regulation['regulation_version'], '1.17.1')
+        self.assertEqual(
+            regulation['regulation_digest_kind'],
+            'full_regulation_handoff_archive_sha256',
+        )
+        self.assertEqual(len(regulation['weapons']), 483)
         self.assertEqual(
             sum(len(value) for value in regulation['weapons'].values()),
-            3216,
+            3255,
+        )
+        self.assertEqual(len(regulation['armor']), 731)
+        self.assertEqual(len(regulation['aec']), 186)
+        self.assertEqual(len(regulation['curves']), 77)
+        self.assertEqual(len(regulation['reinforce']), 31)
+        self.assertEqual(
+            regulation['armor']["Raptor's Black Feathers"]['passive'][
+                'modifiers'
+            ]['magic_subcategories'],
+            [102],
+        )
+        self.assertEqual(
+            regulation['armor']["Leda's Armor"]['passive']['modifiers'][
+                'magic_subcategories'
+            ],
+            [121, 122],
         )
         self.assertEqual(
             regulation['derived_curves']['vigor_hp'][10], 414

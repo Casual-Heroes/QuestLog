@@ -1,0 +1,594 @@
+{
+  "schema_version": 2,
+  "contract_id": "questlink.ms2.active-76-server-allowlist.v1",
+  "adapter_version": "native-last-stand-1",
+  "capability_count": 76,
+  "capabilities": {
+    "ms2.active_pickup_lock": {
+      "slot": [
+        "active"
+      ],
+      "duration_seconds": [
+        30,
+        60,
+        120,
+        180
+      ]
+    },
+    "ms2.bleed_infusion": {
+      "element": [
+        "bleed"
+      ],
+      "duration_seconds": [
+        30,
+        60,
+        120,
+        180
+      ]
+    },
+    "ms2.bloodcurse_affliction": {
+      "status": [
+        "bleed"
+      ],
+      "duration_seconds": [
+        15,
+        30,
+        60
+      ]
+    },
+    "ms2.bottomless_resolve": {
+      "duration_seconds": [
+        6
+      ]
+    },
+    "ms2.burn_affliction": {
+      "status": [
+        "burn"
+      ],
+      "duration_seconds": [
+        15,
+        30,
+        60
+      ]
+    },
+    "ms2.cleanse": {
+      "statuses": [
+        "all_removable"
+      ]
+    },
+    "ms2.contextual_hud": {
+      "duration_seconds": [
+        30,
+        60,
+        120
+      ]
+    },
+    "ms2.cruel_fate": {
+      "duration_seconds": [
+        30,
+        60,
+        120
+      ]
+    },
+    "ms2.curse_affliction": {
+      "status": [
+        "curse"
+      ],
+      "duration_seconds": [
+        15,
+        30,
+        60
+      ]
+    },
+    "ms2.curse_infusion": {
+      "element": [
+        "curse"
+      ],
+      "duration_seconds": [
+        30,
+        60,
+        120,
+        180
+      ]
+    },
+    "ms2.damage_blessing": {
+      "damage_percent": [
+        5
+      ],
+      "duration_seconds": [
+        30,
+        60,
+        120,
+        180
+      ]
+    },
+    "ms2.flip_camera_auto_align": {
+      "duration_seconds": [
+        10,
+        20,
+        30
+      ]
+    },
+    "ms2.flip_camera_style": {
+      "duration_seconds": [
+        10,
+        20,
+        30
+      ]
+    },
+    "ms2.flip_low_hp_vignette": {
+      "duration_seconds": [
+        30,
+        60,
+        120
+      ]
+    },
+    "ms2.fragile": {
+      "incoming_damage_percent": [
+        5
+      ],
+      "duration_seconds": [
+        30,
+        60,
+        120,
+        180
+      ]
+    },
+    "ms2.frost_affliction": {
+      "status": [
+        "frost"
+      ],
+      "duration_seconds": [
+        15,
+        30,
+        60
+      ]
+    },
+    "ms2.frost_infusion": {
+      "element": [
+        "frost"
+      ],
+      "duration_seconds": [
+        30,
+        60,
+        120,
+        180
+      ]
+    },
+    "ms2.gloom_annihilation": {},
+    "ms2.gloom_rush": {
+      "gloom_gain_percent": [
+        20
+      ],
+      "duration_seconds": [
+        60,
+        120,
+        180
+      ]
+    },
+    "ms2.gloom_tax": {
+      "current_gloom_percent": [
+        10,
+        25,
+        50
+      ]
+    },
+    "ms2.greater_second_wind": {
+      "health_percent": [
+        25
+      ]
+    },
+    "ms2.harden_lock": {
+      "duration_seconds": [
+        15,
+        30,
+        60,
+        120
+      ]
+    },
+    "ms2.heavy_feet": {
+      "duration_seconds": [
+        10,
+        20,
+        30
+      ]
+    },
+    "ms2.hide_ability_prompts": {
+      "duration_seconds": [
+        30,
+        45,
+        60
+      ]
+    },
+    "ms2.hide_damage_numbers": {
+      "duration_seconds": [
+        30,
+        60,
+        120
+      ]
+    },
+    "ms2.hide_enemy_indicators": {
+      "duration_seconds": [
+        30,
+        45,
+        60
+      ]
+    },
+    "ms2.hide_hud": {
+      "duration_seconds": [
+        10,
+        20,
+        30
+      ]
+    },
+    "ms2.high_lock_on_sensitivity": {
+      "duration_seconds": [
+        10,
+        20,
+        30
+      ]
+    },
+    "ms2.high_sensitivity": {
+      "duration_seconds": [
+        10,
+        15,
+        20
+      ]
+    },
+    "ms2.instant_fate": {},
+    "ms2.invert_camera_x": {
+      "duration_seconds": [
+        10,
+        15,
+        20
+      ]
+    },
+    "ms2.invert_camera_xy": {
+      "duration_seconds": [
+        5,
+        10,
+        15
+      ]
+    },
+    "ms2.invert_camera_y": {
+      "duration_seconds": [
+        10,
+        15,
+        20
+      ]
+    },
+    "ms2.iron_skin": {
+      "damage_reduction_percent": [
+        5,
+        10
+      ],
+      "duration_seconds": [
+        30,
+        60,
+        120,
+        180
+      ]
+    },
+    "ms2.lock_on_block": {
+      "duration_seconds": [
+        15,
+        30,
+        45,
+        60
+      ]
+    },
+    "ms2.low_sensitivity": {
+      "duration_seconds": [
+        10,
+        15,
+        20
+      ]
+    },
+    "ms2.max_camera_shake": {
+      "duration_seconds": [
+        5,
+        10,
+        15
+      ]
+    },
+    "ms2.max_sprint_shake": {
+      "duration_seconds": [
+        10,
+        15,
+        30
+      ]
+    },
+    "ms2.mothers_pulse": {
+      "charges": [
+        1
+      ]
+    },
+    "ms2.poise_drought": {
+      "duration_seconds": [
+        5
+      ]
+    },
+    "ms2.poison_affliction": {
+      "status": [
+        "poison"
+      ],
+      "duration_seconds": [
+        15,
+        30,
+        60
+      ]
+    },
+    "ms2.recover_lost_gloom": {
+      "loss_scope": [
+        "most_recent_death"
+      ]
+    },
+    "ms2.refill_mothers_pulse": {},
+    "ms2.refresh_active_pickup": {
+      "slot": [
+        "active"
+      ]
+    },
+    "ms2.resolve_drain": {
+      "current_resolve_percent": [
+        25,
+        50
+      ]
+    },
+    "ms2.resolve_drought": {
+      "duration_seconds": [
+        30,
+        60,
+        120
+      ]
+    },
+    "ms2.resolve_surge": {
+      "resolve_percent": [
+        25,
+        50
+      ]
+    },
+    "ms2.resolve_well": {
+      "gain_percent": [
+        10,
+        15,
+        20
+      ],
+      "duration_seconds": [
+        30,
+        45,
+        60,
+        120
+      ]
+    },
+    "ms2.riposte_rally": {
+      "riposte_damage_percent": [
+        10
+      ],
+      "duration_seconds": [
+        60,
+        120,
+        180
+      ]
+    },
+    "ms2.seal_silence": {
+      "duration_seconds": [
+        15,
+        30,
+        60
+      ]
+    },
+    "ms2.second_wind": {
+      "health_percent": [
+        15
+      ]
+    },
+    "ms2.sheep_shift": {
+      "duration_seconds": [
+        10,
+        20,
+        30,
+        60
+      ]
+    },
+    "ms2.shell_ability_refresh": {
+      "ability": [
+        "equipped_primary"
+      ]
+    },
+    "ms2.shell_eject": {},
+    "ms2.shell_fury": {
+      "ability_damage_percent": [
+        10
+      ],
+      "duration_seconds": [
+        60,
+        120,
+        180
+      ]
+    },
+    "ms2.shell_last_stand": {
+      "duration_seconds": [
+        5,
+        8,
+        10
+      ]
+    },
+    "ms2.shell_silence": {
+      "duration_seconds": [
+        15,
+        30,
+        60,
+        120
+      ]
+    },
+    "ms2.shock_affliction": {
+      "status": [
+        "shock"
+      ],
+      "duration_seconds": [
+        15,
+        30,
+        60
+      ]
+    },
+    "ms2.shuffle_controller_icons": {
+      "duration_seconds": [
+        30,
+        60,
+        120
+      ]
+    },
+    "ms2.shuffle_damage_numbers": {
+      "duration_seconds": [
+        30,
+        60,
+        120
+      ]
+    },
+    "ms2.shuffle_language": {
+      "duration_seconds": [
+        10,
+        20,
+        30
+      ]
+    },
+    "ms2.shuffle_night_ambience": {
+      "duration_seconds": [
+        15,
+        30,
+        60
+      ]
+    },
+    "ms2.sidearm_lockdown": {
+      "duration_seconds": [
+        15,
+        30,
+        45,
+        60
+      ]
+    },
+    "ms2.sidearm_recharge": {},
+    "ms2.sprint_lock": {
+      "duration_seconds": [
+        15,
+        30,
+        45,
+        60
+      ]
+    },
+    "ms2.stagger_blessing": {
+      "poise_damage_percent": [
+        10
+      ],
+      "duration_seconds": [
+        30,
+        60,
+        120,
+        180
+      ]
+    },
+    "ms2.swap_switch_glyphs": {
+      "duration_seconds": [
+        30,
+        60,
+        120
+      ]
+    },
+    "ms2.unbroken": {
+      "duration_seconds": [
+        5,
+        8,
+        10
+      ]
+    },
+    "ms2.weakened": {
+      "damage_percent": [
+        5
+      ],
+      "duration_seconds": [
+        30,
+        60,
+        120,
+        180
+      ]
+    },
+    "ms2.poison_infusion": {
+      "element": [
+        "poison"
+      ],
+      "duration_seconds": [
+        30,
+        60,
+        120,
+        180
+      ]
+    },
+    "ms2.burn_infusion": {
+      "element": [
+        "burn"
+      ],
+      "duration_seconds": [
+        30,
+        60,
+        120,
+        180
+      ]
+    },
+    "ms2.sidearm_bleed_infusion": {
+      "element": [
+        "bleed"
+      ],
+      "duration_seconds": [
+        30,
+        60,
+        120,
+        180
+      ]
+    },
+    "ms2.sidearm_poison_infusion": {
+      "element": [
+        "poison"
+      ],
+      "duration_seconds": [
+        30,
+        60,
+        120,
+        180
+      ]
+    },
+    "ms2.sidearm_frost_infusion": {
+      "element": [
+        "frost"
+      ],
+      "duration_seconds": [
+        30,
+        60,
+        120,
+        180
+      ]
+    },
+    "ms2.sidearm_curse_infusion": {
+      "element": [
+        "curse"
+      ],
+      "duration_seconds": [
+        30,
+        60,
+        120,
+        180
+      ]
+    },
+    "ms2.sidearm_burn_infusion": {
+      "element": [
+        "burn"
+      ],
+      "duration_seconds": [
+        30,
+        60,
+        120,
+        180
+      ]
+    }
+  }
+}

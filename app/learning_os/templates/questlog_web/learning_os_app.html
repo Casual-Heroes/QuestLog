@@ -1,0 +1,301 @@
+{% extends "questlog_web/base_web.html" %}
+{% load static %}
+{% block title %}LearningOS · QuestLog{% endblock %}
+{% block extra_css %}{{ block.super }}
+<link rel="stylesheet" href="{% static 'questlog_web/os_markdown.css' %}?v=20260920-3">
+<style nonce="{{ request.csp_nonce }}">
+  #learning-os-root input[type="date"],
+  #learning-os-root input[type="datetime-local"] {
+    color-scheme: dark;
+    background-color: rgb(10 10 10);
+    color: rgb(250 250 250);
+  }
+  #learning-os-root input[type="date"]::-webkit-calendar-picker-indicator,
+  #learning-os-root input[type="datetime-local"]::-webkit-calendar-picker-indicator {
+    box-sizing: content-box;
+    cursor: pointer;
+    filter: invert(89%) sepia(50%) saturate(996%) hue-rotate(170deg) brightness(105%) contrast(101%);
+    opacity: 1;
+    padding: .45rem;
+    border-radius: .45rem;
+    background-color: rgba(34, 211, 238, .22);
+  }
+  #learning-os-root input[type="date"]::-webkit-calendar-picker-indicator:hover,
+  #learning-os-root input[type="datetime-local"]::-webkit-calendar-picker-indicator:hover {
+    background-color: rgba(34, 211, 238, .4);
+  }
+  #learning-os-root input[type="date"]:focus-visible,
+  #learning-os-root input[type="datetime-local"]:focus-visible {
+    border-color: rgb(34 211 238);
+    outline: 2px solid rgba(34, 211, 238, .45);
+    outline-offset: 2px;
+  }
+</style>
+{% endblock %}
+{% block web_content %}
+<main id="learning-os-root" data-os-markdown-root class="mx-auto min-h-screen max-w-7xl px-4 pb-12 sm:px-6">
+  <header class="flex flex-wrap items-center justify-between gap-4 border-b border-neutral-800 py-5">
+    <div>
+      <div class="flex items-center gap-2">
+        <p class="text-xs font-black uppercase tracking-[.2em] text-indigo-400">LearningOS</p>
+        <span class="rounded-full border border-amber-500/30 px-2 py-1 text-[9px] font-black uppercase text-amber-300">Private admin</span>
+      </div>
+      <h1 class="mt-1 text-2xl font-black text-white">Turn curiosity into knowledge you can use.</h1>
+      <p class="mt-1 max-w-3xl text-sm text-gray-400">Set a direction, study deliberately, remember what matters, test yourself, and adjust from evidence.</p>
+    </div>
+    <a href="?view=notes#new-note" class="rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-black text-white"><i class="fas fa-pen mr-2" aria-hidden="true"></i>Capture a note</a>
+  </header>
+
+  <nav aria-label="LearningOS workspaces" class="sticky top-0 z-40 -mx-4 flex gap-1 overflow-x-auto border-b border-neutral-800 bg-neutral-950/95 px-4 py-3 shadow-xl backdrop-blur sm:-mx-6 sm:px-6">
+    <a href="?view=today" class="shrink-0 rounded-lg px-3 py-2 text-sm font-bold {% if learning_os_view == 'today' %}bg-cyan-500 text-neutral-950{% else %}text-gray-400 hover:text-white{% endif %}">Today</a>
+    <a href="?view=cycle" class="shrink-0 rounded-lg px-3 py-2 text-sm font-bold {% if learning_os_view == 'cycle' %}bg-indigo-500 text-white{% else %}text-gray-400 hover:text-white{% endif %}">Focus cycle</a>
+    <a href="?view=calendar" class="shrink-0 rounded-lg px-3 py-2 text-sm font-bold {% if learning_os_view == 'calendar' %}bg-cyan-500 text-neutral-950{% else %}text-gray-400 hover:text-white{% endif %}">Calendar</a>
+    <a href="?view=subjects" class="shrink-0 rounded-lg px-3 py-2 text-sm font-bold {% if learning_os_view == 'subjects' %}bg-indigo-500 text-white{% else %}text-gray-400 hover:text-white{% endif %}">Subjects & goals</a>
+    <a href="?view=notes" class="shrink-0 rounded-lg px-3 py-2 text-sm font-bold {% if learning_os_view == 'notes' %}bg-amber-400 text-neutral-950{% else %}text-gray-400 hover:text-white{% endif %}">Notes</a>
+    <a href="?view=flashcards" class="shrink-0 rounded-lg px-3 py-2 text-sm font-bold {% if learning_os_view == 'flashcards' %}bg-violet-500 text-white{% else %}text-gray-400 hover:text-white{% endif %}">Flashcards</a>
+    <a href="?view=tests" class="shrink-0 rounded-lg px-3 py-2 text-sm font-bold {% if learning_os_view == 'tests' %}bg-rose-500 text-white{% else %}text-gray-400 hover:text-white{% endif %}">Tests</a>
+    <a href="?view=reflections" class="shrink-0 rounded-lg px-3 py-2 text-sm font-bold {% if learning_os_view == 'reflections' %}bg-emerald-500 text-neutral-950{% else %}text-gray-400 hover:text-white{% endif %}">Vision & reflection</a>
+  </nav>
+  <div id="learning-os-message" class="mt-4 hidden rounded-xl border px-4 py-3 text-sm" role="status" aria-live="polite"></div>
+
+  {% if learning_os_view == 'today' %}
+  <div class="mt-6 space-y-6">
+    {% if not learning_os.workspace %}
+    <section class="mx-auto max-w-3xl rounded-2xl border border-indigo-500/25 bg-indigo-950/10 p-6 sm:p-8">
+      <p class="text-xs font-black uppercase tracking-[.18em] text-indigo-300">Set your learning direction</p>
+      <h2 class="mt-2 text-2xl font-black text-white">Build around what you want to understand and become.</h2>
+      <p class="mt-2 text-sm leading-6 text-gray-400">This is private. Define your vision, why it matters, and the time you can honestly protect. LearningOS uses that direction without turning learning into a performance.</p>
+      <form data-learning-form data-endpoint="{% url 'questlog_web_api_learning_os_workspace_save' %}" class="mt-6 grid gap-4 sm:grid-cols-2">{% csrf_token %}
+        <label class="text-xs font-bold text-gray-400 sm:col-span-2">What are you learning toward?<textarea name="vision" required rows="3" class="mt-1 w-full rounded-xl border border-neutral-700 bg-neutral-950 p-3 text-sm text-white"></textarea></label>
+        <label class="text-xs font-bold text-gray-400 sm:col-span-2">Why does this matter to you?<textarea name="motivation" rows="3" class="mt-1 w-full rounded-xl border border-neutral-700 bg-neutral-950 p-3 text-sm text-white"></textarea></label>
+        <label class="text-xs font-bold text-gray-400">Current focus<input name="focus_statement" placeholder="The one thing to move forward now" class="mt-1 w-full rounded-xl border border-neutral-700 bg-neutral-950 p-3 text-white"></label>
+        <label class="text-xs font-bold text-gray-400">Hours to protect each week<input name="weekly_capacity_hours" type="number" min="1" max="80" value="5" required class="mt-1 w-full rounded-xl border border-neutral-700 bg-neutral-950 p-3 text-white"></label>
+        <button class="rounded-xl bg-indigo-600 p-3 text-sm font-black text-white sm:col-span-2">Start my learning system</button>
+      </form>
+    </section>
+    {% endif %}
+
+    {% include "questlog_web/partials/focus_cycle_summary.html" with focus_cycles=learning_os.focus_cycles %}
+
+    <section class="grid grid-cols-2 gap-3 lg:grid-cols-5">
+      <article class="rounded-xl border border-neutral-800 bg-neutral-900/60 p-4"><strong class="text-2xl text-white">{{ learning_os.stats.active_subjects }}</strong><p class="text-xs text-gray-500">Active subjects</p></article>
+      <article class="rounded-xl border border-neutral-800 bg-neutral-900/60 p-4"><strong class="text-2xl text-white">{{ learning_os.stats.active_goals }}</strong><p class="text-xs text-gray-500">Active goals</p></article>
+      <article class="rounded-xl border border-neutral-800 bg-neutral-900/60 p-4"><strong class="text-2xl text-white">{{ learning_os.stats.study_minutes_week }}</strong><p class="text-xs text-gray-500">Minutes studied · 7 days</p></article>
+      <article class="rounded-xl border border-neutral-800 bg-neutral-900/60 p-4"><strong class="text-2xl text-white">{{ learning_os.stats.due_flashcards }}</strong><p class="text-xs text-gray-500">Cards due</p></article>
+      <article class="col-span-2 rounded-xl border border-neutral-800 bg-neutral-900/60 p-4 lg:col-span-1"><strong class="text-2xl text-white">{% if learning_os.stats.test_accuracy != None %}{{ learning_os.stats.test_accuracy }}%{% else %}-{% endif %}</strong><p class="text-xs text-gray-500">Self-tested accuracy · 7 days</p></article>
+    </section>
+
+    <section class="grid gap-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(300px,1fr)]">
+      <article class="rounded-2xl border border-cyan-500/20 bg-cyan-950/10 p-5">
+        <p class="text-[10px] font-black uppercase tracking-[.18em] text-cyan-300">Log focused learning</p>
+        <h2 class="mt-1 text-xl font-black text-white">What did you study?</h2>
+        <form data-learning-form data-endpoint="{% url 'questlog_web_api_learning_os_session_create' %}" class="mt-4 grid gap-3 sm:grid-cols-2">{% csrf_token %}
+          <label class="text-xs font-bold text-gray-300 sm:col-span-2">Study session name
+            <input name="title" required placeholder="For example: Saviynt cybersecurity fundamentals" class="mt-1.5 w-full rounded-lg border border-neutral-600 bg-neutral-950 p-3 text-sm text-white focus:border-cyan-400 focus:outline-none">
+          </label>
+          <label class="text-xs font-bold text-gray-300">Learning subject
+            <select name="subject_id" class="mt-1.5 w-full rounded-lg border border-neutral-600 bg-neutral-950 p-3 text-sm text-white focus:border-cyan-400 focus:outline-none"><option value="">General learning / uncategorized</option>{% for subject in learning_os.subjects %}<option value="{{ subject.id }}">{{ subject.title }}</option>{% endfor %}</select>
+          </label>
+          <label class="text-xs font-bold text-gray-300">Related goal <span class="font-normal text-gray-500">(optional)</span>
+            <select name="goal_id" class="mt-1.5 w-full rounded-lg border border-neutral-600 bg-neutral-950 p-3 text-sm text-white focus:border-cyan-400 focus:outline-none"><option value="">No linked goal</option>{% for goal in learning_os.goals %}{% if goal.status == 'active' %}<option value="{{ goal.id }}">{{ goal.title }}</option>{% endif %}{% endfor %}</select>
+          </label>
+          <label class="text-xs font-bold text-gray-300">Study method
+            <select name="method" class="mt-1.5 w-full rounded-lg border border-neutral-600 bg-neutral-950 p-3 text-sm text-white focus:border-cyan-400 focus:outline-none"><option value="reading">Reading</option><option value="practice">Practice</option><option value="course">Course</option><option value="video">Video or lesson</option><option value="recall">Active recall</option><option value="project">Project</option><option value="other">Other</option></select>
+          </label>
+          <label class="text-xs font-bold text-gray-300">Actual time studied <span class="font-normal text-gray-500">(minutes)</span>
+            <input name="duration_minutes" type="number" min="1" max="1440" required placeholder="For example: 60" class="mt-1.5 w-full rounded-lg border border-neutral-600 bg-neutral-950 p-3 text-sm text-white focus:border-cyan-400 focus:outline-none">
+            <span class="mt-1 block text-[10px] font-normal text-gray-500">Enter the total minutes. 60 minutes equals one hour.</span>
+          </label>
+          <label class="text-xs font-bold text-gray-300 sm:col-span-2">Study date
+            <span class="mt-1 block text-[10px] font-normal text-cyan-300">Use the visible calendar button to choose the day.</span>
+            <input name="studied_on" type="date" class="mt-1.5 w-full rounded-lg border border-cyan-500/50 bg-neutral-950 p-3 text-sm text-white focus:border-cyan-300 focus:outline-none">
+          </label>
+          <label class="text-xs font-bold text-gray-300">Confidence before <span class="font-normal text-gray-500">(1–5, optional)</span>
+            <input name="confidence_before" type="number" min="1" max="5" placeholder="1 = unsure, 5 = confident" class="mt-1.5 w-full rounded-lg border border-neutral-600 bg-neutral-950 p-3 text-sm text-white focus:border-cyan-400 focus:outline-none">
+          </label>
+          <label class="text-xs font-bold text-gray-300">Confidence after <span class="font-normal text-gray-500">(1–5, optional)</span>
+            <input name="confidence_after" type="number" min="1" max="5" placeholder="1 = unsure, 5 = confident" class="mt-1.5 w-full rounded-lg border border-neutral-600 bg-neutral-950 p-3 text-sm text-white focus:border-cyan-400 focus:outline-none">
+          </label>
+          <label class="text-xs font-bold text-gray-300 sm:col-span-2">What changed in your understanding? <span class="font-normal text-gray-500">(optional)</span>
+            <textarea name="notes" rows="3" placeholder="Capture the useful takeaway in your own words." class="mt-1.5 w-full rounded-lg border border-neutral-600 bg-neutral-950 p-3 text-sm text-white focus:border-cyan-400 focus:outline-none"></textarea>
+          </label>
+          <button class="rounded-lg bg-cyan-500 p-3 text-sm font-black text-neutral-950 sm:col-span-2">Save study session</button>
+        </form>
+      </article>
+      <aside class="space-y-5">
+        <section class="rounded-2xl border border-indigo-500/20 bg-neutral-900/60 p-5"><p class="text-[10px] font-black uppercase text-indigo-300">Current direction</p><h2 class="mt-2 text-lg font-black text-white">{{ learning_os.workspace.focus_statement|default:"Choose a focus when you are ready." }}</h2><div data-os-markdown class="mt-2 text-sm text-gray-400">{{ learning_os.workspace.vision|default:"Your learning system can begin with one subject and one honest study session." }}</div></section>
+        <section class="rounded-2xl border border-violet-500/20 bg-neutral-900/60 p-5"><div class="flex justify-between gap-3"><h2 class="font-black text-white">Review due cards</h2><a href="?view=flashcards" class="text-xs font-bold text-violet-300">Open deck</a></div><p class="mt-3 text-3xl font-black text-white">{{ learning_os.stats.due_flashcards }}</p><p class="text-xs text-gray-500">Short retrieval practice beats rereading everything.</p></section>
+      </aside>
+    </section>
+
+    <section class="grid gap-6 lg:grid-cols-2">
+      <article class="rounded-2xl border border-neutral-800 bg-neutral-900/60 p-5"><div class="flex justify-between"><h2 class="font-black text-white">Active goals</h2><a href="?view=subjects" class="text-xs font-bold text-indigo-300">Manage</a></div><div class="mt-4 space-y-3">{% for goal in learning_os.goals %}{% if goal.status == 'active' %}<div class="rounded-xl border border-neutral-800 bg-neutral-950/60 p-4"><div class="flex justify-between gap-3"><strong class="text-sm text-white">{{ goal.title }}</strong><span class="text-xs text-indigo-300">{{ goal.progress_percent }}%</span></div><p class="mt-1 text-xs text-gray-500">{{ goal.subject_title }}</p><div class="mt-3 h-1.5 overflow-hidden rounded bg-neutral-800"><span class="block h-full bg-indigo-500" data-learning-goal-progress="{{ goal.progress_percent }}"></span></div></div>{% endif %}{% empty %}<p class="text-sm text-gray-500">No goals yet.</p>{% endfor %}</div></article>
+      <article class="rounded-2xl border border-neutral-800 bg-neutral-900/60 p-5"><div class="flex justify-between"><h2 class="font-black text-white">Recent study</h2><a href="?view=notes" class="text-xs font-bold text-amber-300">Capture learning</a></div><div class="mt-4 space-y-3">{% for session in learning_os.sessions|slice:":5" %}<div class="rounded-xl border border-neutral-800 bg-neutral-950/60 p-4"><strong class="text-sm text-white">{{ session.title }}</strong><p class="mt-1 text-xs text-gray-500">{{ session.subject_title }} · {{ session.duration_minutes }} minutes · {{ session.method }}</p></div>{% empty %}<p class="text-sm text-gray-500">Your study history starts with the session form above.</p>{% endfor %}</div></article>
+    </section>
+  </div>
+  {% endif %}
+
+  {% if learning_os_view == 'cycle' %}
+    {% include "questlog_web/partials/focus_cycle.html" with focus_cycles=learning_os.focus_cycles focus_domain="learning" %}
+  {% endif %}
+
+  {% if learning_os_view == 'calendar' %}
+  <div class="mt-6 space-y-6">
+    {{ learning_os.creator_day_keys|json_script:"learning-creator-day-keys" }}
+    {% include "questlog_web/partials/learning_os_calendar.html" %}
+  </div>
+  {% endif %}
+
+  {% if learning_os_view == 'subjects' %}
+  {% if not learning_os.subjects %}<section class="mt-6 rounded-2xl border border-indigo-500/25 bg-indigo-950/10 p-5"><div class="flex flex-wrap items-center justify-between gap-4"><div><p class="text-[10px] font-black uppercase text-indigo-300">Recommended starting point</p><h2 class="mt-1 text-xl font-black text-white">Start with the areas you are actually studying.</h2><p class="mt-1 text-sm text-gray-400">Security, IAM, IGA, AI Security, Technology, and Other Skills. You can rename or add narrower subjects later.</p></div><form data-learning-form data-endpoint="{% url 'questlog_web_api_learning_os_starter_subjects' %}">{% csrf_token %}<button class="rounded-lg bg-indigo-600 px-4 py-3 text-xs font-black text-white">Add starter subjects</button></form></div></section>{% endif %}
+  <div class="mt-6 grid gap-6 lg:grid-cols-2">
+    <section class="rounded-2xl border border-indigo-500/20 bg-neutral-900/60 p-5"><p class="text-[10px] font-black uppercase text-indigo-300">Knowledge areas</p><h2 class="mt-1 text-xl font-black text-white">Add a subject</h2><form data-learning-form data-endpoint="{% url 'questlog_web_api_learning_os_subject_create' %}" class="mt-4 space-y-3">{% csrf_token %}<input name="title" required placeholder="Subject name" class="w-full rounded-lg border border-neutral-700 bg-neutral-950 p-3 text-white"><textarea name="description" rows="3" placeholder="What belongs here?" class="w-full rounded-lg border border-neutral-700 bg-neutral-950 p-3 text-sm text-white"></textarea><input name="target_date" type="date" aria-label="Target date" class="w-full rounded-lg border border-neutral-700 bg-neutral-950 p-3 text-white"><button class="w-full rounded-lg bg-indigo-600 p-3 text-sm font-black text-white">Create subject</button></form></section>
+    <section class="rounded-2xl border border-cyan-500/20 bg-neutral-900/60 p-5"><p class="text-[10px] font-black uppercase text-cyan-300">Outcomes</p><h2 class="mt-1 text-xl font-black text-white">Set a learning goal</h2><form data-learning-form data-endpoint="{% url 'questlog_web_api_learning_os_goal_create' %}" class="mt-4 space-y-3">{% csrf_token %}<input name="title" required placeholder="What will you be able to do?" class="w-full rounded-lg border border-neutral-700 bg-neutral-950 p-3 text-white"><select name="subject_id" class="w-full rounded-lg border border-neutral-700 bg-neutral-950 p-3 text-white"><option value="">General goal</option>{% for subject in learning_os.subjects %}<option value="{{ subject.id }}">{{ subject.title }}</option>{% endfor %}</select><textarea name="outcome" rows="3" placeholder="What evidence will show this is complete?" class="w-full rounded-lg border border-neutral-700 bg-neutral-950 p-3 text-sm text-white"></textarea><input name="target_date" type="date" aria-label="Goal target date" class="w-full rounded-lg border border-neutral-700 bg-neutral-950 p-3 text-white"><button class="w-full rounded-lg bg-cyan-500 p-3 text-sm font-black text-neutral-950">Create goal</button></form></section>
+    <section class="rounded-2xl border border-neutral-800 bg-neutral-900/60 p-5"><h2 class="font-black text-white">Your subjects</h2><div class="mt-4 space-y-3">{% for subject in learning_os.subjects %}<article class="rounded-xl border border-neutral-800 bg-neutral-950/60 p-4"><div class="flex justify-between gap-3"><strong class="text-white">{{ subject.title }}</strong><span class="text-xs uppercase text-indigo-300">{{ subject.status }}</span></div><div data-os-markdown class="mt-2 text-sm text-gray-400">{{ subject.description|default:"No description yet." }}</div></article>{% empty %}<p class="text-sm text-gray-500">Create the first subject you want to study.</p>{% endfor %}</div></section>
+    <section class="rounded-2xl border border-neutral-800 bg-neutral-900/60 p-5">
+      <h2 class="font-black text-white">Goals and progress</h2>
+      <p class="mt-1 text-xs text-gray-500">Update how far you are toward each goal and whether it is still active.</p>
+      <div class="mt-4 space-y-3">
+        {% for goal in learning_os.goals %}
+        <article class="rounded-xl border border-neutral-800 bg-neutral-950/60 p-4">
+          <strong class="text-white">{{ goal.title }}</strong>
+          <p class="mt-1 text-xs text-gray-500">{{ goal.subject_title }} · {{ goal.status }}</p>
+          <form data-learning-form data-endpoint="{% url 'questlog_web_api_learning_os_goal_update' goal.id %}" class="mt-4 grid gap-3 sm:grid-cols-[minmax(0,1fr)_150px_auto]">{% csrf_token %}
+            <label class="text-xs font-bold text-gray-300">Goal progress <span class="font-normal text-gray-500">(0–100%)</span>
+              <input name="progress_percent" type="number" min="0" max="100" value="{{ goal.progress_percent }}" required class="mt-1.5 w-full rounded-lg border border-neutral-600 bg-neutral-900 p-2.5 text-sm text-white focus:border-cyan-400 focus:outline-none">
+            </label>
+            <label class="text-xs font-bold text-gray-300">Goal status
+              <select name="status" class="mt-1.5 w-full rounded-lg border border-neutral-600 bg-neutral-900 p-2.5 text-sm text-white focus:border-cyan-400 focus:outline-none"><option value="active" {% if goal.status == 'active' %}selected{% endif %}>Active</option><option value="completed" {% if goal.status == 'completed' %}selected{% endif %}>Completed</option><option value="paused" {% if goal.status == 'paused' %}selected{% endif %}>Paused</option><option value="archived">Archived</option></select>
+            </label>
+            <button class="self-end rounded-lg border border-indigo-500/30 px-4 py-2.5 text-xs font-bold text-indigo-300">Save</button>
+          </form>
+          <p class="mt-2 text-[10px] text-gray-500">This percentage is your estimate of progress toward completing this goal.</p>
+        </article>
+        {% empty %}<p class="text-sm text-gray-500">Set an outcome you can recognize when achieved.</p>{% endfor %}
+      </div>
+    </section>
+  </div>
+  {% endif %}
+
+  {% if learning_os_view == 'notes' %}
+  <div class="mt-6 grid gap-6 lg:grid-cols-[360px_minmax(0,1fr)]">
+    <section id="new-note" class="rounded-2xl border border-amber-500/20 bg-neutral-900/60 p-5"><p class="text-[10px] font-black uppercase text-amber-300">Capture</p><h2 class="mt-1 text-xl font-black text-white">Add a learning note</h2><form data-learning-form data-endpoint="{% url 'questlog_web_api_learning_os_note_create' %}" class="mt-4 space-y-3">{% csrf_token %}<input name="title" required placeholder="Note title" class="w-full rounded-lg border border-neutral-700 bg-neutral-950 p-3 text-white"><select name="subject_id" class="w-full rounded-lg border border-neutral-700 bg-neutral-950 p-3 text-white"><option value="">General</option>{% for subject in learning_os.subjects %}<option value="{{ subject.id }}">{{ subject.title }}</option>{% endfor %}</select><select name="note_type" class="w-full rounded-lg border border-neutral-700 bg-neutral-950 p-3 text-white"><option value="note">Note</option><option value="question">Question</option><option value="insight">Insight</option><option value="resource">Resource</option><option value="summary">Summary</option></select><textarea name="body" required rows="8" placeholder="Write in your own words…" class="w-full rounded-lg border border-neutral-700 bg-neutral-950 p-3 text-sm text-white"></textarea><input name="source_url" type="url" placeholder="Optional source URL" class="w-full rounded-lg border border-neutral-700 bg-neutral-950 p-3 text-sm text-white"><button class="w-full rounded-lg bg-amber-400 p-3 text-sm font-black text-neutral-950">Save note</button></form></section>
+    <section class="rounded-2xl border border-neutral-800 bg-neutral-900/60 p-5"><h2 class="font-black text-white">Learning notebook</h2><div class="mt-4 grid gap-3 sm:grid-cols-2">{% for note in learning_os.notes %}<article class="rounded-xl border border-neutral-800 bg-neutral-950/60 p-4"><div class="flex justify-between gap-2"><p class="text-[9px] font-black uppercase text-amber-300">{{ note.note_type }} · {{ note.subject_title }}</p></div><h3 class="mt-2 font-black text-white">{{ note.title }}</h3><div data-os-markdown class="mt-2 text-sm leading-6 text-gray-400">{{ note.body }}</div>{% if note.source_url %}<a href="{{ note.source_url }}" rel="noopener noreferrer" class="mt-3 inline-block text-xs font-bold text-cyan-300">Open source</a>{% endif %}</article>{% empty %}<p class="text-sm text-gray-500">Your notes will collect here.</p>{% endfor %}</div></section>
+  </div>
+  {% endif %}
+
+  {% if learning_os_view == 'flashcards' %}
+  <div class="mt-6 grid gap-6 lg:grid-cols-[360px_minmax(0,1fr)]">
+    <section class="rounded-2xl border border-violet-500/20 bg-neutral-900/60 p-5"><p class="text-[10px] font-black uppercase text-violet-300">Build memory</p><h2 class="mt-1 text-xl font-black text-white">Create a flashcard</h2><form data-learning-form data-endpoint="{% url 'questlog_web_api_learning_os_flashcard_create' %}" class="mt-4 space-y-3">{% csrf_token %}<select name="subject_id" class="w-full rounded-lg border border-neutral-700 bg-neutral-950 p-3 text-white"><option value="">General</option>{% for subject in learning_os.subjects %}<option value="{{ subject.id }}">{{ subject.title }}</option>{% endfor %}</select><textarea name="front" required rows="3" placeholder="Question or prompt" class="w-full rounded-lg border border-neutral-700 bg-neutral-950 p-3 text-sm text-white"></textarea><textarea name="back" required rows="4" placeholder="Answer" class="w-full rounded-lg border border-neutral-700 bg-neutral-950 p-3 text-sm text-white"></textarea><textarea name="hint" rows="2" placeholder="Optional hint" class="w-full rounded-lg border border-neutral-700 bg-neutral-950 p-3 text-sm text-white"></textarea><button class="w-full rounded-lg bg-violet-600 p-3 text-sm font-black text-white">Add to deck</button></form></section>
+    <section class="rounded-2xl border border-neutral-800 bg-neutral-900/60 p-5"><div class="flex justify-between"><h2 class="font-black text-white">Review deck</h2><span class="text-xs font-bold text-violet-300">{{ learning_os.stats.due_flashcards }} due</span></div><div class="mt-4 space-y-3">{% for card in learning_os.flashcards %}<details class="rounded-xl border {% if card.is_due %}border-violet-500/30{% else %}border-neutral-800{% endif %} bg-neutral-950/60 p-4"><summary class="cursor-pointer list-none"><p class="text-[9px] font-black uppercase text-violet-300">{{ card.subject_title }}{% if card.is_due %} · due now{% else %} · scheduled{% endif %}</p><h3 class="mt-2 font-bold text-white">{{ card.front }}</h3>{% if card.hint %}<p class="mt-2 text-xs text-gray-500">Hint: {{ card.hint }}</p>{% endif %}<p class="mt-3 text-xs font-bold text-gray-500">Reveal answer</p></summary><div class="mt-4 border-t border-neutral-800 pt-4"><p class="whitespace-pre-line text-sm leading-6 text-gray-300">{{ card.back }}</p><form data-learning-form data-endpoint="{% url 'questlog_web_api_learning_os_flashcard_review' card.id %}" class="mt-4 grid grid-cols-4 gap-2">{% csrf_token %}<button name="rating" value="again" class="rounded-lg border border-red-500/30 p-2 text-xs font-bold text-red-300">Again</button><button name="rating" value="hard" class="rounded-lg border border-amber-500/30 p-2 text-xs font-bold text-amber-300">Hard</button><button name="rating" value="good" class="rounded-lg border border-cyan-500/30 p-2 text-xs font-bold text-cyan-300">Good</button><button name="rating" value="easy" class="rounded-lg border border-emerald-500/30 p-2 text-xs font-bold text-emerald-300">Easy</button></form></div></details>{% empty %}<p class="text-sm text-gray-500">Create cards from ideas you need to retrieve, not every sentence you read.</p>{% endfor %}</div></section>
+  </div>
+  {% endif %}
+
+  {% if learning_os_view == 'tests' %}
+  <div class="mt-6 grid gap-6 lg:grid-cols-[360px_minmax(0,1fr)]">
+    <section class="rounded-2xl border border-rose-500/20 bg-neutral-900/60 p-5"><p class="text-[10px] font-black uppercase text-rose-300">Question bank</p><h2 class="mt-1 text-xl font-black text-white">Create a test question</h2><form data-learning-form data-endpoint="{% url 'questlog_web_api_learning_os_question_create' %}" class="mt-4 space-y-3">{% csrf_token %}<select name="subject_id" class="w-full rounded-lg border border-neutral-700 bg-neutral-950 p-3 text-white"><option value="">General</option>{% for subject in learning_os.subjects %}<option value="{{ subject.id }}">{{ subject.title }}</option>{% endfor %}</select><textarea name="prompt" required rows="4" placeholder="Question" class="w-full rounded-lg border border-neutral-700 bg-neutral-950 p-3 text-sm text-white"></textarea><textarea name="expected_answer" required rows="5" placeholder="Expected answer" class="w-full rounded-lg border border-neutral-700 bg-neutral-950 p-3 text-sm text-white"></textarea><textarea name="explanation" rows="3" placeholder="Why this answer is right" class="w-full rounded-lg border border-neutral-700 bg-neutral-950 p-3 text-sm text-white"></textarea><button class="w-full rounded-lg bg-rose-600 p-3 text-sm font-black text-white">Add question</button></form></section>
+    <section class="rounded-2xl border border-neutral-800 bg-neutral-900/60 p-5"><h2 class="font-black text-white">Practice tests</h2><p class="mt-1 text-xs text-gray-500">Answer from memory, reveal the reference answer, then grade yourself honestly.</p><div class="mt-4 space-y-3">{% for question in learning_os.questions %}<details class="rounded-xl border border-neutral-800 bg-neutral-950/60 p-4"><summary class="cursor-pointer list-none"><p class="text-[9px] font-black uppercase text-rose-300">{{ question.subject_title }} · {{ question.correct_count }}/{{ question.attempt_count }} correct</p><h3 class="mt-2 font-bold text-white">{{ question.prompt }}</h3><p class="mt-3 text-xs font-bold text-gray-500">Write your answer, then reveal</p></summary><div class="mt-4 border-t border-neutral-800 pt-4"><p class="text-[10px] font-black uppercase text-emerald-300">Reference answer</p><p class="mt-2 whitespace-pre-line text-sm leading-6 text-gray-300">{{ question.expected_answer }}</p>{% if question.explanation %}<p class="mt-2 text-xs leading-5 text-gray-500">{{ question.explanation }}</p>{% endif %}<form data-learning-form data-endpoint="{% url 'questlog_web_api_learning_os_test_attempt' question.id %}" class="mt-4 space-y-2">{% csrf_token %}<textarea name="answer" rows="3" placeholder="Your answer (kept with this attempt)" class="w-full rounded-lg border border-neutral-700 bg-neutral-900 p-3 text-sm text-white"></textarea><select name="confidence" class="w-full rounded-lg border border-neutral-700 bg-neutral-900 p-3 text-sm text-white"><option value="">Confidence (optional)</option><option value="1">1 · Guessing</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5 · Certain</option></select><div class="grid grid-cols-2 gap-2"><button name="self_score" value="0" class="rounded-lg border border-amber-500/30 p-2 text-xs font-bold text-amber-300">Needs work</button><button name="self_score" value="1" class="rounded-lg border border-emerald-500/30 p-2 text-xs font-bold text-emerald-300">I got it</button></div></form></div></details>{% empty %}<p class="text-sm text-gray-500">Add questions that prove understanding, not just recognition.</p>{% endfor %}</div></section>
+  </div>
+  {% endif %}
+
+  {% if learning_os_view == 'reflections' %}
+  <div class="mt-6 grid gap-6 lg:grid-cols-[380px_minmax(0,1fr)]">
+    <div class="space-y-5">
+      <section class="rounded-2xl border border-emerald-500/20 bg-neutral-900/60 p-5"><p class="text-[10px] font-black uppercase text-emerald-300">Meaning and direction</p><h2 class="mt-1 text-xl font-black text-white">Record a vision or reflection</h2><p class="mt-2 text-xs leading-5 text-gray-500">Manifestations here are intentional statements paired with evidence and a next step, not promises that thoughts alone produce outcomes.</p><form data-learning-form data-endpoint="{% url 'questlog_web_api_learning_os_reflection_create' %}" class="mt-4 space-y-3">{% csrf_token %}<select name="reflection_type" class="w-full rounded-lg border border-neutral-700 bg-neutral-950 p-3 text-white"><option value="manifestation">Manifestation</option><option value="intention">Intention</option><option value="reflection">Reflection</option><option value="win">Win</option><option value="lesson">Lesson</option></select><select name="subject_id" class="w-full rounded-lg border border-neutral-700 bg-neutral-950 p-3 text-white"><option value="">Whole-life learning</option>{% for subject in learning_os.subjects %}<option value="{{ subject.id }}">{{ subject.title }}</option>{% endfor %}</select><textarea name="statement" required rows="5" placeholder="What do you want to remember or move toward?" class="w-full rounded-lg border border-neutral-700 bg-neutral-950 p-3 text-sm text-white"></textarea><textarea name="evidence" rows="3" placeholder="What evidence, progress, or experience supports this?" class="w-full rounded-lg border border-neutral-700 bg-neutral-950 p-3 text-sm text-white"></textarea><textarea name="next_step" rows="2" placeholder="What is the next grounded action?" class="w-full rounded-lg border border-neutral-700 bg-neutral-950 p-3 text-sm text-white"></textarea><button class="w-full rounded-lg bg-emerald-500 p-3 text-sm font-black text-neutral-950">Save privately</button></form></section>
+      <details class="rounded-2xl border border-neutral-800 bg-neutral-900/60 p-5"><summary class="cursor-pointer font-black text-white">LearningOS settings</summary><form data-learning-form data-endpoint="{% url 'questlog_web_api_learning_os_workspace_save' %}" class="mt-4 space-y-3">{% csrf_token %}<textarea name="vision" rows="4" placeholder="Learning vision" class="w-full rounded-lg border border-neutral-700 bg-neutral-950 p-3 text-sm text-white">{{ learning_os.workspace.vision|default:"" }}</textarea><textarea name="motivation" rows="3" placeholder="Why it matters" class="w-full rounded-lg border border-neutral-700 bg-neutral-950 p-3 text-sm text-white">{{ learning_os.workspace.motivation|default:"" }}</textarea><input name="focus_statement" value="{{ learning_os.workspace.focus_statement|default:"" }}" placeholder="Current focus" class="w-full rounded-lg border border-neutral-700 bg-neutral-950 p-3 text-white"><input name="weekly_capacity_hours" type="number" min="1" max="80" value="{{ learning_os.workspace.weekly_capacity_hours|default:5 }}" class="w-full rounded-lg border border-neutral-700 bg-neutral-950 p-3 text-white"><button class="w-full rounded-lg border border-indigo-500/30 p-3 text-xs font-black text-indigo-300">Save settings</button></form><a href="{% url 'questlog_web_learning_os_export' %}" class="mt-4 block text-xs font-bold text-gray-400">Export all LearningOS data</a></details>
+    </div>
+    <section class="rounded-2xl border border-neutral-800 bg-neutral-900/60 p-5"><h2 class="font-black text-white">Private reflection journal</h2><div class="mt-4 space-y-3">{% for item in learning_os.reflections %}<article class="rounded-xl border border-neutral-800 bg-neutral-950/60 p-4"><p class="text-[9px] font-black uppercase text-emerald-300">{{ item.reflection_type }} · {{ item.subject_title }}</p><p class="mt-3 whitespace-pre-line text-sm leading-6 text-gray-300">{{ item.statement }}</p>{% if item.evidence %}<p class="mt-3 border-l-2 border-cyan-500/30 pl-3 text-xs leading-5 text-gray-500"><strong class="text-gray-300">Evidence:</strong> {{ item.evidence }}</p>{% endif %}{% if item.next_step %}<p class="mt-2 border-l-2 border-amber-500/30 pl-3 text-xs leading-5 text-gray-500"><strong class="text-gray-300">Next step:</strong> {{ item.next_step }}</p>{% endif %}</article>{% empty %}<p class="text-sm text-gray-500">Use this space to notice progress, clarify direction, and connect intention to action.</p>{% endfor %}</div></section>
+  </div>
+  {% endif %}
+</main>
+
+<script nonce="{{ request.csp_nonce }}" src="{% static 'questlog_web/os_markdown.js' %}?v=20260920-3"></script>
+<script nonce="{{ request.csp_nonce }}">
+(function () {
+  if (window.__learningOsFormHandlerInstalled) return;
+  window.__learningOsFormHandlerInstalled = true;
+  document.querySelectorAll('[data-learning-goal-progress]').forEach(function (bar) {
+    const progress = Math.max(0, Math.min(100, Number(bar.dataset.learningGoalProgress) || 0));
+    cspSetStyle(bar, 'width', progress + '%');
+  });
+  const message = document.getElementById('learning-os-message');
+  document.addEventListener('submit', async function (event) {
+    const form = event.target.closest('[data-learning-form]');
+    if (!form) return;
+    event.preventDefault();
+    if (form.dataset.learningBusy === 'true') return;
+    form.dataset.learningBusy = 'true';
+    const button = event.submitter || form.querySelector('button');
+    if (button) button.disabled = true;
+    if (form.dataset.confirm && !window.confirm(form.dataset.confirm)) {
+      delete form.dataset.learningBusy;
+      if (button) button.disabled = false;
+      return;
+    }
+    const formData = new FormData(form);
+    if (event.submitter && event.submitter.name) formData.set(event.submitter.name, event.submitter.value);
+    const payload = Object.fromEntries(formData.entries());
+    delete payload.csrfmiddlewaretoken;
+    try {
+      const response = await fetch(form.dataset.endpoint, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json', 'X-CSRFToken': form.querySelector('[name=csrfmiddlewaretoken]').value},
+        body: JSON.stringify(payload)
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'LearningOS could not save that.');
+      message.className = 'mt-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200';
+      message.textContent = data.message || 'Saved. Refreshing LearningOS.';
+      window.setTimeout(function () { window.location.reload(); }, 300);
+    } catch (error) {
+      delete form.dataset.learningBusy;
+      if (button) button.disabled = false;
+      message.className = 'mt-4 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-200';
+      message.textContent = error.message;
+      message.scrollIntoView({behavior: 'smooth', block: 'center'});
+    }
+  });
+  document.querySelectorAll('[data-learning-calendar-date]').forEach(function (button) {
+    button.addEventListener('click', function () {
+      const input = document.getElementById('learning-scheduled-at');
+      if (!input) return;
+      input.value = button.dataset.learningCalendarDate + 'T18:00';
+      input.scrollIntoView({behavior: 'smooth', block: 'center'});
+      input.focus();
+    });
+  });
+  const creatorDaysNode = document.getElementById('learning-creator-day-keys');
+  const creatorDays = new Set(creatorDaysNode ? JSON.parse(creatorDaysNode.textContent) : []);
+  document.querySelectorAll('[data-learning-calendar-date]').forEach(function (button) {
+    if (!creatorDays.has(button.dataset.learningCalendarDate)) return;
+    const marker = document.createElement('a');
+    const target = new URL("{% url 'questlog_web_creator_os' %}", window.location.origin);
+    target.searchParams.set('view', 'calendar');
+    target.searchParams.set('mode', new URL(window.location.href).searchParams.get('mode') || 'month');
+    target.searchParams.set('date', button.dataset.learningCalendarDate);
+    marker.href = target.href;
+    marker.setAttribute('aria-label', 'Open CreatorOS calendar for ' + button.dataset.learningCalendarDate);
+    marker.title = 'Open this day in CreatorOS';
+    const markerTop = button.textContent.includes('Today') ? 'top-8' : 'top-3';
+    marker.className = 'absolute right-2 ' + markerTop + ' z-10 rounded-full border border-fuchsia-500/30 bg-fuchsia-950/80 px-1.5 py-0.5 text-[8px] font-black uppercase text-fuchsia-300 hover:border-fuchsia-300 hover:text-white focus:outline-none focus:ring-2 focus:ring-fuchsia-300';
+    marker.textContent = 'Creator';
+    button.parentElement.classList.add('relative');
+    button.insertAdjacentElement('afterend', marker);
+  });
+  const copyFeed = document.querySelector('[data-copy-learning-feed]');
+  if (copyFeed) copyFeed.addEventListener('click', async function () {
+    const input = document.getElementById('learning-calendar-feed-url');
+    const absolute = new URL(input.value, window.location.origin).href;
+    await navigator.clipboard.writeText(absolute);
+    copyFeed.textContent = 'Copied';
+  });
+  document.querySelectorAll('select[name="status"]').forEach(function (select) {
+    const completed = select.querySelector('option[value="completed"]');
+    if (completed && !completed.selected) completed.remove();
+  });
+  document.querySelectorAll('select[name="subject_id"] option[value=""]').forEach(function (option) {
+    option.textContent = 'General learning / uncategorized';
+  });
+})();
+</script>
+{% endblock %}

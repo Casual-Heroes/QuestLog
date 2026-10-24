@@ -1,3 +1,4 @@
+{% load profile_identity %}
 <article class="overflow-hidden rounded-2xl border border-neutral-800 bg-neutral-900/75">
   <div class="relative h-20 overflow-hidden bg-gradient-to-br from-indigo-950 via-purple-950/70 to-neutral-900">
     {% if member.banner_url %}
@@ -17,11 +18,12 @@
 
   <div class="relative px-4 pb-4">
     <a href="/u/{{ member.username }}/"
+       {% profile_avatar_attrs member %}
        aria-label="View {{ member.display_name }}'s profile"
        class="absolute -top-7 left-4 flex h-14 w-14 items-center justify-center overflow-hidden rounded-2xl border-4 border-neutral-900 bg-indigo-800 text-sm font-black text-white">
       <span aria-hidden="true">{{ member.username|slice:":2"|upper }}</span>
       {% if member.avatar_url %}
-      <img src="{{ member.avatar_url }}" alt="" class="absolute inset-0 h-full w-full object-cover" data-hide-on-error>
+      <img src="{{ member.avatar_url }}" alt="" {% profile_avatar_attrs member %} class="absolute inset-0 h-full w-full object-cover" data-hide-on-error>
       {% endif %}
     </a>
 

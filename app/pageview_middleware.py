@@ -8,6 +8,7 @@ import hashlib
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import urlparse
+from app.trusted_client_ip import trusted_client_ip
 
 _executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix='pageview')
 
@@ -217,9 +218,7 @@ class PageViewMiddleware:
         section = _classify_path(path)
 
         # IP
-        ip = (request.META.get('HTTP_CF_CONNECTING_IP')
-              or request.META.get('HTTP_X_FORWARDED_FOR', '').split(',')[0].strip()
-              or request.META.get('REMOTE_ADDR', ''))
+        ip = trusted_client_ip(request)
 
         # QuestLog user_id
         user_id = None

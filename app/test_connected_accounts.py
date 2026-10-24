@@ -21,8 +21,6 @@ class ConnectedAccountRegistryTests(TestCase):
             discord_username="RivenDiscord",
             fluxer_id=None,
             fluxer_username=None,
-            matrix_id=None,
-            matrix_username=None,
             twitch_username="old_twitch_name",
             youtube_channel_id=None,
             youtube_channel_name=None,
@@ -94,14 +92,14 @@ class ConnectedAccountRegistryTests(TestCase):
 
 class ConnectedAccountSourceContractTests(TestCase):
     def test_profile_uses_registry_and_separates_saved_links(self):
-        source = (ROOT / "app/questlog_web/templates/questlog_web/profile.html").read_text()
+        source = (ROOT / "app/communities_social/templates/questlog_web/profile.html").read_text()
         self.assertIn("connected_account_groups", source)
         self.assertIn("Community links", source)
         self.assertIn("They do not sign in, sync data, or connect an account", source)
 
     def test_card_has_permissions_storage_and_mobile_layout(self):
-        card = (ROOT / "app/questlog_web/templates/questlog_web/partials/connected_account_card.html").read_text()
-        styles = (ROOT / "app/questlog_web/templates/questlog_web/partials/connected_account_styles.html").read_text()
+        card = (ROOT / "app/communities_social/templates/questlog_web/partials/connected_account_card.html").read_text()
+        styles = (ROOT / "app/communities_social/templates/questlog_web/partials/connected_account_styles.html").read_text()
         self.assertIn("This connection enables", card)
         self.assertIn("QuestLog stores", card)
         self.assertIn("@media(max-width:640px)", styles)

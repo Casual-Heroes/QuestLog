@@ -1,0 +1,103 @@
+{% extends "questlog_web/base_web.html" %}
+{% block title %}Mortal Shell II on QuestLog{% endblock %}
+{% block og_title %}Mortal Shell II on QuestLog{% endblock %}
+{% block og_description %}Plan Mortal Shell II builds, calculate weapon progression, track runs, and find the fights holding you back.{% endblock %}
+
+{% block extra_css %}
+<style nonce="{{ request.csp_nonce }}">
+  .ms2-hero{background:radial-gradient(circle at 82% 12%,rgba(185,28,28,.25),transparent 32%),radial-gradient(circle at 8% 92%,rgba(120,53,15,.12),transparent 30%),linear-gradient(145deg,#170707,#080808 58%,#111014)}
+  .ms2-panel{background:linear-gradient(145deg,rgba(24,24,27,.98),rgba(7,7,7,.98))}
+  .ms2-action{transition:transform .16s,border-color .16s,background .16s}.ms2-action:hover{transform:translateY(-1px)}
+  .ms2-meter{transition:width .2s ease}
+</style>
+{% endblock %}
+
+{% block web_content %}
+<section class="ms2-hero border-b border-red-950/70">
+  <div class="mx-auto max-w-7xl px-4 py-9 sm:px-6">
+    <a href="{% url 'questlog_web_soulslike' %}" class="text-xs font-bold text-gray-500 transition hover:text-white"><i class="fas fa-arrow-left mr-2"></i>SoulsLike Hub</a>
+    <div class="mt-7 grid gap-7 lg:grid-cols-[minmax(0,1fr)_420px] lg:items-center">
+      <div>
+        <div class="flex flex-wrap gap-2"><span class="rounded-full border border-emerald-800/60 bg-emerald-950/50 px-3 py-1 text-[9px] font-black uppercase tracking-widest text-emerald-300">Runs and builds live</span></div>
+        <p class="mt-5 text-[11px] font-black uppercase tracking-[.2em] text-red-400">Mortal Shell II</p>
+        <h1 class="mt-2 max-w-4xl text-4xl font-black leading-[1.05] text-white sm:text-6xl">Your shell. Your weapons. Every fight.</h1>
+        <p class="mt-4 max-w-2xl text-sm leading-7 text-gray-300 sm:text-base">Build around the way you play, see what each weapon level actually changes, and track the bosses that keep sending you back.</p>
+        <div class="mt-6 flex flex-wrap gap-2">
+          {% if active_ms2_run %}<a href="/soulslike/runs/{{ active_ms2_run.token }}/" class="rounded-lg bg-red-700 px-4 py-2.5 text-sm font-black text-white hover:bg-red-600"><i class="fas fa-play mr-2"></i>Continue Journey</a>{% else %}<a href="/soulslike/runs/?game=mortal_shell_2" class="rounded-lg bg-red-700 px-4 py-2.5 text-sm font-black text-white hover:bg-red-600"><i class="fas fa-route mr-2"></i>Start a Journey</a>{% endif %}
+          <a href="{% url 'questlog_web_soulslike_builder' %}?game=mortal_shell_2" class="rounded-lg border border-amber-800/70 bg-amber-950/20 px-4 py-2.5 text-sm font-black text-amber-200 hover:border-amber-500 hover:text-white"><i class="fas fa-shield-halved mr-2"></i>Open builder</a>
+          <a href="{% url 'questlog_web_lfg_browse' %}?game=Mortal%20Shell%20II" class="rounded-lg border border-neutral-700 bg-black/30 px-4 py-2.5 text-sm font-bold text-gray-200 hover:border-red-700 hover:text-white"><i class="fas fa-user-group mr-2"></i>Find players</a>
+        </div>
+      </div>
+
+      <aside class="ms2-panel overflow-hidden rounded-2xl border border-red-950/70 shadow-2xl">
+        <div class="border-b border-neutral-800 p-5"><p class="text-[10px] font-black uppercase tracking-[.18em] text-red-400">Built into QuestLog</p><h2 class="mt-1 text-xl font-black text-white">Mortal Shell II at a glance</h2></div>
+        <div class="grid grid-cols-2 gap-px bg-neutral-800">
+          <a href="{% url 'questlog_web_ms2_weapons' %}" class="ms2-action bg-neutral-950 p-4 hover:bg-red-950/20"><strong class="text-2xl text-white">{{ weapon_count }}</strong><span class="mt-1 block text-[10px] uppercase tracking-wider text-red-300">Weapons</span></a>
+          <a href="{% url 'questlog_web_ms2_shells' %}" class="ms2-action bg-neutral-950 p-4 hover:bg-amber-950/20"><strong class="text-2xl text-white">{{ shell_count }}</strong><span class="mt-1 block text-[10px] uppercase tracking-wider text-amber-300">Shells</span></a>
+          <a href="{% url 'questlog_web_ms2_tarstones' %}" class="ms2-action bg-neutral-950 p-4 hover:bg-cyan-950/20"><strong class="text-2xl text-white">{{ tarstone_count }}</strong><span class="mt-1 block text-[10px] uppercase tracking-wider text-cyan-300">Tarstones</span></a>
+          <a href="{% url 'questlog_web_ms2_bosses' %}" class="ms2-action bg-neutral-950 p-4 hover:bg-violet-950/20"><strong class="text-2xl text-white">{{ boss_count|add:miniboss_count }}</strong><span class="mt-1 block text-[10px] uppercase tracking-wider text-violet-300">Encounters</span></a>
+        </div>
+        <div class="flex items-center justify-between gap-3 border-t border-neutral-800 px-5 py-3 text-[10px] text-gray-600"><span>{{ boss_count }} bosses · {{ miniboss_count }} minibosses</span><a href="{% url 'questlog_web_ms2_bosses' %}" class="font-bold text-gray-400 hover:text-white">Plan a fight <i class="fas fa-arrow-right ml-1"></i></a></div>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<div class="border-b border-neutral-800 bg-neutral-950/95">
+  <div class="mx-auto max-w-7xl overflow-x-auto px-4 py-3 sm:px-6">
+    {% include "questlog_web/partials/ms2_nav.html" %}
+  </div>
+</div>
+
+<main class="mx-auto max-w-7xl space-y-8 px-4 py-8 sm:px-6">
+  {% if web_user %}
+  <section>
+    <div class="flex items-end justify-between gap-3"><div><p class="text-[10px] font-black uppercase tracking-[.18em] text-cyan-400">Your Mortal Shell II</p><h2 class="mt-1 text-2xl font-black text-white">Jump back in.</h2></div>{% if not active_ms2_run %}<a href="{% if latest_ms2_build %}{% url 'questlog_web_ms2_build_detail' latest_ms2_build.token %}{% else %}{% url 'questlog_web_soulslike_builder' %}?game=mortal_shell_2{% endif %}" class="text-xs font-bold text-red-300 hover:text-white">{% if latest_ms2_build %}Start from a build{% else %}Create a build{% endif %} <i class="fas fa-arrow-right ml-1"></i></a>{% endif %}</div>
+    <div class="mt-4 grid gap-3 md:grid-cols-2">
+      {% if active_ms2_run %}<a href="/soulslike/runs/{{ active_ms2_run.token }}/" class="ms2-action rounded-xl border border-red-800/50 bg-red-950/20 p-4"><div class="flex items-center justify-between gap-3"><span class="text-[9px] font-black uppercase tracking-wider text-emerald-400">Active run</span><i class="fas fa-arrow-right text-red-400"></i></div><h3 class="mt-2 truncate text-base font-black text-white">{{ active_ms2_run.name }}</h3><p class="mt-1 text-xs text-gray-500">{{ active_ms2_run.deaths }} death{{ active_ms2_run.deaths|pluralize }} · started {{ active_ms2_run.started_label }}</p></a>{% else %}<a href="/soulslike/runs/?game=mortal_shell_2" class="ms2-action rounded-xl border border-dashed border-neutral-700 bg-neutral-900/40 p-4 text-left"><span class="text-[9px] font-black uppercase tracking-wider text-red-400">No active Journey</span><h3 class="mt-2 text-base font-black text-white">Start with your current objective</h3><p class="mt-1 text-xs text-gray-500">Connect a build now or later; it is not required.</p></a>{% endif %}
+      {% if latest_ms2_build %}<a href="{% url 'questlog_web_soulslike_builder' %}?game=mortal_shell_2&amp;build={{ latest_ms2_build.id }}" class="ms2-action rounded-xl border border-amber-800/50 bg-amber-950/15 p-4"><div class="flex items-center justify-between gap-3"><span class="text-[9px] font-black uppercase tracking-wider text-amber-400">Latest build</span><i class="fas fa-arrow-right text-amber-400"></i></div><h3 class="mt-2 truncate text-base font-black text-white">{{ latest_ms2_build.name }}</h3><p class="mt-1 truncate text-xs text-gray-500">{{ latest_ms2_build.shell }} · {{ latest_ms2_build.primary }}</p></a>{% else %}<a href="{% url 'questlog_web_soulslike_builder' %}?game=mortal_shell_2" class="ms2-action rounded-xl border border-dashed border-neutral-700 bg-neutral-900/40 p-4"><span class="text-[9px] font-black uppercase tracking-wider text-amber-400">No saved build</span><h3 class="mt-2 text-base font-black text-white">Put your current setup together</h3><p class="mt-1 text-xs text-gray-500">Save it now and keep every change as a revision.</p></a>{% endif %}
+    </div>
+  </section>
+  {% endif %}
+
+  <section class="ms2-panel overflow-hidden rounded-2xl border border-neutral-800">
+    <div class="grid lg:grid-cols-[.9fr_1.1fr]">
+      <div class="border-b border-neutral-800 p-5 sm:p-6 lg:border-b-0 lg:border-r">
+        <p class="text-[10px] font-black uppercase tracking-[.18em] text-red-400">Weapon lab</p><h2 class="mt-1 text-2xl font-black text-white">What does upgrading this actually do?</h2><p class="mt-2 text-sm leading-6 text-gray-500">Choose a weapon and level. QuestLog reads the pinned progression curve and shows the multiplier - not a guessed damage number.</p>
+        <div class="mt-5 grid gap-3 sm:grid-cols-[1fr_120px]"><label class="text-[10px] font-bold uppercase tracking-wider text-gray-500">Weapon<select id="ms2-lab-weapon" class="mt-1.5 w-full rounded border border-neutral-700 bg-neutral-950 px-3 py-2.5 text-sm normal-case tracking-normal text-white outline-none focus:border-red-700">{% for weapon in hub_weapons %}<option value="{{ weapon.id }}">{{ weapon.name }}</option>{% endfor %}</select></label><label class="text-[10px] font-bold uppercase tracking-wider text-gray-500">Level<select id="ms2-lab-level" class="mt-1.5 w-full rounded border border-neutral-700 bg-neutral-950 px-3 py-2.5 text-sm normal-case tracking-normal text-white outline-none focus:border-red-700">{% for level in "012345678901234567890" %}<option value="{{ forloop.counter0 }}" {% if forloop.last %}selected{% endif %}>+{{ forloop.counter0 }}</option>{% endfor %}</select></label></div>
+        <div class="mt-4 flex flex-wrap gap-2"><a id="ms2-lab-builder-link" href="{% url 'questlog_web_soulslike_builder' %}?game=mortal_shell_2" class="rounded-lg bg-red-700 px-4 py-2 text-xs font-black text-white hover:bg-red-600">Use in builder <i class="fas fa-arrow-right ml-1"></i></a><a id="ms2-lab-detail-link" href="{% url 'questlog_web_ms2_weapons' %}" class="rounded-lg border border-neutral-700 px-4 py-2 text-xs font-bold text-gray-300 hover:text-white">See every level</a></div>
+      </div>
+      <div class="bg-black/25 p-5 sm:p-6"><div class="flex items-start justify-between gap-3"><div><p id="ms2-lab-kind" class="text-[9px] font-black uppercase tracking-wider text-red-400">Weapon</p><h3 id="ms2-lab-name" class="mt-1 text-xl font-black text-white">Choose a weapon</h3></div><span id="ms2-lab-level-badge" class="rounded border border-red-900/50 bg-red-950/30 px-2.5 py-1 text-xs font-black text-red-300">+20</span></div><div id="ms2-lab-results" class="mt-5 grid gap-3 sm:grid-cols-2"></div><div class="mt-4 rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-2 text-[10px] leading-5 text-gray-600"><i class="fas fa-circle-info mr-2 text-cyan-500"></i>Damage and guard are multipliers. Energy shows the percentage of the weapon's base cost still used.</div></div>
+    </div>
+  </section>
+
+  <section class="grid gap-4 lg:grid-cols-[1.15fr_.85fr]">
+    <article class="ms2-panel rounded-2xl border border-violet-900/40 p-5 sm:p-6"><div class="flex items-start justify-between gap-4"><div><p class="text-[10px] font-black uppercase tracking-[.18em] text-violet-400">Boss walls</p><h2 class="mt-1 text-2xl font-black text-white">Find the fight that is stopping you.</h2><p class="mt-2 max-w-2xl text-sm leading-6 text-gray-500">Check health, poise, break pressure, and status resistances. Then track attempts and see whether a shell, weapon, or Tarstone revision changed the fight.</p></div><div class="hidden text-right sm:block"><strong class="text-3xl text-white">{{ combat_profile_count }}</strong><span class="block text-[9px] uppercase tracking-wider text-gray-600">combat profiles</span></div></div><div class="mt-5 space-y-2">{% for boss in featured_bosses %}<a href="{% url 'questlog_web_ms2_bosses' %}?q={{ boss.name|urlencode }}" class="flex items-center justify-between gap-3 rounded-lg border border-neutral-800 bg-black/25 px-3 py-2.5 hover:border-violet-800"><span class="truncate text-xs font-bold text-white">{{ boss.name }}</span><span class="shrink-0 text-[10px] text-gray-500">{{ boss.health_display }} health · {{ boss.poise_display }} poise</span></a>{% endfor %}</div><div class="mt-5 flex flex-wrap gap-2"><a href="{% url 'questlog_web_ms2_bosses' %}" class="rounded-lg bg-violet-800 px-4 py-2 text-xs font-black text-white hover:bg-violet-700">Open boss planner</a>{% if web_user %}<a href="{% if latest_ms2_build %}{% url 'questlog_web_ms2_build_detail' latest_ms2_build.token %}{% else %}{% url 'questlog_web_soulslike_builder' %}?game=mortal_shell_2{% endif %}" class="rounded-lg border border-neutral-700 px-4 py-2 text-xs font-bold text-gray-300 hover:text-white">{% if latest_ms2_build %}Start from my build{% else %}Create a build first{% endif %}</a>{% endif %}</div></article>
+    <article class="ms2-panel rounded-2xl border border-amber-900/40 p-5 sm:p-6"><p class="text-[10px] font-black uppercase tracking-[.18em] text-amber-400">Build intelligence</p><h2 class="mt-1 text-2xl font-black text-white">Keep the setup connected to the run.</h2><p class="mt-2 text-sm leading-6 text-gray-500">QuestLog preserves each changed build and can line those revisions up against the sessions and boss attempts recorded while you used them.</p><ul class="mt-4 space-y-2 text-xs text-gray-400"><li><i class="fas fa-check mr-2 text-emerald-400"></i>Weapon progression and energy costs</li><li><i class="fas fa-check mr-2 text-emerald-400"></i>Compatible Tarstones only</li><li><i class="fas fa-check mr-2 text-emerald-400"></i>Permanent-pickup inventory, familiarity, and equipped slots</li><li><i class="fas fa-check mr-2 text-emerald-400"></i>Current, previous, and archived revisions</li></ul><a href="{% url 'questlog_web_soulslike_builder' %}?game=mortal_shell_2" class="mt-5 inline-flex rounded-lg bg-amber-700 px-4 py-2 text-xs font-black text-white hover:bg-amber-600">Open build planner</a></article>
+  </section>
+
+  {% if recent_runs %}<section><div class="flex items-end justify-between gap-4"><div><p class="text-[10px] font-black uppercase tracking-[.18em] text-cyan-400">Your journeys</p><h2 class="mt-1 text-2xl font-black text-white">Recent runs</h2></div><a href="/soulslike/runs/" class="text-xs font-bold text-gray-500 hover:text-white">All runs <i class="fas fa-arrow-right ml-1"></i></a></div><div class="mt-4 grid gap-3 md:grid-cols-3">{% for run in recent_runs %}<a href="/soulslike/runs/{{ run.token }}/" class="ms2-action rounded-xl border {% if run.is_active %}border-red-800/60 bg-red-950/20{% else %}border-neutral-800 bg-neutral-900/60{% endif %} p-4"><span class="text-[9px] font-black uppercase tracking-wider {% if run.is_active %}text-emerald-400{% else %}text-gray-600{% endif %}">{% if run.is_active %}Active now{% else %}Ended{% endif %}</span><h3 class="mt-2 truncate text-sm font-black text-white">{{ run.name }}</h3><p class="mt-1 text-xs text-gray-500">{{ run.deaths }} death{{ run.deaths|pluralize }} · {{ run.started_label }}</p></a>{% endfor %}</div></section>{% endif %}
+
+  <section><div><p class="text-[10px] font-black uppercase tracking-[.18em] text-gray-500">Reference shelf</p><h2 class="mt-1 text-xl font-black text-white">Go deeper when you need it.</h2></div><div class="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-5"><a href="{% url 'questlog_web_ms2_weapons' %}" class="ms2-action rounded-xl border border-neutral-800 bg-neutral-900/50 p-4"><i class="fas fa-swords text-red-400"></i><strong class="ml-2 text-sm text-white">Weapons</strong><span class="mt-2 block text-[10px] text-gray-600">All 21 upgrade levels</span></a><a href="{% url 'questlog_web_ms2_shells' %}" class="ms2-action rounded-xl border border-neutral-800 bg-neutral-900/50 p-4"><i class="fas fa-mask-face text-amber-400"></i><strong class="ml-2 text-sm text-white">Shells</strong><span class="mt-2 block text-[10px] text-gray-600">Memories and costs</span></a><a href="{% url 'questlog_web_ms2_items' %}#permanent-pickups" class="ms2-action rounded-xl border border-neutral-800 bg-neutral-900/50 p-4"><i class="fas fa-seedling text-violet-400"></i><strong class="ml-2 text-sm text-white">Permanent pickups</strong><span class="mt-2 block text-[10px] text-gray-600">{{ permanent_pickup_count }} items · familiarity stages</span></a><a href="{% url 'questlog_web_ms2_tarstones' %}" class="ms2-action rounded-xl border border-neutral-800 bg-neutral-900/50 p-4"><i class="fas fa-gem text-cyan-400"></i><strong class="ml-2 text-sm text-white">Tarstones</strong><span class="mt-2 block text-[10px] text-gray-600">Weapon compatibility</span></a><a href="{% url 'questlog_web_ms2_bosses' %}" class="ms2-action rounded-xl border border-neutral-800 bg-neutral-900/50 p-4"><i class="fas fa-skull text-violet-400"></i><strong class="ml-2 text-sm text-white">Bosses</strong><span class="mt-2 block text-[10px] text-gray-600">Boss and miniboss roster</span></a></div></section>
+</main>
+
+{{ hub_weapons|json_script:"ms2-hub-weapons" }}
+<script nonce="{{ request.csp_nonce }}">
+(function(){
+  const weapons=JSON.parse(document.getElementById('ms2-hub-weapons').textContent);
+  const byId=new Map(weapons.map(weapon=>[weapon.id,weapon]));
+  const weaponSelect=document.getElementById('ms2-lab-weapon');
+  const levelSelect=document.getElementById('ms2-lab-level');
+  function renderLab(){
+    const weapon=byId.get(weaponSelect.value);const level=Number(levelSelect.value||0);if(!weapon)return;
+    document.getElementById('ms2-lab-name').textContent=weapon.name;document.getElementById('ms2-lab-kind').textContent=weapon.kind;document.getElementById('ms2-lab-level-badge').textContent='+'+level;
+    const target=document.getElementById('ms2-lab-results');target.replaceChildren();
+    weapon.metrics.forEach(metric=>{if(!metric.levels.length)return;const current=metric.levels[Math.min(level,metric.levels.length-1)];const start=metric.levels[0];const change=start?((current/start-1)*100):null;const card=document.createElement('article');card.className='rounded-xl border border-neutral-800 bg-neutral-950/70 p-4';const label=document.createElement('p');label.className='text-[9px] font-black uppercase tracking-wider text-gray-600';label.textContent=metric.label;const value=document.createElement('p');value.className='mt-2 text-2xl font-black text-white';value.textContent=metric.mode==='percent_of_base'?Number(current).toFixed(0)+'%':Number(current).toFixed(3)+'×';const note=document.createElement('p');note.className='mt-1 text-[10px] '+(metric.mode==='percent_of_base'?'text-cyan-400':'text-emerald-400');note.textContent=metric.mode==='percent_of_base'?(100-Number(current)).toFixed(0)+'% less energy than +0':(change>=0?'+':'')+change.toFixed(1)+'% from +0';card.append(label,value,note);target.append(card);});
+    const compatibility=document.createElement('article');compatibility.className='rounded-xl border border-neutral-800 bg-neutral-950/70 p-4';compatibility.innerHTML='<p class="text-[9px] font-black uppercase tracking-wider text-gray-600">Build options</p><p class="mt-2 text-2xl font-black text-white">'+weapon.tarstoneCount+'</p><p class="mt-1 text-[10px] text-amber-400">compatible Tarstones</p>';target.append(compatibility);
+    document.getElementById('ms2-lab-builder-link').href='{% url "questlog_web_soulslike_builder" %}?game=mortal_shell_2&weapon='+encodeURIComponent(weapon.id);document.getElementById('ms2-lab-detail-link').href='{% url "questlog_web_ms2_weapons" %}'+encodeURIComponent(weapon.id)+'/';
+  }
+  weaponSelect?.addEventListener('change',renderLab);levelSelect?.addEventListener('change',renderLab);renderLab();
+})();
+</script>
+
+{% endblock %}

@@ -23,8 +23,82 @@ _SUPPLEMENTAL_BOSSES = {
             'region': 'Caelid',
             'tier': 'great_enemy',
         },
+        {
+            'key': 'Gaping Jaw (Yelough Anix Tunnel)',
+            'name': 'Gaping Jaw',
+            'location': 'Yelough Anix Tunnel',
+            'region': 'Consecrated Snowfield',
+            'tier': 'legend',
+        },
+        {
+            'key': 'Asimi, the Sovereign Eternal (Eternal City of the Black Cradle)',
+            'name': 'Asimi, the Sovereign Eternal',
+            'title': 'Asimi, Nascent Lord → The Sovereign Eternal',
+            'location': 'Eternal City of the Black Cradle',
+            'region': 'The Black Cradle',
+            'tier': 'legend',
+            'search_aliases': (
+                'Asimi, the Sovereign Eternal',
+                'Asimi, Sovereign Eternal',
+                'The Sovereign Eternal',
+                'Nascent Lord',
+                'Asimi remembrance boss',
+                'Eternal City of the Black Cradle',
+            ),
+            'remembrance': 'Remembrance of the Sovereign Eternal',
+        },
     ),
 }
+
+
+_BOSS_KEY_ALIASES = {
+    # The first Asimi handoff accidentally identified the quest/hug NPC as the
+    # remembrance encounter. Preserve old shared links while routing all new
+    # records to the event-verified two-phase boss identity.
+    'asimi, nascent lord (the black cradle)':
+        'Asimi, the Sovereign Eternal (Eternal City of the Black Cradle)',
+    # Canonical encounter identities from the ER/ERR catalog handoff.  Keep
+    # accepting the earlier area-based keys because desktop clients and shared
+    # journey links can outlive a catalog release.
+    'cemetery shade (weeping peninsula)':
+        'Cemetery Shade (Tombsward Catacombs)',
+    'cemetery shade (liurnia of the lakes)':
+        'Cemetery Shade (Black Knife Catacombs)',
+    'cemetery shade (caelid)':
+        'Cemetery Shade (Caelid Catacombs)',
+    'alecto, black knife ringleader (black knife catacombs)':
+        "Alecto, Black Knife Ringleader (Ringleader's Evergaol)",
+    'roundtable knight vyke (mountaintops of the giants)':
+        "Roundtable Knight Vyke (Lord Contender's Evergaol)",
+    'black knight edreed (scadu altus)':
+        'Black Knight Edredd (Scadu Altus)',
+    'demi-human swordsmaster onze (gravesite plain)':
+        'Demi-Human Swordmaster Onze (Gravesite Plain)',
+}
+
+# The location/tier catalog can correct an encounter identity without forcing
+# a multi-megabyte combat export rewrite.  These aliases retain the verified
+# combat row until the next source export naturally adopts the canonical key.
+_BOSS_PROFILE_KEY_ALIASES = {
+    'Cemetery Shade (Black Knife Catacombs)':
+        'Cemetery Shade (Liurnia of the Lakes)',
+    "Alecto, Black Knife Ringleader (Ringleader's Evergaol)":
+        'Alecto, Black Knife Ringleader (Black Knife Catacombs)',
+    "Roundtable Knight Vyke (Lord Contender's Evergaol)":
+        'Roundtable Knight Vyke (Mountaintops of the Giants)',
+}
+
+
+def canonical_boss_key(value):
+    key = str(value or '').strip()
+    return _BOSS_KEY_ALIASES.get(key.casefold(), key)
+
+
+def boss_profile_key_candidates(value):
+    """Return canonical then compatible combat-export keys for an encounter."""
+    canonical = canonical_boss_key(value)
+    legacy = _BOSS_PROFILE_KEY_ALIASES.get(canonical)
+    return (canonical, legacy) if legacy else (canonical,)
 
 
 # Descriptive corrections are keyed by the registry's immutable boss key.  The
@@ -134,6 +208,7 @@ def supplemental_bosses(game, game_mode):
 
 def find_supplemental_boss(game, game_mode, boss_key):
     """Find a supplemental boss by the same unique key used by EldenTracker."""
+    boss_key = canonical_boss_key(boss_key)
     for boss in supplemental_bosses(game, game_mode):
         if boss['key'] == boss_key:
             return boss

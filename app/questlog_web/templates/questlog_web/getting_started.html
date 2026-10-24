@@ -3,367 +3,104 @@
 
 {% block title %}Getting Started | QuestLog{% endblock %}
 {% block og_title %}Get Started with QuestLog{% endblock %}
-{% block og_description %}Choose your games, find your people, use QuestLog tools, and keep every gaming journey in one place.{% endblock %}
+{% block og_description %}Learn how My QuestLog, Builds, Journeys, Game Hubs, Play Together, communities, and the QuestLog Fluxer community work together.{% endblock %}
 {% block twitter_title %}Get Started with QuestLog{% endblock %}
-{% block twitter_description %}Choose your games, find your people, use QuestLog tools, and keep every gaming journey in one place.{% endblock %}
+{% block twitter_description %}Learn how My QuestLog, Builds, Journeys, Game Hubs, Play Together, communities, and the QuestLog Fluxer community work together.{% endblock %}
 
 {% block web_content %}
-<div class="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
-
-  <section class="relative overflow-hidden rounded-3xl border border-indigo-500/20 bg-gradient-to-br from-indigo-950/50 via-neutral-900 to-neutral-950 px-6 py-10 sm:px-10 sm:py-14">
-    <div class="pointer-events-none absolute -right-20 -top-24 h-64 w-64 rounded-full bg-indigo-500/10 blur-3xl"></div>
+<main class="mx-auto max-w-6xl px-5 py-8 sm:px-8 sm:py-12">
+  <section class="relative overflow-hidden rounded-2xl border border-indigo-500/20 bg-gradient-to-br from-indigo-950/35 via-neutral-900 to-neutral-950 p-6 sm:p-9">
+    <div class="pointer-events-none absolute -right-20 -top-24 h-64 w-64 rounded-full bg-indigo-500/10 blur-3xl" aria-hidden="true"></div>
     <div class="relative max-w-3xl">
-      <p class="mb-3 text-xs font-bold uppercase tracking-[0.22em] text-indigo-400">Your first QuestLog</p>
-      <h1 class="mb-4 text-4xl font-black leading-tight text-white sm:text-5xl">
-        Start with your game.<br class="hidden sm:block"> We will help with the rest.
-      </h1>
-      <p class="max-w-2xl text-base leading-relaxed text-gray-300 sm:text-lg">
-        QuestLog connects the games you play to useful tools, people, groups, communities, hosted servers, and progress tracking. You do not need to learn everything at once.
-      </p>
-      <div class="mt-7 flex flex-col gap-3 sm:flex-row">
+      <p class="text-xs font-bold uppercase tracking-[0.18em] text-indigo-400">Help and Getting Started</p>
+      <h1 class="mt-3 text-3xl font-black leading-tight text-white sm:text-4xl">Start with what you want to do next.</h1>
+      <p class="mt-4 max-w-2xl text-sm leading-6 text-gray-300 sm:text-base">QuestLog keeps your games, Builds, Journeys, groups, and communities connected. You can begin with one useful action and add the rest only when you need it.</p>
+      <div class="mt-6 flex flex-wrap gap-3">
         {% if web_user %}
-        <a href="/library/" class="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-bold text-white transition hover:bg-indigo-500">
-          <i class="fas fa-gamepad"></i> Choose My Games
-        </a>
-        <a href="/discover/" class="inline-flex items-center justify-center gap-2 rounded-xl border border-neutral-700 bg-neutral-900/70 px-5 py-3 text-sm font-semibold text-gray-200 transition hover:border-neutral-500 hover:text-white">
-          <i class="fas fa-home"></i> Open My QuestLog
-        </a>
+        <a href="{% url 'questlog_web_my_questlog' %}" class="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-sm font-bold text-white transition hover:bg-indigo-500"><i class="fas fa-book-open" aria-hidden="true"></i> Open My QuestLog</a>
+        <a href="/library/" class="inline-flex items-center gap-2 rounded-xl border border-neutral-700 bg-neutral-950/60 px-4 py-3 text-sm font-bold text-gray-200 transition hover:border-neutral-500 hover:text-white"><i class="fas fa-gamepad" aria-hidden="true"></i> Add My Games</a>
         {% else %}
-        <a href="/register/" class="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-bold text-white transition hover:bg-indigo-500">
-          <i class="fas fa-user-plus"></i> Create My Free QuestLog
-        </a>
-        <a href="/discover/" class="inline-flex items-center justify-center gap-2 rounded-xl border border-neutral-700 bg-neutral-900/70 px-5 py-3 text-sm font-semibold text-gray-200 transition hover:border-neutral-500 hover:text-white">
-          <i class="fas fa-compass"></i> Explore First
-        </a>
+        <a href="/register/" class="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-sm font-bold text-white transition hover:bg-indigo-500"><i class="fas fa-user-plus" aria-hidden="true"></i> Create a Free QuestLog</a>
+        <a href="{% url 'questlog_web_game_hubs' %}" class="inline-flex items-center gap-2 rounded-xl border border-neutral-700 bg-neutral-950/60 px-4 py-3 text-sm font-bold text-gray-200 transition hover:border-neutral-500 hover:text-white"><i class="fas fa-gamepad" aria-hidden="true"></i> Explore Game Hubs</a>
         {% endif %}
       </div>
     </div>
   </section>
 
-  <section class="py-12" aria-labelledby="choose-goal-heading">
-    <div class="mb-6">
-      <p class="mb-2 text-xs font-bold uppercase tracking-[0.2em] text-gray-600">Choose your path</p>
-      <h2 id="choose-goal-heading" class="text-2xl font-black text-white sm:text-3xl">What do you want to do first?</h2>
-      <p class="mt-2 text-sm text-gray-500">Pick a goal. Each one takes you to the tools that matter for it.</p>
-    </div>
-
-    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      <a href="#find-people" class="group rounded-2xl border border-emerald-900/60 bg-emerald-950/20 p-5 transition hover:border-emerald-500/50 hover:bg-emerald-950/30">
-        <span class="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-400">
-          <i class="fas fa-users"></i>
-        </span>
-        <h3 class="font-bold text-white">Find people to play with</h3>
-        <p class="mt-2 text-sm leading-relaxed text-gray-500">Browse players, join a group, or plan a session around your schedule.</p>
-        <span class="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-emerald-400">Show me how <i class="fas fa-arrow-down text-[10px]"></i></span>
-      </a>
-
-      <a href="#track-journey" class="group rounded-2xl border border-amber-900/60 bg-amber-950/20 p-5 transition hover:border-amber-500/50 hover:bg-amber-950/30">
-        <span class="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/15 text-amber-400">
-          <i class="fas fa-route"></i>
-        </span>
-        <h3 class="font-bold text-white">Track a gaming journey</h3>
-        <p class="mt-2 text-sm leading-relaxed text-gray-500">Plan a build, track a run, count progress, or use a game-specific tool.</p>
-        <span class="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-amber-400">Show me how <i class="fas fa-arrow-down text-[10px]"></i></span>
-      </a>
-
-      <a href="#community" class="group rounded-2xl border border-purple-900/60 bg-purple-950/20 p-5 transition hover:border-purple-500/50 hover:bg-purple-950/30">
-        <span class="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-purple-500/15 text-purple-400">
-          <i class="fas fa-shield-alt"></i>
-        </span>
-        <h3 class="font-bold text-white">Find a community</h3>
-        <p class="mt-2 text-sm leading-relaxed text-gray-500">Find communities built around your games and the way you like to play.</p>
-        <span class="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-purple-400">Show me how <i class="fas fa-arrow-down text-[10px]"></i></span>
-      </a>
-
-      <a href="#share-create" class="group rounded-2xl border border-rose-900/60 bg-rose-950/20 p-5 transition hover:border-rose-500/50 hover:bg-rose-950/30">
-        <span class="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-rose-500/15 text-rose-400">
-          <i class="fas fa-broadcast-tower"></i>
-        </span>
-        <h3 class="font-bold text-white">Share or create</h3>
-        <p class="mt-2 text-sm leading-relaxed text-gray-500">Post an update, feature your stream, share a build, or submit an indie game.</p>
-        <span class="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-rose-400">Show me how <i class="fas fa-arrow-down text-[10px]"></i></span>
-      </a>
+  <section class="py-10" aria-labelledby="choose-action-heading">
+    <div class="mb-5"><p class="text-xs font-bold uppercase tracking-[0.16em] text-gray-600">Choose a starting point</p><h2 id="choose-action-heading" class="mt-2 text-2xl font-black text-white">What are you here to do?</h2></div>
+    <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <a href="#journeys-builds" class="rounded-2xl border border-amber-500/20 bg-amber-950/15 p-5 transition hover:border-amber-500/45"><i class="fas fa-route text-amber-400" aria-hidden="true"></i><h3 class="mt-3 font-bold text-white">Continue my game</h3><p class="mt-2 text-sm leading-5 text-gray-500">Resume a Journey, see the next objective, or open its connected Build.</p></a>
+      <a href="#play-together" class="rounded-2xl border border-emerald-500/20 bg-emerald-950/15 p-5 transition hover:border-emerald-500/45"><i class="fas fa-user-group text-emerald-400" aria-hidden="true"></i><h3 class="mt-3 font-bold text-white">Find people to play with</h3><p class="mt-2 text-sm leading-5 text-gray-500">Browse groups, find players, check the schedule, or start your own group.</p></a>
+      <a href="#game-hubs" class="rounded-2xl border border-cyan-500/20 bg-cyan-950/15 p-5 transition hover:border-cyan-500/45"><i class="fas fa-gamepad text-cyan-400" aria-hidden="true"></i><h3 class="mt-3 font-bold text-white">Use tools for my game</h3><p class="mt-2 text-sm leading-5 text-gray-500">Open a Game Hub for the tools QuestLog actually supports for that game.</p></a>
+      <a href="#questlog-fluxer" class="rounded-2xl border border-violet-500/20 bg-violet-950/15 p-5 transition hover:border-violet-500/45"><img class="h-4 w-4" src="{% static 'img/siteassets/fluxer-favicon.png' %}" alt="" aria-hidden="true"><h3 class="mt-3 font-bold text-white">Join us on Fluxer</h3><p class="mt-2 text-sm leading-5 text-gray-500">Meet the QuestLog community, get help, and keep up with what is happening.</p></a>
     </div>
   </section>
 
-  <section class="mb-12 rounded-3xl border border-neutral-800 bg-neutral-900/60 p-6 sm:p-8" aria-labelledby="first-minutes-heading">
-    <div class="mb-8 flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
-      <div>
-        <p class="mb-2 text-xs font-bold uppercase tracking-[0.2em] text-cyan-500">Recommended setup</p>
-        <h2 id="first-minutes-heading" class="text-2xl font-black text-white">Your first 10 minutes</h2>
-      </div>
-      <p class="text-sm text-gray-500">Complete these once and QuestLog becomes personal to you.</p>
-    </div>
-
-    <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-      <div class="flex gap-4 rounded-2xl border border-neutral-800 bg-neutral-950/50 p-5">
-        <span class="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl bg-indigo-500/15 font-black text-indigo-400">1</span>
-        <div>
-          <h3 class="font-bold text-white">Add the games you play</h3>
-          <p class="mt-1 text-sm leading-relaxed text-gray-500">Use My Games to mark favorites, games you are playing, and games you want to play with others.</p>
-          <a href="/library/" class="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-indigo-400 hover:text-indigo-300">Open My Games <i class="fas fa-arrow-right text-[10px]"></i></a>
-        </div>
-      </div>
-
-      <div class="flex gap-4 rounded-2xl border border-neutral-800 bg-neutral-950/50 p-5">
-        <span class="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl bg-purple-500/15 font-black text-purple-400">2</span>
-        <div>
-          <h3 class="font-bold text-white">Make your profile useful</h3>
-          <p class="mt-1 text-sm leading-relaxed text-gray-500">Add a photo, bio, time zone, platforms, playstyle, and favorite games so compatible players know why to connect.</p>
-          <a href="/profile/#edit" class="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-purple-400 hover:text-purple-300">Complete My Profile <i class="fas fa-arrow-right text-[10px]"></i></a>
-        </div>
-      </div>
-
-      <div class="flex gap-4 rounded-2xl border border-neutral-800 bg-neutral-950/50 p-5">
-        <span class="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl bg-blue-500/15 font-black text-blue-400">3</span>
-        <div>
-          <h3 class="font-bold text-white">Connect what helps you</h3>
-          <p class="mt-1 text-sm leading-relaxed text-gray-500">Connect Steam for library tools or Discord for easier sign-in. Both are optional.</p>
-          <a href="/profile/#edit" class="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-blue-400 hover:text-blue-300">Manage Connections <i class="fas fa-arrow-right text-[10px]"></i></a>
-        </div>
-      </div>
-
-      <div class="flex gap-4 rounded-2xl border border-neutral-800 bg-neutral-950/50 p-5">
-        <span class="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 font-black text-emerald-400">4</span>
-        <div>
-          <h3 class="font-bold text-white">Do one real thing</h3>
-          <p class="mt-1 text-sm leading-relaxed text-gray-500">Follow a player, join a group, post about a game, start a run, or open a tool for the game you are playing.</p>
-          <a href="/discover/" class="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-emerald-400 hover:text-emerald-300">Continue My QuestLog <i class="fas fa-arrow-right text-[10px]"></i></a>
-        </div>
-      </div>
-    </div>
+  <section class="rounded-2xl border border-neutral-800 bg-neutral-900/55 p-6 sm:p-8" aria-labelledby="first-session-heading">
+    <div class="max-w-2xl"><p class="text-xs font-bold uppercase tracking-[0.16em] text-emerald-400">Recommended setup</p><h2 id="first-session-heading" class="mt-2 text-2xl font-black text-white">Your first 10 minutes</h2><p class="mt-2 text-sm leading-6 text-gray-500">These steps give QuestLog enough context to become useful without forcing you through every feature.</p></div>
+    <ol class="mt-6 grid gap-3 md:grid-cols-2">
+      <li class="flex gap-4 rounded-xl border border-neutral-800 bg-neutral-950/55 p-4"><span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-500/15 text-sm font-black text-indigo-300">1</span><div><h3 class="text-sm font-bold text-white">Add the games that matter now</h3><p class="mt-1 text-xs leading-5 text-gray-500">Use My Games manually or connect Steam. Recently played Steam games can appear on My QuestLog.</p><a href="/library/" class="mt-2 inline-flex text-xs font-bold text-indigo-300 hover:text-indigo-200">Manage My Games</a></div></li>
+      <li class="flex gap-4 rounded-xl border border-neutral-800 bg-neutral-950/55 p-4"><span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-purple-500/15 text-sm font-black text-purple-300">2</span><div><h3 class="text-sm font-bold text-white">Complete the matching details</h3><p class="mt-1 text-xs leading-5 text-gray-500">Add your platforms, time zone, availability, playstyle, and favorite games so people and group suggestions have real evidence.</p><a href="/profile/#edit" class="mt-2 inline-flex text-xs font-bold text-purple-300 hover:text-purple-200">Edit Profile</a></div></li>
+      <li class="flex gap-4 rounded-xl border border-neutral-800 bg-neutral-950/55 p-4"><span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-500/15 text-sm font-black text-amber-300">3</span><div><h3 class="text-sm font-bold text-white">Start the work you want to keep</h3><p class="mt-1 text-xs leading-5 text-gray-500">Create a Journey for a playthrough or save a Build when equipment and planning matter. They can be connected later.</p><a href="/soulslike/runs/" class="mt-2 inline-flex text-xs font-bold text-amber-300 hover:text-amber-200">Open Journeys</a></div></li>
+      <li class="flex gap-4 rounded-xl border border-neutral-800 bg-neutral-950/55 p-4"><span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-500/15 text-sm font-black text-emerald-300">4</span><div><h3 class="text-sm font-bold text-white">Choose a social next step</h3><p class="mt-1 text-xs leading-5 text-gray-500">Join a group, mark a game for Play Together, follow a player, join a community, or share an update.</p><a href="/lfg/" class="mt-2 inline-flex text-xs font-bold text-emerald-300 hover:text-emerald-200">Open Play Together</a></div></li>
+    </ol>
   </section>
 
-  <div class="grid grid-cols-1 gap-8 lg:grid-cols-[220px_minmax(0,1fr)]">
-    <aside class="hidden lg:block">
-      <nav class="sticky top-6 rounded-2xl border border-neutral-800 bg-neutral-900/70 p-4" aria-label="Getting started topics">
-        <p class="mb-3 px-2 text-[10px] font-bold uppercase tracking-[0.2em] text-gray-600">Jump to</p>
-        <div class="space-y-1 text-sm">
-          <a href="#find-people" class="flex items-center gap-2 rounded-lg px-2 py-2 text-gray-400 transition hover:bg-neutral-800 hover:text-white"><i class="fas fa-users w-4 text-emerald-400"></i> Find people</a>
-          <a href="#games-library" class="flex items-center gap-2 rounded-lg px-2 py-2 text-gray-400 transition hover:bg-neutral-800 hover:text-white"><i class="fas fa-gamepad w-4 text-indigo-400"></i> Games and library</a>
-          <a href="#track-journey" class="flex items-center gap-2 rounded-lg px-2 py-2 text-gray-400 transition hover:bg-neutral-800 hover:text-white"><i class="fas fa-route w-4 text-amber-400"></i> Track progress</a>
-          <a href="#share-create" class="flex items-center gap-2 rounded-lg px-2 py-2 text-gray-400 transition hover:bg-neutral-800 hover:text-white"><i class="fas fa-pen w-4 text-rose-400"></i> Post and create</a>
-          <a href="#community" class="flex items-center gap-2 rounded-lg px-2 py-2 text-gray-400 transition hover:bg-neutral-800 hover:text-white"><i class="fas fa-shield-alt w-4 text-purple-400"></i> Community</a>
-          <a href="#game-hubs" class="flex items-center gap-2 rounded-lg px-2 py-2 text-gray-400 transition hover:bg-neutral-800 hover:text-white"><i class="fas fa-toolbox w-4 text-cyan-400"></i> Game hubs</a>
-          <a href="#account-safety" class="flex items-center gap-2 rounded-lg px-2 py-2 text-gray-400 transition hover:bg-neutral-800 hover:text-white"><i class="fas fa-lock w-4 text-blue-400"></i> Account and safety</a>
+  <div class="mt-10 grid gap-8 lg:grid-cols-[210px_minmax(0,1fr)]">
+    <aside class="hidden lg:block"><nav class="sticky top-6 rounded-2xl border border-neutral-800 bg-neutral-900/70 p-3" aria-label="Getting started topics"><p class="px-2 pb-2 text-[10px] font-bold uppercase tracking-[0.16em] text-gray-600">On this page</p><div class="space-y-1 text-sm"><a href="#site-map" class="block rounded-lg px-2 py-2 text-gray-400 hover:bg-neutral-800 hover:text-white">Where things live</a><a href="#my-questlog" class="block rounded-lg px-2 py-2 text-gray-400 hover:bg-neutral-800 hover:text-white">My QuestLog</a><a href="#journeys-builds" class="block rounded-lg px-2 py-2 text-gray-400 hover:bg-neutral-800 hover:text-white">Journeys and Builds</a><a href="#play-together" class="block rounded-lg px-2 py-2 text-gray-400 hover:bg-neutral-800 hover:text-white">Play Together</a><a href="#game-hubs" class="block rounded-lg px-2 py-2 text-gray-400 hover:bg-neutral-800 hover:text-white">Game Hubs</a><a href="#community" class="block rounded-lg px-2 py-2 text-gray-400 hover:bg-neutral-800 hover:text-white">Community</a><a href="#questlog-fluxer" class="block rounded-lg px-2 py-2 text-gray-400 hover:bg-neutral-800 hover:text-white">Fluxer Community</a><a href="#progression" class="block rounded-lg px-2 py-2 text-gray-400 hover:bg-neutral-800 hover:text-white">XP and Legacy</a><a href="#privacy" class="block rounded-lg px-2 py-2 text-gray-400 hover:bg-neutral-800 hover:text-white">Privacy and safety</a><a href="#labs" class="block rounded-lg px-2 py-2 text-gray-400 hover:bg-neutral-800 hover:text-white">Labs</a></div></nav></aside>
+
+    <div class="min-w-0 space-y-4">
+      <section id="site-map" class="scroll-mt-6 rounded-2xl border border-neutral-800 bg-neutral-900/55 p-6">
+        <p class="text-xs font-bold uppercase tracking-[0.16em] text-indigo-400">The current QuestLog</p><h2 class="mt-2 text-xl font-black text-white">Where things live</h2>
+        <div class="mt-5 grid gap-3 sm:grid-cols-2">
+          <a href="{% url 'questlog_web_my_questlog' %}" class="rounded-xl border border-neutral-800 bg-neutral-950/50 p-4 hover:border-indigo-500/35"><strong class="text-sm text-white"><i class="fas fa-book-open mr-2 text-indigo-400" aria-hidden="true"></i>My QuestLog</strong><span class="mt-1 block text-xs leading-5 text-gray-500">Your return dashboard: continue work, see updates, upcoming sessions, and useful next actions.</span></a>
+          <a href="/soulslike/my-builds/" class="rounded-xl border border-neutral-800 bg-neutral-950/50 p-4 hover:border-indigo-500/35"><strong class="text-sm text-white"><i class="fas fa-shield-halved mr-2 text-indigo-400" aria-hidden="true"></i>Builds</strong><span class="mt-1 block text-xs leading-5 text-gray-500">Saved character setups and planners. A Build can support one Journey without becoming the Journey.</span></a>
+          <a href="/soulslike/runs/" class="rounded-xl border border-neutral-800 bg-neutral-950/50 p-4 hover:border-amber-500/35"><strong class="text-sm text-white"><i class="fas fa-route mr-2 text-amber-400" aria-hidden="true"></i>Journeys</strong><span class="mt-1 block text-xs leading-5 text-gray-500">Playthroughs, current objectives, next steps, progress, and completed history.</span></a>
+          <a href="{% url 'questlog_web_game_hubs' %}" class="rounded-xl border border-neutral-800 bg-neutral-950/50 p-4 hover:border-cyan-500/35"><strong class="text-sm text-white"><i class="fas fa-gamepad mr-2 text-cyan-400" aria-hidden="true"></i>Game Hubs</strong><span class="mt-1 block text-xs leading-5 text-gray-500">Dedicated destinations for games with deeper QuestLog support.</span></a>
+          <a href="/feed/" class="rounded-xl border border-neutral-800 bg-neutral-950/50 p-4 hover:border-emerald-500/35"><strong class="text-sm text-white"><i class="fas fa-users mr-2 text-emerald-400" aria-hidden="true"></i>Community</strong><span class="mt-1 block text-xs leading-5 text-gray-500">Posts, Play Together, communities, creators, and player discovery.</span></a>
+          <a href="/profile/" class="rounded-xl border border-neutral-800 bg-neutral-950/50 p-4 hover:border-purple-500/35"><strong class="text-sm text-white"><i class="fas fa-user mr-2 text-purple-400" aria-hidden="true"></i>Profile</strong><span class="mt-1 block text-xs leading-5 text-gray-500">Your public identity, connected accounts, games, preferences, privacy, and notifications.</span></a>
         </div>
-      </nav>
-    </aside>
+      </section>
 
-    <section aria-labelledby="guide-heading">
-      <div class="mb-6">
-        <p class="mb-2 text-xs font-bold uppercase tracking-[0.2em] text-gray-600">QuestLog guide</p>
-        <h2 id="guide-heading" class="text-2xl font-black text-white sm:text-3xl">How everything works</h2>
-        <p class="mt-2 text-sm text-gray-500">Open only the sections you need. Every section ends with a useful next action.</p>
-      </div>
+      <details id="my-questlog" class="group scroll-mt-6 rounded-2xl border border-neutral-800 bg-neutral-900/55" open>
+        <summary class="flex cursor-pointer list-none items-center gap-4 p-5"><span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-500/15 text-indigo-300"><i class="fas fa-book-open" aria-hidden="true"></i></span><span class="min-w-0 flex-1"><strong class="block text-white">My QuestLog is your return dashboard</strong><span class="mt-1 block text-xs text-gray-500">Continue, Your Work, updates, sessions, and relevant people</span></span><i class="fas fa-chevron-down text-xs text-gray-600 transition group-open:rotate-180" aria-hidden="true"></i></summary>
+        <div class="border-t border-neutral-800 px-5 py-5 sm:px-16"><p class="text-sm leading-6 text-gray-400">My QuestLog is not another copy of the public homepage. It shows what you are doing, what comes next, and the shortest route back into it.</p><ul class="mt-4 space-y-2 text-sm leading-6 text-gray-400"><li><strong class="text-white">Continue</strong> leads with your featured active Journey, objective, Up Next, connected Build, and resume actions.</li><li><strong class="text-white">Your Work</strong> opens your Journeys, Builds, and game library without making you navigate through a Game Hub first.</li><li><strong class="text-white">Since You Were Here</strong> can show a completed Journey, a fresh randomized mix of visible player and community posts, community updates, and upcoming sessions.</li><li><strong class="text-white">Play Together</strong> uses your actual games and activity. Broader player discovery is labeled honestly when there is no direct match.</li></ul><a href="{% url 'questlog_web_my_questlog' %}" class="mt-5 inline-flex rounded-lg bg-indigo-600 px-3 py-2 text-xs font-bold text-white hover:bg-indigo-500">Open My QuestLog</a></div>
+      </details>
 
-      <div class="space-y-3">
-        <details id="find-people" class="group scroll-mt-6 rounded-2xl border border-neutral-800 bg-neutral-900/60" open>
-          <summary class="flex cursor-pointer list-none items-center gap-4 px-5 py-5">
-            <span class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-400"><i class="fas fa-users"></i></span>
-            <span class="min-w-0 flex-1">
-              <span class="block font-bold text-white">How do I find people to play with?</span>
-              <span class="mt-0.5 block text-xs text-gray-500">Player search, LFG groups, schedules, and communities</span>
-            </span>
-            <i class="fas fa-chevron-down text-xs text-gray-600 transition group-open:rotate-180"></i>
-          </summary>
-          <div class="border-t border-neutral-800 px-5 py-5 sm:px-16">
-            <ol class="space-y-4 text-sm leading-relaxed text-gray-400">
-              <li><strong class="text-white">1. Start with the game.</strong> Add it to My Games or search for it from Discover Games.</li>
-              <li><strong class="text-white">2. Browse players or groups.</strong> Find Players shows people with matching games and profile details. Find a Group shows scheduled sessions.</li>
-              <li><strong class="text-white">3. Use the calendar when timing matters.</strong> The LFG Calendar makes upcoming sessions easier to compare.</li>
-              <li><strong class="text-white">4. Create a group when nothing fits.</strong> Add the game, date, time, platform, group size, and the kind of session you want.</li>
-            </ol>
-            <div class="mt-5 flex flex-wrap gap-2">
-              <a href="{% url 'questlog_web_gamers' %}" class="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-500">Find Players</a>
-              <a href="/lfg/" class="rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-xs font-semibold text-gray-200 hover:border-neutral-500">Browse Groups</a>
-              <a href="/lfg/calendar/" class="rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-xs font-semibold text-gray-200 hover:border-neutral-500">Open Calendar</a>
-              <a href="/lfg/create/" class="rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-xs font-semibold text-gray-200 hover:border-neutral-500">Start a Group</a>
-            </div>
-          </div>
-        </details>
+      <details id="journeys-builds" class="group scroll-mt-6 rounded-2xl border border-neutral-800 bg-neutral-900/55">
+        <summary class="flex cursor-pointer list-none items-center gap-4 p-5"><span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-500/15 text-amber-300"><i class="fas fa-route" aria-hidden="true"></i></span><span class="min-w-0 flex-1"><strong class="block text-white">Journeys remember the goal. Builds support the Journey.</strong><span class="mt-1 block text-xs text-gray-500">Related objects with separate jobs and privacy</span></span><i class="fas fa-chevron-down text-xs text-gray-600 transition group-open:rotate-180" aria-hidden="true"></i></summary>
+        <div class="border-t border-neutral-800 px-5 py-5 sm:px-16"><div class="grid gap-3 sm:grid-cols-2"><div class="rounded-xl border border-amber-500/15 bg-amber-950/10 p-4"><h3 class="text-sm font-bold text-white">Journey</h3><p class="mt-2 text-xs leading-5 text-gray-500">One playthrough or campaign. It keeps the current objective, Up Next, plan, progress, and history. A new game or New Game Plus is normally a new Journey.</p></div><div class="rounded-xl border border-indigo-500/15 bg-indigo-950/10 p-4"><h3 class="text-sm font-bold text-white">Build</h3><p class="mt-2 text-xs leading-5 text-gray-500">A saved setup for equipment, stats, skills, or planning. A Build can connect to its Journey and should show that connection when reopened.</p></div></div><ol class="mt-4 space-y-2 text-sm leading-6 text-gray-400"><li><strong class="text-white">1.</strong> Start a Journey with the game and the next objective. A Build is optional.</li><li><strong class="text-white">2.</strong> Save a compatible Build when the game benefits from one.</li><li><strong class="text-white">3.</strong> Connect the Build to the Journey for quick access in both directions.</li><li><strong class="text-white">4.</strong> Keep each item private or publish it deliberately. Publishing one does not silently publish the other.</li></ol><div class="mt-5 flex flex-wrap gap-2"><a href="/soulslike/my-builds/" class="rounded-lg bg-indigo-600 px-3 py-2 text-xs font-bold text-white hover:bg-indigo-500">Open Builds</a><a href="/soulslike/runs/" class="rounded-lg bg-amber-600 px-3 py-2 text-xs font-bold text-white hover:bg-amber-500">Open Journeys</a></div></div>
+      </details>
 
-        <details id="games-library" class="group scroll-mt-6 rounded-2xl border border-neutral-800 bg-neutral-900/60">
-          <summary class="flex cursor-pointer list-none items-center gap-4 px-5 py-5">
-            <span class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-indigo-500/15 text-indigo-400"><i class="fas fa-gamepad"></i></span>
-            <span class="min-w-0 flex-1">
-              <span class="block font-bold text-white">What does adding a game actually do?</span>
-              <span class="mt-0.5 block text-xs text-gray-500">Personal recommendations, shared games, tools, and play status</span>
-            </span>
-            <i class="fas fa-chevron-down text-xs text-gray-600 transition group-open:rotate-180"></i>
-          </summary>
-          <div class="border-t border-neutral-800 px-5 py-5 sm:px-16">
-            <p class="text-sm leading-relaxed text-gray-400">Your game library tells QuestLog what context to show you. Mark games as favorites, currently playing, want to play, or want to play together. QuestLog can then surface relevant players, groups, communities, tools, and hosted servers.</p>
-            <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div class="rounded-xl border border-neutral-800 bg-neutral-950/50 p-4">
-                <h3 class="text-sm font-bold text-white">Manual library</h3>
-                <p class="mt-1 text-xs leading-relaxed text-gray-500">Add only the games you want QuestLog to use. This gives you full control.</p>
-              </div>
-              <div class="rounded-xl border border-neutral-800 bg-neutral-950/50 p-4">
-                <h3 class="text-sm font-bold text-white">Steam connection</h3>
-                <p class="mt-1 text-xs leading-relaxed text-gray-500">Use SteamQuest to filter your Steam library, choose what to play, and save the result to My QuestLog.</p>
-              </div>
-            </div>
-            <div class="mt-5 flex flex-wrap gap-2">
-              <a href="/library/" class="rounded-lg bg-indigo-600 px-3 py-2 text-xs font-bold text-white hover:bg-indigo-500">Manage My Games</a>
-              <a href="{% url 'questlog_web_games' %}" class="rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-xs font-semibold text-gray-200 hover:border-neutral-500">Discover Games</a>
-              <a href="/steamquest/" class="rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-xs font-semibold text-gray-200 hover:border-neutral-500">What should I play?</a>
-            </div>
-          </div>
-        </details>
+      <details id="play-together" class="group scroll-mt-6 rounded-2xl border border-neutral-800 bg-neutral-900/55">
+        <summary class="flex cursor-pointer list-none items-center gap-4 p-5"><span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-300"><i class="fas fa-user-group" aria-hidden="true"></i></span><span class="min-w-0 flex-1"><strong class="block text-white">Play Together connects groups, players, and time</strong><span class="mt-1 block text-xs text-gray-500">Groups, Players, Schedule, and My Activity</span></span><i class="fas fa-chevron-down text-xs text-gray-600 transition group-open:rotate-180" aria-hidden="true"></i></summary>
+        <div class="border-t border-neutral-800 px-5 py-5 sm:px-16"><div class="grid gap-3 sm:grid-cols-2"><div class="rounded-xl border border-neutral-800 bg-neutral-950/50 p-4"><strong class="text-sm text-white">Groups</strong><p class="mt-1 text-xs leading-5 text-gray-500">Find active and upcoming groups with the game, objective, time, platform, openings, and communication expectations visible.</p></div><div class="rounded-xl border border-neutral-800 bg-neutral-950/50 p-4"><strong class="text-sm text-white">Players</strong><p class="mt-1 text-xs leading-5 text-gray-500">Find people before a group exists. Shared games, platforms, communities, and playstyle provide the matching evidence.</p></div><div class="rounded-xl border border-neutral-800 bg-neutral-950/50 p-4"><strong class="text-sm text-white">Schedule</strong><p class="mt-1 text-xs leading-5 text-gray-500">See scheduled groups chronologically and understand what you joined versus what is only a suggestion.</p></div><div class="rounded-xl border border-neutral-800 bg-neutral-950/50 p-4"><strong class="text-sm text-white">My Activity</strong><p class="mt-1 text-xs leading-5 text-gray-500">Return to groups needing action, playing now, upcoming, created by you, or already completed.</p></div></div><p class="mt-4 text-sm leading-6 text-gray-400">When you create a group, QuestLog keeps gaming platform, voice service, and communication preference separate. A home-community delivery and a broader QuestLog Network broadcast are also separate choices. Network broadcasting is always explicit.</p><div class="mt-5 flex flex-wrap gap-2"><a href="/lfg/" class="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-500">Browse Groups</a><a href="/gamers/" class="rounded-lg border border-neutral-700 px-3 py-2 text-xs font-bold text-gray-300 hover:text-white">Find Players</a><a href="/lfg/calendar/" class="rounded-lg border border-neutral-700 px-3 py-2 text-xs font-bold text-gray-300 hover:text-white">Open Schedule</a><a href="/lfg/create/" class="rounded-lg border border-neutral-700 px-3 py-2 text-xs font-bold text-gray-300 hover:text-white">Start a Group</a></div></div>
+      </details>
 
-        <details id="track-journey" class="group scroll-mt-6 rounded-2xl border border-neutral-800 bg-neutral-900/60">
-          <summary class="flex cursor-pointer list-none items-center gap-4 px-5 py-5">
-            <span class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-amber-500/15 text-amber-400"><i class="fas fa-route"></i></span>
-            <span class="min-w-0 flex-1">
-              <span class="block font-bold text-white">How do I track a SoulsLike journey?</span>
-              <span class="mt-0.5 block text-xs text-gray-500">Builds, runs, deaths, bosses, collections, and stream overlays</span>
-            </span>
-            <i class="fas fa-chevron-down text-xs text-gray-600 transition group-open:rotate-180"></i>
-          </summary>
-          <div class="border-t border-neutral-800 px-5 py-5 sm:px-16">
-            <ol class="space-y-4 text-sm leading-relaxed text-gray-400">
-              <li><strong class="text-white">1. Plan or save your build.</strong> The Build Planner keeps equipment, stats, spells, talismans, and supported mod data together.</li>
-              <li><strong class="text-white">2. Start a run from that build.</strong> Your run tracks bosses, deaths, time, and collection goals.</li>
-              <li><strong class="text-white">3. Use the site or desktop tracker.</strong> EldenTracker can synchronize supported game progress while you play.</li>
-              <li><strong class="text-white">4. Share your progress.</strong> Public run pages and overlays let viewers follow the journey. The Twitch panel extension is still in development.</li>
-            </ol>
-            <div class="mt-5 flex flex-wrap gap-2">
-              <a href="/soulslike/" class="rounded-lg bg-amber-600 px-3 py-2 text-xs font-bold text-white hover:bg-amber-500">Open SoulsLike Hub</a>
-              <a href="/soulslike/builder/" class="rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-xs font-semibold text-gray-200 hover:border-neutral-500">Build Planner</a>
-              <a href="/soulslike/runs/" class="rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-xs font-semibold text-gray-200 hover:border-neutral-500">My Runs</a>
-              <a href="/soulslike/tracker/" class="rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-xs font-semibold text-gray-200 hover:border-neutral-500">Tracker</a>
-            </div>
-          </div>
-        </details>
+      <details id="game-hubs" class="group scroll-mt-6 rounded-2xl border border-neutral-800 bg-neutral-900/55">
+        <summary class="flex cursor-pointer list-none items-center gap-4 p-5"><span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-cyan-500/15 text-cyan-300"><i class="fas fa-gamepad" aria-hidden="true"></i></span><span class="min-w-0 flex-1"><strong class="block text-white">Game Hubs contain deeper game-specific support</strong><span class="mt-1 block text-xs text-gray-500">A hub exists only when QuestLog has a real destination for that game</span></span><i class="fas fa-chevron-down text-xs text-gray-600 transition group-open:rotate-180" aria-hidden="true"></i></summary>
+        <div class="border-t border-neutral-800 px-5 py-5 sm:px-16"><p class="text-sm leading-6 text-gray-400">All searchable games can connect to discovery, players, posts, and groups. Game Hubs are the smaller set with dedicated QuestLog tools such as builders, Journeys, live tracking, databases, collections, character utilities, hosted servers, or community tools.</p><div class="mt-4 grid gap-3 sm:grid-cols-3"><a href="/soulslike/" class="rounded-xl border border-amber-500/15 bg-amber-950/10 p-4 hover:border-amber-500/40"><strong class="text-sm text-white">Soulslike</strong><span class="mt-1 block text-xs leading-5 text-gray-500">Journeys, Builds, tracking, databases, bosses, and intelligence where supported.</span></a><a href="/ffxiv/tools/" class="rounded-xl border border-indigo-500/15 bg-indigo-950/10 p-4 hover:border-indigo-500/40"><strong class="text-sm text-white">Final Fantasy XIV</strong><span class="mt-1 block text-xs leading-5 text-gray-500">Character, planning, collections, schedules, Free Company, and utility tools.</span></a><a href="/survival/" class="rounded-xl border border-emerald-500/15 bg-emerald-950/10 p-4 hover:border-emerald-500/40"><strong class="text-sm text-white">Survival and Hosted</strong><span class="mt-1 block text-xs leading-5 text-gray-500">Hosted servers, connection details, communities, players, and groups.</span></a></div><a href="{% url 'questlog_web_game_hubs' %}" class="mt-5 inline-flex rounded-lg bg-cyan-700 px-3 py-2 text-xs font-bold text-white hover:bg-cyan-600"><i class="fas fa-gamepad mr-2" aria-hidden="true"></i>Open All Game Hubs</a></div>
+      </details>
 
-        <details id="share-create" class="group scroll-mt-6 rounded-2xl border border-neutral-800 bg-neutral-900/60">
-          <summary class="flex cursor-pointer list-none items-center gap-4 px-5 py-5">
-            <span class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-rose-500/15 text-rose-400"><i class="fas fa-pen"></i></span>
-            <span class="min-w-0 flex-1">
-              <span class="block font-bold text-white">How do posting, links, creators, and Indie Heroes work?</span>
-              <span class="mt-0.5 block text-xs text-gray-500">Share clean posts and choose the right creation tool</span>
-            </span>
-            <i class="fas fa-chevron-down text-xs text-gray-600 transition group-open:rotate-180"></i>
-          </summary>
-          <div class="border-t border-neutral-800 px-5 py-5 sm:px-16">
-            <p class="text-sm leading-relaxed text-gray-400">Use Create to start a post, LFG group, SoulsLike build, SoulsLike run, or community. Posts support text, photos, GIFs, emoji, game tags, and clean masked links.</p>
-            <div class="mt-4 rounded-xl border border-indigo-500/20 bg-indigo-950/20 p-4">
-              <p class="text-xs font-bold uppercase tracking-wider text-indigo-300">Clean links</p>
-              <p class="mt-2 text-sm text-gray-300">Highlight the words you want people to see, then paste the URL over the selected text.</p>
-              <p class="mt-2 text-xs text-gray-500">QuestLog keeps your words as the clean clickable link, just like Discord.</p>
-            </div>
-            <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div class="rounded-xl border border-neutral-800 bg-neutral-950/50 p-4">
-                <h3 class="text-sm font-bold text-white">Creators</h3>
-                <p class="mt-1 text-xs leading-relaxed text-gray-500">Register your channels, show when you are live, maintain your creator profile, and use QuestLog stream tools.</p>
-              </div>
-              <div class="rounded-xl border border-neutral-800 bg-neutral-950/50 p-4">
-                <h3 class="text-sm font-bold text-white">Indie Heroes</h3>
-                <p class="mt-1 text-xs leading-relaxed text-gray-500">Developers can submit a game and share updates. Players can discover, follow, and support promising indie projects.</p>
-              </div>
-            </div>
-            <div class="mt-5 flex flex-wrap gap-2">
-              <a href="/feed/" class="rounded-lg bg-rose-600 px-3 py-2 text-xs font-bold text-white hover:bg-rose-500">Open Posts</a>
-              <a href="/creators/" class="rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-xs font-semibold text-gray-200 hover:border-neutral-500">Explore Creators</a>
-              <a href="/creator/register/" class="rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-xs font-semibold text-gray-200 hover:border-neutral-500">Creator Setup</a>
-              <a href="/indie-heroes/" class="rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-xs font-semibold text-gray-200 hover:border-neutral-500">Indie Heroes</a>
-            </div>
-          </div>
-        </details>
+      <details id="community" class="group scroll-mt-6 rounded-2xl border border-neutral-800 bg-neutral-900/55">
+        <summary class="flex cursor-pointer list-none items-center gap-4 p-5"><span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-purple-500/15 text-purple-300"><i class="fas fa-users" aria-hidden="true"></i></span><span class="min-w-0 flex-1"><strong class="block text-white">Community is more than group finding</strong><span class="mt-1 block text-xs text-gray-500">Posts, communities, creators, follows, and player identity</span></span><i class="fas fa-chevron-down text-xs text-gray-600 transition group-open:rotate-180" aria-hidden="true"></i></summary>
+        <div class="border-t border-neutral-800 px-5 py-5 sm:px-16"><ul class="space-y-2 text-sm leading-6 text-gray-400"><li><strong class="text-white">Posts</strong> share progress, game updates, images, video links, GIFs, and game tags. Highlight words and paste a URL to create a clean masked link.</li><li><strong class="text-white">Communities</strong> connect a QuestLog space to Discord, Fluxer, Stoat, Root, or another supported home.</li><li><strong class="text-white">Creators</strong> can maintain public channels, schedules, live status, and active creator tools. LearningOS is not a creator feature and remains inside Labs.</li><li><strong class="text-white">Profiles</strong> bring games, platforms, playstyle, follows, communities, and visible activity together.</li></ul><div class="mt-5 flex flex-wrap gap-2"><a href="/feed/" class="rounded-lg bg-purple-600 px-3 py-2 text-xs font-bold text-white hover:bg-purple-500">Open Posts</a><a href="/communities/" class="rounded-lg border border-neutral-700 px-3 py-2 text-xs font-bold text-gray-300 hover:text-white">Browse Communities</a><a href="/creators/" class="rounded-lg border border-neutral-700 px-3 py-2 text-xs font-bold text-gray-300 hover:text-white">Find Creators</a></div></div>
+      </details>
 
-        <details id="community" class="group scroll-mt-6 rounded-2xl border border-neutral-800 bg-neutral-900/60">
-          <summary class="flex cursor-pointer list-none items-center gap-4 px-5 py-5">
-            <span class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-purple-500/15 text-purple-400"><i class="fas fa-shield-alt"></i></span>
-            <span class="min-w-0 flex-1">
-              <span class="block font-bold text-white">How do I become part of the community?</span>
-              <span class="mt-0.5 block text-xs text-gray-500">Profiles, follows, posts, Discord, communities, XP, and Hero Points</span>
-            </span>
-            <i class="fas fa-chevron-down text-xs text-gray-600 transition group-open:rotate-180"></i>
-          </summary>
-          <div class="border-t border-neutral-800 px-5 py-5 sm:px-16">
-            <p class="text-sm leading-relaxed text-gray-400">QuestLog works best when people can tell what you play and how you like to play. Complete your profile, follow people you genuinely want to hear from, welcome new players, and join conversations around shared games.</p>
-            <ul class="mt-4 space-y-3 text-sm text-gray-400">
-              <li class="flex gap-3"><i class="fas fa-user-circle mt-1 text-purple-400"></i><span><strong class="text-white">Profiles</strong> show your games, bio, playstyle, platforms, follows, communities, and activity.</span></li>
-              <li class="flex gap-3"><i class="fas fa-scroll mt-1 text-indigo-400"></i><span><strong class="text-white">Posts</strong> let members share updates and interact without needing to join a group first.</span></li>
-              <li class="flex gap-3"><i class="fab fa-discord mt-1 text-indigo-400"></i><span><strong class="text-white">Discord</strong> can be connected for sign-in and for communities that choose to use it.</span></li>
-              <li class="flex gap-3"><i class="fas fa-star mt-1 text-amber-400"></i><span><strong class="text-white">Level, XP, Hero Points, and Legacy Rank</strong> recognize participation across QuestLog. Your Legacy Rank reflects the legacy you build and leave behind in the community.</span></li>
-            </ul>
-            <div class="mt-5 flex flex-wrap gap-2">
-              <a href="{% url 'questlog_web_gamers' %}" class="rounded-lg bg-purple-600 px-3 py-2 text-xs font-bold text-white hover:bg-purple-500">Meet Players</a>
-              <a href="/communities/" class="rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-xs font-semibold text-gray-200 hover:border-neutral-500">Browse Communities</a>
-              <a href="/legacy/" class="rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-xs font-semibold text-gray-200 hover:border-neutral-500">My Legacy Rank</a>
-            </div>
-          </div>
-        </details>
+      <details id="questlog-fluxer" class="group scroll-mt-6 rounded-2xl border border-violet-500/20 bg-violet-950/10">
+        <summary class="flex cursor-pointer list-none items-center gap-4 p-5"><span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-violet-500/15"><img class="h-6 w-6" src="{% static 'img/siteassets/fluxer-favicon.png' %}" alt="" aria-hidden="true"></span><span class="min-w-0 flex-1"><strong class="block text-white">Join the QuestLog community on Fluxer</strong><span class="mt-1 block text-xs text-gray-500">Help, updates, groups, and conversation</span></span><i class="fas fa-chevron-down text-xs text-gray-600 transition group-open:rotate-180" aria-hidden="true"></i></summary>
+        <div class="border-t border-violet-500/20 px-5 py-5 sm:px-16"><p class="text-sm leading-6 text-gray-400">Fluxer is QuestLog's community home. Join to ask for help, meet other players, and follow project updates.</p><a href="{{ fluxer_invite_url }}" target="_blank" rel="noopener noreferrer" class="mt-5 inline-flex items-center gap-2 rounded-lg bg-violet-600 px-3 py-2 text-xs font-bold text-white hover:bg-violet-500"><img class="h-4 w-4" src="{% static 'img/siteassets/fluxer-favicon.png' %}" alt="" aria-hidden="true">Join QuestLog on Fluxer</a></div>
+      </details>
 
-        <details id="game-hubs" class="group scroll-mt-6 rounded-2xl border border-neutral-800 bg-neutral-900/60">
-          <summary class="flex cursor-pointer list-none items-center gap-4 px-5 py-5">
-            <span class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-cyan-500/15 text-cyan-400"><i class="fas fa-toolbox"></i></span>
-            <span class="min-w-0 flex-1">
-              <span class="block font-bold text-white">What are Game Hubs for?</span>
-              <span class="mt-0.5 block text-xs text-gray-500">Focused destinations for games and genres with deeper QuestLog support</span>
-            </span>
-            <i class="fas fa-chevron-down text-xs text-gray-600 transition group-open:rotate-180"></i>
-          </summary>
-          <div class="border-t border-neutral-800 px-5 py-5 sm:px-16">
-            <p class="text-sm leading-relaxed text-gray-400">Every game can connect to players, LFG groups, communities, posts, and discovery. Game Hubs go further when QuestLog has purpose-built tools for that game or genre.</p>
-            <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <a href="/soulslike/" class="rounded-xl border border-amber-900/60 bg-amber-950/20 p-4 transition hover:border-amber-500/50">
-                <i class="fas fa-skull text-amber-400"></i>
-                <h3 class="mt-3 text-sm font-bold text-white">SoulsLike</h3>
-                <p class="mt-1 text-xs leading-relaxed text-gray-500">Builds, runs, tracking, guides, leaderboards, and overlays.</p>
-              </a>
-              <a href="/ffxiv/tools/" class="rounded-xl border border-indigo-900/60 bg-indigo-950/20 p-4 transition hover:border-indigo-500/50">
-                <i class="fas fa-meteor text-indigo-400"></i>
-                <h3 class="mt-3 text-sm font-bold text-white">Final Fantasy XIV</h3>
-                <p class="mt-1 text-xs leading-relaxed text-gray-500">FC recruitment, collections, schedules, hunts, gathering, and progression tools.</p>
-              </a>
-              <a href="/survival/" class="rounded-xl border border-emerald-900/60 bg-emerald-950/20 p-4 transition hover:border-emerald-500/50">
-                <i class="fas fa-server text-emerald-400"></i>
-                <h3 class="mt-3 text-sm font-bold text-white">Survival and Hosted</h3>
-                <p class="mt-1 text-xs leading-relaxed text-gray-500">Supported games, live hosted servers, connection details, players, and tools.</p>
-              </a>
-            </div>
-          </div>
-        </details>
+      <details id="progression" class="group scroll-mt-6 rounded-2xl border border-neutral-800 bg-neutral-900/55"><summary class="flex cursor-pointer list-none items-center gap-4 p-5"><span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-500/15 text-amber-300"><i class="fas fa-star" aria-hidden="true"></i></span><span class="min-w-0 flex-1"><strong class="block text-white">XP records participation. Legacy Rank reflects lasting contribution.</strong><span class="mt-1 block text-xs text-gray-500">Related progression systems with different meanings</span></span><i class="fas fa-chevron-down text-xs text-gray-600 transition group-open:rotate-180" aria-hidden="true"></i></summary><div class="border-t border-neutral-800 px-5 py-5 sm:px-16"><p class="text-sm leading-6 text-gray-400">QuestLog XP recognizes eligible activity across the site and connected systems. Hero Points are earned rewards used by supported QuestLog experiences. Legacy Rank represents the legacy you build and leave behind in the community through participation, leadership, and helping other players.</p><a href="/legacy/" class="mt-5 inline-flex rounded-lg bg-amber-600 px-3 py-2 text-xs font-bold text-white hover:bg-amber-500">View My Legacy</a></div></details>
 
-        <details id="account-safety" class="group scroll-mt-6 rounded-2xl border border-neutral-800 bg-neutral-900/60">
-          <summary class="flex cursor-pointer list-none items-center gap-4 px-5 py-5">
-            <span class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-blue-500/15 text-blue-400"><i class="fas fa-lock"></i></span>
-            <span class="min-w-0 flex-1">
-              <span class="block font-bold text-white">What should I know about privacy and messages?</span>
-              <span class="mt-0.5 block text-xs text-gray-500">Discovery controls, notifications, mutual follows, and encrypted messages</span>
-            </span>
-            <i class="fas fa-chevron-down text-xs text-gray-600 transition group-open:rotate-180"></i>
-          </summary>
-          <div class="border-t border-neutral-800 px-5 py-5 sm:px-16">
-            <ul class="space-y-3 text-sm leading-relaxed text-gray-400">
-              <li><strong class="text-white">Discovery is configurable.</strong> Your profile settings control whether other members can discover you and which activity is visible.</li>
-              <li><strong class="text-white">Notifications are yours to tune.</strong> Choose which QuestLog actions should notify you.</li>
-              <li><strong class="text-white">Direct messages require mutual follows.</strong> Both people must follow each other before starting a conversation.</li>
-              <li><strong class="text-white">Messages use end-to-end encryption.</strong> Save the recovery phrase shown during message setup. QuestLog cannot restore that phrase for you.</li>
-            </ul>
-            <div class="mt-5 flex flex-wrap gap-2">
-              <a href="/profile/#edit" class="rounded-lg bg-blue-600 px-3 py-2 text-xs font-bold text-white hover:bg-blue-500">Privacy Settings</a>
-              <a href="/messages/" class="rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-xs font-semibold text-gray-200 hover:border-neutral-500">Messages</a>
-              <a href="/security/" class="rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-xs font-semibold text-gray-200 hover:border-neutral-500">Security</a>
-            </div>
-          </div>
-        </details>
-      </div>
-    </section>
+      <details id="privacy" class="group scroll-mt-6 rounded-2xl border border-neutral-800 bg-neutral-900/55"><summary class="flex cursor-pointer list-none items-center gap-4 p-5"><span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-500/15 text-blue-300"><i class="fas fa-lock" aria-hidden="true"></i></span><span class="min-w-0 flex-1"><strong class="block text-white">You control what becomes discoverable</strong><span class="mt-1 block text-xs text-gray-500">Privacy, blocks, messages, publishing, and account security</span></span><i class="fas fa-chevron-down text-xs text-gray-600 transition group-open:rotate-180" aria-hidden="true"></i></summary><div class="border-t border-neutral-800 px-5 py-5 sm:px-16"><ul class="space-y-2 text-sm leading-6 text-gray-400"><li>Journeys and Builds remain separate records with their own visibility.</li><li>Player discovery and social recommendations respect account state, discovery consent, and blocks.</li><li>Direct messages require mutual follows. Standard messages are encrypted at rest, and you can enable end-to-end encryption for individual conversations.</li><li>Connecting Steam or Discord is optional and does not grant permission to publish private work.</li></ul><div class="mt-5 flex flex-wrap gap-2"><a href="/profile/#edit" class="rounded-lg bg-blue-600 px-3 py-2 text-xs font-bold text-white hover:bg-blue-500">Privacy Settings</a><a href="{% url 'privacy' %}" class="rounded-lg border border-neutral-700 px-3 py-2 text-xs font-bold text-gray-300 hover:text-white">Privacy Policy</a></div></div></details>
+
+      <details id="labs" class="group scroll-mt-6 rounded-2xl border border-neutral-800 bg-neutral-900/55"><summary class="flex cursor-pointer list-none items-center gap-4 p-5"><span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-fuchsia-500/15 text-fuchsia-300"><i class="fas fa-flask" aria-hidden="true"></i></span><span class="min-w-0 flex-1"><strong class="block text-white">QuestLog Labs is a separate experimental workspace</strong><span class="mt-1 block text-xs text-gray-500">It is not part of the normal player or creator path</span></span><i class="fas fa-chevron-down text-xs text-gray-600 transition group-open:rotate-180" aria-hidden="true"></i></summary><div class="border-t border-neutral-800 px-5 py-5 sm:px-16"><p class="text-sm leading-6 text-gray-400">Eligible testers, moderators, and administrators may see QuestLog Labs under Workspaces. CreatorOS, LearningOS, Stream Arena experiments, and other unfinished systems remain inside Labs. Their presence does not mean they are general QuestLog or creator features.</p></div></details>
+    </div>
   </div>
 
-  <section class="mt-12 rounded-3xl border border-neutral-800 bg-gradient-to-br from-neutral-900 to-neutral-950 p-7 text-center sm:p-10">
-    <p class="mb-2 text-xs font-bold uppercase tracking-[0.2em] text-indigo-400">Still deciding?</p>
-    <h2 class="text-2xl font-black text-white">You do not need to use every feature.</h2>
-    <p class="mx-auto mt-3 max-w-2xl text-sm leading-relaxed text-gray-500">Start with one game and one goal. QuestLog will still be here when you are ready for the next tool, group, run, community, or project.</p>
-    <div class="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
-      <a href="/discover/" class="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-bold text-white hover:bg-indigo-500"><i class="fas fa-home"></i> Go to QuestLog</a>
-      <a href="/feedback/" class="inline-flex items-center justify-center gap-2 rounded-xl border border-neutral-700 bg-neutral-800 px-5 py-3 text-sm font-semibold text-gray-200 hover:border-neutral-500"><i class="fas fa-comment"></i> Ask for Help</a>
-    </div>
-  </section>
-
-</div>
+  <section class="mt-10 rounded-2xl border border-neutral-800 bg-gradient-to-br from-neutral-900 to-neutral-950 p-7 text-center"><p class="text-xs font-bold uppercase tracking-[0.16em] text-indigo-400">Keep it simple</p><h2 class="mt-2 text-2xl font-black text-white">You do not need every feature.</h2><p class="mx-auto mt-3 max-w-2xl text-sm leading-6 text-gray-500">Start with one game and one useful action. Add a Build, Journey, group, community, or server integration when it solves a real need.</p><div class="mt-5 flex flex-wrap justify-center gap-2"><a href="{% url 'questlog_web_my_questlog' %}" class="rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-indigo-500">Open My QuestLog</a><a href="/feedback/" class="rounded-lg border border-neutral-700 px-4 py-2.5 text-sm font-bold text-gray-300 hover:text-white">Ask for Help</a></div></section>
+</main>
 {% endblock %}

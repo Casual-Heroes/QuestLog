@@ -1,13 +1,19 @@
 from pathlib import Path
+from unittest.mock import patch
 
+from django.http import HttpResponse
+from django.test import RequestFactory
 from django.test import SimpleTestCase
 
 from app.questlog_web.views_pages import (
     _build_collection_items_from_payload,
+    _sl_spell_ids,
+    _sl_spell_ids_for_save,
     _sync_linked_run_collection_items,
     _sync_linked_run_talismans,
 )
 from app.questlog_web.views_soulslike import _merge_linked_err_fortunes
+from app.questlog_web.views_soulslike import sl_overlay_combined
 
 
 class _Result:
@@ -56,6 +62,67 @@ class _TalismanSyncDb:
 
 
 class SoulslikeCollectionItemTests(SimpleTestCase):
+    def test_spell_payload_accepts_ids_from_web_and_desktop_without_duplicates(self):
+        self.assertEqual(
+            _sl_spell_ids([57, '57', {'id': 57}, {'id': '10005'}, None]),
+            [57, 10005],
+        )
+
+    def test_older_app_save_cannot_erase_existing_spells_by_omission(self):
+        existing = {'spells': '[57, 10005]'}
+
+        self.assertEqual(_sl_spell_ids_for_save({}, existing), [57, 10005])
+        self.assertEqual(_sl_spell_ids_for_save({'spells': []}, existing), [])
+        self.assertEqual(
+            _sl_spell_ids_for_save(
+                {'spells': []}, existing, preserve_empty=True,
+            ),
+            [57, 10005],
+        )
+        self.assertEqual(
+            _sl_spell_ids_for_save(
+                {'spells': [], 'replace_spells': True}, existing,
+                preserve_empty=True,
+            ),
+            [],
+        )
+
+    def test_manifest_deduplicates_name_only_and_catalog_spell_copies(self):
+        items = _build_collection_items_from_payload(_BuildDb(None), {
+            'collection_items': [
+                {'item_type': 'spell', 'item_id': None,
+                 'item_name': 'Black Flame Blade'},
+                {'item_type': 'spell', 'item_id': 57,
+                 'item_name': 'Black Flame Blade'},
+            ],
+        }, 'err')
+
+        self.assertEqual(items, [{
+            'item_type': 'spell', 'item_id': 57,
+            'item_name': 'Black Flame Blade', 'location_hint': '',
+        }])
+
+    def test_combined_overlay_defaults_to_relic_with_classic_fallback(self):
+        factory = RequestFactory()
+        for query, expected in (('', 'relic'), ('?theme=classic', 'classic')):
+            with self.subTest(theme=expected), patch(
+                'app.questlog_web.views_soulslike.render',
+                return_value=HttpResponse(),
+            ) as render_mock:
+                sl_overlay_combined(
+                    factory.get(f'/soulslike/overlay/test/combined/{query}'),
+                    'test-token',
+                )
+                context = render_mock.call_args.args[2]
+                self.assertEqual(context['overlay_theme'], expected)
+
+        source = (
+            Path(__file__).parent
+            / 'questlog_web/templates/questlog_web/sl_overlay_combined.html'
+        ).read_text(encoding='utf-8')
+        self.assertIn('body.theme-relic .panel', source)
+        self.assertIn('class="theme-{{ overlay_theme', source)
+
     def test_overlays_show_new_pickups_for_eight_seconds_then_remove_them(self):
         template_dir = (
             Path(__file__).parent
@@ -339,6 +406,48 @@ class SoulslikeCollectionItemTests(SimpleTestCase):
         self.assertEqual(inserted_types, {
             'weapon', 'crystal_tear', 'spirit_ash', 'binding_rune',
         })
+
+    def test_linked_run_sync_collapses_duplicate_spell_manifest_rows(self):
+        class DuplicateSpellDb:
+            def __init__(self):
+                self.statements = []
+
+            def execute(self, statement, params):
+                sql = str(statement)
+                self.statements.append((sql, params))
+                if 'SELECT id FROM sl_collection_sessions' in sql:
+                    return _RowsResult([(10,)])
+                if 'SELECT id, item_type, item_id, item_name, is_collected' in sql:
+                    return _RowsResult([
+                        (300, 'spell', 57, 'Black Flame Blade', 0),
+                        (301, 'spell', 57, 'Black Flame Blade', 1),
+                    ])
+                return _RowsResult()
+
+        db = DuplicateSpellDb()
+        summary = _sync_linked_run_collection_items(
+            db, build_id=12, user_id=4, game='err',
+            build_name='Death Knight', desired=[{
+                'item_type': 'spell', 'item_id': 57,
+                'item_name': 'Black Flame Blade',
+            }],
+        )
+
+        self.assertEqual(summary['duplicates_removed'], 1)
+        delete = next(
+            params for sql, params in db.statements
+            if sql.lstrip().startswith('DELETE FROM sl_collection_item_status')
+        )
+        self.assertEqual(delete['ids'], [300])
+        self.assertFalse(any(
+            sql.lstrip().startswith('INSERT INTO sl_collection_item_status')
+            for sql, _ in db.statements
+        ))
+        update = next(
+            params for sql, params in db.statements
+            if sql.lstrip().startswith('UPDATE sl_collection_item_status')
+        )
+        self.assertEqual(update['row_id'], 301)
 
     def test_sealing_curio_does_not_remove_collected_curio_history(self):
         class CurioDb:

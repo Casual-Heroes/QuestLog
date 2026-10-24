@@ -1,0 +1,42 @@
+{
+  "schema": "questlink.ms2.player-life-state.v1",
+  "game_id": "mortal_shell_2",
+  "game_build": "25478144",
+  "adapter_id": "questlog.ms2.ue4ss",
+  "adapter_version": "native-last-stand-1",
+  "states": {
+    "playing": {
+      "meaning": "Player is alive and occupying a Shell.",
+      "state_death": false,
+      "state_severed": false
+    },
+    "severed": {
+      "meaning": "Player is alive in Dark Form outside the defeated Shell.",
+      "state_death": false,
+      "state_severed": true,
+      "shell_health_may_be_zero": true
+    },
+    "dead": {
+      "meaning": "The authored State.Death tag is active, or the native death signal is true when severed is not active.",
+      "state_death": true
+    },
+    "life_state_unavailable": {
+      "meaning": "Shell health is zero but the authored life-state tags could not be read. Fail closed without claiming the player is dead."
+    }
+  },
+  "rules": [
+    "Never infer player death from Shell health alone.",
+    "State.Severed takes precedence over zero Shell health and means the player is alive.",
+    "State.Death is authoritative for death.",
+    "A severed heartbeat remains connected and may advertise capabilities; every action still performs its own request-time binding and state checks.",
+    "Shell ejection must reject when State.Severed is already active.",
+    "Loading, menu, player_unavailable, life_state_unavailable, and dead remain non-executable states."
+  ],
+  "heartbeat_example": {
+    "game_state": "severed",
+    "player_object_available": true,
+    "current_health": 0,
+    "maximum_health": 105,
+    "shell_severed": true
+  }
+}

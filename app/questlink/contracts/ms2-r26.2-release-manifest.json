@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "release": "QuestLink-MS2-v5-r26.2",
+  "game_build": "25478144",
+  "capability_count": 71,
+  "files": [
+    {
+      "path": "app/QuestLink-MS2-v5-r26.2.exe",
+      "size": 40811594,
+      "sha256": "8219f08ef78ce6d524c0a5503869be1dddc45702c888ccbae85f5f3359829844"
+    },
+    {
+      "path": "contracts/ms2_actions_v1.json",
+      "size": 31794,
+      "sha256": "ec78d29b12372fa1f85e6dd6e5414b0c031cd992cf347c39187fbe84be7af82f"
+    },
+    {
+      "path": "contracts/ms2_full_71_live_test_contract.json",
+      "size": 45083,
+      "sha256": "08388950da491f5f6d58fffff22b6c996ef14adea71caad7bb4ee546bfce4493"
+    },
+    {
+      "path": "contracts/ms2_full_71_server_allowlist_v2.json",
+      "size": 8799,
+      "sha256": "274321ea25617132b5ab4f4431871e8fa478c56617cb8fa86f08885729d646c4"
+    },
+    {
+      "path": "contracts/ms2_r24_server_heartbeat_allowlist.json",
+      "size": 2659,
+      "sha256": "76013036abf6578af007f6073edce33fa866a6665678e1b5176538c65202f272"
+    },
+    {
+      "path": "contracts/ms2_r26_2_site_delta.json",
+      "size": 2083,
+      "sha256": "4ded36d9203e224f4737b14586607373f7e5bef7fd3b7009931a7c9c0c997696"
+    },
+    {
+      "path": "contracts/ms2_settings_mayhem_v1.json",
+      "size": 8620,
+      "sha256": "667d095bab78adea0a771a49a55b24c2f773e57cfce79d058c008ba65d303efd"
+    },
+    {
+      "path": "ms2-r26.1-live-test-matrix.csv",
+      "size": 6403,
+      "sha256": "36a79f238042d36ed82dcaf8f880156a76d99d8142d050063fea058a4d2c3c97"
+    },
+    {
+      "path": "README.md",
+      "size": 1968,
+      "sha256": "89ccde5056a9ee7d685d439376573d415289d8088f8ffdd499e1fdddc2f2daa4"
+    },
+    {
+      "path": "source/questlink/adapters/ms2/QuestLinkMS2/Scripts/main.lua",
+      "size": 136316,
+      "sha256": "33df5e3c837a3f688104c51eb2ef1a643d5429b224a6839a887be05b8eb1f50b"
+    },
+    {
+      "path": "source/questlink/adapters/ms2_bridge.py",
+      "size": 37405,
+      "sha256": "50955ec7f4312a155a06a7278fb2698fdf9b6f92b7fb5000fce6b0128760a326"
+    }
+  ]
+}

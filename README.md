@@ -270,7 +270,6 @@ Copy `.env.example` for the full list. Key variables:
 |---|---|
 | `DISCORD_INVITE_URL` | Your Discord server invite (shown in sidebar and game listings) |
 | `SITE_LOGO_URL` | Your site logo URL for Discord embed thumbnails |
-| `GAME_SUGGESTION_WEBHOOK` | Discord webhook URL for game suggestions (server-side only) |
 
 ### Discord Bot Integration (WardenBot)
 
@@ -278,7 +277,9 @@ Copy `.env.example` for the full list. Key variables:
 |---|---|
 | `DISCORD_BOT_TOKEN` | WardenBot bot token |
 | `DISCORD_BOT_API_URL` | WardenBot local API URL (default: `http://localhost:8001`) |
-| `DISCORD_BOT_API_TOKEN` | WardenBot API token for internal communication |
+| `WARDEN_API_SIGNING_KEY_ID` | Public identifier for the website's Warden signing key |
+| `WARDEN_API_SIGNING_PRIVATE_KEY` | Base64url Ed25519 private key for scoped Warden requests |
+| `DISCORD_BOT_API_TOKEN` | Temporary Warden API migration fallback; remove after cutover |
 | `DISCORD_CLIENT_ID` | Discord OAuth2 client ID (for account linking) |
 | `DISCORD_CLIENT_SECRET` | Discord OAuth2 client secret |
 | `DISCORD_REDIRECT_URI_QL` | Discord OAuth2 callback URL for QuestLog linking |
@@ -297,6 +298,10 @@ Copy `.env.example` for the full list. Key variables:
 | `STRIPE_SECRET_KEY` / `STRIPE_WEBHOOK_SECRET` | Stripe for Champion subscriptions |
 | `YOUTUBE_CLIENT_ID` / `YOUTUBE_CLIENT_SECRET` / `YOUTUBE_API_KEY` | YouTube OAuth for creator profiles |
 | `TWITCH_CLIENT_ID` / `TWITCH_CLIENT_SECRET` | Twitch OAuth for creator profiles |
+| `TWITCH_EVENTSUB_SECRET` | Server-only HMAC secret for signed Twitch chat webhooks |
+| `STREAM_ARENA_COMBAT_SECRET` | Server-only key for deterministic stream-arena combat rolls |
+| `QUESTLOG_STREAM_ARENA_INGEST` | Enables Meld command intake; keep Hero Point rewards separately disabled while testing |
+| `QUESTLOG_MELD_ORIGINS` | Optional comma-separated additional trusted Meld overlay origins |
 | `EMAIL_HOST_USER` / `EMAIL_HOST_PASSWORD` | SMTP (Gmail app password) for verification emails |
 | `AMP_URL` / `AMP_USER` / `AMP_PASSWORD` | AMP (CubeCoders) game server panel |
 | `BOT_OWNER_ID` / `BOT_OWNER_MAIN_SERVER` | Discord bot owner config |

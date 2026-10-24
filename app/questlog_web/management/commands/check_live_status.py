@@ -282,7 +282,7 @@ class Command(BaseCommand):
                                 f'  {u.username} went LIVE on {platform}: {stream_info["title"][:60]}'
                             )
                             try:
-                                from app.questlog_web.fluxer_webhooks import notify_go_live
+                                from app.fluxer_guild.webhooks import notify_go_live
                                 notify_go_live(
                                     username=u.username,
                                     platform=platform,
@@ -438,7 +438,7 @@ class Command(BaseCommand):
                             # Prepend custom message if set
                             prefix = ''
                             if s.custom_message:
-                                from app.questlog_web.fluxer_webhooks import _format_template
+                                from app.fluxer_guild.webhooks import _format_template
                                 prefix = _format_template(
                                     s.custom_message,
                                     streamer=display,

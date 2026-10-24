@@ -1,14 +1,20 @@
 {
   "name": "questlog-web-assets",
   "private": true,
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "build:css": "tailwindcss -c ./tailwind.config.cjs -i ./app/questlog_web/static/questlog_web/css/tailwind-input.css -o ./app/questlog_web/static/questlog_web/css/tailwind.min.css --minify"
   },
   "devDependencies": {
-    "tailwindcss": "3.4.17"
+    "@tailwindcss/cli": "4.3.0",
+    "tailwindcss": "4.3.0"
   },
   "dependencies": {
     "@alpinejs/csp": "3.14.1",
+    "@fortawesome/fontawesome-free": "6.5.0",
+    "dompurify": "3.4.16",
     "highlight.js": "11.9.0"
   }
 }

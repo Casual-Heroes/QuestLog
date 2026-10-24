@@ -21,7 +21,7 @@ with engine.connect() as conn:
     conn.execute(text("""
         ALTER TABLE web_communities
         MODIFY platform ENUM(
-            'discord','revolt','teamspeak','matrix','guilded','mumble','root',
+            'discord','revolt','teamspeak','guilded','mumble','root',
             'fluxer','kloak','stoat','other'
         ) NOT NULL DEFAULT 'discord'
     """))
@@ -42,7 +42,7 @@ with engine.connect() as conn:
     conn.execute(text("""
         ALTER TABLE web_communities
         MODIFY platform ENUM(
-            'discord','teamspeak','matrix','guilded','mumble','root',
+            'discord','teamspeak','guilded','mumble','root',
             'fluxer','kloak','stoat','other'
         ) NOT NULL DEFAULT 'discord'
     """))

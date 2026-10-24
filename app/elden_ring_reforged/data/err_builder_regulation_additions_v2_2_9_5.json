@@ -1,0 +1,35 @@
+{
+  "game": "err",
+  "regulation_version": "2.2.9.5",
+  "source": "regulation.bin EquipParamWeapon row 5080000",
+  "weapons": {
+    "Immortal Coil": {
+      "Standard": {
+        "requirements": {
+          "int": 27,
+          "fai": 27
+        },
+        "attack": {
+          "4": 53
+        },
+        "scaling": {
+          "int": 1.25,
+          "fai": 1.25
+        },
+        "aec_id": 30040,
+        "calc_correct_graph_ids": {
+          "0": 33,
+          "1": 33,
+          "2": 33,
+          "3": 33,
+          "4": 33
+        },
+        "reinforce_type_id": 19300,
+        "max_upgrade": 10,
+        "weight": 3.0,
+        "sorcery_tool": true,
+        "incantation_tool": true
+      }
+    }
+  }
+}

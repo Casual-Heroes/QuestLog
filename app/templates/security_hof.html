@@ -1,11 +1,11 @@
-{% extends "base.html" %}
+{% extends "questlog_web/base_web.html" %}
 {% load static %}
 
 {% block title %}Security Hall of Fame | Casual Heroes{% endblock %}
 {% block og_title %}Security Hall of Fame - Casual Heroes{% endblock %}
 {% block og_description %}Recognising the security researchers who have helped keep Casual Heroes safe.{% endblock %}
 
-{% block content %}
+{% block web_content %}
 <!-- csp-static-style-migration -->
 <style nonce="{{ request.csp_nonce }}">
 [data-csp-style-16ba4b74f857] { max-width: 760px; margin: 0 auto; padding: 80px 24px 100px; }
@@ -45,8 +45,8 @@
     <p data-csp-style-cac513d530ee>
       We're grateful to the security researchers who have responsibly disclosed vulnerabilities and helped us keep Casual Heroes safe for everyone.
     </p>
-    <a href="/security/" data-csp-style-0fcc60c86392>
-      <i class="fas fa-shield-halved"></i> View Security Policy
+    <a href="{% url 'privacy' %}" data-csp-style-0fcc60c86392>
+      <i class="fas fa-shield-halved"></i> View Privacy Policy
     </a>
   </div>
 
@@ -86,7 +86,7 @@
 
   <!-- Footer note -->
   <p data-csp-style-1119667b5363>
-    Listings are published with the researcher's consent. <a href="/security/" data-csp-style-41fd5170edd6>Read our security policy.</a>
+    Listings are published with the researcher's consent. <a href="{% url 'privacy' %}" data-csp-style-41fd5170edd6>Read our privacy and security practices.</a>
   </p>
 
 </div>

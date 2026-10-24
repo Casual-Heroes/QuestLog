@@ -41,7 +41,12 @@ def apply_journey_cycle(game, profile, cycle):
     hp_rate = contract['hp']
     defense_rate = contract['defense']
     status_rate = contract['status_resistance']
-    for key in ('hp', 'base_npc_hp'):
+    for key in (
+        'hp', 'base_npc_hp', 'encounter_effective_hp',
+        'phase_base_hp', 'phase_area_scaled_hp',
+        'phase_displayed_max_hp', 'phase_effective_damage',
+        'conditional_regeneration_hp_per_tick',
+    ):
         if result.get(key) is not None:
             result[key] = int(round(float(result[key]) * hp_rate))
     area = result.get('area_scaling') or {}
@@ -49,6 +54,15 @@ def apply_journey_cycle(game, profile, cycle):
         area['area_scaled_hp'] = int(round(
             float(area['area_scaled_hp']) * hp_rate
         ))
+    for phase in result.get('phase_options') or ():
+        if not isinstance(phase, dict):
+            continue
+        for key in (
+            'base_hp', 'area_scaled_hp', 'displayed_max_hp',
+            'effective_damage',
+        ):
+            if phase.get(key) is not None:
+                phase[key] = int(round(float(phase[key]) * hp_rate))
     for defense_key in ('base_defense',):
         defenses = result.get(defense_key) or {}
         for damage_type, value in defenses.items():

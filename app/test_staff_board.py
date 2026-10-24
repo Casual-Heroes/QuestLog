@@ -100,7 +100,10 @@ class CommunityStaffBoardTests(SimpleTestCase):
     ):
         platform_cache.return_value = self.assets
 
-        config = _staff_board_clean_config(object(), self._payload())
+        config = _staff_board_clean_config(
+            object(), self._payload(),
+            authorized_guild=lambda platform, guild_id: True,
+        )
 
         self.assertTrue(config['discord']['enabled'])
         self.assertEqual(config['discord']['roles'][0], {
@@ -130,7 +133,10 @@ class CommunityStaffBoardTests(SimpleTestCase):
             ValueError,
             'selected Discord role is no longer available',
         ):
-            _staff_board_clean_config(object(), payload)
+            _staff_board_clean_config(
+                object(), payload,
+                authorized_guild=lambda platform, guild_id: True,
+            )
 
     @patch('app.questlog_web.views_admin._staff_board_platform_cache')
     def test_config_rejects_custom_emoji_from_another_server(
@@ -145,7 +151,10 @@ class CommunityStaffBoardTests(SimpleTestCase):
             ValueError,
             'selected Discord emoji is not available',
         ):
-            _staff_board_clean_config(object(), payload)
+            _staff_board_clean_config(
+                object(), payload,
+                authorized_guild=lambda platform, guild_id: True,
+            )
 
     @patch('app.questlog_web.views_admin._staff_board_platform_cache')
     def test_legacy_person_rows_migrate_to_matching_roles(
@@ -161,13 +170,32 @@ class CommunityStaffBoardTests(SimpleTestCase):
             'emoji': '<:questlog:301>',
         }]
 
-        config = _staff_board_clean_config(object(), payload)
+        config = _staff_board_clean_config(
+            object(), payload,
+            authorized_guild=lambda platform, guild_id: True,
+        )
 
         self.assertEqual(config['discord']['roles'][0]['id'], '401')
         self.assertEqual(
             config['discord']['roles'][0]['members'],
             [{'id': '201', 'name': 'Ryven'}],
         )
+
+    @patch('app.questlog_web.views_admin._staff_board_platform_cache')
+    def test_config_rejects_server_not_owned_by_linked_identity(
+        self,
+        platform_cache,
+    ):
+        platform_cache.return_value = self.assets
+
+        with self.assertRaisesRegex(
+            PermissionError,
+            'Discord server is not available',
+        ):
+            _staff_board_clean_config(
+                object(), self._payload(),
+                authorized_guild=lambda platform, guild_id: platform != 'discord',
+            )
 
     def test_shared_embed_payload_contains_selected_leadership(self):
         config = self._payload()
@@ -260,7 +288,7 @@ class CommunityStaffBoardTests(SimpleTestCase):
 
         template = (
             Path(__file__).resolve().parent
-            / 'questlog_web'
+            / 'admin_operations'
             / 'templates'
             / 'questlog_web'
             / 'admin.html'

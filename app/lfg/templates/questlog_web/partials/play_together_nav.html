@@ -1,0 +1,22 @@
+<header class="border-b border-neutral-800 bg-gradient-to-br from-emerald-950/20 via-neutral-950 to-indigo-950/20">
+  <div class="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
+    <div class="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+      <div>
+        <p class="text-[11px] font-black uppercase tracking-[0.18em] text-emerald-400">QuestLog social</p>
+        <h1 class="mt-2 text-3xl font-black text-white sm:text-4xl">Play Together</h1>
+        <p class="mt-2 max-w-2xl text-sm leading-6 text-neutral-400">Find a group for the goal, meet players for your games, and keep upcoming sessions easy to return to.</p>
+      </div>
+      {% if web_user %}
+      <a href="{% url 'questlog_web_lfg_create' %}" class="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-500 px-4 py-3 text-sm font-black text-neutral-950 transition hover:bg-emerald-400"><i class="fas fa-plus" aria-hidden="true"></i>Start a Group</a>
+      {% else %}
+      <a href="{% url 'questlog_web_login' %}?next={% url 'questlog_web_lfg_create' %}" class="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-sm font-black text-white transition hover:bg-indigo-500">Sign In to Start a Group</a>
+      {% endif %}
+    </div>
+    <nav class="mt-6 flex gap-2 overflow-x-auto pb-1" aria-label="Play Together">
+      <a href="{% url 'questlog_web_lfg_browse' %}" class="whitespace-nowrap rounded-lg border px-3 py-2 text-xs font-bold transition {% if active_page == 'lfg_browse' or active_page == 'lfg_create' %}border-emerald-500/50 bg-emerald-500/15 text-emerald-200{% else %}border-neutral-800 bg-neutral-900 text-neutral-400 hover:text-white{% endif %}"><i class="fas fa-user-group mr-1.5" aria-hidden="true"></i>Groups</a>
+      <a href="{% url 'questlog_web_gamers' %}" class="whitespace-nowrap rounded-lg border px-3 py-2 text-xs font-bold transition {% if active_page == 'gamers' %}border-indigo-500/50 bg-indigo-500/15 text-indigo-200{% else %}border-neutral-800 bg-neutral-900 text-neutral-400 hover:text-white{% endif %}"><i class="fas fa-users mr-1.5" aria-hidden="true"></i>Players</a>
+      <a href="{% url 'questlog_web_lfg_calendar' %}" class="whitespace-nowrap rounded-lg border px-3 py-2 text-xs font-bold transition {% if active_page == 'lfg_calendar' %}border-violet-500/50 bg-violet-500/15 text-violet-200{% else %}border-neutral-800 bg-neutral-900 text-neutral-400 hover:text-white{% endif %}"><i class="fas fa-calendar-days mr-1.5" aria-hidden="true"></i>Schedule</a>
+      {% if web_user %}<a href="{% url 'questlog_web_lfg_my_groups' %}" class="whitespace-nowrap rounded-lg border px-3 py-2 text-xs font-bold transition {% if active_page == 'lfg_my_groups' %}border-amber-500/50 bg-amber-500/15 text-amber-200{% else %}border-neutral-800 bg-neutral-900 text-neutral-400 hover:text-white{% endif %}"><i class="fas fa-list-check mr-1.5" aria-hidden="true"></i>My Activity</a>{% else %}<a href="{% url 'questlog_web_login' %}?next={% url 'questlog_web_lfg_my_groups' %}" class="whitespace-nowrap rounded-lg border border-neutral-800 bg-neutral-900 px-3 py-2 text-xs font-bold text-neutral-400 transition hover:text-white"><i class="fas fa-list-check mr-1.5" aria-hidden="true"></i>My Activity</a>{% endif %}
+    </nav>
+  </div>
+</header>
