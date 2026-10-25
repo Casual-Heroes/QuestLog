@@ -86,6 +86,46 @@ class GameSuggestionEndpointTests(SimpleTestCase):
             response = self.endpoint(request)
         self.assertEqual(response.status_code, 400)
 
+    def test_rejects_unauthenticated_request_before_database_access(self):
+        with (
+            patch("app.questlog_web.helpers.get_web_user", return_value=None),
+            patch("app.db.get_db_session") as get_session,
+            patch("app.fluxer_guild.webhooks.notify_game_suggestion") as notify,
+        ):
+            response = self.endpoint(self._request({
+                "game_tag_name": "A Good Game",
+                "whySupport": "It fits the community.",
+            }))
+
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(
+            json.loads(response.content),
+            {"error": "Login required"},
+        )
+        get_session.assert_not_called()
+        notify.assert_not_called()
+
+    def test_database_failure_returns_503_without_notification(self):
+        manager = MagicMock()
+        manager.__enter__.side_effect = RuntimeError("database unavailable")
+
+        with (
+            patch("app.questlog_web.helpers.get_web_user", return_value=self.user),
+            patch("app.db.get_db_session", return_value=manager),
+            patch("app.fluxer_guild.webhooks.notify_game_suggestion") as notify,
+        ):
+            response = self.endpoint(self._request({
+                "game_tag_name": "A Good Game",
+                "whySupport": "It fits the community.",
+            }))
+
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(
+            json.loads(response.content),
+            {"error": "Could not save suggestion."},
+        )
+        notify.assert_not_called()
+
     def test_rejects_null_required_text_and_invalid_steam_id(self):
         with patch(
             "app.questlog_web.helpers.get_web_user", return_value=self.user,
