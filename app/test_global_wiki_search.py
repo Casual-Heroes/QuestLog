@@ -1,0 +1,145 @@
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
+
+from django.test import RequestFactory, SimpleTestCase
+
+from app.questlog_web import wiki_search
+
+
+class GlobalWikiSearchTests(SimpleTestCase):
+    def setUp(self):
+        self.factory = RequestFactory()
+
+    def test_search_requires_two_characters(self):
+        response = wiki_search.api_wiki_search(
+            self.factory.get("/api/wiki/search/", {"q": "a"})
+        )
+
+        self.assertEqual(response.status_code, 400)
+
+    def test_search_rejects_unknown_game_scope(self):
+        response = wiki_search.api_wiki_search(
+            self.factory.get(
+                "/api/wiki/search/", {"q": "sword", "game": "unknown"},
+            )
+        )
+
+        self.assertEqual(response.status_code, 400)
+
+    def test_scoped_search_never_falls_back_to_another_game(self):
+        err_search = lambda game_id, query, limit: [{
+            "game_id": game_id,
+            "game_label": "Elden Ring Reforged",
+            "label": "Test Sword",
+            "type": "Weapon",
+            "summary": "",
+            "url": "/soulslike/database/elden-ring-reforged/goods/test-sword/",
+            "icon_url": None,
+        }]
+        other_search = Mock(return_value=[])
+        sources = {
+            "err": wiki_search.WikiSource(
+                "err", "Elden Ring Reforged", err_search,
+            ),
+            "other": wiki_search.WikiSource(
+                "other", "Other", other_search,
+            ),
+        }
+
+        with patch.object(wiki_search, "WIKI_SOURCES", sources):
+            response = wiki_search.api_wiki_search(
+                self.factory.get(
+                    "/api/wiki/search/",
+                    {"q": "sword", "game": "err", "limit": "12"},
+                )
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn(b'"game_id": "other"', response.content)
+        other_search.assert_not_called()
+
+    def test_global_search_labels_each_result_with_its_game(self):
+        def result_for(label):
+            return lambda game_id, query, limit: [{
+                "game_id": game_id,
+                "game_label": label,
+                "label": f"{label} Sword",
+                "type": "Weapon",
+                "summary": "",
+                "url": f"/{game_id}/sword/",
+                "icon_url": None,
+            }]
+
+        sources = {
+            "one": wiki_search.WikiSource("one", "Game One", result_for("Game One")),
+            "two": wiki_search.WikiSource("two", "Game Two", result_for("Game Two")),
+        }
+        with patch.object(wiki_search, "WIKI_SOURCES", sources):
+            response = wiki_search.api_wiki_search(
+                self.factory.get("/api/wiki/search/", {"q": "sword"})
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, '"scope": "all"')
+        self.assertContains(response, '"game_label": "Game One"')
+        self.assertContains(response, '"game_label": "Game Two"')
+
+    def test_unavailable_source_does_not_break_other_global_results(self):
+        def unavailable(game_id, query, limit):
+            raise RuntimeError("catalog unavailable")
+
+        def available(game_id, query, limit):
+            return [{
+                "game_id": game_id,
+                "game_label": "Available Game",
+                "label": "Available Sword",
+                "type": "Weapon",
+                "summary": "",
+                "url": "/available/sword/",
+                "icon_url": None,
+            }]
+
+        sources = {
+            "down": wiki_search.WikiSource("down", "Down", unavailable),
+            "up": wiki_search.WikiSource("up", "Available Game", available),
+        }
+        with (
+            patch.object(wiki_search, "WIKI_SOURCES", sources),
+            self.assertLogs(wiki_search.logger, level="WARNING"),
+        ):
+            response = wiki_search.api_wiki_search(
+                self.factory.get("/api/wiki/search/", {"q": "sword"})
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, '"label": "Available Sword"')
+
+    def test_game_home_provides_locked_search_scope(self):
+        request = SimpleNamespace(web_user=None)
+        rendered = SimpleNamespace(status_code=200)
+        with (
+            patch(
+                "app.questlog_web.soulslike_games.get_soulslike_game",
+                return_value={"key": "err"},
+            ),
+            patch(
+                "app.questlog_web.views_pages._load_soulslike_stats",
+                return_value={},
+            ),
+            patch(
+                "app.questlog_web.views_pages.render", return_value=rendered,
+            ) as render_mock,
+        ):
+            from app.questlog_web.views_pages import render_soulslike_live_game
+
+            response = render_soulslike_live_game(request, "err", page={
+                "active_page": "soulslike_err",
+                "mode": "err",
+                "eyebrow": "Elden Ring Reforged",
+                "builder_enabled": True,
+            })
+
+        self.assertIs(response, rendered)
+        context = render_mock.call_args.args[2]
+        self.assertEqual(context["wiki_search_game"], "err")
+        self.assertEqual(context["wiki_search_game_label"], "Elden Ring Reforged")

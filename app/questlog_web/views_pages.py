@@ -9737,6 +9737,8 @@ def render_soulslike_live_game(
             'no_rest_for_the_wicked' if game_key == 'nrftw' else game_key
         ),
         'game_page': page,
+        'wiki_search_game': game_key,
+        'wiki_search_game_label': page['eyebrow'],
         'game_home_database_url': database_urls[game_key],
         'game_home_builder_url': (
             f'/soulslike/builder/?game={page["mode"]}'

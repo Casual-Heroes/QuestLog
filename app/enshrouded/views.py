@@ -126,6 +126,8 @@ def _context(request, **values):
         ),
         "database_category": database_category,
         "database_navigation_theme": "enshrouded",
+        "wiki_search_game": "enshrouded",
+        "wiki_search_game_label": "Enshrouded",
         **values,
     }
 
