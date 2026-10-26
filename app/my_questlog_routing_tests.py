@@ -99,10 +99,54 @@ class MyQuestLogRoutingTests(SimpleTestCase):
         self.assertIn('flex:', search_rule)
         self.assertNotIn('position: absolute', search_rule)
         self.assertNotIn('translate(-50%, -50%)', search_rule)
+        # The search field keeps a usable floor however long the page label is.
+        self.assertIn('min-width: 14rem;', search_rule)
         action_rule = re.search(
             r'#ql-desktop-header \.ql-topbar-action\s*\{([^}]*)\}', source,
         ).group(1)
         self.assertIn('flex: 0 0 auto', action_rule)
+
+    def test_header_search_keeps_room_when_labels_are_long(self):
+        template_path = (
+            Path(views_pages.__file__).resolve().parent
+            / 'templates' / 'questlog_web' / 'base_web.html'
+        )
+        source = template_path.read_text(encoding='utf-8')
+
+        def rule(selector, after=0):
+            match = re.search(
+                re.escape(selector) + r'\s*\{([^}]*)\}', source[after:],
+            )
+            self.assertIsNotNone(match, selector)
+            return match.group(1), after + match.end()
+
+        # The page label is hidden at 1280px and only appears, truncated,
+        # from 1440px so it can never squeeze the search field.
+        label_rule, end = rule('#ql-desktop-header .ql-topbar-context-label')
+        self.assertIn('display: none;', label_rule)
+        self.assertIn('@media (min-width: 1440px)', source[end:])
+        wide_rule, _end = rule(
+            '#ql-desktop-header .ql-topbar-context-label', end,
+        )
+        for declaration in (
+            'display: block;', 'max-width: 9rem;', 'overflow: hidden;',
+            'text-overflow: ellipsis;', 'white-space: nowrap;',
+        ):
+            self.assertIn(declaration, wide_rule)
+        username_rule, _end = rule('#ql-desktop-header .ql-topbar-username')
+        self.assertIn('max-width: 8rem;', username_rule)
+        self.assertIn('text-overflow: ellipsis;', username_rule)
+        results_rule, _end = rule('#ql-global-wiki-results')
+        self.assertIn('min-width: 20rem;', results_rule)
+        self.assertIn('max-width: calc(100vw - 2rem);', results_rule)
+        # The classes those rules target are present in the markup.
+        self.assertIn('class="ql-topbar-context-label ', source)
+        self.assertIn('class="ql-topbar-username ', source)
+        # tailwind.min.css has no min-w-56 or min-w-80 utility, so the header
+        # must not rely on them (they would silently do nothing).
+        for missing in ('min-w-56', 'min-w-80', 'xl:min-w-'):
+            header = source[source.index('<header id="ql-desktop-header"'):]
+            self.assertNotIn(missing, header[:header.index('</header>')])
 
     def test_landing_gamer_sample_is_randomized_without_duplicates(self):
         users = [

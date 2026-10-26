@@ -236,16 +236,45 @@ body.text-white, #ql-main-content { color: var(--ql-text-primary) !important; }
   }
 }
 @media (min-width: 1280px) {
-  /* Keep every desktop zone in normal flow so search cannot cover actions. */
+  /* Keep every desktop zone in normal flow so search cannot cover actions,
+     and give the search field a floor so a long page label cannot squeeze it
+     to a sliver. The compiled tailwind.min.css has no min-w-56/min-w-80 or
+     2xl:/min-[1440px] utilities, so these rules live here. */
   #ql-desktop-header .ql-topbar-context {
+    flex: 0 1 auto;
     min-width: 0;
+  }
+  #ql-desktop-header .ql-topbar-context-label {
+    display: none;
   }
   #ql-desktop-header .ql-topbar-search {
     flex: 1 1 18rem;
+    min-width: 14rem;
     width: auto;
   }
   #ql-desktop-header .ql-topbar-action {
     flex: 0 0 auto;
+  }
+  #ql-desktop-header .ql-topbar-username {
+    max-width: 8rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  #ql-global-wiki-results {
+    min-width: 20rem;
+    max-width: calc(100vw - 2rem);
+  }
+}
+@media (min-width: 1440px) {
+  /* Wide enough for the page label; long labels truncate instead of growing. */
+  #ql-desktop-header .ql-topbar-context-label {
+    display: block;
+    min-width: 0;
+    max-width: 9rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }
 </style>
@@ -315,7 +344,7 @@ body.text-white, #ql-main-content { color: var(--ql-text-primary) !important; }
           {% elif active_page == 'profile' or active_page == 'public_profile' or active_page == 'settings' %}<i class="fas fa-user-circle shrink-0 text-indigo-400"></i>
           {% elif active_page == 'admin' or active_page == 'dashboard' %}<i class="fas fa-cog shrink-0 text-gray-400"></i>
           {% else %}<i class="fas fa-compass shrink-0 text-gray-500"></i>{% endif %}
-          <span class="whitespace-nowrap text-sm font-semibold text-white">{% include 'questlog_web/partials/topbar_context_label.html' %}</span>
+          <span class="ql-topbar-context-label whitespace-nowrap text-sm font-semibold text-white">{% include 'questlog_web/partials/topbar_context_label.html' %}</span>
         </div>
 
         {% firstof wiki_search_game database_game "" as ql_wiki_game %}
@@ -430,7 +459,7 @@ body.text-white, #ql-main-content { color: var(--ql-text-primary) !important; }
             {% else %}
             <div class="w-7 h-7 rounded-full bg-indigo-800 flex items-center justify-center text-xs font-bold text-white" id="nav-avatar-desktop" {% profile_avatar_attrs web_user %}>{{ web_user.username|slice:":2"|upper }}</div>
             {% endif %}
-            <span class="hidden sm:block text-sm text-gray-300 font-medium">{{ web_user.display_name|default:web_user.username }}</span>
+            <span class="ql-topbar-username hidden sm:block text-sm text-gray-300 font-medium">{{ web_user.display_name|default:web_user.username }}</span>
             <i class="fas fa-chevron-down text-gray-500 text-[10px]"></i>
           </button>
           <div data-ql-dropdown-panel
