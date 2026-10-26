@@ -56,6 +56,7 @@ from app.lfg.api_v1_lfg import (
     api_v1_lfg_transition,
 )
 from .api_v1_progression import api_v1_progression_events
+from .wiki_search import api_wiki_search, wiki_search_results
 from app.questlink.views import (
     api_questlink_account_device_revoke,
     api_questlink_account_devices_revoke_all,
@@ -1246,6 +1247,8 @@ urlpatterns = [
     path('api/creators/', api_creators, name='questlog_web_api_creators'),
     path('api/games/', api_games, name='questlog_web_api_games'),
     path('api/igdb/search/', api_igdb_search, name='questlog_web_api_igdb_search'),
+    path('api/wiki/search/', api_wiki_search, name='questlog_web_api_wiki_search'),
+    path('wiki/search/', wiki_search_results, name='questlog_web_wiki_search_results'),
     path('api/steam/game-search/', api_steam_game_search, name='questlog_web_api_steam_game_search'),
     path('api/steam/app-details/', api_steam_app_details, name='questlog_web_api_steam_app_details'),
     path('api/articles/', api_articles, name='questlog_web_api_articles'),

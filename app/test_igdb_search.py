@@ -44,13 +44,16 @@ class IGDBSearchSafetyTests(SimpleTestCase):
         self.assertIn('\\\\', escaped)
         self.assertNotIn('game"; limit', escaped)
 
-    def test_header_search_uses_public_igdb_endpoint_and_accessible_listbox(self):
+    def test_header_search_uses_wiki_endpoint_and_accessible_listbox(self):
         source = Path("app/questlog_web/templates/questlog_web/base_web.html").read_text()
 
-        self.assertIn('/api/igdb/search/?q=', source)
-        self.assertIn('id="ql-global-game-results" role="listbox"', source)
+        # The header now searches the QuestLog wikis; IGDB game discovery
+        # lives on the Games page (see the next test) and keeps its endpoint.
+        self.assertIn('/api/wiki/search/?', source)
+        self.assertNotIn('/api/igdb/search/?q=', source)
+        self.assertIn('id="ql-global-wiki-results" role="listbox"', source)
         self.assertIn('aria-autocomplete="list"', source)
-        self.assertNotIn('onclick=', source[source.index('ql-global-game-results'):])
+        self.assertNotIn('onclick=', source[source.index('ql-global-wiki-results'):])
 
     def test_games_discovery_merges_external_igdb_results(self):
         source = Path("app/questlog_web/templates/questlog_web/games.html").read_text()

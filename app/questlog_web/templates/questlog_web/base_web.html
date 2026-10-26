@@ -236,23 +236,45 @@ body.text-white, #ql-main-content { color: var(--ql-text-primary) !important; }
   }
 }
 @media (min-width: 1280px) {
-  /* Keep every desktop zone anchored while page context and actions change. */
-  #ql-desktop-header .ql-topbar-row {
-    position: relative;
-  }
+  /* Keep every desktop zone in normal flow so search cannot cover actions,
+     and give the search field a floor so a long page label cannot squeeze it
+     to a sliver. The compiled tailwind.min.css has no min-w-56/min-w-80 or
+     2xl:/min-[1440px] utilities, so these rules live here. */
   #ql-desktop-header .ql-topbar-context {
+    flex: 0 1 auto;
     min-width: 0;
   }
+  #ql-desktop-header .ql-topbar-context-label {
+    display: none;
+  }
   #ql-desktop-header .ql-topbar-search {
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    width: clamp(18rem, 28vw, 34rem);
-    transform: translate(-50%, -50%);
-    z-index: 1;
+    flex: 1 1 18rem;
+    min-width: 14rem;
+    width: auto;
   }
   #ql-desktop-header .ql-topbar-action {
-    margin-left: auto;
+    flex: 0 0 auto;
+  }
+  #ql-desktop-header .ql-topbar-username {
+    max-width: 8rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  #ql-global-wiki-results {
+    min-width: 20rem;
+    max-width: calc(100vw - 2rem);
+  }
+}
+@media (min-width: 1440px) {
+  /* Wide enough for the page label; long labels truncate instead of growing. */
+  #ql-desktop-header .ql-topbar-context-label {
+    display: block;
+    min-width: 0;
+    max-width: 9rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }
 </style>
@@ -301,7 +323,7 @@ body.text-white, #ql-main-content { color: var(--ql-text-primary) !important; }
         </span>
       </div>
 
-      <!-- Desktop: current context, global game search, and one useful action. -->
+      <!-- Desktop: current context, global wiki search, and one useful action. -->
       <div class="hidden min-w-0 flex-1 items-center gap-4 xl:flex">
         <div class="ql-topbar-context flex flex-none items-center gap-2 border-l border-neutral-800 pl-4">
           {% if active_page|slice:':6' == 'ffxiv_' %}<i class="fas fa-meteor shrink-0 text-blue-400"></i>
@@ -322,23 +344,39 @@ body.text-white, #ql-main-content { color: var(--ql-text-primary) !important; }
           {% elif active_page == 'profile' or active_page == 'public_profile' or active_page == 'settings' %}<i class="fas fa-user-circle shrink-0 text-indigo-400"></i>
           {% elif active_page == 'admin' or active_page == 'dashboard' %}<i class="fas fa-cog shrink-0 text-gray-400"></i>
           {% else %}<i class="fas fa-compass shrink-0 text-gray-500"></i>{% endif %}
-          <span class="whitespace-nowrap text-sm font-semibold text-white">{% include 'questlog_web/partials/topbar_context_label.html' %}</span>
+          <span class="ql-topbar-context-label whitespace-nowrap text-sm font-semibold text-white">{% include 'questlog_web/partials/topbar_context_label.html' %}</span>
         </div>
 
-        <form action="{% url 'questlog_web_games' %}" method="get" role="search" class="ql-topbar-search relative min-w-0 w-full max-w-xl">
-          <label for="ql-global-game-search" class="sr-only">Search the QuestLog game catalogue</label>
-          <input type="hidden" name="lane" value="all">
+        {% firstof wiki_search_game database_game "" as ql_wiki_game %}
+        {% firstof wiki_search_game_label database_game_label "" as ql_wiki_game_label %}
+        <form action="{% url 'questlog_web_wiki_search_results' %}" method="get" role="search"
+              data-wiki-game="{{ ql_wiki_game }}"
+              data-wiki-game-label="{{ ql_wiki_game_label }}"
+              class="ql-topbar-search relative min-w-0 max-w-xl">
+          {% if ql_wiki_game %}<input type="hidden" name="game" value="{{ ql_wiki_game }}">{% endif %}
+          <label for="ql-global-wiki-search" class="sr-only">{% if ql_wiki_game %}Search this game's QuestLog wiki{% else %}Search all QuestLog wikis{% endif %}</label>
           <i class="fas fa-search pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[11px] text-gray-600"></i>
-          <input id="ql-global-game-search" name="q" type="search" autocomplete="off" placeholder="Find a game in QuestLog..."
-                 aria-autocomplete="list" aria-controls="ql-global-game-results" aria-expanded="false"
-                 class="h-9 w-full rounded-xl border border-neutral-800 bg-neutral-900/80 pl-9 pr-3 text-xs text-gray-200 placeholder-gray-600 outline-none transition focus:border-indigo-500/70 focus:bg-neutral-900">
-          <div id="ql-global-game-results" role="listbox" aria-label="Game search results"
+          <input id="ql-global-wiki-search" name="q" type="search" autocomplete="off" value="{{ wiki_search_query|default:'' }}"
+                 placeholder="{% if ql_wiki_game_label %}Search {{ ql_wiki_game_label }} wiki...{% else %}Search all QuestLog wikis...{% endif %}"
+                 role="combobox" aria-haspopup="listbox" aria-autocomplete="list" aria-controls="ql-global-wiki-results" aria-expanded="false"
+                 class="h-9 w-full rounded-xl border border-neutral-800 bg-neutral-900/80 pl-9 {% if ql_wiki_game %}pr-9{% else %}pr-3{% endif %} text-xs text-gray-200 placeholder-gray-600 outline-none transition focus:border-indigo-500/70 focus:bg-neutral-900">
+          {% if ql_wiki_game %}
+          <span class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[10px] text-amber-400" title="Search locked to this game" aria-hidden="true"><i class="fas fa-lock"></i></span>
+          {% endif %}
+          <div id="ql-global-wiki-results" role="listbox" aria-label="Wiki search results"
                class="absolute left-0 right-0 top-11 z-[120] hidden max-h-[28rem] overflow-y-auto rounded-xl border border-neutral-700 bg-neutral-950 p-1.5 shadow-2xl shadow-black/70"></div>
+          <p id="ql-global-wiki-status" class="sr-only" role="status" aria-live="polite"></p>
         </form>
 
-        <div class="ql-topbar-action flex min-w-fit items-center justify-end">
+      </div>
+
+      <div class="flex-1 xl:hidden"></div>
+
+      <!-- Right: user menu or login -->
+      <div class="flex items-center gap-2 flex-shrink-0">
+        <div class="ql-topbar-action hidden min-w-fit items-center justify-end xl:flex">
           {% if active_page == 'my_questlog' or active_page == 'game_library' or active_page == 'games' %}
-          <a href="{% url 'questlog_web_steamquest' %}" class="inline-flex items-center gap-2 whitespace-nowrap rounded-lg border border-blue-700/40 bg-blue-600/15 px-3 py-2 text-xs font-bold text-blue-300 transition hover:bg-blue-600/25 hover:text-blue-200"><i class="fas fa-dice"></i>Help Me Choose</a>
+          <a href="{% url 'questlog_web_steamquest' %}" class="inline-flex items-center gap-2 whitespace-nowrap rounded-lg border border-blue-700/40 bg-blue-600/15 px-3 py-2 text-xs font-bold text-blue-300 transition hover:bg-blue-600/25 hover:text-blue-200"><i class="fas fa-dice"></i>Pick a Steam Game</a>
           {% elif active_page == 'steamquest' %}
           <a href="{% url 'questlog_web_library' %}" class="inline-flex items-center gap-2 whitespace-nowrap rounded-lg border border-indigo-700/40 bg-indigo-600/15 px-3 py-2 text-xs font-bold text-indigo-300 transition hover:bg-indigo-600/25 hover:text-indigo-200"><i class="fas fa-gamepad"></i>View My Games</a>
           {% elif 'lfg' in active_page %}
@@ -351,12 +389,6 @@ body.text-white, #ql-main-content { color: var(--ql-text-primary) !important; }
           <a href="{% url 'questlog_web_my_questlog' %}" class="inline-flex items-center gap-2 whitespace-nowrap rounded-lg border border-indigo-700/40 bg-indigo-600/15 px-3 py-2 text-xs font-bold text-indigo-300 transition hover:bg-indigo-600/25 hover:text-indigo-200"><i class="fas fa-book-open"></i>My QuestLog</a>
           {% endif %}
         </div>
-      </div>
-
-      <div class="flex-1 xl:hidden"></div>
-
-      <!-- Right: user menu or login -->
-      <div class="flex items-center gap-2 flex-shrink-0">
         <a href="{% url 'questlog_web_whats_new' %}"
            class="relative inline-flex h-9 items-center justify-center gap-2 whitespace-nowrap rounded-lg border px-2 text-xs font-bold transition md:px-3 {% if active_page == 'whats_new' %}border-amber-500/40 bg-amber-500/15 text-amber-300{% else %}border-neutral-800 bg-neutral-900/70 text-gray-400 hover:border-amber-500/30 hover:bg-amber-500/10 hover:text-amber-300{% endif %}"
            aria-label="What’s New"
@@ -429,7 +461,7 @@ body.text-white, #ql-main-content { color: var(--ql-text-primary) !important; }
             {% else %}
             <div class="w-7 h-7 rounded-full bg-indigo-800 flex items-center justify-center text-xs font-bold text-white" id="nav-avatar-desktop" {% profile_avatar_attrs web_user %}>{{ web_user.username|slice:":2"|upper }}</div>
             {% endif %}
-            <span class="hidden sm:block text-sm text-gray-300 font-medium">{{ web_user.display_name|default:web_user.username }}</span>
+            <span class="ql-topbar-username hidden sm:block text-sm text-gray-300 font-medium">{{ web_user.display_name|default:web_user.username }}</span>
             <i class="fas fa-chevron-down text-gray-500 text-[10px]"></i>
           </button>
           <div data-ql-dropdown-panel
@@ -1579,16 +1611,29 @@ document.addEventListener('keydown', function(e) {
 </script>
 <script nonce="{{ request.csp_nonce }}">
 (function () {
-  const input = document.getElementById('ql-global-game-search');
+  const input = document.getElementById('ql-global-wiki-search');
   const form = input && input.closest('form');
-  const results = document.getElementById('ql-global-game-results');
+  const results = document.getElementById('ql-global-wiki-results');
   if (!input || !form || !results) return;
+
+  const gameScope = form.dataset.wikiGame || '';
+  const gameScopeLabel = form.dataset.wikiGameLabel || '';
+  const status = document.getElementById('ql-global-wiki-status');
+  const announce = message => { if (status) status.textContent = message; };
 
   let timer = null;
   let controller = null;
   let activeIndex = -1;
 
   function closeResults() {
+    // Drop pending and in-flight work so a late response cannot re-open the
+    // list after the box was cleared or the user moved on.
+    window.clearTimeout(timer);
+    if (controller) {
+      controller.abort();
+      controller = null;
+    }
+    announce('');
     results.classList.add('hidden');
     results.replaceChildren();
     input.setAttribute('aria-expanded', 'false');
@@ -1613,58 +1658,83 @@ document.addEventListener('keydown', function(e) {
     options[activeIndex].scrollIntoView({block: 'nearest'});
   }
 
-  function renderGames(games, query) {
+  function showMessage(message, tone) {
     results.replaceChildren();
-    if (!games.length) {
-      const empty = document.createElement('p');
-      empty.className = 'px-3 py-3 text-xs text-gray-500';
-      empty.textContent = `No games found for “${query}”.`;
-      results.appendChild(empty);
-      openResults();
+    const note = document.createElement('p');
+    note.className = `px-3 py-3 text-xs ${tone === 'warn' ? 'text-amber-300' : 'text-gray-500'}`;
+    note.textContent = message;
+    results.appendChild(note);
+    announce(message);
+    openResults();
+  }
+
+  function renderResults(items, query, payload) {
+    results.replaceChildren();
+    if (payload && payload.unavailable) {
+      showMessage('Wiki search is temporarily unavailable. Please try again in a moment.', 'warn');
+      return;
+    }
+    if (!items.length) {
+      showMessage(`No ${gameScopeLabel ? `${gameScopeLabel} ` : ''}wiki results found for “${query}”.`);
       return;
     }
 
-    games.forEach((game, index) => {
+    items.forEach((item, index) => {
       const option = document.createElement('a');
-      option.id = `ql-game-result-${index}`;
+      option.id = `ql-wiki-result-${index}`;
       option.setAttribute('role', 'option');
       option.setAttribute('aria-selected', 'false');
       option.className = 'flex items-center gap-3 rounded-lg px-2.5 py-2 transition hover:bg-indigo-500/15';
-      const target = new URL(form.action, window.location.origin);
-      target.searchParams.set('lane', 'all');
-      target.searchParams.set('q', game.name || query);
-      if (game.id) target.searchParams.set('igdb', String(game.id));
-      target.hash = 'all';
-      option.href = `${target.pathname}${target.search}${target.hash}`;
+      const target = new URL(item.url || '/', window.location.origin);
+      option.href = target.origin === window.location.origin ? `${target.pathname}${target.search}${target.hash}` : '#';
 
       const artwork = document.createElement('span');
-      artwork.className = 'flex h-12 w-9 shrink-0 items-center justify-center overflow-hidden rounded bg-neutral-800 text-gray-600';
-      if (game.cover_url) {
-        const image = document.createElement('img');
-        image.src = game.cover_url;
-        image.alt = '';
-        image.loading = 'lazy';
-        image.className = 'h-full w-full object-cover';
-        image.addEventListener('error', () => image.remove());
-        artwork.appendChild(image);
-      } else {
+      artwork.className = 'flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-neutral-800 text-gray-600';
+      const showFallbackIcon = () => {
+        artwork.replaceChildren();
         const icon = document.createElement('i');
         icon.className = 'fas fa-gamepad';
         artwork.appendChild(icon);
+      };
+      if (item.icon_url) {
+        const image = document.createElement('img');
+        image.src = item.icon_url;
+        image.alt = '';
+        image.loading = 'lazy';
+        image.className = 'h-full w-full object-cover';
+        image.addEventListener('error', showFallbackIcon, {once: true});
+        artwork.appendChild(image);
+        // A cached failure can settle before the listener exists.
+        if (image.complete && image.naturalWidth === 0) showFallbackIcon();
+      } else {
+        showFallbackIcon();
       }
 
       const copy = document.createElement('span');
       copy.className = 'min-w-0 flex-1';
       const title = document.createElement('span');
       title.className = 'block truncate text-xs font-bold text-white';
-      title.textContent = game.name || 'Unknown game';
+      title.textContent = item.label || 'Unknown record';
       const meta = document.createElement('span');
-      meta.className = 'mt-0.5 block truncate text-[10px] text-gray-500';
-      meta.textContent = [game.release_year, game.platforms].filter(Boolean).join(' · ') || 'IGDB game';
+      meta.className = 'mt-0.5 block truncate text-[10px] text-amber-300/80';
+      meta.textContent = [item.game_label, item.type].filter(Boolean).join(' · ');
       copy.append(title, meta);
+      if (item.summary) {
+        const summary = document.createElement('span');
+        summary.className = 'mt-0.5 block truncate text-[10px] text-gray-500';
+        summary.textContent = item.summary;
+        copy.appendChild(summary);
+      }
       option.append(artwork, copy);
       results.appendChild(option);
     });
+    if (payload && payload.partial) {
+      const partial = document.createElement('p');
+      partial.className = 'px-3 py-2 text-[10px] text-amber-300/80';
+      partial.textContent = 'Some wikis did not respond, so these results may be incomplete.';
+      results.appendChild(partial);
+    }
+    announce(`${items.length} result${items.length === 1 ? '' : 's'} available. Use the arrow keys to review them.`);
     activeIndex = -1;
     openResults();
   }
@@ -1677,15 +1747,23 @@ document.addEventListener('keydown', function(e) {
     }
     if (controller) controller.abort();
     controller = new AbortController();
+    const request = controller;
     try {
-      const response = await fetch(`/api/igdb/search/?q=${encodeURIComponent(query)}&limit=8`, {
+      const params = new URLSearchParams({q: query, limit: '12'});
+      if (gameScope) params.set('game', gameScope);
+      const response = await fetch(`/api/wiki/search/?${params}`, {
         credentials: 'same-origin',
         headers: {'Accept': 'application/json'},
-        signal: controller.signal,
+        signal: request.signal,
       });
+      if (response.status === 429) {
+        showMessage('Too many searches. Please wait a moment and try again.', 'warn');
+        return;
+      }
       if (!response.ok) throw new Error('Search unavailable');
       const payload = await response.json();
-      renderGames(Array.isArray(payload.games) ? payload.games : [], query);
+      if (request !== controller) return;  // superseded or cleared
+      renderResults(Array.isArray(payload.results) ? payload.results : [], query, payload);
     } catch (error) {
       if (error.name !== 'AbortError') closeResults();
     }
@@ -1706,9 +1784,25 @@ document.addEventListener('keydown', function(e) {
     } else if (event.key === 'Enter' && activeIndex >= 0 && options[activeIndex]) {
       event.preventDefault();
       options[activeIndex].click();
-    } else if (event.key === 'Escape') {
+    } else if (event.key === 'Escape' || event.key === 'Tab') {
       closeResults();
     }
+  });
+  // Keep focus in the field while an option is pressed so the blur handler
+  // below cannot close the list before the click lands (Safari never focuses
+  // links on press).
+  results.addEventListener('mousedown', event => event.preventDefault());
+  form.addEventListener('focusout', event => {
+    if (!form.contains(event.relatedTarget)) closeResults();
+  });
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    const query = input.value.replace(/\s+/g, ' ').trim().slice(0, 100);
+    if (query.length < 2) return;
+    const target = new URL(form.action, window.location.origin);
+    target.searchParams.set('q', query);
+    if (gameScope) target.searchParams.set('game', gameScope);
+    window.location.assign(`${target.pathname}${target.search}`);
   });
   input.addEventListener('focus', () => {
     if (results.childElementCount) openResults();

@@ -2567,35 +2567,64 @@ def record_detail(category: str, route_key: str):
     return value
 
 
+_SEARCH_HAYSTACKS = (None, {})  # (catalog object, {bucket: ((row, text), ...)})
+
+
+def _search_text(row: dict) -> str:
+    return (
+        f"{row['label']} {row['source_name']} {row.get('category', '')} "
+        f"{row.get('role', '')} {row.get('location', '')} {row.get('summary', '')} "
+        f"{row.get('source_label', '')} {row.get('description', '')} "
+        f"{' '.join(value.get('label', '') + ' ' + value.get('text', '') for value in row.get('objectives', []))}"
+    ).casefold()
+
+
+def _bucket_haystacks(bucket: str):
+    """Casefolded search text per record, built once per loaded catalog.
+
+    ``catalog()`` is cached for the life of the process, so its object identity
+    is the version marker: if the catalog is rebuilt the haystacks are too.
+    """
+    global _SEARCH_HAYSTACKS
+    data = catalog()
+    owner, buckets = _SEARCH_HAYSTACKS
+    if owner is not data:
+        owner, buckets = data, {}
+        _SEARCH_HAYSTACKS = (owner, buckets)
+    cached = buckets.get(bucket)
+    if cached is None:
+        cached = tuple(
+            (row, _search_text(row))
+            for row in data["by_category"].get(bucket, [])
+        )
+        buckets[bucket] = cached
+    return cached
+
+
 def search(query: str, *, category: str = "", limit: int = 20) -> list[dict]:
     terms = [term.casefold() for term in query.split() if term]
     if not terms:
         return []
-    pools = (
-        [(category, catalog()["by_category"].get(category, []))]
-        if category in CATEGORY_META else (
-            (key, catalog()["by_category"].get(key, [])) for key in SEARCH_CATEGORY_ORDER
-        )
+    buckets = (
+        (category,) if category in CATEGORY_META else SEARCH_CATEGORY_ORDER
     )
-    results = []
+    hits = []
     seen = set()
-    for bucket, rows in pools:
-        for row in rows:
+    for bucket in buckets:
+        for row, haystack in _bucket_haystacks(bucket):
             identity = (row["kind"], row["stable_id"])
             if identity in seen:
                 continue
-            haystack = (
-                f"{row['label']} {row['source_name']} {row.get('category', '')} "
-                f"{row.get('role', '')} {row.get('location', '')} {row.get('summary', '')} "
-                f"{row.get('source_label', '')} {row.get('description', '')} "
-                f"{' '.join(value.get('label', '') + ' ' + value.get('text', '') for value in row.get('objectives', []))}"
-            ).casefold()
             if all(term in haystack for term in terms):
                 seen.add(identity)
-                results.append({**row, "category_key": bucket})
-    results.sort(key=lambda row: (
-        0 if row["label"].casefold() == query.casefold() else 1,
-        0 if row["label"].casefold().startswith(query.casefold()) else 1,
-        row["label"].casefold(),
+                hits.append((bucket, row))
+    needle = query.casefold()
+    hits.sort(key=lambda hit: (
+        0 if hit[1]["label"].casefold() == needle else 1,
+        0 if hit[1]["label"].casefold().startswith(needle) else 1,
+        hit[1]["label"].casefold(),
     ))
-    return results[:max(1, min(limit, 50))]
+    return [
+        {**row, "category_key": bucket}
+        for bucket, row in hits[:max(1, min(limit, 50))]
+    ]
