@@ -1,4 +1,5 @@
 import random
+import re
 from types import SimpleNamespace
 from pathlib import Path
 from unittest.mock import patch
@@ -89,9 +90,19 @@ class MyQuestLogRoutingTests(SimpleTestCase):
         self.assertIn('class="ql-topbar-row flex', source)
         self.assertIn('class="ql-topbar-context flex', source)
         self.assertIn('class="ql-topbar-search relative', source)
-        self.assertIn('class="ql-topbar-action flex', source)
-        self.assertIn('left: 50%;', source)
-        self.assertIn('transform: translate(-50%, -50%);', source)
+        self.assertIn('class="ql-topbar-action ', source)
+        # Desktop zones are ordinary flex items: the search field must never be
+        # absolutely positioned over the action buttons again.
+        search_rule = re.search(
+            r'#ql-desktop-header \.ql-topbar-search\s*\{([^}]*)\}', source,
+        ).group(1)
+        self.assertIn('flex:', search_rule)
+        self.assertNotIn('position: absolute', search_rule)
+        self.assertNotIn('translate(-50%, -50%)', search_rule)
+        action_rule = re.search(
+            r'#ql-desktop-header \.ql-topbar-action\s*\{([^}]*)\}', source,
+        ).group(1)
+        self.assertIn('flex: 0 0 auto', action_rule)
 
     def test_landing_gamer_sample_is_randomized_without_duplicates(self):
         users = [

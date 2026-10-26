@@ -92,14 +92,6 @@
     "route": "api/2fa/regenerate-backup-codes/"
   },
   {
-    "name": "questlog_web_api_7dtd_event",
-    "route": "api/7dtd/event/"
-  },
-  {
-    "name": "questlog_web_api_7dtd_zone_enter",
-    "route": "api/7dtd/zone_enter/"
-  },
-  {
     "name": "questlog_web_api_access_requests",
     "route": "api/access-requests/"
   },
@@ -3768,18 +3760,6 @@
     "route": "api/survival/enshrouded/search/"
   },
   {
-    "name": "questlog_web_api_7dtd_artifact_unlock",
-    "route": "api/synapse/artifact-unlock/"
-  },
-  {
-    "name": "questlog_web_api_synapse_equip",
-    "route": "api/synapse/equip/"
-  },
-  {
-    "name": "questlog_web_api_synapse_unequip",
-    "route": "api/synapse/unequip/"
-  },
-  {
     "name": "questlog_web_api_testimonials",
     "route": "api/testimonials/"
   },
@@ -3902,6 +3882,10 @@
   {
     "name": "questlog_web_api_v1_progression_events",
     "route": "api/v1/progression/events/"
+  },
+  {
+    "name": "questlog_web_api_wiki_search",
+    "route": "api/wiki/search/"
   },
   {
     "name": "youtube_disconnect",
@@ -5512,10 +5496,6 @@
     "route": "survival/palworld/"
   },
   {
-    "name": "questlog_web_synapse_profile",
-    "route": "synapse/"
-  },
-  {
     "name": "terms",
     "route": "terms/"
   },
@@ -5566,6 +5546,10 @@
   {
     "name": "questlog_web_whats_new",
     "route": "whats-new/"
+  },
+  {
+    "name": "questlog_web_wiki_search_results",
+    "route": "wiki/search/"
   },
   {
     "name": "wow",
