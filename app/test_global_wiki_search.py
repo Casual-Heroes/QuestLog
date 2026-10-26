@@ -1,3 +1,4 @@
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
@@ -199,7 +200,10 @@ class GlobalWikiSearchTests(SimpleTestCase):
         } for index in range(35)]
         rendered = SimpleNamespace(status_code=200)
         with (
-            patch.object(wiki_search, "search_wikis", return_value=rows) as search_mock,
+            patch.object(
+                wiki_search, "search_wikis_with_status",
+                return_value=wiki_search.SearchOutcome(rows, source_count=1),
+            ) as search_mock,
             patch.object(wiki_search, "render", return_value=rendered) as render_mock,
         ):
             response = wiki_search.wiki_search_results(request)
@@ -1023,3 +1027,176 @@ class Dd2GlobalSearchConcealmentTests(Dd2SearchEntitiesTests):
 
         # Called for the enemy-bearing batch, skipped (no DB work) otherwise.
         self.assertEqual(monster_filter.call_count, 1)
+
+
+class SearchHardeningTests(SimpleTestCase):
+    def setUp(self):
+        wiki_search.clear_search_caches()
+        self.addCleanup(wiki_search.clear_search_caches)
+        self.factory = RequestFactory()
+
+    def _source(self, rows):
+        return {"one": wiki_search.WikiSource(
+            "one", "One", lambda game_id, query, limit: list(rows),
+        )}
+
+    def _result(self, **overrides):
+        source = wiki_search.WikiSource("one", "One", Mock())
+        fields = {"label": "Sword", "kind": "weapon", "url": "/one/sword/"}
+        fields.update(overrides)
+        return wiki_search._result(source, **fields)
+
+    def test_only_same_origin_paths_are_emitted(self):
+        for bad in (
+            "//evil.example/x", "https://evil.example/x", "javascript:alert(1)",
+            "/ok\\evil", "/line\nbreak", "relative/path", "",
+        ):
+            with self.subTest(url=bad):
+                self.assertEqual(self._result(url=bad)["url"], "")
+        for bad in ("//cdn.example/a.png", "https://cdn.example/a.png", "data:x"):
+            with self.subTest(icon=bad):
+                self.assertIsNone(self._result(icon_url=bad)["icon_url"])
+        row = self._result(icon_url="/media/a.png?v=1")
+        self.assertEqual(row["url"], "/one/sword/")
+        self.assertEqual(row["icon_url"], "/media/a.png?v=1")
+
+    def test_rows_without_a_safe_url_are_never_returned(self):
+        rows = [
+            self._result(label="Bad Sword", url="https://evil.example/"),
+            self._result(label="Good Sword"),
+        ]
+        with patch.object(wiki_search, "WIKI_SOURCES", self._source(rows)):
+            labels = [r["label"] for r in wiki_search.search_wikis("sword")]
+
+        self.assertEqual(labels, ["Good Sword"])
+
+    def test_control_character_queries_are_rejected(self):
+        self.assertEqual(wiki_search._normalize_query("\x00\x07\u200b"), "")
+        self.assertEqual(wiki_search._normalize_query("sw\x00ord  now"), "sw ord now")
+        for query in ("\x00\x00\x00", "\x07\x08", "\u200b\u200b"):
+            with self.subTest(query=query):
+                response = wiki_search.api_wiki_search(
+                    self.factory.get("/api/wiki/search/", {"q": query})
+                )
+                self.assertEqual(response.status_code, 400)
+
+    def test_long_text_is_cut_at_a_word_boundary_with_an_ellipsis(self):
+        self.assertEqual(wiki_search._summary("alpha beta gamma delta", 12), "alpha beta\u2026")
+        self.assertEqual(wiki_search._summary("alpha beta", 12), "alpha beta")
+        self.assertEqual(wiki_search._summary("a" * 30, 10), "a" * 9 + "\u2026")
+        self.assertLessEqual(len(wiki_search._summary("word " * 100)), 180)
+        self.assertNotIn(" \u2026", wiki_search._summary("alpha, beta, gamma", 9))
+
+    def test_entity_kinds_use_player_facing_labels(self):
+        self.assertEqual(self._result(kind="npc")["type"], "NPC")
+        self.assertEqual(self._result(kind="npcs")["type"], "NPC")
+        self.assertEqual(self._result(kind="goods")["type"], "Item")
+        self.assertEqual(self._result(kind="good")["type"], "Item")
+        self.assertEqual(self._result(kind="pawn_inclination")["type"], "pawn inclination")
+
+    def test_developer_goods_are_not_searchable(self):
+        from app.questlog_web import views_er_err_catalog as catalog
+
+        rows = [
+            {"name": "[DEV] Test Item", "route_key": "dev-test", "kind": "Item"},
+            {"name": "Real Item", "route_key": "real", "kind": "Item"},
+        ]
+        with (
+            patch(
+                "app.questlog_web.soulslike_database_release._vanilla_builder_regulation",
+                return_value={},
+            ),
+            patch.object(
+                catalog, "catalog_rows",
+                side_effect=lambda game, kind: rows if kind == "goods" else (),
+            ),
+            patch(
+                "app.questlog_web.er_err_site_release.item_icon_url",
+                return_value=None,
+            ),
+            patch.object(wiki_search, "_er_regulation_fingerprint", return_value=("t",)),
+        ):
+            labels = [r["label"] for r in wiki_search.search_wikis(
+                "item", game_id="elden_ring",
+            )]
+
+        self.assertEqual(labels, ["Real Item"])
+
+    def test_api_flags_when_every_wiki_failed_or_only_some(self):
+        def down(game_id, query, limit):
+            raise RuntimeError("boom")
+
+        up = lambda game_id, query, limit: [self._result(label="Sword")]
+        make = lambda **searches: {
+            key: wiki_search.WikiSource(key, key.title(), fn)
+            for key, fn in searches.items()
+        }
+        cases = (
+            (make(a=up), False, False, "private, max-age=60"),
+            (make(a=up, b=down), False, True, "no-store"),
+            (make(a=down, b=down), True, False, "no-store"),
+        )
+        for sources, unavailable, partial, cache_control in cases:
+            with self.subTest(unavailable=unavailable, partial=partial):
+                wiki_search.clear_result_cache()
+                with (
+                    patch.object(wiki_search, "WIKI_SOURCES", sources),
+                    self.assertLogs(wiki_search.logger, level="WARNING") if (
+                        unavailable or partial
+                    ) else patch.object(wiki_search, "logger"),
+                ):
+                    response = wiki_search.api_wiki_search(
+                        self.factory.get("/api/wiki/search/", {"q": "sword"})
+                    )
+                import json
+
+                payload = json.loads(response.content)
+                self.assertEqual(payload["unavailable"], unavailable)
+                self.assertEqual(payload["partial"], partial)
+                self.assertEqual(response["Cache-Control"], cache_control)
+
+    def test_full_page_tells_the_user_when_search_is_unavailable(self):
+        from django.core.paginator import Paginator
+        from django.template.loader import get_template
+
+        render = lambda **extra: get_template(
+            "questlog_web/wiki_search_results.html"
+        ).render({
+            "active_page": "wiki_search",
+            "wiki_search_query": "sword",
+            "search_scope_label": "All QuestLog wikis",
+            "search_results": Paginator([], 30).get_page(1),
+            "search_result_count": 0,
+            **extra,
+        })
+
+        down = render(search_unavailable=True)
+        self.assertIn("temporarily unavailable", down)
+        self.assertNotIn("No wiki records matched", down)  # not "no results"
+        self.assertIn("may be incomplete", render(search_partial=True))
+        self.assertIn("No wiki records matched", render())
+
+    def test_header_markup_and_script_cover_accessibility_and_races(self):
+        root = Path(__file__).resolve().parent / "questlog_web/templates/questlog_web"
+        base = (root / "base_web.html").read_text(encoding="utf-8")
+        results = (root / "wiki_search_results.html").read_text(encoding="utf-8")
+
+        # No-JS Enter keeps the game scope.
+        self.assertIn('<input type="hidden" name="game" value="{{ ql_wiki_game }}">', base)
+        # Combobox semantics and a polite live region.
+        self.assertIn('role="combobox" aria-haspopup="listbox"', base)
+        self.assertIn('id="ql-global-wiki-status"', base)
+        self.assertIn('aria-live="polite"', base)
+        # Closing: Tab, blur, and abort of in-flight work when cleared.
+        self.assertIn("event.key === 'Tab'", base)
+        self.assertIn("addEventListener('focusout'", base)
+        close_body = base[base.index("function closeResults()"):]
+        close_body = close_body[:close_body.index("function openResults()")]
+        self.assertIn("controller.abort()", close_body)
+        self.assertIn("window.clearTimeout(timer)", close_body)
+        # Image failures that settle before the listener is attached.
+        self.assertIn("image.complete && image.naturalWidth === 0", base)
+        self.assertIn("image.complete && image.naturalWidth === 0", results)
+        # The API's failure flags reach the UI.
+        self.assertIn("payload.unavailable", base)
+        self.assertIn("payload.partial", base)

@@ -353,17 +353,19 @@ body.text-white, #ql-main-content { color: var(--ql-text-primary) !important; }
               data-wiki-game="{{ ql_wiki_game }}"
               data-wiki-game-label="{{ ql_wiki_game_label }}"
               class="ql-topbar-search relative min-w-0 max-w-xl">
+          {% if ql_wiki_game %}<input type="hidden" name="game" value="{{ ql_wiki_game }}">{% endif %}
           <label for="ql-global-wiki-search" class="sr-only">{% if ql_wiki_game %}Search this game's QuestLog wiki{% else %}Search all QuestLog wikis{% endif %}</label>
           <i class="fas fa-search pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[11px] text-gray-600"></i>
           <input id="ql-global-wiki-search" name="q" type="search" autocomplete="off" value="{{ wiki_search_query|default:'' }}"
                  placeholder="{% if ql_wiki_game_label %}Search {{ ql_wiki_game_label }} wiki...{% else %}Search all QuestLog wikis...{% endif %}"
-                 aria-autocomplete="list" aria-controls="ql-global-wiki-results" aria-expanded="false"
+                 role="combobox" aria-haspopup="listbox" aria-autocomplete="list" aria-controls="ql-global-wiki-results" aria-expanded="false"
                  class="h-9 w-full rounded-xl border border-neutral-800 bg-neutral-900/80 pl-9 {% if ql_wiki_game %}pr-9{% else %}pr-3{% endif %} text-xs text-gray-200 placeholder-gray-600 outline-none transition focus:border-indigo-500/70 focus:bg-neutral-900">
           {% if ql_wiki_game %}
           <span class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[10px] text-amber-400" title="Search locked to this game" aria-hidden="true"><i class="fas fa-lock"></i></span>
           {% endif %}
           <div id="ql-global-wiki-results" role="listbox" aria-label="Wiki search results"
                class="absolute left-0 right-0 top-11 z-[120] hidden max-h-[28rem] overflow-y-auto rounded-xl border border-neutral-700 bg-neutral-950 p-1.5 shadow-2xl shadow-black/70"></div>
+          <p id="ql-global-wiki-status" class="sr-only" role="status" aria-live="polite"></p>
         </form>
 
       </div>
@@ -1616,12 +1618,22 @@ document.addEventListener('keydown', function(e) {
 
   const gameScope = form.dataset.wikiGame || '';
   const gameScopeLabel = form.dataset.wikiGameLabel || '';
+  const status = document.getElementById('ql-global-wiki-status');
+  const announce = message => { if (status) status.textContent = message; };
 
   let timer = null;
   let controller = null;
   let activeIndex = -1;
 
   function closeResults() {
+    // Drop pending and in-flight work so a late response cannot re-open the
+    // list after the box was cleared or the user moved on.
+    window.clearTimeout(timer);
+    if (controller) {
+      controller.abort();
+      controller = null;
+    }
+    announce('');
     results.classList.add('hidden');
     results.replaceChildren();
     input.setAttribute('aria-expanded', 'false');
@@ -1646,14 +1658,24 @@ document.addEventListener('keydown', function(e) {
     options[activeIndex].scrollIntoView({block: 'nearest'});
   }
 
-  function renderResults(items, query) {
+  function showMessage(message, tone) {
     results.replaceChildren();
+    const note = document.createElement('p');
+    note.className = `px-3 py-3 text-xs ${tone === 'warn' ? 'text-amber-300' : 'text-gray-500'}`;
+    note.textContent = message;
+    results.appendChild(note);
+    announce(message);
+    openResults();
+  }
+
+  function renderResults(items, query, payload) {
+    results.replaceChildren();
+    if (payload && payload.unavailable) {
+      showMessage('Wiki search is temporarily unavailable. Please try again in a moment.', 'warn');
+      return;
+    }
     if (!items.length) {
-      const empty = document.createElement('p');
-      empty.className = 'px-3 py-3 text-xs text-gray-500';
-      empty.textContent = `No ${gameScopeLabel ? `${gameScopeLabel} ` : ''}wiki results found for “${query}”.`;
-      results.appendChild(empty);
-      openResults();
+      showMessage(`No ${gameScopeLabel ? `${gameScopeLabel} ` : ''}wiki results found for “${query}”.`);
       return;
     }
 
@@ -1682,6 +1704,8 @@ document.addEventListener('keydown', function(e) {
         image.className = 'h-full w-full object-cover';
         image.addEventListener('error', showFallbackIcon, {once: true});
         artwork.appendChild(image);
+        // A cached failure can settle before the listener exists.
+        if (image.complete && image.naturalWidth === 0) showFallbackIcon();
       } else {
         showFallbackIcon();
       }
@@ -1704,6 +1728,13 @@ document.addEventListener('keydown', function(e) {
       option.append(artwork, copy);
       results.appendChild(option);
     });
+    if (payload && payload.partial) {
+      const partial = document.createElement('p');
+      partial.className = 'px-3 py-2 text-[10px] text-amber-300/80';
+      partial.textContent = 'Some wikis did not respond, so these results may be incomplete.';
+      results.appendChild(partial);
+    }
+    announce(`${items.length} result${items.length === 1 ? '' : 's'} available. Use the arrow keys to review them.`);
     activeIndex = -1;
     openResults();
   }
@@ -1716,17 +1747,23 @@ document.addEventListener('keydown', function(e) {
     }
     if (controller) controller.abort();
     controller = new AbortController();
+    const request = controller;
     try {
       const params = new URLSearchParams({q: query, limit: '12'});
       if (gameScope) params.set('game', gameScope);
       const response = await fetch(`/api/wiki/search/?${params}`, {
         credentials: 'same-origin',
         headers: {'Accept': 'application/json'},
-        signal: controller.signal,
+        signal: request.signal,
       });
+      if (response.status === 429) {
+        showMessage('Too many searches. Please wait a moment and try again.', 'warn');
+        return;
+      }
       if (!response.ok) throw new Error('Search unavailable');
       const payload = await response.json();
-      renderResults(Array.isArray(payload.results) ? payload.results : [], query);
+      if (request !== controller) return;  // superseded or cleared
+      renderResults(Array.isArray(payload.results) ? payload.results : [], query, payload);
     } catch (error) {
       if (error.name !== 'AbortError') closeResults();
     }
@@ -1747,9 +1784,16 @@ document.addEventListener('keydown', function(e) {
     } else if (event.key === 'Enter' && activeIndex >= 0 && options[activeIndex]) {
       event.preventDefault();
       options[activeIndex].click();
-    } else if (event.key === 'Escape') {
+    } else if (event.key === 'Escape' || event.key === 'Tab') {
       closeResults();
     }
+  });
+  // Keep focus in the field while an option is pressed so the blur handler
+  // below cannot close the list before the click lands (Safari never focuses
+  // links on press).
+  results.addEventListener('mousedown', event => event.preventDefault());
+  form.addEventListener('focusout', event => {
+    if (!form.contains(event.relatedTarget)) closeResults();
   });
   form.addEventListener('submit', event => {
     event.preventDefault();

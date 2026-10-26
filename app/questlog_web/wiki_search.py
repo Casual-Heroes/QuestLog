@@ -6,6 +6,7 @@ from dataclasses import dataclass
 import logging
 import threading
 import time
+import unicodedata
 from urllib.parse import urlencode
 
 from django.http import HttpResponse, JsonResponse
@@ -63,13 +64,48 @@ class SearchOutcome:
         return self.source_count > 0 and len(self.failed) >= self.source_count
 
 
+def _truncate(text, limit):
+    """Cut at a word boundary and mark the cut, instead of mid-word."""
+    if len(text) <= limit:
+        return text
+    cut = text[:limit - 1]
+    if " " in cut:
+        cut = cut[:cut.rindex(" ")]
+    return cut.rstrip(" ,;:.-") + "\u2026"
+
+
 def _display_text(value, limit):
     normalized = " ".join(str(value or "").replace("_", " ").split())
-    return normalized[:limit]
+    return _truncate(normalized, limit)
 
 
 def _summary(value, limit=180):
     return _display_text(value, limit)
+
+
+# Raw catalogue/entity type keys that title-case badly ("Npc", "Good").
+_KIND_LABELS = {
+    "npc": "NPC", "npcs": "NPC",
+    "good": "Item", "goods": "Item",
+    "quest": "Quest", "quests": "Quest",
+    "location": "Location", "locations": "Location",
+}
+
+
+def _kind_label(value):
+    key = str(value or "").strip().casefold().replace(" ", "_")
+    return _KIND_LABELS.get(key) or _display_text(value or "Reference", 80)
+
+
+def _is_same_origin_path(value):
+    """True only for ``/path`` URLs: no scheme, host, ``//`` or backslashes."""
+    value = str(value or "")
+    return (
+        value.startswith("/")
+        and not value.startswith("//")
+        and "\\" not in value
+        and not any(unicodedata.category(char)[0] == "C" for char in value)
+    )
 
 
 def _matches(query, *values):
@@ -153,14 +189,18 @@ def _search_index(index, query, limit):
 
 
 def _result(source, *, label, kind, url, summary="", icon_url=None):
+    url = str(url or "")[:500]
+    icon_url = str(icon_url)[:500] if icon_url else None
     return {
         "game_id": source.game_id,
         "game_label": source.label,
         "label": _display_text(label or "Unknown record", 200),
-        "type": _display_text(kind or "Reference", 80),
+        "type": _kind_label(kind),
         "summary": _summary(summary),
-        "url": str(url or "")[:500],
-        "icon_url": str(icon_url)[:500] if icon_url else None,
+        # Only same-origin paths are ever emitted; anything else becomes an
+        # empty url (the row is dropped) or no icon.
+        "url": url if _is_same_origin_path(url) else "",
+        "icon_url": icon_url if _is_same_origin_path(icon_url) else None,
     }
 
 
@@ -264,6 +304,8 @@ def _build_er_index(game_id):
         for row in catalog_rows(game_id, entity_type):
             if not row.get("route_key"):
                 continue  # no detail page to link to
+            if str(row.get("name") or "").startswith("[DEV]"):
+                continue  # internal developer items are not player-facing
             index.append((
                 _haystack(
                     row.get("name"), row.get("kind"),
@@ -597,7 +639,16 @@ WIKI_SOURCES = {
 
 
 def _normalize_query(value):
-    return " ".join(str(value or "").split())[:100]
+    """Collapse whitespace and drop control/format characters.
+
+    ``str.split()`` leaves characters such as NUL or BEL in place, so a query
+    made only of them would otherwise pass the two-character minimum.
+    """
+    text = "".join(
+        " " if unicodedata.category(char)[0] == "C" else char
+        for char in str(value or "")
+    )
+    return " ".join(text.split())[:100]
 
 
 def _result_cache_get(key):
@@ -705,6 +756,7 @@ def search_wikis_with_status(query, *, game_id="", limit=12, source_limit=None):
 
 
 def _select_results(results, query, game_id, limit):
+    results = [row for row in results if row.get("url")]
     query_key = query.casefold()
     results.sort(key=lambda row: (
         0 if row["label"].casefold() == query_key else 1,
@@ -776,13 +828,14 @@ def _render_wiki_search_results(request):
     game_id = str(request.GET.get("game") or "").strip()[:32]
     if game_id and game_id not in WIKI_SOURCES:
         game_id = ""
-    rows = (
-        search_wikis(
+    outcome = (
+        search_wikis_with_status(
             query, game_id=game_id, limit=FULL_PAGE_LIMIT,
             source_limit=FULL_PAGE_SOURCE_LIMIT,
         )
-        if len(query) >= 2 else []
+        if len(query) >= 2 else SearchOutcome([])
     )
+    rows = outcome.results
     page = Paginator(rows, RESULTS_PER_PAGE).get_page(request.GET.get("page"))
     scope_label = WIKI_SOURCES[game_id].label if game_id else "All QuestLog wikis"
     return render(request, "questlog_web/wiki_search_results.html", {
@@ -796,6 +849,8 @@ def _render_wiki_search_results(request):
         "search_result_count": len(rows),
         "search_result_capped": len(rows) >= FULL_PAGE_LIMIT,
         "search_result_cap": FULL_PAGE_LIMIT,
+        "search_unavailable": outcome.all_failed,
+        "search_partial": outcome.degraded and not outcome.all_failed,
     })
 
 
@@ -817,13 +872,20 @@ def api_wiki_search(request):
     except (TypeError, ValueError):
         limit = DROPDOWN_LIMIT
     limit = max(1, min(limit, 20))
-    results = search_wikis(query, game_id=game_id, limit=limit)
+    outcome = search_wikis_with_status(query, game_id=game_id, limit=limit)
     response = JsonResponse({
         "query": query,
         "scope": game_id or "all",
         "scope_label": WIKI_SOURCES[game_id].label if game_id else "All wikis",
-        "results": results,
+        "results": outcome.results,
+        # True when every wiki failed: "no results" would be misleading.
+        "unavailable": outcome.all_failed,
+        # True when some, but not all, wikis did not answer.
+        "partial": outcome.degraded and not outcome.all_failed,
     })
-    response["Cache-Control"] = "private, max-age=60"
+    # Never let the browser cache an answer that is missing sources.
+    response["Cache-Control"] = (
+        "no-store" if outcome.degraded else "private, max-age=60"
+    )
     response["X-Content-Type-Options"] = "nosniff"
     return response
