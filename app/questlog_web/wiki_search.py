@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import logging
+import threading
 from urllib.parse import urlencode
 
 from django.http import JsonResponse
@@ -39,6 +40,60 @@ def _matches(query, *values):
     terms = query.casefold().split()
     haystack = " ".join(str(value or "") for value in values).casefold()
     return all(term in haystack for term in terms)
+
+
+def _haystack(*values):
+    """Build the casefolded text that ``_matches`` would search, once."""
+    return " ".join(str(value or "") for value in values).casefold()
+
+
+# Per-process search indexes. Wiki data only changes when a release is
+# activated or the process restarts, so each source builds its index once and
+# reuses it until its fingerprint changes. Indexed rows are shared between
+# requests and MUST be treated as immutable; ``search_wikis`` hands callers
+# copies.
+_INDEX_CACHE = {}
+_INDEX_LOCKS = {}
+_INDEX_GUARD = threading.Lock()
+
+
+def _cached_index(name, fingerprint, builder):
+    """Return ``builder()``, reusing it while ``fingerprint`` is unchanged.
+
+    A ``None`` fingerprint means "no trustworthy version marker" (for example
+    no active release): the index is built without caching so a later release
+    is picked up immediately.
+    """
+    if fingerprint is None:
+        return builder()
+    entry = _INDEX_CACHE.get(name)
+    if entry is not None and entry[0] == fingerprint:
+        return entry[1]
+    with _INDEX_GUARD:
+        lock = _INDEX_LOCKS.setdefault(name, threading.Lock())
+    with lock:  # one builder per source; other requests wait, then reuse it
+        entry = _INDEX_CACHE.get(name)
+        if entry is not None and entry[0] == fingerprint:
+            return entry[1]
+        value = builder()
+        _INDEX_CACHE[name] = (fingerprint, value)
+        return value
+
+
+def clear_search_caches():
+    """Drop every prebuilt index (used by tests and ``manage.py shell``)."""
+    with _INDEX_GUARD:
+        _INDEX_CACHE.clear()
+
+
+def _search_index(index, query, limit):
+    """Filter and rank prebuilt ``(haystack, result)`` pairs."""
+    terms = query.casefold().split()
+    hits = [
+        row for haystack, row in index
+        if all(term in haystack for term in terms)
+    ]
+    return _rank_results(hits, query, limit)
 
 
 def _result(source, *, label, kind, url, summary="", icon_url=None):
@@ -190,27 +245,66 @@ def _search_enshrouded(game_id, query, limit):
     ) for row in search(query, limit=limit)]
 
 
-def _search_nrftw(game_id, query, limit):
-    from app.no_rest_for_the_wicked.views import _catalog_items, _present_item
+def _nrftw_fingerprint():
+    """Identify the active NRFTW snapshot without reading any dataset."""
+    from app.no_rest_for_the_wicked.releases import active_release
 
-    source = WIKI_SOURCES[game_id]
-    results = []
+    release = active_release()
+    release_id = (release or {}).get("release_id")
+    if not release_id:
+        return None
+    datasets = release.get("datasets") or {}
+    return (
+        release_id,
+        tuple(
+            (datasets.get(name) or {}).get("sha256")
+            for name in ("nrftw_items", "nrftw_media")
+        ),
+        (datasets.get("nrftw_media") or {}).get("revision"),
+    )
+
+
+def _build_nrftw_index(source):
+    """Present every catalogue item once; media is resolved once, not per item."""
+    from app.no_rest_for_the_wicked.views import (
+        _catalog_items,
+        _media_item_ids,
+        _media_revision,
+        _present_item,
+    )
+
+    revision = _media_revision()
+    media_ids = _media_item_ids() if revision else set()
+    index = []
     for item in _catalog_items():
-        row = _present_item(item)
-        if not _matches(
-            query, row.get("name"), row.get("category_label"),
-            row.get("description"),
-        ):
+        try:
+            row = _present_item(item, revision, media_ids)
+        except (KeyError, TypeError, ValueError):
+            logger.warning("Wiki search skipped a malformed NRFTW item")
             continue
-        results.append(_result(
-            source,
-            label=row.get("name"),
-            kind=row.get("category_label") or "Item",
-            summary=row.get("description"),
-            url=row.get("url"),
-            icon_url=row.get("image_url"),
+        index.append((
+            _haystack(
+                row.get("name"), row.get("category_label"),
+                row.get("description"),
+            ),
+            _result(
+                source,
+                label=row.get("name"),
+                kind=row.get("category_label") or "Item",
+                summary=row.get("description"),
+                url=row.get("url"),
+                icon_url=row.get("image_url"),
+            ),
         ))
-    return _rank_results(results, query, limit)
+    return tuple(index)
+
+
+def _search_nrftw(game_id, query, limit):
+    source = WIKI_SOURCES[game_id]
+    index = _cached_index(
+        game_id, _nrftw_fingerprint(), lambda: _build_nrftw_index(source),
+    )
+    return _search_index(index, query, limit)
 
 
 def _search_r2(game_id, query, limit):
@@ -343,7 +437,7 @@ def search_wikis(query, *, game_id="", limit=12, source_limit=None):
         row["game_label"].casefold(),
     ))
     if game_id:
-        return results[:limit]
+        return [dict(row) for row in results[:limit]]
     selected = []
     per_game_counts = {}
     for row in results:
@@ -367,7 +461,8 @@ def search_wikis(query, *, game_id="", limit=12, source_limit=None):
             selected_keys.add(key)
             if len(selected) >= limit:
                 break
-    return selected
+    # Indexed rows are shared across requests; never hand out the originals.
+    return [dict(row) for row in selected]
 
 
 @add_web_user_context

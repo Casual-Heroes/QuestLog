@@ -253,3 +253,137 @@ class GlobalWikiSearchTests(SimpleTestCase):
         self.assertIn('ql-wiki-image-fallback hidden', body)
         self.assertIn('class="ql-wiki-result-image', body)
         self.assertIn("image.previousElementSibling?.classList.remove('hidden')", body)
+
+
+class NrftwSearchIndexTests(SimpleTestCase):
+    """The NRFTW source must not redo catalogue or media work per request."""
+
+    ITEMS = (
+        ("100", "Rusty Sword", "weapon", "A <b>blunt</b> blade."),
+        ("101", "Iron Helm", "armor", "Heavy head protection."),
+        ("102", "Swift Ring", "ring", "Quickens the wearer."),
+    )
+
+    def setUp(self):
+        import tempfile
+        from pathlib import Path
+
+        wiki_search.clear_search_caches()
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.root = Path(self._tmp.name)
+        self._override = self.settings(NRFTW_RELEASE_ROOT=str(self.root))
+        self._override.enable()
+        self.addCleanup(self._override.disable)
+        # Datasets are lru_cached by (path, mtime, sha); start clean.
+        from app.no_rest_for_the_wicked import releases
+        releases._load_dataset_cached.cache_clear()
+        self.addCleanup(releases._load_dataset_cached.cache_clear)
+        self.addCleanup(wiki_search.clear_search_caches)
+
+    def _write_release(self, release_id, *, media_ids=("100",), revision="rev1"):
+        import hashlib
+        import json
+
+        datasets_dir = self.root / "releases" / release_id / "datasets"
+        datasets_dir.mkdir(parents=True, exist_ok=True)
+
+        def put(filename, payload):
+            data = json.dumps(payload).encode("utf-8")
+            (datasets_dir / filename).write_bytes(data)
+            return {
+                "filename": filename,
+                "sha256": hashlib.sha256(data).hexdigest(),
+                "bytes": len(data),
+            }
+
+        items = [{
+            "id": item_id,
+            "category": category,
+            "presentation": {"name": name, "description": description},
+        } for item_id, name, category, description in self.ITEMS]
+        datasets = {
+            "nrftw_items": put("nrftw-catalog.json", {"items": items}),
+            "nrftw_media": {
+                **put("nrftw-media.json", {
+                    "media": [{"item_id": value} for value in media_ids],
+                }),
+                "revision": revision,
+            },
+        }
+        (self.root / "releases" / release_id / "release.json").write_text(
+            json.dumps({
+                "release_id": release_id,
+                "steam_build_id": "1",
+                "datasets": datasets,
+            }),
+            encoding="utf-8",
+        )
+        (self.root / "active.json").write_text(
+            json.dumps({"release_id": release_id}), encoding="utf-8",
+        )
+
+    def test_search_returns_expected_rows_with_media_only_where_published(self):
+        self._write_release("r1", media_ids=("100",))
+
+        rows = wiki_search.search_wikis("sword", game_id="nrftw", limit=5)
+
+        self.assertEqual([row["label"] for row in rows], ["Rusty Sword"])
+        self.assertEqual(rows[0]["type"], "Weapon")
+        self.assertIn("/nrftw-media/rev1/items/100.png", rows[0]["icon_url"])
+        # No-media items must not get an image URL.
+        helm = wiki_search.search_wikis("helm", game_id="nrftw", limit=5)
+        self.assertEqual(helm[0]["icon_url"], None)
+
+    def test_media_artifact_is_read_once_not_per_item_or_per_request(self):
+        from app.no_rest_for_the_wicked import views
+
+        self._write_release("r1")
+        with (
+            patch.object(
+                views, "active_artifact", wraps=views.active_artifact,
+            ) as artifact_mock,
+            patch.object(
+                views, "_present_item", wraps=views._present_item,
+            ) as present_mock,
+        ):
+            for query in ("sword", "helm", "ring", "zzzz-no-match"):
+                wiki_search.search_wikis(query, game_id="nrftw", limit=5)
+
+        self.assertEqual(artifact_mock.call_count, 1)
+        self.assertEqual(present_mock.call_count, len(self.ITEMS))
+
+    def test_new_release_is_picked_up_without_a_restart(self):
+        self._write_release("r1")
+        self.assertEqual(
+            len(wiki_search.search_wikis("sword", game_id="nrftw")), 1,
+        )
+
+        self.ITEMS = self.ITEMS + (
+            ("103", "Second Sword", "weapon", "Newer."),
+        )
+        self._write_release("r2")
+
+        labels = [
+            row["label"]
+            for row in wiki_search.search_wikis("sword", game_id="nrftw")
+        ]
+        self.assertEqual(sorted(labels), ["Rusty Sword", "Second Sword"])
+
+    def test_no_active_release_returns_nothing_and_is_not_cached(self):
+        self.assertEqual(
+            wiki_search.search_wikis("sword", game_id="nrftw"), [],
+        )
+        self._write_release("r1")
+        self.assertEqual(
+            len(wiki_search.search_wikis("sword", game_id="nrftw")), 1,
+        )
+
+    def test_callers_cannot_mutate_the_shared_index(self):
+        self._write_release("r1")
+        first = wiki_search.search_wikis("sword", game_id="nrftw")
+        first[0]["label"] = "tampered"
+
+        second = wiki_search.search_wikis("sword", game_id="nrftw")
+
+        self.assertEqual(second[0]["label"], "Rusty Sword")
