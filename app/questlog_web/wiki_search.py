@@ -26,9 +26,13 @@ class WikiSource:
     search: object
 
 
-def _summary(value, limit=180):
-    normalized = " ".join(str(value or "").split())
+def _display_text(value, limit):
+    normalized = " ".join(str(value or "").replace("_", " ").split())
     return normalized[:limit]
+
+
+def _summary(value, limit=180):
+    return _display_text(value, limit)
 
 
 def _matches(query, *values):
@@ -41,8 +45,8 @@ def _result(source, *, label, kind, url, summary="", icon_url=None):
     return {
         "game_id": source.game_id,
         "game_label": source.label,
-        "label": str(label or "Unknown record")[:200],
-        "type": str(kind or "Reference")[:80],
+        "label": _display_text(label or "Unknown record", 200),
+        "type": _display_text(kind or "Reference", 80),
         "summary": _summary(summary),
         "url": str(url or "")[:500],
         "icon_url": str(icon_url)[:500] if icon_url else None,

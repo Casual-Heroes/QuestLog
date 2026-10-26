@@ -210,3 +210,21 @@ class GlobalWikiSearchTests(SimpleTestCase):
         self.assertEqual(context["search_result_count"], 35)
         self.assertEqual(len(context["search_results"]), 30)
         self.assertTrue(context["search_results"].has_next())
+
+    def test_internal_underscores_never_reach_display_fields(self):
+        source = wiki_search.WikiSource("dd2", "Dragon's Dogma 2", Mock())
+
+        result = wiki_search._result(
+            source,
+            label="base_record",
+            kind="non_player_character",
+            summary="base_or_runtime",
+            url="/wiki/base-record/",
+        )
+
+        self.assertEqual(result["label"], "base record")
+        self.assertEqual(result["type"], "non player character")
+        self.assertEqual(result["summary"], "base or runtime")
+        self.assertNotIn("_", " ".join((
+            result["label"], result["type"], result["summary"],
+        )))
