@@ -1646,18 +1646,22 @@ document.addEventListener('keydown', function(e) {
 
       const artwork = document.createElement('span');
       artwork.className = 'flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-neutral-800 text-gray-600';
+      const showFallbackIcon = () => {
+        artwork.replaceChildren();
+        const icon = document.createElement('i');
+        icon.className = 'fas fa-gamepad';
+        artwork.appendChild(icon);
+      };
       if (item.icon_url) {
         const image = document.createElement('img');
         image.src = item.icon_url;
         image.alt = '';
         image.loading = 'lazy';
         image.className = 'h-full w-full object-cover';
-        image.addEventListener('error', () => image.remove());
+        image.addEventListener('error', showFallbackIcon, {once: true});
         artwork.appendChild(image);
       } else {
-        const icon = document.createElement('i');
-        icon.className = 'fas fa-gamepad';
-        artwork.appendChild(icon);
+        showFallbackIcon();
       }
 
       const copy = document.createElement('span');

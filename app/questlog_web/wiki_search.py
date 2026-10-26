@@ -56,6 +56,7 @@ def _rank_results(results, query, limit):
 
 
 def _search_er_catalog(game_id, query, limit):
+    from .er_err_site_release import item_icon_url
     from .views_er_err_catalog import catalog_detail_url, catalog_rows
     from .soulslike_database_release import (
         _err_builder_regulation,
@@ -72,14 +73,14 @@ def _search_er_catalog(game_id, query, limit):
         "elden-ring-reforged" if game_id == "err" else "elden-ring"
     )
     regulation_groups = (
-        ("weapons", "Weapon"),
-        ("armor", "Armor"),
-        ("talismans", "Talisman"),
-        ("magic", "Spell"),
-        ("spirit_ashes", "Spirit Ash"),
-        ("crystal_tears", "Crystal Tear"),
+        ("weapons", "Weapon", "weapon"),
+        ("armor", "Armor", "armor"),
+        ("talismans", "Talisman", "talisman"),
+        ("magic", "Spell", "spell"),
+        ("spirit_ashes", "Spirit Ash", ""),
+        ("crystal_tears", "Crystal Tear", ""),
     )
-    for category, kind in regulation_groups:
+    for category, kind, icon_category in regulation_groups:
         rows = regulation.get(category) or {}
         if not isinstance(rows, dict):
             continue
@@ -94,6 +95,10 @@ def _search_er_catalog(game_id, query, limit):
                 url=f"/soulslike/database/{database_slug}/?" + urlencode({
                     "category": category, "q": name,
                 }),
+                icon_url=(
+                    item_icon_url(game_id, icon_category, name)
+                    if icon_category else None
+                ),
             ))
     for row in regulation.get("classes") or ():
         if _matches(query, row.get("name"), "Class"):
@@ -120,16 +125,27 @@ def _search_er_catalog(game_id, query, limit):
                 url=catalog_detail_url(
                     game_id, entity_type, row.get("route_key"),
                 ),
+                icon_url=(
+                    item_icon_url(
+                        game_id, row.get("icon_category") or "item",
+                        row.get("name"),
+                    )
+                    if entity_type == "goods" else None
+                ),
             ))
     return _rank_results(results, query, limit)
 
 
 def _search_dd2(game_id, query, limit):
     from app.dragons_dogma_2.game_wiki import search_entities, wiki_adapter
+    from app.dragons_dogma_2.views import _usable_icon_keys
 
     source = WIKI_SOURCES[game_id]
     _release, rows = search_entities(game_id, query, limit=limit, reveal=True)
     adapter = wiki_adapter(game_id)
+    usable_icons = _usable_icon_keys(
+        game_id, (row.get("icon_stable_id") for row in rows),
+    )
     return [_result(
         source,
         label=row.get("label"),
@@ -140,6 +156,13 @@ def _search_dd2(game_id, query, limit):
             "entity_type": row["entity_type"],
             "route_key": row["route_key"],
         }),
+        icon_url=(
+            reverse("api_game_wiki_asset", kwargs={
+                "game_id": game_id,
+                "asset_key": row["icon_stable_id"],
+            })
+            if row.get("icon_stable_id") in usable_icons else None
+        ),
     ) for row in rows if not row.get("is_concealed")]
 
 
@@ -209,6 +232,7 @@ def _search_r2(game_id, query, limit):
                 kind=category_label,
                 summary=row.get("description"),
                 url=url,
+                icon_url=row.get("image_path"),
             ))
     return _rank_results(results, query, limit)
 

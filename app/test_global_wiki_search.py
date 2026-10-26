@@ -143,3 +143,39 @@ class GlobalWikiSearchTests(SimpleTestCase):
         context = render_mock.call_args.args[2]
         self.assertEqual(context["wiki_search_game"], "err")
         self.assertEqual(context["wiki_search_game_label"], "Elden Ring Reforged")
+
+    def test_er_goods_search_uses_verified_same_origin_icon(self):
+        goods = ({
+            "name": "Margit's Shackle",
+            "kind": "Usable item",
+            "description": "Briefly binds Margit.",
+            "route_key": "goods-2140-margits-shackle",
+            "icon_category": "item",
+        },)
+        with (
+            patch(
+                "app.questlog_web.soulslike_database_release._err_builder_regulation",
+                return_value={},
+            ),
+            patch(
+                "app.questlog_web.views_er_err_catalog.catalog_rows",
+                side_effect=lambda game, kind: goods if kind == "goods" else (),
+            ),
+            patch(
+                "app.questlog_web.views_er_err_catalog.catalog_detail_url",
+                return_value="/soulslike/database/elden-ring-reforged/goods/shackle/",
+            ),
+            patch(
+                "app.questlog_web.er_err_site_release.item_icon_url",
+                return_value="/api/soulslike/site-media/err/icons/item/shackle.webp/",
+            ),
+        ):
+            rows = wiki_search.search_wikis(
+                "shackle", game_id="err", limit=5,
+            )
+
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(
+            rows[0]["icon_url"],
+            "/api/soulslike/site-media/err/icons/item/shackle.webp/",
+        )
