@@ -327,13 +327,13 @@ body.text-white, #ql-main-content { color: var(--ql-text-primary) !important; }
 
         {% firstof wiki_search_game database_game "" as ql_wiki_game %}
         {% firstof wiki_search_game_label database_game_label "" as ql_wiki_game_label %}
-        <form action="{% url 'questlog_web_api_wiki_search' %}" method="get" role="search"
+        <form action="{% url 'questlog_web_wiki_search_results' %}" method="get" role="search"
               data-wiki-game="{{ ql_wiki_game }}"
               data-wiki-game-label="{{ ql_wiki_game_label }}"
               class="ql-topbar-search relative min-w-0 w-full max-w-xl">
           <label for="ql-global-wiki-search" class="sr-only">{% if ql_wiki_game %}Search this game's QuestLog wiki{% else %}Search all QuestLog wikis{% endif %}</label>
           <i class="fas fa-search pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[11px] text-gray-600"></i>
-          <input id="ql-global-wiki-search" name="q" type="search" autocomplete="off"
+          <input id="ql-global-wiki-search" name="q" type="search" autocomplete="off" value="{{ wiki_search_query|default:'' }}"
                  placeholder="{% if ql_wiki_game_label %}Search {{ ql_wiki_game_label }} wiki...{% else %}Search all QuestLog wikis...{% endif %}"
                  aria-autocomplete="list" aria-controls="ql-global-wiki-results" aria-expanded="false"
                  class="h-9 w-full rounded-xl border border-neutral-800 bg-neutral-900/80 pl-9 {% if ql_wiki_game %}pr-9{% else %}pr-3{% endif %} text-xs text-gray-200 placeholder-gray-600 outline-none transition focus:border-indigo-500/70 focus:bg-neutral-900">
@@ -1731,9 +1731,12 @@ document.addEventListener('keydown', function(e) {
   });
   form.addEventListener('submit', event => {
     event.preventDefault();
-    const options = Array.from(results.querySelectorAll('[role="option"]'));
-    const target = options[activeIndex >= 0 ? activeIndex : 0];
-    if (target) target.click();
+    const query = input.value.replace(/\s+/g, ' ').trim().slice(0, 100);
+    if (query.length < 2) return;
+    const target = new URL(form.action, window.location.origin);
+    target.searchParams.set('q', query);
+    if (gameScope) target.searchParams.set('game', gameScope);
+    window.location.assign(`${target.pathname}${target.search}`);
   });
   input.addEventListener('focus', () => {
     if (results.childElementCount) openResults();

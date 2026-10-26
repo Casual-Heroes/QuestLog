@@ -179,3 +179,34 @@ class GlobalWikiSearchTests(SimpleTestCase):
             rows[0]["icon_url"],
             "/api/soulslike/site-media/err/icons/item/shackle.webp/",
         )
+
+    def test_full_results_page_keeps_game_scope_and_paginates(self):
+        request = self.factory.get(
+            "/wiki/search/", {"q": "shackle", "game": "err"},
+        )
+        request.web_user = False
+        rows = [{
+            "game_id": "err",
+            "game_label": "Elden Ring Reforged",
+            "label": f"Shackle {index}",
+            "type": "Item",
+            "summary": "A matching record.",
+            "url": f"/err/shackle-{index}/",
+            "icon_url": f"/media/shackle-{index}.webp",
+        } for index in range(35)]
+        rendered = SimpleNamespace(status_code=200)
+        with (
+            patch.object(wiki_search, "search_wikis", return_value=rows) as search_mock,
+            patch.object(wiki_search, "render", return_value=rendered) as render_mock,
+        ):
+            response = wiki_search.wiki_search_results(request)
+
+        self.assertIs(response, rendered)
+        search_mock.assert_called_once_with(
+            "shackle", game_id="err", limit=2000, source_limit=500,
+        )
+        context = render_mock.call_args.args[2]
+        self.assertEqual(context["wiki_search_game"], "err")
+        self.assertEqual(context["search_result_count"], 35)
+        self.assertEqual(len(context["search_results"]), 30)
+        self.assertTrue(context["search_results"].has_next())

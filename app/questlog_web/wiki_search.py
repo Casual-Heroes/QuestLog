@@ -7,9 +7,13 @@ import logging
 from urllib.parse import urlencode
 
 from django.http import JsonResponse
+from django.core.paginator import Paginator
+from django.shortcuts import render
 from django.urls import reverse
 from django.views.decorators.http import require_GET
 from django_ratelimit.decorators import ratelimit
+
+from .helpers import add_web_user_context
 
 
 logger = logging.getLogger(__name__)
@@ -303,15 +307,18 @@ WIKI_SOURCES = {
 }
 
 
-def search_wikis(query, *, game_id="", limit=12):
+def search_wikis(query, *, game_id="", limit=12, source_limit=None):
     """Search one game or every registered wiki without cross-game fallback."""
     query = " ".join(str(query or "").split())[:100]
-    limit = max(1, min(int(limit), 20))
+    limit = max(1, min(int(limit), 2000))
     sources = (
         (WIKI_SOURCES[game_id],) if game_id else tuple(WIKI_SOURCES.values())
     )
     results = []
-    per_source_limit = limit if game_id else min(limit, 5)
+    if source_limit is None:
+        per_source_limit = limit if game_id else min(limit, 5)
+    else:
+        per_source_limit = max(1, min(int(source_limit), 500))
     for source in sources:
         try:
             results.extend(source.search(source.game_id, query, per_source_limit))
@@ -357,6 +364,34 @@ def search_wikis(query, *, game_id="", limit=12):
             if len(selected) >= limit:
                 break
     return selected
+
+
+@add_web_user_context
+@ratelimit(key="ip", rate="30/m", block=True)
+@require_GET
+def wiki_search_results(request):
+    query = " ".join(str(request.GET.get("q") or "").split())[:100]
+    game_id = str(request.GET.get("game") or "").strip()[:32]
+    if game_id and game_id not in WIKI_SOURCES:
+        game_id = ""
+    rows = (
+        search_wikis(
+            query, game_id=game_id, limit=2000, source_limit=500,
+        )
+        if len(query) >= 2 else []
+    )
+    page = Paginator(rows, 30).get_page(request.GET.get("page"))
+    scope_label = WIKI_SOURCES[game_id].label if game_id else "All QuestLog wikis"
+    return render(request, "questlog_web/wiki_search_results.html", {
+        "web_user": request.web_user,
+        "active_page": "wiki_search",
+        "wiki_search_query": query,
+        "wiki_search_game": game_id,
+        "wiki_search_game_label": WIKI_SOURCES[game_id].label if game_id else "",
+        "search_scope_label": scope_label,
+        "search_results": page,
+        "search_result_count": len(rows),
+    })
 
 
 @ratelimit(key="ip", rate="60/m", block=True)
