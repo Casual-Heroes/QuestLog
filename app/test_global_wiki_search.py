@@ -228,3 +228,28 @@ class GlobalWikiSearchTests(SimpleTestCase):
         self.assertNotIn("_", " ".join((
             result["label"], result["type"], result["summary"],
         )))
+
+    def test_full_result_image_hides_fallback_until_load_failure(self):
+        from django.core.paginator import Paginator
+        from django.template.loader import get_template
+
+        page = Paginator([{
+            "game_id": "dragons_dogma_2",
+            "game_label": "Dragon's Dogma 2",
+            "label": "Dragon's Dogma",
+            "type": "Weapon",
+            "summary": "Base catalog",
+            "url": "/wiki/weapon/",
+            "icon_url": "/wiki/weapon.webp",
+        }], 30).get_page(1)
+        body = get_template("questlog_web/wiki_search_results.html").render({
+            "active_page": "wiki_search",
+            "wiki_search_query": "dragon",
+            "search_scope_label": "All QuestLog wikis",
+            "search_results": page,
+            "search_result_count": 1,
+        })
+
+        self.assertIn('ql-wiki-image-fallback hidden', body)
+        self.assertIn('class="ql-wiki-result-image', body)
+        self.assertIn("image.previousElementSibling?.classList.remove('hidden')", body)

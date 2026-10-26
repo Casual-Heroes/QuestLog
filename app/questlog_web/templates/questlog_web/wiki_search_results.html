@@ -19,8 +19,8 @@
     {% for item in search_results %}
     <a href="{{ item.url }}" class="group flex min-w-0 gap-4 rounded-2xl border border-neutral-800 bg-neutral-900/70 p-4 transition hover:border-amber-500/50 hover:bg-neutral-900">
       <span class="relative flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-neutral-800 text-xl text-gray-600">
-        <i class="fas fa-gamepad" aria-hidden="true"></i>
-        {% if item.icon_url %}<img src="{{ item.icon_url }}" alt="" loading="lazy" decoding="async" class="js-hide-on-error absolute inset-0 h-full w-full object-contain">{% endif %}
+        <span class="ql-wiki-image-fallback{% if item.icon_url %} hidden{% endif %}"><i class="fas fa-gamepad" aria-hidden="true"></i></span>
+        {% if item.icon_url %}<img src="{{ item.icon_url }}" alt="" loading="lazy" decoding="async" class="ql-wiki-result-image absolute inset-0 h-full w-full object-contain">{% endif %}
       </span>
       <span class="min-w-0 py-1">
         <span class="block text-[10px] font-black uppercase tracking-wider text-amber-400">{{ item.game_label }} · {{ item.type }}</span>
@@ -43,4 +43,12 @@
   {% endif %}
   {% endif %}
 </section>
+<script nonce="{{ request.csp_nonce }}">
+document.querySelectorAll('.ql-wiki-result-image').forEach(image => {
+  image.addEventListener('error', () => {
+    image.classList.add('hidden');
+    image.previousElementSibling?.classList.remove('hidden');
+  }, {once: true});
+});
+</script>
 {% endblock %}
