@@ -174,6 +174,26 @@ def _rank_results(results, query, limit):
     return results[:limit]
 
 
+# (regulation key, database ``?category=`` key, label, icon category).
+# The regulation keys and the database page's category keys differ for three
+# groups: ``magic`` is the "spells" page, ``spirit_ashes`` is "spirits" and
+# ``crystal_tears`` is "tears". Linking with the regulation key silently lands
+# on the overview page, so test_wiki_search_links pins this mapping.
+ER_REGULATION_GROUPS = (
+    ("weapons", "weapons", "Weapon", "weapon"),
+    ("armor", "armor", "Armor", "armor"),
+    ("talismans", "talismans", "Talisman", "talisman"),
+    ("magic", "spells", "Spell", "spell"),
+    ("spirit_ashes", "spirits", "Spirit Ash", ""),
+    ("crystal_tears", "tears", "Crystal Tear", ""),
+)
+
+
+# Catalogue entity types indexed for search; each must be a key of
+# views_er_err_catalog._ENTITY_FILES or its detail URL is a 404.
+ER_CATALOG_ENTITY_TYPES = ("goods", "npcs", "quests", "locations")
+
+
 def _er_regulation_fingerprint(game_id):
     from . import soulslike_database_release as release
 
@@ -207,16 +227,8 @@ def _build_er_index(game_id):
     database_slug = (
         "elden-ring-reforged" if game_id == "err" else "elden-ring"
     )
-    regulation_groups = (
-        ("weapons", "Weapon", "weapon"),
-        ("armor", "Armor", "armor"),
-        ("talismans", "Talisman", "talisman"),
-        ("magic", "Spell", "spell"),
-        ("spirit_ashes", "Spirit Ash", ""),
-        ("crystal_tears", "Crystal Tear", ""),
-    )
-    for category, kind, icon_category in regulation_groups:
-        rows = regulation.get(category) or {}
+    for regulation_key, category, kind, icon_category in ER_REGULATION_GROUPS:
+        rows = regulation.get(regulation_key) or {}
         if not isinstance(rows, dict):
             continue
         for name, row in rows.items():
@@ -248,8 +260,10 @@ def _build_er_index(game_id):
                 }),
             ),
         ))
-    for entity_type in ("goods", "npcs", "quests", "locations"):
+    for entity_type in ER_CATALOG_ENTITY_TYPES:
         for row in catalog_rows(game_id, entity_type):
+            if not row.get("route_key"):
+                continue  # no detail page to link to
             index.append((
                 _haystack(
                     row.get("name"), row.get("kind"),
@@ -440,6 +454,19 @@ def _search_r2(game_id, query, limit):
     return _search_index(index, query, limit)
 
 
+# The database page accepts these ``?category=`` keys; "items" is not one of
+# them (it falls back to the overview) and has its own page instead.
+MS2_DATABASE_CATEGORIES = frozenset({"weapons", "shells", "tarstones", "bosses"})
+
+
+def _ms2_url(category, name):
+    if category in MS2_DATABASE_CATEGORIES:
+        return "/soulslike/database/mortal-shell-2/?" + urlencode({
+            "category": category, "q": name,
+        })
+    return reverse("questlog_web_ms2_items")
+
+
 def _build_ms2_index(source):
     from app.mortal_shell_2.mortal_shell_2_reference import (
         item_reference_rows,
@@ -473,9 +500,7 @@ def _build_ms2_index(source):
                     label=name,
                     kind=label,
                     summary=row.get("description") or row.get("effect"),
-                    url="/soulslike/database/mortal-shell-2/?" + urlencode({
-                        "category": category, "q": name,
-                    }),
+                    url=_ms2_url(category, name),
                 ),
             ))
     return tuple(index)

@@ -330,6 +330,16 @@ class NrftwSearchIndexTests(SimpleTestCase):
             json.dumps({"release_id": release_id}), encoding="utf-8",
         )
 
+    def test_every_nrftw_link_and_icon_is_a_live_same_origin_route(self):
+        from app.test_wiki_search_links import assert_valid_result_link
+
+        self._write_release("r1")
+        rows = wiki_search.search_wikis("e", game_id="nrftw", limit=20)
+
+        self.assertTrue(rows)
+        for row in rows:
+            assert_valid_result_link(self, row)
+
     def test_search_returns_expected_rows_with_media_only_where_published(self):
         self._write_release("r1", media_ids=("100",))
 
