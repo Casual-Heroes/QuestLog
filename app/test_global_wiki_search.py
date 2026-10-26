@@ -1,7 +1,8 @@
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from django.test import RequestFactory, SimpleTestCase
+from django.core.cache import cache
+from django.test import RequestFactory, SimpleTestCase, override_settings
 
 from app.questlog_web import wiki_search
 
@@ -9,6 +10,8 @@ from app.questlog_web import wiki_search
 class GlobalWikiSearchTests(SimpleTestCase):
     def setUp(self):
         self.factory = RequestFactory()
+        wiki_search.clear_search_caches()
+        self.addCleanup(wiki_search.clear_search_caches)
 
     def test_search_requires_two_characters(self):
         response = wiki_search.api_wiki_search(
@@ -203,8 +206,12 @@ class GlobalWikiSearchTests(SimpleTestCase):
 
         self.assertIs(response, rendered)
         search_mock.assert_called_once_with(
-            "shackle", game_id="err", limit=2000, source_limit=500,
+            "shackle", game_id="err",
+            limit=wiki_search.FULL_PAGE_LIMIT,
+            source_limit=wiki_search.FULL_PAGE_SOURCE_LIMIT,
         )
+        self.assertEqual(wiki_search.FULL_PAGE_LIMIT, 200)
+        self.assertEqual(wiki_search.FULL_PAGE_SOURCE_LIMIT, 100)
         context = render_mock.call_args.args[2]
         self.assertEqual(context["wiki_search_game"], "err")
         self.assertEqual(context["search_result_count"], 35)
@@ -363,6 +370,7 @@ class NrftwSearchIndexTests(SimpleTestCase):
             ("103", "Second Sword", "weapon", "Newer."),
         )
         self._write_release("r2")
+        wiki_search.clear_result_cache()  # indexes must rebuild on their own
 
         labels = [
             row["label"]
@@ -374,6 +382,7 @@ class NrftwSearchIndexTests(SimpleTestCase):
         self.assertEqual(
             wiki_search.search_wikis("sword", game_id="nrftw"), [],
         )
+        wiki_search.clear_result_cache()
         self._write_release("r1")
         self.assertEqual(
             len(wiki_search.search_wikis("sword", game_id="nrftw")), 1,
@@ -387,3 +396,498 @@ class NrftwSearchIndexTests(SimpleTestCase):
         second = wiki_search.search_wikis("sword", game_id="nrftw")
 
         self.assertEqual(second[0]["label"], "Rusty Sword")
+
+
+def _row(game_id, label, **extra):
+    return {
+        "game_id": game_id, "game_label": game_id.title(), "label": label,
+        "type": "Weapon", "summary": "", "url": f"/{game_id}/{label}/",
+        "icon_url": None, **extra,
+    }
+
+
+class FakeClock:
+    def __init__(self):
+        self.now = 1000.0
+
+    def __call__(self):
+        return self.now
+
+    def advance(self, seconds):
+        self.now += seconds
+
+
+class SourceIndexReuseTests(SimpleTestCase):
+    """Heavy per-source data is parsed/indexed once, not once per request."""
+
+    def setUp(self):
+        wiki_search.clear_search_caches()
+        self.addCleanup(wiki_search.clear_search_caches)
+
+    def test_elden_ring_regulation_is_loaded_once_per_fingerprint(self):
+        regulation = {
+            "weapons": {"Moonveil": {"type": "Katana"}},
+            "magic": {"Glintstone Pebble": {"type": "Sorcery"}},
+            "classes": [{"name": "Wretch"}],
+        }
+        loader = Mock(side_effect=lambda: dict(regulation))
+        fingerprint = Mock(return_value=("v1",))
+        with (
+            patch(
+                "app.questlog_web.soulslike_database_release."
+                "_vanilla_builder_regulation", loader,
+            ),
+            patch(
+                "app.questlog_web.views_er_err_catalog.catalog_rows",
+                return_value=(),
+            ),
+            patch.object(wiki_search, "_er_regulation_fingerprint", fingerprint),
+        ):
+            names = [
+                [row["label"] for row in wiki_search.search_wikis(
+                    query, game_id="elden_ring", limit=5,
+                )]
+                for query in ("moon", "pebble", "wretch", "nothing-here")
+            ]
+            self.assertEqual(loader.call_count, 1)
+            fingerprint.return_value = ("v2",)
+            wiki_search.clear_result_cache()
+            wiki_search.search_wikis("moon", game_id="elden_ring", limit=5)
+            self.assertEqual(loader.call_count, 2)
+
+        self.assertEqual(names, [["Moonveil"], ["Glintstone Pebble"], ["Wretch"], []])
+
+    def test_mortal_shell_rows_are_loaded_once_per_fingerprint(self):
+        weapons = Mock(return_value=[{"name": "Sunder Blade", "description": "Heavy"}])
+        patches = (
+            patch(
+                "app.mortal_shell_2.mortal_shell_2_reference."
+                "weapon_reference_rows", weapons,
+            ),
+            patch.object(wiki_search, "_ms2_fingerprint", return_value=("v1",)),
+        )
+        with patches[0], patches[1]:
+            for query in ("sunder", "heavy", "zzz"):
+                rows = wiki_search.search_wikis(query, game_id="mortal_shell_2")
+            self.assertEqual(rows, [])
+            first = wiki_search.search_wikis("sunder", game_id="mortal_shell_2")
+
+        self.assertEqual(weapons.call_count, 1)
+        self.assertEqual(first[0]["type"], "Weapon")
+
+    def test_mortal_shell_index_rebuilds_when_a_release_is_activated(self):
+        weapons = Mock(return_value=[{"name": "Sunder Blade"}])
+        releases = "app.mortal_shell_2.mortal_shell_2_releases.active_release"
+        reference = "app.mortal_shell_2.mortal_shell_2_reference"
+        with (
+            patch(f"{reference}.weapon_reference_rows", weapons),
+            patch.object(wiki_search, "_stat_fingerprint", return_value=(1, 2)),
+            patch(releases, return_value={"release_id": "r1", "manifest_sha256": "a"}),
+        ):
+            wiki_search.search_wikis("sunder", game_id="mortal_shell_2")
+            wiki_search.clear_result_cache()
+            wiki_search.search_wikis("sunder", game_id="mortal_shell_2")
+            self.assertEqual(weapons.call_count, 1)
+            with patch(releases, return_value={"release_id": "r2", "manifest_sha256": "b"}):
+                wiki_search.clear_result_cache()
+                wiki_search.search_wikis("sunder", game_id="mortal_shell_2")
+            self.assertEqual(weapons.call_count, 2)
+
+    def test_remnant_rows_are_indexed_once(self):
+        catalog_map = {
+            "weapons": [{"id": 1, "name": "Hunting Rifle", "description": "Long gun"}],
+            "bosses": [{"id": 2, "name": "Root Horror", "description": "A boss"}],
+        }
+        catalogs = Mock(return_value=catalog_map)
+        with patch("app.remnant_2.catalog.catalogs", catalogs):
+            for query in ("rifle", "horror", "zzz"):
+                rows = wiki_search.search_wikis(query, game_id="remnant_2")
+            boss = wiki_search.search_wikis("horror", game_id="remnant_2")[0]
+
+        self.assertEqual(rows, [])
+        self.assertIn("/soulslike/database/remnant-2/bosses/2/", boss["url"])
+
+    def test_enshrouded_cached_haystacks_match_the_original_search(self):
+        from app.enshrouded import catalog as enshrouded_catalog
+
+        def reference(data, query, category="", limit=20):
+            terms = [term.casefold() for term in query.split() if term]
+            if not terms:
+                return []
+            pools = (
+                [(category, data["by_category"].get(category, []))]
+                if category in enshrouded_catalog.CATEGORY_META else (
+                    (key, data["by_category"].get(key, []))
+                    for key in enshrouded_catalog.SEARCH_CATEGORY_ORDER
+                )
+            )
+            results, seen = [], set()
+            for bucket, rows in pools:
+                for row in rows:
+                    identity = (row["kind"], row["stable_id"])
+                    if identity in seen:
+                        continue
+                    haystack = enshrouded_catalog._search_text(row)
+                    if all(term in haystack for term in terms):
+                        seen.add(identity)
+                        results.append({**row, "category_key": bucket})
+            results.sort(key=lambda row: (
+                0 if row["label"].casefold() == query.casefold() else 1,
+                0 if row["label"].casefold().startswith(query.casefold()) else 1,
+                row["label"].casefold(),
+            ))
+            return results[:max(1, min(limit, 50))]
+
+        def record(kind, stable_id, label, **extra):
+            return {
+                "kind": kind, "stable_id": stable_id, "label": label,
+                "source_name": label.replace(" ", ""), **extra,
+            }
+
+        data = {"by_category": {
+            "weapons": [
+                record("item", "1", "Iron Sword", summary="Sharp"),
+                record("item", "2", "Sword of Embers", description="Warm"),
+                record("item", "1", "Duplicate Iron Sword"),
+            ],
+            "quests": [record("quest", "q1", "The Sword Hunt", objectives=[
+                {"label": "Find", "text": "an iron blade"},
+            ])],
+            "items": [record("item", "2", "Sword of Embers")],
+        }}
+        with patch.object(enshrouded_catalog, "catalog", return_value=data):
+            enshrouded_catalog._SEARCH_HAYSTACKS = (None, {})
+            for query, category in (
+                ("sword", ""), ("iron", ""), ("iron blade", ""),
+                ("sword", "weapons"), ("embers warm", ""), ("zzz", ""),
+            ):
+                self.assertEqual(
+                    enshrouded_catalog.search(query, category=category),
+                    reference(data, query, category),
+                    (query, category),
+                )
+            with patch.object(
+                enshrouded_catalog, "_search_text",
+                wraps=enshrouded_catalog._search_text,
+            ) as text_mock:
+                enshrouded_catalog.search("sword")
+            # Already built above, so no haystack is rebuilt per request.
+            self.assertEqual(text_mock.call_count, 0)
+
+    def test_global_dragons_dogma_search_skips_fuzzy_scan(self):
+        source = wiki_search.WikiSource(
+            "dragons_dogma_2", "Dragon's Dogma 2", wiki_search._search_dd2,
+            global_search=wiki_search._search_dd2_global,
+        )
+        search_entities = Mock(return_value=(None, []))
+        with (
+            patch.object(wiki_search, "WIKI_SOURCES", {"dragons_dogma_2": source}),
+            patch("app.dragons_dogma_2.game_wiki.search_entities", search_entities),
+            patch("app.dragons_dogma_2.game_wiki.wiki_adapter"),
+            patch("app.dragons_dogma_2.views._usable_icon_keys", return_value=set()),
+        ):
+            wiki_search.search_wikis("dragno")  # global
+            wiki_search.search_wikis("dragno", game_id="dragons_dogma_2")  # scoped
+
+        calls = [call.kwargs["allow_fuzzy"] for call in search_entities.call_args_list]
+        self.assertEqual(calls, [False, True])
+
+
+class SearchBudgetAndCacheTests(SimpleTestCase):
+    def setUp(self):
+        wiki_search.clear_search_caches()
+        self.addCleanup(wiki_search.clear_search_caches)
+        self.clock = FakeClock()
+        patcher = patch.object(wiki_search, "_clock", self.clock)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def _sources(self, **searches):
+        return {
+            game_id: wiki_search.WikiSource(game_id, game_id.title(), search)
+            for game_id, search in searches.items()
+        }
+
+    def test_identical_queries_are_served_from_a_short_lived_cache(self):
+        search = Mock(side_effect=lambda game_id, query, limit: [_row(game_id, "Sword")])
+        with patch.object(wiki_search, "WIKI_SOURCES", self._sources(one=search)):
+            first = wiki_search.search_wikis("sword")
+            second = wiki_search.search_wikis("SWORD  ")
+            self.assertEqual(search.call_count, 1)
+            self.assertEqual(first, second)
+
+            self.clock.advance(wiki_search.RESULT_CACHE_TTL_SECONDS + 1)
+            wiki_search.search_wikis("sword")
+            self.assertEqual(search.call_count, 2)
+
+    def test_cache_is_keyed_by_scope_and_limit(self):
+        search = Mock(side_effect=lambda game_id, query, limit: [_row(game_id, "Sword")])
+        sources = self._sources(one=search, two=search)
+        with patch.object(wiki_search, "WIKI_SOURCES", sources):
+            wiki_search.search_wikis("sword")
+            wiki_search.search_wikis("sword", game_id="one")
+            wiki_search.search_wikis("sword", game_id="two")
+            wiki_search.search_wikis("sword", limit=3)
+        self.assertEqual(search.call_count, 2 + 1 + 1 + 2)
+
+    def test_cache_size_is_bounded(self):
+        search = lambda game_id, query, limit: []
+        with (
+            patch.object(wiki_search, "WIKI_SOURCES", self._sources(one=search)),
+            patch.object(wiki_search, "RESULT_CACHE_MAX_ENTRIES", 5),
+        ):
+            for index in range(20):
+                wiki_search.search_wikis(f"query {index}")
+        self.assertLessEqual(len(wiki_search._RESULT_CACHE), 5)
+
+    def test_callers_cannot_poison_cached_results(self):
+        search = lambda game_id, query, limit: [_row(game_id, "Sword")]
+        with patch.object(wiki_search, "WIKI_SOURCES", self._sources(one=search)):
+            wiki_search.search_wikis("sword")[0]["label"] = "tampered"
+            self.assertEqual(wiki_search.search_wikis("sword")[0]["label"], "Sword")
+
+    def test_degraded_results_are_not_cached_and_report_failures(self):
+        calls = {"down": 0}
+
+        def down(game_id, query, limit):
+            calls["down"] += 1
+            raise RuntimeError("boom")
+
+        up = lambda game_id, query, limit: [_row(game_id, "Sword")]
+        sources = self._sources(down=down, up=up)
+        with (
+            patch.object(wiki_search, "WIKI_SOURCES", sources),
+            self.assertLogs(wiki_search.logger, level="WARNING"),
+        ):
+            outcome = wiki_search.search_wikis_with_status("sword")
+            wiki_search.search_wikis_with_status("sword")
+
+        self.assertEqual(outcome.failed, ("down",))
+        self.assertTrue(outcome.degraded)
+        self.assertFalse(outcome.all_failed)
+        self.assertEqual(calls["down"], 2)  # retried, not cached
+
+    def test_every_source_failing_is_reported_without_raising(self):
+        def down(game_id, query, limit):
+            raise RuntimeError("boom")
+
+        with (
+            patch.object(wiki_search, "WIKI_SOURCES", self._sources(a=down, b=down)),
+            self.assertLogs(wiki_search.logger, level="WARNING"),
+        ):
+            outcome = wiki_search.search_wikis_with_status("sword")
+            response = wiki_search.api_wiki_search(
+                RequestFactory().get("/api/wiki/search/", {"q": "sword"})
+            )
+
+        self.assertEqual(outcome.results, [])
+        self.assertTrue(outcome.all_failed)
+        self.assertEqual(response.status_code, 200)
+
+    def test_global_search_stops_starting_sources_after_the_budget(self):
+        def slow(game_id, query, limit):
+            self.clock.advance(wiki_search.GLOBAL_BUDGET_SECONDS + 1)
+            return [_row(game_id, "Sword")]
+
+        later = Mock(return_value=[_row("later", "Sword")])
+        sources = self._sources(slow=slow, later=later)
+        with (
+            patch.object(wiki_search, "WIKI_SOURCES", sources),
+            self.assertLogs(wiki_search.logger, level="WARNING"),
+        ):
+            outcome = wiki_search.search_wikis_with_status("sword")
+
+        later.assert_not_called()
+        self.assertEqual(outcome.skipped, ("later",))
+        self.assertEqual([row["game_id"] for row in outcome.results], ["slow"])
+
+    def test_scoped_search_ignores_the_global_budget(self):
+        def slow(game_id, query, limit):
+            self.clock.advance(wiki_search.GLOBAL_BUDGET_SECONDS + 1)
+            return [_row(game_id, "Sword")]
+
+        with patch.object(wiki_search, "WIKI_SOURCES", self._sources(slow=slow)):
+            outcome = wiki_search.search_wikis_with_status("sword", game_id="slow")
+
+        self.assertFalse(outcome.degraded)
+        self.assertEqual(len(outcome.results), 1)
+
+    def test_global_search_uses_the_cheaper_global_variant_when_present(self):
+        scoped = Mock(return_value=[_row("one", "Scoped")])
+        global_ = Mock(return_value=[_row("one", "Global")])
+        sources = {"one": wiki_search.WikiSource("one", "One", scoped, global_)}
+        with patch.object(wiki_search, "WIKI_SOURCES", sources):
+            global_rows = wiki_search.search_wikis("x1")
+            scoped_rows = wiki_search.search_wikis("x1", game_id="one")
+
+        self.assertEqual(global_rows[0]["label"], "Global")
+        self.assertEqual(scoped_rows[0]["label"], "Scoped")
+
+
+@override_settings(CACHES={"default": {
+    "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+    "LOCATION": "wiki-search-rate-limit-tests",
+}})
+class WikiSearchRateLimitTests(SimpleTestCase):
+    def setUp(self):
+        cache.clear()
+        wiki_search.clear_search_caches()
+        self.addCleanup(cache.clear)
+        self.addCleanup(wiki_search.clear_search_caches)
+        self.factory = RequestFactory()
+        sources = {"one": wiki_search.WikiSource(
+            "one", "One", lambda game_id, query, limit: [],
+        )}
+        patcher = patch.object(wiki_search, "WIKI_SOURCES", sources)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def _api(self, ip="203.0.113.7"):
+        return wiki_search.api_wiki_search(self.factory.get(
+            "/api/wiki/search/", {"q": "sword"}, HTTP_X_QUESTLOG_CLIENT_IP=ip,
+        ))
+
+    def test_api_returns_429_with_retry_after_when_the_rate_is_exceeded(self):
+        allowed = int(wiki_search.API_RATE.split("/")[0])
+        statuses = [self._api().status_code for _ in range(allowed + 1)]
+
+        self.assertEqual(statuses[:allowed], [200] * allowed)
+        self.assertEqual(statuses[allowed], 429)
+        response = self._api()
+        self.assertEqual(response.status_code, 429)
+        self.assertEqual(response["Retry-After"], "60")
+        self.assertIn(b"Too many searches", response.content)
+        self.assertEqual(self._api(ip="198.51.100.9").status_code, 200)
+
+    def test_throttled_page_requests_skip_user_context_and_rendering(self):
+        allowed = int(wiki_search.PAGE_RATE.split("/")[0])
+        request = lambda: self.factory.get(
+            "/wiki/search/", {"q": "sword"},
+            HTTP_X_QUESTLOG_CLIENT_IP="203.0.113.8",
+        )
+        with patch.object(
+            wiki_search, "_render_wiki_search_results",
+            return_value=SimpleNamespace(status_code=200),
+        ) as render_mock:
+            for _ in range(allowed):
+                wiki_search.wiki_search_results(request())
+            self.assertEqual(render_mock.call_count, allowed)
+            response = wiki_search.wiki_search_results(request())
+
+        self.assertEqual(render_mock.call_count, allowed)
+        self.assertEqual(response.status_code, 429)
+        self.assertEqual(response["Retry-After"], "60")
+
+    def test_full_page_notes_when_results_were_capped(self):
+        from django.core.paginator import Paginator
+        from django.template.loader import get_template
+
+        page = Paginator([_row("one", "Sword")], 30).get_page(1)
+        body = get_template("questlog_web/wiki_search_results.html").render({
+            "active_page": "wiki_search",
+            "wiki_search_query": "sword",
+            "search_scope_label": "All QuestLog wikis",
+            "search_results": page,
+            "search_result_count": 200,
+            "search_result_capped": True,
+            "search_result_cap": 200,
+        })
+
+        self.assertIn("Showing the top 200 matching records", body)
+
+
+def _dd2_sqlite_session():
+    """In-memory stand-in for the Dragon's Dogma 2 wiki tables."""
+    import contextlib
+    import json as json_module
+
+    from sqlalchemy import create_engine, text
+    from sqlalchemy.orm import sessionmaker
+    from sqlalchemy.pool import StaticPool
+
+    engine = create_engine(
+        "sqlite://", poolclass=StaticPool,
+        connect_args={"check_same_thread": False},
+    )
+    with engine.begin() as connection:
+        connection.execute(text("""
+            CREATE TABLE sl_wiki_releases (
+                id INTEGER PRIMARY KEY, game_id TEXT, steam_build_id TEXT,
+                release_id TEXT, schema_version TEXT, manifest_sha256 TEXT,
+                import_receipt_json TEXT, activated_at TEXT, status TEXT)
+        """))
+        connection.execute(text("""
+            CREATE TABLE sl_wiki_entities (
+                release_row_id INTEGER, stable_id TEXT, route_key TEXT,
+                entity_type TEXT, canonical_label TEXT, safe_label TEXT,
+                content_scope TEXT, icon_stable_id TEXT, spoiler_hidden INTEGER,
+                payload_json TEXT, search_text TEXT, is_public INTEGER)
+        """))
+        connection.execute(text("""
+            INSERT INTO sl_wiki_releases VALUES
+            (1, 'dragons_dogma_2', 'b', 'r', '1', 'sha', '{}', '2026-01-01', 'active')
+        """))
+        for number, (label, safe, hidden) in enumerate((
+            ("Pawn", "", 0),
+            ("Pawns Guild", "", 0),
+            ("Secret Drake", "Undiscovered entry", 1),
+        )):
+            connection.execute(text("""
+                INSERT INTO sl_wiki_entities VALUES
+                (1, :sid, :rk, 'npc', :label, :safe, 'base', NULL, :hidden,
+                 :payload, :search, 1)
+            """), {
+                "sid": f"s{number}", "rk": f"k{number}", "label": label,
+                "safe": safe, "hidden": hidden,
+                "payload": json_module.dumps({"name": label}),
+                "search": label.casefold(),
+            })
+    factory = sessionmaker(bind=engine)
+
+    @contextlib.contextmanager
+    def session():
+        db = factory()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    return session
+
+
+class Dd2SearchEntitiesTests(SimpleTestCase):
+    def setUp(self):
+        from app.dragons_dogma_2 import game_wiki
+
+        adapter = game_wiki.WikiGameAdapter(
+            "dragons_dogma_2", "Dragon's Dogma 2", "dragons-dogma-2", "", ("npc",),
+            (), lambda value, reveal: value,
+        )
+        for context in (
+            patch.dict(game_wiki._ADAPTERS, {"dragons_dogma_2": adapter}),
+            patch.object(game_wiki, "get_db_session", _dd2_sqlite_session()),
+        ):
+            context.start()
+            self.addCleanup(context.stop)
+        self.game_wiki = game_wiki
+
+    def _labels(self, query, **kwargs):
+        _release, rows = self.game_wiki.search_entities(
+            "dragons_dogma_2", query, **kwargs,
+        )
+        return [row["label"] for row in rows]
+
+    def test_exact_substring_matches_do_not_need_the_fuzzy_scan(self):
+        self.assertEqual(self._labels("pawn", allow_fuzzy=False), ["Pawn", "Pawns Guild"])
+
+    def test_typo_is_only_recovered_when_fuzzy_is_allowed(self):
+        self.assertEqual(self._labels("pwan", allow_fuzzy=True), ["Pawn"])
+        self.assertEqual(self._labels("pwan", allow_fuzzy=False), [])
+
+    def test_fuzzy_results_carry_the_full_projected_record(self):
+        _release, rows = self.game_wiki.search_entities(
+            "dragons_dogma_2", "pwan",
+        )
+
+        self.assertEqual(rows[0]["payload"], {"name": "Pawn"})
+        self.assertEqual(rows[0]["route_key"], "k0")

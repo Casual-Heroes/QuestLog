@@ -8,7 +8,7 @@
     <p class="text-[10px] font-black uppercase tracking-[0.24em] text-amber-400">{{ search_scope_label }}</p>
     <h1 class="mt-2 text-2xl font-black text-white sm:text-3xl">{% if wiki_search_query %}Results for “{{ wiki_search_query }}”{% else %}Search QuestLog wikis{% endif %}</h1>
     {% if wiki_search_query|length >= 2 %}
-    <p class="mt-2 text-sm text-gray-400">{{ search_result_count }} matching record{{ search_result_count|pluralize }} found. Open a result for its complete wiki or database entry.</p>
+    <p class="mt-2 text-sm text-gray-400">{% if search_result_capped %}Showing the top {{ search_result_cap }} matching records. Refine your search to narrow the results.{% else %}{{ search_result_count }} matching record{{ search_result_count|pluralize }} found.{% endif %} Open a result for its complete wiki or database entry.</p>
     {% else %}
     <p class="mt-2 text-sm text-gray-400">Enter at least two characters in the search bar above.</p>
     {% endif %}

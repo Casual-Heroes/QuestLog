@@ -193,8 +193,14 @@ def entity_detail(game_id, entity_type, route_key, *, reveal=False):
 
 def search_entities(
     game_id, query, *, entity_type="", related_to="", limit=20, reveal=False,
-    revealed_route_keys=(),
+    revealed_route_keys=(), allow_fuzzy=True,
 ):
+    """Search one game's public entities.
+
+    ``allow_fuzzy=False`` skips the typo-tolerant fallback, which scans up to
+    10,000 labels with ``SequenceMatcher``. Latency-sensitive callers such as
+    the global header search disable it.
+    """
     adapter = wiki_adapter(game_id)
     query = " ".join(str(query or "").split())[:100]
     related_to = str(related_to or "")[:191]
@@ -239,11 +245,10 @@ def search_entities(
               AND LOWER({search_column}) LIKE :pattern
             ORDER BY {order_column}, stable_id LIMIT :limit
         """), params).mappings().all()
-        if not rows and len(query) >= 3:
+        if allow_fuzzy and not rows and len(query) >= 3:
+            # Rank on labels only; load full payloads for the few winners.
             candidates = db.execute(text(f"""
-                SELECT stable_id, route_key, entity_type, canonical_label,
-                       safe_label, content_scope, icon_stable_id,
-                       spoiler_hidden, payload_json
+                SELECT stable_id, canonical_label, safe_label, spoiler_hidden
                 FROM sl_wiki_entities
                 WHERE release_row_id=:release_id AND is_public=1 {type_clause}
                   {relation_clause}
@@ -261,9 +266,29 @@ def search_entities(
                     None, needle, str(label or "").casefold(), autojunk=False,
                 ).ratio()
                 if score >= 0.62:
-                    ranked.append((score, candidate))
-            ranked.sort(key=lambda value: (-value[0], value[1]["stable_id"]))
-            rows = [value[1] for value in ranked[:params["limit"]]]
+                    ranked.append((score, candidate["stable_id"]))
+            ranked.sort(key=lambda value: (-value[0], value[1]))
+            winners = [stable_id for _score, stable_id in ranked[:params["limit"]]]
+            if winners:
+                placeholders = ",".join(
+                    f":winner_{index}" for index in range(len(winners))
+                )
+                winner_params = {
+                    "release_id": release["id"],
+                    **{f"winner_{index}": value
+                       for index, value in enumerate(winners)},
+                }
+                found = {
+                    row["stable_id"]: row for row in db.execute(text(f"""
+                        SELECT stable_id, route_key, entity_type,
+                               canonical_label, safe_label, content_scope,
+                               icon_stable_id, spoiler_hidden, payload_json
+                        FROM sl_wiki_entities
+                        WHERE release_row_id=:release_id AND is_public=1
+                          AND stable_id IN ({placeholders})
+                    """), winner_params).mappings().all()
+                }
+                rows = [found[value] for value in winners if value in found]
     revealed_route_keys = {
         str(value or "")[:24] for value in revealed_route_keys if value
     }

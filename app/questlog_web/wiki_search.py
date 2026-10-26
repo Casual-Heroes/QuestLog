@@ -5,9 +5,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 import logging
 import threading
+import time
 from urllib.parse import urlencode
 
-from django.http import JsonResponse
+from django.http import HttpResponse, JsonResponse
 from django.core.paginator import Paginator
 from django.shortcuts import render
 from django.urls import reverse
@@ -19,12 +20,47 @@ from .helpers import add_web_user_context
 
 logger = logging.getLogger(__name__)
 
+# Result and cost limits. These are deliberately module constants so they can
+# be tuned (and asserted by tests) in one place.
+DROPDOWN_LIMIT = 12
+FULL_PAGE_LIMIT = 200          # aggregate results behind the full results page
+FULL_PAGE_SOURCE_LIMIT = 100   # per-source candidates feeding that page
+RESULTS_PER_PAGE = 30
+GLOBAL_BUDGET_SECONDS = 1.5    # soft wall-clock budget for one global search
+SLOW_SOURCE_SECONDS = 0.5      # log a warning when one source takes this long
+RESULT_CACHE_TTL_SECONDS = 45
+RESULT_CACHE_MAX_ENTRIES = 256
+API_RATE = "45/m"
+PAGE_RATE = "15/m"
+
+_clock = time.monotonic
+
 
 @dataclass(frozen=True)
 class WikiSource:
     game_id: str
     label: str
     search: object
+    # Optional cheaper variant used when searching every wiki at once.
+    global_search: object = None
+
+
+@dataclass(frozen=True)
+class SearchOutcome:
+    """Results plus which sources could not contribute."""
+
+    results: list
+    failed: tuple = ()
+    skipped: tuple = ()
+    source_count: int = 0
+
+    @property
+    def degraded(self):
+        return bool(self.failed or self.skipped)
+
+    @property
+    def all_failed(self):
+        return self.source_count > 0 and len(self.failed) >= self.source_count
 
 
 def _display_text(value, limit):
@@ -80,10 +116,30 @@ def _cached_index(name, fingerprint, builder):
         return value
 
 
+_RESULT_CACHE = {}
+_RESULT_GUARD = threading.Lock()
+
+
+def clear_result_cache():
+    """Drop cached result sets but keep the prebuilt indexes."""
+    with _RESULT_GUARD:
+        _RESULT_CACHE.clear()
+
+
 def clear_search_caches():
-    """Drop every prebuilt index (used by tests and ``manage.py shell``)."""
+    """Drop every prebuilt index and cached result set."""
     with _INDEX_GUARD:
         _INDEX_CACHE.clear()
+    clear_result_cache()
+
+
+def _stat_fingerprint(path):
+    """``(mtime_ns, size)`` for a data file, or ``None`` if unreadable."""
+    try:
+        stat = path.stat()
+    except (AttributeError, OSError):
+        return None
+    return (stat.st_mtime_ns, stat.st_size)
 
 
 def _search_index(index, query, limit):
@@ -118,7 +174,23 @@ def _rank_results(results, query, limit):
     return results[:limit]
 
 
-def _search_er_catalog(game_id, query, limit):
+def _er_regulation_fingerprint(game_id):
+    from . import soulslike_database_release as release
+
+    path = (
+        release._ERR_BUILDER_REGULATION_PATH
+        if game_id == "err" else release._VANILLA_BUILDER_REGULATION_PATH
+    )
+    return _stat_fingerprint(path)
+
+
+def _build_er_index(game_id):
+    """Index regulation and catalogue records for one Elden Ring edition.
+
+    Loading regulation parses roughly 8 MB of JSON and its loader returns a
+    mutable dict that other pages edit in place, so the loader itself is not
+    cached. Search keeps its own small, immutable name index instead.
+    """
     from .er_err_site_release import item_icon_url
     from .views_er_err_catalog import catalog_detail_url, catalog_rows
     from .soulslike_database_release import (
@@ -127,7 +199,7 @@ def _search_er_catalog(game_id, query, limit):
     )
 
     source = WIKI_SOURCES[game_id]
-    results = []
+    index = []
     regulation = (
         _err_builder_regulation()
         if game_id == "err" else _vanilla_builder_regulation()
@@ -148,63 +220,77 @@ def _search_er_catalog(game_id, query, limit):
         if not isinstance(rows, dict):
             continue
         for name, row in rows.items():
-            if not _matches(query, name, kind, row.get("type")):
-                continue
-            results.append(_result(
-                source,
-                label=name,
-                kind=kind,
-                summary=row.get("type"),
-                url=f"/soulslike/database/{database_slug}/?" + urlencode({
-                    "category": category, "q": name,
-                }),
-                icon_url=(
-                    item_icon_url(game_id, icon_category, name)
-                    if icon_category else None
+            index.append((
+                _haystack(name, kind, row.get("type")),
+                _result(
+                    source,
+                    label=name,
+                    kind=kind,
+                    summary=row.get("type"),
+                    url=f"/soulslike/database/{database_slug}/?" + urlencode({
+                        "category": category, "q": name,
+                    }),
+                    icon_url=(
+                        item_icon_url(game_id, icon_category, name)
+                        if icon_category else None
+                    ),
                 ),
             ))
     for row in regulation.get("classes") or ():
-        if _matches(query, row.get("name"), "Class"):
-            results.append(_result(
+        index.append((
+            _haystack(row.get("name"), "Class"),
+            _result(
                 source,
                 label=row.get("name"),
                 kind="Class",
                 url=f"/soulslike/database/{database_slug}/?" + urlencode({
-                    "category": "classes", "q": row.get("name") or query,
+                    "category": "classes", "q": row.get("name") or "",
                 }),
-            ))
+            ),
+        ))
     for entity_type in ("goods", "npcs", "quests", "locations"):
         for row in catalog_rows(game_id, entity_type):
-            if not _matches(
-                query, row.get("name"), row.get("kind"),
-                row.get("description"), row.get("summary"),
-            ):
-                continue
-            results.append(_result(
-                source,
-                label=row.get("name"),
-                kind=row.get("kind") or entity_type.rstrip("s").title(),
-                summary=row.get("description") or row.get("summary"),
-                url=catalog_detail_url(
-                    game_id, entity_type, row.get("route_key"),
+            index.append((
+                _haystack(
+                    row.get("name"), row.get("kind"),
+                    row.get("description"), row.get("summary"),
                 ),
-                icon_url=(
-                    item_icon_url(
-                        game_id, row.get("icon_category") or "item",
-                        row.get("name"),
-                    )
-                    if entity_type == "goods" else None
+                _result(
+                    source,
+                    label=row.get("name"),
+                    kind=row.get("kind") or entity_type.rstrip("s").title(),
+                    summary=row.get("description") or row.get("summary"),
+                    url=catalog_detail_url(
+                        game_id, entity_type, row.get("route_key"),
+                    ),
+                    icon_url=(
+                        item_icon_url(
+                            game_id, row.get("icon_category") or "item",
+                            row.get("name"),
+                        )
+                        if entity_type == "goods" else None
+                    ),
                 ),
             ))
-    return _rank_results(results, query, limit)
+    return tuple(index)
 
 
-def _search_dd2(game_id, query, limit):
+def _search_er_catalog(game_id, query, limit):
+    index = _cached_index(
+        game_id, _er_regulation_fingerprint(game_id),
+        lambda: _build_er_index(game_id),
+    )
+    return _search_index(index, query, limit)
+
+
+def _search_dd2(game_id, query, limit, *, allow_fuzzy=True):
     from app.dragons_dogma_2.game_wiki import search_entities, wiki_adapter
     from app.dragons_dogma_2.views import _usable_icon_keys
 
     source = WIKI_SOURCES[game_id]
-    _release, rows = search_entities(game_id, query, limit=limit, reveal=True)
+    _release, rows = search_entities(
+        game_id, query, limit=limit, reveal=True, allow_fuzzy=allow_fuzzy,
+    )
     adapter = wiki_adapter(game_id)
     usable_icons = _usable_icon_keys(
         game_id, (row.get("icon_stable_id") for row in rows),
@@ -227,6 +313,11 @@ def _search_dd2(game_id, query, limit):
             if row.get("icon_stable_id") in usable_icons else None
         ),
     ) for row in rows if not row.get("is_concealed")]
+
+
+def _search_dd2_global(game_id, query, limit):
+    """Global search: exact/prefix/substring only, no fuzzy label scan."""
+    return _search_dd2(game_id, query, limit, allow_fuzzy=False)
 
 
 def _search_enshrouded(game_id, query, limit):
@@ -307,39 +398,49 @@ def _search_nrftw(game_id, query, limit):
     return _search_index(index, query, limit)
 
 
-def _search_r2(game_id, query, limit):
-    from app.remnant_2.catalog import CATEGORIES, catalogs
-
-    source = WIKI_SOURCES[game_id]
-    results = []
+def _build_r2_index(source, catalog_map, categories):
     detail_categories = {"archetypes", "bosses", "aberrations"}
-    for category, rows in catalogs().items():
-        category_label = CATEGORIES[category][0]
+    index = []
+    for category, rows in catalog_map.items():
+        category_label = categories[category][0]
         for row in rows:
-            if not _matches(
-                query, row.get("name"), row.get("description"), category_label,
-            ):
-                continue
             if category in detail_categories:
                 url = reverse("questlog_web_database_r2_detail", kwargs={
                     "category": category, "item_id": row["id"],
                 })
             else:
                 url = "/soulslike/database/remnant-2/?" + urlencode({
-                    "category": category, "q": row.get("name") or query,
+                    "category": category, "q": row.get("name") or "",
                 })
-            results.append(_result(
-                source,
-                label=row.get("name"),
-                kind=category_label,
-                summary=row.get("description"),
-                url=url,
-                icon_url=row.get("image_path"),
+            index.append((
+                _haystack(
+                    row.get("name"), row.get("description"), category_label,
+                ),
+                _result(
+                    source,
+                    label=row.get("name"),
+                    kind=category_label,
+                    summary=row.get("description"),
+                    url=url,
+                    icon_url=row.get("image_path"),
+                ),
             ))
-    return _rank_results(results, query, limit)
+    return tuple(index)
 
 
-def _search_ms2(game_id, query, limit):
+def _search_r2(game_id, query, limit):
+    from app.remnant_2.catalog import BUILD_ID, CATEGORIES, catalogs
+
+    source = WIKI_SOURCES[game_id]
+    catalog_map = catalogs()
+    index = _cached_index(
+        game_id, (BUILD_ID, id(catalog_map)),
+        lambda: _build_r2_index(source, catalog_map, CATEGORIES),
+    )
+    return _search_index(index, query, limit)
+
+
+def _build_ms2_index(source):
     from app.mortal_shell_2.mortal_shell_2_reference import (
         item_reference_rows,
         shell_reference_rows,
@@ -350,7 +451,6 @@ def _search_ms2(game_id, query, limit):
         mortal_shell_2_boss_registry,
     )
 
-    source = WIKI_SOURCES[game_id]
     groups = (
         ("weapons", "Weapon", weapon_reference_rows()),
         ("shells", "Shell", shell_reference_rows()),
@@ -358,26 +458,52 @@ def _search_ms2(game_id, query, limit):
         ("items", "Item", item_reference_rows()),
         ("bosses", "Boss", mortal_shell_2_boss_registry()),
     )
-    results = []
+    index = []
     for category, label, rows in groups:
         for row in rows:
             name = row.get("name") or row.get("display_name")
             if not name:
                 continue
-            if not _matches(
-                query, name, row.get("description"), row.get("effect"), label,
-            ):
-                continue
-            results.append(_result(
-                source,
-                label=name,
-                kind=label,
-                summary=row.get("description") or row.get("effect"),
-                url="/soulslike/database/mortal-shell-2/?" + urlencode({
-                    "category": category, "q": name or query,
-                }),
+            index.append((
+                _haystack(
+                    name, row.get("description"), row.get("effect"), label,
+                ),
+                _result(
+                    source,
+                    label=name,
+                    kind=label,
+                    summary=row.get("description") or row.get("effect"),
+                    url="/soulslike/database/mortal-shell-2/?" + urlencode({
+                        "category": category, "q": name,
+                    }),
+                ),
             ))
-    return _rank_results(results, query, limit)
+    return tuple(index)
+
+
+def _ms2_fingerprint():
+    from app.mortal_shell_2 import (
+        mortal_shell_2_reference,
+        mortal_shell_2_releases,
+    )
+
+    # Rows come from the bundled site-runtime JSON when present and otherwise
+    # from the activated release on disk, so both feed the fingerprint. The
+    # release lookup reads two small JSON files and returns None when invalid.
+    release = mortal_shell_2_releases.active_release() or {}
+    return (
+        _stat_fingerprint(mortal_shell_2_reference._SITE_RUNTIME_PATH),
+        release.get("release_id"),
+        release.get("manifest_sha256"),
+    )
+
+
+def _search_ms2(game_id, query, limit):
+    source = WIKI_SOURCES[game_id]
+    index = _cached_index(
+        game_id, _ms2_fingerprint(), lambda: _build_ms2_index(source),
+    )
+    return _search_index(index, query, limit)
 
 
 WIKI_SOURCES = {
@@ -398,6 +524,7 @@ WIKI_SOURCES = {
     ),
     "dragons_dogma_2": WikiSource(
         "dragons_dogma_2", "Dragon's Dogma 2", _search_dd2,
+        global_search=_search_dd2_global,
     ),
     "enshrouded": WikiSource(
         "enshrouded", "Enshrouded", _search_enshrouded,
@@ -405,30 +532,115 @@ WIKI_SOURCES = {
 }
 
 
-def search_wikis(query, *, game_id="", limit=12, source_limit=None):
-    """Search one game or every registered wiki without cross-game fallback."""
-    query = " ".join(str(query or "").split())[:100]
+def _normalize_query(value):
+    return " ".join(str(value or "").split())[:100]
+
+
+def _result_cache_get(key):
+    with _RESULT_GUARD:
+        entry = _RESULT_CACHE.get(key)
+        if entry is None:
+            return None
+        expires_at, rows = entry
+        if expires_at <= _clock():
+            _RESULT_CACHE.pop(key, None)
+            return None
+        return rows
+
+
+def _result_cache_put(key, rows):
+    now = _clock()
+    with _RESULT_GUARD:
+        if len(_RESULT_CACHE) >= RESULT_CACHE_MAX_ENTRIES:
+            for stale in [
+                name for name, (expires_at, _rows) in _RESULT_CACHE.items()
+                if expires_at <= now
+            ]:
+                _RESULT_CACHE.pop(stale, None)
+        while len(_RESULT_CACHE) >= RESULT_CACHE_MAX_ENTRIES:
+            _RESULT_CACHE.pop(next(iter(_RESULT_CACHE)))  # oldest insert
+        _RESULT_CACHE[key] = (now + RESULT_CACHE_TTL_SECONDS, rows)
+
+
+def search_wikis_with_status(query, *, game_id="", limit=12, source_limit=None):
+    """Search one game or every wiki; report which sources did not answer.
+
+    Never falls back to another game when ``game_id`` is set. A source that
+    raises is skipped (and reported in ``failed``) so one unavailable catalog
+    cannot turn the whole search into a 500. A global search also stops
+    starting new sources once ``GLOBAL_BUDGET_SECONDS`` has elapsed and
+    reports them in ``skipped``. The budget is soft: a single source that is
+    already running is not interrupted.
+    """
+    query = _normalize_query(query)
     limit = max(1, min(int(limit), 2000))
     sources = (
         (WIKI_SOURCES[game_id],) if game_id else tuple(WIKI_SOURCES.values())
     )
-    results = []
     if source_limit is None:
         per_source_limit = limit if game_id else min(limit, 5)
     else:
         per_source_limit = max(1, min(int(source_limit), 500))
+
+    # Source identities keep results from different registries (for example
+    # patched ones in tests) from ever being served for each other.
+    cache_key = (
+        game_id, query.casefold(), limit, per_source_limit,
+        tuple((id(source.search), id(source.global_search)) for source in sources),
+    )
+    cached = _result_cache_get(cache_key)
+    if cached is not None:
+        return SearchOutcome(
+            [dict(row) for row in cached], source_count=len(sources),
+        )
+
+    results = []
+    failed = []
+    skipped = []
+    started = _clock()
     for source in sources:
+        if not game_id and _clock() - started > GLOBAL_BUDGET_SECONDS:
+            skipped.append(source.game_id)
+            continue
+        search = (
+            (source.global_search or source.search) if not game_id
+            else source.search
+        )
+        source_started = _clock()
         try:
-            results.extend(source.search(source.game_id, query, per_source_limit))
+            results.extend(search(source.game_id, query, per_source_limit))
         except Exception as error:
             # Each wiki is an independent release/data boundary. A single
             # unavailable catalog must not turn global search into a 500.
+            failed.append(source.game_id)
             logger.warning(
                 "Wiki search source unavailable: %s (%s)",
                 source.game_id,
                 error.__class__.__name__,
             )
+        elapsed = _clock() - source_started
+        if elapsed >= SLOW_SOURCE_SECONDS:
+            logger.warning(
+                "Wiki search source slow: %s took %.2fs",
+                source.game_id, elapsed,
+            )
+    if skipped:
+        logger.warning(
+            "Wiki search budget exhausted; skipped: %s", ", ".join(skipped),
+        )
 
+    selected = _select_results(results, query, game_id, limit)
+    outcome = SearchOutcome(
+        [dict(row) for row in selected],
+        failed=tuple(failed), skipped=tuple(skipped),
+        source_count=len(sources),
+    )
+    if not outcome.degraded:
+        _result_cache_put(cache_key, tuple(dict(row) for row in selected))
+    return outcome
+
+
+def _select_results(results, query, game_id, limit):
     query_key = query.casefold()
     results.sort(key=lambda row: (
         0 if row["label"].casefold() == query_key else 1,
@@ -437,7 +649,7 @@ def search_wikis(query, *, game_id="", limit=12, source_limit=None):
         row["game_label"].casefold(),
     ))
     if game_id:
-        return [dict(row) for row in results[:limit]]
+        return results[:limit]
     selected = []
     per_game_counts = {}
     for row in results:
@@ -461,25 +673,53 @@ def search_wikis(query, *, game_id="", limit=12, source_limit=None):
             selected_keys.add(key)
             if len(selected) >= limit:
                 break
-    # Indexed rows are shared across requests; never hand out the originals.
-    return [dict(row) for row in selected]
+    return selected
+
+
+def search_wikis(query, *, game_id="", limit=12, source_limit=None):
+    """Result rows only; see ``search_wikis_with_status`` for source health."""
+    return search_wikis_with_status(
+        query, game_id=game_id, limit=limit, source_limit=source_limit,
+    ).results
+
+
+def _rate_limited_response(*, as_json):
+    message = "Too many searches. Please wait a moment and try again."
+    if as_json:
+        response = JsonResponse({"error": message}, status=429)
+    else:
+        response = HttpResponse(
+            message, status=429, content_type="text/plain; charset=utf-8",
+        )
+    response["Retry-After"] = "60"  # both rates are per-minute windows
+    response["Cache-Control"] = "no-store"
+    return response
+
+
+@ratelimit(key="ip", rate=PAGE_RATE, block=False)
+@require_GET
+def wiki_search_results(request):
+    # Rate limit first: a throttled request must not pay for the session,
+    # database and reward bookkeeping that add_web_user_context performs.
+    if getattr(request, "limited", False):
+        return _rate_limited_response(as_json=False)
+    return _render_wiki_search_results(request)
 
 
 @add_web_user_context
-@ratelimit(key="ip", rate="30/m", block=True)
-@require_GET
-def wiki_search_results(request):
-    query = " ".join(str(request.GET.get("q") or "").split())[:100]
+def _render_wiki_search_results(request):
+    query = _normalize_query(request.GET.get("q"))
     game_id = str(request.GET.get("game") or "").strip()[:32]
     if game_id and game_id not in WIKI_SOURCES:
         game_id = ""
     rows = (
         search_wikis(
-            query, game_id=game_id, limit=2000, source_limit=500,
+            query, game_id=game_id, limit=FULL_PAGE_LIMIT,
+            source_limit=FULL_PAGE_SOURCE_LIMIT,
         )
         if len(query) >= 2 else []
     )
-    page = Paginator(rows, 30).get_page(request.GET.get("page"))
+    page = Paginator(rows, RESULTS_PER_PAGE).get_page(request.GET.get("page"))
     scope_label = WIKI_SOURCES[game_id].label if game_id else "All QuestLog wikis"
     return render(request, "questlog_web/wiki_search_results.html", {
         "web_user": request.web_user,
@@ -490,13 +730,17 @@ def wiki_search_results(request):
         "search_scope_label": scope_label,
         "search_results": page,
         "search_result_count": len(rows),
+        "search_result_capped": len(rows) >= FULL_PAGE_LIMIT,
+        "search_result_cap": FULL_PAGE_LIMIT,
     })
 
 
-@ratelimit(key="ip", rate="60/m", block=True)
+@ratelimit(key="ip", rate=API_RATE, block=False)
 @require_GET
 def api_wiki_search(request):
-    query = " ".join(str(request.GET.get("q") or "").split())[:100]
+    if getattr(request, "limited", False):
+        return _rate_limited_response(as_json=True)
+    query = _normalize_query(request.GET.get("q"))
     game_id = str(request.GET.get("game") or "").strip()[:32]
     if len(query) < 2:
         return JsonResponse(
@@ -505,9 +749,9 @@ def api_wiki_search(request):
     if game_id and game_id not in WIKI_SOURCES:
         return JsonResponse({"error": "Unsupported game scope."}, status=400)
     try:
-        limit = int(request.GET.get("limit") or 12)
+        limit = int(request.GET.get("limit") or DROPDOWN_LIMIT)
     except (TypeError, ValueError):
-        limit = 12
+        limit = DROPDOWN_LIMIT
     limit = max(1, min(limit, 20))
     results = search_wikis(query, game_id=game_id, limit=limit)
     response = JsonResponse({
