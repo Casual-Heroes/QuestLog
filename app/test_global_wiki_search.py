@@ -867,6 +867,9 @@ def _dd2_sqlite_session():
 
 class Dd2SearchEntitiesTests(SimpleTestCase):
     def setUp(self):
+        # Importing the catalogue registers the real adapter; do it before
+        # patching the registry or the first import would see a duplicate.
+        import app.dragons_dogma_2.catalog  # noqa: F401
         from app.dragons_dogma_2 import game_wiki
 
         adapter = game_wiki.WikiGameAdapter(
@@ -901,3 +904,122 @@ class Dd2SearchEntitiesTests(SimpleTestCase):
 
         self.assertEqual(rows[0]["payload"], {"name": "Pawn"})
         self.assertEqual(rows[0]["route_key"], "k0")
+
+
+class Dd2GlobalSearchConcealmentTests(Dd2SearchEntitiesTests):
+    """The header search must not reveal spoiler-hidden DD2 records."""
+
+    def setUp(self):
+        super().setUp()
+        wiki_search.clear_search_caches()
+        self.addCleanup(wiki_search.clear_search_caches)
+        patcher = patch(
+            "app.dragons_dogma_2.views._usable_icon_keys", return_value=set(),
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        source = wiki_search.WikiSource(
+            "dragons_dogma_2", "Dragon's Dogma 2", wiki_search._search_dd2,
+            global_search=wiki_search._search_dd2_global,
+        )
+        context = patch.object(
+            wiki_search, "WIKI_SOURCES", {"dragons_dogma_2": source},
+        )
+        context.start()
+        self.addCleanup(context.stop)
+
+    def _global_labels(self, query, **kwargs):
+        return [
+            row["label"] for row in wiki_search.search_wikis(query, **kwargs)
+        ]
+
+    def test_control_the_database_search_can_see_the_hidden_row(self):
+        # Guards the tests below against passing vacuously.
+        self.assertEqual(
+            self._labels("secret", reveal=True), ["Secret Drake"],
+        )
+        self.assertEqual(
+            self._labels("undiscovered", reveal=False), ["Undiscovered entry"],
+        )
+
+    def test_hidden_record_is_not_found_by_label_or_placeholder(self):
+        for query in ("secret", "drake", "undiscovered", "entry"):
+            for kwargs in ({}, {"game_id": "dragons_dogma_2"}):
+                with self.subTest(query=query, scope=bool(kwargs)):
+                    wiki_search.clear_result_cache()
+                    labels = self._global_labels(query, **kwargs)
+                    self.assertNotIn("Secret Drake", labels)
+                    self.assertNotIn("Undiscovered entry", labels)
+
+    def test_public_records_are_still_found(self):
+        self.assertEqual(self._global_labels("pawn"), ["Pawn", "Pawns Guild"])
+
+    def test_search_never_asks_for_revealed_records(self):
+        with patch.object(
+            self.game_wiki, "search_entities", wraps=self.game_wiki.search_entities,
+        ) as search_entities:
+            self._global_labels("pawn")
+            self._global_labels("pawn", game_id="dragons_dogma_2")
+
+        self.assertEqual(
+            [call.kwargs["reveal"] for call in search_entities.call_args_list],
+            [False, False],
+        )
+
+    def test_results_expose_no_internal_scope_tags(self):
+        rows = wiki_search.search_wikis("pawn")
+
+        self.assertEqual({row["summary"] for row in rows}, {""})
+
+    def test_unconfirmed_and_rejected_records_are_skipped(self):
+        def entity(entity_type, label, **payload):
+            return {
+                "entity_type": entity_type, "route_key": label.casefold(),
+                "label": label, "payload": payload, "is_concealed": False,
+                "icon_stable_id": None,
+            }
+
+        rows = [
+            entity("weapon", "Real Blade", content_scope="confirmed"),
+            entity("weapon", "Leaked Blade",
+                   content_scope="preloaded_end_catalog_unconfirmed"),
+            entity("skill", "Real Skill"),
+            entity("skill", "Rejected Skill"),
+            entity("npc", "Hidden", ),
+        ]
+        rows[-1]["is_concealed"] = True
+        with (
+            patch.object(
+                self.game_wiki, "search_entities", return_value=(None, rows),
+            ),
+            patch(
+                "app.dragons_dogma_2.catalog.dd2_skill_is_public",
+                side_effect=lambda payload, label="": label != "Rejected Skill",
+            ),
+        ):
+            labels = self._global_labels("blade skill hidden")
+
+        self.assertEqual(sorted(labels), ["Real Blade", "Real Skill"])
+
+    def test_enemy_rows_use_the_site_monster_filter_only_when_present(self):
+        enemy = {
+            "entity_type": "enemy", "route_key": "goblin", "label": "Goblin",
+            "payload": {}, "is_concealed": False, "icon_stable_id": None,
+        }
+        npc = {**enemy, "entity_type": "npc", "route_key": "pawn", "label": "Pawn"}
+        monster_filter = Mock(side_effect=lambda rows, boss_index=None: [])
+        with (
+            patch.object(
+                self.game_wiki, "search_entities",
+                side_effect=[(None, [enemy, npc]), (None, [npc])],
+            ),
+            patch(
+                "app.dragons_dogma_2.views._dd2_monster_only_rows", monster_filter,
+            ),
+        ):
+            self.assertEqual(self._global_labels("goblin"), [])
+            wiki_search.clear_result_cache()
+            self.assertEqual(self._global_labels("pawn"), ["Pawn"])
+
+        # Called for the enemy-bearing batch, skipped (no DB work) otherwise.
+        self.assertEqual(monster_filter.call_count, 1)

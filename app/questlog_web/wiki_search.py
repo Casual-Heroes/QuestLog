@@ -297,14 +297,51 @@ def _search_er_catalog(game_id, query, limit):
     return _search_index(index, query, limit)
 
 
+def _dd2_public_rows(rows):
+    """Keep only DD2 records the public site is willing to show by name.
+
+    Mirrors the filters the Dragon's Dogma 2 site search and Fluxer embeds
+    apply, and additionally drops concealed rows outright: the global header
+    search must never confirm that a spoiler-hidden record exists, not even
+    under its safe placeholder label.
+    """
+    from app.dragons_dogma_2.catalog import dd2_skill_is_public
+    from app.dragons_dogma_2.views import _dd2_monster_only_rows
+
+    rows = [row for row in rows if not row.get("is_concealed")]
+    if any(row.get("entity_type") == "enemy" for row in rows):
+        rows = _dd2_monster_only_rows(rows)
+    public = []
+    for row in rows:
+        entity_type = row.get("entity_type")
+        payload = row.get("payload") or {}
+        if (
+            entity_type in {"weapon", "armor", "ring"}
+            and payload.get("content_scope") == "preloaded_end_catalog_unconfirmed"
+        ):
+            continue
+        if entity_type in {"skill", "augment"} and not dd2_skill_is_public(
+            payload, row.get("label") or row.get("canonical_label"),
+        ):
+            continue
+        public.append(row)
+    return public
+
+
 def _search_dd2(game_id, query, limit, *, allow_fuzzy=True):
     from app.dragons_dogma_2.game_wiki import search_entities, wiki_adapter
     from app.dragons_dogma_2.views import _usable_icon_keys
 
     source = WIKI_SOURCES[game_id]
+    # reveal=False is deliberate. Unlike the DD2 database's own search (which
+    # passes reveal=True), the header search is a cross-site, anonymous
+    # surface, so spoiler-hidden records stay concealed and are then dropped
+    # by _dd2_public_rows. Over-fetch because that filter removes rows.
     _release, rows = search_entities(
-        game_id, query, limit=limit, reveal=True, allow_fuzzy=allow_fuzzy,
+        game_id, query, limit=min(50, max(limit * 2, limit + 10)),
+        reveal=False, allow_fuzzy=allow_fuzzy,
     )
+    rows = _dd2_public_rows(rows)[:limit]
     adapter = wiki_adapter(game_id)
     usable_icons = _usable_icon_keys(
         game_id, (row.get("icon_stable_id") for row in rows),
@@ -313,7 +350,9 @@ def _search_dd2(game_id, query, limit, *, allow_fuzzy=True):
         source,
         label=row.get("label"),
         kind=str(row.get("entity_type") or "reference").replace("_", " ").title(),
-        summary=row.get("content_scope"),
+        # content_scope is an internal data-provenance tag (for example
+        # "preloaded_end_catalog_unconfirmed"), not player-facing copy.
+        summary="",
         url=reverse("questlog_web_wiki_entity_detail", kwargs={
             "game_slug": adapter.route_slug,
             "entity_type": row["entity_type"],
@@ -326,7 +365,7 @@ def _search_dd2(game_id, query, limit, *, allow_fuzzy=True):
             })
             if row.get("icon_stable_id") in usable_icons else None
         ),
-    ) for row in rows if not row.get("is_concealed")]
+    ) for row in rows]
 
 
 def _search_dd2_global(game_id, query, limit):
