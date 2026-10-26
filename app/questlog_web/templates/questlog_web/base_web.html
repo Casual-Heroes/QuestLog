@@ -337,9 +337,15 @@ body.text-white, #ql-main-content { color: var(--ql-text-primary) !important; }
                class="absolute left-0 right-0 top-11 z-[120] hidden max-h-[28rem] overflow-y-auto rounded-xl border border-neutral-700 bg-neutral-950 p-1.5 shadow-2xl shadow-black/70"></div>
         </form>
 
-        <div class="ql-topbar-action flex min-w-fit items-center justify-end">
+      </div>
+
+      <div class="flex-1 xl:hidden"></div>
+
+      <!-- Right: user menu or login -->
+      <div class="flex items-center gap-2 flex-shrink-0">
+        <div class="ql-topbar-action hidden min-w-fit items-center justify-end xl:flex">
           {% if active_page == 'my_questlog' or active_page == 'game_library' or active_page == 'games' %}
-          <a href="{% url 'questlog_web_steamquest' %}" class="inline-flex items-center gap-2 whitespace-nowrap rounded-lg border border-blue-700/40 bg-blue-600/15 px-3 py-2 text-xs font-bold text-blue-300 transition hover:bg-blue-600/25 hover:text-blue-200"><i class="fas fa-dice"></i>Help Me Choose</a>
+          <a href="{% url 'questlog_web_steamquest' %}" class="inline-flex items-center gap-2 whitespace-nowrap rounded-lg border border-blue-700/40 bg-blue-600/15 px-3 py-2 text-xs font-bold text-blue-300 transition hover:bg-blue-600/25 hover:text-blue-200"><i class="fas fa-dice"></i>Pick a Steam Game</a>
           {% elif active_page == 'steamquest' %}
           <a href="{% url 'questlog_web_library' %}" class="inline-flex items-center gap-2 whitespace-nowrap rounded-lg border border-indigo-700/40 bg-indigo-600/15 px-3 py-2 text-xs font-bold text-indigo-300 transition hover:bg-indigo-600/25 hover:text-indigo-200"><i class="fas fa-gamepad"></i>View My Games</a>
           {% elif 'lfg' in active_page %}
@@ -352,12 +358,6 @@ body.text-white, #ql-main-content { color: var(--ql-text-primary) !important; }
           <a href="{% url 'questlog_web_my_questlog' %}" class="inline-flex items-center gap-2 whitespace-nowrap rounded-lg border border-indigo-700/40 bg-indigo-600/15 px-3 py-2 text-xs font-bold text-indigo-300 transition hover:bg-indigo-600/25 hover:text-indigo-200"><i class="fas fa-book-open"></i>My QuestLog</a>
           {% endif %}
         </div>
-      </div>
-
-      <div class="flex-1 xl:hidden"></div>
-
-      <!-- Right: user menu or login -->
-      <div class="flex items-center gap-2 flex-shrink-0">
         <a href="{% url 'questlog_web_whats_new' %}"
            class="relative inline-flex h-9 items-center justify-center gap-2 whitespace-nowrap rounded-lg border px-2 text-xs font-bold transition md:px-3 {% if active_page == 'whats_new' %}border-amber-500/40 bg-amber-500/15 text-amber-300{% else %}border-neutral-800 bg-neutral-900/70 text-gray-400 hover:border-amber-500/30 hover:bg-amber-500/10 hover:text-amber-300{% endif %}"
            aria-label="What’s New"
