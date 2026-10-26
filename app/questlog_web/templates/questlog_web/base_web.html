@@ -236,23 +236,16 @@ body.text-white, #ql-main-content { color: var(--ql-text-primary) !important; }
   }
 }
 @media (min-width: 1280px) {
-  /* Keep every desktop zone anchored while page context and actions change. */
-  #ql-desktop-header .ql-topbar-row {
-    position: relative;
-  }
+  /* Keep every desktop zone in normal flow so search cannot cover actions. */
   #ql-desktop-header .ql-topbar-context {
     min-width: 0;
   }
   #ql-desktop-header .ql-topbar-search {
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    width: clamp(18rem, 28vw, 34rem);
-    transform: translate(-50%, -50%);
-    z-index: 1;
+    flex: 1 1 18rem;
+    width: auto;
   }
   #ql-desktop-header .ql-topbar-action {
-    margin-left: auto;
+    flex: 0 0 auto;
   }
 }
 </style>
@@ -330,7 +323,7 @@ body.text-white, #ql-main-content { color: var(--ql-text-primary) !important; }
         <form action="{% url 'questlog_web_wiki_search_results' %}" method="get" role="search"
               data-wiki-game="{{ ql_wiki_game }}"
               data-wiki-game-label="{{ ql_wiki_game_label }}"
-              class="ql-topbar-search relative min-w-0 w-full max-w-xl">
+              class="ql-topbar-search relative min-w-0 max-w-xl">
           <label for="ql-global-wiki-search" class="sr-only">{% if ql_wiki_game %}Search this game's QuestLog wiki{% else %}Search all QuestLog wikis{% endif %}</label>
           <i class="fas fa-search pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[11px] text-gray-600"></i>
           <input id="ql-global-wiki-search" name="q" type="search" autocomplete="off" value="{{ wiki_search_query|default:'' }}"
