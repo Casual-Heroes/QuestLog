@@ -10,7 +10,7 @@ from scripts.build_route_contract import route_rows
 class CommunitiesSocialOwnershipTests(SimpleTestCase):
     def test_route_contract_is_unchanged(self):
         expected = json.loads(
-            Path(__file__).with_name('route_contract.json').read_text(
+            Path('app/refactor_contracts/route_contract.json').read_text(
                 encoding='utf-8'
             )
         )

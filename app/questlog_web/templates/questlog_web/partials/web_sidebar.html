@@ -490,12 +490,12 @@
         <!-- My Profile collapsible -->
         <div data-ql-disclosure>
           <button type="button" data-ql-disclosure-trigger
-                  class="nav-item w-full flex items-center gap-3 px-3 py-1.5 rounded-lg text-sm transition group {% if active_page == 'profile' or active_page == 'game_library' or active_page == 'public_profile' or active_page == 'creator_register' %}text-white{% else %}text-gray-400 hover:text-white{% endif %}">
+                  class="nav-item w-full flex items-center gap-3 px-3 py-1.5 rounded-lg text-sm transition group {% if active_page == 'profile' or active_page == 'game_library' or active_page == 'public_profile' or active_page == 'creator_studio' %}text-white{% else %}text-gray-400 hover:text-white{% endif %}">
             <i class="fas fa-user-circle text-gray-400 group-hover:text-blue-400 flex-shrink-0"></i>
             <span class="flex-1 text-left">My Profile</span>
-            <i data-ql-disclosure-chevron class="fas fa-chevron-down text-[10px] text-gray-600 transition-transform duration-200 {% if active_page == 'profile' or active_page == 'game_library' or active_page == 'public_profile' or active_page == 'creator_register' %}rotate-180{% endif %}"></i>
+            <i data-ql-disclosure-chevron class="fas fa-chevron-down text-[10px] text-gray-600 transition-transform duration-200 {% if active_page == 'profile' or active_page == 'game_library' or active_page == 'public_profile' or active_page == 'creator_studio' %}rotate-180{% endif %}"></i>
           </button>
-          <div data-ql-disclosure-panel class="{% if not active_page == 'profile' and not active_page == 'game_library' and not active_page == 'public_profile' and not active_page == 'creator_register' %}hidden {% endif %}ml-4 mt-0.5 space-y-0.5 border-l border-neutral-800 pl-3">
+          <div data-ql-disclosure-panel class="{% if not active_page == 'profile' and not active_page == 'game_library' and not active_page == 'public_profile' and not active_page == 'creator_studio' %}hidden {% endif %}ml-4 mt-0.5 space-y-0.5 border-l border-neutral-800 pl-3">
             <a href="{% url 'questlog_web_profile' %}"
                class="nav-item {% if active_page == 'profile' %}active{% endif %} flex items-center gap-3 px-3 py-1.5 rounded-lg text-sm transition group">
               <i class="fas fa-user text-gray-400 group-hover:text-blue-400 text-xs"></i>

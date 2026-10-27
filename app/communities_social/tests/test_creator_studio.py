@@ -1,5 +1,6 @@
 import json
 from contextlib import contextmanager
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
@@ -75,6 +76,13 @@ class CreatorStudioTests(SimpleTestCase):
         self.assertEqual(response.status_code, 301)
         self.assertEqual(response.url, reverse("questlog_web_creator_studio"))
 
+    @patch("app.questlog_web.helpers.get_web_user")
+    def test_unverified_creator_is_redirected_once_to_profile(self, get_web_user):
+        get_web_user.return_value = SimpleNamespace(email_verified=False)
+        response = creator_studio(self.request)
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, "/profile/?verify_required=1")
+
     def test_studio_loads_only_the_signed_in_creators_profile(self):
         profile = _profile()
         with (
@@ -133,3 +141,8 @@ class CreatorStudioTests(SimpleTestCase):
         self.assertIn("CreatorOS project data stays private", source)
         self.assertIn("Page readiness", source)
         self.assertIn("role=\"status\" aria-live=\"polite\"", source)
+
+    def test_oauth_callbacks_return_directly_to_the_canonical_studio(self):
+        source = Path("app/questlog_web/views_auth.py").read_text(encoding="utf-8")
+        self.assertNotIn("questlog_web_creator_register", source)
+        self.assertIn("questlog_web_creator_studio", source)

@@ -1,14 +1,16 @@
 """App-owned community and social directory pages."""
 
 import json
+import posixpath
+import re
 from datetime import datetime
 from functools import wraps
-from urllib.parse import urlparse
+from urllib.parse import urlsplit
 
 from django.conf import settings as django_settings
 from django.http import Http404
 from django.shortcuts import redirect, render
-from django.views.decorators.http import require_GET
+from django.views.decorators.http import require_GET, require_safe
 
 from app.questlog_web import views_pages as legacy_views
 from app.db import get_db_session
@@ -83,13 +85,17 @@ _CREATOR_LINKS = (
 def _safe_https_url(value, allowed_hosts=()):
     """Return an HTTPS URL only when its destination matches the allowlist."""
     value = str(value or "").strip()
-    if not value:
+    if (
+        not value
+        or "\\" in value
+        or any(character.isspace() or ord(character) < 32 or ord(character) == 127 for character in value)
+    ):
         return None
     try:
-        parsed = urlparse(value)
+        parsed = urlsplit(value)
     except (TypeError, ValueError):
         return None
-    host = (parsed.hostname or "").lower().rstrip(".")
+    host = (parsed.hostname or "").lower().rstrip(".").removeprefix("www.")
     if parsed.scheme != "https" or not host or parsed.username or parsed.password:
         return None
     if allowed_hosts and not any(
@@ -100,14 +106,39 @@ def _safe_https_url(value, allowed_hosts=()):
     return value
 
 
+def _safe_media_path(value):
+    """Accept only canonical application media paths, never browser-normalized escapes."""
+    value = str(value or "").strip()
+    lowered = value.casefold()
+    if (
+        not value.startswith("/media/")
+        or "\\" in value
+        or "//" in value
+        or "?" in value
+        or "#" in value
+        or "%2e" in lowered
+        or "%2f" in lowered
+        or "%5c" in lowered
+        or any(character.isspace() or ord(character) < 32 or ord(character) == 127 for character in value)
+    ):
+        return None
+    segments = value.split("/")
+    if any(segment in {".", ".."} for segment in segments):
+        return None
+    normalized = posixpath.normpath(value)
+    if normalized != value or not normalized.startswith("/media/"):
+        return None
+    return value
+
+
 def _safe_creator_image(value, *, banner=False):
     value = str(value or "").strip()
     if value.startswith("/media/"):
-        return value
+        return _safe_media_path(value)
     safe = _safe_https_url(value)
     if not safe:
         return None
-    host = (urlparse(safe).hostname or "").lower()
+    host = (urlsplit(safe).hostname or "").lower()
     if banner and (host == "fluxerusercontent.com" or host.endswith(".fluxerusercontent.com")):
         return None
     return safe
@@ -140,7 +171,14 @@ def _schedule(value):
         if not isinstance(item, dict):
             continue
         day, start, end = item.get("day"), item.get("start"), item.get("end")
-        if not (isinstance(day, int) and 0 <= day <= 6):
+        if not (isinstance(day, int) and not isinstance(day, bool) and 0 <= day <= 6):
+            continue
+        if not (
+            isinstance(start, str)
+            and isinstance(end, str)
+            and re.fullmatch(r"\d{2}:\d{2}", start)
+            and re.fullmatch(r"\d{2}:\d{2}", end)
+        ):
             continue
         try:
             start_time = datetime.strptime(start, "%H:%M")
@@ -270,7 +308,7 @@ def creator_register(request):
 
 
 @add_web_user_context
-@require_GET
+@require_safe
 def creator_profile(request, username):
     """Render a creator-first public page without exposing private workspace data."""
     with get_db_session() as db:
@@ -298,6 +336,23 @@ def creator_profile(request, username):
         if viewer and not is_owner and is_blocked(db, viewer.id, creator_user.id):
             raise Http404
 
+        from app.communities_social.views_profile import (
+            _is_game_nsfw,
+            _public_current_game,
+        )
+
+        creator_current_game = None
+        if getattr(creator_user, "show_playing_status", False):
+            creator_current_game = _public_current_game(
+                creator_user.current_game,
+                steam_id=creator_user.steam_id,
+                appid=creator_user.current_game_appid,
+            )
+            if creator_current_game and _is_game_nsfw(
+                db, creator_user.current_game_appid
+            ):
+                creator_current_game = None
+
         avatar_url = next((image for image in (
             _safe_creator_image(creator.avatar_url),
             _safe_creator_image(creator_user.avatar_url),
@@ -314,15 +369,47 @@ def creator_profile(request, username):
 
         live_url = _safe_https_url(creator_user.live_url)
         latest_video_id = str(creator.latest_youtube_video_id or "").strip()
-        if not latest_video_id.replace("-", "").replace("_", "").isalnum():
+        if not re.fullmatch(r"[A-Za-z0-9_-]{1,50}", latest_video_id):
             latest_video_id = ""
+        creator_public = {
+            "display_name": creator.display_name,
+            "bio": creator.bio,
+            "is_verified": bool(creator.is_verified),
+            "is_current_cotw": bool(creator.is_current_cotw),
+            "is_current_cotm": bool(creator.is_current_cotm),
+            "twitch_follower_count": creator.twitch_follower_count or 0,
+            "youtube_subscriber_count": creator.youtube_subscriber_count or 0,
+            "kick_follower_count": creator.kick_follower_count or 0,
+            "latest_youtube_video_title": creator.latest_youtube_video_title,
+            "latest_stream_title": creator.latest_stream_title,
+            "latest_stream_platform": creator.latest_stream_platform,
+        }
+        creator_user_public = {
+            "username": creator_user.username,
+            "is_live": bool(creator_user.is_live),
+            "live_platform": creator_user.live_platform,
+            "live_title": creator_user.live_title,
+            "current_game": creator_current_game,
+            "follower_count": creator_user.follower_count or 0,
+            "avatar_identity": {
+                "border": creator_user.profile_avatar_border,
+                "glow": creator_user.profile_avatar_glow,
+                "border_width": creator_user.profile_avatar_border_width,
+                "glow_strength": creator_user.profile_avatar_glow_strength,
+            },
+        }
+        banner_url = _safe_creator_image(creator.banner_url, banner=True)
+        og_image_url = avatar_url
+        if og_image_url and og_image_url.startswith("/"):
+            og_image_url = request.build_absolute_uri(og_image_url)
         context = {
             "web_user": viewer,
             "active_page": "creators",
-            "creator": creator,
-            "creator_user": creator_user,
+            "creator": creator_public,
+            "creator_user": creator_user_public,
             "creator_avatar_url": avatar_url,
-            "creator_banner_url": _safe_creator_image(creator.banner_url, banner=True),
+            "creator_og_image_url": og_image_url,
+            "creator_banner_url": banner_url,
             "creator_categories": _json_strings(creator.categories),
             "creator_games": _json_strings(creator.games, game_labels=True),
             "creator_schedule": _schedule(creator.stream_schedule),
@@ -344,6 +431,4 @@ def creator_profile(request, username):
                 creator.latest_stream_thumbnail_url
             ),
         }
-        db.expunge(creator)
-        db.expunge(creator_user)
     return render(request, "questlog_web/creator_public_profile.html", context)

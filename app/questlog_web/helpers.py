@@ -304,10 +304,9 @@ def web_verified_required(view_func):
                     'error': 'Please verify your email before using this feature.',
                     'code': 'verify_email',
                 }, status=403)
-            # Stay on current page - JS will show verify modal via ?verify_required=1
-            current = request.get_full_path()
-            sep = '&' if '?' in current else '?'
-            return redirect(current + sep + 'verify_required=1')
+            # Use one fixed, non-gated page so protected pages cannot redirect
+            # back to themselves forever while waiting for verification.
+            return redirect(f"{reverse('questlog_web_profile')}?verify_required=1")
         request.web_user = web_user
         return view_func(request, *args, **kwargs)
     return wrapper

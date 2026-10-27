@@ -39,9 +39,9 @@ class CreatorDiscoveryFrontendTests(SimpleTestCase):
         self.assertIn("avatarHtml(creator.username, creator.avatar_url", self.source)
 
     def test_creator_cards_open_accessible_full_creator_pages(self):
-        self.assertIn('data-creator-url="/creators/${encodeURIComponent(creator.username)}/"', self.source)
-        self.assertIn('role="link" tabindex="0"', self.source)
-        self.assertIn("function openCreatorPageWithKeyboard(event)", self.source)
+        self.assertIn('href="/creators/${encodeURIComponent(creator.username)}/"', self.source)
+        self.assertNotIn('role="link"', self.source)
+        self.assertNotIn("function openCreatorPageWithKeyboard(event)", self.source)
         self.assertNotIn('id="creatorModal"', self.source)
 
     def test_member_profile_links_to_the_creator_page(self):
