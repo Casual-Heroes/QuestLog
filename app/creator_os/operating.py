@@ -342,6 +342,8 @@ def delete_workspace(db, user_id):
     """Delete CreatorOS-authored data while preserving QuestLog gameplay records."""
     uid = {"uid": user_id}
     statements = (
+        "DELETE FROM creator_clip_reel_items WHERE user_id=:uid",
+        "DELETE FROM creator_clip_reel_settings WHERE user_id=:uid",
         "DELETE FROM creator_project_audience_routes WHERE user_id=:uid",
         "DELETE FROM creator_project_tasks WHERE user_id=:uid",
         "DELETE FROM creator_publications WHERE user_id=:uid",
@@ -684,6 +686,9 @@ def delete_media_asset(db, user_id, media_id):
     db.execute(text("""
         DELETE FROM creator_capture_items
         WHERE user_id=:uid AND source_type='media' AND source_id=:id
+    """), {"uid": user_id, "id": media})
+    db.execute(text("""
+        DELETE FROM creator_clip_reel_items WHERE user_id=:uid AND media_id=:id
     """), {"uid": user_id, "id": media})
     db.execute(text("""
         UPDATE creator_media_assets SET state='deleted',updated_at=:now

@@ -18,6 +18,7 @@ from dateutil.relativedelta import relativedelta
 from sqlalchemy import text
 
 from .operating import AUDIENCE_LADDER, OPERATING_DDL, load_operating_system
+from .clip_reel import CLIP_REEL_DDL, load_clip_reel
 from app.questlog_web.focus_cycles import (
     CREATOR_CYCLE_DDL,
     cycle_schema_available,
@@ -25,7 +26,7 @@ from app.questlog_web.focus_cycles import (
 )
 
 
-SCHEMA_VERSION = "creator-os.focus-cycles.v9"
+SCHEMA_VERSION = "creator-os.clip-reel.v10"
 MARKER_TYPE_LABELS = {
     "clip": "Clip", "highlight": "Highlight", "funny": "Funny moment",
     "reaction": "Reaction", "boss_attempt": "Boss attempt",
@@ -186,7 +187,7 @@ CORE_DDL = (
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
     """,
 )
-DDL = CORE_DDL + OPERATING_DDL + CREATOR_CYCLE_DDL
+DDL = CORE_DDL + OPERATING_DDL + CLIP_REEL_DDL + CREATOR_CYCLE_DDL
 
 
 def creator_os_environment_enabled():
@@ -855,6 +856,7 @@ def load_dashboard(db, user_id, *, journey_token=None, session_public_id=None,
                    stream_public_id=None, project_public_id=None, search=None,
                    calendar_mode="month", calendar_date=None):
     operating = load_operating_system(db, user_id)
+    operating["clip_reel"] = load_clip_reel(db, user_id)
     operating["focus_cycles"] = load_focus_cycles(db, user_id, domain="creator")
     journeys = load_journeys(db, user_id)
     play_sessions = load_play_sessions(db, user_id)
@@ -2063,6 +2065,7 @@ def export_creator_data(db, user_id):
         "creator_workspaces", "creator_routines", "creator_routine_checks",
         "creator_capture_items", "creator_media_assets", "creator_project_tasks",
         "creator_project_audience_routes", "creator_weekly_reviews", "creator_experiments",
+        "creator_clip_reel_settings", "creator_clip_reel_items",
     )
     if cycle_schema_available(db, "creator"):
         tables += (
