@@ -615,6 +615,24 @@ class WorkerTests(unittest.TestCase):
         self.assertEqual(result["deleted"], [])
         self.assertEqual(result["delete_error"], "RuntimeError")
 
+    def test_state_outage_skips_drive_audits_and_preserves_cleanup_schedule(self):
+        remote = FakeQuestLog()
+        remote.state = mock.Mock(side_effect=RuntimeError("offline"))
+        worker = Worker(self.state, self.config, remote)
+        worker._drive = mock.Mock(side_effect=AssertionError("Drive must not be called"))
+        self.state.set_setting("last_automatic_cleanup_at", "123")
+        with mock.patch.object(worker, "revoke_takedowns") as revoke, \
+             mock.patch.object(worker, "cleanup") as cleanup, \
+             mock.patch.object(worker, "permanent_delete_due") as permanent:
+            result = worker.run_once()
+        self.assertEqual(result["state_error"], "RuntimeError")
+        revoke.assert_not_called()
+        cleanup.assert_not_called()
+        permanent.assert_not_called()
+        worker._drive.assert_not_called()
+        self.assertEqual(remote.audits, [])
+        self.assertEqual(self.state.setting("last_automatic_cleanup_at"), "123")
+
 
 class ReviewServerTests(unittest.TestCase):
     def test_review_server_requires_token(self):

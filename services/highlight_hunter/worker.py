@@ -398,17 +398,19 @@ class Worker:
     def run_once(self):
         values = {
             "uploaded": None, "available": [], "delivered": [], "revoked": [],
-            "cleanup": [],
+            "cleanup": [], "deleted": [],
         }
-        try:
-            values["uploaded"] = self.upload_one()
-        except RuntimeError as exc:
-            values["upload_error"] = str(exc)
+        # Reconciliation requires a verified snapshot. Check it before any
+        # Drive operation, and leave the cleanup schedule untouched on outage.
         try:
             remote = {row["service_clip_id"]: row for row in self.questlog.state().get("clips", [])}
         except Exception as exc:
             values["state_error"] = type(exc).__name__
-            remote = {}
+            return values
+        try:
+            values["uploaded"] = self.upload_one()
+        except RuntimeError as exc:
+            values["upload_error"] = str(exc)
         try:
             values["revoked"] = self.revoke_takedowns(remote=remote)
         except Exception as exc:

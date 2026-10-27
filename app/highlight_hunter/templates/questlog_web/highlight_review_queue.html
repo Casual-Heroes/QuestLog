@@ -17,6 +17,14 @@
   {% endif %}
 
   <section class="space-y-3">
+    {% if highlight_missing_drive_count %}
+    <div role="status" class="rounded-xl border border-amber-500/30 p-5 text-sm text-amber-200">
+      {{ highlight_missing_drive_count }} Drive file{{ highlight_missing_drive_count|pluralize }} could not be verified.
+      This does not confirm deletion or removal of public access. Check your Google Drive
+      and delete these Highlight Hunter files manually; they may still be shared.
+      <a href="https://drive.google.com/" target="_blank" rel="noopener noreferrer" class="underline">Open Google Drive</a>
+    </div>
+    {% endif %}
     <div>
       <h2 class="text-xl font-black text-white">Clip lifecycle</h2>
       <p class="mt-1 text-sm text-gray-500">This is an audit view. Approval stays local until secure remote preview infrastructure exists.</p>

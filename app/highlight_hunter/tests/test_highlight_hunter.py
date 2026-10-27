@@ -9,6 +9,7 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 from django.http import Http404
+from django.template import Engine, Context
 from django.test import RequestFactory, SimpleTestCase
 from django.urls import reverse
 from sqlalchemy import create_engine, text
@@ -233,12 +234,25 @@ class HighlightLifecycleTests(SimpleTestCase):
         self.assertEqual(json.loads(db.calls[1][1]["evidence"]), {"drive_file_missing": True})
         self.assertIn("state='expired',storage_expired_at=:now", db.calls[2][0])
         self.assertEqual(db.calls[2][1]["uid"], 7)
+        self.assertIn("drive_file_id=NULL,playback_url=NULL,embed_url=NULL", db.calls[3][0])
+        self.assertIn("Check your Google Drive", db.calls[3][1]["reason"])
         for invalid in (None, dict(row, pinned=True), dict(row, feed_removed_at=None),
                         dict(row, drive_file_id="different_file")):
             db = Database([Result(row=invalid)])
             with self.assertRaises(ValueError):
                 record_retention_audit(db, 7, payload)
             self.assertEqual(len(db.calls), 1)
+
+    def test_missing_file_retry_after_server_commit_does_not_write_another_audit(self):
+        row = {"id": 1, "pinned": False, "state": "expired", "storage_expired_at": 123,
+               "feed_removed_at": 123, "drive_file_id": None}
+        db = Database([Result(row=row), Result(scalar=9)])
+        record_retention_audit(db, 7, {
+            "clip_id": "clip_one", "action": "missing", "outcome": "completed",
+            "drive_file_id": "drive_file_12345", "evidence": {"drive_file_missing": True},
+        })
+        self.assertEqual(len(db.calls), 2)
+        self.assertTrue(all(sql.lstrip().startswith("SELECT") for sql, _ in db.calls))
 
     def test_removed_clip_cleanup_allows_active_session_but_preserves_pin(self):
         for pinned in (False, True):
@@ -637,6 +651,20 @@ class HighlightMySQLIntegrationTests(SimpleTestCase):
 
 
 class HighlightTemplateTests(SimpleTestCase):
+    def test_review_dashboard_renders_missing_file_warning_even_without_recent_clips(self):
+        template = Path("app/highlight_hunter/templates/questlog_web/highlight_review_queue.html").read_text()
+        engine = Engine(loaders=[("django.template.loaders.locmem.Loader", {
+            "questlog_web/base_web.html": "{% block content %}{% endblock %}",
+            "review.html": template,
+        })])
+        context = {"web_user": SimpleNamespace(username="owner"), "highlight_schema_ready": True,
+                   "highlight_queue": [], "highlight_missing_drive_count": 2}
+        rendered = engine.get_template("review.html").render(Context(context))
+        self.assertIn("2 Drive files could not be verified", rendered)
+        self.assertIn("delete these Highlight Hunter files manually", rendered)
+        context["highlight_missing_drive_count"] = 0
+        self.assertNotIn("could not be verified", engine.get_template("review.html").render(Context(context)))
+
     def test_public_page_has_featured_feed_states_and_non_interrupting_poll(self):
         root = Path(__file__).resolve().parents[2]
         source = (
