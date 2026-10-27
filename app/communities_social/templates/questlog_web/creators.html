@@ -7,6 +7,8 @@
 {% block web_content %}
 <style nonce="{{ request.csp_nonce }}">
 .ql-creator-overlay:focus-visible{outline:3px solid #c084fc;outline-offset:-3px}
+.ql-creator-card:hover{border-color:rgba(192,132,252,.65)}
+.ql-creator-card:hover .ql-creator-card-name{color:#e9d5ff}
 </style>
 {% include 'questlog/partials/custom_select.html' %}
 
@@ -278,7 +280,7 @@ function renderSpotlight() {
     const youtubeHref = (creator.is_live && creator.live_platform === 'youtube' && creator.live_url) ? creator.live_url : creator.youtube_url;
     const kickHref = (creator.is_live && creator.live_platform === 'kick' && creator.live_url) ? creator.live_url : creator.kick_url;
     return `
-    <div class="group relative cursor-pointer bg-gradient-to-br from-${color}-900/30 to-neutral-900 border ${creator.is_live ? 'border-rose-500/50' : 'border-' + color + '-500/40'} rounded-xl p-5 flex items-center gap-4 transition hover:border-purple-400/60">
+    <div class="ql-creator-card group relative cursor-pointer bg-gradient-to-br from-${color}-900/30 to-neutral-900 border ${creator.is_live ? 'border-rose-500/50' : 'border-' + color + '-500/40'} rounded-xl p-5 flex items-center gap-4 transition">
       ${creatorProfileOverlay(creator.username, creator.display_name)}
       ${avatarHtml(creator.username, creator.avatar_url, `w-16 h-16 ${avatarRing}`, creator)}
       <div class="flex-1 min-w-0">
@@ -287,7 +289,7 @@ function renderSpotlight() {
           <span class="text-${color}-400 text-xs font-semibold uppercase tracking-wider">${label}</span>
           ${creator.is_live ? `<span class="inline-flex items-center gap-1 text-rose-400 text-xs font-semibold"><span class="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse"></span>Live</span>` : ''}
         </div>
-        <h3 class="truncate text-lg font-bold text-white group-hover:text-purple-200">${escapeHtml(creator.display_name)}</h3>
+        <h3 class="ql-creator-card-name truncate text-lg font-bold text-white">${escapeHtml(creator.display_name)}</h3>
         ${creator.is_live && creator.live_title ? `<p class="text-rose-300/80 text-sm line-clamp-1 mt-0.5">${escapeHtml(creator.live_title)}</p>` : creator.bio ? `<p class="text-gray-400 text-sm line-clamp-1 mt-0.5">${escapeHtml(creator.bio)}</p>` : ''}
         <div class="relative z-20 flex gap-2 mt-2">
           ${creator.twitch_url ? `<a href="${escapeHtml(twitchHref)}" target="_blank" rel="noopener" class="${creator.is_live && creator.live_platform === 'twitch' ? 'text-rose-400 hover:text-rose-300' : 'text-purple-400 hover:text-purple-300'} text-sm"><i class="fab fa-twitch"></i></a>` : ''}
@@ -491,7 +493,7 @@ function creatorCard(creator) {
   ).join('');
 
   return `
-    <div class="group relative flex cursor-pointer flex-col overflow-hidden rounded-xl border ${borderClass} bg-neutral-900 transition hover:border-yellow-500/40">
+    <div class="ql-creator-card group relative flex cursor-pointer flex-col overflow-hidden rounded-xl border ${borderClass} bg-neutral-900 transition">
       ${creatorProfileOverlay(creator.username, creator.display_name)}
 
       <!-- Banner -->
@@ -508,7 +510,7 @@ function creatorCard(creator) {
       <div class="pt-9 px-4 pb-1 flex items-start justify-between gap-2">
         <div class="flex-1 min-w-0">
           <div class="flex items-center gap-1.5 flex-wrap">
-            <h3 class="truncate text-base font-bold leading-tight text-white group-hover:text-purple-200">${escapeHtml(creator.display_name)}</h3>
+            <h3 class="ql-creator-card-name truncate text-base font-bold leading-tight text-white">${escapeHtml(creator.display_name)}</h3>
             ${creator.is_verified ? '<i class="fas fa-check-circle text-blue-400 text-sm flex-shrink-0" title="Verified"></i>' : ''}
             ${badges.join('')}
           </div>

@@ -90,7 +90,19 @@ from app.creator_os.views import (
     api_creator_os_media_import, api_creator_os_media_delete, api_creator_os_twitch_sync,
     api_creator_os_youtube_sync,
     api_creator_os_calendar_feed_rotate, creator_os_calendar_feed,
+    api_creator_os_clip_reel_settings, api_creator_os_clip_reel_rotate,
+    api_creator_os_clip_reel_item, creator_os_clip_reel,
+    api_creator_os_clip_reel_next,
     api_v1_creator_os_marker_create, api_v1_creator_os_media_create,
+)
+from app.highlight_hunter.views import (
+    api_highlight_cleanup_authorize, api_highlight_clip_create, api_highlight_clip_transition,
+    api_highlight_delivery_queue, api_highlight_delivery_update,
+    api_admin_highlight_remove, api_highlight_pin, api_highlight_remove,
+    api_highlight_retention_audit,
+    api_highlight_session_complete, api_highlight_session_start,
+    api_highlight_service_state, api_public_creator_highlights, highlight_clip_page,
+    highlight_review_queue,
 )
 from app.learning_os.views import (
     learning_os_dashboard, api_learning_os_dashboard,
@@ -694,8 +706,31 @@ urlpatterns = [
     path('creatoros/export/', creator_os_export, name='questlog_web_creator_os_export'),
     path('api/creatoros/calendar-feed/rotate/', api_creator_os_calendar_feed_rotate, name='questlog_web_api_creator_os_calendar_feed_rotate'),
     path('creatoros/calendar/<str:token>.ics', creator_os_calendar_feed, name='questlog_web_creator_os_calendar_feed'),
+    path('api/creatoros/clip-reel/settings/', api_creator_os_clip_reel_settings, name='questlog_web_api_creator_os_clip_reel_settings'),
+    path('api/creatoros/clip-reel/rotate/', api_creator_os_clip_reel_rotate, name='questlog_web_api_creator_os_clip_reel_rotate'),
+    path('api/creatoros/clip-reel/items/<int:media_id>/', api_creator_os_clip_reel_item, name='questlog_web_api_creator_os_clip_reel_item'),
+    path('creatoros/clip-reel/<str:token>/', creator_os_clip_reel, name='questlog_web_creator_os_clip_reel'),
+    path('api/creatoros/clip-reel/<str:token>/next/', api_creator_os_clip_reel_next, name='questlog_web_api_creator_os_clip_reel_next'),
     path('api/v1/creatoros/markers/', api_v1_creator_os_marker_create, name='questlog_web_api_v1_creator_os_marker_create'),
     path('api/v1/creatoros/media/', api_v1_creator_os_media_create, name='questlog_web_api_v1_creator_os_media_create'),
+
+    # Highlight Hunter keeps unapproved video local and accepts only scoped,
+    # idempotent lifecycle metadata from the creator-owned service.
+    path('creator/highlights/', highlight_review_queue, name='questlog_web_highlight_review'),
+    path('clips/<str:clip_id>/', highlight_clip_page, name='questlog_web_highlight_clip'),
+    path('api/creators/<str:username>/highlights/', api_public_creator_highlights, name='questlog_web_api_public_creator_highlights'),
+    path('api/creator/highlights/<str:clip_id>/pin/', api_highlight_pin, name='questlog_web_api_highlight_pin'),
+    path('api/creator/highlights/<str:clip_id>/remove/', api_highlight_remove, name='questlog_web_api_highlight_remove'),
+    path('api/admin/highlights/<str:clip_id>/remove/', api_admin_highlight_remove, name='questlog_web_api_admin_highlight_remove'),
+    path('api/v1/highlights/sessions/', api_highlight_session_start, name='questlog_web_api_highlight_session_start'),
+    path('api/v1/highlights/sessions/<str:session_id>/complete/', api_highlight_session_complete, name='questlog_web_api_highlight_session_complete'),
+    path('api/v1/highlights/clips/', api_highlight_clip_create, name='questlog_web_api_highlight_clip_create'),
+    path('api/v1/highlights/clips/<str:clip_id>/', api_highlight_clip_transition, name='questlog_web_api_highlight_clip_transition'),
+    path('api/v1/highlights/deliveries/', api_highlight_delivery_queue, name='questlog_web_api_highlight_delivery_queue'),
+    path('api/v1/highlights/state/', api_highlight_service_state, name='questlog_web_api_highlight_service_state'),
+    path('api/v1/highlights/deliveries/<int:delivery_id>/', api_highlight_delivery_update, name='questlog_web_api_highlight_delivery_update'),
+    path('api/v1/highlights/retention-audit/', api_highlight_retention_audit, name='questlog_web_api_highlight_retention_audit'),
+    path('api/v1/highlights/cleanup-authorize/', api_highlight_cleanup_authorize, name='questlog_web_api_highlight_cleanup_authorize'),
 
     # LearningOS private incubation
     path('learningos/', learning_os_dashboard, name='questlog_web_learning_os'),
