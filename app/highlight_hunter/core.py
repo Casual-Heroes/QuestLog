@@ -490,12 +490,12 @@ def record_retention_audit(db, user_id, payload):
     service_clip_id = _identifier(payload.get("clip_id"), "Clip ID")
     clip = db.execute(text("""
         SELECT id,pinned,state,storage_expired_at,cleanup_token,cleanup_action,
-               cleanup_expires_at,feed_removed_at FROM creator_highlight_clips
+               cleanup_expires_at,feed_removed_at,drive_file_id FROM creator_highlight_clips
         WHERE user_id=:uid AND service_clip_id=:clip FOR UPDATE
     """), {"uid": user_id, "clip": service_clip_id}).mappings().first()
     outcome = str(payload.get("outcome") or "denied").lower()
     action = _clean(payload.get("action"), 32)
-    if action not in {"dry_run", "trash", "restore", "permanent_delete"}:
+    if action not in {"dry_run", "trash", "restore", "permanent_delete", "missing"}:
         raise ValueError("Retention action is invalid.")
     if outcome not in {"allowed", "denied", "completed", "failed"}:
         raise ValueError("Retention outcome is invalid.")
@@ -514,10 +514,16 @@ def record_retention_audit(db, user_id, payload):
     evidence = payload.get("evidence") or {}
     if not isinstance(evidence, dict):
         raise ValueError("Retention evidence must be an object.")
+    if action == "missing":
+        if (not clip or not clip.get("feed_removed_at") or clip["pinned"]
+                or outcome != "completed" or evidence.get("drive_file_missing") is not True
+                or not clip.get("drive_file_id")
+                or payload.get("drive_file_id") != clip["drive_file_id"]):
+            raise ValueError("Missing-file reconciliation requires a matching removed clip and Drive file.")
     allowed_evidence = {
         "server_record_found", "pinned", "state", "ownership_verified",
         "association_verified", "folder_verified", "trashed",
-        "grace_period_days", "account_deletion_requested",
+        "grace_period_days", "account_deletion_requested", "drive_file_missing",
     }
     evidence = {
         str(key): value
@@ -533,7 +539,7 @@ def record_retention_audit(db, user_id, payload):
              "clip": service_clip_id, "action": action, "outcome": outcome,
              "reason": _clean(payload.get("reason"), 500) or None,
              "evidence": json.dumps(evidence, sort_keys=True)[:2000], "now": now})
-    if action == "trash" and outcome == "completed":
+    if action in {"trash", "missing"} and outcome == "completed":
         db.execute(text("""
             UPDATE creator_highlight_clips SET state='expired',storage_expired_at=:now,
               cleanup_token=NULL,cleanup_action=NULL,cleanup_expires_at=NULL,

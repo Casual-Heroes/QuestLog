@@ -560,7 +560,7 @@ class WorkerTests(unittest.TestCase):
         worker = Worker(state, self.config, remote)
         worker._drive = lambda: drive
         self.assertEqual(worker.revoke_takedowns(), ["clip"])
-        drive.remove_public_access.assert_not_called()
+        drive.remove_public_access.assert_called_once_with("file")
         metadata["trashed"] = False
         drive.remove_public_access.side_effect = urllib.error.HTTPError(
             "https://example.com", 404, "permission disappeared", {}, None,
@@ -576,6 +576,44 @@ class WorkerTests(unittest.TestCase):
         self.assertEqual(worker.deliver_notifications(), [1])
         self.assertEqual(questlog.delivery_updates[0][:2], (1, True))
         self.assertEqual(questlog.delivery_updates[1][:2], (2, False))
+
+    def test_missing_revoked_file_is_audited_once_and_not_retried(self):
+        self.candidate("available")
+        self.state.execute(
+            "INSERT INTO uploads(candidate_id,state,drive_file_id,folder_id,updated_at) VALUES (?,?,?,?,?)",
+            ("clip_one", "access_revoked", "drive_file_12345", "folder_session_one", now()),
+        )
+        remote = FakeQuestLog(clips=[{"service_clip_id": "clip_one", "state": "available",
+                                     "pinned": False, "feed_removed_at": 1}])
+        drive = mock.Mock()
+        error = RuntimeError("Drive error")
+        error.__cause__ = urllib.error.HTTPError("https://example.com", 404, "missing", {}, None)
+        drive.metadata.side_effect = error
+        worker = Worker(self.state, self.config, remote)
+        worker._drive = lambda: drive
+        # A failed server acknowledgment must keep the local record retryable.
+        original_audit = remote.retention_audit
+        remote.retention_audit = mock.Mock(side_effect=RuntimeError("offline"))
+        self.assertEqual(worker.cleanup(execute=True)[0]["outcome"], "failed")
+        self.assertEqual(self.state.one("SELECT state FROM uploads")["state"], "access_revoked")
+        remote.retention_audit = original_audit
+        self.assertEqual(worker.cleanup(execute=True)[0]["outcome"], "completed")
+        self.assertEqual(self.state.one("SELECT state FROM uploads")["state"], "missing")
+        self.assertEqual(remote.audits[0]["evidence"], {"drive_file_missing": True})
+        self.assertEqual(self.state.one("SELECT COUNT(*) total FROM retention_audit")["total"], 1)
+        self.assertEqual(worker.cleanup(execute=True), [])
+        self.assertEqual(drive.metadata.call_count, 2)
+
+    def test_worker_shares_one_state_snapshot_and_handles_permanent_delete_error(self):
+        remote = FakeQuestLog()
+        remote.state = mock.Mock(return_value={"clips": []})
+        worker = Worker(self.state, self.config, remote)
+        worker.permanent_delete_due = mock.Mock(side_effect=RuntimeError("offline"))
+        result = worker.run_once()
+        remote.state.assert_called_once()
+        worker.permanent_delete_due.assert_called_once_with(remote={})
+        self.assertEqual(result["deleted"], [])
+        self.assertEqual(result["delete_error"], "RuntimeError")
 
 
 class ReviewServerTests(unittest.TestCase):

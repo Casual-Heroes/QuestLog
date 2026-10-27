@@ -147,6 +147,12 @@ It also reconciles moderator takedowns on every worker pass. After QuestLog
 removes a clip from public pages, the creator-owned daemon verifies Drive
 ownership and provenance, removes anonymous-reader permissions, and marks the
 local upload as access-revoked.
+Permissions are removed even for trashed files so restoration does not restore
+anonymous access. A metadata 404 on a revoked file is reported to QuestLog as
+missing; only after the server records that outcome does local cleanup stop
+retrying it. A 404 means inaccessible to the service, not proof of deletion.
+Each worker pass shares one paginated server snapshot across revocation,
+retention and permanent deletion.
 Expired, unpinned clips are revalidated with QuestLog and Drive before being
 moved to Drive trash. The manual command remains a dry-run inspection tool:
 

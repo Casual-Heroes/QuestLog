@@ -181,9 +181,9 @@ class Worker:
                 self.questlog.update_delivery(item["id"], False, str(exc)[:500])
         return delivered
 
-    def revoke_takedowns(self):
+    def revoke_takedowns(self, remote=None):
         """Revoke anonymous Drive access for clips removed by a moderator."""
-        remote = {
+        remote = remote if remote is not None else {
             row["service_clip_id"]: row
             for row in self.questlog.state().get("clips", [])
         }
@@ -213,8 +213,7 @@ class Worker:
                 )
                 if not safe:
                     raise RuntimeError("Drive ownership, provenance or folder check failed")
-                if not metadata.get("trashed"):
-                    drive.remove_public_access(row["drive_file_id"])
+                drive.remove_public_access(row["drive_file_id"])
             except Exception as exc:
                 # The Drive client preserves HTTPError as the cause. Never
                 # classify failures by matching provider-controlled messages.
@@ -239,8 +238,8 @@ class Worker:
             revoked.append(row["id"])
         return revoked
 
-    def cleanup(self, execute=False):
-        remote = {
+    def cleanup(self, execute=False, remote=None):
+        remote = remote if remote is not None else {
             row["service_clip_id"]: row for row in self.questlog.state().get("clips", [])
         }
         cutoff = now() - self.config.retention_days * 86400
@@ -249,6 +248,7 @@ class Worker:
             "SELECT c.*,u.drive_file_id,u.folder_id,u.state upload_state,u.trashed_at,u.deleted_at "
             "FROM candidates c JOIN uploads u ON u.candidate_id=c.id "
             "WHERE (c.state='available' OR u.state='access_revoked') "
+            "AND u.state NOT IN ('missing','deleted') "
             "AND c.updated_at<? ORDER BY c.updated_at",
             (cutoff,),
         )
@@ -281,7 +281,28 @@ class Worker:
             reason = "retention elapsed" if allowed else "missing, pinned, or non-available server record"
             if allowed and execute:
                 drive = drive or self._drive()
-                metadata = drive.metadata(row["drive_file_id"])
+                try:
+                    metadata = drive.metadata(row["drive_file_id"])
+                except Exception as exc:
+                    cause = exc if isinstance(exc, urllib.error.HTTPError) else exc.__cause__
+                    if (row["upload_state"] != "access_revoked"
+                            or not isinstance(cause, urllib.error.HTTPError) or cause.code != 404):
+                        raise
+                    audit = {"clip_id": row["id"], "action": "missing", "outcome": "completed",
+                             "drive_file_id": row["drive_file_id"],
+                             "reason": "Drive metadata returned 404; file no longer accessible",
+                             "evidence": {"drive_file_missing": True}, "created_at": now()}
+                    # Acknowledge on QuestLog first. If it fails, retry next pass.
+                    self.questlog.retention_audit(audit)
+                    with self.state.transaction():
+                        self.state.execute("UPDATE uploads SET state='missing',last_error=NULL,updated_at=? WHERE candidate_id=?",
+                                           (now(), row["id"]))
+                        self.state.execute("UPDATE candidates SET state='expired',remote_state='expired',updated_at=? WHERE id=?",
+                                           (now(), row["id"]))
+                        self.state.execute("INSERT INTO retention_audit(candidate_id,action,outcome,reason,evidence_json,created_at) VALUES (?,?,?,?,?,?)",
+                                           (row["id"], "missing", "completed", audit["reason"], json.dumps(audit["evidence"]), now()))
+                    results.append(audit)
+                    continue
                 props = metadata.get("appProperties") or {}
                 ownership = metadata.get("ownedByMe") is True
                 association = props.get("questlogClipId") == row["id"] and props.get("questlogSessionId") == row["session_id"]
@@ -323,11 +344,11 @@ class Worker:
             results.append(audit)
         return results
 
-    def permanent_delete_due(self):
+    def permanent_delete_due(self, remote=None):
         if not self.config.permanent_delete_enabled:
             return []
         cutoff = now() - self.config.trash_grace_days * 86400
-        remote = {
+        remote = remote if remote is not None else {
             row["service_clip_id"]: row
             for row in self.questlog.state().get("clips", [])
         }
@@ -384,7 +405,12 @@ class Worker:
         except RuntimeError as exc:
             values["upload_error"] = str(exc)
         try:
-            values["revoked"] = self.revoke_takedowns()
+            remote = {row["service_clip_id"]: row for row in self.questlog.state().get("clips", [])}
+        except Exception as exc:
+            values["state_error"] = type(exc).__name__
+            remote = {}
+        try:
+            values["revoked"] = self.revoke_takedowns(remote=remote)
         except Exception as exc:
             values["revoke_error"] = str(exc)[:500]
         values["available"] = self.check_readiness()
@@ -396,8 +422,12 @@ class Worker:
             # not hammer Drive and QuestLog every five seconds.
             self.state.set_setting("last_automatic_cleanup_at", current)
             try:
-                values["cleanup"] = self.cleanup(execute=True)
+                values["cleanup"] = self.cleanup(execute=True, remote=remote)
             except Exception as exc:
                 values["cleanup_error"] = str(exc)[:500]
-        values["deleted"] = self.permanent_delete_due()
+        try:
+            values["deleted"] = self.permanent_delete_due(remote=remote)
+        except Exception as exc:
+            values["delete_error"] = type(exc).__name__
+            values["deleted"] = []
         return values
