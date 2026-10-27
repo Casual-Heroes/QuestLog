@@ -812,6 +812,22 @@
     "route": "api/creatoros/captures/<int:capture_id>/update/"
   },
   {
+    "name": "questlog_web_api_creator_os_clip_reel_next",
+    "route": "api/creatoros/clip-reel/<str:token>/next/"
+  },
+  {
+    "name": "questlog_web_api_creator_os_clip_reel_item",
+    "route": "api/creatoros/clip-reel/items/<int:media_id>/"
+  },
+  {
+    "name": "questlog_web_api_creator_os_clip_reel_rotate",
+    "route": "api/creatoros/clip-reel/rotate/"
+  },
+  {
+    "name": "questlog_web_api_creator_os_clip_reel_settings",
+    "route": "api/creatoros/clip-reel/settings/"
+  },
+  {
     "name": "questlog_web_api_creator_os_cycle_create",
     "route": "api/creatoros/cycles/"
   },
@@ -4154,6 +4170,10 @@
   {
     "name": "questlog_web_creator_os_calendar_feed",
     "route": "creatoros/calendar/<str:token>.ics"
+  },
+  {
+    "name": "questlog_web_creator_os_clip_reel",
+    "route": "creatoros/clip-reel/<str:token>/"
   },
   {
     "name": "questlog_web_creator_os_export",
