@@ -9,8 +9,11 @@ from django.urls import URLPattern, URLResolver, get_resolver
 from scripts.build_route_contract import route_rows
 
 
-CONTRACT_PATH = Path(__file__).with_name('route_contract.json')
-ROUTE_CONTRACT = json.loads(CONTRACT_PATH.read_text(encoding='utf-8'))
+CONTRACT_PATH = Path(__file__).resolve().parents[2] / 'refactor_contracts' / 'route_contract.json'
+ROUTE_CONTRACT = [
+    row for row in json.loads(CONTRACT_PATH.read_text(encoding='utf-8'))
+    if row['name'] and 'creator_os' in row['name']
+]
 CREATOR_OS_ROUTE_NAMES = {
     row['name'] for row in ROUTE_CONTRACT
     if row['name'] and 'creator_os' in row['name']
@@ -48,7 +51,7 @@ class CreatorOSAppOwnershipTests(SimpleTestCase):
     def test_templates_are_owned_and_loadable(self):
         root = Path('app/creator_os/templates')
         templates = sorted(root.rglob('*.html'))
-        self.assertEqual(len(templates), 5)
+        self.assertEqual(len(templates), 6)
         for path in templates:
             with self.subTest(template=path.name):
                 get_template(path.relative_to(root).as_posix())

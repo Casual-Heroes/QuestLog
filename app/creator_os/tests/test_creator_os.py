@@ -151,7 +151,8 @@ class CreatorOSFoundationTests(SimpleTestCase):
                       'creator_weekly_reviews', 'creator_experiments',
                       'creator_focus_cycles', 'creator_focus_checkins',
                       'creator_focus_reviews',
-                      'creator_calendar_feeds'):
+                      'creator_calendar_feeds', 'creator_clip_reel_settings',
+                      'creator_clip_reel_items'):
             self.assertIn(table, schema)
         self.assertIn('creator_stream_segment_notes', schema)
         self.assertIn('run_id BIGINT NULL', schema)
@@ -241,6 +242,8 @@ class CreatorOSFoundationTests(SimpleTestCase):
         self.assertNotIn('Whole journey / session not selected', template)
         self.assertNotIn('\u2014', template)
         self.assertIn("creator_os_view == 'workbench'", template)
+        self.assertIn("creator_os_view == 'reel'", template)
+        self.assertIn('Clip Reel', template)
 
     def test_workbench_routes_all_creator_material_into_projects(self):
         source = (APP_ROOT / 'core.py').read_text()

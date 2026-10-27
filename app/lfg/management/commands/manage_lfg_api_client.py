@@ -12,6 +12,7 @@ from app.lfg.lfg_portability_schema import ensure_lfg_portability_schema
 ALLOWED_SCOPES = {
     "lfg:read", "lfg:write", "lfg:act-as", "lfg:*",
     "progression:write", "progression:*",
+    "highlight:write", "highlight:*",
 }
 
 
