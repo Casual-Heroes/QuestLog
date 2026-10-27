@@ -95,7 +95,8 @@ from app.creator_os.views import (
 from app.highlight_hunter.views import (
     api_highlight_cleanup_authorize, api_highlight_clip_create, api_highlight_clip_transition,
     api_highlight_delivery_queue, api_highlight_delivery_update,
-    api_highlight_pin, api_highlight_retention_audit,
+    api_admin_highlight_remove, api_highlight_pin, api_highlight_remove,
+    api_highlight_retention_audit,
     api_highlight_session_complete, api_highlight_session_start,
     api_highlight_service_state, api_public_creator_highlights, highlight_clip_page,
     highlight_review_queue,
@@ -711,6 +712,8 @@ urlpatterns = [
     path('clips/<str:clip_id>/', highlight_clip_page, name='questlog_web_highlight_clip'),
     path('api/creators/<str:username>/highlights/', api_public_creator_highlights, name='questlog_web_api_public_creator_highlights'),
     path('api/creator/highlights/<str:clip_id>/pin/', api_highlight_pin, name='questlog_web_api_highlight_pin'),
+    path('api/creator/highlights/<str:clip_id>/remove/', api_highlight_remove, name='questlog_web_api_highlight_remove'),
+    path('api/admin/highlights/<str:clip_id>/remove/', api_admin_highlight_remove, name='questlog_web_api_admin_highlight_remove'),
     path('api/v1/highlights/sessions/', api_highlight_session_start, name='questlog_web_api_highlight_session_start'),
     path('api/v1/highlights/sessions/<str:session_id>/complete/', api_highlight_session_complete, name='questlog_web_api_highlight_session_complete'),
     path('api/v1/highlights/clips/', api_highlight_clip_create, name='questlog_web_api_highlight_clip_create'),

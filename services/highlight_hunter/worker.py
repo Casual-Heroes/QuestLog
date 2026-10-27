@@ -20,6 +20,7 @@ def _md5(path):
 
 
 class Worker:
+    CLEANUP_INTERVAL_SECONDS = 3600
     def __init__(self, state, config, questlog):
         self.state = state
         self.config = config
@@ -297,12 +298,22 @@ class Worker:
         return deleted
 
     def run_once(self):
-        values = {"uploaded": None, "available": [], "delivered": []}
+        values = {"uploaded": None, "available": [], "delivered": [], "cleanup": []}
         try:
             values["uploaded"] = self.upload_one()
         except RuntimeError as exc:
             values["upload_error"] = str(exc)
         values["available"] = self.check_readiness()
         values["delivered"] = self.deliver_notifications()
+        current = now()
+        last_cleanup = int(self.state.setting("last_automatic_cleanup_at", "0") or 0)
+        if current - last_cleanup >= self.CLEANUP_INTERVAL_SECONDS:
+            # Record the attempt before external calls so a provider outage does
+            # not hammer Drive and QuestLog every five seconds.
+            self.state.set_setting("last_automatic_cleanup_at", current)
+            try:
+                values["cleanup"] = self.cleanup(execute=True)
+            except Exception as exc:
+                values["cleanup_error"] = str(exc)[:500]
         values["deleted"] = self.permanent_delete_due()
         return values

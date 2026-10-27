@@ -29,6 +29,7 @@
             <h3 class="font-bold text-white">{{ clip.title }}</h3>
             <span class="rounded-full border border-neutral-700 px-2 py-1 text-xs font-bold text-gray-300">{{ clip.state|title }}</span>
             {% if clip.pinned %}<span class="rounded-full bg-purple-500/10 px-2 py-1 text-xs font-bold text-purple-300">Kept</span>{% endif %}
+            {% if clip.feed_removed_at %}<span class="rounded-full bg-red-500/10 px-2 py-1 text-xs font-bold text-red-300">Removed from QuestLog</span>{% endif %}
           </div>
           <p class="mt-2 text-xs text-gray-500">{{ clip.session_title }} · {{ clip.duration_seconds }} seconds · score {{ clip.score|default:"not scored" }}</p>
           {% if clip.score_explanation %}<p class="mt-2 text-sm text-gray-400">{{ clip.score_explanation }}</p>{% endif %}
@@ -36,11 +37,12 @@
         </div>
         {% if clip.state == 'available' or clip.state == 'expired' %}
         <div class="flex gap-2">
-          <a href="{% url 'questlog_web_highlight_clip' clip.public_id %}" class="rounded-lg border border-neutral-700 px-3 py-2 text-xs font-bold text-gray-200">Open permalink</a>
+          {% if not clip.feed_removed_at %}<a href="{% url 'questlog_web_highlight_clip' clip.public_id %}" class="rounded-lg border border-neutral-700 px-3 py-2 text-xs font-bold text-gray-200">Open permalink</a>{% endif %}
           <form data-highlight-pin-form action="{% url 'questlog_web_api_highlight_pin' clip.public_id %}" method="post">{% csrf_token %}
             <input type="hidden" name="pinned" value="{% if clip.pinned %}0{% else %}1{% endif %}">
             <button class="rounded-lg border border-purple-500/30 px-3 py-2 text-xs font-bold text-purple-200">{% if clip.pinned %}Remove keep{% else %}Keep clip{% endif %}</button>
           </form>
+          {% if not clip.feed_removed_at %}<form data-highlight-action-form action="{% url 'questlog_web_api_highlight_remove' clip.public_id %}" method="post">{% csrf_token %}<button class="rounded-lg border border-red-500/30 px-3 py-2 text-xs font-bold text-red-200">Remove from QuestLog</button></form>{% endif %}
         </div>
         {% endif %}
       </div>
@@ -54,7 +56,7 @@
   </section>
 </div>
 <script nonce="{{ request.csp_nonce }}">
-document.querySelectorAll('[data-highlight-pin-form]').forEach(form => {
+document.querySelectorAll('[data-highlight-pin-form],[data-highlight-action-form]').forEach(form => {
   form.addEventListener('submit', async event => {
     event.preventDefault();
     const response = await fetch(form.action, {

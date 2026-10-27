@@ -543,7 +543,6 @@ CSP_CONNECT_SRC = (
     "https://www.youtube-nocookie.com",
     "https://www.google.com",
     "https://docs.google.com",
-    "https://drive.google.com",
 )
 CSP_FRAME_SRC = (
     "'self'",

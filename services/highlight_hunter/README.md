@@ -111,10 +111,11 @@ Supported rule kinds include `streamer_marker`, `boss_clear`, `achievement`,
 `chat_burst`, `game_event`, `transcript`, and `spark`; unknown kinds use the
 configured/default fallback. The endpoint is loopback-only and token-protected.
 
-Meld Spark cannot inspect desktop scenes or local MP4s. Load the daemon's
-`/overlay?token=...` URL as a Spark code overlay to display the latest published
-QuestLog permalink. `/overlay-event.json?token=...` provides the same event as
-JSON for a custom overlay. A QR code is optional overlay presentation work; the
+Meld Spark cannot inspect desktop scenes or local MP4s. Open the tokenized local
+review or overlay URL once; the daemon exchanges it for an HttpOnly loopback
+cookie and redirects to a clean URL. Load `/overlay` as a Spark code overlay to
+display the latest published QuestLog permalink. `/overlay-event.json` provides
+the same event as JSON for a custom overlay. A QR code is optional overlay presentation work; the
 service intentionally does not send the public link to a third-party QR service.
 
 For YouTube chat, configure a Streamer.bot action that receives `message` and
@@ -133,13 +134,15 @@ Drive embeds can still be affected by quota,
 organization sharing policy, browser privacy settings, or later permission
 changes; this is not CDN-grade delivery.
 
-Cleanup defaults to a dry run:
+The daemon automatically runs retention cleanup no more than once per hour.
+Expired, unpinned clips are revalidated with QuestLog and Drive before being
+moved to Drive trash. The manual command remains a dry-run inspection tool:
 
 ```bash
 python -m services.highlight_hunter --config /secure/path/config.json cleanup
 ```
 
-`cleanup --execute` rechecks retention age, server state, pin, active-session
+`cleanup --execute` runs the same cleanup immediately and rechecks retention age, server state, pin, active-session
 protection, Drive ownership, provenance, creator/session folder, and obtains a
 five-minute QuestLog cleanup lease before trashing. Permanent deletion is off by
 default and requires both `permanent_delete_enabled: true` and the configured

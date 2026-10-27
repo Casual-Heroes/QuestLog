@@ -39,8 +39,9 @@ class Config:
     keyword_scores: dict[str, float] = field(default_factory=dict)
 
 
-def _secret(name, data):
-    return os.getenv(name, str(data.get(name.lower(), ""))).strip()
+def _secret(name):
+    """Secrets are accepted only from the process environment."""
+    return os.getenv(name, "").strip()
 
 
 def _https_url(value, label):
@@ -77,8 +78,8 @@ def load_config(path):
         if not str(data.get("streamerbot_action") or "").strip():
             raise ValueError("streamerbot_action is required for Streamer.bot capture.")
     questlog_url = _https_url(data.get("questlog_url"), "questlog_url")
-    token = _secret("HIGHLIGHT_HUNTER_QUESTLOG_TOKEN", data)
-    drive_token = _secret("HIGHLIGHT_HUNTER_DRIVE_ACCESS_TOKEN", data)
+    token = _secret("HIGHLIGHT_HUNTER_QUESTLOG_TOKEN")
+    drive_token = _secret("HIGHLIGHT_HUNTER_DRIVE_ACCESS_TOKEN")
     review_host = str(data.get("review_host") or "127.0.0.1")
     if review_host not in {"127.0.0.1", "localhost", "::1"}:
         raise ValueError("The local review server must bind to loopback.")
@@ -111,9 +112,9 @@ def load_config(path):
         streamerbot_action=str(data.get("streamerbot_action") or "").strip(),
         streamerbot_notify_action=str(data.get("streamerbot_notify_action") or "").strip(),
         drive_access_token=drive_token,
-        drive_client_id=_secret("HIGHLIGHT_HUNTER_DRIVE_CLIENT_ID", data),
-        drive_client_secret=_secret("HIGHLIGHT_HUNTER_DRIVE_CLIENT_SECRET", data),
-        drive_refresh_token=_secret("HIGHLIGHT_HUNTER_DRIVE_REFRESH_TOKEN", data),
+        drive_client_id=_secret("HIGHLIGHT_HUNTER_DRIVE_CLIENT_ID"),
+        drive_client_secret=_secret("HIGHLIGHT_HUNTER_DRIVE_CLIENT_SECRET"),
+        drive_refresh_token=_secret("HIGHLIGHT_HUNTER_DRIVE_REFRESH_TOKEN"),
         drive_root_folder_id=drive_root_folder_id,
         feed_limit=max(1, min(5, int(data.get("feed_limit", 5)))),
         score_threshold=max(0.0, min(100.0, float(data.get("score_threshold", 65)))),

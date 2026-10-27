@@ -4,15 +4,19 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
+from django.http import Http404
 from django.test import RequestFactory, SimpleTestCase
 from django.urls import reverse
 
 from app.highlight_hunter.core import (
-    TRANSITIONS, authorize_cleanup, public_active_feed, public_clip, safe_playback_url, set_pin,
-    transition_clip,
+    TRANSITIONS, authorize_cleanup, public_active_feed, public_clip, record_clip,
+    remove_from_feed, safe_playback_url, set_pin, transition_clip,
 )
 from app.highlight_hunter.schema import DDL
-from app.highlight_hunter.views import api_highlight_clip_create
+from app.highlight_hunter.privacy import HIGHLIGHT_TABLES, delete_highlight_data, export_highlight_data
+from app.highlight_hunter.views import (
+    api_highlight_clip_create, api_public_creator_highlights, highlight_clip_page,
+)
 
 
 class Result:
@@ -33,6 +37,9 @@ class Result:
 
     def scalar(self):
         return self.value
+
+    def scalars(self):
+        return self.rows
 
 
 class Database:
@@ -89,6 +96,14 @@ class HighlightSchemaTests(SimpleTestCase):
             reverse("questlog_web_api_highlight_cleanup_authorize"),
             "/api/v1/highlights/cleanup-authorize/",
         )
+        self.assertEqual(
+            reverse("questlog_web_api_highlight_remove", args=["abc"]),
+            "/api/creator/highlights/abc/remove/",
+        )
+        self.assertEqual(
+            reverse("questlog_web_api_admin_highlight_remove", args=["abc"]),
+            "/api/admin/highlights/abc/remove/",
+        )
 
 
 class HighlightSecurityTests(SimpleTestCase):
@@ -104,6 +119,11 @@ class HighlightSecurityTests(SimpleTestCase):
             "https:\\drive.google.com\\file",
             "https://drive.google.com/file with-space",
             "javascript:alert(1)",
+            "https://docs.google.com/forms/d/abc12345678/view",
+            "https://drive.google.com/file/d/abc12345678/view?usp=sharing",
+            "https://drive.google.com/file/d/abc12345678/preview#fragment",
+            "https://drive.google.com/open?id=abc12345678",
+            "https://drive.google.com:443/file/d/abc12345678/view",
         ):
             self.assertIsNone(safe_playback_url(value), value)
 
@@ -121,6 +141,22 @@ class HighlightSecurityTests(SimpleTestCase):
         with self.assertRaisesRegex(ValueError, "not found"):
             set_pin(database, 7, "clip_belonging_to_8", True)
         self.assertTrue(all(call[1]["uid"] == 7 for call in database.calls))
+
+    def test_non_finite_score_is_rejected(self):
+        database = Database([Result(row={"id": 2})])
+        with self.assertRaisesRegex(ValueError, "between 0 and 100"):
+            record_clip(database, 7, {
+                "clip_id": "clip_one", "session_id": "session_one",
+                "captured_at_ms": 1, "duration_seconds": 30, "score": "nan",
+            })
+
+    def test_creator_takedown_is_owner_scoped(self):
+        database = Database([Result(rowcount=1)])
+        remove_from_feed(database, "public_clip_1", user_id=7)
+        sql, values = database.calls[0]
+        self.assertIn("feed_removed_at=COALESCE", sql)
+        self.assertIn("AND user_id=:uid", sql)
+        self.assertEqual(values["uid"], 7)
 
 
 class HighlightLifecycleTests(SimpleTestCase):
@@ -210,19 +246,88 @@ class HighlightLifecycleTests(SimpleTestCase):
         self.assertNotIn("drive_file_id", clips[0])
 
     def test_expired_permalink_preserves_metadata_without_playback(self):
-        row = clip_row(
-            "expired", title="Preserved title",
-            playback_url="https://drive.google.com/file/d/drive_file_12345/view",
-            embed_url="https://drive.google.com/file/d/drive_file_12345/preview",
-            storage_expired_at=100, session_public_id="session",
-            session_title="Old stream", session_status="completed",
-            session_started_at_ms=1,
-        )
+        row = {
+            "public_id": "public_clip_1", "title": "Preserved title",
+            "duration_seconds": 30, "captured_at_ms": 1, "state": "expired",
+            "playback_url": "https://drive.google.com/file/d/drive_file_12345/view",
+            "embed_url": "https://drive.google.com/file/d/drive_file_12345/preview",
+            "storage_expired_at": 100, "session_public_id": "session",
+            "session_title": "Old stream", "session_status": "completed",
+            "session_started_at_ms": 1, "creator_username": "owner",
+        }
         database = Database([Result(row=row)])
         clip = public_clip(database, "public_clip_1")
         self.assertEqual(clip["title"], "Preserved title")
         self.assertFalse(clip["is_playable"])
         self.assertIn("c.state IN ('available','expired')", database.calls[0][0])
+        self.assertIn("c.feed_removed_at IS NULL", database.calls[0][0])
+        self.assertNotIn("SELECT c.*", database.calls[0][0])
+        self.assertNotIn("user_id", clip)
+
+    def test_removed_clip_permalink_returns_404(self):
+        request = RequestFactory().get("/clips/public_clip_1/")
+        request.web_user = None
+        context = MagicMock()
+        context.__enter__.return_value = MagicMock()
+        context.__exit__.return_value = False
+        with patch("app.highlight_hunter.views.get_db_session", return_value=context), \
+             patch("app.highlight_hunter.views.schema_available", return_value=True), \
+             patch("app.highlight_hunter.views.public_clip", return_value=None):
+            with self.assertRaises(Http404):
+                highlight_clip_page.__wrapped__(request, "public_clip_1")
+
+    def test_public_feed_limit_accepts_three_and_rejects_text(self):
+        bad = RequestFactory().get("/api/creators/owner/highlights/?limit=abc")
+        bad.web_user = None
+        self.assertEqual(api_public_creator_highlights.__wrapped__(bad, "owner").status_code, 400)
+
+        request = RequestFactory().get("/api/creators/owner/highlights/?limit=3")
+        request.web_user = None
+        profile = SimpleNamespace(allow_discovery=True)
+        user = SimpleNamespace(
+            id=7, username="owner", is_banned=False, is_disabled=False,
+            is_hidden=False, allow_discovery=True,
+        )
+        db = MagicMock()
+        db.query.return_value.join.return_value.filter.return_value.first.return_value = (profile, user)
+        context = MagicMock()
+        context.__enter__.return_value = db
+        context.__exit__.return_value = False
+        feed = {"clips": [], "session": None, "processing": 0, "unavailable": 0}
+        with patch("app.highlight_hunter.views.get_db_session", return_value=context), \
+             patch("app.highlight_hunter.views.schema_available", return_value=True), \
+             patch("app.highlight_hunter.views.public_feed_status", return_value=feed) as status:
+            response = api_public_creator_highlights.__wrapped__(request, "owner")
+        self.assertEqual(response.status_code, 200)
+        status.assert_called_once_with(db, 7, 3)
+
+
+class HighlightPrivacyTests(SimpleTestCase):
+    def test_export_includes_all_four_highlight_tables(self):
+        database = Database([
+            Result(rows=list(HIGHLIGHT_TABLES)),
+            Result(rows=[{"public_id": "session"}]),
+            Result(rows=[{"public_id": "clip"}]),
+            Result(rows=[{"channel": "spark"}]),
+            Result(rows=[{"action": "trash"}]),
+        ])
+        exported = export_highlight_data(database, 7)
+        self.assertEqual(set(exported), {"sessions", "clips", "deliveries", "retention_audit"})
+        self.assertTrue(all(call[1].get("uid") == 7 for call in database.calls[1:]))
+
+    def test_account_deletion_removes_owner_rows_and_queues_drive_trash(self):
+        database = Database([
+            Result(rows=list(HIGHLIGHT_TABLES)),
+            Result(rows=[{"service_clip_id": "clip_one", "drive_file_id": "drive_file_12345"}]),
+            Result(), Result(), Result(), Result(), Result(), Result(),
+        ])
+        self.assertEqual(delete_highlight_data(database, 7), 1)
+        sql = "\n".join(call[0] for call in database.calls)
+        for table in HIGHLIGHT_TABLES:
+            self.assertIn(table, sql)
+        self.assertIn("feed_removed_at=COALESCE", sql)
+        self.assertIn("Account deletion queued Drive trash", database.calls[-1][1]["reason"])
+        self.assertEqual(database.calls[-1][1]["clip"], "clip_one")
 
 
 class HighlightTemplateTests(SimpleTestCase):
@@ -246,3 +351,12 @@ class HighlightTemplateTests(SimpleTestCase):
         ).read_text()
         self.assertIn("Unapproved video remains on your streaming computer", source)
         self.assertIn("Approval stays local", source)
+
+    def test_public_clip_exposes_moderator_takedown_control(self):
+        source = (
+            Path(__file__).resolve().parents[1]
+            / "templates/questlog_web/highlight_clip.html"
+        ).read_text()
+        self.assertIn("web_user.is_admin or web_user.is_mod", source)
+        self.assertIn("questlog_web_api_admin_highlight_remove", source)
+        self.assertIn("Admin takedown", source)

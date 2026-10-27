@@ -19,8 +19,9 @@ from app.questlog_web.helpers import add_web_user_context, is_blocked, web_verif
 from app.questlog_web.models import WebCreatorProfile, WebUser
 
 from .core import (
-    authorize_cleanup, complete_session, creator_queue, pending_deliveries,
-    public_clip, public_feed_status, record_clip, record_delivery, record_retention_audit, set_pin,
+    _bounded_int, authorize_cleanup, complete_session, creator_queue, pending_deliveries,
+    public_clip, public_feed_status, record_clip, record_delivery, record_retention_audit,
+    remove_from_feed, set_pin,
     start_session, transition_clip,
 )
 from .schema import schema_available
@@ -176,7 +177,7 @@ def highlight_review_queue(request):
 
 @web_verified_required
 @require_POST
-@ratelimit(key="user", rate="30/m", method="POST", block=True)
+@ratelimit(key="ip", rate="30/m", method="POST", block=True)
 def api_highlight_pin(request, clip_id):
     value = str(request.POST.get("pinned") or "").lower() in {"1", "true", "on", "yes"}
     try:
@@ -185,6 +186,36 @@ def api_highlight_pin(request, clip_id):
                 return JsonResponse({"ok": False, "error": "Highlight Hunter is not installed."}, status=503)
             set_pin(db, request.web_user.id, clip_id, value)
         return JsonResponse({"ok": True, "pinned": value})
+    except ValueError as exc:
+        return JsonResponse({"ok": False, "error": str(exc)}, status=400)
+
+
+@web_verified_required
+@require_POST
+@ratelimit(key="ip", rate="30/m", method="POST", block=True)
+def api_highlight_remove(request, clip_id):
+    try:
+        with get_db_session() as db:
+            if not schema_available(db):
+                return JsonResponse({"ok": False, "error": "Highlight Hunter is not installed."}, status=503)
+            remove_from_feed(db, clip_id, user_id=request.web_user.id)
+        return JsonResponse({"ok": True, "removed": True})
+    except ValueError as exc:
+        return JsonResponse({"ok": False, "error": str(exc)}, status=400)
+
+
+@web_verified_required
+@require_POST
+@ratelimit(key="ip", rate="60/m", method="POST", block=True)
+def api_admin_highlight_remove(request, clip_id):
+    if not (request.web_user.is_admin or request.web_user.is_mod):
+        raise Http404
+    try:
+        with get_db_session() as db:
+            if not schema_available(db):
+                return JsonResponse({"ok": False, "error": "Highlight Hunter is not installed."}, status=503)
+            remove_from_feed(db, clip_id)
+        return JsonResponse({"ok": True, "removed": True})
     except ValueError as exc:
         return JsonResponse({"ok": False, "error": str(exc)}, status=400)
 
@@ -201,7 +232,7 @@ def highlight_clip_page(request, clip_id):
         row = (
             db.query(WebCreatorProfile, WebUser)
             .join(WebUser, WebUser.id == WebCreatorProfile.user_id)
-            .filter(WebUser.id == clip["user_id"])
+            .filter(WebUser.username == clip["creator_username"])
             .first()
         )
         if not row:
@@ -224,6 +255,10 @@ def highlight_clip_page(request, clip_id):
 @require_GET
 @ratelimit(key="ip", rate="120/m", method="GET", block=True)
 def api_public_creator_highlights(request, username):
+    try:
+        limit = _bounded_int(request.GET.get("limit") or 5, "limit", 1, 5)
+    except ValueError as exc:
+        return JsonResponse({"error": str(exc)}, status=400)
     with get_db_session() as db:
         if not schema_available(db):
             return JsonResponse({
@@ -244,7 +279,7 @@ def api_public_creator_highlights(request, username):
             raise Http404
         if request.web_user and is_blocked(db, request.web_user.id, user.id):
             raise Http404
-        feed = public_feed_status(db, user.id, request.GET.get("limit") or 5)
+        feed = public_feed_status(db, user.id, limit)
     return JsonResponse({
         "clips": feed["clips"], "active_session": feed["session"],
         "processing": feed["processing"], "unavailable": feed["unavailable"],

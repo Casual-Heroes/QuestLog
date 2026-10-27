@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import re
 import secrets
 import time
@@ -76,10 +77,14 @@ def safe_playback_url(value):
         parsed = urlsplit(raw)
     except ValueError:
         return None
-    host = (parsed.hostname or "").lower().removeprefix("www.")
+    host = (parsed.hostname or "").lower()
     if parsed.scheme != "https" or parsed.username or parsed.password:
         return None
-    if host not in {"drive.google.com", "docs.google.com"}:
+    if host != "drive.google.com" or parsed.netloc != "drive.google.com":
+        return None
+    if parsed.query or parsed.fragment:
+        return None
+    if not re.fullmatch(r"/file/d/[A-Za-z0-9_-]{10,200}/(?:view|preview)", parsed.path):
         return None
     return raw[:1000]
 
@@ -170,7 +175,7 @@ def record_clip(db, user_id, payload):
     score = payload.get("score")
     if score not in (None, ""):
         score = float(score)
-        if score < 0 or score > 100:
+        if not math.isfinite(score) or score < 0 or score > 100:
             raise ValueError("Score must be between 0 and 100.")
     existing = db.execute(text("""
         SELECT * FROM creator_highlight_clips
@@ -301,6 +306,31 @@ def set_pin(db, user_id, public_id, pinned):
         raise ValueError("Highlight clip was not found.")
 
 
+def remove_from_feed(db, public_id, *, user_id=None):
+    """Take a clip off QuestLog immediately without claiming Drive deletion."""
+    public_id = _identifier(public_id, "Clip ID")
+    values = {"public": public_id, "now": int(time.time())}
+    owner_clause = ""
+    joined_owner_clause = ""
+    if user_id is not None:
+        values["uid"] = int(user_id)
+        owner_clause = " AND user_id=:uid"
+        joined_owner_clause = " AND c.user_id=:uid"
+    result = db.execute(text(f"""
+        UPDATE creator_highlight_clips
+        SET feed_removed_at=COALESCE(feed_removed_at,:now),updated_at=:now
+        WHERE public_id=:public{owner_clause}
+    """), values)
+    if result.rowcount != 1:
+        raise ValueError("Highlight clip was not found.")
+    db.execute(text(f"""
+        UPDATE creator_highlight_deliveries d
+        JOIN creator_highlight_clips c ON c.id=d.clip_id AND c.user_id=d.user_id
+        SET d.state='cancelled',d.updated_at=:now
+        WHERE c.public_id=:public{joined_owner_clause} AND d.state IN ('pending','retry')
+    """), values)
+
+
 def _public_clip(row):
     value = dict(row)
     value["playback_url"] = safe_playback_url(value.get("playback_url"))
@@ -332,11 +362,12 @@ def public_active_feed(db, user_id, limit=5):
 
 
 def public_feed_status(db, user_id, limit=5):
+    limit = _bounded_int(limit, "Feed limit", 1, 5)
     session = db.execute(text("""
         SELECT public_id,title,started_at_ms,feed_limit FROM creator_highlight_sessions
         WHERE user_id=:uid AND status='active' ORDER BY started_at_ms DESC LIMIT 1
     """), {"uid": user_id}).mappings().first()
-    clips = public_active_feed(db, user_id, min(limit, int(session["feed_limit"]))) if session else []
+    clips = public_active_feed(db, user_id, min(int(limit), int(session["feed_limit"]))) if session else []
     counts = {"processing": 0, "unavailable": 0}
     if session:
         rows = db.execute(text("""
@@ -344,6 +375,7 @@ def public_feed_status(db, user_id, limit=5):
             JOIN creator_highlight_sessions s ON s.id=c.session_id AND s.user_id=c.user_id
             WHERE c.user_id=:uid AND s.public_id=:session
               AND c.state IN ('uploading','processing','unavailable')
+              AND c.feed_removed_at IS NULL
             GROUP BY c.state
         """), {"uid": user_id, "session": session["public_id"]}).mappings().all()
         for row in rows:
@@ -354,11 +386,16 @@ def public_feed_status(db, user_id, limit=5):
 
 def public_clip(db, public_id):
     row = db.execute(text("""
-        SELECT c.*,s.public_id AS session_public_id,s.title AS session_title,
-               s.status AS session_status,s.started_at_ms AS session_started_at_ms
+        SELECT c.public_id,c.title,c.duration_seconds,c.captured_at_ms,c.state,
+               c.playback_url,c.embed_url,c.available_at,c.storage_expired_at,
+               s.public_id AS session_public_id,s.title AS session_title,
+               s.status AS session_status,s.started_at_ms AS session_started_at_ms,
+               u.username AS creator_username
         FROM creator_highlight_clips c JOIN creator_highlight_sessions s
           ON s.id=c.session_id AND s.user_id=c.user_id
-        WHERE c.public_id=:public AND c.state IN ('available','expired') LIMIT 1
+        JOIN web_users u ON u.id=c.user_id
+        WHERE c.public_id=:public AND c.state IN ('available','expired')
+          AND c.feed_removed_at IS NULL LIMIT 1
     """), {"public": _identifier(public_id, "Clip ID")}).mappings().first()
     return _public_clip(row) if row else None
 
@@ -368,6 +405,7 @@ def creator_queue(db, user_id, limit=100):
         SELECT c.public_id,c.service_clip_id,c.title,c.duration_seconds,
                c.captured_at_ms,c.score,c.score_explanation,c.state,
                c.approval_actor,c.decided_at,c.pinned,c.unavailable_reason,
+               c.feed_removed_at,
                s.public_id AS session_public_id,s.title AS session_title
         FROM creator_highlight_clips c JOIN creator_highlight_sessions s
           ON s.id=c.session_id AND s.user_id=c.user_id
@@ -382,7 +420,8 @@ def pending_deliveries(db, user_id, limit=20):
         FROM creator_highlight_deliveries d JOIN creator_highlight_clips c
           ON c.id=d.clip_id AND c.user_id=d.user_id
         WHERE d.user_id=:uid AND d.state IN ('pending','retry')
-          AND c.state='available' ORDER BY d.created_at,d.id LIMIT :limit
+          AND c.state='available' AND c.feed_removed_at IS NULL
+        ORDER BY d.created_at,d.id LIMIT :limit
     """), {"uid": user_id, "limit": min(100, max(1, int(limit)))}).mappings().all()
     return [dict(row) for row in rows]
 
@@ -464,6 +503,16 @@ def record_retention_audit(db, user_id, payload):
     evidence = payload.get("evidence") or {}
     if not isinstance(evidence, dict):
         raise ValueError("Retention evidence must be an object.")
+    allowed_evidence = {
+        "server_record_found", "pinned", "state", "ownership_verified",
+        "association_verified", "folder_verified", "trashed",
+        "grace_period_days", "account_deletion_requested",
+    }
+    evidence = {
+        str(key): value
+        for key, value in evidence.items()
+        if key in allowed_evidence and isinstance(value, (str, int, float, bool, type(None)))
+    }
     now = int(time.time())
     db.execute(text("""
         INSERT INTO creator_highlight_retention_audit
@@ -472,7 +521,7 @@ def record_retention_audit(db, user_id, payload):
     """), {"uid": user_id, "dbclip": clip["id"] if clip else None,
              "clip": service_clip_id, "action": action, "outcome": outcome,
              "reason": _clean(payload.get("reason"), 500) or None,
-             "evidence": json.dumps(evidence, sort_keys=True)[:8000], "now": now})
+             "evidence": json.dumps(evidence, sort_keys=True)[:2000], "now": now})
     if action == "trash" and outcome == "completed":
         db.execute(text("""
             UPDATE creator_highlight_clips SET state='expired',storage_expired_at=:now,

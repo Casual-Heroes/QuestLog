@@ -5,6 +5,7 @@ import json
 import mimetypes
 import secrets
 import urllib.parse
+from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -37,10 +38,36 @@ class ReviewServer:
         class Handler(BaseHTTPRequestHandler):
             server_version = "HighlightHunter/0.1"
 
-            def _authorized(self, params=None):
-                params = params or urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
-                supplied = self.headers.get("X-Highlight-Review-Token") or (params.get("token") or [""])[0]
+            def _authorized(self):
+                cookies = SimpleCookie()
+                try:
+                    cookies.load(self.headers.get("Cookie", ""))
+                except Exception:
+                    cookies = SimpleCookie()
+                supplied = self.headers.get("X-Highlight-Review-Token")
+                if not supplied and cookies.get("hh_review"):
+                    supplied = cookies["hh_review"].value
                 return secrets.compare_digest(str(supplied), owner.token)
+
+            def _bootstrap_cookie(self, parsed, params):
+                supplied = (params.get("token") or [""])[0]
+                if not supplied or not secrets.compare_digest(str(supplied), owner.token):
+                    return False
+                clean_params = {key: values for key, values in params.items() if key != "token"}
+                location = parsed.path or "/"
+                clean_query = urllib.parse.urlencode(clean_params, doseq=True)
+                if clean_query:
+                    location += "?" + clean_query
+                self.send_response(303)
+                self.send_header("Location", location)
+                self.send_header(
+                    "Set-Cookie",
+                    f"hh_review={owner.token}; HttpOnly; SameSite=Strict; Path=/",
+                )
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Referrer-Policy", "no-referrer")
+                self.end_headers()
+                return True
 
             def _send(self, status, body, content_type="text/html; charset=utf-8", headers=None):
                 value = body.encode("utf-8") if isinstance(body, str) else body
@@ -56,10 +83,32 @@ class ReviewServer:
                 self.end_headers()
                 self.wfile.write(value)
 
+            def _send_file(self, path, start, end, status, content_type, headers=None):
+                self.send_response(status)
+                self.send_header("Content-Type", content_type)
+                self.send_header("Content-Length", str(end - start + 1))
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Referrer-Policy", "no-referrer")
+                self.send_header("X-Content-Type-Options", "nosniff")
+                for key, item in (headers or {}).items():
+                    self.send_header(key, item)
+                self.end_headers()
+                remaining = end - start + 1
+                with path.open("rb") as handle:
+                    handle.seek(start)
+                    while remaining:
+                        chunk = handle.read(min(1024 * 1024, remaining))
+                        if not chunk:
+                            break
+                        self.wfile.write(chunk)
+                        remaining -= len(chunk)
+
             def do_GET(self):
                 parsed = urllib.parse.urlsplit(self.path)
                 params = urllib.parse.parse_qs(parsed.query)
-                if not self._authorized(params):
+                if self._bootstrap_cookie(parsed, params):
+                    return
+                if not self._authorized():
                     self._send(403, "Access denied", "text/plain; charset=utf-8")
                     return
                 if parsed.path == "/":
@@ -73,9 +122,9 @@ class ReviewServer:
                         video = ""
                         controls = ""
                         if row["local_path"] and row["state"] == "captured":
-                            video = f'<video controls preload="metadata" src="/media/{escaped_id}?token={owner.token}"></video>'
-                            controls = f'''<form method="post" action="/decide/{escaped_id}?token={owner.token}">
-<input type="hidden" name="token" value="{owner.token}"><input name="title" maxlength="200" value="{html.escape(row['title'], quote=True)}" required>
+                            video = f'<video controls preload="metadata" src="/media/{escaped_id}"></video>'
+                            controls = f'''<form method="post" action="/decide/{escaped_id}">
+<input name="title" maxlength="200" value="{html.escape(row['title'], quote=True)}" required>
 <button class="approve" name="decision" value="approve">Approve and upload</button>
 <button class="reject" name="decision" value="reject">Reject</button></form>'''
                         cards.append(f'''<article>{video}<h2>{html.escape(row['title'])}</h2>
@@ -125,14 +174,15 @@ class ReviewServer:
                     if start < 0 or end < start or start >= size:
                         self._send(416, "Invalid range", "text/plain", {"Content-Range": f"bytes */{size}"})
                         return
-                    with path.open("rb") as handle:
-                        handle.seek(start)
-                        data = handle.read(end - start + 1)
                     headers = {"Accept-Ranges": "bytes"}
                     status = 206 if range_header else 200
                     if status == 206:
                         headers["Content-Range"] = f"bytes {start}-{end}/{size}"
-                    self._send(status, data, mimetypes.guess_type(path.name)[0] or "application/octet-stream", headers)
+                    self._send_file(
+                        path, start, end, status,
+                        mimetypes.guess_type(path.name)[0] or "application/octet-stream",
+                        headers,
+                    )
                     return
                 if parsed.path == "/overlay-event.json":
                     event = owner.state.setting("latest_public_event", "{}")
@@ -146,7 +196,7 @@ class ReviewServer:
                 length = min(int(self.headers.get("Content-Length", "0") or 0), 16 * 1024)
                 raw = self.rfile.read(length)
                 if parsed.path == "/signal":
-                    if not self._authorized(params):
+                    if not self._authorized():
                         self._send(403, '{"ok":false,"error":"access denied"}', "application/json")
                         return
                     try:
@@ -162,8 +212,7 @@ class ReviewServer:
                     }), "application/json")
                     return
                 form = urllib.parse.parse_qs(raw.decode("utf-8", "replace"))
-                supplied = (form.get("token") or [""])[0]
-                if not self._authorized(params) or not secrets.compare_digest(supplied, owner.token):
+                if not self._authorized():
                     self._send(403, "Access denied", "text/plain")
                     return
                 if not parsed.path.startswith("/decide/"):
@@ -178,7 +227,7 @@ class ReviewServer:
                     self._send(409, str(exc), "text/plain")
                     return
                 self.send_response(303)
-                self.send_header("Location", f"/?token={owner.token}")
+                self.send_header("Location", "/")
                 self.send_header("Cache-Control", "no-store")
                 self.end_headers()
 

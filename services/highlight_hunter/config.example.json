@@ -30,10 +30,5 @@
   "trash_grace_days": 14,
   "permanent_delete_enabled": false,
   "review_host": "127.0.0.1",
-  "review_port": 8765,
-  "highlight_hunter_questlog_token": "",
-  "highlight_hunter_drive_access_token": "",
-  "highlight_hunter_drive_client_id": "",
-  "highlight_hunter_drive_client_secret": "",
-  "highlight_hunter_drive_refresh_token": ""
+  "review_port": 8765
 }

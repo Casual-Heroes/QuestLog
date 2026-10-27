@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import http.cookiejar
 import os
 import socket
 import tempfile
@@ -62,9 +63,28 @@ class ConfigTests(unittest.TestCase):
     def test_example_contains_no_secret_values(self):
         source = Path(__file__).resolve().parents[1] / "config.example.json"
         data = json.loads(source.read_text())
-        for key in data:
-            if "token" in key or "secret" in key or key.endswith("client_id"):
-                self.assertEqual(data[key], "")
+        self.assertFalse(any(
+            "token" in key or "secret" in key or key.endswith("client_id")
+            for key in data
+        ))
+
+    def test_json_cannot_supply_service_or_drive_secrets(self):
+        with tempfile.TemporaryDirectory() as temp, mock.patch.dict(os.environ, {}, clear=True):
+            root = Path(temp)
+            (root / "clips").mkdir()
+            source = root / "config.json"
+            source.write_text(json.dumps({
+                "output_dir": str(root / "clips"),
+                "questlog_url": "https://questlog.example",
+                "creator_username": "creator",
+                "questlog_token": "must-not-load",
+                "drive_access_token": "must-not-load",
+                "drive_client_secret": "must-not-load",
+            }))
+            loaded = load_config(source)
+            self.assertEqual(loaded.questlog_token, "")
+            self.assertEqual(loaded.drive_access_token, "")
+            self.assertEqual(loaded.drive_client_secret, "")
 
     def test_drive_upload_rejects_non_google_resumable_url(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -406,6 +426,27 @@ class WorkerTests(unittest.TestCase):
             "expired",
         )
 
+    def test_run_once_automatically_trashes_expired_unpinned_clip_hourly(self):
+        self.candidate("available")
+        self.state.execute(
+            "INSERT INTO uploads(candidate_id,state,drive_file_id,folder_id,trashed_at,updated_at) VALUES (?,?,?,?,?,?)",
+            ("clip_one", "available", "drive_file_12345", "folder_session_one", None, now()),
+        )
+        questlog = FakeQuestLog(clips=[{
+            "service_clip_id": "clip_one", "pinned": False, "state": "available",
+        }])
+        drive = FakeDrive(self.video)
+        worker = Worker(self.state, self.config, questlog)
+        worker._drive = lambda: drive
+        first = worker.run_once()
+        self.assertEqual(first["cleanup"][0]["outcome"], "completed")
+        self.assertIn(("trash", "drive_file_12345"), drive.calls)
+        self.assertEqual(
+            self.state.one("SELECT state FROM candidates WHERE id='clip_one'")["state"],
+            "expired",
+        )
+        self.assertEqual(worker.run_once()["cleanup"], [])
+
     def test_notification_failure_does_not_roll_back_spark_delivery(self):
         questlog = FakeQuestLog(deliveries=[
             {"id": 1, "channel": "spark", "public_id": "public_one", "title": "Clip", "idempotency_key": "spark-one"},
@@ -435,8 +476,11 @@ class ReviewServerTests(unittest.TestCase):
                 urllib.request.urlopen(f"http://127.0.0.1:{port}/", timeout=2)
             self.assertEqual(denied.exception.code, 403)
             token = ensure_review_token(state)
-            with urllib.request.urlopen(f"http://127.0.0.1:{port}/?token={token}", timeout=2) as response:
+            cookie_jar = http.cookiejar.CookieJar()
+            opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(cookie_jar))
+            with opener.open(f"http://127.0.0.1:{port}/?token={token}", timeout=2) as response:
                 self.assertEqual(response.status, 200)
+                self.assertNotIn("token=", response.geturl())
                 self.assertIn(b"Video stays on this computer", response.read())
             engine.start_session("Webhook test", "webhook_session")
             request = urllib.request.Request(

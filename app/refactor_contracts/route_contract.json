@@ -284,6 +284,10 @@
     "route": "api/admin/hero-subscribers/"
   },
   {
+    "name": "questlog_web_api_admin_highlight_remove",
+    "route": "api/admin/highlights/<str:clip_id>/remove/"
+  },
+  {
     "name": "questlog_web_api_admin_hub_access",
     "route": "api/admin/hub-access/"
   },
@@ -778,6 +782,10 @@
   {
     "name": "questlog_web_api_highlight_pin",
     "route": "api/creator/highlights/<str:clip_id>/pin/"
+  },
+  {
+    "name": "questlog_web_api_highlight_remove",
+    "route": "api/creator/highlights/<str:clip_id>/remove/"
   },
   {
     "name": "questlog_web_api_creator_agent_ask",

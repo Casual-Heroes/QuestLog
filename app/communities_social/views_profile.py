@@ -821,6 +821,8 @@ def api_privacy_export(request):
         """), {'user_id': user.id}).mappings().all()
         from app.questlog_web.profile_customization import load_profile_style
         profile_customization = load_profile_style(db, user.id)
+        from app.highlight_hunter.privacy import export_highlight_data
+        highlight_hunter = export_highlight_data(db, user.id)
 
         export_data = {
             'export_date': int(time.time()),
@@ -901,6 +903,7 @@ def api_privacy_export(request):
                 'is_public': bool(row['is_public']),
             } for row in legacy_records],
             'notification_count': len(notifications),
+            'highlight_hunter': highlight_hunter,
         }
 
     response = JsonResponse(export_data)
@@ -989,6 +992,8 @@ def api_privacy_delete(request):
         db.execute(sa_text(
             "DELETE FROM web_legacy_records WHERE user_id=:user_id"
         ), {'user_id': user_id})
+        from app.highlight_hunter.privacy import delete_highlight_data
+        delete_highlight_data(db, user_id)
         _delete_owned_game_wiki_data(db, user_id)
         db.query(WebUser).filter_by(id=user_id).delete(synchronize_session=False)
 
