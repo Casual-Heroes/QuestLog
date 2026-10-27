@@ -221,6 +221,7 @@ INSTALLED_APPS = [
     'app',
     'app.questlink.apps.QuestLinkConfig',
     'app.creator_os.apps.CreatorOSConfig',
+    'app.highlight_hunter.apps.HighlightHunterConfig',
     'app.journeys.apps.JourneysConfig',
     'app.discovery_library.apps.DiscoveryLibraryConfig',
     'app.learning_os.apps.LearningOSConfig',
@@ -542,6 +543,7 @@ CSP_CONNECT_SRC = (
     "https://www.youtube-nocookie.com",
     "https://www.google.com",
     "https://docs.google.com",
+    "https://drive.google.com",
 )
 CSP_FRAME_SRC = (
     "'self'",
@@ -551,6 +553,7 @@ CSP_FRAME_SRC = (
     "https://discord.com",
     "https://store.steampowered.com",
     "https://docs.google.com",
+    "https://drive.google.com",
 )
 CSP_CHILD_SRC = (
     "'self'",
@@ -560,6 +563,7 @@ CSP_CHILD_SRC = (
     "https://discord.com",
     "https://store.steampowered.com",
     "https://docs.google.com",
+    "https://drive.google.com",
 )
 CSP_MEDIA_SRC = (
     "'self'",

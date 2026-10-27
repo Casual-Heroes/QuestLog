@@ -1,0 +1,20 @@
+[Unit]
+Description=QuestLog Highlight Hunter local creator service
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=CREATOR_USER
+Group=CREATOR_GROUP
+WorkingDirectory=/opt/QuestLog
+EnvironmentFile=/secure/path/highlight-hunter.env
+ExecStart=/opt/QuestLog/venv/bin/python -m services.highlight_hunter --config /secure/path/highlight-hunter.json daemon
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=default.target
