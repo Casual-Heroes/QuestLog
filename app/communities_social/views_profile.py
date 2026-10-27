@@ -927,6 +927,18 @@ def api_privacy_delete(request):
         user = db.query(WebUser).filter_by(id=user_id).first()
         if not user:
             return JsonResponse({'error': 'User not found'}, status=404)
+        from app.highlight_hunter.privacy import (
+            HighlightDriveCleanupRequired,
+            delete_highlight_data,
+        )
+        try:
+            delete_highlight_data(db, user_id)
+        except HighlightDriveCleanupRequired as exc:
+            return JsonResponse({
+                'error': str(exc),
+                'code': 'highlight_drive_cleanup_required',
+                'pending_drive_clips': exc.count,
+            }, status=409)
 
         # Gather file paths to delete from disk after the DB transaction
         post_ids = [p.id for p in db.query(WebPost.id).filter_by(author_id=user_id).all()]
@@ -992,8 +1004,6 @@ def api_privacy_delete(request):
         db.execute(sa_text(
             "DELETE FROM web_legacy_records WHERE user_id=:user_id"
         ), {'user_id': user_id})
-        from app.highlight_hunter.privacy import delete_highlight_data
-        delete_highlight_data(db, user_id)
         _delete_owned_game_wiki_data(db, user_id)
         db.query(WebUser).filter_by(id=user_id).delete(synchronize_session=False)
 

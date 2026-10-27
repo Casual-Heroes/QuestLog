@@ -134,6 +134,12 @@ Drive embeds can still be affected by quota,
 organization sharing policy, browser privacy settings, or later permission
 changes; this is not CDN-grade delivery.
 
+QuestLog cannot delete files from a creator-owned Google Drive because Drive
+credentials remain on the streaming computer. Account deletion is therefore
+blocked while any Highlight Hunter Drive file has not completed retention
+cleanup. Run the local cleanup, unpin clips that should be removed, and confirm
+they have moved to Drive trash before deleting the QuestLog account.
+
 The daemon automatically runs retention cleanup no more than once per hour.
 Expired, unpinned clips are revalidated with QuestLog and Drive before being
 moved to Drive trash. The manual command remains a dry-run inspection tool:
