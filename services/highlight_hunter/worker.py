@@ -181,6 +181,48 @@ class Worker:
                 self.questlog.update_delivery(item["id"], False, str(exc)[:500])
         return delivered
 
+    def revoke_takedowns(self):
+        """Revoke anonymous Drive access for clips removed by a moderator."""
+        remote = {
+            row["service_clip_id"]: row
+            for row in self.questlog.state().get("clips", [])
+        }
+        revoked = []
+        drive = None
+        rows = self.state.all(
+            "SELECT c.id,c.session_id,u.drive_file_id,u.folder_id "
+            "FROM candidates c JOIN uploads u ON u.candidate_id=c.id "
+            "WHERE u.drive_file_id IS NOT NULL "
+            "AND u.state IN ('processing','available','unavailable')"
+        )
+        for row in rows:
+            server = remote.get(row["id"])
+            if not server or not server.get("feed_removed_at"):
+                continue
+            drive = drive or self._drive()
+            metadata = drive.metadata(row["drive_file_id"])
+            properties = metadata.get("appProperties") or {}
+            safe = (
+                metadata.get("ownedByMe") is True
+                and row["folder_id"] in (metadata.get("parents") or [])
+                and properties.get("questlogClipId") == row["id"]
+                and properties.get("questlogSessionId") == row["session_id"]
+            )
+            if not safe:
+                continue
+            drive.remove_public_access(row["drive_file_id"])
+            current = now()
+            self.state.execute(
+                "UPDATE uploads SET state='access_revoked',updated_at=? WHERE candidate_id=?",
+                (current, row["id"]),
+            )
+            self.state.execute(
+                "UPDATE candidates SET state='unavailable',remote_state='feed_removed',updated_at=? WHERE id=?",
+                (current, row["id"]),
+            )
+            revoked.append(row["id"])
+        return revoked
+
     def cleanup(self, execute=False):
         remote = {row["service_clip_id"]: row for row in self.questlog.state().get("clips", [])}
         cutoff = now() - self.config.retention_days * 86400
@@ -298,12 +340,19 @@ class Worker:
         return deleted
 
     def run_once(self):
-        values = {"uploaded": None, "available": [], "delivered": [], "cleanup": []}
+        values = {
+            "uploaded": None, "available": [], "delivered": [], "revoked": [],
+            "cleanup": [],
+        }
         try:
             values["uploaded"] = self.upload_one()
         except RuntimeError as exc:
             values["upload_error"] = str(exc)
         values["available"] = self.check_readiness()
+        try:
+            values["revoked"] = self.revoke_takedowns()
+        except Exception as exc:
+            values["revoke_error"] = str(exc)[:500]
         values["delivered"] = self.deliver_notifications()
         current = now()
         last_cleanup = int(self.state.setting("last_automatic_cleanup_at", "0") or 0)

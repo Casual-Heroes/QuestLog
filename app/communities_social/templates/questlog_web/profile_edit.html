@@ -364,7 +364,18 @@ function confirmDeleteAccount() {
   setTimeout(() => document.getElementById('deleteConfirmInput').focus(), 50);
 }
 
-async function executeDelete() {
+function confirmDriveFileErasure(data) {
+  const files = (data.pending_drive_files || []).map((file) =>
+    `• ${file.name || 'Highlight clip'}${file.url ? `\n  ${file.url}` : ''}`
+  ).join('\n');
+  const count = Number(data.pending_drive_clips || 0);
+  return window.confirm(
+    `${data.error}\n\n${count} Drive file${count === 1 ? '' : 's'} may remain in your own Google Drive.\n` +
+    `${files ? `\n${files}\n` : ''}\nDelete your QuestLog account anyway?`
+  );
+}
+
+async function executeDelete(acknowledgeDriveFiles = false) {
   const input = document.getElementById('deleteConfirmInput').value.trim();
   if (input !== 'DELETE') {
     document.getElementById('deleteConfirmInput').classList.add('border-red-500');
@@ -375,11 +386,18 @@ async function executeDelete() {
   btn.disabled = true;
   btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i>Deleting…';
   try {
-    const res = await csrfFetch('{% url "questlog_web_api_privacy_delete" %}', { method: 'POST' });
+    const res = await csrfFetch('{% url "questlog_web_api_privacy_delete" %}', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ acknowledge_drive_files: acknowledgeDriveFiles }),
+    });
     const data = await res.json();
     if (data.success) {
       document.getElementById('deleteModal').classList.add('hidden');
       window.location.href = '/';
+    } else if (res.status === 409 && data.code === 'highlight_drive_cleanup_required'
+               && !acknowledgeDriveFiles && confirmDriveFileErasure(data)) {
+      return executeDelete(true);
     } else {
       alert(data.error || 'Deletion failed. Please try again.');
       btn.disabled = false;

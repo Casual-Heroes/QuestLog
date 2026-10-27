@@ -135,12 +135,17 @@ organization sharing policy, browser privacy settings, or later permission
 changes; this is not CDN-grade delivery.
 
 QuestLog cannot delete files from a creator-owned Google Drive because Drive
-credentials remain on the streaming computer. Account deletion is therefore
-blocked while any Highlight Hunter Drive file has not completed retention
-cleanup. Run the local cleanup, unpin clips that should be removed, and confirm
-they have moved to Drive trash before deleting the QuestLog account.
+credentials remain on the streaming computer. Account deletion first lists
+files that may remain and asks the creator to run local cleanup or delete them
+in Drive. The creator can explicitly continue anyway; QuestLog then clears all
+stored Drive capabilities and deletes its Highlight Hunter rows. Unavailable,
+processing, and stale-session clips never permanently block account erasure.
 
 The daemon automatically runs retention cleanup no more than once per hour.
+It also reconciles moderator takedowns on every worker pass. After QuestLog
+removes a clip from public pages, the creator-owned daemon verifies Drive
+ownership and provenance, removes anonymous-reader permissions, and marks the
+local upload as access-revoked.
 Expired, unpinned clips are revalidated with QuestLog and Drive before being
 moved to Drive trash. The manual command remains a dry-run inspection tool:
 

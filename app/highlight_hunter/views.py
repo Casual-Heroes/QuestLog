@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 
 from django.http import Http404, JsonResponse
 from django.shortcuts import render
@@ -27,6 +28,9 @@ from .core import (
     start_session, transition_clip,
 )
 from .schema import schema_available
+
+
+logger = logging.getLogger(__name__)
 
 
 def _payload(request):
@@ -218,12 +222,18 @@ def api_admin_highlight_remove(request, clip_id):
             if not schema_available(db):
                 return JsonResponse({"ok": False, "error": "Highlight Hunter is not installed."}, status=503)
             remove_from_feed(db, clip_id)
-        log_admin_action(
-            request,
-            "remove_highlight_clip",
-            target_type="highlight_clip",
-            details={"public_id": clip_id, "reason": reason or None},
-        )
+        try:
+            log_admin_action(
+                request,
+                "remove_highlight_clip",
+                target_type="highlight_clip",
+                target_id=clip_id,
+                details={"public_id": clip_id, "reason": reason or None},
+            )
+        except Exception:
+            logger.exception(
+                "Highlight takedown audit failed after removal: clip_id=%s", clip_id,
+            )
         return JsonResponse({"ok": True, "removed": True})
     except ValueError as exc:
         return JsonResponse({"ok": False, "error": str(exc)}, status=400)
