@@ -5,6 +5,9 @@
 {% block alpine_js %}{% endblock %}
 
 {% block web_content %}
+<style nonce="{{ request.csp_nonce }}">
+.ql-creator-overlay:focus-visible{outline:3px solid #c084fc;outline-offset:-3px}
+</style>
 {% include 'questlog/partials/custom_select.html' %}
 
 <!-- Creator discovery introduction -->
@@ -145,10 +148,10 @@ function avatarHtml(username, avatarUrl, classes, user) {
   return `<span ${qlAvatarAttrs(user || {})} class="inline-flex overflow-hidden rounded-full bg-neutral-800 ${classes}">${image}</span>`;
 }
 
-function creatorProfileOverlay(username) {
+function creatorProfileOverlay(username, displayName) {
   return `<a href="/creators/${encodeURIComponent(username)}/"
-             class="absolute inset-0 z-10 rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 focus-visible:ring-offset-2 focus-visible:ring-offset-neutral-950"
-             aria-label="View creator profile"><span class="sr-only">View creator profile</span></a>`;
+             class="ql-creator-overlay absolute inset-0 z-10 rounded-xl"
+             aria-label="View ${escapeHtml(displayName)}'s creator page"><span class="sr-only">View ${escapeHtml(displayName)}'s creator page</span></a>`;
 }
 
 function activateLiveFilter() {
@@ -276,7 +279,7 @@ function renderSpotlight() {
     const kickHref = (creator.is_live && creator.live_platform === 'kick' && creator.live_url) ? creator.live_url : creator.kick_url;
     return `
     <div class="group relative cursor-pointer bg-gradient-to-br from-${color}-900/30 to-neutral-900 border ${creator.is_live ? 'border-rose-500/50' : 'border-' + color + '-500/40'} rounded-xl p-5 flex items-center gap-4 transition hover:border-purple-400/60">
-      ${creatorProfileOverlay(creator.username)}
+      ${creatorProfileOverlay(creator.username, creator.display_name)}
       ${avatarHtml(creator.username, creator.avatar_url, `w-16 h-16 ${avatarRing}`, creator)}
       <div class="flex-1 min-w-0">
         <div class="flex items-center gap-2 mb-1">
@@ -489,7 +492,7 @@ function creatorCard(creator) {
 
   return `
     <div class="group relative flex cursor-pointer flex-col overflow-hidden rounded-xl border ${borderClass} bg-neutral-900 transition hover:border-yellow-500/40">
-      ${creatorProfileOverlay(creator.username)}
+      ${creatorProfileOverlay(creator.username, creator.display_name)}
 
       <!-- Banner -->
       <div class="relative h-20 bg-gradient-to-br from-stone-900 via-stone-800 to-stone-900">
