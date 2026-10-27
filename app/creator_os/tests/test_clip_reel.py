@@ -54,12 +54,14 @@ class _Database:
 
 class ClipReelDomainTests(SimpleTestCase):
     def test_schema_guard_requires_both_tables(self):
-        self.assertTrue(clip_reel_schema_available(_Database(
-            lambda sql, values: _Result(scalar=2)
-        )))
-        self.assertFalse(clip_reel_schema_available(_Database(
-            lambda sql, values: _Result(scalar=1)
-        )))
+        missing = _Database(lambda sql, values: _Result(scalar=1))
+        ready = _Database(lambda sql, values: _Result(scalar=2))
+        with patch("app.creator_os.clip_reel._CLIP_REEL_SCHEMA_READY", False):
+            self.assertFalse(clip_reel_schema_available(missing))
+            self.assertTrue(clip_reel_schema_available(ready))
+            self.assertTrue(clip_reel_schema_available(_Database(
+                lambda sql, values: self.fail("positive schema result was not cached")
+            )))
 
     def test_twitch_defaults_in_and_youtube_defaults_out(self):
         db = MagicMock()
@@ -168,6 +170,20 @@ class ClipReelDomainTests(SimpleTestCase):
         with patch("app.creator_os.operating.clip_reel_schema_available", return_value=False):
             self.assertEqual(delete_media_asset(media_db, 7, 42), "42")
         self.assertFalse(any("creator_clip_reel_" in sql for sql, _ in media_db.calls))
+
+    def test_workspace_reset_deletes_reel_rows_when_schema_exists(self):
+        database = _Database()
+        with patch("app.creator_os.operating.clip_reel_schema_available", return_value=True), \
+             patch("app.creator_os.operating.cycle_schema_available", return_value=False):
+            self.assertEqual(delete_workspace(database, 7), "7")
+        reel_calls = [
+            (" ".join(sql.split()), values)
+            for sql, values in database.calls if "creator_clip_reel_" in sql
+        ]
+        self.assertEqual(reel_calls, [
+            ("DELETE FROM creator_clip_reel_items WHERE user_id=:uid", {"uid": 7}),
+            ("DELETE FROM creator_clip_reel_settings WHERE user_id=:uid", {"uid": 7}),
+        ])
 
 
 class ClipReelWebTests(SimpleTestCase):

@@ -39,17 +39,24 @@ SOURCE_MODES = {"twitch", "youtube", "both"}
 FIT_MODES = {"contain", "cover"}
 _EXTERNAL_ID = re.compile(r"^[A-Za-z0-9_-]{6,100}$")
 _RANDOM = random.SystemRandom()
+_CLIP_REEL_SCHEMA_READY = False
 
 
 def clip_reel_schema_available(db):
     """Return whether both optional Clip Reel tables are installed."""
-    return int(db.execute(text("""
+    global _CLIP_REEL_SCHEMA_READY
+    if _CLIP_REEL_SCHEMA_READY:
+        return True
+    available = int(db.execute(text("""
         SELECT COUNT(*) FROM information_schema.tables
         WHERE table_schema=DATABASE()
           AND table_name IN (
             'creator_clip_reel_settings', 'creator_clip_reel_items'
           )
     """)).scalar() or 0) == 2
+    if available:
+        _CLIP_REEL_SCHEMA_READY = True
+    return available
 
 
 def empty_clip_reel():
