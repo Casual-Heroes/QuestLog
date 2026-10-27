@@ -17,6 +17,7 @@ from sqlalchemy.engine import make_url
 from app.highlight_hunter.core import (
     TRANSITIONS, authorize_cleanup, public_active_feed, public_clip, record_clip,
     remove_from_feed, safe_playback_url, set_pin, transition_clip, service_clip_page,
+    record_retention_audit,
 )
 from app.highlight_hunter.schema import DDL
 from app.highlight_hunter.privacy import (
@@ -222,6 +223,23 @@ class HighlightSecurityTests(SimpleTestCase):
 
 
 class HighlightLifecycleTests(SimpleTestCase):
+    def test_missing_file_audit_expires_matching_removed_clip(self):
+        row = {"id": 1, "pinned": False, "state": "available",
+               "feed_removed_at": 123, "drive_file_id": "drive_file_12345"}
+        payload = {"clip_id": "clip_one", "action": "missing", "outcome": "completed",
+                   "drive_file_id": "drive_file_12345", "evidence": {"drive_file_missing": True}}
+        db = Database([Result(row=row)])
+        record_retention_audit(db, 7, payload)
+        self.assertEqual(json.loads(db.calls[1][1]["evidence"]), {"drive_file_missing": True})
+        self.assertIn("state='expired',storage_expired_at=:now", db.calls[2][0])
+        self.assertEqual(db.calls[2][1]["uid"], 7)
+        for invalid in (None, dict(row, pinned=True), dict(row, feed_removed_at=None),
+                        dict(row, drive_file_id="different_file")):
+            db = Database([Result(row=invalid)])
+            with self.assertRaises(ValueError):
+                record_retention_audit(db, 7, payload)
+            self.assertEqual(len(db.calls), 1)
+
     def test_removed_clip_cleanup_allows_active_session_but_preserves_pin(self):
         for pinned in (False, True):
             row = {"id": 1, "pinned": pinned, "state": "unavailable",
@@ -498,7 +516,7 @@ global.csrfFetch = async (url, options) => {
         self.assertNotIn("user_id=0", sql.replace(" ", ""))
         self.assertIn("SET drive_file_id=NULL,playback_url=NULL,embed_url=NULL", sql)
 
-    def test_unavailable_and_stale_active_clips_cannot_block_erasure(self):
+    def test_unavailable_and_stale_clips_require_acknowledgment_then_allow_erasure(self):
         now = 2_000_000
         pending = [
             {"title": "Unavailable", "state": "unavailable",
