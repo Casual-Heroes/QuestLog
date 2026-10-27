@@ -39,7 +39,15 @@ class CreatorDiscoveryFrontendTests(SimpleTestCase):
         self.assertIn("avatarHtml(creator.username, creator.avatar_url", self.source)
 
     def test_creator_cards_open_accessible_full_creator_pages(self):
-        self.assertIn('href="/creators/${encodeURIComponent(creator.username)}/"', self.source)
+        self.assertIn("function creatorProfileOverlay(username)", self.source)
+        self.assertEqual(
+            self.source.count("${creatorProfileOverlay(creator.username)}"),
+            2,
+        )
+        self.assertIn('class="absolute inset-0 z-10 rounded-xl', self.source)
+        self.assertIn('aria-label="View creator profile"', self.source)
+        self.assertIn('class="relative z-20 flex gap-2 mt-2"', self.source)
+        self.assertIn('class="relative z-20 px-3 py-2.5', self.source)
         self.assertNotIn('role="link"', self.source)
         self.assertNotIn("function openCreatorPageWithKeyboard(event)", self.source)
         self.assertNotIn('id="creatorModal"', self.source)
