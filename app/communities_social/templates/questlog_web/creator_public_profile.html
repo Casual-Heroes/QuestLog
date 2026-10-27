@@ -51,9 +51,6 @@
           <a href="{% url 'questlog_web_creator_studio' %}" class="inline-flex items-center gap-2 rounded-lg border border-neutral-700 bg-neutral-900 px-4 py-2 text-sm font-bold text-gray-200 transition hover:border-purple-500/50 hover:text-white">
             <i class="fas fa-pencil-alt text-xs"></i>Edit creator profile
           </a>
-          <a href="{% url 'questlog_web_highlight_review' %}" class="inline-flex items-center gap-2 rounded-lg border border-purple-500/30 bg-purple-500/10 px-4 py-2 text-sm font-bold text-purple-200 transition hover:bg-purple-500/20">
-            <i class="fas fa-wand-magic-sparkles text-xs"></i>Highlight Hunter
-          </a>
           {% endif %}
           <a href="{% url 'questlog_web_creators' %}" class="inline-flex items-center gap-2 px-2 py-2 text-sm text-gray-500 transition hover:text-gray-300">
             <i class="fas fa-arrow-left text-xs"></i>All creators
@@ -95,29 +92,6 @@
           {% if creator_games %}<div class="mt-3 flex flex-wrap gap-2">{% for game in creator_games %}<span class="rounded-full border border-neutral-700 bg-neutral-800 px-3 py-1 text-xs text-gray-300"><i class="fas fa-gamepad mr-1.5 text-indigo-400"></i>{{ game }}</span>{% endfor %}</div>{% endif %}
         </div>
         {% endif %}
-      </section>
-
-      <section id="creator-highlights" data-latest-highlight="{% if highlight_feed.clips %}{{ highlight_feed.clips.0.public_id }}{% endif %}" class="rounded-2xl border border-purple-500/20 bg-neutral-900/60 p-5 sm:p-6">
-        <div class="flex flex-wrap items-start justify-between gap-3">
-          <div><p class="text-xs font-black uppercase tracking-[0.16em] text-purple-400">Highlight Hunter</p><h2 class="mt-1 text-xl font-bold text-white">Latest stream moments</h2>{% if highlight_feed.session %}<p class="mt-1 text-xs text-gray-500">{{ highlight_feed.session.title }}</p>{% endif %}</div>
-          <a id="new-highlight-notice" href="{{ request.path }}#creator-highlights" class="hidden rounded-lg bg-purple-600 px-3 py-2 text-xs font-black text-white">New highlight available — refresh</a>
-        </div>
-        {% if highlight_feed.clips %}
-          {% with featured=highlight_feed.clips.0 %}
-          <div class="mt-5 overflow-hidden rounded-xl border border-neutral-800 bg-neutral-950">
-            <div class="aspect-video bg-black"><iframe src="{{ featured.embed_url }}" title="{{ featured.title }}" class="h-full w-full" allow="autoplay; fullscreen" allowfullscreen loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
-            <div class="p-4"><h3 class="font-bold text-white">{{ featured.title }}</h3><p class="mt-1 text-xs text-gray-500">{{ featured.duration_seconds }} seconds</p><a href="{% url 'questlog_web_highlight_clip' featured.public_id %}" class="mt-3 inline-flex text-sm font-bold text-purple-300 hover:text-purple-200">Open shareable clip page <i class="fas fa-arrow-right ml-2 mt-1 text-xs"></i></a></div>
-          </div>
-          {% endwith %}
-          {% if highlight_feed.clips|length > 1 %}<div class="mt-4 grid gap-2 sm:grid-cols-2">{% for clip in highlight_feed.clips|slice:"1:" %}<a href="{% url 'questlog_web_highlight_clip' clip.public_id %}" class="rounded-lg border border-neutral-800 bg-neutral-950/60 p-3 transition hover:border-purple-500/40"><span class="block truncate text-sm font-bold text-gray-200">{{ clip.title }}</span><span class="mt-1 block text-xs text-gray-500">{{ clip.duration_seconds }} seconds</span></a>{% endfor %}</div>{% endif %}
-        {% elif highlight_feed.session and highlight_feed.processing %}
-          <div class="mt-5 rounded-xl border border-dashed border-purple-500/30 p-6 text-center"><i class="fas fa-spinner text-purple-300"></i><p class="mt-2 font-bold text-gray-200">A new highlight is processing</p><p class="mt-1 text-sm text-gray-500">It will appear after public playback is verified.</p></div>
-        {% elif highlight_feed.session %}
-          <div class="mt-5 rounded-xl border border-dashed border-neutral-700 p-6 text-center"><p class="font-bold text-gray-300">No playable highlights yet</p><p class="mt-1 text-sm text-gray-500">Approved moments from this live session will appear here.</p></div>
-        {% else %}
-          <div class="mt-5 rounded-xl border border-dashed border-neutral-800 p-6 text-center"><p class="font-bold text-gray-400">Highlight feed is offline</p><p class="mt-1 text-sm text-gray-600">A clean feed starts with the creator's next stream session.</p></div>
-        {% endif %}
-        {% if highlight_feed.unavailable %}<p class="mt-3 text-xs text-amber-300">{{ highlight_feed.unavailable }} approved highlight{{ highlight_feed.unavailable|pluralize }} temporarily unavailable.</p>{% endif %}
       </section>
 
       {% if latest_video_url %}
@@ -177,25 +151,4 @@
     </aside>
   </div>
 </main>
-<script nonce="{{ request.csp_nonce }}">
-(() => {
-  const section = document.getElementById('creator-highlights');
-  const notice = document.getElementById('new-highlight-notice');
-  if (!section || !notice) return;
-  const current = section.dataset.latestHighlight || '';
-  const endpoint = '{% url "questlog_web_api_public_creator_highlights" creator_user.username %}';
-  window.setInterval(async () => {
-    if (document.hidden) return;
-    try {
-      const response = await fetch(endpoint, {headers: {'Accept': 'application/json'}});
-      if (!response.ok) return;
-      const payload = await response.json();
-      const latest = payload.clips && payload.clips[0] ? payload.clips[0].public_id : '';
-      if (latest && latest !== current) notice.classList.remove('hidden');
-    } catch (error) {
-      // Polling is advisory and must never interrupt playback.
-    }
-  }, 30000);
-})();
-</script>
 {% endblock %}

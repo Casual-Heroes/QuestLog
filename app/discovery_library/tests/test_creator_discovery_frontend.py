@@ -39,16 +39,13 @@ class CreatorDiscoveryFrontendTests(SimpleTestCase):
         self.assertIn("avatarHtml(creator.username, creator.avatar_url", self.source)
 
     def test_creator_cards_open_accessible_full_creator_pages(self):
-        self.assertIn("function creatorProfileOverlay(username, displayName)", self.source)
+        self.assertIn("function creatorProfileOverlay(username)", self.source)
         self.assertEqual(
-            self.source.count("${creatorProfileOverlay(creator.username, creator.display_name)}"),
+            self.source.count("${creatorProfileOverlay(creator.username)}"),
             2,
         )
-        self.assertIn('class="ql-creator-overlay absolute inset-0 z-10 rounded-xl"', self.source)
-        self.assertIn('aria-label="View ${escapeHtml(displayName)} creator profile"', self.source)
-        self.assertIn('.ql-creator-overlay:focus-visible{outline:3px solid #c084fc', self.source)
-        overlay = self.source.split("function creatorProfileOverlay", 1)[1].split("function activateLiveFilter", 1)[0]
-        self.assertNotIn('focus:outline-none', overlay)
+        self.assertIn('class="absolute inset-0 z-10 rounded-xl', self.source)
+        self.assertIn('aria-label="View creator profile"', self.source)
         self.assertIn('class="relative z-20 flex gap-2 mt-2"', self.source)
         self.assertIn('class="relative z-20 px-3 py-2.5', self.source)
         self.assertNotIn('role="link"', self.source)

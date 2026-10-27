@@ -776,10 +776,6 @@
     "route": "api/communities/search/"
   },
   {
-    "name": "questlog_web_api_highlight_pin",
-    "route": "api/creator/highlights/<str:clip_id>/pin/"
-  },
-  {
     "name": "questlog_web_api_creator_agent_ask",
     "route": "api/creatoros/agent/ask/"
   },
@@ -950,10 +946,6 @@
   {
     "name": "questlog_web_api_creators",
     "route": "api/creators/"
-  },
-  {
-    "name": "questlog_web_api_public_creator_highlights",
-    "route": "api/creators/<str:username>/highlights/"
   },
   {
     "name": "questlog_web_api_bot_configs",
@@ -3832,42 +3824,6 @@
     "route": "api/v1/creatoros/media/"
   },
   {
-    "name": "questlog_web_api_highlight_cleanup_authorize",
-    "route": "api/v1/highlights/cleanup-authorize/"
-  },
-  {
-    "name": "questlog_web_api_highlight_clip_create",
-    "route": "api/v1/highlights/clips/"
-  },
-  {
-    "name": "questlog_web_api_highlight_clip_transition",
-    "route": "api/v1/highlights/clips/<str:clip_id>/"
-  },
-  {
-    "name": "questlog_web_api_highlight_delivery_queue",
-    "route": "api/v1/highlights/deliveries/"
-  },
-  {
-    "name": "questlog_web_api_highlight_delivery_update",
-    "route": "api/v1/highlights/deliveries/<int:delivery_id>/"
-  },
-  {
-    "name": "questlog_web_api_highlight_retention_audit",
-    "route": "api/v1/highlights/retention-audit/"
-  },
-  {
-    "name": "questlog_web_api_highlight_session_start",
-    "route": "api/v1/highlights/sessions/"
-  },
-  {
-    "name": "questlog_web_api_highlight_session_complete",
-    "route": "api/v1/highlights/sessions/<str:session_id>/complete/"
-  },
-  {
-    "name": "questlog_web_api_highlight_service_state",
-    "route": "api/v1/highlights/state/"
-  },
-  {
     "name": "api_sl_boss_walls",
     "route": "api/v1/intelligence/soulslike/boss-walls/"
   },
@@ -4096,10 +4052,6 @@
     "route": "bot/install/callback/"
   },
   {
-    "name": "questlog_web_highlight_clip",
-    "route": "clips/<str:clip_id>/"
-  },
-  {
     "name": "questlog_web_communities",
     "route": "communities/"
   },
@@ -4126,10 +4078,6 @@
   {
     "name": "content",
     "route": "content/"
-  },
-  {
-    "name": "questlog_web_highlight_review",
-    "route": "creator/highlights/"
   },
   {
     "name": "questlog_web_creator_register",

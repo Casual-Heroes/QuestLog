@@ -1,7 +1,6 @@
 """App-owned community and social directory pages."""
 
 import json
-import logging
 import posixpath
 import re
 from datetime import datetime
@@ -22,9 +21,6 @@ from app.questlog_web.helpers import (
     web_verified_required,
 )
 from app.questlog_web.models import WebCreatorProfile, WebUser
-
-
-logger = logging.getLogger(__name__)
 
 
 def _delegate(target):
@@ -435,20 +431,4 @@ def creator_profile(request, username):
                 creator.latest_stream_thumbnail_url
             ),
         }
-        try:
-            from app.highlight_hunter.core import public_feed_status
-            from app.highlight_hunter.schema import schema_available as highlight_schema_available
-            context["highlight_feed"] = (
-                public_feed_status(db, creator_user.id, 5)
-                if highlight_schema_available(db)
-                else {"session": None, "clips": [], "processing": 0, "unavailable": 0}
-            )
-        except Exception:
-            # Public creator pages remain available during additive schema rollout.
-            logger.exception("Unable to load Highlight Hunter public feed", extra={
-                "creator_user_id": creator_user.id,
-            })
-            context["highlight_feed"] = {
-                "session": None, "clips": [], "processing": 0, "unavailable": 0,
-            }
     return render(request, "questlog_web/creator_public_profile.html", context)
