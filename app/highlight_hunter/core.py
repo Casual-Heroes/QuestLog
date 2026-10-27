@@ -424,6 +424,17 @@ def service_clip_page(db, user_id, after_id=0):
     return page, page[-1]["id"] if len(rows) > 250 else None
 
 
+def missing_drive_file_count(db, user_id):
+    return int(db.execute(text("""
+        SELECT COUNT(*) FROM creator_highlight_clips c
+        WHERE c.user_id=:uid AND EXISTS (
+            SELECT 1 FROM creator_highlight_retention_audit a
+            WHERE a.user_id=c.user_id AND a.clip_id=c.id
+              AND a.action='missing' AND a.outcome='completed'
+        )
+    """), {"uid": user_id}).scalar() or 0)
+
+
 def pending_deliveries(db, user_id, limit=20):
     rows = db.execute(text("""
         SELECT d.id,d.channel,d.idempotency_key,d.attempts,c.public_id,c.title
@@ -515,6 +526,18 @@ def record_retention_audit(db, user_id, payload):
     if not isinstance(evidence, dict):
         raise ValueError("Retention evidence must be an object.")
     if action == "missing":
+        # Server commit may succeed while the local acknowledgment is lost.
+        # Recognize retries after capabilities have already been erased.
+        if (clip and clip.get("feed_removed_at") and clip.get("storage_expired_at")
+                and not clip.get("drive_file_id") and outcome == "completed"
+                and evidence.get("drive_file_missing") is True):
+            previous = db.execute(text("""
+                SELECT id FROM creator_highlight_retention_audit
+                WHERE user_id=:uid AND clip_id=:clip AND action='missing'
+                  AND outcome='completed' LIMIT 1
+            """), {"uid": user_id, "clip": clip["id"]}).scalar()
+            if previous:
+                return
         if (not clip or not clip.get("feed_removed_at") or clip["pinned"]
                 or outcome != "completed" or evidence.get("drive_file_missing") is not True
                 or not clip.get("drive_file_id")
@@ -545,6 +568,14 @@ def record_retention_audit(db, user_id, payload):
               cleanup_token=NULL,cleanup_action=NULL,cleanup_expires_at=NULL,
               updated_at=:now WHERE id=:id AND user_id=:uid
         """), {"now": now, "id": clip["id"], "uid": user_id})
+        if action == "missing":
+            db.execute(text("""
+                UPDATE creator_highlight_clips
+                SET drive_file_id=NULL,playback_url=NULL,embed_url=NULL,
+                    drive_size=NULL,drive_checksum=NULL,unavailable_reason=:reason
+                WHERE id=:id AND user_id=:uid
+            """), {"id": clip["id"], "uid": user_id,
+                     "reason": "Drive file could not be verified. Check your Google Drive and delete it manually; it may still be shared."})
     elif action in {"trash", "permanent_delete"} and outcome in {"completed", "failed"}:
         db.execute(text("""
             UPDATE creator_highlight_clips SET cleanup_token=NULL,

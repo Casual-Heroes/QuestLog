@@ -24,7 +24,7 @@ from app.questlog_web.models import WebCreatorProfile, WebUser
 from .core import (
     _bounded_int, authorize_cleanup, complete_session, creator_queue, pending_deliveries,
     public_clip, public_feed_status, record_clip, record_delivery, record_retention_audit,
-    remove_from_feed, set_pin, service_clip_page,
+    remove_from_feed, set_pin, service_clip_page, missing_drive_file_count,
     start_session, transition_clip,
 )
 from .schema import schema_available
@@ -169,17 +169,20 @@ def api_highlight_cleanup_authorize(request):
 @web_verified_required
 @require_GET
 def highlight_review_queue(request):
+    missing_count = 0
     with get_db_session() as db:
         if not schema_available(db):
             queue = []
             schema_ready = False
         else:
             queue = creator_queue(db, request.web_user.id)
+            missing_count = missing_drive_file_count(db, request.web_user.id)
             schema_ready = True
     return render(request, "questlog_web/highlight_review_queue.html", {
         "web_user": request.web_user,
         "active_page": "creator_studio",
         "highlight_queue": queue,
+        "highlight_missing_drive_count": missing_count,
         "highlight_schema_ready": schema_ready,
     })
 
