@@ -24,7 +24,7 @@ from app.questlog_web.models import WebCreatorProfile, WebUser
 from .core import (
     _bounded_int, authorize_cleanup, complete_session, creator_queue, pending_deliveries,
     public_clip, public_feed_status, record_clip, record_delivery, record_retention_audit,
-    remove_from_feed, set_pin,
+    remove_from_feed, set_pin, service_clip_page,
     start_session, transition_clip,
 )
 from .schema import schema_available
@@ -129,10 +129,13 @@ def api_highlight_service_state(request):
         with get_db_session() as db:
             if not schema_available(db):
                 return api_error("schema_unavailable", "Highlight Hunter schema is not installed", 503)
-            clips = creator_queue(db, principal.actor.id, limit=250)
-        return JsonResponse({"ok": True, "clips": clips})
+            after_id = _bounded_int(request.GET.get("after_id", "0"), "Cursor", 0, 2**63 - 1)
+            clips, next_after_id = service_clip_page(db, principal.actor.id, after_id)
+        return JsonResponse({"ok": True, "clips": clips, "next_after_id": next_after_id})
     except APIAuthError as exc:
         return api_error(exc.code, exc.message, exc.status)
+    except ValueError as exc:
+        return api_error("invalid_cursor", str(exc), 400)
 
 
 @csrf_exempt

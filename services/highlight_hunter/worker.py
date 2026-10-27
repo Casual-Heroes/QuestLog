@@ -199,48 +199,83 @@ class Worker:
             server = remote.get(row["id"])
             if not server or not server.get("feed_removed_at"):
                 continue
-            drive = drive or self._drive()
-            metadata = drive.metadata(row["drive_file_id"])
-            properties = metadata.get("appProperties") or {}
-            safe = (
-                metadata.get("ownedByMe") is True
-                and row["folder_id"] in (metadata.get("parents") or [])
-                and properties.get("questlogClipId") == row["id"]
-                and properties.get("questlogSessionId") == row["session_id"]
-            )
-            if not safe:
-                continue
-            drive.remove_public_access(row["drive_file_id"])
+            metadata_loaded = False
+            try:
+                drive = drive or self._drive()
+                metadata = drive.metadata(row["drive_file_id"])
+                metadata_loaded = True
+                properties = metadata.get("appProperties") or {}
+                safe = (
+                    metadata.get("ownedByMe") is True
+                    and row["folder_id"] in (metadata.get("parents") or [])
+                    and properties.get("questlogClipId") == row["id"]
+                    and properties.get("questlogSessionId") == row["session_id"]
+                )
+                if not safe:
+                    raise RuntimeError("Drive ownership, provenance or folder check failed")
+                if not metadata.get("trashed"):
+                    drive.remove_public_access(row["drive_file_id"])
+            except Exception as exc:
+                # The Drive client preserves HTTPError as the cause. Never
+                # classify failures by matching provider-controlled messages.
+                cause = exc if isinstance(exc, urllib.error.HTTPError) else exc.__cause__
+                missing = (not metadata_loaded and isinstance(cause, urllib.error.HTTPError)
+                           and cause.code == 404)
+                self.state.execute(
+                    "UPDATE uploads SET last_error=?,updated_at=? WHERE candidate_id=?",
+                    ("Drive file unavailable (404)" if missing else type(exc).__name__, now(), row["id"]),
+                )
+                if not missing:
+                    continue
             current = now()
             self.state.execute(
                 "UPDATE uploads SET state='access_revoked',updated_at=? WHERE candidate_id=?",
                 (current, row["id"]),
             )
             self.state.execute(
-                "UPDATE candidates SET state='unavailable',remote_state='feed_removed',updated_at=? WHERE id=?",
-                (current, row["id"]),
+                "UPDATE candidates SET remote_state='feed_removed' WHERE id=?",
+                (row["id"],),
             )
             revoked.append(row["id"])
         return revoked
 
     def cleanup(self, execute=False):
-        remote = {row["service_clip_id"]: row for row in self.questlog.state().get("clips", [])}
+        remote = {
+            row["service_clip_id"]: row for row in self.questlog.state().get("clips", [])
+        }
         cutoff = now() - self.config.retention_days * 86400
         results = []
-        drive = None
         rows = self.state.all(
             "SELECT c.*,u.drive_file_id,u.folder_id,u.state upload_state,u.trashed_at,u.deleted_at "
             "FROM candidates c JOIN uploads u ON u.candidate_id=c.id "
-            "WHERE c.state='available' AND c.updated_at<? ORDER BY c.updated_at",
+            "WHERE (c.state='available' OR u.state='access_revoked') "
+            "AND c.updated_at<? ORDER BY c.updated_at",
             (cutoff,),
         )
+        # Isolate provider and audit failures per clip.
+        for row in rows:
+            try:
+                results.extend(self._cleanup_rows([row], remote, execute))
+            except Exception as exc:
+                self.state.execute(
+                    "UPDATE uploads SET last_error=?,updated_at=? WHERE candidate_id=?",
+                    (type(exc).__name__, now(), row["id"]),
+                )
+                results.append({"clip_id": row["id"], "outcome": "failed"})
+        return results
+
+    def _cleanup_rows(self, rows, remote, execute):
+        results = []
+        drive = None
         for row in rows:
             server = remote.get(row["id"])
             evidence = {
                 "server_record_found": bool(server), "pinned": bool(server and server["pinned"]),
                 "state": server["state"] if server else None,
             }
-            allowed = bool(server and not server["pinned"] and server["state"] == "available")
+            allowed = bool(server and not server["pinned"] and (
+                server["state"] == "available" or server.get("feed_removed_at")
+            ))
             action = "trash" if execute else "dry_run"
             outcome = "allowed" if allowed else "denied"
             reason = "retention elapsed" if allowed else "missing, pinned, or non-available server record"
@@ -253,7 +288,7 @@ class Worker:
                 folder = row["folder_id"] in (metadata.get("parents") or [])
                 evidence.update({"ownership_verified": ownership, "association_verified": association,
                                  "folder_verified": folder, "trashed": metadata.get("trashed")})
-                already_trashed = metadata.get("trashed") is True and row["upload_state"] == "trashed"
+                already_trashed = metadata.get("trashed") is True and row["upload_state"] in {"trashed", "access_revoked"}
                 if not ownership or not association or not folder or (metadata.get("trashed") and not already_trashed):
                     outcome, reason = "denied", "Drive ownership, provenance, folder, or state check failed"
                 else:
@@ -348,11 +383,11 @@ class Worker:
             values["uploaded"] = self.upload_one()
         except RuntimeError as exc:
             values["upload_error"] = str(exc)
-        values["available"] = self.check_readiness()
         try:
             values["revoked"] = self.revoke_takedowns()
         except Exception as exc:
             values["revoke_error"] = str(exc)[:500]
+        values["available"] = self.check_readiness()
         values["delivered"] = self.deliver_notifications()
         current = now()
         last_cleanup = int(self.state.setting("last_automatic_cleanup_at", "0") or 0)

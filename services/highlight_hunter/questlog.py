@@ -67,7 +67,18 @@ class QuestLogClient:
         return self._request("GET", "/api/v1/highlights/deliveries/")
 
     def state(self):
-        return self._request("GET", "/api/v1/highlights/state/")
+        clips = []
+        after = 0
+        while True:
+            page = self._request("GET", f"/api/v1/highlights/state/?after_id={after}")
+            clips.extend(page.get("clips", []))
+            following = page.get("next_after_id")
+            if following is None:
+                return {"clips": clips}
+            following = int(following)
+            if following <= after:
+                raise RuntimeError("Highlight state cursor did not advance")
+            after = following
 
     def update_delivery(self, delivery_id, delivered, error=None):
         return self._request("POST", f"/api/v1/highlights/deliveries/{int(delivery_id)}/",
