@@ -185,21 +185,25 @@ body.nrftw-picker-open {
 }
 #picker-panel:not(.hidden) {
   position: fixed;
-  top: clamp(1rem, 5vh, 4rem);
+  top: 50%;
   left: 50%;
   z-index: 190;
   display: flex;
   width: min(44rem, calc(100vw - 2rem));
   max-height: calc(100vh - 2rem);
-  transform: translateX(-50%);
+  max-height: calc(100dvh - 2rem);
+  transform: translate(-50%, -50%);
   flex-direction: column;
   overflow: hidden;
   box-shadow: 0 24px 70px rgba(0,0,0,0.72);
 }
 #picker-panel:not(.hidden) #picker-results {
-  flex: 1;
+  flex: 1 1 auto;
   max-height: none;
-  min-height: 12rem;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
 }
 .nrftw-picker-open::before {
   content: '';
@@ -211,21 +215,25 @@ body.nrftw-picker-open {
 }
 #nrftw-equipment-picker:not(.hidden) {
   position: fixed;
-  top: clamp(1rem, 5vh, 4rem);
+  top: 50%;
   left: 50%;
   z-index: 190;
   display: flex;
   width: min(48rem, calc(100vw - 2rem));
   max-height: calc(100vh - 2rem);
-  transform: translateX(-50%);
+  max-height: calc(100dvh - 2rem);
+  transform: translate(-50%, -50%);
   flex-direction: column;
   overflow: hidden;
   box-shadow: 0 24px 70px rgba(0,0,0,0.72);
 }
 #nrftw-equipment-picker:not(.hidden) #nrftw-picker-list {
-  flex: 1;
+  flex: 1 1 auto;
   max-height: none;
-  min-height: 12rem;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
 }
 .sl-unequip-button:hover,
 .sl-unequip-button:focus-visible {

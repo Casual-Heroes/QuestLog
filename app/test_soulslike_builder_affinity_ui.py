@@ -20,6 +20,27 @@ class SoulslikeBuilderAffinityUiTests(SimpleTestCase):
         self.assertIn("weapon.equippedAffinity = fixedAffinities[0]", self.source)
         self.assertIn("nameEl.textContent = fixedAffinities.join(' / ')", self.source)
 
+    def test_full_height_pickers_keep_their_results_scrollable(self):
+        for selector in (
+            "#picker-panel:not(.hidden)",
+            "#nrftw-equipment-picker:not(.hidden)",
+        ):
+            with self.subTest(selector=selector):
+                rule = self.source.split(selector + " {", 1)[1].split("}", 1)[0]
+                self.assertIn("top: 50%;", rule)
+                self.assertIn("max-height: calc(100dvh - 2rem);", rule)
+                self.assertIn("transform: translate(-50%, -50%);", rule)
+
+        for selector in (
+            "#picker-panel:not(.hidden) #picker-results",
+            "#nrftw-equipment-picker:not(.hidden) #nrftw-picker-list",
+        ):
+            with self.subTest(selector=selector):
+                rule = self.source.split(selector + " {", 1)[1].split("}", 1)[0]
+                self.assertIn("min-height: 0;", rule)
+                self.assertIn("overflow-y: auto;", rule)
+                self.assertIn("overscroll-behavior: contain;", rule)
+
     def test_fixed_affinity_row_is_read_only(self):
         self.assertIn("row.onclick = null", self.source)
         self.assertIn(
