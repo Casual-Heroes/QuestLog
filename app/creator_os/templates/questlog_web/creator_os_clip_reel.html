@@ -48,7 +48,7 @@
       played.push(item.id); if (played.length > 20) played.shift();
       const frame = document.createElement('iframe');
       frame.id = 'player'; frame.className = item.fit_mode === 'cover' ? 'cover' : 'contain';
-      frame.referrerPolicy = 'no-referrer';
+      frame.referrerPolicy = 'strict-origin';
       frame.allow = 'autoplay; fullscreen'; frame.allowFullscreen = true;
       if (item.provider === 'twitch') {
         const source = new URL('https://clips.twitch.tv/embed');

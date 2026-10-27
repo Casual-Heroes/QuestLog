@@ -41,6 +41,23 @@ _EXTERNAL_ID = re.compile(r"^[A-Za-z0-9_-]{6,100}$")
 _RANDOM = random.SystemRandom()
 
 
+def clip_reel_schema_available(db):
+    """Return whether both optional Clip Reel tables are installed."""
+    return int(db.execute(text("""
+        SELECT COUNT(*) FROM information_schema.tables
+        WHERE table_schema=DATABASE()
+          AND table_name IN (
+            'creator_clip_reel_settings', 'creator_clip_reel_items'
+          )
+    """)).scalar() or 0) == 2
+
+
+def empty_clip_reel():
+    return {
+        "settings": None, "items": [], "twitch_count": 0, "youtube_count": 0,
+    }
+
+
 def _bool(value, default=False):
     if value is None:
         return default

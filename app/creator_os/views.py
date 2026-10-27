@@ -4,10 +4,13 @@ from functools import wraps
 import os
 from datetime import datetime, timedelta, timezone
 
+from csp.decorators import csp_update
+from django.conf import settings
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import render
 from django.views.decorators.http import require_GET, require_POST
 from django.views.decorators.csrf import csrf_exempt
+from django_ratelimit.decorators import ratelimit
 
 from app.db import get_db_session
 from .core import (
@@ -29,8 +32,8 @@ from .operating import (
     delete_routine, save_project_audience_route, toggle_routine, update_capture, update_experiment,
 )
 from .clip_reel import (
-    clip_reel_owner, rotate_clip_reel_token, save_clip_reel_settings,
-    select_clip_reel_item, set_clip_reel_item,
+    clip_reel_owner, clip_reel_schema_available, rotate_clip_reel_token,
+    save_clip_reel_settings, select_clip_reel_item, set_clip_reel_item,
 )
 from app.questlog_web.focus_cycles import (
     create_focus_cycle, save_focus_review, toggle_focus_checkin, update_focus_cycle,
@@ -423,7 +426,7 @@ def api_creator_os_clip_reel_settings(request):
     try:
         payload = parse_payload(request)
         with get_db_session() as db:
-            if not schema_available(db):
+            if not schema_available(db) or not clip_reel_schema_available(db):
                 return JsonResponse({"ok": False, "error": "CreatorOS schema is not installed."}, status=503)
             save_clip_reel_settings(db, request.web_user.id, payload)
         return JsonResponse({"ok": True, "message": "Clip Reel settings saved."})
@@ -435,7 +438,7 @@ def api_creator_os_clip_reel_settings(request):
 @require_POST
 def api_creator_os_clip_reel_rotate(request):
     with get_db_session() as db:
-        if not schema_available(db):
+        if not schema_available(db) or not clip_reel_schema_available(db):
             return JsonResponse({"ok": False, "error": "CreatorOS schema is not installed."}, status=503)
         rotate_clip_reel_token(db, request.web_user.id)
     return JsonResponse({
@@ -450,7 +453,7 @@ def api_creator_os_clip_reel_item(request, media_id):
     try:
         payload = parse_payload(request)
         with get_db_session() as db:
-            if not schema_available(db):
+            if not schema_available(db) or not clip_reel_schema_available(db):
                 return JsonResponse({"ok": False, "error": "CreatorOS schema is not installed."}, status=503)
             set_clip_reel_item(db, request.web_user.id, media_id, payload.get("included"))
         return JsonResponse({"ok": True, "message": "Clip Reel selection updated."})
@@ -465,10 +468,16 @@ def _clip_reel_user(db, token):
 
 
 @require_GET
+@ratelimit(key=settings.RATELIMIT_KEY, rate="60/m", method="GET", block=True)
+@csp_update(
+    FRAME_SRC=("https://clips.twitch.tv",),
+    CHILD_SRC=("https://clips.twitch.tv",),
+)
 def creator_os_clip_reel(request, token):
     """Private bearer URL loaded as an OBS or Meld browser source."""
     with get_db_session() as db:
-        if not schema_available(db) or not _clip_reel_user(db, token):
+        if (not schema_available(db) or not clip_reel_schema_available(db)
+                or not _clip_reel_user(db, token)):
             raise Http404
     response = render(request, "questlog_web/creator_os_clip_reel.html", {"reel_token": token})
     response["Cache-Control"] = "no-store"
@@ -478,10 +487,11 @@ def creator_os_clip_reel(request, token):
 
 
 @require_GET
+@ratelimit(key=settings.RATELIMIT_KEY, rate="60/m", method="GET", block=True)
 def api_creator_os_clip_reel_next(request, token):
     excluded = [value for value in (request.GET.get("exclude") or "").split(",") if value][:20]
     with get_db_session() as db:
-        if not schema_available(db):
+        if not schema_available(db) or not clip_reel_schema_available(db):
             raise Http404
         user = _clip_reel_user(db, token)
         if not user:
