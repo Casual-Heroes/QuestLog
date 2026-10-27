@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import os
+import unittest
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
@@ -7,15 +9,21 @@ from unittest.mock import MagicMock, patch
 from django.http import Http404
 from django.test import RequestFactory, SimpleTestCase
 from django.urls import reverse
+from sqlalchemy import create_engine, text
+from sqlalchemy.engine import make_url
 
 from app.highlight_hunter.core import (
     TRANSITIONS, authorize_cleanup, public_active_feed, public_clip, record_clip,
     remove_from_feed, safe_playback_url, set_pin, transition_clip,
 )
 from app.highlight_hunter.schema import DDL
-from app.highlight_hunter.privacy import HIGHLIGHT_TABLES, delete_highlight_data, export_highlight_data
+from app.highlight_hunter.privacy import (
+    HIGHLIGHT_TABLES, HighlightDriveCleanupRequired, delete_highlight_data,
+    export_highlight_data,
+)
 from app.highlight_hunter.views import (
-    api_highlight_clip_create, api_public_creator_highlights, highlight_clip_page,
+    api_admin_highlight_remove, api_highlight_clip_create,
+    api_public_creator_highlights, highlight_clip_page,
 )
 
 
@@ -157,6 +165,37 @@ class HighlightSecurityTests(SimpleTestCase):
         self.assertIn("feed_removed_at=COALESCE", sql)
         self.assertIn("AND user_id=:uid", sql)
         self.assertEqual(values["uid"], 7)
+
+    def test_moderator_takedown_writes_admin_audit(self):
+        request = RequestFactory().post(
+            "/api/admin/highlights/public_clip_1/remove/",
+            {"reason": "Viewer privacy request"},
+        )
+        request.web_user = SimpleNamespace(
+            id=99, username="moderator", is_admin=False, is_mod=True,
+        )
+        context = MagicMock()
+        context.__enter__.return_value = MagicMock()
+        context.__exit__.return_value = False
+        view = api_admin_highlight_remove
+        while hasattr(view, "__wrapped__"):
+            view = view.__wrapped__
+        with patch("app.highlight_hunter.views.get_db_session", return_value=context), \
+             patch("app.highlight_hunter.views.schema_available", return_value=True), \
+             patch("app.highlight_hunter.views.remove_from_feed") as remove, \
+             patch("app.highlight_hunter.views.log_admin_action") as audit:
+            response = view(request, "public_clip_1")
+        self.assertEqual(response.status_code, 200)
+        remove.assert_called_once_with(context.__enter__.return_value, "public_clip_1")
+        audit.assert_called_once_with(
+            request,
+            "remove_highlight_clip",
+            target_type="highlight_clip",
+            details={
+                "public_id": "public_clip_1",
+                "reason": "Viewer privacy request",
+            },
+        )
 
 
 class HighlightLifecycleTests(SimpleTestCase):
@@ -315,19 +354,93 @@ class HighlightPrivacyTests(SimpleTestCase):
         self.assertEqual(set(exported), {"sessions", "clips", "deliveries", "retention_audit"})
         self.assertTrue(all(call[1].get("uid") == 7 for call in database.calls[1:]))
 
-    def test_account_deletion_removes_owner_rows_and_queues_drive_trash(self):
+    def test_account_deletion_blocks_until_drive_cleanup_finishes(self):
         database = Database([
             Result(rows=list(HIGHLIGHT_TABLES)),
-            Result(rows=[{"service_clip_id": "clip_one", "drive_file_id": "drive_file_12345"}]),
-            Result(), Result(), Result(), Result(), Result(), Result(),
+            Result(scalar=1),
         ])
-        self.assertEqual(delete_highlight_data(database, 7), 1)
+        with self.assertRaises(HighlightDriveCleanupRequired) as blocked:
+            delete_highlight_data(database, 7)
+        self.assertEqual(blocked.exception.count, 1)
+        self.assertEqual(len(database.calls), 2)
+
+    def test_account_deletion_leaves_no_anonymous_drive_cleanup_row(self):
+        database = Database([
+            Result(rows=list(HIGHLIGHT_TABLES)), Result(scalar=0),
+            Result(), Result(), Result(), Result(),
+        ])
+        self.assertEqual(delete_highlight_data(database, 7), 0)
         sql = "\n".join(call[0] for call in database.calls)
         for table in HIGHLIGHT_TABLES:
             self.assertIn(table, sql)
-        self.assertIn("feed_removed_at=COALESCE", sql)
-        self.assertIn("Account deletion queued Drive trash", database.calls[-1][1]["reason"])
-        self.assertEqual(database.calls[-1][1]["clip"], "clip_one")
+        self.assertNotIn("INSERT INTO creator_highlight_retention_audit", sql)
+        self.assertNotIn("user_id=0", sql.replace(" ", ""))
+        self.assertNotIn("drive_file_id", "\n".join(
+            str(value) for _, values in database.calls for value in values.values()
+        ))
+
+
+@unittest.skipUnless(
+    os.getenv("HIGHLIGHT_HUNTER_MYSQL_TEST_URL"),
+    "Set HIGHLIGHT_HUNTER_MYSQL_TEST_URL to a dedicated *_test database",
+)
+class HighlightMySQLIntegrationTests(SimpleTestCase):
+    def test_takedown_join_and_account_deletion_execute_on_mysql(self):
+        url = os.environ["HIGHLIGHT_HUNTER_MYSQL_TEST_URL"]
+        if not (make_url(url).database or "").endswith("_test"):
+            self.skipTest("Refusing to modify a database not ending in _test")
+        engine = create_engine(url)
+        from app.highlight_hunter.schema import ensure_schema
+
+        with engine.begin() as db:
+            ensure_schema(db)
+            for table in (
+                "creator_highlight_deliveries", "creator_highlight_retention_audit",
+                "creator_highlight_clips", "creator_highlight_sessions",
+            ):
+                db.execute(text(f"DELETE FROM {table} WHERE user_id=987654321"))
+            db.execute(text("""
+                INSERT INTO creator_highlight_sessions
+                  (public_id,user_id,service_session_id,title,status,feed_limit,
+                   started_at_ms,active_slot,created_at,updated_at)
+                VALUES ('mysql_session',987654321,'mysql_session','Test','completed',5,
+                        1,NULL,1,1)
+            """))
+            session_id = db.execute(text("""
+                SELECT id FROM creator_highlight_sessions
+                WHERE user_id=987654321 AND service_session_id='mysql_session'
+            """)).scalar_one()
+            db.execute(text("""
+                INSERT INTO creator_highlight_clips
+                  (public_id,user_id,session_id,service_clip_id,title,duration_seconds,
+                   captured_at_ms,state,drive_file_id,storage_expired_at,created_at,updated_at)
+                VALUES ('mysql_clip',987654321,:session,'mysql_clip','Test',30,1,
+                        'expired','drive_file_12345',1,1,1)
+            """), {"session": session_id})
+            clip_id = db.execute(text("""
+                SELECT id FROM creator_highlight_clips
+                WHERE user_id=987654321 AND service_clip_id='mysql_clip'
+            """)).scalar_one()
+            db.execute(text("""
+                INSERT INTO creator_highlight_deliveries
+                  (user_id,clip_id,channel,idempotency_key,state,attempts,created_at,updated_at)
+                VALUES (987654321,:clip,'spark','mysql-delivery','pending',0,1,1)
+            """), {"clip": clip_id})
+            remove_from_feed(db, "mysql_clip", user_id=987654321)
+            self.assertEqual(db.execute(text("""
+                SELECT feed_removed_at FROM creator_highlight_clips
+                WHERE user_id=987654321 AND public_id='mysql_clip'
+            """)).scalar_one() > 0, True)
+            delete_highlight_data(db, 987654321)
+            for table in HIGHLIGHT_TABLES:
+                remaining = db.execute(text(
+                    f"SELECT COUNT(*) FROM {table} WHERE user_id=987654321"
+                )).scalar_one()
+                self.assertEqual(remaining, 0, table)
+            self.assertEqual(db.execute(text("""
+                SELECT COUNT(*) FROM creator_highlight_retention_audit
+                WHERE user_id=0 AND evidence_json LIKE '%drive_file_12345%'
+            """)).scalar_one(), 0)
 
 
 class HighlightTemplateTests(SimpleTestCase):

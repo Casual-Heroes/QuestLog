@@ -15,7 +15,9 @@ from app.lfg.lfg_api_auth import (
     APIAuthError, api_error, remember_idempotent_response,
     replay_idempotent_response, resolve_api_principal,
 )
-from app.questlog_web.helpers import add_web_user_context, is_blocked, web_verified_required
+from app.questlog_web.helpers import (
+    add_web_user_context, is_blocked, log_admin_action, web_verified_required,
+)
 from app.questlog_web.models import WebCreatorProfile, WebUser
 
 from .core import (
@@ -211,10 +213,17 @@ def api_admin_highlight_remove(request, clip_id):
     if not (request.web_user.is_admin or request.web_user.is_mod):
         raise Http404
     try:
+        reason = str(request.POST.get("reason") or "").strip()[:500]
         with get_db_session() as db:
             if not schema_available(db):
                 return JsonResponse({"ok": False, "error": "Highlight Hunter is not installed."}, status=503)
             remove_from_feed(db, clip_id)
+        log_admin_action(
+            request,
+            "remove_highlight_clip",
+            target_type="highlight_clip",
+            details={"public_id": clip_id, "reason": reason or None},
+        )
         return JsonResponse({"ok": True, "removed": True})
     except ValueError as exc:
         return JsonResponse({"ok": False, "error": str(exc)}, status=400)
