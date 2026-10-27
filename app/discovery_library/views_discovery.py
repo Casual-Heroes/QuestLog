@@ -2,10 +2,12 @@
 
 import json
 import os
+import posixpath
 import re
 import time
 import asyncio
 import logging
+from urllib.parse import urlsplit
 
 from app.security_logging import safe_exception_summary
 from app.questlog_web.content_moderation import reject_executable_markup
@@ -1114,13 +1116,41 @@ def _validate_creator_url(value, allowed_domains=None, allow_media=False):
         return None
     value = value.strip()[:500]
     if allow_media and value.startswith('/media/'):
+        lowered = value.casefold()
+        if (
+            '\\' in value
+            or '//' in value
+            or '?' in value
+            or '#' in value
+            or '%2e' in lowered
+            or '%2f' in lowered
+            or '%5c' in lowered
+            or any(
+                character.isspace()
+                or ord(character) < 32
+                or ord(character) == 127
+                for character in value
+            )
+            or any(segment in {'.', '..'} for segment in value.split('/'))
+            or posixpath.normpath(value) != value
+        ):
+            return None
         return value
+    if (
+        '\\' in value
+        or any(
+            character.isspace()
+            or ord(character) < 32
+            or ord(character) == 127
+            for character in value
+        )
+    ):
+        return None
     try:
-        from urllib.parse import urlparse
-        parsed = urlparse(value)
+        parsed = urlsplit(value)
         if parsed.scheme.lower() != 'https' or not parsed.netloc or parsed.username or parsed.password:
             return None
-        host = (parsed.hostname or '').lower().lstrip('www.')
+        host = (parsed.hostname or '').lower().rstrip('.').removeprefix('www.')
         if allowed_domains and not any(
             host == domain or host.endswith('.' + domain)
             for domain in allowed_domains
@@ -5337,6 +5367,11 @@ def api_creators(request):
     if request.method == 'POST':
         if not request.web_user:
             return JsonResponse({'error': 'Login required'}, status=401)
+        if not request.web_user.email_verified:
+            return JsonResponse({
+                'error': 'Please verify your email before managing a creator page.',
+                'code': 'verify_email',
+            }, status=403)
 
         try:
             data = json.loads(request.body)
@@ -5451,10 +5486,22 @@ def api_creators(request):
                     TIME_RE = _re.compile(r'^\d{2}:\d{2}$')
                     clean = []
                     for slot in raw_schedule[:14]:
+                        if not isinstance(slot, dict):
+                            continue
                         day = safe_int(slot.get('day'), None)
                         start = (slot.get('start') or '').strip()
                         end = (slot.get('end') or '').strip()
-                        if day is not None and 0 <= day <= 6 and TIME_RE.match(start) and TIME_RE.match(end):
+                        valid_times = False
+                        if TIME_RE.match(start) and TIME_RE.match(end):
+                            start_hour, start_minute = map(int, start.split(':'))
+                            end_hour, end_minute = map(int, end.split(':'))
+                            valid_times = (
+                                0 <= start_hour <= 23
+                                and 0 <= start_minute <= 59
+                                and 0 <= end_hour <= 23
+                                and 0 <= end_minute <= 59
+                            )
+                        if day is not None and 0 <= day <= 6 and valid_times:
                             clean.append({'day': day, 'start': start, 'end': end})
                     profile.stream_schedule = json.dumps(clean) if clean else None
                 else:

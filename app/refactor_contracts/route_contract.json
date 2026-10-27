@@ -4084,6 +4084,10 @@
     "route": "creator/register/"
   },
   {
+    "name": "questlog_web_creator_studio",
+    "route": "creator/studio/"
+  },
+  {
     "name": "questlog_web_creator_os",
     "route": "creatoros/"
   },

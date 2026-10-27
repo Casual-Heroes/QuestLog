@@ -2,7 +2,7 @@ import json
 from pathlib import Path
 
 from django.template.loader import get_template
-from django.test import RequestFactory, SimpleTestCase
+from django.test import SimpleTestCase
 
 from scripts.build_route_contract import route_rows
 
@@ -10,7 +10,7 @@ from scripts.build_route_contract import route_rows
 class CommunitiesSocialOwnershipTests(SimpleTestCase):
     def test_route_contract_is_unchanged(self):
         expected = json.loads(
-            Path(__file__).with_name('route_contract.json').read_text(
+            Path('app/refactor_contracts/route_contract.json').read_text(
                 encoding='utf-8'
             )
         )
@@ -62,12 +62,18 @@ class CommunitiesSocialOwnershipTests(SimpleTestCase):
         self.assertIs(legacy_profile, views_profile)
         self.assertIs(legacy_social, views_social)
 
-    def test_creator_directory_redirect_is_root_relative(self):
+    def test_creator_directory_owns_the_full_profile_page(self):
+        from django.urls import resolve
         from app.communities_social.views_pages import creator_profile
 
-        response = creator_profile(
-            RequestFactory().get('/creators/Ryven/'),
-            username='Ryven',
-        )
-        self.assertEqual(response.status_code, 301)
-        self.assertEqual(response['Location'], '/u/Ryven/')
+        match = resolve('/creators/Ryven/')
+        self.assertIs(match.func, creator_profile)
+        self.assertEqual(match.url_name, 'questlog_web_creator_profile')
+
+    def test_creator_studio_is_owned_by_the_social_app(self):
+        from django.urls import resolve
+        from app.communities_social.views_pages import creator_studio
+
+        match = resolve('/creator/studio/')
+        self.assertIs(match.func, creator_studio)
+        self.assertEqual(match.url_name, 'questlog_web_creator_studio')
