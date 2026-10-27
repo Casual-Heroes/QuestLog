@@ -21,6 +21,10 @@ class SoulslikeBuilderAffinityUiTests(SimpleTestCase):
         self.assertIn("nameEl.textContent = fixedAffinities.join(' / ')", self.source)
 
     def test_full_height_pickers_keep_their_results_scrollable(self):
+        vh_height = "height: min(44rem, calc(100vh - 2rem));"
+        dvh_height = "height: min(44rem, calc(100dvh - 2rem));"
+        vh_max = "max-height: calc(100vh - 2rem);"
+        dvh_max = "max-height: calc(100dvh - 2rem);"
         for selector in (
             "#picker-panel:not(.hidden)",
             "#nrftw-equipment-picker:not(.hidden)",
@@ -28,8 +32,9 @@ class SoulslikeBuilderAffinityUiTests(SimpleTestCase):
             with self.subTest(selector=selector):
                 rule = self.source.split(selector + " {", 1)[1].split("}", 1)[0]
                 self.assertIn("top: 50%;", rule)
-                self.assertIn("max-height: calc(100dvh - 2rem);", rule)
                 self.assertIn("transform: translate(-50%, -50%);", rule)
+                self.assertLess(rule.index(vh_height), rule.index(dvh_height))
+                self.assertLess(rule.index(vh_max), rule.index(dvh_max))
 
         for selector in (
             "#picker-panel:not(.hidden) #picker-results",
@@ -40,6 +45,16 @@ class SoulslikeBuilderAffinityUiTests(SimpleTestCase):
                 self.assertIn("min-height: 0;", rule)
                 self.assertIn("overflow-y: auto;", rule)
                 self.assertIn("overscroll-behavior: contain;", rule)
+                self.assertIn("-webkit-overflow-scrolling: touch;", rule)
+
+        short_screen = self.source.split("@media (max-height: 30rem) {", 1)[1]
+        short_screen = short_screen.split("\n}", 1)[0]
+        self.assertIn("#picker-panel:not(.hidden)", short_screen)
+        self.assertIn("#nrftw-equipment-picker:not(.hidden)", short_screen)
+        self.assertIn("overflow-y: auto;", short_screen)
+        self.assertIn("flex: none;", short_screen)
+        self.assertIn("min-height: min(8rem, 30dvh);", short_screen)
+        self.assertIn("overflow: visible;", short_screen)
 
     def test_fixed_affinity_row_is_read_only(self):
         self.assertIn("row.onclick = null", self.source)

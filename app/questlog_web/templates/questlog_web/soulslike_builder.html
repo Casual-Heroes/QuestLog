@@ -190,6 +190,8 @@ body.nrftw-picker-open {
   z-index: 190;
   display: flex;
   width: min(44rem, calc(100vw - 2rem));
+  height: min(44rem, calc(100vh - 2rem));
+  height: min(44rem, calc(100dvh - 2rem));
   max-height: calc(100vh - 2rem);
   max-height: calc(100dvh - 2rem);
   transform: translate(-50%, -50%);
@@ -220,6 +222,8 @@ body.nrftw-picker-open {
   z-index: 190;
   display: flex;
   width: min(48rem, calc(100vw - 2rem));
+  height: min(44rem, calc(100vh - 2rem));
+  height: min(44rem, calc(100dvh - 2rem));
   max-height: calc(100vh - 2rem);
   max-height: calc(100dvh - 2rem);
   transform: translate(-50%, -50%);
@@ -234,6 +238,21 @@ body.nrftw-picker-open {
   overflow-y: auto;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
+}
+@media (max-height: 30rem) {
+  /* On very short displays the controls can be taller than the viewport.
+     Scroll the complete panel so every result remains reachable. */
+  #picker-panel:not(.hidden),
+  #nrftw-equipment-picker:not(.hidden) {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  #picker-panel:not(.hidden) #picker-results,
+  #nrftw-equipment-picker:not(.hidden) #nrftw-picker-list {
+    flex: none;
+    min-height: min(8rem, 30dvh);
+    overflow: visible;
+  }
 }
 .sl-unequip-button:hover,
 .sl-unequip-button:focus-visible {
