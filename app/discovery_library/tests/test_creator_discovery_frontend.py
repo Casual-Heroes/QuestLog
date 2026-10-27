@@ -12,6 +12,13 @@ CREATORS_TEMPLATE = (
     / "questlog_web"
     / "creators.html"
 )
+PUBLIC_PROFILE_TEMPLATE = (
+    APP_ROOT
+    / "communities_social"
+    / "templates"
+    / "questlog_web"
+    / "public_profile.html"
+)
 DISCOVERY_VIEW = APP_ROOT / "discovery_library" / "views_discovery.py"
 
 
@@ -30,7 +37,19 @@ class CreatorDiscoveryFrontendTests(SimpleTestCase):
         self.assertIn("data-fallback-on-error", self.source)
         self.assertIn("data-hide-on-error", self.source)
         self.assertIn("avatarHtml(creator.username, creator.avatar_url", self.source)
-        self.assertIn("creator.display_name || creator.username", self.source)
+
+    def test_creator_cards_open_accessible_full_creator_pages(self):
+        self.assertIn('data-creator-url="/creators/${encodeURIComponent(creator.username)}/"', self.source)
+        self.assertIn('role="link" tabindex="0"', self.source)
+        self.assertIn("function openCreatorPageWithKeyboard(event)", self.source)
+        self.assertNotIn('id="creatorModal"', self.source)
+
+    def test_member_profile_links_to_the_creator_page(self):
+        profile_source = PUBLIC_PROFILE_TEMPLATE.read_text(encoding="utf-8")
+        self.assertIn(
+            "{% url 'questlog_web_creator_profile' profile_user.username %}",
+            profile_source,
+        )
 
     def test_creator_template_has_no_inline_style_or_event_attributes(self):
         self.assertNotRegex(self.source, r"\sstyle\s*=")

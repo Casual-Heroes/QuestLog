@@ -5337,6 +5337,11 @@ def api_creators(request):
     if request.method == 'POST':
         if not request.web_user:
             return JsonResponse({'error': 'Login required'}, status=401)
+        if not request.web_user.email_verified:
+            return JsonResponse({
+                'error': 'Please verify your email before managing a creator page.',
+                'code': 'verify_email',
+            }, status=403)
 
         try:
             data = json.loads(request.body)
@@ -5451,10 +5456,22 @@ def api_creators(request):
                     TIME_RE = _re.compile(r'^\d{2}:\d{2}$')
                     clean = []
                     for slot in raw_schedule[:14]:
+                        if not isinstance(slot, dict):
+                            continue
                         day = safe_int(slot.get('day'), None)
                         start = (slot.get('start') or '').strip()
                         end = (slot.get('end') or '').strip()
-                        if day is not None and 0 <= day <= 6 and TIME_RE.match(start) and TIME_RE.match(end):
+                        valid_times = False
+                        if TIME_RE.match(start) and TIME_RE.match(end):
+                            start_hour, start_minute = map(int, start.split(':'))
+                            end_hour, end_minute = map(int, end.split(':'))
+                            valid_times = (
+                                0 <= start_hour <= 23
+                                and 0 <= start_minute <= 59
+                                and 0 <= end_hour <= 23
+                                and 0 <= end_minute <= 59
+                            )
+                        if day is not None and 0 <= day <= 6 and valid_times:
                             clean.append({'day': day, 'start': start, 'end': end})
                     profile.stream_schedule = json.dumps(clean) if clean else None
                 else:

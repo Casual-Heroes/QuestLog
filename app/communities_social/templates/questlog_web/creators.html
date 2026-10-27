@@ -7,10 +7,6 @@
 {% block web_content %}
 {% include 'questlog/partials/custom_select.html' %}
 
-<script nonce="{{ request.csp_nonce }}">
-const CURRENT_USERNAME = "{{ web_user.username|default:''|escapejs }}";
-</script>
-
 <!-- Creator discovery introduction -->
 <div class="border-b border-neutral-800 bg-gradient-to-br from-rose-950/20 via-neutral-950 to-neutral-950 px-4 py-8">
   <div class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-[1fr_22rem] gap-6 items-stretch">
@@ -37,11 +33,11 @@ const CURRENT_USERNAME = "{{ web_user.username|default:''|escapejs }}";
         <li class="flex gap-3"><span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-rose-500/10 font-bold text-rose-300">3</span><span>Opt into discovery and become eligible for spotlights.</span></li>
       </ol>
       {% if web_user %}
-      <a href="{% url 'questlog_web_creator_register' %}" class="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-white px-4 py-2.5 text-sm font-bold text-neutral-950 hover:bg-rose-100 transition">
+      <a href="{% url 'questlog_web_creator_studio' %}" class="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-white px-4 py-2.5 text-sm font-bold text-neutral-950 hover:bg-rose-100 transition">
         <i class="fas fa-video"></i>Set up my creator profile
       </a>
       {% else %}
-      <a href="/register/?next={% url 'questlog_web_creator_register' %}" class="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-white px-4 py-2.5 text-sm font-bold text-neutral-950 hover:bg-rose-100 transition">
+      <a href="/register/?next={% url 'questlog_web_creator_studio' %}" class="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-white px-4 py-2.5 text-sm font-bold text-neutral-950 hover:bg-rose-100 transition">
         Join QuestLog as a creator
       </a>
       {% endif %}
@@ -129,88 +125,9 @@ const CURRENT_USERNAME = "{{ web_user.username|default:''|escapejs }}";
       <p class="mt-2 max-w-3xl text-xs leading-relaxed text-gray-400">Creators choose whether to appear in discovery. Weekly and monthly spotlights only consider safe, discoverable profiles with a creator destination, prefer verified creators, and prioritize people who have been featured less recently.</p>
     </div>
     {% if web_user %}
-    <a href="{% url 'questlog_web_creator_register' %}" class="inline-flex items-center justify-center rounded-lg border border-amber-500/25 bg-amber-500/10 px-4 py-2.5 text-xs font-bold text-amber-200 hover:bg-amber-500/15 transition">Manage creator eligibility</a>
+    <a href="{% url 'questlog_web_creator_studio' %}" class="inline-flex items-center justify-center rounded-lg border border-amber-500/25 bg-amber-500/10 px-4 py-2.5 text-xs font-bold text-amber-200 hover:bg-amber-500/15 transition">Open Creator Studio</a>
     {% endif %}
   </section>
-</div>
-
-<!-- Creator detail modal -->
-<div id="creatorModal" class="fixed inset-0 z-50 hidden" role="dialog" aria-modal="true">
-  <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" data-close-creator-modal></div>
-  <div class="absolute inset-0 overflow-y-auto">
-    <div class="flex items-center justify-center min-h-full p-4">
-      <div class="relative bg-neutral-900 border border-neutral-700 rounded-xl w-full max-w-lg shadow-2xl my-8">
-        <!-- Banner -->
-        <div id="modalBanner" class="h-28 overflow-hidden bg-gradient-to-br from-neutral-800 to-neutral-950 rounded-t-xl relative">
-          <img id="modalBannerImage" src="" alt="" class="hidden absolute inset-0 h-full w-full object-cover" data-hide-on-error>
-          <button type="button" data-close-creator-modal class="absolute top-3 right-3 w-8 h-8 flex items-center justify-center rounded-full bg-black/60 text-gray-300 hover:text-white hover:bg-black/80 transition">
-            <i class="fas fa-times text-sm"></i>
-          </button>
-        </div>
-
-        <!-- Body -->
-        <div class="px-5 pt-4 pb-6">
-          <!-- Avatar + name -->
-          <div class="flex items-center gap-4 mb-4">
-            <div id="modalAvatar" class="flex-shrink-0 rounded-full overflow-hidden border-4 border-neutral-900 -mt-12"></div>
-            <div class="flex-1 min-w-0">
-              <div class="flex items-center gap-2 flex-wrap">
-                <h2 id="modalName" class="text-xl font-bold text-white leading-tight"></h2>
-                <span id="modalVerified" class="hidden"><i class="fas fa-check-circle text-blue-400 text-base" title="Verified"></i></span>
-                <span id="modalCotm" class="hidden inline-flex items-center gap-1 px-2 py-0.5 bg-purple-600/20 text-purple-400 rounded text-xs font-semibold"><i class="fas fa-crown text-xs"></i>COTM</span>
-                <span id="modalCotw" class="hidden inline-flex items-center gap-1 px-2 py-0.5 bg-yellow-600/20 text-yellow-400 rounded text-xs font-semibold"><i class="fas fa-star text-xs"></i>COTW</span>
-              </div>
-            </div>
-          </div>
-
-          <!-- Live status -->
-          <div id="modalLive" class="hidden mb-3"></div>
-
-          <!-- Bio -->
-          <p id="modalBio" class="text-gray-300 text-sm leading-relaxed mb-4 hidden whitespace-pre-wrap"></p>
-
-          <!-- Stats row -->
-          <div id="modalStats" class="flex gap-6 mb-4 pb-4 border-b border-neutral-800 hidden">
-            <div id="modalTwitchStat" class="hidden">
-              <div class="text-white font-bold text-lg" id="modalTwitchCount"></div>
-              <div class="text-gray-500 text-xs">Twitch followers</div>
-            </div>
-            <div id="modalYtStat" class="hidden">
-              <div class="text-white font-bold text-lg" id="modalYtCount"></div>
-              <div class="text-gray-500 text-xs">YouTube subscribers</div>
-            </div>
-            <div id="modalKickStat" class="hidden">
-              <div class="text-white font-bold text-lg" id="modalKickCount"></div>
-              <div class="text-gray-500 text-xs">Kick followers</div>
-            </div>
-          </div>
-
-          <!-- Stream Schedule -->
-          <div id="modalSchedule" class="hidden mb-4 pb-4 border-b border-neutral-800">
-            <h4 class="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2"><i class="fas fa-calendar-alt mr-1 text-indigo-400"></i>Stream Schedule</h4>
-            <div id="modalScheduleSlots" class="space-y-1"></div>
-            <p id="modalScheduleTzNote" class="text-[10px] text-gray-600 mt-1.5"></p>
-          </div>
-
-          <!-- Games + categories -->
-          <div id="modalTags" class="flex flex-wrap gap-1.5 mb-4 hidden"></div>
-
-          <!-- Platform links -->
-          <div id="modalLinks" class="grid grid-cols-2 gap-2 mb-1"></div>
-
-          <!-- Footer actions -->
-          <div id="modalFooter" class="pt-4 mt-3 border-t border-neutral-800 flex items-center justify-between hidden">
-            <a id="modalProfileLink" href="#" class="inline-flex items-center gap-2 text-indigo-400 hover:text-indigo-300 text-sm font-medium transition">
-              <i class="fas fa-user-circle"></i>View full profile
-            </a>
-            <a id="modalEditBtn" href="/creator/register/" class="hidden inline-flex items-center gap-2 px-3 py-1.5 bg-neutral-700 hover:bg-neutral-600 text-white rounded-lg text-sm font-medium transition">
-              <i class="fas fa-pencil-alt text-xs"></i>Edit profile
-            </a>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
 </div>
 
 <script nonce="{{ request.csp_nonce }}">
@@ -352,7 +269,7 @@ function renderSpotlight() {
     const youtubeHref = (creator.is_live && creator.live_platform === 'youtube' && creator.live_url) ? creator.live_url : creator.youtube_url;
     const kickHref = (creator.is_live && creator.live_platform === 'kick' && creator.live_url) ? creator.live_url : creator.kick_url;
     return `
-    <div class="bg-gradient-to-br from-${color}-900/30 to-neutral-900 border ${creator.is_live ? 'border-rose-500/50' : 'border-' + color + '-500/40'} rounded-xl p-5 flex items-center gap-4">
+    <div class="js-creator-card bg-gradient-to-br from-${color}-900/30 to-neutral-900 border ${creator.is_live ? 'border-rose-500/50' : 'border-' + color + '-500/40'} rounded-xl p-5 flex items-center gap-4 cursor-pointer" role="link" tabindex="0" data-creator-url="/creators/${encodeURIComponent(creator.username)}/">
       ${avatarHtml(creator.username, creator.avatar_url, `w-16 h-16 ${avatarRing}`, creator)}
       <div class="flex-1 min-w-0">
         <div class="flex items-center gap-2 mb-1">
@@ -564,7 +481,7 @@ function creatorCard(creator) {
   ).join('');
 
   return `
-    <div class="js-creator-card bg-neutral-900 border ${borderClass} rounded-xl overflow-hidden hover:border-yellow-500/40 transition cursor-pointer flex flex-col group" data-creator-id="${creator.id}">
+    <div class="js-creator-card bg-neutral-900 border ${borderClass} rounded-xl overflow-hidden hover:border-yellow-500/40 transition cursor-pointer flex flex-col group" role="link" tabindex="0" data-creator-url="/creators/${encodeURIComponent(creator.username)}/">
 
       <!-- Banner -->
       <div class="relative h-20 bg-gradient-to-br from-stone-900 via-stone-800 to-stone-900">
@@ -641,207 +558,29 @@ function formatCount(n) {
   return n.toString();
 }
 
-function openCreatorModal(id) {
-  const creator = allCreators.find(c => c.id === id);
-  if (!creator) return;
-
-  // Banner
-  const bannerImage = document.getElementById('modalBannerImage');
-  if (creator.banner_url) {
-    bannerImage.src = creator.banner_url;
-    bannerImage.classList.remove('hidden');
-  } else {
-    bannerImage.removeAttribute('src');
-    bannerImage.classList.add('hidden');
-  }
-
-  // Avatar
-  const avatarEl = document.getElementById('modalAvatar');
-  avatarEl.className = `flex-shrink-0 rounded-full overflow-hidden border-4 border-neutral-900 w-20 h-20${creator.is_live ? ' ring-2 ring-rose-500 shadow-[0_0_12px_#f43f5e]' : ''}`;
-  avatarEl.innerHTML = avatarHtml(
-    creator.display_name || creator.username,
-    creator.avatar_url,
-    'w-full h-full'
-  );
-
-  // Name + badges
-  document.getElementById('modalName').textContent = creator.display_name;
-  document.getElementById('modalVerified').classList.toggle('hidden', !creator.is_verified);
-  document.getElementById('modalCotm').classList.toggle('hidden', !creator.is_current_cotm);
-  document.getElementById('modalCotw').classList.toggle('hidden', !creator.is_current_cotw);
-
-  // Live badge
-  const liveEl = document.getElementById('modalLive');
-  if (creator.is_live) {
-    liveEl.classList.remove('hidden');
-    liveEl.innerHTML = `
-      <a href="${escapeHtml(creator.live_url)}" target="_blank" rel="noopener"
-         class="inline-flex items-center gap-1.5 text-rose-400 text-sm font-semibold hover:text-rose-300 transition">
-        <span class="w-2 h-2 rounded-full bg-rose-500 animate-pulse flex-shrink-0"></span>
-        <i class="${livePlatformIcon(creator.live_platform)}"></i>
-        Live on ${livePlatformLabel(creator.live_platform)}
-        ${creator.live_title ? `<span class="text-gray-400 font-normal">- ${escapeHtml(creator.live_title)}</span>` : ''}
-      </a>`;
-  } else {
-    liveEl.classList.add('hidden');
-  }
-
-  // Bio
-  const bioEl = document.getElementById('modalBio');
-  if (creator.bio) {
-    bioEl.textContent = creator.bio;
-    bioEl.classList.remove('hidden');
-  } else {
-    bioEl.classList.add('hidden');
-  }
-
-  // Stats
-  const statsEl = document.getElementById('modalStats');
-  const twitchStat = document.getElementById('modalTwitchStat');
-  const ytStat = document.getElementById('modalYtStat');
-  const kickStat = document.getElementById('modalKickStat');
-  const hasStats = creator.twitch_follower_count > 0 || creator.youtube_subscriber_count > 0 || creator.kick_follower_count > 0;
-  statsEl.classList.toggle('hidden', !hasStats);
-  if (creator.twitch_follower_count > 0) {
-    twitchStat.classList.remove('hidden');
-    document.getElementById('modalTwitchCount').textContent = formatCount(creator.twitch_follower_count);
-  } else {
-    twitchStat.classList.add('hidden');
-  }
-  if (creator.youtube_subscriber_count > 0) {
-    ytStat.classList.remove('hidden');
-    document.getElementById('modalYtCount').textContent = formatCount(creator.youtube_subscriber_count);
-  } else {
-    ytStat.classList.add('hidden');
-  }
-  if (creator.kick_follower_count > 0) {
-    kickStat.classList.remove('hidden');
-    document.getElementById('modalKickCount').textContent = formatCount(creator.kick_follower_count);
-  } else {
-    kickStat.classList.add('hidden');
-  }
-
-  // Stream Schedule
-  const scheduleEl = document.getElementById('modalSchedule');
-  const scheduleSlotsEl = document.getElementById('modalScheduleSlots');
-  const scheduleTzNote = document.getElementById('modalScheduleTzNote');
-  const slots = creator.stream_schedule || [];
-  if (slots.length && creator.stream_timezone) {
-    scheduleEl.classList.remove('hidden');
-    const DAY_NAMES = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
-    const creatorTz = creator.stream_timezone;
-    const viewerTz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-    const tzDiffers = viewerTz !== creatorTz;
-    scheduleTzNote.textContent = tzDiffers ? 'In your timezone (' + viewerTz + ')' : 'Timezone: ' + viewerTz;
-
-    function wallClockToUtc(day, hhmm, fromTz) {
-      const [hStr, mStr] = hhmm.split(':');
-      const h = parseInt(hStr, 10), m = parseInt(mStr, 10);
-      const dd = String(7 + day).padStart(2, '0');
-      const hh = String(h).padStart(2, '0'), mm = String(m).padStart(2, '0');
-      const probe = new Date('2024-01-' + dd + 'T' + hh + ':' + mm + ':00Z');
-      const dtf = new Intl.DateTimeFormat('en-US', {timeZone: fromTz, hour12: false,
-        year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'});
-      let tzH = 0, tzM = 0;
-      dtf.formatToParts(probe).forEach(p => {
-        if (p.type === 'hour') tzH = parseInt(p.value, 10);
-        if (p.type === 'minute') tzM = parseInt(p.value, 10);
-      });
-      return new Date(probe.getTime() + (h * 60 + m - tzH * 60 - tzM) * 60000);
-    }
-    function fmtTime(d, tz) {
-      return d.toLocaleString('en-US', {timeZone: tz, hour: 'numeric', minute: '2-digit', hour12: true});
-    }
-    function fmtDay(d, tz) {
-      return d.toLocaleString('en-US', {timeZone: tz, weekday: 'short'});
-    }
-
-    const sorted = [...slots].sort((a, b) => a.day !== b.day ? a.day - b.day : a.start.localeCompare(b.start));
-    scheduleSlotsEl.innerHTML = sorted.map(slot => {
-      try {
-        const su = wallClockToUtc(slot.day, slot.start, creatorTz);
-        const eu = wallClockToUtc(slot.day, slot.end, creatorTz);
-        const day = fmtDay(su, viewerTz);
-        const time = fmtTime(su, viewerTz) + ' - ' + fmtTime(eu, viewerTz);
-        return `<div class="flex items-center gap-2 text-xs">
-          <span class="text-indigo-300 font-medium w-8 shrink-0">${escapeHtml(day)}</span>
-          <span class="text-white">${escapeHtml(time)}</span>
-        </div>`;
-      } catch(e) { return ''; }
-    }).join('');
-  } else {
-    scheduleEl.classList.add('hidden');
-  }
-
-  // Tags (games + categories)
-  const tagsEl = document.getElementById('modalTags');
-  const tags = [...(creator.categories || []), ...(creator.games || [])];
-  if (tags.length) {
-    tagsEl.classList.remove('hidden');
-    tagsEl.innerHTML = tags.map(t => `<span class="px-2 py-0.5 bg-neutral-800 text-gray-400 rounded text-xs">${escapeHtml(t)}</span>`).join('');
-  } else {
-    tagsEl.classList.add('hidden');
-  }
-
-  // Platform links
-  const links = [
-    creator.twitch_url && { href: (creator.is_live && creator.live_platform === 'twitch' && creator.live_url) ? creator.live_url : creator.twitch_url, icon: 'fab fa-twitch', label: creator.is_live && creator.live_platform === 'twitch' ? 'Watch Live' : 'Twitch', cls: creator.is_live && creator.live_platform === 'twitch' ? 'bg-rose-600/20 text-rose-400 hover:bg-rose-600/30' : 'bg-purple-600/20 text-purple-400 hover:bg-purple-600/30' },
-    creator.youtube_url && { href: (creator.is_live && creator.live_platform === 'youtube' && creator.live_url) ? creator.live_url : creator.youtube_url, icon: 'fab fa-youtube', label: creator.is_live && creator.live_platform === 'youtube' ? 'Watch Live' : 'YouTube', cls: creator.is_live && creator.live_platform === 'youtube' ? 'bg-rose-600/20 text-rose-400 hover:bg-rose-600/30' : 'bg-red-600/20 text-red-400 hover:bg-red-600/30' },
-    creator.kick_url && { href: (creator.is_live && creator.live_platform === 'kick' && creator.live_url) ? creator.live_url : creator.kick_url, icon: 'fas fa-bolt', label: creator.is_live && creator.live_platform === 'kick' ? 'Watch Live' : 'Kick', cls: creator.is_live && creator.live_platform === 'kick' ? 'bg-rose-600/20 text-rose-400 hover:bg-rose-600/30' : 'bg-green-600/20 text-green-400 hover:bg-green-600/30' },
-    creator.fluxer_url && { href: creator.fluxer_url, icon: null, imgSrc: '/static/img/siteassets/fluxer-favicon.png', label: 'Fluxer', cls: 'bg-yellow-600/20 text-yellow-400 hover:bg-yellow-600/30' },
-    creator.discord_url && { href: creator.discord_url, icon: 'fab fa-discord', label: 'Discord', cls: 'bg-indigo-600/20 text-indigo-400 hover:bg-indigo-600/30' },
-    creator.root_url && { href: creator.root_url, icon: 'fas fa-leaf', label: 'Root', cls: 'bg-rose-600/20 text-rose-400 hover:bg-rose-600/30' },
-    creator.twitter_url && { href: creator.twitter_url, icon: 'fab fa-twitter', label: 'Twitter / X', cls: 'bg-blue-600/20 text-blue-400 hover:bg-blue-600/30' },
-    creator.tiktok_url && { href: creator.tiktok_url, icon: 'fab fa-tiktok', label: 'TikTok', cls: 'bg-pink-600/20 text-pink-400 hover:bg-pink-600/30' },
-    creator.instagram_url && { href: creator.instagram_url, icon: 'fab fa-instagram', label: 'Instagram', cls: 'bg-fuchsia-600/20 text-fuchsia-400 hover:bg-fuchsia-600/30' },
-    creator.facebook_url && { href: creator.facebook_url, icon: 'fab fa-facebook', label: 'Facebook', cls: 'bg-blue-700/20 text-blue-500 hover:bg-blue-700/30' },
-    creator.bluesky_url && { href: creator.bluesky_url, icon: 'fas fa-cloud', label: 'Bluesky', cls: 'bg-sky-600/20 text-sky-400 hover:bg-sky-600/30' },
-    creator.website_url && { href: creator.website_url, icon: 'fas fa-globe', label: 'Website', cls: 'bg-neutral-700/50 text-gray-300 hover:bg-neutral-700' },
-  ].filter(Boolean);
-
-  document.getElementById('modalLinks').innerHTML = links.map(l =>
-    `<a href="${escapeHtml(l.href)}" target="_blank" rel="noopener"
-        class="inline-flex items-center gap-2 px-3 py-2 ${l.cls} rounded-lg text-sm transition">
-       ${l.imgSrc ? `<img src="${escapeHtml(l.imgSrc)}" class="w-4 h-4 rounded-sm" alt="">` : `<i class="${l.icon}"></i>`}${escapeHtml(l.label)}
-     </a>`
-  ).join('');
-
-  // Footer: profile link + optional edit button
-  const footerEl = document.getElementById('modalFooter');
-  const editBtn = document.getElementById('modalEditBtn');
-  if (creator.username) {
-    footerEl.classList.remove('hidden');
-    document.getElementById('modalProfileLink').href = `/u/${encodeURIComponent(creator.username)}/`;
-    if (CURRENT_USERNAME && creator.username === CURRENT_USERNAME) {
-      editBtn.classList.remove('hidden');
-    } else {
-      editBtn.classList.add('hidden');
-    }
-  } else {
-    footerEl.classList.add('hidden');
-  }
-
-  // Show modal
-  const modal = document.getElementById('creatorModal');
-  modal.classList.remove('hidden');
-  document.body.classList.add('overflow-hidden');
-}
-
-function closeCreatorModal() {
-  document.getElementById('creatorModal').classList.add('hidden');
-  document.body.classList.remove('overflow-hidden');
-}
-
 document.getElementById('activateLiveFilterBtn')?.addEventListener('click', activateLiveFilter);
 document.getElementById('liveFilterBtn')?.addEventListener('click', toggleLiveFilter);
 document.getElementById('sharedGamesFilterBtn')?.addEventListener('click', toggleSharedGamesFilter);
-document.querySelectorAll('[data-close-creator-modal]').forEach(element => {
-  element.addEventListener('click', closeCreatorModal);
-});
-document.getElementById('creatorsList')?.addEventListener('click', event => {
+
+function openCreatorPage(event) {
   if (event.target.closest('a, button')) return;
-  const card = event.target.closest('[data-creator-id]');
-  if (card) openCreatorModal(Number(card.dataset.creatorId));
+  const card = event.target.closest('[data-creator-url]');
+  if (card) window.location.assign(card.dataset.creatorUrl);
+}
+
+function openCreatorPageWithKeyboard(event) {
+  if (event.target.closest('a, button')) return;
+  if (event.key !== 'Enter' && event.key !== ' ') return;
+  const card = event.target.closest('[data-creator-url]');
+  if (!card) return;
+  event.preventDefault();
+  window.location.assign(card.dataset.creatorUrl);
+}
+
+['creatorsList', 'spotlightCards'].forEach(id => {
+  const container = document.getElementById(id);
+  container?.addEventListener('click', openCreatorPage);
+  container?.addEventListener('keydown', openCreatorPageWithKeyboard);
 });
 document.getElementById('creatorsList')?.addEventListener('error', event => {
   const image = event.target;
@@ -858,8 +597,5 @@ document.getElementById('creatorsList')?.addEventListener('error', event => {
   }
 }, true);
 
-document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') closeCreatorModal();
-});
 </script>
 {% endblock %}
