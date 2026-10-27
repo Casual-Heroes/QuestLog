@@ -161,6 +161,23 @@ class DriveClient:
         self._request("POST", url, json.dumps({"type": "anyone", "role": "reader"}).encode(),
                       {"Content-Type": "application/json"})
 
+    def remove_public_access(self, file_id):
+        """Remove every anonymous-reader permission from an owned clip."""
+        encoded = urllib.parse.quote(file_id, safe="")
+        list_url = API + f"/files/{encoded}/permissions?fields=permissions(id,type,role)"
+        _, _, body = self._request("GET", list_url)
+        permissions = json.loads(body or b"{}").get("permissions", [])
+        removed = 0
+        for permission in permissions:
+            if permission.get("type") != "anyone":
+                continue
+            permission_id = urllib.parse.quote(str(permission.get("id") or ""), safe="")
+            if not permission_id:
+                continue
+            self._request("DELETE", API + f"/files/{encoded}/permissions/{permission_id}")
+            removed += 1
+        return removed
+
     def metadata(self, file_id):
         fields = "id,name,size,md5Checksum,trashed,ownedByMe,parents,appProperties,capabilities(canDownload),videoMediaMetadata(durationMillis),webViewLink"
         url = API + f"/files/{urllib.parse.quote(file_id, safe='')}?" + urllib.parse.urlencode({"fields": fields})

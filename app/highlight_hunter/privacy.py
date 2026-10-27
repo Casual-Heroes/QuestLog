@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+import time
+
 from sqlalchemy import text
+
+from .core import _drive_urls, safe_playback_url
 
 
 HIGHLIGHT_TABLES = {
@@ -14,13 +18,15 @@ HIGHLIGHT_TABLES = {
 
 
 class HighlightDriveCleanupRequired(ValueError):
-    """Account deletion must wait until creator-owned Drive files are trashed."""
+    """Ask the creator to clean Drive or explicitly continue without cleanup."""
 
-    def __init__(self, count):
-        self.count = int(count)
+    def __init__(self, files):
+        self.files = list(files)
+        self.count = len(self.files)
         super().__init__(
-            "Run Highlight Hunter cleanup on your streaming computer before "
-            "deleting your account. QuestLog cannot delete files from your Google Drive."
+            "QuestLog cannot delete these files from your Google Drive. Run "
+            "Highlight Hunter cleanup, delete them in Drive, or confirm that "
+            "you want to delete your QuestLog account while leaving them there."
         )
 
 
@@ -64,18 +70,64 @@ def export_highlight_data(db, user_id):
     }
 
 
-def delete_highlight_data(db, user_id):
-    """Remove account data only after creator-owned Drive cleanup is complete."""
+def _pending_drive_files(db, user_id):
+    rows = db.execute(text("""
+        SELECT c.title,c.state,c.drive_file_id,c.playback_url,
+               s.status AS session_status,s.updated_at AS session_updated_at
+        FROM creator_highlight_clips c
+        LEFT JOIN creator_highlight_sessions s
+          ON s.id=c.session_id AND s.user_id=c.user_id
+        WHERE c.user_id=:uid AND c.drive_file_id IS NOT NULL
+          AND c.storage_expired_at IS NULL
+        ORDER BY c.created_at
+    """), {"uid": int(user_id)}).mappings().all()
+    files = []
+    for raw in rows:
+        row = dict(raw)
+        url = safe_playback_url(row.get("playback_url"))
+        if not url:
+            try:
+                url = _drive_urls(row.get("drive_file_id"))[0]
+            except ValueError:
+                url = None
+        files.append({
+            "name": str(row.get("title") or "Highlight clip")[:200],
+            "url": url,
+            "state": str(row.get("state") or "")[:24],
+            "session_status": str(row.get("session_status") or "")[:24],
+            "session_updated_at": int(row.get("session_updated_at") or 0),
+        })
+    return files
+
+
+def delete_highlight_data(db, user_id, *, acknowledge_drive_files=False):
+    """Remove QuestLog data without letting creator-owned Drive files block erasure."""
     if _available_tables(db) != HIGHLIGHT_TABLES:
         return 0
     values = {"uid": int(user_id)}
-    pending = db.execute(text("""
-        SELECT COUNT(*) FROM creator_highlight_clips
-        WHERE user_id=:uid AND drive_file_id IS NOT NULL
-          AND storage_expired_at IS NULL
-    """), values).scalar() or 0
-    if pending:
-        raise HighlightDriveCleanupRequired(pending)
+    pending = _pending_drive_files(db, user_id)
+    stale_before = int(time.time()) - 86_400
+    actionable = [
+        item for item in pending
+        if item["state"] not in {"processing", "unavailable"}
+        and not (
+            item["session_status"] == "active"
+            and item["session_updated_at"] < stale_before
+        )
+    ]
+    if actionable and not acknowledge_drive_files:
+        raise HighlightDriveCleanupRequired([
+            {"name": item["name"], "url": item["url"]}
+            for item in pending
+        ])
+    # QuestLog cannot remove a creator-owned Drive object without the creator's
+    # local credentials. Remove every stored capability before deleting rows.
+    db.execute(text("""
+        UPDATE creator_highlight_clips
+        SET drive_file_id=NULL,playback_url=NULL,embed_url=NULL,
+            drive_size=NULL,drive_checksum=NULL
+        WHERE user_id=:uid
+    """), values)
     db.execute(text("DELETE FROM creator_highlight_deliveries WHERE user_id=:uid"), values)
     db.execute(text("DELETE FROM creator_highlight_retention_audit WHERE user_id=:uid"), values)
     db.execute(text("DELETE FROM creator_highlight_clips WHERE user_id=:uid"), values)

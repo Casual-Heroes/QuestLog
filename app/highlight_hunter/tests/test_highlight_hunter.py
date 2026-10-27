@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 import unittest
 from pathlib import Path
@@ -25,6 +26,7 @@ from app.highlight_hunter.views import (
     api_admin_highlight_remove, api_highlight_clip_create,
     api_public_creator_highlights, highlight_clip_page,
 )
+from app.communities_social.views_profile import api_privacy_delete
 
 
 class Result:
@@ -191,11 +193,31 @@ class HighlightSecurityTests(SimpleTestCase):
             request,
             "remove_highlight_clip",
             target_type="highlight_clip",
+            target_id="public_clip_1",
             details={
                 "public_id": "public_clip_1",
                 "reason": "Viewer privacy request",
             },
         )
+
+    def test_moderator_takedown_survives_audit_failure(self):
+        request = RequestFactory().post("/remove/")
+        request.web_user = SimpleNamespace(
+            id=99, username="moderator", is_admin=True, is_mod=False,
+        )
+        context = MagicMock()
+        context.__enter__.return_value = MagicMock()
+        context.__exit__.return_value = False
+        view = api_admin_highlight_remove
+        while hasattr(view, "__wrapped__"):
+            view = view.__wrapped__
+        with patch("app.highlight_hunter.views.get_db_session", return_value=context), \
+             patch("app.highlight_hunter.views.schema_available", return_value=True), \
+             patch("app.highlight_hunter.views.remove_from_feed") as remove, \
+             patch("app.highlight_hunter.views.log_admin_action", side_effect=RuntimeError("down")):
+            response = view(request, "public_clip_1")
+        self.assertEqual(response.status_code, 200)
+        remove.assert_called_once()
 
 
 class HighlightLifecycleTests(SimpleTestCase):
@@ -342,6 +364,17 @@ class HighlightLifecycleTests(SimpleTestCase):
 
 
 class HighlightPrivacyTests(SimpleTestCase):
+    def test_account_deletion_uis_show_drive_count_and_confirm_anyway(self):
+        for path in (
+            "app/communities_social/templates/questlog_web/profile_edit.html",
+            "app/communities_social/templates/questlog_web/profile.html",
+            "app/questlog_web/templates/questlog_web/settings.html",
+        ):
+            source = Path(path).read_text()
+            self.assertIn("pending_drive_clips", source, path)
+            self.assertIn("pending_drive_files", source, path)
+            self.assertIn("acknowledge_drive_files", source, path)
+
     def test_export_includes_all_four_highlight_tables(self):
         database = Database([
             Result(rows=list(HIGHLIGHT_TABLES)),
@@ -357,17 +390,24 @@ class HighlightPrivacyTests(SimpleTestCase):
     def test_account_deletion_blocks_until_drive_cleanup_finishes(self):
         database = Database([
             Result(rows=list(HIGHLIGHT_TABLES)),
-            Result(scalar=1),
+            Result(rows=[{
+                "title": "Boss win", "state": "available",
+                "drive_file_id": "abcdefghij12345",
+                "playback_url": "https://drive.google.com/file/d/abcdefghij12345/view",
+                "session_status": "completed", "session_updated_at": 100,
+            }]),
         ])
         with self.assertRaises(HighlightDriveCleanupRequired) as blocked:
             delete_highlight_data(database, 7)
         self.assertEqual(blocked.exception.count, 1)
+        self.assertEqual(blocked.exception.files[0]["name"], "Boss win")
+        self.assertIn("drive.google.com", blocked.exception.files[0]["url"])
         self.assertEqual(len(database.calls), 2)
 
     def test_account_deletion_leaves_no_anonymous_drive_cleanup_row(self):
         database = Database([
-            Result(rows=list(HIGHLIGHT_TABLES)), Result(scalar=0),
-            Result(), Result(), Result(), Result(),
+            Result(rows=list(HIGHLIGHT_TABLES)), Result(rows=[]),
+            Result(), Result(), Result(), Result(), Result(),
         ])
         self.assertEqual(delete_highlight_data(database, 7), 0)
         sql = "\n".join(call[0] for call in database.calls)
@@ -375,9 +415,61 @@ class HighlightPrivacyTests(SimpleTestCase):
             self.assertIn(table, sql)
         self.assertNotIn("INSERT INTO creator_highlight_retention_audit", sql)
         self.assertNotIn("user_id=0", sql.replace(" ", ""))
-        self.assertNotIn("drive_file_id", "\n".join(
-            str(value) for _, values in database.calls for value in values.values()
-        ))
+        self.assertIn("SET drive_file_id=NULL,playback_url=NULL,embed_url=NULL", sql)
+
+    def test_unavailable_and_stale_active_clips_cannot_block_erasure(self):
+        now = 2_000_000
+        pending = [
+            {"title": "Unavailable", "state": "unavailable",
+             "drive_file_id": "abcdefghij11111", "playback_url": None,
+             "session_status": "completed", "session_updated_at": now},
+            {"title": "Stale session", "state": "available",
+             "drive_file_id": "abcdefghij22222", "playback_url": None,
+             "session_status": "active", "session_updated_at": now - 86_401},
+        ]
+        database = Database([Result(rows=list(HIGHLIGHT_TABLES)), Result(rows=pending)])
+        with patch("app.highlight_hunter.privacy.time.time", return_value=now):
+            self.assertEqual(delete_highlight_data(database, 7), 0)
+        sql = "\n".join(call[0] for call in database.calls)
+        self.assertIn("drive_file_id=NULL", sql)
+        self.assertIn("DELETE FROM creator_highlight_clips", sql)
+
+    def test_acknowledgement_deletes_actionable_drive_references(self):
+        pending = [{
+            "title": "Still public", "state": "available",
+            "drive_file_id": "abcdefghij33333", "playback_url": None,
+            "session_status": "completed", "session_updated_at": 100,
+        }]
+        database = Database([Result(rows=list(HIGHLIGHT_TABLES)), Result(rows=pending)])
+        self.assertEqual(
+            delete_highlight_data(database, 7, acknowledge_drive_files=True), 0,
+        )
+        sql = "\n".join(call[0] for call in database.calls)
+        self.assertIn("drive_file_id=NULL", sql)
+        self.assertIn("DELETE FROM creator_highlight_sessions", sql)
+
+    def test_delete_api_returns_actionable_drive_details(self):
+        request = RequestFactory().post(
+            "/api/privacy/delete/", data="{}", content_type="application/json",
+        )
+        request.web_user = SimpleNamespace(id=7)
+        db = MagicMock()
+        db.query.return_value.filter_by.return_value.first.return_value = SimpleNamespace(id=7)
+        context = MagicMock()
+        context.__enter__.return_value = db
+        context.__exit__.return_value = False
+        files = [{"name": "Boss win", "url": "https://drive.google.com/file/d/abcdefghij/view"}]
+        view = api_privacy_delete
+        while hasattr(view, "__wrapped__"):
+            view = view.__wrapped__
+        with patch("app.communities_social.views_profile.get_db_session", return_value=context), \
+             patch("app.highlight_hunter.privacy.delete_highlight_data",
+                   side_effect=HighlightDriveCleanupRequired(files)):
+            response = view(request)
+        self.assertEqual(response.status_code, 409)
+        payload = json.loads(response.content)
+        self.assertEqual(payload["pending_drive_clips"], 1)
+        self.assertEqual(payload["pending_drive_files"], files)
 
 
 @unittest.skipUnless(

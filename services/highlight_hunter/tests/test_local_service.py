@@ -93,6 +93,22 @@ class ConfigTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "invalid Drive resumable"):
                 DriveClient("token").upload("https://evil.example/upload", video)
 
+    def test_drive_takedown_removes_all_anonymous_permissions(self):
+        client = DriveClient("token")
+        client._request = mock.Mock(side_effect=[
+            (200, {}, json.dumps({"permissions": [
+                {"id": "public-reader", "type": "anyone", "role": "reader"},
+                {"id": "owner", "type": "user", "role": "owner"},
+            ]}).encode()),
+            (204, {}, b""),
+        ])
+        self.assertEqual(client.remove_public_access("drive_file_12345"), 1)
+        self.assertEqual(client._request.call_args_list[1].args[0], "DELETE")
+        self.assertIn(
+            "/files/drive_file_12345/permissions/public-reader",
+            client._request.call_args_list[1].args[1],
+        )
+
 
 class EngineTests(unittest.TestCase):
     def setUp(self):
@@ -316,6 +332,10 @@ class FakeDrive:
     def make_public(self, file_id):
         self.calls.append(("public", file_id))
 
+    def remove_public_access(self, file_id):
+        self.calls.append(("private", file_id))
+        return 1
+
     def public_preview_ready(self, file_id):
         return True, self.metadata(file_id)
 
@@ -446,6 +466,27 @@ class WorkerTests(unittest.TestCase):
             "expired",
         )
         self.assertEqual(worker.run_once()["cleanup"], [])
+
+    def test_moderator_takedown_revokes_drive_public_access(self):
+        self.candidate("available")
+        self.state.execute(
+            "INSERT INTO uploads(candidate_id,state,drive_file_id,folder_id,updated_at) "
+            "VALUES (?,?,?,?,?)",
+            ("clip_one", "available", "drive_file_12345", "folder_session_one", now()),
+        )
+        questlog = FakeQuestLog(clips=[{
+            "service_clip_id": "clip_one", "pinned": False, "state": "available",
+            "feed_removed_at": now(),
+        }])
+        drive = FakeDrive(self.video)
+        worker = Worker(self.state, self.config, questlog)
+        worker._drive = lambda: drive
+        self.assertEqual(worker.revoke_takedowns(), ["clip_one"])
+        self.assertIn(("private", "drive_file_12345"), drive.calls)
+        self.assertEqual(
+            self.state.one("SELECT state FROM uploads WHERE candidate_id='clip_one'")["state"],
+            "access_revoked",
+        )
 
     def test_notification_failure_does_not_roll_back_spark_delivery(self):
         questlog = FakeQuestLog(deliveries=[

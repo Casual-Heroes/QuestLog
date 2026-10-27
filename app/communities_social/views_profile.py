@@ -923,6 +923,20 @@ def api_privacy_delete(request):
     _ip = get_client_ip(request)
     logger.warning("Account self-deletion initiated: user_id=%s ip=%s", user_id, _ip)
 
+    acknowledge_drive_files = False
+    if request.content_type == 'application/json':
+        try:
+            payload = json.loads(request.body.decode('utf-8') or '{}')
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            return JsonResponse({'error': 'Send a valid JSON object.'}, status=400)
+        if not isinstance(payload, dict):
+            return JsonResponse({'error': 'Send a valid JSON object.'}, status=400)
+        acknowledge_drive_files = payload.get('acknowledge_drive_files') is True
+    else:
+        acknowledge_drive_files = str(
+            request.POST.get('acknowledge_drive_files') or ''
+        ).lower() in {'1', 'true', 'yes', 'on'}
+
     with get_db_session() as db:
         user = db.query(WebUser).filter_by(id=user_id).first()
         if not user:
@@ -932,12 +946,17 @@ def api_privacy_delete(request):
             delete_highlight_data,
         )
         try:
-            delete_highlight_data(db, user_id)
+            delete_highlight_data(
+                db,
+                user_id,
+                acknowledge_drive_files=acknowledge_drive_files,
+            )
         except HighlightDriveCleanupRequired as exc:
             return JsonResponse({
                 'error': str(exc),
                 'code': 'highlight_drive_cleanup_required',
                 'pending_drive_clips': exc.count,
+                'pending_drive_files': exc.files,
             }, status=409)
 
         # Gather file paths to delete from disk after the DB transaction
