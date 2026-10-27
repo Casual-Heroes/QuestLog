@@ -248,6 +248,8 @@
   "questlog_web/giveaways.html",
   "questlog_web/hero.html",
   "questlog_web/hero_success.html",
+  "questlog_web/highlight_clip.html",
+  "questlog_web/highlight_review_queue.html",
   "questlog_web/home.html",
   "questlog_web/hub_access_required.html",
   "questlog_web/indie_game_detail.html",
