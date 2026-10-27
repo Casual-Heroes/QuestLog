@@ -139,7 +139,8 @@ credentials remain on the streaming computer. Account deletion first lists
 files that may remain and asks the creator to run local cleanup or delete them
 in Drive. The creator can explicitly continue anyway; QuestLog then clears all
 stored Drive capabilities and deletes its Highlight Hunter rows. Unavailable,
-processing, and stale-session clips never permanently block account erasure.
+processing, and stale-session clips also require this acknowledgment; every
+remaining Drive file is disclosed, and acknowledgment always permits erasure.
 
 The daemon automatically runs retention cleanup no more than once per hour.
 It also reconciles moderator takedowns on every worker pass. After QuestLog

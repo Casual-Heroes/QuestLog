@@ -164,9 +164,23 @@ class DriveClient:
     def remove_public_access(self, file_id):
         """Remove every anonymous-reader permission from an owned clip."""
         encoded = urllib.parse.quote(file_id, safe="")
-        list_url = API + f"/files/{encoded}/permissions?fields=permissions(id,type,role)"
-        _, _, body = self._request("GET", list_url)
-        permissions = json.loads(body or b"{}").get("permissions", [])
+        permissions = []
+        page_token = None
+        seen = set()
+        while True:
+            query = {"fields": "nextPageToken,permissions(id,type,role)", "pageSize": 100}
+            if page_token:
+                query["pageToken"] = page_token
+            list_url = API + f"/files/{encoded}/permissions?" + urllib.parse.urlencode(query)
+            _, _, body = self._request("GET", list_url)
+            page = json.loads(body or b"{}")
+            permissions.extend(page.get("permissions", []))
+            page_token = page.get("nextPageToken")
+            if not page_token:
+                break
+            if page_token in seen:
+                raise RuntimeError("Drive permission cursor did not advance")
+            seen.add(page_token)
         removed = 0
         for permission in permissions:
             if permission.get("type") != "anyone":

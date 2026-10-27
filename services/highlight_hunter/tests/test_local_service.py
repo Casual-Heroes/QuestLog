@@ -21,6 +21,7 @@ from services.highlight_hunter.files import discover_completed_files, safe_video
 from services.highlight_hunter.review import ReviewServer, ensure_review_token
 from services.highlight_hunter.state import State, now
 from services.highlight_hunter.worker import Worker, _md5
+from services.highlight_hunter.questlog import QuestLogClient
 
 
 def config(root, **values):
@@ -43,6 +44,26 @@ def config(root, **values):
 
 
 class ConfigTests(unittest.TestCase):
+    def test_service_state_reads_beyond_250_clips(self):
+        client = QuestLogClient("https://questlog.example", "test")
+        client._request = mock.Mock(side_effect=[
+            {"clips": [{"id": i} for i in range(1, 251)], "next_after_id": 250},
+            {"clips": [{"id": 251}], "next_after_id": None},
+        ])
+        self.assertEqual(len(client.state()["clips"]), 251)
+        self.assertIn("after_id=250", client._request.call_args.args[1])
+
+    def test_permissions_on_later_pages_are_revoked(self):
+        client = DriveClient("test")
+        client._request = mock.Mock(side_effect=[
+            (200, {}, b'{"permissions":[],"nextPageToken":"second"}'),
+            (200, {}, b'{"permissions":[{"id":"public","type":"anyone"}]}'),
+            (204, {}, b""),
+        ])
+        self.assertEqual(client.remove_public_access("drive_file_12345"), 1)
+        self.assertIn("pageToken=second", client._request.call_args_list[1].args[1])
+        self.assertEqual(client._request.call_args_list[2].args[0], "DELETE")
+
     def test_config_rejects_remote_review_bind_and_non_https_questlog(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
@@ -487,6 +508,64 @@ class WorkerTests(unittest.TestCase):
             self.state.one("SELECT state FROM uploads WHERE candidate_id='clip_one'")["state"],
             "access_revoked",
         )
+        result = worker.cleanup(execute=True)
+        self.assertEqual(result[0]["outcome"], "completed")
+        self.assertIn(("trash", "drive_file_12345"), drive.calls)
+        self.assertEqual(questlog.audits[0]["action"], "trash")
+
+    def test_failed_first_revocation_does_not_starve_second(self):
+        for status in (404, 403, 500):
+            with self.subTest(status=status):
+                state = mock.Mock()
+                state.all.return_value = [
+                    {"id": name, "session_id": "session", "drive_file_id": name,
+                     "folder_id": "folder", "upload_state": "access_revoked"}
+                    for name in ("first", "second")
+                ]
+                remote = FakeQuestLog(clips=[
+                    {"service_clip_id": name, "feed_removed_at": 1,
+                     "pinned": False, "state": "available"}
+                    for name in ("first", "second")
+                ])
+                drive = mock.Mock()
+                wrapped = RuntimeError("provider failure")
+                wrapped.__cause__ = urllib.error.HTTPError("https://example.com", status, "error", {}, None)
+                drive.metadata.side_effect = [wrapped, {
+                    "ownedByMe": True, "parents": ["folder"],
+                    "appProperties": {"questlogClipId": "second", "questlogSessionId": "session"},
+                }]
+                worker = Worker(state, self.config, remote)
+                worker._drive = lambda: drive
+                revoked = worker.revoke_takedowns()
+                self.assertIn("second", revoked)
+                self.assertEqual("first" in revoked, status == 404)
+                drive.remove_public_access.assert_called_once_with("second")
+                self.assertTrue(any("last_error" in call.args[0] for call in state.execute.call_args_list))
+                metadata = {"ownedByMe": True, "parents": ["folder"],
+                            "appProperties": {"questlogClipId": "second", "questlogSessionId": "session"}}
+                drive.metadata.side_effect = [wrapped, metadata, metadata]
+                results = worker.cleanup(execute=True)
+                self.assertEqual([item["outcome"] for item in results], ["failed", "completed"])
+                drive.trash.assert_called_once_with("second")
+
+    def test_trashed_file_is_revoked_but_permission_404_is_retryable(self):
+        state = mock.Mock()
+        state.all.return_value = [{"id": "clip", "session_id": "session",
+                                   "drive_file_id": "file", "folder_id": "folder"}]
+        remote = FakeQuestLog(clips=[{"service_clip_id": "clip", "feed_removed_at": 1}])
+        drive = mock.Mock()
+        metadata = {"ownedByMe": True, "parents": ["folder"], "trashed": True,
+                    "appProperties": {"questlogClipId": "clip", "questlogSessionId": "session"}}
+        drive.metadata.return_value = metadata
+        worker = Worker(state, self.config, remote)
+        worker._drive = lambda: drive
+        self.assertEqual(worker.revoke_takedowns(), ["clip"])
+        drive.remove_public_access.assert_not_called()
+        metadata["trashed"] = False
+        drive.remove_public_access.side_effect = urllib.error.HTTPError(
+            "https://example.com", 404, "permission disappeared", {}, None,
+        )
+        self.assertEqual(worker.revoke_takedowns(), [])
 
     def test_notification_failure_does_not_roll_back_spark_delivery(self):
         questlog = FakeQuestLog(deliveries=[

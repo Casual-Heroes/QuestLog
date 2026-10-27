@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import time
-
 from sqlalchemy import text
 
 from .core import _drive_urls, safe_playback_url
@@ -106,16 +104,7 @@ def delete_highlight_data(db, user_id, *, acknowledge_drive_files=False):
         return 0
     values = {"uid": int(user_id)}
     pending = _pending_drive_files(db, user_id)
-    stale_before = int(time.time()) - 86_400
-    actionable = [
-        item for item in pending
-        if item["state"] not in {"processing", "unavailable"}
-        and not (
-            item["session_status"] == "active"
-            and item["session_updated_at"] < stale_before
-        )
-    ]
-    if actionable and not acknowledge_drive_files:
+    if pending and not acknowledge_drive_files:
         raise HighlightDriveCleanupRequired([
             {"name": item["name"], "url": item["url"]}
             for item in pending

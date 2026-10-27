@@ -414,6 +414,16 @@ def creator_queue(db, user_id, limit=100):
     return [dict(row) for row in rows]
 
 
+def service_clip_page(db, user_id, after_id=0):
+    rows = db.execute(text("""
+        SELECT id,service_clip_id,state,pinned,feed_removed_at,storage_expired_at
+        FROM creator_highlight_clips WHERE user_id=:uid AND id>:after
+        ORDER BY id LIMIT 251
+    """), {"uid": user_id, "after": after_id}).mappings().all()
+    page = [dict(row) for row in rows[:250]]
+    return page, page[-1]["id"] if len(rows) > 250 else None
+
+
 def pending_deliveries(db, user_id, limit=20):
     rows = db.execute(text("""
         SELECT d.id,d.channel,d.idempotency_key,d.attempts,c.public_id,c.title
@@ -450,7 +460,7 @@ def authorize_cleanup(db, user_id, payload):
     now = int(time.time())
     clip = db.execute(text("""
         SELECT c.id,c.pinned,c.state,c.storage_expired_at,c.cleanup_token,
-               c.cleanup_action,c.cleanup_expires_at,s.status AS session_status
+               c.cleanup_action,c.cleanup_expires_at,c.feed_removed_at,s.status AS session_status
         FROM creator_highlight_clips c JOIN creator_highlight_sessions s
           ON s.id=c.session_id AND s.user_id=c.user_id
         WHERE c.user_id=:uid AND c.service_clip_id=:clip FOR UPDATE
@@ -458,7 +468,7 @@ def authorize_cleanup(db, user_id, payload):
     if not clip or clip["pinned"]:
         raise ValueError("Clip is not eligible for storage cleanup.")
     if action == "trash":
-        if clip["state"] != "available" or clip["session_status"] == "active":
+        if not clip.get("feed_removed_at") and (clip["state"] != "available" or clip["session_status"] == "active"):
             raise ValueError("Active-feed and non-available clips cannot be removed.")
     elif clip["state"] != "expired" or not clip["storage_expired_at"]:
         raise ValueError("Only expired clips can be permanently deleted.")
@@ -480,7 +490,7 @@ def record_retention_audit(db, user_id, payload):
     service_clip_id = _identifier(payload.get("clip_id"), "Clip ID")
     clip = db.execute(text("""
         SELECT id,pinned,state,storage_expired_at,cleanup_token,cleanup_action,
-               cleanup_expires_at FROM creator_highlight_clips
+               cleanup_expires_at,feed_removed_at FROM creator_highlight_clips
         WHERE user_id=:uid AND service_clip_id=:clip FOR UPDATE
     """), {"uid": user_id, "clip": service_clip_id}).mappings().first()
     outcome = str(payload.get("outcome") or "denied").lower()
@@ -490,7 +500,8 @@ def record_retention_audit(db, user_id, payload):
     if outcome not in {"allowed", "denied", "completed", "failed"}:
         raise ValueError("Retention outcome is invalid.")
     if action in {"trash", "permanent_delete"}:
-        if not clip or clip["pinned"] or clip["state"] not in {"available", "expired"}:
+        if not clip or clip["pinned"] or (clip["state"] not in {"available", "expired"}
+                                       and not clip.get("feed_removed_at")):
             raise ValueError("Clip is not eligible for storage cleanup.")
         if payload.get("ownership_verified") is not True or payload.get("folder_verified") is not True:
             raise ValueError("Cleanup requires verified ownership and application folder evidence.")

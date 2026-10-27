@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -15,7 +16,7 @@ from sqlalchemy.engine import make_url
 
 from app.highlight_hunter.core import (
     TRANSITIONS, authorize_cleanup, public_active_feed, public_clip, record_clip,
-    remove_from_feed, safe_playback_url, set_pin, transition_clip,
+    remove_from_feed, safe_playback_url, set_pin, transition_clip, service_clip_page,
 )
 from app.highlight_hunter.schema import DDL
 from app.highlight_hunter.privacy import (
@@ -221,6 +222,19 @@ class HighlightSecurityTests(SimpleTestCase):
 
 
 class HighlightLifecycleTests(SimpleTestCase):
+    def test_removed_clip_cleanup_allows_active_session_but_preserves_pin(self):
+        for pinned in (False, True):
+            row = {"id": 1, "pinned": pinned, "state": "unavailable",
+                   "feed_removed_at": 1, "session_status": "active"}
+            db = Database([Result(row=row)])
+            payload = {"clip_id": "clip_one", "action": "trash",
+                       "ownership_verified": True, "folder_verified": True}
+            if pinned:
+                with self.assertRaises(ValueError):
+                    authorize_cleanup(db, 7, payload)
+            else:
+                self.assertTrue(authorize_cleanup(db, 7, payload)["cleanup_token"])
+
     def test_cleanup_refuses_active_session_feed(self):
         row = {
             "id": 1, "pinned": 0, "state": "available", "storage_expired_at": None,
@@ -364,16 +378,83 @@ class HighlightLifecycleTests(SimpleTestCase):
 
 
 class HighlightPrivacyTests(SimpleTestCase):
+    def test_erasure_and_state_pagination_execute_on_sqlite(self):
+        engine = create_engine("sqlite://")
+        with engine.begin() as db:
+            db.execute(text("""CREATE TABLE creator_highlight_sessions
+                (id INTEGER,user_id INTEGER,status TEXT,updated_at INTEGER)"""))
+            db.execute(text("""CREATE TABLE creator_highlight_clips
+                (id INTEGER,user_id INTEGER,session_id INTEGER,title TEXT,state TEXT,
+                 drive_file_id TEXT,playback_url TEXT,embed_url TEXT,drive_size INTEGER,
+                 drive_checksum TEXT,storage_expired_at INTEGER,created_at INTEGER,
+                 service_clip_id TEXT,pinned INTEGER,feed_removed_at INTEGER)"""))
+            for table in ("creator_highlight_deliveries", "creator_highlight_retention_audit"):
+                db.execute(text(f"CREATE TABLE {table} (user_id INTEGER)"))
+                db.execute(text(f"INSERT INTO {table} VALUES (7),(8)"))
+            db.execute(text("INSERT INTO creator_highlight_sessions VALUES (1,7,'active',1),(2,8,'completed',1)"))
+            for i in range(1, 253):
+                db.execute(text("""INSERT INTO creator_highlight_clips
+                    (id,user_id,session_id,title,state,drive_file_id,created_at,service_clip_id,pinned)
+                    VALUES (:id,:uid,1,'Clip','unavailable','drive_file_12345',1,:clip,0)"""),
+                    {"id": i, "uid": 8 if i == 252 else 7, "clip": f"clip_{i}"})
+            first, cursor = service_clip_page(db, 7)
+            second, end = service_clip_page(db, 7, cursor)
+            self.assertEqual(len(first), 250)
+            self.assertEqual([row["id"] for row in second], [251])
+            self.assertIsNone(end)
+            with patch("app.highlight_hunter.privacy._available_tables", return_value=HIGHLIGHT_TABLES):
+                with self.assertRaises(HighlightDriveCleanupRequired):
+                    delete_highlight_data(db, 7)
+                self.assertEqual(db.execute(text("SELECT COUNT(*) FROM creator_highlight_clips")).scalar(), 252)
+                delete_highlight_data(db, 7, acknowledge_drive_files=True)
+            for table in HIGHLIGHT_TABLES:
+                self.assertEqual(db.execute(text(f"SELECT COUNT(*) FROM {table} WHERE user_id=7")).scalar(), 0)
+                self.assertEqual(db.execute(text(f"SELECT COUNT(*) FROM {table} WHERE user_id=8")).scalar(), 1)
+        engine.dispose()
+
     def test_account_deletion_uis_show_drive_count_and_confirm_anyway(self):
-        for path in (
-            "app/communities_social/templates/questlog_web/profile_edit.html",
-            "app/communities_social/templates/questlog_web/profile.html",
-            "app/questlog_web/templates/questlog_web/settings.html",
+        for path, end, function, confirmation in (
+            ("app/communities_social/templates/questlog_web/profile_edit.html",
+             "async function uploadProfileBanner", "executeDelete", "DELETE"),
+            ("app/communities_social/templates/questlog_web/profile.html",
+             "})();", "window.executeDelete", "DELETE"),
+            ("app/questlog_web/templates/questlog_web/settings.html",
+             "</script>", "executeDeleteAccount", "{{ web_user.username }}"),
         ):
             source = Path(path).read_text()
-            self.assertIn("pending_drive_clips", source, path)
-            self.assertIn("pending_drive_files", source, path)
-            self.assertIn("acknowledge_drive_files", source, path)
+            start = source.index("function confirmDriveFileErasure")
+            javascript = source[start:source.index(end, start)]
+            for consent in (False, True):
+                harness = """
+const assert = require('node:assert/strict');
+const bodies = [];
+const element = {value: CONFIRMATION, classList: {add(){},remove(){}}, focus(){}};
+global.document = {getElementById(){return element;}};
+global.window = {location:{}, confirm(message){
+  assert.ok(message.includes('2 Drive files'));
+  assert.ok(message.includes('https://drive.google.com/file/d/example/view'));
+  return CONSENT;
+}};
+global.alert = () => {};
+global.setTimeout = (callback) => callback();
+global.csrfFetch = async (url, options) => {
+  const body = JSON.parse(options.body); bodies.push(body);
+  return body.acknowledge_drive_files
+    ? {status:200,json:async()=>({success:true})}
+    : {status:409,json:async()=>({code:'highlight_drive_cleanup_required',
+        error:'Drive files remain',pending_drive_clips:2,
+        pending_drive_files:[{name:'Clip',url:'https://drive.google.com/file/d/example/view'}]})};
+};
+""".replace("CONFIRMATION", json.dumps(confirmation)).replace("CONSENT", json.dumps(consent))
+                harness += javascript
+                harness += f"\n{function}().then(() => {{"
+                harness += "assert.equal(bodies[0].acknowledge_drive_files,false);"
+                harness += f"assert.equal(bodies.length,{2 if consent else 1});"
+                if consent:
+                    harness += "assert.equal(bodies[1].acknowledge_drive_files,true);assert.equal(window.location.href,'/');"
+                harness += "}).catch(error=>{console.error(error);process.exitCode=1;});"
+                result = subprocess.run(["node", "-e", harness], capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, path + result.stderr)
 
     def test_export_includes_all_four_highlight_tables(self):
         database = Database([
@@ -428,8 +509,10 @@ class HighlightPrivacyTests(SimpleTestCase):
              "session_status": "active", "session_updated_at": now - 86_401},
         ]
         database = Database([Result(rows=list(HIGHLIGHT_TABLES)), Result(rows=pending)])
-        with patch("app.highlight_hunter.privacy.time.time", return_value=now):
-            self.assertEqual(delete_highlight_data(database, 7), 0)
+        with self.assertRaises(HighlightDriveCleanupRequired):
+            delete_highlight_data(database, 7)
+        database = Database([Result(rows=list(HIGHLIGHT_TABLES)), Result(rows=pending)])
+        self.assertEqual(delete_highlight_data(database, 7, acknowledge_drive_files=True), 0)
         sql = "\n".join(call[0] for call in database.calls)
         self.assertIn("drive_file_id=NULL", sql)
         self.assertIn("DELETE FROM creator_highlight_clips", sql)
