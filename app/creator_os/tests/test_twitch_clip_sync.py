@@ -81,6 +81,21 @@ class TwitchClipSyncTests(SimpleTestCase):
             "Bearer creator-token",
         )
 
+    def test_clip_download_accepts_twitch_cloudfront_distribution(self):
+        response = MagicMock()
+        response.json.return_value = {"data": [{
+            "clip_id": "clip-one",
+            "landscape_download_url":
+                "https://d1ndex63qxojbr.cloudfront.net/signed/video.mp4",
+        }]}
+        with patch("app.services.twitch_service.requests.get", return_value=response):
+            url = self._service().get_clip_download_url(
+                "creator-token", "broadcaster", "clip-one",
+            )
+        self.assertEqual(
+            url, "https://d1ndex63qxojbr.cloudfront.net/signed/video.mp4",
+        )
+
     def test_clip_download_rejects_untrusted_media_host(self):
         response = MagicMock()
         response.json.return_value = {"data": [{
