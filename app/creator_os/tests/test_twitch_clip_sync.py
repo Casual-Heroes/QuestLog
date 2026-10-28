@@ -1,0 +1,86 @@
+import json
+import os
+from contextlib import contextmanager
+from types import SimpleNamespace
+from unittest.mock import MagicMock, patch
+
+from django.test import RequestFactory, SimpleTestCase
+
+from app.creator_os.views import api_creator_os_twitch_sync
+from app.services.twitch_service import TwitchAPIError, TwitchService
+
+
+class TwitchClipSyncTests(SimpleTestCase):
+    def _service(self):
+        with patch.dict(os.environ, {
+            "TWITCH_CLIENT_ID": "test-client",
+            "TWITCH_CLIENT_SECRET": "test-secret",
+        }):
+            return TwitchService()
+
+    def test_historical_clip_sync_paginates_without_date_window(self):
+        first = MagicMock()
+        first.json.return_value = {
+            "data": [{"id": f"clip-{index}"} for index in range(100)],
+            "pagination": {"cursor": "next-page"},
+        }
+        second = MagicMock()
+        second.json.return_value = {
+            "data": [{"id": f"clip-{index}"} for index in range(100, 125)],
+            "pagination": {},
+        }
+        with patch("app.services.twitch_service.requests.get", side_effect=[first, second]) as get:
+            clips = self._service().get_clips("token", "broadcaster", max_results=300)
+
+        self.assertEqual(len(clips), 125)
+        self.assertNotIn("started_at", get.call_args_list[0].kwargs["params"])
+        self.assertNotIn("ended_at", get.call_args_list[0].kwargs["params"])
+        self.assertEqual(get.call_args_list[1].kwargs["params"]["after"], "next-page")
+        first.raise_for_status.assert_called_once_with()
+        second.raise_for_status.assert_called_once_with()
+
+    def test_bounded_clip_sync_keeps_start_and_end_together(self):
+        response = MagicMock()
+        response.json.return_value = {"data": [], "pagination": {}}
+        with patch("app.services.twitch_service.requests.get", return_value=response) as get:
+            self._service().get_clips(
+                "token", "broadcaster", "2026-01-01T00:00:00Z",
+                "2026-01-31T00:00:00Z", max_results=50,
+            )
+        self.assertEqual(get.call_args.kwargs["params"]["started_at"], "2026-01-01T00:00:00Z")
+        self.assertEqual(get.call_args.kwargs["params"]["ended_at"], "2026-01-31T00:00:00Z")
+
+    def test_partial_clip_window_is_rejected_before_request(self):
+        with patch("app.services.twitch_service.requests.get") as get:
+            with self.assertRaises(TwitchAPIError):
+                self._service().get_clips("token", "broadcaster", started_at="2026-01-01T00:00:00Z")
+        get.assert_not_called()
+
+    def test_creator_os_sync_requests_historical_clip_pool(self):
+        request = RequestFactory().post("/api/creatoros/media/twitch/sync/")
+        request.web_user = SimpleNamespace(id=7)
+        database = MagicMock()
+        database.query.return_value.filter_by.return_value.first.return_value = SimpleNamespace(
+            twitch_user_id="broadcaster",
+        )
+
+        @contextmanager
+        def database_context():
+            yield database
+
+        service = MagicMock()
+        service.get_app_access_token.return_value = "app-token"
+        service.get_clips.return_value = [{"id": "clip-one"}]
+        view = api_creator_os_twitch_sync
+        while hasattr(view, "__wrapped__"):
+            view = view.__wrapped__
+        with patch("app.creator_os.views.get_db_session", return_value=database_context()), \
+             patch("app.services.twitch_service.TwitchService", return_value=service), \
+             patch("app.creator_os.views.ingest_twitch_clips", return_value=1):
+            response = view(request)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(json.loads(response.content)["found"], 1)
+        service.get_clips.assert_called_once_with(
+            "app-token", "broadcaster", max_results=300,
+        )

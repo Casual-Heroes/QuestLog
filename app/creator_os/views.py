@@ -2,7 +2,6 @@
 
 from functools import wraps
 import os
-from datetime import datetime, timedelta, timezone
 
 from csp.decorators import csp_update
 from django.conf import settings
@@ -525,16 +524,12 @@ def api_creator_os_twitch_sync(request):
                 raise ValueError("Connect Twitch on your creator profile before synchronizing clips.")
             service = TwitchService()
             token = service.get_app_access_token()
-            ended = datetime.now(timezone.utc)
-            started = ended - timedelta(days=30)
             clips = service.get_clips(
-                token, profile.twitch_user_id,
-                started.isoformat().replace('+00:00', 'Z'),
-                ended.isoformat().replace('+00:00', 'Z'),
+                token, profile.twitch_user_id, max_results=300,
             )
             inserted = ingest_twitch_clips(db, request.web_user.id, clips)
         return JsonResponse({"ok": True, "found": len(clips), "imported": inserted,
-                             "message": f"Twitch sync complete: {inserted} new clips."})
+                             "message": f"Twitch sync complete: {len(clips)} found, {inserted} new. Choose clips below."})
     except (ValueError, PermissionError, TwitchAPIError) as exc:
         from app.questlog_web.observability import capture_request_event
         capture_request_event(
