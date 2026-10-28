@@ -85,7 +85,7 @@ class TwitchService:
         """Get a broadcaster's clips, optionally within a bounded UTC window."""
         if bool(started_at) != bool(ended_at):
             raise TwitchAPIError("Twitch clip windows require both start and end times")
-        remaining = max(1, min(300, int(max_results)))
+        remaining = max(1, min(1000, int(max_results)))
         clips = []
         cursor = None
         try:

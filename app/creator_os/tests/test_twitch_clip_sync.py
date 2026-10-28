@@ -82,5 +82,44 @@ class TwitchClipSyncTests(SimpleTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(json.loads(response.content)["found"], 1)
         service.get_clips.assert_called_once_with(
-            "app-token", "broadcaster", max_results=300,
+            "app-token", "broadcaster",
+            started_at=None, ended_at=None, max_results=1000,
+        )
+
+    def test_creator_os_sync_accepts_custom_window(self):
+        request = RequestFactory().post(
+            "/api/creatoros/media/twitch/sync/",
+            data=json.dumps({
+                "window": "custom", "started_at": "2025-01-01",
+                "ended_at": "2025-01-31",
+            }),
+            content_type="application/json",
+        )
+        request.web_user = SimpleNamespace(id=7)
+        database = MagicMock()
+        database.query.return_value.filter_by.return_value.first.return_value = SimpleNamespace(
+            twitch_user_id="broadcaster",
+        )
+
+        @contextmanager
+        def database_context():
+            yield database
+
+        service = MagicMock()
+        service.get_app_access_token.return_value = "app-token"
+        service.get_clips.return_value = []
+        view = api_creator_os_twitch_sync
+        while hasattr(view, "__wrapped__"):
+            view = view.__wrapped__
+        with patch("app.creator_os.views.get_db_session", return_value=database_context()), \
+             patch("app.services.twitch_service.TwitchService", return_value=service), \
+             patch("app.creator_os.views.ingest_twitch_clips", return_value=0):
+            response = view(request)
+
+        self.assertEqual(response.status_code, 200)
+        service.get_clips.assert_called_once_with(
+            "app-token", "broadcaster",
+            started_at="2025-01-01T00:00:00Z",
+            ended_at="2025-02-01T00:00:00Z",
+            max_results=1000,
         )

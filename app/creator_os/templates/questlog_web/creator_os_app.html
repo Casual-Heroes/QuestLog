@@ -280,16 +280,52 @@
     </section>
 
     <section class="rounded-2xl border border-neutral-800 bg-neutral-900/60 p-5">
-      <div class="flex flex-wrap items-start justify-between gap-4"><div><p class="text-[10px] font-black uppercase text-purple-300">Reel pool</p><h2 class="mt-1 text-xl font-black text-white">Choose what can appear</h2><p class="mt-1 text-sm text-gray-400">Sync imports up to 300 historical Twitch clips. Each Twitch clip can then be added or removed below. YouTube videos stay off until you approve each one as short-form content.</p></div><div class="flex gap-2"><form data-creator-form data-endpoint="{% url 'questlog_web_api_creator_os_twitch_sync' %}">{% csrf_token %}<button class="rounded-lg border border-purple-500/30 px-3 py-2 text-xs font-bold text-purple-200">Sync Twitch history</button></form><form data-creator-form data-endpoint="{% url 'questlog_web_api_creator_os_youtube_sync' %}">{% csrf_token %}<button class="rounded-lg border border-red-500/30 px-3 py-2 text-xs font-bold text-red-200">Sync YouTube</button></form></div></div>
-      <div class="mt-4 flex gap-3 text-xs text-gray-400"><span>{{ creator_os.clip_reel.twitch_count }} Twitch enabled</span><span>·</span><span>{{ creator_os.clip_reel.youtube_count }} YouTube enabled</span></div>
+      <div><p class="text-[10px] font-black uppercase text-purple-300">Reel pool</p><h2 class="mt-1 text-xl font-black text-white">Choose anything from your collection</h2><p class="mt-1 text-sm text-gray-400">Import a Twitch time window, browse the collection 24 items at a time, and include individual clips or an entire provider at once.</p></div>
+
+      <div class="mt-5 grid gap-3 rounded-xl border border-purple-500/20 bg-purple-950/10 p-4 lg:grid-cols-[minmax(0,1fr)_auto]">
+        <form data-creator-form data-endpoint="{% url 'questlog_web_api_creator_os_twitch_sync' %}" class="grid gap-3 sm:grid-cols-3">{% csrf_token %}
+          <label class="text-xs font-bold text-gray-300">Twitch window
+            <select name="window" class="mt-1 w-full rounded-lg border border-neutral-700 bg-neutral-950 p-2 text-sm text-white">
+              <option value="all">All available history</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option><option value="365">Last year</option><option value="custom">Custom dates</option>
+            </select>
+          </label>
+          <label class="text-xs font-bold text-gray-300">Custom start<input name="started_at" type="date" class="mt-1 w-full rounded-lg border border-neutral-700 bg-neutral-950 p-2 text-sm text-white"></label>
+          <label class="text-xs font-bold text-gray-300">Custom end<input name="ended_at" type="date" class="mt-1 w-full rounded-lg border border-neutral-700 bg-neutral-950 p-2 text-sm text-white"></label>
+          <button class="rounded-lg bg-purple-600 px-4 py-2.5 text-xs font-black text-white sm:col-span-3">Sync selected Twitch window</button>
+        </form>
+        <form data-creator-form data-endpoint="{% url 'questlog_web_api_creator_os_youtube_sync' %}" class="flex items-end">{% csrf_token %}<button class="w-full rounded-lg border border-red-500/30 px-4 py-2.5 text-xs font-bold text-red-200">Sync YouTube</button></form>
+      </div>
+
+      <div class="mt-5 flex flex-wrap items-end justify-between gap-3 border-b border-neutral-800 pb-5">
+        <form method="get" class="flex flex-wrap items-end gap-2">
+          <input type="hidden" name="view" value="reel">
+          <label class="text-xs font-bold text-gray-400">Provider<select name="reel_provider" class="mt-1 block rounded-lg border border-neutral-700 bg-neutral-950 p-2 text-sm text-white"><option value="all" {% if creator_os.clip_reel.provider_filter == 'all' %}selected{% endif %}>All providers</option><option value="twitch" {% if creator_os.clip_reel.provider_filter == 'twitch' %}selected{% endif %}>Twitch</option><option value="youtube" {% if creator_os.clip_reel.provider_filter == 'youtube' %}selected{% endif %}>YouTube</option></select></label>
+          <label class="text-xs font-bold text-gray-400">Reel status<select name="reel_selection" class="mt-1 block rounded-lg border border-neutral-700 bg-neutral-950 p-2 text-sm text-white"><option value="all" {% if creator_os.clip_reel.selection_filter == 'all' %}selected{% endif %}>Everything</option><option value="included" {% if creator_os.clip_reel.selection_filter == 'included' %}selected{% endif %}>Included</option><option value="excluded" {% if creator_os.clip_reel.selection_filter == 'excluded' %}selected{% endif %}>Not included</option></select></label>
+          <button class="rounded-lg border border-neutral-700 px-3 py-2 text-xs font-bold text-gray-200">Apply filters</button>
+        </form>
+        <form data-creator-form data-endpoint="{% url 'questlog_web_api_creator_os_clip_reel_bulk' %}" class="flex flex-wrap items-end gap-2">{% csrf_token %}
+          <label class="text-xs font-bold text-gray-400">Bulk collection<select name="provider" class="mt-1 block rounded-lg border border-neutral-700 bg-neutral-950 p-2 text-sm text-white"><option value="all">Everything</option><option value="twitch">All Twitch clips</option><option value="youtube">All YouTube items</option></select></label>
+          <select name="included" aria-label="Bulk reel action" class="rounded-lg border border-neutral-700 bg-neutral-950 p-2 text-sm text-white"><option value="true">Add to reel</option><option value="false">Remove from reel</option></select>
+          <button class="rounded-lg border border-purple-500/30 px-3 py-2 text-xs font-bold text-purple-200">Apply to all</button>
+        </form>
+      </div>
+
+      <div class="mt-4 flex flex-wrap gap-3 text-xs text-gray-400"><span>{{ creator_os.clip_reel.twitch_count }} Twitch enabled</span><span>·</span><span>{{ creator_os.clip_reel.youtube_count }} YouTube enabled</span><span>·</span><span>{{ creator_os.clip_reel.filtered_count }} matching item{{ creator_os.clip_reel.filtered_count|pluralize }}</span></div>
       <div class="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {% for item in creator_os.clip_reel.items %}
+        {% for item in creator_os.clip_reel.page_items %}
         <article class="overflow-hidden rounded-xl border {% if item.included %}border-purple-500/30{% else %}border-neutral-800{% endif %} bg-neutral-950/70">
           {% if item.thumbnail_url %}<img src="{{ item.thumbnail_url }}" alt="" loading="lazy" class="aspect-video w-full object-cover">{% endif %}
           <div class="p-4"><p class="text-[9px] font-black uppercase text-purple-300">{{ item.provider_label }}{% if item.duration_seconds %} · {{ item.duration_seconds }} sec{% endif %}</p><h3 class="mt-1 line-clamp-2 text-sm font-bold text-white">{{ item.title }}</h3><form data-creator-form data-endpoint="{% url 'questlog_web_api_creator_os_clip_reel_item' item.id %}" class="mt-3">{% csrf_token %}<input type="hidden" name="included" value="{% if item.included %}false{% else %}true{% endif %}"><button class="w-full rounded-lg border {% if item.included %}border-red-500/30 text-red-300{% else %}border-purple-500/30 text-purple-200{% endif %} p-2 text-xs font-bold">{% if item.included %}Remove from reel{% else %}Add to reel{% endif %}</button></form></div>
         </article>
         {% empty %}<p class="rounded-xl border border-dashed border-neutral-700 p-8 text-sm text-gray-500 sm:col-span-2 lg:col-span-3">No Twitch clips or YouTube videos have been synchronized yet.</p>{% endfor %}
       </div>
+      {% if creator_os.clip_reel.pages > 1 %}
+      <nav aria-label="Clip collection pages" class="mt-6 flex items-center justify-between gap-3 border-t border-neutral-800 pt-4">
+        {% if creator_os.clip_reel.has_previous %}<a href="?view=reel&amp;reel_provider={{ creator_os.clip_reel.provider_filter }}&amp;reel_selection={{ creator_os.clip_reel.selection_filter }}&amp;reel_page={{ creator_os.clip_reel.previous_page }}" class="rounded-lg border border-neutral-700 px-3 py-2 text-xs font-bold text-gray-200 hover:border-purple-500/40">Previous</a>{% else %}<span></span>{% endif %}
+        <span class="text-xs font-bold text-gray-400">Page {{ creator_os.clip_reel.page }} of {{ creator_os.clip_reel.pages }}</span>
+        {% if creator_os.clip_reel.has_next %}<a href="?view=reel&amp;reel_provider={{ creator_os.clip_reel.provider_filter }}&amp;reel_selection={{ creator_os.clip_reel.selection_filter }}&amp;reel_page={{ creator_os.clip_reel.next_page }}" class="rounded-lg border border-neutral-700 px-3 py-2 text-xs font-bold text-gray-200 hover:border-purple-500/40">Next</a>{% else %}<span></span>{% endif %}
+      </nav>
+      {% endif %}
     </section>
   </div>
   {% endif %}
