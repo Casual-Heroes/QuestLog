@@ -10,6 +10,7 @@ import requests
 import time
 from typing import Optional, Dict, Any, List
 from datetime import datetime, timedelta
+from urllib.parse import urlparse
 
 
 class TwitchAPIError(Exception):
@@ -44,6 +45,7 @@ class TwitchService:
             'user:read:chat',
             'user:bot',
             'channel:bot',
+            'channel:manage:clips',
         ]
 
         params = {
@@ -118,6 +120,40 @@ class TwitchService:
             return clips
         except requests.exceptions.RequestException as exc:
             raise TwitchAPIError(f"Failed to synchronize Twitch clips: {exc}") from exc
+
+    def get_clip_download_url(self, access_token: str, broadcaster_id: str,
+                              clip_id: str) -> str:
+        """Return Twitch's short-lived, creator-authorized clip media URL."""
+        try:
+            response = requests.get(
+                'https://api.twitch.tv/helix/clips/downloads',
+                params={
+                    'broadcaster_id': broadcaster_id,
+                    'editor_id': broadcaster_id,
+                    'clip_id': clip_id,
+                },
+                headers={
+                    'Authorization': f'Bearer {access_token}',
+                    'Client-Id': self.client_id,
+                },
+                timeout=15,
+            )
+            response.raise_for_status()
+            rows = response.json().get('data') or []
+            media_url = rows[0].get('landscape_download_url') if rows else None
+            if not media_url and rows:
+                media_url = rows[0].get('portrait_download_url')
+            parsed = urlparse(str(media_url or ''))
+            hostname = (parsed.hostname or '').lower()
+            if (parsed.scheme != 'https'
+                    or not (hostname == 'clips.twitchcdn.net'
+                            or hostname.endswith('.clips.twitchcdn.net'))):
+                raise TwitchAPIError("Twitch did not return a valid clip media URL")
+            return media_url
+        except requests.exceptions.RequestException as exc:
+            raise TwitchAPIError(
+                "Clean Twitch playback needs a fresh Twitch connection in CreatorOS."
+            ) from exc
 
     def exchange_code_for_token(self, code: str) -> Dict[str, Any]:
         """

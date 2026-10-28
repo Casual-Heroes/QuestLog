@@ -135,7 +135,7 @@ def save_clip_reel_settings(db, user_id, payload):
         "uid": user_id, "token": token, "mode": mode,
         "enabled": int(_bool(payload.get("is_enabled"), True)),
         "muted": int(_bool(payload.get("is_muted"), True)),
-        "attribution": int(_bool(payload.get("show_attribution"), True)),
+        "attribution": int(_bool(payload.get("show_attribution"), False)),
         "fit": fit_mode, "gap": gap, "now": now,
     }
     db.execute(text("""
