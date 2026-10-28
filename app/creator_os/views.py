@@ -519,6 +519,33 @@ def _clip_reel_user(db, token):
     return user if user and creator_os_user_allowed(user) else None
 
 
+def _twitch_clip_media_url(db, user_id, clip_id):
+    """Resolve a short-lived Twitch media URL using the creator's OAuth grant."""
+    import time
+    from app.services.twitch_service import TwitchAPIError, TwitchService
+    from app.utils.encryption import decrypt_token, encrypt_token
+
+    profile = db.query(WebCreatorProfile).filter_by(user_id=user_id).first()
+    if not profile or not profile.twitch_user_id or not profile.twitch_access_token:
+        raise TwitchAPIError("Reconnect Twitch in CreatorOS for clean clip playback.")
+    service = TwitchService()
+    now = int(time.time())
+    access_token = decrypt_token(profile.twitch_access_token)
+    if int(profile.twitch_token_expires or 0) <= now + 60:
+        if not profile.twitch_refresh_token:
+            raise TwitchAPIError("Reconnect Twitch in CreatorOS for clean clip playback.")
+        refreshed = service.refresh_access_token(decrypt_token(profile.twitch_refresh_token))
+        access_token = refreshed.get("access_token")
+        if not access_token:
+            raise TwitchAPIError("Reconnect Twitch in CreatorOS for clean clip playback.")
+        profile.twitch_access_token = encrypt_token(access_token)
+        if refreshed.get("refresh_token"):
+            profile.twitch_refresh_token = encrypt_token(refreshed["refresh_token"])
+        profile.twitch_token_expires = now + int(refreshed.get("expires_in") or 3600)
+        profile.updated_at = now
+    return service.get_clip_download_url(access_token, profile.twitch_user_id, clip_id)
+
+
 @require_GET
 @ratelimit(key=settings.RATELIMIT_KEY, rate="60/m", method="GET", block=True)
 @csp_update(
@@ -541,6 +568,9 @@ def creator_os_clip_reel(request, token):
 @require_GET
 @ratelimit(key=settings.RATELIMIT_KEY, rate="60/m", method="GET", block=True)
 def api_creator_os_clip_reel_next(request, token):
+    from app.services.twitch_service import TwitchAPIError
+    from app.utils.encryption import EncryptionError
+
     excluded = [value for value in (request.GET.get("exclude") or "").split(",") if value][:20]
     with get_db_session() as db:
         if not schema_available(db) or not clip_reel_schema_available(db):
@@ -549,6 +579,15 @@ def api_creator_os_clip_reel_next(request, token):
         if not user:
             raise Http404
         item = select_clip_reel_item(db, user.id, exclude=excluded)
+        media_url = None
+        playback_error = None
+        if item and item["provider"] == "twitch":
+            try:
+                media_url = _twitch_clip_media_url(
+                    db, user.id, item["external_id"],
+                )
+            except (TwitchAPIError, EncryptionError, ValueError) as exc:
+                playback_error = str(exc)
     payload = None
     if item:
         payload = {
@@ -559,6 +598,9 @@ def api_creator_os_clip_reel_next(request, token):
             "show_attribution": item["show_attribution"], "fit_mode": item["fit_mode"],
             "intermission_seconds": item["intermission_seconds"],
         }
+        if item["provider"] == "twitch":
+            payload["media_url"] = media_url
+            payload["playback_error"] = playback_error
     response = JsonResponse({"ok": True, "item": payload})
     response["Cache-Control"] = "no-store"
     response["X-Robots-Tag"] = "noindex, nofollow, noarchive"

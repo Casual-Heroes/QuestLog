@@ -16,7 +16,7 @@ from app.creator_os.clip_reel import (
 from app.creator_os.core import export_creator_data, load_dashboard
 from app.creator_os.operating import delete_media_asset, delete_workspace
 from app.creator_os.views import (
-    _paginate_clip_reel,
+    _paginate_clip_reel, _twitch_clip_media_url,
     api_creator_os_clip_reel_bulk,
     api_creator_os_clip_reel_item, api_creator_os_clip_reel_next,
     api_creator_os_clip_reel_rotate, api_creator_os_clip_reel_settings,
@@ -218,6 +218,36 @@ class ClipReelDomainTests(SimpleTestCase):
 
 
 class ClipReelWebTests(SimpleTestCase):
+    def test_clean_twitch_media_refreshes_expired_creator_token(self):
+        profile = SimpleNamespace(
+            twitch_user_id="broadcaster", twitch_access_token="old-access",
+            twitch_refresh_token="old-refresh", twitch_token_expires=1,
+            updated_at=0,
+        )
+        db = MagicMock()
+        db.query.return_value.filter_by.return_value.first.return_value = profile
+        service = MagicMock()
+        service.refresh_access_token.return_value = {
+            "access_token": "fresh-access", "refresh_token": "fresh-refresh",
+            "expires_in": 7200,
+        }
+        service.get_clip_download_url.return_value = (
+            "https://production.assets.clips.twitchcdn.net/video.mp4"
+        )
+        with patch("app.services.twitch_service.TwitchService", return_value=service), \
+             patch("app.utils.encryption.decrypt_token", side_effect=["old-plain", "refresh-plain"]), \
+             patch("app.utils.encryption.encrypt_token", side_effect=lambda value: f"encrypted:{value}"), \
+             patch("time.time", return_value=1000):
+            url = _twitch_clip_media_url(db, 7, "clip-one")
+        self.assertEqual(url, "https://production.assets.clips.twitchcdn.net/video.mp4")
+        service.refresh_access_token.assert_called_once_with("refresh-plain")
+        service.get_clip_download_url.assert_called_once_with(
+            "fresh-access", "broadcaster", "clip-one",
+        )
+        self.assertEqual(profile.twitch_access_token, "encrypted:fresh-access")
+        self.assertEqual(profile.twitch_refresh_token, "encrypted:fresh-refresh")
+        self.assertEqual(profile.twitch_token_expires, 8200)
+
     def test_routes_are_stable(self):
         self.assertEqual(
             reverse("questlog_web_creator_os_clip_reel", args=["private-token"]),
@@ -258,11 +288,13 @@ class ClipReelWebTests(SimpleTestCase):
 
     def test_browser_source_uses_approved_embeds_and_runtime_parent(self):
         template = Path("app/creator_os/templates/questlog_web/creator_os_clip_reel.html").read_text()
-        self.assertIn("https://clips.twitch.tv/embed", template)
-        self.assertIn("window.location.hostname", template)
+        self.assertIn("document.createElement('video')", template)
+        self.assertIn("player.controls = false", template)
+        self.assertIn("await player.play()", template)
+        self.assertNotIn("https://clips.twitch.tv/embed", template)
         self.assertIn("https://www.youtube.com/embed/", template)
         self.assertIn("credentials: 'omit'", template)
-        self.assertIn("frame.referrerPolicy = 'strict-origin'", template)
+        self.assertIn("player.referrerPolicy = 'strict-origin'", template)
         self.assertNotIn("TWITCH_CLIENT_SECRET", template)
         self.assertNotIn("YOUTUBE_CLIENT_SECRET", template)
 
@@ -293,12 +325,17 @@ class ClipReelWebTests(SimpleTestCase):
              patch("app.creator_os.views.schema_available", return_value=True), \
              patch("app.creator_os.views.clip_reel_schema_available", return_value=True), \
              patch("app.creator_os.views._clip_reel_user", return_value=user), \
+             patch("app.creator_os.views._twitch_clip_media_url", return_value="https://production.assets.clips.twitchcdn.net/video.mp4"), \
              patch("app.creator_os.views.select_clip_reel_item", return_value=item) as select:
             response = api_creator_os_clip_reel_next(request, "token")
         payload = json.loads(response.content)
         self.assertEqual(response["Cache-Control"], "no-store")
         self.assertEqual(response["Referrer-Policy"], "no-referrer")
         self.assertEqual(payload["item"]["id"], "clip-public")
+        self.assertEqual(
+            payload["item"]["media_url"],
+            "https://production.assets.clips.twitchcdn.net/video.mp4",
+        )
         self.assertNotIn("public_url", payload["item"])
         select.assert_called_once_with(db, 7, exclude=["a", "b"])
 

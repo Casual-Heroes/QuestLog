@@ -3259,7 +3259,7 @@ def twitch_oauth_initiate(request):
 
     scopes = (
         'user:read:email channel:read:subscriptions '
-        'user:read:chat user:bot channel:bot'
+        'user:read:chat user:bot channel:bot channel:manage:clips'
     )
     auth_url = (
         f"https://id.twitch.tv/oauth2/authorize?"

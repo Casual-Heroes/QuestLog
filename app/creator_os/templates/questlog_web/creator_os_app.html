@@ -273,7 +273,7 @@
         <div class="space-y-3 rounded-xl border border-neutral-800 p-4 text-sm text-gray-300">
           <label class="flex items-center gap-3"><input type="hidden" name="is_enabled" value="false"><input type="checkbox" name="is_enabled" value="true" {% if creator_os.clip_reel.settings.is_enabled or not creator_os.clip_reel.settings %}checked{% endif %}> Reel enabled</label>
           <label class="flex items-center gap-3"><input type="hidden" name="is_muted" value="false"><input type="checkbox" name="is_muted" value="true" {% if creator_os.clip_reel.settings.is_muted or not creator_os.clip_reel.settings %}checked{% endif %}> Start clips muted</label>
-          <label class="flex items-center gap-3"><input type="hidden" name="show_attribution" value="false"><input type="checkbox" name="show_attribution" value="true" {% if creator_os.clip_reel.settings.show_attribution or not creator_os.clip_reel.settings %}checked{% endif %}> Show title and creator</label>
+          <label class="flex items-center gap-3"><input type="hidden" name="show_attribution" value="false"><input type="checkbox" name="show_attribution" value="true" {% if creator_os.clip_reel.settings.show_attribution %}checked{% endif %}> Show title and creator</label>
         </div>
         <button class="rounded-xl bg-purple-600 p-3 text-sm font-black text-white sm:col-span-2">{% if creator_os.clip_reel.settings %}Save Clip Reel{% else %}Create private browser-source URL{% endif %}</button>
       </form>

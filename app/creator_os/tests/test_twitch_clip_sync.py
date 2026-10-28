@@ -1,4 +1,5 @@
 import json
+import inspect
 import os
 from contextlib import contextmanager
 from types import SimpleNamespace
@@ -7,6 +8,7 @@ from unittest.mock import MagicMock, patch
 from django.test import RequestFactory, SimpleTestCase
 
 from app.creator_os.views import api_creator_os_twitch_sync
+from app.questlog_web.views_auth import twitch_oauth_initiate
 from app.services.twitch_service import TwitchAPIError, TwitchService
 
 
@@ -55,6 +57,53 @@ class TwitchClipSyncTests(SimpleTestCase):
             with self.assertRaises(TwitchAPIError):
                 self._service().get_clips("token", "broadcaster", started_at="2026-01-01T00:00:00Z")
         get.assert_not_called()
+
+    def test_clip_download_uses_creator_authorization_and_validates_host(self):
+        response = MagicMock()
+        response.json.return_value = {"data": [{
+            "clip_id": "clip-one",
+            "landscape_download_url":
+                "https://production.assets.clips.twitchcdn.net/signed/video.mp4",
+            "portrait_download_url": None,
+        }]}
+        with patch("app.services.twitch_service.requests.get", return_value=response) as get:
+            url = self._service().get_clip_download_url(
+                "creator-token", "broadcaster", "clip-one",
+            )
+        self.assertEqual(url, "https://production.assets.clips.twitchcdn.net/signed/video.mp4")
+        self.assertEqual(get.call_args.kwargs["params"], {
+            "broadcaster_id": "broadcaster",
+            "editor_id": "broadcaster",
+            "clip_id": "clip-one",
+        })
+        self.assertEqual(
+            get.call_args.kwargs["headers"]["Authorization"],
+            "Bearer creator-token",
+        )
+
+    def test_clip_download_rejects_untrusted_media_host(self):
+        response = MagicMock()
+        response.json.return_value = {"data": [{
+            "clip_id": "clip-one",
+            "landscape_download_url": "https://attacker.example/video.mp4",
+        }]}
+        with patch("app.services.twitch_service.requests.get", return_value=response):
+            with self.assertRaises(TwitchAPIError):
+                self._service().get_clip_download_url(
+                    "creator-token", "broadcaster", "clip-one",
+                )
+
+    def test_twitch_oauth_requests_clean_clip_playback_scope(self):
+        url = self._service().get_authorization_url("state")
+        self.assertIn("channel:manage:clips", url)
+
+        request = RequestFactory().get("/auth/twitch/")
+        request.session = {}
+        with patch("app.questlog_web.views_auth.django_settings.TWITCH_CLIENT_ID", "test-client"), \
+             patch("app.questlog_web.views_auth.django_settings.TWITCH_REDIRECT_URI_QL", "https://example.test/callback"):
+            response = inspect.unwrap(twitch_oauth_initiate)(request)
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("channel:manage:clips", response["Location"])
 
     def test_creator_os_sync_requests_historical_clip_pool(self):
         request = RequestFactory().post("/api/creatoros/media/twitch/sync/")
