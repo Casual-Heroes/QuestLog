@@ -79,25 +79,43 @@ class TwitchService:
             raise TwitchAPIError(f"Failed to authorize Twitch clip sync: {exc}") from exc
 
     def get_clips(self, access_token: str, broadcaster_id: str,
-                  started_at: str, ended_at: str, max_results: int = 100) -> List[Dict[str, Any]]:
-        """Get clips captured for a broadcaster in a bounded UTC window."""
+                  started_at: Optional[str] = None,
+                  ended_at: Optional[str] = None,
+                  max_results: int = 100) -> List[Dict[str, Any]]:
+        """Get a broadcaster's clips, optionally within a bounded UTC window."""
+        if bool(started_at) != bool(ended_at):
+            raise TwitchAPIError("Twitch clip windows require both start and end times")
+        remaining = max(1, min(300, int(max_results)))
+        clips = []
+        cursor = None
         try:
-            response = requests.get(
-                'https://api.twitch.tv/helix/clips',
-                params={
+            while remaining > 0:
+                params = {
                     'broadcaster_id': broadcaster_id,
-                    'started_at': started_at,
-                    'ended_at': ended_at,
-                    'first': max(1, min(100, int(max_results))),
-                },
-                headers={
-                    'Authorization': f'Bearer {access_token}',
-                    'Client-Id': self.client_id,
-                },
-                timeout=15,
-            )
-            response.raise_for_status()
-            return response.json().get('data', [])
+                    'first': min(100, remaining),
+                }
+                if started_at and ended_at:
+                    params.update({'started_at': started_at, 'ended_at': ended_at})
+                if cursor:
+                    params['after'] = cursor
+                response = requests.get(
+                    'https://api.twitch.tv/helix/clips',
+                    params=params,
+                    headers={
+                        'Authorization': f'Bearer {access_token}',
+                        'Client-Id': self.client_id,
+                    },
+                    timeout=15,
+                )
+                response.raise_for_status()
+                payload = response.json()
+                page = payload.get('data', [])
+                clips.extend(page[:remaining])
+                remaining -= len(page)
+                cursor = payload.get('pagination', {}).get('cursor')
+                if not page or not cursor:
+                    break
+            return clips
         except requests.exceptions.RequestException as exc:
             raise TwitchAPIError(f"Failed to synchronize Twitch clips: {exc}") from exc
 
