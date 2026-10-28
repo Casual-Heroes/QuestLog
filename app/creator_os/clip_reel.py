@@ -91,7 +91,7 @@ def load_clip_reel(db, user_id):
           ON i.user_id=m.user_id AND i.media_id=m.id
         WHERE m.user_id=:uid AND m.state!='deleted'
           AND ((m.provider='twitch' AND m.asset_type='clip') OR m.provider='youtube')
-        ORDER BY COALESCE(m.occurred_at,m.created_at) DESC LIMIT 300
+        ORDER BY COALESCE(m.occurred_at,m.created_at) DESC
     """), {"uid": user_id}).mappings().all()
     items = []
     for raw in rows:
@@ -181,6 +181,31 @@ def set_clip_reel_item(db, user_id, media_id, included):
     """), {"uid": user_id, "media": media["id"],
              "included": int(_bool(included)), "now": now})
     return str(media["id"])
+
+
+def set_clip_reel_collection(db, user_id, provider, included):
+    provider = str(provider or "all").strip().lower()
+    if provider not in {"all", "twitch", "youtube"}:
+        raise ValueError("Choose Twitch, YouTube, or the whole collection.")
+    provider_sql = ""
+    values = {
+        "uid": user_id, "included": int(_bool(included)),
+        "now": int(time.time()),
+    }
+    if provider != "all":
+        provider_sql = " AND m.provider=:provider"
+        values["provider"] = provider
+    result = db.execute(text(f"""
+        INSERT INTO creator_clip_reel_items
+          (user_id,media_id,is_included,created_at,updated_at)
+        SELECT m.user_id,m.id,:included,:now,:now
+        FROM creator_media_assets m
+        WHERE m.user_id=:uid AND m.state!='deleted'
+          AND ((m.provider='twitch' AND m.asset_type='clip') OR m.provider='youtube')
+          {provider_sql}
+        ON DUPLICATE KEY UPDATE is_included=:included,updated_at=:now
+    """), values)
+    return int(result.rowcount or 0)
 
 
 def clip_reel_owner(db, token):

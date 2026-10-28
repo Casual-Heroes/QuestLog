@@ -2,6 +2,7 @@
 
 from functools import wraps
 import os
+from datetime import datetime, timedelta, timezone
 
 from csp.decorators import csp_update
 from django.conf import settings
@@ -32,7 +33,8 @@ from .operating import (
 )
 from .clip_reel import (
     clip_reel_owner, clip_reel_schema_available, rotate_clip_reel_token,
-    save_clip_reel_settings, select_clip_reel_item, set_clip_reel_item,
+    save_clip_reel_settings, select_clip_reel_item, set_clip_reel_collection,
+    set_clip_reel_item,
 )
 from app.questlog_web.focus_cycles import (
     create_focus_cycle, save_focus_review, toggle_focus_checkin, update_focus_cycle,
@@ -97,6 +99,36 @@ def _dashboard(user_id, *, journey_token=None, session_public_id=None,
         )
 
 
+def _paginate_clip_reel(reel, params, page_size=24):
+    provider_filter = (params.get("reel_provider") or "all").lower()
+    if provider_filter not in {"all", "twitch", "youtube"}:
+        provider_filter = "all"
+    selection_filter = (params.get("reel_selection") or "all").lower()
+    if selection_filter not in {"all", "included", "excluded"}:
+        selection_filter = "all"
+    filtered = [
+        item for item in reel["items"]
+        if (provider_filter == "all" or item["provider"] == provider_filter)
+        and (selection_filter == "all"
+             or bool(item["included"]) == (selection_filter == "included"))
+    ]
+    pages = max(1, (len(filtered) + page_size - 1) // page_size)
+    try:
+        page = max(1, min(pages, int(params.get("reel_page") or 1)))
+    except (TypeError, ValueError):
+        page = 1
+    start = (page - 1) * page_size
+    reel.update({
+        "page_items": filtered[start:start + page_size],
+        "filtered_count": len(filtered), "page": page, "pages": pages,
+        "has_previous": page > 1, "has_next": page < pages,
+        "previous_page": page - 1, "next_page": page + 1,
+        "provider_filter": provider_filter,
+        "selection_filter": selection_filter,
+    })
+    return reel
+
+
 @creator_os_required
 @require_GET
 def creator_os_dashboard(request):
@@ -127,6 +159,8 @@ def creator_os_dashboard(request):
         return render(request, "questlog_web/creator_os_unavailable.html", {
             "web_user": request.web_user, "active_page": "creator_os"
         }, status=503)
+    if active_view == "reel":
+        _paginate_clip_reel(data["clip_reel"], request.GET)
     return render(request, "questlog_web/creator_os_app.html", {
         "web_user": request.web_user, "active_page": "creator_os", "creator_os": data,
         "creator_os_view": active_view,
@@ -460,6 +494,25 @@ def api_creator_os_clip_reel_item(request, media_id):
         return _error(exc)
 
 
+@creator_os_required
+@require_POST
+def api_creator_os_clip_reel_bulk(request):
+    try:
+        payload = parse_payload(request)
+        with get_db_session() as db:
+            if not schema_available(db) or not clip_reel_schema_available(db):
+                return JsonResponse({"ok": False, "error": "CreatorOS schema is not installed."}, status=503)
+            changed = set_clip_reel_collection(
+                db, request.web_user.id, payload.get("provider"), payload.get("included"),
+            )
+        return JsonResponse({
+            "ok": True, "changed": changed,
+            "message": "Clip Reel collection updated.",
+        })
+    except (ValueError, TypeError, PermissionError) as exc:
+        return _error(exc)
+
+
 def _clip_reel_user(db, token):
     user_id = clip_reel_owner(db, token)
     user = db.query(WebUser).filter_by(id=user_id).first() if user_id else None
@@ -518,6 +571,26 @@ def api_creator_os_clip_reel_next(request, token):
 def api_creator_os_twitch_sync(request):
     try:
         from app.services.twitch_service import TwitchService, TwitchAPIError
+        payload = parse_payload(request)
+        window = str(payload.get("window") or "all").strip().lower()
+        started_at = ended_at = None
+        if window in {"30", "90", "365"}:
+            ended = datetime.now(timezone.utc)
+            started = ended - timedelta(days=int(window))
+            started_at = started.isoformat().replace("+00:00", "Z")
+            ended_at = ended.isoformat().replace("+00:00", "Z")
+        elif window == "custom":
+            try:
+                started = datetime.strptime(str(payload.get("started_at") or ""), "%Y-%m-%d").replace(tzinfo=timezone.utc)
+                ended = datetime.strptime(str(payload.get("ended_at") or ""), "%Y-%m-%d").replace(tzinfo=timezone.utc) + timedelta(days=1)
+            except ValueError as exc:
+                raise ValueError("Choose valid start and end dates for the Twitch window.") from exc
+            if ended <= started:
+                raise ValueError("The Twitch window end date must be on or after the start date.")
+            started_at = started.isoformat().replace("+00:00", "Z")
+            ended_at = ended.isoformat().replace("+00:00", "Z")
+        elif window != "all":
+            raise ValueError("Choose all time, 30 days, 90 days, one year, or custom dates.")
         with get_db_session() as db:
             profile = db.query(WebCreatorProfile).filter_by(user_id=request.web_user.id).first()
             if not profile or not profile.twitch_user_id:
@@ -525,7 +598,8 @@ def api_creator_os_twitch_sync(request):
             service = TwitchService()
             token = service.get_app_access_token()
             clips = service.get_clips(
-                token, profile.twitch_user_id, max_results=300,
+                token, profile.twitch_user_id,
+                started_at=started_at, ended_at=ended_at, max_results=1000,
             )
             inserted = ingest_twitch_clips(db, request.web_user.id, clips)
         return JsonResponse({"ok": True, "found": len(clips), "imported": inserted,

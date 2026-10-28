@@ -91,7 +91,7 @@ from app.creator_os.views import (
     api_creator_os_youtube_sync,
     api_creator_os_calendar_feed_rotate, creator_os_calendar_feed,
     api_creator_os_clip_reel_settings, api_creator_os_clip_reel_rotate,
-    api_creator_os_clip_reel_item, creator_os_clip_reel,
+    api_creator_os_clip_reel_item, api_creator_os_clip_reel_bulk, creator_os_clip_reel,
     api_creator_os_clip_reel_next,
     api_v1_creator_os_marker_create, api_v1_creator_os_media_create,
 )
@@ -709,6 +709,7 @@ urlpatterns = [
     path('api/creatoros/clip-reel/settings/', api_creator_os_clip_reel_settings, name='questlog_web_api_creator_os_clip_reel_settings'),
     path('api/creatoros/clip-reel/rotate/', api_creator_os_clip_reel_rotate, name='questlog_web_api_creator_os_clip_reel_rotate'),
     path('api/creatoros/clip-reel/items/<int:media_id>/', api_creator_os_clip_reel_item, name='questlog_web_api_creator_os_clip_reel_item'),
+    path('api/creatoros/clip-reel/items/', api_creator_os_clip_reel_bulk, name='questlog_web_api_creator_os_clip_reel_bulk'),
     path('creatoros/clip-reel/<str:token>/', creator_os_clip_reel, name='questlog_web_creator_os_clip_reel'),
     path('api/creatoros/clip-reel/<str:token>/next/', api_creator_os_clip_reel_next, name='questlog_web_api_creator_os_clip_reel_next'),
     path('api/v1/creatoros/markers/', api_v1_creator_os_marker_create, name='questlog_web_api_v1_creator_os_marker_create'),

@@ -816,6 +816,10 @@
     "route": "api/creatoros/clip-reel/<str:token>/next/"
   },
   {
+    "name": "questlog_web_api_creator_os_clip_reel_bulk",
+    "route": "api/creatoros/clip-reel/items/"
+  },
+  {
     "name": "questlog_web_api_creator_os_clip_reel_item",
     "route": "api/creatoros/clip-reel/items/<int:media_id>/"
   },

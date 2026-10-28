@@ -11,11 +11,13 @@ from django.urls import reverse
 
 from app.creator_os.clip_reel import (
     clip_reel_schema_available, load_clip_reel, rotate_clip_reel_token,
-    select_clip_reel_item, set_clip_reel_item,
+    select_clip_reel_item, set_clip_reel_collection, set_clip_reel_item,
 )
 from app.creator_os.core import export_creator_data, load_dashboard
 from app.creator_os.operating import delete_media_asset, delete_workspace
 from app.creator_os.views import (
+    _paginate_clip_reel,
+    api_creator_os_clip_reel_bulk,
     api_creator_os_clip_reel_item, api_creator_os_clip_reel_next,
     api_creator_os_clip_reel_rotate, api_creator_os_clip_reel_settings,
     creator_os_clip_reel,
@@ -23,10 +25,11 @@ from app.creator_os.views import (
 
 
 class _Result:
-    def __init__(self, *, rows=None, first=None, scalar=None):
+    def __init__(self, *, rows=None, first=None, scalar=None, rowcount=0):
         self._rows = rows or []
         self._first = first
         self._scalar = scalar
+        self.rowcount = rowcount
 
     def mappings(self):
         return self
@@ -111,6 +114,34 @@ class ClipReelDomainTests(SimpleTestCase):
             set_clip_reel_item(db, 7, 99, True)
         self.assertEqual(len(db.calls), 1)
         self.assertEqual(db.calls[0][1], {"id": 99, "uid": 7})
+
+    def test_bulk_selection_is_creator_and_provider_scoped(self):
+        db = _Database()
+        changed = set_clip_reel_collection(db, 7, "twitch", False)
+        self.assertEqual(changed, 0)
+        sql, values = db.calls[0]
+        self.assertIn("m.user_id=:uid", sql)
+        self.assertIn("m.provider=:provider", sql)
+        self.assertEqual(values["uid"], 7)
+        self.assertEqual(values["provider"], "twitch")
+        self.assertEqual(values["included"], 0)
+
+    def test_collection_pagination_filters_every_imported_item(self):
+        reel = {
+            "items": [
+                {"id": index, "provider": "twitch" if index < 30 else "youtube",
+                 "included": index % 2 == 0}
+                for index in range(50)
+            ]
+        }
+        result = _paginate_clip_reel(reel, {
+            "reel_provider": "twitch", "reel_selection": "included",
+            "reel_page": "2",
+        }, page_size=10)
+        self.assertEqual(result["filtered_count"], 15)
+        self.assertEqual(result["pages"], 2)
+        self.assertEqual(result["page"], 2)
+        self.assertEqual([item["id"] for item in result["page_items"]], [20, 22, 24, 26, 28])
 
     def test_token_rotation_replaces_existing_token(self):
         db = _Database(lambda sql, values: _Result(scalar=7))
@@ -200,6 +231,30 @@ class ClipReelWebTests(SimpleTestCase):
             reverse("questlog_web_api_creator_os_clip_reel_item", args=[12]),
             "/api/creatoros/clip-reel/items/12/",
         )
+        self.assertEqual(
+            reverse("questlog_web_api_creator_os_clip_reel_bulk"),
+            "/api/creatoros/clip-reel/items/",
+        )
+
+    def test_bulk_endpoint_updates_owned_collection(self):
+        request = RequestFactory().post(
+            "/api/creatoros/clip-reel/items/",
+            data=json.dumps({"provider": "twitch", "included": False}),
+            content_type="application/json",
+        )
+        request.web_user = SimpleNamespace(id=7, username="owner")
+        context = MagicMock()
+        context.__enter__.return_value = MagicMock()
+        context.__exit__.return_value = False
+        view = inspect.unwrap(api_creator_os_clip_reel_bulk)
+        with patch("app.creator_os.views.get_db_session", return_value=context), \
+             patch("app.creator_os.views.schema_available", return_value=True), \
+             patch("app.creator_os.views.clip_reel_schema_available", return_value=True), \
+             patch("app.creator_os.views.set_clip_reel_collection", return_value=42) as bulk:
+            response = view(request)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(json.loads(response.content)["changed"], 42)
+        bulk.assert_called_once_with(context.__enter__.return_value, 7, "twitch", False)
 
     def test_browser_source_uses_approved_embeds_and_runtime_parent(self):
         template = Path("app/creator_os/templates/questlog_web/creator_os_clip_reel.html").read_text()
@@ -210,6 +265,16 @@ class ClipReelWebTests(SimpleTestCase):
         self.assertIn("frame.referrerPolicy = 'strict-origin'", template)
         self.assertNotIn("TWITCH_CLIENT_SECRET", template)
         self.assertNotIn("YOUTUBE_CLIENT_SECRET", template)
+
+    def test_collection_manager_exposes_windows_filters_bulk_and_pagination(self):
+        template = Path("app/creator_os/templates/questlog_web/creator_os_app.html").read_text()
+        self.assertIn('name="window"', template)
+        self.assertIn('value="custom"', template)
+        self.assertIn('name="reel_provider"', template)
+        self.assertIn('name="reel_selection"', template)
+        self.assertIn("questlog_web_api_creator_os_clip_reel_bulk", template)
+        self.assertIn("creator_os.clip_reel.page_items", template)
+        self.assertIn("Page {{ creator_os.clip_reel.page }} of {{ creator_os.clip_reel.pages }}", template)
 
     def test_next_endpoint_returns_minimal_no_store_payload(self):
         request = RequestFactory().get("/api/creatoros/clip-reel/token/next/?exclude=a,b")
