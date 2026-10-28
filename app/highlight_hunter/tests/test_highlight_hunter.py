@@ -674,6 +674,8 @@ class HighlightTemplateTests(SimpleTestCase):
         self.assertIn("A new highlight is processing", source)
         self.assertIn("No playable highlights yet", source)
         self.assertIn("Highlight feed is offline", source)
+        self.assertIn("Your highlight shelf is ready", source)
+        self.assertIn("highlight_feed.clips or highlight_feed.session or is_own_creator", source)
         self.assertIn("New highlight available", source)
         self.assertIn("if (document.hidden) return", source)
         self.assertNotIn("location.reload()", source)
@@ -683,8 +685,11 @@ class HighlightTemplateTests(SimpleTestCase):
             Path(__file__).resolve().parents[1]
             / "templates/questlog_web/highlight_review_queue.html"
         ).read_text()
-        self.assertIn("Unapproved video remains on your streaming computer", source)
+        self.assertIn("Unapproved video remains on that computer", source)
         self.assertIn("Approval stays local", source)
+        self.assertIn("Nothing is broken", source)
+        self.assertIn("Clip Reel for OBS / Meld", source)
+        self.assertIn("This QuestLog page is the audit and publishing history", source)
 
     def test_public_clip_exposes_moderator_takedown_control(self):
         source = (

@@ -5,7 +5,7 @@
   <header class="rounded-2xl border border-purple-500/20 bg-neutral-900 p-6">
     <p class="text-xs font-bold uppercase tracking-widest text-purple-300">Creator-owned workflow</p>
     <h1 class="mt-2 text-3xl font-black text-white">Highlight Hunter</h1>
-    <p class="mt-3 max-w-3xl text-sm leading-relaxed text-gray-400">Unapproved video remains on your streaming computer. Preview, rename, approve, or reject it in the local Highlight Hunter review screen. QuestLog receives lifecycle metadata and approved uploads only.</p>
+    <p class="mt-3 max-w-3xl text-sm leading-relaxed text-gray-400">Create new stream moments with a private companion running on your streaming PC. Unapproved video remains on that computer. QuestLog receives lifecycle metadata and approved uploads only.</p>
     <div class="mt-5 flex flex-wrap gap-2">
       <a href="{% url 'questlog_web_creator_studio' %}" class="rounded-lg border border-neutral-700 px-4 py-2 text-sm font-bold text-gray-200 hover:border-purple-400">Creator Studio</a>
       <a href="{% url 'questlog_web_creator_profile' web_user.username %}" class="rounded-lg bg-purple-600 px-4 py-2 text-sm font-bold text-white hover:bg-purple-500">View public creator page</a>
@@ -14,6 +14,42 @@
 
   {% if not highlight_schema_ready %}
   <section class="rounded-xl border border-amber-500/30 bg-amber-950/20 p-5 text-sm text-amber-200">Highlight Hunter has not been installed on this environment yet.</section>
+  {% endif %}
+
+  <section class="grid gap-4 lg:grid-cols-2">
+    <article class="rounded-2xl border border-purple-500/30 bg-gradient-to-br from-purple-950/35 to-neutral-900 p-5">
+      <div class="flex items-start gap-3"><span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-purple-500/15 text-purple-300"><i class="fas fa-wand-magic-sparkles"></i></span><div><p class="text-[10px] font-black uppercase tracking-[.16em] text-purple-400">Create new moments</p><h2 class="mt-1 text-lg font-black text-white">Highlight Hunter</h2></div></div>
+      <p class="mt-3 text-sm leading-6 text-gray-400">Watches for stream signals, asks Meld to save a clip, and gives you a private local screen to approve it before anything leaves your PC.</p>
+      <span class="mt-4 inline-flex rounded-full bg-purple-500/10 px-3 py-1 text-xs font-bold text-purple-200">You are here</span>
+    </article>
+    <article class="rounded-2xl border border-cyan-500/25 bg-gradient-to-br from-cyan-950/25 to-neutral-900 p-5">
+      <div class="flex items-start gap-3"><span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-cyan-500/10 text-cyan-300"><i class="fas fa-shuffle"></i></span><div><p class="text-[10px] font-black uppercase tracking-[.16em] text-cyan-400">Play existing clips</p><h2 class="mt-1 text-lg font-black text-white">Clip Reel for OBS / Meld</h2></div></div>
+      <p class="mt-3 text-sm leading-6 text-gray-400">Creates a browser-source link that rotates clips you have already added from Twitch, YouTube, or Highlight Hunter.</p>
+      <a href="{% url 'questlog_web_creator_os' %}?view=reel" class="mt-4 inline-flex rounded-lg bg-cyan-500 px-3 py-2 text-xs font-black text-neutral-950 hover:bg-cyan-400">Set up Clip Reel <i class="fas fa-arrow-right ml-2 mt-0.5"></i></a>
+    </article>
+  </section>
+
+  {% if not highlight_queue %}
+  <section class="rounded-2xl border border-neutral-800 bg-neutral-900/60 p-5 sm:p-6">
+    <div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+      <div><p class="text-xs font-black uppercase tracking-[.16em] text-emerald-400">Nothing is broken</p><h2 class="mt-1 text-2xl font-black text-white">Connect the streaming-PC companion first</h2><p class="mt-2 max-w-3xl text-sm leading-6 text-gray-400">This QuestLog page is the audit and publishing history. Capture, preview, rename, approve, and reject happen in a private browser page served only on your streaming computer.</p></div>
+      <span class="shrink-0 rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs font-bold text-amber-200">Setup required</span>
+    </div>
+    <ol class="mt-6 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+      <li class="rounded-xl border border-neutral-800 bg-neutral-950/60 p-4"><span class="flex h-7 w-7 items-center justify-center rounded-full bg-purple-600 text-xs font-black text-white">1</span><h3 class="mt-3 font-bold text-white">Install locally</h3><p class="mt-1 text-xs leading-5 text-gray-500">Put the Highlight Hunter companion and its private config on the PC that runs your stream.</p></li>
+      <li class="rounded-xl border border-neutral-800 bg-neutral-950/60 p-4"><span class="flex h-7 w-7 items-center justify-center rounded-full bg-purple-600 text-xs font-black text-white">2</span><h3 class="mt-3 font-bold text-white">Connect Meld</h3><p class="mt-1 text-xs leading-5 text-gray-500">Point it at Meld's clip output folder. Streamer.bot can trigger Meld's Record Clip action automatically.</p></li>
+      <li class="rounded-xl border border-neutral-800 bg-neutral-950/60 p-4"><span class="flex h-7 w-7 items-center justify-center rounded-full bg-purple-600 text-xs font-black text-white">3</span><h3 class="mt-3 font-bold text-white">Review privately</h3><p class="mt-1 text-xs leading-5 text-gray-500">Open the loopback review URL on that PC. Nothing uploads until you press Approve.</p></li>
+      <li class="rounded-xl border border-neutral-800 bg-neutral-950/60 p-4"><span class="flex h-7 w-7 items-center justify-center rounded-full bg-purple-600 text-xs font-black text-white">4</span><h3 class="mt-3 font-bold text-white">Publish safely</h3><p class="mt-1 text-xs leading-5 text-gray-500">Approved clips upload to your Drive, then appear here and on your public creator page after playback is verified.</p></li>
+    </ol>
+    <details class="mt-5 rounded-xl border border-neutral-800 bg-black/20 p-4">
+      <summary class="cursor-pointer text-sm font-bold text-gray-200">Technical setup checklist</summary>
+      <div class="mt-4 space-y-3 text-xs leading-5 text-gray-400">
+        <p><strong class="text-gray-200">QuestLog connection:</strong> a site admin creates a creator-owned <code class="rounded bg-neutral-800 px-1.5 py-0.5 text-purple-200">highlight:write</code> key. Keep it only on the streaming PC.</p>
+        <p><strong class="text-gray-200">Local config:</strong> choose a dedicated Meld clip folder and a separate state/database path. Drive credentials also remain local.</p>
+        <p><strong class="text-gray-200">First test:</strong> start a test session, run the companion, request one manual clip, and open its private review URL before adding automation.</p>
+      </div>
+    </details>
+  </section>
   {% endif %}
 
   <section class="space-y-3">
@@ -57,8 +93,8 @@
     </article>
     {% empty %}
     <div class="rounded-xl border border-dashed border-neutral-700 p-10 text-center">
-      <p class="font-bold text-gray-300">No highlight activity yet.</p>
-      <p class="mt-2 text-sm text-gray-500">Start the local service in manual/test mode to validate capture and review before connecting streaming software.</p>
+      <p class="font-bold text-gray-300">No clips have reached QuestLog yet.</p>
+      <p class="mt-2 text-sm text-gray-500">After the local companion starts a session, this area becomes the lifecycle history for captured and approved moments.</p>
     </div>
     {% endfor %}
   </section>
