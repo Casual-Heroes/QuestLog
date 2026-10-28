@@ -145,10 +145,16 @@ class TwitchService:
                 media_url = rows[0].get('portrait_download_url')
             parsed = urlparse(str(media_url or ''))
             hostname = (parsed.hostname or '').lower()
+            trusted_host = (
+                hostname == 'clips.twitchcdn.net'
+                or hostname.endswith('.clips.twitchcdn.net')
+                or hostname.endswith('.cloudfront.net')
+            )
             if (parsed.scheme != 'https'
-                    or not (hostname == 'clips.twitchcdn.net'
-                            or hostname.endswith('.clips.twitchcdn.net'))):
-                raise TwitchAPIError("Twitch did not return a valid clip media URL")
+                    or not trusted_host
+                    or parsed.username is not None
+                    or parsed.password is not None):
+                raise TwitchAPIError("Twitch clip media is temporarily unavailable")
             return media_url
         except requests.exceptions.RequestException as exc:
             raise TwitchAPIError(
