@@ -585,6 +585,7 @@
 
   const escapeHtml = value => String(value ?? '').replace(/[&<>'"]/g, character => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[character]));
   const slug = value => String(value || '').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');
+  const erSystemDetailUrl = (type,name) => `/soulslike/database/${game === 'err' ? 'elden-ring-reforged' : 'elden-ring'}/${type}/${encodeURIComponent(slug(name))}/`;
   const itemIdentity = (item, content) => `<span class="gdb-item-name">${item.image_url ? `<img class="gdb-item-icon" src="${escapeHtml(item.image_url)}" alt="" loading="lazy" decoding="async">` : ''}<span class="min-w-0">${content}${item.map_url ? `<a href="${escapeHtml(item.map_url)}" class="gdb-game-accent mt-1 block text-[11px] font-bold">Show on map →</a>` : ''}</span></span>`;
   const number = value => Number(value || 0).toLocaleString(undefined, {maximumFractionDigits:1});
   const ms2Number = value => Number(value || 0).toLocaleString(undefined, {maximumFractionDigits:4});
@@ -893,10 +894,10 @@
       if (category === 'armor') return {...item, filterType:item.type || '', searchText:[item.name,item.type,item.location_summary,item.description,damageText(item.defense)].join(' '), metricWeight:Number(item.weight || 0), metricPoise:Number(item.poise || 0), verified:item.regulation_verified};
       if (category === 'talismans') return {...item, filterType:'Talisman', searchText:[item.name,item.effect,item.location_summary].join(' '), metricWeight:Number(item.weight || 0), verified:Boolean(item.regulation_verified)};
       if (category === 'spells') return {...item, filterType:item.type || '', searchText:[item.name,item.type,item.school].join(' '), metricRequirement:sum(item.requirements), verified:item.regulation_verified};
-      if (category === 'ashes') return {...item, detail_url:game === 'err' ? `/soulslike/database/elden-ring-reforged/ashes/${encodeURIComponent(slug(item.name))}/` : '', filterType:item.affinity || 'Standard', searchText:[item.name,item.affinity,item.description,item.compatibility_label].join(' '), verified:item.regulation_verified};
-      if (category === 'classes') return {...item, detail_url:game === 'err' ? `/soulslike/database/elden-ring-reforged/classes/${encodeURIComponent(slug(item.name))}/` : '', filterType:'Starting class', searchText:item.name, metricRequirement:sum({vigor:item.vigor,mind:item.mind,endurance:item.endurance,strength:item.strength,dexterity:item.dexterity,intelligence:item.intelligence,faith:item.faith,arcane:item.arcane}), verified:true};
-      if (category === 'spirits') return {...item, detail_url:game === 'err' ? `/soulslike/database/elden-ring-reforged/spirits/${encodeURIComponent(slug(item.name))}/` : '', filterType:item.summon_type || 'Spirit Ash', searchText:[item.name,item.summon_type,item.passive_behavior,item.enraged_behavior,item.acquisition].join(' '), verified:false};
-      if (category === 'tears') return {...item, detail_url:game === 'err' ? `/soulslike/database/elden-ring-reforged/tears/${encodeURIComponent(slug(item.name))}/` : '', filterType:'Crystal Tear', searchText:[item.name,item.effect,item.location].join(' '), verified:Boolean(item.modifiers || item.source_speffect_id)};
+      if (category === 'ashes') return {...item, detail_url:erSystemDetailUrl('ashes',item.name), filterType:item.affinity || 'Standard', searchText:[item.name,item.affinity,item.description,item.compatibility_label].join(' '), verified:item.regulation_verified};
+      if (category === 'classes') return {...item, detail_url:erSystemDetailUrl('classes',item.name), filterType:'Starting class', searchText:item.name, metricRequirement:sum({vigor:item.vigor,mind:item.mind,endurance:item.endurance,strength:item.strength,dexterity:item.dexterity,intelligence:item.intelligence,faith:item.faith,arcane:item.arcane}), verified:true};
+      if (category === 'spirits') return {...item, detail_url:erSystemDetailUrl('spirits',item.name), filterType:item.summon_type || 'Spirit Ash', searchText:[item.name,item.summon_type,item.passive_behavior,item.enraged_behavior,item.acquisition].join(' '), verified:false};
+      if (category === 'tears') return {...item, detail_url:erSystemDetailUrl('tears',item.name), filterType:'Crystal Tear', searchText:[item.name,item.effect,item.location].join(' '), verified:Boolean(item.modifiers || item.source_speffect_id)};
       const combat = item.combat || {};
       const baseHp = combatValue(combat,'hp','health');
       const scaledHp = scalar(combat.area_scaling?.area_scaled_hp);
@@ -1184,7 +1185,7 @@
       return compareCells(base,item);
     }
     if (category === 'affinities') {
-      const detailUrl = `/soulslike/database/elden-ring-reforged/affinities/${encodeURIComponent(slug(item.name))}/`;
+      const detailUrl = erSystemDetailUrl('affinities',item.name);
       const detailButton = `<a href="${detailUrl}" class="gdb-game-accent-hover text-left font-black text-white underline decoration-neutral-700 underline-offset-4">${escapeHtml(item.name)}</a><button type="button" data-affinity-detail="${encodeURIComponent(item.name)}" class="gdb-game-accent mt-1 block text-[11px] font-bold">Show compatible gear →</button>`;
       const base = [
         `${detailButton}${item.is_new ? '<span class="ml-2 rounded-full border border-violet-800 px-2 py-0.5 text-[9px] uppercase text-violet-300">Reforged</span>' : ''}<span class="gdb-game-accent mt-1 block text-[11px] font-bold">View ${number(item.ash_count)} compatible Ash${Number(item.ash_count) === 1 ? '' : 'es'} of War →</span>`,

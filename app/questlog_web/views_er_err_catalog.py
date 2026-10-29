@@ -158,26 +158,36 @@ def _view_json_payload(view, query=None):
     return json.loads(response.content)
 
 
-@lru_cache(maxsize=5)
-def _err_system_catalog_rows(entity_type):
-    """Normalize ERR-specific systems that previously existed only as tables."""
+@lru_cache(maxsize=18)
+def _system_catalog_rows(game, entity_type):
+    """Normalize ER/ERR systems that previously existed only as tables."""
+    if game not in _GAME_SLUGS.values():
+        return ()
     if entity_type == "affinities":
         from .soulslike_database_release import api_sl_affinities
-        payload = _view_json_payload(api_sl_affinities, {"game": "err"})
+        payload = _view_json_payload(api_sl_affinities, {"game": game})
         rows = payload.get("affinities") or []
     elif entity_type == "enkindling":
+        if game != "err":
+            return ()
         from .views_pages import api_sl_err_enkindling
         payload = _view_json_payload(api_sl_err_enkindling)
         rows = payload.get("affixes") or []
     elif entity_type == "fortunes":
+        if game != "err":
+            return ()
         from .views_pages import api_sl_err_fortunes
         payload = _view_json_payload(api_sl_err_fortunes)
         rows = payload.get("fortunes") or []
     elif entity_type == "curios":
+        if game != "err":
+            return ()
         from .views_pages import api_sl_err_curios
         payload = _view_json_payload(api_sl_err_curios)
         rows = payload.get("curios") or []
     elif entity_type == "runeforging":
+        if game != "err":
+            return ()
         from .views_pages import api_sl_err_runeforging
         payload = _view_json_payload(api_sl_err_runeforging)
         rows = []
@@ -193,19 +203,19 @@ def _err_system_catalog_rows(entity_type):
                 })
     elif entity_type == "ashes":
         from .views_pages import api_sl_aow
-        payload = _view_json_payload(api_sl_aow, {"game": "err", "limit": "1000"})
+        payload = _view_json_payload(api_sl_aow, {"game": game, "limit": "1000"})
         rows = payload.get("aow") or []
     elif entity_type == "classes":
         from .views_pages import api_sl_classes
-        payload = _view_json_payload(api_sl_classes, {"game": "err"})
+        payload = _view_json_payload(api_sl_classes, {"game": game})
         rows = payload.get("classes") or []
     elif entity_type == "spirits":
         from .views_pages import api_sl_spirit_ashes
-        payload = _view_json_payload(api_sl_spirit_ashes, {"game": "err"})
+        payload = _view_json_payload(api_sl_spirit_ashes, {"game": game})
         rows = payload.get("ashes") or []
     elif entity_type == "tears":
         from .views_pages import api_sl_crystal_tears
-        payload = _view_json_payload(api_sl_crystal_tears, {"game": "err"})
+        payload = _view_json_payload(api_sl_crystal_tears, {"game": game})
         rows = payload.get("tears") or []
     else:
         return ()
@@ -1199,7 +1209,7 @@ def catalog_rows(game, entity_type):
         "affinities", "enkindling", "fortunes", "curios", "runeforging",
         "ashes", "classes", "spirits", "tears",
     }:
-        return _err_system_catalog_rows(entity_type) if game == "err" else ()
+        return _system_catalog_rows(game, entity_type)
     if entity_type == "quests":
         return _normalized_quests(game)
     if entity_type == "armor":
@@ -1797,6 +1807,9 @@ def er_err_catalog_detail(request, game_slug, entity_type, route_key):
             "database_slug": game_slug,
             "entity_type": entity_type,
             "entity_label": _ENTITY_LABELS[entity_type],
+            "game_name": (
+                "Elden Ring Reforged" if game == "err" else "Elden Ring"
+            ),
             "item": item,
             "back_url": (
                 f"/soulslike/database/{game_slug}/?"

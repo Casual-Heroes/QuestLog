@@ -4,7 +4,7 @@ from unittest.mock import patch
 from django.test import RequestFactory, SimpleTestCase
 
 from app.questlog_web.views_er_err_catalog import (
-    _err_system_catalog_rows,
+    _system_catalog_rows,
     er_err_catalog_detail,
 )
 
@@ -49,19 +49,32 @@ class ErrSystemDetailPageTests(SimpleTestCase):
     }
 
     def tearDown(self):
-        _err_system_catalog_rows.cache_clear()
+        _system_catalog_rows.cache_clear()
 
     def test_every_err_system_row_gets_a_stable_detail_route(self):
         for category, payload in self.PAYLOADS.items():
-            _err_system_catalog_rows.cache_clear()
+            _system_catalog_rows.cache_clear()
             with patch(
                 "app.questlog_web.views_er_err_catalog._view_json_payload",
                 return_value=payload,
             ):
-                rows = _err_system_catalog_rows(category)
+                rows = _system_catalog_rows("err", category)
             self.assertEqual(len(rows), 1)
             self.assertTrue(rows[0]["route_key"])
             self.assertTrue(rows[0]["regulation_verified"])
+
+    def test_shared_system_pages_are_available_to_vanilla_er(self):
+        for category in ("affinities", "ashes", "classes", "spirits", "tears"):
+            _system_catalog_rows.cache_clear()
+            with patch(
+                "app.questlog_web.views_er_err_catalog._view_json_payload",
+                return_value=self.PAYLOADS[category],
+            ):
+                rows = _system_catalog_rows("elden_ring", category)
+            self.assertEqual(len(rows), 1)
+
+        for category in ("enkindling", "fortunes", "curios", "runeforging"):
+            self.assertEqual(_system_catalog_rows("elden_ring", category), ())
 
     def test_system_detail_uses_dedicated_player_facing_template(self):
         request = RequestFactory().get("/")
@@ -93,8 +106,11 @@ class ErrSystemDetailPageTests(SimpleTestCase):
                 "app/questlog_web/templates/questlog_web/soulslike_database.html"
             ).read_text(encoding="utf-8")
         )
-        for category in self.PAYLOADS:
+        self.assertIn("const erSystemDetailUrl", template)
+        for category in ("enkindling", "fortunes", "curios", "runeforging"):
             self.assertIn(
                 f"/soulslike/database/elden-ring-reforged/{category}/",
                 template,
             )
+        for category in ("affinities", "ashes", "classes", "spirits", "tears"):
+            self.assertIn(f"erSystemDetailUrl('{category}'", template)
