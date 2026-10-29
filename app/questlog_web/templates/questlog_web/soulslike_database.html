@@ -888,7 +888,7 @@
       if (category === 'goods') return {...item, filterType:item.kind || 'Item', searchText:[item.name,item.kind,item.description].join(' '), verified:true};
       if (category === 'npcs' || category === 'quests' || category === 'locations') return {...item, filterType:item.kind || label(category), searchText:[item.name,item.description].join(' '), verified:true};
       if (category === 'items') return {...item, filterType:item.kind || 'Key item', searchText:[item.name,item.description,item.caption].join(' '), verified:true};
-      if (category === 'weapons') return {...item, filterType:item.type || '', searchText:[item.name,item.type,item.special,item.err_change_text].join(' '), metricDamage:sum(item.damage), metricWeight:Number(item.weight || 0), verified:item.regulation_verified};
+      if (category === 'weapons') return {...item, filterType:item.type || '', searchText:[item.name,item.type,item.special,item.err_change_text,item.location_summary,item.lore_description,item.effect_description].join(' '), metricDamage:sum(item.damage), metricWeight:Number(item.weight || 0), verified:item.regulation_verified};
       if (category === 'armor') return {...item, filterType:item.type || '', searchText:[item.name,item.type,item.location_summary,item.description,damageText(item.defense)].join(' '), metricWeight:Number(item.weight || 0), metricPoise:Number(item.poise || 0), verified:item.regulation_verified};
       if (category === 'talismans') return {...item, filterType:'Talisman', searchText:[item.name,item.effect,item.location_summary].join(' '), metricWeight:Number(item.weight || 0), verified:Boolean(item.regulation_verified)};
       if (category === 'spells') return {...item, filterType:item.type || '', searchText:[item.name,item.type,item.school].join(' '), metricRequirement:sum(item.requirements), verified:item.regulation_verified};
@@ -993,7 +993,7 @@
     if (category === 'items') return detailed ? ['Quest or key item','Type','Description','Maximum held'] : ['Quest or key item','Type','Description'];
     if (category === 'weapons') {
       const comparisonLabel = referenceRanking ? 'Change vs Equipped' : 'Change vs Standard';
-      const values = detailed ? ['Weapon','Type','Affinity','Combined AR','Damage profile',comparisonLabel,'Requirements','Weight'] : ['Weapon','Type','Affinity','Combined AR','Requirements','Weight'];
+      const values = detailed ? ['Weapon','Type','Location','Affinity','Combined AR','Damage profile',comparisonLabel,'Requirements','Weight'] : ['Weapon','Type','Location','Affinity','Combined AR','Requirements','Weight'];
       if (buildToken) values.push('Journey');
       return compareColumns(values);
     }
@@ -1275,9 +1275,14 @@
         ['Reforged change',item.err_change_text || ''],
       ])}`);
       const requirementCell = `${escapeHtml(requirementText(item))}${detailed && ranked ? `<span class="mt-1 block text-[11px] ${ranked.requirements_met ? 'text-emerald-300' : 'text-red-300'}">${ranked.requirements_met ? 'This character meets the requirements' : `Missing ${escapeHtml((ranked.unmet || []).map(label).join(', '))}`}</span>` : ''}`;
+      const location = item.location_verified && item.map_url
+        ? `<a href="${item.map_url}" class="gdb-game-accent-hover font-bold text-white">${escapeHtml(item.location_summary || 'Verified acquisition location')}</a><span class="mt-1 block text-[11px] text-neutral-400">Show on map →</span>`
+        : item.has_player_acquisition && item.detail_url
+          ? `<a href="${item.detail_url}" class="font-bold text-neutral-200 hover:text-white">${escapeHtml(item.location_summary || 'Verified acquisition')}</a><span class="mt-1 block text-[11px] text-neutral-500">Open acquisition details →</span>`
+          : '<span class="text-neutral-500">No fixed player pickup</span>';
       const values = detailed
-        ? [weaponName,escapeHtml(item.type),calculated.affinity,calculated.combined,calculated.split,calculated.delta,requirementCell,number(item.weight)]
-        : [weaponName,escapeHtml(item.type),calculated.affinity,calculated.combined,requirementCell,number(item.weight)];
+        ? [weaponName,escapeHtml(item.type),location,calculated.affinity,calculated.combined,calculated.split,calculated.delta,requirementCell,number(item.weight)]
+        : [weaponName,escapeHtml(item.type),location,calculated.affinity,calculated.combined,requirementCell,number(item.weight)];
       if (buildToken) values.push(journeyAction(item));
       return compareCells(values,item);
     }

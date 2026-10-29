@@ -11210,12 +11210,31 @@ def _er_err_database_map_name_index(game):
 
 
 def _attach_er_err_database_map(item, game, map_kind):
+    if map_kind == 'weapon' and game in {'elden_ring', 'err'}:
+        from .er_err_weapon_release import weapon_record
+        from .views_er_err_catalog import (
+            _equipment_location_summary, catalog_url_for_name,
+        )
+
+        source = weapon_record(game, item.get('name'))
+        if source:
+            item.update({
+                'detail_url': catalog_url_for_name(game, 'weapons', source['name']),
+                'location_summary': _equipment_location_summary(game, source),
+                'has_player_acquisition': source.get('acquisition_resolution') not in {
+                    'internal_or_unused_no_acquisition',
+                    'loadout_or_utility_only_no_independent_spawn',
+                },
+                'lore_description': source.get('lore_description') or '',
+                'effect_description': source.get('effect_description') or '',
+                'acquisition_resolution': source.get('acquisition_resolution') or '',
+            })
     matches = _er_err_database_map_name_index(game).get(
         (map_kind, _builder_name_key(item.get('name'))), []
     )
     if not matches:
-        if map_kind in {'armor', 'talisman'}:
-            item['location_summary'] = 'Location not yet verified'
+        if map_kind in {'armor', 'talisman', 'weapon'}:
+            item.setdefault('location_summary', 'Location not yet verified')
             item['location_verified'] = False
         return item
     preferred = next(
@@ -11246,6 +11265,8 @@ def _attach_er_err_database_map(item, game, map_kind):
             preferred.get('label') or preferred.get('description')
             or 'Verified map location'
         )
+        item['location_verified'] = True
+    elif map_kind == 'weapon':
         item['location_verified'] = True
     return item
 

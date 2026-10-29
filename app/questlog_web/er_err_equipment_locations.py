@@ -136,7 +136,7 @@ def equipment_world_markers(records, game, category):
                 "lot_id": location.get("lot_id"),
                 "acquisition_label": label,
                 "acquisition_source_type": source_type,
-                "source": "armor_talisman_exact_location_handoff",
+                "source": f"{category}_exact_location_handoff",
                 "source_map_id": location.get("map_id"),
                 "source_local_position": list(location.get("local_xyz") or []),
                 "confidence": location.get("confidence") or "exact",

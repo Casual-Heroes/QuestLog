@@ -19,6 +19,7 @@ from django.conf import settings
 
 from .er_err_armor_release import armor_world_markers
 from .er_err_talisman_release import talisman_world_markers
+from .er_err_weapon_release import weapon_world_markers
 
 ARCHIVE_SHA256 = "c0f871079d3b0dff73a580116aa5682e09ced5f727007c3f9b1935f477b35013"
 RELEASE_ID = "er-25080141-err-2.3.6.3-complete-site-v7"
@@ -933,6 +934,27 @@ def map_payload(game):
         value.setdefault("kinds", []).append({
             "id": "talisman", "label": "Talismans", "icon": "", "count": 0,
         })
+    # The weapon handoff is the authoritative regulation-backed acquisition
+    # layer. Replace legacy weapon pins for covered names so a pickup is not
+    # shown twice with conflicting evidence.
+    weapon_names = {
+        str(item.get("name") or "").casefold()
+        for marker in weapon_world_markers(game)
+        for item in marker.get("loot", [])
+    }
+    if weapon_names:
+        markers[:] = [
+            marker for marker in markers
+            if not any(
+                str(item.get("category") or "") == "weapon"
+                and str(item.get("name") or "").casefold() in weapon_names
+                for item in marker.get("loot", []) if isinstance(item, dict)
+            )
+        ]
+        markers.extend({
+            **marker,
+            "loot": [dict(item) for item in marker.get("loot", [])],
+        } for marker in weapon_world_markers(game))
     for marker in value.get("markers", []):
         marker_id = str(marker.get("id") or "")
         if marker_id == ROUNDTABLE_HOLD_MAP_ANCHOR["marker_id"]:

@@ -29,6 +29,7 @@ from .er_err_regulation_release import (
 )
 from .er_err_armor_release import armor_records
 from .er_err_talisman_release import talisman_records
+from .er_err_weapon_release import weapon_records
 from .er_err_equipment_locations import (
     LOCATION_LABELS, player_exact_locations, projected_coordinate,
 )
@@ -39,10 +40,12 @@ _GAME_SLUGS = {"elden-ring": "elden_ring", "elden-ring-reforged": "err"}
 _ENTITY_FILES = {
     "goods": "goods", "npcs": "npcs", "quests": "quests",
     "locations": "locations", "armor": "armor", "talismans": "talismans",
+    "weapons": "weapons",
 }
 _ENTITY_LABELS = {
     "goods": "Items & Goods", "npcs": "NPCs", "quests": "Quests",
     "locations": "Locations & Dungeons", "armor": "Armor", "talismans": "Talismans",
+    "weapons": "Weapons",
 }
 _QUEST_GAME_LABELS = {"elden_ring": "ER", "err": "ERR"}
 _QUEST_MAP_LAYERS = {"M00": "lands_between", "M01": "underground", "M10": "shadow_realm"}
@@ -572,7 +575,7 @@ def _equipment_acquisition_rows(game, source, noun):
             if not label:
                 label = "Mapped acquisition location" if projected_coordinate(exact_location) else "Interior acquisition location"
             map_url = _equipment_map_url(
-                game, "armor" if noun == "armor" else "talisman",
+                game, {"armor": "armor", "talisman": "talisman", "weapon": "weapon"}[noun],
                 source["name"], exact_location,
             )
             identity = (label, map_url)
@@ -787,6 +790,46 @@ def _talisman_acquisition_rows(game, source):
     return _equipment_acquisition_rows(game, source, "talisman")
 
 
+@lru_cache(maxsize=2)
+def _weapon_catalog_rows(game):
+    """Expose all armament and ammunition handoff records on detail pages."""
+    rows = []
+    for source in weapon_records(game):
+        name = source["name"]
+        category = source.get("category") or "weapon"
+        rows.append({
+            "route_key": f"weapon-{source.get('id') or 'named'}-{slugify(name)}",
+            "stable_id": source.get("stable_id") or "",
+            "regulation_id": source.get("id"), "name": name,
+            "kind": "Ammunition" if category == "ammunition" else "Weapon",
+            "type": category, "icon_category": "weapon",
+            "description": source.get("effect_description") or "",
+            "caption": source.get("lore_description") or "",
+            "weight": round(float(source.get("weight") or 0), 1),
+            "weapon_type": source.get("weapon_type"),
+            "skill": dict(source.get("skill") or {}),
+            "requirements": dict(source.get("requirements") or {}),
+            "acquisitions": list(source.get("acquisitions") or []),
+            "non_map_acquisitions": list(source.get("non_map_acquisitions") or []),
+            "exact_locations": list(source.get("exact_locations") or []),
+            "map_area_locations": list(source.get("map_area_locations") or []),
+            "acquisition_resolution": source.get("acquisition_resolution") or "",
+            "location_coverage": dict(source.get("location_coverage") or {}),
+            "acquisition_summary": _equipment_location_summary(game, source),
+            "has_player_acquisition": source.get("acquisition_resolution") not in {
+                "internal_or_unused_no_acquisition",
+                "loadout_or_utility_only_no_independent_spawn",
+            },
+            "coverage": dict(source.get("coverage") or {}),
+            "regulation_verified": True,
+        })
+    return tuple(sorted(rows, key=lambda row: row["name"].casefold()))
+
+
+def _weapon_acquisition_rows(game, source):
+    return _equipment_acquisition_rows(game, source, "weapon")
+
+
 @lru_cache(maxsize=6)
 def catalog_rows(game, entity_type):
     if game not in _GAME_SLUGS.values() or entity_type not in _ENTITY_FILES:
@@ -797,6 +840,8 @@ def catalog_rows(game, entity_type):
         return _armor_catalog_rows(game)
     if entity_type == "talismans":
         return _talisman_catalog_rows(game)
+    if entity_type == "weapons":
+        return _weapon_catalog_rows(game)
     # Detail/list preparation adds player-facing classification below. Clone
     # the cached source rows so those additions can never leak into another
     # request or game catalog.
@@ -1109,9 +1154,10 @@ def _quest_boss_links(game, quest):
 def _prepared_map_locations(game, entity_type, source):
     game_slug = "elden-ring-reforged" if game == "err" else "elden-ring"
     result, seen_locations = [], set()
-    if entity_type in {"goods", "armor", "talismans"}:
+    if entity_type in {"goods", "armor", "talismans", "weapons"}:
         map_category = {
             "goods": "item", "armor": "armor", "talismans": "talisman",
+            "weapons": "weapon",
         }[entity_type]
         map_rows = map_item_acquisitions(game, map_category, source["name"])
         piece_kind = {
@@ -1334,6 +1380,20 @@ def api_er_err_reference_catalog(request, game, entity_type):
                 "equip_load_mult": source.get("equip_load_mult", 1),
                 "modifiers": source.get("modifiers") or {},
             })
+        elif entity_type == "weapons":
+            map_rows = map_item_acquisitions(game, "weapon", source["name"])
+            row.update({
+                "image_url": item_icon_url(game, "weapon", source["name"]),
+                "location_count": len(map_rows),
+                "location_summary": source.get("acquisition_summary") or "Location not yet verified",
+                "location_verified": bool(map_rows),
+                "has_player_acquisition": bool(source.get("has_player_acquisition")),
+                "weight": source.get("weight", 0),
+                "requirements": source.get("requirements") or {},
+                "skill": source.get("skill") or {},
+                "category": source.get("type") or "weapon",
+                "caption": source.get("caption") or "",
+            })
         else:
             row["location_count"] = len(source.get("locations") or [])
             if entity_type == "quests":
@@ -1364,7 +1424,7 @@ def er_err_catalog_detail(request, game_slug, entity_type, route_key):
     item.setdefault("caption", "")
     item["image_url"] = item_icon_url(
         game, item.get("icon_category", "item"), item.get("name")
-    ) if entity_type in {"goods", "armor", "talismans"} else ""
+    ) if entity_type in {"goods", "armor", "talismans", "weapons"} else ""
     item["map_locations"] = _prepared_map_locations(game, entity_type, item)
     if entity_type == "armor":
         item["armor_acquisition_rows"] = _armor_acquisition_rows(game, item)
@@ -1377,6 +1437,8 @@ def er_err_catalog_detail(request, game_slug, entity_type, route_key):
         )
     if entity_type == "talismans":
         item["talisman_acquisition_rows"] = _talisman_acquisition_rows(game, item)
+    if entity_type == "weapons":
+        item["weapon_acquisition_rows"] = _weapon_acquisition_rows(game, item)
     if entity_type == "quests":
         item["npc_links"] = _quest_npc_link_index(game)[0].get(item["route_key"], ())
         item["quest_item_links"] = tuple(
