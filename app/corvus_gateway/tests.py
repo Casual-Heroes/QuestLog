@@ -8,6 +8,8 @@ from app.lfg.lfg_api_auth import APIAuthError, APIPrincipal
 
 from .auth import CORVUS_READ_SCOPE
 from .views import (
+    CATALOG_GAMES,
+    _filter_custom_rows,
     _public_record,
     game_categories,
     game_record,
@@ -188,3 +190,74 @@ class CorvusGatewaySecurityTests(SimpleTestCase):
         )
         self.assertEqual(evidence["acquisitions"][0]["map_x"], 5025.7)
         self.assertTrue(evidence["map_url"].startswith("https://"))
+
+    def test_godfrey_icon_exposes_verified_err_acquisition_and_map(self):
+        record = _public_record("err", {
+            "type": "talismans",
+            "key": "Godfrey Icon",
+            "name": "Godfrey Icon",
+        })
+        evidence = record["location_evidence"]
+        self.assertEqual(evidence["status"], "available")
+        self.assertTrue(evidence["acquisitions"])
+        self.assertTrue(evidence["encounter_reward_placements"])
+        self.assertIn("m60_39_50_00", json.dumps(evidence))
+        self.assertIn("marker=", evidence["map_url"])
+
+    @patch("app.corvus_gateway.views._ms2_weapon_map_evidence")
+    def test_axatana_exposes_verified_map_merchant_evidence(self, evidence):
+        evidence.return_value = {
+            "axatana": {
+                "acquisition_summary": (
+                    "Weapon-location map sold by the generic map merchant "
+                    "for 1,100 gold"
+                ),
+                "acquisitions": [{
+                    "source_type": "weapon_map_merchant",
+                    "price": 1100,
+                    "currency": "gold",
+                }],
+            },
+        }
+        record = _public_record("mortal_shell_2", {
+            "type": "weapons", "source_id": "axatana", "name": "Axatana",
+        })
+        self.assertEqual(record["location_evidence"]["status"], "available")
+        self.assertEqual(
+            record["location_evidence"]["acquisitions"][0]["price"], 1100,
+        )
+        self.assertEqual(
+            record["canonical_url"],
+            "https://questlog.casual-heroes.com/soulslike/mortal-shell-2/weapons/axatana/",
+        )
+
+    def test_structured_player_facing_fields_are_searchable(self):
+        rows = ({
+            "type": "placement",
+            "name": "Placement",
+            "locations": [{"player_facing_area_name": "Riverside Cavern"}],
+        },)
+        self.assertEqual(
+            _filter_custom_rows(rows, "Riverside Cavern"), list(rows),
+        )
+
+    def test_missing_location_evidence_is_explicit(self):
+        record = _public_record("crimson_desert", {
+            "type": "weapons", "id": 10, "name": "Test weapon",
+        })
+        self.assertEqual(
+            record["location_evidence"]["status"],
+            "not_exposed_by_active_release",
+        )
+
+    def test_every_catalog_game_emits_a_guarded_questlog_browser_action(self):
+        for game in CATALOG_GAMES:
+            with self.subTest(game=game):
+                record = _public_record(game, {
+                    "type": "records", "id": 1, "name": "Example",
+                })
+                self.assertEqual(
+                    record["browser_action"]["allowed_host"],
+                    "questlog.casual-heroes.com",
+                )
+                self.assertTrue(record["canonical_url"].startswith("https://"))

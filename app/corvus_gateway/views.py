@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 from collections import Counter
+import hashlib
 import json
 from functools import lru_cache
 import logging
@@ -290,27 +291,257 @@ def _category_path(game, category):
 
 
 def _record_with_evidence(game, row):
-    if game not in {"elden_ring", "err"} or _record_category(row) != "weapons":
-        return row
-    from app.questlog_web.soulslike_database_release import (
-        _weapon_map_url,
-        weapon_acquisition_records,
-    )
+    category = _record_category(row)
+    name = _record_name(row)
+    if game in {"elden_ring", "err"} and category == "weapons":
+        from app.questlog_web.soulslike_database_release import (
+            _weapon_map_url,
+            weapon_acquisition_records,
+        )
 
-    weapon_name = str(row.get("key") or row.get("name") or "").strip()
-    if not weapon_name:
-        return row
-    acquisitions = weapon_acquisition_records(game, weapon_name)
+        acquisitions = weapon_acquisition_records(game, name)
+        return {
+            **row,
+            "name": name,
+            "acquisitions": acquisitions,
+            "acquisition_summary": next((
+                str(acquisition.get("label") or "").strip()
+                for acquisition in acquisitions
+                if acquisition.get("label")
+            ), ""),
+            "map_url": _weapon_map_url(game, name, acquisitions),
+        }
+    if game in {"elden_ring", "err"} and category in {"armor", "talismans"}:
+        if category == "armor":
+            from app.questlog_web.er_err_armor_release import (
+                armor_record, armor_world_markers,
+            )
+            source = armor_record(game, name)
+            markers = armor_world_markers(game)
+        else:
+            from app.questlog_web.er_err_talisman_release import (
+                talisman_record, talisman_world_markers,
+            )
+            source = talisman_record(game, name)
+            markers = talisman_world_markers(game)
+        if not source:
+            return row
+        matching_markers = [
+            marker for marker in markers
+            if _name_key(marker.get("label")) == _name_key(name)
+        ]
+        map_url = ""
+        if matching_markers:
+            game_slug = "elden-ring-reforged" if game == "err" else "elden-ring"
+            map_url = (
+                f"/soulslike/database/{game_slug}/map/?"
+                + urlencode({"marker": matching_markers[0]["id"]})
+            )
+        return {
+            **row,
+            "acquisitions": list(source.get("acquisitions") or []),
+            "encounter_reward_placements": list(
+                source.get("encounter_reward_placements") or []
+            ),
+            "acquisition_summary": _release_acquisition_summary(source),
+            "map_url": map_url,
+            "map_markers": matching_markers,
+        }
+    if game == "mortal_shell_2" and category == "weapons":
+        candidates = [
+            name, row.get("source_id"), row.get("internal_source_id"),
+            *(row.get("legacy_source_ids") or []),
+        ]
+        evidence_index = _ms2_weapon_map_evidence()
+        evidence = next((
+            evidence_index.get(_name_key(candidate))
+            for candidate in candidates if candidate
+            if evidence_index.get(_name_key(candidate))
+        ), None)
+        if evidence:
+            return {**row, **evidence}
+    return row
+
+
+def _name_key(value):
+    return " ".join(str(value or "").casefold().replace("’", "'").split())
+
+
+def _release_acquisition_summary(source):
+    acquisitions = source.get("acquisitions") or []
+    encounters = source.get("encounter_reward_placements") or []
+    source_types = {row.get("source_type") for row in acquisitions}
+    first_placement = next((
+        placement
+        for acquisition in acquisitions
+        for placement in acquisition.get("placements") or []
+        if placement.get("map_id")
+    ), None)
+    if first_placement:
+        return f"Verified map acquisition ({first_placement['map_id']})"
+    if encounters:
+        return f"Verified encounter reward ({encounters[0].get('map_id') or 'map unresolved'})"
+    if "shop" in source_types:
+        return "Verified merchant purchase"
+    if "enemy_lot" in source_types:
+        return "Verified enemy drop"
+    if acquisitions:
+        return "Verified acquisition record"
+    return ""
+
+
+def _nested_values(value, wanted_key):
+    matches = []
+    if isinstance(value, dict):
+        if str(value.get("Name") or "").casefold() == wanted_key.casefold():
+            if "Value" in value:
+                matches.append(value["Value"])
+        for key, item in value.items():
+            if str(key).casefold() == wanted_key.casefold():
+                matches.append(item)
+            matches.extend(_nested_values(item, wanted_key))
+    elif isinstance(value, (list, tuple)):
+        for item in value:
+            matches.extend(_nested_values(item, wanted_key))
+    return matches
+
+
+@lru_cache(maxsize=1)
+def _ms2_weapon_map_evidence():
+    """Return verified map-merchant evidence from the active MS2 release."""
+    from app.mortal_shell_2.mortal_shell_2_releases import active_release
+
+    release = active_release()
+    relative = "asset_catalog/weapons.jsonl"
+    artifact = ((release or {}).get("artifacts") or {}).get(relative)
+    if not release or not isinstance(artifact, dict):
+        return {}
+    try:
+        path = (Path(release["_directory"]) / relative).resolve()
+        path.relative_to(Path(release["_directory"]).resolve())
+        content = path.read_bytes()
+        if (
+            len(content) != int(artifact["bytes"])
+            or hashlib.sha256(content).hexdigest() != str(artifact["sha256"])
+        ):
+            return {}
+    except (OSError, KeyError, TypeError, ValueError):
+        return {}
+    records = {}
+    for raw_line in content.splitlines():
+        if b"ID_Map_Weapon_" not in raw_line:
+            continue
+        try:
+            source = json.loads(raw_line)
+        except (TypeError, ValueError, json.JSONDecodeError):
+            continue
+        asset_id = str(source.get("asset_id") or "")
+        if not asset_id.startswith("ID_Map_Weapon_"):
+            continue
+        weapon_tags = [
+            str(value).removeprefix("Weapon.")
+            for value in _nested_values(source, "TagName")
+            if str(value).startswith("Weapon.")
+        ]
+        if not weapon_tags:
+            continue
+        prices = [
+            int(value) for value in _nested_values(source, "Cost")
+            if isinstance(value, (int, float)) and value >= 0
+        ]
+        name = weapon_tags[0]
+        price = prices[0] if prices else None
+        price_text = f" for {price:,} gold" if price is not None else ""
+        acquisition = {
+            "source_type": "weapon_map_merchant",
+            "source_label": "Map merchant",
+            "label": f"Weapon-location map sold by the generic map merchant{price_text}",
+            "description": (
+                "This purchase reveals the weapon location; the extracted "
+                "record does not provide the weapon's world coordinates."
+            ),
+            "price": price,
+            "currency": "gold" if price is not None else "",
+            "source_asset": asset_id,
+            "evidence": "Dialogue.Merchant.Map",
+        }
+        records[_name_key(name)] = {
+            "acquisition_summary": acquisition["label"],
+            "acquisitions": [acquisition],
+        }
+    return records
+
+
+def _evidence_list(value):
+    if value in (None, "", [], (), {}):
+        return []
+    if isinstance(value, (list, tuple)):
+        return [item for item in value if item not in (None, "", {}, [])]
+    return [value]
+
+
+def _location_evidence(row):
+    acquisitions = _evidence_list(row.get("acquisitions"))
+    acquisitions.extend(_evidence_list(row.get("acquisition")))
+    hint = str(next((
+        row.get(key) for key in (
+            "acquisition_hint", "acquisition_detail", "how_to_get",
+            "obtained_from", "drop_note", "uses_source_label",
+        ) if row.get(key)
+    ), "")).strip()
+    if hint and not acquisitions:
+        acquisitions.append({
+            "source_type": "acquisition_hint",
+            "label": hint,
+        })
+    acquisition_types = _evidence_list(row.get("acquisition_types"))
+    related_contexts = _evidence_list(row.get("related_contexts"))
+    if (acquisition_types or related_contexts) and not acquisitions:
+        acquisitions.append({
+            "source_type": "catalog_relationship",
+            "acquisition_types": acquisition_types,
+            "related_contexts": related_contexts,
+        })
+    rewarded_by = _evidence_list(row.get("rewarded_by_quests"))
+    if rewarded_by:
+        acquisitions.append({
+            "source_type": "quest_reward",
+            "quests": rewarded_by,
+        })
+    locations = []
+    for key in ("locations", "event_locations"):
+        locations.extend(_evidence_list(row.get(key)))
+    direct_location = row.get("location")
+    region = row.get("region")
+    if (
+        direct_location not in (None, "", [], {})
+        or region not in (None, "", [], {})
+    ):
+        locations.append({"location": direct_location, "region": region})
+    coords = row.get("coords")
+    if coords not in (None, "", [], {}):
+        locations.append({"coordinates": coords})
+    position = row.get("position") or row.get("map_coordinates")
+    if position not in (None, "", [], {}):
+        locations.append({"position": position})
+    payload = row.get("payload")
+    if isinstance(payload, dict):
+        for area in _nested_values(payload, "player_facing_areas"):
+            locations.extend(_evidence_list(area))
+        for area in _nested_values(payload, "player_facing_area_name"):
+            if area:
+                locations.append({"location": area})
+    summary = str(row.get("acquisition_summary") or hint).strip()[:500]
+    encounters = _evidence_list(row.get("encounter_reward_placements"))
+    map_url = _absolute_url(row.get("map_url") or "")
+    has_evidence = bool(summary or acquisitions or locations or encounters or map_url)
     return {
-        **row,
-        "name": weapon_name,
-        "acquisitions": acquisitions,
-        "acquisition_summary": next((
-            str(acquisition.get("label") or "").strip()
-            for acquisition in acquisitions
-            if acquisition.get("label")
-        ), ""),
-        "map_url": _weapon_map_url(game, weapon_name, acquisitions),
+        "status": "available" if has_evidence else "not_exposed_by_active_release",
+        "acquisition_summary": summary,
+        "acquisitions": _json_safe(acquisitions),
+        "locations": _json_safe(locations),
+        "encounter_reward_placements": _json_safe(encounters),
+        "map_url": map_url,
     }
 
 
@@ -328,19 +559,7 @@ def _public_record(game, row):
         "summary": _summary(row),
         "canonical_url": canonical_url,
         "database_url": _absolute_url(GAME_DATABASE_URLS[game]),
-        "location_evidence": {
-            "acquisition_summary": str(
-                row.get("acquisition_summary") or ""
-            )[:500],
-            "acquisitions": _json_safe(row.get("acquisitions") or []),
-            "locations": _json_safe(
-                row.get("locations") or row.get("event_locations") or []
-            ),
-            "encounter_reward_placements": _json_safe(
-                row.get("encounter_reward_placements") or []
-            ),
-            "map_url": _absolute_url(row.get("map_url") or ""),
-        },
+        "location_evidence": _location_evidence(row),
         "browser_action": {
             "action": "open_default_browser",
             "url": canonical_url,
@@ -729,36 +948,64 @@ def _catalog_record(game, record_id):
 
 
 def _filter_custom_rows(rows, query):
-    terms = query.casefold().split()
+    terms = tuple(dict.fromkeys(query.casefold().split()))
     if not terms:
         return list(rows)
     selected = []
     for row in rows:
-        values = [
-            str(row.get(key) or "")
-            for key in (
-                "type", "key", "id", "stable_id", "route_key", "name",
-                "label", "canonical_label", "display_name", "source_name",
-                "category", "description", "summary", "location", "effect",
-            )
-        ]
-        presentation = row.get("presentation")
-        if isinstance(presentation, dict):
-            values.append(str(presentation.get("internal_name") or ""))
-            for key in ("name", "description"):
-                localized = presentation.get(key)
-                if isinstance(localized, dict):
-                    values.append(str(localized.get("key") or ""))
-                    locales = localized.get("locales")
-                    if isinstance(locales, dict):
-                        values.append(str(locales.get("en") or ""))
-        weapon = row.get("weapon")
-        if isinstance(weapon, dict):
-            values.extend(str(value) for value in weapon.values())
-        haystack = " ".join(values).casefold()
+        haystack = " ".join(_search_field_values(row)).casefold()
         if all(term in haystack for term in terms):
             selected.append(row)
     return selected
+
+
+def _search_field_values(row):
+    """Return bounded identity, description, and evidence fields for search."""
+    keys = (
+        "type", "key", "id", "stable_id", "route_key", "source_id",
+        "item_id", "activity_id", "name", "label", "canonical_label",
+        "display_name", "source_name", "internal_name", "category",
+        "description", "summary", "caption", "lore", "effect", "purpose",
+        "location", "locations", "event_locations", "region", "coords",
+        "position", "acquisition_summary", "acquisition_hint",
+        "acquisition_detail", "how_to_get", "obtained_from", "drop_note",
+        "acquisition_types", "related_contexts", "rewarded_by_quests",
+        "rewards", "loot_rewards", "reward_items",
+    )
+    values = []
+    for key in keys:
+        values.extend(_bounded_search_values(row.get(key)))
+    presentation = row.get("presentation")
+    if isinstance(presentation, dict):
+        values.append(str(presentation.get("internal_name") or ""))
+        for key in ("name", "description"):
+            localized = presentation.get(key)
+            if isinstance(localized, dict):
+                values.append(str(localized.get("key") or ""))
+                locales = localized.get("locales")
+                if isinstance(locales, dict):
+                    values.append(str(locales.get("en") or ""))
+    weapon = row.get("weapon")
+    if isinstance(weapon, dict):
+        values.extend(_bounded_search_values(weapon))
+    return values
+
+
+def _bounded_search_values(value, *, depth=0):
+    if value in (None, "") or depth > 2:
+        return []
+    if isinstance(value, dict):
+        values = []
+        for key, item in list(value.items())[:50]:
+            values.append(str(key)[:500])
+            values.extend(_bounded_search_values(item, depth=depth + 1))
+        return values
+    if isinstance(value, (list, tuple, set, frozenset)):
+        values = []
+        for item in list(value)[:50]:
+            values.extend(_bounded_search_values(item, depth=depth + 1))
+        return values
+    return [str(value)[:2_000]]
 
 
 def _resource_rows(resource, owner_id, *, limit, offset):
