@@ -58,6 +58,21 @@ _ENTITY_LABELS = {
 }
 _QUEST_GAME_LABELS = {"elden_ring": "ER", "err": "ERR"}
 _QUEST_MAP_LAYERS = {"M00": "lands_between", "M01": "underground", "M10": "shadow_realm"}
+_PLAYER_EFFECT_LABELS = {
+    "statFlat": "Attributes",
+    "hp": "Maximum HP",
+    "fp": "Maximum FP",
+    "stamina": "Maximum stamina",
+    "eqload": "Maximum equip load",
+    "poiseMult": "Effective poise",
+    "attackPve": "PvE attack power",
+    "attackPvp": "PvP attack power",
+    "physicalEquipScaling": "Physical attack scaling",
+}
+_DAMAGE_TYPE_LABELS = {
+    "0": "Physical", "1": "Magic", "2": "Fire",
+    "3": "Lightning", "4": "Holy",
+}
 # The imported text alignment attached several Dung Eater steps to unrelated
 # source markers. Keep the other community-map placements intact and override
 # only these steps with verified markers already present on both ER maps.
@@ -123,6 +138,78 @@ _ERR_REMEMBRANCE_EXCHANGES = {
         },
     ),
 }
+
+
+def _player_effect_label(key):
+    key = str(key or "")
+    if key in _PLAYER_EFFECT_LABELS:
+        return _PLAYER_EFFECT_LABELS[key]
+    words = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", " ", key)
+    return words.replace("_", " ").strip().title()
+
+
+def _player_effect_value(value, *, signed=False, multiplier=False):
+    if isinstance(value, bool):
+        return "Yes" if value else "No"
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        number = round(float(value), 6)
+        if multiplier:
+            change = round((number - 1) * 100, 2)
+            change_text = f"{change:+g}%" if change else "no change"
+            return f"×{number:g} ({change_text})"
+        if signed:
+            return f"{number:+g}"
+        return f"{number:g}"
+    if value is None:
+        return "Not exposed"
+    if isinstance(value, (list, tuple, set)):
+        return ", ".join(
+            _player_effect_value(item) for item in value
+        ) or "None"
+    return str(value).replace("_", " ")
+
+
+def _player_effect_rows(modifiers):
+    """Flatten calculation objects into readable, scalar player-facing rows."""
+    if not isinstance(modifiers, dict):
+        return ()
+    rows = []
+    multiplier_keys = {
+        "hp", "fp", "stamina", "eqload", "poiseMult",
+        "attackPve", "attackPvp",
+    }
+    def append_value(root_key, path, value):
+        if isinstance(value, dict):
+            for child_key, child_value in value.items():
+                append_value(root_key, (*path, str(child_key)), child_value)
+            return
+        if root_key == "statFlat" and path:
+            label = " · ".join(_player_effect_label(key) for key in path)
+            signed = True
+        elif root_key in {"attackPve", "attackPvp"} and path:
+            damage = _DAMAGE_TYPE_LABELS.get(
+                path[0], _player_effect_label(path[0])
+            )
+            suffix = [damage, *(_player_effect_label(key) for key in path[1:])]
+            label = f"{_player_effect_label(root_key)} · " + " · ".join(suffix)
+            signed = False
+        else:
+            label_parts = [_player_effect_label(root_key)]
+            label_parts.extend(_player_effect_label(key) for key in path)
+            label = " · ".join(label_parts)
+            signed = False
+        rows.append({
+            "label": label,
+            "value": _player_effect_value(
+                value,
+                signed=signed,
+                multiplier=root_key in multiplier_keys,
+            ),
+        })
+
+    for key, value in modifiers.items():
+        append_value(str(key), (), value)
+    return tuple(rows)
 
 
 def _text_key(value):
@@ -1797,6 +1884,18 @@ def er_err_catalog_detail(request, game_slug, entity_type, route_key):
     if not source:
         raise Http404("Catalog entry not found")
     item = dict(source)
+    item["modifier_rows"] = _player_effect_rows(item.get("modifiers"))
+    if item.get("tiers"):
+        item["tiers"] = [
+            {
+                **tier,
+                "static_effect_rows": _player_effect_rows(
+                    tier.get("static_effect")
+                ),
+            }
+            if isinstance(tier, dict) else tier
+            for tier in item["tiers"]
+        ]
     if entity_type in {
         "affinities", "enkindling", "fortunes", "curios", "runeforging",
         "ashes", "classes", "spirits", "tears",

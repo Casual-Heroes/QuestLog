@@ -1,0 +1,42 @@
+from pathlib import Path
+
+from django.test import SimpleTestCase
+
+from app.questlog_web.views_er_err_catalog import _player_effect_rows
+
+
+class ErErrPlayerEffectDisplayTests(SimpleTestCase):
+    def test_nested_attribute_bonus_is_flattened_for_players(self):
+        rows = _player_effect_rows({"statFlat": {"arcane": 8}})
+        self.assertEqual(rows, ({"label": "Arcane", "value": "+8"},))
+
+    def test_damage_multiplier_names_channel_and_percentage(self):
+        rows = _player_effect_rows({"attackPve": {"2": 1.12}})
+        self.assertEqual(rows, ({
+            "label": "PvE attack power · Fire",
+            "value": "×1.12 (+12%)",
+        },))
+
+    def test_deeper_structures_never_render_as_python_dictionaries(self):
+        rows = _player_effect_rows({
+            "status": {"sleep": {"buildup": 30}},
+            "schools": ["gravity", "academy"],
+        })
+        self.assertEqual(rows[0], {
+            "label": "Status · Sleep · Buildup", "value": "30",
+        })
+        self.assertEqual(rows[1], {
+            "label": "Schools", "value": "gravity, academy",
+        })
+        self.assertNotIn("{", " ".join(row["value"] for row in rows))
+
+    def test_effect_templates_do_not_render_modifier_dicts_directly(self):
+        root = Path(__file__).resolve().parent / "questlog_web" / "templates" / "questlog_web"
+        source = "\n".join(
+            (root / name).read_text(encoding="utf-8")
+            for name in ("er_err_system_detail.html", "er_err_catalog_detail.html")
+        )
+        self.assertNotIn("for key, value in item.modifiers.items", source)
+        self.assertNotIn("for key, value in tier.static_effect.items", source)
+        self.assertIn("item.modifier_rows", source)
+        self.assertIn("tier.static_effect_rows", source)
