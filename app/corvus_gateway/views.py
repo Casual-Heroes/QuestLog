@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+import base64
+from collections import Counter
 import json
 from functools import lru_cache
 import logging
 from pathlib import Path
+from urllib.parse import quote, urlencode
 
 from django.http import JsonResponse
+from django.utils.text import slugify
 from sqlalchemy import bindparam, inspect, text
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -27,6 +31,29 @@ CATALOG_GAMES = frozenset({
     "remnant_2",
 })
 logger = logging.getLogger(__name__)
+PUBLIC_BASE_URL = "https://questlog.casual-heroes.com"
+GAME_DATABASE_URLS = {
+    "elden_ring": "/soulslike/database/elden-ring/",
+    "err": "/soulslike/database/elden-ring-reforged/",
+    "mortal_shell_2": "/soulslike/database/mortal-shell-2/",
+    "nrftw": "/soulslike/database/no-rest-for-the-wicked/",
+    "remnant_2": "/soulslike/database/?game=remnant_2",
+    "crimson_desert": "/soulslike/database/crimson-desert/",
+    "dragons_dogma_2": "/soulslike/database/dragons-dogma-2/",
+    "enshrouded": "/survival/enshrouded/wiki/",
+    "ffxiv": "/ffxiv/tools/",
+    "helldivers_2": "/helldivers-2/",
+}
+ER_CATEGORY_ALIASES = {
+    "magic": "spells",
+    "crystal_tears": "tears",
+    "spirit_ashes": "spirits",
+    "ashes_of_war": "ashes",
+}
+ER_PUBLIC_REGULATION_CATEGORIES = {
+    "weapons", "armor", "helm", "chest", "gauntlet", "leg", "talismans",
+    "magic", "classes", "spirit_ashes", "crystal_tears",
+}
 
 
 def _limit(request):
@@ -41,6 +68,10 @@ def _offset(request):
         return max(0, min(int(request.GET.get("offset", 0)), 100_000))
     except (TypeError, ValueError):
         return 0
+
+
+def _category(request):
+    return " ".join(str(request.GET.get("category") or "").split())[:96]
 
 
 def _decode_json_fields(row):
@@ -90,6 +121,197 @@ def _json_safe(value, *, _active=None, _depth=0):
     return value
 
 
+def _absolute_url(path):
+    value = str(path or "").strip()
+    if not value:
+        return ""
+    if value.startswith(("https://", "http://")):
+        return value
+    return PUBLIC_BASE_URL + "/" + value.lstrip("/")
+
+
+def _localized_english(value):
+    if isinstance(value, str):
+        return value.strip()
+    if not isinstance(value, dict):
+        return ""
+    locales = value.get("locales")
+    if isinstance(locales, dict):
+        return str(locales.get("en") or next(iter(locales.values()), "")).strip()
+    return str(value.get("en") or value.get("text") or value.get("label") or "").strip()
+
+
+def _record_name(row):
+    for key in (
+        "name", "label", "canonical_label", "display_name", "title",
+        "boss_name", "character_name", "source_name", "internal_name",
+        "key",
+    ):
+        value = row.get(key)
+        if isinstance(value, str) and value.strip():
+            return value.strip()
+        localized = _localized_english(value)
+        if localized:
+            return localized
+    presentation = row.get("presentation")
+    if isinstance(presentation, dict):
+        return (
+            _localized_english(presentation.get("name"))
+            or str(presentation.get("internal_name") or "").strip()
+        )
+    return "Unnamed record"
+
+
+def _record_key(row):
+    for key in (
+        "stable_id", "route_key", "source_id", "item_id", "record_id",
+        "activity_id", "id", "key", "slug", "guid", "quantum_guid", "name",
+    ):
+        value = row.get(key)
+        if value not in (None, "") and not isinstance(value, (dict, list)):
+            return str(value)
+    return _record_name(row)
+
+
+def _record_category(row):
+    return str(row.get("type") or row.get("entity_type") or "records")[:96]
+
+
+def _encode_record_id(category, key):
+    payload = f"{category}\0{key}".encode("utf-8")
+    return base64.urlsafe_b64encode(payload).decode("ascii").rstrip("=")
+
+
+def _decode_record_id(record_id):
+    value = str(record_id or "")[:1024]
+    try:
+        padding = "=" * (-len(value) % 4)
+        payload = base64.b64decode(
+            value + padding, altchars=b"-_", validate=True,
+        ).decode("utf-8")
+        category, key = payload.split("\0", 1)
+    except (ValueError, UnicodeDecodeError):
+        return None, None
+    if not category or not key or len(category) > 96 or len(key) > 512:
+        return None, None
+    return category, key
+
+
+def _summary(row):
+    for key in ("summary", "description", "effect", "lore", "caption"):
+        value = row.get(key)
+        if isinstance(value, str) and value.strip():
+            return " ".join(value.split())[:500]
+        localized = _localized_english(value)
+        if localized:
+            return " ".join(localized.split())[:500]
+    presentation = row.get("presentation")
+    if isinstance(presentation, dict):
+        value = _localized_english(presentation.get("description"))
+        if value:
+            return " ".join(value.split())[:500]
+    return ""
+
+
+def _query_url(root, category, name):
+    separator = "&" if "?" in root else "?"
+    params = {"category": category}
+    if name:
+        params["q"] = name
+    return root + separator + urlencode(params)
+
+
+def _canonical_record_path(game, category, row):
+    root = GAME_DATABASE_URLS[game]
+    name = _record_name(row)
+    key = _record_key(row)
+    if game in {"elden_ring", "err"}:
+        if category in {"goods", "npcs", "quests", "locations"} and row.get("route_key"):
+            return f"{root}{category}/{quote(str(row['route_key']), safe='')}/"
+        return _query_url(root, category, name)
+    if game == "dragons_dogma_2" and row.get("route_key"):
+        return f"{root}{quote(category, safe='')}/{quote(str(row['route_key']), safe='')}/"
+    if game == "enshrouded" and row.get("route_key"):
+        return f"{root}{quote(category, safe='')}/{quote(str(row['route_key']), safe='')}/"
+    if game == "remnant_2" and row.get("id") is not None:
+        return f"/soulslike/database/remnant-2/{quote(category, safe='')}/{row['id']}/"
+    if game == "mortal_shell_2":
+        if category == "weapons":
+            return f"/soulslike/mortal-shell-2/weapons/{quote(key, safe='')}/"
+        if category == "bosses":
+            return f"/soulslike/mortal-shell-2/bosses/{quote(str(row.get('source_id') or key), safe='')}/"
+        return _query_url(root, category, name)
+    if game == "nrftw":
+        if category == "items.items" and row.get("id"):
+            item_slug = f"{slugify(name) or 'item'}-{row['id']}"
+            return f"{root}items/{quote(item_slug, safe='')}/"
+        if category == "entities.entities" and str(row.get("tier") or "").casefold() in {"boss", "miniboss"}:
+            boss_slug = f"{slugify(name) or 'boss'}-{row.get('id') or key}"
+            return f"{root}bosses/{quote(boss_slug, safe='')}/"
+        return _query_url(root, category.split(".")[-1], name)
+    if game == "crimson_desert":
+        return f"{root}{quote(category, safe='')}/?{urlencode({'q': name})}"
+    if game == "ffxiv":
+        targets = {
+            "gathering_nodes": "/ffxiv/tools/gathering/",
+            "duties": "/ffxiv/tools/collection/",
+            "minions": "/ffxiv/tools/collection/",
+            "mounts": "/ffxiv/tools/collection/",
+        }
+        return targets.get(category, root)
+    if game == "helldivers_2":
+        targets = {
+            "planets": "/helldivers-2/planets/",
+            "weapons": "/helldivers-2/armory/",
+            "armor": "/helldivers-2/armory/",
+        }
+        return targets.get(category, root)
+    return root
+
+
+def _category_path(game, category):
+    root = GAME_DATABASE_URLS[game]
+    if game in {"dragons_dogma_2", "enshrouded", "crimson_desert"}:
+        return f"{root}{quote(category, safe='')}/"
+    if game == "ffxiv":
+        return _canonical_record_path(game, category, {})
+    if game == "helldivers_2":
+        return _canonical_record_path(game, category, {})
+    if game == "nrftw":
+        dataset, _, section = category.partition(".")
+        if dataset == "world" and section:
+            return f"/soulslike/nrftw/world/{quote(section, safe='')}/"
+        known = {
+            "items.items": "items", "entities.entities": "bosses",
+            "elements.gems": "gems",
+        }
+        return _query_url(root, known.get(category, section or dataset), "")
+    return _query_url(root, category, "")
+
+
+def _public_record(game, row):
+    category = _record_category(row)
+    key = _record_key(row)
+    canonical_path = _canonical_record_path(game, category, row)
+    canonical_url = _absolute_url(canonical_path)
+    return {
+        "record_id": _encode_record_id(category, key),
+        "game": game,
+        "category": category,
+        "name": _record_name(row),
+        "summary": _summary(row),
+        "canonical_url": canonical_url,
+        "database_url": _absolute_url(GAME_DATABASE_URLS[game]),
+        "browser_action": {
+            "action": "open_default_browser",
+            "url": canonical_url,
+            "allowed_host": "questlog.casual-heroes.com",
+            "requires_user_action": True,
+        },
+        "data": _json_safe(row),
+    }
+
+
 def _typed_rows(category, values):
     if isinstance(values, dict):
         values = (
@@ -100,10 +322,87 @@ def _typed_rows(category, values):
     if not isinstance(values, (list, tuple)) and not hasattr(values, "__iter__"):
         return []
     return [
-        {"type": category, **dict(row)}
+        {**dict(row), "type": category}
         for row in values
         if isinstance(row, dict)
     ]
+
+
+def _er_err_boss_rows(game):
+    from app.questlog_web.soulslike_boss_catalog import (
+        player_facing_boss,
+        supplemental_bosses,
+    )
+
+    mode = "err" if game == "err" else "vanilla"
+    with get_db_session() as db:
+        records = db.execute(text("""
+            SELECT boss_key, boss_name, location, region, tier, sort_order
+            FROM sl_boss_registry
+            WHERE game='elden_ring' AND game_mode=:mode
+            ORDER BY sort_order
+        """), {"mode": mode}).mappings().all()
+    rows = [{
+        "key": row["boss_key"],
+        "name": row["boss_name"],
+        "location": row["location"],
+        "region": row["region"],
+        "tier": row["tier"],
+    } for row in records]
+    existing = {row["key"] for row in rows}
+    rows.extend(
+        row for row in supplemental_bosses("elden_ring", mode)
+        if row.get("key") not in existing
+    )
+    return [player_facing_boss(row) for row in rows]
+
+
+def _err_special_rows():
+    """Load the fixed, player-facing ERR systems represented by site tables."""
+    queries = {
+        "curios": (
+            "SELECT name, trigger_condition, effect_rank1, "
+            "effect_rank2, effect_rank3, acquisition_detail "
+            "FROM sl_err_curios WHERE section='curio' ORDER BY name"
+        ),
+        "fortunes": (
+            "SELECT id, name, fortune_type, description, buffs, drawbacks, "
+            "unique_effects, how_to_unlock, minor_effects "
+            "FROM sl_err_fortunes ORDER BY fortune_type, name"
+        ),
+        "runeforging": (
+            "SELECT name, rune_type, effect, max_forge_level, ng_plus_only "
+            "FROM sl_err_binding_runes ORDER BY rune_type, name"
+        ),
+        "enkindling": (
+            "SELECT name, affinity, effect_1_star, effect_2_star, "
+            "effect_3_star, static_effect_1, static_effect_2, static_effect_3 "
+            "FROM sl_err_enkindling_affixes ORDER BY name"
+        ),
+        "affinities": (
+            "SELECT name, whetblade, scaling_increase_stat AS scaling_stat, "
+            "damage_type_change, effect, is_new_to_err AS is_new "
+            "FROM sl_err_affinities WHERE name != '__GENERAL__' ORDER BY name"
+        ),
+    }
+    rows = []
+    with get_db_session() as db:
+        for category, statement in queries.items():
+            values = db.execute(text(statement)).mappings().all()
+            for value in values:
+                row = {**dict(value), "type": category}
+                for key in (
+                    "buffs", "drawbacks", "static_effect_1",
+                    "static_effect_2", "static_effect_3",
+                ):
+                    raw = row.get(key)
+                    if isinstance(raw, str) and raw:
+                        try:
+                            row[key] = json.loads(raw)
+                        except (TypeError, ValueError, json.JSONDecodeError):
+                            pass
+                rows.append(row)
+    return rows
 
 
 @lru_cache(maxsize=9)
@@ -121,8 +420,75 @@ def _custom_catalog_rows(game):
         )
         rows = []
         for category, values in payload.items():
-            if isinstance(values, (dict, list, tuple)):
-                rows.extend(_typed_rows(category, values))
+            if (
+                category not in ER_PUBLIC_REGULATION_CATEGORIES
+                or not isinstance(values, (dict, list, tuple))
+            ):
+                continue
+            public_category = ER_CATEGORY_ALIASES.get(category, category)
+            if category == "armor":
+                armor_values = values.items() if isinstance(values, dict) else enumerate(values)
+                rows.extend({
+                    "key": key,
+                    **dict(value),
+                    "armor_slot": str(value.get("type") or value.get("slot") or ""),
+                    "type": "armor",
+                } for key, value in armor_values if isinstance(value, dict))
+            elif category in {"helm", "chest", "gauntlet", "leg"}:
+                rows.extend({
+                    **row, "type": "armor", "armor_slot": category,
+                } for row in _typed_rows("armor", values))
+            else:
+                rows.extend(_typed_rows(public_category, values))
+        if game == "elden_ring":
+            affinity_weapons = {}
+            for weapon_name, variants in (payload.get("weapons") or {}).items():
+                if not isinstance(variants, dict):
+                    continue
+                for affinity in variants:
+                    affinity_weapons.setdefault(str(affinity), []).append(weapon_name)
+            rows.extend({
+                "type": "affinities", "name": name,
+                "weapon_count": len(weapons), "weapons": weapons,
+            } for name, weapons in sorted(affinity_weapons.items()))
+        from app.questlog_web.soulslike_database_release import (
+            _aow_regulation_entries,
+        )
+        from app.questlog_web.views_er_err_catalog import catalog_rows
+
+        rows.extend({
+            "name": name, **dict(values), "type": "ashes",
+        } for name, values in (
+            value for value in _aow_regulation_entries(game).values()
+        ))
+        for category in ("goods", "npcs", "quests", "locations"):
+            rows.extend(
+                {**dict(row), "type": category}
+                for row in catalog_rows(game, category)
+            )
+        rows.extend(
+            {**dict(row), "type": "bosses"}
+            for row in _er_err_boss_rows(game)
+        )
+        if game == "err":
+            rows.extend(_err_special_rows())
+            from app.elden_ring_reforged.difficulty import (
+                err_difficulty_challenge_contract,
+            )
+            difficulty = err_difficulty_challenge_contract()
+            for section in (
+                "difficulty_modes", "challenges", "enemy_scaling",
+                "site_rules",
+            ):
+                rows.extend({
+                    **row, "type": "difficulty", "difficulty_section": section,
+                } for row in _typed_rows(
+                    "difficulty", difficulty.get(section) or [],
+                ))
+            black_cradle = payload.get("black_cradle") or {}
+            rows.extend(_typed_rows(
+                "goods", black_cradle.get("quest_items") or [],
+            ))
         return tuple(rows)
     if game == "mortal_shell_2":
         from app.mortal_shell_2.mortal_shell_2_reference import (
@@ -130,6 +496,9 @@ def _custom_catalog_rows(game):
             shell_reference_rows,
             tarstone_reference_rows,
             weapon_reference_rows,
+        )
+        from app.mortal_shell_2.mortal_shell_2_releases import (
+            mortal_shell_2_boss_registry,
         )
 
         rows = []
@@ -140,6 +509,7 @@ def _custom_catalog_rows(game):
             ("items", item_reference_rows),
         ):
             rows.extend(_typed_rows(category, loader()))
+        rows.extend(_typed_rows("bosses", mortal_shell_2_boss_registry()))
         return tuple(rows)
     if game == "nrftw":
         from app.no_rest_for_the_wicked.releases import load_dataset
@@ -188,7 +558,7 @@ def _custom_catalog_rows(game):
         from app.crimson_desert.release import CATEGORY_CLASSES, catalog
 
         return tuple(
-            {"type": category, **dict(row)}
+            {**dict(row), "type": category}
             for category in CATEGORY_CLASSES
             for row in catalog(category)
         )
@@ -197,7 +567,7 @@ def _custom_catalog_rows(game):
 
         payload = load_catalog()
         return tuple(
-            {"type": category, **dict(row)}
+            {**dict(row), "type": category}
             for category, values in payload.items()
             for row in values
             if isinstance(row, dict)
@@ -210,7 +580,7 @@ def _custom_catalog_rows(game):
             with path.open(encoding="utf-8") as source:
                 values = json.load(source)
             rows.extend(
-                {"type": category, **dict(row)}
+                {**dict(row), "type": category}
                 for row in values
                 if isinstance(row, dict)
             )
@@ -218,14 +588,21 @@ def _custom_catalog_rows(game):
     return ()
 
 
-def _dd2_catalog_page(query, limit, offset):
+def _dd2_catalog_page(query, limit, offset, *, category="", record_key=""):
     """Page the active public DD2 release without loading its full catalog."""
-    where = ""
+    conditions = []
     params = {"game": "dragons_dogma_2", "limit": limit, "offset": offset}
     if query:
-        where = "AND (canonical_label LIKE :query OR search_text LIKE :query)"
+        conditions.append("(canonical_label LIKE :query OR search_text LIKE :query)")
         escaped_query = query.replace("%", "\\%").replace("_", "\\_")
         params["query"] = "%" + escaped_query + "%"
+    if category:
+        conditions.append("entity_type=:category")
+        params["category"] = category
+    if record_key:
+        conditions.append("stable_id=:record_key")
+        params["record_key"] = record_key
+    where = "".join(f" AND {condition}" for condition in conditions)
     with get_db_session() as db:
         release_id = db.execute(text("""
             SELECT id FROM sl_wiki_releases
@@ -244,14 +621,72 @@ def _dd2_catalog_page(query, limit, offset):
             ORDER BY entity_type, canonical_label, stable_id
             LIMIT :limit OFFSET :offset
         """), params).mappings().all()
-    return [_decode_json_fields(row) for row in records]
+    return [
+        {"type": row["entity_type"], **_decode_json_fields(row)}
+        for row in records
+    ]
 
 
-def _catalog_page(game, query, limit, offset):
+def _catalog_page(game, query, limit, offset, *, category=""):
     if game == "dragons_dogma_2":
-        return _dd2_catalog_page(query, limit, offset)
+        rows = _dd2_catalog_page(
+            query, limit, offset, category=category,
+        )
+        return [_public_record(game, row) for row in rows]
     candidates = _filter_custom_rows(_custom_catalog_rows(game), query)
-    return [_json_safe(row) for row in candidates[offset:offset + limit]]
+    if category:
+        candidates = [
+            row for row in candidates if _record_category(row) == category
+        ]
+    return [
+        _public_record(game, row)
+        for row in candidates[offset:offset + limit]
+    ]
+
+
+def _catalog_categories(game):
+    if game == "dragons_dogma_2":
+        with get_db_session() as db:
+            rows = db.execute(text("""
+                SELECT entity_type, COUNT(*) AS record_count
+                FROM sl_wiki_entities
+                WHERE release_row_id=(
+                    SELECT id FROM sl_wiki_releases
+                    WHERE game_id='dragons_dogma_2' AND status='active'
+                    ORDER BY activated_at DESC, id DESC LIMIT 1
+                ) AND is_public=1 AND spoiler_hidden=0
+                GROUP BY entity_type ORDER BY entity_type
+            """)).mappings().all()
+        counts = {row["entity_type"]: row["record_count"] for row in rows}
+    else:
+        counts = Counter(
+            _record_category(row) for row in _custom_catalog_rows(game)
+        )
+    return [{
+        "key": category,
+        "count": count,
+        "database_url": _absolute_url(_category_path(game, category)),
+        "records_url": (
+            f"/api/v1/corvus/games/{game}/records/?"
+            + urlencode({"category": category})
+        ),
+    } for category, count in sorted(counts.items())]
+
+
+def _catalog_record(game, record_id):
+    category, key = _decode_record_id(record_id)
+    if not category:
+        return None
+    if game == "dragons_dogma_2":
+        rows = _dd2_catalog_page(
+            "", 1, 0, category=category, record_key=key,
+        )
+        return _public_record(game, rows[0]) if rows else None
+    return next((
+        _public_record(game, row)
+        for row in _custom_catalog_rows(game)
+        if _record_category(row) == category and _record_key(row) == key
+    ), None)
 
 
 def _filter_custom_rows(rows, query):
@@ -365,11 +800,17 @@ def manifest(request):
                 "name": value["name"],
                 "capabilities": value.get("capabilities", []),
                 "searchable": GAME_ALIASES.get(key, key) in CATALOG_GAMES,
+                "categories_url": f"/api/v1/corvus/games/{key}/categories/",
+                "search_url": f"/api/v1/corvus/games/{key}/search/?q={{query}}",
+                "records_url": f"/api/v1/corvus/games/{key}/records/",
             }
             for key, value in games.items()
         ],
         "resources": {
-            "public": ["games", "game-search"],
+            "public": [
+                "games", "game-categories", "game-search",
+                "game-records", "game-record-detail",
+            ],
             "private": list(OWNED_RESOURCES),
         },
         "limits": {"default_page_size": DEFAULT_LIMIT, "maximum_page_size": MAX_LIMIT},
@@ -387,6 +828,11 @@ def games(request):
             "capabilities": value.get("capabilities", []),
             "hub_url": value.get("hub_href", ""),
             "searchable": GAME_ALIASES.get(key, key) in CATALOG_GAMES,
+            "database_url": _absolute_url(
+                GAME_DATABASE_URLS.get(GAME_ALIASES.get(key, key), "")
+            ),
+            "categories_url": f"/api/v1/corvus/games/{key}/categories/",
+            "records_url": f"/api/v1/corvus/games/{key}/records/",
         })
     return JsonResponse({"schema_version": SCHEMA_VERSION, "games": rows})
 
@@ -400,13 +846,17 @@ def game_search(request, game):
             status=404,
         )
     query = " ".join(str(request.GET.get("q") or "").split())[:100]
+    category = _category(request)
     if len(query) < 2:
         return JsonResponse(
             {"error": {"code": "query_required", "message": "Enter at least two characters."}},
             status=400,
         )
     try:
-        rows = _catalog_page(canonical, query, min(_limit(request), 200), 0)
+        rows = _catalog_page(
+            canonical, query, min(_limit(request), 200), 0,
+            category=category,
+        )
     except Exception as error:
         logger.warning(
             "Corvus game catalog unavailable: %s (%s)",
@@ -420,6 +870,7 @@ def game_search(request, game):
         "schema_version": SCHEMA_VERSION,
         "game": game,
         "query": query,
+        "category": category,
         "results": rows,
         "partial": False,
         "failed_sources": [],
@@ -436,10 +887,13 @@ def game_records(request, game):
             status=404,
         )
     query = " ".join(str(request.GET.get("q") or "").split())[:100]
+    category = _category(request)
     limit = _limit(request)
     offset = _offset(request)
     try:
-        rows = _catalog_page(canonical, query, limit, offset)
+        rows = _catalog_page(
+            canonical, query, limit, offset, category=category,
+        )
     except Exception as error:
         logger.warning(
             "Corvus game catalog unavailable: %s (%s)",
@@ -453,12 +907,71 @@ def game_records(request, game):
         "schema_version": SCHEMA_VERSION,
         "game": game,
         "query": query,
+        "category": category,
         "results": rows,
         "page": {
             "limit": limit,
             "offset": offset,
             "next_offset": offset + limit if len(rows) == limit else None,
         },
+    })
+
+
+@corvus_read_required
+def game_categories(request, game):
+    canonical = GAME_ALIASES.get(game)
+    if not canonical or canonical not in CATALOG_GAMES:
+        return JsonResponse(
+            {"error": {"code": "unsupported_game_catalog", "message": "This game does not have a registered catalog adapter."}},
+            status=404,
+        )
+    try:
+        categories = _catalog_categories(canonical)
+    except Exception as error:
+        logger.warning(
+            "Corvus game categories unavailable: %s (%s)",
+            canonical, error.__class__.__name__,
+        )
+        return JsonResponse(
+            {"error": {"code": "catalog_unavailable", "message": "The game catalog is temporarily unavailable."}},
+            status=503,
+        )
+    return JsonResponse({
+        "schema_version": SCHEMA_VERSION,
+        "game": game,
+        "database_url": _absolute_url(GAME_DATABASE_URLS[canonical]),
+        "categories": categories,
+    })
+
+
+@corvus_read_required
+def game_record(request, game, record_id):
+    canonical = GAME_ALIASES.get(game)
+    if not canonical or canonical not in CATALOG_GAMES:
+        return JsonResponse(
+            {"error": {"code": "unsupported_game_catalog", "message": "This game does not have a registered catalog adapter."}},
+            status=404,
+        )
+    try:
+        record = _catalog_record(canonical, record_id)
+    except Exception as error:
+        logger.warning(
+            "Corvus game record unavailable: %s (%s)",
+            canonical, error.__class__.__name__,
+        )
+        return JsonResponse(
+            {"error": {"code": "catalog_unavailable", "message": "The game catalog is temporarily unavailable."}},
+            status=503,
+        )
+    if not record:
+        return JsonResponse(
+            {"error": {"code": "record_not_found", "message": "Game record not found."}},
+            status=404,
+        )
+    return JsonResponse({
+        "schema_version": SCHEMA_VERSION,
+        "game": game,
+        "record": record,
     })
 
 
