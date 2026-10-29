@@ -180,6 +180,33 @@ def crimson_desert_database(request, category="overview"):
 
 @ensure_csrf_cookie
 @add_web_user_context
+def crimson_desert_item_detail(request, category, item_id):
+    category = str(category or "").strip().casefold()
+    item_id = str(item_id or "").strip()
+    if category not in CATEGORY_CLASSES or not item_id or len(item_id) > 32:
+        raise Http404("Crimson Desert item not found")
+    item = next(
+        (row for row in catalog(category) if str(row.get("id")) == item_id),
+        None,
+    )
+    if not item:
+        raise Http404("Crimson Desert item not found")
+    section = next(
+        row for row in CRIMSON_DESERT_DATABASE_SECTIONS
+        if row["key"] == category
+    )
+    return render(request, "questlog_web/crimson_desert_item_detail.html", {
+        "web_user": request.web_user,
+        "active_page": "soulslike_crimson_desert",
+        "database_category": category,
+        "database_section": section,
+        "item": item,
+        "release": release_status(),
+    })
+
+
+@ensure_csrf_cookie
+@add_web_user_context
 def crimson_desert_builder(request):
     from .views_soulslike import builder_journey_context
     group_labels = {
