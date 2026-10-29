@@ -629,7 +629,7 @@ def _present_gem(gem, item_map, revision=None, media_ids=None, effect_sources=No
         'family_label': ', '.join(families) or 'Infusion Gem',
         'filter_types': [slugify(value) for value in families] or ['gem'],
         'image_url': _image_url(gem_id, revision, media_ids),
-        'url': _item_url(item) if item_map.get(gem_id) else '',
+        'url': _item_url(item),
     }
 
 
@@ -1041,11 +1041,18 @@ def _present_rune(rune, item_map, media_revision, weapon_classes):
     description = strip_tags(localized_text(
         (rune.get('presentation') or {}).get('description')
     )).strip()
+    route_item = catalog_item or {
+        'id': rune_id,
+        'category': 'rune',
+        'presentation': rune.get('presentation') or {
+            'internal_name': _modifier_name(rune),
+        },
+    }
     return {
         'id': rune_id,
         'name': _modifier_name(rune),
         'image_url': _image_url(rune_id, media_revision) if catalog_item else '',
-        'url': _item_url(catalog_item) if catalog_item else '',
+        'url': _item_url(route_item),
         'utility': bool(rune.get('utility')),
         'compatible_count': len(compatible),
         'compatible_classes': compatible,
@@ -3656,6 +3663,27 @@ def nrftw_item_detail(request, item_slug):
     items = _catalog_items()
     item_map = {row.get('id'): row for row in items}
     item = item_map.get(item_id)
+    modifiers = load_dataset('nrftw_modifiers') or {}
+    canonical_runes = _canonical_runes(modifiers.get('runes', []))
+    orphan_rune = next((
+        row for row in canonical_runes
+        if item_id in (row.get('_alias_ids') or [str(row.get('id') or '')])
+    ), None)
+    orphan_gem = next((
+        row for row in _gem_records()
+        if str(row.get('id') or '') == item_id
+    ), None)
+    if not item and orphan_rune:
+        item = {
+            'id': item_id, 'category': 'rune',
+            'presentation': orphan_rune.get('presentation') or {
+                'internal_name': _modifier_name(orphan_rune),
+            },
+        }
+    if not item and orphan_gem:
+        item = {
+            **orphan_gem, 'id': item_id, 'category': 'gem',
+        }
     if not item:
         raise Http404('NRFTW item not found')
     canonical = _item_url(item)
@@ -3685,8 +3713,6 @@ def nrftw_item_detail(request, item_slug):
             gem, item_map, revision, media_ids, _gem_effect_sources(),
         )
 
-    modifiers = load_dataset('nrftw_modifiers') or {}
-    canonical_runes = _canonical_runes(modifiers.get('runes', []))
     release = context.get('release') or {}
     context['equipment_detail'] = _equipment_detail(
         item,
