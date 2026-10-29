@@ -3,7 +3,8 @@ from pathlib import Path
 from django.test import SimpleTestCase
 
 from app.questlog_web.views_er_err_catalog import (
-    _player_effect_rows, _structured_mechanic,
+    _clean_player_data, _duration_label, _player_effect_rows,
+    _structured_mechanic,
 )
 
 
@@ -53,6 +54,14 @@ class ErErrPlayerEffectDisplayTests(SimpleTestCase):
         self.assertEqual(len(mechanic["warnings"]), 1)
         self.assertEqual(mechanic["minor_note"], "+75 Cast Speed only")
 
+    def test_engine_float_noise_is_removed_from_every_presented_value(self):
+        cleaned = _clean_player_data({
+            "duration": 179.89999389648438,
+            "nested": [1.0499999523162842],
+        })
+        self.assertEqual(cleaned, {"duration": 179.9, "nested": [1.05]})
+        self.assertEqual(_duration_label(179.89999389648438), "3 minutes")
+
     def test_effect_templates_do_not_render_modifier_dicts_directly(self):
         root = Path(__file__).resolve().parent / "questlog_web" / "templates" / "questlog_web"
         source = "\n".join(
@@ -65,3 +74,4 @@ class ErErrPlayerEffectDisplayTests(SimpleTestCase):
         self.assertIn("tier.static_effect_rows", source)
         self.assertIn("hero_icon_url", source)
         self.assertIn("item.mechanic.tiers", source)
+        self.assertIn("item.duration_label", source)

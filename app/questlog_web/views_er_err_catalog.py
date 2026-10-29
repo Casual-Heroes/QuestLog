@@ -337,6 +337,45 @@ def _structured_mechanic(value):
     }
 
 
+def _clean_player_data(value):
+    """Remove engine float noise without changing calculation source data."""
+    if isinstance(value, dict):
+        return {key: _clean_player_data(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_clean_player_data(item) for item in value]
+    if isinstance(value, tuple):
+        return tuple(_clean_player_data(item) for item in value)
+    if isinstance(value, float) and math.isfinite(value):
+        return round(value, 2)
+    return value
+
+
+def _duration_label(value):
+    try:
+        seconds = float(value)
+    except (TypeError, ValueError):
+        return ""
+    if not math.isfinite(seconds) or seconds <= 0:
+        return ""
+    nearest_second = round(seconds)
+    if abs(seconds - nearest_second) <= 0.15:
+        seconds = nearest_second
+    else:
+        seconds = round(seconds, 1)
+    if float(seconds).is_integer():
+        total = int(seconds)
+        minutes, remainder = divmod(total, 60)
+        if minutes and not remainder:
+            return f"{minutes} minute{'s' if minutes != 1 else ''}"
+        if minutes:
+            return (
+                f"{minutes} minute{'s' if minutes != 1 else ''} "
+                f"{remainder} second{'s' if remainder != 1 else ''}"
+            )
+        return f"{total} second{'s' if total != 1 else ''}"
+    return f"{seconds:g} seconds"
+
+
 def _text_key(value):
     return " ".join(str(value or "").casefold().replace("’", "'").split())
 
@@ -2008,9 +2047,10 @@ def er_err_catalog_detail(request, game_slug, entity_type, route_key):
     source = _route_index(game, entity_type).get(route_key)
     if not source:
         raise Http404("Catalog entry not found")
-    item = dict(source)
+    item = _clean_player_data(dict(source))
     item["modifier_rows"] = _player_effect_rows(item.get("modifiers"))
     item["mechanic"] = _structured_mechanic(item.get("unique_effects"))
+    item["duration_label"] = _duration_label(item.get("duration"))
     if item.get("tiers"):
         item["tiers"] = [
             {
