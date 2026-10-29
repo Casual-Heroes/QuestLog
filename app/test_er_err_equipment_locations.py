@@ -31,7 +31,7 @@ class ErErrEquipmentExactLocationTests(SimpleTestCase):
         self.assertEqual(len(locations), 1)
         self.assertEqual(
             projected_coordinate(locations[0]),
-            {"layer": "lands_between", "x": 2911.22, "y": 3679.69},
+            {"layer": "lands_between", "x": 2898.38, "y": 3798.07},
         )
 
     def test_all_distinct_projected_spawns_are_published(self):

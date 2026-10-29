@@ -209,7 +209,7 @@
     {% if item.caption %}<section class="erc-panel mt-6 rounded-2xl border border-neutral-800 p-6"><p class="erc-accent text-[10px] font-black uppercase tracking-[.18em]">Armor description</p><div class="mt-3 max-w-3xl whitespace-pre-line text-sm leading-7 text-neutral-200">{{ item.caption }}</div></section>{% endif %}
     <section class="erc-panel mt-6 rounded-2xl border border-neutral-800 p-6">
       <p class="erc-accent text-[10px] font-black uppercase tracking-[.18em]">How to obtain it</p>
-      <h2 class="mt-2 text-2xl font-black text-white">Verified acquisition evidence</h2>
+      <h2 class="mt-2 text-2xl font-black text-white">Acquisition methods</h2>
       {% if item.armor_acquisition_rows %}<div class="mt-5 grid gap-3 md:grid-cols-2">
         {% for acquisition in item.armor_acquisition_rows %}<article class="rounded-xl border border-neutral-700 bg-neutral-950 p-4"><span class="text-[10px] font-black uppercase tracking-wider text-neutral-500">{{ acquisition.source_label }}</span><strong class="mt-2 block text-white">{{ acquisition.label }}</strong><p class="mt-2 text-sm leading-6 text-neutral-300">{{ acquisition.description }}</p>{% if acquisition.placements %}<ul class="mt-3 space-y-2 text-xs text-neutral-300">{% for placement in acquisition.placements %}<li>{% if placement.url %}<a href="{{ placement.url }}" class="erc-accent font-bold">{{ placement.label }} →</a>{% else %}<span class="font-bold text-white">{{ placement.label }}</span>{% endif %}{% if acquisition.source_type == 'treasure' %} · treasure{% endif %}</li>{% endfor %}</ul>{% endif %}</article>{% endfor %}
       </div>{% else %}<p class="mt-3 text-sm leading-6 text-neutral-300">The supplied regulation handoff does not expose a player acquisition for this armor variant.</p>{% endif %}
@@ -232,7 +232,7 @@
     {% if item.caption %}<section class="erc-panel mt-6 rounded-2xl border border-neutral-800 p-6"><p class="erc-accent text-[10px] font-black uppercase tracking-[.18em]">Talisman description</p><div class="mt-3 max-w-3xl whitespace-pre-line text-sm leading-7 text-neutral-200">{{ item.caption }}</div></section>{% endif %}
     <section class="erc-panel mt-6 rounded-2xl border border-neutral-800 p-6">
       <p class="erc-accent text-[10px] font-black uppercase tracking-[.18em]">How to obtain it</p>
-      <h2 class="mt-2 text-2xl font-black text-white">Verified acquisition evidence</h2>
+      <h2 class="mt-2 text-2xl font-black text-white">Acquisition methods</h2>
       {% if item.talisman_acquisition_rows %}<div class="mt-5 grid gap-3 md:grid-cols-2">
         {% for acquisition in item.talisman_acquisition_rows %}<article class="rounded-xl border border-neutral-700 bg-neutral-950 p-4"><span class="text-[10px] font-black uppercase tracking-wider text-neutral-500">{{ acquisition.source_label }}</span><strong class="mt-2 block text-white">{{ acquisition.label }}</strong><p class="mt-2 text-sm leading-6 text-neutral-300">{{ acquisition.description }}</p>{% if acquisition.placements %}<ul class="mt-3 space-y-2 text-xs text-neutral-300">{% for placement in acquisition.placements %}<li>{% if placement.url %}<a href="{{ placement.url }}" class="erc-accent font-bold">{{ placement.label }} →</a>{% else %}<span class="font-bold text-white">{{ placement.label }}</span>{% endif %}{% if acquisition.source_type == 'treasure' %} · treasure{% endif %}</li>{% endfor %}</ul>{% endif %}</article>{% endfor %}
       </div>{% else %}<p class="mt-3 text-sm leading-6 text-neutral-300">No player acquisition reference is exposed by the supplied handoff.</p>{% endif %}
@@ -254,7 +254,7 @@
     {% if item.items %}<section class="erc-panel mt-6 rounded-2xl border border-neutral-800 p-6"><p class="erc-accent text-[10px] font-black uppercase tracking-[.18em]">Items inside</p><h2 class="mt-2 text-2xl font-black text-white">Fixed pickups and chests</h2><p class="mt-2 text-sm text-neutral-400">These are items tied to fixed treasure placements in this interior.</p><div class="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{% for linked_item in item.items %}<article class="flex gap-3 rounded-xl border border-neutral-700 bg-neutral-950 p-4">{% if linked_item.image_url %}<img src="{{ linked_item.image_url }}" alt="" class="h-14 w-14 shrink-0 rounded-lg border border-neutral-800 bg-black object-contain" loading="lazy">{% endif %}<div class="min-w-0">{% if linked_item.url %}<a href="{{ linked_item.url }}" class="font-black text-white hover:underline">{{ linked_item.name }}</a>{% else %}<strong class="text-white">{{ linked_item.name }}</strong>{% endif %}<span class="mt-1 block text-xs text-neutral-400">{% if linked_item.in_chest %}Chest or fixed pickup{% else %}Fixed pickup{% endif %}{% if linked_item.quantity > 1 %} · {{ linked_item.quantity }} total{% endif %}</span>{% if linked_item.description %}<p class="mt-2 text-xs leading-5 text-neutral-400">{{ linked_item.description }}</p>{% endif %}</div></article>{% endfor %}</div></section>{% endif %}
     {% endif %}
 
-    <section class="erc-panel mt-6 rounded-2xl border border-neutral-800 p-6">
+    {% if entity_type != 'armor' and entity_type != 'talismans' %}<section class="erc-panel mt-6 rounded-2xl border border-neutral-800 p-6">
       <p class="erc-accent text-[10px] font-black uppercase tracking-[.18em]">{% if entity_type == 'goods' or entity_type == 'armor' %}Where to find it{% elif entity_type == 'quests' %}Mapped quest steps{% elif entity_type == 'locations' %}World map{% else %}Map appearances{% endif %}</p>
       <h2 class="mt-2 text-2xl font-black text-white">{% if item.map_locations %}{% if entity_type == 'quests' %}Steps available on the interactive map{% else %}Known locations{% endif %}{% elif entity_type == 'quests' %}Written locations are included in the route above{% else %}No map location is available for this record{% endif %}</h2>
       {% if entity_type == 'quests' and not item.map_locations %}<p class="mt-3 max-w-3xl text-sm leading-6 text-neutral-300">This quest does not have a safe interactive-map position yet. Its location instructions are still shown on every step.</p>{% endif %}
@@ -263,7 +263,7 @@
       {% if item.map_locations %}<div class="mt-5 grid gap-3 md:grid-cols-2">
         {% for location in item.map_locations %}<a href="{{ location.map_url }}" class="rounded-xl border border-neutral-700 bg-neutral-950 p-4 hover:border-neutral-500"><strong class="text-white">{{ location.display_label }}</strong>{% if location.description %}<span class="mt-1 block text-xs leading-5 text-neutral-400">{{ location.description }}</span>{% endif %}<span class="erc-accent mt-2 block text-xs font-bold">Show on map →</span></a>{% endfor %}
       </div>{% endif %}
-    </section>
+    </section>{% endif %}
     {% if entity_type == 'quests' %}</div></details>{% endif %}
   </div>
 </main>

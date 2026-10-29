@@ -371,6 +371,135 @@ def _map_area_name_index(game):
     return result
 
 
+def _clean_acquisition_actor_name(value):
+    name = str(value or "").strip()
+    if not name or name.startswith("["):
+        return ""
+    name = re.sub(
+        r"\s*\((?:Altus|Caelid|Liurnia|Limgrave|Leyndell|"
+        r"Stormveil Castle|Unscaled)\)\s*$", "", name,
+    ).strip()
+    if _text_key(name) in {
+        "commoner", "dummy", "enemy", "human", "npc", "player",
+        "shop", "unknown",
+    }:
+        return ""
+    return name
+
+
+@lru_cache(maxsize=2)
+def _equipment_npc_name_indexes(game):
+    """Index acquisition actors, with ER names as fallback for ERR rows."""
+    exact, models = {}, {}
+    games = ("er", "err") if game == "err" else ("er",)
+    for regulation_game in games:
+        for row in category_payload(regulation_game, "npc").get("rows", []):
+            name = str(row.get("name") or "").strip()
+            try:
+                npc_id = int(row["id"])
+            except (KeyError, TypeError, ValueError):
+                continue
+            if not name:
+                continue
+            exact[npc_id] = name
+            models.setdefault(npc_id // 10000, set()).add(name)
+    return exact, models
+
+
+def _equipment_actor_name(game, location, map_name=""):
+    join_reason = str(location.get("join_reason") or "")
+    named_join = re.search(r"\bat\s+([^;]+)\s*$", join_reason, flags=re.I)
+    if named_join:
+        joined_name = _clean_acquisition_actor_name(named_join.group(1))
+        if joined_name:
+            return joined_name
+    exact, models = _equipment_npc_name_indexes(game)
+    try:
+        npc_id = int(location.get("npc_param_id"))
+    except (TypeError, ValueError):
+        npc_id = 0
+    if npc_id and exact.get(npc_id):
+        return _clean_acquisition_actor_name(exact[npc_id])
+
+    model = str(location.get("model") or "")
+    if not model:
+        part_name = str(location.get("part_name") or "").split("-")[-1]
+        model = part_name.split("_")[0]
+    match = re.fullmatch(r"c(\d{4})", model)
+    if not match:
+        return ""
+    candidates = sorted(models.get(int(match.group(1)), ()))
+    if not candidates:
+        return ""
+    area_key = _text_key(map_name)
+    contextual = [
+        name for name in candidates
+        if (suffix := re.search(r"\(([^)]+)\)\s*$", name))
+        and _text_key(suffix.group(1)) in area_key
+    ]
+    if len(contextual) == 1:
+        return _clean_acquisition_actor_name(contextual[0])
+    cleaned = {_clean_acquisition_actor_name(name) for name in candidates}
+    cleaned.discard("")
+    return next(iter(cleaned)) if len(cleaned) == 1 else ""
+
+
+def _equipment_map_url(game, category, item_name, location):
+    coordinate = projected_coordinate(location)
+    if not coordinate:
+        return ""
+    game_slug = "elden-ring-reforged" if game == "err" else "elden-ring"
+    return (
+        f"/soulslike/database/{game_slug}/map/?"
+        + urlencode({
+            **coordinate, "zoom": 6, "focus": 1,
+            "q": item_name, "kinds": category,
+        })
+    )
+
+
+def _acquisition_copy(source_type, actor, item_name, area_names, count, mapped):
+    area_text = ", ".join(area_names[:3])
+    if len(area_names) > 3:
+        area_text += f" and {len(area_names) - 3:,} more areas"
+    where = f" in {area_text}" if area_text else ""
+    if source_type == "event_reward":
+        label = f"Defeat {actor}" if actor else "Complete the encounter"
+        description = f"{item_name} is awarded for completing this encounter{where}."
+    elif source_type == "enemy_drop":
+        label = f"Dropped by {actor}" if actor else "Enemy drop"
+        description = f"Defeat this enemy{where} for a chance to obtain {item_name}."
+    elif source_type == "merchant":
+        label = f"Purchase from {actor}" if actor else "Purchase from a merchant"
+        description = f"This merchant sells {item_name}{where}."
+    elif source_type == "talk_reward":
+        label = f"Reward from {actor}" if actor else "NPC quest or dialogue reward"
+        description = f"Receive {item_name} through this NPC interaction{where}."
+    elif source_type == "npc_map_lot":
+        label = f"Reward involving {actor}" if actor else "NPC or invasion reward"
+        description = f"Obtain {item_name} from this NPC or invasion encounter{where}."
+    elif source_type == "remembrance_shop":
+        label = f"Exchange with {actor}" if actor else "Remembrance exchange"
+        description = f"Exchange the required Remembrance for {item_name}{where}."
+    elif source_type == "treasure":
+        label = f"Found in {area_text}" if area_text else "Treasure or fixed pickup"
+        description = f"Collect {item_name} from the fixed pickup or chest at this location."
+    elif source_type == "existing_site_reference":
+        label = f"Verified location for {item_name}"
+        description = "Open the existing verified QuestLog location on the interactive map."
+    else:
+        label = f"Found in {area_text}" if area_text else "Verified acquisition"
+        description = f"A verified acquisition source is recorded for {item_name}."
+    if count > 1:
+        description += f" {count:,} matching placements are recorded."
+    if mapped:
+        description += (
+            f" Open {mapped:,} mapped placement"
+            f"{'s' if mapped != 1 else ''} on the interactive map."
+        )
+    return label, description
+
+
 def _equipment_location_summary(game, source):
     map_names = _map_area_name_index(game)
     exact_locations = player_exact_locations(source)
@@ -400,35 +529,82 @@ def _equipment_acquisition_rows(game, source, noun):
         str(row.get("map_id") or ""): row
         for row in catalog_rows(game, "locations") if row.get("map_id")
     }
+    exact_locations = player_exact_locations(source)
+    actor_by_evidence = {}
+    for location in exact_locations:
+        source_type = location.get("location_type") or "verified"
+        map_name = map_names.get(str(location.get("map_id") or ""), "")
+        actor = _equipment_actor_name(game, location, map_name)
+        evidence_id = (
+            location.get("lot_id") or location.get("shop_row_id")
+            or location.get("event_id")
+        )
+        if actor and evidence_id:
+            actor_by_evidence[(source_type, evidence_id)] = actor
+
     grouped = {}
-    for location in player_exact_locations(source):
-        grouped.setdefault(location.get("location_type") or "verified", []).append(location)
+    for location in exact_locations:
+        source_type = location.get("location_type") or "verified"
+        map_name = map_names.get(str(location.get("map_id") or ""), "")
+        actor = _equipment_actor_name(game, location, map_name)
+        evidence_id = (
+            location.get("lot_id") or location.get("shop_row_id")
+            or location.get("event_id")
+        )
+        actor = actor or actor_by_evidence.get((source_type, evidence_id), "")
+        grouped.setdefault((source_type, actor), []).append(location)
     rows = []
-    for source_type, locations in grouped.items():
+    for (source_type, actor), locations in grouped.items():
         map_ids = []
         for location in locations:
             map_id = str(location.get("map_id") or "")
             if map_id and map_id not in map_ids:
                 map_ids.append(map_id)
         placements = []
-        for map_id in map_ids:
+        seen_placements = set()
+        for exact_location in locations:
+            map_id = str(exact_location.get("map_id") or "")
             location = location_by_map.get(map_id)
+            area_label = location.get("name") if location else map_names.get(map_id)
+            if area_label == map_id:
+                area_label = ""
+            label = area_label
+            if not label:
+                label = "Mapped acquisition location" if projected_coordinate(exact_location) else "Interior acquisition location"
+            map_url = _equipment_map_url(
+                game, "armor" if noun == "armor" else "talisman",
+                source["name"], exact_location,
+            )
+            identity = (label, map_url)
+            if identity in seen_placements:
+                continue
+            seen_placements.add(identity)
             placements.append({
                 "map_id": map_id,
-                "label": location.get("name") if location else (map_names.get(map_id) or map_id),
-                "url": catalog_detail_url(game, "locations", location["route_key"]) if location else "",
+                "label": label or "Verified acquisition location",
+                "url": map_url or (
+                    catalog_detail_url(game, "locations", location["route_key"])
+                    if location else ""
+                ),
+                "map_url": map_url,
                 "in_chest": source_type == "treasure",
             })
         mapped = sum(1 for location in locations if projected_coordinate(location))
         label = LOCATION_LABELS.get(source_type, "Verified acquisition")
+        area_names = []
+        for placement in placements:
+            placement_label = placement["label"]
+            if placement_label in {"Mapped acquisition location", "Interior acquisition location"}:
+                continue
+            if placement_label and placement_label not in area_names:
+                area_names.append(placement_label)
+        acquisition_label, description = _acquisition_copy(
+            source_type, actor, source["name"], area_names, len(locations), mapped,
+        )
         rows.append({
             "source_type": source_type, "source_label": label,
-            "label": f"{len(locations):,} exact {label.casefold()} location"
-            f"{'s' if len(locations) != 1 else ''}",
-            "description": (
-                f"{mapped:,} placement{'s are' if mapped != 1 else ' is'} available on the interactive map. "
-                f"Interior placements retain decoded map IDs and local coordinates."
-            ),
+            "label": acquisition_label,
+            "description": description,
             "source_ids": [
                 row.get("lot_id") or row.get("shop_row_id") or row.get("event_id")
                 for row in locations
@@ -437,31 +613,41 @@ def _equipment_acquisition_rows(game, source, noun):
         })
     for area in source.get("map_area_locations") or []:
         map_id = str(area.get("map_id") or "")
+        map_label = map_names.get(map_id)
         rows.append({
             "source_type": "event_map", "source_label": "Dynamic event reward",
-            "label": map_names.get(map_id) or map_id,
-            "description": "The event script proves this reward map, but exposes no static entity suitable for an exact pin.",
+            "label": map_label or "Quest or boss reward",
+            "description": (
+                f"The reward is tied to {map_label}, but has no fixed pickup to pin on the map."
+                if map_label else
+                "This is a dynamic quest or boss reward with no fixed pickup to pin on the map."
+            ),
             "source_ids": [area.get("lot_id"), area.get("event_id")],
         })
-    classifications = sorted({
-        str(row.get("classification") or "").strip()
-        for row in source.get("non_map_acquisitions") or []
-        if str(row.get("classification") or "").strip()
-    })
     if not rows:
         resolution = source.get("acquisition_resolution") or ""
+        resolution_copy = {
+            "alteration_service_no_independent_spawn": (
+                "Obtain the base armor, then alter it at a Site of Grace or through Boc."
+            ),
+            "dynamic_quest_or_boss_reward_no_static_spawn": (
+                "This is a dynamic quest or boss reward; the regulation data does not expose a safe fixed map pin."
+            ),
+            "internal_or_unused_no_acquisition": (
+                "This record is internal or unused and has no confirmed player acquisition."
+            ),
+            "loadout_or_utility_only_no_independent_spawn": (
+                "This record is used by a loadout or utility catalog and has no independent player pickup."
+            ),
+        }
         rows.append({
             "source_type": "classified_no_marker",
-            "source_label": "Resolved without a map pin",
+            "source_label": "Acquisition status",
             "label": _equipment_location_summary(game, source),
-            "description": " ".join(classifications) or resolution.replace("_", " ").capitalize(),
+            "description": resolution_copy.get(
+                resolution, "No trustworthy player acquisition method is exposed by the current regulation data."
+            ),
             "source_ids": [],
-        })
-    elif classifications:
-        rows.append({
-            "source_type": "additional_evidence", "source_label": "Additional evidence",
-            "label": f"Other {noun} acquisition references",
-            "description": " ".join(classifications), "source_ids": [],
         })
     return rows
 

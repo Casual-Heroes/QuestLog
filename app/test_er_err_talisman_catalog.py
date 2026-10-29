@@ -37,8 +37,24 @@ class ErErrTalismanCatalogTests(SimpleTestCase):
             ]
             self.assertEqual(len(markers), 1)
             self.assertEqual(markers[0]["source_map_id"], "m60_39_50_00")
-            self.assertEqual(markers[0]["source_local_position"], [-32.785, 755.006, 32.309])
+            # Prefer the defeated enemy anchor, not the player or warp anchor
+            # emitted by the same event.
+            self.assertEqual(markers[0]["source_local_position"], [-45.619, 709.59, -86.067])
             self.assertEqual(markers[0]["acquisition_source_type"], "event_reward")
+
+    def test_godfrey_icon_names_the_boss_and_hides_utility_shop_noise(self):
+        godfrey = next(
+            row for row in catalog_rows("err", "talismans")
+            if row["name"] == "Godfrey Icon"
+        )
+        evidence = _talisman_acquisition_rows("err", godfrey)
+
+        self.assertEqual(len(evidence), 1)
+        self.assertEqual(evidence[0]["source_label"], "Encounter reward")
+        self.assertEqual(evidence[0]["label"], "Defeat Godefroy the Grafted")
+        self.assertIn("Golden Lineage Evergaol", evidence[0]["description"])
+        self.assertNotIn("global/utility", json.dumps(evidence))
+        self.assertIn("kinds=talisman", evidence[0]["placements"][0]["map_url"])
 
     def test_interior_pickups_remain_named_evidence_not_fake_world_pins(self):
         rows = catalog_rows("err", "talismans")

@@ -44,11 +44,17 @@ def projected_coordinate(location):
 
 def _event_anchor_score(location):
     score = 0
-    if location.get("entity_id") and location.get("entity_id") == location.get("lot_id"):
-        score += 100
-    score += {"Enemy": 30, "Asset": 20, "Player": 10, "SpawnPoint": 0}.get(
+    score += {
+        "Enemy": 100, "DummyEnemy": 80, "Asset": 40,
+        "Player": 10, "SpawnPoint": 0,
+    }.get(
         str(location.get("part_type") or ""), 5,
     )
+    # Event evidence often includes the player character, the defeated enemy,
+    # and a warp/spawn anchor. Prefer the enemy that actually identifies the
+    # encounter; entity-id equality with a lot is not an acquisition signal.
+    if str(location.get("model") or "") == "c1000":
+        score -= 50
     if location.get("part_name"):
         score += 1
     return score
