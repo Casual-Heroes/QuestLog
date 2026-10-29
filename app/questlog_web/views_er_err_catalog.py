@@ -510,6 +510,8 @@ def _equipment_location_summary(game, source):
         return f"{len(exact_locations):,} exact locations"
     first = next((row for row in exact_locations if row.get("map_id")), None)
     if first:
+        if first.get("location_type") == "remembrance_shop":
+            return "Roundtable Hold · Finger Reader Enia"
         return (
             map_names.get(str(first.get("map_id")))
             or LOCATION_LABELS.get(first.get("location_type"))
@@ -567,8 +569,13 @@ def _equipment_acquisition_rows(game, source, noun):
         seen_placements = set()
         for exact_location in locations:
             map_id = str(exact_location.get("map_id") or "")
-            location = location_by_map.get(map_id)
-            area_label = location.get("name") if location else map_names.get(map_id)
+            is_remembrance = source_type == "remembrance_shop"
+            location = None if is_remembrance else location_by_map.get(map_id)
+            area_label = (
+                "Roundtable Hold · Finger Reader Enia"
+                if is_remembrance else
+                location.get("name") if location else map_names.get(map_id)
+            )
             if area_label == map_id:
                 area_label = ""
             label = area_label

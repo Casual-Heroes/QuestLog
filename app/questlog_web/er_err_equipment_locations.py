@@ -19,6 +19,11 @@ LOCATION_LABELS = {
 
 
 def projected_coordinate(location):
+    # Remembrance shop rows identify the Finger Reader Enia exchange inside
+    # Roundtable Hold. Their packed m60_* coordinates are not Lands Between
+    # world positions and must never become map pins.
+    if location.get("location_type") == "remembrance_shop":
+        return None
     site_xy = location.get("site_xy")
     if isinstance(site_xy, list) and len(site_xy) >= 2:
         try:

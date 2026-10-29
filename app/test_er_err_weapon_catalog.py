@@ -49,9 +49,17 @@ class ErErrWeaponCatalogTests(SimpleTestCase):
         self.assertNotIn("global/utility", json.dumps(evidence))
 
     def test_only_projectable_world_locations_become_map_markers(self):
-        self.assertEqual(len(weapon_world_markers("elden_ring")), 5161)
-        self.assertEqual(len(weapon_world_markers("err")), 13291)
+        self.assertEqual(len(weapon_world_markers("elden_ring")), 5133)
+        self.assertEqual(len(weapon_world_markers("err")), 13262)
         self.assertTrue(all(row["kind"] == "weapon" for row in weapon_world_markers("err")))
+        self.assertFalse(any(
+            row.get("acquisition_source_type") == "remembrance_shop"
+            for row in weapon_world_markers("err")
+        ))
+        self.assertFalse(any(
+            row.get("label") == "Blasphemous Blade"
+            for row in weapon_world_markers("err")
+        ))
 
     def test_reference_api_exposes_location_and_detail_link(self):
         response = api_er_err_reference_catalog(
