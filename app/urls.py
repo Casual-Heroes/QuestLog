@@ -30,6 +30,7 @@ urlpatterns = [
     path('gamesweplay/', views.games_we_play, name='games_we_play'),
     path('api/activity-counts/', views.api_activity_counts, name='api_activity_counts'),
     path('api/security/csrf-token/', csrf_token_refresh, name='api_csrf_token_refresh'),
+    path('', include('app.corvus_gateway.urls')),
     path('', include('app.warden.urls')),
     path('', include('app.ffxiv.urls')),
     *eso_status_urlpatterns,
