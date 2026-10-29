@@ -610,6 +610,61 @@ def mortal_shell_2_items(request):
 
 @ensure_csrf_cookie
 @add_web_user_context
+@require_http_methods(['GET'])
+def mortal_shell_2_catalog_detail(request, category, source_id):
+    """A stable player-facing page for every non-weapon MS2 catalog row."""
+    from .mortal_shell_2_reference import (
+        build_reference_data, item_reference_rows, permanent_pickup_reference,
+        seal_reference, shell_reference_rows, tarstone_reference_rows,
+    )
+    from .mortal_shell_2_releases import integration_status
+
+    integration = integration_status()
+    release = integration.get('release')
+    if category == 'shells':
+        rows, identity_fields = shell_reference_rows(release), ('source_id',)
+    elif category == 'tarstones':
+        rows_by_id = {
+            str(row.get('source_id')): row
+            for row in tarstone_reference_rows(release)
+        }
+        for weapon in build_reference_data(release).get('weapons') or []:
+            for stone in weapon.get('compatible_upgrades') or []:
+                rows_by_id.setdefault(str(stone.get('source_id')), stone)
+        rows, identity_fields = list(rows_by_id.values()), ('source_id', 'asset_id')
+    elif category == 'pickups':
+        rows = permanent_pickup_reference().get('items') or []
+        identity_fields = ('item_id', 'internal_item_id')
+    elif category == 'seals':
+        rows = seal_reference().get('seals') or []
+        identity_fields = ('seal_id', 'internal_item_id')
+    elif category == 'items':
+        rows, identity_fields = item_reference_rows(release), (
+            'source_id', 'item_id', 'asset_id',
+        )
+    else:
+        raise Http404('Mortal Shell II catalog family not found')
+
+    record = next((
+        row for row in rows
+        if any(str(row.get(field) or '') == source_id for field in identity_fields)
+    ), None)
+    if not record:
+        raise Http404('Mortal Shell II catalog entry not found')
+    item = dict(record)
+    item['name'] = item.get('name') or item.get('display_name') or source_id
+    return render(request, 'questlog_web/mortal_shell_2_catalog_detail.html', {
+        'web_user': request.web_user,
+        'active_page': f'soulslike_mortal_shell_2_{category}',
+        'integration': integration,
+        'category': category,
+        'item': item,
+        'back_url': f'/soulslike/mortal-shell-2/{category}/',
+    })
+
+
+@ensure_csrf_cookie
+@add_web_user_context
 def mortal_shell_2_weapon_detail(request, weapon_id):
     """Exact source progression for one current-build Mortal Shell II weapon."""
     from .mortal_shell_2_matchup import build_weapon_combat_context
