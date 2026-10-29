@@ -156,17 +156,28 @@ def _record_name(row):
             return localized
     presentation = row.get("presentation")
     if isinstance(presentation, dict):
-        return (
+        presented = (
             _localized_english(presentation.get("name"))
             or str(presentation.get("internal_name") or "").strip()
         )
+        if presented:
+            return presented
+    identifier = next((
+        row.get(key) for key in (
+            "regulation_id", "id", "quantum_guid", "guid", "source_id",
+        ) if row.get(key) not in (None, "")
+    ), None)
+    if identifier is not None:
+        category = str(row.get("type") or row.get("entity_type") or "record")
+        return f"{category.replace('_', ' ').replace('.', ' ').title()} {identifier}"
     return "Unnamed record"
 
 
 def _record_key(row):
     for key in (
         "stable_id", "route_key", "source_id", "item_id", "record_id",
-        "activity_id", "id", "key", "slug", "guid", "quantum_guid", "name",
+        "activity_id", "regulation_id", "id", "key", "slug", "guid",
+        "quantum_guid", "name",
     ):
         value = row.get(key)
         if value not in (None, "") and not isinstance(value, (dict, list)):
@@ -227,7 +238,9 @@ def _canonical_record_path(game, category, row):
     name = _record_name(row)
     key = _record_key(row)
     if game in {"elden_ring", "err"}:
-        if category in {"goods", "npcs", "quests", "locations"} and row.get("route_key"):
+        if category in {
+            "armor", "talismans", "goods", "npcs", "quests", "locations",
+        } and row.get("route_key"):
             return f"{root}{category}/{quote(str(row['route_key']), safe='')}/"
         return _query_url(root, category, name)
     if game == "dragons_dogma_2" and row.get("route_key"):
@@ -571,6 +584,7 @@ def _public_record(game, row):
         "canonical_url": canonical_url,
         "database_url": _absolute_url(GAME_DATABASE_URLS[game]),
         "location_evidence": _location_evidence(row),
+        "relationships": _record_relationships(row),
         "browser_action": {
             "action": "open_default_browser",
             "url": canonical_url,
@@ -579,6 +593,48 @@ def _public_record(game, row):
         },
         "data": _json_safe(row),
     }
+
+
+def _record_relationships(row):
+    """Expose typed, player-facing relationships without discarding source data."""
+    compatible = row.get("compatible_upgrades")
+    relationships = {}
+    if isinstance(compatible, (list, tuple)):
+        relationships["compatible_tarstones"] = _json_safe(compatible)
+        relationships["compatible_tarstone_count"] = len(compatible)
+        impact_groups = {}
+        for option in compatible:
+            if not isinstance(option, dict):
+                continue
+            impacts = []
+            for level in option.get("levels") or []:
+                for metric in level.get("source_metrics") or level.get("metrics") or []:
+                    label = str(metric.get("impact_label") or "").strip()
+                    if label and label not in impacts:
+                        impacts.append(label)
+            for impact in impacts or ["Utility"]:
+                impact_groups.setdefault(impact, []).append({
+                    "source_id": option.get("source_id"),
+                    "name": option.get("name"),
+                    "category": option.get("category"),
+                    "slot": option.get("slot"),
+                    "description": option.get("description"),
+                    "max_level": option.get("max_level"),
+                })
+        relationships["tarstones_by_impact"] = impact_groups
+    for source_key, public_key in (
+        ("related_records", "related_records"),
+        ("related_items", "related_items"),
+        ("rewards", "rewards"),
+        ("reward_items", "reward_items"),
+        ("quest_rewards", "quest_rewards"),
+        ("rewarded_by_quests", "rewarded_by_quests"),
+        ("acquisitions", "acquisitions"),
+    ):
+        value = row.get(source_key)
+        if isinstance(value, (list, tuple)) and value:
+            relationships[public_key] = _json_safe(value)
+    return relationships
 
 
 def _typed_rows(category, values):
@@ -694,21 +750,13 @@ def _custom_catalog_rows(game):
                 or not isinstance(values, (dict, list, tuple))
             ):
                 continue
+            # Armor and talismans have richer, release-pinned catalog adapters
+            # containing effects, acquisition evidence, and detail-page fields.
+            # Never replace those records with the thinner builder payload.
+            if category in {"armor", "helm", "chest", "gauntlet", "leg", "talismans"}:
+                continue
             public_category = ER_CATEGORY_ALIASES.get(category, category)
-            if category == "armor":
-                armor_values = values.items() if isinstance(values, dict) else enumerate(values)
-                rows.extend({
-                    "key": key,
-                    **dict(value),
-                    "armor_slot": str(value.get("type") or value.get("slot") or ""),
-                    "type": "armor",
-                } for key, value in armor_values if isinstance(value, dict))
-            elif category in {"helm", "chest", "gauntlet", "leg"}:
-                rows.extend({
-                    **row, "type": "armor", "armor_slot": category,
-                } for row in _typed_rows("armor", values))
-            else:
-                rows.extend(_typed_rows(public_category, values))
+            rows.extend(_typed_rows(public_category, values))
         if game == "elden_ring":
             affinity_weapons = {}
             for weapon_name, variants in (payload.get("weapons") or {}).items():
@@ -730,7 +778,9 @@ def _custom_catalog_rows(game):
         } for name, values in (
             value for value in _aow_regulation_entries(game).values()
         ))
-        for category in ("goods", "npcs", "quests", "locations"):
+        for category in (
+            "armor", "talismans", "goods", "npcs", "quests", "locations",
+        ):
             rows.extend(
                 {**dict(row), "type": category}
                 for row in catalog_rows(game, category)
@@ -761,23 +811,36 @@ def _custom_catalog_rows(game):
         return tuple(rows)
     if game == "mortal_shell_2":
         from app.mortal_shell_2.mortal_shell_2_reference import (
+            build_reference_data,
             item_reference_rows,
+            permanent_pickup_reference,
+            seal_reference,
             shell_reference_rows,
             tarstone_reference_rows,
-            weapon_reference_rows,
         )
         from app.mortal_shell_2.mortal_shell_2_releases import (
             mortal_shell_2_boss_registry,
         )
 
         rows = []
-        for category, loader in (
-            ("weapons", weapon_reference_rows),
-            ("shells", shell_reference_rows),
-            ("tarstones", tarstone_reference_rows),
-            ("items", item_reference_rows),
-        ):
-            rows.extend(_typed_rows(category, loader()))
+        references = build_reference_data()
+        rows.extend(_typed_rows("weapons", references.get("weapons") or []))
+        rows.extend(_typed_rows("shells", shell_reference_rows()))
+        rows.extend(_typed_rows("tarstones", tarstone_reference_rows()))
+        rows.extend(_typed_rows("items", item_reference_rows()))
+        permanent = permanent_pickup_reference()
+        rows.extend(_typed_rows("permanent_pickups", permanent.get("items") or []))
+        rows.extend(_typed_rows("seals", seal_reference().get("seals") or []))
+        progression = references.get("character_progression") or {}
+        for section, values in progression.items():
+            if isinstance(values, (dict, list, tuple)):
+                rows.extend(_typed_rows(f"character_progression.{section}", values))
+        rows.append({
+            "type": "tarstone_system",
+            "key": "tarstone-system",
+            "name": "Tarstone system",
+            **dict(references.get("tarstone_system") or {}),
+        })
         rows.extend(_typed_rows("bosses", mortal_shell_2_boss_registry()))
         return tuple(rows)
     if game == "nrftw":
@@ -1019,6 +1082,55 @@ def _bounded_search_values(value, *, depth=0):
     return [str(value)[:2_000]]
 
 
+def _comparison_snapshot(record):
+    """Flatten bounded scalar evidence for an explainable version comparison."""
+    snapshot = {}
+
+    def visit(value, prefix="", depth=0):
+        if depth > 4 or len(snapshot) >= 400:
+            return
+        if isinstance(value, dict):
+            for key, item in list(value.items())[:100]:
+                path = f"{prefix}.{key}" if prefix else str(key)
+                visit(item, path, depth + 1)
+            return
+        if isinstance(value, (list, tuple)):
+            if len(value) <= 20 and all(
+                item is None or isinstance(item, (str, int, float, bool))
+                for item in value
+            ):
+                snapshot[prefix] = list(value)
+            return
+        if value is None or isinstance(value, (str, int, float, bool)):
+            snapshot[prefix] = value
+
+    visit(record.get("data") or {})
+    evidence = record.get("location_evidence") or {}
+    for key in ("status", "acquisition_summary", "map_url"):
+        snapshot[f"location_evidence.{key}"] = evidence.get(key)
+    return snapshot
+
+
+def _comparison_differences(records):
+    snapshots = {
+        record["game"]: _comparison_snapshot(record) for record in records
+    }
+    fields = sorted({
+        field for snapshot in snapshots.values() for field in snapshot
+    })
+    differences = []
+    for field in fields:
+        values = {
+            game: snapshot.get(field) for game, snapshot in snapshots.items()
+        }
+        encoded = {
+            json.dumps(value, sort_keys=True, default=str) for value in values.values()
+        }
+        if len(encoded) > 1:
+            differences.append({"field": field, "values": values})
+    return differences[:400]
+
+
 def _resource_rows(resource, owner_id, *, limit, offset):
     records = []
     unavailable = []
@@ -1105,12 +1217,13 @@ def manifest(request):
         ],
         "resources": {
             "public": [
-                "games", "game-categories", "game-search",
+                "games", "knowledge", "game-categories", "game-search",
                 "game-records", "game-record-detail",
             ],
             "private": list(OWNED_RESOURCES),
         },
         "limits": {"default_page_size": DEFAULT_LIMIT, "maximum_page_size": MAX_LIMIT},
+        "knowledge_url": "/api/v1/corvus/knowledge/?q={query}&games={games}",
     })
 
 
@@ -1269,6 +1382,68 @@ def game_record(request, game, record_id):
         "schema_version": SCHEMA_VERSION,
         "game": game,
         "record": record,
+    })
+
+
+@corvus_read_required
+def knowledge(request):
+    """Resolve one question across one or more game datasets in one call."""
+    query = " ".join(str(request.GET.get("q") or "").split())[:100]
+    if len(query) < 2:
+        return JsonResponse(
+            {"error": {"code": "query_required", "message": "Enter at least two characters."}},
+            status=400,
+        )
+    raw_games = str(request.GET.get("games") or "").strip()
+    requested = [part.strip() for part in raw_games.split(",") if part.strip()]
+    if not requested:
+        requested = sorted(CATALOG_GAMES)
+    games_to_query = []
+    unsupported = []
+    for game in requested[:20]:
+        canonical = GAME_ALIASES.get(game)
+        if not canonical or canonical not in CATALOG_GAMES:
+            unsupported.append(game)
+        elif canonical not in games_to_query:
+            games_to_query.append(canonical)
+    category = _category(request)
+    per_game_limit = min(_limit(request), 50)
+    results = []
+    failed = []
+    for game in games_to_query:
+        try:
+            matches = _catalog_page(
+                game, query, per_game_limit, 0, category=category,
+            )
+        except Exception as error:
+            logger.warning(
+                "Corvus knowledge catalog unavailable: %s (%s)",
+                game, error.__class__.__name__,
+            )
+            failed.append(game)
+            continue
+        exact = [
+            row for row in matches if _name_key(row.get("name")) == _name_key(query)
+        ]
+        results.extend(exact or matches)
+    exact_variants = [
+        row for row in results if _name_key(row.get("name")) == _name_key(query)
+    ]
+    comparable_games = {row["game"] for row in exact_variants}
+    return JsonResponse({
+        "schema_version": SCHEMA_VERSION,
+        "query": query,
+        "category": category,
+        "games": games_to_query,
+        "unsupported_games": unsupported,
+        "failed_games": failed,
+        "results": results,
+        "comparison": {
+            "available": len(comparable_games) > 1,
+            "variants": exact_variants,
+            "differences": _comparison_differences(exact_variants)
+            if len(comparable_games) > 1 else [],
+        },
     })
 
 

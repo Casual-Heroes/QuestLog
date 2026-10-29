@@ -15,6 +15,7 @@ from .views import (
     game_record,
     game_records,
     game_search,
+    knowledge,
     manifest,
 )
 
@@ -42,6 +43,7 @@ class CorvusGatewaySecurityTests(SimpleTestCase):
         )
         payload = json.loads(response.content)
         self.assertIn("game-record-detail", payload["resources"]["public"])
+        self.assertIn("knowledge", payload["resources"]["public"])
         self.assertTrue(payload["games"][0]["categories_url"].endswith("/categories/"))
 
     @patch("app.corvus_gateway.auth.resolve_api_principal")
@@ -170,6 +172,18 @@ class CorvusGatewaySecurityTests(SimpleTestCase):
         })
         self.assertNotEqual(first["record_id"], second["record_id"])
 
+    def test_source_records_without_labels_keep_authoritative_identity(self):
+        record = _public_record("nrftw", {
+            "type": "items.upgrade_templates",
+            "id": "210125241162334235",
+            "levels": [],
+        })
+        self.assertEqual(
+            record["name"],
+            "Items Upgrade Templates 210125241162334235",
+        )
+        self.assertNotEqual(record["name"], "Unnamed record")
+
     def test_records_expose_normalized_location_evidence(self):
         record = _public_record("remnant_2", {
             "type": "weapons",
@@ -248,6 +262,64 @@ class CorvusGatewaySecurityTests(SimpleTestCase):
         self.assertEqual(
             record["location_evidence"]["status"],
             "not_exposed_by_active_release",
+        )
+
+    @patch("app.corvus_gateway.views._catalog_page")
+    @patch("app.corvus_gateway.auth.resolve_api_principal")
+    def test_knowledge_compares_exact_variants(self, resolve, catalog):
+        resolve.return_value = self.principal
+
+        def rows(game, query, limit, offset, *, category=""):
+            return [_public_record(game, {
+                "type": "talismans",
+                "name": "Godfrey Icon",
+                "effect": "ERR charged skills" if game == "err" else "Vanilla charged skills",
+                "weight": 0 if game == "err" else 0.8,
+            })]
+
+        catalog.side_effect = rows
+        response = knowledge(self.factory.get(
+            "/api/v1/corvus/knowledge/"
+            "?q=Godfrey%20Icon&games=elden_ring,err&category=talismans"
+        ))
+        self.assertEqual(response.status_code, 200)
+        payload = json.loads(response.content)
+        self.assertTrue(payload["comparison"]["available"])
+        fields = {row["field"] for row in payload["comparison"]["differences"]}
+        self.assertIn("effect", fields)
+        self.assertIn("weight", fields)
+
+    def test_ms2_weapon_relationships_expose_full_tarstone_evidence(self):
+        record = _public_record("mortal_shell_2", {
+            "type": "weapons",
+            "source_id": "axatana",
+            "name": "Axatana",
+            "compatible_upgrades": [{
+                "source_id": "Melee_CriticalFlow",
+                "name": "Grudge Stone",
+                "description": "Guaranteed critical hit",
+                "category": "melee",
+                "slot": "weapon",
+                "max_level": 3,
+                "levels": [{
+                    "level": 3,
+                    "effect": "Every 5 attacks",
+                    "metrics": [{
+                        "impact_key": "critical",
+                        "impact_label": "Critical",
+                    }],
+                }],
+            }],
+        })
+        relationships = record["relationships"]
+        self.assertEqual(relationships["compatible_tarstone_count"], 1)
+        self.assertEqual(
+            relationships["compatible_tarstones"][0]["levels"][0]["effect"],
+            "Every 5 attacks",
+        )
+        self.assertEqual(
+            relationships["tarstones_by_impact"]["Critical"][0]["name"],
+            "Grudge Stone",
         )
 
     def test_every_catalog_game_emits_a_guarded_questlog_browser_action(self):

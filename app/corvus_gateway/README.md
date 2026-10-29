@@ -21,6 +21,7 @@ rejected, and only `GET` and `HEAD` are accepted.
 ```text
 GET /api/v1/corvus/manifest/
 GET /api/v1/corvus/games/
+GET /api/v1/corvus/knowledge/?q=Godfrey+Icon&games=elden_ring,err&category=talismans
 GET /api/v1/corvus/games/{game}/categories/
 GET /api/v1/corvus/games/{game}/records/?category=&limit=100&offset=0&q=
 GET /api/v1/corvus/games/{game}/records/{record_id}/
@@ -53,6 +54,30 @@ hints, rewards, effects, and other structured catalog data can be queried even
 when a game stores them below a payload object. Source records remain available
 under `data`; normalization adds a common contract without discarding the
 game-specific fields.
+
+The knowledge endpoint federates the same evidence-backed adapters across one
+or more games. Exact-name variants include a bounded field-level difference
+set, allowing Corvus to compare ER and ERR without inventing missing effects.
+MS2 weapon records include their complete compatible Tarstone records, exact
+level effects, impact classifications, and acquisition evidence.
+
+Examples used by the Corvus controller:
+
+```text
+# Location, effect, and ER-versus-ERR comparison in one response
+GET /api/v1/corvus/knowledge/?q=Godfrey%20Icon&games=elden_ring,err&category=talismans
+
+# Axatana acquisition, progression, and every compatible Tarstone
+GET /api/v1/corvus/knowledge/?q=Axatana&games=mortal_shell_2&category=weapons
+```
+
+For MS2, `relationships.compatible_tarstones` carries each compatible stone's
+description, slot, levels, effects, exact extracted metrics, and evidence
+flags. `relationships.tarstones_by_impact` groups those choices by damage,
+critical, sustain, Resolve, infusion, and other extracted impacts. Corvus may
+recommend among compatible choices for a stated player objective; it must not
+claim one universally best option when the data only establishes different
+playstyle tradeoffs.
 
 ## Opening records on Windows
 
