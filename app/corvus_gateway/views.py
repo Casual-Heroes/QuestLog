@@ -289,7 +289,33 @@ def _category_path(game, category):
     return _query_url(root, category, "")
 
 
+def _record_with_evidence(game, row):
+    if game not in {"elden_ring", "err"} or _record_category(row) != "weapons":
+        return row
+    from app.questlog_web.soulslike_database_release import (
+        _weapon_map_url,
+        weapon_acquisition_records,
+    )
+
+    weapon_name = str(row.get("key") or row.get("name") or "").strip()
+    if not weapon_name:
+        return row
+    acquisitions = weapon_acquisition_records(game, weapon_name)
+    return {
+        **row,
+        "name": weapon_name,
+        "acquisitions": acquisitions,
+        "acquisition_summary": next((
+            str(acquisition.get("label") or "").strip()
+            for acquisition in acquisitions
+            if acquisition.get("label")
+        ), ""),
+        "map_url": _weapon_map_url(game, weapon_name, acquisitions),
+    }
+
+
 def _public_record(game, row):
+    row = _record_with_evidence(game, row)
     category = _record_category(row)
     key = _record_key(row)
     canonical_path = _canonical_record_path(game, category, row)
@@ -302,6 +328,19 @@ def _public_record(game, row):
         "summary": _summary(row),
         "canonical_url": canonical_url,
         "database_url": _absolute_url(GAME_DATABASE_URLS[game]),
+        "location_evidence": {
+            "acquisition_summary": str(
+                row.get("acquisition_summary") or ""
+            )[:500],
+            "acquisitions": _json_safe(row.get("acquisitions") or []),
+            "locations": _json_safe(
+                row.get("locations") or row.get("event_locations") or []
+            ),
+            "encounter_reward_placements": _json_safe(
+                row.get("encounter_reward_placements") or []
+            ),
+            "map_url": _absolute_url(row.get("map_url") or ""),
+        },
         "browser_action": {
             "action": "open_default_browser",
             "url": canonical_url,

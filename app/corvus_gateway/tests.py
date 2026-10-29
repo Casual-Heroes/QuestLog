@@ -167,3 +167,24 @@ class CorvusGatewaySecurityTests(SimpleTestCase):
             "name": "Repeatable challenge",
         })
         self.assertNotEqual(first["record_id"], second["record_id"])
+
+    def test_records_expose_normalized_location_evidence(self):
+        record = _public_record("remnant_2", {
+            "type": "weapons",
+            "id": 1,
+            "name": "Greatsword",
+            "acquisition_summary": "The Lands Between treasure",
+            "acquisitions": [{
+                "source_type": "map_pickup",
+                "map_layer": "lands_between",
+                "map_x": 5025.7,
+                "map_y": 6233.7,
+            }],
+            "map_url": "/soulslike/database/elden-ring/map/?marker=reference%3Ai1074",
+        })
+        evidence = record["location_evidence"]
+        self.assertEqual(
+            evidence["acquisitions"][0]["source_type"], "map_pickup",
+        )
+        self.assertEqual(evidence["acquisitions"][0]["map_x"], 5025.7)
+        self.assertTrue(evidence["map_url"].startswith("https://"))

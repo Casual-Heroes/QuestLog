@@ -38,6 +38,14 @@ player-facing name and summary, bounded JSON-safe source data, and a canonical
 QuestLog URL. Category discovery provides counts and links back to both the API
 and the matching QuestLog database view.
 
+`location_evidence` normalizes acquisition summaries, acquisition records,
+named locations, encounter placements, and an evidence-backed map deep link
+when QuestLog has them. Empty fields mean that the active QuestLog release does
+not currently expose that evidence; clients must not infer or invent a region.
+ER and ERR weapon records use the same acquisition resolver as their public
+weapon-detail pages, including map pickups, enemy drops, shops, Roundtable Hold
+events, and explicit false-placement overrides.
+
 ## Opening records on Windows
 
 QuestLog does not launch programs on the Corvus computer. A public record may
