@@ -73,6 +73,17 @@ _DAMAGE_TYPE_LABELS = {
     "0": "Physical", "1": "Magic", "2": "Fire",
     "3": "Lightning", "4": "Holy",
 }
+_SYSTEM_DETAIL_ICONS = {
+    "affinities": "fa-gem",
+    "enkindling": "fa-fire-flame-curved",
+    "fortunes": "fa-star",
+    "curios": "fa-dice-d20",
+    "runeforging": "fa-ring",
+    "ashes": "fa-wand-sparkles",
+    "classes": "fa-user-shield",
+    "spirits": "fa-ghost",
+    "tears": "fa-flask",
+}
 # The imported text alignment attached several Dung Eater steps to unrelated
 # source markers. Keep the other community-map placements intact and override
 # only these steps with verified markers already present on both ER maps.
@@ -173,6 +184,68 @@ def _player_effect_rows(modifiers):
     """Flatten calculation objects into readable, scalar player-facing rows."""
     if not isinstance(modifiers, dict):
         return ()
+    effect_type = str(modifiers.get("type") or "")
+    if effect_type == "stat_flat" and modifiers.get("stat"):
+        return ({
+            "label": _player_effect_label(modifiers["stat"]),
+            "value": _player_effect_value(modifiers.get("value"), signed=True),
+        },)
+    if (
+        effect_type == "stat_flat_multi"
+        and isinstance(modifiers.get("stats"), dict)
+    ):
+        return tuple({
+            "label": _player_effect_label(stat),
+            "value": _player_effect_value(value, signed=True),
+        } for stat, value in modifiers["stats"].items())
+    if effect_type in {"damage_mult", "damage_mult_vs_enemy_type"}:
+        damage = _player_effect_label(modifiers.get("damage_type") or "all")
+        target = modifiers.get("enemy_type")
+        label = f"{damage} attack power"
+        if target:
+            label += f" against {_player_effect_label(target)} enemies"
+        return ({
+            "label": label,
+            "value": _player_effect_value(modifiers.get("value"), multiplier=True),
+        },)
+    scalar_effects = {
+        "fp_mult": ("FP cost", "value", True, False),
+        "equip_load_mult": ("Maximum equip load", "value", True, False),
+        "hp_mult": ("Maximum HP", "value", True, False),
+        "stamina_mult": ("Maximum stamina", "value", True, False),
+        "poise_flat": ("Poise", "value", False, True),
+    }
+    if effect_type in scalar_effects:
+        label, field, multiplier, signed = scalar_effects[effect_type]
+        return ({
+            "label": label,
+            "value": _player_effect_value(
+                modifiers.get(field), multiplier=multiplier, signed=signed,
+            ),
+        },)
+    if effect_type == "hp_fp_stamina_mult":
+        return tuple({
+            "label": label,
+            "value": _player_effect_value(modifiers.get(field), multiplier=True),
+        } for field, label in (
+            ("hp", "Maximum HP"), ("fp", "Maximum FP"),
+            ("stamina", "Maximum stamina"),
+        ) if field in modifiers)
+    if effect_type == "poise_and_equip_load":
+        rows = []
+        if "poise" in modifiers:
+            rows.append({
+                "label": "Poise",
+                "value": _player_effect_value(modifiers["poise"], signed=True),
+            })
+        if "equip_load_mult" in modifiers:
+            rows.append({
+                "label": "Maximum equip load",
+                "value": _player_effect_value(
+                    modifiers["equip_load_mult"], multiplier=True,
+                ),
+            })
+        return tuple(rows)
     rows = []
     multiplier_keys = {
         "hp", "fp", "stamina", "eqload", "poiseMult",
@@ -210,6 +283,58 @@ def _player_effect_rows(modifiers):
     for key, value in modifiers.items():
         append_value(str(key), (), value)
     return tuple(rows)
+
+
+def _structured_mechanic(value):
+    """Turn long Fortune mechanic prose into scannable player sections."""
+    text = " ".join(str(value or "").split())
+    if not text:
+        return {}
+    text = re.sub(r"\bx(?=\d)", "×", text, flags=re.I)
+    title = "Unique mechanic"
+    match = re.match(r"Unique Mechanic\s*-\s*([^:]+):\s*(.*)", text, re.I)
+    if match:
+        title, text = match.groups()
+    minor_note = ""
+    if "Minor Fortune Effect:" in text:
+        text, minor_note = text.split("Minor Fortune Effect:", 1)
+        minor_note = minor_note.strip().rstrip(".")
+    points = []
+    warnings = []
+    tiers = []
+    for sentence in re.split(r"(?<=[.!?])\s+(?=[A-Z])", text.strip()):
+        sentence = sentence.strip()
+        if not sentence:
+            continue
+        tier_start = re.search(r"\bTier\s+1\b", sentence)
+        if tier_start:
+            prefix = sentence[:tier_start.start()].strip(" :")
+            if prefix:
+                points.append(prefix)
+            for tier in re.split(
+                r";\s*(?=Tier\s+\d)", sentence[tier_start.start():]
+            ):
+                tier = tier.strip().rstrip(".")
+                tier_match = re.match(r"(Tier\s+\d+)\s+(.*)", tier)
+                if tier_match:
+                    tiers.append({
+                        "label": tier_match.group(1),
+                        "effect": tier_match.group(2),
+                    })
+            continue
+        target = (
+            warnings
+            if re.search(r"feedback damage|damage to self", sentence, re.I)
+            else points
+        )
+        target.append(sentence)
+    return {
+        "title": title.strip(),
+        "points": tuple(points),
+        "warnings": tuple(warnings),
+        "tiers": tuple(tiers),
+        "minor_note": minor_note,
+    }
 
 
 def _text_key(value):
@@ -1885,6 +2010,7 @@ def er_err_catalog_detail(request, game_slug, entity_type, route_key):
         raise Http404("Catalog entry not found")
     item = dict(source)
     item["modifier_rows"] = _player_effect_rows(item.get("modifiers"))
+    item["mechanic"] = _structured_mechanic(item.get("unique_effects"))
     if item.get("tiers"):
         item["tiers"] = [
             {
@@ -1900,6 +2026,18 @@ def er_err_catalog_detail(request, game_slug, entity_type, route_key):
         "affinities", "enkindling", "fortunes", "curios", "runeforging",
         "ashes", "classes", "spirits", "tears",
     }:
+        icon_category = {
+            "ashes": "ash_of_war", "spirits": "item", "tears": "item",
+            "runeforging": "item",
+        }.get(entity_type)
+        hero_icon_url = (
+            item_icon_url(game, icon_category, item.get("name"))
+            if icon_category else ""
+        )
+        if entity_type == "ashes" and not hero_icon_url:
+            hero_icon_url = item_icon_url(
+                game, "ash_of_war", f"Ash of War: {item.get('name', '')}"
+            )
         return render(request, "questlog_web/er_err_system_detail.html", {
             "web_user": request.web_user,
             "active_page": "soulslike_database",
@@ -1910,6 +2048,8 @@ def er_err_catalog_detail(request, game_slug, entity_type, route_key):
                 "Elden Ring Reforged" if game == "err" else "Elden Ring"
             ),
             "item": item,
+            "hero_icon_url": hero_icon_url,
+            "entity_icon": _SYSTEM_DETAIL_ICONS[entity_type],
             "back_url": (
                 f"/soulslike/database/{game_slug}/?"
                 + urlencode({"category": entity_type, "view": "detailed"})

@@ -2,7 +2,9 @@ from pathlib import Path
 
 from django.test import SimpleTestCase
 
-from app.questlog_web.views_er_err_catalog import _player_effect_rows
+from app.questlog_web.views_er_err_catalog import (
+    _player_effect_rows, _structured_mechanic,
+)
 
 
 class ErErrPlayerEffectDisplayTests(SimpleTestCase):
@@ -30,6 +32,27 @@ class ErErrPlayerEffectDisplayTests(SimpleTestCase):
         })
         self.assertNotIn("{", " ".join(row["value"] for row in rows))
 
+    def test_enkindling_effect_schema_becomes_one_player_facing_bonus(self):
+        rows = _player_effect_rows({
+            "stat": "dexterity", "type": "stat_flat", "value": 2,
+        })
+        self.assertEqual(rows, ({"label": "Dexterity", "value": "+2"},))
+        self.assertNotIn("stat flat", str(rows).casefold())
+
+    def test_fortune_mechanic_is_split_into_points_tiers_and_warning(self):
+        mechanic = _structured_mechanic(
+            "Unique Mechanic - Corrupting Zeal: Repeated casting builds Zeal. "
+            "Three tiers: Tier 1 x1.05 attack; Tier 2 x1.1 attack; "
+            "Tier 3 x1.2 attack. At Tier 3, feedback damage is dealt to self. "
+            "Minor Fortune Effect: +75 Cast Speed only."
+        )
+        self.assertEqual(mechanic["title"], "Corrupting Zeal")
+        self.assertEqual([row["label"] for row in mechanic["tiers"]], [
+            "Tier 1", "Tier 2", "Tier 3",
+        ])
+        self.assertEqual(len(mechanic["warnings"]), 1)
+        self.assertEqual(mechanic["minor_note"], "+75 Cast Speed only")
+
     def test_effect_templates_do_not_render_modifier_dicts_directly(self):
         root = Path(__file__).resolve().parent / "questlog_web" / "templates" / "questlog_web"
         source = "\n".join(
@@ -40,3 +63,5 @@ class ErErrPlayerEffectDisplayTests(SimpleTestCase):
         self.assertNotIn("for key, value in tier.static_effect.items", source)
         self.assertIn("item.modifier_rows", source)
         self.assertIn("tier.static_effect_rows", source)
+        self.assertIn("hero_icon_url", source)
+        self.assertIn("item.mechanic.tiers", source)
