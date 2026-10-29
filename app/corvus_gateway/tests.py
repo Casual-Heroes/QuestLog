@@ -1,3 +1,4 @@
+import json
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -6,7 +7,14 @@ from django.test import RequestFactory, SimpleTestCase
 from app.lfg.lfg_api_auth import APIAuthError, APIPrincipal
 
 from .auth import CORVUS_READ_SCOPE
-from .views import manifest
+from .views import (
+    _public_record,
+    game_categories,
+    game_record,
+    game_records,
+    game_search,
+    manifest,
+)
 
 
 class CorvusGatewaySecurityTests(SimpleTestCase):
@@ -30,6 +38,9 @@ class CorvusGatewaySecurityTests(SimpleTestCase):
         self.assertEqual(
             resolve.call_args.kwargs["required_scope"], CORVUS_READ_SCOPE,
         )
+        payload = json.loads(response.content)
+        self.assertIn("game-record-detail", payload["resources"]["public"])
+        self.assertTrue(payload["games"][0]["categories_url"].endswith("/categories/"))
 
     @patch("app.corvus_gateway.auth.resolve_api_principal")
     def test_actor_override_is_rejected_before_authentication(self, resolve):
@@ -80,3 +91,79 @@ class CorvusGatewaySecurityTests(SimpleTestCase):
             response.content,
             {"error": {"code": "invalid_token", "message": "invalid"}},
         )
+
+    @patch("app.corvus_gateway.views._custom_catalog_rows")
+    @patch("app.corvus_gateway.auth.resolve_api_principal")
+    def test_records_return_stable_ids_and_browser_links(self, resolve, catalog):
+        resolve.return_value = self.principal
+        catalog.return_value = (
+            {"type": "weapons", "id": 1, "name": "Claymore", "description": "A greatsword."},
+            {"type": "goods", "route_key": "goods-42", "name": "Remembrance"},
+        )
+        response = game_records(
+            self.factory.get("/api/v1/corvus/games/elden-ring/records/?category=weapons"),
+            "elden-ring",
+        )
+        self.assertEqual(response.status_code, 200)
+        record = json.loads(response.content)["results"][0]
+        self.assertEqual(record["category"], "weapons")
+        self.assertEqual(record["name"], "Claymore")
+        self.assertIn("questlog.casual-heroes.com", record["canonical_url"])
+        self.assertIn("category=weapons", record["canonical_url"])
+        self.assertEqual(
+            record["browser_action"]["allowed_host"],
+            "questlog.casual-heroes.com",
+        )
+        self.assertTrue(record["browser_action"]["requires_user_action"])
+
+        detail = game_record(
+            self.factory.get("/api/v1/corvus/games/elden-ring/records/detail/"),
+            "elden-ring",
+            record["record_id"],
+        )
+        self.assertEqual(detail.status_code, 200)
+        self.assertEqual(json.loads(detail.content)["record"]["name"], "Claymore")
+
+    @patch("app.corvus_gateway.views._custom_catalog_rows")
+    @patch("app.corvus_gateway.auth.resolve_api_principal")
+    def test_categories_and_search_cover_player_facing_records(self, resolve, catalog):
+        resolve.return_value = self.principal
+        catalog.return_value = (
+            {"type": "bosses", "key": "margit", "name": "Margit"},
+            {"type": "weapons", "id": 1, "name": "Claymore"},
+            {"type": "weapons", "id": 2, "name": "Longsword"},
+        )
+        categories = game_categories(
+            self.factory.get("/api/v1/corvus/games/elden-ring/categories/"),
+            "elden-ring",
+        )
+        self.assertEqual(categories.status_code, 200)
+        counts = {
+            row["key"]: row["count"]
+            for row in json.loads(categories.content)["categories"]
+        }
+        self.assertEqual(counts, {"bosses": 1, "weapons": 2})
+        category_rows = json.loads(categories.content)["categories"]
+        self.assertNotIn("q=", category_rows[0]["database_url"])
+
+        search = game_search(
+            self.factory.get("/api/v1/corvus/games/elden-ring/search/?q=margit"),
+            "elden-ring",
+        )
+        self.assertEqual(search.status_code, 200)
+        result = json.loads(search.content)["results"][0]
+        self.assertEqual(result["name"], "Margit")
+        self.assertTrue(result["canonical_url"].startswith("https://"))
+
+    def test_source_activity_ids_disambiguate_repeated_display_names(self):
+        first = _public_record("nrftw", {
+            "type": "quest_chains.activity_chains",
+            "activity_id": "100",
+            "name": "Repeatable challenge",
+        })
+        second = _public_record("nrftw", {
+            "type": "quest_chains.activity_chains",
+            "activity_id": "200",
+            "name": "Repeatable challenge",
+        })
+        self.assertNotEqual(first["record_id"], second["record_id"])

@@ -21,8 +21,10 @@ rejected, and only `GET` and `HEAD` are accepted.
 ```text
 GET /api/v1/corvus/manifest/
 GET /api/v1/corvus/games/
-GET /api/v1/corvus/games/{game}/records/?limit=100&offset=0&q=
-GET /api/v1/corvus/games/{game}/search/?q=term&limit=20
+GET /api/v1/corvus/games/{game}/categories/
+GET /api/v1/corvus/games/{game}/records/?category=&limit=100&offset=0&q=
+GET /api/v1/corvus/games/{game}/records/{record_id}/
+GET /api/v1/corvus/games/{game}/search/?category=&q=term&limit=20
 ```
 
 The active game registry currently includes Elden Ring, Elden Ring Reforged,
@@ -30,6 +32,41 @@ Mortal Shell II, No Rest for the Wicked, Remnant II, Dragon's Dogma 2,
 Enshrouded, Final Fantasy XIV, Crimson Desert, and Helldivers 2. Catalogs use
 their existing QuestLog release adapters; the gateway does not read arbitrary
 handoff or regulation files.
+
+Every result has a stable gateway `record_id`, normalized game and category,
+player-facing name and summary, bounded JSON-safe source data, and a canonical
+QuestLog URL. Category discovery provides counts and links back to both the API
+and the matching QuestLog database view.
+
+## Opening records on Windows
+
+QuestLog does not launch programs on the Corvus computer. A public record may
+include this declarative action:
+
+```json
+{
+  "action": "open_default_browser",
+  "url": "https://questlog.casual-heroes.com/...",
+  "allowed_host": "questlog.casual-heroes.com",
+  "requires_user_action": true
+}
+```
+
+The Corvus controller must accept this action only from an authenticated
+QuestLog response, require an explicit player action, parse the URL, require
+HTTPS, and verify the exact `questlog.casual-heroes.com` host before launching
+it. It must never open a URL copied from model text or user-supplied record
+fields.
+
+For a .NET Windows controller, the final launch step is:
+
+```csharp
+Process.Start(new ProcessStartInfo(validatedUrl) { UseShellExecute = true });
+```
+
+For a Python Windows controller, use `webbrowser.open(validated_url)` only
+after the same scheme and host validation. The operating system then opens the
+player's configured default browser.
 
 ## Owner resources
 
