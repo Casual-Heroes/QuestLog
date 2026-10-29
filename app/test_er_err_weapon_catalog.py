@@ -98,6 +98,10 @@ class ErErrWeaponCatalogTests(SimpleTestCase):
         acquisition = profile["acquisitions"][0]
         self.assertIn("Finger Reader Enia", acquisition["description"])
         self.assertIn("Roundtable Hold", acquisition["placements"][0]["label"])
+        self.assertFalse(acquisition["placements"][0]["map_url"])
+        self.assertIn("x=2281.7", profile["map_url"])
+        self.assertIn("y=2950.1", profile["map_url"])
+        self.assertIn("q=Rykard%2C+Lord+of+Blasphemy", profile["map_url"])
         self.assertNotIn("Zamor", json.dumps(profile))
 
     def test_calculated_weapon_page_uses_full_handoff_profile(self):

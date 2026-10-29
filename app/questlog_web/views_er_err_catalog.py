@@ -908,11 +908,42 @@ def _remembrance_boss(game, remembrance):
     location = str(profile.get("location") or "").strip()
     if not location and key_location:
         location = key_location.group(1).strip()
+    map_candidates = []
+    boss_phrase = _phrase_key(boss_name).strip()
+    boss_tokens = {
+        token for token in boss_phrase.split()
+        if len(token) >= 5 and token not in {"lord", "queen"}
+    }
+    for marker in map_payload(game).get("markers") or ():
+        if marker.get("kind") not in {"boss", "grace"}:
+            continue
+        marker_phrase = _phrase_key(marker.get("label")).strip()
+        overlap = len(boss_tokens.intersection(marker_phrase.split()))
+        if boss_phrase == marker_phrase:
+            score = 100
+        elif overlap:
+            score = overlap * 10 + (2 if marker.get("kind") == "boss" else 0)
+        else:
+            continue
+        if marker.get("layer") and marker.get("x") is not None and marker.get("y") is not None:
+            map_candidates.append((score, marker))
+    boss_map_url = ""
+    if map_candidates:
+        _score, marker = max(map_candidates, key=lambda row: row[0])
+        game_slug = "elden-ring-reforged" if game == "err" else "elden-ring"
+        boss_map_url = (
+            f"/soulslike/database/{game_slug}/map/?"
+            + urlencode({
+                "layer": marker["layer"], "x": marker["x"], "y": marker["y"],
+                "zoom": 6, "focus": 1, "q": boss_name, "kinds": "boss",
+            })
+        )
     return goods, {
         "name": boss_name,
         "encounter_name": profile.get("name") or boss_name,
         "location": location,
         "region": str(profile.get("region") or "").strip(),
+        "map_url": boss_map_url,
         "url": (
             f"/soulslike/database/bosses/{quote(key, safe='')}/?"
             + urlencode({"game": game})
@@ -930,17 +961,6 @@ def weapon_player_profile(game, name):
     remembrance = _remembrance_name(game, source)
     goods, boss = _remembrance_boss(game, remembrance) if remembrance else (None, None)
     if remembrance:
-        game_slug = "elden-ring-reforged" if game == "err" else "elden-ring"
-        roundtable_url = (
-            f"/soulslike/database/{game_slug}/map/?"
-            + urlencode({
-                "layer": ROUNDTABLE_HOLD_MAP_ANCHOR["layer"],
-                "x": ROUNDTABLE_HOLD_MAP_ANCHOR["x"],
-                "y": ROUNDTABLE_HOLD_MAP_ANCHOR["y"],
-                "zoom": 6, "focus": 1,
-                "q": "Finger Reader Enia", "kinds": "npc",
-            })
-        )
         boss_step = (
             f"Defeat {boss['name']} in {boss['location']} to receive {remembrance}. "
             if boss and boss.get("location") else
@@ -960,8 +980,10 @@ def weapon_player_profile(game, name):
                 "placements": [{
                     "map_id": "roundtable_hold",
                     "label": "Roundtable Hold · Finger Reader Enia",
-                    "url": roundtable_url,
-                    "map_url": roundtable_url,
+                    # Roundtable Hold is an off-world interior. It must not be
+                    # represented by a fabricated Lands Between coordinate.
+                    "url": "",
+                    "map_url": "",
                     "in_chest": False,
                 }],
             })
@@ -986,7 +1008,7 @@ def weapon_player_profile(game, name):
             "url": catalog_detail_url(game, "goods", goods["route_key"]) if goods else "",
             "boss": boss,
         }
-    map_url = next(
+    acquisition_map_url = next(
         (
             placement.get("map_url") or placement.get("url")
             for row in acquisitions
@@ -994,6 +1016,10 @@ def weapon_player_profile(game, name):
             if placement.get("map_url") or placement.get("url")
         ),
         "",
+    )
+    map_url = (
+        (boss or {}).get("map_url", "")
+        if remembrance else acquisition_map_url
     )
     return {
         "source": source,
