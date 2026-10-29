@@ -29,7 +29,7 @@ from .er_err_regulation_release import (
 )
 from .er_err_armor_release import armor_records
 from .er_err_talisman_release import talisman_records
-from .er_err_weapon_release import weapon_records
+from .er_err_weapon_release import weapon_record, weapon_records
 from .er_err_equipment_locations import (
     LOCATION_LABELS, player_exact_locations, projected_coordinate,
 )
@@ -828,6 +828,181 @@ def _weapon_catalog_rows(game):
 
 def _weapon_acquisition_rows(game, source):
     return _equipment_acquisition_rows(game, source, "weapon")
+
+
+def _remembrance_name(game, source):
+    """Resolve the material named by an inherited remembrance shop row."""
+    row_ids = {
+        int(row_id)
+        for location in source.get("exact_locations") or ()
+        if location.get("location_type") == "remembrance_shop"
+        for row_id in location.get("shop_row_ids") or ()
+        if str(row_id).isdigit()
+    }
+    if not row_ids:
+        return ""
+    # ERR inherits the canonical ER remembrance shop bindings. The live ERR
+    # row has the weapon/material IDs but no localized shop name.
+    releases = ("err", "er") if game == "err" else ("er",)
+    for release_game in releases:
+        for row in category_payload(release_game, "shop").get("rows") or ():
+            if row.get("id") not in row_ids:
+                continue
+            match = re.match(r"^\[([^]]+)]", str(row.get("name") or ""))
+            if match:
+                return match.group(1).strip()
+    return ""
+
+
+def _remembrance_boss(game, remembrance):
+    """Link a remembrance description to one unambiguous boss profile."""
+    goods = next(
+        (row for row in catalog_rows(game, "goods") if _text_key(row.get("name")) == _text_key(remembrance)),
+        None,
+    )
+    if not goods:
+        return None, None
+    caption = str(goods.get("caption") or "")
+    match = re.search(r"Remembrance of (.+?), hewn into", caption, flags=re.I)
+    boss_name = match.group(1).strip() if match else ""
+    if not boss_name:
+        return goods, None
+
+    # Import lazily: the calculated weapon view imports this catalog module.
+    from .soulslike_database_release import _soulslike_boss_combat
+
+    bosses = (
+        (_soulslike_boss_combat().get("games") or {}).get(game, {}).get("bosses")
+        or {}
+    )
+    full_key = _phrase_key(boss_name).strip()
+    full_keys = {full_key, re.sub(r"^the\s+", "", full_key)}
+    short_key = _phrase_key(boss_name.split(",", 1)[0]).strip()
+    searchable_profiles = []
+    for key, profile in bosses.items():
+        searchable = _phrase_key(f"{key} {profile.get('name') or ''}").strip()
+        searchable_profiles.append((key, profile, searchable))
+    candidates = [
+        (key, profile)
+        for key, profile, searchable in searchable_profiles
+        if any(candidate and candidate in searchable for candidate in full_keys)
+    ]
+    if not candidates and len(short_key) >= 5:
+        target_tokens = {
+            token for token in full_key.split()
+            if len(token) >= 4 and token not in {"lord", "king", "queen"}
+        }
+        scored = [
+            (len(target_tokens.intersection(searchable.split())), key, profile)
+            for key, profile, searchable in searchable_profiles
+            if short_key in searchable
+        ]
+        best = max((score for score, _key, _profile in scored), default=0)
+        candidates = [
+            (key, profile) for score, key, profile in scored if score == best
+        ]
+    if len(candidates) != 1:
+        return goods, None
+    key, profile = candidates[0]
+    key_location = re.search(r"\(([^()]+)\)\s*$", key)
+    location = str(profile.get("location") or "").strip()
+    if not location and key_location:
+        location = key_location.group(1).strip()
+    return goods, {
+        "name": boss_name,
+        "encounter_name": profile.get("name") or boss_name,
+        "location": location,
+        "region": str(profile.get("region") or "").strip(),
+        "url": (
+            f"/soulslike/database/bosses/{quote(key, safe='')}/?"
+            + urlencode({"game": game})
+        ),
+    }
+
+
+@lru_cache(maxsize=1200)
+def weapon_player_profile(game, name):
+    """Return source-backed lore, effects, and actionable acquisition data."""
+    source = weapon_record(game, name)
+    if not source:
+        return {}
+    acquisitions = [dict(row) for row in _weapon_acquisition_rows(game, source)]
+    remembrance = _remembrance_name(game, source)
+    goods, boss = _remembrance_boss(game, remembrance) if remembrance else (None, None)
+    if remembrance:
+        game_slug = "elden-ring-reforged" if game == "err" else "elden-ring"
+        roundtable_url = (
+            f"/soulslike/database/{game_slug}/map/?"
+            + urlencode({
+                "layer": ROUNDTABLE_HOLD_MAP_ANCHOR["layer"],
+                "x": ROUNDTABLE_HOLD_MAP_ANCHOR["x"],
+                "y": ROUNDTABLE_HOLD_MAP_ANCHOR["y"],
+                "zoom": 6, "focus": 1,
+                "q": "Finger Reader Enia", "kinds": "npc",
+            })
+        )
+        boss_step = (
+            f"Defeat {boss['name']} in {boss['location']} to receive {remembrance}. "
+            if boss and boss.get("location") else
+            f"Defeat {boss['name']} to receive {remembrance}. "
+            if boss else
+            f"Obtain {remembrance}. "
+        )
+        for row in acquisitions:
+            if row.get("source_type") != "remembrance_shop":
+                continue
+            row.update({
+                "label": "Exchange with Finger Reader Enia",
+                "description": (
+                    boss_step
+                    + f"Then exchange it with Finger Reader Enia at Roundtable Hold for {source['name']}."
+                ),
+                "placements": [{
+                    "map_id": "roundtable_hold",
+                    "label": "Roundtable Hold · Finger Reader Enia",
+                    "url": roundtable_url,
+                    "map_url": roundtable_url,
+                    "in_chest": False,
+                }],
+            })
+
+    effects = []
+    if source.get("effect_description"):
+        effects.append(source["effect_description"])
+    lore = str(source.get("lore_description") or "")
+    for paragraph in re.split(r"\n\s*\n|\n", lore):
+        text = paragraph.strip()
+        if text and re.search(
+            r"\b(restor\w*|increas\w*|decreas\w*|caus\w*|grant\w*|boost\w*|reduc\w*)\b",
+            text,
+            re.I,
+        ):
+            if text not in effects:
+                effects.append(text)
+    remembrance_payload = None
+    if remembrance:
+        remembrance_payload = {
+            "name": remembrance,
+            "url": catalog_detail_url(game, "goods", goods["route_key"]) if goods else "",
+            "boss": boss,
+        }
+    map_url = next(
+        (
+            placement.get("map_url") or placement.get("url")
+            for row in acquisitions
+            for placement in row.get("placements") or ()
+            if placement.get("map_url") or placement.get("url")
+        ),
+        "",
+    )
+    return {
+        "source": source,
+        "lore": lore,
+        "effects": effects,
+        "acquisitions": acquisitions,
+        "map_url": map_url,
+        "remembrance": remembrance_payload,
+    }
 
 
 @lru_cache(maxsize=6)

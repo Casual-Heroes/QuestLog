@@ -1,7 +1,7 @@
 {% extends "questlog_web/base_web.html" %}
 {% block title %}{{ weapon_name }} | {{ database_game_label }} Database | QuestLog{% endblock %}
 {% block og_title %}{{ weapon_name }} | QuestLog{% endblock %}
-{% block og_description %}Version-pinned attack, scaling, requirements, affinities, and build AR for {{ weapon_name }} in {{ database_game_label }}.{% endblock %}
+{% block og_description %}{% if weapon_lore %}{{ weapon_lore|striptags|truncatewords:28 }}{% else %}Version-pinned attack, scaling, requirements, affinities, and build AR for {{ weapon_name }} in {{ database_game_label }}.{% endif %}{% endblock %}
 
 {% block extra_css %}
 <style nonce="{{ request.csp_nonce }}">
@@ -65,22 +65,25 @@
     {% endif %}
 
     <div class="min-w-0">
-      {% if weapon_description or weapon_native_skill.name or weapon_guard %}
+      {% if weapon_description or weapon_lore or weapon_effects or weapon_native_skill.name or weapon_guard %}
       <section class="gwd-panel mb-5 rounded-2xl border border-neutral-800 p-5">
         <div class="grid gap-5 lg:grid-cols-2">
           <div>
-            <p class="text-[10px] font-black uppercase tracking-wider text-amber-300">Weapon information</p>
+            <p class="text-[10px] font-black uppercase tracking-wider text-amber-300">Description</p>
             {% if weapon_class %}<p class="mt-2 text-sm font-black text-white">{{ weapon_class }}</p>{% endif %}
-            {% if weapon_description %}<p class="mt-3 whitespace-pre-line text-sm leading-6 text-neutral-300">{{ weapon_description }}</p>{% endif %}
+            {% if weapon_lore %}<p class="mt-3 whitespace-pre-line text-sm leading-6 text-neutral-300">{{ weapon_lore }}</p>{% elif weapon_description %}<p class="mt-3 whitespace-pre-line text-sm leading-6 text-neutral-300">{{ weapon_description }}</p>{% endif %}
           </div>
-          {% if weapon_native_skill.name %}
-          <div class="rounded-xl border border-violet-900/70 bg-violet-950/20 p-4">
-            <p class="text-[10px] font-black uppercase tracking-wider text-violet-300">Unique weapon skill</p>
-            <h2 class="mt-2 text-xl font-black text-white">{{ weapon_native_skill.name }}</h2>
-            {% if weapon_native_skill.fp_cost != None %}<p class="mt-2 text-xs font-bold text-cyan-200">FP cost {{ weapon_native_skill.fp_cost }}</p>{% endif %}
-            {% if weapon_native_skill.description %}<p class="mt-3 whitespace-pre-line text-xs leading-5 text-neutral-300">{{ weapon_native_skill.description }}</p>{% endif %}
+          <div class="grid gap-3">
+            {% if weapon_effects %}<div class="rounded-xl border border-emerald-900/70 bg-emerald-950/20 p-4"><p class="text-[10px] font-black uppercase tracking-wider text-emerald-300">What it does</p>{% for effect in weapon_effects %}<p class="mt-2 whitespace-pre-line text-sm leading-6 text-neutral-200">{{ effect }}</p>{% endfor %}</div>{% endif %}
+            {% if weapon_native_skill.name %}
+            <div class="rounded-xl border border-violet-900/70 bg-violet-950/20 p-4">
+              <p class="text-[10px] font-black uppercase tracking-wider text-violet-300">Unique weapon skill</p>
+              <h2 class="mt-2 text-xl font-black text-white">{{ weapon_native_skill.name }}</h2>
+              {% if weapon_native_skill.fp_cost != None %}<p class="mt-2 text-xs font-bold text-cyan-200">FP cost {{ weapon_native_skill.fp_cost }}</p>{% endif %}
+              {% if weapon_native_skill.description %}<p class="mt-3 whitespace-pre-line text-xs leading-5 text-neutral-300">{{ weapon_native_skill.description }}</p>{% endif %}
+            </div>
+            {% endif %}
           </div>
-          {% endif %}
         </div>
         {% if weapon_guard %}
         <div class="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
@@ -113,12 +116,19 @@
       {% if weapon_acquisition %}
       <section class="gwd-panel mt-5 rounded-2xl border border-neutral-800 p-5">
         <div class="flex flex-wrap items-end justify-between gap-3"><h2 class="text-2xl font-black text-white">How to get this weapon</h2>{% if weapon_map_url %}<a href="{{ weapon_map_url }}" class="rounded-lg border border-emerald-700 px-3 py-2 text-xs font-black text-emerald-200">Show on map</a>{% endif %}</div>
+        {% if weapon_remembrance %}
+        <div class="mt-4 grid gap-3 sm:grid-cols-2">
+          {% if weapon_remembrance.boss %}<a href="{{ weapon_remembrance.boss.url }}" class="rounded-xl border border-red-900/70 bg-red-950/20 p-4 hover:border-red-600"><span class="text-[9px] font-black uppercase tracking-wider text-red-300">Required boss</span><strong class="mt-2 block text-lg text-white">{{ weapon_remembrance.boss.name }}</strong>{% if weapon_remembrance.boss.location %}<span class="mt-1 block text-sm text-neutral-300">{{ weapon_remembrance.boss.location }}{% if weapon_remembrance.boss.region and weapon_remembrance.boss.region != weapon_remembrance.boss.location %} · {{ weapon_remembrance.boss.region }}{% endif %}</span>{% endif %}<span class="mt-3 block text-xs font-black text-red-200">Open boss guide →</span></a>{% endif %}
+          <a {% if weapon_remembrance.url %}href="{{ weapon_remembrance.url }}"{% endif %} class="rounded-xl border border-amber-900/70 bg-amber-950/20 p-4 {% if weapon_remembrance.url %}hover:border-amber-600{% endif %}"><span class="text-[9px] font-black uppercase tracking-wider text-amber-300">Required remembrance</span><strong class="mt-2 block text-lg text-white">{{ weapon_remembrance.name }}</strong><span class="mt-1 block text-sm text-neutral-300">Exchange with Finger Reader Enia at Roundtable Hold.</span>{% if weapon_remembrance.url %}<span class="mt-3 block text-xs font-black text-amber-200">Open remembrance details →</span>{% endif %}</a>
+        </div>
+        {% endif %}
         <div class="mt-4 grid gap-3 sm:grid-cols-2">
           {% for source in weapon_acquisition %}
           <article class="rounded-xl border border-neutral-800 bg-black/30 p-4">
             <span class="rounded-full border border-emerald-900 bg-emerald-950/30 px-2 py-0.5 text-[9px] font-black uppercase tracking-wider text-emerald-300">{{ source.source_label }}</span>
             <h3 class="mt-3 text-base font-black text-white">{{ source.label }}</h3>
             {% if source.description %}<p class="mt-2 text-xs leading-5 text-neutral-300">{{ source.description }}</p>{% endif %}
+            {% if source.placements %}<div class="mt-3 flex flex-wrap gap-2">{% for place in source.placements %}{% if place.url %}<a href="{{ place.url }}" class="rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2 text-[10px] font-black text-emerald-200 hover:border-emerald-600">{{ place.label }} →</a>{% else %}<span class="rounded-lg border border-neutral-800 bg-neutral-950 px-3 py-2 text-[10px] font-bold text-neutral-300">{{ place.label }}</span>{% endif %}{% endfor %}</div>{% endif %}
             {% if source.quantity and source.quantity != 1 or source.stock and source.stock > 0 %}<p class="mt-2 text-[10px] text-neutral-500">{% if source.quantity and source.quantity != 1 %}Quantity {{ source.quantity }}{% endif %}{% if source.quantity and source.quantity != 1 and source.stock and source.stock > 0 %} · {% endif %}{% if source.stock and source.stock > 0 %}Stock {{ source.stock }}{% endif %}</p>{% endif %}
           </article>
           {% endfor %}

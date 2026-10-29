@@ -10,8 +10,9 @@ from app.questlog_web.er_err_weapon_release import (
 )
 from app.questlog_web.views_er_err_catalog import (
     _weapon_acquisition_rows, api_er_err_reference_catalog, catalog_rows,
-    er_err_catalog_detail,
+    er_err_catalog_detail, weapon_player_profile,
 )
+from app.questlog_web.soulslike_database_release import soulslike_weapon_detail
 
 
 class ErErrWeaponCatalogTests(SimpleTestCase):
@@ -81,3 +82,38 @@ class ErErrWeaponCatalogTests(SimpleTestCase):
         self.assertIn("large sword", item["caption"])
         self.assertEqual(item["weapon_acquisition_rows"][0]["source_type"], "treasure")
         self.assertTrue(item["image_url"])
+
+    def test_blasphemous_blade_resolves_boss_area_and_roundtable_exchange(self):
+        profile = weapon_player_profile("err", "Blasphemous Blade")
+        self.assertIn("Some HP is restored", profile["effects"][0])
+        self.assertEqual(
+            profile["remembrance"]["name"],
+            "Remembrance of the Blasphemous",
+        )
+        self.assertEqual(
+            profile["remembrance"]["boss"]["name"],
+            "Rykard, Lord of Blasphemy",
+        )
+        self.assertEqual(profile["remembrance"]["boss"]["location"], "Volcano Manor")
+        acquisition = profile["acquisitions"][0]
+        self.assertIn("Finger Reader Enia", acquisition["description"])
+        self.assertIn("Roundtable Hold", acquisition["placements"][0]["label"])
+        self.assertNotIn("Zamor", json.dumps(profile))
+
+    def test_calculated_weapon_page_uses_full_handoff_profile(self):
+        request = RequestFactory().get(
+            "/soulslike/database/weapons/Blasphemous%20Blade/?game=err"
+        )
+        request.web_user = None
+        with patch("app.questlog_web.soulslike_database_release.render") as render_view:
+            inspect.unwrap(soulslike_weapon_detail)(
+                request, "Blasphemous Blade", game_id="err",
+            )
+        context = render_view.call_args.args[2]
+        self.assertIn("Sacred sword of Rykard", context["weapon_lore"])
+        self.assertIn("Some HP is restored", context["weapon_effects"][0])
+        self.assertEqual(
+            context["weapon_remembrance"]["boss"]["location"],
+            "Volcano Manor",
+        )
+        self.assertIn("Roundtable", context["weapon_acquisition"][0]["description"])

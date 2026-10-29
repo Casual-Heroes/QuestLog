@@ -81,7 +81,7 @@ from .er_err_site_release import (
     map_payload,
 )
 from .er_err_regulation_release import apply_boss_release, apply_builder_release
-from .views_er_err_catalog import catalog_rows
+from .views_er_err_catalog import catalog_rows, weapon_player_profile
 from django.http import JsonResponse
 from django.views.decorators.http import require_GET
 
@@ -4773,50 +4773,8 @@ def soulslike_weapon_detail(request, weapon_name, game_id=None):
     affinity_rows.sort(
         key=lambda row: (-row['ar'], row['affinity'] != 'Standard', row['affinity'])
     )
-    weapon_acquisition = []
-    for row in map_item_acquisitions(game, 'weapon', canonical_name):
-        entry = dict(row)
-        entry['source_label'] = _weapon_acquisition_source_label(
-            entry.get('source_type')
-        )
-        weapon_acquisition.append(entry)
-    roundtable_acquisition = _ROUNDTABLE_HOLD_WEAPON_ACQUISITIONS.get(
-        canonical_name
-    )
-    if roundtable_acquisition and not weapon_acquisition:
-        entry = dict(roundtable_acquisition)
-        entry['source_label'] = _weapon_acquisition_source_label(
-            entry.get('source_type')
-        )
-        weapon_acquisition.append(entry)
-    if game == 'err':
-        supplemental_rows = list(_err_supplemental().get(
-            'weapon_acquisition', {}
-        ).get(canonical_name, []))
-        if roundtable_acquisition:
-            supplemental_rows = []
-        for row in supplemental_rows:
-            entry = dict(row)
-            entry['source_label'] = _weapon_acquisition_source_label(
-                entry.get('source_type')
-            )
-            if not any(
-                current.get('source_type') == entry.get('source_type')
-                and current.get('source_id') == entry.get('source_id')
-                for current in weapon_acquisition
-            ):
-                weapon_acquisition.append(entry)
-        exact_override = _ERR_EXACT_WEAPON_ACQUISITION_OVERRIDES.get(
-            canonical_name
-        )
-        if exact_override:
-            weapon_acquisition = []
-            for row in exact_override:
-                entry = dict(row)
-                entry['source_label'] = _weapon_acquisition_source_label(
-                    entry.get('source_type')
-                )
-                weapon_acquisition.append(entry)
+    player_profile = weapon_player_profile(game, canonical_name)
+    weapon_acquisition = player_profile.get('acquisitions') or ()
     build_token = _public_build_token(request.GET.get('build'))
     return render(request, 'questlog_web/soulslike_weapon_detail.html', {
         'web_user': request.web_user,
@@ -4830,11 +4788,15 @@ def soulslike_weapon_detail(request, weapon_name, game_id=None):
         'weapon_name': canonical_name,
         'weapon_icon_url': item_icon_url(game, 'weapon', canonical_name),
         'weapon_description': standard_variant.get('description', ''),
+        'weapon_lore': player_profile.get('lore', ''),
+        'weapon_effects': player_profile.get('effects', ()),
+        'weapon_remembrance': player_profile.get('remembrance'),
         'weapon_class': standard_variant.get('weapon_class', ''),
         'weapon_guard': standard_variant.get('guard') or {},
         'weapon_native_skill': weapon_native_skill,
-        'weapon_map_url': _weapon_map_url(
-            game, canonical_name, weapon_acquisition,
+        'weapon_map_url': (
+            player_profile.get('map_url')
+            or _weapon_map_url(game, canonical_name, weapon_acquisition)
         ),
         'weapon_is_fixed': weapon_is_fixed,
         'weapon_upgrade_level': weapon_upgrade_level,
