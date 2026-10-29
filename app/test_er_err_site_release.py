@@ -533,6 +533,15 @@ class ErErrSiteTemplateContractTests(SimpleTestCase):
                     release, '_err_map_acquisition_supplement',
                     return_value={},
                 ), patch.object(
+                    release, '_err_armor_acquisition_supplement',
+                    return_value={},
+                ), patch.object(
+                    release, 'armor_world_markers',
+                    return_value=(),
+                ), patch.object(
+                    release, 'talisman_world_markers',
+                    return_value=(),
+                ), patch.object(
                     release, '_err_map_evidence_update',
                     return_value={},
                 ):

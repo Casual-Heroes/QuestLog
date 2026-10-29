@@ -11203,6 +11203,8 @@ def _er_err_database_map_name_index(game):
                     'layer': str(marker.get('layer') or 'lands_between'),
                     'x': marker.get('x'),
                     'y': marker.get('y'),
+                    'label': marker.get('acquisition_label') or marker.get('label') or '',
+                    'description': marker.get('description') or '',
                 })
     return index
 
@@ -11212,6 +11214,9 @@ def _attach_er_err_database_map(item, game, map_kind):
         (map_kind, _builder_name_key(item.get('name'))), []
     )
     if not matches:
+        if map_kind in {'armor', 'talisman'}:
+            item['location_summary'] = 'Location not yet verified'
+            item['location_verified'] = False
         return item
     preferred = next(
         (row for row in matches if not row['id'].startswith('reference:')),
@@ -11236,6 +11241,12 @@ def _attach_er_err_database_map(item, game, map_kind):
         f'/soulslike/database/{slug}/map/?' + urlencode(params)
     )
     item['map_location_count'] = len(matches)
+    if map_kind in {'armor', 'talisman'}:
+        item['location_summary'] = (
+            preferred.get('label') or preferred.get('description')
+            or 'Verified map location'
+        )
+        item['location_verified'] = True
     return item
 
 
@@ -11529,6 +11540,42 @@ def api_sl_talismans(request):
     game  = request.GET.get('game', 'elden_ring')[:32]
     q     = request.GET.get('q', '')[:100]
     limit = safe_int(request.GET.get('limit', 1000), 1000, 1, 1000)
+
+    if game in {'elden_ring', 'err'}:
+        from .er_err_talisman_release import talisman_release
+        from .views_er_err_catalog import catalog_detail_url, catalog_rows
+
+        query_key = _builder_name_key(q)
+        talismans = []
+        for source in catalog_rows(game, 'talismans'):
+            if query_key and query_key not in _builder_name_key(source['name']):
+                continue
+            item = {
+                'id': source.get('regulation_id'), 'name': source['name'],
+                'effect': source.get('effect') or '',
+                'caption': source.get('caption') or '',
+                'weight': float(source.get('weight') or 0),
+                'equip_load_mult': float(source.get('equip_load_mult') or 1),
+                'modifiers': source.get('modifiers') or {},
+                'regulation_verified': bool(source.get('regulation_verified')),
+                'has_player_acquisition': bool(source.get('has_player_acquisition')),
+                'location_summary': source.get('acquisition_summary'),
+                'detail_url': catalog_detail_url(
+                    game, 'talismans', source['route_key'],
+                ),
+                'image_url': _er_err_icon(game, 'talisman', source['name']),
+            }
+            _attach_er_err_database_map(item, game, 'talisman')
+            item['location_summary'] = source.get('acquisition_summary')
+            talismans.append(item)
+            if len(talismans) >= limit:
+                break
+        release = talisman_release(game)
+        return JsonResponse({
+            'talismans': talismans,
+            'regulation_version': release['version'],
+            'source_archive_sha256': release['source_archive_sha256'],
+        })
 
     with get_db_session() as db:
         if q:
@@ -12652,6 +12699,53 @@ def api_sl_armor(request):
     q     = request.GET.get('q', '')[:100]
     limit = safe_int(request.GET.get('limit', 1000), 1000, 1, 1000)
 
+    if game in {'elden_ring', 'err'}:
+        from .views_er_err_catalog import catalog_detail_url, catalog_rows
+
+        query_key = _builder_name_key(q)
+        armor = []
+        for source in catalog_rows(game, 'armor'):
+            if query_key and query_key not in _builder_name_key(source['name']):
+                continue
+            item = {
+                'id': source.get('regulation_id'),
+                'name': source['name'],
+                'type': source.get('type') or 'set',
+                'description': source.get('description') or '',
+                'caption': source.get('caption') or '',
+                'defense': source.get('defense') or {},
+                'poise': float(source.get('poise') or 0),
+                'poise_rate': source.get('poise_rate'),
+                'weight': round(float(source.get('weight') or 0), 1),
+                'resistances': source.get('resistances') or {},
+                'passive_effects': source.get('passive_effects') or [],
+                'passive': source.get('passive') or {},
+                'passive_calculation_ready': bool(
+                    (source.get('passive') or {}).get('calculation_ready')
+                ),
+                'regulation_id': source.get('regulation_id'),
+                'regulation_verified': True,
+                'is_altered_variant': bool(source.get('is_altered_variant')),
+                'has_player_acquisition': bool(source.get('has_player_acquisition')),
+                'location_summary': source.get('acquisition_summary'),
+                'detail_url': catalog_detail_url(
+                    game, 'armor', source['route_key'],
+                ),
+                'image_url': _er_err_icon(game, 'armor', source['name']),
+            }
+            _attach_er_err_database_map(item, game, 'armor')
+            item['location_summary'] = source.get('acquisition_summary')
+            armor.append(item)
+            if len(armor) >= limit:
+                break
+        from .er_err_armor_release import armor_release
+        release = armor_release(game)
+        return JsonResponse({
+            'armor': armor,
+            'regulation_version': release['version'],
+            'source_archive_sha256': release['source_archive_sha256'],
+        })
+
     with get_db_session() as db:
         if q:
             rows = db.execute(text(
@@ -12763,6 +12857,9 @@ def api_sl_armor(request):
             }, game, 'armor'))
             if len(armor) >= limit:
                 break
+        from .views_er_err_catalog import catalog_url_for_name
+        for item in armor:
+            item['detail_url'] = catalog_url_for_name(game, 'armor', item['name'])
     response = {'armor': armor}
     if game == 'err':
         response['regulation_version'] = _err_builder_regulation()['regulation_version']

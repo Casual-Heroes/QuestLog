@@ -1,0 +1,138 @@
+"""Player-facing exact-location helpers for ER/ERR equipment releases."""
+
+from __future__ import annotations
+
+import math
+
+
+SITE_OFFSET = {"x": 1152.0, "y": 128.0}
+LOCATION_LABELS = {
+    "treasure": "Treasure pickup",
+    "enemy_drop": "Enemy drop",
+    "merchant": "Merchant",
+    "talk_reward": "NPC reward",
+    "event_reward": "Encounter reward",
+    "npc_map_lot": "NPC or invasion reward",
+    "existing_site_reference": "Verified location",
+    "remembrance_shop": "Remembrance exchange",
+}
+
+
+def projected_coordinate(location):
+    site_xy = location.get("site_xy")
+    if isinstance(site_xy, list) and len(site_xy) >= 2:
+        try:
+            x, y = float(site_xy[0]), float(site_xy[1])
+        except (TypeError, ValueError):
+            return None
+        layer = str(location.get("layer") or "lands_between")
+    else:
+        projection = location.get("site_projection") or {}
+        try:
+            x = float(projection["x_l0"]) + SITE_OFFSET["x"]
+            y = float(projection["y_l0"]) + SITE_OFFSET["y"]
+        except (KeyError, TypeError, ValueError):
+            return None
+        layer = {
+            "M00": "lands_between", "M01": "underground",
+            "M10": "shadow_realm",
+        }.get(str(projection.get("tile_set") or ""), "lands_between")
+    if not math.isfinite(x) or not math.isfinite(y):
+        return None
+    return {"layer": layer, "x": round(x, 2), "y": round(y, 2)}
+
+
+def _event_anchor_score(location):
+    score = 0
+    if location.get("entity_id") and location.get("entity_id") == location.get("lot_id"):
+        score += 100
+    score += {"Enemy": 30, "Asset": 20, "Player": 10, "SpawnPoint": 0}.get(
+        str(location.get("part_type") or ""), 5,
+    )
+    if location.get("part_name"):
+        score += 1
+    return score
+
+
+def player_exact_locations(record):
+    """Return distinct acquisition locations, collapsing technical event anchors."""
+    result, event_groups, seen = [], {}, set()
+    for location in record.get("exact_locations") or []:
+        if location.get("location_type") == "event_reward":
+            key = (
+                location.get("map_id"), location.get("event_id"),
+                location.get("lot_id"),
+            )
+            previous = event_groups.get(key)
+            if previous is None or _event_anchor_score(location) > _event_anchor_score(previous):
+                event_groups[key] = location
+            continue
+        coordinate = projected_coordinate(location) or {}
+        identity = (
+            location.get("location_type"), coordinate.get("layer"),
+            coordinate.get("x"), coordinate.get("y"), location.get("map_id"),
+            tuple(location.get("local_xyz") or []), location.get("lot_id"),
+            location.get("shop_row_id"),
+        )
+        if identity not in seen:
+            seen.add(identity)
+            result.append(location)
+    for location in event_groups.values():
+        coordinate = projected_coordinate(location) or {}
+        identity = (
+            "event_reward", coordinate.get("layer"), coordinate.get("x"), coordinate.get("y"),
+            location.get("lot_id"), location.get("event_id"),
+        )
+        if identity not in seen:
+            seen.add(identity)
+            result.append(location)
+    return tuple(result)
+
+
+def player_map_locations(record):
+    result, seen = [], set()
+    for location in player_exact_locations(record):
+        coordinate = projected_coordinate(location)
+        if not coordinate:
+            continue
+        identity = (
+            location.get("location_type"), coordinate["layer"],
+            coordinate["x"], coordinate["y"], location.get("lot_id"),
+            location.get("shop_row_id"),
+        )
+        if identity in seen:
+            continue
+        seen.add(identity)
+        result.append(location)
+    return tuple(result)
+
+
+def equipment_world_markers(records, game, category):
+    markers = []
+    for record in records:
+        for index, location in enumerate(player_map_locations(record)):
+            coordinate = projected_coordinate(location)
+            source_type = str(location.get("location_type") or "exact_location")
+            label = LOCATION_LABELS.get(source_type, "Verified acquisition")
+            source_id = (
+                location.get("lot_id") or location.get("shop_row_id")
+                or location.get("event_id") or location.get("source_marker_id") or 0
+            )
+            markers.append({
+                "id": f"{game}:{category}:{record['id']}:exact:{source_id}:{index}",
+                **coordinate, "kind": category, "kinds": [category],
+                "label": record["name"],
+                "description": f"{label} for {record['name']}.",
+                "loot": [{
+                    "id": record["stable_id"], "name": record["name"],
+                    "category": category, "quantity": 1,
+                }],
+                "lot_id": location.get("lot_id"),
+                "acquisition_label": label,
+                "acquisition_source_type": source_type,
+                "source": "armor_talisman_exact_location_handoff",
+                "source_map_id": location.get("map_id"),
+                "source_local_position": list(location.get("local_xyz") or []),
+                "confidence": location.get("confidence") or "exact",
+            })
+    return tuple(markers)

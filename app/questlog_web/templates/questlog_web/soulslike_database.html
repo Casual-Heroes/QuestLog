@@ -889,8 +889,8 @@
       if (category === 'npcs' || category === 'quests' || category === 'locations') return {...item, filterType:item.kind || label(category), searchText:[item.name,item.description].join(' '), verified:true};
       if (category === 'items') return {...item, filterType:item.kind || 'Key item', searchText:[item.name,item.description,item.caption].join(' '), verified:true};
       if (category === 'weapons') return {...item, filterType:item.type || '', searchText:[item.name,item.type,item.special,item.err_change_text].join(' '), metricDamage:sum(item.damage), metricWeight:Number(item.weight || 0), verified:item.regulation_verified};
-      if (category === 'armor') return {...item, filterType:item.type || '', searchText:[item.name,item.type,damageText(item.defense)].join(' '), metricWeight:Number(item.weight || 0), metricPoise:Number(item.poise || 0), verified:item.regulation_verified};
-      if (category === 'talismans') return {...item, filterType:'Talisman', searchText:[item.name,item.effect].join(' '), metricWeight:Number(item.weight || 0), verified:Object.keys(item.modifiers || {}).length > 0};
+      if (category === 'armor') return {...item, filterType:item.type || '', searchText:[item.name,item.type,item.location_summary,item.description,damageText(item.defense)].join(' '), metricWeight:Number(item.weight || 0), metricPoise:Number(item.poise || 0), verified:item.regulation_verified};
+      if (category === 'talismans') return {...item, filterType:'Talisman', searchText:[item.name,item.effect,item.location_summary].join(' '), metricWeight:Number(item.weight || 0), verified:Boolean(item.regulation_verified)};
       if (category === 'spells') return {...item, filterType:item.type || '', searchText:[item.name,item.type,item.school].join(' '), metricRequirement:sum(item.requirements), verified:item.regulation_verified};
       if (category === 'ashes') return {...item, filterType:item.affinity || 'Standard', searchText:[item.name,item.affinity,item.description,item.compatibility_label].join(' '), verified:item.regulation_verified};
       if (category === 'classes') return {...item, filterType:'Starting class', searchText:item.name, metricRequirement:sum({vigor:item.vigor,mind:item.mind,endurance:item.endurance,strength:item.strength,dexterity:item.dexterity,intelligence:item.intelligence,faith:item.faith,arcane:item.arcane}), verified:true};
@@ -997,8 +997,8 @@
       if (buildToken) values.push('Journey');
       return compareColumns(values);
     }
-    if (category === 'armor') return detailed ? ['Armor','Slot','All defenses','Status resistance','Passive effects','Poise','Weight'] : ['Armor','Slot','Total defense','Poise','Weight'];
-    if (category === 'talismans') return ['Talisman','Effect','Weight'];
+    if (category === 'armor') return detailed ? ['Armor','Slot','Location','All defenses','Status resistance','Passive effects','Poise','Weight'] : ['Armor','Slot','Location','Total defense','Poise','Weight'];
+    if (category === 'talismans') return ['Talisman','Effect','Location','Weight'];
     if (category === 'spells') return detailed ? ['Magic','Type / school','FP / stamina / slots','Requirements'] : ['Magic','Type','FP / slots','Requirements'];
     if (category === 'ashes') return detailed ? ['Ash of War','Affinity','FP cost','Compatibility','Description'] : ['Ash of War','Affinity','FP cost','Compatibility'];
     if (category === 'classes') return detailed ? ['Class','Level','Core attributes','Damage attributes','Total attributes'] : ['Class','Level','Starting focus'];
@@ -1282,12 +1282,30 @@
       return compareCells(values,item);
     }
     if (category === 'armor') {
-      const base = [itemIdentity(item, `<strong class="text-white">${escapeHtml(item.name)}</strong>`),escapeHtml(item.type),number(sum(item.defense)),number(item.poise),number(item.weight)];
+      const detailUrl = item.detail_url || '#';
+      const armorName = detailUrl === '#'
+        ? `<strong class="text-white">${escapeHtml(item.name)}</strong>`
+        : `<a href="${detailUrl}" class="gdb-game-accent-hover font-black text-white">${escapeHtml(item.name)}</a><a href="${detailUrl}" class="gdb-game-accent mt-1 block text-[11px] font-bold">Open armor details →</a>`;
+      const location = item.location_verified && item.map_url
+        ? `<a href="${item.map_url}" class="gdb-game-accent-hover font-bold text-white">${escapeHtml(item.location_summary || 'Verified location')}</a><span class="mt-1 block text-[11px] text-neutral-400">Show on map →</span>`
+        : item.has_player_acquisition
+          ? `<a href="${detailUrl}" class="font-bold text-neutral-200 hover:text-white">${escapeHtml(item.location_summary || 'Verified acquisition')}</a><span class="mt-1 block text-[11px] text-neutral-500">Open details for the verified source</span>`
+          : '<span class="text-neutral-500">Acquisition not yet resolved</span>';
+      const base = [itemIdentity(item, armorName),escapeHtml(item.type),location,number(sum(item.defense)),number(item.poise),number(item.weight)];
       const passives = Array.isArray(item.passive_effects) ? item.passive_effects.join(' · ') : item.passive_effects;
-      return detailed ? [base[0],base[1],escapeHtml(damageText(item.defense)),escapeHtml(readableModifiers(item.resistances) || 'N/A'),escapeHtml(passives || 'N/A'),base[3],base[4]] : base;
+      return detailed ? [base[0],base[1],base[2],escapeHtml(damageText(item.defense)),escapeHtml(readableModifiers(item.resistances) || 'N/A'),escapeHtml(passives || 'N/A'),base[4],base[5]] : base;
     }
     if (category === 'talismans') {
-      const base = [itemIdentity(item, `<strong class="text-white">${escapeHtml(item.name)}</strong>`),`<span class="leading-5 text-neutral-200">${escapeHtml(item.effect || 'N/A')}</span>`,number(item.weight)];
+      const detailUrl = item.detail_url || '#';
+      const talismanName = detailUrl === '#'
+        ? `<strong class="text-white">${escapeHtml(item.name)}</strong>`
+        : `<a href="${detailUrl}" class="gdb-game-accent-hover font-black text-white">${escapeHtml(item.name)}</a><a href="${detailUrl}" class="gdb-game-accent mt-1 block text-[11px] font-bold">Open talisman details →</a>`;
+      const location = item.location_verified && item.map_url
+        ? `<a href="${item.map_url}" class="gdb-game-accent-hover font-bold text-white">${escapeHtml(item.location_summary || 'Verified location')}</a><span class="mt-1 block text-[11px] text-neutral-400">Show on map →</span>`
+        : item.has_player_acquisition
+          ? `<a href="${detailUrl}" class="font-bold text-neutral-200 hover:text-white">${escapeHtml(item.location_summary || 'Verified acquisition')}</a><span class="mt-1 block text-[11px] text-neutral-500">Open details for the verified source</span>`
+          : '<span class="text-neutral-500">Acquisition not yet resolved</span>';
+      const base = [itemIdentity(item, talismanName),`<span class="leading-5 text-neutral-200">${escapeHtml(item.effect || 'N/A')}</span>`,location,number(item.weight)];
       return base;
     }
     if (category === 'spells') {

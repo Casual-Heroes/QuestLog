@@ -17,6 +17,8 @@ import re
 
 from django.conf import settings
 
+from .er_err_armor_release import armor_world_markers
+from .er_err_talisman_release import talisman_world_markers
 
 ARCHIVE_SHA256 = "c0f871079d3b0dff73a580116aa5682e09ced5f727007c3f9b1935f477b35013"
 RELEASE_ID = "er-25080141-err-2.3.6.3-complete-site-v7"
@@ -861,8 +863,8 @@ def map_payload(game):
         return {}
     if not isinstance(value, dict):
         return {}
+    markers = value.setdefault("markers", [])
     if game == "err":
-        markers = value.setdefault("markers", [])
         existing_ids = {
             str(marker.get("id") or "") for marker in markers
             if isinstance(marker, dict)
@@ -909,6 +911,28 @@ def map_payload(game):
             )
             if weapon_kind is not None:
                 weapon_kind["count"] = int(weapon_kind.get("count") or 0) + len(additions)
+    markers.extend({
+        **marker,
+        "loot": [dict(item) for item in marker.get("loot", [])],
+    } for marker in armor_world_markers(game))
+    if armor_world_markers(game) and not any(
+        isinstance(kind, dict) and kind.get("id") == "armor"
+        for kind in value.get("kinds", [])
+    ):
+        value.setdefault("kinds", []).append({
+            "id": "armor", "label": "Armor", "icon": "", "count": 0,
+        })
+    markers.extend({
+        **marker,
+        "loot": [dict(item) for item in marker.get("loot", [])],
+    } for marker in talisman_world_markers(game))
+    if talisman_world_markers(game) and not any(
+        isinstance(kind, dict) and kind.get("id") == "talisman"
+        for kind in value.get("kinds", [])
+    ):
+        value.setdefault("kinds", []).append({
+            "id": "talisman", "label": "Talismans", "icon": "", "count": 0,
+        })
     for marker in value.get("markers", []):
         marker_id = str(marker.get("id") or "")
         if marker_id == ROUNDTABLE_HOLD_MAP_ANCHOR["marker_id"]:
