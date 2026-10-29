@@ -1,10 +1,12 @@
 from pathlib import Path
 
+from unittest.mock import patch
+
 from django.test import SimpleTestCase
 
 from app.questlog_web.views_er_err_catalog import (
     _clean_player_data, _duration_label, _player_effect_rows,
-    _structured_mechanic,
+    _prepared_map_locations, _structured_mechanic,
 )
 
 
@@ -75,3 +77,34 @@ class ErErrPlayerEffectDisplayTests(SimpleTestCase):
         self.assertIn("hero_icon_url", source)
         self.assertIn("item.mechanic.tiers", source)
         self.assertIn("item.duration_label", source)
+
+    @patch("app.questlog_web.views_er_err_catalog.map_item_acquisitions")
+    def test_crystal_tear_uses_existing_item_map_placement(self, acquisitions):
+        acquisitions.return_value = [{
+            "marker_id": "reference:i614",
+            "map_kind": "crystal",
+            "label": "The Lands Between treasure",
+            "description": "Event reward",
+            "map_layer": "lands_between",
+            "map_x": 3132.1,
+            "map_y": 6710.2,
+        }]
+        rows = _prepared_map_locations(
+            "err", "tears", {"name": "Crimsonburst Dried Tear"},
+        )
+        acquisitions.assert_called_once_with(
+            "err", "item", "Crimsonburst Dried Tear",
+        )
+        self.assertEqual(rows[0]["display_label"], "Event reward")
+        self.assertEqual(rows[0]["description"], "Event reward")
+        self.assertIn("kinds=crystal", rows[0]["map_url"])
+        self.assertIn("marker=reference%3Ai614", rows[0]["map_url"])
+
+    def test_crystal_tear_template_links_verified_map_data(self):
+        source = (
+            Path(__file__).resolve().parent / "questlog_web" / "templates"
+            / "questlog_web" / "er_err_system_detail.html"
+        ).read_text(encoding="utf-8")
+        self.assertIn("item.map_locations", source)
+        self.assertIn("Verified map placement", source)
+        self.assertIn("location.map_url", source)

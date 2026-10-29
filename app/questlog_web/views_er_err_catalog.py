@@ -1781,10 +1781,10 @@ def _quest_boss_links(game, quest):
 def _prepared_map_locations(game, entity_type, source):
     game_slug = "elden-ring-reforged" if game == "err" else "elden-ring"
     result, seen_locations = [], set()
-    if entity_type in {"goods", "armor", "talismans", "weapons"}:
+    if entity_type in {"goods", "armor", "talismans", "weapons", "tears"}:
         map_category = {
             "goods": "item", "armor": "armor", "talismans": "talisman",
-            "weapons": "weapon",
+            "weapons": "weapon", "tears": "item",
         }[entity_type]
         map_rows = map_item_acquisitions(game, map_category, source["name"])
         piece_kind = {
@@ -1812,7 +1812,11 @@ def _prepared_map_locations(game, entity_type, source):
             return result
         for row in map_rows:
             entry = dict(row)
-            entry["display_label"] = entry.get("label") or "Map location"
+            entry["display_label"] = (
+                entry.get("description") or entry.get("label") or "Map location"
+                if entity_type == "tears"
+                else entry.get("label") or "Map location"
+            )
             entry["map_url"] = _map_url(
                 game_slug, entry, query=source["name"],
                 kinds=entry.get("map_kind") or map_category,
@@ -2023,7 +2027,18 @@ def api_er_err_reference_catalog(request, game, entity_type):
             })
         else:
             row["location_count"] = len(source.get("locations") or [])
-            if entity_type == "quests":
+            if entity_type == "tears":
+                map_rows = map_item_acquisitions(game, "item", source["name"])
+                row.update({
+                    "location_count": len(map_rows),
+                    "location_summary": (
+                        map_rows[0].get("description")
+                        or map_rows[0].get("label")
+                        if map_rows else "Location not yet verified"
+                    ),
+                    "location_verified": bool(map_rows),
+                })
+            elif entity_type == "quests":
                 row["step_count"] = len(source.get("steps") or [])
                 row["npc_count"] = len(_quest_npc_link_index(game)[0].get(source["route_key"], ()))
                 row["item_count"] = len(_quest_goods_link_index(game)[0].get(source["route_key"], ()))
@@ -2066,6 +2081,10 @@ def er_err_catalog_detail(request, game_slug, entity_type, route_key):
         "affinities", "enkindling", "fortunes", "curios", "runeforging",
         "ashes", "classes", "spirits", "tears",
     }:
+        if entity_type == "tears":
+            item["map_locations"] = _prepared_map_locations(
+                game, entity_type, item,
+            )
         icon_category = {
             "ashes": "ash_of_war", "spirits": "item", "tears": "item",
             "runeforging": "item",
