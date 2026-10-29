@@ -584,6 +584,7 @@
   search.value = String(initialQuery.get('q') || '').slice(0,100);
 
   const escapeHtml = value => String(value ?? '').replace(/[&<>'"]/g, character => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[character]));
+  const slug = value => String(value || '').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');
   const itemIdentity = (item, content) => `<span class="gdb-item-name">${item.image_url ? `<img class="gdb-item-icon" src="${escapeHtml(item.image_url)}" alt="" loading="lazy" decoding="async">` : ''}<span class="min-w-0">${content}${item.map_url ? `<a href="${escapeHtml(item.map_url)}" class="gdb-game-accent mt-1 block text-[11px] font-bold">Show on map →</a>` : ''}</span></span>`;
   const number = value => Number(value || 0).toLocaleString(undefined, {maximumFractionDigits:1});
   const ms2Number = value => Number(value || 0).toLocaleString(undefined, {maximumFractionDigits:4});
@@ -892,10 +893,10 @@
       if (category === 'armor') return {...item, filterType:item.type || '', searchText:[item.name,item.type,item.location_summary,item.description,damageText(item.defense)].join(' '), metricWeight:Number(item.weight || 0), metricPoise:Number(item.poise || 0), verified:item.regulation_verified};
       if (category === 'talismans') return {...item, filterType:'Talisman', searchText:[item.name,item.effect,item.location_summary].join(' '), metricWeight:Number(item.weight || 0), verified:Boolean(item.regulation_verified)};
       if (category === 'spells') return {...item, filterType:item.type || '', searchText:[item.name,item.type,item.school].join(' '), metricRequirement:sum(item.requirements), verified:item.regulation_verified};
-      if (category === 'ashes') return {...item, filterType:item.affinity || 'Standard', searchText:[item.name,item.affinity,item.description,item.compatibility_label].join(' '), verified:item.regulation_verified};
-      if (category === 'classes') return {...item, filterType:'Starting class', searchText:item.name, metricRequirement:sum({vigor:item.vigor,mind:item.mind,endurance:item.endurance,strength:item.strength,dexterity:item.dexterity,intelligence:item.intelligence,faith:item.faith,arcane:item.arcane}), verified:true};
-      if (category === 'spirits') return {...item, filterType:item.summon_type || 'Spirit Ash', searchText:[item.name,item.summon_type,item.passive_behavior,item.enraged_behavior,item.acquisition].join(' '), verified:false};
-      if (category === 'tears') return {...item, filterType:'Crystal Tear', searchText:[item.name,item.effect,item.location].join(' '), verified:Boolean(item.modifiers || item.source_speffect_id)};
+      if (category === 'ashes') return {...item, detail_url:game === 'err' ? `/soulslike/database/elden-ring-reforged/ashes/${encodeURIComponent(slug(item.name))}/` : '', filterType:item.affinity || 'Standard', searchText:[item.name,item.affinity,item.description,item.compatibility_label].join(' '), verified:item.regulation_verified};
+      if (category === 'classes') return {...item, detail_url:game === 'err' ? `/soulslike/database/elden-ring-reforged/classes/${encodeURIComponent(slug(item.name))}/` : '', filterType:'Starting class', searchText:item.name, metricRequirement:sum({vigor:item.vigor,mind:item.mind,endurance:item.endurance,strength:item.strength,dexterity:item.dexterity,intelligence:item.intelligence,faith:item.faith,arcane:item.arcane}), verified:true};
+      if (category === 'spirits') return {...item, detail_url:game === 'err' ? `/soulslike/database/elden-ring-reforged/spirits/${encodeURIComponent(slug(item.name))}/` : '', filterType:item.summon_type || 'Spirit Ash', searchText:[item.name,item.summon_type,item.passive_behavior,item.enraged_behavior,item.acquisition].join(' '), verified:false};
+      if (category === 'tears') return {...item, detail_url:game === 'err' ? `/soulslike/database/elden-ring-reforged/tears/${encodeURIComponent(slug(item.name))}/` : '', filterType:'Crystal Tear', searchText:[item.name,item.effect,item.location].join(' '), verified:Boolean(item.modifiers || item.source_speffect_id)};
       const combat = item.combat || {};
       const baseHp = combatValue(combat,'hp','health');
       const scaledHp = scalar(combat.area_scaling?.area_scaled_hp);
@@ -1183,7 +1184,8 @@
       return compareCells(base,item);
     }
     if (category === 'affinities') {
-      const detailButton = `<button type="button" data-affinity-detail="${encodeURIComponent(item.name)}" class="gdb-game-accent-hover text-left font-black text-white underline decoration-neutral-700 underline-offset-4">${escapeHtml(item.name)}</button>`;
+      const detailUrl = `/soulslike/database/elden-ring-reforged/affinities/${encodeURIComponent(slug(item.name))}/`;
+      const detailButton = `<a href="${detailUrl}" class="gdb-game-accent-hover text-left font-black text-white underline decoration-neutral-700 underline-offset-4">${escapeHtml(item.name)}</a><button type="button" data-affinity-detail="${encodeURIComponent(item.name)}" class="gdb-game-accent mt-1 block text-[11px] font-bold">Show compatible gear →</button>`;
       const base = [
         `${detailButton}${item.is_new ? '<span class="ml-2 rounded-full border border-violet-800 px-2 py-0.5 text-[9px] uppercase text-violet-300">Reforged</span>' : ''}<span class="gdb-game-accent mt-1 block text-[11px] font-bold">View ${number(item.ash_count)} compatible Ash${Number(item.ash_count) === 1 ? '' : 'es'} of War →</span>`,
         `<strong class="text-neutral-200">${number(item.weapon_count)}</strong><span class="ml-1 text-neutral-400"> weapons</span>`,
@@ -1194,7 +1196,8 @@
     }
     if (category === 'enkindling') {
       const tiers = Object.fromEntries((item.tiers || []).map(tier => [tier.star,tier]));
-      const base = [`<strong class="text-white">${escapeHtml(item.name)}</strong>`,escapeHtml(item.affinity || 'Any'),escapeHtml(tiers[3]?.text || tiers[2]?.text || tiers[1]?.text || 'Effect not yet documented')];
+      const detailUrl = `/soulslike/database/elden-ring-reforged/enkindling/${encodeURIComponent(slug(item.name))}/`;
+      const base = [`<a href="${detailUrl}" class="gdb-game-accent-hover font-black text-white">${escapeHtml(item.name)}</a>`,escapeHtml(item.affinity || 'Any'),escapeHtml(tiers[3]?.text || tiers[2]?.text || tiers[1]?.text || 'Effect not yet documented')];
       return detailed ? [base[0],base[1],escapeHtml(tiers[1]?.text || 'N/A'),escapeHtml(tiers[2]?.text || 'N/A'),escapeHtml(tiers[3]?.text || 'N/A')] : base;
     }
     if (category === 'fortunes') {
@@ -1207,16 +1210,18 @@
       const minor = item.available_as_minor
         ? `<span class="block leading-5 text-neutral-200">${escapeHtml(item.minor_effects || 'N/A')}</span><span class="mt-2 block text-[10px] font-bold uppercase tracking-wider text-emerald-400">No drawbacks</span>`
         : '<span class="text-neutral-500">Basic Fortunes cannot be equipped as Minor.</span>';
-      const base = [`<strong class="text-neutral-100">${escapeHtml(item.name)}</strong>${equippedBadges}${fullDetails([['Description',item.description]])}`,escapeHtml(label(item.fortune_type)),major,minor];
+      const detailUrl = `/soulslike/database/elden-ring-reforged/fortunes/${encodeURIComponent(slug(item.name))}/`;
+      const base = [`<a href="${detailUrl}" class="gdb-game-accent-hover font-black text-neutral-100">${escapeHtml(item.name)}</a>${equippedBadges}${fullDetails([['Description',item.description]])}`,escapeHtml(label(item.fortune_type)),major,minor];
       if (!detailed) return base;
-      const identity = `<strong class="text-neutral-100">${escapeHtml(item.name)}</strong>${equippedBadges}<span class="mt-1 block text-xs text-neutral-400">${escapeHtml(label(item.fortune_type))}</span>${item.description ? `<details class="mt-2 text-xs text-neutral-400"><summary class="cursor-pointer gdb-game-accent">Description</summary><p class="mt-2 max-w-sm leading-5">${escapeHtml(item.description)}</p></details>` : ''}`;
+      const identity = `<a href="${detailUrl}" class="gdb-game-accent-hover font-black text-neutral-100">${escapeHtml(item.name)}</a>${equippedBadges}<span class="mt-1 block text-xs text-neutral-400">${escapeHtml(label(item.fortune_type))}</span>${item.description ? `<details class="mt-2 text-xs text-neutral-400"><summary class="cursor-pointer gdb-game-accent">Description</summary><p class="mt-2 max-w-sm leading-5">${escapeHtml(item.description)}</p></details>` : ''}`;
       const unlock = `<span class="block leading-5 text-neutral-200">${escapeHtml(item.how_to_unlock || 'N/A')}</span>`;
       return [identity,major,minor,unlock];
     }
     if (category === 'curios') {
       const choices = item.choices || [];
       const firstChoice = choices[0] || {};
-      const base = [`<strong class="text-white">${escapeHtml(item.name)}</strong>`,escapeHtml(item.trigger || 'N/A'),`<span class="max-w-xl leading-5 text-neutral-200">${escapeHtml(firstChoice.name ? `${firstChoice.name}: ${firstChoice.description || ''}` : 'N/A')}</span>`];
+      const detailUrl = `/soulslike/database/elden-ring-reforged/curios/${encodeURIComponent(slug(item.name))}/`;
+      const base = [`<a href="${detailUrl}" class="gdb-game-accent-hover font-black text-white">${escapeHtml(item.name)}</a>`,escapeHtml(item.trigger || 'N/A'),`<span class="max-w-xl leading-5 text-neutral-200">${escapeHtml(firstChoice.name ? `${firstChoice.name}: ${firstChoice.description || ''}` : 'N/A')}</span>`];
       if (!detailed) return base;
       const identity = `${base[0]}<span class="mt-1 block text-xs text-neutral-400">${base[1]}</span>`;
       const effects = choices.length ? `<div class="min-w-0 space-y-2">${choices.map((choice,index) => `<details${index === 0 ? ' open' : ''} class="rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-2"><summary class="cursor-pointer text-xs font-bold text-white">Choice ${index + 1}: ${escapeHtml(choice.name || 'Effect')}</summary><p class="mt-2 max-w-xl text-xs leading-5 text-neutral-300">${escapeHtml(choice.description || 'N/A')}</p></details>`).join('')}</div>` : '<span class="text-neutral-500">N/A</span>';
@@ -1224,7 +1229,8 @@
     }
     if (category === 'runeforging') {
       const effect = `<span class="max-w-xl leading-5 text-neutral-200">${escapeHtml(item.effect || 'N/A')}</span>`;
-      const base = [`<strong class="text-white">${escapeHtml(item.name)}</strong>`,escapeHtml(item.rune_category || item.rune_type || 'Binding Rune'),effect];
+      const detailUrl = `/soulslike/database/elden-ring-reforged/runeforging/${encodeURIComponent(slug(item.name))}/`;
+      const base = [`<a href="${detailUrl}" class="gdb-game-accent-hover font-black text-white">${escapeHtml(item.name)}</a>`,escapeHtml(item.rune_category || item.rune_type || 'Binding Rune'),effect];
       const forgeRules = `${number(item.max_forge_level || item.max_forges)} maximum${item.cost_pieces ? ` · ${number(item.cost_pieces)} pieces` : ''}${item.ng_plus_only ? ' · New Game Plus only' : ''}`;
       return detailed ? [base[0],base[1],escapeHtml(item.great_rune || 'Unassigned'),base[2],escapeHtml(forgeRules)] : base;
     }
@@ -1320,16 +1326,19 @@
       return detailed ? [base[0],`${base[1]}<span class="mt-1 block text-[11px] text-neutral-400">${escapeHtml(item.school || 'School not classified')}</span>`,base[2],base[3]] : base;
     }
     if (category === 'ashes') {
-      const base = [itemIdentity(item, `<strong class="text-white">${escapeHtml(item.name)}</strong>`),escapeHtml(item.affinity),number(item.fp_cost),escapeHtml(item.compatibility_label || 'Weapon-specific')];
+      const identity = item.detail_url ? `<a href="${item.detail_url}" class="gdb-game-accent-hover font-black text-white">${escapeHtml(item.name)}</a>` : `<strong class="text-white">${escapeHtml(item.name)}</strong>`;
+      const base = [itemIdentity(item, identity),escapeHtml(item.affinity),number(item.fp_cost),escapeHtml(item.compatibility_label || 'Weapon-specific')];
       return detailed ? [...base,`<span class="max-w-lg leading-5 text-neutral-200">${escapeHtml(item.description || 'N/A')}</span>`] : base;
     }
     if (category === 'classes') {
-      const base = [`<strong class="text-white">${escapeHtml(item.name)}</strong>`,number(item.level),classFocusText(item)];
+      const identity = item.detail_url ? `<a href="${item.detail_url}" class="gdb-game-accent-hover font-black text-white">${escapeHtml(item.name)}</a>` : `<strong class="text-white">${escapeHtml(item.name)}</strong>`;
+      const base = [identity,number(item.level),classFocusText(item)];
       const totalAttributes = sum({vigor:item.vigor,mind:item.mind,endurance:item.endurance,strength:item.strength,dexterity:item.dexterity,intelligence:item.intelligence,faith:item.faith,arcane:item.arcane});
       return detailed ? [base[0],base[1],`VIG ${number(item.vigor)} · MND ${number(item.mind)} · END ${number(item.endurance)}`,`STR ${number(item.strength)} · DEX ${number(item.dexterity)} · INT ${number(item.intelligence)} · FAI ${number(item.faith)} · ARC ${number(item.arcane)}`,number(totalAttributes)] : base;
     }
     if (category === 'spirits') {
-      const base = [itemIdentity(item, `<strong class="text-white">${escapeHtml(item.name)}</strong>`),escapeHtml(item.summon_type || 'Spirit Ash'),item.hp_cost ? `${number(item.hp_cost)} HP` : `${number(item.fp_cost)} FP`];
+      const identity = item.detail_url ? `<a href="${item.detail_url}" class="gdb-game-accent-hover font-black text-white">${escapeHtml(item.name)}</a>` : `<strong class="text-white">${escapeHtml(item.name)}</strong>`;
+      const base = [itemIdentity(item, identity),escapeHtml(item.summon_type || 'Spirit Ash'),item.hp_cost ? `${number(item.hp_cost)} HP` : `${number(item.fp_cost)} FP`];
       const behavior = [item.passive_behavior,item.enraged_behavior || (item.enrage_fp_cost ? `Separate mode cost: ${number(item.enrage_fp_cost)} FP` : '')].filter(Boolean).join(' · ');
       return detailed ? [...base,escapeHtml(behavior || 'N/A'),escapeHtml(item.acquisition || 'N/A')] : base;
     }
@@ -1343,7 +1352,8 @@
           : durationRaw && Number.isFinite(durationValue)
             ? `${number(durationValue)} sec`
             : 'N/A';
-      const base = [itemIdentity(item, `<strong class="text-white">${escapeHtml(item.name)}</strong>`),`<span class="leading-5 text-neutral-200">${escapeHtml(item.effect || 'N/A')}</span>`,duration];
+      const identity = item.detail_url ? `<a href="${item.detail_url}" class="gdb-game-accent-hover font-black text-white">${escapeHtml(item.name)}</a>` : `<strong class="text-white">${escapeHtml(item.name)}</strong>`;
+      const base = [itemIdentity(item, identity),`<span class="leading-5 text-neutral-200">${escapeHtml(item.effect || 'N/A')}</span>`,duration];
       return detailed ? [...base,escapeHtml(item.location || 'N/A')] : base;
     }
     const hp = item.metricBaseHp === null || item.metricBaseHp === undefined ? (item.metricHp === null ? 'Unknown' : number(item.metricHp)) : number(item.metricBaseHp);

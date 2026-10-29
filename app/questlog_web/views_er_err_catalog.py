@@ -7,6 +7,7 @@ import json
 import math
 from pathlib import Path
 import re
+from types import SimpleNamespace
 from urllib.parse import quote, urlencode
 
 from django.http import Http404, JsonResponse
@@ -41,11 +42,19 @@ _ENTITY_FILES = {
     "goods": "goods", "npcs": "npcs", "quests": "quests",
     "locations": "locations", "armor": "armor", "talismans": "talismans",
     "weapons": "weapons",
+    "affinities": None, "enkindling": None, "fortunes": None,
+    "curios": None, "runeforging": None,
+    "ashes": None, "classes": None, "spirits": None, "tears": None,
 }
 _ENTITY_LABELS = {
     "goods": "Items & Goods", "npcs": "NPCs", "quests": "Quests",
     "locations": "Locations & Dungeons", "armor": "Armor", "talismans": "Talismans",
     "weapons": "Weapons",
+    "affinities": "Affinity", "enkindling": "Enkindling",
+    "fortunes": "Fortune", "curios": "Curio",
+    "runeforging": "Binding Rune",
+    "ashes": "Ash of War", "classes": "Starting Class",
+    "spirits": "Spirit Ash", "tears": "Crystal Tear",
 }
 _QUEST_GAME_LABELS = {"elden_ring": "ER", "err": "ERR"}
 _QUEST_MAP_LAYERS = {"M00": "lands_between", "M01": "underground", "M10": "shadow_realm"}
@@ -130,14 +139,113 @@ def _phrase_key(value):
 def _raw_catalog_rows(game, entity_type):
     if game not in _GAME_SLUGS.values() or entity_type not in _ENTITY_FILES:
         return ()
+    filename = _ENTITY_FILES[entity_type]
+    if not filename:
+        return ()
     try:
         payload = json.loads(
-            (catalog_root(game) / f"{game}_{_ENTITY_FILES[entity_type]}.json").read_text(encoding="utf-8")
+            (catalog_root(game) / f"{game}_{filename}.json").read_text(encoding="utf-8")
         )
     except (OSError, UnicodeDecodeError, json.JSONDecodeError):
         return ()
     rows = payload.get("records", ()) if isinstance(payload, dict) else payload
     return tuple(row for row in rows if isinstance(row, dict)) if isinstance(rows, list) else ()
+
+
+def _view_json_payload(view, query=None):
+    """Use the public API serializer as the detail-page data authority."""
+    response = view(SimpleNamespace(method="GET", GET=query or {}))
+    return json.loads(response.content)
+
+
+@lru_cache(maxsize=5)
+def _err_system_catalog_rows(entity_type):
+    """Normalize ERR-specific systems that previously existed only as tables."""
+    if entity_type == "affinities":
+        from .soulslike_database_release import api_sl_affinities
+        payload = _view_json_payload(api_sl_affinities, {"game": "err"})
+        rows = payload.get("affinities") or []
+    elif entity_type == "enkindling":
+        from .views_pages import api_sl_err_enkindling
+        payload = _view_json_payload(api_sl_err_enkindling)
+        rows = payload.get("affixes") or []
+    elif entity_type == "fortunes":
+        from .views_pages import api_sl_err_fortunes
+        payload = _view_json_payload(api_sl_err_fortunes)
+        rows = payload.get("fortunes") or []
+    elif entity_type == "curios":
+        from .views_pages import api_sl_err_curios
+        payload = _view_json_payload(api_sl_err_curios)
+        rows = payload.get("curios") or []
+    elif entity_type == "runeforging":
+        from .views_pages import api_sl_err_runeforging
+        payload = _view_json_payload(api_sl_err_runeforging)
+        rows = []
+        for category in payload.get("categories") or []:
+            for rune in category.get("binding_runes") or []:
+                rows.append({
+                    **rune,
+                    "rune_category": category.get("category") or "",
+                    "great_rune": category.get("great_rune") or "",
+                    "cost_pieces": category.get("cost_pieces"),
+                    "max_forges": category.get("max_forges"),
+                    "category_note": category.get("note") or "",
+                })
+    elif entity_type == "ashes":
+        from .views_pages import api_sl_aow
+        payload = _view_json_payload(api_sl_aow, {"game": "err", "limit": "1000"})
+        rows = payload.get("aow") or []
+    elif entity_type == "classes":
+        from .views_pages import api_sl_classes
+        payload = _view_json_payload(api_sl_classes, {"game": "err"})
+        rows = payload.get("classes") or []
+    elif entity_type == "spirits":
+        from .views_pages import api_sl_spirit_ashes
+        payload = _view_json_payload(api_sl_spirit_ashes, {"game": "err"})
+        rows = payload.get("ashes") or []
+    elif entity_type == "tears":
+        from .views_pages import api_sl_crystal_tears
+        payload = _view_json_payload(api_sl_crystal_tears, {"game": "err"})
+        rows = payload.get("tears") or []
+    else:
+        return ()
+    normalized = []
+    for source in rows:
+        row = dict(source)
+        name = str(row.get("name") or "").strip()
+        if not name:
+            continue
+        row.update({
+            "route_key": slugify(name),
+            "name": name,
+            "kind": _ENTITY_LABELS[entity_type],
+            "regulation_verified": True,
+        })
+        if entity_type == "affinities":
+            row["description"] = row.get("effect") or ""
+        elif entity_type == "enkindling":
+            row["description"] = " · ".join(
+                str(tier.get("text") or "")
+                for tier in row.get("tiers") or [] if tier.get("text")
+            )
+        elif entity_type == "fortunes":
+            row["description"] = row.get("description") or row.get("unique_effects") or ""
+        elif entity_type == "curios":
+            row["description"] = row.get("trigger") or ""
+        elif entity_type == "runeforging":
+            row["description"] = row.get("effect") or ""
+        elif entity_type == "ashes":
+            row["description"] = row.get("description") or row.get("effect") or ""
+        elif entity_type == "classes":
+            row["description"] = (
+                f"Starts at level {row.get('level', 0)} with regulation-backed attributes."
+            )
+        elif entity_type == "spirits":
+            row["description"] = row.get("passive_behavior") or row.get("enraged_behavior") or ""
+        elif entity_type == "tears":
+            row["description"] = row.get("effect") or ""
+        normalized.append(row)
+    return tuple(sorted(normalized, key=lambda row: row["name"].casefold()))
 
 
 def _quest_coordinate_location(step):
@@ -634,6 +742,51 @@ def _equipment_acquisition_rows(game, source, noun):
             ),
             "source_ids": [area.get("lot_id"), area.get("event_id")],
         })
+    represented_shop_rows = {
+        source_id
+        for row in rows if row.get("source_type") == "merchant"
+        for source_id in row.get("source_ids") or []
+    }
+    non_map_shop_rows = {
+        row.get("shop_row_id")
+        for row in source.get("non_map_acquisitions") or []
+        if row.get("source_type") == "shop"
+    }
+    for acquisition in source.get("acquisitions") or []:
+        if acquisition.get("source_type") != "shop":
+            continue
+        shop_row_id = acquisition.get("shop_row_id")
+        if not shop_row_id or shop_row_id in represented_shop_rows:
+            continue
+        # 50m rows are ERR's global/utility catalogs. They are useful source
+        # provenance but are not a canonical player-facing merchant.
+        if shop_row_id in non_map_shop_rows or int(shop_row_id) >= 50_000_000:
+            continue
+        if game == "err" and 101800 <= int(shop_row_id) <= 101899:
+            merchant = "Twin Maiden Husks"
+            place = "Roundtable Hold"
+        else:
+            merchant = "a merchant"
+            place = "an interior shop"
+        price = int(acquisition.get("price") or 0)
+        price_copy = f" for {price:,} runes" if price > 0 else ""
+        rows.append({
+            "source_type": "merchant",
+            "source_label": "Merchant",
+            "label": f"Purchase from {merchant}",
+            "description": (
+                f"Purchase {source['name']} from {merchant} in {place}{price_copy}. "
+                "This interior shop has no overworld map pin."
+            ),
+            "source_ids": [shop_row_id],
+            "placements": [{
+                "map_id": "",
+                "label": place,
+                "url": "",
+                "map_url": "",
+                "in_chest": False,
+            }],
+        })
     if not rows:
         resolution = source.get("acquisition_resolution") or ""
         resolution_copy = {
@@ -1042,6 +1195,11 @@ def weapon_player_profile(game, name):
 def catalog_rows(game, entity_type):
     if game not in _GAME_SLUGS.values() or entity_type not in _ENTITY_FILES:
         return ()
+    if entity_type in {
+        "affinities", "enkindling", "fortunes", "curios", "runeforging",
+        "ashes", "classes", "spirits", "tears",
+    }:
+        return _err_system_catalog_rows(entity_type) if game == "err" else ()
     if entity_type == "quests":
         return _normalized_quests(game)
     if entity_type == "armor":
@@ -1629,6 +1787,22 @@ def er_err_catalog_detail(request, game_slug, entity_type, route_key):
     if not source:
         raise Http404("Catalog entry not found")
     item = dict(source)
+    if entity_type in {
+        "affinities", "enkindling", "fortunes", "curios", "runeforging",
+        "ashes", "classes", "spirits", "tears",
+    }:
+        return render(request, "questlog_web/er_err_system_detail.html", {
+            "web_user": request.web_user,
+            "active_page": "soulslike_database",
+            "database_slug": game_slug,
+            "entity_type": entity_type,
+            "entity_label": _ENTITY_LABELS[entity_type],
+            "item": item,
+            "back_url": (
+                f"/soulslike/database/{game_slug}/?"
+                + urlencode({"category": entity_type, "view": "detailed"})
+            ),
+        })
     item.setdefault("caption", "")
     item["image_url"] = item_icon_url(
         game, item.get("icon_category", "item"), item.get("name")

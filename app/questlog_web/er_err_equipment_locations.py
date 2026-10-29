@@ -18,6 +18,27 @@ LOCATION_LABELS = {
 }
 
 
+def is_player_dummy_merchant(location):
+    """Reject merchant joins that resolve to the player's c1000 map parts.
+
+    The regulation handoff can associate a shop range opened by talk 1300 with
+    every c1000 player/spawn part in the game.  Those parts are technical map
+    anchors, not merchants, and their mostly-zero local coordinates otherwise
+    turn one Roundtable Hold shop row into hundreds of world-map pins.
+    """
+    if str(location.get("location_type") or "") != "merchant":
+        return False
+    part_name = str(location.get("part_name") or "").casefold()
+    model = str(location.get("model") or "").casefold()
+    part_type = str(location.get("part_type") or "").casefold()
+    return (
+        model == "c1000"
+        or part_name == "c1000"
+        or part_name.startswith("c1000_")
+        or part_type in {"player", "spawnpoint"}
+    )
+
+
 def projected_coordinate(location):
     # Remembrance shop rows identify the Finger Reader Enia exchange inside
     # Roundtable Hold. Their packed m60_* coordinates are not Lands Between
@@ -69,6 +90,8 @@ def player_exact_locations(record):
     """Return distinct acquisition locations, collapsing technical event anchors."""
     result, event_groups, seen = [], {}, set()
     for location in record.get("exact_locations") or []:
+        if is_player_dummy_merchant(location):
+            continue
         if location.get("location_type") == "event_reward":
             key = (
                 location.get("map_id"), location.get("event_id"),

@@ -55,8 +55,18 @@ class ErErrArmorCatalogTests(SimpleTestCase):
 
     def test_only_world_space_placements_become_map_markers(self):
         self.assertEqual(len(armor_world_markers("elden_ring")), 6627)
-        self.assertEqual(len(armor_world_markers("err")), 10975)
+        self.assertEqual(len(armor_world_markers("err")), 8791)
         self.assertTrue(all(row["kind"] == "armor" for row in armor_world_markers("err")))
+
+    def test_player_dummy_shop_fanout_is_not_a_world_location(self):
+        self.assertFalse(any(
+            row.get("source_map_id") and row.get("source_local_position") == [0.0, 0.0, 0.0]
+            and row.get("acquisition_source_type") == "merchant"
+            and row["label"] in {
+                "Knight Helm", "Knight Armor", "Knight Gauntlets", "Knight Greaves",
+            }
+            for row in armor_world_markers("err")
+        ))
 
     def test_armor_api_uses_handoff_without_legacy_database(self):
         response = api_sl_armor(RequestFactory().get(

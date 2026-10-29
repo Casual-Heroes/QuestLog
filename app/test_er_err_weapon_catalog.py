@@ -50,7 +50,7 @@ class ErErrWeaponCatalogTests(SimpleTestCase):
 
     def test_only_projectable_world_locations_become_map_markers(self):
         self.assertEqual(len(weapon_world_markers("elden_ring")), 5133)
-        self.assertEqual(len(weapon_world_markers("err")), 13262)
+        self.assertEqual(len(weapon_world_markers("err")), 6164)
         self.assertTrue(all(row["kind"] == "weapon" for row in weapon_world_markers("err")))
         self.assertFalse(any(
             row.get("acquisition_source_type") == "remembrance_shop"
@@ -60,6 +60,22 @@ class ErErrWeaponCatalogTests(SimpleTestCase):
             row.get("label") == "Blasphemous Blade"
             for row in weapon_world_markers("err")
         ))
+
+    def test_player_dummy_shop_fanout_is_not_a_world_location(self):
+        sword = next(
+            row for row in catalog_rows("err", "weapons")
+            if row["name"] == "Reverse-Bladed Sword"
+        )
+        self.assertFalse(any(
+            row["label"] == sword["name"]
+            for row in weapon_world_markers("err")
+        ))
+        evidence = _weapon_acquisition_rows("err", sword)
+        self.assertEqual(len(evidence), 1)
+        self.assertEqual(evidence[0]["label"], "Purchase from Twin Maiden Husks")
+        self.assertIn("Roundtable Hold", evidence[0]["description"])
+        self.assertIn("1,200 runes", evidence[0]["description"])
+        self.assertFalse(evidence[0]["placements"][0]["map_url"])
 
     def test_reference_api_exposes_location_and_detail_link(self):
         response = api_er_err_reference_catalog(
