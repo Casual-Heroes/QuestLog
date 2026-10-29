@@ -200,7 +200,7 @@ class CorvusGatewaySecurityTests(SimpleTestCase):
         evidence = record["location_evidence"]
         self.assertEqual(evidence["status"], "available")
         self.assertTrue(evidence["acquisitions"])
-        self.assertTrue(evidence["encounter_reward_placements"])
+        self.assertTrue(evidence["locations"])
         self.assertIn("m60_39_50_00", json.dumps(evidence))
         self.assertIn("marker=", evidence["map_url"])
 

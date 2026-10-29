@@ -340,6 +340,7 @@ def _record_with_evidence(game, row):
         return {
             **row,
             "acquisitions": list(source.get("acquisitions") or []),
+            "exact_locations": list(source.get("exact_locations") or []),
             "encounter_reward_placements": list(
                 source.get("encounter_reward_placements") or []
             ),
@@ -369,6 +370,7 @@ def _name_key(value):
 
 def _release_acquisition_summary(source):
     acquisitions = source.get("acquisitions") or []
+    exact_locations = source.get("exact_locations") or []
     encounters = source.get("encounter_reward_placements") or []
     source_types = {row.get("source_type") for row in acquisitions}
     first_placement = next((
@@ -379,6 +381,15 @@ def _release_acquisition_summary(source):
     ), None)
     if first_placement:
         return f"Verified map acquisition ({first_placement['map_id']})"
+    if exact_locations:
+        location = exact_locations[0]
+        location_type = str(
+            location.get("location_type") or "exact location"
+        ).replace("_", " ")
+        return (
+            f"Verified {location_type} "
+            f"({location.get('map_id') or 'map unresolved'})"
+        )
     if encounters:
         return f"Verified encounter reward ({encounters[0].get('map_id') or 'map unresolved'})"
     if "shop" in source_types:
@@ -509,7 +520,7 @@ def _location_evidence(row):
             "quests": rewarded_by,
         })
     locations = []
-    for key in ("locations", "event_locations"):
+    for key in ("locations", "event_locations", "exact_locations"):
         locations.extend(_evidence_list(row.get(key)))
     direct_location = row.get("location")
     region = row.get("region")
