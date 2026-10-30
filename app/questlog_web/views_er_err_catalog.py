@@ -409,6 +409,138 @@ def _view_json_payload(view, query=None):
     return json.loads(response.content)
 
 
+_CLASS_LOADOUT_SLOTS = (
+    ("weapon", "equip_Wep_Right", "Right hand 1", None),
+    ("weapon", "equip_Subwep_Right", "Right hand 2", None),
+    ("weapon", "equip_Subwep_Right3", "Right hand 3", None),
+    ("weapon", "equip_Wep_Left", "Left hand 1", None),
+    ("weapon", "equip_Subwep_Left", "Left hand 2", None),
+    ("weapon", "equip_Subwep_Left3", "Left hand 3", None),
+    ("weapon", "equip_Arrow", "Arrows", "arrowNum"),
+    ("weapon", "equip_SubArrow", "Arrows 2", "subArrowNum"),
+    ("weapon", "equip_Bolt", "Bolts", "boltNum"),
+    ("weapon", "equip_SubBolt", "Bolts 2", "subBoltNum"),
+    ("armor", "equip_Helm", "Head", None),
+    ("armor", "equip_Armer", "Chest", None),
+    ("armor", "equip_Gaunt", "Arms", None),
+    ("armor", "equip_Leg", "Legs", None),
+    *(("talisman", f"equip_Accessory0{slot}", f"Talisman {slot}", None)
+      for slot in range(1, 5)),
+    *(("spell", f"equip_Spell_0{slot}", f"Memory slot {slot}", None)
+      for slot in range(1, 8)),
+    *(("goods", f"item_{slot:02d}", f"Quick item {slot}", f"itemNum_{slot:02d}")
+      for slot in range(1, 11)),
+    *(("goods", f"secondaryItem_{slot:02d}", f"Starting item {slot}",
+       f"secondaryItemNum_{slot:02d}") for slot in range(1, 7)),
+)
+_CLASS_LOADOUT_CATEGORY = {
+    "weapon": "weapon", "armor": "armor", "talisman": "talisman",
+    "spell": "magic", "goods": "goods",
+}
+_CLASS_LOADOUT_LABEL = {
+    "weapon": "Weapon", "armor": "Armor", "talisman": "Talisman",
+    "spell": "Spell", "goods": "Item",
+}
+_CLASS_LOADOUT_ENTITY = {
+    "weapon": "weapons", "armor": "armor", "talisman": "talismans",
+    "goods": "goods",
+}
+
+
+@lru_cache(maxsize=2)
+def _class_regulation_indexes(game):
+    regulation_game = "err" if game == "err" else "er"
+    indexes = {}
+    for kind, category in _CLASS_LOADOUT_CATEGORY.items():
+        indexes[kind] = {
+            int(row["id"]): str(row.get("name") or "").strip()
+            for row in category_payload(regulation_game, category).get("rows") or []
+            if row.get("id") is not None and row.get("name")
+        }
+    classes = {
+        int(row["id"]): row
+        for row in category_payload(regulation_game, "class").get("rows") or []
+        if row.get("id") is not None
+    }
+    return classes, indexes
+
+
+def _class_starting_loadout(game, source):
+    """Decode every equipped item directly from the version-pinned class row."""
+    try:
+        class_id = int(source.get("regulation_id"))
+    except (TypeError, ValueError):
+        return ()
+    classes, indexes = _class_regulation_indexes(game)
+    fields = (classes.get(class_id) or {}).get("fields") or {}
+    slug = "elden-ring-reforged" if game == "err" else "elden-ring"
+    rows = []
+
+    def card(kind, name, slot_label, quantity=1):
+        entity_type = _CLASS_LOADOUT_ENTITY.get(kind)
+        url = catalog_url_for_name(game, entity_type, name) if entity_type else ""
+        if kind == "spell":
+            url = (
+                f"/soulslike/database/{slug}/?"
+                + urlencode({"category": "spells", "q": name})
+            )
+        return {
+            "kind": kind,
+            "kind_label": _CLASS_LOADOUT_LABEL[kind],
+            "name": name,
+            "quantity": quantity,
+            "slot_label": slot_label,
+            "image_url": item_icon_url(
+                game, kind if kind != "goods" else "item", name,
+            ),
+            "url": url,
+        }
+
+    for kind, field, slot_label, quantity_field in _CLASS_LOADOUT_SLOTS:
+        try:
+            regulation_id = int(fields.get(field, -1))
+        except (TypeError, ValueError):
+            continue
+        name = indexes[kind].get(regulation_id, "")
+        if regulation_id < 0 or not name:
+            continue
+        if kind == "spell" and name.startswith("[") and "] " in name:
+            name = name.split("] ", 1)[1]
+        quantity = 1
+        if quantity_field:
+            try:
+                quantity = max(1, int(fields.get(quantity_field) or 1))
+            except (TypeError, ValueError):
+                quantity = 1
+        rows.append(card(kind, name, slot_label, quantity))
+
+    # A handful of ERR-added equipment rows have no current FMG name in the
+    # raw category export. Retain the separately audited class handoff as a
+    # name fallback, while the class row remains authoritative for the slots.
+    seen = {(row["kind"], _text_key(row["name"])) for row in rows}
+    for collection, default_kind in (
+        (source.get("starting_equipment") or (), "weapon"),
+        (source.get("starting_items") or (), "goods"),
+        (source.get("starting_spells") or (), "spell"),
+    ):
+        for fallback in collection:
+            if not isinstance(fallback, dict):
+                continue
+            kind = str(fallback.get("kind") or default_kind)
+            name = str(fallback.get("name") or "").strip()
+            identity = (kind, _text_key(name))
+            if kind not in _CLASS_LOADOUT_LABEL or not name or identity in seen:
+                continue
+            slot_label = str(fallback.get("slot") or kind).replace("_", " ").title()
+            try:
+                quantity = max(1, int(fallback.get("quantity") or 1))
+            except (TypeError, ValueError):
+                quantity = 1
+            rows.append(card(kind, name, slot_label, quantity))
+            seen.add(identity)
+    return tuple(rows)
+
+
 @lru_cache(maxsize=18)
 def _system_catalog_rows(game, entity_type):
     """Normalize ER/ERR systems that previously existed only as tables."""
@@ -2085,6 +2217,25 @@ def er_err_catalog_detail(request, game_slug, entity_type, route_key):
             item["map_locations"] = _prepared_map_locations(
                 game, entity_type, item,
             )
+        if entity_type == "classes":
+            attribute_specs = (
+                ("vigor", "Vigor", "fa-heart"),
+                ("mind", "Mind", "fa-droplet"),
+                ("endurance", "Endurance", "fa-person-running"),
+                ("strength", "Strength", "fa-hand-fist"),
+                ("dexterity", "Dexterity", "fa-feather"),
+                ("intelligence", "Intelligence", "fa-wand-magic-sparkles"),
+                ("faith", "Faith", "fa-sun"),
+                ("arcane", "Arcane", "fa-eye"),
+            )
+            item["attribute_rows"] = tuple({
+                "key": key, "label": label, "icon": icon,
+                "value": item.get(key, 0),
+            } for key, label, icon in attribute_specs)
+            item["attribute_total"] = sum(
+                int(item.get(key) or 0) for key, _, _ in attribute_specs
+            )
+            item["starting_loadout"] = _class_starting_loadout(game, item)
         icon_category = {
             "ashes": "ash_of_war", "spirits": "item", "tears": "item",
             "runeforging": "item",

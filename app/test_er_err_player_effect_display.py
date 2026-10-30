@@ -5,6 +5,7 @@ from unittest.mock import patch
 from django.test import SimpleTestCase
 
 from app.questlog_web.views_er_err_catalog import (
+    _class_starting_loadout,
     _clean_player_data, _duration_label, _player_effect_rows,
     _prepared_map_locations, _structured_mechanic,
 )
@@ -108,3 +109,41 @@ class ErErrPlayerEffectDisplayTests(SimpleTestCase):
         self.assertIn("item.map_locations", source)
         self.assertIn("Verified map placement", source)
         self.assertIn("location.map_url", source)
+
+    def test_prisoner_loadout_is_decoded_for_er_and_err(self):
+        source = {"regulation_id": 3008}
+        vanilla = _class_starting_loadout("elden_ring", source)
+        reforged = _class_starting_loadout("err", source)
+        self.assertEqual(
+            {row["name"] for row in vanilla},
+            {
+                "Estoc", "Glintstone Staff", "Rift Shield",
+                "Prisoner Iron Mask", "Prisoner Clothing",
+                "Prisoner Trousers", "Magic Glintblade", "Memory of Grace",
+            },
+        )
+        self.assertIn("Carian Filigreed Crest", {
+            row["name"] for row in reforged
+        })
+        self.assertTrue(all(row["image_url"] for row in reforged))
+
+    def test_named_handoff_fills_unresolved_new_class_equipment(self):
+        rows = _class_starting_loadout("err", {
+            "regulation_id": 3010,
+            "starting_equipment": [{
+                "kind": "weapon", "name": "Idus Sword",
+                "slot": "right_hand_1",
+            }],
+            "starting_items": [],
+        })
+        self.assertIn("Idus Sword", {row["name"] for row in rows})
+
+    def test_class_template_uses_visual_loadout_cards(self):
+        source = (
+            Path(__file__).resolve().parent / "questlog_web" / "templates"
+            / "questlog_web" / "er_err_system_detail.html"
+        ).read_text(encoding="utf-8")
+        self.assertIn("item.attribute_rows", source)
+        self.assertIn("item.starting_loadout", source)
+        self.assertIn("gear.image_url", source)
+        self.assertNotIn("item.starting_equipment|join", source)
