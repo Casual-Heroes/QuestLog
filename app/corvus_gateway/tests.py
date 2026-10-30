@@ -2,7 +2,7 @@ import json
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from django.test import RequestFactory, SimpleTestCase
+from django.test import Client, RequestFactory, SimpleTestCase
 
 from app.lfg.lfg_api_auth import APIAuthError, APIPrincipal
 
@@ -83,6 +83,28 @@ class CorvusGatewaySecurityTests(SimpleTestCase):
         self.assertTrue(
             json.loads(response.content)["authority"]["non_persistent_calculation"]
         )
+
+    @patch("app.corvus_gateway.auth.resolve_api_principal")
+    def test_calculation_routes_use_bearer_auth_without_csrf_cookie(self, resolve):
+        resolve.return_value = APIPrincipal(
+            key="client:test:actor:77",
+            actor=self.actor,
+            scopes=frozenset({CORVUS_READ_SCOPE, CORVUS_CALCULATE_SCOPE}),
+            client_key="test",
+            is_token=True,
+        )
+        response = Client(enforce_csrf_checks=True).post(
+            "/api/v1/corvus/boss-matchup/",
+            data=json.dumps({}),
+            content_type="application/json",
+            HTTP_AUTHORIZATION="Bearer test-token",
+            secure=True,
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(
+            json.loads(response.content)["error"]["code"], "unsupported_game",
+        )
+        resolve.assert_called_once()
 
     @patch("app.corvus_gateway.auth.resolve_api_principal")
     def test_non_get_method_is_rejected(self, resolve):

@@ -7,6 +7,7 @@ import logging
 import time
 
 from django.http import JsonResponse
+from django.views.decorators.csrf import csrf_exempt
 
 from app.lfg.lfg_api_auth import APIAuthError, resolve_api_principal
 
@@ -166,7 +167,10 @@ def corvus_read_required(view):
 def corvus_calculate_required(view):
     """Allow bounded, non-persistent calculations without granting writes."""
 
-    return _corvus_required(
+    # These machine-to-machine requests authenticate with a narrowly scoped
+    # bearer capability, not a browser cookie. CSRF middleware must therefore
+    # allow the request to reach the capability enforcement wrapper.
+    return csrf_exempt(_corvus_required(
         required_scope=CORVUS_CALCULATE_SCOPE,
         methods={"POST"},
-    )(view)
+    )(view))
