@@ -56,6 +56,14 @@ class CorvusGatewaySecurityTests(SimpleTestCase):
             payload["resources"]["calculations"]["boss_matchup"]["url"],
             "/api/v1/corvus/boss-matchup/",
         )
+        self.assertEqual(
+            payload["resources"]["calculations"]["boss_compare"]["url"],
+            "/api/v1/corvus/boss-compare/",
+        )
+        self.assertEqual(
+            payload["resources"]["calculations"]["boss_compare_schema"],
+            "questlog.boss-matchup-compare.v1",
+        )
         self.assertFalse(payload["authority"]["non_persistent_calculation"])
         self.assertTrue(payload["games"][0]["categories_url"].endswith("/categories/"))
 
@@ -267,6 +275,17 @@ class CorvusGatewaySecurityTests(SimpleTestCase):
         self.assertTrue(evidence["locations"])
         self.assertIn("m60_39_50_00", json.dumps(evidence))
         self.assertIn("marker=", evidence["map_url"])
+
+    def test_err_boss_record_exposes_exact_matchup_identity_and_page(self):
+        record = _public_record("err", {
+            "type": "bosses",
+            "key": "Elden Beast (Elden Throne)",
+            "name": "Elden Beast",
+        })
+        action = record["agent_actions"]["boss_matchup"]
+        self.assertEqual(action["boss_key"], "Elden Beast (Elden Throne)")
+        self.assertEqual(action["compare_url"], "/api/v1/corvus/boss-compare/")
+        self.assertIn("Elden%20Beast%20%28Elden%20Throne%29", record["canonical_url"])
 
     @patch("app.corvus_gateway.views._ms2_weapon_map_evidence")
     def test_axatana_exposes_verified_map_merchant_evidence(self, evidence):

@@ -10,11 +10,13 @@ from app.questlog_web.views_pages import _sanitize_rune_inventory
 from .auth import CORVUS_CALCULATE_SCOPE, CORVUS_READ_SCOPE
 from .build_analysis import (
     ANALYSIS_SCHEMA,
+    BOSS_COMPARE_SCHEMA,
     BOSS_MATCHUP_SCHEMA,
     COMPARE_SCHEMA,
     BuildAnalysisError,
     analyze_build,
     boss_matchup_analysis,
+    compare_boss_matchups,
     compare_analyses,
 )
 from .views import (
@@ -24,6 +26,7 @@ from .views import (
     build_analysis_saved,
     build_compare,
     boss_matchup,
+    boss_compare,
 )
 
 
@@ -164,7 +167,44 @@ class BuildAnalysisEngineTests(SimpleTestCase):
         self.assertEqual(result["boss"]["profile"]["name"], "Adan, Thief of Fire")
         self.assertEqual(result["equipped"][0]["name"], "Dagger")
         self.assertTrue(result["rankings"])
+        self.assertIn("database_url", result["boss"])
+        self.assertIn("database_url", result["equipped"][0])
+        self.assertIn("available_conditional_effects", result["build_context"])
         self.assertEqual(len(result["release_payload_digest"]), 64)
+
+    def test_boss_compare_selects_stronger_equipped_result(self):
+        base = {
+            "schema": BOSS_MATCHUP_SCHEMA,
+            "game": "elden_ring_reforged",
+            "game_key": "err",
+            "boss": {
+                "key": "Elden Beast (Elden Throne)",
+                "journey_cycle": 0,
+                "encounter_phase": "",
+            },
+            "result_digest": "a" * 64,
+        }
+        left = {
+            **base,
+            "build": {"name": "Haima"},
+            "equipped": [{
+                "name": "Greatsword", "normalized_damage": 500,
+                "negation_adjusted_ar": 900, "requirements_met": True,
+            }],
+        }
+        right = {
+            **base,
+            "build": {"name": "Flamelost"},
+            "equipped": [{
+                "name": "Duelist Greataxe", "normalized_damage": 425,
+                "negation_adjusted_ar": 700, "requirements_met": True,
+            }],
+        }
+        result = compare_boss_matchups(left, right)
+        self.assertEqual(result["schema"], BOSS_COMPARE_SCHEMA)
+        self.assertEqual(result["verdict"]["winner"], "left")
+        self.assertEqual(result["verdict"]["difference"], 75)
+        self.assertFalse(result["verdict"]["is_dps"])
 
     def test_unknown_snapshot_fields_are_rejected(self):
         with self.assertRaises(BuildAnalysisError) as raised:
@@ -336,3 +376,29 @@ class BuildAnalysisEndpointTests(SimpleTestCase):
         inputs.assert_called_once_with(
             77, "err", {"saved_build_id": 11},
         )
+
+    @patch("app.corvus_gateway.views.compare_boss_matchups")
+    @patch("app.corvus_gateway.views._boss_compare_side")
+    @patch("app.corvus_gateway.auth.resolve_api_principal")
+    def test_boss_compare_resolves_saved_and_snapshot_sides_for_owner(
+        self, resolve, side, compare,
+    ):
+        resolve.return_value = self.calculate_principal
+        side.side_effect = [{"result_digest": "a"}, {"result_digest": "b"}]
+        compare.return_value = {
+            "schema": BOSS_COMPARE_SCHEMA,
+            "result_digest": "c" * 64,
+        }
+        response = boss_compare(self.factory.post(
+            "/api/v1/corvus/boss-compare/",
+            data=json.dumps({
+                "game": "err",
+                "boss": {"key": "Elden Beast (Elden Throne)"},
+                "left": {"build": {"build_snapshot": {"vigor": 37}}},
+                "right": {"build": {"saved_build_id": 11}},
+            }),
+            content_type="application/json",
+        ))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(side.call_args_list[0].args[0], 77)
+        self.assertEqual(side.call_args_list[1].args[0], 77)

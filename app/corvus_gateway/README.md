@@ -136,6 +136,7 @@ GET  /api/v1/corvus/me/builds/{game}/{build_id}/analysis/
 POST /api/v1/corvus/build-analysis/
 POST /api/v1/corvus/build-compare/
 POST /api/v1/corvus/boss-matchup/
+POST /api/v1/corvus/boss-compare/
 ```
 
 The saved-build route requires `corvus:read:self` and includes the owner in the
@@ -201,9 +202,36 @@ Boss matchup requests select one owner build or validated in-memory snapshot:
 The `questlog.boss-matchup.v1` response uses the same version-pinned engine as
 the website. It returns the selected encounter profile and phase, damage and
 status defenses, exact equipped-weapon results, equal-investment alternatives,
-stance context, active build effects, explicit calculation boundaries, map
-link, release digest, and deterministic result digest. It never treats an
+stance context, available and active conditional-effect controls, explicit
+calculation boundaries, direct boss/weapon/map links, release digest, and
+deterministic result digest. It never treats an
 incomplete combat profile or an inactive conditional effect as verified.
+
+For the exact "indexed local plan versus saved QuestLog build against one
+boss" workflow, use the dedicated comparison operation. Each side can carry
+its own Physick and conditional-effect state:
+
+```json
+{
+  "game": "err",
+  "boss": {"key": "Elden Beast (Elden Throne)", "journey_cycle": 0},
+  "left": {
+    "label": "Haima Spellsword",
+    "build": {"build_snapshot": {"vigor": 37, "rh1_weapon_name": "Greatsword"}},
+    "options": {"physick_active": false, "active_effect_ids": []}
+  },
+  "right": {
+    "build": {"saved_build_id": 11},
+    "options": {"physick_active": true, "active_effect_ids": []}
+  }
+}
+```
+
+The `questlog.boss-matchup-compare.v1` response contains both complete matchup
+documents plus an evidence-bound winner for normalized 100-motion damage. It
+explicitly labels that result as a per-hit comparison rather than DPS. Boss
+search records expose the exact `agent_actions.boss_matchup.boss_key`; clients
+must pass that key instead of guessing from the shorter display name.
 
 Private queries derive the owner from the token and include that owner in each
 database query. Tables, columns, joins, and ordering are explicit allowlists.

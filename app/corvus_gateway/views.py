@@ -29,12 +29,14 @@ from .auth import (
 )
 from .build_analysis import (
     ANALYSIS_SCHEMA,
+    BOSS_COMPARE_SCHEMA,
     BOSS_MATCHUP_SCHEMA,
     CALCULATOR_VERSION,
     COMPARE_SCHEMA,
     BuildAnalysisError,
     analyze_build,
     boss_matchup_analysis,
+    compare_boss_matchups,
     compare_analyses,
 )
 from .registry import GAME_ALIASES, OWNED_RESOURCES
@@ -278,6 +280,11 @@ def _canonical_record_path(game, category, row):
     name = _record_name(row)
     key = _record_key(row)
     if game in {"elden_ring", "err"}:
+        if category == "bosses" and key:
+            return (
+                f"/soulslike/database/bosses/{quote(str(key), safe='')}/?"
+                + urlencode({"game": game})
+            )
         if category in {
             "armor", "talismans", "goods", "npcs", "quests", "locations",
         } and row.get("route_key"):
@@ -615,7 +622,7 @@ def _public_record(game, row):
     key = _record_key(row)
     canonical_path = _canonical_record_path(game, category, row)
     canonical_url = _absolute_url(canonical_path)
-    return {
+    record = {
         "record_id": _encode_record_id(category, key),
         "game": game,
         "category": category,
@@ -633,6 +640,17 @@ def _public_record(game, row):
         },
         "data": _json_safe(row),
     }
+    if game in {"elden_ring", "err"} and category == "bosses" and key:
+        record["agent_actions"] = {
+            "boss_matchup": {
+                "boss_key": str(key),
+                "method": "POST",
+                "url": "/api/v1/corvus/boss-matchup/",
+                "compare_url": "/api/v1/corvus/boss-compare/",
+                "required_scope": CORVUS_CALCULATE_SCOPE,
+            }
+        }
+    return record
 
 
 def _record_relationships(row):
@@ -1289,10 +1307,18 @@ def manifest(request):
                     "required_scope": CORVUS_CALCULATE_SCOPE,
                     "persistent": False,
                 },
+                "boss_compare": {
+                    "method": "POST",
+                    "url": "/api/v1/corvus/boss-compare/",
+                    "required_scope": CORVUS_CALCULATE_SCOPE,
+                    "persistent": False,
+                    "supports_saved_builds_and_snapshots": True,
+                },
                 "supported_games": ["elden_ring", "err"],
                 "analysis_schema": ANALYSIS_SCHEMA,
                 "compare_schema": COMPARE_SCHEMA,
                 "boss_matchup_schema": BOSS_MATCHUP_SCHEMA,
+                "boss_compare_schema": BOSS_COMPARE_SCHEMA,
                 "calculator_version": CALCULATOR_VERSION,
             },
         },
@@ -1915,6 +1941,36 @@ def build_compare(request):
     return JsonResponse(comparison)
 
 
+def _validated_boss_selector(value):
+    if not isinstance(value, dict):
+        raise BuildAnalysisError("invalid_boss", "A boss object is required.")
+    unknown = sorted(set(value) - {"key", "journey_cycle", "phase"})
+    if unknown:
+        raise BuildAnalysisError(
+            "unknown_boss_fields",
+            "Unsupported boss fields: " + ", ".join(unknown),
+        )
+    return dict(value)
+
+
+def _validated_boss_options(value):
+    value = value or {}
+    if not isinstance(value, dict):
+        raise BuildAnalysisError("invalid_options", "options must be an object.")
+    allowed = {
+        "weapon_scope", "affinity", "upgrade_material", "weapon_type",
+        "weapon_query", "include_unusable", "limit", "physick_active",
+        "active_effect_ids",
+    }
+    unknown = sorted(set(value) - allowed)
+    if unknown:
+        raise BuildAnalysisError(
+            "unknown_option_fields",
+            "Unsupported option fields: " + ", ".join(unknown),
+        )
+    return dict(value)
+
+
 @ratelimit(key="ip", rate="30/m", method="POST", block=True)
 @corvus_calculate_required
 def boss_matchup(request):
@@ -1928,29 +1984,8 @@ def boss_matchup(request):
                 "Unsupported request fields: " + ", ".join(unknown),
             )
         game = _analysis_game(payload.get("game"))
-        boss = payload.get("boss")
-        if not isinstance(boss, dict):
-            raise BuildAnalysisError("invalid_boss", "A boss object is required.")
-        boss_unknown = sorted(set(boss) - {"key", "journey_cycle", "phase"})
-        if boss_unknown:
-            raise BuildAnalysisError(
-                "unknown_boss_fields",
-                "Unsupported boss fields: " + ", ".join(boss_unknown),
-            )
-        options = payload.get("options") or {}
-        if not isinstance(options, dict):
-            raise BuildAnalysisError("invalid_options", "options must be an object.")
-        allowed_options = {
-            "weapon_scope", "affinity", "upgrade_material", "weapon_type",
-            "weapon_query", "include_unusable", "limit", "physick_active",
-            "active_effect_ids",
-        }
-        option_unknown = sorted(set(options) - allowed_options)
-        if option_unknown:
-            raise BuildAnalysisError(
-                "unknown_option_fields",
-                "Unsupported option fields: " + ", ".join(option_unknown),
-            )
+        boss = _validated_boss_selector(payload.get("boss"))
+        options = _validated_boss_options(payload.get("options"))
         snapshot, equipment, build = _boss_matchup_inputs(
             request.corvus_principal.actor.id,
             game,
@@ -1959,6 +1994,52 @@ def boss_matchup(request):
         result = boss_matchup_analysis(
             game, snapshot, equipment, boss, options=options, build=build,
         )
+    except BuildAnalysisError as error:
+        return _analysis_error(error)
+    return JsonResponse(result)
+
+
+def _boss_compare_side(owner_id, game, boss, value):
+    if not isinstance(value, dict):
+        raise BuildAnalysisError(
+            "invalid_matchup_side", "Each comparison side must be an object.",
+        )
+    unknown = sorted(set(value) - {"label", "build", "options"})
+    if unknown:
+        raise BuildAnalysisError(
+            "unknown_matchup_side_fields",
+            "Unsupported comparison-side fields: " + ", ".join(unknown),
+        )
+    label = str(value.get("label") or "")[:80]
+    options = _validated_boss_options(value.get("options"))
+    snapshot, equipment, build = _boss_matchup_inputs(
+        owner_id, game, value.get("build"),
+    )
+    if label:
+        build = {**(build or {"id": None}), "name": label}
+    return boss_matchup_analysis(
+        game, snapshot, equipment, boss, options=options, build=build,
+    )
+
+
+@ratelimit(key="ip", rate="15/m", method="POST", block=True)
+@corvus_calculate_required
+def boss_compare(request):
+    """Compare two owned/snapshot builds against one exact boss profile."""
+    try:
+        payload = _analysis_json(request)
+        unknown = sorted(set(payload) - {"game", "boss", "left", "right"})
+        if unknown:
+            raise BuildAnalysisError(
+                "unknown_request_fields",
+                "Unsupported request fields: " + ", ".join(unknown),
+            )
+        game = _analysis_game(payload.get("game"))
+        boss = _validated_boss_selector(payload.get("boss"))
+        owner_id = request.corvus_principal.actor.id
+        left = _boss_compare_side(owner_id, game, boss, payload.get("left"))
+        right = _boss_compare_side(owner_id, game, boss, payload.get("right"))
+        result = compare_boss_matchups(left, right)
     except BuildAnalysisError as error:
         return _analysis_error(error)
     return JsonResponse(result)

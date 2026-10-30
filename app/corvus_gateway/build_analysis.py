@@ -13,6 +13,7 @@ import hashlib
 import json
 import math
 import re
+from urllib.parse import quote, urlencode
 
 from django.http import Http404
 
@@ -39,6 +40,7 @@ from app.questlog_web.soulslike_database_release import (
 ANALYSIS_SCHEMA = "questlog.build-analysis.v1"
 COMPARE_SCHEMA = "questlog.build-compare.v1"
 BOSS_MATCHUP_SCHEMA = "questlog.boss-matchup.v1"
+BOSS_COMPARE_SCHEMA = "questlog.boss-matchup-compare.v1"
 CALCULATOR_VERSION = "er-err-server-1"
 SUPPORTED_GAMES = frozenset({"elden_ring", "err"})
 STAT_FIELDS = (
@@ -65,6 +67,45 @@ def canonical_digest(value):
         value, ensure_ascii=False, sort_keys=True, separators=(",", ":"),
     ).encode("utf-8")
     return hashlib.sha256(payload).hexdigest()
+
+
+def _questlog_url(path):
+    return f"https://questlog.casual-heroes.com{path}"
+
+
+def _boss_database_url(game, boss_key, journey_cycle=0, phase=""):
+    query = {"game": game, "ng_plus": journey_cycle, "scope": "melee"}
+    if phase:
+        query["phase"] = phase
+    return _questlog_url(
+        f"/soulslike/database/bosses/{quote(str(boss_key), safe='')}/?"
+        + urlencode(query)
+    )
+
+
+def _weapon_database_url(game, name):
+    return _questlog_url(
+        f"/soulslike/database/weapons/{quote(str(name), safe='')}/?"
+        + urlencode({"game": game})
+    )
+
+
+def _linked_weapon_rows(game, rows):
+    linked = []
+    for source in rows or []:
+        row = deepcopy(source)
+        name = row.get("name")
+        if name:
+            url = _weapon_database_url(game, name)
+            row["database_url"] = url
+            row["browser_action"] = {
+                "action": "open_default_browser",
+                "url": url,
+                "allowed_host": "questlog.casual-heroes.com",
+                "requires_user_action": True,
+            }
+        linked.append(row)
+    return linked
 
 
 def regulation_for(game):
@@ -888,6 +929,11 @@ def boss_matchup_analysis(game, snapshot, equipment, boss, *, options=None,
     } for value in spells[:20] if value]
     stance_specs = payload.get("equipped") or equipped_specs
     boss_release_archive_digest = boss_missing_v2_receipt_digest()
+    boss_database_url = _boss_database_url(
+        game, boss_key, payload["journey_cycle"], payload["encounter_phase"],
+    )
+    equipped_rows = _linked_weapon_rows(game, payload["equipped"])
+    ranking_rows = _linked_weapon_rows(game, payload["rankings"][:limit])
     result = {
         "schema": BOSS_MATCHUP_SCHEMA,
         "game": "elden_ring_reforged" if game == "err" else "elden_ring",
@@ -906,11 +952,25 @@ def boss_matchup_analysis(game, snapshot, equipment, boss, *, options=None,
             "encounter_phase": payload["encounter_phase"],
             "phase_options": payload["phase_options"],
             "map_url": payload["boss_map_url"],
+            "database_url": boss_database_url,
+            "browser_action": {
+                "action": "open_default_browser",
+                "url": boss_database_url,
+                "allowed_host": "questlog.casual-heroes.com",
+                "requires_user_action": True,
+            },
         },
         "build_context": {
             "stats": stats,
             "applied_effects": context.get("effects") or [],
+            "available_conditional_effects": context.get("combat_effects") or [],
             "combat_state": context.get("combat_state") or {},
+            "armor": context.get("armor") or {},
+            "physick": {
+                "active": context.get("physick_active", False),
+                "selected_tears": context.get("physick_tears") or [],
+                "preview": context.get("physick_preview") or [],
+            },
             "coverage": context.get("coverage") or [],
             "boundaries": context.get("boundaries") or [],
         },
@@ -922,8 +982,8 @@ def boss_matchup_analysis(game, snapshot, equipment, boss, *, options=None,
             "worst_label": payload["worst_damage_label"],
         },
         "status": payload["status_rows"],
-        "rankings": payload["rankings"][:limit],
-        "equipped": payload["equipped"],
+        "rankings": ranking_rows,
+        "equipped": equipped_rows,
         "stance_moves": _equipped_stance_moves(
             game, stance_specs, skill_specs, spell_specs,
             (payload.get("boss") or {}).get("stance"),
@@ -943,6 +1003,98 @@ def boss_matchup_analysis(game, snapshot, equipment, boss, *, options=None,
             "boss_release_archive_digest": boss_release_archive_digest,
             "calculator_contract": "soulslike-boss-matchup-v2",
         }],
+    }
+    result["result_digest"] = canonical_digest(result)
+    return result
+
+
+def compare_boss_matchups(left, right):
+    """Compare two authoritative matchup documents for the same encounter."""
+
+    left_boss = left.get("boss") or {}
+    right_boss = right.get("boss") or {}
+    if (
+        left.get("game_key") != right.get("game_key")
+        or left_boss.get("key") != right_boss.get("key")
+        or left_boss.get("journey_cycle") != right_boss.get("journey_cycle")
+        or left_boss.get("encounter_phase") != right_boss.get("encounter_phase")
+    ):
+        raise BuildAnalysisError(
+            "boss_matchup_mismatch",
+            "Both matchups must use the same game, boss, phase, and Journey cycle.",
+        )
+
+    def best_equipped(document):
+        eligible = [
+            row for row in document.get("equipped") or []
+            if row.get("requirements_met") is not False
+            and isinstance(row.get("normalized_damage"), (int, float))
+        ]
+        return max(
+            eligible,
+            key=lambda row: (
+                float(row.get("normalized_damage") or 0),
+                float(row.get("negation_adjusted_ar") or 0),
+                str(row.get("name") or ""),
+            ),
+            default=None,
+        )
+
+    left_best = best_equipped(left)
+    right_best = best_equipped(right)
+    verdict = {
+        "status": "unresolved",
+        "winner": None,
+        "reason": "Both builds need a usable equipped weapon result.",
+        "metric": "normalized_damage_at_100_motion",
+        "is_dps": False,
+    }
+    if left_best and right_best:
+        left_damage = float(left_best["normalized_damage"])
+        right_damage = float(right_best["normalized_damage"])
+        difference = round(abs(left_damage - right_damage), 6)
+        if left_damage == right_damage:
+            winner = "tie"
+        else:
+            winner = "left" if left_damage > right_damage else "right"
+        baseline = min(left_damage, right_damage)
+        verdict = {
+            "status": "verified",
+            "winner": winner,
+            "metric": "normalized_damage_at_100_motion",
+            "is_dps": False,
+            "difference": difference,
+            "difference_percent_over_lower": (
+                round(difference / baseline * 100, 4) if baseline > 0 else None
+            ),
+            "left": {
+                "build": left.get("build"),
+                "weapon": left_best,
+            },
+            "right": {
+                "build": right.get("build"),
+                "weapon": right_best,
+            },
+            "reason": (
+                "Compared QuestLog's defense-adjusted 100-motion baseline for "
+                "each build's strongest usable equipped weapon. This is not DPS "
+                "and does not assume an unselected attack animation."
+            ),
+        }
+
+    result = {
+        "schema": BOSS_COMPARE_SCHEMA,
+        "game": left.get("game"),
+        "game_key": left.get("game_key"),
+        "boss": left_boss,
+        "left": left,
+        "right": right,
+        "verdict": verdict,
+        "evidence": {
+            "left_result_digest": left.get("result_digest"),
+            "right_result_digest": right.get("result_digest"),
+            "calculator_contract": "soulslike-boss-matchup-v2",
+        },
     }
     result["result_digest"] = canonical_digest(result)
     return result

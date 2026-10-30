@@ -32,5 +32,10 @@ urlpatterns = [
         views.boss_matchup,
         name="corvus_boss_matchup",
     ),
+    path(
+        "api/v1/corvus/boss-compare/",
+        views.boss_compare,
+        name="corvus_boss_compare",
+    ),
     path("api/v1/corvus/me/<str:resource>/", views.owned_resource, name="corvus_owned_resource"),
 ]
