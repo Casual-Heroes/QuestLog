@@ -1935,7 +1935,7 @@ def _prepared_map_locations(game, entity_type, source):
     game_slug = "elden-ring-reforged" if game == "err" else "elden-ring"
     result, seen_locations = [], set()
     curio_name = (
-        curio_name_for_goods(source.get("name"))
+        curio_name_for_goods(source.get("name"), source.get("id"))
         if game == "err" and entity_type == "goods" else ""
     )
     if curio_name:
@@ -2268,7 +2268,9 @@ def api_er_err_reference_catalog(request, game, entity_type):
         if entity_type == "goods":
             goods_locations = (
                 _prepared_map_locations(game, "goods", source)
-                if game == "err" and curio_name_for_goods(source.get("name"))
+                if game == "err" and curio_name_for_goods(
+                    source.get("name"), source.get("id"),
+                )
                 else ()
             )
             row.update({
@@ -2529,7 +2531,10 @@ def er_err_catalog_detail(request, game_slug, entity_type, route_key):
             _quest_link(game, quest)
             for quest in _quest_goods_link_index(game)[1].get(item["route_key"], ())
         )
-        curio_name = curio_name_for_goods(item.get("name")) if game == "err" else ""
+        curio_name = (
+            curio_name_for_goods(item.get("name"), item.get("id"))
+            if game == "err" else ""
+        )
         if curio_name:
             item["related_url"] = catalog_detail_url(
                 game, "curios", slugify(curio_name),
