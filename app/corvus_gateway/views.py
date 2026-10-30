@@ -2017,9 +2017,14 @@ def _boss_compare_side(owner_id, game, boss, value):
     )
     if label:
         build = {**(build or {"id": None}), "name": label}
-    return boss_matchup_analysis(
-        game, snapshot, equipment, boss, options=options, build=build,
-    )
+    return {
+        "analysis": analyze_build(
+            game, snapshot, equipment, build=build,
+        ),
+        "matchup": boss_matchup_analysis(
+            game, snapshot, equipment, boss, options=options, build=build,
+        ),
+    }
 
 
 @ratelimit(key="ip", rate="15/m", method="POST", block=True)

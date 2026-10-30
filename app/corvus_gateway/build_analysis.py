@@ -40,7 +40,7 @@ from app.questlog_web.soulslike_database_release import (
 ANALYSIS_SCHEMA = "questlog.build-analysis.v1"
 COMPARE_SCHEMA = "questlog.build-compare.v1"
 BOSS_MATCHUP_SCHEMA = "questlog.boss-matchup.v1"
-BOSS_COMPARE_SCHEMA = "questlog.boss-matchup-compare.v1"
+BOSS_COMPARE_SCHEMA = "questlog.boss-matchup-compare.v2"
 CALCULATOR_VERSION = "er-err-server-1"
 SUPPORTED_GAMES = frozenset({"elden_ring", "err"})
 STAT_FIELDS = (
@@ -1009,12 +1009,16 @@ def boss_matchup_analysis(game, snapshot, equipment, boss, *, options=None,
 
 
 def compare_boss_matchups(left, right):
-    """Compare two authoritative matchup documents for the same encounter."""
+    """Build a holistic, non-aggregated comparison for one encounter."""
 
-    left_boss = left.get("boss") or {}
-    right_boss = right.get("boss") or {}
+    left_matchup = left.get("matchup") or {}
+    right_matchup = right.get("matchup") or {}
+    left_analysis = left.get("analysis") or {}
+    right_analysis = right.get("analysis") or {}
+    left_boss = left_matchup.get("boss") or {}
+    right_boss = right_matchup.get("boss") or {}
     if (
-        left.get("game_key") != right.get("game_key")
+        left_matchup.get("game_key") != right_matchup.get("game_key")
         or left_boss.get("key") != right_boss.get("key")
         or left_boss.get("journey_cycle") != right_boss.get("journey_cycle")
         or left_boss.get("encounter_phase") != right_boss.get("encounter_phase")
@@ -1040,11 +1044,11 @@ def compare_boss_matchups(left, right):
             default=None,
         )
 
-    left_best = best_equipped(left)
-    right_best = best_equipped(right)
-    verdict = {
+    left_best = best_equipped(left_matchup)
+    right_best = best_equipped(right_matchup)
+    damage_comparison = {
         "status": "unresolved",
-        "winner": None,
+        "leader": None,
         "reason": "Both builds need a usable equipped weapon result.",
         "metric": "normalized_damage_at_100_motion",
         "is_dps": False,
@@ -1054,13 +1058,13 @@ def compare_boss_matchups(left, right):
         right_damage = float(right_best["normalized_damage"])
         difference = round(abs(left_damage - right_damage), 6)
         if left_damage == right_damage:
-            winner = "tie"
+            leader = "tie"
         else:
-            winner = "left" if left_damage > right_damage else "right"
+            leader = "left" if left_damage > right_damage else "right"
         baseline = min(left_damage, right_damage)
-        verdict = {
+        damage_comparison = {
             "status": "verified",
-            "winner": winner,
+            "leader": leader,
             "metric": "normalized_damage_at_100_motion",
             "is_dps": False,
             "difference": difference,
@@ -1068,11 +1072,11 @@ def compare_boss_matchups(left, right):
                 round(difference / baseline * 100, 4) if baseline > 0 else None
             ),
             "left": {
-                "build": left.get("build"),
+                "build": left_matchup.get("build"),
                 "weapon": left_best,
             },
             "right": {
-                "build": right.get("build"),
+                "build": right_matchup.get("build"),
                 "weapon": right_best,
             },
             "reason": (
@@ -1082,17 +1086,153 @@ def compare_boss_matchups(left, right):
             ),
         }
 
+    def calculated(side_analysis):
+        return side_analysis.get("calculated") or {}
+
+    def maximum_weapon_ar(side_analysis):
+        rows = [
+            row for row in (calculated(side_analysis).get("weapon_ar") or {}).values()
+            if row.get("status") == "verified"
+            and row.get("requirements_met") is not False
+            and isinstance(row.get("ar"), (int, float))
+        ]
+        return max(rows, key=lambda row: row["ar"], default=None)
+
+    def casting_value(side_analysis, kind):
+        values = [
+            value for key, value in (
+                calculated(side_analysis).get("spell_scaling") or {}
+            ).items()
+            if key.endswith(f":{kind}") and isinstance(value, (int, float))
+        ]
+        return max(values, default=None)
+
+    def scalar_dimension(key, label, left_value, right_value, unit=""):
+        leader = None
+        if isinstance(left_value, (int, float)) and isinstance(
+            right_value, (int, float)
+        ):
+            leader = (
+                "tie" if left_value == right_value
+                else "left" if left_value > right_value else "right"
+            )
+        return {
+            "key": key,
+            "label": label,
+            "left": left_value,
+            "right": right_value,
+            "unit": unit,
+            "leader": leader,
+            "aggregate_weight": None,
+        }
+
+    left_values = calculated(left_analysis)
+    right_values = calculated(right_analysis)
+    left_resources = left_values.get("resources") or {}
+    right_resources = right_values.get("resources") or {}
+    left_weapon = maximum_weapon_ar(left_analysis)
+    right_weapon = maximum_weapon_ar(right_analysis)
+    left_defenses = left_values.get("defenses") or {}
+    right_defenses = right_values.get("defenses") or {}
+    left_poise = (left_defenses.get("totals") or {}).get("effective_poise")
+    right_poise = (right_defenses.get("totals") or {}).get("effective_poise")
+    scorecard = [
+        {
+            "key": "boss_adjusted_weapon_hit",
+            "label": "Boss-adjusted equipped weapon hit",
+            "left": (left_best or {}).get("normalized_damage"),
+            "right": (right_best or {}).get("normalized_damage"),
+            "leader": damage_comparison.get("leader"),
+            "unit": "normalized 100-motion damage",
+            "aggregate_weight": None,
+        },
+        scalar_dimension(
+            "weapon_ar", "Highest usable equipped weapon AR",
+            (left_weapon or {}).get("ar"), (right_weapon or {}).get("ar"), "AR",
+        ),
+        scalar_dimension(
+            "sorcery_scaling", "Sorcery scaling",
+            casting_value(left_analysis, "sorcery"),
+            casting_value(right_analysis, "sorcery"), "scaling",
+        ),
+        scalar_dimension(
+            "incantation_scaling", "Incantation scaling",
+            casting_value(left_analysis, "incantation"),
+            casting_value(right_analysis, "incantation"), "scaling",
+        ),
+        scalar_dimension(
+            "hp", "Health", left_resources.get("hp"),
+            right_resources.get("hp"), "HP",
+        ),
+        scalar_dimension(
+            "fp", "Focus resource", left_resources.get("fp"),
+            right_resources.get("fp"), "FP",
+        ),
+        scalar_dimension(
+            "stamina", "Stamina", left_resources.get("stamina"),
+            right_resources.get("stamina"), "stamina",
+        ),
+        scalar_dimension(
+            "poise", "Armor poise", left_poise, right_poise, "poise",
+        ),
+    ]
+
+    holistic = {
+        "overall_winner": None,
+        "status": "objective_required",
+        "reason": (
+            "QuestLog does not collapse offense, casting, survivability, "
+            "resources, status, stance, mobility, and conditional uptime into "
+            "one arbitrary score. The player or agent must state the objective "
+            "and constraints before recommending one build."
+        ),
+        "scorecard": scorecard,
+        "non_scalar_dimensions": {
+            "defenses": {
+                "left": left_defenses,
+                "right": right_defenses,
+            },
+            "status_buildup": {
+                "left": left_values.get("status_buildup") or {},
+                "right": right_values.get("status_buildup") or {},
+            },
+            "stance_moves": {
+                "left": left_matchup.get("stance_moves") or [],
+                "right": right_matchup.get("stance_moves") or [],
+            },
+            "equip_load": {
+                "left": left_values.get("equip_load") or {},
+                "right": right_values.get("equip_load") or {},
+            },
+            "conditional_effects": {
+                "left": (left_matchup.get("build_context") or {}).get(
+                    "available_conditional_effects"
+                ) or [],
+                "right": (right_matchup.get("build_context") or {}).get(
+                    "available_conditional_effects"
+                ) or [],
+            },
+            "calculation_boundaries": {
+                "left": left_analysis.get("limitations") or [],
+                "right": right_analysis.get("limitations") or [],
+            },
+        },
+    }
+
     result = {
         "schema": BOSS_COMPARE_SCHEMA,
-        "game": left.get("game"),
-        "game_key": left.get("game_key"),
+        "game": left_matchup.get("game"),
+        "game_key": left_matchup.get("game_key"),
         "boss": left_boss,
         "left": left,
         "right": right,
-        "verdict": verdict,
+        "damage_comparison": damage_comparison,
+        "holistic_assessment": holistic,
         "evidence": {
-            "left_result_digest": left.get("result_digest"),
-            "right_result_digest": right.get("result_digest"),
+            "left_matchup_digest": left_matchup.get("result_digest"),
+            "right_matchup_digest": right_matchup.get("result_digest"),
+            "left_analysis_digest": left_analysis.get("result_digest"),
+            "right_analysis_digest": right_analysis.get("result_digest"),
             "calculator_contract": "soulslike-boss-matchup-v2",
         },
     }

@@ -62,7 +62,7 @@ class CorvusGatewaySecurityTests(SimpleTestCase):
         )
         self.assertEqual(
             payload["resources"]["calculations"]["boss_compare_schema"],
-            "questlog.boss-matchup-compare.v1",
+            "questlog.boss-matchup-compare.v2",
         )
         self.assertFalse(payload["authority"]["non_persistent_calculation"])
         self.assertTrue(payload["games"][0]["categories_url"].endswith("/categories/"))

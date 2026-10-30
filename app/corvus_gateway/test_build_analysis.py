@@ -1,3 +1,4 @@
+from copy import deepcopy
 import json
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
@@ -184,7 +185,7 @@ class BuildAnalysisEngineTests(SimpleTestCase):
             },
             "result_digest": "a" * 64,
         }
-        left = {
+        left_matchup = {
             **base,
             "build": {"name": "Haima"},
             "equipped": [{
@@ -192,7 +193,7 @@ class BuildAnalysisEngineTests(SimpleTestCase):
                 "negation_adjusted_ar": 900, "requirements_met": True,
             }],
         }
-        right = {
+        right_matchup = {
             **base,
             "build": {"name": "Flamelost"},
             "equipped": [{
@@ -200,11 +201,40 @@ class BuildAnalysisEngineTests(SimpleTestCase):
                 "negation_adjusted_ar": 700, "requirements_met": True,
             }],
         }
-        result = compare_boss_matchups(left, right)
+        left_analysis = {
+            "calculated": {
+                "weapon_ar": {}, "spell_scaling": {"rh1:sorcery": 360},
+                "resources": {"hp": 1500, "fp": 180, "stamina": 120},
+                "defenses": {"totals": {"effective_poise": 40}},
+                "status_buildup": {}, "equip_load": {"roll": "medium"},
+            },
+            "limitations": [],
+            "result_digest": "d" * 64,
+        }
+        right_analysis = deepcopy(left_analysis)
+        right_analysis["calculated"]["spell_scaling"] = {}
+        right_analysis["calculated"]["resources"]["hp"] = 1800
+        right_analysis["result_digest"] = "e" * 64
+        result = compare_boss_matchups(
+            {"matchup": left_matchup, "analysis": left_analysis},
+            {"matchup": right_matchup, "analysis": right_analysis},
+        )
         self.assertEqual(result["schema"], BOSS_COMPARE_SCHEMA)
-        self.assertEqual(result["verdict"]["winner"], "left")
-        self.assertEqual(result["verdict"]["difference"], 75)
-        self.assertFalse(result["verdict"]["is_dps"])
+        self.assertEqual(result["damage_comparison"]["leader"], "left")
+        self.assertEqual(result["damage_comparison"]["difference"], 75)
+        self.assertFalse(result["damage_comparison"]["is_dps"])
+        self.assertIsNone(
+            result["holistic_assessment"]["overall_winner"],
+        )
+        self.assertEqual(
+            result["holistic_assessment"]["status"], "objective_required",
+        )
+        scorecard = {
+            row["key"]: row
+            for row in result["holistic_assessment"]["scorecard"]
+        }
+        self.assertEqual(scorecard["sorcery_scaling"]["left"], 360)
+        self.assertEqual(scorecard["hp"]["leader"], "right")
 
     def test_unknown_snapshot_fields_are_rejected(self):
         with self.assertRaises(BuildAnalysisError) as raised:

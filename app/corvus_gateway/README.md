@@ -227,9 +227,14 @@ its own Physick and conditional-effect state:
 }
 ```
 
-The `questlog.boss-matchup-compare.v1` response contains both complete matchup
-documents plus an evidence-bound winner for normalized 100-motion damage. It
-explicitly labels that result as a per-hit comparison rather than DPS. Boss
+The `questlog.boss-matchup-compare.v2` response contains both complete build
+analyses and both boss-matchup documents. It returns a holistic scorecard for
+weapon output, sorcery/incantation scaling, status, stance, health, FP,
+stamina, defenses, poise, equip load, and conditional effects. It does not
+declare one universal winner without a player objective and constraints. A
+separate damage lane identifies the evidence-backed leader for normalized
+100-motion damage and explicitly labels that result as per-hit rather than
+DPS. Boss
 search records expose the exact `agent_actions.boss_matchup.boss_key`; clients
 must pass that key instead of guessing from the shorter display name.
 
