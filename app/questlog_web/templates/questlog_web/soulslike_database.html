@@ -1224,7 +1224,7 @@
       const detailUrl = `/soulslike/database/elden-ring-reforged/curios/${encodeURIComponent(slug(item.name))}/`;
       const base = [`<a href="${detailUrl}" class="gdb-game-accent-hover font-black text-white">${escapeHtml(item.name)}</a>`,escapeHtml(item.trigger || 'N/A'),`<span class="max-w-xl leading-5 text-neutral-200">${escapeHtml(firstChoice.name ? `${firstChoice.name}: ${firstChoice.description || ''}` : 'N/A')}</span>`];
       if (!detailed) return base;
-      const identity = `${base[0]}<span class="mt-1 block text-xs text-neutral-400">${base[1]}</span>`;
+      const identity = `<span class="gdb-item-name">${item.image_url ? `<img src="${escapeHtml(item.image_url)}" alt="" class="gdb-item-icon" loading="lazy">` : ''}<span>${base[0]}<span class="mt-1 block text-xs text-neutral-400">${base[1]}</span></span></span>`;
       const effects = choices.length ? `<div class="min-w-0 space-y-2">${choices.map((choice,index) => `<details${index === 0 ? ' open' : ''} class="rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-2"><summary class="cursor-pointer text-xs font-bold text-white">Choice ${index + 1}: ${escapeHtml(choice.name || 'Effect')}</summary><p class="mt-2 max-w-xl text-xs leading-5 text-neutral-300">${escapeHtml(choice.description || 'N/A')}</p></details>`).join('')}</div>` : '<span class="text-neutral-500">N/A</span>';
       return [identity,effects,escapeHtml(item.acquisition || 'N/A')];
     }

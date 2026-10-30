@@ -31,6 +31,9 @@ from .er_err_regulation_release import (
 from .er_err_armor_release import armor_records
 from .er_err_talisman_release import talisman_records
 from .er_err_weapon_release import weapon_record, weapon_records
+from .er_err_curios import (
+    CURIO_ROUTE_ANCHORS, curio_goods_names, curio_name_for_goods,
+)
 from .er_err_equipment_locations import (
     LOCATION_LABELS, player_exact_locations, projected_coordinate,
 )
@@ -84,6 +87,7 @@ _SYSTEM_DETAIL_ICONS = {
     "spirits": "fa-ghost",
     "tears": "fa-flask",
 }
+
 # The imported text alignment attached several Dung Eater steps to unrelated
 # source markers. Keep the other community-map placements intact and override
 # only these steps with verified markers already present on both ER maps.
@@ -625,6 +629,23 @@ def _system_catalog_rows(game, entity_type):
             row["description"] = row.get("description") or row.get("unique_effects") or ""
         elif entity_type == "curios":
             row["description"] = row.get("trigger") or ""
+            base_name, sealed_name = curio_goods_names(name)
+            goods_index = _name_index(game, "goods")
+            base_goods = goods_index.get(_text_key(base_name)) or {}
+            sealed_goods = goods_index.get(_text_key(sealed_name)) or {}
+            row.update({
+                "base_goods_name": base_name,
+                "sealed_goods_name": sealed_name,
+                "image_url": item_icon_url(game, "item", base_name),
+                "item_description": base_goods.get("description") or "",
+                "lore": base_goods.get("caption") or "",
+                "goods_url": catalog_detail_url(
+                    game, "goods", base_goods["route_key"],
+                ) if base_goods else "",
+                "sealed_goods_url": catalog_detail_url(
+                    game, "goods", sealed_goods["route_key"],
+                ) if sealed_goods else "",
+            })
         elif entity_type == "runeforging":
             row["description"] = row.get("effect") or ""
         elif entity_type == "ashes":
@@ -2070,6 +2091,57 @@ def _prepare_npc_detail(game, item):
     return item
 
 
+def _curio_map_locations(game, item):
+    game_slug = "elden-ring-reforged"
+    locations = []
+    for source in map_item_acquisitions(
+        game, "item", item.get("sealed_goods_name") or "",
+    ):
+        location = dict(source)
+        context = _npc_map_context(game, {
+            "layer": location.get("map_layer"),
+            "x": location.get("map_x"),
+            "y": location.get("map_y"),
+        })
+        area = context.get("area_name") or "Realm of Shadow"
+        location.update({
+            "display_label": f"Exact pickup · {area}",
+            "description": item.get("acquisition") or "Exact regulation-backed pickup.",
+            "location_accuracy": "exact",
+            "map_url": _map_url(
+                game_slug, location,
+                query=item.get("sealed_goods_name") or item["name"],
+                kinds="item",
+            ),
+        })
+        locations.append(location)
+    if locations:
+        return locations
+
+    anchor = CURIO_ROUTE_ANCHORS.get(item.get("name"))
+    if not anchor:
+        return locations
+    label, guidance = anchor
+    marker = next((
+        row for row in (map_payload(game) or {}).get("markers", ())
+        if row.get("kind") == "grace" and row.get("label") == label
+    ), None)
+    if marker:
+        location = {
+            "layer": marker.get("layer"),
+            "x": marker.get("x"), "y": marker.get("y"),
+            "marker_id": marker.get("id"),
+            "display_label": f"Route anchor · {label}",
+            "description": guidance,
+            "location_accuracy": "route_anchor",
+        }
+        location["map_url"] = _map_url(
+            game_slug, location, query=label, kinds="grace",
+        )
+        locations.append(location)
+    return locations
+
+
 def _quest_link(game, quest):
     locations = _prepared_map_locations(game, "quests", quest)
     return {
@@ -2303,6 +2375,12 @@ def er_err_catalog_detail(request, game_slug, entity_type, route_key):
             }:
                 item["availability_label"] = acquisition
                 item["acquisition"] = ""
+        if entity_type == "curios":
+            item["map_locations"] = _curio_map_locations(game, item)
+            item["has_exact_map_location"] = any(
+                row.get("location_accuracy") == "exact"
+                for row in item["map_locations"]
+            )
         if entity_type == "classes":
             attribute_specs = (
                 ("vigor", "Vigor", "fa-heart"),
@@ -2327,6 +2405,8 @@ def er_err_catalog_detail(request, game_slug, entity_type, route_key):
             item_icon_url(game, icon_category, item.get("name"))
             if icon_category else ""
         )
+        if entity_type == "curios":
+            hero_icon_url = item.get("image_url") or ""
         if entity_type == "ashes" and not hero_icon_url:
             hero_icon_url = item_icon_url(
                 game, "ash_of_war", f"Ash of War: {item.get('name', '')}"
@@ -2421,6 +2501,12 @@ def er_err_catalog_detail(request, game_slug, entity_type, route_key):
             _quest_link(game, quest)
             for quest in _quest_goods_link_index(game)[1].get(item["route_key"], ())
         )
+        curio_name = curio_name_for_goods(item.get("name")) if game == "err" else ""
+        if curio_name:
+            item["related_url"] = catalog_detail_url(
+                game, "curios", slugify(curio_name),
+            )
+            item["related_label"] = "Open complete Curio effects and acquisition"
         item["remembrance_exchanges"] = _remembrance_exchange_links(game, item)
         item["sell_value_display"] = f"{int(item.get('sell_value') or 0):,}"
         if item.get("kind") == "Remembrance":

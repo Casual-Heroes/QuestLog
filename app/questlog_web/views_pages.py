@@ -11879,6 +11879,8 @@ def api_sl_err_aow_skills(request):
 @require_http_methods(['GET'])
 def api_sl_err_curios(request):
     """GET /api/soulslike/err/curios/ - ERR Shadowed Curios system + all 9 curios."""
+    from .er_err_curios import curio_goods_names
+
     with get_db_session() as db:
         system = db.execute(text(
             "SELECT content FROM sl_err_curios WHERE section='system'"
@@ -11895,19 +11897,23 @@ def api_sl_err_curios(request):
             'description': description.strip() if separator else title.strip(),
         }
 
+    def present(row):
+        base_item_name, sealed_item_name = curio_goods_names(row[0])
+        return {
+            'name': row[0], 'trigger': row[1] or '',
+            'choices': [choice(value) for value in (row[2], row[3], row[4]) if value],
+            # Retained for existing builder clients while they migrate to
+            # the correctly named choices contract.
+            'effects': [effect for effect in (row[2], row[3], row[4]) if effect],
+            'acquisition': row[5] or '',
+            'base_item_name': base_item_name,
+            'sealed_item_name': sealed_item_name,
+            'image_url': item_icon_url('err', 'item', base_item_name),
+        }
+
     return JsonResponse({
         'system_overview': system[0] if system else '',
-        'curios': [
-            {
-                'name': r[0], 'trigger': r[1] or '',
-                'choices': [choice(value) for value in (r[2], r[3], r[4]) if value],
-                # Retained for existing builder clients while they migrate to
-                # the correctly named choices contract.
-                'effects': [e for e in (r[2], r[3], r[4]) if e],
-                'acquisition': r[5] or '',
-            }
-            for r in rows
-        ],
+        'curios': [present(row) for row in rows],
     })
 
 
