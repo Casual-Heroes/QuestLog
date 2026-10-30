@@ -484,6 +484,56 @@ def _maximum_character_shell_health_multiplier():
     ) + total / 100
 
 
+def _permanent_pickup_display_text(stage, text_key):
+    """Resolve authored pickup tokens and remove Unreal rich-text markup."""
+    rendered_key = f"rendered_{text_key}_en"
+    text = str(stage.get(rendered_key) or stage.get(text_key) or "")
+    stats = stage.get(
+        "active_stats" if text_key == "active_text" else "passive_stats"
+    ) or {}
+
+    def percent(value):
+        return f"{_display_number(round(float(value) * 100, 4))}%"
+
+    replacements = {}
+    if text_key == "active_text":
+        if "UpgradeStat.PPItem.Mitigation.Active" in stats:
+            replacements["X"] = percent(
+                stats["UpgradeStat.PPItem.Mitigation.Active"]
+            )
+        elif "UpgradeStat.PPItem.RestoreResolve" in stats:
+            replacements["X"] = _display_number(
+                stats["UpgradeStat.PPItem.RestoreResolve"]
+            )
+        elif "UpgradeStat.PPItem.Heal.Active" in stats:
+            replacements["X"] = percent(stats["UpgradeStat.PPItem.Heal.Active"])
+        if "UpgradeStat.PPItem.Duration" in stats:
+            replacements["Y"] = (
+                f"{_display_number(stats['UpgradeStat.PPItem.Duration'])}s"
+            )
+    else:
+        if "UpgradeStat.PPItem.Mitigation.Passive" in stats:
+            replacements["Z"] = percent(
+                stats["UpgradeStat.PPItem.Mitigation.Passive"]
+            )
+        if "UpgradeStat.PPItem.Heal.Threshold" in stats:
+            replacements["Z"] = percent(stats["UpgradeStat.PPItem.Heal.Threshold"])
+        if "UpgradeStat.PPItem.Chance" in stats:
+            replacements["Y"] = percent(stats["UpgradeStat.PPItem.Chance"])
+        elif "UpgradeStat.PPItem.DamageReduction.Passive" in stats:
+            replacements["Y"] = percent(
+                stats["UpgradeStat.PPItem.DamageReduction.Passive"]
+            )
+        if "UpgradeStat.PPItem.EnemyHP" in stats:
+            replacements["X"] = percent(
+                1 - float(stats["UpgradeStat.PPItem.EnemyHP"])
+            )
+
+    for token, value in replacements.items():
+        text = text.replace(f"{{{token}}}", value)
+    return _clean_game_text(text)
+
+
 @lru_cache(maxsize=1)
 def permanent_pickup_reference():
     """Return the compact, player-facing permanent-pickup contract."""
@@ -573,6 +623,14 @@ def permanent_pickup_reference():
         or sum(len(item.get("stages") or []) for item in items) != 38
     ):
         return {}
+    for item in items:
+        for stage in item.get("stages") or []:
+            stage["display_active_text"] = _permanent_pickup_display_text(
+                stage, "active_text"
+            )
+            stage["display_passive_text"] = _permanent_pickup_display_text(
+                stage, "passive_text"
+            )
     return deepcopy(payload)
 
 

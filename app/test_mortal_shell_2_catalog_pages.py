@@ -6,6 +6,7 @@ from django.test import RequestFactory, SimpleTestCase
 from django.urls import resolve
 
 from app.mortal_shell_2.views import mortal_shell_2_catalog_detail
+from app.mortal_shell_2.mortal_shell_2_reference import permanent_pickup_reference
 
 
 class MortalShell2CatalogPageTests(SimpleTestCase):
@@ -113,3 +114,24 @@ class MortalShell2CatalogPageTests(SimpleTestCase):
         self.assertEqual(context["category"], "shells")
         self.assertEqual(context["item"]["source_id"], "Necrophage")
         self.assertEqual(context["item"]["name"], "Lazlo")
+
+    def test_familiarity_copy_resolves_stats_and_removes_game_markup(self):
+        payload = permanent_pickup_reference()
+        shard = next(
+            item for item in payload["items"]
+            if item["item_id"] == "strange-gear"
+        )
+
+        self.assertEqual(
+            shard["stages"][0]["display_active_text"],
+            "Cures Lightning and grants 50% Lightning mitigation for 30s",
+        )
+        self.assertEqual(
+            shard["stages"][0]["display_passive_text"],
+            "Grants 15% Lightning mitigation",
+        )
+        for item in payload["items"]:
+            for stage in item.get("stages") or []:
+                for field in ("display_active_text", "display_passive_text"):
+                    self.assertNotIn("<", stage[field])
+                    self.assertNotRegex(stage[field], r"\{[A-Z]\}")
