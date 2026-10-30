@@ -896,7 +896,7 @@
       if (category === 'spells') return {...item, filterType:item.type || '', searchText:[item.name,item.type,item.school].join(' '), metricRequirement:sum(item.requirements), verified:item.regulation_verified};
       if (category === 'ashes') return {...item, detail_url:erSystemDetailUrl('ashes',item.name), filterType:item.affinity || 'Standard', searchText:[item.name,item.affinity,item.description,item.compatibility_label].join(' '), verified:item.regulation_verified};
       if (category === 'classes') return {...item, detail_url:erSystemDetailUrl('classes',item.name), filterType:'Starting class', searchText:item.name, metricRequirement:sum({vigor:item.vigor,mind:item.mind,endurance:item.endurance,strength:item.strength,dexterity:item.dexterity,intelligence:item.intelligence,faith:item.faith,arcane:item.arcane}), verified:true};
-      if (category === 'spirits') return {...item, detail_url:erSystemDetailUrl('spirits',item.name), filterType:item.summon_type || 'Spirit Ash', searchText:[item.name,item.summon_type,item.passive_behavior,item.enraged_behavior,item.acquisition].join(' '), verified:false};
+      if (category === 'spirits') return {...item, detail_url:erSystemDetailUrl('spirits',item.name), filterType:item.summon_type || 'Spirit Ash', searchText:[item.name,item.summon_type,item.passive_behavior,item.enraged_behavior,item.acquisition,item.location_summary,item.availability].join(' '), verified:Boolean(item.location_verified)};
       if (category === 'tears') return {...item, detail_url:erSystemDetailUrl('tears',item.name), filterType:'Crystal Tear', searchText:[item.name,item.effect,item.location].join(' '), verified:Boolean(item.modifiers || item.source_speffect_id)};
       const combat = item.combat || {};
       const baseHp = combatValue(combat,'hp','health');
@@ -1341,7 +1341,13 @@
       const identity = item.detail_url ? `<a href="${item.detail_url}" class="gdb-game-accent-hover font-black text-white">${escapeHtml(item.name)}</a>` : `<strong class="text-white">${escapeHtml(item.name)}</strong>`;
       const base = [itemIdentity(item, identity),escapeHtml(item.summon_type || 'Spirit Ash'),item.hp_cost ? `${number(item.hp_cost)} HP` : `${number(item.fp_cost)} FP`];
       const behavior = [item.passive_behavior,item.enraged_behavior || (item.enrage_fp_cost ? `Separate mode cost: ${number(item.enrage_fp_cost)} FP` : '')].filter(Boolean).join(' · ');
-      return detailed ? [...base,escapeHtml(behavior || 'N/A'),escapeHtml(item.acquisition || 'N/A')] : base;
+      const acquisition = item.location_verified && item.map_url
+        ? `<a href="${escapeHtml(item.map_url)}" class="gdb-game-accent-hover font-bold text-white">${escapeHtml(item.location_summary || 'Verified map placement')}</a><span class="mt-1 block text-[11px] text-neutral-400">Open exact marker →</span>`
+        : item.acquisition
+          ? escapeHtml(item.acquisition)
+          : '<span class="text-neutral-500">No verified route linked</span>';
+      if (item.availability) base[0] += `<span class="mt-1 block text-[10px] font-bold uppercase tracking-wider text-sky-300">${escapeHtml(item.availability)}</span>`;
+      return detailed ? [...base,escapeHtml(behavior || 'N/A'),acquisition] : base;
     }
     if (category === 'tears') {
       const durationRaw = String(item.duration ?? '').trim();

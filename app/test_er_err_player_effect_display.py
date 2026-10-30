@@ -9,6 +9,7 @@ from app.questlog_web.views_er_err_catalog import (
     _clean_player_data, _duration_label, _player_effect_rows,
     _prepared_map_locations, _structured_mechanic,
 )
+from app.questlog_web.views_pages import _normalize_spirit_acquisition
 
 
 class ErErrPlayerEffectDisplayTests(SimpleTestCase):
@@ -172,3 +173,27 @@ class ErErrPlayerEffectDisplayTests(SimpleTestCase):
         self.assertIn("Available in {{ item.availability_label }}", source)
         self.assertIn("item.map_locations", source)
         self.assertIn("No verified acquisition route is currently linked", source)
+
+    def test_spirit_catalog_uses_verified_marker_in_acquisition_column(self):
+        source = (
+            Path(__file__).resolve().parent / "questlog_web" / "templates"
+            / "questlog_web" / "soulslike_database.html"
+        ).read_text(encoding="utf-8")
+        self.assertIn("item.location_verified && item.map_url", source)
+        self.assertIn("Open exact marker →", source)
+        self.assertIn("item.location_summary", source)
+        self.assertNotIn(
+            "[...base,escapeHtml(behavior || 'N/A'),"
+            "escapeHtml(item.acquisition || 'N/A')]",
+            source,
+        )
+
+    def test_spirit_availability_is_not_labeled_as_acquisition(self):
+        item = _normalize_spirit_acquisition({"acquisition": "Base game"})
+        self.assertEqual(item["availability"], "Base game")
+        self.assertEqual(item["acquisition"], "")
+        real_route = _normalize_spirit_acquisition({
+            "acquisition": "Complete Blaidd's questline",
+        })
+        self.assertEqual(real_route["acquisition"], "Complete Blaidd's questline")
+        self.assertNotIn("availability", real_route)

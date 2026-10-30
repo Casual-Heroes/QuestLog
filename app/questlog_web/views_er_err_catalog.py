@@ -2223,6 +2223,7 @@ def er_err_catalog_detail(request, game_slug, entity_type, route_key):
             item["map_locations"] = _prepared_map_locations(
                 game, entity_type, item,
             )
+            item["availability_label"] = item.get("availability") or ""
             acquisition = str(item.get("acquisition") or "").strip()
             if _text_key(acquisition) in {
                 "base game", "shadow of the erdtree", "dlc",

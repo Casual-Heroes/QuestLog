@@ -11260,8 +11260,10 @@ def _attach_er_err_database_map(item, game, map_kind):
         f'/soulslike/database/{slug}/map/?' + urlencode(params)
     )
     item['map_location_count'] = len(matches)
-    if map_kind in {'armor', 'talisman'}:
+    if map_kind in {'armor', 'talisman', 'spirit', 'crystal'}:
         item['location_summary'] = (
+            preferred.get('description') or preferred.get('label')
+            if map_kind in {'spirit', 'crystal'} else
             preferred.get('label') or preferred.get('description')
             or 'Verified map location'
         )
@@ -12517,6 +12519,17 @@ def api_sl_boss_registry(request):
     })
 
 
+def _normalize_spirit_acquisition(item):
+    """Keep release availability separate from player acquisition guidance."""
+    if _builder_name_key(item.get('acquisition')) in {
+        'base game', 'shadow of the erdtree dlc',
+        'shadow of the erdtree', 'dlc',
+    }:
+        item['availability'] = item['acquisition']
+        item['acquisition'] = ''
+    return item
+
+
 @require_http_methods(['GET'])
 def api_sl_spirit_ashes(request):
     """GET /api/soulslike/spirit-ashes/?game=elden_ring - Spirit Ashes for the builder."""
@@ -12551,7 +12564,7 @@ def api_sl_spirit_ashes(request):
         cost_verified = bool(current.get('cost_regulation_verified'))
         fp_cost = current.get('fp_cost') if cost_verified else r[1]
         hp_cost = current.get('hp_cost') if cost_verified else r[2]
-        ashes.append(_attach_er_err_database_map({
+        ashes.append(_normalize_spirit_acquisition(_attach_er_err_database_map({
             'name': r[0], 'fp_cost': fp_cost or 0, 'hp_cost': hp_cost or 0,
             'enrage_fp_cost': r[3] or 0,
             'summon_type': current.get('summon_type') or r[4] or 'grave',
@@ -12560,7 +12573,7 @@ def api_sl_spirit_ashes(request):
             'regulation_verified': bool(current),
             'cost_regulation_verified': cost_verified,
             'regulation': current,
-        }, game, 'spirit'))
+        }, game, 'spirit')))
     has_regulation_spirits = bool(regulation_spirits)
     return JsonResponse({'ashes': ashes, 'data_scope': (
         'regulation_linked' if has_regulation_spirits else 'catalog_only'
