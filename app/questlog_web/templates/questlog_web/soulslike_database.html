@@ -586,6 +586,7 @@
   const escapeHtml = value => String(value ?? '').replace(/[&<>'"]/g, character => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[character]));
   const slug = value => String(value || '').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');
   const erSystemDetailUrl = (type,name) => `/soulslike/database/${game === 'err' ? 'elden-ring-reforged' : 'elden-ring'}/${type}/${encodeURIComponent(slug(name))}/`;
+  const ms2CatalogDetailUrl = (type,item) => `/soulslike/database/mortal-shell-2/${type}/${encodeURIComponent(item.source_id)}/`;
   const itemIdentity = (item, content) => `<span class="gdb-item-name">${item.image_url ? `<img class="gdb-item-icon" src="${escapeHtml(item.image_url)}" alt="" loading="lazy" decoding="async">` : ''}<span class="min-w-0">${content}${item.map_url ? `<a href="${escapeHtml(item.map_url)}" class="gdb-game-accent mt-1 block text-[11px] font-bold">Show on map →</a>` : ''}</span></span>`;
   const number = value => Number(value || 0).toLocaleString(undefined, {maximumFractionDigits:1});
   const ms2Number = value => Number(value || 0).toLocaleString(undefined, {maximumFractionDigits:4});
@@ -1165,7 +1166,9 @@
       if (category === 'shells') {
         const strongest = item.strongest_resistance ? `${item.strongest_resistance.label} ${item.strongest_resistance.display}` : 'Not yet decoded';
         const ability = (item.combat_stats || [])[0];
-        const base = [`<strong class="text-white">${escapeHtml(item.name)}</strong>`,number(item.shell_health),escapeHtml(strongest),escapeHtml(ability ? `${ability.label} ${ability.display}` : 'Ability values not yet decoded')];
+        const detailUrl = ms2CatalogDetailUrl('shells',item);
+        const identity = `<a href="${detailUrl}" class="gdb-game-accent-hover font-black text-white">${escapeHtml(item.name)}</a><a href="${detailUrl}" class="gdb-game-accent mt-1 block text-[11px] font-bold">Open Shell details →</a>`;
+        const base = [identity,number(item.shell_health),escapeHtml(strongest),escapeHtml(ability ? `${ability.label} ${ability.display}` : 'Ability values not yet decoded')];
         return detailed ? [base[0],base[1],escapeHtml((item.resistances || []).map(row => `${row.label} ${row.display}`).join(' · ') || 'N/A'),escapeHtml((item.combat_stats || []).map(row => `${row.label} ${row.display}`).join(' · ') || 'N/A'),`${number(item.upgrade_count)} upgrades · ${number(item.shell_point_capacity)} Shell Points`] : base;
       }
       if (category === 'tarstones') {

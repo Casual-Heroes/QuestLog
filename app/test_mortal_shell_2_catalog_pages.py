@@ -3,6 +3,7 @@ from contextlib import ExitStack
 from unittest.mock import patch
 
 from django.test import RequestFactory, SimpleTestCase
+from django.urls import resolve
 
 from app.mortal_shell_2.views import mortal_shell_2_catalog_detail
 
@@ -83,3 +84,32 @@ class MortalShell2CatalogPageTests(SimpleTestCase):
             "/soulslike/mortal-shell-2/pickups/",
             (root / "mortal_shell_2_items.html").read_text(encoding="utf-8"),
         )
+
+    def test_shared_database_shell_cards_link_to_detail_pages(self):
+        from pathlib import Path
+
+        source = Path(
+            "app/questlog_web/templates/questlog_web/soulslike_database.html"
+        ).read_text(encoding="utf-8")
+
+        self.assertIn(
+            "ms2CatalogDetailUrl('shells',item)",
+            source,
+        )
+        self.assertIn("Open Shell details", source)
+
+    def test_shared_database_shell_detail_route_opens_catalog_record(self):
+        path = "/soulslike/database/mortal-shell-2/shells/Necrophage/"
+        match = resolve(path)
+        request = self.request
+
+        with patch(
+            "app.mortal_shell_2.mortal_shell_2_reference.shell_reference_rows",
+            return_value=[{"source_id": "Necrophage", "name": "Lazlo"}],
+        ), patch("app.mortal_shell_2.views.render") as render_view:
+            inspect.unwrap(match.func)(request, **match.kwargs)
+
+        context = render_view.call_args.args[2]
+        self.assertEqual(context["category"], "shells")
+        self.assertEqual(context["item"]["source_id"], "Necrophage")
+        self.assertEqual(context["item"]["name"], "Lazlo")
