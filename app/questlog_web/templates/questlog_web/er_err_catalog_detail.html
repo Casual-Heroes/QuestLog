@@ -18,8 +18,9 @@
     </nav>
     <header class="erc-panel mt-6 flex flex-col gap-6 rounded-2xl border border-neutral-800 p-6 sm:flex-row sm:items-start">
       {% if item.image_url %}<img src="{{ item.image_url }}" alt="" class="erc-icon rounded-xl border border-neutral-700">{% endif %}
+      {% if entity_type == 'npcs' and not item.image_url %}<div class="erc-icon grid shrink-0 place-items-center rounded-xl border border-neutral-700" aria-hidden="true"><i class="fa-solid {{ item.npc_icon }} text-5xl erc-accent"></i></div>{% endif %}
       <div class="min-w-0 flex-1">
-        <p class="erc-accent text-[11px] font-black uppercase tracking-[.18em]">{{ item.kind }}</p>
+        <p class="erc-accent text-[11px] font-black uppercase tracking-[.18em]">{% if entity_type == 'npcs' %}{{ item.npc_role }}{% else %}{{ item.kind }}{% endif %}</p>
         <h1 class="mt-2 break-words text-3xl font-black text-white sm:text-5xl">{{ item.name }}</h1>
         {% if entity_type == 'quests' %}<p class="mt-4 max-w-3xl text-base leading-7 text-neutral-200">Quest details are protected from spoilers until you choose to reveal them.</p>{% elif item.description %}<p class="mt-4 max-w-3xl text-base leading-7 text-neutral-200">{{ item.description }}</p>{% endif %}
         {% if item.related_url %}<a href="{{ item.related_url }}" class="mt-5 inline-flex rounded-lg border border-neutral-600 px-4 py-2.5 text-sm font-black hover:border-white">{{ item.related_label }}</a>{% endif %}
@@ -27,6 +28,14 @@
     </header>
 
     {% if entity_type == 'quests' %}<details class="ql-wiki-quest-spoiler erc-panel mt-6 rounded-2xl border border-amber-500/40" data-quest-spoilers>{% include "questlog_web/partials/wiki_quest_spoiler_summary.html" %}<div class="border-t border-neutral-800 px-5 pb-6 sm:px-6"><p class="mt-5 text-sm leading-6 text-neutral-300">Quest steps, locations, choices, rewards, and connected characters are hidden until you choose to reveal them.</p>{% endif %}
+
+    {% if entity_type == 'npcs' %}
+    <section class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4" aria-label="NPC overview">
+      <div class="erc-panel rounded-xl border border-neutral-800 p-4"><span class="text-[10px] font-black uppercase tracking-wider text-neutral-500">Role</span><strong class="mt-2 block text-white"><i class="fa-solid {{ item.npc_icon }} mr-2 erc-accent" aria-hidden="true"></i>{{ item.npc_role }}</strong></div>
+      <div class="erc-panel rounded-xl border border-neutral-800 p-4 sm:col-span-2"><span class="text-[10px] font-black uppercase tracking-wider text-neutral-500">Area</span><strong class="mt-2 block text-white">{% if item.area_names %}{{ item.area_names|join:', ' }}{% else %}See exact map pin{% endif %}</strong></div>
+      <div class="erc-panel rounded-xl border border-neutral-800 p-4"><span class="text-[10px] font-black uppercase tracking-wider text-neutral-500">Mapped appearances</span><strong class="mt-2 block text-white">{{ item.map_locations|length }}</strong></div>
+    </section>
+    {% endif %}
 
     {% if item.quest_links %}
     <section class="erc-panel mt-6 rounded-2xl border border-neutral-800 p-6">
@@ -273,8 +282,8 @@
     {% endif %}
 
     {% if entity_type != 'armor' and entity_type != 'talismans' and entity_type != 'weapons' %}<section class="erc-panel mt-6 rounded-2xl border border-neutral-800 p-6">
-      <p class="erc-accent text-[10px] font-black uppercase tracking-[.18em]">{% if entity_type == 'goods' or entity_type == 'armor' %}Where to find it{% elif entity_type == 'quests' %}Mapped quest steps{% elif entity_type == 'locations' %}World map{% else %}Map appearances{% endif %}</p>
-      <h2 class="mt-2 text-2xl font-black text-white">{% if item.map_locations %}{% if entity_type == 'quests' %}Steps available on the interactive map{% else %}Known locations{% endif %}{% elif entity_type == 'quests' %}Written locations are included in the route above{% else %}No map location is available for this record{% endif %}</h2>
+      <p class="erc-accent text-[10px] font-black uppercase tracking-[.18em]">{% if entity_type == 'goods' or entity_type == 'armor' or entity_type == 'npcs' %}Where to find it{% elif entity_type == 'quests' %}Mapped quest steps{% elif entity_type == 'locations' %}World map{% else %}Map appearances{% endif %}</p>
+      <h2 class="mt-2 text-2xl font-black text-white">{% if item.map_locations %}{% if entity_type == 'quests' %}Steps available on the interactive map{% elif entity_type == 'npcs' %}Where to find {{ item.name }}{% else %}Known locations{% endif %}{% elif entity_type == 'quests' %}Written locations are included in the route above{% else %}No map location is available for this record{% endif %}</h2>
       {% if entity_type == 'quests' and not item.map_locations %}<p class="mt-3 max-w-3xl text-sm leading-6 text-neutral-300">This quest does not have a safe interactive-map position yet. Its location instructions are still shown on every step.</p>{% endif %}
       {% if entity_type == 'armor' and not item.map_locations %}<p class="mt-3 max-w-3xl text-sm leading-6 text-neutral-300">No safe overworld map pin is available for this record. Regulation-backed enemy, shop, map-lot, and interior evidence is shown in the acquisition section above.</p>{% endif %}
       {% if entity_type == 'talismans' and not item.map_locations %}<p class="mt-3 max-w-3xl text-sm leading-6 text-neutral-300">No safe overworld map pin is available for this record. Regulation-backed encounter, shop, enemy-lot, map-lot, and interior evidence is shown in the acquisition section above.</p>{% endif %}

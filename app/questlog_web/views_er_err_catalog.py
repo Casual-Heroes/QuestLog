@@ -1997,6 +1997,79 @@ def _prepared_map_locations(game, entity_type, source):
     return result
 
 
+def _npc_map_context(game, location):
+    """Add useful, conservative place names to a legacy NPC map pin."""
+    try:
+        x, y = float(location["x"]), float(location["y"])
+    except (KeyError, TypeError, ValueError):
+        return {"area_name": "", "nearest_grace": ""}
+    layer = location.get("layer") or "lands_between"
+    nearby = []
+    for marker in (map_payload(game) or {}).get("markers", ()):
+        if marker.get("layer") != layer:
+            continue
+        try:
+            distance = math.hypot(float(marker["x"]) - x, float(marker["y"]) - y)
+        except (KeyError, TypeError, ValueError):
+            continue
+        nearby.append((distance, marker))
+
+    def closest(kind, maximum_distance):
+        matches = [
+            (distance, marker) for distance, marker in nearby
+            if marker.get("kind") == kind and marker.get("label")
+            and distance <= maximum_distance
+        ]
+        return min(matches, default=(None, {}), key=lambda row: row[0])[1]
+
+    area = closest("region", 600)
+    grace = closest("grace", 500)
+    return {
+        "area_name": str(area.get("label") or "").strip(),
+        "nearest_grace": str(grace.get("label") or "").strip(),
+    }
+
+
+def _prepare_npc_detail(game, item):
+    locations = []
+    for source_location in item.get("map_locations") or ():
+        location = dict(source_location)
+        context = _npc_map_context(game, location)
+        area_name = context["area_name"]
+        layer_name = str(location.get("world") or "").strip()
+        location["area_name"] = area_name
+        location["nearest_grace"] = context["nearest_grace"]
+        location["display_label"] = area_name or layer_name or "Mapped appearance"
+        details = []
+        if area_name and layer_name and _text_key(area_name) != _text_key(layer_name):
+            details.append(f"{layer_name} map")
+        if context["nearest_grace"]:
+            details.append(f"Closest mapped Site of Grace: {context['nearest_grace']}")
+        location["description"] = ". ".join(details) + ("." if details else "")
+        locations.append(location)
+    item["map_locations"] = locations
+
+    is_merchant = "merchant" in _text_key(item.get("name"))
+    item["npc_role"] = "Merchant" if is_merchant else (
+        "Quest character" if item.get("kind") == "Quest NPC" else "NPC"
+    )
+    item["npc_icon"] = "fa-shop" if is_merchant else "fa-user"
+    item["area_names"] = tuple(dict.fromkeys(
+        row["area_name"] for row in locations if row.get("area_name")
+    ))
+    first = locations[0] if locations else {}
+    existing_description = str(item.get("description") or "").strip()
+    if not existing_description or existing_description.startswith("Known map appearances for "):
+        place = first.get("area_name") or first.get("world") or "the mapped location below"
+        opening = "A merchant" if is_merchant else "A character"
+        item["description"] = f"{opening} found in {place}."
+        if first.get("nearest_grace"):
+            item["description"] += (
+                f" The closest mapped Site of Grace is {first['nearest_grace']}."
+            )
+    return item
+
+
 def _quest_link(game, quest):
     locations = _prepared_map_locations(game, "quests", quest)
     return {
@@ -2342,6 +2415,7 @@ def er_err_catalog_detail(request, game_slug, entity_type, route_key):
             _goods_link(game, row)
             for row in sorted(linked_goods.values(), key=lambda value: value["name"].casefold())
         )
+        _prepare_npc_detail(game, item)
     elif entity_type == "goods":
         item["quest_links"] = tuple(
             _quest_link(game, quest)
