@@ -29,10 +29,12 @@ from .auth import (
 )
 from .build_analysis import (
     ANALYSIS_SCHEMA,
+    BOSS_MATCHUP_SCHEMA,
     CALCULATOR_VERSION,
     COMPARE_SCHEMA,
     BuildAnalysisError,
     analyze_build,
+    boss_matchup_analysis,
     compare_analyses,
 )
 from .registry import GAME_ALIASES, OWNED_RESOURCES
@@ -1281,9 +1283,16 @@ def manifest(request):
                     "required_scope": CORVUS_CALCULATE_SCOPE,
                     "persistent": False,
                 },
+                "boss_matchup": {
+                    "method": "POST",
+                    "url": "/api/v1/corvus/boss-matchup/",
+                    "required_scope": CORVUS_CALCULATE_SCOPE,
+                    "persistent": False,
+                },
                 "supported_games": ["elden_ring", "err"],
                 "analysis_schema": ANALYSIS_SCHEMA,
                 "compare_schema": COMPARE_SCHEMA,
+                "boss_matchup_schema": BOSS_MATCHUP_SCHEMA,
                 "calculator_version": CALCULATOR_VERSION,
             },
         },
@@ -1771,6 +1780,45 @@ def _analyze_snapshot(owner_user_id, game, snapshot):
     return analyze_build(game, snapshot, equipment)
 
 
+def _boss_matchup_inputs(owner_user_id, game, selector):
+    if not isinstance(selector, dict):
+        raise BuildAnalysisError(
+            "invalid_build_selector", "A build selector object is required.",
+        )
+    unknown = sorted(set(selector) - {"saved_build_id", "build_snapshot"})
+    if unknown:
+        raise BuildAnalysisError(
+            "unknown_build_selector_fields",
+            "Unsupported build selector fields: " + ", ".join(unknown),
+        )
+    has_saved = selector.get("saved_build_id") not in (None, "")
+    has_snapshot = selector.get("build_snapshot") is not None
+    if has_saved == has_snapshot:
+        raise BuildAnalysisError(
+            "ambiguous_build_selector",
+            "Choose exactly one saved_build_id or build_snapshot.",
+        )
+    if has_saved:
+        try:
+            build_id = int(selector["saved_build_id"])
+        except (TypeError, ValueError):
+            raise BuildAnalysisError("invalid_build_id", "The saved build ID is invalid.")
+        with get_db_session() as db:
+            row = _analysis_build_row(db, owner_user_id, game, build_id)
+            snapshot = snapshot_from_row(row, game)
+            equipment = _hydrate_analysis_equipment(db, snapshot, game)
+        build = {
+            "id": int(row["id"]),
+            "name": row.get("name") or "Untitled Build",
+            "revision": int(row.get("updated_at") or row.get("created_at") or 0),
+        }
+        return snapshot, equipment, build
+    snapshot = _validated_analysis_snapshot(selector["build_snapshot"])
+    with get_db_session() as db:
+        equipment = _hydrate_analysis_equipment(db, snapshot, game)
+    return snapshot, equipment, None
+
+
 def _analysis_side(owner_user_id, default_game, side):
     if not isinstance(side, dict):
         raise BuildAnalysisError("invalid_comparison_side", "Each comparison side must be an object.")
@@ -1865,3 +1913,52 @@ def build_compare(request):
     except BuildAnalysisError as error:
         return _analysis_error(error)
     return JsonResponse(comparison)
+
+
+@ratelimit(key="ip", rate="30/m", method="POST", block=True)
+@corvus_calculate_required
+def boss_matchup(request):
+    """Evaluate one authorized ER/ERR build with the website boss engine."""
+    try:
+        payload = _analysis_json(request)
+        unknown = sorted(set(payload) - {"game", "boss", "build", "options"})
+        if unknown:
+            raise BuildAnalysisError(
+                "unknown_request_fields",
+                "Unsupported request fields: " + ", ".join(unknown),
+            )
+        game = _analysis_game(payload.get("game"))
+        boss = payload.get("boss")
+        if not isinstance(boss, dict):
+            raise BuildAnalysisError("invalid_boss", "A boss object is required.")
+        boss_unknown = sorted(set(boss) - {"key", "journey_cycle", "phase"})
+        if boss_unknown:
+            raise BuildAnalysisError(
+                "unknown_boss_fields",
+                "Unsupported boss fields: " + ", ".join(boss_unknown),
+            )
+        options = payload.get("options") or {}
+        if not isinstance(options, dict):
+            raise BuildAnalysisError("invalid_options", "options must be an object.")
+        allowed_options = {
+            "weapon_scope", "affinity", "upgrade_material", "weapon_type",
+            "weapon_query", "include_unusable", "limit", "physick_active",
+            "active_effect_ids",
+        }
+        option_unknown = sorted(set(options) - allowed_options)
+        if option_unknown:
+            raise BuildAnalysisError(
+                "unknown_option_fields",
+                "Unsupported option fields: " + ", ".join(option_unknown),
+            )
+        snapshot, equipment, build = _boss_matchup_inputs(
+            request.corvus_principal.actor.id,
+            game,
+            payload.get("build"),
+        )
+        result = boss_matchup_analysis(
+            game, snapshot, equipment, boss, options=options, build=build,
+        )
+    except BuildAnalysisError as error:
+        return _analysis_error(error)
+    return JsonResponse(result)

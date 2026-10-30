@@ -14,10 +14,22 @@ import json
 import math
 import re
 
+from django.http import Http404
+
+from app.questlog_web.er_err_regulation_release import (
+    boss_missing_v2_receipt_digest,
+)
 from app.questlog_web.soulslike_database_release import (
+    _boss_affinity_scope,
+    _boss_detail_payload,
+    _boss_weapon_type_choices,
+    _builder_name_key,
+    _equipped_stance_moves,
     _err_builder_regulation,
     _err_low_equip_attack_multiplier,
+    _public_boss_key,
     _regulation_weapon_ar,
+    _regulation_weapon_name_map,
     _saved_build_matchup_context,
     _vanilla_blue_dancer_multiplier,
     _vanilla_builder_regulation,
@@ -26,6 +38,7 @@ from app.questlog_web.soulslike_database_release import (
 
 ANALYSIS_SCHEMA = "questlog.build-analysis.v1"
 COMPARE_SCHEMA = "questlog.build-compare.v1"
+BOSS_MATCHUP_SCHEMA = "questlog.boss-matchup.v1"
 CALCULATOR_VERSION = "er-err-server-1"
 SUPPORTED_GAMES = frozenset({"elden_ring", "err"})
 STAT_FIELDS = (
@@ -739,6 +752,197 @@ def compare_analyses(left, right, metrics=None):
         "right": right,
         "metrics": selected,
         "differences": differences,
+    }
+    result["result_digest"] = canonical_digest(result)
+    return result
+
+
+def boss_matchup_analysis(game, snapshot, equipment, boss, *, options=None,
+                          build=None):
+    """Run the website's version-pinned boss engine for one exact build."""
+
+    options = options or {}
+    boss_key = _public_boss_key((boss or {}).get("key"))
+    if not boss_key:
+        raise BuildAnalysisError("invalid_boss", "A valid boss key is required.")
+    regulation = regulation_for(game)
+    journey_cycle = _integer((boss or {}).get("journey_cycle"), 0, 0, 7)
+    phase = str((boss or {}).get("phase") or "")[:32]
+    physick_active = bool(options.get("physick_active", False))
+    active_effect_ids = options.get("active_effect_ids") or []
+    if (
+        not isinstance(active_effect_ids, list)
+        or len(active_effect_ids) > 32
+        or not all(isinstance(value, (str, int)) for value in active_effect_ids)
+    ):
+        raise BuildAnalysisError(
+            "invalid_active_effects",
+            "active_effect_ids must contain at most 32 identifiers.",
+        )
+
+    calculator_input = _matchup_payload(regulation, snapshot, equipment)
+    context = _saved_build_matchup_context(
+        game, calculator_input, boss_key, physick_active,
+        tuple(str(value)[:64] for value in active_effect_ids),
+    )
+    stats = context["stats"]
+    equipped_names = []
+    equipped_specs = []
+    skill_specs = []
+    for slot in WEAPON_SLOTS:
+        weapon = (equipment.get("weapons") or {}).get(slot) or {}
+        name = _equipment_name(weapon)
+        if not name:
+            continue
+        equipped_names.append(name)
+        slot_context = (context.get("per_slot") or {}).get(slot) or {}
+        equipped_specs.append({
+            "slot": slot,
+            "name": name,
+            "affinity": str(weapon.get("affinity") or "Standard")[:64],
+            "upgrade_level": _integer(weapon.get("upgrade_level"), 0, 0, 25),
+            "attack_multipliers": deepcopy(slot_context.get("attack") or {}),
+            "flat_attack": deepcopy(slot_context.get("flat_attack") or {}),
+            "status_additions": deepcopy(
+                slot_context.get("status_additions") or {}
+            ),
+            "status_multipliers": deepcopy(
+                slot_context.get("status_multipliers") or {}
+            ),
+            "stance_addition": _number(slot_context.get("stance_addition")),
+            "enkindling": deepcopy(weapon.get("enkindling") or {}),
+            "equip_attack_context": {
+                "load_mode": slot_context.get("load_mode") or "",
+                "physical_curve": slot_context.get("physical_curve") or "",
+                "elemental_curve": slot_context.get("elemental_curve") or "",
+                "load_fixed": _number(slot_context.get("load_fixed")),
+                "load_other": _number(slot_context.get("load_other")),
+            },
+        })
+        if weapon.get("ash_of_war"):
+            skill_specs.append({"slot": slot, "name": weapon["ash_of_war"]})
+
+    scope = str(options.get("weapon_scope") or "all")[:16]
+    if scope not in {"all", "melee", "ranged", "casting", "shields"}:
+        raise BuildAnalysisError("invalid_weapon_scope", "Unsupported weapon scope.")
+    affinity = _boss_affinity_scope(
+        game, scope, options.get("affinity") or "best", strict=True,
+    )
+    if affinity is None:
+        raise BuildAnalysisError("invalid_affinity", "Unsupported affinity.")
+    material = str(options.get("upgrade_material") or "all")[:16]
+    if material not in {"all", "smithing", "somber"}:
+        raise BuildAnalysisError(
+            "invalid_upgrade_material", "Unsupported upgrade material.",
+        )
+    weapon_type = str(options.get("weapon_type") or "all")[:32]
+    available_types = {
+        row["value"] for row in _boss_weapon_type_choices(game, scope)
+    }
+    if weapon_type != "all" and weapon_type not in available_types:
+        raise BuildAnalysisError("invalid_weapon_type", "Unsupported weapon type.")
+    weapon_query = str(options.get("weapon_query") or "")[:100].casefold()
+    limit = _integer(options.get("limit"), 25, 1, 100)
+
+    reference_upgrade = 0
+    reference_max = 0
+    if equipped_specs:
+        first = equipped_specs[0]
+        canonical = _regulation_weapon_name_map(regulation, game).get(
+            _builder_name_key(first["name"])
+        )
+        variants = (regulation.get("weapons") or {}).get(canonical) or {}
+        variant = variants.get(first["affinity"]) or variants.get("Standard")
+        if not variant and variants:
+            variant = next(iter(variants.values()))
+        reference_max = _integer((variant or {}).get("max_upgrade"), 0, 0, 25)
+        reference_upgrade = min(first["upgrade_level"], reference_max)
+    upgrade_scope = "equal" if reference_max else "maximum"
+
+    try:
+        payload = _boss_detail_payload(
+            game, boss_key, stats, equipped_names, scope, affinity, True,
+            upgrade_scope, reference_upgrade, reference_max, equipped_specs,
+            material, (), bool(options.get("include_unusable", False)),
+            {str(index): 1.0 for index in range(5)}, {}, weapon_type,
+            weapon_query, context.get("role_attack") or {}, journey_cycle,
+            phase,
+        )
+    except Http404:
+        raise BuildAnalysisError(
+            "boss_profile_not_found",
+            "A verified boss combat profile was not found.",
+            status=404,
+        )
+
+    spells = snapshot.get("spells") or []
+    if isinstance(spells, str):
+        try:
+            spells = json.loads(spells)
+        except (TypeError, ValueError, json.JSONDecodeError):
+            spells = []
+    if not isinstance(spells, list):
+        spells = []
+    spell_specs = [{
+        "name": str(value.get("name") if isinstance(value, dict) else value)[:160],
+    } for value in spells[:20] if value]
+    stance_specs = payload.get("equipped") or equipped_specs
+    boss_release_archive_digest = boss_missing_v2_receipt_digest()
+    result = {
+        "schema": BOSS_MATCHUP_SCHEMA,
+        "game": "elden_ring_reforged" if game == "err" else "elden_ring",
+        "game_key": game,
+        "game_version": payload["regulation_version"],
+        "release_payload_digest": payload["release_payload_digest"],
+        "boss_release_archive_digest": boss_release_archive_digest,
+        "calculator_contract": "soulslike-boss-matchup-v2",
+        "build": build or {"id": None, "name": snapshot.get("name") or "Unsaved build"},
+        "boss": {
+            "key": boss_key,
+            "profile": payload["boss"],
+            "combat_profile_complete": payload["combat_profile_complete"],
+            "combat_profile_note": payload["combat_profile_note"],
+            "journey_cycle": payload["journey_cycle"],
+            "encounter_phase": payload["encounter_phase"],
+            "phase_options": payload["phase_options"],
+            "map_url": payload["boss_map_url"],
+        },
+        "build_context": {
+            "stats": stats,
+            "applied_effects": context.get("effects") or [],
+            "combat_state": context.get("combat_state") or {},
+            "coverage": context.get("coverage") or [],
+            "boundaries": context.get("boundaries") or [],
+        },
+        "damage": {
+            "rows": payload["damage_rows"],
+            "best_label": payload["best_damage_label"],
+            "best_heading": payload["best_damage_heading"],
+            "best_summary": payload["best_damage_summary"],
+            "worst_label": payload["worst_damage_label"],
+        },
+        "status": payload["status_rows"],
+        "rankings": payload["rankings"][:limit],
+        "equipped": payload["equipped"],
+        "stance_moves": _equipped_stance_moves(
+            game, stance_specs, skill_specs, spell_specs,
+            (payload.get("boss") or {}).get("stance"),
+        ),
+        "comparison": {
+            "weapon_scope": scope,
+            "weapon_type": weapon_type,
+            "affinity": affinity,
+            "upgrade_scope": upgrade_scope,
+            "reference_upgrade": reference_upgrade,
+            "reference_max_upgrade": reference_max,
+            "upgrade_material": material,
+        },
+        "evidence": [{
+            "source": "QuestLog boss matchup engine",
+            "release_payload_digest": payload["release_payload_digest"],
+            "boss_release_archive_digest": boss_release_archive_digest,
+            "calculator_contract": "soulslike-boss-matchup-v2",
+        }],
     }
     result["result_digest"] = canonical_digest(result)
     return result

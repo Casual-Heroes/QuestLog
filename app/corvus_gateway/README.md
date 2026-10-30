@@ -135,6 +135,7 @@ must not recreate regulation formulas in a prompt or controller:
 GET  /api/v1/corvus/me/builds/{game}/{build_id}/analysis/
 POST /api/v1/corvus/build-analysis/
 POST /api/v1/corvus/build-compare/
+POST /api/v1/corvus/boss-matchup/
 ```
 
 The saved-build route requires `corvus:read:self` and includes the owner in the
@@ -177,6 +178,32 @@ allowlisted source evidence. Conditional or move-specific values remain
 explicitly unavailable rather than being guessed. The manifest advertises the
 routes, schemas, supported games, limits, scopes, and whether the current token
 has calculation authority.
+
+Boss matchup requests select one owner build or validated in-memory snapshot:
+
+```json
+{
+  "game": "err",
+  "boss": {
+    "key": "Starscourge Radahn",
+    "journey_cycle": 0,
+    "phase": ""
+  },
+  "build": {"saved_build_id": 11},
+  "options": {
+    "weapon_scope": "all",
+    "limit": 25,
+    "physick_active": false
+  }
+}
+```
+
+The `questlog.boss-matchup.v1` response uses the same version-pinned engine as
+the website. It returns the selected encounter profile and phase, damage and
+status defenses, exact equipped-weapon results, equal-investment alternatives,
+stance context, active build effects, explicit calculation boundaries, map
+link, release digest, and deterministic result digest. It never treats an
+incomplete combat profile or an inactive conditional effect as verified.
 
 Private queries derive the owner from the token and include that owner in each
 database query. Tables, columns, joins, and ordering are explicit allowlists.

@@ -10,9 +10,11 @@ from app.questlog_web.views_pages import _sanitize_rune_inventory
 from .auth import CORVUS_CALCULATE_SCOPE, CORVUS_READ_SCOPE
 from .build_analysis import (
     ANALYSIS_SCHEMA,
+    BOSS_MATCHUP_SCHEMA,
     COMPARE_SCHEMA,
     BuildAnalysisError,
     analyze_build,
+    boss_matchup_analysis,
     compare_analyses,
 )
 from .views import (
@@ -21,6 +23,7 @@ from .views import (
     build_analysis,
     build_analysis_saved,
     build_compare,
+    boss_matchup,
 )
 
 
@@ -139,6 +142,29 @@ class BuildAnalysisEngineTests(SimpleTestCase):
             comparison["result_digest"],
             compare_analyses(base, changed, ["survivability"])["result_digest"],
         )
+
+    def test_real_boss_matchup_uses_versioned_website_engine(self):
+        result = boss_matchup_analysis(
+            "elden_ring",
+            self._snapshot(),
+            {
+                "weapons": {
+                    "rh1": {
+                        "name": "Dagger",
+                        "affinity": "Standard",
+                        "upgrade_level": 0,
+                    },
+                },
+                "armor": {},
+                "talismans": [],
+            },
+            {"key": "Adan, Thief of Fire (Malefactor's Evergaol)"},
+        )
+        self.assertEqual(result["schema"], BOSS_MATCHUP_SCHEMA)
+        self.assertEqual(result["boss"]["profile"]["name"], "Adan, Thief of Fire")
+        self.assertEqual(result["equipped"][0]["name"], "Dagger")
+        self.assertTrue(result["rankings"])
+        self.assertEqual(len(result["release_payload_digest"]), 64)
 
     def test_unknown_snapshot_fields_are_rejected(self):
         with self.assertRaises(BuildAnalysisError) as raised:
@@ -284,3 +310,29 @@ class BuildAnalysisEndpointTests(SimpleTestCase):
         ))
         self.assertEqual(response.status_code, 403)
         resolve.assert_not_called()
+
+    @patch("app.corvus_gateway.views.boss_matchup_analysis")
+    @patch("app.corvus_gateway.views._boss_matchup_inputs")
+    @patch("app.corvus_gateway.auth.resolve_api_principal")
+    def test_boss_matchup_binds_build_to_authenticated_owner(
+        self, resolve, inputs, calculate,
+    ):
+        resolve.return_value = self.calculate_principal
+        inputs.return_value = ({"vigor": 20}, {"weapons": {}}, {"id": 11})
+        calculate.return_value = {
+            "schema": BOSS_MATCHUP_SCHEMA,
+            "result_digest": "b" * 64,
+        }
+        response = boss_matchup(self.factory.post(
+            "/api/v1/corvus/boss-matchup/",
+            data=json.dumps({
+                "game": "err",
+                "boss": {"key": "Starscourge Radahn"},
+                "build": {"saved_build_id": 11},
+            }),
+            content_type="application/json",
+        ))
+        self.assertEqual(response.status_code, 200)
+        inputs.assert_called_once_with(
+            77, "err", {"saved_build_id": 11},
+        )
