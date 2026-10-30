@@ -1,0 +1,286 @@
+import json
+from types import SimpleNamespace
+from unittest.mock import MagicMock, patch
+
+from django.test import RequestFactory, SimpleTestCase
+
+from app.lfg.lfg_api_auth import APIPrincipal
+from app.questlog_web.views_pages import _sanitize_rune_inventory
+
+from .auth import CORVUS_CALCULATE_SCOPE, CORVUS_READ_SCOPE
+from .build_analysis import (
+    ANALYSIS_SCHEMA,
+    COMPARE_SCHEMA,
+    BuildAnalysisError,
+    analyze_build,
+    compare_analyses,
+)
+from .views import (
+    _analysis_item_names,
+    _validated_analysis_snapshot,
+    build_analysis,
+    build_analysis_saved,
+    build_compare,
+)
+
+
+class BuildAnalysisEngineTests(SimpleTestCase):
+    def _snapshot(self, **updates):
+        value = {
+            "name": "Calculator fixture",
+            "total_level": 20,
+            "vigor": 15,
+            "mind": 10,
+            "endurance": 12,
+            "strength": 14,
+            "dexterity": 14,
+            "intelligence": 10,
+            "faith": 10,
+            "arcane": 10,
+            "weapon_upgrade_levels": {"rh1": 0},
+        }
+        value.update(updates)
+        return value
+
+    def test_real_er_analysis_uses_authoritative_weapon_calculator(self):
+        result = analyze_build(
+            "elden_ring",
+            self._snapshot(),
+            {
+                "weapons": {
+                    "rh1": {
+                        "name": "Dagger",
+                        "affinity": "Standard",
+                        "upgrade_level": 0,
+                    }
+                },
+                "armor": {},
+                "talismans": [],
+            },
+        )
+        weapon = result["calculated"]["weapon_ar"]["rh1"]
+        self.assertEqual(result["schema"], ANALYSIS_SCHEMA)
+        self.assertEqual(weapon["status"], "verified")
+        self.assertGreater(weapon["ar"], 0)
+        self.assertEqual(weapon["upgrade_level"], 0)
+        self.assertEqual(len(result["regulation_sha256"]), 64)
+        self.assertEqual(len(result["result_digest"]), 64)
+
+    def test_real_err_analysis_applies_fortune_and_enkindling_stats(self):
+        snapshot = self._snapshot(
+            fortune_name="Apothecary",
+            rh1_enkindle_affix="Acrobatic",
+            rh1_enkindle_rarity="Rare",
+            rune_inventory=[{
+                "name": "Grafted Arcane",
+                "effect": "+1 (+4) Arcane",
+                "copies": 2,
+            }],
+        )
+        result = analyze_build(
+            "err",
+            snapshot,
+            {
+                "weapons": {
+                    "rh1": {
+                        "name": "Dagger",
+                        "affinity": "Standard",
+                        "upgrade_level": 0,
+                        "enkindling": {
+                            "affix": "Acrobatic",
+                            "rarity": "Rare",
+                        },
+                    }
+                },
+                "armor": {
+                    "chest": {"name": "Battlemage Robe"},
+                },
+                "talismans": [],
+            },
+        )
+        calculated = result["calculated"]
+        self.assertEqual(calculated["effective_stats"]["arcane"], 15)
+        self.assertEqual(calculated["effective_stats"]["dexterity"], 16)
+        self.assertEqual(
+            calculated["defenses"]["pieces"][0]["name"], "Battlemage Robe",
+        )
+        self.assertEqual(result["game"], "elden_ring_reforged")
+
+    def test_err_resource_rune_multiplier_is_applied_once(self):
+        base = analyze_build(
+            "err", self._snapshot(),
+            {"weapons": {}, "armor": {}, "talismans": []},
+        )
+        with_rune = analyze_build(
+            "err",
+            self._snapshot(rune_inventory=[{
+                "name": "Cursed Health",
+                "copies": 1,
+            }]),
+            {"weapons": {}, "armor": {}, "talismans": []},
+        )
+        base_hp = base["calculated"]["resources"]["hp"]
+        rune_hp = with_rune["calculated"]["resources"]["hp"]
+        self.assertEqual(rune_hp, int(base_hp * 1.00600004196167))
+
+    def test_compare_is_deterministic_and_marks_changed_metrics(self):
+        base = analyze_build(
+            "elden_ring", self._snapshot(),
+            {"weapons": {}, "armor": {}, "talismans": []},
+        )
+        changed = analyze_build(
+            "elden_ring", self._snapshot(vigor=20),
+            {"weapons": {}, "armor": {}, "talismans": []},
+        )
+        comparison = compare_analyses(base, changed, ["survivability"])
+        self.assertEqual(comparison["schema"], COMPARE_SCHEMA)
+        self.assertTrue(comparison["differences"][0]["changed"])
+        self.assertEqual(
+            comparison["result_digest"],
+            compare_analyses(base, changed, ["survivability"])["result_digest"],
+        )
+
+    def test_unknown_snapshot_fields_are_rejected(self):
+        with self.assertRaises(BuildAnalysisError) as raised:
+            _validated_analysis_snapshot({"vigor": 10, "owner_user_id": 999})
+        self.assertEqual(raised.exception.code, "unknown_snapshot_fields")
+
+    @patch("app.questlog_web.views_pages.get_db_session")
+    def test_rune_inventory_uses_canonical_server_data(self, get_db_session):
+        query = MagicMock()
+        query.fetchall.return_value = [
+            ("Grafted Arcane", 4, "+1 (+4) Arcane", "Grafted Runes"),
+        ]
+        database = MagicMock()
+        database.execute.return_value = query
+        context = get_db_session.return_value
+        context.__enter__.return_value = database
+        context.__exit__.return_value = False
+
+        sanitized = _sanitize_rune_inventory([{
+            "name": "Grafted Arcane",
+            "category": "attacker-controlled",
+            "effect": "+999 Arcane",
+            "copies": 999,
+        }])
+
+        self.assertEqual(sanitized, [{
+            "name": "Grafted Arcane",
+            "category": "Grafted Runes",
+            "effect": "+1 (+4) Arcane",
+            "copies": 4,
+            "max_copies": 4,
+        }])
+
+    def test_equipment_id_hydration_is_bound_to_game(self):
+        database = MagicMock()
+        database.execute.return_value.fetchall.return_value = [(42, "Dagger")]
+
+        names = _analysis_item_names(database, "sl_weapons", [42], "err")
+
+        self.assertEqual(names, {42: "Dagger"})
+        self.assertEqual(
+            database.execute.call_args.args[1],
+            {"ids": [42], "game": "err"},
+        )
+
+
+class BuildAnalysisEndpointTests(SimpleTestCase):
+    def setUp(self):
+        self.factory = RequestFactory()
+        self.actor = SimpleNamespace(id=77, username="Ryven", display_name="Ryven")
+        self.read_principal = APIPrincipal(
+            key="client:test:actor:77",
+            actor=self.actor,
+            scopes=frozenset({CORVUS_READ_SCOPE}),
+            client_key="test",
+            is_token=True,
+        )
+        self.calculate_principal = APIPrincipal(
+            key="client:test:actor:77",
+            actor=self.actor,
+            scopes=frozenset({CORVUS_READ_SCOPE, CORVUS_CALCULATE_SCOPE}),
+            client_key="test",
+            is_token=True,
+        )
+        self.analysis = {
+            "schema": ANALYSIS_SCHEMA,
+            "calculated": {},
+            "result_digest": "a" * 64,
+        }
+
+    @patch("app.corvus_gateway.views._analyze_saved_build")
+    @patch("app.corvus_gateway.auth.resolve_api_principal")
+    def test_saved_build_analysis_binds_authenticated_owner(
+        self, resolve, analyze,
+    ):
+        resolve.return_value = self.read_principal
+        analyze.return_value = self.analysis
+        response = build_analysis_saved(
+            self.factory.get(
+                "/api/v1/corvus/me/builds/err/11/analysis/",
+            ),
+            "err",
+            11,
+        )
+        self.assertEqual(response.status_code, 200)
+        analyze.assert_called_once_with(77, "err", 11)
+
+    @patch("app.corvus_gateway.views._analyze_snapshot")
+    @patch("app.corvus_gateway.auth.resolve_api_principal")
+    def test_snapshot_analysis_requires_calculation_scope(
+        self, resolve, analyze,
+    ):
+        resolve.return_value = self.read_principal
+        response = build_analysis(self.factory.post(
+            "/api/v1/corvus/build-analysis/",
+            data=json.dumps({"game": "err", "build_snapshot": {"vigor": 10}}),
+            content_type="application/json",
+        ))
+        self.assertEqual(response.status_code, 403)
+        analyze.assert_not_called()
+
+    @patch("app.corvus_gateway.views._analyze_snapshot")
+    @patch("app.corvus_gateway.auth.resolve_api_principal")
+    def test_snapshot_analysis_is_non_persistent(
+        self, resolve, analyze,
+    ):
+        resolve.return_value = self.calculate_principal
+        analyze.return_value = self.analysis
+        response = build_analysis(self.factory.post(
+            "/api/v1/corvus/build-analysis/",
+            data=json.dumps({"game": "err", "build_snapshot": {"vigor": 10}}),
+            content_type="application/json",
+        ))
+        self.assertEqual(response.status_code, 200)
+        analyze.assert_called_once_with(77, "err", {"vigor": 10})
+
+    @patch("app.corvus_gateway.views._analysis_side")
+    @patch("app.corvus_gateway.auth.resolve_api_principal")
+    def test_compare_resolves_both_sides_for_same_owner(self, resolve, side):
+        resolve.return_value = self.calculate_principal
+        side.side_effect = [self.analysis, self.analysis]
+        response = build_compare(self.factory.post(
+            "/api/v1/corvus/build-compare/",
+            data=json.dumps({
+                "game": "err",
+                "left": {"saved_build_id": 11},
+                "right": {"build_snapshot": {"vigor": 20}},
+                "metrics": ["level"],
+            }),
+            content_type="application/json",
+        ))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(side.call_args_list[0].args[0], 77)
+        self.assertEqual(side.call_args_list[1].args[0], 77)
+
+    @patch("app.corvus_gateway.auth.resolve_api_principal")
+    def test_calculation_rejects_actor_override(self, resolve):
+        response = build_analysis(self.factory.post(
+            "/api/v1/corvus/build-analysis/",
+            data=json.dumps({"game": "err", "build_snapshot": {}}),
+            content_type="application/json",
+            HTTP_X_QUESTLOG_ACTOR_USER="999",
+        ))
+        self.assertEqual(response.status_code, 403)
+        resolve.assert_not_called()

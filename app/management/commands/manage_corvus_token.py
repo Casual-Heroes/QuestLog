@@ -12,13 +12,13 @@ from django.core.management.base import BaseCommand, CommandError
 from django.conf import settings
 from sqlalchemy import text
 
-from app.corvus_gateway.auth import CORVUS_READ_SCOPE
+from app.corvus_gateway.auth import CORVUS_CALCULATE_SCOPE, CORVUS_READ_SCOPE
 from app.db import get_engine
 from app.lfg.lfg_portability_schema import ensure_lfg_portability_schema
 
 
 class Command(BaseCommand):
-    help = "Create or revoke an owner-bound, read-only Corvus API token."
+    help = "Create, capability-upgrade, or revoke an owner-bound Corvus API token."
 
     def add_arguments(self, parser):
         sub = parser.add_subparsers(dest="action", required=True)
@@ -26,8 +26,15 @@ class Command(BaseCommand):
         create.add_argument("--owner-user-id", type=int, required=True)
         create.add_argument("--expires-days", type=int, default=90)
         create.add_argument("--output-env", required=True)
+        create.add_argument(
+            "--include-calculations",
+            action="store_true",
+            help="Permit bounded, non-persistent build analysis POST requests.",
+        )
         revoke = sub.add_parser("revoke")
         revoke.add_argument("client_key")
+        enable = sub.add_parser("enable-calculations")
+        enable.add_argument("client_key")
 
     def handle(self, *args, **options):
         engine = get_engine()
@@ -36,11 +43,39 @@ class Command(BaseCommand):
                 ensure_lfg_portability_schema(connection)
                 result = connection.execute(text(
                     "UPDATE web_api_clients SET is_active=0 "
-                    "WHERE client_key=:key AND scopes=:scope"
-                ), {"key": options["client_key"], "scope": CORVUS_READ_SCOPE})
+                    "WHERE client_key=:key AND scopes IN (:read_scope, :calculate_scope)"
+                ), {
+                    "key": options["client_key"],
+                    "read_scope": CORVUS_READ_SCOPE,
+                    "calculate_scope": (
+                        f"{CORVUS_READ_SCOPE} {CORVUS_CALCULATE_SCOPE}"
+                    ),
+                })
                 if not result.rowcount:
                     raise CommandError("Corvus token not found")
             self.stdout.write(self.style.SUCCESS("Corvus token revoked"))
+            return
+        if options["action"] == "enable-calculations":
+            with engine.begin() as connection:
+                ensure_lfg_portability_schema(connection)
+                result = connection.execute(text(
+                    "UPDATE web_api_clients SET scopes=:calculate_scope "
+                    "WHERE client_key=:key AND scopes=:read_scope "
+                    "AND is_active=1"
+                ), {
+                    "key": options["client_key"],
+                    "read_scope": CORVUS_READ_SCOPE,
+                    "calculate_scope": (
+                        f"{CORVUS_READ_SCOPE} {CORVUS_CALCULATE_SCOPE}"
+                    ),
+                })
+                if not result.rowcount:
+                    raise CommandError(
+                        "Active read-only Corvus token not found or already upgraded"
+                    )
+            self.stdout.write(self.style.SUCCESS(
+                "Corvus non-persistent calculation capability enabled"
+            ))
             return
 
         expires_days = options["expires_days"]
@@ -56,6 +91,9 @@ class Command(BaseCommand):
 
         token = "qlp_" + secrets.token_urlsafe(36)
         client_key = "qlc_" + secrets.token_urlsafe(12)
+        scopes = CORVUS_READ_SCOPE
+        if options["include_calculations"]:
+            scopes += f" {CORVUS_CALCULATE_SCOPE}"
         now = int(time.time())
         descriptor = None
         created_output = False
@@ -76,11 +114,11 @@ class Command(BaseCommand):
                     "(:key,:name,:hash,:prefix,:owner,:scope,1,:now,:expires)"
                 ), {
                     "key": client_key,
-                    "name": "Corvus read-only gateway",
+                    "name": "Corvus read and calculation gateway",
                     "hash": hashlib.sha256(token.encode("utf-8")).hexdigest(),
                     "prefix": token[:12],
                     "owner": owner_id,
-                    "scope": CORVUS_READ_SCOPE,
+                    "scope": scopes,
                     "now": now,
                     "expires": now + expires_days * 86400,
                 })

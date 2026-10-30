@@ -6,13 +6,16 @@ from django.test import RequestFactory, SimpleTestCase
 
 from app.lfg.lfg_api_auth import APIAuthError, APIPrincipal
 
-from .auth import CORVUS_READ_SCOPE
+from .auth import CORVUS_CALCULATE_SCOPE, CORVUS_READ_SCOPE
 from .views import (
+    CATALOG_GAMES,
+    _filter_custom_rows,
     _public_record,
     game_categories,
     game_record,
     game_records,
     game_search,
+    knowledge,
     manifest,
 )
 
@@ -40,6 +43,12 @@ class CorvusGatewaySecurityTests(SimpleTestCase):
         )
         payload = json.loads(response.content)
         self.assertIn("game-record-detail", payload["resources"]["public"])
+        self.assertIn("knowledge", payload["resources"]["public"])
+        self.assertEqual(
+            payload["resources"]["calculations"]["analysis_schema"],
+            "questlog.build-analysis.v1",
+        )
+        self.assertFalse(payload["authority"]["non_persistent_calculation"])
         self.assertTrue(payload["games"][0]["categories_url"].endswith("/categories/"))
 
     @patch("app.corvus_gateway.auth.resolve_api_principal")
@@ -51,6 +60,21 @@ class CorvusGatewaySecurityTests(SimpleTestCase):
         response = manifest(request)
         self.assertEqual(response.status_code, 403)
         resolve.assert_not_called()
+
+    @patch("app.corvus_gateway.auth.resolve_api_principal")
+    def test_calculation_enabled_token_keeps_read_access(self, resolve):
+        resolve.return_value = APIPrincipal(
+            key="client:test:actor:77",
+            actor=self.actor,
+            scopes=frozenset({CORVUS_READ_SCOPE, CORVUS_CALCULATE_SCOPE}),
+            client_key="test",
+            is_token=True,
+        )
+        response = manifest(self.factory.get("/api/v1/corvus/manifest/"))
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(
+            json.loads(response.content)["authority"]["non_persistent_calculation"]
+        )
 
     @patch("app.corvus_gateway.auth.resolve_api_principal")
     def test_non_get_method_is_rejected(self, resolve):
@@ -167,3 +191,165 @@ class CorvusGatewaySecurityTests(SimpleTestCase):
             "name": "Repeatable challenge",
         })
         self.assertNotEqual(first["record_id"], second["record_id"])
+
+    def test_source_records_without_labels_keep_authoritative_identity(self):
+        record = _public_record("nrftw", {
+            "type": "items.upgrade_templates",
+            "id": "210125241162334235",
+            "levels": [],
+        })
+        self.assertEqual(
+            record["name"],
+            "Items Upgrade Templates 210125241162334235",
+        )
+        self.assertNotEqual(record["name"], "Unnamed record")
+
+    def test_records_expose_normalized_location_evidence(self):
+        record = _public_record("remnant_2", {
+            "type": "weapons",
+            "id": 1,
+            "name": "Greatsword",
+            "acquisition_summary": "The Lands Between treasure",
+            "acquisitions": [{
+                "source_type": "map_pickup",
+                "map_layer": "lands_between",
+                "map_x": 5025.7,
+                "map_y": 6233.7,
+            }],
+            "map_url": "/soulslike/database/elden-ring/map/?marker=reference%3Ai1074",
+        })
+        evidence = record["location_evidence"]
+        self.assertEqual(
+            evidence["acquisitions"][0]["source_type"], "map_pickup",
+        )
+        self.assertEqual(evidence["acquisitions"][0]["map_x"], 5025.7)
+        self.assertTrue(evidence["map_url"].startswith("https://"))
+
+    def test_godfrey_icon_exposes_verified_err_acquisition_and_map(self):
+        record = _public_record("err", {
+            "type": "talismans",
+            "key": "Godfrey Icon",
+            "name": "Godfrey Icon",
+        })
+        evidence = record["location_evidence"]
+        self.assertEqual(evidence["status"], "available")
+        self.assertTrue(evidence["acquisitions"])
+        self.assertTrue(evidence["locations"])
+        self.assertIn("m60_39_50_00", json.dumps(evidence))
+        self.assertIn("marker=", evidence["map_url"])
+
+    @patch("app.corvus_gateway.views._ms2_weapon_map_evidence")
+    def test_axatana_exposes_verified_map_merchant_evidence(self, evidence):
+        evidence.return_value = {
+            "axatana": {
+                "acquisition_summary": (
+                    "Weapon-location map sold by the generic map merchant "
+                    "for 1,100 gold"
+                ),
+                "acquisitions": [{
+                    "source_type": "weapon_map_merchant",
+                    "price": 1100,
+                    "currency": "gold",
+                }],
+            },
+        }
+        record = _public_record("mortal_shell_2", {
+            "type": "weapons", "source_id": "axatana", "name": "Axatana",
+        })
+        self.assertEqual(record["location_evidence"]["status"], "available")
+        self.assertEqual(
+            record["location_evidence"]["acquisitions"][0]["price"], 1100,
+        )
+        self.assertEqual(
+            record["canonical_url"],
+            "https://questlog.casual-heroes.com/soulslike/mortal-shell-2/weapons/axatana/",
+        )
+
+    def test_structured_player_facing_fields_are_searchable(self):
+        rows = ({
+            "type": "placement",
+            "name": "Placement",
+            "locations": [{"player_facing_area_name": "Riverside Cavern"}],
+        },)
+        self.assertEqual(
+            _filter_custom_rows(rows, "Riverside Cavern"), list(rows),
+        )
+
+    def test_missing_location_evidence_is_explicit(self):
+        record = _public_record("crimson_desert", {
+            "type": "weapons", "id": 10, "name": "Test weapon",
+        })
+        self.assertEqual(
+            record["location_evidence"]["status"],
+            "not_exposed_by_active_release",
+        )
+
+    @patch("app.corvus_gateway.views._catalog_page")
+    @patch("app.corvus_gateway.auth.resolve_api_principal")
+    def test_knowledge_compares_exact_variants(self, resolve, catalog):
+        resolve.return_value = self.principal
+
+        def rows(game, query, limit, offset, *, category=""):
+            return [_public_record(game, {
+                "type": "talismans",
+                "name": "Godfrey Icon",
+                "effect": "ERR charged skills" if game == "err" else "Vanilla charged skills",
+                "weight": 0 if game == "err" else 0.8,
+            })]
+
+        catalog.side_effect = rows
+        response = knowledge(self.factory.get(
+            "/api/v1/corvus/knowledge/"
+            "?q=Godfrey%20Icon&games=elden_ring,err&category=talismans"
+        ))
+        self.assertEqual(response.status_code, 200)
+        payload = json.loads(response.content)
+        self.assertTrue(payload["comparison"]["available"])
+        fields = {row["field"] for row in payload["comparison"]["differences"]}
+        self.assertIn("effect", fields)
+        self.assertIn("weight", fields)
+
+    def test_ms2_weapon_relationships_expose_full_tarstone_evidence(self):
+        record = _public_record("mortal_shell_2", {
+            "type": "weapons",
+            "source_id": "axatana",
+            "name": "Axatana",
+            "compatible_upgrades": [{
+                "source_id": "Melee_CriticalFlow",
+                "name": "Grudge Stone",
+                "description": "Guaranteed critical hit",
+                "category": "melee",
+                "slot": "weapon",
+                "max_level": 3,
+                "levels": [{
+                    "level": 3,
+                    "effect": "Every 5 attacks",
+                    "metrics": [{
+                        "impact_key": "critical",
+                        "impact_label": "Critical",
+                    }],
+                }],
+            }],
+        })
+        relationships = record["relationships"]
+        self.assertEqual(relationships["compatible_tarstone_count"], 1)
+        self.assertEqual(
+            relationships["compatible_tarstones"][0]["levels"][0]["effect"],
+            "Every 5 attacks",
+        )
+        self.assertEqual(
+            relationships["tarstones_by_impact"]["Critical"][0]["name"],
+            "Grudge Stone",
+        )
+
+    def test_every_catalog_game_emits_a_guarded_questlog_browser_action(self):
+        for game in CATALOG_GAMES:
+            with self.subTest(game=game):
+                record = _public_record(game, {
+                    "type": "records", "id": 1, "name": "Example",
+                })
+                self.assertEqual(
+                    record["browser_action"]["allowed_host"],
+                    "questlog.casual-heroes.com",
+                )
+                self.assertTrue(record["canonical_url"].startswith("https://"))

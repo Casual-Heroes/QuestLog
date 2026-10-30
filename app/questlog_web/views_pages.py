@@ -9108,10 +9108,15 @@ def _sanitize_rune_inventory(raw_runes: list) -> list:
         return []  # reject oversized payloads entirely
     try:
         with get_db_session() as db:
-            max_forge_map = {
-                r[0]: r[1]
+            rune_map = {
+                r[0]: {
+                    'max_forge_level': r[1],
+                    'effect': r[2] or '',
+                    'rune_type': r[3] or '',
+                }
                 for r in db.execute(text(
-                    "SELECT name, max_forge_level FROM sl_err_binding_runes"
+                    "SELECT name, max_forge_level, effect, rune_type "
+                    "FROM sl_err_binding_runes"
                 )).fetchall()
             }
     except Exception:
@@ -9123,14 +9128,20 @@ def _sanitize_rune_inventory(raw_runes: list) -> list:
         if not isinstance(entry, dict):
             continue
         name = str(entry.get('name', ''))[:200]
-        copies = int(entry.get('copies', 0))
-        max_copies = max_forge_map.get(name)
-        if max_copies is None:
+        try:
+            copies = int(entry.get('copies', 0))
+        except (TypeError, ValueError):
+            copies = 0
+        definition = rune_map.get(name)
+        if definition is None:
             continue  # unknown rune name - drop it
+        max_copies = int(definition['max_forge_level'] or 0)
         sanitized.append({
-            **entry,
             'name': name,
+            'category': definition['rune_type'],
+            'effect': definition['effect'],
             'copies': max(0, min(copies, max_copies)),  # clamp to [0, max_forge_level]
+            'max_copies': max_copies,
         })
     return sanitized
 

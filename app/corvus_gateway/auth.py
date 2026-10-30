@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from functools import wraps
 import logging
+import time
 
 from django.http import JsonResponse
 
@@ -11,75 +12,161 @@ from app.lfg.lfg_api_auth import APIAuthError, resolve_api_principal
 
 
 CORVUS_READ_SCOPE = "corvus:read:self"
+CORVUS_CALCULATE_SCOPE = "corvus:calculate:self"
+CORVUS_ALLOWED_SCOPES = frozenset({
+    CORVUS_READ_SCOPE,
+    CORVUS_CALCULATE_SCOPE,
+})
 logger = logging.getLogger(__name__)
 
 
-def corvus_read_required(view):
-    """Require an owner-bound Corvus token and reject ambient write authority."""
+def _corvus_required(*, required_scope, methods):
+    """Require one owner-bound Corvus capability with no unrelated authority."""
 
-    @wraps(view)
-    def wrapped(request, *args, **kwargs):
-        if request.method not in {"GET", "HEAD"}:
-            response = JsonResponse(
-                {"error": {"code": "read_only", "message": "Corvus is read-only."}},
-                status=405,
+    allowed_methods = frozenset(methods)
+
+    def decorate(view):
+        @wraps(view)
+        def wrapped(request, *args, **kwargs):
+            if request.method not in allowed_methods:
+                allow = ", ".join(sorted(allowed_methods))
+                response = JsonResponse(
+                    {
+                        "error": {
+                            "code": "method_not_allowed",
+                            "message": "This Corvus capability does not allow that method.",
+                        }
+                    },
+                    status=405,
+                )
+                response["Allow"] = allow
+                return response
+            if request.headers.get("X-QuestLog-Actor-User"):
+                logger.warning(
+                    "Corvus actor override rejected",
+                    extra={
+                        "corvus_required_scope": required_scope,
+                        "corvus_request_method": request.method,
+                        "corvus_request_path": request.path,
+                    },
+                )
+                return JsonResponse(
+                    {
+                        "error": {
+                            "code": "actor_override_forbidden",
+                            "message": "Corvus tokens cannot select another QuestLog actor.",
+                        }
+                    },
+                    status=403,
+                )
+            try:
+                principal = resolve_api_principal(
+                    request,
+                    required_scope=required_scope,
+                )
+            except APIAuthError as error:
+                logger.warning(
+                    "Corvus capability authorization rejected",
+                    extra={
+                        "corvus_required_scope": required_scope,
+                        "corvus_request_method": request.method,
+                        "corvus_request_path": request.path,
+                        "corvus_authorization_code": error.code,
+                    },
+                )
+                return JsonResponse(
+                    {"error": {"code": error.code, "message": error.message}},
+                    status=error.status,
+                )
+            if not principal.is_token or not principal.actor:
+                return JsonResponse(
+                    {
+                        "error": {
+                            "code": "service_token_required",
+                            "message": "A Corvus service token is required.",
+                        }
+                    },
+                    status=401,
+                )
+            if (
+                required_scope not in principal.scopes
+                or not principal.scopes <= CORVUS_ALLOWED_SCOPES
+            ):
+                logger.warning(
+                    "Corvus unsupported authority rejected",
+                    extra={
+                        "corvus_client_key": principal.client_key,
+                        "corvus_owner_user_id": principal.actor.id,
+                        "corvus_required_scope": required_scope,
+                        "corvus_request_method": request.method,
+                        "corvus_request_path": request.path,
+                    },
+                )
+                return JsonResponse(
+                    {
+                        "error": {
+                            "code": "corvus_scope_mismatch",
+                            "message": "The Corvus token carries unsupported authority.",
+                        }
+                    },
+                    status=403,
+                )
+            request.corvus_principal = principal
+            started = time.monotonic()
+            try:
+                response = view(request, *args, **kwargs)
+            except Exception:
+                logger.exception(
+                    "Corvus capability request failed",
+                    extra={
+                        "corvus_client_key": principal.client_key,
+                        "corvus_owner_user_id": principal.actor.id,
+                        "corvus_required_scope": required_scope,
+                        "corvus_request_method": request.method,
+                        "corvus_request_path": request.path,
+                        "corvus_duration_ms": round(
+                            (time.monotonic() - started) * 1000, 3,
+                        ),
+                    },
+                )
+                raise
+            response["Cache-Control"] = "no-store"
+            response["X-Content-Type-Options"] = "nosniff"
+            logger.info(
+                "Corvus capability request",
+                extra={
+                    "corvus_client_key": principal.client_key,
+                    "corvus_owner_user_id": principal.actor.id,
+                    "corvus_required_scope": required_scope,
+                    "corvus_request_method": request.method,
+                    "corvus_request_path": request.path,
+                    "corvus_response_status": response.status_code,
+                    "corvus_response_bytes": len(response.content),
+                    "corvus_duration_ms": round(
+                        (time.monotonic() - started) * 1000, 3,
+                    ),
+                },
             )
-            response["Allow"] = "GET, HEAD"
             return response
-        if request.headers.get("X-QuestLog-Actor-User"):
-            return JsonResponse(
-                {
-                    "error": {
-                        "code": "actor_override_forbidden",
-                        "message": "Corvus tokens cannot select another QuestLog actor.",
-                    }
-                },
-                status=403,
-            )
-        try:
-            principal = resolve_api_principal(
-                request,
-                required_scope=CORVUS_READ_SCOPE,
-            )
-        except APIAuthError as error:
-            return JsonResponse(
-                {"error": {"code": error.code, "message": error.message}},
-                status=error.status,
-            )
-        if not principal.is_token or not principal.actor:
-            return JsonResponse(
-                {
-                    "error": {
-                        "code": "service_token_required",
-                        "message": "A Corvus service token is required.",
-                    }
-                },
-                status=401,
-            )
-        if principal.scopes != frozenset({CORVUS_READ_SCOPE}):
-            return JsonResponse(
-                {
-                    "error": {
-                        "code": "corvus_scope_mismatch",
-                        "message": "Corvus tokens must carry only the owner read scope.",
-                    }
-                },
-                status=403,
-            )
-        request.corvus_principal = principal
-        response = view(request, *args, **kwargs)
-        response["Cache-Control"] = "no-store"
-        response["X-Content-Type-Options"] = "nosniff"
-        logger.info(
-            "Corvus read request",
-            extra={
-                "corvus_client_key": principal.client_key,
-                "corvus_owner_user_id": principal.actor.id,
-                "corvus_request_method": request.method,
-                "corvus_request_path": request.path,
-                "corvus_response_status": response.status_code,
-            },
-        )
-        return response
 
-    return wrapped
+        return wrapped
+
+    return decorate
+
+
+def corvus_read_required(view):
+    """Require owner-bound read authority for GET/HEAD gateway requests."""
+
+    return _corvus_required(
+        required_scope=CORVUS_READ_SCOPE,
+        methods={"GET", "HEAD"},
+    )(view)
+
+
+def corvus_calculate_required(view):
+    """Allow bounded, non-persistent calculations without granting writes."""
+
+    return _corvus_required(
+        required_scope=CORVUS_CALCULATE_SCOPE,
+        methods={"POST"},
+    )(view)

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 from collections import Counter
+import hashlib
 import json
 from functools import lru_cache
 import logging
@@ -12,13 +13,28 @@ from urllib.parse import quote, urlencode
 
 from django.http import JsonResponse
 from django.utils.text import slugify
+from django_ratelimit.decorators import ratelimit
 from sqlalchemy import bindparam, inspect, text
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.db import get_db_session
+from app.questlog_web.soulslike_build_history import snapshot_from_row
 from app.questlog_web.landing_context import build_landing_game_capabilities
 
-from .auth import CORVUS_READ_SCOPE, corvus_read_required
+from .auth import (
+    CORVUS_CALCULATE_SCOPE,
+    CORVUS_READ_SCOPE,
+    corvus_calculate_required,
+    corvus_read_required,
+)
+from .build_analysis import (
+    ANALYSIS_SCHEMA,
+    CALCULATOR_VERSION,
+    COMPARE_SCHEMA,
+    BuildAnalysisError,
+    analyze_build,
+    compare_analyses,
+)
 from .registry import GAME_ALIASES, OWNED_RESOURCES
 
 
@@ -54,6 +70,29 @@ ER_PUBLIC_REGULATION_CATEGORIES = {
     "weapons", "armor", "helm", "chest", "gauntlet", "leg", "talismans",
     "magic", "classes", "spirit_ashes", "crystal_tears",
 }
+ANALYSIS_GAMES = frozenset({"elden_ring", "err"})
+ANALYSIS_BUILD_TABLES = {
+    "elden_ring": "sl_er_builds",
+    "err": "sl_err_builds",
+}
+ANALYSIS_SNAPSHOT_FIELDS = frozenset({
+    "name", "description", "class_id", "class_name", "total_level",
+    "level_override_enabled", "playstyle_tag", "is_public", "spells",
+    "spirit_ash_name", "spirit_ash_upgrade", "tear_1_name", "tear_2_name",
+    "scadutree_level", "weapon_upgrade_levels", "helm_id", "helm_name",
+    "chest_id", "chest_name", "gauntlet_id", "gauntlet_name", "leg_id",
+    "leg_name", "fortune_name", "minor_fortune_name", "curio_selections",
+    "rune_inventory", "binding_runes",
+    *(f"talisman_{index}_{suffix}" for index in range(1, 5)
+      for suffix in ("id", "name")),
+    *(f"{slot}_{suffix}" for slot in ("rh1", "rh2", "rh3", "lh1", "lh2", "lh3")
+      for suffix in (
+          "weapon_id", "weapon_name", "aow_name", "affinity",
+          "enkindle_affix", "enkindle_rarity",
+      )),
+    "vigor", "mind", "endurance", "strength", "dexterity",
+    "intelligence", "faith", "arcane",
+})
 
 
 def _limit(request):
@@ -155,17 +194,28 @@ def _record_name(row):
             return localized
     presentation = row.get("presentation")
     if isinstance(presentation, dict):
-        return (
+        presented = (
             _localized_english(presentation.get("name"))
             or str(presentation.get("internal_name") or "").strip()
         )
+        if presented:
+            return presented
+    identifier = next((
+        row.get(key) for key in (
+            "regulation_id", "id", "quantum_guid", "guid", "source_id",
+        ) if row.get(key) not in (None, "")
+    ), None)
+    if identifier is not None:
+        category = str(row.get("type") or row.get("entity_type") or "record")
+        return f"{category.replace('_', ' ').replace('.', ' ').title()} {identifier}"
     return "Unnamed record"
 
 
 def _record_key(row):
     for key in (
         "stable_id", "route_key", "source_id", "item_id", "record_id",
-        "activity_id", "id", "key", "slug", "guid", "quantum_guid", "name",
+        "activity_id", "regulation_id", "id", "key", "slug", "guid",
+        "quantum_guid", "name",
     ):
         value = row.get(key)
         if value not in (None, "") and not isinstance(value, (dict, list)):
@@ -226,7 +276,9 @@ def _canonical_record_path(game, category, row):
     name = _record_name(row)
     key = _record_key(row)
     if game in {"elden_ring", "err"}:
-        if category in {"goods", "npcs", "quests", "locations"} and row.get("route_key"):
+        if category in {
+            "armor", "talismans", "goods", "npcs", "quests", "locations",
+        } and row.get("route_key"):
             return f"{root}{category}/{quote(str(row['route_key']), safe='')}/"
         return _query_url(root, category, name)
     if game == "dragons_dogma_2" and row.get("route_key"):
@@ -289,7 +341,274 @@ def _category_path(game, category):
     return _query_url(root, category, "")
 
 
+def _record_with_evidence(game, row):
+    category = _record_category(row)
+    name = _record_name(row)
+    if game in {"elden_ring", "err"} and category == "weapons":
+        from app.questlog_web.soulslike_database_release import (
+            _weapon_map_url,
+            weapon_acquisition_records,
+        )
+
+        acquisitions = weapon_acquisition_records(game, name)
+        return {
+            **row,
+            "name": name,
+            "acquisitions": acquisitions,
+            "acquisition_summary": next((
+                str(acquisition.get("label") or "").strip()
+                for acquisition in acquisitions
+                if acquisition.get("label")
+            ), ""),
+            "map_url": _weapon_map_url(game, name, acquisitions),
+        }
+    if game in {"elden_ring", "err"} and category in {"armor", "talismans"}:
+        if category == "armor":
+            from app.questlog_web.er_err_armor_release import (
+                armor_record, armor_world_markers,
+            )
+            source = armor_record(game, name)
+            markers = armor_world_markers(game)
+        else:
+            from app.questlog_web.er_err_talisman_release import (
+                talisman_record, talisman_world_markers,
+            )
+            source = talisman_record(game, name)
+            markers = talisman_world_markers(game)
+        if not source:
+            return row
+        matching_markers = [
+            marker for marker in markers
+            if _name_key(marker.get("label")) == _name_key(name)
+        ]
+        map_url = ""
+        if matching_markers:
+            game_slug = "elden-ring-reforged" if game == "err" else "elden-ring"
+            map_url = (
+                f"/soulslike/database/{game_slug}/map/?"
+                + urlencode({"marker": matching_markers[0]["id"]})
+            )
+        return {
+            **row,
+            "acquisitions": list(source.get("acquisitions") or []),
+            "exact_locations": list(source.get("exact_locations") or []),
+            "encounter_reward_placements": list(
+                source.get("encounter_reward_placements") or []
+            ),
+            "acquisition_summary": _release_acquisition_summary(source),
+            "map_url": map_url,
+            "map_markers": matching_markers,
+        }
+    if game == "mortal_shell_2" and category == "weapons":
+        candidates = [
+            name, row.get("source_id"), row.get("internal_source_id"),
+            *(row.get("legacy_source_ids") or []),
+        ]
+        evidence_index = _ms2_weapon_map_evidence()
+        evidence = next((
+            evidence_index.get(_name_key(candidate))
+            for candidate in candidates if candidate
+            if evidence_index.get(_name_key(candidate))
+        ), None)
+        if evidence:
+            return {**row, **evidence}
+    return row
+
+
+def _name_key(value):
+    return " ".join(str(value or "").casefold().replace("’", "'").split())
+
+
+def _release_acquisition_summary(source):
+    acquisitions = source.get("acquisitions") or []
+    exact_locations = source.get("exact_locations") or []
+    encounters = source.get("encounter_reward_placements") or []
+    source_types = {row.get("source_type") for row in acquisitions}
+    first_placement = next((
+        placement
+        for acquisition in acquisitions
+        for placement in acquisition.get("placements") or []
+        if placement.get("map_id")
+    ), None)
+    if first_placement:
+        return f"Verified map acquisition ({first_placement['map_id']})"
+    if exact_locations:
+        location = exact_locations[0]
+        location_type = str(
+            location.get("location_type") or "exact location"
+        ).replace("_", " ")
+        return (
+            f"Verified {location_type} "
+            f"({location.get('map_id') or 'map unresolved'})"
+        )
+    if encounters:
+        return f"Verified encounter reward ({encounters[0].get('map_id') or 'map unresolved'})"
+    if "shop" in source_types:
+        return "Verified merchant purchase"
+    if "enemy_lot" in source_types:
+        return "Verified enemy drop"
+    if acquisitions:
+        return "Verified acquisition record"
+    return ""
+
+
+def _nested_values(value, wanted_key):
+    matches = []
+    if isinstance(value, dict):
+        if str(value.get("Name") or "").casefold() == wanted_key.casefold():
+            if "Value" in value:
+                matches.append(value["Value"])
+        for key, item in value.items():
+            if str(key).casefold() == wanted_key.casefold():
+                matches.append(item)
+            matches.extend(_nested_values(item, wanted_key))
+    elif isinstance(value, (list, tuple)):
+        for item in value:
+            matches.extend(_nested_values(item, wanted_key))
+    return matches
+
+
+@lru_cache(maxsize=1)
+def _ms2_weapon_map_evidence():
+    """Return verified map-merchant evidence from the active MS2 release."""
+    from app.mortal_shell_2.mortal_shell_2_releases import active_release
+
+    release = active_release()
+    relative = "asset_catalog/weapons.jsonl"
+    artifact = ((release or {}).get("artifacts") or {}).get(relative)
+    if not release or not isinstance(artifact, dict):
+        return {}
+    try:
+        path = (Path(release["_directory"]) / relative).resolve()
+        path.relative_to(Path(release["_directory"]).resolve())
+        content = path.read_bytes()
+        if (
+            len(content) != int(artifact["bytes"])
+            or hashlib.sha256(content).hexdigest() != str(artifact["sha256"])
+        ):
+            return {}
+    except (OSError, KeyError, TypeError, ValueError):
+        return {}
+    records = {}
+    for raw_line in content.splitlines():
+        if b"ID_Map_Weapon_" not in raw_line:
+            continue
+        try:
+            source = json.loads(raw_line)
+        except (TypeError, ValueError, json.JSONDecodeError):
+            continue
+        asset_id = str(source.get("asset_id") or "")
+        if not asset_id.startswith("ID_Map_Weapon_"):
+            continue
+        weapon_tags = [
+            str(value).removeprefix("Weapon.")
+            for value in _nested_values(source, "TagName")
+            if str(value).startswith("Weapon.")
+        ]
+        if not weapon_tags:
+            continue
+        prices = [
+            int(value) for value in _nested_values(source, "Cost")
+            if isinstance(value, (int, float)) and value >= 0
+        ]
+        name = weapon_tags[0]
+        price = prices[0] if prices else None
+        price_text = f" for {price:,} gold" if price is not None else ""
+        acquisition = {
+            "source_type": "weapon_map_merchant",
+            "source_label": "Map merchant",
+            "label": f"Weapon-location map sold by the generic map merchant{price_text}",
+            "description": (
+                "This purchase reveals the weapon location; the extracted "
+                "record does not provide the weapon's world coordinates."
+            ),
+            "price": price,
+            "currency": "gold" if price is not None else "",
+            "source_asset": asset_id,
+            "evidence": "Dialogue.Merchant.Map",
+        }
+        records[_name_key(name)] = {
+            "acquisition_summary": acquisition["label"],
+            "acquisitions": [acquisition],
+        }
+    return records
+
+
+def _evidence_list(value):
+    if value in (None, "", [], (), {}):
+        return []
+    if isinstance(value, (list, tuple)):
+        return [item for item in value if item not in (None, "", {}, [])]
+    return [value]
+
+
+def _location_evidence(row):
+    acquisitions = _evidence_list(row.get("acquisitions"))
+    acquisitions.extend(_evidence_list(row.get("acquisition")))
+    hint = str(next((
+        row.get(key) for key in (
+            "acquisition_hint", "acquisition_detail", "how_to_get",
+            "obtained_from", "drop_note", "uses_source_label",
+        ) if row.get(key)
+    ), "")).strip()
+    if hint and not acquisitions:
+        acquisitions.append({
+            "source_type": "acquisition_hint",
+            "label": hint,
+        })
+    acquisition_types = _evidence_list(row.get("acquisition_types"))
+    related_contexts = _evidence_list(row.get("related_contexts"))
+    if (acquisition_types or related_contexts) and not acquisitions:
+        acquisitions.append({
+            "source_type": "catalog_relationship",
+            "acquisition_types": acquisition_types,
+            "related_contexts": related_contexts,
+        })
+    rewarded_by = _evidence_list(row.get("rewarded_by_quests"))
+    if rewarded_by:
+        acquisitions.append({
+            "source_type": "quest_reward",
+            "quests": rewarded_by,
+        })
+    locations = []
+    for key in ("locations", "event_locations", "exact_locations"):
+        locations.extend(_evidence_list(row.get(key)))
+    direct_location = row.get("location")
+    region = row.get("region")
+    if (
+        direct_location not in (None, "", [], {})
+        or region not in (None, "", [], {})
+    ):
+        locations.append({"location": direct_location, "region": region})
+    coords = row.get("coords")
+    if coords not in (None, "", [], {}):
+        locations.append({"coordinates": coords})
+    position = row.get("position") or row.get("map_coordinates")
+    if position not in (None, "", [], {}):
+        locations.append({"position": position})
+    payload = row.get("payload")
+    if isinstance(payload, dict):
+        for area in _nested_values(payload, "player_facing_areas"):
+            locations.extend(_evidence_list(area))
+        for area in _nested_values(payload, "player_facing_area_name"):
+            if area:
+                locations.append({"location": area})
+    summary = str(row.get("acquisition_summary") or hint).strip()[:500]
+    encounters = _evidence_list(row.get("encounter_reward_placements"))
+    map_url = _absolute_url(row.get("map_url") or "")
+    has_evidence = bool(summary or acquisitions or locations or encounters or map_url)
+    return {
+        "status": "available" if has_evidence else "not_exposed_by_active_release",
+        "acquisition_summary": summary,
+        "acquisitions": _json_safe(acquisitions),
+        "locations": _json_safe(locations),
+        "encounter_reward_placements": _json_safe(encounters),
+        "map_url": map_url,
+    }
+
+
 def _public_record(game, row):
+    row = _record_with_evidence(game, row)
     category = _record_category(row)
     key = _record_key(row)
     canonical_path = _canonical_record_path(game, category, row)
@@ -302,6 +621,8 @@ def _public_record(game, row):
         "summary": _summary(row),
         "canonical_url": canonical_url,
         "database_url": _absolute_url(GAME_DATABASE_URLS[game]),
+        "location_evidence": _location_evidence(row),
+        "relationships": _record_relationships(row),
         "browser_action": {
             "action": "open_default_browser",
             "url": canonical_url,
@@ -310,6 +631,48 @@ def _public_record(game, row):
         },
         "data": _json_safe(row),
     }
+
+
+def _record_relationships(row):
+    """Expose typed, player-facing relationships without discarding source data."""
+    compatible = row.get("compatible_upgrades")
+    relationships = {}
+    if isinstance(compatible, (list, tuple)):
+        relationships["compatible_tarstones"] = _json_safe(compatible)
+        relationships["compatible_tarstone_count"] = len(compatible)
+        impact_groups = {}
+        for option in compatible:
+            if not isinstance(option, dict):
+                continue
+            impacts = []
+            for level in option.get("levels") or []:
+                for metric in level.get("source_metrics") or level.get("metrics") or []:
+                    label = str(metric.get("impact_label") or "").strip()
+                    if label and label not in impacts:
+                        impacts.append(label)
+            for impact in impacts or ["Utility"]:
+                impact_groups.setdefault(impact, []).append({
+                    "source_id": option.get("source_id"),
+                    "name": option.get("name"),
+                    "category": option.get("category"),
+                    "slot": option.get("slot"),
+                    "description": option.get("description"),
+                    "max_level": option.get("max_level"),
+                })
+        relationships["tarstones_by_impact"] = impact_groups
+    for source_key, public_key in (
+        ("related_records", "related_records"),
+        ("related_items", "related_items"),
+        ("rewards", "rewards"),
+        ("reward_items", "reward_items"),
+        ("quest_rewards", "quest_rewards"),
+        ("rewarded_by_quests", "rewarded_by_quests"),
+        ("acquisitions", "acquisitions"),
+    ):
+        value = row.get(source_key)
+        if isinstance(value, (list, tuple)) and value:
+            relationships[public_key] = _json_safe(value)
+    return relationships
 
 
 def _typed_rows(category, values):
@@ -425,21 +788,13 @@ def _custom_catalog_rows(game):
                 or not isinstance(values, (dict, list, tuple))
             ):
                 continue
+            # Armor and talismans have richer, release-pinned catalog adapters
+            # containing effects, acquisition evidence, and detail-page fields.
+            # Never replace those records with the thinner builder payload.
+            if category in {"armor", "helm", "chest", "gauntlet", "leg", "talismans"}:
+                continue
             public_category = ER_CATEGORY_ALIASES.get(category, category)
-            if category == "armor":
-                armor_values = values.items() if isinstance(values, dict) else enumerate(values)
-                rows.extend({
-                    "key": key,
-                    **dict(value),
-                    "armor_slot": str(value.get("type") or value.get("slot") or ""),
-                    "type": "armor",
-                } for key, value in armor_values if isinstance(value, dict))
-            elif category in {"helm", "chest", "gauntlet", "leg"}:
-                rows.extend({
-                    **row, "type": "armor", "armor_slot": category,
-                } for row in _typed_rows("armor", values))
-            else:
-                rows.extend(_typed_rows(public_category, values))
+            rows.extend(_typed_rows(public_category, values))
         if game == "elden_ring":
             affinity_weapons = {}
             for weapon_name, variants in (payload.get("weapons") or {}).items():
@@ -461,7 +816,9 @@ def _custom_catalog_rows(game):
         } for name, values in (
             value for value in _aow_regulation_entries(game).values()
         ))
-        for category in ("goods", "npcs", "quests", "locations"):
+        for category in (
+            "armor", "talismans", "goods", "npcs", "quests", "locations",
+        ):
             rows.extend(
                 {**dict(row), "type": category}
                 for row in catalog_rows(game, category)
@@ -492,23 +849,36 @@ def _custom_catalog_rows(game):
         return tuple(rows)
     if game == "mortal_shell_2":
         from app.mortal_shell_2.mortal_shell_2_reference import (
+            build_reference_data,
             item_reference_rows,
+            permanent_pickup_reference,
+            seal_reference,
             shell_reference_rows,
             tarstone_reference_rows,
-            weapon_reference_rows,
         )
         from app.mortal_shell_2.mortal_shell_2_releases import (
             mortal_shell_2_boss_registry,
         )
 
         rows = []
-        for category, loader in (
-            ("weapons", weapon_reference_rows),
-            ("shells", shell_reference_rows),
-            ("tarstones", tarstone_reference_rows),
-            ("items", item_reference_rows),
-        ):
-            rows.extend(_typed_rows(category, loader()))
+        references = build_reference_data()
+        rows.extend(_typed_rows("weapons", references.get("weapons") or []))
+        rows.extend(_typed_rows("shells", shell_reference_rows()))
+        rows.extend(_typed_rows("tarstones", tarstone_reference_rows()))
+        rows.extend(_typed_rows("items", item_reference_rows()))
+        permanent = permanent_pickup_reference()
+        rows.extend(_typed_rows("permanent_pickups", permanent.get("items") or []))
+        rows.extend(_typed_rows("seals", seal_reference().get("seals") or []))
+        progression = references.get("character_progression") or {}
+        for section, values in progression.items():
+            if isinstance(values, (dict, list, tuple)):
+                rows.extend(_typed_rows(f"character_progression.{section}", values))
+        rows.append({
+            "type": "tarstone_system",
+            "key": "tarstone-system",
+            "name": "Tarstone system",
+            **dict(references.get("tarstone_system") or {}),
+        })
         rows.extend(_typed_rows("bosses", mortal_shell_2_boss_registry()))
         return tuple(rows)
     if game == "nrftw":
@@ -690,36 +1060,113 @@ def _catalog_record(game, record_id):
 
 
 def _filter_custom_rows(rows, query):
-    terms = query.casefold().split()
+    terms = tuple(dict.fromkeys(query.casefold().split()))
     if not terms:
         return list(rows)
     selected = []
     for row in rows:
-        values = [
-            str(row.get(key) or "")
-            for key in (
-                "type", "key", "id", "stable_id", "route_key", "name",
-                "label", "canonical_label", "display_name", "source_name",
-                "category", "description", "summary", "location", "effect",
-            )
-        ]
-        presentation = row.get("presentation")
-        if isinstance(presentation, dict):
-            values.append(str(presentation.get("internal_name") or ""))
-            for key in ("name", "description"):
-                localized = presentation.get(key)
-                if isinstance(localized, dict):
-                    values.append(str(localized.get("key") or ""))
-                    locales = localized.get("locales")
-                    if isinstance(locales, dict):
-                        values.append(str(locales.get("en") or ""))
-        weapon = row.get("weapon")
-        if isinstance(weapon, dict):
-            values.extend(str(value) for value in weapon.values())
-        haystack = " ".join(values).casefold()
+        haystack = " ".join(_search_field_values(row)).casefold()
         if all(term in haystack for term in terms):
             selected.append(row)
     return selected
+
+
+def _search_field_values(row):
+    """Return bounded identity, description, and evidence fields for search."""
+    keys = (
+        "type", "key", "id", "stable_id", "route_key", "source_id",
+        "item_id", "activity_id", "name", "label", "canonical_label",
+        "display_name", "source_name", "internal_name", "category",
+        "description", "summary", "caption", "lore", "effect", "purpose",
+        "location", "locations", "event_locations", "region", "coords",
+        "position", "acquisition_summary", "acquisition_hint",
+        "acquisition_detail", "how_to_get", "obtained_from", "drop_note",
+        "acquisition_types", "related_contexts", "rewarded_by_quests",
+        "rewards", "loot_rewards", "reward_items",
+    )
+    values = []
+    for key in keys:
+        values.extend(_bounded_search_values(row.get(key)))
+    presentation = row.get("presentation")
+    if isinstance(presentation, dict):
+        values.append(str(presentation.get("internal_name") or ""))
+        for key in ("name", "description"):
+            localized = presentation.get(key)
+            if isinstance(localized, dict):
+                values.append(str(localized.get("key") or ""))
+                locales = localized.get("locales")
+                if isinstance(locales, dict):
+                    values.append(str(locales.get("en") or ""))
+    weapon = row.get("weapon")
+    if isinstance(weapon, dict):
+        values.extend(_bounded_search_values(weapon))
+    return values
+
+
+def _bounded_search_values(value, *, depth=0):
+    if value in (None, "") or depth > 2:
+        return []
+    if isinstance(value, dict):
+        values = []
+        for key, item in list(value.items())[:50]:
+            values.append(str(key)[:500])
+            values.extend(_bounded_search_values(item, depth=depth + 1))
+        return values
+    if isinstance(value, (list, tuple, set, frozenset)):
+        values = []
+        for item in list(value)[:50]:
+            values.extend(_bounded_search_values(item, depth=depth + 1))
+        return values
+    return [str(value)[:2_000]]
+
+
+def _comparison_snapshot(record):
+    """Flatten bounded scalar evidence for an explainable version comparison."""
+    snapshot = {}
+
+    def visit(value, prefix="", depth=0):
+        if depth > 4 or len(snapshot) >= 400:
+            return
+        if isinstance(value, dict):
+            for key, item in list(value.items())[:100]:
+                path = f"{prefix}.{key}" if prefix else str(key)
+                visit(item, path, depth + 1)
+            return
+        if isinstance(value, (list, tuple)):
+            if len(value) <= 20 and all(
+                item is None or isinstance(item, (str, int, float, bool))
+                for item in value
+            ):
+                snapshot[prefix] = list(value)
+            return
+        if value is None or isinstance(value, (str, int, float, bool)):
+            snapshot[prefix] = value
+
+    visit(record.get("data") or {})
+    evidence = record.get("location_evidence") or {}
+    for key in ("status", "acquisition_summary", "map_url"):
+        snapshot[f"location_evidence.{key}"] = evidence.get(key)
+    return snapshot
+
+
+def _comparison_differences(records):
+    snapshots = {
+        record["game"]: _comparison_snapshot(record) for record in records
+    }
+    fields = sorted({
+        field for snapshot in snapshots.values() for field in snapshot
+    })
+    differences = []
+    for field in fields:
+        values = {
+            game: snapshot.get(field) for game, snapshot in snapshots.items()
+        }
+        encoded = {
+            json.dumps(value, sort_keys=True, default=str) for value in values.values()
+        }
+        if len(encoded) > 1:
+            differences.append({"field": field, "values": values})
+    return differences[:400]
 
 
 def _resource_rows(resource, owner_id, *, limit, offset):
@@ -790,8 +1237,12 @@ def manifest(request):
         "service": "QuestLog Corvus read gateway",
         "authority": {
             "scope": CORVUS_READ_SCOPE,
+            "granted_scopes": sorted(request.corvus_principal.scopes),
             "owner_user_id": request.corvus_principal.actor.id,
             "read_only": True,
+            "non_persistent_calculation": (
+                CORVUS_CALCULATE_SCOPE in request.corvus_principal.scopes
+            ),
             "actor_override": False,
         },
         "games": [
@@ -808,12 +1259,41 @@ def manifest(request):
         ],
         "resources": {
             "public": [
-                "games", "game-categories", "game-search",
+                "games", "knowledge", "game-categories", "game-search",
                 "game-records", "game-record-detail",
             ],
             "private": list(OWNED_RESOURCES),
+            "calculations": {
+                "saved_build_analysis": {
+                    "method": "GET",
+                    "url": "/api/v1/corvus/me/builds/{game}/{build_id}/analysis/",
+                    "required_scope": CORVUS_READ_SCOPE,
+                },
+                "snapshot_analysis": {
+                    "method": "POST",
+                    "url": "/api/v1/corvus/build-analysis/",
+                    "required_scope": CORVUS_CALCULATE_SCOPE,
+                    "persistent": False,
+                },
+                "build_compare": {
+                    "method": "POST",
+                    "url": "/api/v1/corvus/build-compare/",
+                    "required_scope": CORVUS_CALCULATE_SCOPE,
+                    "persistent": False,
+                },
+                "supported_games": ["elden_ring", "err"],
+                "analysis_schema": ANALYSIS_SCHEMA,
+                "compare_schema": COMPARE_SCHEMA,
+                "calculator_version": CALCULATOR_VERSION,
+            },
         },
-        "limits": {"default_page_size": DEFAULT_LIMIT, "maximum_page_size": MAX_LIMIT},
+        "limits": {
+            "default_page_size": DEFAULT_LIMIT,
+            "maximum_page_size": MAX_LIMIT,
+            "maximum_calculation_request_bytes": 131072,
+            "maximum_compare_sides": 2,
+        },
+        "knowledge_url": "/api/v1/corvus/knowledge/?q={query}&games={games}",
     })
 
 
@@ -976,6 +1456,68 @@ def game_record(request, game, record_id):
 
 
 @corvus_read_required
+def knowledge(request):
+    """Resolve one question across one or more game datasets in one call."""
+    query = " ".join(str(request.GET.get("q") or "").split())[:100]
+    if len(query) < 2:
+        return JsonResponse(
+            {"error": {"code": "query_required", "message": "Enter at least two characters."}},
+            status=400,
+        )
+    raw_games = str(request.GET.get("games") or "").strip()
+    requested = [part.strip() for part in raw_games.split(",") if part.strip()]
+    if not requested:
+        requested = sorted(CATALOG_GAMES)
+    games_to_query = []
+    unsupported = []
+    for game in requested[:20]:
+        canonical = GAME_ALIASES.get(game)
+        if not canonical or canonical not in CATALOG_GAMES:
+            unsupported.append(game)
+        elif canonical not in games_to_query:
+            games_to_query.append(canonical)
+    category = _category(request)
+    per_game_limit = min(_limit(request), 50)
+    results = []
+    failed = []
+    for game in games_to_query:
+        try:
+            matches = _catalog_page(
+                game, query, per_game_limit, 0, category=category,
+            )
+        except Exception as error:
+            logger.warning(
+                "Corvus knowledge catalog unavailable: %s (%s)",
+                game, error.__class__.__name__,
+            )
+            failed.append(game)
+            continue
+        exact = [
+            row for row in matches if _name_key(row.get("name")) == _name_key(query)
+        ]
+        results.extend(exact or matches)
+    exact_variants = [
+        row for row in results if _name_key(row.get("name")) == _name_key(query)
+    ]
+    comparable_games = {row["game"] for row in exact_variants}
+    return JsonResponse({
+        "schema_version": SCHEMA_VERSION,
+        "query": query,
+        "category": category,
+        "games": games_to_query,
+        "unsupported_games": unsupported,
+        "failed_games": failed,
+        "results": results,
+        "comparison": {
+            "available": len(comparable_games) > 1,
+            "variants": exact_variants,
+            "differences": _comparison_differences(exact_variants)
+            if len(comparable_games) > 1 else [],
+        },
+    })
+
+
+@corvus_read_required
 def me(request):
     actor = request.corvus_principal.actor
     return JsonResponse({
@@ -1021,3 +1563,305 @@ def owned_resource(request, resource):
         "source_counts": source_counts,
         "unavailable_sources": unavailable,
     })
+
+
+def _analysis_error(error):
+    return JsonResponse(
+        {"error": {"code": error.code, "message": error.message}},
+        status=error.status,
+    )
+
+
+def _analysis_game(value):
+    canonical = GAME_ALIASES.get(str(value or "").strip())
+    if canonical not in ANALYSIS_GAMES:
+        raise BuildAnalysisError(
+            "unsupported_game",
+            "Build analysis currently supports Elden Ring and Elden Ring Reforged.",
+        )
+    return canonical
+
+
+def _analysis_json(request):
+    if request.content_type != "application/json":
+        raise BuildAnalysisError(
+            "json_required", "Send application/json.", status=415,
+        )
+    if len(request.body or b"") > 128 * 1024:
+        raise BuildAnalysisError(
+            "request_too_large", "The calculation request is too large.", status=413,
+        )
+    try:
+        payload = json.loads(request.body or b"{}")
+    except (TypeError, ValueError, json.JSONDecodeError):
+        raise BuildAnalysisError("invalid_json", "The request body is not valid JSON.")
+    if not isinstance(payload, dict):
+        raise BuildAnalysisError("invalid_request", "The request body must be an object.")
+    return payload
+
+
+def _validated_analysis_snapshot(value):
+    if not isinstance(value, dict):
+        raise BuildAnalysisError("invalid_snapshot", "A build_snapshot object is required.")
+    unknown = sorted(set(value) - ANALYSIS_SNAPSHOT_FIELDS)
+    if unknown:
+        raise BuildAnalysisError(
+            "unknown_snapshot_fields",
+            "Unsupported build fields: " + ", ".join(unknown[:20]),
+        )
+    return dict(value)
+
+
+def _analysis_build_row(db, owner_user_id, game, build_id):
+    table = ANALYSIS_BUILD_TABLES[game]
+    row = db.execute(text(
+        f"SELECT * FROM `{table}` "
+        "WHERE `id`=:build_id AND `user_id`=:owner_user_id LIMIT 1"
+    ), {
+        "build_id": int(build_id),
+        "owner_user_id": int(owner_user_id),
+    }).mappings().first()
+    if not row:
+        # Intentionally identical for absent and foreign-owned IDs.
+        raise BuildAnalysisError("build_not_found", "Build not found.", status=404)
+    return dict(row)
+
+
+def _analysis_item_names(db, table, ids, game):
+    identifiers = sorted({int(value) for value in ids if value not in (None, "")})
+    if not identifiers:
+        return {}
+    query = text(
+        f"SELECT `id`, `name` FROM `{table}` "
+        "WHERE `game`=:game AND `id` IN :ids"
+    ).bindparams(bindparam("ids", expanding=True))
+    return {
+        int(row[0]): str(row[1])
+        for row in db.execute(
+            query, {"ids": identifiers, "game": game},
+        ).fetchall()
+    }
+
+
+def _hydrate_analysis_equipment(db, snapshot, game):
+    weapon_ids = [snapshot.get(f"{slot}_weapon_id") for slot in (
+        "rh1", "rh2", "rh3", "lh1", "lh2", "lh3",
+    )]
+    armor_ids = [snapshot.get(f"{slot}_id") for slot in (
+        "helm", "chest", "gauntlet", "leg",
+    )]
+    talisman_ids = [snapshot.get(f"talisman_{index}_id") for index in range(1, 5)]
+    weapon_names = _analysis_item_names(db, "sl_weapons", weapon_ids, game)
+    armor_names = _analysis_item_names(db, "sl_armor", armor_ids, game)
+    talisman_names = _analysis_item_names(
+        db, "sl_talismans", talisman_ids, game,
+    )
+    class_id = snapshot.get("class_id")
+    if class_id not in (None, "") and not snapshot.get("class_name"):
+        snapshot["class_name"] = _analysis_item_names(
+            db, "sl_classes", [class_id], game,
+        ).get(int(class_id), "")
+    if game == "err":
+        inventory = snapshot.get("rune_inventory") or []
+        if isinstance(inventory, str):
+            try:
+                inventory = json.loads(inventory)
+            except (TypeError, ValueError, json.JSONDecodeError):
+                inventory = []
+        requested = {
+            str(row.get("name") or ""): row
+            for row in inventory if isinstance(row, dict) and row.get("name")
+        }
+        if requested:
+            def bounded_copies(name, maximum):
+                try:
+                    value = int(requested[name].get("copies") or 0)
+                except (TypeError, ValueError):
+                    value = 0
+                return max(0, min(value, int(maximum or 0)))
+
+            query = text(
+                "SELECT `name`, `rune_type`, `effect`, `max_forge_level` "
+                "FROM `sl_err_binding_runes` WHERE `name` IN :names"
+            ).bindparams(bindparam("names", expanding=True))
+            canonical = db.execute(
+                query, {"names": tuple(requested)},
+            ).mappings().all()
+            snapshot["rune_inventory"] = [{
+                "name": row["name"],
+                "category": row["rune_type"] or "",
+                "effect": row["effect"] or "",
+                "copies": bounded_copies(
+                    row["name"], row["max_forge_level"],
+                ),
+                "max_copies": int(row["max_forge_level"] or 0),
+            } for row in canonical]
+        else:
+            snapshot["rune_inventory"] = []
+
+    upgrades = snapshot.get("weapon_upgrade_levels") or {}
+    if isinstance(upgrades, str):
+        try:
+            upgrades = json.loads(upgrades)
+        except (TypeError, ValueError, json.JSONDecodeError):
+            upgrades = {}
+    weapons = {}
+    for slot in ("rh1", "rh2", "rh3", "lh1", "lh2", "lh3"):
+        item_id = snapshot.get(f"{slot}_weapon_id")
+        name = str(snapshot.get(f"{slot}_weapon_name") or "").strip()
+        if not name and item_id not in (None, ""):
+            name = weapon_names.get(int(item_id), "")
+        if not name:
+            continue
+        weapons[slot] = {
+            "id": item_id,
+            "name": name,
+            "affinity": snapshot.get(f"{slot}_affinity") or "Standard",
+            "ash_of_war": snapshot.get(f"{slot}_aow_name") or None,
+            "upgrade_level": upgrades.get(slot) if isinstance(upgrades, dict) else None,
+            "enkindling": (
+                {
+                    "affix": snapshot.get(f"{slot}_enkindle_affix"),
+                    "rarity": snapshot.get(f"{slot}_enkindle_rarity"),
+                }
+                if game == "err" and snapshot.get(f"{slot}_enkindle_affix")
+                else None
+            ),
+        }
+    armor = {}
+    for slot in ("helm", "chest", "gauntlet", "leg"):
+        item_id = snapshot.get(f"{slot}_id")
+        name = str(snapshot.get(f"{slot}_name") or "").strip()
+        if not name and item_id not in (None, ""):
+            name = armor_names.get(int(item_id), "")
+        if name:
+            armor[slot] = {"id": item_id, "name": name}
+    talismans = []
+    for index in range(1, 5):
+        item_id = snapshot.get(f"talisman_{index}_id")
+        name = str(snapshot.get(f"talisman_{index}_name") or "").strip()
+        if not name and item_id not in (None, ""):
+            name = talisman_names.get(int(item_id), "")
+        if name:
+            talismans.append({"slot": index, "id": item_id, "name": name})
+    return {"weapons": weapons, "armor": armor, "talismans": talismans}
+
+
+def _analyze_saved_build(owner_user_id, game, build_id):
+    with get_db_session() as db:
+        row = _analysis_build_row(db, owner_user_id, game, build_id)
+        snapshot = snapshot_from_row(row, game)
+        equipment = _hydrate_analysis_equipment(db, snapshot, game)
+    return analyze_build(
+        game,
+        snapshot,
+        equipment,
+        build={
+            "id": int(row["id"]),
+            "name": row.get("name") or "Untitled Build",
+            "revision": int(row.get("updated_at") or row.get("created_at") or 0),
+        },
+    )
+
+
+def _analyze_snapshot(owner_user_id, game, snapshot):
+    snapshot = _validated_analysis_snapshot(snapshot)
+    with get_db_session() as db:
+        equipment = _hydrate_analysis_equipment(db, snapshot, game)
+    return analyze_build(game, snapshot, equipment)
+
+
+def _analysis_side(owner_user_id, default_game, side):
+    if not isinstance(side, dict):
+        raise BuildAnalysisError("invalid_comparison_side", "Each comparison side must be an object.")
+    unknown = sorted(set(side) - {"game", "saved_build_id", "build_snapshot"})
+    if unknown:
+        raise BuildAnalysisError(
+            "unknown_comparison_fields",
+            "Unsupported comparison fields: " + ", ".join(unknown),
+        )
+    game = _analysis_game(side.get("game") or default_game)
+    has_saved = side.get("saved_build_id") not in (None, "")
+    has_snapshot = side.get("build_snapshot") is not None
+    if has_saved == has_snapshot:
+        raise BuildAnalysisError(
+            "ambiguous_comparison_side",
+            "Choose exactly one saved_build_id or build_snapshot per side.",
+        )
+    if has_saved:
+        try:
+            build_id = int(side["saved_build_id"])
+        except (TypeError, ValueError):
+            raise BuildAnalysisError("invalid_build_id", "The saved build ID is invalid.")
+        return _analyze_saved_build(owner_user_id, game, build_id)
+    return _analyze_snapshot(owner_user_id, game, side["build_snapshot"])
+
+
+@ratelimit(key="ip", rate="120/m", method="GET", block=True)
+@corvus_read_required
+def build_analysis_saved(request, game, build_id):
+    """Analyze one exact owner build without mutating or listing other builds."""
+    try:
+        canonical = _analysis_game(game)
+        analysis = _analyze_saved_build(
+            request.corvus_principal.actor.id, canonical, build_id,
+        )
+    except (BuildAnalysisError, TypeError, ValueError) as error:
+        if not isinstance(error, BuildAnalysisError):
+            error = BuildAnalysisError("invalid_build_id", "The saved build ID is invalid.")
+        return _analysis_error(error)
+    return JsonResponse(analysis)
+
+
+@ratelimit(key="ip", rate="60/m", method="POST", block=True)
+@corvus_calculate_required
+def build_analysis(request):
+    """Calculate one validated snapshot without saving any state."""
+    try:
+        payload = _analysis_json(request)
+        unknown = sorted(set(payload) - {"game", "build_snapshot"})
+        if unknown:
+            raise BuildAnalysisError(
+                "unknown_request_fields",
+                "Unsupported request fields: " + ", ".join(unknown),
+            )
+        game = _analysis_game(payload.get("game"))
+        analysis = _analyze_snapshot(
+            request.corvus_principal.actor.id,
+            game,
+            payload.get("build_snapshot"),
+        )
+    except BuildAnalysisError as error:
+        return _analysis_error(error)
+    return JsonResponse(analysis)
+
+
+@ratelimit(key="ip", rate="30/m", method="POST", block=True)
+@corvus_calculate_required
+def build_compare(request):
+    """Compare two owner-authorized or caller-supplied snapshots in memory."""
+    try:
+        payload = _analysis_json(request)
+        unknown = sorted(set(payload) - {"game", "left", "right", "metrics"})
+        if unknown:
+            raise BuildAnalysisError(
+                "unknown_request_fields",
+                "Unsupported request fields: " + ", ".join(unknown),
+            )
+        default_game = payload.get("game")
+        owner_id = request.corvus_principal.actor.id
+        left = _analysis_side(owner_id, default_game, payload.get("left"))
+        right = _analysis_side(owner_id, default_game, payload.get("right"))
+        metrics = payload.get("metrics")
+        if metrics is not None and (
+            not isinstance(metrics, list)
+            or len(metrics) > 20
+            or not all(isinstance(metric, str) for metric in metrics)
+        ):
+            raise BuildAnalysisError(
+                "invalid_metrics", "metrics must be a list of at most 20 names.",
+            )
+        comparison = compare_analyses(left, right, metrics)
+    except BuildAnalysisError as error:
+        return _analysis_error(error)
+    return JsonResponse(comparison)
