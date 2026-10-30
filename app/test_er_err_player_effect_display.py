@@ -147,3 +147,26 @@ class ErErrPlayerEffectDisplayTests(SimpleTestCase):
         self.assertIn("item.starting_loadout", source)
         self.assertIn("gear.image_url", source)
         self.assertNotIn("item.starting_equipment|join", source)
+
+    @patch("app.questlog_web.views_er_err_catalog.map_item_acquisitions")
+    def test_spirit_ash_uses_existing_spirit_map_marker(self, acquisitions):
+        acquisitions.return_value = [{
+            "marker_id": "reference:i744", "map_kind": "spirit",
+            "label": "The Lands Between treasure", "description": "Treasure",
+            "map_layer": "underground", "map_x": 4913.3, "map_y": 6858.5,
+        }]
+        rows = _prepared_map_locations(
+            "err", "spirits", {"name": "Mimic Tear Ashes"},
+        )
+        acquisitions.assert_called_once_with("err", "item", "Mimic Tear Ashes")
+        self.assertEqual(rows[0]["display_label"], "Treasure")
+        self.assertIn("kinds=spirit", rows[0]["map_url"])
+
+    def test_spirit_template_does_not_present_availability_as_acquisition(self):
+        source = (
+            Path(__file__).resolve().parent / "questlog_web" / "templates"
+            / "questlog_web" / "er_err_system_detail.html"
+        ).read_text(encoding="utf-8")
+        self.assertIn("Available in {{ item.availability_label }}", source)
+        self.assertIn("item.map_locations", source)
+        self.assertIn("No verified acquisition route is currently linked", source)

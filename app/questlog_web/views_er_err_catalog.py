@@ -1913,10 +1913,12 @@ def _quest_boss_links(game, quest):
 def _prepared_map_locations(game, entity_type, source):
     game_slug = "elden-ring-reforged" if game == "err" else "elden-ring"
     result, seen_locations = [], set()
-    if entity_type in {"goods", "armor", "talismans", "weapons", "tears"}:
+    if entity_type in {
+        "goods", "armor", "talismans", "weapons", "tears", "spirits",
+    }:
         map_category = {
             "goods": "item", "armor": "armor", "talismans": "talisman",
-            "weapons": "weapon", "tears": "item",
+            "weapons": "weapon", "tears": "item", "spirits": "item",
         }[entity_type]
         map_rows = map_item_acquisitions(game, map_category, source["name"])
         piece_kind = {
@@ -1946,7 +1948,7 @@ def _prepared_map_locations(game, entity_type, source):
             entry = dict(row)
             entry["display_label"] = (
                 entry.get("description") or entry.get("label") or "Map location"
-                if entity_type == "tears"
+                if entity_type in {"tears", "spirits"}
                 else entry.get("label") or "Map location"
             )
             entry["map_url"] = _map_url(
@@ -2159,7 +2161,7 @@ def api_er_err_reference_catalog(request, game, entity_type):
             })
         else:
             row["location_count"] = len(source.get("locations") or [])
-            if entity_type == "tears":
+            if entity_type in {"tears", "spirits"}:
                 map_rows = map_item_acquisitions(game, "item", source["name"])
                 row.update({
                     "location_count": len(map_rows),
@@ -2217,6 +2219,16 @@ def er_err_catalog_detail(request, game_slug, entity_type, route_key):
             item["map_locations"] = _prepared_map_locations(
                 game, entity_type, item,
             )
+        if entity_type == "spirits":
+            item["map_locations"] = _prepared_map_locations(
+                game, entity_type, item,
+            )
+            acquisition = str(item.get("acquisition") or "").strip()
+            if _text_key(acquisition) in {
+                "base game", "shadow of the erdtree", "dlc",
+            }:
+                item["availability_label"] = acquisition
+                item["acquisition"] = ""
         if entity_type == "classes":
             attribute_specs = (
                 ("vigor", "Vigor", "fa-heart"),
