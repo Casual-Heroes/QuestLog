@@ -147,6 +147,8 @@ class ErErrPlayerEffectDisplayTests(SimpleTestCase):
         self.assertIn("item.starting_loadout", source)
         self.assertIn("gear.image_url", source)
         self.assertNotIn("item.starting_equipment|join", source)
+        self.assertNotIn("item.attribute_total", source)
+        self.assertNotIn("Total attributes", source)
 
     @patch("app.questlog_web.views_er_err_catalog.map_item_acquisitions")
     def test_spirit_ash_uses_existing_spirit_map_marker(self, acquisitions):

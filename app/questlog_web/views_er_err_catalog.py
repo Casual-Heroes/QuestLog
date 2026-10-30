@@ -2244,9 +2244,6 @@ def er_err_catalog_detail(request, game_slug, entity_type, route_key):
                 "key": key, "label": label, "icon": icon,
                 "value": item.get(key, 0),
             } for key, label, icon in attribute_specs)
-            item["attribute_total"] = sum(
-                int(item.get(key) or 0) for key, _, _ in attribute_specs
-            )
             item["starting_loadout"] = _class_starting_loadout(game, item)
         icon_category = {
             "ashes": "ash_of_war", "spirits": "item", "tears": "item",
