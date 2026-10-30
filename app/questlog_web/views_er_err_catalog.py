@@ -1934,6 +1934,20 @@ def _quest_boss_links(game, quest):
 def _prepared_map_locations(game, entity_type, source):
     game_slug = "elden-ring-reforged" if game == "err" else "elden-ring"
     result, seen_locations = [], set()
+    curio_name = (
+        curio_name_for_goods(source.get("name"))
+        if game == "err" and entity_type == "goods" else ""
+    )
+    if curio_name:
+        _base_goods_name, sealed_goods_name = curio_goods_names(curio_name)
+        return _curio_map_locations(game, {
+            "name": curio_name,
+            "sealed_goods_name": sealed_goods_name,
+            "acquisition": (
+                f"Found as {sealed_goods_name}. Unlock the sealed Curio with "
+                "Ember Pieces at a Site of Grace."
+            ),
+        })
     if entity_type in {
         "goods", "armor", "talismans", "weapons", "tears", "spirits",
     }:
@@ -2252,12 +2266,26 @@ def api_er_err_reference_catalog(request, game, entity_type):
             "detail_url": catalog_detail_url(game, entity_type, source["route_key"]),
         }
         if entity_type == "goods":
+            goods_locations = (
+                _prepared_map_locations(game, "goods", source)
+                if game == "err" and curio_name_for_goods(source.get("name"))
+                else ()
+            )
             row.update({
                 "image_url": item_icon_url(game, source.get("icon_category", "item"), source["name"]),
                 "max_quantity": source.get("max_quantity", 0),
                 "price": source.get("price", 0), "weight": source.get("weight", 0),
                 "fp_cost": source.get("fp_cost", 0), "hp_cost": source.get("hp_cost", 0),
                 "base_spirit_hp": source.get("base_spirit_hp"),
+                "location_count": len(goods_locations),
+                "location_summary": (
+                    goods_locations[0].get("display_label")
+                    if goods_locations else "Location not yet verified"
+                ),
+                "location_verified": any(
+                    location.get("location_accuracy") == "exact"
+                    for location in goods_locations
+                ),
             })
         elif entity_type == "armor":
             map_rows = map_item_acquisitions(game, "armor", source["name"])
