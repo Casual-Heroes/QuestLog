@@ -39,6 +39,20 @@ from .build_analysis import (
     compare_boss_matchups,
     compare_analyses,
 )
+from .build_audit import (
+    BUILD_AUDIT_OBJECTIVES,
+    BUILD_AUDIT_SCHEMA,
+    BUILD_AUDIT_SECTIONS,
+    build_audit as calculate_build_audit,
+)
+from .err_deep import (
+    ERR_CATALOG_DOMAINS,
+    ERR_REGULATION_DOMAINS,
+    WEAPON_RANKINGS_SCHEMA,
+    err_deep_manifest,
+    err_regulation_domain,
+    weapon_rankings,
+)
 from .registry import GAME_ALIASES, OWNED_RESOURCES
 
 
@@ -1280,7 +1294,8 @@ def manifest(request):
         "resources": {
             "public": [
                 "games", "knowledge", "game-categories", "game-search",
-                "game-records", "game-record-detail",
+                "game-records", "game-record-detail", "err-deep-manifest",
+                "err-deep-domains",
             ],
             "private": list(OWNED_RESOURCES),
             "calculations": {
@@ -1314,11 +1329,30 @@ def manifest(request):
                     "persistent": False,
                     "supports_saved_builds_and_snapshots": True,
                 },
+                "weapon_rankings": {
+                    "method": "POST",
+                    "url": "/api/v1/corvus/weapon-rankings/",
+                    "required_scope": CORVUS_CALCULATE_SCOPE,
+                    "persistent": False,
+                    "supported_games": ["err"],
+                    "supports_saved_builds_and_snapshots": True,
+                },
+                "build_audit": {
+                    "method": "POST",
+                    "url": "/api/v1/corvus/build-audit/",
+                    "required_scope": CORVUS_CALCULATE_SCOPE,
+                    "persistent": False,
+                    "supported_games": ["err"],
+                    "supports_saved_builds_and_snapshots": True,
+                    "deterministic_section_orchestration": True,
+                },
                 "supported_games": ["elden_ring", "err"],
                 "analysis_schema": ANALYSIS_SCHEMA,
                 "compare_schema": COMPARE_SCHEMA,
                 "boss_matchup_schema": BOSS_MATCHUP_SCHEMA,
                 "boss_compare_schema": BOSS_COMPARE_SCHEMA,
+                "weapon_rankings_schema": WEAPON_RANKINGS_SCHEMA,
+                "build_audit_schema": BUILD_AUDIT_SCHEMA,
                 "calculator_version": CALCULATOR_VERSION,
             },
         },
@@ -1550,6 +1584,74 @@ def knowledge(request):
             if len(comparable_games) > 1 else [],
         },
     })
+
+
+@ratelimit(key="ip", rate="120/m", method="GET", block=True)
+@corvus_read_required
+def err_manifest(request):
+    """Advertise every bounded ERR deep-data and calculation domain."""
+    return JsonResponse(err_deep_manifest())
+
+
+@ratelimit(key="ip", rate="120/m", method="GET", block=True)
+@corvus_read_required
+def err_domain(request, domain):
+    """Page one explicit decoded ERR domain without arbitrary table access."""
+    query = " ".join(str(request.GET.get("q") or "").split())[:100]
+    try:
+        limit = max(1, min(int(request.GET.get("limit") or 25), 25))
+    except (TypeError, ValueError):
+        limit = 25
+    offset = _offset(request)
+    try:
+        if domain in ERR_REGULATION_DOMAINS:
+            result = err_regulation_domain(
+                domain, query=query, limit=limit, offset=offset,
+            )
+        elif domain in ERR_CATALOG_DOMAINS:
+            category = ERR_CATALOG_DOMAINS[domain]
+            rows = _catalog_page(
+                "err", query, limit, offset, category=category,
+            )
+            result = {
+                "schema": "questlog.err.deep-data.v1",
+                "game": "elden_ring_reforged",
+                "game_key": "err",
+                "domain": domain,
+                "catalog_category": category,
+                "query": query,
+                "results": rows,
+                "page": {
+                    "limit": limit,
+                    "offset": offset,
+                    "next_offset": (
+                        offset + limit if len(rows) == limit else None
+                    ),
+                },
+            }
+        else:
+            raise BuildAnalysisError(
+                "unknown_err_domain",
+                "Unknown ERR deep-data domain.",
+                status=404,
+            )
+    except BuildAnalysisError as error:
+        return _analysis_error(error)
+    except Exception as error:
+        logger.warning(
+            "Corvus ERR domain unavailable: %s (%s)",
+            domain, error.__class__.__name__,
+        )
+        return JsonResponse(
+            {
+                "error": {
+                    "code": "err_domain_unavailable",
+                    "message": "The ERR domain is temporarily unavailable.",
+                }
+            },
+            status=503,
+        )
+    return JsonResponse(result)
 
 
 @corvus_read_required
@@ -2045,6 +2147,187 @@ def boss_compare(request):
         left = _boss_compare_side(owner_id, game, boss, payload.get("left"))
         right = _boss_compare_side(owner_id, game, boss, payload.get("right"))
         result = compare_boss_matchups(left, right)
+    except BuildAnalysisError as error:
+        return _analysis_error(error)
+    return JsonResponse(result)
+
+
+@ratelimit(key="ip", rate="15/m", method="POST", block=True)
+@corvus_calculate_required
+def weapon_rankings_view(request):
+    """Rank ERR weapons or compatible dual-wield pairs for one owned build."""
+    try:
+        payload = _analysis_json(request)
+        allowed = {
+            "game", "saved_build_id", "build_snapshot", "build",
+            "affinity", "wield_mode", "weapon_scope", "objective",
+            "include_unusable", "limit", "offset",
+        }
+        unknown = sorted(set(payload) - allowed)
+        if unknown:
+            raise BuildAnalysisError(
+                "unknown_request_fields",
+                "Unsupported request fields: " + ", ".join(unknown),
+            )
+        game = _analysis_game(payload.get("game") or "err")
+        if game != "err":
+            raise BuildAnalysisError(
+                "unsupported_game", "Weapon rankings currently support ERR.",
+            )
+        selector = payload.get("build")
+        if selector is None:
+            selector = {
+                key: payload[key]
+                for key in ("saved_build_id", "build_snapshot")
+                if key in payload
+            }
+        analysis = _analysis_side(
+            request.corvus_principal.actor.id, game, selector,
+        )
+        try:
+            limit = max(1, min(int(payload.get("limit") or 25), 100))
+            offset = max(0, min(int(payload.get("offset") or 0), 100_000))
+        except (TypeError, ValueError):
+            raise BuildAnalysisError(
+                "invalid_pagination", "limit and offset must be integers.",
+            )
+        result = weapon_rankings(
+            analysis,
+            affinity=payload.get("affinity"),
+            wield_mode=str(payload.get("wield_mode") or "dual_wield"),
+            weapon_scope=str(payload.get("weapon_scope") or "melee"),
+            objective=str(payload.get("objective") or "sheet_ar"),
+            include_unusable=bool(payload.get("include_unusable", False)),
+            limit=limit,
+            offset=offset,
+        )
+    except BuildAnalysisError as error:
+        return _analysis_error(error)
+    return JsonResponse(result)
+
+
+def _validated_build_audit_list(value, *, name, allowed, default):
+    if value is None:
+        return list(default)
+    if (
+        not isinstance(value, list) or not value or len(value) > len(allowed)
+        or not all(isinstance(item, str) for item in value)
+    ):
+        raise BuildAnalysisError(
+            f"invalid_{name}",
+            f"{name} must be a non-empty list of supported names.",
+        )
+    normalized = list(dict.fromkeys(value))
+    unknown = sorted(set(normalized) - set(allowed))
+    if unknown:
+        raise BuildAnalysisError(
+            f"unsupported_{name}",
+            f"Unsupported {name}: " + ", ".join(unknown),
+        )
+    return normalized
+
+
+def _validated_build_audit_constraints(value):
+    value = value or {}
+    if not isinstance(value, dict):
+        raise BuildAnalysisError(
+            "invalid_constraints", "constraints must be an object.",
+        )
+    allowed = {
+        "preserve_rune_level", "owned_items_only", "requirements_met",
+        "roll_type",
+    }
+    unknown = sorted(set(value) - allowed)
+    if unknown:
+        raise BuildAnalysisError(
+            "unknown_constraint_fields",
+            "Unsupported constraint fields: " + ", ".join(unknown),
+        )
+    for key in ("preserve_rune_level", "owned_items_only", "requirements_met"):
+        if key in value and not isinstance(value[key], bool):
+            raise BuildAnalysisError(
+                "invalid_constraint", f"{key} must be true or false.",
+            )
+    roll_type = str(value.get("roll_type") or "medium")
+    if roll_type not in {"light", "medium", "heavy", "any"}:
+        raise BuildAnalysisError(
+            "invalid_roll_type", "Use light, medium, heavy, or any.",
+        )
+    return {
+        "preserve_rune_level": value.get("preserve_rune_level", True),
+        "owned_items_only": value.get("owned_items_only", False),
+        "requirements_met": value.get("requirements_met", True),
+        "roll_type": roll_type,
+    }
+
+
+@ratelimit(key="ip", rate="6/m", method="POST", block=True)
+@corvus_calculate_required
+def build_audit(request):
+    """Run every requested ERR audit section before returning synthesis data."""
+    try:
+        payload = _analysis_json(request)
+        allowed = {
+            "game", "saved_build_id", "build_snapshot", "build",
+            "objectives", "affinity", "wield_mode", "sections",
+            "constraints",
+        }
+        unknown = sorted(set(payload) - allowed)
+        if unknown:
+            raise BuildAnalysisError(
+                "unknown_request_fields",
+                "Unsupported request fields: " + ", ".join(unknown),
+            )
+        game = _analysis_game(payload.get("game") or "err")
+        if game != "err":
+            raise BuildAnalysisError(
+                "unsupported_game", "Build audits currently support ERR.",
+            )
+        selector = payload.get("build")
+        if selector is None:
+            selector = {
+                key: payload[key]
+                for key in ("saved_build_id", "build_snapshot")
+                if key in payload
+            }
+        objectives = _validated_build_audit_list(
+            payload.get("objectives"), name="objectives",
+            allowed=BUILD_AUDIT_OBJECTIVES,
+            default=("madness", "sheet_ar", "stance", "survivability", "lightweight"),
+        )
+        sections = _validated_build_audit_list(
+            payload.get("sections"), name="sections",
+            allowed=BUILD_AUDIT_SECTIONS, default=BUILD_AUDIT_SECTIONS,
+        )
+        affinity = str(payload.get("affinity") or "Frenzied").strip()[:80]
+        wield_mode = str(payload.get("wield_mode") or "dual_wield")
+        if wield_mode not in {"single", "dual_wield"}:
+            raise BuildAnalysisError(
+                "unsupported_wield_mode", "Use single or dual_wield.",
+            )
+        constraints = _validated_build_audit_constraints(
+            payload.get("constraints"),
+        )
+        if constraints["owned_items_only"]:
+            raise BuildAnalysisError(
+                "unsupported_owned_items_constraint",
+                "The active ERR build data does not expose a complete "
+                "owner-item inventory, so owned_items_only cannot be enforced.",
+            )
+        snapshot, equipment, build = _boss_matchup_inputs(
+            request.corvus_principal.actor.id, game, selector,
+        )
+        analysis = analyze_build(
+            game, snapshot, equipment, build=build,
+        )
+        result = calculate_build_audit(
+            analysis, snapshot, equipment,
+            objectives=objectives,
+            affinity=affinity,
+            wield_mode=wield_mode,
+            sections=sections,
+            constraints=constraints,
+        )
     except BuildAnalysisError as error:
         return _analysis_error(error)
     return JsonResponse(result)

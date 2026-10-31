@@ -17,6 +17,8 @@ from .views import (
     game_search,
     knowledge,
     manifest,
+    err_domain,
+    err_manifest,
 )
 
 
@@ -64,8 +66,64 @@ class CorvusGatewaySecurityTests(SimpleTestCase):
             payload["resources"]["calculations"]["boss_compare_schema"],
             "questlog.boss-matchup-compare.v2",
         )
+        self.assertEqual(
+            payload["resources"]["calculations"]["weapon_rankings"]["url"],
+            "/api/v1/corvus/weapon-rankings/",
+        )
+        self.assertEqual(
+            payload["resources"]["calculations"]["weapon_rankings_schema"],
+            "questlog.weapon-rankings.v1",
+        )
+        self.assertEqual(
+            payload["resources"]["calculations"]["build_audit"]["url"],
+            "/api/v1/corvus/build-audit/",
+        )
+        self.assertTrue(
+            payload["resources"]["calculations"]["build_audit"]
+            ["deterministic_section_orchestration"]
+        )
+        self.assertEqual(
+            payload["resources"]["calculations"]["build_audit_schema"],
+            "questlog.build-audit.v1",
+        )
         self.assertFalse(payload["authority"]["non_persistent_calculation"])
         self.assertTrue(payload["games"][0]["categories_url"].endswith("/categories/"))
+
+    @patch("app.corvus_gateway.auth.resolve_api_principal")
+    def test_err_manifest_exposes_bounded_deep_domains(self, resolve):
+        resolve.return_value = self.principal
+        response = err_manifest(
+            self.factory.get("/api/v1/corvus/err/manifest/"),
+        )
+        self.assertEqual(response.status_code, 200)
+        payload = json.loads(response.content)
+        domains = {row["key"] for row in payload["domains"]}
+        self.assertIn("weapons", domains)
+        self.assertIn("curios", domains)
+        self.assertIn("enkindling-calculations", domains)
+        self.assertFalse(payload["boundaries"]["arbitrary_tables"])
+        self.assertEqual(
+            payload["release_coverage"]["top_level_key_count"], 42,
+        )
+        self.assertEqual(
+            payload["release_coverage"]["unexposed_top_level_keys"], [],
+        )
+
+    @patch("app.corvus_gateway.auth.resolve_api_principal")
+    def test_err_weapon_domain_searches_affinity_inside_decoded_rows(
+        self, resolve,
+    ):
+        resolve.return_value = self.principal
+        response = err_domain(
+            self.factory.get(
+                "/api/v1/corvus/err/weapons/?q=Frenzied&limit=1",
+            ),
+            "weapons",
+        )
+        self.assertEqual(response.status_code, 200)
+        payload = json.loads(response.content)
+        self.assertGreater(payload["page"]["total"], 1)
+        self.assertIn("Frenzied", payload["results"][0]["data"])
 
     @patch("app.corvus_gateway.auth.resolve_api_principal")
     def test_actor_override_is_rejected_before_authentication(self, resolve):

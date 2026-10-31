@@ -15,8 +15,8 @@ Authorization: Bearer qlp_...
 The token must have `corvus:read:self`. A calculation-enabled token may also
 carry `corvus:calculate:self`; wildcard, write, act-as, and unrelated scopes
 are rejected. `X-QuestLog-Actor-User` is always rejected. Read routes accept
-only `GET`/`HEAD`; the two non-persistent calculation routes accept only
-`POST` with JSON.
+only `GET`/`HEAD`; non-persistent calculation routes accept only `POST` with
+JSON.
 
 ## Discovery and public game data
 
@@ -111,6 +111,121 @@ For a Python Windows controller, use `webbrowser.open(validated_url)` only
 after the same scheme and host validation. The operating system then opens the
 player's configured default browser.
 
+## Elden Ring Reforged deep-data API
+
+The ERR deep-data manifest exposes every field present in QuestLog's active,
+decoded builder release through explicit bounded domains. It does not expose
+arbitrary database tables, regulation files, SQL, or filesystem paths:
+
+```text
+GET /api/v1/corvus/err/manifest/
+GET /api/v1/corvus/err/weapons/?q=Frenzied&limit=25&offset=0
+GET /api/v1/corvus/err/armor/
+GET /api/v1/corvus/err/talismans/
+GET /api/v1/corvus/err/spells/
+GET /api/v1/corvus/err/curios/
+GET /api/v1/corvus/err/fortunes/
+GET /api/v1/corvus/err/runeforging/
+GET /api/v1/corvus/err/enkindling/
+GET /api/v1/corvus/err/affinities/
+GET /api/v1/corvus/err/bosses/
+GET /api/v1/corvus/err/scaling-curves/
+GET /api/v1/corvus/err/reinforcement/
+GET /api/v1/corvus/err/enkindling-calculations/
+GET /api/v1/corvus/err/runeforging-calculations/
+GET /api/v1/corvus/err/fortune-calculations/
+GET /api/v1/corvus/err/talisman-calculations/
+```
+
+The manifest is authoritative for the complete domain list and exact pinned
+release. Collection domains are paged to keep model context and response size
+bounded. Unknown or unresolved values remain explicit instead of being filled
+from vanilla assumptions or model memory.
+
+## Build-constrained weapon rankings
+
+The non-persistent weapon-ranking endpoint evaluates the active ERR regulation
+against one authenticated owner's saved build or one validated snapshot:
+
+```text
+POST /api/v1/corvus/weapon-rankings/
+```
+
+```json
+{
+  "game": "err",
+  "saved_build_id": 11,
+  "affinity": "Frenzied",
+  "wield_mode": "dual_wield",
+  "weapon_scope": "melee",
+  "objective": "madness",
+  "limit": 25,
+  "offset": 0
+}
+```
+
+Supported objective lanes are `sheet_ar`, `madness`, `status`, `lightweight`,
+`casting`, and move-specific `stance`. Dual-wield compatibility is established by matching the pinned
+`EquipParamWeapon` weapon-type ID. The result includes a shared weapon index,
+paged pair rows, AR and damage channels, scaling, status buildup, requirements,
+weight, stance/move evidence, skills where the stance release resolves them,
+database links, and release evidence. It deliberately returns no universal
+overall winner: a ranking is valid only for its requested objective.
+
+## Deterministic ERR build audits
+
+Complete build planning uses one server-orchestrated request rather than
+depending on optional model tool selection:
+
+```text
+POST /api/v1/corvus/build-audit/
+```
+
+```json
+{
+  "game": "err",
+  "saved_build_id": 11,
+  "objectives": [
+    "madness", "sheet_ar", "stance", "survivability", "lightweight"
+  ],
+  "affinity": "Frenzied",
+  "wield_mode": "dual_wield",
+  "sections": [
+    "stats", "weapons", "skills", "armor", "talismans", "runes",
+    "crystal_tears", "enkindlings", "fortunes", "curios", "spells",
+    "catalysts"
+  ],
+  "constraints": {
+    "preserve_rune_level": true,
+    "owned_items_only": false,
+    "requirements_met": true,
+    "roll_type": "medium"
+  }
+}
+```
+
+The endpoint loads the exact owner-bound build, runs the existing weapon
+optimizer for each relevant objective, evaluates armor combinations against
+the requested roll threshold, evaluates all four-item combinations from the
+calculation-ready talisman contract, evaluates Crystal Tear pairs, and loads
+the versioned skill, rune, Enkindling, Fortune, spell, and catalyst contracts.
+It returns objective-specific packages and deliberately sets
+`overall_winner` to `null`.
+
+`owned_items_only: true` is rejected until QuestLog has a complete owner-item
+inventory for ERR. The server will not silently broaden that constraint to the
+entire catalog.
+
+Every requested section is returned with exactly one status: `complete`,
+`unsupported`, `insufficient_data`, or `not_applicable`.
+`all_requested_sections_resolved` is true only when every requested section is
+present with one of those statuses. This distinction prevents a controller or
+model from treating an uncalled tool as evidence that no record exists.
+Calculation-ready evidence is ranked; descriptive-only or incomplete domains
+name their missing contract instead of receiving an invented score. The audit
+is read-only, emits a deterministic result digest, and keeps canonical rune
+level separate from modifier-adjusted effective stats.
+
 ## Owner resources
 
 ```text
@@ -137,6 +252,7 @@ POST /api/v1/corvus/build-analysis/
 POST /api/v1/corvus/build-compare/
 POST /api/v1/corvus/boss-matchup/
 POST /api/v1/corvus/boss-compare/
+POST /api/v1/corvus/build-audit/
 ```
 
 The saved-build route requires `corvus:read:self` and includes the owner in the

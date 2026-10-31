@@ -636,9 +636,15 @@ def analyze_build(game, snapshot, equipment, *, build=None):
         (_number(armor.get("totals", {}).get("poise")) + modifiers["poiseFlat"])
         * modifiers["poiseMult"], 3,
     )
-    minimum_level = _minimum_level(regulation, snapshot, stats)
-    requested_level = _integer(snapshot.get("total_level"), minimum_level, 1)
-    level = max(minimum_level, requested_level)
+    base_stats = {
+        key: _integer(snapshot.get(key), 10, 1, 99)
+        for key in STAT_FIELDS
+    }
+    minimum_level = _minimum_level(regulation, snapshot, base_stats)
+    # Rune level belongs to the saved character, not to temporary or equipped
+    # stat modifiers. Keep effective stats available for every downstream
+    # calculation, but never turn their net gain into additional rune levels.
+    level = _integer(snapshot.get("total_level"), minimum_level, 1)
 
     release_digest = str(regulation.get("regulation_sha256") or "")
     evidence = [{
@@ -697,12 +703,12 @@ def analyze_build(game, snapshot, equipment, *, build=None):
         "calculated": {
             "level": level,
             "minimum_level": minimum_level,
-            "base_stats": {key: _integer(snapshot.get(key), 10) for key in STAT_FIELDS},
+            "base_stats": base_stats,
             "effective_stats": stats,
             "stat_modifiers": {
-                key: stats[key] - _integer(snapshot.get(key), 10)
+                key: stats[key] - base_stats[key]
                 for key in STAT_FIELDS
-                if stats[key] != _integer(snapshot.get(key), 10)
+                if stats[key] != base_stats[key]
             },
             "resources": {"hp": hp, "fp": fp, "stamina": stamina},
             "equip_load": {

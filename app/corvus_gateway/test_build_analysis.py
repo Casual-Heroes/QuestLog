@@ -20,6 +20,8 @@ from .build_analysis import (
     compare_boss_matchups,
     compare_analyses,
 )
+from .build_audit import BUILD_AUDIT_SCHEMA, build_audit as calculate_build_audit
+from .err_deep import weapon_rankings
 from .views import (
     _analysis_item_names,
     _validated_analysis_snapshot,
@@ -28,6 +30,8 @@ from .views import (
     build_compare,
     boss_matchup,
     boss_compare,
+    build_audit,
+    weapon_rankings_view,
 )
 
 
@@ -113,6 +117,55 @@ class BuildAnalysisEngineTests(SimpleTestCase):
         )
         self.assertEqual(result["game"], "elden_ring_reforged")
 
+    @patch("app.corvus_gateway.build_analysis._saved_build_matchup_context")
+    def test_effective_stat_modifiers_do_not_increase_saved_rune_level(
+        self, matchup_context,
+    ):
+        snapshot = self._snapshot(
+            total_level=140,
+            class_name="Vagabond",
+            vigor=40,
+            mind=15,
+            endurance=24,
+            strength=24,
+            dexterity=16,
+            intelligence=27,
+            faith=29,
+            arcane=44,
+        )
+        matchup_context.return_value = {
+            "stats": {
+                "vigor": 37,
+                "mind": 15,
+                "endurance": 25,
+                "strength": 25,
+                "dexterity": 16,
+                "intelligence": 27,
+                "faith": 30,
+                "arcane": 49,
+            },
+            "armor": {},
+        }
+
+        result = analyze_build(
+            "err", snapshot,
+            {"weapons": {}, "armor": {}, "talismans": []},
+        )
+
+        calculated = result["calculated"]
+        self.assertEqual(calculated["level"], 140)
+        self.assertEqual(calculated["minimum_level"], 140)
+        self.assertEqual(calculated["base_stats"]["vigor"], 40)
+        self.assertEqual(calculated["effective_stats"]["vigor"], 37)
+        self.assertEqual(calculated["stat_modifiers"], {
+            "vigor": -3,
+            "endurance": 1,
+            "strength": 1,
+            "faith": 1,
+            "arcane": 5,
+        })
+        self.assertEqual(sum(calculated["stat_modifiers"].values()), 5)
+
     def test_err_resource_rune_multiplier_is_applied_once(self):
         base = analyze_build(
             "err", self._snapshot(),
@@ -146,6 +199,81 @@ class BuildAnalysisEngineTests(SimpleTestCase):
             comparison["result_digest"],
             compare_analyses(base, changed, ["survivability"])["result_digest"],
         )
+
+    def test_frenzied_dual_wield_rankings_are_build_constrained(self):
+        analysis = {
+            "game_key": "err",
+            "build": {"id": 11, "name": "Frenzied fixture"},
+            "calculated": {
+                "effective_stats": {
+                    "vigor": 40,
+                    "mind": 20,
+                    "endurance": 30,
+                    "strength": 40,
+                    "dexterity": 30,
+                    "intelligence": 20,
+                    "faith": 30,
+                    "arcane": 50,
+                },
+            },
+        }
+        result = weapon_rankings(
+            analysis,
+            affinity="Frenzied",
+            wield_mode="dual_wield",
+            weapon_scope="melee",
+            objective="madness",
+            limit=5,
+        )
+        self.assertEqual(result["schema"], "questlog.weapon-rankings.v1")
+        self.assertEqual(result["affinity"], "Frenzied")
+        self.assertGreater(result["candidate_weapon_count"], 1)
+        self.assertGreater(result["page"]["total"], len(result["results"]))
+        self.assertIsNone(result["overall_winner"])
+        weapons = {
+            row["candidate_id"]: row for row in result["weapons"]
+        }
+        for row in result["results"]:
+            self.assertEqual(
+                weapons[row["left_weapon_id"]]["weapon_type_id"],
+                weapons[row["right_weapon_id"]]["weapon_type_id"],
+            )
+            self.assertEqual(
+                row["compatibility"]["basis"],
+                "matching EquipParamWeapon weapon_type_id",
+            )
+
+    def test_build_audit_deterministically_resolves_requested_sections(self):
+        snapshot = self._snapshot(
+            total_level=140, vigor=37, mind=15, endurance=25,
+            strength=25, dexterity=16, intelligence=27, faith=30,
+            arcane=49,
+        )
+        equipment = {"weapons": {}, "armor": {}, "talismans": []}
+        analysis = analyze_build(
+            "err", snapshot, equipment,
+            build={"id": 11, "name": "Frenzied fixture", "revision": 7},
+        )
+        result = calculate_build_audit(
+            analysis, snapshot, equipment,
+            objectives=["madness"], affinity="Frenzied",
+            wield_mode="dual_wield",
+            sections=["stats", "weapons", "curios"],
+            constraints={"preserve_rune_level": True},
+        )
+        self.assertEqual(result["schema"], BUILD_AUDIT_SCHEMA)
+        self.assertEqual(result["canonical_rune_level"], 140)
+        self.assertTrue(result["all_requested_sections_resolved"])
+        self.assertEqual(result["sections"]["stats"]["status"], "complete")
+        self.assertEqual(result["sections"]["weapons"]["status"], "complete")
+        self.assertEqual(
+            result["sections"]["curios"]["status"], "insufficient_data",
+        )
+        first = result["sections"]["weapons"]["recommendations"][0]
+        self.assertEqual(first["left"]["name"], "Duelist Greataxe")
+        self.assertEqual(first["right"]["name"], "Duelist Greataxe")
+        self.assertEqual(first["metrics"]["combined_ar"], 1020)
+        self.assertEqual(first["metrics"]["combined_madness"], 350)
 
     def test_real_boss_matchup_uses_versioned_website_engine(self):
         result = boss_matchup_analysis(
@@ -432,3 +560,65 @@ class BuildAnalysisEndpointTests(SimpleTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(side.call_args_list[0].args[0], 77)
         self.assertEqual(side.call_args_list[1].args[0], 77)
+
+    @patch("app.corvus_gateway.views.weapon_rankings")
+    @patch("app.corvus_gateway.views._analysis_side")
+    @patch("app.corvus_gateway.auth.resolve_api_principal")
+    def test_weapon_rankings_bind_saved_build_to_authenticated_owner(
+        self, resolve, side, rankings,
+    ):
+        resolve.return_value = self.calculate_principal
+        side.return_value = self.analysis
+        rankings.return_value = {
+            "schema": "questlog.weapon-rankings.v1",
+            "results": [],
+        }
+        response = weapon_rankings_view(self.factory.post(
+            "/api/v1/corvus/weapon-rankings/",
+            data=json.dumps({
+                "game": "err",
+                "saved_build_id": 11,
+                "affinity": "Frenzied",
+                "wield_mode": "dual_wield",
+                "weapon_scope": "melee",
+                "objective": "madness",
+            }),
+            content_type="application/json",
+        ))
+        self.assertEqual(response.status_code, 200)
+        side.assert_called_once_with(77, "err", {"saved_build_id": 11})
+        self.assertEqual(rankings.call_args.kwargs["affinity"], "Frenzied")
+
+    @patch("app.corvus_gateway.views.calculate_build_audit")
+    @patch("app.corvus_gateway.views.analyze_build")
+    @patch("app.corvus_gateway.views._boss_matchup_inputs")
+    @patch("app.corvus_gateway.auth.resolve_api_principal")
+    def test_build_audit_binds_owner_and_requires_every_section_status(
+        self, resolve, inputs, analyze, audit,
+    ):
+        resolve.return_value = self.calculate_principal
+        inputs.return_value = (
+            {"total_level": 140},
+            {"weapons": {}, "armor": {}, "talismans": []},
+            {"id": 11, "revision": 7},
+        )
+        analyze.return_value = self.analysis
+        audit.return_value = {
+            "schema": BUILD_AUDIT_SCHEMA,
+            "sections": {"stats": {"status": "complete"}},
+            "all_requested_sections_resolved": True,
+        }
+        response = build_audit(self.factory.post(
+            "/api/v1/corvus/build-audit/",
+            data=json.dumps({
+                "game": "err",
+                "saved_build_id": 11,
+                "objectives": ["madness"],
+                "sections": ["stats"],
+            }),
+            content_type="application/json",
+        ))
+        self.assertEqual(response.status_code, 200)
+        inputs.assert_called_once_with(77, "err", {"saved_build_id": 11})
+        self.assertEqual(audit.call_args.kwargs["sections"], ["stats"])
+        self.assertEqual(audit.call_args.kwargs["objectives"], ["madness"])

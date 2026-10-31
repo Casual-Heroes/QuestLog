@@ -1,0 +1,546 @@
+"""Bounded, decoded ERR data and build-constrained weapon rankings.
+
+This module exposes the active QuestLog builder release through explicit
+player-facing domains. It never accepts table names, file paths, SQL, or raw
+PARAM identifiers from the caller.
+"""
+
+from __future__ import annotations
+
+from copy import deepcopy
+import json
+from urllib.parse import quote
+
+from app.questlog_web.soulslike_database_release import (
+    _BOSS_WEAPON_TYPE_LABELS,
+    _equipped_stance_moves,
+    _err_builder_regulation,
+    _regulation_weapon_ar,
+    _variant_scaling_at_level,
+)
+
+from .build_analysis import BuildAnalysisError, canonical_digest
+
+
+ERR_DEEP_SCHEMA = "questlog.err.deep-data.v1"
+WEAPON_RANKINGS_SCHEMA = "questlog.weapon-rankings.v1"
+ERR_RELEASE_IDENTITY_KEYS = frozenset({
+    "game", "regulation_version", "regulation_sha256",
+    "regulation_sha256_scope", "regulation_release_id",
+    "regulation_archive_sha256", "source_release",
+    "source_archive_sha256", "source_archive_entries",
+    "source_manifest_sha256", "source_manifest_entries",
+    "release_audit_sha256", "release_audit_table_count",
+    "combat_contract_manifest_sha256", "combat_contract_verified_entries",
+})
+
+# Server-owned aliases into the active decoded builder release. Callers cannot
+# supply a release key or access an arbitrary regulation table.
+ERR_REGULATION_DOMAINS = {
+    "weapons": "weapons",
+    "armor": "armor",
+    "talismans": "talismans",
+    "spells": "magic",
+    "classes": "classes",
+    "spirit-ashes": "spirit_ashes",
+    "crystal-tears": "crystal_tears",
+    "armor-combat-contract": "armor_combat_contract",
+    "auxiliary-param-label-scope": "auxiliary_param_label_scope",
+    "auxiliary-param-sources": "auxiliary_param_sources",
+    "attack-element-corrections": "aec",
+    "reinforcement": "reinforce",
+    "scaling-curves": "curves",
+    "derived-curves": "derived_curves",
+    "status-model": "weapon_status_model",
+    "status-buildup-model": "status_buildup_model",
+    "enkindling-calculations": "enkindling_damage_proc_contract",
+    "enkindling-sheet-effects": "enkindling",
+    "runeforging-calculations": "binding_rune_calculation_contract",
+    "fortune-calculations": "fortune_calculation_contract",
+    "talisman-calculations": "talisman_calculation_contract",
+    "scaling-tiers": "scaling_tiers",
+    "weight-sources": "weight_sources",
+    "release-audit-changed-tables": "release_audit_changed_tables",
+    "source-row-counts": "source_row_counts",
+    "source-coverage": "coverage",
+    "black-cradle": "black_cradle",
+}
+
+# These use richer QuestLog catalog adapters rather than the thinner builder
+# payload. The view resolves them through the existing normalized catalog.
+ERR_CATALOG_DOMAINS = {
+    "ashes-of-war": "ashes",
+    "bosses": "bosses",
+    "goods": "goods",
+    "npcs": "npcs",
+    "quests": "quests",
+    "locations": "locations",
+    "curios": "curios",
+    "fortunes": "fortunes",
+    "runeforging": "runeforging",
+    "enkindling": "enkindling",
+    "affinities": "affinities",
+    "difficulty": "difficulty",
+}
+
+
+def err_release_identity(regulation=None):
+    regulation = regulation or _err_builder_regulation()
+    return {
+        "game": "elden_ring_reforged",
+        "game_key": "err",
+        "regulation_version": regulation.get("regulation_version"),
+        "regulation_sha256": regulation.get("regulation_sha256"),
+        "regulation_sha256_scope": regulation.get("regulation_sha256_scope"),
+        "regulation_release_id": regulation.get("regulation_release_id"),
+        "regulation_archive_sha256": regulation.get(
+            "regulation_archive_sha256"
+        ),
+        "source_release": regulation.get("source_release"),
+        "source_archive_sha256": regulation.get("source_archive_sha256"),
+        "source_archive_entries": regulation.get("source_archive_entries"),
+        "source_manifest_sha256": regulation.get("source_manifest_sha256"),
+        "source_manifest_entries": regulation.get("source_manifest_entries"),
+        "release_audit_sha256": regulation.get("release_audit_sha256"),
+        "release_audit_table_count": regulation.get("release_audit_table_count"),
+        "combat_contract_manifest_sha256": regulation.get(
+            "combat_contract_manifest_sha256"
+        ),
+        "combat_contract_verified_entries": regulation.get(
+            "combat_contract_verified_entries"
+        ),
+    }
+
+
+def err_deep_manifest():
+    regulation = _err_builder_regulation()
+    release_keys = set(regulation)
+    exposed_release_keys = (
+        set(ERR_REGULATION_DOMAINS.values()) | set(ERR_RELEASE_IDENTITY_KEYS)
+    )
+    return {
+        "schema": ERR_DEEP_SCHEMA,
+        "release": err_release_identity(regulation),
+        "domains": [
+            {
+                "key": domain,
+                "source": "decoded_builder_release",
+                "url": f"/api/v1/corvus/err/{domain}/",
+            }
+            for domain in ERR_REGULATION_DOMAINS
+        ] + [
+            {
+                "key": domain,
+                "source": "questlog_catalog_adapter",
+                "url": f"/api/v1/corvus/err/{domain}/",
+            }
+            for domain in ERR_CATALOG_DOMAINS
+        ],
+        "calculators": {
+            "saved_build_analysis": "/api/v1/corvus/me/builds/err/{build_id}/analysis/",
+            "snapshot_analysis": "/api/v1/corvus/build-analysis/",
+            "build_compare": "/api/v1/corvus/build-compare/",
+            "boss_matchup": "/api/v1/corvus/boss-matchup/",
+            "boss_compare": "/api/v1/corvus/boss-compare/",
+            "weapon_rankings": "/api/v1/corvus/weapon-rankings/",
+            "build_audit": "/api/v1/corvus/build-audit/",
+        },
+        "boundaries": {
+            "read_only": True,
+            "arbitrary_tables": False,
+            "arbitrary_files": False,
+            "unknown_values_are_not_inferred": True,
+            "maximum_page_size": 25,
+        },
+        "release_coverage": {
+            "top_level_key_count": len(release_keys),
+            "exposed_top_level_key_count": len(
+                release_keys & exposed_release_keys
+            ),
+            "unexposed_top_level_keys": sorted(
+                release_keys - exposed_release_keys
+            ),
+        },
+    }
+
+
+def _domain_entries(domain, value):
+    if isinstance(value, dict):
+        return [
+            {
+                "key": str(key),
+                "name": str(key),
+                "data": deepcopy(item),
+            }
+            for key, item in value.items()
+        ]
+    if isinstance(value, (list, tuple)):
+        rows = []
+        for index, item in enumerate(value):
+            data = deepcopy(item)
+            if isinstance(item, dict):
+                name = str(
+                    item.get("name") or item.get("label")
+                    or item.get("id") or index
+                )
+            else:
+                name = str(index)
+            rows.append({"key": name, "name": name, "data": data})
+        return rows
+    return [{"key": domain, "name": domain, "data": deepcopy(value)}]
+
+
+def err_regulation_domain(domain, *, query="", limit=25, offset=0):
+    release_key = ERR_REGULATION_DOMAINS.get(domain)
+    if not release_key:
+        raise BuildAnalysisError(
+            "unknown_err_domain", "Unknown ERR deep-data domain.", status=404,
+        )
+    regulation = _err_builder_regulation()
+    entries = _domain_entries(domain, regulation.get(release_key))
+    normalized_query = " ".join(str(query or "").casefold().split())
+    if normalized_query:
+        entries = [
+            row for row in entries
+            if normalized_query in (
+                row["name"] + " "
+                + json.dumps(row["data"], ensure_ascii=False, default=str)
+            ).casefold()
+        ]
+    total = len(entries)
+    result = {
+        "schema": ERR_DEEP_SCHEMA,
+        "release": err_release_identity(regulation),
+        "domain": domain,
+        "release_key": release_key,
+        "query": query,
+        "results": entries[offset:offset + limit],
+        "page": {
+            "limit": limit,
+            "offset": offset,
+            "total": total,
+            "next_offset": offset + limit if offset + limit < total else None,
+        },
+    }
+    result["result_digest"] = canonical_digest(result)
+    return result
+
+
+def _weapon_type_label(identifier):
+    try:
+        value = int(identifier)
+    except (TypeError, ValueError):
+        return "Unknown weapon type"
+    return _BOSS_WEAPON_TYPE_LABELS.get(value, f"Weapon type {value}")
+
+
+def _weapon_candidate(regulation, name, affinity, variant, stats):
+    calculation = _regulation_weapon_ar(
+        regulation, variant, stats, "err", variant.get("max_upgrade"),
+    )
+    scaling = _variant_scaling_at_level(
+        regulation, variant, "err", calculation["upgrade_level"],
+    )
+    weapon_type_id = variant.get("weapon_type_id")
+    return {
+        "candidate_id": f"{variant.get('regulation_id')}:{affinity}",
+        "name": name,
+        "affinity": affinity,
+        "regulation_id": variant.get("regulation_id"),
+        "weapon_role": variant.get("weapon_role") or "",
+        "weapon_type_id": weapon_type_id,
+        "weapon_type": _weapon_type_label(weapon_type_id),
+        "weapon_category_id": variant.get("weapon_category_id"),
+        "upgrade_level": calculation["upgrade_level"],
+        "max_upgrade": calculation["max_upgrade"],
+        "ar": calculation["ar"],
+        "damage_breakdown": calculation["breakdown"],
+        "status_buildup": calculation.get("status_buildup") or {},
+        "status_arcane_multiplier": calculation.get(
+            "status_arcane_multiplier", 1.0,
+        ),
+        "sorcery_scaling": calculation.get("sorcery_scaling"),
+        "incantation_scaling": calculation.get("incantation_scaling"),
+        "requirements_met": calculation["requirements_met"],
+        "unmet_requirements": calculation["unmet"],
+        "requirements": deepcopy(variant.get("requirements") or {}),
+        "scaling": deepcopy(scaling.get("grades") or {}),
+        "weight": float(variant.get("weight") or 0),
+        "physical_attack_types": deepcopy(
+            variant.get("physical_attack_types") or []
+        ),
+        "skill": variant.get("skill_description") or None,
+        "database_url": (
+            "https://questlog.casual-heroes.com/soulslike/database/weapons/"
+            + quote(name, safe="") + "/?game=err"
+        ),
+        "evidence": {
+            "source": "QuestLog immutable ERR builder regulation",
+            "regulation_version": regulation.get("regulation_version"),
+            "regulation_sha256": regulation.get("regulation_sha256"),
+            "calculator": "_regulation_weapon_ar",
+        },
+    }
+
+
+def _enrich_stance(candidates):
+    specs = [
+        {
+            "slot": f"candidate-{index}",
+            "name": row["name"],
+            "affinity": row["affinity"],
+            "upgrade_level": row["upgrade_level"],
+        }
+        for index, row in enumerate(candidates)
+    ]
+    stance = _equipped_stance_moves("err", specs)
+    by_slot = {
+        row.get("slot"): row for row in stance.get("weapons") or []
+    }
+    skills_by_slot = {}
+    for row in stance.get("skills") or []:
+        skills_by_slot.setdefault(row.get("slot"), []).append(row)
+    for index, candidate in enumerate(candidates):
+        slot = f"candidate-{index}"
+        candidate["stance"] = by_slot.get(slot) or {
+            "status": "not_exposed_by_active_stance_release"
+        }
+        candidate["skills"] = skills_by_slot.get(slot, [])
+        moves = [
+            move
+            for family in (candidate["stance"].get("families") or {}).values()
+            for move in family
+            if move.get("stance_damage") is not None
+        ]
+        best = max(moves, key=lambda row: row["stance_damage"], default=None)
+        candidate["maximum_exposed_stance_move"] = deepcopy(best)
+    return {
+        "calculation_release": stance.get("calculation_release"),
+        "stance_source_release": stance.get("stance_source_release"),
+        "version_match": stance.get("version_match"),
+    }
+
+
+def _pair_metrics(left, right):
+    statuses = sorted(
+        set(left["status_buildup"]) | set(right["status_buildup"])
+    )
+    status = {
+        key: int(left["status_buildup"].get(key) or 0)
+        + int(right["status_buildup"].get(key) or 0)
+        for key in statuses
+    }
+    stance_moves = [
+        row for row in (
+            left.get("maximum_exposed_stance_move"),
+            right.get("maximum_exposed_stance_move"),
+        ) if row
+    ]
+    best_stance = max(
+        stance_moves, key=lambda row: row["stance_damage"], default=None,
+    )
+    return {
+        "combined_ar": left["ar"] + right["ar"],
+        "combined_weight": round(left["weight"] + right["weight"], 3),
+        "combined_status_buildup": status,
+        "combined_status_total": sum(status.values()),
+        "combined_madness": status.get("madness", 0),
+        "requirements_met": (
+            left["requirements_met"] and right["requirements_met"]
+        ),
+        "sorcery_scaling": max(
+            left.get("sorcery_scaling") or 0,
+            right.get("sorcery_scaling") or 0,
+        ) or None,
+        "incantation_scaling": max(
+            left.get("incantation_scaling") or 0,
+            right.get("incantation_scaling") or 0,
+        ) or None,
+        "maximum_exposed_stance_damage": (
+            best_stance.get("stance_damage") if best_stance else None
+        ),
+        "maximum_exposed_stance_move": deepcopy(best_stance),
+    }
+
+
+def _objective_key(row, objective):
+    metrics = row["metrics"]
+    usable = 0 if metrics["requirements_met"] else 1
+    if objective == "madness":
+        return (usable, -metrics["combined_madness"], -metrics["combined_ar"])
+    if objective == "status":
+        return (usable, -metrics["combined_status_total"], -metrics["combined_ar"])
+    if objective == "lightweight":
+        return (usable, metrics["combined_weight"], -metrics["combined_ar"])
+    if objective == "casting":
+        casting = max(
+            metrics.get("sorcery_scaling") or 0,
+            metrics.get("incantation_scaling") or 0,
+        )
+        return (usable, -casting, -metrics["combined_ar"])
+    if objective == "stance":
+        return (
+            usable,
+            -(metrics.get("maximum_exposed_stance_damage") or 0),
+            -metrics["combined_ar"],
+        )
+    return (usable, -metrics["combined_ar"], -metrics["combined_madness"])
+
+
+def weapon_rankings(analysis, *, affinity, wield_mode="dual_wield",
+                    weapon_scope="melee", objective="sheet_ar", limit=25,
+                    offset=0, include_unusable=False):
+    if analysis.get("game_key") != "err":
+        raise BuildAnalysisError(
+            "unsupported_game", "Weapon rankings currently support ERR.",
+        )
+    if wield_mode not in {"single", "dual_wield"}:
+        raise BuildAnalysisError(
+            "unsupported_wield_mode", "Use single or dual_wield.",
+        )
+    if weapon_scope not in {"melee", "casting", "ranged", "shields", "all"}:
+        raise BuildAnalysisError(
+            "unsupported_weapon_scope", "Unsupported weapon scope.",
+        )
+    objectives = {
+        "sheet_ar", "madness", "status", "lightweight", "casting", "stance",
+    }
+    if objective not in objectives:
+        raise BuildAnalysisError(
+            "unsupported_objective",
+            "Use sheet_ar, madness, status, lightweight, casting, or stance.",
+        )
+    regulation = _err_builder_regulation()
+    stats = deepcopy(analysis["calculated"]["effective_stats"])
+    requested = str(affinity or "").strip()
+    canonical_affinity = next((
+        variant_name
+        for variants in regulation.get("weapons", {}).values()
+        for variant_name in variants
+        if variant_name.casefold() == requested.casefold()
+    ), None)
+    if not canonical_affinity:
+        raise BuildAnalysisError(
+            "unknown_affinity", "The requested ERR affinity is not available.",
+        )
+    candidates = []
+    for name, variants in regulation.get("weapons", {}).items():
+        variant = variants.get(canonical_affinity)
+        if not variant:
+            continue
+        role = variant.get("weapon_role") or ""
+        if weapon_scope != "all" and role != weapon_scope:
+            continue
+        candidate = _weapon_candidate(
+            regulation, name, canonical_affinity, variant, stats,
+        )
+        if include_unusable or candidate["requirements_met"]:
+            candidates.append(candidate)
+    stance_release = None
+    if objective == "stance":
+        stance_release = _enrich_stance(candidates)
+    if wield_mode == "single":
+        zero = {
+            "ar": 0, "weight": 0, "status_buildup": {},
+            "sorcery_scaling": None, "incantation_scaling": None,
+            "requirements_met": True,
+        }
+        rows = [{
+            "left": candidate,
+            "right": None,
+            "compatibility": {
+                "status": "single_weapon", "basis": "not_applicable",
+            },
+            "metrics": _pair_metrics(candidate, zero),
+        } for candidate in candidates]
+    else:
+        rows = []
+        by_type = {}
+        for candidate in candidates:
+            identifier = candidate.get("weapon_type_id")
+            if identifier is not None:
+                by_type.setdefault(identifier, []).append(candidate)
+        for identifier, group in by_type.items():
+            for left_index, left in enumerate(group):
+                for right in group[left_index:]:
+                    rows.append({
+                        "left": left,
+                        "right": right,
+                        "compatibility": {
+                            "status": "verified_same_weapon_type",
+                            "basis": "matching EquipParamWeapon weapon_type_id",
+                            "weapon_type_id": identifier,
+                            "weapon_type": _weapon_type_label(identifier),
+                            "caveat": (
+                                "Special cross-class pairing exceptions are not "
+                                "asserted unless the active release exposes them."
+                            ),
+                        },
+                        "metrics": _pair_metrics(left, right),
+                    })
+    rows.sort(key=lambda row: (
+        *_objective_key(row, objective),
+        row["left"]["name"].casefold(),
+        (row["right"] or {}).get("name", "").casefold(),
+    ))
+    total = len(rows)
+    page = rows[offset:offset + limit]
+    unique = {}
+    for row in page:
+        for weapon in (row["left"], row["right"]):
+            if weapon:
+                unique[(weapon["name"], weapon["affinity"])] = weapon
+    weapons = list(unique.values())
+    if stance_release is None:
+        stance_release = _enrich_stance(weapons)
+    pair_rows = [{
+        "left_weapon_id": row["left"]["candidate_id"],
+        "right_weapon_id": (
+            row["right"]["candidate_id"] if row["right"] else None
+        ),
+        "compatibility": row["compatibility"],
+        "metrics": row["metrics"],
+    } for row in page]
+    result = {
+        "schema": WEAPON_RANKINGS_SCHEMA,
+        "release": err_release_identity(regulation),
+        "build": deepcopy(analysis.get("build") or {}),
+        "stats": stats,
+        "affinity": canonical_affinity,
+        "wield_mode": wield_mode,
+        "weapon_scope": weapon_scope,
+        "objective": objective,
+        "ranking_basis": {
+            "sheet_ar": "Combined regulation-calculated sheet AR",
+            "madness": "Combined Madness buildup, then combined sheet AR",
+            "status": "Combined total status buildup, then combined sheet AR",
+            "lightweight": "Lowest combined weight, then combined sheet AR",
+            "casting": "Highest catalyst scaling, then combined sheet AR",
+            "stance": (
+                "Highest exposed move-specific stance damage, then combined "
+                "sheet AR"
+            ),
+        }[objective],
+        "overall_winner": None,
+        "overall_winner_reason": (
+            "The API ranks one explicit objective and does not claim a "
+            "universal best build pairing."
+        ),
+        "candidate_weapon_count": len(candidates),
+        "weapons": weapons,
+        "results": pair_rows,
+        "page": {
+            "limit": limit,
+            "offset": offset,
+            "total": total,
+            "next_offset": offset + limit if offset + limit < total else None,
+        },
+        "stance_release": stance_release,
+        "limitations": [
+            "Pair compatibility is verified by matching weapon type IDs.",
+            "Move-specific DPS requires a selected move and is not inferred.",
+            "Inactive conditional effects are not folded into sheet AR.",
+        ],
+    }
+    result["result_digest"] = canonical_digest(result)
+    return result

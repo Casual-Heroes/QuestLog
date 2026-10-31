@@ -7,6 +7,8 @@ urlpatterns = [
     path("api/v1/corvus/manifest/", views.manifest, name="corvus_manifest"),
     path("api/v1/corvus/games/", views.games, name="corvus_games"),
     path("api/v1/corvus/knowledge/", views.knowledge, name="corvus_knowledge"),
+    path("api/v1/corvus/err/manifest/", views.err_manifest, name="corvus_err_manifest"),
+    path("api/v1/corvus/err/<slug:domain>/", views.err_domain, name="corvus_err_domain"),
     path("api/v1/corvus/games/<str:game>/categories/", views.game_categories, name="corvus_game_categories"),
     path("api/v1/corvus/games/<str:game>/search/", views.game_search, name="corvus_game_search"),
     path("api/v1/corvus/games/<str:game>/records/", views.game_records, name="corvus_game_records"),
@@ -36,6 +38,16 @@ urlpatterns = [
         "api/v1/corvus/boss-compare/",
         views.boss_compare,
         name="corvus_boss_compare",
+    ),
+    path(
+        "api/v1/corvus/weapon-rankings/",
+        views.weapon_rankings_view,
+        name="corvus_weapon_rankings",
+    ),
+    path(
+        "api/v1/corvus/build-audit/",
+        views.build_audit,
+        name="corvus_build_audit",
     ),
     path("api/v1/corvus/me/<str:resource>/", views.owned_resource, name="corvus_owned_resource"),
 ]
