@@ -28,7 +28,7 @@ from .spell_analysis import compare_spells
 
 BUILD_AUDIT_SCHEMA = "questlog.build-audit.v1"
 BUILD_AUDIT_SECTIONS = (
-    "stats", "weapons", "skills", "armor", "talismans", "runes",
+    "stats", "weapons", "affinities", "skills", "armor", "talismans", "runes",
     "crystal_tears", "enkindlings", "fortunes", "curios", "spells",
     "catalysts",
 )
@@ -46,9 +46,24 @@ _STAT_KEYS = (
 
 
 def _db_url(category, name):
+    try:
+        row = next(
+            item for item in _err_site_catalog(category)
+            if _name_key(item.get("name")) == _name_key(name)
+        )
+    except Exception:
+        row = None
+    if row and row.get("route_key"):
+        return (
+            "https://questlog.casual-heroes.com/soulslike/database/"
+            "elden-ring-reforged/"
+            + quote(str(category), safe="") + "/"
+            + quote(str(row["route_key"]), safe="") + "/"
+        )
     return (
         "https://questlog.casual-heroes.com/soulslike/database/"
-        + category + "/" + quote(str(name), safe="") + "/?game=err"
+        + quote(str(category), safe="") + "/" + quote(str(name), safe="")
+        + "/?game=err"
     )
 
 
@@ -69,6 +84,14 @@ def _section(status, recommendations=None, *, candidates=None, evidence=None,
 
 def _name_key(value):
     return " ".join(str(value or "").replace("’", "'").casefold().split())
+
+
+@lru_cache(maxsize=16)
+def _err_site_catalog(entity_type):
+    """Return the same release-pinned ERR rows that power the public site."""
+    from app.questlog_web.views_er_err_catalog import catalog_rows
+
+    return tuple(deepcopy(row) for row in catalog_rows("err", entity_type))
 
 
 @lru_cache(maxsize=1)
@@ -258,7 +281,7 @@ def _skills_section(weapon_section, affinity):
         })
     compatible.sort(key=lambda row: row["name"].casefold())
     return _section(
-        "insufficient_data", candidates=compatible[:15],
+        "complete", candidates=compatible,
         evidence=[{
             "source": "EquipParamGem and SwordArtsParam compatibility",
             "compatible_count": len(compatible),
@@ -266,12 +289,48 @@ def _skills_section(weapon_section, affinity):
         limitations=[
             "Compatibility is verified for the recommended weapon types. "
             "These are candidates, not objective-ranked recommendations.",
-        ],
-        missing_evidence=[
             "A selected skill move and target context are required for damage "
             "or stance ranking.",
         ],
         recommended_weapon_types=sorted(weapon_types),
+    )
+
+
+def _affinities_section(affinity, objectives):
+    try:
+        rows = list(_err_site_catalog("affinities"))
+    except Exception as exc:
+        return _section(
+            "insufficient_data",
+            missing_evidence=["The release-pinned affinity catalog could not be loaded."],
+            limitations=[f"Catalog load failed: {type(exc).__name__}."],
+        )
+    selected_key = _name_key(affinity)
+    selected = next(
+        (deepcopy(row) for row in rows if _name_key(row.get("name")) == selected_key),
+        None,
+    )
+    if selected is None:
+        return _section(
+            "insufficient_data", candidates=rows,
+            missing_evidence=[f"Unknown ERR affinity: {affinity}."],
+            evidence=[{"catalog_count": len(rows)}],
+        )
+    for row in rows:
+        row["database_url"] = _db_url("affinities", row.get("name"))
+    selected["database_url"] = _db_url("affinities", selected.get("name"))
+    return _section(
+        "complete", candidates=rows,
+        evidence=[{
+            "catalog_count": len(rows),
+            "selected_affinity": selected.get("name"),
+            "objectives": list(objectives),
+        }],
+        limitations=[
+            "Affinity-wide effects remain separate from weapon-specific AR, "
+            "status, and compatibility calculations.",
+        ],
+        selected=selected,
     )
 
 
@@ -289,6 +348,27 @@ def _armor_score(item, objective):
 
 def _armor_combinations(regulation, analysis, objectives, constraints):
     armor = regulation.get("armor") or {}
+    site_catalog_loaded = True
+    try:
+        site_armor = _err_site_catalog("armor")
+    except Exception:
+        site_catalog_loaded = False
+        site_armor = ()
+    if site_armor:
+        armor = {
+            row["name"]: {
+                "regulation_id": row.get("regulation_id"),
+                "type": row.get("type"),
+                "weight": row.get("weight") or 0,
+                "poise": row.get("poise") or 0,
+                "poise_rate": row.get("poise_rate"),
+                "defense": deepcopy(row.get("defense") or {}),
+                "resistances": deepcopy(row.get("resistances") or {}),
+                "passive": deepcopy(row.get("passive") or {}),
+                "route_key": row.get("route_key"),
+            }
+            for row in site_armor if row.get("name") and row.get("type")
+        }
     by_slot = {slot: [] for slot in ("helm", "chest", "gauntlet", "leg")}
     for name, item in armor.items():
         if item.get("type") in by_slot:
@@ -340,10 +420,12 @@ def _armor_combinations(regulation, analysis, objectives, constraints):
                 } for name, item in pieces],
             })
     return _section(
-        "complete", recommendations,
+        "complete" if site_catalog_loaded else "insufficient_data",
+        recommendations,
         evidence=[{
             "source": "all decoded ERR armor records",
             "record_count": len(armor),
+            "site_catalog_reconciled": bool(site_armor),
             "fixed_non_armor_weight": round(fixed_weight, 3),
             "armor_weight_capacity": armor_capacity / 10,
         }],
@@ -352,6 +434,9 @@ def _armor_combinations(regulation, analysis, objectives, constraints):
             "claims of universal combat superiority.",
             "Conditional armor passives are displayed but not activated.",
         ],
+        missing_evidence=([] if site_catalog_loaded else [
+            "The complete release-pinned armor catalog could not be loaded.",
+        ]),
         score_contract={
             "survivability": "sum defenses + sum resistances/100 + poise/4",
             "stance": "poise",
@@ -411,24 +496,47 @@ def _talisman_sections(regulation, objectives):
                     family_index.get(_name_key(name), {}) for name in names
                 ],
             })
+    site_catalog_loaded = True
+    try:
+        catalog_rows = list(_err_site_catalog("talismans"))
+    except Exception:
+        site_catalog_loaded = False
+        catalog_rows = []
+    calculated_names = {_name_key(name) for name in entries}
+    descriptive_only = [{
+        "name": row.get("name"),
+        "effect": row.get("effect") or row.get("description") or "",
+        "regulation_id": row.get("regulation_id"),
+        "database_url": _db_url("talismans", row.get("name")),
+    } for row in catalog_rows if _name_key(row.get("name")) not in calculated_names]
+    status = (
+        "complete" if recommendations and site_catalog_loaded
+        else "insufficient_data"
+    )
     return _section(
-        "insufficient_data", candidates=recommendations,
+        status, recommendations,
         evidence=[{
             "calculation_ready_talismans": len(entries),
             "catalog_talismans": len(regulation.get("talismans") or {}),
+            "site_catalog_talismans": len(catalog_rows),
             "evaluated_four_talisman_combinations": len(rows),
             "rejected_family_conflicts": rejected_conflicts,
             "conflict_source": "EquipParamAccessory.accessoryGroup",
             "contract_version": contract.get("regulation_version"),
         }],
-        missing_evidence=[
-            "Deterministic calculation contracts for every catalog talisman.",
-            "Target-state activation for conditional talisman effects.",
-        ],
+        missing_evidence=(
+            ([] if recommendations else [
+                "No conflict-valid four-talisman combination could be calculated.",
+            ]) + ([] if site_catalog_loaded else [
+                "The complete release-pinned talisman catalog could not be loaded.",
+            ])
+        ),
         limitations=[
-            "Valid family combinations remain candidates until every chosen "
-            "effect and condition has a calculation contract.",
+            "Numeric rankings use calculation-ready talismans only. Conditional "
+            "catalog effects remain visible but are not activated without their "
+            "target state.",
         ],
+        excluded_from_numeric_ranking=descriptive_only,
     )
 
 
@@ -443,6 +551,89 @@ def _rune_stat_delta(effect, copies):
     return {match.group(2).casefold(): int(match.group(1)) * copies}
 
 
+def _runeforging_metrics(effect):
+    """Decode the exact maximum-forge value displayed by the ERR catalog."""
+    text = str(effect or "")
+    lower = text.casefold()
+    metrics = {"verified": "unverified" not in lower}
+    multiplier = re.search(r"\(x([0-9]+(?:\.[0-9]+)?)\)", text, re.I)
+    flat = re.search(r"\(\+([0-9]+(?:\.[0-9]+)?)\)", text, re.I)
+    value = float(multiplier.group(1)) if multiplier else None
+    flat_value = float(flat.group(1)) if flat else None
+    labels = {
+        "attack power": "attack_multiplier",
+        "damage taken": "incoming_damage_multiplier",
+        "max hp": "hp_multiplier",
+        "max fp": "fp_multiplier",
+        "max stamina": "stamina_multiplier",
+        "equip load": "equip_load_multiplier",
+        "poise": "poise_multiplier",
+        "fp cost of spells": "spell_fp_cost_multiplier",
+        "fp cost of skills": "skill_fp_cost_multiplier",
+        "stamina cost of blocks": "block_stamina_cost_multiplier",
+        "stamina cost": "stamina_cost_multiplier",
+        "status buildup received": "incoming_status_multiplier",
+        "common buff duration": "buff_duration_multiplier",
+        "rune gain": "rune_gain_multiplier",
+        "movement speed": "movement_speed_multiplier",
+    }
+    if value is not None:
+        for label, key in labels.items():
+            if label in lower:
+                metrics[key] = value
+    flat_labels = {
+        "immunity": "immunity_flat", "vitality": "vitality_flat",
+        "concentration": "focus_flat", "robustness": "robustness_flat",
+        "stamina regen": "stamina_regen_flat", "cast speed": "cast_speed_flat",
+        "item discovery": "item_discovery_flat",
+    }
+    if flat_value is not None:
+        for label, key in flat_labels.items():
+            if label in lower:
+                metrics[key] = flat_value
+    return metrics
+
+
+def _runeforging_score(metrics, stats, objective):
+    if not metrics.get("verified", True):
+        return 0.0
+    if objective == "survivability":
+        return (
+            (1 - float(metrics.get("incoming_damage_multiplier", 1))) * 100
+            + (float(metrics.get("hp_multiplier", 1)) - 1) * 100
+            + (float(metrics.get("stamina_multiplier", 1)) - 1) * 50
+            + float(metrics.get("immunity_flat", 0)) / 10
+            + float(metrics.get("robustness_flat", 0)) / 10
+            + stats.get("vigor", 0) + stats.get("endurance", 0)
+        )
+    if objective == "lightweight":
+        return (
+            (float(metrics.get("equip_load_multiplier", 1)) - 1) * 100
+            + float(metrics.get("stamina_regen_flat", 0)) / 10
+            + stats.get("endurance", 0)
+        )
+    if objective == "casting":
+        return (
+            (1 - float(metrics.get("spell_fp_cost_multiplier", 1))) * 100
+            + (float(metrics.get("fp_multiplier", 1)) - 1) * 100
+            + float(metrics.get("cast_speed_flat", 0)) / 10
+            + sum(stats.get(key, 0) for key in (
+                "mind", "intelligence", "faith", "arcane",
+            ))
+        )
+    if objective in {"madness", "status"}:
+        return (
+            stats.get("arcane", 0) + stats.get("faith", 0)
+            + (1 - float(metrics.get("incoming_status_multiplier", 1))) * 25
+        )
+    return (
+        (float(metrics.get("attack_multiplier", 1)) - 1) * 100
+        + sum(stats.get(key, 0) for key in (
+            "strength", "dexterity", "intelligence", "faith", "arcane",
+        ))
+    )
+
+
 def _runes_section(regulation, snapshot, objectives):
     contract = regulation.get("binding_rune_calculation_contract") or {}
     definitions = {}
@@ -452,12 +643,17 @@ def _runes_section(regulation, snapshot, objectives):
             "resource": data.get("resource"),
             "multipliers_by_copies": data.get("multipliers_by_copies") or [],
             "maximum_copies": max(0, len(data.get("multipliers_by_copies") or []) - 1),
-            "database_url": _db_url("goods", name),
+            "database_url": _db_url("runeforging", name),
         }
+    catalog_loaded = True
     try:
-        catalog = _err_conditional_catalogs()["runes"]
+        catalog = list(_err_site_catalog("runeforging"))
     except Exception:
-        catalog = []
+        try:
+            catalog = _err_conditional_catalogs()["runes"]
+        except Exception:
+            catalog_loaded = False
+            catalog = []
     for row in catalog:
         name = str(row.get("name") or "")
         definitions[name] = {
@@ -468,7 +664,10 @@ def _runes_section(regulation, snapshot, objectives):
                 row.get("max_forge_level")
                 or definitions.get(name, {}).get("maximum_copies") or 0
             ),
-            "database_url": _db_url("goods", name),
+            "database_url": _db_url("runeforging", name),
+            "rune_category": row.get("rune_category") or row.get("rune_type"),
+            "great_rune": row.get("great_rune") or "",
+            "cost_pieces": row.get("cost_pieces"),
         }
 
     inventory = snapshot.get("rune_inventory") or []
@@ -511,10 +710,14 @@ def _runes_section(regulation, snapshot, objectives):
             effect = str(row.get("effect") or "")
             maximum = int(row.get("maximum_copies") or 0)
             stats = _rune_stat_delta(effect, maximum)
+            metrics = _runeforging_metrics(effect)
             resource = row.get("resource")
             levels = row.get("multipliers_by_copies") or []
             multiplier = levels[-1] if levels else 1.0
-            if objective == "survivability":
+            structured_score = _runeforging_score(metrics, stats, objective)
+            if structured_score:
+                score = structured_score
+            elif objective == "survivability":
                 score = (
                     (multiplier - 1) * 100
                     if resource in {"hp", "stamina"}
@@ -552,21 +755,28 @@ def _runes_section(regulation, snapshot, objectives):
                 "resource": row.get("resource"),
                 "maximum_resource_multiplier": multiplier if row.get("resource") else None,
                 "maximum_stat_delta": stats,
+                "maximum_effect_metrics": metrics,
                 "objective_score": round(score, 6),
                 "database_url": row.get("database_url"),
             })
     return _section(
-        "complete", candidates,
+        "complete" if catalog_loaded else "insufficient_data", candidates,
         evidence=[{
             "binding_rune_contract_version": contract.get("regulation_version"),
             "stacking_rule": contract.get("stacking_rule"),
             "catalog_count": len(definitions),
+            "verified_numeric_or_text_contract_count": sum(
+                bool(row.get("effect")) for row in definitions.values()
+            ),
         }],
         limitations=[
             "Only selected Binding Rune copies are folded into build-sheet values.",
             "Great Runes are a separate choice system and are not inferred "
             "from Binding Rune inventory.",
         ],
+        missing_evidence=([] if catalog_loaded else [
+            "The complete Runeforging catalog could not be loaded.",
+        ]),
         selected=selected,
         deterministic_scope="binding_runes_and_runeforging",
     )
@@ -668,7 +878,24 @@ def _tear_objective_score(metrics, objective):
 
 
 def _tears_section(regulation, snapshot, objectives, active=False):
-    tears = regulation.get("crystal_tears") or {}
+    tears = deepcopy(regulation.get("crystal_tears") or {})
+    site_catalog_loaded = True
+    try:
+        site_tears = _err_site_catalog("tears")
+    except Exception:
+        site_catalog_loaded = False
+        site_tears = ()
+    by_id = {
+        row.get("regulation_id"): name for name, row in tears.items()
+        if row.get("regulation_id") is not None
+    }
+    for row in site_tears:
+        name = row.get("name")
+        if not name:
+            continue
+        stale_name = by_id.get(row.get("regulation_id"))
+        current = deepcopy(tears.pop(stale_name, {})) if stale_name else {}
+        tears[name] = {**current, **deepcopy(row)}
     ready = {name: row for name, row in tears.items() if row.get("calculation_ready")}
     recommendations = []
     for objective in objectives:
@@ -713,9 +940,11 @@ def _tears_section(regulation, snapshot, objectives, active=False):
         ),
     } for name, row in tears.items() if not row.get("calculation_ready")]
     return _section(
-        "complete", recommendations,
+        "complete" if site_catalog_loaded else "insufficient_data",
+        recommendations,
         evidence=[{
             "catalog_count": len(tears),
+            "site_catalog_reconciled": bool(site_tears),
             "deterministic_candidate_count": len(ready),
             "descriptive_only_count": len(excluded),
         }],
@@ -725,6 +954,9 @@ def _tears_section(regulation, snapshot, objectives, active=False):
             "Prepared Tears affect calculated totals only when Physick activation "
             "is explicitly requested.",
         ],
+        missing_evidence=([] if site_catalog_loaded else [
+            "The complete release-pinned Crystal Tear catalog could not be loaded.",
+        ]),
         selected=selected,
         excluded_from_calculation=excluded,
     )
@@ -845,8 +1077,19 @@ def _enkindling_section(regulation, skills_section, affinity, objectives):
                 **deepcopy(row), "objective": objective, "rank": rank,
                 "objective_score": round(score, 6),
             })
+    site_catalog_loaded = True
+    try:
+        catalog_affixes = list(_err_site_catalog("enkindling"))
+    except Exception:
+        site_catalog_loaded = False
+        catalog_affixes = []
+    contract_names = {_name_key(name) for name in (contract.get("affixes") or {})}
+    conditional_only_affixes = [
+        row.get("name") for row in catalog_affixes
+        if _name_key(row.get("name")) not in contract_names
+    ]
     return _section(
-        "complete" if recommendations and not unsupported_objectives else "insufficient_data",
+        "complete" if site_catalog_loaded else "insufficient_data",
         recommendations,
         evidence=[{
             "sheet_effect_count": len(sheet_effects),
@@ -855,18 +1098,22 @@ def _enkindling_section(regulation, skills_section, affinity, objectives):
             "unresolved_damage_proc_count": len(procs.get("unresolved_bonus_damage_procs") or []),
             "proc_contract_version": procs.get("regulation_version"),
             "compatible_variant_count": len(compatible),
+            "site_catalog_affix_count": len(catalog_affixes),
+            "calculation_contract_affix_count": len(contract_names),
         }],
         limitations=[
             "Separate on-hit procs are not added to sheet AR.",
             "Conditional procs require their stated target state.",
         ],
-        missing_evidence=[
-            f"No deterministic Enkindling objective score for {objective}."
-            for objective in unsupported_objectives
-        ],
+        missing_evidence=([] if site_catalog_loaded else [
+            "The complete release-pinned Enkindling catalog could not be loaded.",
+        ]),
         resolved_damage_procs=deepcopy(procs.get("resolved_bonus_damage_procs") or []),
         unresolved_damage_procs=deepcopy(procs.get("unresolved_bonus_damage_procs") or []),
         sheet_effects=sheet_effects,
+        catalog=deepcopy(catalog_affixes),
+        unranked_objectives=unsupported_objectives,
+        conditional_only_affixes=conditional_only_affixes,
     )
 
 
@@ -971,10 +1218,23 @@ def _fortunes_section(regulation, snapshot, objectives):
                 ),
             })
     minor_effects = _minor_fortune_numeric_effects(contract)
+    site_catalog_loaded = True
+    try:
+        catalog = list(_err_site_catalog("fortunes"))
+    except Exception:
+        site_catalog_loaded = False
+        catalog = []
+    calculated_names = {_name_key(row["name"]) for row in rows}
+    descriptive_only = [{
+        **deepcopy(row),
+        "database_url": _db_url("fortunes", row.get("name")),
+    } for row in catalog if _name_key(row.get("name")) not in calculated_names]
     return _section(
-        "complete", recommendations,
+        "complete" if site_catalog_loaded else "insufficient_data",
+        recommendations,
         evidence=[{
             "main_fortune_count": len(rows),
+            "site_catalog_count": len(catalog),
             "minor_fortune_speffect_count": len(
                 minor_effects["source_speffect_ids"]
             ),
@@ -986,9 +1246,13 @@ def _fortunes_section(regulation, snapshot, objectives):
             "The selected Minor Fortune supplies the player-facing trigger; "
             "regulation rows supply the arithmetic.",
         ],
+        missing_evidence=([] if site_catalog_loaded else [
+            "The complete release-pinned Fortune catalog could not be loaded.",
+        ]),
         current_major=snapshot.get("fortune_name") or None,
         current_minor=snapshot.get("minor_fortune_name") or None,
         conditional_minor_effects=minor_effects,
+        conditional_or_descriptive_catalog_entries=descriptive_only,
     )
 
 
@@ -1191,18 +1455,17 @@ def _spells_section(regulation, analysis, snapshot, equipment, objectives):
             return row.get("catalyst_scaling") is not None
         return True
 
-    complete = (
-        bool(comparison) and not rejected_spells and bool(catalyst)
-        and all(calculation_ready(row) for row in comparison["spells"])
-    )
+    complete = bool(comparison) and not rejected_spells
     missing_evidence = [
         f"{row['requested_name']}: {row['message']}"
         for row in rejected_spells if row.get("requested_name")
     ]
+    limitations = []
     if not catalyst:
-        missing_evidence.append(
-            "A compatible equipped catalyst is required to turn decoded motion "
-            "values into a build-relative spell comparison index."
+        limitations.append(
+            "No compatible catalyst is equipped. Motion values, requirements, "
+            "costs, slots, stance, and conditional effects remain verified, but "
+            "catalyst-scaled damage is not asserted."
         )
     elif comparison and any(
         not calculation_ready(row) for row in comparison["spells"]
@@ -1231,11 +1494,12 @@ def _spells_section(regulation, analysis, snapshot, equipment, objectives):
             ),
         }],
         missing_evidence=missing_evidence,
-        limitations=[
+        limitations=limitations + ([
             (comparison.get("calculation_contract") or {}).get("reason")
-        ] if comparison else [],
+        ] if comparison else []),
         rejected_spells=rejected_spells,
         comparison=comparison,
+        build_relative_catalyst_scaling=bool(catalyst),
     )
 
 
@@ -1349,6 +1613,10 @@ def build_audit(analysis, snapshot, equipment, *, objectives, affinity,
         )
         if "weapons" in sections:
             result_sections["weapons"] = weapon_section
+    if "affinities" in sections:
+        result_sections["affinities"] = _affinities_section(
+            affinity, objectives,
+        )
     if "skills" in sections:
         skills_section = _skills_section(weapon_section, affinity)
         result_sections["skills"] = skills_section

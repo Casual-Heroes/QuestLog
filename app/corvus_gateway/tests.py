@@ -9,6 +9,7 @@ from app.lfg.lfg_api_auth import APIAuthError, APIPrincipal
 from .auth import CORVUS_CALCULATE_SCOPE, CORVUS_READ_SCOPE
 from .views import (
     CATALOG_GAMES,
+    _custom_catalog_rows,
     _filter_custom_rows,
     _public_record,
     game_categories,
@@ -123,6 +124,11 @@ class CorvusGatewaySecurityTests(SimpleTestCase):
         payload = json.loads(response.content)
         domains = {row["key"] for row in payload["domains"]}
         self.assertIn("weapons", domains)
+        self.assertIn("weapon-catalog", domains)
+        self.assertIn("armor-catalog", domains)
+        self.assertIn("talisman-catalog", domains)
+        self.assertIn("spell-catalog", domains)
+        self.assertIn("crystal-tear-catalog", domains)
         self.assertIn("curios", domains)
         self.assertIn("enkindling-calculations", domains)
         self.assertFalse(payload["boundaries"]["arbitrary_tables"])
@@ -344,6 +350,45 @@ class CorvusGatewaySecurityTests(SimpleTestCase):
         )
         self.assertEqual(evidence["acquisitions"][0]["map_x"], 5025.7)
         self.assertTrue(evidence["map_url"].startswith("https://"))
+
+    def test_err_system_route_keys_link_to_direct_database_pages(self):
+        record = _public_record("err", {
+            "type": "enkindling", "route_key": "chaotic",
+            "name": "Chaotic",
+        })
+        self.assertEqual(
+            record["canonical_url"],
+            "https://questlog.casual-heroes.com/soulslike/database/"
+            "elden-ring-reforged/enkindling/chaotic/",
+        )
+
+    @patch("app.corvus_gateway.views._er_err_boss_rows", return_value=())
+    @patch("app.questlog_web.views_er_err_catalog.catalog_rows")
+    def test_err_gateway_uses_full_site_catalog_categories(self, catalog, _bosses):
+        def rows(_game, category):
+            fixtures = {
+                "weapons": ({"name": "Weapon", "route_key": "weapon"},),
+                "armor": ({"name": "Armor", "route_key": "armor"},),
+                "talismans": ({"name": "Talisman", "route_key": "talisman"},),
+                "goods": ({
+                    "name": "Spell", "route_key": "spell", "kind": "Sorcery",
+                },),
+                "tears": ({"name": "Tear", "route_key": "tear"},),
+                "affinities": ({"name": "Frenzied", "route_key": "frenzied"},),
+                "curios": ({"name": "Academy", "route_key": "academy"},),
+                "fortunes": ({"name": "Heretic", "route_key": "heretic"},),
+                "runeforging": ({"name": "Rune", "route_key": "rune"},),
+                "enkindling": ({"name": "Chaotic", "route_key": "chaotic"},),
+            }
+            return fixtures.get(category, ())
+        catalog.side_effect = rows
+
+        categories = {row["type"] for row in _custom_catalog_rows("err")}
+
+        self.assertTrue({
+            "weapons", "armor", "talismans", "spells", "tears",
+            "affinities", "curios", "fortunes", "runeforging", "enkindling",
+        }.issubset(categories))
 
     def test_godfrey_icon_exposes_verified_err_acquisition_and_map(self):
         record = _public_record("err", {

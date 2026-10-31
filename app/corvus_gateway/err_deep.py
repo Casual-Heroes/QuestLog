@@ -70,6 +70,13 @@ ERR_REGULATION_DOMAINS = {
 # These use richer QuestLog catalog adapters rather than the thinner builder
 # payload. The view resolves them through the existing normalized catalog.
 ERR_CATALOG_DOMAINS = {
+    "weapon-catalog": "weapons",
+    "armor-catalog": "armor",
+    "talisman-catalog": "talismans",
+    "spell-catalog": "spells",
+    "class-catalog": "classes",
+    "spirit-ash-catalog": "spirits",
+    "crystal-tear-catalog": "tears",
     "ashes-of-war": "ashes",
     "bosses": "bosses",
     "goods": "goods",

@@ -279,6 +279,9 @@ class BuildAnalysisEngineTests(SimpleTestCase):
                 }],
                 "runes": [],
             },
+        ), patch(
+            "app.corvus_gateway.build_audit._err_site_catalog",
+            return_value=(),
         ):
             result = calculate_build_audit(
                 analysis, snapshot, equipment,
@@ -324,6 +327,9 @@ class BuildAnalysisEngineTests(SimpleTestCase):
         with patch(
             "app.corvus_gateway.build_audit._err_conditional_catalogs",
             return_value={"curios": [], "runes": []},
+        ), patch(
+            "app.corvus_gateway.build_audit._err_site_catalog",
+            return_value=(),
         ):
             result = calculate_build_audit(
                 analysis, snapshot, equipment,

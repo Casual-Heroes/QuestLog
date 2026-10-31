@@ -92,16 +92,6 @@ GAME_DATABASE_URLS = {
     "ffxiv": "/ffxiv/tools/",
     "helldivers_2": "/helldivers-2/",
 }
-ER_CATEGORY_ALIASES = {
-    "magic": "spells",
-    "crystal_tears": "tears",
-    "spirit_ashes": "spirits",
-    "ashes_of_war": "ashes",
-}
-ER_PUBLIC_REGULATION_CATEGORIES = {
-    "weapons", "armor", "helm", "chest", "gauntlet", "leg", "talismans",
-    "magic", "classes", "spirit_ashes", "crystal_tears",
-}
 ANALYSIS_GAMES = frozenset({"elden_ring", "err"})
 ANALYSIS_BUILD_TABLES = {
     "elden_ring": "sl_er_builds",
@@ -313,10 +303,15 @@ def _canonical_record_path(game, category, row):
                 f"/soulslike/database/bosses/{quote(str(key), safe='')}/?"
                 + urlencode({"game": game})
             )
-        if category in {
-            "armor", "talismans", "goods", "npcs", "quests", "locations",
-        } and row.get("route_key"):
-            return f"{root}{category}/{quote(str(row['route_key']), safe='')}/"
+        if row.get("route_key"):
+            entity_type = str(
+                row.get("catalog_entity_type") or category
+            ).strip()
+            if entity_type:
+                return (
+                    f"{root}{quote(entity_type, safe='')}/"
+                    f"{quote(str(row['route_key']), safe='')}/"
+                )
         return _query_url(root, category, name)
     if game == "dragons_dogma_2" and row.get("route_key"):
         return f"{root}{quote(category, safe='')}/{quote(str(row['route_key']), safe='')}/"
@@ -820,63 +815,43 @@ def _err_special_rows():
 def _custom_catalog_rows(game):
     """Return records from tracked, game-owned public catalog adapters."""
     if game in {"elden_ring", "err"}:
-        from app.questlog_web.soulslike_database_release import (
-            _err_builder_regulation,
-            _vanilla_builder_regulation,
-        )
-
-        payload = (
-            _err_builder_regulation() if game == "err"
-            else _vanilla_builder_regulation()
-        )
         rows = []
-        for category, values in payload.items():
-            if (
-                category not in ER_PUBLIC_REGULATION_CATEGORIES
-                or not isinstance(values, (dict, list, tuple))
-            ):
-                continue
-            # Armor and talismans have richer, release-pinned catalog adapters
-            # containing effects, acquisition evidence, and detail-page fields.
-            # Never replace those records with the thinner builder payload.
-            if category in {"armor", "helm", "chest", "gauntlet", "leg", "talismans"}:
-                continue
-            public_category = ER_CATEGORY_ALIASES.get(category, category)
-            rows.extend(_typed_rows(public_category, values))
-        if game == "elden_ring":
-            affinity_weapons = {}
-            for weapon_name, variants in (payload.get("weapons") or {}).items():
-                if not isinstance(variants, dict):
-                    continue
-                for affinity in variants:
-                    affinity_weapons.setdefault(str(affinity), []).append(weapon_name)
-            rows.extend({
-                "type": "affinities", "name": name,
-                "weapon_count": len(weapons), "weapons": weapons,
-            } for name, weapons in sorted(affinity_weapons.items()))
-        from app.questlog_web.soulslike_database_release import (
-            _aow_regulation_entries,
-        )
         from app.questlog_web.views_er_err_catalog import catalog_rows
 
-        rows.extend({
-            "name": name, **dict(values), "type": "ashes",
-        } for name, values in (
-            value for value in _aow_regulation_entries(game).values()
-        ))
+        # The public gateway mirrors the same release-pinned catalogs rendered
+        # by the website. The thinner builder payload remains available through
+        # the ERR calculation domains, but cannot be the completeness authority
+        # for searchable records (DLC ammo, spells, Tears, and system rows may
+        # intentionally exist only in the richer site catalogs).
         for category in (
-            "armor", "talismans", "goods", "npcs", "quests", "locations",
+            "weapons", "armor", "talismans", "goods", "npcs", "quests",
+            "locations", "ashes", "classes", "spirits", "tears",
+            "affinities",
         ):
             rows.extend(
-                {**dict(row), "type": category}
+                {
+                    **dict(row), "type": category,
+                    "catalog_entity_type": category,
+                }
                 for row in catalog_rows(game, category)
             )
+        rows.extend({
+            **dict(row), "type": "spells", "catalog_entity_type": "goods",
+        } for row in catalog_rows(game, "goods") if row.get("kind") in {
+            "Incantation", "Sorcery",
+        } and not str(row.get("name") or "").startswith("[DEV]"))
         rows.extend(
             {**dict(row), "type": "bosses"}
             for row in _er_err_boss_rows(game)
         )
         if game == "err":
-            rows.extend(_err_special_rows())
+            for category in (
+                "curios", "fortunes", "runeforging", "enkindling",
+            ):
+                rows.extend({
+                    **dict(row), "type": category,
+                    "catalog_entity_type": category,
+                } for row in catalog_rows(game, category))
             from app.elden_ring_reforged.difficulty import (
                 err_difficulty_challenge_contract,
             )
@@ -890,10 +865,6 @@ def _custom_catalog_rows(game):
                 } for row in _typed_rows(
                     "difficulty", difficulty.get(section) or [],
                 ))
-            black_cradle = payload.get("black_cradle") or {}
-            rows.extend(_typed_rows(
-                "goods", black_cradle.get("quest_items") or [],
-            ))
         return tuple(rows)
     if game == "mortal_shell_2":
         from app.mortal_shell_2.mortal_shell_2_reference import (
