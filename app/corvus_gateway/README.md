@@ -277,6 +277,10 @@ model from treating an uncalled tool as evidence that no record exists.
 An unresolved or duplicated saved spell is isolated under
 `sections.spells.rejected_spells` with its original error code and message;
 other valid spells and every non-spell section continue to calculate.
+Non-projectile spells such as ERR's Frenzyflame Armament resolve through the
+same decoded conditional-combat contract used by the builder and boss matchup,
+including coating duration, seal coefficient, Fire rate, Madness, and stance
+events; they are not rejected for lacking a Magic-to-Bullet chain.
 Calculation-ready evidence is ranked. Conditional Curio and Minor Fortune
 values retain their trigger instead of being discarded or folded into permanent
 sheet totals. Selected Binding Rune copy tiers expose their exact multiplier or

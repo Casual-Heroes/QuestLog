@@ -8,7 +8,14 @@ import re
 from urllib.parse import quote
 
 from app.questlog_web.er_err_regulation_release import category_payload
+from app.questlog_web.soulslike_combat_contracts import (
+    conditional_effect_contract,
+)
 from app.questlog_web.soulslike_database_release import _err_builder_regulation
+from app.questlog_web.views_er_err_catalog import (
+    catalog_detail_url,
+    catalog_rows,
+)
 
 from .build_analysis import BuildAnalysisError, canonical_digest
 from .err_deep import _weapon_candidate, err_release_identity
@@ -111,6 +118,65 @@ def _spell_type(raw_name):
     return match.group(1) if match else "Unknown"
 
 
+@lru_cache(maxsize=1)
+def _conditional_spell_goods():
+    return {
+        _name_key(row.get("name")): deepcopy(row)
+        for row in catalog_rows("err", "goods")
+        if row.get("kind") in {"Incantation", "Sorcery"}
+    }
+
+
+def _conditional_spell_row(requested, catalyst):
+    """Resolve non-projectile spells backed by a decoded combat contract."""
+    contract = conditional_effect_contract("err", "spell", requested)
+    goods = _conditional_spell_goods().get(_name_key(requested))
+    if not contract or not goods:
+        return None
+    spell_type = str(goods.get("kind") or "Unknown")
+    scaling = None
+    if catalyst:
+        scaling = (
+            catalyst.get("sorcery_scaling")
+            if spell_type == "Sorcery"
+            else catalyst.get("incantation_scaling")
+        )
+    coating = deepcopy(contract.get("weapon_coating") or {})
+    cast_event = deepcopy(coating.get("cast_event") or {})
+    route = catalog_detail_url("err", "goods", goods.get("route_key"))
+    return {
+        "name": goods["name"],
+        "spell_type": spell_type,
+        "regulation_id": None,
+        "source_sp_effect_id": contract.get("source_id"),
+        "requirements": {},
+        "fp_cost": goods.get("fp_cost"),
+        "stamina_cost": None,
+        "slots": None,
+        "school_category_ids": [],
+        "direct_components": [],
+        "direct_motion_totals": {},
+        "direct_stance_total": float(cast_event.get("stance") or 0),
+        "catalyst_scaling": scaling,
+        "held_damage_multipliers": {
+            key: 1.0 for key in _ATTACK_CHANNELS
+        },
+        "applied_held_effects": [],
+        "relative_power_index": None,
+        "relative_power_per_fp": None,
+        "relative_power_per_slot": None,
+        "stance_per_fp": None,
+        "calculation_mode": "conditional_effect_contract",
+        "conditional_effect_contract": deepcopy(contract),
+        "catalog_evidence": {
+            "stable_id": goods.get("stable_id"),
+            "description": goods.get("description"),
+            "acquisitions": deepcopy(goods.get("acquisitions") or []),
+        },
+        "database_url": "https://questlog.casual-heroes.com" + route,
+    }
+
+
 def _catalyst(analysis, regulation, selector):
     if selector is None:
         return None
@@ -185,11 +251,18 @@ def compare_spells(analysis, names, *, catalyst=None, objectives=None):
     seen = set()
     for requested in names:
         name = next((value for value in catalog if _name_key(value) == _name_key(requested)), None)
+        conditional_row = None
+        if name is None:
+            conditional_row = _conditional_spell_row(requested, catalyst_row)
+            name = (conditional_row or {}).get("name")
         if name is None or name in seen:
             raise BuildAnalysisError(
                 "unknown_or_duplicate_spell", f"Unknown or duplicate ERR spell: {requested[:80]}.",
             )
         seen.add(name)
+        if conditional_row:
+            rows.append(conditional_row)
+            continue
         display = catalog[name]
         magic = raw_magic.get(int(display.get("regulation_id") or -1)) or {}
         fields = magic.get("fields") or {}

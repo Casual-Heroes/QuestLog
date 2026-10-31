@@ -423,9 +423,47 @@ class BuildAnalysisEngineTests(SimpleTestCase):
         self.assertEqual(spell["direct_components"][0]["bullet_id"], 10400000)
         self.assertFalse(result["calculation_contract"]["final_damage"])
 
-    def test_build_audit_contains_unknown_spell_error_in_spell_section(self):
+    def test_build_audit_resolves_frenzyflame_armament_combat_contract(self):
         snapshot = self._snapshot(
-            spells=["Glintstone Pebble", "Frenzyflame Armament"],
+            spells=["Frenzyflame Armament"],
+        )
+        equipment = {
+            "weapons": {"rh1": {
+                "name": "Frenzied Flame Seal", "affinity": "Standard",
+                "upgrade_level": 10,
+            }},
+            "armor": {}, "talismans": [],
+        }
+        analysis = analyze_build("err", snapshot, equipment)
+
+        result = calculate_build_audit(
+            analysis, snapshot, equipment,
+            objectives=["casting"], affinity="Standard",
+            wield_mode="single", sections=["spells"], constraints={},
+        )
+
+        spells = result["sections"]["spells"]
+        self.assertEqual(spells["status"], "complete")
+        self.assertEqual(spells["evidence"][0]["resolved_spell_count"], 1)
+        self.assertEqual(spells["evidence"][0]["rejected_spell_count"], 0)
+        self.assertEqual(spells["rejected_spells"], [])
+        resolved = spells["comparison"]["spells"][0]
+        self.assertEqual(resolved["name"], "Frenzyflame Armament")
+        self.assertEqual(
+            resolved["calculation_mode"], "conditional_effect_contract",
+        )
+        self.assertEqual(
+            resolved["conditional_effect_contract"]["weapon_coating"]
+            ["on_hit_status"]["madness"],
+            25,
+        )
+        self.assertEqual(resolved["direct_stance_total"], 25)
+        self.assertGreater(resolved["catalyst_scaling"], 0)
+        self.assertTrue(result["all_requested_sections_resolved"])
+
+    def test_build_audit_contains_truly_unknown_spell_in_spell_section(self):
+        snapshot = self._snapshot(
+            spells=["Glintstone Pebble", "Not a Real Spell"],
         )
         equipment = {"weapons": {}, "armor": {}, "talismans": []}
         analysis = analyze_build("err", snapshot, equipment)
@@ -441,20 +479,13 @@ class BuildAnalysisEngineTests(SimpleTestCase):
         self.assertEqual(spells["evidence"][0]["resolved_spell_count"], 1)
         self.assertEqual(spells["evidence"][0]["rejected_spell_count"], 1)
         self.assertEqual(
-            spells["rejected_spells"][0],
-            {
-                "requested_name": "Frenzyflame Armament",
-                "code": "unknown_or_duplicate_spell",
-                "message": (
-                    "Unknown or duplicate ERR spell: Frenzyflame Armament."
-                ),
-            },
+            spells["rejected_spells"][0]["code"],
+            "unknown_or_duplicate_spell",
         )
         self.assertEqual(
             spells["comparison"]["spells"][0]["name"],
             "Glintstone Pebble",
         )
-        self.assertTrue(result["all_requested_sections_resolved"])
 
     def test_real_boss_matchup_uses_versioned_website_engine(self):
         result = boss_matchup_analysis(

@@ -1181,9 +1181,19 @@ def _spells_section(regulation, analysis, snapshot, equipment, objectives):
                 "message": error.message,
             })
             comparison = None
-    complete = bool(comparison) and not rejected_spells and bool(catalyst) and all(
-        row.get("catalyst_scaling") is not None
-        for row in comparison["spells"]
+    def calculation_ready(row):
+        if row.get("calculation_mode") != "conditional_effect_contract":
+            return row.get("catalyst_scaling") is not None
+        coating = (
+            row.get("conditional_effect_contract") or {}
+        ).get("weapon_coating") or {}
+        if coating.get("faith_only_incantation_coefficient") is not None:
+            return row.get("catalyst_scaling") is not None
+        return True
+
+    complete = (
+        bool(comparison) and not rejected_spells and bool(catalyst)
+        and all(calculation_ready(row) for row in comparison["spells"])
     )
     missing_evidence = [
         f"{row['requested_name']}: {row['message']}"
@@ -1195,7 +1205,7 @@ def _spells_section(regulation, analysis, snapshot, equipment, objectives):
             "values into a build-relative spell comparison index."
         )
     elif comparison and any(
-        row.get("catalyst_scaling") is None for row in comparison["spells"]
+        not calculation_ready(row) for row in comparison["spells"]
     ):
         missing_evidence.append(
             "The equipped catalyst does not expose scaling for every resolved spell."
