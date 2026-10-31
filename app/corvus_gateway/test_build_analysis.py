@@ -20,8 +20,14 @@ from .build_analysis import (
     compare_boss_matchups,
     compare_analyses,
 )
-from .build_audit import BUILD_AUDIT_SCHEMA, build_audit as calculate_build_audit
+from .build_audit import (
+    BUILD_AUDIT_SCHEMA,
+    _talisman_sections,
+    build_audit as calculate_build_audit,
+)
+from .comparisons import compare_weapons
 from .err_deep import weapon_rankings
+from .spell_analysis import compare_spells
 from .views import (
     _analysis_item_names,
     _validated_analysis_snapshot,
@@ -31,6 +37,9 @@ from .views import (
     boss_matchup,
     boss_compare,
     build_audit,
+    build_audit_compare,
+    weapon_compare,
+    spell_compare,
     weapon_rankings_view,
 )
 
@@ -274,6 +283,75 @@ class BuildAnalysisEngineTests(SimpleTestCase):
         self.assertEqual(first["right"]["name"], "Duelist Greataxe")
         self.assertEqual(first["metrics"]["combined_ar"], 1020)
         self.assertEqual(first["metrics"]["combined_madness"], 350)
+        self.assertEqual(
+            result["model_summary"]["full_result_digest"],
+            result["result_digest"],
+        )
+
+    def test_talisman_candidates_reject_regulation_family_conflicts(self):
+        regulation = {
+            "talismans": {
+                "Marika's Scarseal": {}, "Marika's Soreseal": {},
+                "Radagon's Scarseal": {}, "Radagon's Soreseal": {},
+            },
+            "talisman_calculation_contract": {
+                "regulation_version": "2.3.7.1",
+                "talismans": {
+                    "Marika's Scarseal": {}, "Marika's Soreseal": {},
+                    "Radagon's Scarseal": {}, "Radagon's Soreseal": {},
+                },
+            },
+        }
+        section = _talisman_sections(regulation, ["casting"])
+
+        self.assertEqual(section["status"], "insufficient_data")
+        self.assertEqual(section["recommendations"], [])
+        self.assertEqual(section["candidates"], [])
+        self.assertGreater(
+            section["evidence"][0]["rejected_family_conflicts"], 0,
+        )
+
+    def test_weapon_compare_supports_four_explicit_configs(self):
+        analysis = {
+            "game_key": "err",
+            "build": {"id": 11},
+            "calculated": {"effective_stats": {
+                "vigor": 40, "mind": 20, "endurance": 30,
+                "strength": 40, "dexterity": 30, "intelligence": 20,
+                "faith": 30, "arcane": 50,
+            }},
+        }
+        result = compare_weapons(analysis, [
+            {"name": "Duelist Greataxe", "affinity": "Frenzied"},
+            {"name": "Duelist Greataxe", "affinity": "Cold"},
+            {"name": "Dagger", "affinity": "Frenzied", "upgrade_level": 10},
+            {"name": "Dagger", "affinity": "Standard", "upgrade_level": 0},
+        ], ["sheet_ar", "madness", "lightweight"])
+
+        self.assertEqual(result["schema"], "questlog.weapon-compare.v1")
+        self.assertEqual(len(result["weapons"]), 4)
+        self.assertIsNone(result["overall_winner"])
+        self.assertEqual(set(result["objective_rankings"]), {
+            "sheet_ar", "madness", "lightweight",
+        })
+
+    def test_spell_compare_decodes_magic_bullet_and_attack_rows(self):
+        analysis = analyze_build(
+            "err", self._snapshot(intelligence=40),
+            {"weapons": {}, "armor": {}, "talismans": []},
+            build={"id": 11},
+        )
+        result = compare_spells(
+            analysis, ["Glintstone Pebble"],
+            objectives=["relative_power", "damage_per_fp", "stance"],
+        )
+
+        self.assertEqual(result["schema"], "questlog.spell-compare.v1")
+        spell = result["spells"][0]
+        self.assertEqual(spell["direct_motion_totals"]["magic"], 73.0)
+        self.assertEqual(spell["direct_stance_total"], 2.5)
+        self.assertEqual(spell["direct_components"][0]["bullet_id"], 10400000)
+        self.assertFalse(result["calculation_contract"]["final_damage"])
 
     def test_real_boss_matchup_uses_versioned_website_engine(self):
         result = boss_matchup_analysis(
@@ -622,3 +700,81 @@ class BuildAnalysisEndpointTests(SimpleTestCase):
         inputs.assert_called_once_with(77, "err", {"saved_build_id": 11})
         self.assertEqual(audit.call_args.kwargs["sections"], ["stats"])
         self.assertEqual(audit.call_args.kwargs["objectives"], ["madness"])
+
+    @patch("app.corvus_gateway.views.compare_weapons")
+    @patch("app.corvus_gateway.views._analysis_side")
+    @patch("app.corvus_gateway.auth.resolve_api_principal")
+    def test_weapon_compare_binds_owner_and_accepts_four_weapons(
+        self, resolve, side, compare,
+    ):
+        resolve.return_value = self.calculate_principal
+        side.return_value = self.analysis
+        compare.return_value = {
+            "schema": "questlog.weapon-compare.v1", "weapons": [],
+        }
+        weapons = [
+            {"name": f"Weapon {index}", "affinity": "Frenzied"}
+            for index in range(4)
+        ]
+        response = weapon_compare(self.factory.post(
+            "/api/v1/corvus/weapon-compare/",
+            data=json.dumps({
+                "game": "err", "saved_build_id": 11,
+                "weapons": weapons, "objectives": ["sheet_ar"],
+            }),
+            content_type="application/json",
+        ))
+        self.assertEqual(response.status_code, 200)
+        side.assert_called_once_with(77, "err", {"saved_build_id": 11})
+        compare.assert_called_once_with(self.analysis, weapons, ["sheet_ar"])
+
+    @patch("app.corvus_gateway.views.compare_build_audits")
+    @patch("app.corvus_gateway.views._build_audit_side")
+    @patch("app.corvus_gateway.auth.resolve_api_principal")
+    def test_build_audit_compare_binds_both_sides_to_owner(
+        self, resolve, audit_side, compare,
+    ):
+        resolve.return_value = self.calculate_principal
+        audit_side.side_effect = [
+            {"schema": BUILD_AUDIT_SCHEMA, "result_digest": "a"},
+            {"schema": BUILD_AUDIT_SCHEMA, "result_digest": "b"},
+        ]
+        compare.return_value = {
+            "schema": "questlog.build-audit-compare.v1",
+            "overall_winner": None,
+        }
+        response = build_audit_compare(self.factory.post(
+            "/api/v1/corvus/build-audit-compare/",
+            data=json.dumps({
+                "game": "err",
+                "left": {"saved_build_id": 11},
+                "right": {"build_snapshot": {"vigor": 40}},
+                "objectives": ["survivability"],
+                "sections": ["stats"],
+            }),
+            content_type="application/json",
+        ))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(audit_side.call_args_list[0].args[:2], (77, "err"))
+        self.assertEqual(audit_side.call_args_list[1].args[:2], (77, "err"))
+
+    @patch("app.corvus_gateway.views.compare_spells")
+    @patch("app.corvus_gateway.views._analysis_side")
+    @patch("app.corvus_gateway.auth.resolve_api_principal")
+    def test_spell_compare_binds_saved_build_to_authenticated_owner(
+        self, resolve, side, compare,
+    ):
+        resolve.return_value = self.calculate_principal
+        side.return_value = self.analysis
+        compare.return_value = {"schema": "questlog.spell-compare.v1"}
+        response = spell_compare(self.factory.post(
+            "/api/v1/corvus/spell-compare/",
+            data=json.dumps({
+                "game": "err", "saved_build_id": 11,
+                "spells": ["Glintstone Pebble"],
+                "objectives": ["damage_per_fp"],
+            }),
+            content_type="application/json",
+        ))
+        self.assertEqual(response.status_code, 200)
+        side.assert_called_once_with(77, "err", {"saved_build_id": 11})

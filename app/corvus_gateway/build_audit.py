@@ -8,6 +8,7 @@ It does not persist builds or infer values absent from the decoded release.
 from __future__ import annotations
 
 from copy import deepcopy
+from functools import lru_cache
 from itertools import combinations
 from math import prod
 from urllib.parse import quote
@@ -16,9 +17,11 @@ from app.questlog_web.soulslike_database_release import (
     _aow_regulation_entries,
     _err_builder_regulation,
 )
+from app.questlog_web.er_err_regulation_release import category_payload
 
 from .build_analysis import BuildAnalysisError, canonical_digest
-from .err_deep import err_release_identity, weapon_rankings
+from .err_deep import catalyst_rankings, err_release_identity, weapon_rankings
+from .spell_analysis import compare_spells
 
 
 BUILD_AUDIT_SCHEMA = "questlog.build-audit.v1"
@@ -47,18 +50,39 @@ def _db_url(category, name):
     )
 
 
-def _section(status, recommendations=None, *, evidence=None,
+def _section(status, recommendations=None, *, candidates=None, evidence=None,
              limitations=None, missing_evidence=None, **extra):
     if status not in SECTION_STATUSES:
         raise ValueError("Invalid build-audit section status")
     return {
         "status": status,
         "recommendations": recommendations or [],
+        "candidates": candidates or [],
         "evidence": evidence or [],
         "limitations": limitations or [],
         "missing_evidence": missing_evidence or [],
         **extra,
     }
+
+
+def _name_key(value):
+    return " ".join(str(value or "").replace("’", "'").casefold().split())
+
+
+@lru_cache(maxsize=1)
+def _talisman_accessory_groups():
+    """Return regulation-defined mutually exclusive talisman families."""
+    result = {}
+    for row in category_payload("err", "talisman").get("rows") or []:
+        name = _name_key(row.get("name"))
+        if not name:
+            continue
+        group = int((row.get("fields") or {}).get("accessoryGroup") or 0)
+        result[name] = {
+            "regulation_id": row.get("id"),
+            "accessory_group": group,
+        }
+    return result
 
 
 def _modifier_metrics(modifiers):
@@ -201,18 +225,26 @@ def _skills_section(weapon_section, affinity):
             "enkindling_variant_count": len(
                 values.get("enkindling_variants") or []
             ),
+            "fp_cost": values.get("fp_cost"),
+            "fp_costs": deepcopy(values.get("fp_costs") or []),
+            "stamina_cost": values.get("stamina_cost"),
+            "stamina_costs": deepcopy(values.get("stamina_costs") or []),
             "database_url": _db_url("ashes", name),
         })
     compatible.sort(key=lambda row: row["name"].casefold())
     return _section(
-        "complete", compatible[:50],
+        "insufficient_data", candidates=compatible[:15],
         evidence=[{
             "source": "EquipParamGem and SwordArtsParam compatibility",
             "compatible_count": len(compatible),
         }],
         limitations=[
-            "Compatibility is complete for the recommended weapon types; a "
-            "damage or stance ranking requires a selected move and target.",
+            "Compatibility is verified for the recommended weapon types. "
+            "These are candidates, not objective-ranked recommendations.",
+        ],
+        missing_evidence=[
+            "A selected skill move and target context are required for damage "
+            "or stance ranking.",
         ],
         recommended_weapon_types=sorted(weapon_types),
     )
@@ -306,8 +338,18 @@ def _armor_combinations(regulation, analysis, objectives, constraints):
 def _talisman_sections(regulation, objectives):
     contract = regulation.get("talisman_calculation_contract") or {}
     entries = contract.get("talismans") or {}
+    family_index = _talisman_accessory_groups()
     rows = []
+    rejected_conflicts = 0
     for names in combinations(entries, 4):
+        groups = [
+            family_index.get(_name_key(name), {}).get("accessory_group", 0)
+            for name in names
+        ]
+        nonzero_groups = [group for group in groups if group]
+        if len(nonzero_groups) != len(set(nonzero_groups)):
+            rejected_conflicts += 1
+            continue
         metrics = [_modifier_metrics(entries[name]) for name in names]
         combined = {
             "hp_multiplier": prod(row["hp_multiplier"] for row in metrics),
@@ -340,24 +382,27 @@ def _talisman_sections(regulation, objectives):
                 "objective": objective, "rank": rank,
                 "talismans": [{"name": name, "database_url": _db_url("talismans", name)} for name in names],
                 "calculated_sheet_metrics": metrics,
+                "accessory_groups": [
+                    family_index.get(_name_key(name), {}) for name in names
+                ],
             })
     return _section(
-        "insufficient_data", recommendations,
+        "insufficient_data", candidates=recommendations,
         evidence=[{
             "calculation_ready_talismans": len(entries),
             "catalog_talismans": len(regulation.get("talismans") or {}),
             "evaluated_four_talisman_combinations": len(rows),
+            "rejected_family_conflicts": rejected_conflicts,
+            "conflict_source": "EquipParamAccessory.accessoryGroup",
             "contract_version": contract.get("regulation_version"),
         }],
         missing_evidence=[
             "Deterministic calculation contracts for every catalog talisman.",
-            "A regulation-backed talisman family/conflict contract for "
-            "validating mutually exclusive variants.",
             "Target-state activation for conditional talisman effects.",
         ],
         limitations=[
-            "Candidate combinations are sheet-metric comparisons only and "
-            "must not be applied until family conflicts are validated.",
+            "Valid family combinations remain candidates until every chosen "
+            "effect and condition has a calculation contract.",
         ],
     )
 
@@ -429,7 +474,39 @@ def _tears_section(regulation, objectives):
     )
 
 
-def _enkindling_section(regulation, skills_section, affinity):
+def _enkindling_effect_score(effect, objective):
+    effect = effect or {}
+    effect_type = effect.get("type")
+    stats = deepcopy(effect.get("stats") or {})
+    if effect_type == "stat_flat" and effect.get("stat"):
+        stats[effect["stat"]] = float(effect.get("value") or 0)
+    if objective in {"madness", "status"}:
+        return float(stats.get("arcane") or 0)
+    if objective == "casting":
+        score = sum(float(stats.get(key) or 0) for key in (
+            "mind", "intelligence", "faith", "arcane",
+        ))
+        if effect_type == "fp_mult":
+            score += max(0.0, float(effect.get("value") or 1) - 1) * 100
+        if effect_type == "damage_mult" and effect.get("damage_type") == "spell_all":
+            score += max(0.0, float(effect.get("value") or 1) - 1) * 200
+        return score
+    if objective in {"survivability", "lightweight"}:
+        score = sum(float(stats.get(key) or 0) for key in ("vigor", "endurance"))
+        if effect_type in {"hp_mult", "stamina_mult", "equip_load_mult"}:
+            score += max(0.0, float(effect.get("value") or 1) - 1) * 100
+        return score
+    if objective == "sheet_ar":
+        score = sum(float(stats.get(key) or 0) for key in (
+            "strength", "dexterity", "intelligence", "faith", "arcane",
+        ))
+        if effect_type == "damage_mult":
+            score += max(0.0, float(effect.get("value") or 1) - 1) * 100
+        return score
+    return 0.0
+
+
+def _enkindling_section(regulation, skills_section, affinity, objectives):
     contract = regulation.get("enkindling") or {}
     procs = regulation.get("enkindling_damage_proc_contract") or {}
     sheet_effects = []
@@ -492,18 +569,44 @@ def _enkindling_section(regulation, skills_section, affinity):
         str(row["affix"]).casefold(), int(row["rarity_star"] or 0),
         str(row["resulting_affinity"]).casefold(),
     ))
+    recommendations = []
+    unsupported_objectives = []
+    for objective in objectives:
+        scored = [
+            (_enkindling_effect_score(row.get("sheet_effect"), objective), row)
+            for row in compatible
+        ]
+        scored = [row for row in scored if row[0] > 0]
+        if not scored:
+            unsupported_objectives.append(objective)
+            continue
+        scored.sort(key=lambda value: (
+            -value[0], str(value[1]["affix"]).casefold(),
+            -int(value[1]["rarity_star"] or 0),
+        ))
+        for rank, (score, row) in enumerate(scored[:5], 1):
+            recommendations.append({
+                **deepcopy(row), "objective": objective, "rank": rank,
+                "objective_score": round(score, 6),
+            })
     return _section(
-        "complete", compatible,
+        "complete" if recommendations and not unsupported_objectives else "insufficient_data",
+        recommendations,
         evidence=[{
             "sheet_effect_count": len(sheet_effects),
             "compatible_ash_variant_count": len(compatible),
             "resolved_damage_proc_count": len(procs.get("resolved_bonus_damage_procs") or []),
             "unresolved_damage_proc_count": len(procs.get("unresolved_bonus_damage_procs") or []),
             "proc_contract_version": procs.get("regulation_version"),
+            "compatible_variant_count": len(compatible),
         }],
         limitations=[
             "Separate on-hit procs are not added to sheet AR.",
             "Conditional procs require their stated target state.",
+        ],
+        missing_evidence=[
+            f"No deterministic Enkindling objective score for {objective}."
+            for objective in unsupported_objectives
         ],
         resolved_damage_procs=deepcopy(procs.get("resolved_bonus_damage_procs") or []),
         unresolved_damage_procs=deepcopy(procs.get("unresolved_bonus_damage_procs") or []),
@@ -530,59 +633,164 @@ def _fortunes_section(regulation):
     )
 
 
-def _spells_section(regulation, analysis, constraints):
-    stats = analysis["calculated"].get("effective_stats") or {}
-    aliases = {"int": "intelligence", "fai": "faith", "arc": "arcane"}
-    usable = []
-    for name, row in (regulation.get("magic") or {}).items():
-        if not name:
-            continue
-        requirements = row.get("requirements") or {}
-        unmet = {
-            aliases[key]: value for key, value in requirements.items()
-            if int(stats.get(aliases.get(key, key)) or 0) < int(value or 0)
-        }
-        if not unmet or not constraints.get("requirements_met", True):
-            usable.append({
-                "name": name, "requirements": requirements,
-                "fp_cost": row.get("fp_cost"), "stamina_cost": row.get("stamina_cost"),
-                "slots": row.get("slots"), "database_url": _db_url("spells", name),
-                "requirements_met": not unmet,
-                "unmet_requirements": unmet,
-            })
-    usable.sort(key=lambda row: (row.get("fp_cost") or 0, row["name"].casefold()))
+def _spells_section(regulation, analysis, snapshot, equipment, objectives):
+    raw_spells = equipment.get("spells") or snapshot.get("spells") or []
+    if isinstance(raw_spells, str):
+        try:
+            import json
+            raw_spells = json.loads(raw_spells)
+        except (TypeError, ValueError):
+            raw_spells = []
+    names = [
+        str(value.get("name") if isinstance(value, dict) else value).strip()
+        for value in raw_spells if value
+    ][:4]
+    if not names:
+        return _section(
+            "not_applicable",
+            evidence=[{"equipped_spell_count": 0}],
+            limitations=["The selected build has no equipped spells to audit."],
+        )
+    catalyst = None
+    for row in (equipment.get("weapons") or {}).values():
+        name = str((row or {}).get("name") or "")
+        affinity = str((row or {}).get("affinity") or "Standard")
+        variants = (regulation.get("weapons") or {}).get(name) or {}
+        variant = variants.get(affinity) or variants.get("Standard") or {}
+        if variant.get("sorcery_tool") or variant.get("incantation_tool"):
+            catalyst = {
+                "name": name, "affinity": affinity,
+                "upgrade_level": (row or {}).get("upgrade_level"),
+            }
+            break
+    lanes = []
+    mapping = {
+        "casting": "damage_per_fp", "sheet_ar": "relative_power",
+        "stance": "stance", "lightweight": "damage_per_slot",
+    }
+    for objective in objectives:
+        lane = mapping.get(objective)
+        if lane and lane not in lanes:
+            lanes.append(lane)
+    comparison = compare_spells(
+        analysis, names, catalyst=catalyst,
+        objectives=lanes or ["relative_power", "damage_per_fp"],
+    )
+    complete = bool(catalyst) and all(
+        row.get("catalyst_scaling") is not None
+        for row in comparison["spells"]
+    )
     return _section(
-        "insufficient_data", usable[:50],
+        "complete" if complete else "insufficient_data",
+        recommendations=[
+            {"objective": objective, **rows[0]}
+            for objective, rows in comparison["objective_rankings"].items()
+            if rows
+        ],
         evidence=[{
             "catalog_spell_count": len(regulation.get("magic") or {}),
-            "requirements_met_count": len(usable),
+            "equipped_spell_count": len(names),
+            "decoded_reference_chain": "Magic -> Bullet -> AtkParam_Pc",
+            "catalyst": catalyst,
+            "comparison_digest": comparison["result_digest"],
         }],
-        missing_evidence=[
-            "Complete spell attack motion values and category bonus application "
-            "needed for damage-per-FP and damage-per-slot rankings.",
+        missing_evidence=[] if complete else [
+            "A compatible equipped catalyst is required to turn decoded motion "
+            "values into a build-relative spell comparison index.",
         ],
+        limitations=[comparison["calculation_contract"]["reason"]],
+        comparison=comparison,
     )
 
 
-def _catalysts_section(analysis, affinity):
+def _catalysts_section(analysis):
     try:
-        result = weapon_rankings(
-            analysis, affinity=affinity, wield_mode="single",
-            weapon_scope="casting", objective="casting", limit=25,
-        )
+        result = catalyst_rankings(analysis, limit=25)
     except BuildAnalysisError as error:
         return _section(
             "insufficient_data", missing_evidence=[error.message],
         )
-    weapons = {row["candidate_id"]: row for row in result["weapons"]}
+    recommendations = result["results"]
+    if not recommendations:
+        return _section(
+            "not_applicable",
+            evidence=[{
+                "candidate_count": result["candidate_count"],
+                "calculator": "QuestLog ERR catalyst scaling",
+            }],
+            limitations=[
+                "No compatible catalyst result exists for the current stats."
+            ],
+        )
     return _section(
-        "complete",
-        [weapons[row["left_weapon_id"]] for row in result["results"]],
+        "complete", recommendations,
         evidence=[{
-            "candidate_count": result["candidate_weapon_count"],
+            "candidate_count": result["candidate_count"],
             "calculator": "QuestLog ERR catalyst scaling",
         }],
     )
+
+
+def _compact_named_item(value):
+    if not isinstance(value, dict):
+        return value
+    keys = (
+        "name", "affinity", "weapon_type", "upgrade_level", "ar",
+        "damage_breakdown", "status_buildup", "sorcery_scaling",
+        "incantation_scaling", "requirements_met", "weight", "database_url",
+        "slot", "poise", "duration_seconds",
+    )
+    return {key: deepcopy(value[key]) for key in keys if key in value}
+
+
+def _compact_result(row):
+    if not isinstance(row, dict):
+        return row
+    compact = {
+        key: deepcopy(row[key]) for key in (
+            "objective", "rank", "name", "score", "status", "metrics",
+            "calculated_sheet_metrics", "stat_delta", "armor_weight",
+            "total_weight", "roll_type_constraint",
+        ) if key in row
+    }
+    for side in ("left", "right"):
+        if row.get(side):
+            compact[side] = _compact_named_item(row[side])
+    for key in ("pieces", "talismans", "tears"):
+        if row.get(key):
+            compact[key] = [_compact_named_item(value) for value in row[key]]
+    return compact
+
+
+def _model_summary(result):
+    """Compact, deterministic context for an AI turn; full evidence stays intact."""
+    sections = {}
+    for name, section in result["sections"].items():
+        rows = section.get("recommendations") or section.get("candidates") or []
+        sections[name] = {
+            "status": section.get("status"),
+            "top_results": [_compact_result(row) for row in rows[:3]],
+            "missing_evidence": deepcopy(section.get("missing_evidence") or []),
+            "limitations": deepcopy((section.get("limitations") or [])[:3]),
+        }
+    return {
+        "schema": "questlog.build-audit-model-summary.v1",
+        "build": deepcopy(result.get("build") or {}),
+        "canonical_rune_level": result.get("canonical_rune_level"),
+        "objectives": list(result.get("objectives") or []),
+        "packages": [{
+            "name": package.get("name"),
+            "objective": package.get("objective"),
+            "status": package.get("status"),
+            "incomplete_sections": deepcopy(package.get("incomplete_sections") or []),
+            "tradeoffs": deepcopy(package.get("tradeoffs") or []),
+            "weapon_metrics": deepcopy(
+                ((package.get("loadout") or {}).get("weapons") or {}).get("metrics")
+            ),
+        } for package in (result.get("packages") or [])[:5]],
+        "sections": sections,
+        "overall_winner": None,
+    }
 
 
 def build_audit(analysis, snapshot, equipment, *, objectives, affinity,
@@ -622,7 +830,7 @@ def build_audit(analysis, snapshot, equipment, *, objectives, affinity,
         if skills_section is None:
             skills_section = _skills_section(weapon_section, affinity)
         result_sections["enkindlings"] = _enkindling_section(
-            regulation, skills_section, affinity,
+            regulation, skills_section, affinity, objectives,
         )
     if "fortunes" in sections:
         result_sections["fortunes"] = _fortunes_section(regulation)
@@ -637,10 +845,10 @@ def build_audit(analysis, snapshot, equipment, *, objectives, affinity,
         )
     if "spells" in sections:
         result_sections["spells"] = _spells_section(
-            regulation, analysis, constraints,
+            regulation, analysis, snapshot, equipment, objectives,
         )
     if "catalysts" in sections:
-        result_sections["catalysts"] = _catalysts_section(analysis, affinity)
+        result_sections["catalysts"] = _catalysts_section(analysis)
 
     packages = []
     for objective in objectives:
@@ -707,4 +915,6 @@ def build_audit(analysis, snapshot, equipment, *, objectives, affinity,
         ],
     }
     result["result_digest"] = canonical_digest(result)
+    result["model_summary"] = _model_summary(result)
+    result["model_summary"]["full_result_digest"] = result["result_digest"]
     return result

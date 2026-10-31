@@ -1,0 +1,238 @@
+"""Decoded ERR spell comparison using pinned Magic, Bullet, and AtkParam rows."""
+
+from __future__ import annotations
+
+from copy import deepcopy
+import re
+from urllib.parse import quote
+
+from app.questlog_web.er_err_regulation_release import category_payload
+from app.questlog_web.soulslike_database_release import _err_builder_regulation
+from app.questlog_web.spell_catalyst_calculations import spell_categories_for_name
+
+from .build_analysis import BuildAnalysisError, canonical_digest
+from .err_deep import _weapon_candidate, err_release_identity
+
+
+SPELL_COMPARE_SCHEMA = "questlog.spell-compare.v1"
+SPELL_OBJECTIVES = frozenset({
+    "relative_power", "damage_per_fp", "stance", "stance_per_fp",
+    "damage_per_slot",
+})
+_ATTACK_CHANNELS = {
+    "physical": "atkPhys", "magic": "atkMag", "fire": "atkFire",
+    "lightning": "atkThun", "holy": "atkDark",
+}
+
+
+def _name_key(value):
+    value = re.sub(r"^\[[^]]+]\s*", "", str(value or "").strip())
+    return " ".join(value.replace("’", "'").casefold().split())
+
+
+def _index(category):
+    return {int(row["id"]): row for row in category_payload("err", category)["rows"]}
+
+
+def _spell_type(raw_name):
+    match = re.match(r"^\[([^]]+)]", str(raw_name or ""))
+    return match.group(1) if match else "Unknown"
+
+
+def _catalyst(analysis, regulation, selector):
+    if selector is None:
+        return None
+    if not isinstance(selector, dict):
+        raise BuildAnalysisError("invalid_catalyst", "catalyst must be an object.")
+    unknown = sorted(set(selector) - {"name", "affinity", "upgrade_level"})
+    if unknown:
+        raise BuildAnalysisError(
+            "unknown_catalyst_fields",
+            "Unsupported catalyst fields: " + ", ".join(unknown),
+        )
+    requested_name = _name_key(selector.get("name"))
+    name = next((value for value in regulation["weapons"] if _name_key(value) == requested_name), None)
+    if name is None:
+        raise BuildAnalysisError("unknown_catalyst", "Unknown ERR catalyst.")
+    variants = regulation["weapons"][name]
+    requested_affinity = str(selector.get("affinity") or "Standard").casefold()
+    affinity = next((value for value in variants if value.casefold() == requested_affinity), None)
+    if affinity is None:
+        raise BuildAnalysisError("unknown_affinity", "Unknown catalyst affinity.")
+    candidate = _weapon_candidate(
+        regulation, name, affinity, variants[affinity],
+        analysis["calculated"]["effective_stats"],
+        upgrade_level=selector.get("upgrade_level"),
+    )
+    if candidate.get("sorcery_scaling") is None and candidate.get("incantation_scaling") is None:
+        raise BuildAnalysisError(
+            "not_a_catalyst", "The selected weapon has no decoded spell scaling.",
+        )
+    return candidate
+
+
+def _held_multiplier(catalyst, spell_type, categories):
+    multipliers = {key: 1.0 for key in _ATTACK_CHANNELS}
+    applied = []
+    if not catalyst:
+        return multipliers, applied
+    for effect in catalyst.get("held_spell_effects") or []:
+        if spell_type not in (effect.get("spell_types") or []):
+            continue
+        effect_categories = set(effect.get("school_category_ids") or [])
+        if effect_categories and not effect_categories.intersection(categories):
+            continue
+        damage = effect.get("damage_multipliers") or {}
+        for index, name in enumerate(_ATTACK_CHANNELS):
+            multipliers[name] *= float(damage.get(str(index)) or 1)
+        applied.append(deepcopy(effect))
+    return multipliers, applied
+
+
+def compare_spells(analysis, names, *, catalyst=None, objectives=None):
+    if analysis.get("game_key") != "err":
+        raise BuildAnalysisError(
+            "unsupported_game", "Spell comparison currently supports ERR.",
+        )
+    if not isinstance(names, list) or not 1 <= len(names) <= 4 or not all(
+        isinstance(name, str) for name in names
+    ):
+        raise BuildAnalysisError(
+            "invalid_spells", "spells must contain one to four names.",
+        )
+    regulation = _err_builder_regulation()
+    raw_magic = _index("magic")
+    bullets = _index("bullet")
+    attacks = _index("atk_pc")
+    catalog = regulation.get("magic") or {}
+    catalyst_row = _catalyst(analysis, regulation, catalyst)
+    rows = []
+    seen = set()
+    for requested in names:
+        name = next((value for value in catalog if _name_key(value) == _name_key(requested)), None)
+        if name is None or name in seen:
+            raise BuildAnalysisError(
+                "unknown_or_duplicate_spell", f"Unknown or duplicate ERR spell: {requested[:80]}.",
+            )
+        seen.add(name)
+        display = catalog[name]
+        magic = raw_magic.get(int(display.get("regulation_id") or -1)) or {}
+        fields = magic.get("fields") or {}
+        categories = list(spell_categories_for_name("err", name))
+        spell_type = _spell_type(magic.get("name"))
+        components = []
+        totals = {key: 0.0 for key in _ATTACK_CHANNELS}
+        total_stance = 0.0
+        for index in range(1, 11):
+            if int(fields.get(f"refCategory{index}") or 0) != 1:
+                continue
+            bullet_id = int(fields.get(f"refId{index}") or -1)
+            bullet = bullets.get(bullet_id) or {}
+            bullet_fields = bullet.get("fields") or {}
+            attack_id = int(bullet_fields.get("atkId_Bullet") or -1)
+            attack = attacks.get(attack_id) or {}
+            attack_fields = attack.get("fields") or {}
+            count = max(1, int(bullet_fields.get("numShoot") or 1))
+            channel_motion = {
+                name: float(attack_fields.get(field) or 0) * count
+                for name, field in _ATTACK_CHANNELS.items()
+                if float(attack_fields.get(field) or 0)
+            }
+            for channel, value in channel_motion.items():
+                totals[channel] += value
+            stance = float(attack_fields.get("atkSuperArmor") or 0) * count
+            total_stance += stance
+            components.append({
+                "magic_reference_slot": index,
+                "bullet_id": bullet_id,
+                "bullet_name": bullet.get("name") or "",
+                "attack_id": attack_id if attack else None,
+                "projectile_count": count,
+                "motion_values": channel_motion,
+                "stance_damage": stance,
+                "stamina_damage": float(attack_fields.get("atkStam") or 0) * count,
+                "child_bullet_id": bullet_fields.get("HitBulletID"),
+                "interval_bullet_id": bullet_fields.get("intervalCreateBulletId"),
+            })
+        held_multipliers, held_effects = _held_multiplier(
+            catalyst_row, spell_type, set(categories),
+        )
+        scaling = None
+        if catalyst_row:
+            scaling = (
+                catalyst_row.get("sorcery_scaling")
+                if spell_type == "Sorcery"
+                else catalyst_row.get("incantation_scaling")
+            )
+        relative_by_channel = {
+            channel: round(value * float(scaling or 100) / 100 * held_multipliers[channel], 6)
+            for channel, value in totals.items() if value
+        }
+        relative_power = round(sum(relative_by_channel.values()), 6)
+        fp_cost = float(display.get("fp_cost") or 0)
+        slots = int(display.get("slots") or 0)
+        rows.append({
+            "name": name,
+            "spell_type": spell_type,
+            "regulation_id": display.get("regulation_id"),
+            "requirements": deepcopy(display.get("requirements") or {}),
+            "fp_cost": display.get("fp_cost"),
+            "stamina_cost": display.get("stamina_cost"),
+            "slots": display.get("slots"),
+            "school_category_ids": categories,
+            "direct_components": components,
+            "direct_motion_totals": {key: value for key, value in totals.items() if value},
+            "direct_stance_total": total_stance,
+            "catalyst_scaling": scaling,
+            "held_damage_multipliers": held_multipliers,
+            "applied_held_effects": held_effects,
+            "relative_power_index": relative_power,
+            "relative_power_per_fp": round(relative_power / fp_cost, 6) if fp_cost else None,
+            "relative_power_per_slot": (
+                round(relative_power / slots, 6) if slots > 0 else None
+            ),
+            "stance_per_fp": round(total_stance / fp_cost, 6) if fp_cost else None,
+            "database_url": (
+                "https://questlog.casual-heroes.com/soulslike/database/spells/"
+                + quote(name, safe="") + "/?game=err"
+            ),
+        })
+    rankings = {}
+    keys = {
+        "relative_power": "relative_power_index",
+        "damage_per_fp": "relative_power_per_fp",
+        "stance": "direct_stance_total",
+        "stance_per_fp": "stance_per_fp",
+        "damage_per_slot": "relative_power_per_slot",
+    }
+    for objective in objectives or ("relative_power",):
+        key = keys[objective]
+        ranked = sorted(rows, key=lambda row: (
+            -(row.get(key) or 0), row["name"].casefold(),
+        ))
+        rankings[objective] = [
+            {"rank": index, "spell": row["name"], "value": row.get(key)}
+            for index, row in enumerate(ranked, 1)
+        ]
+    result = {
+        "schema": SPELL_COMPARE_SCHEMA,
+        "release": err_release_identity(regulation),
+        "build": deepcopy(analysis.get("build") or {}),
+        "catalyst": catalyst_row,
+        "spells": rows,
+        "objective_rankings": rankings,
+        "overall_winner": None,
+        "calculation_contract": {
+            "relative_power_index": (
+                "sum of direct Magic->Bullet->AtkParam motion values times "
+                "decoded catalyst scaling and applicable held-school multiplier"
+            ),
+            "final_damage": False,
+            "reason": (
+                "Target defense/negation, recursive child bullets, charge state, "
+                "and verified hit count are not inferred."
+            ),
+        },
+    }
+    result["result_digest"] = canonical_digest(result)
+    return result

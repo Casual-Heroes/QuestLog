@@ -75,6 +75,18 @@ class CorvusGatewaySecurityTests(SimpleTestCase):
             "questlog.weapon-rankings.v1",
         )
         self.assertEqual(
+            payload["resources"]["calculations"]["weapon_compare"]["maximum_weapons"],
+            4,
+        )
+        self.assertEqual(
+            payload["resources"]["calculations"]["weapon_compare_schema"],
+            "questlog.weapon-compare.v1",
+        )
+        self.assertEqual(
+            payload["resources"]["calculations"]["catalyst_rankings_schema"],
+            "questlog.catalyst-rankings.v1",
+        )
+        self.assertEqual(
             payload["resources"]["calculations"]["build_audit"]["url"],
             "/api/v1/corvus/build-audit/",
         )
@@ -85,6 +97,18 @@ class CorvusGatewaySecurityTests(SimpleTestCase):
         self.assertEqual(
             payload["resources"]["calculations"]["build_audit_schema"],
             "questlog.build-audit.v1",
+        )
+        self.assertEqual(
+            payload["resources"]["calculations"]["build_audit_compare_schema"],
+            "questlog.build-audit-compare.v1",
+        )
+        self.assertEqual(
+            payload["resources"]["calculations"]["spell_compare"]["maximum_spells"],
+            4,
+        )
+        self.assertEqual(
+            payload["resources"]["calculations"]["spell_compare_schema"],
+            "questlog.spell-compare.v1",
         )
         self.assertFalse(payload["authority"]["non_persistent_calculation"])
         self.assertTrue(payload["games"][0]["categories_url"].endswith("/categories/"))

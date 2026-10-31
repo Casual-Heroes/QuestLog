@@ -24,6 +24,7 @@ from .build_analysis import BuildAnalysisError, canonical_digest
 
 ERR_DEEP_SCHEMA = "questlog.err.deep-data.v1"
 WEAPON_RANKINGS_SCHEMA = "questlog.weapon-rankings.v1"
+CATALYST_RANKINGS_SCHEMA = "questlog.catalyst-rankings.v1"
 ERR_RELEASE_IDENTITY_KEYS = frozenset({
     "game", "regulation_version", "regulation_sha256",
     "regulation_sha256_scope", "regulation_release_id",
@@ -143,7 +144,11 @@ def err_deep_manifest():
             "boss_matchup": "/api/v1/corvus/boss-matchup/",
             "boss_compare": "/api/v1/corvus/boss-compare/",
             "weapon_rankings": "/api/v1/corvus/weapon-rankings/",
+            "weapon_compare": "/api/v1/corvus/weapon-compare/",
+            "catalyst_rankings": "/api/v1/corvus/catalyst-rankings/",
+            "spell_compare": "/api/v1/corvus/spell-compare/",
             "build_audit": "/api/v1/corvus/build-audit/",
+            "build_audit_compare": "/api/v1/corvus/build-audit-compare/",
         },
         "boundaries": {
             "read_only": True,
@@ -234,9 +239,11 @@ def _weapon_type_label(identifier):
     return _BOSS_WEAPON_TYPE_LABELS.get(value, f"Weapon type {value}")
 
 
-def _weapon_candidate(regulation, name, affinity, variant, stats):
+def _weapon_candidate(regulation, name, affinity, variant, stats,
+                      upgrade_level=None):
     calculation = _regulation_weapon_ar(
-        regulation, variant, stats, "err", variant.get("max_upgrade"),
+        regulation, variant, stats, "err",
+        variant.get("max_upgrade") if upgrade_level is None else upgrade_level,
     )
     scaling = _variant_scaling_at_level(
         regulation, variant, "err", calculation["upgrade_level"],
@@ -270,6 +277,7 @@ def _weapon_candidate(regulation, name, affinity, variant, stats):
             variant.get("physical_attack_types") or []
         ),
         "skill": variant.get("skill_description") or None,
+        "held_spell_effects": deepcopy(variant.get("held_spell_effects") or []),
         "database_url": (
             "https://questlog.casual-heroes.com/soulslike/database/weapons/"
             + quote(name, safe="") + "/?game=err"
@@ -540,6 +548,47 @@ def weapon_rankings(analysis, *, affinity, wield_mode="dual_wield",
             "Pair compatibility is verified by matching weapon type IDs.",
             "Move-specific DPS requires a selected move and is not inferred.",
             "Inactive conditional effects are not folded into sheet AR.",
+        ],
+    }
+    result["result_digest"] = canonical_digest(result)
+    return result
+
+
+def catalyst_rankings(analysis, *, limit=25):
+    """Rank all regulation-valid catalyst variants for one ERR stat line."""
+    if analysis.get("game_key") != "err":
+        raise BuildAnalysisError(
+            "unsupported_game", "Catalyst rankings currently support ERR.",
+        )
+    regulation = _err_builder_regulation()
+    stats = deepcopy(analysis["calculated"]["effective_stats"])
+    rows = []
+    for name, variants in regulation.get("weapons", {}).items():
+        for affinity, variant in variants.items():
+            if not (variant.get("sorcery_tool") or variant.get("incantation_tool")):
+                continue
+            row = _weapon_candidate(regulation, name, affinity, variant, stats)
+            row["best_spell_scaling"] = max(
+                row.get("sorcery_scaling") or 0,
+                row.get("incantation_scaling") or 0,
+            ) or None
+            rows.append(row)
+    rows.sort(key=lambda row: (
+        0 if row["requirements_met"] else 1,
+        -(row.get("best_spell_scaling") or 0),
+        row["weight"], row["name"].casefold(), row["affinity"].casefold(),
+    ))
+    result = {
+        "schema": CATALYST_RANKINGS_SCHEMA,
+        "release": err_release_identity(regulation),
+        "build": deepcopy(analysis.get("build") or {}),
+        "stats": stats,
+        "results": rows[:max(1, min(int(limit), 100))],
+        "candidate_count": len(rows),
+        "overall_winner": None,
+        "limitations": [
+            "School-specific held bonuses are reported separately and require "
+            "the selected spell category before ranking a final casting setup.",
         ],
     }
     result["result_digest"] = canonical_digest(result)

@@ -172,6 +172,56 @@ weight, stance/move evidence, skills where the stance release resolves them,
 database links, and release evidence. It deliberately returns no universal
 overall winner: a ranking is valid only for its requested objective.
 
+For an explicit side-by-side table matching the site's comparison workflow,
+submit one to four named weapon/affinity/upgrade configurations:
+
+```text
+POST /api/v1/corvus/weapon-compare/
+```
+
+```json
+{
+  "game": "err",
+  "build": {"saved_build_id": 11},
+  "weapons": [
+    {"name": "Duelist Greataxe", "affinity": "Frenzied"},
+    {"name": "Duelist Greataxe", "affinity": "Cold"}
+  ],
+  "objectives": ["sheet_ar", "madness", "lightweight"]
+}
+```
+
+This returns separate objective rankings, exact damage channels, buildup,
+requirements, weight, catalyst scaling, and decoded stance evidence. It never
+turns the sheet-AR leader into an overall build winner.
+
+Spell comparison follows the same one-to-four contract and decodes the pinned
+`Magic -> Bullet -> AtkParam_Pc` references instead of asking the model to
+invent motion values:
+
+```text
+POST /api/v1/corvus/spell-compare/
+```
+
+The response includes FP/stamina/slot costs, requirements, school categories,
+direct projectile and attack rows, direct motion and stance values, catalyst
+scaling, and applicable held-catalyst school bonuses. Objective lanes include
+relative power, power per FP, power per slot, stance, and stance per FP. The
+relative index is explicitly not final enemy damage: recursive child bullets,
+charge state, target defense/negation, and unverified hit counts remain named
+boundaries rather than hidden assumptions.
+
+Catalysts are ranked independently of the melee affinity filter so a Frenzied
+weapon audit can still evaluate Standard-affinity seals and staves:
+
+```text
+POST /api/v1/corvus/catalyst-rankings/
+```
+
+Every regulation-valid catalyst affinity is evaluated against the selected
+build's effective stats. School-specific held bonuses remain attached evidence
+and are applied only when a spell comparison supplies a matching category.
+
 ## Deterministic ERR build audits
 
 Complete build planning uses one server-orchestrated request rather than
@@ -226,6 +276,26 @@ name their missing contract instead of receiving an invented score. The audit
 is read-only, emits a deterministic result digest, and keeps canonical rune
 level separate from modifier-adjusted effective stats.
 
+Talisman families are validated with the pinned
+`EquipParamAccessory.accessoryGroup`; mutually exclusive variants such as the
+two Marika seals cannot appear together. Until every selected talisman effect
+and condition is calculation-ready, valid combinations are returned under
+`candidates`, not `recommendations`. Skills follow the same rule when only
+compatibility and costs are verified. A compact `model_summary` contains the
+top evidence and section statuses for an AI turn while the full response keeps
+the complete site report.
+
+Two complete saved-or-snapshot audits can be compared with the same objectives
+and constraints:
+
+```text
+POST /api/v1/corvus/build-audit-compare/
+```
+
+The response preserves both audit documents, reports each section's status on
+both sides, and leaves `overall_winner` null so the caller must explain the
+objective-specific tradeoffs.
+
 ## Owner resources
 
 ```text
@@ -252,7 +322,12 @@ POST /api/v1/corvus/build-analysis/
 POST /api/v1/corvus/build-compare/
 POST /api/v1/corvus/boss-matchup/
 POST /api/v1/corvus/boss-compare/
+POST /api/v1/corvus/weapon-rankings/
+POST /api/v1/corvus/weapon-compare/
+POST /api/v1/corvus/catalyst-rankings/
+POST /api/v1/corvus/spell-compare/
 POST /api/v1/corvus/build-audit/
+POST /api/v1/corvus/build-audit-compare/
 ```
 
 The saved-build route requires `corvus:read:self` and includes the owner in the

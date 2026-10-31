@@ -45,9 +45,29 @@ urlpatterns = [
         name="corvus_weapon_rankings",
     ),
     path(
+        "api/v1/corvus/weapon-compare/",
+        views.weapon_compare,
+        name="corvus_weapon_compare",
+    ),
+    path(
+        "api/v1/corvus/catalyst-rankings/",
+        views.catalyst_rankings_view,
+        name="corvus_catalyst_rankings",
+    ),
+    path(
+        "api/v1/corvus/spell-compare/",
+        views.spell_compare,
+        name="corvus_spell_compare",
+    ),
+    path(
         "api/v1/corvus/build-audit/",
         views.build_audit,
         name="corvus_build_audit",
+    ),
+    path(
+        "api/v1/corvus/build-audit-compare/",
+        views.build_audit_compare,
+        name="corvus_build_audit_compare",
     ),
     path("api/v1/corvus/me/<str:resource>/", views.owned_resource, name="corvus_owned_resource"),
 ]
