@@ -1139,33 +1139,92 @@ def _spells_section(regulation, analysis, snapshot, equipment, objectives):
         lane = mapping.get(objective)
         if lane and lane not in lanes:
             lanes.append(lane)
-    comparison = compare_spells(
-        analysis, names, catalyst=catalyst,
-        objectives=lanes or ["relative_power", "damage_per_fp"],
-    )
-    complete = bool(catalyst) and all(
+    comparison_objectives = lanes or ["relative_power", "damage_per_fp"]
+    valid_names = []
+    rejected_spells = []
+    seen = set()
+    for requested in names:
+        key = _name_key(requested)
+        if key in seen:
+            rejected_spells.append({
+                "requested_name": requested,
+                "code": "duplicate_saved_spell",
+                "message": f"Duplicate saved ERR spell: {requested[:80]}.",
+            })
+            continue
+        seen.add(key)
+        try:
+            resolved = compare_spells(
+                analysis, [requested], catalyst=catalyst,
+                objectives=comparison_objectives,
+            )
+        except BuildAnalysisError as error:
+            rejected_spells.append({
+                "requested_name": requested,
+                "code": error.code,
+                "message": error.message,
+            })
+            continue
+        valid_names.append(resolved["spells"][0]["name"])
+
+    comparison = None
+    if valid_names:
+        try:
+            comparison = compare_spells(
+                analysis, valid_names, catalyst=catalyst,
+                objectives=comparison_objectives,
+            )
+        except BuildAnalysisError as error:
+            rejected_spells.append({
+                "requested_names": valid_names,
+                "code": error.code,
+                "message": error.message,
+            })
+            comparison = None
+    complete = bool(comparison) and not rejected_spells and bool(catalyst) and all(
         row.get("catalyst_scaling") is not None
         for row in comparison["spells"]
     )
+    missing_evidence = [
+        f"{row['requested_name']}: {row['message']}"
+        for row in rejected_spells if row.get("requested_name")
+    ]
+    if not catalyst:
+        missing_evidence.append(
+            "A compatible equipped catalyst is required to turn decoded motion "
+            "values into a build-relative spell comparison index."
+        )
+    elif comparison and any(
+        row.get("catalyst_scaling") is None for row in comparison["spells"]
+    ):
+        missing_evidence.append(
+            "The equipped catalyst does not expose scaling for every resolved spell."
+        )
     return _section(
         "complete" if complete else "insufficient_data",
         recommendations=[
             {"objective": objective, **rows[0]}
-            for objective, rows in comparison["objective_rankings"].items()
+            for objective, rows in (
+                (comparison or {}).get("objective_rankings") or {}
+            ).items()
             if rows
         ],
         evidence=[{
             "catalog_spell_count": len(regulation.get("magic") or {}),
             "equipped_spell_count": len(names),
+            "resolved_spell_count": len(valid_names),
+            "rejected_spell_count": len(rejected_spells),
             "decoded_reference_chain": "Magic -> Bullet -> AtkParam_Pc",
             "catalyst": catalyst,
-            "comparison_digest": comparison["result_digest"],
+            "comparison_digest": (
+                comparison.get("result_digest") if comparison else None
+            ),
         }],
-        missing_evidence=[] if complete else [
-            "A compatible equipped catalyst is required to turn decoded motion "
-            "values into a build-relative spell comparison index.",
-        ],
-        limitations=[comparison["calculation_contract"]["reason"]],
+        missing_evidence=missing_evidence,
+        limitations=[
+            (comparison.get("calculation_contract") or {}).get("reason")
+        ] if comparison else [],
+        rejected_spells=rejected_spells,
         comparison=comparison,
     )
 

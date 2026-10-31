@@ -274,6 +274,9 @@ Every requested section is returned with exactly one status: `complete`,
 `all_requested_sections_resolved` is true only when every requested section is
 present with one of those statuses. This distinction prevents a controller or
 model from treating an uncalled tool as evidence that no record exists.
+An unresolved or duplicated saved spell is isolated under
+`sections.spells.rejected_spells` with its original error code and message;
+other valid spells and every non-spell section continue to calculate.
 Calculation-ready evidence is ranked. Conditional Curio and Minor Fortune
 values retain their trigger instead of being discarded or folded into permanent
 sheet totals. Selected Binding Rune copy tiers expose their exact multiplier or
