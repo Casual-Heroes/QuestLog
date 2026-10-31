@@ -107,6 +107,16 @@ class CorvusGatewaySecurityTests(SimpleTestCase):
             payload["resources"]["calculations"]["spell_compare"]["maximum_spells"],
             4,
         )
+        self.assertIn(
+            "power_per_fp",
+            payload["resources"]["calculations"]["spell_compare"]
+            ["supported_objectives"],
+        )
+        self.assertIn(
+            "power_per_slot",
+            payload["resources"]["calculations"]["spell_compare"]
+            ["supported_objectives"],
+        )
         self.assertEqual(
             payload["resources"]["calculations"]["spell_compare_schema"],
             "questlog.spell-compare.v1",

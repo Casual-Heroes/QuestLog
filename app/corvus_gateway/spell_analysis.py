@@ -23,8 +23,8 @@ from .err_deep import _weapon_candidate, err_release_identity
 
 SPELL_COMPARE_SCHEMA = "questlog.spell-compare.v1"
 SPELL_OBJECTIVES = frozenset({
-    "relative_power", "damage_per_fp", "stance", "stance_per_fp",
-    "damage_per_slot",
+    "relative_power", "power_per_fp", "power_per_slot", "damage_per_fp",
+    "damage_per_slot", "stance", "stance_per_fp",
 })
 _ATTACK_CHANNELS = {
     "physical": "atkPhys", "magic": "atkMag", "fire": "atkFire",
@@ -551,6 +551,8 @@ def compare_spells(analysis, names, *, catalyst=None, objectives=None):
     rankings = {}
     keys = {
         "relative_power": "relative_power_index",
+        "power_per_fp": "relative_power_per_fp",
+        "power_per_slot": "relative_power_per_slot",
         "damage_per_fp": "relative_power_per_fp",
         "stance": "direct_stance_total",
         "stance_per_fp": "stance_per_fp",

@@ -206,7 +206,9 @@ POST /api/v1/corvus/spell-compare/
 The response includes FP/stamina/slot costs, requirements, school categories,
 direct projectile and attack rows, direct motion and stance values, catalyst
 scaling, and applicable held-catalyst school bonuses. Objective lanes include
-relative power, power per FP, power per slot, stance, and stance per FP. The
+`relative_power`, `power_per_fp`, `power_per_slot`, `stance`, and
+`stance_per_fp`. The legacy objective names `damage_per_fp` and
+`damage_per_slot` remain accepted aliases for existing clients. The
 relative index is explicitly not final enemy damage: recursive child bullets,
 charge state, target defense/negation, and unverified hit counts remain named
 boundaries rather than hidden assumptions.

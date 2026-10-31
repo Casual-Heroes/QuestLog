@@ -1360,6 +1360,7 @@ def manifest(request):
                     "required_scope": CORVUS_CALCULATE_SCOPE,
                     "persistent": False,
                     "maximum_spells": 4,
+                    "supported_objectives": sorted(SPELL_OBJECTIVES),
                     "supports_saved_builds_and_snapshots": True,
                 },
                 "supported_games": ["elden_ring", "err"],

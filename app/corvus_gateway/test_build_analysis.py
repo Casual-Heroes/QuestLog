@@ -429,6 +429,29 @@ class BuildAnalysisEngineTests(SimpleTestCase):
         self.assertEqual(spell["direct_components"][0]["bullet_id"], 10400000)
         self.assertFalse(result["calculation_contract"]["final_damage"])
 
+    def test_spell_compare_accepts_documented_power_efficiency_objectives(self):
+        analysis = analyze_build(
+            "err", self._snapshot(intelligence=40),
+            {"weapons": {}, "armor": {}, "talismans": []},
+            build={"id": 11},
+        )
+        result = compare_spells(
+            analysis, ["Glintstone Pebble"],
+            objectives=["power_per_fp", "power_per_slot"],
+        )
+
+        self.assertEqual(set(result["objective_rankings"]), {
+            "power_per_fp", "power_per_slot",
+        })
+        self.assertEqual(
+            result["objective_rankings"]["power_per_fp"][0]["spell"],
+            "Glintstone Pebble",
+        )
+        self.assertEqual(
+            result["objective_rankings"]["power_per_slot"][0]["spell"],
+            "Glintstone Pebble",
+        )
+
     def test_spell_catalog_covers_every_player_facing_err_spell(self):
         from app.questlog_web.soulslike_database_release import (
             _err_builder_regulation,
@@ -979,3 +1002,27 @@ class BuildAnalysisEndpointTests(SimpleTestCase):
         ))
         self.assertEqual(response.status_code, 200)
         side.assert_called_once_with(77, "err", {"saved_build_id": 11})
+
+    @patch("app.corvus_gateway.views.compare_spells")
+    @patch("app.corvus_gateway.views._analysis_side")
+    @patch("app.corvus_gateway.auth.resolve_api_principal")
+    def test_spell_compare_endpoint_accepts_documented_power_objectives(
+        self, resolve, side, compare,
+    ):
+        resolve.return_value = self.calculate_principal
+        side.return_value = self.analysis
+        compare.return_value = {"schema": "questlog.spell-compare.v1"}
+        response = spell_compare(self.factory.post(
+            "/api/v1/corvus/spell-compare/",
+            data=json.dumps({
+                "game": "err", "saved_build_id": 11,
+                "spells": ["Glintstone Pebble"],
+                "objectives": ["power_per_fp", "power_per_slot"],
+            }),
+            content_type="application/json",
+        ))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(compare.call_args.kwargs["objectives"], [
+            "power_per_fp", "power_per_slot",
+        ])
