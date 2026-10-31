@@ -257,26 +257,46 @@ class BuildAnalysisEngineTests(SimpleTestCase):
             total_level=140, vigor=37, mind=15, endurance=25,
             strength=25, dexterity=16, intelligence=27, faith=30,
             arcane=49,
+            curio_selections={
+                "Fanatic": {"active": True, "effectIndex": 1},
+            },
         )
         equipment = {"weapons": {}, "armor": {}, "talismans": []}
         analysis = analyze_build(
             "err", snapshot, equipment,
             build={"id": 11, "name": "Frenzied fixture", "revision": 7},
         )
-        result = calculate_build_audit(
-            analysis, snapshot, equipment,
-            objectives=["madness"], affinity="Frenzied",
-            wield_mode="dual_wield",
-            sections=["stats", "weapons", "curios"],
-            constraints={"preserve_rune_level": True},
-        )
+        with patch(
+            "app.corvus_gateway.build_audit._err_conditional_catalogs",
+            return_value={
+                "curios": [{
+                    "name": "Fanatic",
+                    "trigger_condition": "Triggers upon defeating a foe",
+                    "effect_rank1": "Zealous: x1.08 Action Speed for 9 seconds",
+                    "effect_rank2": "Inexorable: x0.7 All Damage Negation for 6 seconds",
+                    "effect_rank3": "Boundless: x0.8 FP Cost for 8 seconds",
+                    "acquisition_detail": "Verified fixture location",
+                }],
+                "runes": [],
+            },
+        ):
+            result = calculate_build_audit(
+                analysis, snapshot, equipment,
+                objectives=["madness"], affinity="Frenzied",
+                wield_mode="dual_wield",
+                sections=["stats", "weapons", "curios"],
+                constraints={"preserve_rune_level": True},
+            )
         self.assertEqual(result["schema"], BUILD_AUDIT_SCHEMA)
         self.assertEqual(result["canonical_rune_level"], 140)
         self.assertTrue(result["all_requested_sections_resolved"])
         self.assertEqual(result["sections"]["stats"]["status"], "complete")
         self.assertEqual(result["sections"]["weapons"]["status"], "complete")
+        self.assertEqual(result["sections"]["curios"]["status"], "complete")
         self.assertEqual(
-            result["sections"]["curios"]["status"], "insufficient_data",
+            result["sections"]["curios"]["current_selection"]
+            ["selected_effect"]["name"],
+            "Inexorable",
         )
         first = result["sections"]["weapons"]["recommendations"][0]
         self.assertEqual(first["left"]["name"], "Duelist Greataxe")
@@ -287,6 +307,56 @@ class BuildAnalysisEngineTests(SimpleTestCase):
             result["model_summary"]["full_result_digest"],
             result["result_digest"],
         )
+
+    def test_build_audit_uses_deterministic_conditional_subsets(self):
+        snapshot = self._snapshot(
+            total_level=140,
+            rune_inventory=[{
+                "name": "Cursed Health", "copies": 2,
+                "effect": "Increases maximum HP per copy",
+            }],
+            tear_1_name="Arcane-knot Crystal Tear",
+            fortune_name="Apothecary",
+            minor_fortune_name="Veteran",
+        )
+        equipment = {"weapons": {}, "armor": {}, "talismans": []}
+        analysis = analyze_build("err", snapshot, equipment)
+        with patch(
+            "app.corvus_gateway.build_audit._err_conditional_catalogs",
+            return_value={"curios": [], "runes": []},
+        ):
+            result = calculate_build_audit(
+                analysis, snapshot, equipment,
+                objectives=["madness", "survivability", "stance"],
+                affinity="Frenzied", wield_mode="single",
+                sections=["runes", "crystal_tears", "fortunes"],
+                constraints={"physick_active": True},
+            )
+
+        runes = result["sections"]["runes"]
+        self.assertEqual(runes["status"], "complete")
+        self.assertAlmostEqual(
+            runes["selected"][0]["resource_multiplier"],
+            1.0119999647140503,
+        )
+        tears = result["sections"]["crystal_tears"]
+        self.assertEqual(tears["status"], "complete")
+        self.assertEqual(tears["selected"][0]["activation"], "active")
+        self.assertTrue(tears["selected"][0]["calculation_ready"])
+        stance_pair = next(
+            row for row in tears["recommendations"]
+            if row["objective"] == "stance" and row["rank"] == 1
+        )
+        self.assertGreater(
+            stance_pair["calculated_active_metrics"]
+            ["poise_damage_multiplier"],
+            1.0,
+        )
+        fortunes = result["sections"]["fortunes"]
+        self.assertEqual(fortunes["status"], "complete")
+        self.assertEqual(fortunes["current_major"], "Apothecary")
+        self.assertEqual(fortunes["current_minor"], "Veteran")
+        self.assertTrue(fortunes["conditional_minor_effects"])
 
     def test_talisman_candidates_reject_regulation_family_conflicts(self):
         regulation = {
@@ -693,6 +763,7 @@ class BuildAnalysisEndpointTests(SimpleTestCase):
                 "saved_build_id": 11,
                 "objectives": ["madness"],
                 "sections": ["stats"],
+                "constraints": {"physick_active": True},
             }),
             content_type="application/json",
         ))
@@ -700,6 +771,7 @@ class BuildAnalysisEndpointTests(SimpleTestCase):
         inputs.assert_called_once_with(77, "err", {"saved_build_id": 11})
         self.assertEqual(audit.call_args.kwargs["sections"], ["stats"])
         self.assertEqual(audit.call_args.kwargs["objectives"], ["madness"])
+        self.assertTrue(audit.call_args.kwargs["constraints"]["physick_active"])
 
     @patch("app.corvus_gateway.views.compare_weapons")
     @patch("app.corvus_gateway.views._analysis_side")

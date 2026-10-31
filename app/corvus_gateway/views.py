@@ -2440,7 +2440,7 @@ def _validated_build_audit_constraints(value):
         )
     allowed = {
         "preserve_rune_level", "owned_items_only", "requirements_met",
-        "roll_type",
+        "roll_type", "physick_active",
     }
     unknown = sorted(set(value) - allowed)
     if unknown:
@@ -2448,7 +2448,10 @@ def _validated_build_audit_constraints(value):
             "unknown_constraint_fields",
             "Unsupported constraint fields: " + ", ".join(unknown),
         )
-    for key in ("preserve_rune_level", "owned_items_only", "requirements_met"):
+    for key in (
+        "preserve_rune_level", "owned_items_only", "requirements_met",
+        "physick_active",
+    ):
         if key in value and not isinstance(value[key], bool):
             raise BuildAnalysisError(
                 "invalid_constraint", f"{key} must be true or false.",
@@ -2463,6 +2466,7 @@ def _validated_build_audit_constraints(value):
         "owned_items_only": value.get("owned_items_only", False),
         "requirements_met": value.get("requirements_met", True),
         "roll_type": roll_type,
+        "physick_active": value.get("physick_active", False),
     }
 
 

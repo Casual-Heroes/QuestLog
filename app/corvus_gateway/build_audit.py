@@ -11,6 +11,8 @@ from copy import deepcopy
 from functools import lru_cache
 from itertools import combinations
 from math import prod
+import json
+import re
 from urllib.parse import quote
 
 from app.questlog_web.soulslike_database_release import (
@@ -67,6 +69,29 @@ def _section(status, recommendations=None, *, candidates=None, evidence=None,
 
 def _name_key(value):
     return " ".join(str(value or "").replace("’", "'").casefold().split())
+
+
+@lru_cache(maxsize=1)
+def _err_conditional_catalogs():
+    """Load site-owned Curio and Runeforging contracts used by the builder."""
+    from sqlalchemy import text
+
+    from app.db import get_db_session
+
+    with get_db_session() as db:
+        curios = db.execute(text(
+            "SELECT name, trigger_condition, effect_rank1, effect_rank2, "
+            "effect_rank3, acquisition_detail FROM sl_err_curios "
+            "WHERE section='curio' ORDER BY name"
+        )).mappings().all()
+        runes = db.execute(text(
+            "SELECT name, rune_type, effect, max_forge_level, ng_plus_only "
+            "FROM sl_err_binding_runes ORDER BY rune_type, name"
+        )).mappings().all()
+    return {
+        "curios": [dict(row) for row in curios],
+        "runes": [dict(row) for row in runes],
+    }
 
 
 @lru_cache(maxsize=1)
@@ -407,32 +432,242 @@ def _talisman_sections(regulation, objectives):
     )
 
 
-def _runes_section(regulation):
+def _rune_stat_delta(effect, copies):
+    match = re.search(
+        r"\+(\d+)\s+(?:\([^)]+\)\s+)?"
+        r"(vigor|mind|endurance|strength|dexterity|intelligence|faith|arcane)\s*$",
+        str(effect or ""), re.IGNORECASE,
+    )
+    if not match or copies <= 0:
+        return {}
+    return {match.group(2).casefold(): int(match.group(1)) * copies}
+
+
+def _runes_section(regulation, snapshot, objectives):
     contract = regulation.get("binding_rune_calculation_contract") or {}
-    rows = []
+    definitions = {}
     for name, data in (contract.get("runes") or {}).items():
-        rows.append({
+        definitions[name] = {
             "name": name,
             "resource": data.get("resource"),
             "multipliers_by_copies": data.get("multipliers_by_copies") or [],
             "maximum_copies": max(0, len(data.get("multipliers_by_copies") or []) - 1),
             "database_url": _db_url("goods", name),
+        }
+    try:
+        catalog = _err_conditional_catalogs()["runes"]
+    except Exception:
+        catalog = []
+    for row in catalog:
+        name = str(row.get("name") or "")
+        definitions[name] = {
+            **definitions.get(name, {}),
+            **deepcopy(row),
+            "name": name,
+            "maximum_copies": int(
+                row.get("max_forge_level")
+                or definitions.get(name, {}).get("maximum_copies") or 0
+            ),
+            "database_url": _db_url("goods", name),
+        }
+
+    inventory = snapshot.get("rune_inventory") or []
+    if isinstance(inventory, str):
+        try:
+            inventory = json.loads(inventory)
+        except (TypeError, ValueError, json.JSONDecodeError):
+            inventory = []
+    selected = []
+    for item in inventory if isinstance(inventory, list) else []:
+        if not isinstance(item, dict):
+            continue
+        name = str(item.get("name") or "")
+        definition = definitions.get(name, {})
+        maximum = int(
+            definition.get("maximum_copies") or item.get("max_copies") or 10
+        )
+        copies = max(0, min(int(item.get("copies") or 0), maximum))
+        levels = definition.get("multipliers_by_copies") or []
+        resource = definition.get("resource")
+        selected.append({
+            "name": name,
+            "copies": copies,
+            "maximum_copies": maximum,
+            "effect": item.get("effect") or definition.get("effect") or "",
+            "resource": resource,
+            "resource_multiplier": (
+                levels[min(copies, len(levels) - 1)] if resource and levels else None
+            ),
+            "stat_delta": _rune_stat_delta(
+                item.get("effect") or definition.get("effect"), copies,
+            ),
+            "database_url": _db_url("goods", name),
         })
+
+    candidates = []
+    for objective in objectives:
+        scored = []
+        for row in definitions.values():
+            effect = str(row.get("effect") or "")
+            maximum = int(row.get("maximum_copies") or 0)
+            stats = _rune_stat_delta(effect, maximum)
+            resource = row.get("resource")
+            levels = row.get("multipliers_by_copies") or []
+            multiplier = levels[-1] if levels else 1.0
+            if objective == "survivability":
+                score = (
+                    (multiplier - 1) * 100
+                    if resource in {"hp", "stamina"}
+                    else stats.get("vigor", 0) + stats.get("endurance", 0)
+                )
+            elif objective == "lightweight":
+                score = (
+                    (multiplier - 1) * 100
+                    if resource == "eqload" else stats.get("endurance", 0)
+                )
+            elif objective == "casting":
+                score = (
+                    (multiplier - 1) * 100
+                    if resource == "fp"
+                    else sum(stats.get(key, 0) for key in (
+                        "mind", "intelligence", "faith", "arcane",
+                    ))
+                )
+            elif objective in {"madness", "status"}:
+                score = stats.get("arcane", 0) + stats.get("faith", 0)
+            else:
+                score = sum(stats.get(key, 0) for key in (
+                    "strength", "dexterity", "intelligence", "faith", "arcane",
+                ))
+            if score > 0:
+                scored.append((score, row, stats, multiplier))
+        scored.sort(key=lambda value: (
+            -value[0], str(value[1].get("name")).casefold(),
+        ))
+        for rank, (score, row, stats, multiplier) in enumerate(scored[:5], 1):
+            candidates.append({
+                "objective": objective, "rank": rank,
+                "name": row.get("name"), "effect": row.get("effect") or "",
+                "maximum_copies": row.get("maximum_copies"),
+                "resource": row.get("resource"),
+                "maximum_resource_multiplier": multiplier if row.get("resource") else None,
+                "maximum_stat_delta": stats,
+                "objective_score": round(score, 6),
+                "database_url": row.get("database_url"),
+            })
     return _section(
-        "insufficient_data", rows,
+        "complete", candidates,
         evidence=[{
             "binding_rune_contract_version": contract.get("regulation_version"),
             "stacking_rule": contract.get("stacking_rule"),
+            "catalog_count": len(definitions),
         }],
-        missing_evidence=[
-            "A calculation-ready Great Rune choice contract.",
-            "A unified unlock/conflict contract covering Great Runes, Binding "
-            "Runes, and all Runeforging choices.",
+        limitations=[
+            "Only selected Binding Rune copies are folded into build-sheet values.",
+            "Great Runes are a separate choice system and are not inferred "
+            "from Binding Rune inventory.",
         ],
+        selected=selected,
+        deterministic_scope="binding_runes_and_runeforging",
     )
 
 
-def _tears_section(regulation, objectives):
+def _tear_pair_metrics(pair):
+    modifier_rows = [row.get("modifiers") or {} for row in pair]
+    metrics = [_modifier_metrics(modifiers) for modifiers in modifier_rows]
+    stats = {
+        stat: sum(value["stat_delta"].get(stat, 0) for value in metrics)
+        for stat in _STAT_KEYS
+    }
+    attack = {}
+    for modifiers in modifier_rows:
+        for channel, multiplier in (modifiers.get("attackPve") or {}).items():
+            attack[str(channel)] = attack.get(str(channel), 1.0) * float(multiplier)
+    return {
+        "stat_delta": stats,
+        "hp_multiplier": prod(row["hp_multiplier"] for row in metrics),
+        "fp_multiplier": prod(row["fp_multiplier"] for row in metrics),
+        "stamina_multiplier": prod(row["stamina_multiplier"] for row in metrics),
+        "equip_load_multiplier": prod(
+            row["equip_load_multiplier"] for row in metrics
+        ),
+        "attack_pve_multipliers": attack,
+        "incoming_damage_pve_multiplier": prod(
+            float(row.get("incomingDamagePve") or 1.0)
+            for row in modifier_rows
+        ),
+        "poise_damage_multiplier": prod(
+            float(row.get("poiseMult") or 1.0) for row in modifier_rows
+        ),
+        "stamina_damage_multiplier": prod(
+            float(row.get("staminaDamageMult") or 1.0)
+            for row in modifier_rows
+        ),
+        "stamina_recovery_flat": sum(
+            float(row.get("staminaRecoveryFlat") or 0)
+            for row in modifier_rows
+        ),
+        "hp_regen_flat": sum(
+            float(row.get("hpRegenFlat") or 0) for row in modifier_rows
+        ),
+        "hp_regen_percent": sum(
+            float(row.get("hpRegenPercent") or 0) for row in modifier_rows
+        ),
+        "fp_consumption_rates": {
+            action: prod(
+                float((row.get("fpConsumptionRates") or {}).get(action, 1.0))
+                for row in modifier_rows
+            )
+            for action in ("sorcery", "incantation", "skill", "item")
+        },
+    }
+
+
+def _tear_objective_score(metrics, objective):
+    stats = metrics["stat_delta"]
+    if objective in {"madness", "status"}:
+        return stats.get("arcane", 0) * 10 + stats.get("faith", 0)
+    if objective == "stance":
+        return (
+            (metrics["poise_damage_multiplier"] - 1) * 100
+            + (metrics["stamina_damage_multiplier"] - 1) * 100
+        )
+    if objective == "survivability":
+        return (
+            (1 - metrics["incoming_damage_pve_multiplier"]) * 100
+            + (metrics["hp_multiplier"] - 1) * 100
+            + (metrics["stamina_multiplier"] - 1) * 50
+            + metrics["hp_regen_flat"]
+            + metrics["hp_regen_percent"] * 100
+            + stats.get("vigor", 0)
+        )
+    if objective == "lightweight":
+        return (
+            (metrics["equip_load_multiplier"] - 1) * 100
+            + metrics["stamina_recovery_flat"]
+            + (metrics["stamina_multiplier"] - 1) * 100
+            + stats.get("endurance", 0)
+        )
+    if objective == "casting":
+        consumption = min(
+            metrics["fp_consumption_rates"]["sorcery"],
+            metrics["fp_consumption_rates"]["incantation"],
+        )
+        return (
+            (metrics["fp_multiplier"] - 1) * 100
+            + (1 - consumption) * 100
+            + sum(stats.get(key, 0) for key in (
+                "mind", "intelligence", "faith", "arcane",
+            ))
+        )
+    return (
+        max(metrics["attack_pve_multipliers"].values(), default=1.0) - 1
+    ) * 100 + sum(stats.get(key, 0) for key in (
+        "strength", "dexterity", "intelligence", "faith", "arcane",
+    ))
+
+
+def _tears_section(regulation, snapshot, objectives, active=False):
     tears = regulation.get("crystal_tears") or {}
     ready = {name: row for name, row in tears.items() if row.get("calculation_ready")}
     recommendations = []
@@ -440,19 +675,11 @@ def _tears_section(regulation, objectives):
         ranked = []
         for left, right in combinations(ready, 2):
             pair = (ready[left], ready[right])
-            metrics = [_modifier_metrics(row.get("modifiers")) for row in pair]
-            stats = {stat: sum(value["stat_delta"].get(stat, 0) for value in metrics) for stat in _STAT_KEYS}
-            if objective == "survivability":
-                score = (prod(row["hp_multiplier"] for row in metrics), stats["vigor"], stats["endurance"])
-            elif objective == "madness":
-                score = (stats["arcane"], stats["faith"], stats["strength"])
-            elif objective == "casting":
-                score = (sum(stats[s] for s in ("intelligence", "faith", "arcane", "mind")), prod(row["fp_multiplier"] for row in metrics))
-            else:
-                score = (sum(stats.values()),)
-            ranked.append((score, left, right, stats))
-        ranked.sort(key=lambda row: tuple(-value for value in row[0]))
-        for rank, (score, left, right, stats) in enumerate(ranked[:5], 1):
+            metrics = _tear_pair_metrics(pair)
+            score = _tear_objective_score(metrics, objective)
+            ranked.append((score, left, right, metrics))
+        ranked.sort(key=lambda row: (-row[0], row[1].casefold(), row[2].casefold()))
+        for rank, (score, left, right, metrics) in enumerate(ranked[:5], 1):
             recommendations.append({
                 "objective": objective, "rank": rank,
                 "tears": [{
@@ -461,16 +688,45 @@ def _tears_section(regulation, objectives):
                     "effects": ready[name].get("regulation_effects") or [],
                     "database_url": _db_url("tears", name),
                 } for name in (left, right)],
-                "stat_delta": stats,
+                "calculated_active_metrics": metrics,
+                "objective_score": round(score, 6),
             })
-    status = "complete" if len(ready) == len(tears) else "insufficient_data"
+    selected_names = [
+        str(snapshot.get("tear_1_name") or ""),
+        str(snapshot.get("tear_2_name") or ""),
+    ]
+    selected = [{
+        "name": name,
+        "calculation_ready": bool(ready.get(name)),
+        "effects": deepcopy(
+            (tears.get(name) or {}).get("regulation_effects") or []
+        ),
+        "modifiers": deepcopy((tears.get(name) or {}).get("modifiers") or {}),
+        "duration_seconds": (tears.get(name) or {}).get("duration_seconds"),
+        "activation": "active" if active else "prepared_not_active",
+    } for name in selected_names if name]
+    excluded = [{
+        "name": name,
+        "reason": (
+            "No deterministic arithmetic is exposed; retained as descriptive "
+            "evidence only."
+        ),
+    } for name, row in tears.items() if not row.get("calculation_ready")]
     return _section(
-        status, recommendations,
-        evidence=[{"catalog_count": len(tears), "calculation_ready_count": len(ready)}],
-        missing_evidence=[] if status == "complete" else [
-            "Calculation contracts for the remaining Crystal Tears.",
+        "complete", recommendations,
+        evidence=[{
+            "catalog_count": len(tears),
+            "deterministic_candidate_count": len(ready),
+            "descriptive_only_count": len(excluded),
+        }],
+        limitations=[
+            "Recommendations contain only deterministic Tears; descriptive-only "
+            "Tears are not scored.",
+            "Prepared Tears affect calculated totals only when Physick activation "
+            "is explicitly requested.",
         ],
-        limitations=["Effects are ranked as an active Physick; uptime is shown separately."],
+        selected=selected,
+        excluded_from_calculation=excluded,
     )
 
 
@@ -614,22 +870,233 @@ def _enkindling_section(regulation, skills_section, affinity, objectives):
     )
 
 
-def _fortunes_section(regulation):
+def _minor_fortune_numeric_effects(contract):
+    source_ids = set(
+        (contract.get("minor_fortune") or {}).get("source_speffect_ids") or []
+    )
+    wanted = {
+        "physicsAttackPowerRate": "physical_attack_multiplier",
+        "magicAttackPowerRate": "magic_attack_multiplier",
+        "fireAttackPowerRate": "fire_attack_multiplier",
+        "thunderAttackPowerRate": "lightning_attack_multiplier",
+        "darkAttackPowerRate": "holy_attack_multiplier",
+        "physicsDiffenceRate": "physical_defense_multiplier",
+        "magicDiffenceRate": "magic_defense_multiplier",
+        "fireDiffenceRate": "fire_defense_multiplier",
+        "thunderDiffenceRate": "lightning_defense_multiplier",
+        "darkDiffenceRate": "holy_defense_multiplier",
+        "maxHpRate": "hp_multiplier",
+        "maxStaminaRate": "stamina_multiplier",
+        "haveSoulRate": "rune_gain_multiplier",
+        "staminaAttackRate": "stamina_attack_multiplier",
+        "saReceiveDamageRate": "stance_damage_received_multiplier",
+        "registBloodChangeRate": "bleed_resistance_multiplier",
+        "registFreezeChangeRate": "frost_resistance_multiplier",
+        "registMadnessChangeRate": "madness_resistance_multiplier",
+        "registPoizonChangeRate": "poison_resistance_multiplier",
+        "registSleepChangeRate": "sleep_resistance_multiplier",
+    }
+    rows = []
+    for row in category_payload("err", "sp_effect").get("rows") or []:
+        if row.get("id") not in source_ids:
+            continue
+        fields = row.get("fields") or {}
+        values = {
+            public: float(fields[source])
+            for source, public in wanted.items()
+            if fields.get(source) is not None
+        }
+        rows.append({"sp_effect_id": row.get("id"), "values": values})
+    unique_values = []
+    for row in rows:
+        if row["values"] not in unique_values:
+            unique_values.append(row["values"])
+    return {
+        "calculation_scope": (
+            (contract.get("minor_fortune") or {}).get("calculation_scope")
+        ),
+        "source_speffect_ids": [row["sp_effect_id"] for row in rows],
+        "numeric_variants": unique_values,
+    }
+
+
+def _fortune_score(metrics, objective):
+    stats = metrics["stat_delta"]
+    if objective == "survivability":
+        return (
+            max(0.0, metrics["hp_multiplier"] - 1) * 100
+            + max(0.0, metrics["stamina_multiplier"] - 1) * 100
+            + stats.get("vigor", 0) + stats.get("endurance", 0)
+        )
+    if objective == "lightweight":
+        return (
+            max(0.0, metrics["equip_load_multiplier"] - 1) * 100
+            + stats.get("endurance", 0)
+        )
+    if objective == "casting":
+        return (
+            max(0.0, metrics["fp_multiplier"] - 1) * 100
+            + sum(stats.get(key, 0) for key in (
+                "mind", "intelligence", "faith", "arcane",
+            ))
+        )
+    if objective in {"madness", "status"}:
+        return stats.get("arcane", 0) + stats.get("faith", 0)
+    return sum(stats.get(key, 0) for key in (
+        "strength", "dexterity", "intelligence", "faith", "arcane",
+    ))
+
+
+def _fortunes_section(regulation, snapshot, objectives):
     contract = regulation.get("fortune_calculation_contract") or {}
     rows = [{
         "name": name,
         "calculated_sheet_metrics": _modifier_metrics(modifiers),
         "database_url": _db_url("fortunes", name),
     } for name, modifiers in (contract.get("main_fortunes") or {}).items()]
+    recommendations = []
+    for objective in objectives:
+        ranked = sorted(
+            rows,
+            key=lambda row: (
+                -_fortune_score(row["calculated_sheet_metrics"], objective),
+                row["name"].casefold(),
+            ),
+        )
+        for rank, row in enumerate(ranked[:5], 1):
+            recommendations.append({
+                **deepcopy(row), "objective": objective, "rank": rank,
+                "objective_score": round(
+                    _fortune_score(row["calculated_sheet_metrics"], objective), 6,
+                ),
+            })
+    minor_effects = _minor_fortune_numeric_effects(contract)
     return _section(
-        "insufficient_data", rows,
+        "complete", recommendations,
         evidence=[{
             "main_fortune_count": len(rows),
+            "minor_fortune_speffect_count": len(
+                minor_effects["source_speffect_ids"]
+            ),
             "contract_version": contract.get("regulation_version"),
         }],
-        missing_evidence=[
-            "Deterministic activation and scoring for conditional Minor Fortunes.",
+        limitations=[
+            "Minor Fortune values are conditional and are not folded into "
+            "permanent sheet totals.",
+            "The selected Minor Fortune supplies the player-facing trigger; "
+            "regulation rows supply the arithmetic.",
         ],
+        current_major=snapshot.get("fortune_name") or None,
+        current_minor=snapshot.get("minor_fortune_name") or None,
+        conditional_minor_effects=minor_effects,
+    )
+
+
+def _curio_relevance(effect, objective):
+    text = str(effect or "").casefold()
+    terms = {
+        "madness": ("status", "buildup", "attributes"),
+        "status": ("status", "buildup", "attributes"),
+        "sheet_ar": ("damage", "action speed", "attributes"),
+        "stance": ("poise damage", "stamina damage", "stagger"),
+        "survivability": (
+            "damage taken", "negation", "barrier", "hp", "i-frame", "resistance",
+        ),
+        "lightweight": (
+            "movement speed", "stamina cost", "dodging", "action speed",
+        ),
+        "casting": ("fp", "cast speed", "spell", "attributes"),
+    }.get(objective, ())
+    return sum(1 for term in terms if term in text)
+
+
+def _curios_section(snapshot, objectives):
+    try:
+        catalog = _err_conditional_catalogs()["curios"]
+    except Exception as exc:
+        return _section(
+            "insufficient_data",
+            current_selections=deepcopy(snapshot.get("curio_selections") or {}),
+            missing_evidence=["The site Curio catalog could not be loaded."],
+            limitations=[f"Catalog load failed: {type(exc).__name__}."],
+        )
+    selections = snapshot.get("curio_selections") or {}
+    if isinstance(selections, str):
+        try:
+            selections = json.loads(selections)
+        except (TypeError, ValueError, json.JSONDecodeError):
+            selections = {}
+    candidates = []
+    active = None
+    for row in catalog:
+        choices = []
+        for index, value in enumerate((
+            row.get("effect_rank1"), row.get("effect_rank2"),
+            row.get("effect_rank3"),
+        )):
+            if not value:
+                continue
+            title, separator, description = str(value).partition(":")
+            choices.append({
+                "effect_index": index,
+                "name": title.strip(),
+                "deterministic_effect": (
+                    description.strip() if separator else title.strip()
+                ),
+            })
+        item = {
+            "name": row.get("name"), "trigger": row.get("trigger_condition") or "",
+            "choices": choices, "acquisition": row.get("acquisition_detail") or "",
+            "database_url": _db_url("curios", row.get("name")),
+        }
+        candidates.append(item)
+        state = (
+            selections.get(row.get("name"))
+            if isinstance(selections, dict) else None
+        )
+        if isinstance(state, dict) and state.get("active"):
+            index = (
+                max(0, min(
+                    int(state.get("effectIndex") or 0), len(choices) - 1,
+                )) if choices else 0
+            )
+            active = {
+                **deepcopy(item),
+                "selected_effect": deepcopy(choices[index]) if choices else None,
+                "activation": "conditional_on_trigger",
+            }
+    recommendations = []
+    for objective in objectives:
+        ranked = []
+        for item in candidates:
+            for choice in item["choices"]:
+                score = _curio_relevance(choice["deterministic_effect"], objective)
+                if score:
+                    ranked.append((score, item, choice))
+        ranked.sort(key=lambda value: (
+            -value[0], str(value[1]["name"]).casefold(),
+            value[2]["effect_index"],
+        ))
+        for rank, (score, item, choice) in enumerate(ranked[:5], 1):
+            recommendations.append({
+                "objective": objective, "rank": rank,
+                "objective_relevance": score,
+                "name": item["name"], "trigger": item["trigger"],
+                "choice": deepcopy(choice), "database_url": item["database_url"],
+            })
+    return _section(
+        "complete", recommendations,
+        evidence=[{
+            "curio_count": len(candidates),
+            "choice_count": sum(len(row["choices"]) for row in candidates),
+        }],
+        limitations=[
+            "Curio values are reported exactly under their trigger and duration; "
+            "they are not treated as permanent sheet stats.",
+            "Objective relevance is a deterministic shortlist, not a universal winner.",
+        ],
+        current_selection=active,
+        candidates=candidates,
     )
 
 
@@ -823,9 +1290,12 @@ def build_audit(analysis, snapshot, equipment, *, objectives, affinity,
     if "talismans" in sections:
         result_sections["talismans"] = _talisman_sections(regulation, objectives)
     if "runes" in sections:
-        result_sections["runes"] = _runes_section(regulation)
+        result_sections["runes"] = _runes_section(regulation, snapshot, objectives)
     if "crystal_tears" in sections:
-        result_sections["crystal_tears"] = _tears_section(regulation, objectives)
+        result_sections["crystal_tears"] = _tears_section(
+            regulation, snapshot, objectives,
+            active=bool(constraints.get("physick_active", False)),
+        )
     if "enkindlings" in sections:
         if skills_section is None:
             skills_section = _skills_section(weapon_section, affinity)
@@ -833,16 +1303,11 @@ def build_audit(analysis, snapshot, equipment, *, objectives, affinity,
             regulation, skills_section, affinity, objectives,
         )
     if "fortunes" in sections:
-        result_sections["fortunes"] = _fortunes_section(regulation)
-    if "curios" in sections:
-        result_sections["curios"] = _section(
-            "insufficient_data",
-            current_selections=deepcopy(snapshot.get("curio_selections") or []),
-            missing_evidence=[
-                "The active ERR release exposes Curio catalog records but no "
-                "complete deterministic Curio calculation contract.",
-            ],
+        result_sections["fortunes"] = _fortunes_section(
+            regulation, snapshot, objectives,
         )
+    if "curios" in sections:
+        result_sections["curios"] = _curios_section(snapshot, objectives)
     if "spells" in sections:
         result_sections["spells"] = _spells_section(
             regulation, analysis, snapshot, equipment, objectives,

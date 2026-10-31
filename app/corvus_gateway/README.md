@@ -249,7 +249,8 @@ POST /api/v1/corvus/build-audit/
     "preserve_rune_level": true,
     "owned_items_only": false,
     "requirements_met": true,
-    "roll_type": "medium"
+    "roll_type": "medium",
+    "physick_active": false
   }
 }
 ```
@@ -257,8 +258,10 @@ POST /api/v1/corvus/build-audit/
 The endpoint loads the exact owner-bound build, runs the existing weapon
 optimizer for each relevant objective, evaluates armor combinations against
 the requested roll threshold, evaluates all four-item combinations from the
-calculation-ready talisman contract, evaluates Crystal Tear pairs, and loads
-the versioned skill, rune, Enkindling, Fortune, spell, and catalyst contracts.
+calculation-ready talisman contract, evaluates deterministic Crystal Tear
+pairs, and loads the versioned skill, rune, Enkindling, Fortune, Curio, spell,
+and catalyst contracts. `physick_active` distinguishes a prepared flask recipe
+from effects that are active for the requested calculation.
 It returns objective-specific packages and deliberately sets
 `overall_winner` to `null`.
 
@@ -271,10 +274,13 @@ Every requested section is returned with exactly one status: `complete`,
 `all_requested_sections_resolved` is true only when every requested section is
 present with one of those statuses. This distinction prevents a controller or
 model from treating an uncalled tool as evidence that no record exists.
-Calculation-ready evidence is ranked; descriptive-only or incomplete domains
-name their missing contract instead of receiving an invented score. The audit
-is read-only, emits a deterministic result digest, and keeps canonical rune
-level separate from modifier-adjusted effective stats.
+Calculation-ready evidence is ranked. Conditional Curio and Minor Fortune
+values retain their trigger instead of being discarded or folded into permanent
+sheet totals. Selected Binding Rune copy tiers expose their exact multiplier or
+stat delta. Descriptive-only Crystal Tears are retained as excluded evidence
+without making the deterministic Tear lane incomplete. The audit is read-only,
+emits a deterministic result digest, and keeps canonical rune level separate
+from modifier-adjusted effective stats.
 
 Talisman families are validated with the pinned
 `EquipParamAccessory.accessoryGroup`; mutually exclusive variants such as the
