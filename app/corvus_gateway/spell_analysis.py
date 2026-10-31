@@ -36,14 +36,179 @@ _DAMAGE_RATE_FIELDS = {
     "holy": "darkAttackRate",
 }
 
+_SPELL_EFFECT_FIELDS = {
+    "effectEndurance": None,
+    "motionInterval": None,
+    "changeHpPoint": 0,
+    "changeHpRate": 0,
+    "hpRecoverRate": 1,
+    "physicsAttackPower": 0,
+    "magicAttackPower": 0,
+    "fireAttackPower": 0,
+    "thunderAttackPower": 0,
+    "darkAttackPower": 0,
+    "physicsAttackPowerRate": 1,
+    "magicAttackPowerRate": 1,
+    "fireAttackPowerRate": 1,
+    "thunderAttackPowerRate": 1,
+    "darkAttackPowerRate": 1,
+    "slashDamageCutRate": 1,
+    "blowDamageCutRate": 1,
+    "thrustDamageCutRate": 1,
+    "magicDamageCutRate": 1,
+    "fireDamageCutRate": 1,
+    "thunderDamageCutRate": 1,
+    "darkDamageCutRate": 1,
+    "defEnemyDmgCorrectRate_Physics": 1,
+    "defEnemyDmgCorrectRate_Magic": 1,
+    "defEnemyDmgCorrectRate_Fire": 1,
+    "defEnemyDmgCorrectRate_Thunder": 1,
+    "defEnemyDmgCorrectRate_Dark": 1,
+    "defPlayerDmgCorrectRate_Physics": 1,
+    "defPlayerDmgCorrectRate_Magic": 1,
+    "defPlayerDmgCorrectRate_Fire": 1,
+    "defPlayerDmgCorrectRate_Thunder": 1,
+    "defPlayerDmgCorrectRate_Dark": 1,
+    "changeHpEstusFlaskCorrectRate": 1,
+    "staminaAttackRate": 1,
+    "guardStaminaCutRate": 1,
+    "poizonAttackPower": 0,
+    "diseaseAttackPower": 0,
+    "bloodAttackPower": 0,
+    "freezeAttackPower": 0,
+    "sleepAttackPower": 0,
+    "madnessAttackPower": 0,
+    "maxHpRate": 1,
+    "maxMpRate": 1,
+    "maxStaminaRate": 1,
+    "equipWeightChangeRate": 1,
+    "changeStrengthPoint": 0,
+    "changeDexterityPoint": 0,
+    "changeMagicPoint": 0,
+    "changeFaithPoint": 0,
+    "changeLuckPoint": 0,
+    "sightSearchRate": 1,
+    "hearingSearchRate": 1,
+    "fallDamageRate": 1,
+    "wepParamChange": 0,
+    "stateInfo": 0,
+}
+
 
 def _name_key(value):
     value = re.sub(r"^\[[^]]+]\s*", "", str(value or "").strip())
     return " ".join(value.replace("’", "'").casefold().split())
 
 
+@lru_cache(maxsize=None)
 def _index(category):
     return {int(row["id"]): row for row in category_payload("err", category)["rows"]}
+
+
+def _effect_chain(effect_id, *, slot, visited=None, depth=0):
+    """Return a bounded, calculation-relevant Magic -> SpEffect chain."""
+    if visited is None:
+        visited = set()
+    effect_id = int(effect_id or -1)
+    if effect_id < 0 or effect_id in visited or depth > 4:
+        return []
+    row = _index("sp_effect").get(effect_id)
+    if not row:
+        return []
+    visited.add(effect_id)
+    fields = row.get("fields") or {}
+    values = {}
+    for field, default in _SPELL_EFFECT_FIELDS.items():
+        value = fields.get(field)
+        if value is None:
+            continue
+        if default is not None and abs(float(value) - float(default)) < 0.000001:
+            continue
+        values[field] = value
+    result = [{
+        "magic_reference_slot": slot,
+        "sp_effect_id": effect_id,
+        "sp_effect_name": row.get("name") or "",
+        "chain_depth": depth,
+        "values": values,
+    }]
+    for reference in ("cycleOccurrenceSpEffectId", "atkOccurrenceSpEffectId"):
+        child_id = int(fields.get(reference) or -1)
+        if child_id < 0:
+            continue
+        result.extend(_effect_chain(
+            child_id, slot=slot, visited=visited, depth=depth + 1,
+        ))
+    return result
+
+
+def _attack_component(attack_id, *, slot, source, projectile_count=1,
+                      bullet_id=None, bullet_name="", bullet_fields=None,
+                      chain_depth=0, chain_relation=None):
+    attack = _index("atk_pc").get(int(attack_id or -1)) or {}
+    attack_fields = attack.get("fields") or {}
+    if not attack_fields:
+        return None
+    count = max(1, int(projectile_count or 1))
+    channel_motion = {
+        name: float(attack_fields.get(field) or 0) * count
+        for name, field in _ATTACK_CHANNELS.items()
+        if float(attack_fields.get(field) or 0)
+    }
+    bullet_fields = bullet_fields or {}
+    return {
+        "magic_reference_slot": slot,
+        "reference_type": source,
+        "chain_depth": chain_depth,
+        "chain_relation": chain_relation,
+        "included_in_relative_power": chain_depth == 0,
+        "bullet_id": bullet_id,
+        "bullet_name": bullet_name,
+        "attack_id": int(attack_id),
+        "attack_name": attack.get("name") or "",
+        "projectile_count": count,
+        "motion_values": channel_motion,
+        "stance_damage": float(attack_fields.get("atkSuperArmor") or 0) * count,
+        "stamina_damage": float(attack_fields.get("atkStam") or 0) * count,
+        "child_bullet_id": bullet_fields.get("HitBulletID"),
+        "interval_bullet_id": bullet_fields.get("intervalCreateBulletId"),
+    }
+
+
+def _bullet_components(bullet_id, *, slot, visited=None, depth=0,
+                       relation="magic_reference"):
+    """Expose a bounded Bullet graph without guessing recursive hit counts."""
+    if visited is None:
+        visited = set()
+    bullet_id = int(bullet_id or -1)
+    if bullet_id < 0 or bullet_id in visited or depth > 4:
+        return []
+    bullet = _index("bullet").get(bullet_id)
+    if not bullet:
+        return []
+    visited.add(bullet_id)
+    fields = bullet.get("fields") or {}
+    result = []
+    component = _attack_component(
+        fields.get("atkId_Bullet"), slot=slot, source="bullet",
+        projectile_count=max(1, int(fields.get("numShoot") or 1)),
+        bullet_id=bullet_id, bullet_name=bullet.get("name") or "",
+        bullet_fields=fields, chain_depth=depth, chain_relation=relation,
+    )
+    if component:
+        result.append(component)
+    for field, child_relation in (
+        ("HitBulletID", "hit_bullet"),
+        ("intervalCreateBulletId", "interval_bullet"),
+    ):
+        child_id = int(fields.get(field) or -1)
+        if child_id < 0:
+            continue
+        result.extend(_bullet_components(
+            child_id, slot=slot, visited=visited, depth=depth + 1,
+            relation=child_relation,
+        ))
+    return result
 
 
 @lru_cache(maxsize=1)
@@ -119,7 +284,7 @@ def _spell_type(raw_name):
 
 
 @lru_cache(maxsize=1)
-def _conditional_spell_goods():
+def _player_spell_goods():
     return {
         _name_key(row.get("name")): deepcopy(row)
         for row in catalog_rows("err", "goods")
@@ -127,13 +292,40 @@ def _conditional_spell_goods():
     }
 
 
+def _spell_catalog(regulation):
+    """Join every player-facing ERR spell name to its raw Magic row."""
+    result = deepcopy(regulation.get("magic") or {})
+    raw_magic = _index("magic")
+    for goods in _player_spell_goods().values():
+        name = str(goods.get("name") or "").strip()
+        magic = raw_magic.get(int(goods.get("id") or -1)) or {}
+        fields = magic.get("fields") or {}
+        if not name or not fields:
+            continue
+        result.setdefault(name, {
+            "fp_cost": fields.get("mp"),
+            "regulation_id": goods.get("id"),
+            "requirements": {
+                "arc": int(fields.get("requirementLuck") or 0),
+                "fai": int(fields.get("requirementFaith") or 0),
+                "int": int(fields.get("requirementIntellect") or 0),
+            },
+            "slots": fields.get("slotLength"),
+            "spell_type": goods.get("kind"),
+            "stamina_cost": fields.get("stamina"),
+        })
+    return result
+
+
 def _conditional_spell_row(requested, catalyst):
     """Resolve non-projectile spells backed by a decoded combat contract."""
     contract = conditional_effect_contract("err", "spell", requested)
-    goods = _conditional_spell_goods().get(_name_key(requested))
+    goods = _player_spell_goods().get(_name_key(requested))
     if not contract or not goods:
         return None
     spell_type = str(goods.get("kind") or "Unknown")
+    magic = _index("magic").get(int(goods.get("id") or -1)) or {}
+    fields = magic.get("fields") or {}
     scaling = None
     if catalyst:
         scaling = (
@@ -149,12 +341,17 @@ def _conditional_spell_row(requested, catalyst):
         "spell_type": spell_type,
         "regulation_id": None,
         "source_sp_effect_id": contract.get("source_id"),
-        "requirements": {},
-        "fp_cost": goods.get("fp_cost"),
-        "stamina_cost": None,
-        "slots": None,
+        "requirements": {
+            "arc": int(fields.get("requirementLuck") or 0),
+            "fai": int(fields.get("requirementFaith") or 0),
+            "int": int(fields.get("requirementIntellect") or 0),
+        },
+        "fp_cost": fields.get("mp"),
+        "stamina_cost": fields.get("stamina"),
+        "slots": fields.get("slotLength"),
         "school_category_ids": [],
         "direct_components": [],
+        "deterministic_effects": [],
         "direct_motion_totals": {},
         "direct_stance_total": float(cast_event.get("stance") or 0),
         "catalyst_scaling": scaling,
@@ -243,18 +440,18 @@ def compare_spells(analysis, names, *, catalyst=None, objectives=None):
         )
     regulation = _err_builder_regulation()
     raw_magic = _index("magic")
-    bullets = _index("bullet")
-    attacks = _index("atk_pc")
-    catalog = regulation.get("magic") or {}
+    catalog = _spell_catalog(regulation)
     catalyst_row = _catalyst(analysis, regulation, catalyst)
     rows = []
     seen = set()
     for requested in names:
-        name = next((value for value in catalog if _name_key(value) == _name_key(requested)), None)
-        conditional_row = None
+        conditional_row = _conditional_spell_row(requested, catalyst_row)
+        name = (conditional_row or {}).get("name")
         if name is None:
-            conditional_row = _conditional_spell_row(requested, catalyst_row)
-            name = (conditional_row or {}).get("name")
+            name = next((
+                value for value in catalog
+                if _name_key(value) == _name_key(requested)
+            ), None)
         if name is None or name in seen:
             raise BuildAnalysisError(
                 "unknown_or_duplicate_spell", f"Unknown or duplicate ERR spell: {requested[:80]}.",
@@ -266,42 +463,41 @@ def compare_spells(analysis, names, *, catalyst=None, objectives=None):
         display = catalog[name]
         magic = raw_magic.get(int(display.get("regulation_id") or -1)) or {}
         fields = magic.get("fields") or {}
-        categories = list(_spell_category_index().get(_name_key(name), ()))
-        spell_type = _spell_type(magic.get("name"))
+        categories = list(dict.fromkeys(
+            int(value) for value in (
+                fields.get("subCategory1"), fields.get("subCategory2"),
+                fields.get("subCategory3"),
+            ) if value not in (None, 0, -1)
+        )) or list(_spell_category_index().get(_name_key(name), ()))
+        spell_type = display.get("spell_type") or _spell_type(magic.get("name"))
         components = []
+        deterministic_effects = []
         totals = {key: 0.0 for key in _ATTACK_CHANNELS}
         total_stance = 0.0
         for index in range(1, 11):
-            if int(fields.get(f"refCategory{index}") or 0) != 1:
+            category = int(fields.get(f"refCategory{index}") or 0)
+            reference_id = int(fields.get(f"refId{index}") or -1)
+            if category == 2 and index <= 8:
+                deterministic_effects.extend(_effect_chain(
+                    reference_id, slot=index,
+                ))
                 continue
-            bullet_id = int(fields.get(f"refId{index}") or -1)
-            bullet = bullets.get(bullet_id) or {}
-            bullet_fields = bullet.get("fields") or {}
-            attack_id = int(bullet_fields.get("atkId_Bullet") or -1)
-            attack = attacks.get(attack_id) or {}
-            attack_fields = attack.get("fields") or {}
-            count = max(1, int(bullet_fields.get("numShoot") or 1))
-            channel_motion = {
-                name: float(attack_fields.get(field) or 0) * count
-                for name, field in _ATTACK_CHANNELS.items()
-                if float(attack_fields.get(field) or 0)
-            }
-            for channel, value in channel_motion.items():
+            if category == 0:
+                component = _attack_component(
+                    reference_id, slot=index, source="direct_attack",
+                )
+                if component:
+                    components.append(component)
+                continue
+            if category != 1:
+                continue
+            components.extend(_bullet_components(reference_id, slot=index))
+        for component in components:
+            if not component["included_in_relative_power"]:
+                continue
+            for channel, value in component["motion_values"].items():
                 totals[channel] += value
-            stance = float(attack_fields.get("atkSuperArmor") or 0) * count
-            total_stance += stance
-            components.append({
-                "magic_reference_slot": index,
-                "bullet_id": bullet_id,
-                "bullet_name": bullet.get("name") or "",
-                "attack_id": attack_id if attack else None,
-                "projectile_count": count,
-                "motion_values": channel_motion,
-                "stance_damage": stance,
-                "stamina_damage": float(attack_fields.get("atkStam") or 0) * count,
-                "child_bullet_id": bullet_fields.get("HitBulletID"),
-                "interval_bullet_id": bullet_fields.get("intervalCreateBulletId"),
-            })
+            total_stance += component["stance_damage"]
         held_multipliers, held_effects = _held_multiplier(
             catalyst_row, spell_type, set(categories),
         )
@@ -329,6 +525,7 @@ def compare_spells(analysis, names, *, catalyst=None, objectives=None):
             "slots": display.get("slots"),
             "school_category_ids": categories,
             "direct_components": components,
+            "deterministic_effects": deterministic_effects,
             "direct_motion_totals": {key: value for key, value in totals.items() if value},
             "direct_stance_total": total_stance,
             "catalyst_scaling": scaling,
@@ -340,6 +537,12 @@ def compare_spells(analysis, names, *, catalyst=None, objectives=None):
                 round(relative_power / slots, 6) if slots > 0 else None
             ),
             "stance_per_fp": round(total_stance / fp_cost, 6) if fp_cost else None,
+            "calculation_mode": (
+                "direct_and_sp_effect" if components and deterministic_effects
+                else "direct_attack" if components
+                else "sp_effect" if deterministic_effects
+                else "metadata_only"
+            ),
             "database_url": (
                 "https://questlog.casual-heroes.com/soulslike/database/spells/"
                 + quote(name, safe="") + "/?game=err"

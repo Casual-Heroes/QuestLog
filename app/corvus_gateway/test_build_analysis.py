@@ -27,7 +27,7 @@ from .build_audit import (
 )
 from .comparisons import compare_weapons
 from .err_deep import weapon_rankings
-from .spell_analysis import compare_spells
+from .spell_analysis import _spell_catalog, compare_spells
 from .views import (
     _analysis_item_names,
     _validated_analysis_snapshot,
@@ -422,6 +422,65 @@ class BuildAnalysisEngineTests(SimpleTestCase):
         self.assertEqual(spell["direct_stance_total"], 2.5)
         self.assertEqual(spell["direct_components"][0]["bullet_id"], 10400000)
         self.assertFalse(result["calculation_contract"]["final_damage"])
+
+    def test_spell_catalog_covers_every_player_facing_err_spell(self):
+        from app.questlog_web.soulslike_database_release import (
+            _err_builder_regulation,
+        )
+        from app.questlog_web.views_er_err_catalog import catalog_rows
+
+        names = {
+            row["name"]
+            for row in catalog_rows("err", "goods")
+            if row.get("kind") in {"Incantation", "Sorcery"}
+            and not str(row.get("name") or "").startswith("[DEV]")
+        }
+        catalog = _spell_catalog(_err_builder_regulation())
+
+        self.assertEqual(len(names), 282)
+        self.assertEqual(names - set(catalog), set())
+        self.assertEqual(catalog["Ancient Tracer"]["regulation_id"], 5200)
+        self.assertEqual(catalog["Ancient Tracer"]["requirements"]["int"], 41)
+
+        analysis = analyze_build(
+            "err", self._snapshot(intelligence=60, faith=60, arcane=60),
+            {"weapons": {}, "armor": {}, "talismans": []},
+            build={"id": 11},
+        )
+        resolved = []
+        ordered_names = sorted(names)
+        for index in range(0, len(ordered_names), 4):
+            resolved.extend(compare_spells(
+                analysis, ordered_names[index:index + 4],
+            )["spells"])
+
+        self.assertEqual(len(resolved), 282)
+        missing_calculation_evidence = [
+            row["name"] for row in resolved
+            if not row.get("direct_components")
+            and not row.get("deterministic_effects")
+            and row.get("calculation_mode") != "conditional_effect_contract"
+        ]
+        self.assertEqual(missing_calculation_evidence, [])
+
+        carian_slicer = next(
+            row for row in resolved if row["name"] == "Carian Slicer"
+        )
+        self.assertEqual(
+            carian_slicer["direct_components"][0]["reference_type"],
+            "direct_attack",
+        )
+        self.assertEqual(
+            carian_slicer["direct_components"][0]["attack_id"], 44400,
+        )
+        bestial_vitality = next(
+            row for row in resolved if row["name"] == "Bestial Vitality"
+        )
+        healing_tick = next(
+            effect for effect in bestial_vitality["deterministic_effects"]
+            if effect["sp_effect_id"] == 1685001
+        )
+        self.assertEqual(healing_tick["values"]["changeHpPoint"], -12)
 
     def test_build_audit_resolves_frenzyflame_armament_combat_contract(self):
         snapshot = self._snapshot(

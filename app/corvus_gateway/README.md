@@ -281,6 +281,13 @@ Non-projectile spells such as ERR's Frenzyflame Armament resolve through the
 same decoded conditional-combat contract used by the builder and boss matchup,
 including coating duration, seal coefficient, Fire rate, Madness, and stance
 events; they are not rejected for lacking a Magic-to-Bullet chain.
+The resolver joins the complete player-facing ERR Goods spell catalog to raw
+Magic rows by regulation ID, so DLC and Reforged spells with blank or differing
+internal Magic names retain their localized site name and decoded calculations.
+It decodes projectile spells through Magic to Bullet to AtkParam, contact spells
+through direct Magic to AtkParam references, and utility/buff spells through a
+bounded Magic to SpEffect chain. Every public ERR spell must satisfy one of
+those paths or an explicit conditional-combat contract in the regression suite.
 Calculation-ready evidence is ranked. Conditional Curio and Minor Fortune
 values retain their trigger instead of being discarded or folded into permanent
 sheet totals. Selected Binding Rune copy tiers expose their exact multiplier or
