@@ -277,7 +277,6 @@ def _weapon_candidate(regulation, name, affinity, variant, stats,
             variant.get("physical_attack_types") or []
         ),
         "skill": variant.get("skill_description") or None,
-        "held_spell_effects": deepcopy(variant.get("held_spell_effects") or []),
         "database_url": (
             "https://questlog.casual-heroes.com/soulslike/database/weapons/"
             + quote(name, safe="") + "/?game=err"

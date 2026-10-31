@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 from copy import deepcopy
+from functools import lru_cache
 import re
 from urllib.parse import quote
 
 from app.questlog_web.er_err_regulation_release import category_payload
 from app.questlog_web.soulslike_database_release import _err_builder_regulation
-from app.questlog_web.spell_catalyst_calculations import spell_categories_for_name
 
 from .build_analysis import BuildAnalysisError, canonical_digest
 from .err_deep import _weapon_candidate, err_release_identity
@@ -23,6 +23,11 @@ _ATTACK_CHANNELS = {
     "physical": "atkPhys", "magic": "atkMag", "fire": "atkFire",
     "lightning": "atkThun", "holy": "atkDark",
 }
+_DAMAGE_RATE_FIELDS = {
+    "physical": "physicsAttackRate", "magic": "magicAttackRate",
+    "fire": "fireAttackRate", "lightning": "thunderAttackRate",
+    "holy": "darkAttackRate",
+}
 
 
 def _name_key(value):
@@ -32,6 +37,73 @@ def _name_key(value):
 
 def _index(category):
     return {int(row["id"]): row for row in category_payload("err", category)["rows"]}
+
+
+@lru_cache(maxsize=1)
+def _spell_category_index():
+    result = {}
+    for row in category_payload("err", "magic").get("rows") or []:
+        name = _name_key(row.get("name"))
+        fields = row.get("fields") or {}
+        categories = tuple(dict.fromkeys(
+            int(value) for value in (
+                fields.get("subCategory1"), fields.get("subCategory2"),
+                fields.get("subCategory3"),
+            ) if value not in (None, 0, -1)
+        ))
+        if name and categories:
+            result.setdefault(name, categories)
+    return result
+
+
+@lru_cache(maxsize=1)
+def _held_spell_effect_index():
+    effects = {
+        int(row["id"]): row.get("fields") or {}
+        for row in category_payload("err", "sp_effect").get("rows") or []
+    }
+    result = {}
+    for weapon in category_payload("err", "weapon").get("rows") or []:
+        fields = weapon.get("fields") or {}
+        rows = []
+        seen = set()
+        for effect_id in (
+            fields.get("residentSpEffectId"),
+            fields.get("residentSpEffectId1"),
+            fields.get("residentSpEffectId2"),
+        ):
+            effect = effects.get(int(effect_id or -1)) or {}
+            spell_types = []
+            if effect.get("magParamChange"):
+                spell_types.append("Sorcery")
+            if effect.get("miracleParamChange"):
+                spell_types.append("Incantation")
+            if not spell_types:
+                continue
+            categories = tuple(dict.fromkeys(
+                int(value) for value in (
+                    effect.get("magicSubCategoryChange1"),
+                    effect.get("magicSubCategoryChange2"),
+                    effect.get("magicSubCategoryChange3"),
+                ) if value not in (None, 0, -1)
+            ))
+            damage = {
+                channel: float(effect.get(field) or 1)
+                for channel, field in _DAMAGE_RATE_FIELDS.items()
+            }
+            signature = (tuple(spell_types), categories, tuple(damage.items()))
+            if signature in seen or all(abs(value - 1) < 0.000001 for value in damage.values()):
+                continue
+            seen.add(signature)
+            rows.append({
+                "source_speffect_id": int(effect_id),
+                "spell_types": spell_types,
+                "school_category_ids": list(categories),
+                "damage_multipliers": damage,
+            })
+        if rows:
+            result[int(weapon["id"])] = rows
+    return result
 
 
 def _spell_type(raw_name):
@@ -64,6 +136,9 @@ def _catalyst(analysis, regulation, selector):
         analysis["calculated"]["effective_stats"],
         upgrade_level=selector.get("upgrade_level"),
     )
+    candidate["held_spell_effects"] = deepcopy(
+        _held_spell_effect_index().get(int(candidate["regulation_id"])) or []
+    )
     if candidate.get("sorcery_scaling") is None and candidate.get("incantation_scaling") is None:
         raise BuildAnalysisError(
             "not_a_catalyst", "The selected weapon has no decoded spell scaling.",
@@ -83,8 +158,8 @@ def _held_multiplier(catalyst, spell_type, categories):
         if effect_categories and not effect_categories.intersection(categories):
             continue
         damage = effect.get("damage_multipliers") or {}
-        for index, name in enumerate(_ATTACK_CHANNELS):
-            multipliers[name] *= float(damage.get(str(index)) or 1)
+        for name in _ATTACK_CHANNELS:
+            multipliers[name] *= float(damage.get(name) or 1)
         applied.append(deepcopy(effect))
     return multipliers, applied
 
@@ -118,7 +193,7 @@ def compare_spells(analysis, names, *, catalyst=None, objectives=None):
         display = catalog[name]
         magic = raw_magic.get(int(display.get("regulation_id") or -1)) or {}
         fields = magic.get("fields") or {}
-        categories = list(spell_categories_for_name("err", name))
+        categories = list(_spell_category_index().get(_name_key(name), ()))
         spell_type = _spell_type(magic.get("name"))
         components = []
         totals = {key: 0.0 for key in _ATTACK_CHANNELS}
