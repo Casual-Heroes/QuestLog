@@ -358,6 +358,13 @@ response. Snapshot analysis and comparison require
 `corvus:calculate:self`. They validate bounded JSON in memory and never insert,
 update, delete, publish, or save a build.
 
+`hydrated_equipment` resolves saved weapon, armor, talisman, and spell IDs
+through the same release-pinned player catalogs used by the website. Equipped
+records include their display name, effects and stats exposed by that catalog,
+acquisition evidence, direct database URL, and browser action. A saved ID that
+cannot be resolved is retained with `status: unresolved` and a specific entry
+in `resolution_errors`; it is never silently dropped or presented as a bare ID.
+
 Snapshot analysis accepts the existing ER/ERR builder fields:
 
 ```json

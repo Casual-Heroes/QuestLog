@@ -29,6 +29,7 @@ from .comparisons import compare_weapons
 from .err_deep import weapon_rankings
 from .spell_analysis import _spell_catalog, compare_spells
 from .views import (
+    _hydrate_analysis_equipment,
     _analysis_item_names,
     _validated_analysis_snapshot,
     build_analysis,
@@ -706,6 +707,59 @@ class BuildAnalysisEngineTests(SimpleTestCase):
         self.assertEqual(
             database.execute.call_args.args[1],
             {"ids": [42], "game": "err"},
+        )
+
+    def test_err_regulation_ids_hydrate_full_player_facing_equipment(self):
+        database = MagicMock()
+        database.execute.return_value.fetchall.return_value = []
+
+        equipment = _hydrate_analysis_equipment(database, {
+            "helm_id": 950000,
+            "talisman_1_id": 8060,
+        }, "err")
+
+        helm = equipment["armor"]["helm"]
+        self.assertEqual(helm["name"], "Fingerprint Helm")
+        self.assertEqual(helm["regulation_id"], 950000)
+        self.assertIn("defense", helm)
+        self.assertIn("passive_effects", helm)
+        self.assertIn("/armor/armor-950000-fingerprint-helm/", helm["database_url"])
+
+        talisman = equipment["talismans"][0]
+        self.assertEqual(talisman["name"], "Aged One's Exultation")
+        self.assertEqual(talisman["regulation_id"], 8060)
+        self.assertIn("effect", talisman)
+        self.assertIn("exact_locations", talisman)
+        self.assertIn(
+            "/talismans/talisman-8060-aged-ones-exultation/",
+            talisman["database_url"],
+        )
+        self.assertTrue(equipment["all_saved_selections_resolved"])
+        self.assertEqual(equipment["resolution_errors"], [])
+
+    def test_unresolved_saved_equipment_is_returned_as_specific_defect(self):
+        database = MagicMock()
+        database.execute.return_value.fetchall.return_value = []
+
+        equipment = _hydrate_analysis_equipment(database, {
+            "rh1_weapon_id": 999999997,
+            "helm_id": 999999999,
+            "talisman_1_id": 999999998,
+        }, "err")
+
+        self.assertFalse(equipment["all_saved_selections_resolved"])
+        self.assertEqual(len(equipment["resolution_errors"]), 3)
+        self.assertEqual(
+            equipment["weapons"]["rh1"]["resolution_error"]["category"],
+            "weapons",
+        )
+        self.assertEqual(
+            equipment["armor"]["helm"]["resolution_error"]["code"],
+            "saved_selection_not_in_player_catalog",
+        )
+        self.assertEqual(
+            equipment["talismans"][0]["resolution_error"]["category"],
+            "talismans",
         )
 
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 from collections import Counter
+from copy import deepcopy
 import hashlib
 import json
 from functools import lru_cache
@@ -20,6 +21,10 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.db import get_db_session
 from app.questlog_web.soulslike_build_history import snapshot_from_row
 from app.questlog_web.landing_context import build_landing_game_capabilities
+from app.questlog_web.views_er_err_catalog import (
+    catalog_detail_url,
+    catalog_rows,
+)
 
 from .auth import (
     CORVUS_CALCULATE_SCOPE,
@@ -1801,6 +1806,80 @@ def _analysis_item_names(db, table, ids, game):
     }
 
 
+@lru_cache(maxsize=24)
+def _analysis_catalog_indexes(game, category):
+    """Index the same release-pinned records rendered by the public site."""
+    by_id = {}
+    by_name = {}
+    for source in catalog_rows(game, category):
+        row = dict(source)
+        for key in ("id", "regulation_id"):
+            try:
+                identifier = int(row.get(key))
+            except (TypeError, ValueError):
+                continue
+            by_id.setdefault(identifier, row)
+        name = str(row.get("name") or "").strip().casefold()
+        if name:
+            by_name.setdefault(name, row)
+    return by_id, by_name
+
+
+def _analysis_catalog_record(game, category, *, item_id=None, name=""):
+    by_id, by_name = _analysis_catalog_indexes(game, category)
+    record = None
+    try:
+        if item_id not in (None, ""):
+            record = by_id.get(int(item_id))
+    except (TypeError, ValueError):
+        pass
+    if record is None and str(name or "").strip():
+        record = by_name.get(str(name).strip().casefold())
+    if record is None:
+        return None
+    result = deepcopy(record)
+    route_key = result.get("route_key")
+    if route_key:
+        path = catalog_detail_url(game, category, route_key)
+        url = f"{PUBLIC_BASE_URL}{path}"
+        result["database_url"] = url
+        result["browser_action"] = {
+            "action": "open_default_browser",
+            "url": url,
+            "allowed_host": "questlog.casual-heroes.com",
+            "requires_user_action": True,
+        }
+    return result
+
+
+def _hydrated_catalog_selection(
+    game, category, *, item_id=None, name="", context=None,
+):
+    record = _analysis_catalog_record(
+        game, category, item_id=item_id, name=name,
+    )
+    if record is None:
+        return {
+            **(context or {}),
+            "id": item_id,
+            "name": str(name or "").strip(),
+            "status": "unresolved",
+            "resolution_error": {
+                "code": "saved_selection_not_in_player_catalog",
+                "category": category,
+                "saved_id": item_id,
+                "saved_name": str(name or "").strip(),
+            },
+        }
+    return {
+        **record,
+        **(context or {}),
+        "id": item_id if item_id not in (None, "") else record.get("id"),
+        "name": record.get("name") or str(name or "").strip(),
+        "status": "resolved",
+    }
+
+
 def _hydrate_analysis_equipment(db, snapshot, game):
     weapon_ids = [snapshot.get(f"{slot}_weapon_id") for slot in (
         "rh1", "rh2", "rh3", "lh1", "lh2", "lh3",
@@ -1864,44 +1943,61 @@ def _hydrate_analysis_equipment(db, snapshot, game):
         except (TypeError, ValueError, json.JSONDecodeError):
             upgrades = {}
     weapons = {}
+    resolution_errors = []
     for slot in ("rh1", "rh2", "rh3", "lh1", "lh2", "lh3"):
         item_id = snapshot.get(f"{slot}_weapon_id")
         name = str(snapshot.get(f"{slot}_weapon_name") or "").strip()
         if not name and item_id not in (None, ""):
             name = weapon_names.get(int(item_id), "")
-        if not name:
+        if not name and item_id in (None, ""):
             continue
-        weapons[slot] = {
-            "id": item_id,
-            "name": name,
-            "affinity": snapshot.get(f"{slot}_affinity") or "Standard",
-            "ash_of_war": snapshot.get(f"{slot}_aow_name") or None,
-            "upgrade_level": upgrades.get(slot) if isinstance(upgrades, dict) else None,
-            "enkindling": (
-                {
-                    "affix": snapshot.get(f"{slot}_enkindle_affix"),
-                    "rarity": snapshot.get(f"{slot}_enkindle_rarity"),
-                }
-                if game == "err" and snapshot.get(f"{slot}_enkindle_affix")
-                else None
-            ),
-        }
+        weapons[slot] = _hydrated_catalog_selection(
+            game, "weapons", item_id=item_id, name=name, context={
+                "slot": slot,
+                "affinity": snapshot.get(f"{slot}_affinity") or "Standard",
+                "ash_of_war": snapshot.get(f"{slot}_aow_name") or None,
+                "upgrade_level": (
+                    upgrades.get(slot) if isinstance(upgrades, dict) else None
+                ),
+                "enkindling": (
+                    {
+                        "affix": snapshot.get(f"{slot}_enkindle_affix"),
+                        "rarity": snapshot.get(f"{slot}_enkindle_rarity"),
+                    }
+                    if game == "err" and snapshot.get(f"{slot}_enkindle_affix")
+                    else None
+                ),
+            },
+        )
+        if weapons[slot]["status"] == "unresolved":
+            resolution_errors.append(weapons[slot]["resolution_error"])
     armor = {}
     for slot in ("helm", "chest", "gauntlet", "leg"):
         item_id = snapshot.get(f"{slot}_id")
         name = str(snapshot.get(f"{slot}_name") or "").strip()
         if not name and item_id not in (None, ""):
             name = armor_names.get(int(item_id), "")
-        if name:
-            armor[slot] = {"id": item_id, "name": name}
+        if name or item_id not in (None, ""):
+            armor[slot] = _hydrated_catalog_selection(
+                game, "armor", item_id=item_id, name=name,
+                context={"slot": slot},
+            )
+            if armor[slot]["status"] == "unresolved":
+                resolution_errors.append(armor[slot]["resolution_error"])
     talismans = []
     for index in range(1, 5):
         item_id = snapshot.get(f"talisman_{index}_id")
         name = str(snapshot.get(f"talisman_{index}_name") or "").strip()
         if not name and item_id not in (None, ""):
             name = talisman_names.get(int(item_id), "")
-        if name:
-            talismans.append({"slot": index, "id": item_id, "name": name})
+        if name or item_id not in (None, ""):
+            talisman = _hydrated_catalog_selection(
+                game, "talismans", item_id=item_id, name=name,
+                context={"slot": index},
+            )
+            talismans.append(talisman)
+            if talisman["status"] == "unresolved":
+                resolution_errors.append(talisman["resolution_error"])
     spell_values = snapshot.get("spells") or []
     if isinstance(spell_values, str):
         try:
@@ -1929,13 +2025,19 @@ def _hydrate_analysis_equipment(db, snapshot, game):
             int(row[0]) + 10000: str(row[1])
             for row in db.execute(query, {"ids": err_ids}).fetchall()
         })
-    spells = [
-        {"id": value, "name": spell_names[value]}
-        for value in spell_ids if value in spell_names
-    ]
+    spells = []
+    for value in spell_ids:
+        spell = _hydrated_catalog_selection(
+            game, "goods", item_id=None, name=spell_names.get(value, ""),
+            context={"id": value, "saved_spell_id": value},
+        )
+        spells.append(spell)
+        if spell["status"] == "unresolved":
+            resolution_errors.append(spell["resolution_error"])
     return {
         "weapons": weapons, "armor": armor, "talismans": talismans,
-        "spells": spells,
+        "spells": spells, "resolution_errors": resolution_errors,
+        "all_saved_selections_resolved": not resolution_errors,
     }
 
 
