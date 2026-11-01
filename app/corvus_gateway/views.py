@@ -57,6 +57,22 @@ from .comparisons import (
     compare_build_audits,
     compare_weapons,
 )
+from .crimson_desert import (
+    CD_BUILD_ANALYSIS_SCHEMA,
+    CD_BUILD_COMPARE_SCHEMA,
+    CD_DOMAIN_SCHEMA,
+    CD_ITEM_ANALYSIS_SCHEMA,
+    CD_ITEM_COMPARE_SCHEMA,
+    CD_MANIFEST_SCHEMA,
+    CD_RELEASE,
+    analyze_crimson_desert_build,
+    analyze_crimson_desert_item,
+    compare_crimson_desert_builds,
+    compare_crimson_desert_items,
+    crimson_desert_domain as calculate_crimson_desert_domain,
+    crimson_desert_domain_rows,
+    crimson_desert_manifest as calculate_crimson_desert_manifest,
+)
 from .err_deep import (
     CATALYST_RANKINGS_SCHEMA,
     ERR_CATALOG_DOMAINS,
@@ -339,6 +355,11 @@ def _canonical_record_path(game, category, row):
             return f"{root}bosses/{quote(boss_slug, safe='')}/"
         return _query_url(root, category.split(".")[-1], name)
     if game == "crimson_desert":
+        if row.get("id") not in (None, ""):
+            return (
+                f"{root}{quote(category, safe='')}/"
+                f"{quote(str(row['id']), safe='')}/"
+            )
         return f"{root}{quote(category, safe='')}/?{urlencode({'q': name})}"
     if game == "ffxiv":
         targets = {
@@ -657,7 +678,10 @@ def _public_record(game, row):
         "name": _record_name(row),
         "summary": _summary(row),
         "canonical_url": canonical_url,
-        "database_url": _absolute_url(GAME_DATABASE_URLS[game]),
+        "database_url": (
+            canonical_url if game == "crimson_desert"
+            else _absolute_url(GAME_DATABASE_URLS[game])
+        ),
         "location_evidence": _location_evidence(row),
         "relationships": _record_relationships(row),
         "browser_action": {
@@ -949,12 +973,13 @@ def _custom_catalog_rows(game):
             for row in _typed_rows(category, values)
         )
     if game == "crimson_desert":
-        from app.crimson_desert.release import CATEGORY_CLASSES, catalog
-
         return tuple(
             {**dict(row), "type": category}
-            for category in CATEGORY_CLASSES
-            for row in catalog(category)
+            for category in (
+                "weapons", "armor", "accessories", "companions", "mounts",
+                "items",
+            )
+            for row in crimson_desert_domain_rows(category)
         )
     if game == "helldivers_2":
         from app.helldivers_2.catalog import load_catalog
@@ -1285,7 +1310,8 @@ def manifest(request):
             "public": [
                 "games", "knowledge", "game-categories", "game-search",
                 "game-records", "game-record-detail", "err-deep-manifest",
-                "err-deep-domains",
+                "err-deep-domains", "crimson-desert-deep-manifest",
+                "crimson-desert-deep-domains",
             ],
             "private": list(OWNED_RESOURCES),
             "calculations": {
@@ -1379,6 +1405,42 @@ def manifest(request):
                 "build_audit_schema": BUILD_AUDIT_SCHEMA,
                 "build_audit_compare_schema": BUILD_AUDIT_COMPARE_SCHEMA,
                 "spell_compare_schema": SPELL_COMPARE_SCHEMA,
+                "crimson_desert": {
+                    "supported": True,
+                    "manifest_url": "/api/v1/corvus/crimson-desert/manifest/",
+                    "domain_schema": CD_DOMAIN_SCHEMA,
+                    "manifest_schema": CD_MANIFEST_SCHEMA,
+                    "saved_build_analysis": {
+                        "method": "GET",
+                        "url": "/api/v1/corvus/me/builds/crimson_desert/{build_id}/analysis/",
+                        "schema": CD_BUILD_ANALYSIS_SCHEMA,
+                    },
+                    "snapshot_analysis": {
+                        "method": "POST",
+                        "url": "/api/v1/corvus/crimson-desert/build-analysis/",
+                        "schema": CD_BUILD_ANALYSIS_SCHEMA,
+                        "persistent": False,
+                    },
+                    "build_compare": {
+                        "method": "POST",
+                        "url": "/api/v1/corvus/crimson-desert/build-compare/",
+                        "schema": CD_BUILD_COMPARE_SCHEMA,
+                        "persistent": False,
+                    },
+                    "item_analysis": {
+                        "method": "POST",
+                        "url": "/api/v1/corvus/crimson-desert/item-analysis/",
+                        "schema": CD_ITEM_ANALYSIS_SCHEMA,
+                        "persistent": False,
+                    },
+                    "item_compare": {
+                        "method": "POST",
+                        "url": "/api/v1/corvus/crimson-desert/item-compare/",
+                        "schema": CD_ITEM_COMPARE_SCHEMA,
+                        "maximum_items": 4,
+                        "persistent": False,
+                    },
+                },
                 "calculator_version": CALCULATOR_VERSION,
             },
         },
@@ -1680,6 +1742,42 @@ def err_domain(request, domain):
     return JsonResponse(result)
 
 
+@ratelimit(key="ip", rate="120/m", method="GET", block=True)
+@corvus_read_required
+def crimson_desert_manifest(request):
+    """Advertise the release-pinned Crimson Desert data contract."""
+    return JsonResponse(calculate_crimson_desert_manifest())
+
+
+@ratelimit(key="ip", rate="120/m", method="GET", block=True)
+@corvus_read_required
+def crimson_desert_domain(request, domain):
+    """Page one bounded Crimson Desert domain without arbitrary data access."""
+    query = " ".join(str(request.GET.get("q") or "").split())[:100]
+    try:
+        limit = max(1, min(int(request.GET.get("limit") or 25), 100))
+    except (TypeError, ValueError):
+        limit = 25
+    try:
+        result = calculate_crimson_desert_domain(
+            domain, query=query, limit=limit, offset=_offset(request),
+        )
+    except BuildAnalysisError as error:
+        return _analysis_error(error)
+    except Exception as error:
+        logger.warning(
+            "Corvus Crimson Desert domain unavailable: %s (%s)",
+            domain, error.__class__.__name__,
+        )
+        return JsonResponse({
+            "error": {
+                "code": "crimson_desert_domain_unavailable",
+                "message": "The Crimson Desert domain is temporarily unavailable.",
+            }
+        }, status=503)
+    return JsonResponse(result)
+
+
 @corvus_read_required
 def me(request):
     actor = request.corvus_principal.actor
@@ -1725,6 +1823,63 @@ def owned_resource(request, resource):
         },
         "source_counts": source_counts,
         "unavailable_sources": unavailable,
+    })
+
+
+@ratelimit(key="ip", rate="120/m", method="GET", block=True)
+@corvus_read_required
+def crimson_desert_journeys(request):
+    """Return only the caller's Crimson Desert Journey state and runs."""
+    owner_id = int(request.corvus_principal.actor.id)
+    limit = min(_limit(request), 100)
+    offset = _offset(request)
+    results = []
+    unavailable = []
+    with get_db_session() as db:
+        existing = set(inspect(db.bind).get_table_names())
+        if "web_journey_states" in existing:
+            rows = db.execute(text("""
+                SELECT id, game_key, source_type, source_id, current_goal,
+                       next_action, current_objective_type, next_objective_type,
+                       objective_queue_json, completed_objectives_json,
+                       private_notes, created_at, updated_at
+                FROM web_journey_states
+                WHERE user_id=:owner AND game_key='crimson_desert'
+                ORDER BY updated_at DESC, id DESC LIMIT :limit OFFSET :offset
+            """), {
+                "owner": owner_id, "limit": limit, "offset": offset,
+            }).mappings().all()
+            results.extend({
+                "source": "journey_state", **_decode_json_fields(row),
+            } for row in rows)
+        else:
+            unavailable.append("journey_state")
+        if "sl_collection_sessions" in existing:
+            rows = db.execute(text("""
+                SELECT id, build_id, game, build_name,
+                       game_mode, death_count, session_death_count,
+                       last_death_boss, last_attempted_boss,
+                       last_attempted_boss_key, is_archived, is_paused,
+                       is_public, started_at, ended_at
+                FROM sl_collection_sessions
+                WHERE user_id=:owner AND game='crimson_desert'
+                ORDER BY started_at DESC, id DESC LIMIT :limit OFFSET :offset
+            """), {
+                "owner": owner_id, "limit": limit, "offset": offset,
+            }).mappings().all()
+            results.extend({
+                "source": "journey_run", **_decode_json_fields(row),
+            } for row in rows)
+        else:
+            unavailable.append("journey_run")
+    return JsonResponse({
+        "schema": "questlog.crimson-desert.journeys.v1",
+        "game": "crimson_desert",
+        "release": CD_RELEASE,
+        "owner_user_id": owner_id,
+        "results": results,
+        "unavailable_sources": unavailable,
+        "page": {"limit_per_source": limit, "offset_per_source": offset},
     })
 
 
@@ -2065,6 +2220,59 @@ def _analyze_snapshot(owner_user_id, game, snapshot):
     return analyze_build(game, snapshot, equipment)
 
 
+def _crimson_desert_saved_analysis(owner_user_id, build_id):
+    from app.crimson_desert.builds import snapshot_from_row as cd_snapshot_from_row
+
+    with get_db_session() as db:
+        row = db.execute(text(
+            "SELECT id, name, description, snapshot_json, source_release_id, "
+            "created_at, updated_at FROM cd_builds "
+            "WHERE id=:build_id AND user_id=:owner_user_id LIMIT 1"
+        ), {
+            "build_id": int(build_id),
+            "owner_user_id": int(owner_user_id),
+        }).mappings().first()
+    if not row:
+        raise BuildAnalysisError("build_not_found", "Build not found.", status=404)
+    snapshot = cd_snapshot_from_row(row)
+    return analyze_crimson_desert_build(snapshot, build={
+        "id": int(row["id"]),
+        "name": row.get("name") or "Crimson Desert Build",
+        "revision": int(row.get("updated_at") or row.get("created_at") or 0),
+        "source_release_id": row.get("source_release_id"),
+        "persistent": True,
+    })
+
+
+def _crimson_desert_analysis_side(owner_user_id, selector):
+    if not isinstance(selector, dict):
+        raise BuildAnalysisError(
+            "invalid_comparison_side", "Each comparison side must be an object.",
+        )
+    unknown = sorted(set(selector) - {"saved_build_id", "build_snapshot"})
+    if unknown:
+        raise BuildAnalysisError(
+            "unknown_comparison_fields",
+            "Unsupported comparison fields: " + ", ".join(unknown),
+        )
+    has_saved = selector.get("saved_build_id") not in (None, "")
+    has_snapshot = selector.get("build_snapshot") is not None
+    if has_saved == has_snapshot:
+        raise BuildAnalysisError(
+            "ambiguous_comparison_side",
+            "Choose exactly one saved_build_id or build_snapshot per side.",
+        )
+    if has_saved:
+        try:
+            build_id = int(selector["saved_build_id"])
+        except (TypeError, ValueError) as error:
+            raise BuildAnalysisError(
+                "invalid_build_id", "The saved build ID is invalid.",
+            ) from error
+        return _crimson_desert_saved_analysis(owner_user_id, build_id)
+    return analyze_crimson_desert_build(selector["build_snapshot"])
+
+
 def _boss_matchup_inputs(owner_user_id, game, selector):
     if not isinstance(selector, dict):
         raise BuildAnalysisError(
@@ -2135,6 +2343,10 @@ def _analysis_side(owner_user_id, default_game, side):
 def build_analysis_saved(request, game, build_id):
     """Analyze one exact owner build without mutating or listing other builds."""
     try:
+        if GAME_ALIASES.get(str(game or "").strip()) == "crimson_desert":
+            return JsonResponse(_crimson_desert_saved_analysis(
+                request.corvus_principal.actor.id, build_id,
+            ))
         canonical = _analysis_game(game)
         analysis = _analyze_saved_build(
             request.corvus_principal.actor.id, canonical, build_id,
@@ -2144,6 +2356,84 @@ def build_analysis_saved(request, game, build_id):
             error = BuildAnalysisError("invalid_build_id", "The saved build ID is invalid.")
         return _analysis_error(error)
     return JsonResponse(analysis)
+
+
+@ratelimit(key="ip", rate="60/m", method="POST", block=True)
+@corvus_calculate_required
+def crimson_desert_build_analysis(request):
+    """Calculate one Crimson Desert snapshot without saving it."""
+    try:
+        payload = _analysis_json(request)
+        unknown = sorted(set(payload) - {"build_snapshot"})
+        if unknown:
+            raise BuildAnalysisError(
+                "unknown_request_fields",
+                "Unsupported request fields: " + ", ".join(unknown),
+            )
+        result = analyze_crimson_desert_build(payload.get("build_snapshot"))
+    except BuildAnalysisError as error:
+        return _analysis_error(error)
+    return JsonResponse(result)
+
+
+@ratelimit(key="ip", rate="30/m", method="POST", block=True)
+@corvus_calculate_required
+def crimson_desert_build_compare(request):
+    """Compare two authorized or non-persistent Crimson Desert snapshots."""
+    try:
+        payload = _analysis_json(request)
+        unknown = sorted(set(payload) - {"left", "right"})
+        if unknown:
+            raise BuildAnalysisError(
+                "unknown_request_fields",
+                "Unsupported request fields: " + ", ".join(unknown),
+            )
+        owner_id = request.corvus_principal.actor.id
+        result = compare_crimson_desert_builds(
+            _crimson_desert_analysis_side(owner_id, payload.get("left")),
+            _crimson_desert_analysis_side(owner_id, payload.get("right")),
+        )
+    except BuildAnalysisError as error:
+        return _analysis_error(error)
+    return JsonResponse(result)
+
+
+@ratelimit(key="ip", rate="60/m", method="POST", block=True)
+@corvus_calculate_required
+def crimson_desert_item_analysis(request):
+    """Resolve exact verified item stats at one enhancement level."""
+    try:
+        payload = _analysis_json(request)
+        unknown = sorted(
+            set(payload) - {"item_id", "name", "enhancement_level"}
+        )
+        if unknown:
+            raise BuildAnalysisError(
+                "unknown_request_fields",
+                "Unsupported request fields: " + ", ".join(unknown),
+            )
+        result = analyze_crimson_desert_item(**payload)
+    except BuildAnalysisError as error:
+        return _analysis_error(error)
+    return JsonResponse(result)
+
+
+@ratelimit(key="ip", rate="30/m", method="POST", block=True)
+@corvus_calculate_required
+def crimson_desert_item_compare(request):
+    """Compare two to four items using only verified tier components."""
+    try:
+        payload = _analysis_json(request)
+        unknown = sorted(set(payload) - {"items"})
+        if unknown:
+            raise BuildAnalysisError(
+                "unknown_request_fields",
+                "Unsupported request fields: " + ", ".join(unknown),
+            )
+        result = compare_crimson_desert_items(payload.get("items"))
+    except BuildAnalysisError as error:
+        return _analysis_error(error)
+    return JsonResponse(result)
 
 
 @ratelimit(key="ip", rate="60/m", method="POST", block=True)

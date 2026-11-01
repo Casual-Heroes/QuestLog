@@ -9,6 +9,41 @@ urlpatterns = [
     path("api/v1/corvus/knowledge/", views.knowledge, name="corvus_knowledge"),
     path("api/v1/corvus/err/manifest/", views.err_manifest, name="corvus_err_manifest"),
     path("api/v1/corvus/err/<slug:domain>/", views.err_domain, name="corvus_err_domain"),
+    path(
+        "api/v1/corvus/crimson-desert/manifest/",
+        views.crimson_desert_manifest,
+        name="corvus_crimson_desert_manifest",
+    ),
+    path(
+        "api/v1/corvus/crimson-desert/journeys/",
+        views.crimson_desert_journeys,
+        name="corvus_crimson_desert_journeys",
+    ),
+    path(
+        "api/v1/corvus/crimson-desert/build-analysis/",
+        views.crimson_desert_build_analysis,
+        name="corvus_crimson_desert_build_analysis",
+    ),
+    path(
+        "api/v1/corvus/crimson-desert/build-compare/",
+        views.crimson_desert_build_compare,
+        name="corvus_crimson_desert_build_compare",
+    ),
+    path(
+        "api/v1/corvus/crimson-desert/item-analysis/",
+        views.crimson_desert_item_analysis,
+        name="corvus_crimson_desert_item_analysis",
+    ),
+    path(
+        "api/v1/corvus/crimson-desert/item-compare/",
+        views.crimson_desert_item_compare,
+        name="corvus_crimson_desert_item_compare",
+    ),
+    path(
+        "api/v1/corvus/crimson-desert/<slug:domain>/",
+        views.crimson_desert_domain,
+        name="corvus_crimson_desert_domain",
+    ),
     path("api/v1/corvus/games/<str:game>/categories/", views.game_categories, name="corvus_game_categories"),
     path("api/v1/corvus/games/<str:game>/search/", views.game_search, name="corvus_game_search"),
     path("api/v1/corvus/games/<str:game>/records/", views.game_records, name="corvus_game_records"),
