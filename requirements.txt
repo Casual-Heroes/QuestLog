@@ -53,7 +53,7 @@ markdown-it-py==4.0.0
 MarkupSafe==3.0.3
 marshmallow==4.1.2
 mdurl==0.1.2
-msgpack==1.2.1
+msgpack==1.2.3
 multidict==6.6.3
 mysqlclient==2.2.7
 numpy==2.3.1
