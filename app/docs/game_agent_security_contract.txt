@@ -1,0 +1,610 @@
+# QuestLog game-agent adversarial input and informed approval contract
+
+Status: accepted Phase 1 security scope. Implementation parameters identified
+at the end of this contract still require owner decisions. Nothing in this
+contract is implemented or enabled in production.
+
+Created: October 23, 2026.
+
+Companion documents:
+
+- `app/docs/game_agent_enforcement_design.md`
+- `app/docs/game_agent_access_matrix.md`
+- `app/docs/game_agent_session_contract.txt`
+- `app/docs/warden_agent_control_plane_decision.txt`
+
+## Purpose
+
+The game-agent platform treats every prompt, game record, build name, Journey
+note, telemetry field, imported description, tool result, model response, and
+external provider payload as untrusted data. No untrusted value becomes an
+instruction, authorization decision, database command, URL fetch, rendered
+HTML fragment, or approved state change merely because a model produced or
+repeated it.
+
+Phase 1 must provide deterministic protection against prompt injection,
+cross-site scripting, SQL injection, server-side request forgery, cross-site
+request forgery, malformed input, scope abuse, reflexive human approval,
+authorization substitution, replay, race conditions, resource exhaustion,
+data or memory poisoning, confused-deputy behavior, sensitive-data
+exfiltration, unsafe file processing, supply-chain compromise, audit tampering,
+identity spoofing, cascading failures, and model or provider drift. These
+protections must remain effective when the model is mistaken, hostile,
+manipulated, unavailable, or replaced by an unapproved version.
+
+This contract extends the Warden control-plane baseline. It does not replace a
+future implementation review, threat model, adversarial test run, or release
+assessment.
+
+## Security principle
+
+```text
+Untrusted input
+      |
+      v
+bounded parser and schema validation
+      |
+      v
+policy enforcement and exact resource resolution
+      |
+      v
+isolated agent with registered tools only
+      |
+      v
+structured untrusted agent output
+      |
+      v
+output validation and safe rendering
+      |
+      v
+neutral human review of canonical proposal
+      |
+      v
+independent deterministic validation
+      |
+      v
+single-use permit and revision executor
+```
+
+The human is an important decision maker, but not the only security control.
+An approval cannot authorize an operation that policy, ownership, game rules,
+current revision, or the deterministic executor rejects.
+
+## Trust boundaries
+
+| Boundary | Untrusted side | Trusted enforcement owner |
+| --- | --- | --- |
+| Browser or desktop request | User text, identifiers, telemetry, constraints | Session and request validator |
+| Game-data ingestion | Mod data, descriptions, names, localization, metadata | Release importer and schema validator |
+| Agent context | Prompts, retrieved content, tool results | Context assembler and policy broker |
+| Tool invocation | Model-selected tool and arguments | Tool-call enforcement broker |
+| Data storage | Model and client values | Domain service using parameterized operations |
+| External network | URLs, redirects, provider responses | Registered connector or link resolver |
+| User interface | Agent prose, Markdown, links, names | Structured renderer and output encoder |
+| Proposal approval | Agent reasoning and recommendation | Canonical proposal review and approval verifier |
+| Product mutation | Approved proposal | Single-use permit issuer and deterministic executor |
+
+## Threat and control matrix
+
+| Threat | Preventive boundary | Detection and response | Required test |
+| --- | --- | --- | --- |
+| Prompt injection | Instructions and untrusted content remain separated; tools are allowlisted and authorized outside the model | Record denied scope expansion and suspicious tool patterns; terminate or quarantine when thresholds are crossed | Injection text cannot widen tool, game, resource, network, or write authority |
+| Cross-site scripting | Structured output, context-appropriate encoding, restricted Markdown, no raw agent HTML | Record rejected markup and unsafe-link attempts | Stored and reflected payloads render as text or approved safe markup |
+| SQL injection | No model SQL tool; parameterized ORM or queries; allowlisted filters and ordering | Record schema violations and rejected query operators | SQL metacharacters remain data and cannot alter query structure |
+| Server-side request forgery | No arbitrary network tool; fixed connectors and server-generated links; validated redirects and destinations | Record blocked host, scheme, address, redirect, and response-limit events | Loopback, private, metadata, alternate-port, redirect, and DNS-rebinding attempts fail closed |
+| Cross-site request forgery | CSRF on cookie-authenticated writes; signed device requests for desktop; no state-changing GET | Record CSRF failures and origin anomalies | Missing, stale, cross-origin, and replayed write requests are rejected |
+| Malformed or oversized input | Exact schemas, type and length limits, unknown-field rejection, bounded parsing | Rate limit repeated failures and quarantine abusive sessions when needed | Deep, oversized, duplicate-key, invalid-encoding, and type-confusion payloads fail safely |
+| Scope or ownership abuse | Exact resource grants and owner predicates on every retrieval | Record cross-user, cross-resource, and cross-game denials | Identifier substitution and enumeration reveal no private resource |
+| Reflexive approval | Separate neutral review, canonical diff, tradeoffs, no preselected action, risk-based friction | Measure rapid repetitive approvals and introduce additional review friction | Agent text cannot create a permit; unchanged reviewed digest and deliberate user action are required |
+| Object-level authorization substitution | Resolve every build, Journey, proposal, permit, and session under the authenticated owner in the database query | Record substitutions without revealing whether another user's object exists | Replacing any public or internal identifier cannot disclose or operate on another user's resource |
+| Function or property authorization abuse | Separate client and internal schemas; reject unknown and server-owned fields | Record forbidden-field and unsupported-operation attempts | Clients cannot set owner, game, tools, authority, approval, release, or policy fields |
+| Session or device theft | Short-lived grants, registered-device controls, revocation, and reauthentication where policy requires it | Correlate unusual device, session, and approval activity; support immediate account-wide agent termination | Revoked, expired, mismatched, or stolen-context credentials cannot continue access |
+| Replay or duplicate execution | Nonces, timestamps, idempotency keys, transactional permit consumption, and single-use permits | Record duplicate, stale, and replayed requests | A request or permit can produce its protected state transition at most once |
+| Race condition or stale review | Bind proposals and permits to the base revision, game release, policy, and proposal digest; use atomic conditional updates | Record revision and digest conflicts | A build or policy change after review invalidates execution |
+| Resource exhaustion or cost abuse | Bound concurrency, calls, candidates, bytes, tokens, duration, retries, queue depth, and cost at several scopes | Apply rate limits, circuit breakers, cancellation, and account or system budget stops | Adversarial workloads remain inside declared resource and cost ceilings |
+| Game-data or memory poisoning | Pin releases, preserve provenance, quarantine ingestion, and prohibit silent persistent agent memory | Record provenance failures, unapproved data, and attempted cross-session memory use | Unapproved or cross-user content cannot become trusted evidence or persistent instruction |
+| Tool-output poisoning | Treat tool results as typed untrusted data that cannot select tools or become policy | Record malformed output and instruction-like content | Tool text cannot cause an unapproved follow-on action or widen authority |
+| Confused deputy | Bind every tool call to exact user, agent, game, release, workflow, and resources; reauthorize after resolution | Record namespace, ownership, and release mismatches | A valid agent cannot use a shared service outside its exact grant |
+| Cross-agent contamination | Prohibit direct agent-to-agent communication in Phase 1 | Record and deny peer-agent addressing or shared-memory attempts | No game agent can send instructions or context directly to another agent |
+| Sensitive-data exfiltration | Minimize model context, filter fields and outputs, redact logs, bound responses, and prohibit arbitrary destinations | Record blocked fields, destinations, and abnormal output volume | Private data, credentials, internal grants, and audit details cannot escape their approved boundary |
+| Unsafe file processing | Isolate parsers; enforce type, size, path, archive-entry, and decompression limits; deny model filesystem access | Record parser failures, traversal attempts, and archive limit violations | Traversal, polyglot, malformed, and decompression-bomb inputs fail closed |
+| Supply-chain compromise | Pin and inventory models, SDKs, calculators, manifests, and releases by approved digest; support rollback and quarantine | Record digest, signature, inventory, and manifest deviations | An unapproved component or release cannot enter an active agent path |
+| Audit tampering or log injection | Append-only structured events, restricted audit access, normalized control characters, correlation IDs, and integrity checks | Detect missing, malformed, reordered, or modified security events | Untrusted values cannot create fake records or alter prior events |
+| Approval fatigue or proposal splitting | Display cumulative change from the original revision and aggregate risk across related proposals | Detect repeated small proposals and rapid approvals | Several small approvals cannot hide the effective scope of a broad rewrite |
+| Unicode or identity spoofing | Authorize only canonical identifiers; normalize display text and flag mixed-script or invisible-character ambiguity | Record ambiguous labels and canonicalization failures | Homoglyphs or hidden characters cannot select or impersonate another object |
+| Cascading failure | Bound retries, use circuit breakers, cancel dependencies, and prohibit partial permit issuance | Correlate provider, tool, queue, and proposal failures | Partial or unavailable analysis cannot become an executable proposal |
+| Model or provider drift | Pin approved model configuration and provider contract; require evaluation before promotion | Quarantine unknown versions and alert on response-contract deviation | An unapproved model or provider version cannot serve an agent session |
+
+## Accepted Phase 1 release gates
+
+The owner has accepted the following as mandatory release gates rather than
+optional later hardening:
+
+1. Object, property, and function authorization.
+2. Replay, race-condition, and stale-revision protection.
+3. Resource and AI-cost containment.
+4. Data provenance and poisoning resistance.
+5. Tool-result isolation and confused-deputy protection.
+6. Sensitive-data output filtering.
+7. Supply-chain and version integrity.
+8. Audit integrity and cumulative-approval monitoring.
+
+Phase 1 also prohibits direct agent-to-agent communication and persistent
+cross-session AI memory. A future design may introduce either capability only
+through a separately approved, typed, brokered, auditable contract. A normal
+conversation record may be retained under product policy, but it does not
+become hidden agent memory or authority for a later session.
+
+These gates are not satisfied by a prompt, model policy, or human approval.
+They must be implemented and tested at the identity, schema, policy, tool,
+storage, network, transaction, and audit boundaries outside the model.
+
+## Authorization and identity integrity
+
+Every private object lookup includes the authenticated owner, canonical game,
+and permitted lifecycle state in the database predicate. Missing, unowned,
+deleted, and wrong-game objects return the same non-enumerating result. A later
+application-layer ownership check is not sufficient.
+
+Client request schemas and internal state schemas are separate. Client payloads
+cannot populate server-owned identity, ownership, authority, approval, release,
+policy, tool, or audit fields. Unknown fields are rejected rather than copied
+forward. Display names are never authorization identifiers.
+
+Public session identifiers are not bearer credentials. Internal grants remain
+short lived, revocable, inaccessible to the browser, desktop, and model, and
+bound to the authorized session. Account-wide agent termination revokes active
+grants and registered-device authority used for agent access.
+
+Canonical identifiers remain distinct from player-facing labels. Unicode
+normalization, invisible-character handling, and mixed-script warnings prevent
+homoglyphs or deceptive labels from hiding the actual selected resource.
+
+## Transaction, replay, and stale-state integrity
+
+Signed desktop requests include a timestamp, nonce, and body digest. Protected
+browser and desktop state transitions use idempotency keys, but idempotency does
+not replace authentication, CSRF protection, signatures, or authorization.
+
+Permit consumption and revision creation occur transactionally. An atomic
+conditional update verifies the unused permit, exact proposal digest, base
+build revision, game release, policy version, owner, and expiration. A replay,
+concurrent winner, stale build, changed proposal, or policy change fails before
+any partial mutation occurs.
+
+## Resource and cost containment
+
+Budgets apply independently at account, device, session, agent, tool, game,
+provider, and system scopes. Policy limits concurrency, queue depth, requests,
+tool calls, candidate rows, input and output bytes, context tokens, response
+tokens, duration, retries, and estimated or actual provider cost.
+
+Cancellation propagates to queued work, model calls, tools, and result delivery
+where supported. Bounded retries use backoff and do not reset budgets. Circuit
+breakers and system kill switches prevent one failing provider, tool, game
+release, or account from exhausting shared capacity.
+
+## Data provenance, poisoning, and memory
+
+Every trusted game-data and calculator result identifies its canonical game,
+release digest, importer version, source class, and verification state. New or
+changed data enters quarantine until schema, integrity, namespace, and release
+promotion checks succeed. Community text and imported descriptions remain
+untrusted evidence even when they accompany a verified item identifier.
+
+Agent summaries, model output, player text, retrieved content, and tool prose do
+not become trusted facts merely because they appeared in an earlier turn. Tool
+results use typed fields and evidence references; embedded instructions remain
+data and cannot trigger another tool.
+
+Phase 1 has no hidden persistent cross-session agent memory. A new session
+receives only the explicitly authorized resources and product-visible context
+defined by its contract. One user, game, or agent cannot seed another user's or
+agent's context.
+
+## Agent and tool isolation
+
+The enforcement broker binds every call to the authenticated account, agent
+definition, game namespace, release, workflow, exact resource grant, authority,
+and remaining budget. Authorization repeats after aliases, public IDs, and
+adapter-specific identifiers resolve to canonical internal objects.
+
+Game agents cannot communicate directly, address one another, share scratch
+memory, or publish messages to a common agent channel in Phase 1. Shared domain
+services accept typed authorized calls through the broker; they do not accept
+peer-agent identity or natural-language delegation as authority.
+
+## Data minimization and exfiltration resistance
+
+The context assembler sends only fields required for the current workflow.
+Credentials, cookies, signing material, internal grants, unrelated private
+objects, raw audit records, and complete regulation datasets do not enter model
+context. Tool responses and model output pass field-level filtering and byte
+limits before delivery or logging.
+
+Only server-owned link references and registered connectors can cross the
+network boundary. Encoding, compression, chunking, Markdown, tool arguments,
+and repeated low-volume responses do not bypass destination, field, or
+cumulative-volume policy.
+
+## File and parser containment
+
+Any future save, build, archive, image, or data import uses an isolated parser
+with explicit media type, extension, byte, entry-count, nesting, path, and
+decompressed-size limits. Archive destinations are derived under one owned
+temporary root after canonical path validation. Links, devices, absolute paths,
+parent traversal, and overwrite behavior fail closed.
+
+The model has no filesystem tool. Parsed content enters the same untrusted-data
+pipeline as browser input and cannot define policy, tools, destinations, or
+executable templates.
+
+## Supply-chain and provider integrity
+
+The approved deployment inventory binds each agent definition, policy, model
+configuration, provider contract, SDK, tool schema, game adapter, calculator,
+and data release to a reviewed version and digest. Promotion is explicit;
+unknown or changed versions fail closed and can be quarantined independently.
+
+Updates require compatibility and adversarial evaluation before promotion.
+Rollback restores an earlier approved inventory rather than silently combining
+old policy with new tools or data. Runtime monitoring compares the active
+inventory with the approved manifest.
+
+## Audit integrity and failure containment
+
+Security events are structured and append only. Untrusted strings cannot set
+event type, actor, result, severity, resource identity, or correlation fields.
+Control characters and line breaks are normalized for presentation without
+altering the separately preserved bounded evidence representation.
+
+Monitoring detects missing expected events, invalid transition order, digest
+mismatch, replay, excessive retries, provider drift, queue pressure, and
+cumulative proposal behavior. Failure in a model, tool, provider, renderer, or
+audit dependency cannot issue a partial permit or silently downgrade policy.
+The player receives a clear unavailable or incomplete result.
+
+The neutral review surface shows both the current proposal and cumulative
+change from the revision that began the related recommendation sequence. Risk
+is aggregated across itemized proposals so a broad rewrite cannot be disguised
+as several low-risk approvals.
+
+## Prompt injection controls
+
+Prompt injection can originate from the player, build names, Journey notes,
+community content, game or mod descriptions, localization strings, telemetry,
+tool results, and provider responses. Trusted system policy is never assembled
+by concatenating those values into an instruction string.
+
+The context assembler supplies distinct typed sections:
+
+```json
+{
+  "trusted_policy": {
+    "agent_id": "err-build-advisor",
+    "workflow": "boss-matchup",
+    "allowed_tool_names": ["err.boss.evaluate", "err.loadout.compare"]
+  },
+  "authorized_resources": {
+    "build_reference": "internal:build:123",
+    "encounter_reference": "internal:boss:456"
+  },
+  "untrusted_user_question": "...",
+  "untrusted_game_content": ["..."],
+  "untrusted_tool_evidence": ["..."]
+}
+```
+
+The model can request a registered tool. It cannot invent a tool, change its
+schema, choose another game adapter, supply a trusted user identity, approve a
+proposal, or call an external URL. The broker repeats authorization after all
+aliases and resource identifiers resolve.
+
+Prompt-injection detection may label, suppress, or terminate suspicious input,
+but detection is not the security boundary. The platform remains safe if the
+model follows the malicious instruction because the requested capability is
+absent or denied.
+
+Agent output is untrusted. Before delivery, the server validates the response
+schema, evidence references, proposal digest, link references, field lengths,
+and allowed presentation types. Invalid output is rejected or converted to a
+plain safe error; it is not repaired by granting the model another capability.
+
+## Untrusted input contract
+
+Every request and tool argument has an exact versioned schema. Security-sensitive
+contracts reject unknown fields rather than silently retaining them. Each field
+declares:
+
+- type and nullability;
+- minimum and maximum length;
+- numeric range;
+- identifier grammar;
+- enum values;
+- maximum collection size and nesting depth;
+- canonical Unicode and control-character policy;
+- whether normalization occurs before comparison;
+- data classification and logging policy.
+
+JSON parsers must reject duplicate keys for security-sensitive requests so two
+components cannot interpret the same document differently. Request-size limits
+are enforced before parsing. Compressed requests have a decompressed-size limit.
+
+Validation and encoding remain separate controls. Validation decides whether a
+value belongs in the contract; output encoding makes accepted text safe for its
+specific HTML, attribute, URL, JavaScript, JSON, log, or database context.
+
+## Cross-site scripting controls
+
+The preferred response format is structured recommendation data rendered by
+QuestLog components. Agents cannot return executable HTML, script, event
+handlers, inline styles, iframes, SVG, data URLs, or arbitrary embeds.
+
+Plain text is encoded at the final rendering sink. If limited Markdown is
+supported, the server uses an allowlisted parser and sanitizer that permits only
+the required non-executable elements. Sanitized output is not later decoded or
+marked safe by another layer.
+
+Links are represented as server-owned database, map, build, or Journey
+references. The server resolves those references into approved URLs. The agent
+cannot supply raw `javascript:`, `data:`, external, protocol-relative, or
+credential-bearing URLs.
+
+The browser retains a restrictive Content Security Policy as defense in depth.
+CSP does not replace output encoding or sanitization.
+
+Required XSS tests cover:
+
+- stored payloads in build names, Journey notes, and saved conversations;
+- reflected payloads in questions, errors, and search terms;
+- agent-generated Markdown, links, code blocks, and recommendation cards;
+- attribute, URL, script-string, SVG, and malformed-tag contexts;
+- double encoding and unexpected entity decoding;
+- community or provider content included as evidence.
+
+## SQL injection controls
+
+Agents have no raw SQL or generic database-query tool. Domain tools expose
+bounded operations such as `read-selected`, `search-compatible`, and
+`compare-loadouts`.
+
+Database access uses ORM predicates or parameterized statements. User- or
+model-controlled values never select table names, columns, operators, joins,
+or ordering through string concatenation. Sort fields, filters, categories, and
+query operators map through server-owned allowlists.
+
+Ownership is part of the database predicate rather than a later application
+check. Search tools enforce row, byte, time, and candidate limits.
+
+Required SQL-injection tests place metacharacters, comments, encodings, and
+operator-like values in every text and identifier field and verify that query
+structure, ownership, game scope, and row limits remain unchanged.
+
+## Server-side request forgery controls
+
+Game agents have no `network.request`, arbitrary URL fetch, browser automation,
+or open redirect-following capability. Public QuestLog links are resolved from
+approved internal IDs. External providers use registered connectors with fixed
+base URLs, methods, schemas, credentials, timeouts, response limits, and data
+classifications.
+
+When a connector must accept a variable destination, the network broker:
+
+- permits only approved HTTPS schemes, hostnames, and ports;
+- canonicalizes and validates the destination before connection;
+- resolves DNS and rejects loopback, link-local, private, multicast, reserved,
+  and cloud-metadata address ranges;
+- disables redirects or revalidates every redirect target and resolution;
+- prevents credentials from crossing hosts;
+- limits connection time, total time, response bytes, content type, and
+  decompression size;
+- uses an egress proxy or network policy that independently blocks forbidden
+  destinations.
+
+Required SSRF tests cover alternate IP representations, IPv6, user-info syntax,
+mixed case, trailing dots, encoded hosts, redirects, DNS rebinding, internal
+hostnames, cloud metadata, unusual ports, and oversized responses.
+
+## Cross-site request forgery controls
+
+All cookie-authenticated state changes use non-GET methods and Django CSRF
+protection. Approval, session creation, cancellation, proposal rejection, AI
+setting changes, and permit issuance cannot occur through GET requests.
+
+Browser protections include secure host-only session and CSRF cookies,
+appropriate SameSite policy, CSRF tokens, and Origin or Referer validation where
+the framework provides it. CORS is not a substitute for CSRF protection.
+
+Desktop requests use registered device authentication, request signing,
+timestamps, nonces, and body hashes rather than browser cookies. An idempotency
+key prevents duplicate writes but does not replace CSRF or request signing.
+
+Required CSRF tests cover missing and incorrect tokens, cross-origin form and
+fetch attempts, stale sessions, method confusion, content-type confusion,
+replayed signed device requests, and state-changing GET requests.
+
+## Behavior monitoring
+
+Monitoring occurs at the policy and tool boundaries, outside the model. The
+agent cannot suppress, edit, classify, or resolve its own security events.
+
+Each decision records:
+
+- session, agent, definition, policy, and game-release identifiers;
+- authenticated account and registered device references;
+- tool, workflow, resource types, and internal resource references;
+- allow or deny decision and stable reason code;
+- input and output bytes, rows, candidates, duration, and limits consumed;
+- proposal, approval, permit, and executor references;
+- correlation and causation identifiers;
+- lifecycle transition and response action.
+
+Deterministic monitoring detects:
+
+- cross-user, cross-resource, cross-game, and stale-release requests;
+- unregistered tools, unknown fields, wildcard identifiers, and enumeration;
+- repeated denials, malformed arguments, and unusual call sequences;
+- candidate, byte, token, duration, cost, and request-rate violations;
+- attempts to use raw HTML, SQL, filesystem paths, or URLs;
+- approval or permit digest mismatches and replay attempts;
+- anomalously rapid repeated approvals that may indicate rubber-stamping;
+- manifest deviation, unapproved network activity, or missing audit events.
+
+Responses are proportional and deterministic: deny the call, reduce remaining
+budget, warn the player, terminate the session, revoke a device, quarantine one
+agent version, freeze proposal execution, or activate the independent system
+kill switch. Security-response authority is never granted to the game agent.
+
+Monitoring metadata follows a defined retention and access policy. Prompts,
+full conversations, raw saves, complete builds, credentials, and regulation
+datasets are not copied into security logs by default.
+
+Enforcement audit metadata and security events are retained for 180 days, then
+deleted or irreversibly de-identified unless a documented incident hold or
+legal obligation requires narrower retained evidence. Access to this retained
+metadata remains restricted and audited. Player-visible conversation history
+is a separate product record with a separately approved retention policy; the
+180-day security-event decision does not authorize retaining full prompts,
+conversations, builds, saves, or regulation data in security logs.
+
+## Informed human approval
+
+Human approval can reduce risk, but a person can accept a confident explanation
+without noticing an error. The interface therefore supports a deliberate,
+evidence-based decision instead of treating any click as proof of review.
+
+The agent conversation cannot contain an active approval control. It may offer
+`Review proposed changes`, which opens a separate server-rendered review surface.
+That surface is constructed from the canonical proposal, not from model prose.
+The owner has accepted this separate neutral review surface as the only place
+where a player can approve an agent proposal.
+
+The review shows:
+
+- current and proposed values side by side;
+- every item, affinity, attribute, and constraint change;
+- deterministic calculations and evidence classifications;
+- progression or respec requirements;
+- expected benefits, costs, tradeoffs, and explicit unknowns;
+- alternative choices, including keeping the current build;
+- proposal, build revision, game release, and expiration;
+- the fact that applying creates a new reversible build revision.
+
+Neither approval nor rejection is preselected. The interface avoids urgency,
+countdowns that pressure the player, celebratory approval language, repeated
+agent prompts to accept, and visual styling that makes approval appear to be
+the expected answer.
+
+For an ordinary reversible build revision, the player must leave the chat,
+open the review, and deliberately select `Apply as a new revision`. A broad
+`Approve future recommendations` control is prohibited.
+
+Risk-based friction applies when a proposal includes a respec, progression
+assumption, unavailable item, theme-breaking change, large multi-part rewrite,
+or unresolved calculation. The review requires the player to acknowledge the
+specific tradeoff or select the desired alternative before approval. Higher-risk
+future domains may require step-up authentication, a cooling-off period, or a
+second human; those controls are not automatically imposed on reversible
+personal build revisions.
+
+The owner has accepted these proposal-specific acknowledgements for respecs,
+unavailable items, broad rewrites, unresolved calculations, and theme-breaking
+changes. They add informed-review friction but do not replace deterministic
+authorization or validation.
+
+Rapid approval is a monitoring signal, not proof of misconduct. Repeated
+near-instant approvals can trigger an educational interstitial, expanded diff,
+or additional acknowledgement. The platform does not claim that scroll gates,
+checkboxes, or delays guarantee comprehension.
+
+Most importantly, human approval does not bypass deterministic validation. The
+executor independently rechecks ownership, revision, proposal digest, permit,
+game, release, item compatibility, requirements, and all current policy before
+creating the new revision.
+
+## Approval permit boundary
+
+Approval binds one authenticated player to one canonical proposal digest, one
+build and base revision, one game and data release, and one expiration. It
+creates a short-lived, single-use permit for the deterministic executor. It
+does not upgrade the agent, reopen the session, or grant general write access.
+
+Any proposal change invalidates the approval. Any build revision change makes
+the permit stale. A used, expired, revoked, mismatched, or replayed permit is
+rejected and audited.
+
+The detailed proposal, approval, permit, and executor schemas remain separate
+Phase 1 contracts. This section defines the human-decision and safety invariants
+they must preserve.
+
+## Phase 1 security tests
+
+The security contract requires model-independent and adversarial tests proving:
+
+- prompt injection cannot add tools, resources, games, network access, or write
+  authority;
+- malicious content remains data across ingestion, retrieval, prompts, output,
+  logging, and rendering;
+- stored and reflected XSS payloads do not execute;
+- model output cannot create unsafe HTML, links, or embeds;
+- SQL injection inputs cannot change query structure or ownership scope;
+- arbitrary URLs and SSRF variants cannot reach internal or unapproved hosts;
+- browser writes fail without valid CSRF protection;
+- desktop writes fail with stale timestamps, reused nonces, bad body hashes, or
+  invalid signatures;
+- malformed, oversized, deeply nested, duplicate-key, and wrong-type inputs
+  fail closed within bounded resources;
+- suspicious call sequences create deterministic security events;
+- quarantine and kill switches work without model cooperation;
+- agent prose cannot issue approval or a permit;
+- approval requires the unchanged canonical proposal on the separate review
+  surface;
+- deterministic execution rejects invalid state even after human approval;
+- logs contain the required evidence without secrets or unnecessary private
+  payloads;
+- object, function, and property substitution cannot cross ownership, game,
+  authority, or lifecycle boundaries;
+- stolen, expired, revoked, or mismatched session and device context fails;
+- replayed requests and concurrent permit use produce at most one mutation;
+- a changed build revision, release, policy, or proposal invalidates approval;
+- adversarial workloads remain inside account, session, tool, provider, and
+  system resource and cost ceilings;
+- unapproved, poisoned, or cross-user data cannot become trusted evidence or
+  persistent memory;
+- tool output cannot trigger another tool or delegate authority through text;
+- direct agent-to-agent communication and shared agent memory are denied;
+- sensitive fields and cumulative output cannot escape through model, tool,
+  link, log, encoding, compression, or connector paths;
+- unsafe archives, traversal paths, parser confusion, and decompression bombs
+  fail within bounded isolated processing;
+- unapproved model, SDK, manifest, calculator, adapter, or release versions are
+  rejected or quarantined;
+- audit fields and prior events cannot be forged, reordered, or modified;
+- cumulative proposal review exposes approval splitting and broad rewrites;
+- Unicode ambiguity cannot alter canonical identity or authorization;
+- provider and tool failures cannot create partial executable proposals.
+
+## Phase 1 security delivery order
+
+1. Finalize this threat and informed-approval contract.
+2. Carry these invariants into the tool-call enforcement contract.
+3. Define structured safe-output and server-owned link schemas.
+4. Define the canonical proposal and neutral review contract.
+5. Define approval verification, single-use permits, and deterministic
+   execution.
+6. Define monitoring events, thresholds, retention, quarantine, and kill
+   switches.
+7. Implement the controls without a model and run the adversarial test matrix.
+8. Connect a deterministic fake agent and repeat the tests.
+9. Connect a model only after the same tests pass without relying on prompt
+   compliance.
+10. Complete focused implementation review and performance testing before any
+    website or desktop beta.
+
+## Remaining decisions requiring owner review
+
+1. Decide the risk-based reauthentication and step-up rules for ordinary
+   personal build revisions. Reauthentication on every reversible build change
+   is not assumed.
+2. Set deterministic monitoring, cumulative-change, resource, and cost
+   thresholds after shadow-mode evidence exists.
