@@ -4589,6 +4589,18 @@ def _weapon_map_url(game, weapon_name, acquisitions):
 @lru_cache(maxsize=1200)
 def weapon_acquisition_records(game, canonical_name):
     """Return the same evidence-backed weapon acquisitions used by detail pages."""
+    if game == 'err' and canonical_name in {'Scripture Wooden Shield', 'Iron Roundshield'}:
+        profile = weapon_player_profile(game, canonical_name)
+        if profile.get('release_versions', {}).get('acquisition_version') == '2.3.8.1':
+            # These shop/drop bindings changed in the current handoff. Older
+            # supplemental catalog rows must not reintroduce the removed source.
+            mapped = map_item_acquisitions(game, 'weapon', canonical_name)
+            if mapped:
+                return tuple({
+                    **row,
+                    'source_label': _weapon_acquisition_source_label(row.get('source_type')),
+                } for row in mapped)
+            return tuple(profile.get('acquisitions', ()))
     acquisitions = []
     for row in map_item_acquisitions(game, 'weapon', canonical_name):
         entry = dict(row)
@@ -4633,6 +4645,13 @@ def weapon_acquisition_records(game, canonical_name):
                     entry.get('source_type')
                 )
                 acquisitions.append(entry)
+    if not acquisitions:
+        # An off-world exchange/interior remains useful evidence even when it
+        # cannot safely become an atlas marker. The API uses this resolver too.
+        acquisitions = [{
+            **row,
+            'source_label': _weapon_acquisition_source_label(row.get('source_type')),
+        } for row in weapon_player_profile(game, canonical_name).get('acquisitions', ())]
     return tuple(acquisitions)
 
 
@@ -4932,6 +4951,7 @@ def soulslike_weapon_detail(request, weapon_name, game_id=None):
         'weapon_icon_url': item_icon_url(game, 'weapon', canonical_name),
         'weapon_description': standard_variant.get('description', ''),
         'weapon_lore': player_profile.get('lore', ''),
+        'weapon_release_versions': player_profile.get('release_versions', {}),
         'weapon_effects': player_profile.get('effects', ()),
         'weapon_remembrance': player_profile.get('remembrance'),
         'weapon_class': standard_variant.get('weapon_class', ''),

@@ -7,6 +7,7 @@ from django.test import RequestFactory, SimpleTestCase
 from app.questlog_web.er_err_site_release import map_item_acquisitions
 from app.questlog_web.er_err_weapon_release import (
     SOURCE_ARCHIVE_SHA256, weapon_release, weapon_world_markers,
+    weapon_record, weapon_release_versions,
 )
 from app.questlog_web.views_er_err_catalog import (
     _weapon_acquisition_rows, api_er_err_reference_catalog, catalog_rows,
@@ -26,6 +27,57 @@ class ErErrWeaponCatalogTests(SimpleTestCase):
         self.assertEqual(er["release_summary"]["ammunition"], 68)
         self.assertEqual(err["release_summary"]["armaments"], 543)
         self.assertEqual(err["release_summary"]["ammunition"], 59)
+
+    def test_err_acquisition_upgrade_does_not_relabel_er_or_calculators(self):
+        self.assertEqual(weapon_release("elden_ring")["version"], "1.17.3")
+        self.assertEqual(weapon_release("err")["source_archive_sha256"],
+                         "f52eb814c5b86cfe56b264c54dcdb1e6280d7da5ab82cfbc7842825632460f46")
+        self.assertEqual(weapon_release_versions("err"), {
+            "acquisition_version": "2.3.8.1", "calculation_version": "2.3.7.1",
+            "calculation_upgrade_pending": True,
+        })
+        self.assertFalse(weapon_release_versions("elden_ring")["calculation_upgrade_pending"])
+
+    def test_err_shields_swap_only_verified_shop_and_enemy_sources(self):
+        scripture = weapon_record("err", "Scripture Wooden Shield")
+        iron = weapon_record("err", "Iron Roundshield")
+        self.assertTrue(any(r.get("shop_row_id") == 100588 for r in scripture["acquisitions"]))
+        self.assertFalse(any(r.get("source_type") == "enemy_lot" for r in scripture["acquisitions"]))
+        self.assertFalse(any(r.get("shop_row_id") == 100588 for r in iron["acquisitions"]))
+        self.assertEqual({r["lot_id"] for r in iron["acquisitions"] if r.get("source_type") == "enemy_lot"},
+                         {351000001, 351087001, 560000001})
+        # Supplied enemy interiors have no atlas projections. Do not fabricate pins.
+        self.assertEqual(len(iron["exact_locations"]), 86)
+        self.assertFalse(any(r["label"] == "Iron Roundshield" for r in weapon_world_markers("err")))
+
+    def test_scripture_merchant_pin_reuses_verified_existing_anchor(self):
+        from app.questlog_web.er_err_site_release import map_payload
+        markers = map_payload("err")["markers"]
+        anchor = next(r for r in markers if r["id"] == "err:dungeon:81413600")
+        pin = next(r for r in markers if r["id"] == "err:weapon:30080000:shop:100588")
+        self.assertEqual((pin["layer"], pin["x"], pin["y"]),
+                         (anchor["layer"], anchor["x"], anchor["y"]))
+        self.assertIn("900 runes", pin["description"])
+        self.assertEqual(pin["loot"][0]["id"], "err:weapon:30080000")
+        self.assertTrue(map_item_acquisitions("err", "weapon", "Scripture Wooden Shield"))
+        profile = weapon_player_profile("err", "Scripture Wooden Shield")
+        self.assertIn("900 runes", profile["acquisitions"][0]["description"])
+        self.assertIn("kinds=weapon", profile["acquisitions"][0]["placements"][0]["map_url"])
+
+    def test_corvus_uses_updated_shield_evidence_and_explicit_versions(self):
+        from app.corvus_gateway.views import _public_record
+        for name in ("Scripture Wooden Shield", "Iron Roundshield"):
+            row = next(row for row in catalog_rows("err", "weapons") if row["name"] == name)
+            record = _public_record("err", {**row, "type": "weapons", "catalog_entity_type": "weapons"})
+            self.assertEqual(record["data"]["release_versions"]["acquisition_version"], "2.3.8.1")
+            self.assertEqual(record["data"]["release_versions"]["calculation_version"], "2.3.7.1")
+            self.assertTrue(record["data"]["acquisitions"])
+            self.assertIn("/soulslike/database/", record["canonical_url"])
+            if name == "Scripture Wooden Shield":
+                self.assertIn("900 runes", record["data"]["acquisitions"][0]["description"])
+                self.assertTrue(record["data"]["map_url"])
+            else:
+                self.assertTrue(all(r["source_type"] == "enemy_drop" for r in record["data"]["acquisitions"]))
 
     def test_every_record_has_a_unique_detail_page(self):
         for game, expected in (("elden_ring", 548), ("err", 602)):

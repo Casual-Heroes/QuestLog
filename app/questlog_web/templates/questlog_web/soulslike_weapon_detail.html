@@ -65,6 +65,9 @@
     {% endif %}
 
     <div class="min-w-0">
+      {% if weapon_release_versions.calculation_upgrade_pending %}
+      <p class="mb-5 rounded-xl border border-amber-500/40 p-4 text-sm text-amber-200">Acquisition and map evidence: ERR {{ weapon_release_versions.acquisition_version }}. Combat calculations remain on {{ weapon_release_versions.calculation_version }} pending validation of the new regulation release.</p>
+      {% endif %}
       {% if weapon_description or weapon_lore or weapon_effects or weapon_native_skill.name or weapon_guard %}
       <section class="gwd-panel mb-5 rounded-2xl border border-neutral-800 p-5">
         <div class="grid gap-5 lg:grid-cols-2">

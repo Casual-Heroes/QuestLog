@@ -27,6 +27,10 @@
       </div>
     </header>
 
+    {% if item.release_versions.calculation_upgrade_pending %}
+    <p class="mt-4 rounded-xl border border-amber-500/40 p-4 text-sm text-amber-200">Acquisition and map evidence: ERR {{ item.release_versions.acquisition_version }}. Combat calculations remain on {{ item.release_versions.calculation_version }} pending validation of the new regulation release.</p>
+    {% endif %}
+
     {% if entity_type == 'quests' %}<details class="ql-wiki-quest-spoiler erc-panel mt-6 rounded-2xl border border-amber-500/40" data-quest-spoilers>{% include "questlog_web/partials/wiki_quest_spoiler_summary.html" %}<div class="border-t border-neutral-800 px-5 pb-6 sm:px-6"><p class="mt-5 text-sm leading-6 text-neutral-300">Quest steps, locations, choices, rewards, and connected characters are hidden until you choose to reveal them.</p>{% endif %}
 
     {% if entity_type == 'npcs' %}

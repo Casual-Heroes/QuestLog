@@ -30,7 +30,7 @@ from .er_err_regulation_release import (
 )
 from .er_err_armor_release import armor_records
 from .er_err_talisman_release import talisman_records
-from .er_err_weapon_release import weapon_record, weapon_records
+from .er_err_weapon_release import weapon_record, weapon_records, weapon_release_versions
 from .er_err_curios import (
     CURIO_ROUTE_ANCHORS, curio_goods_names, curio_name_for_goods,
 )
@@ -1192,6 +1192,19 @@ def _equipment_acquisition_rows(game, source, noun):
         # provenance but are not a canonical player-facing merchant.
         if shop_row_id in non_map_shop_rows or int(shop_row_id) >= 50_000_000:
             continue
+        mapped_shop = next((row for row in map_item_acquisitions(game, noun, source["name"])
+                            if row.get("source_type") == "shop" and row.get("source_id") == shop_row_id), None)
+        if mapped_shop:
+            link = _map_url("elden-ring-reforged" if game == "err" else "elden-ring",
+                            mapped_shop, query=source["name"], kinds=noun)
+            rows.append({
+                "source_type": "merchant", "source_label": "Merchant",
+                "label": mapped_shop["label"], "description": mapped_shop["description"],
+                "source_ids": [shop_row_id],
+                "placements": [{"map_id": "", "label": mapped_shop["label"],
+                                "url": link, "map_url": link, "in_chest": False}],
+            })
+            continue
         if game == "err" and 101800 <= int(shop_row_id) <= 101899:
             merchant = "Twin Maiden Husks"
             place = "Roundtable Hold"
@@ -1384,6 +1397,7 @@ def _talisman_acquisition_rows(game, source):
 def _weapon_catalog_rows(game):
     """Expose all armament and ammunition handoff records on detail pages."""
     rows = []
+    versions = weapon_release_versions(game)
     for source in weapon_records(game):
         name = source["name"]
         category = source.get("category") or "weapon"
@@ -1391,6 +1405,7 @@ def _weapon_catalog_rows(game):
             "route_key": f"weapon-{source.get('id') or 'named'}-{slugify(name)}",
             "stable_id": source.get("stable_id") or "",
             "regulation_id": source.get("id"), "name": name,
+            "release_versions": dict(versions),
             "kind": "Ammunition" if category == "ammunition" else "Weapon",
             "type": category, "icon_category": "weapon",
             "description": source.get("effect_description") or "",
@@ -1613,6 +1628,7 @@ def weapon_player_profile(game, name):
     )
     return {
         "source": source,
+        "release_versions": weapon_release_versions(game),
         "lore": lore,
         "effects": effects,
         "acquisitions": acquisitions,
@@ -2349,6 +2365,7 @@ def api_er_err_reference_catalog(request, game, entity_type):
                 "skill": source.get("skill") or {},
                 "category": source.get("type") or "weapon",
                 "caption": source.get("caption") or "",
+                "release_versions": source.get("release_versions") or {},
             })
         else:
             row["location_count"] = len(source.get("locations") or [])

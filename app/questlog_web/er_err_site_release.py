@@ -20,7 +20,7 @@ from django.conf import settings
 
 from .er_err_armor_release import armor_world_markers
 from .er_err_talisman_release import talisman_world_markers
-from .er_err_weapon_release import weapon_world_markers
+from .er_err_weapon_release import weapon_world_markers, weapon_record, weapon_release_versions
 
 from .er_err_regulation_release import item_record_patches
 
@@ -1038,6 +1038,30 @@ def map_payload(game):
             "loot": [dict(item) for item in marker.get("loot", [])],
         } for marker in weapon_world_markers(game))
     markers.extend(_item_record_patch_markers(game, markers))
+    if game == "err" and weapon_release_versions(game)["acquisition_version"] == "2.3.8.1":
+        # The regulation-only handoff explicitly reuses this existing merchant
+        # anchor. Its c1000 interior joins are player/dummy parts, not new map
+        # geometry. Never project those parts or infer enemy interior pins.
+        shield = weapon_record(game, "Scripture Wooden Shield")
+        merchant = next((row for row in markers if row.get("id") ==
+                         "err:dungeon:81413600"), None)
+        shop = next((row for row in (shield or {}).get("acquisitions", ())
+                     if row.get("source_type") == "shop" and row.get("shop_row_id") == 100588), None)
+        if merchant and shop:
+            markers.append({
+                "id": "err:weapon:30080000:shop:100588",
+                "layer": merchant["layer"], "x": merchant["x"], "y": merchant["y"],
+                "kind": "weapon", "kinds": ["weapon"],
+                "label": shield["name"],
+                "description": f"Purchase from the Coastal Cave entrance Nomadic Merchant for {shop['price']} runes.",
+                "loot": [{"id": shield["stable_id"], "name": shield["name"],
+                          "category": "weapon", "quantity": shop["quantity"]}],
+                "acquisition_source_type": "shop", "acquisition_label": "Coastal Cave entrance Nomadic Merchant",
+                "shop_row_id": 100588, "source": "err_2_3_8_1_map_delta",
+                "source_marker_id": merchant["id"], "shared_map_anchor": True,
+                "confidence": "verified_merchant_anchor", "acquisition_version": "2.3.8.1",
+            })
+        value["weapon_release_versions"] = weapon_release_versions(game)
     for marker in value.get("markers", []):
         marker_id = str(marker.get("id") or "")
         if marker_id == ROUNDTABLE_HOLD_MAP_ANCHOR["marker_id"]:
@@ -1123,7 +1147,7 @@ def map_item_acquisitions(game, category, name):
                 f"{labels.get(marker.get('layer'), 'World')} treasure"
             ),
             "source_type": marker.get("acquisition_source_type") or "map_pickup",
-            "source_id": marker.get("lot_id"),
+            "source_id": marker.get("lot_id") or marker.get("shop_row_id"),
             "description": marker.get("description") or "",
             "quantity": next((
                 loot.get("quantity", 1) for loot in marker.get("loot", [])

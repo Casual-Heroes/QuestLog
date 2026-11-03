@@ -19,9 +19,11 @@ RELEASES = {
         "sha256": "78b49de906c6b155249fff2d6f23e81c34dc5b167fdc1e74868c6fba1705b367",
     },
     "err": {
-        "game": "err", "version": "2.3.7.1", "count": 602,
-        "file": "err_weapon_site_v2_3_7_1.json.gz",
-        "sha256": "f533de82e768b09992543df486e2cd660864ba24b8dce1dff97e40b22da293a6",
+        "game": "err", "version": "2.3.8.1", "count": 602,
+        "file": "err_weapon_site_v2_3_8_1.json.gz",
+        "root": Path(__file__).resolve().parents[1] / "runtime_data/err_map_site/releases/err-2.3.8.1-map-site-v1",
+        "sha256": "f6845e711e71be68c6fa2062d7630488f18e34137ce48bcdc071c1cb8863e181",
+        "source_archive_sha256": "f52eb814c5b86cfe56b264c54dcdb1e6280d7da5ab82cfbc7842825632460f46",
     },
 }
 _DATA_ROOT = Path(__file__).resolve().parent / "data"
@@ -36,7 +38,7 @@ def weapon_release(game):
     expected = RELEASES.get(game)
     if not expected:
         raise ValueError("Unsupported ER/ERR weapon game")
-    content = (_DATA_ROOT / expected["file"]).read_bytes()
+    content = (expected.get("root", _DATA_ROOT) / expected["file"]).read_bytes()
     if hashlib.sha256(content).hexdigest() != expected["sha256"]:
         raise RuntimeError(f"Weapon release checksum mismatch: {game}")
     payload = json.loads(gzip.decompress(content))
@@ -45,7 +47,7 @@ def weapon_release(game):
         payload.get("schema") != "questlog.weapon-site-release.v1"
         or payload.get("game") != expected["game"]
         or payload.get("version") != expected["version"]
-        or payload.get("source_archive_sha256") != SOURCE_ARCHIVE_SHA256
+        or payload.get("source_archive_sha256") != expected.get("source_archive_sha256", SOURCE_ARCHIVE_SHA256)
         or len(records) != expected["count"]
         or len({row.get("stable_id") for row in records}) != len(records)
     ):
@@ -55,6 +57,19 @@ def weapon_release(game):
 
 def weapon_records(game):
     return weapon_release(game)["records"]
+
+
+def weapon_release_versions(game):
+    """Keep acquisition provenance separate from the active combat baseline."""
+    from .er_err_regulation_release import VERSIONS
+
+    acquisition = weapon_release(game)["version"]
+    calculation = VERSIONS["err" if game == "err" else "er"]
+    return {
+        "acquisition_version": acquisition,
+        "calculation_version": calculation,
+        "calculation_upgrade_pending": acquisition != calculation,
+    }
 
 
 @lru_cache(maxsize=2)
