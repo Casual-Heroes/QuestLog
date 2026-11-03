@@ -90,6 +90,13 @@ CREATOR_OS_ALLOWLIST = tuple(
     if value.strip()
 )
 
+# Recording is staged independently of CreatorOS. Both gates default off.
+CREATOR_RECORDING_ENABLED = os.getenv('CREATOR_RECORDING_ENABLED', '').lower() in {'1', 'true', 'yes', 'on'}
+CREATOR_RECORDING_CAPTURE_ENABLED = os.getenv('CREATOR_RECORDING_CAPTURE_ENABLED', '').lower() in {'1', 'true', 'yes', 'on'}
+CREATOR_RECORDING_CAPTURE_CLIENT_KEYS = tuple(
+    value.strip() for value in os.getenv('CREATOR_RECORDING_CAPTURE_CLIENT_KEYS', '').split(',') if value.strip()
+)
+
 # LearningOS follows the same private-incubation boundary as CreatorOS while
 # keeping an independent feature switch and non-production allowlist.
 _learning_os_default = '1' if not IS_NON_PRODUCTION else ''
@@ -221,6 +228,7 @@ INSTALLED_APPS = [
     'app',
     'app.questlink.apps.QuestLinkConfig',
     'app.creator_os.apps.CreatorOSConfig',
+    'app.highlight_hunter.apps.HighlightHunterConfig',
     'app.journeys.apps.JourneysConfig',
     'app.discovery_library.apps.DiscoveryLibraryConfig',
     'app.learning_os.apps.LearningOSConfig',
@@ -551,6 +559,7 @@ CSP_FRAME_SRC = (
     "https://discord.com",
     "https://store.steampowered.com",
     "https://docs.google.com",
+    "https://drive.google.com",
 )
 CSP_CHILD_SRC = (
     "'self'",
@@ -560,6 +569,7 @@ CSP_CHILD_SRC = (
     "https://discord.com",
     "https://store.steampowered.com",
     "https://docs.google.com",
+    "https://drive.google.com",
 )
 CSP_MEDIA_SRC = (
     "'self'",

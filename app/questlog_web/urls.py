@@ -56,6 +56,7 @@ from app.lfg.api_v1_lfg import (
     api_v1_lfg_transition,
 )
 from .api_v1_progression import api_v1_progression_events
+from .wiki_search import api_wiki_search, wiki_search_results
 from app.questlink.views import (
     api_questlink_account_device_revoke,
     api_questlink_account_devices_revoke_all,
@@ -89,7 +90,20 @@ from app.creator_os.views import (
     api_creator_os_media_import, api_creator_os_media_delete, api_creator_os_twitch_sync,
     api_creator_os_youtube_sync,
     api_creator_os_calendar_feed_rotate, creator_os_calendar_feed,
+    api_creator_os_clip_reel_settings, api_creator_os_clip_reel_rotate,
+    api_creator_os_clip_reel_item, api_creator_os_clip_reel_bulk, creator_os_clip_reel,
+    api_creator_os_clip_reel_next,
     api_v1_creator_os_marker_create, api_v1_creator_os_media_create,
+)
+from app.creator_os.recording_urls import urlpatterns as creator_recording_urlpatterns
+from app.highlight_hunter.views import (
+    api_highlight_cleanup_authorize, api_highlight_clip_create, api_highlight_clip_transition,
+    api_highlight_delivery_queue, api_highlight_delivery_update,
+    api_admin_highlight_remove, api_highlight_pin, api_highlight_remove,
+    api_highlight_retention_audit,
+    api_highlight_session_complete, api_highlight_session_start,
+    api_highlight_service_state, api_public_creator_highlights, highlight_clip_page,
+    highlight_review_queue,
 )
 from app.learning_os.views import (
     learning_os_dashboard, api_learning_os_dashboard,
@@ -235,6 +249,7 @@ from app.communities_social.views_pages import (
     community_register,
     creator_profile,
     creator_register,
+    creator_studio,
     creators,
     gamers,
     network,
@@ -643,6 +658,7 @@ urlpatterns = [
     path('api/admin/operations/proposals/approval/finish/', api_proposal_approval_finish, name='questlog_web_api_proposal_approval_finish'),
     # Private CreatorOS workspace. Each page/API enforces the server-side
     # production admin gate; /creatoros/ is the canonical route.
+    *creator_recording_urlpatterns,
     path('creatoros/', creator_os_dashboard, name='questlog_web_creator_os'),
     path('api/creatoros/dashboard/', api_creator_os_dashboard, name='questlog_web_api_creator_os_dashboard'),
     path('api/creatoros/agent/ask/', api_creator_agent_ask, name='questlog_web_api_creator_agent_ask'),
@@ -692,8 +708,32 @@ urlpatterns = [
     path('creatoros/export/', creator_os_export, name='questlog_web_creator_os_export'),
     path('api/creatoros/calendar-feed/rotate/', api_creator_os_calendar_feed_rotate, name='questlog_web_api_creator_os_calendar_feed_rotate'),
     path('creatoros/calendar/<str:token>.ics', creator_os_calendar_feed, name='questlog_web_creator_os_calendar_feed'),
+    path('api/creatoros/clip-reel/settings/', api_creator_os_clip_reel_settings, name='questlog_web_api_creator_os_clip_reel_settings'),
+    path('api/creatoros/clip-reel/rotate/', api_creator_os_clip_reel_rotate, name='questlog_web_api_creator_os_clip_reel_rotate'),
+    path('api/creatoros/clip-reel/items/<int:media_id>/', api_creator_os_clip_reel_item, name='questlog_web_api_creator_os_clip_reel_item'),
+    path('api/creatoros/clip-reel/items/', api_creator_os_clip_reel_bulk, name='questlog_web_api_creator_os_clip_reel_bulk'),
+    path('creatoros/clip-reel/<str:token>/', creator_os_clip_reel, name='questlog_web_creator_os_clip_reel'),
+    path('api/creatoros/clip-reel/<str:token>/next/', api_creator_os_clip_reel_next, name='questlog_web_api_creator_os_clip_reel_next'),
     path('api/v1/creatoros/markers/', api_v1_creator_os_marker_create, name='questlog_web_api_v1_creator_os_marker_create'),
     path('api/v1/creatoros/media/', api_v1_creator_os_media_create, name='questlog_web_api_v1_creator_os_media_create'),
+
+    # Highlight Hunter keeps unapproved video local and accepts only scoped,
+    # idempotent lifecycle metadata from the creator-owned service.
+    path('creator/highlights/', highlight_review_queue, name='questlog_web_highlight_review'),
+    path('clips/<str:clip_id>/', highlight_clip_page, name='questlog_web_highlight_clip'),
+    path('api/creators/<str:username>/highlights/', api_public_creator_highlights, name='questlog_web_api_public_creator_highlights'),
+    path('api/creator/highlights/<str:clip_id>/pin/', api_highlight_pin, name='questlog_web_api_highlight_pin'),
+    path('api/creator/highlights/<str:clip_id>/remove/', api_highlight_remove, name='questlog_web_api_highlight_remove'),
+    path('api/admin/highlights/<str:clip_id>/remove/', api_admin_highlight_remove, name='questlog_web_api_admin_highlight_remove'),
+    path('api/v1/highlights/sessions/', api_highlight_session_start, name='questlog_web_api_highlight_session_start'),
+    path('api/v1/highlights/sessions/<str:session_id>/complete/', api_highlight_session_complete, name='questlog_web_api_highlight_session_complete'),
+    path('api/v1/highlights/clips/', api_highlight_clip_create, name='questlog_web_api_highlight_clip_create'),
+    path('api/v1/highlights/clips/<str:clip_id>/', api_highlight_clip_transition, name='questlog_web_api_highlight_clip_transition'),
+    path('api/v1/highlights/deliveries/', api_highlight_delivery_queue, name='questlog_web_api_highlight_delivery_queue'),
+    path('api/v1/highlights/state/', api_highlight_service_state, name='questlog_web_api_highlight_service_state'),
+    path('api/v1/highlights/deliveries/<int:delivery_id>/', api_highlight_delivery_update, name='questlog_web_api_highlight_delivery_update'),
+    path('api/v1/highlights/retention-audit/', api_highlight_retention_audit, name='questlog_web_api_highlight_retention_audit'),
+    path('api/v1/highlights/cleanup-authorize/', api_highlight_cleanup_authorize, name='questlog_web_api_highlight_cleanup_authorize'),
 
     # LearningOS private incubation
     path('learningos/', learning_os_dashboard, name='questlog_web_learning_os'),
@@ -934,6 +974,7 @@ urlpatterns = [
     path('profile/', profile, name='questlog_web_profile'),
     path('profile/edit/', lambda request: redirect('/ql/profile/#edit'), name='questlog_web_profile_edit'),
     path('shop/', hero_shop, name='questlog_web_shop'),
+    path('creator/studio/', creator_studio, name='questlog_web_creator_studio'),
     path('creator/register/', creator_register, name='questlog_web_creator_register'),
     path('settings/', settings, name='questlog_web_settings'),
     path('getting-started/', getting_started, name='questlog_web_getting_started'),
@@ -1246,6 +1287,8 @@ urlpatterns = [
     path('api/creators/', api_creators, name='questlog_web_api_creators'),
     path('api/games/', api_games, name='questlog_web_api_games'),
     path('api/igdb/search/', api_igdb_search, name='questlog_web_api_igdb_search'),
+    path('api/wiki/search/', api_wiki_search, name='questlog_web_api_wiki_search'),
+    path('wiki/search/', wiki_search_results, name='questlog_web_wiki_search_results'),
     path('api/steam/game-search/', api_steam_game_search, name='questlog_web_api_steam_game_search'),
     path('api/steam/app-details/', api_steam_app_details, name='questlog_web_api_steam_app_details'),
     path('api/articles/', api_articles, name='questlog_web_api_articles'),

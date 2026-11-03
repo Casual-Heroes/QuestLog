@@ -83,7 +83,11 @@ from .soulslike_physick_contracts import (
     ERR_DETERMINISTIC_PHYSICK_OVERLAYS,
 )
 from .er_err_site_release import item_icon_url, map_kind_icon_url, map_payload, public_asset
-from .er_err_regulation_release import apply_builder_release
+from .er_err_regulation_release import apply_builder_release, category_payload
+from .spell_catalyst_calculations import (
+    attach_held_spell_effects,
+    spell_categories_for_name,
+)
 from app.elden_ring_reforged.data_paths import data_file as err_data_file
 
 logger = logging.getLogger(__name__)
@@ -91,6 +95,31 @@ logger = logging.getLogger(__name__)
 
 def _er_err_icon(game, category, name, fallback=""):
     return item_icon_url(game, category, name) or fallback or ""
+
+
+_SPIRIT_ASH_ICON_ALIASES = {
+    # ERR's presentation names omit the EquipParamGoods suffix/title used by
+    # the validated icon release for these two added summons.
+    'blaidd': 'Blaidd the Half-Wolf',
+    'lazuli sorcerer': 'Lazuli Sorcerer Ashes',
+}
+
+
+def _spirit_ash_icon(game, name):
+    """Resolve Spirit Ash presentation names to validated goods icons."""
+    candidates = [name]
+    normalized = _builder_name_key(name)
+    alias = _SPIRIT_ASH_ICON_ALIASES.get(normalized)
+    if alias:
+        candidates.append(alias)
+    if normalized.endswith("'s ashes"):
+        candidates.append(str(name)[:-8].rstrip())
+    elif normalized.endswith(' ashes'):
+        candidates.append(str(name)[:-6].rstrip())
+    return next((
+        icon for candidate in candidates
+        if (icon := _er_err_icon(game, 'item', candidate))
+    ), '')
 
 
 _LISTENER_OAUTH_STATE_RE = re.compile(r'^[A-Za-z0-9_-]{43,128}$')
@@ -111,6 +140,23 @@ _VANILLA_CLASS_LOADOUT_PATH = (
 _ERR_ENKINDLING_DETERMINISTIC_PATH = err_data_file(
     'err_enkindling_deterministic_v2_3_6_3.json'
 )
+_ERR_ENKINDLING_DAMAGE_PROCS_PATH = err_data_file(
+    'err_enkindling_damage_procs_v2_3_7_1.json'
+)
+_ERR_ENKINDLING_CONTEXT_EFFECTS = {
+    # These values are exact, but require an action/target context and therefore
+    # must not be folded into ordinary weapon sheet AR. The builder exposes
+    # them as opt-in combat previews instead.
+    'Sovereign': {
+        '3': {
+            'type': 'skill_family_damage_mult',
+            'skill_family': 'Redmane',
+            'damage_type': 'all',
+            'value': 1.05,
+            'source_sp_effect_id': 2010070,
+        },
+    },
+}
 _ERR_TALISMAN_DETERMINISTIC_PATH = err_data_file(
     'err_talisman_deterministic_v2_3_4_0.json'
 )
@@ -461,6 +507,7 @@ def _err_builder_regulation():
     with _ERR_BUILDER_REGULATION_PATH.open(encoding='utf-8') as source:
         regulation = json.load(source)
     apply_builder_release(regulation, 'err')
+    attach_held_spell_effects(regulation, 'err')
     with _ERR_CLASS_LOADOUT_PATH.open(encoding='utf-8') as source:
         class_handoff = json.load(source)
     with _ERR_SUPPLEMENTAL_PATH.open(encoding='utf-8') as source:
@@ -500,6 +547,16 @@ def _err_builder_regulation():
     regulation['class_catalog_source'] = class_handoff['source']
     with _ERR_ENKINDLING_DETERMINISTIC_PATH.open(encoding='utf-8') as source:
         regulation['enkindling'] = json.load(source)
+    with _ERR_ENKINDLING_DAMAGE_PROCS_PATH.open(encoding='utf-8') as source:
+        damage_proc_contract = json.load(source)
+    if damage_proc_contract.get('regulation_version') != regulation.get(
+        'regulation_version'
+    ):
+        raise RuntimeError(
+            'ERR Enkindling damage-proc contract version does not match the '
+            'active regulation release'
+        )
+    regulation['enkindling_damage_proc_contract'] = damage_proc_contract
     regulation['scaling_tiers'] = _scaling_tiers_payload('err')
     with _ERR_TALISMAN_DETERMINISTIC_PATH.open(encoding='utf-8') as source:
         talisman_contract = json.load(source)
@@ -526,6 +583,7 @@ def _vanilla_builder_regulation():
     with _VANILLA_BUILDER_REGULATION_PATH.open(encoding='utf-8') as source:
         regulation = json.load(source)
     apply_builder_release(regulation, 'er')
+    attach_held_spell_effects(regulation, 'er')
     regulation['scaling_tiers'] = _scaling_tiers_payload('elden_ring')
     with _VANILLA_CLASS_LOADOUT_PATH.open(encoding='utf-8') as source:
         class_handoff = json.load(source)
@@ -611,7 +669,162 @@ def _weapon_aow_types(weapon_type):
     return [weapon_type] if weapon_type else []
 
 
-def _with_aow_regulation(item, regulation):
+_ERR_AOW_SKILL_FAMILY_SUBCATEGORIES = {
+    # Named specialist groups used by attack-category buffs in the current
+    # regulation. Deliberately omit generic/mechanical categories such as 112
+    # (all skills), 100/154 (charged attacks), and 111 (charged skills): those
+    # describe how a hit behaves, not the skill family it belongs to.
+    105: 'Archery',
+    106: 'Roar',
+    107: 'Breath',
+    115: 'Bubble',
+    119: 'Weapon Throw',
+    123: 'Magma',
+    124: 'Storm',
+    127: 'Stomp',
+    128: 'Stance',
+    129: 'Dance',
+    132: 'Blood Oath',
+    133: 'Dragon Cult',
+    # Sovereign's Legendary SpEffect changes magicSubCategory 134.
+    134: 'Redmane',
+    144: 'Kick',
+    158: 'Rancor / Ghostflame',
+    160: 'Carian',
+    161: 'Ground Slam',
+    168: 'Frenzied Flame',
+    172: 'Mist',
+}
+
+# Some current attacks are unnamed or share a row label with another skill.
+# These overrides retain the category IDs proven by those attacks while making
+# their owning transferable AoW explicit. The labels remain centralized above.
+_ERR_AOW_FAMILY_CATEGORY_OVERRIDES = {
+    'Lightning Slash': (133,),
+    "Savage Lion's Claw": (134,),
+    'Spinning Gravity Thrust': (134,),
+    'Spectral Lance': (119,),
+    'Raptor of the Mists': (),
+}
+
+# DLC-era attack rows are unnamed in the handoff. These classifications are
+# still regulation-backed: they mirror the named specialist categories used by
+# their effects, descriptions, and matching equipment bonuses. General skills
+# are intentionally absent and receive the explicit General classification.
+_ERR_AOW_FAMILY_CLASSIFICATION_OVERRIDES = {
+    'Aspects of the Crucible: Wings': ('Crucible',),
+    'Barricade Shield': ('Shield',),
+    'Blind Spot': ('Evasion',),
+    'Blinkbolt': ('Dragon Cult',),
+    'Carian Sovereignty': ('Carian', 'Stance'),
+    'Divine Beast Frost Stomp': ('Storm', 'Stomp'),
+    'Dryleaf Whirlwind': ('Kick',),
+    'Flame Skewer': ('Fire Knight', 'Stance'),
+    'Flame Spear': ('Fire Knight', 'Stance'),
+    'Ghostflame Call': ('Rancor / Ghostflame',),
+    'Holy Ground': ('Erdtree', 'Shield'),
+    "Igon's Drake Hunt": ('Archery',),
+    'Overhead Stance': ('Stance',),
+    'Golden Parry': ('Parry',),
+    'No Skill': ('No Skill',),
+    'Parry': ('Parry',),
+    'Piercing Throw': ('Weapon Throw',),
+    'Quickstep': ('Evasion',),
+    'Raging Beast': ('Beast', 'Evasion'),
+    'Raptor of the Mists': ('Evasion',),
+    'Rolling Sparks': ('Perfume',),
+    'Savage Claws': ('Beast',),
+    'Scattershot Throw': ('Weapon Throw',),
+    'Shield Bash': ('Shield',),
+    'Shield Crash': ('Shield',),
+    'Shriek of Sorrow': ('Roar',),
+    'Swift Slash': ('Evasion',),
+    'The Poison Flower Blooms Twice': ('Kick',),
+    "Thops's Barrier": ('Parry',),
+    'Vow of the Indomitable': ('Erdtree', 'Shield'),
+    'Wall of Sparks': ('Perfume',),
+    'Wing Stance': ('Stance',),
+}
+
+
+@lru_cache(maxsize=1)
+def _err_aow_skill_families():
+    """Return a complete player-facing family classification for ERR AoWs."""
+    families = {}
+    for row in category_payload('err', 'atk_pc').get('rows') or []:
+        fields = row.get('fields') or {}
+        category_ids = {
+            int(fields.get(field) or 0)
+            for field in ('subCategory1', 'subCategory2')
+        }
+        matched = [
+            {
+                'category_id': category_id,
+                'name': family_name,
+                'source': f'AtkParam_Pc subcategory {category_id}',
+            }
+            for category_id, family_name
+            in _ERR_AOW_SKILL_FAMILY_SUBCATEGORIES.items()
+            if category_id in category_ids
+        ]
+        name = str(row.get('name') or '')
+        marker = '[AOW]'
+        if not matched or marker not in name:
+            continue
+        aow_name = name.split(marker, 1)[1].strip()
+        key = _normalize_aow_name(aow_name)
+        existing = families.setdefault(key, [])
+        for family in matched:
+            if family not in existing:
+                existing.append(family)
+
+    for aow_name, category_ids in _ERR_AOW_FAMILY_CATEGORY_OVERRIDES.items():
+        key = _normalize_aow_name(aow_name)
+        existing = families.setdefault(key, [])
+        for category_id in category_ids:
+            family_name = _ERR_AOW_SKILL_FAMILY_SUBCATEGORIES[category_id]
+            family = {
+                'category_id': category_id,
+                'name': family_name,
+                'source': f'AtkParam_Pc subcategory {category_id}',
+            }
+            if family not in existing:
+                existing.append(family)
+
+    for aow_name, family_names in _ERR_AOW_FAMILY_CLASSIFICATION_OVERRIDES.items():
+        key = _normalize_aow_name(aow_name)
+        existing = families.setdefault(key, [])
+        for family_name in family_names:
+            category_id = next((
+                value for value, name
+                in _ERR_AOW_SKILL_FAMILY_SUBCATEGORIES.items()
+                if name == family_name
+            ), None)
+            family = {
+                'category_id': category_id,
+                'name': family_name,
+                'source': (
+                    f'AtkParam_Pc subcategory {category_id}'
+                    if category_id is not None else
+                    'Current regulation AoW identity'
+                ),
+            }
+            if family not in existing:
+                existing.append(family)
+
+    # Every selectable AoW receives a tag. "General" means that the current
+    # regulation gives it no specialist family category; it is not unresolved.
+    for key in _aow_regulation_entries('err'):
+        if not families.get(key):
+            families[key] = [{
+                'category_id': None,
+                'name': 'General',
+                'source': 'No specialist subcategory in current regulation',
+            }]
+    return families
+
+
+def _with_aow_regulation(item, regulation, game='elden_ring'):
     """Overlay exact compatibility/costs without replacing editorial text."""
     values = regulation or {}
     if values:
@@ -621,6 +834,12 @@ def _with_aow_regulation(item, regulation):
             value.strip() for value in str(item.get('compatible') or '').split(',')
             if value.strip()
         ]
+    skill_family_categories = (
+        deepcopy(_err_aow_skill_families().get(
+            _normalize_aow_name(item.get('name')), []
+        ))
+        if game == 'err' else []
+    )
     item.update({
         'regulation_id': values.get('regulation_id'),
         'sword_arts_id': values.get('sword_arts_id'),
@@ -646,6 +865,12 @@ def _with_aow_regulation(item, regulation):
             'Action-dependent; the regulation does not store one Ash of War stamina cost.'
         ),
         'regulation_verified': bool(values),
+        'skill_families': [family['name'] for family in skill_family_categories],
+        'skill_family_categories': skill_family_categories,
+        'skill_family_source': (
+            'Current ERR AtkParam_Pc subcategories and AoW classification'
+            if skill_family_categories else ''
+        ),
         # EquipParamGem rows are transferable Ashes of War. Weapon-locked
         # native skills live in the weapon rules instead and must never be
         # presented as equippable by an affinity filter.
@@ -9748,6 +9973,8 @@ def render_soulslike_live_game(
             'no_rest_for_the_wicked' if game_key == 'nrftw' else game_key
         ),
         'game_page': page,
+        'wiki_search_game': game_key,
+        'wiki_search_game_label': page['eyebrow'],
         'game_home_database_url': database_urls[game_key],
         'game_home_builder_url': (
             f'/soulslike/builder/?game={page["mode"]}'
@@ -9937,7 +10164,7 @@ def soulslike_tracker(request):
     try:
         with _gds() as db:
             row = db.execute(_t(
-                "SELECT COALESCE(SUM(count),0) FROM web_tracker_download_stats"
+                "SELECT COUNT(*) FROM web_tracker_download_stats"
             )).scalar()
             download_count = int(row or 0)
     except Exception:
@@ -11382,6 +11609,14 @@ def api_sl_weapons(request):
         native_skill['name'] = native_skill_name
         available_affinities = list(current_variants) if current_variants else []
         regulation_infusable = len(available_affinities) > 1
+        preview_affinity = 'Standard'
+        preview_variant = current_variant
+        if not regulation_infusable and affinities:
+            preview_affinity = affinities[0]
+            for fixed_affinity in affinities:
+                if fixed_affinity in current_variants:
+                    preview_variant = current_variants[fixed_affinity]
+                    break
         is_somber_upgrade = (
             current_variant.get('max_upgrade') == 10
             if current_variant else bool(r[20])
@@ -11401,8 +11636,7 @@ def api_sl_weapons(request):
         # still expose the separate Legendary-Enkindled override for Somber
         # weapons; the client checks that capability independently.
         locked_skill = not can_equip_standard_aow
-        weapons.append(_attach_er_err_database_map(
-            {'id': r[0], 'name': display_name, 'type': r[2],
+        weapon_item = {'id': r[0], 'name': display_name, 'type': r[2],
              'damage': {
                  'phy': current_attack.get('0', 0) if current_variant else r[3],
                  'mag': current_attack.get('1', 0) if current_variant else r[4],
@@ -11453,12 +11687,17 @@ def api_sl_weapons(request):
              'regulation_id': (current_variant or {}).get('regulation_id'),
              'regulation_verified': bool(current_variant),
              'calculation_available': bool(current_variant),
+             # The selection UI needs one regulation-backed variant so it can
+             # calculate max-upgrade AR and catalyst scaling against the
+             # player's current stats without issuing a request per row.
+             'ar_preview_affinity': preview_affinity,
+             'ar_preview_variant': deepcopy(preview_variant) if preview_variant else None,
              # ERR fixed affinity effects. `affinity` keeps simple clients
              # compatible; `affinities` preserves multi-affinity weapons.
              'affinity': affinities[0] if affinities else None,
-             'affinities': affinities},
-            game, 'weapon',
-        ))
+             'affinities': affinities}
+        weapon_item = _attach_er_err_database_map(weapon_item, game, 'weapon')
+        weapons.append(weapon_item)
 
     response = {
         'game': game,
@@ -11529,10 +11768,23 @@ def api_sl_spells(request):
         _builder_name_key(name): values
         for name, values in (current_regulation or {}).get('magic', {}).items()
     }
+    category_ids_by_school = {}
+    for row in rows:
+        categories = spell_categories_for_name(
+            'err' if game == 'err' else 'er', row[1],
+        )
+        school = str(row[9] or '').strip().casefold()
+        if school and categories:
+            category_ids_by_school.setdefault(school, set()).update(categories)
+
     spells = []
     for row in rows:
         current = current_magic.get(_builder_name_key(row[1])) or {}
         current_requirements = current.get('requirements') or {}
+        school = str(row[9] or '').strip()
+        school_categories = spell_categories_for_name(
+            'err' if game == 'err' else 'er', row[1],
+        ) or tuple(sorted(category_ids_by_school.get(school.casefold(), ())))
         spells.append(_attach_er_err_database_map({
             'id': row[0],
             'name': row[1],
@@ -11546,7 +11798,8 @@ def api_sl_spells(request):
                 'arc': current_requirements.get('arc', row[7] or 0),
             },
             'image_url': _er_err_icon(game, 'spell', row[1], row[8]),
-            'school': row[9] or '',
+            'school': school,
+            'school_category_ids': list(school_categories),
             'regulation_id': current.get('regulation_id'),
             'regulation_verified': bool(current),
         }, game, 'spell'))
@@ -11757,7 +12010,9 @@ def api_sl_aow(request):
             'image_url': _er_err_icon(game, 'ash_of_war', row[1], row[5]),
             'description': _err_aow_description(key, row[6] or ''),
         }
-        items[key] = _with_aow_regulation(item, verified[1] if verified else None)
+        items[key] = _with_aow_regulation(
+            item, verified[1] if verified else None, game
+        )
 
     # The regulation is the completeness authority. Keep an AoW available even
     # if an older presentation seed omitted it; editorial text can be added
@@ -11771,7 +12026,7 @@ def api_sl_aow(request):
             'image_url': '', 'description': _err_aow_description(
                 key, _AOW_DESCRIPTION_FALLBACKS.get(key, '')
             ),
-        }, values)
+        }, values, game)
 
     ordered = sorted(items.values(), key=lambda item: item['name'].casefold())[:limit]
     ordered = [
@@ -11857,7 +12112,9 @@ def api_sl_err_aow_skills(request):
             'unique_weapon_name': row[8] or '',
             'image_url': _er_err_icon('err', 'ash_of_war', verified[0]),
         }
-        item = _with_aow_regulation(item, verified[1] if verified else None)
+        item = _with_aow_regulation(
+            item, verified[1] if verified else None, 'err'
+        )
         item['armaments'] = item.get('compatibility_label') or item['armaments']
         skills[regulation_key] = item
 
@@ -11871,7 +12128,7 @@ def api_sl_err_aow_skills(request):
             'scaling_note': '', 'acquisition': '', 'is_new': False,
             'is_unique_skill': False, 'unique_weapon_name': '',
             'image_url': _er_err_icon('err', 'ash_of_war', name),
-        }, values)
+        }, values, 'err')
         skills[key]['description'] = vanilla_descriptions.get(key, '')
         skills[key]['effect'] = skills[key]['description']
         skills[key]['armaments'] = skills[key]['compatibility_label']
@@ -11976,9 +12233,25 @@ def api_sl_err_enkindling(request):
     enkindling_contract = _err_builder_regulation()['enkindling']
     deterministic = enkindling_contract['affixes']
     text_overrides = enkindling_contract.get('effect_text_overrides', {})
+    proc_contract = _err_builder_regulation()[
+        'enkindling_damage_proc_contract'
+    ]
+    resolved_procs = {
+        (row['affix'], int(row['star'])): row
+        for row in proc_contract['resolved_bonus_damage_procs']
+    }
+    unresolved_procs = {
+        (row['affix'], int(row['star'])): row
+        for row in proc_contract['unresolved_bonus_damage_procs']
+    }
 
     def _static_effect(name, star, raw):
         return deterministic.get(name, {}).get(str(star), _parse(raw))
+
+    def _context_effect(name, star):
+        return deepcopy(
+            _ERR_ENKINDLING_CONTEXT_EFFECTS.get(name, {}).get(str(star))
+        )
 
     return JsonResponse({
         'regulation_version': _err_builder_regulation()['regulation_version'],
@@ -11991,20 +12264,32 @@ def api_sl_err_enkindling(request):
                         'star': 1,
                         'text': text_overrides.get(r[0], {}).get('1', r[2] or ''),
                         'static_effect': _static_effect(r[0], 1, r[5]),
+                        'context_effect': _context_effect(r[0], 1),
+                        'damage_proc': deepcopy(resolved_procs.get((r[0], 1))),
+                        'unresolved_damage_proc': deepcopy(unresolved_procs.get((r[0], 1))),
                     },
                     {
                         'star': 2,
                         'text': text_overrides.get(r[0], {}).get('2', r[3] or ''),
                         'static_effect': _static_effect(r[0], 2, r[6]),
+                        'context_effect': _context_effect(r[0], 2),
+                        'damage_proc': deepcopy(resolved_procs.get((r[0], 2))),
+                        'unresolved_damage_proc': deepcopy(unresolved_procs.get((r[0], 2))),
                     },
                     {
                         'star': 3,
                         'text': text_overrides.get(r[0], {}).get('3', r[4] or ''),
                         'static_effect': _static_effect(r[0], 3, r[7]),
+                        'context_effect': _context_effect(r[0], 3),
+                        'damage_proc': deepcopy(resolved_procs.get((r[0], 3))),
+                        'unresolved_damage_proc': deepcopy(unresolved_procs.get((r[0], 3))),
                     },
                 ],
             }
             for r in rows
+        ],
+        'damage_proc_calculation_contract': proc_contract[
+            'calculation_contract'
         ],
     })
 
@@ -12059,6 +12344,17 @@ def api_sl_err_enkindling_eligible(request):
     enkindling_contract = _err_builder_regulation()['enkindling']
     deterministic = enkindling_contract['affixes']
     text_overrides = enkindling_contract.get('effect_text_overrides', {})
+    proc_contract = _err_builder_regulation()[
+        'enkindling_damage_proc_contract'
+    ]
+    resolved_procs = {
+        (row['affix'], int(row['star'])): row
+        for row in proc_contract['resolved_bonus_damage_procs']
+    }
+    unresolved_procs = {
+        (row['affix'], int(row['star'])): row
+        for row in proc_contract['unresolved_bonus_damage_procs']
+    }
     variants_by_affix = {}
     for variant in variants:
         variants_by_affix.setdefault(variant['affix'], []).append(variant)
@@ -12079,6 +12375,15 @@ def api_sl_err_enkindling_eligible(request):
                 ),
                 'static_effect': deterministic.get(affix_name, {}).get(
                     str(star), (details.get('static') or {}).get(star)
+                ),
+                'context_effect': deepcopy(
+                    _ERR_ENKINDLING_CONTEXT_EFFECTS.get(
+                        affix_name, {}
+                    ).get(str(star))
+                ),
+                'damage_proc': deepcopy(resolved_procs.get((affix_name, star))),
+                'unresolved_damage_proc': deepcopy(
+                    unresolved_procs.get((affix_name, star))
                 ),
                 'regulation_id': variant['regulation_id'],
                 'sp_effect_ids': variant['sp_effect_ids'],
@@ -12101,6 +12406,9 @@ def api_sl_err_enkindling_eligible(request):
         'variants': variants,
         'regulation_verified': True,
         'eligibility_source': 'EquipParamGem',
+        'damage_proc_calculation_contract': proc_contract[
+            'calculation_contract'
+        ],
     })
 
 
@@ -12581,16 +12889,20 @@ def api_sl_spirit_ashes(request):
         cost_verified = bool(current.get('cost_regulation_verified'))
         fp_cost = current.get('fp_cost') if cost_verified else r[1]
         hp_cost = current.get('hp_cost') if cost_verified else r[2]
-        ashes.append(_normalize_spirit_acquisition(_attach_er_err_database_map({
+        spirit = _attach_er_err_database_map({
             'name': r[0], 'fp_cost': fp_cost or 0, 'hp_cost': hp_cost or 0,
             'enrage_fp_cost': r[3] or 0,
             'summon_type': current.get('summon_type') or r[4] or 'grave',
             'passive_behavior': r[5] or '', 'enraged_behavior': r[6] or '',
             'acquisition': r[7] or '', 'is_new_to_err': bool(r[8]),
+            # Spirit Ashes are EquipParamGoods records and therefore use the
+            # validated item-icon catalog rather than a separate icon family.
+            'image_url': _spirit_ash_icon(game, r[0]),
             'regulation_verified': bool(current),
             'cost_regulation_verified': cost_verified,
             'regulation': current,
-        }, game, 'spirit')))
+        }, game, 'spirit')
+        ashes.append(_normalize_spirit_acquisition(spirit))
     has_regulation_spirits = bool(regulation_spirits)
     return JsonResponse({'ashes': ashes, 'data_scope': (
         'regulation_linked' if has_regulation_spirits else 'catalog_only'

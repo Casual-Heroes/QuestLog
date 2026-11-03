@@ -145,6 +145,7 @@ teststats.py
 *.md
 !SECURITY.md
 !AGENTS.md
+!deploy/questlog-steam-activity.md
 !app/elden_ring/README.md
 !app/elden_ring_reforged/README.md
 !enshrouded-mods/README.md
@@ -323,6 +324,14 @@ cache/
 /enshrouded-mods/diagnostics/
 
 # QuestLog first-party browser assets are runtime source, not generated output.
+!app/creator_os/static/creator_os/recording.js
+!app/creator_os/static/creator_os/recording.20261102-ready.js
+!app/creator_os/static/creator_os/recording.20261102-named-exports.js
+!app/creator_os/static/creator_os/recording.css
+!app/creator_os/tests/test_recording_browser.js
+!deploy/creatoros-recording.md
+!services/alfador_recording/README.md
+!services/alfador_recording/cc_controller_service.recording.patch
 !app/questlog_web/static/questlog_web/**
 !app/refactor_contracts/route_contract.json
 !app/refactor_contracts/template_contract.json
