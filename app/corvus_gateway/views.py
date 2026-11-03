@@ -84,6 +84,7 @@ from .err_deep import (
     weapon_rankings,
 )
 from .registry import GAME_ALIASES, OWNED_RESOURCES
+from .steam_activity import discovery as steam_activity_discovery
 from .spell_analysis import (
     SPELL_COMPARE_SCHEMA,
     SPELL_OBJECTIVES,
@@ -1307,6 +1308,7 @@ def manifest(request):
             for key, value in games.items()
         ],
         "resources": {
+            "steam_activity": steam_activity_discovery(),
             "public": [
                 "games", "knowledge", "game-categories", "game-search",
                 "game-records", "game-record-detail", "err-deep-manifest",

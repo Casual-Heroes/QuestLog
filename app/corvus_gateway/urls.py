@@ -1,6 +1,7 @@
 from django.urls import path
 
 from . import views
+from .steam_activity import steam_activity
 
 
 urlpatterns = [
@@ -49,6 +50,7 @@ urlpatterns = [
     path("api/v1/corvus/games/<str:game>/records/", views.game_records, name="corvus_game_records"),
     path("api/v1/corvus/games/<str:game>/records/<str:record_id>/", views.game_record, name="corvus_game_record"),
     path("api/v1/corvus/me/", views.me, name="corvus_me"),
+    path("api/v1/corvus/me/steam-activity/", steam_activity, name="corvus_steam_activity"),
     path(
         "api/v1/corvus/me/builds/<str:game>/<int:build_id>/analysis/",
         views.build_analysis_saved,
