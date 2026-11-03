@@ -1,0 +1,75 @@
+--- a/cc_controller_service.py
++++ b/cc_controller_service.py
+@@ -84,6 +84,7 @@
+ from behavior_telemetry import BehaviorTelemetry
+ from steam_activity import SteamActivityMonitor
+ from alfador_remote_client import RemoteCoreClient
++from creatoros_recording import RecordingCaptureClient, parse_recording_voice
+ 
+ logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(message)s')
+ 
+@@ -1207,6 +1208,8 @@
+         self.meld_clip_duration_seconds = MELD_CLIP_DURATION_SECONDS
+ 
+         self.mode = 'WAKE_ONLY'  # Start silent until addressed by name
++        self.recording_capture = RecordingCaptureClient.from_environment()
++        self.recording_capture_task = None
+         self.wake_until = 0.0
+         self.user_speaking = False
+ 
+@@ -1708,6 +1711,30 @@
+ 
+ 
+ 
++    async def _capture_recording_voice(self, command, version, wake_authorized):
++        def allowed():
++            return (self.remote_core is None and self.version == version and not self.muted
++                    and (self.mode == 'ACTIVE' or (self.mode == 'WAKE_ONLY' and wake_authorized)))
++
++        try:
++            result = await self.recording_capture.capture(command, authorized=allowed)
++        except asyncio.CancelledError:
++            raise
++        except Exception:
++            # No exception text, URLs, transcripts, payloads or credentials.
++            log.error('CreatorOS recording capture failed locally')
++            return
++        log.info('CreatorOS recording capture result: code=%s uncertain=%s', result.code, result.uncertain)
++        if allowed():
++            await self.send({'type': 'RECORDING_CAPTURE_RESULT', 'result': result.public()})
++
++    async def close_recording_capture(self):
++        task = self.recording_capture_task
++        if task is not None and not task.done():
++            task.cancel()
++            await asyncio.gather(task, return_exceptions=True)
++        await self.recording_capture.close()
++
+     async def set_mode(self, mode: str):
+ 
+         """Authorize a mode change and invalidate pending output."""
+@@ -1956,6 +1983,17 @@
+         # Active mode accepts the compact command directly.
+         # The authorized action is sent to the Windows body and never reaches
+         # the dialogue model.
++        recording_command = parse_recording_voice(text)
++        if self.remote_core is None and recording_command is not None:
++            if self.recording_capture_task is not None and not self.recording_capture_task.done():
++                await self.send({'type': 'RECORDING_CAPTURE_RESULT',
++                                 'result': {'code': 'busy', 'uncertain': False}})
++                return
++            self.recording_capture_task = asyncio.create_task(
++                self._capture_recording_voice(recording_command, self.version, wake_authorized)
++            )
++            return
++
+         clip_command = text.casefold().strip(" ,.!?") in MELD_CLIP_PHRASES
+         clip_authorized = self.mode == 'ACTIVE' or (
+             self.mode == 'WAKE_ONLY' and wake_authorized
+@@ -3952,6 +3990,7 @@
+     finally:
+         if remote_core is not None:
+             await remote_core.stop()
++        await controller.close_recording_capture()
+         await controller.steam.stop()
+         await runner.cleanup()

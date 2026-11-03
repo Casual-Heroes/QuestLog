@@ -421,7 +421,7 @@
           <p class="text-xs text-gray-500 mt-1">Register a Creator Profile to add your content channels, get featured, and show up in the community directory.</p>
           {% endif %}
         </div>
-        <a href="{% url 'questlog_web_creator_register' %}"
+        <a href="{% url 'questlog_web_creator_studio' %}"
            class="flex-shrink-0 px-4 py-2 rounded-lg text-sm font-medium transition
                   {% if creator_profile %}bg-neutral-700 hover:bg-neutral-600 text-white{% else %}bg-purple-600 hover:bg-purple-500 text-white{% endif %}">
           {% if creator_profile %}<i class="fas fa-edit mr-1"></i>Manage{% else %}<i class="fas fa-plus mr-1"></i>Register{% endif %}
@@ -835,14 +835,14 @@
             </div>
           </div>
           {% if creator_profile and creator_profile.twitch_user_id %}
-          <a href="{% url 'questlog_web_creator_register' %}" class="text-xs text-purple-400 hover:text-purple-300">Manage <i class="fas fa-external-link-alt ml-1"></i></a>
+          <a href="{% url 'questlog_web_creator_studio' %}" class="text-xs text-purple-400 hover:text-purple-300">Manage <i class="fas fa-external-link-alt ml-1"></i></a>
           {% elif web_user.twitch_username %}
           <div class="flex items-center gap-3">
             <span class="text-green-400 text-xs"><i class="fas fa-check-circle mr-1"></i>Connected</span>
             <a href="https://twitch.tv/{{ web_user.twitch_username }}" target="_blank" rel="noopener" class="text-xs text-purple-400 hover:text-purple-300">View <i class="fas fa-external-link-alt ml-1"></i></a>
           </div>
           {% else %}
-          <a href="{% url 'questlog_web_creator_register' %}" class="text-xs bg-neutral-700 hover:bg-neutral-600 text-gray-300 px-3 py-1.5 rounded-lg transition">Connect</a>
+          <a href="{% url 'questlog_web_creator_studio' %}" class="text-xs bg-neutral-700 hover:bg-neutral-600 text-gray-300 px-3 py-1.5 rounded-lg transition">Connect</a>
           {% endif %}
         </div>
         <!-- YouTube -->
@@ -861,14 +861,14 @@
             </div>
           </div>
           {% if creator_profile and creator_profile.youtube_channel_id %}
-          <a href="{% url 'questlog_web_creator_register' %}" class="text-xs text-red-400 hover:text-red-300">Manage <i class="fas fa-external-link-alt ml-1"></i></a>
+          <a href="{% url 'questlog_web_creator_studio' %}" class="text-xs text-red-400 hover:text-red-300">Manage <i class="fas fa-external-link-alt ml-1"></i></a>
           {% elif web_user.youtube_channel_name %}
           <div class="flex items-center gap-3">
             <span class="text-green-400 text-xs"><i class="fas fa-check-circle mr-1"></i>Connected</span>
             <a href="https://youtube.com/@{{ web_user.youtube_channel_name }}" target="_blank" rel="noopener" class="text-xs text-red-400 hover:text-red-300">View <i class="fas fa-external-link-alt ml-1"></i></a>
           </div>
           {% else %}
-          <a href="{% url 'questlog_web_creator_register' %}" class="text-xs bg-neutral-700 hover:bg-neutral-600 text-gray-300 px-3 py-1.5 rounded-lg transition">Connect</a>
+          <a href="{% url 'questlog_web_creator_studio' %}" class="text-xs bg-neutral-700 hover:bg-neutral-600 text-gray-300 px-3 py-1.5 rounded-lg transition">Connect</a>
           {% endif %}
         </div>
         <!-- Creator social links -->
@@ -2094,7 +2094,18 @@
     setTimeout(() => document.getElementById('deleteConfirmInput').focus(), 50);
   };
 
-  window.executeDelete = async function() {
+  function confirmDriveFileErasure(data) {
+    const files = (data.pending_drive_files || []).map((file) =>
+      `• ${file.name || 'Highlight clip'}${file.url ? `\n  ${file.url}` : ''}`
+    ).join('\n');
+    const count = Number(data.pending_drive_clips || 0);
+    return window.confirm(
+      `${data.error}\n\n${count} Drive file${count === 1 ? '' : 's'} may remain in your own Google Drive.\n` +
+      `${files ? `\n${files}\n` : ''}\nDelete your QuestLog account anyway?`
+    );
+  }
+
+  window.executeDelete = async function(acknowledgeDriveFiles = false) {
     const input = document.getElementById('deleteConfirmInput').value.trim();
     if (input !== 'DELETE') {
       document.getElementById('deleteConfirmInput').classList.add('border-red-500');
@@ -2104,9 +2115,17 @@
     btn.disabled = true;
     btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i>Deleting…';
     try {
-      const res  = await csrfFetch('{% url "questlog_web_api_privacy_delete" %}', { method: 'POST' });
+      const res  = await csrfFetch('{% url "questlog_web_api_privacy_delete" %}', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ acknowledge_drive_files: acknowledgeDriveFiles }),
+      });
       const data = await res.json();
       if (data.success) { document.getElementById('deleteModal').classList.add('hidden'); window.location.href = '/'; }
+      else if (res.status === 409 && data.code === 'highlight_drive_cleanup_required'
+               && !acknowledgeDriveFiles && confirmDriveFileErasure(data)) {
+        return window.executeDelete(true);
+      }
       else { alert(data.error || 'Deletion failed.'); btn.disabled = false; btn.innerHTML = '<i class="fas fa-trash-alt mr-1"></i>Permanently Delete'; }
     } catch(e) { alert('An error occurred.'); btn.disabled = false; btn.innerHTML = '<i class="fas fa-trash-alt mr-1"></i>Permanently Delete'; }
   };

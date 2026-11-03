@@ -11,6 +11,8 @@ from urllib.parse import urlparse
 
 from sqlalchemy import text
 
+from .clip_reel import clip_reel_schema_available
+
 from app.questlog_web.focus_cycles import cycle_schema_available
 
 
@@ -360,6 +362,14 @@ def delete_workspace(db, user_id):
         "DELETE FROM creator_streams WHERE user_id=:uid",
         "DELETE FROM creator_workspaces WHERE user_id=:uid",
     )
+    from .recording_context_store import table_available
+    if table_available(db):
+        statements = ('DELETE FROM creator_recording_moment_contexts WHERE user_id=:uid',) + statements
+    if clip_reel_schema_available(db):
+        statements = (
+            "DELETE FROM creator_clip_reel_items WHERE user_id=:uid",
+            "DELETE FROM creator_clip_reel_settings WHERE user_id=:uid",
+        ) + statements
     if cycle_schema_available(db, "creator"):
         statements = (
             "DELETE FROM creator_focus_reviews WHERE user_id=:uid",
@@ -685,6 +695,10 @@ def delete_media_asset(db, user_id, media_id):
         DELETE FROM creator_capture_items
         WHERE user_id=:uid AND source_type='media' AND source_id=:id
     """), {"uid": user_id, "id": media})
+    if clip_reel_schema_available(db):
+        db.execute(text("""
+            DELETE FROM creator_clip_reel_items WHERE user_id=:uid AND media_id=:id
+        """), {"uid": user_id, "id": media})
     db.execute(text("""
         UPDATE creator_media_assets SET state='deleted',updated_at=:now
         WHERE id=:id AND user_id=:uid

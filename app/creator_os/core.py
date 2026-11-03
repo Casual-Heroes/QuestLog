@@ -18,6 +18,9 @@ from dateutil.relativedelta import relativedelta
 from sqlalchemy import text
 
 from .operating import AUDIENCE_LADDER, OPERATING_DDL, load_operating_system
+from .clip_reel import (
+    CLIP_REEL_DDL, clip_reel_schema_available, empty_clip_reel, load_clip_reel,
+)
 from app.questlog_web.focus_cycles import (
     CREATOR_CYCLE_DDL,
     cycle_schema_available,
@@ -25,7 +28,7 @@ from app.questlog_web.focus_cycles import (
 )
 
 
-SCHEMA_VERSION = "creator-os.focus-cycles.v9"
+SCHEMA_VERSION = "creator-os.clip-reel.v10"
 MARKER_TYPE_LABELS = {
     "clip": "Clip", "highlight": "Highlight", "funny": "Funny moment",
     "reaction": "Reaction", "boss_attempt": "Boss attempt",
@@ -186,7 +189,7 @@ CORE_DDL = (
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
     """,
 )
-DDL = CORE_DDL + OPERATING_DDL + CREATOR_CYCLE_DDL
+DDL = CORE_DDL + OPERATING_DDL + CLIP_REEL_DDL + CREATOR_CYCLE_DDL
 
 
 def creator_os_environment_enabled():
@@ -855,6 +858,10 @@ def load_dashboard(db, user_id, *, journey_token=None, session_public_id=None,
                    stream_public_id=None, project_public_id=None, search=None,
                    calendar_mode="month", calendar_date=None):
     operating = load_operating_system(db, user_id)
+    operating["clip_reel"] = (
+        load_clip_reel(db, user_id)
+        if clip_reel_schema_available(db) else empty_clip_reel()
+    )
     operating["focus_cycles"] = load_focus_cycles(db, user_id, domain="creator")
     journeys = load_journeys(db, user_id)
     play_sessions = load_play_sessions(db, user_id)
@@ -933,12 +940,14 @@ def load_dashboard(db, user_id, *, journey_token=None, session_public_id=None,
         SELECT i.id AS inbox_id, i.state, i.suggested_format, m.*,
                m.id AS marker_id,
                cs.title AS stream_title, s.build_name AS journey_name
-        FROM creator_inbox_items i JOIN creator_markers m ON m.id=i.marker_id
+        FROM creator_inbox_items i JOIN creator_markers m ON m.id=i.marker_id AND m.user_id=i.user_id
         LEFT JOIN creator_streams cs ON cs.id=m.stream_id AND cs.user_id=i.user_id
         LEFT JOIN sl_collection_sessions s ON s.id=m.run_id AND s.user_id=i.user_id
         WHERE i.user_id=:uid AND i.state IN ('new','reviewed')
         ORDER BY m.occurred_at_ms DESC LIMIT 100
     """), {"uid": user_id}).mappings().all()]
+    from .recording_inbox import enrich_recording_inbox
+    enrich_recording_inbox(db, user_id, inbox)
     projects = [_decorate_labels(dict(row)) for row in db.execute(text("""
         SELECT p.*,ar.ladder_stage,ar.viewer_next_step,ar.destination_url,
                COUNT(ps.id) AS source_count FROM creator_projects p
@@ -1959,6 +1968,10 @@ def delete_marker(db, user_id, marker_id):
     ), {"id": int(marker_id), "uid": user_id}).scalar()
     if not marker:
         raise PermissionError("That moment is not available to this creator.")
+    from .recording_context_store import table_available
+    if table_available(db):
+        db.execute(text('DELETE FROM creator_recording_moment_contexts WHERE marker_id=:id AND user_id=:uid'),
+                   {'id': marker, 'uid': user_id})
     db.execute(text("DELETE FROM creator_project_sources WHERE source_type='marker' AND source_id=:id AND user_id=:uid"), {"id": marker, "uid": user_id})
     db.execute(text("DELETE FROM creator_inbox_items WHERE marker_id=:id AND user_id=:uid"), {"id": marker, "uid": user_id})
     db.execute(text("DELETE FROM creator_markers WHERE id=:id AND user_id=:uid"), {"id": marker, "uid": user_id})
@@ -2064,20 +2077,29 @@ def export_creator_data(db, user_id):
         "creator_capture_items", "creator_media_assets", "creator_project_tasks",
         "creator_project_audience_routes", "creator_weekly_reviews", "creator_experiments",
     )
+    if clip_reel_schema_available(db):
+        tables += ("creator_clip_reel_settings", "creator_clip_reel_items")
+    from .recording_context_store import table_available
+    if table_available(db):
+        tables += ('creator_recording_moment_contexts',)
     if cycle_schema_available(db, "creator"):
         tables += (
             "creator_focus_cycles", "creator_focus_checkins", "creator_focus_reviews",
         )
+    records = {
+        table_name: [dict(row) for row in db.execute(
+            text(f"SELECT * FROM {table_name} WHERE user_id=:uid"),
+            {"uid": user_id},
+        ).mappings().all()]
+        for table_name in tables
+    }
+    for row in records.get("creator_clip_reel_settings", []):
+        if row.get("token"):
+            row["token"] = "[redacted]"
     return {
         "schema_version": SCHEMA_VERSION,
         "exported_at": int(time.time()),
-        "records": {
-            table_name: [dict(row) for row in db.execute(
-                text(f"SELECT * FROM {table_name} WHERE user_id=:uid"),
-                {"uid": user_id},
-            ).mappings().all()]
-            for table_name in tables
-        },
+        "records": records,
     }
 
 

@@ -1,220 +1,237 @@
 {% extends "questlog_web/base_web.html" %}
-{% load static %}
+{% load static profile_identity %}
 
-{% block title %}{{ creator.display_name }} - Creator Profile - QuestLog{% endblock %}
+{% block title %}{{ creator.display_name }} — Creator on QuestLog{% endblock %}
+{% block og_title %}{{ creator.display_name }} — Creator on QuestLog{% endblock %}
+{% block og_description %}{{ creator.bio|default:"Discover this creator's channels, schedule, games, and latest content on QuestLog."|truncatechars:200 }}{% endblock %}
+{% block og_image %}{% if creator_og_image_url %}{{ creator_og_image_url }}{% else %}https://questlog.casual-heroes.com/static/img/siteassets/ql-logo.png{% endif %}{% endblock %}
+{% block og_url %}{{ request.build_absolute_uri }}{% endblock %}
 
 {% block web_content %}
-
-<!-- Banner -->
-{% if creator.banner_url %}
-<div class="w-full h-48 bg-neutral-900 overflow-hidden">
-  <img src="{{ creator.banner_url }}" alt="Banner" class="w-full h-full object-cover">
-</div>
-{% else %}
-<div class="w-full h-32 bg-gradient-to-r from-indigo-900/30 via-neutral-900 to-purple-900/20"></div>
-{% endif %}
-
-<div class="max-w-4xl mx-auto px-4 pb-12">
-
-  <!-- Profile header -->
-  <div class="flex items-end gap-5 -mt-12 mb-6">
-    {% if creator_avatar_url %}
-    <img src="{{ creator_avatar_url }}" alt="{{ creator.display_name }}"
-         class="w-24 h-24 rounded-2xl border-4 border-neutral-950 flex-shrink-0 object-cover">
+<style nonce="{{ request.csp_nonce }}">
+  .creator-hero-banner { height: clamp(15rem, 30vw, 21rem); }
+  .creator-hero-banner::after {
+    background: linear-gradient(180deg, rgba(10,10,10,.08) 10%, rgba(10,10,10,.35) 58%, rgb(10,10,10) 100%);
+    content: "";
+    inset: 0;
+    position: absolute;
+  }
+  .creator-hero-glow {
+    background: radial-gradient(circle at 18% 20%, rgba(168,85,247,.24), transparent 38%),
+                radial-gradient(circle at 82% 35%, rgba(244,63,94,.18), transparent 36%);
+  }
+  .creator-profile-shell {
+    background: linear-gradient(135deg, rgba(23,23,23,.96), rgba(10,10,10,.92));
+    box-shadow: 0 24px 60px rgba(0,0,0,.36);
+  }
+  @media (max-width: 639px) {
+    .creator-hero-banner { height: 14rem; }
+  }
+</style>
+<div class="relative border-b border-neutral-800 bg-neutral-950">
+  <div class="creator-hero-banner relative overflow-hidden">
+    {% if creator_banner_url %}
+    <img src="{{ creator_banner_url }}" alt="" class="h-full w-full object-cover object-center" data-hide-on-error>
     {% else %}
-    <div class="w-24 h-24 rounded-2xl border-4 border-neutral-950 bg-neutral-800 flex items-center justify-center flex-shrink-0">
-      <i class="fas fa-user text-2xl text-gray-600"></i>
-    </div>
+    <div class="h-full w-full bg-gradient-to-br from-purple-950/70 via-neutral-950 to-rose-950/50"></div>
     {% endif %}
-    <div class="flex-1 pb-2">
-      <div class="flex items-center gap-3 flex-wrap">
-        <h1 class="text-2xl font-bold text-white">{{ creator.display_name }}</h1>
-        {% if creator.is_verified %}
-        <span class="px-2 py-0.5 bg-indigo-500/20 border border-indigo-500/40 text-indigo-300 text-xs font-semibold rounded-full">
-          <i class="fas fa-check-circle mr-1"></i>Verified
-        </span>
-        {% endif %}
-        {% if creator.is_current_cotw %}
-        <span class="px-2 py-0.5 bg-yellow-500/20 border border-yellow-500/40 text-yellow-300 text-xs font-semibold rounded-full">
-          <i class="fas fa-crown mr-1"></i>Creator of the Week
-        </span>
-        {% endif %}
-        {% if creator.is_current_cotm %}
-        <span class="px-2 py-0.5 bg-orange-500/20 border border-orange-500/40 text-orange-300 text-xs font-semibold rounded-full">
-          <i class="fas fa-crown mr-1"></i>Creator of the Month
-        </span>
+    <div class="creator-hero-glow absolute inset-0"></div>
+  </div>
+</div>
+
+<main class="mx-auto max-w-6xl px-4 pb-14">
+  <header class="creator-profile-shell relative -mt-20 mb-5 overflow-hidden rounded-2xl border border-purple-500/20 p-4 sm:-mt-24 sm:p-5">
+    <div class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-purple-500 via-fuchsia-400 to-rose-500"></div>
+    <div class="flex flex-col gap-4 sm:flex-row sm:items-end">
+      <div class="shrink-0">
+        {% if creator_avatar_url %}
+        <img src="{{ creator_avatar_url }}" alt="{{ creator.display_name }}" {% profile_avatar_attrs creator_user %}
+             class="h-28 w-28 rounded-2xl border-4 border-neutral-950 bg-neutral-900 object-cover shadow-xl sm:h-32 sm:w-32" data-hide-on-error>
+        {% else %}
+        <div {% profile_avatar_attrs creator_user %} class="flex h-28 w-28 items-center justify-center rounded-2xl border-4 border-neutral-950 bg-purple-900 text-3xl font-black text-white shadow-xl sm:h-32 sm:w-32">
+          {{ creator.display_name|slice:":2"|upper }}
+        </div>
         {% endif %}
       </div>
-      <p class="text-gray-400 text-sm mt-0.5">@{{ creator_user.username }}</p>
+
+      <div class="min-w-0 flex-1 pb-1">
+        <div class="flex flex-wrap items-center gap-2">
+          <h1 class="truncate text-2xl font-black text-white sm:text-3xl">{{ creator.display_name }}</h1>
+          {% if creator.is_verified %}<span title="Verified creator" class="text-blue-400"><i class="fas fa-check-circle"></i><span class="sr-only">Verified creator</span></span>{% endif %}
+          {% if creator.is_current_cotm %}<span class="rounded bg-purple-500/20 px-2 py-1 text-xs font-bold text-purple-300"><i class="fas fa-crown mr-1"></i>COTM</span>{% endif %}
+          {% if creator.is_current_cotw %}<span class="rounded bg-yellow-500/20 px-2 py-1 text-xs font-bold text-yellow-300"><i class="fas fa-star mr-1"></i>COTW</span>{% endif %}
+        </div>
+        <p class="mt-1 text-sm text-gray-400">@{{ creator_user.username }}</p>
+        {% if creator_categories or creator_games %}
+        <div class="mt-2 flex flex-wrap gap-1.5">
+          {% for category in creator_categories|slice:":3" %}<span class="rounded-full bg-purple-500/10 px-2.5 py-1 text-[11px] font-bold text-purple-200">{{ category }}</span>{% endfor %}
+          {% for game in creator_games|slice:":2" %}<span class="rounded-full border border-neutral-700 bg-neutral-950/70 px-2.5 py-1 text-[11px] text-gray-300"><i class="fas fa-gamepad mr-1 text-indigo-400"></i>{{ game }}</span>{% endfor %}
+        </div>
+        {% endif %}
+        <div class="mt-3 flex flex-wrap items-center gap-2">
+          {% if is_live %}
+          <a href="{{ live_url }}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 rounded-lg bg-rose-600 px-4 py-2 text-sm font-bold text-white transition hover:bg-rose-500">
+            <span class="h-2 w-2 animate-pulse rounded-full bg-white"></span>Watch live
+          </a>
+          {% endif %}
+          {% if is_own_creator %}
+          <a href="{% url 'questlog_web_creator_studio' %}" class="inline-flex items-center gap-2 rounded-lg border border-neutral-700 bg-neutral-900 px-4 py-2 text-sm font-bold text-gray-200 transition hover:border-purple-500/50 hover:text-white">
+            <i class="fas fa-pencil-alt text-xs"></i>Edit creator profile
+          </a>
+          <a href="{% url 'questlog_web_highlight_review' %}" class="inline-flex items-center gap-2 rounded-lg border border-purple-500/30 bg-purple-500/10 px-4 py-2 text-sm font-bold text-purple-200 transition hover:bg-purple-500/20">
+            <i class="fas fa-wand-magic-sparkles text-xs"></i>Highlight Hunter
+          </a>
+          {% endif %}
+          <a href="{% url 'questlog_web_creators' %}" class="inline-flex items-center gap-2 px-2 py-2 text-sm text-gray-500 transition hover:text-gray-300">
+            <i class="fas fa-arrow-left text-xs"></i>All creators
+          </a>
+        </div>
+      </div>
     </div>
-    <div class="pb-2">
-      <a href="{% url 'questlog_web_creators' %}"
-         class="text-xs text-gray-500 hover:text-gray-300 transition flex items-center gap-1.5">
-        <i class="fas fa-arrow-left"></i> All Creators
+  </header>
+
+  <nav aria-label="Creator page sections" class="mb-7 flex gap-2 overflow-x-auto pb-1">
+    <a href="#about-creator" class="shrink-0 rounded-full border border-neutral-800 bg-neutral-900/70 px-3 py-1.5 text-xs font-bold text-gray-300 transition hover:border-purple-500/50 hover:text-white"><i class="fas fa-user mr-1.5 text-purple-400"></i>About</a>
+    {% if latest_video_url or creator.latest_stream_title %}<a href="#creator-content" class="shrink-0 rounded-full border border-neutral-800 bg-neutral-900/70 px-3 py-1.5 text-xs font-bold text-gray-300 transition hover:border-rose-500/50 hover:text-white"><i class="fas fa-play mr-1.5 text-rose-400"></i>Latest content</a>{% endif %}
+    {% if creator_schedule %}<a href="#creator-schedule" class="shrink-0 rounded-full border border-neutral-800 bg-neutral-900/70 px-3 py-1.5 text-xs font-bold text-gray-300 transition hover:border-indigo-500/50 hover:text-white"><i class="fas fa-calendar mr-1.5 text-indigo-400"></i>Schedule</a>{% endif %}
+    <a href="#creator-links" class="shrink-0 rounded-full border border-neutral-800 bg-neutral-900/70 px-3 py-1.5 text-xs font-bold text-gray-300 transition hover:border-cyan-500/50 hover:text-white"><i class="fas fa-link mr-1.5 text-cyan-400"></i>Channels</a>
+  </nav>
+
+  {% if is_preview %}
+  <div class="mb-6 rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-100">
+    <i class="fas fa-eye mr-2 text-amber-300"></i>You can preview this page, but it is hidden from public creator discovery.
+  </div>
+  {% endif %}
+
+  {% if is_live %}
+  <section class="mb-6 rounded-2xl border border-rose-500/30 bg-gradient-to-r from-rose-950/55 to-neutral-900 p-5">
+    <p class="text-xs font-black uppercase tracking-[0.16em] text-rose-400">Live now{% if creator_user.live_platform %} on {{ creator_user.live_platform|title }}{% endif %}</p>
+    <div class="mt-2 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div>
+        <h2 class="text-xl font-bold text-white">{{ creator_user.live_title|default:"Join the stream" }}</h2>
+        {% if creator_user.current_game %}<p class="mt-1 text-sm text-gray-400">Streaming {{ creator_user.current_game }}</p>{% endif %}
+      </div>
+      <a href="{{ live_url }}" target="_blank" rel="noopener noreferrer" class="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-white px-4 py-2.5 text-sm font-black text-neutral-950 transition hover:bg-rose-100">
+        <i class="fas fa-play text-xs"></i>Watch stream
       </a>
     </div>
-  </div>
+  </section>
+  {% endif %}
 
-  <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+  <div class="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+    <div class="space-y-6">
+      <section id="about-creator" class="scroll-mt-24 rounded-2xl border border-neutral-800 bg-neutral-900/60 p-5 sm:p-6">
+        <p class="text-xs font-black uppercase tracking-[0.16em] text-purple-400">About the creator</p>
+        {% if creator.bio %}<p class="mt-3 whitespace-pre-line text-sm leading-7 text-gray-300">{{ creator.bio }}</p>{% else %}<p class="mt-3 text-sm text-gray-500">This creator has not added a bio yet.</p>{% endif %}
+        {% if creator_categories or creator_games %}
+        <div class="mt-5 border-t border-neutral-800 pt-5">
+          {% if creator_categories %}<div class="flex flex-wrap gap-2">{% for category in creator_categories %}<span class="rounded-full bg-purple-500/10 px-3 py-1 text-xs font-semibold text-purple-200">{{ category }}</span>{% endfor %}</div>{% endif %}
+          {% if creator_games %}<div class="mt-3 flex flex-wrap gap-2">{% for game in creator_games %}<span class="rounded-full border border-neutral-700 bg-neutral-800 px-3 py-1 text-xs text-gray-300"><i class="fas fa-gamepad mr-1.5 text-indigo-400"></i>{{ game }}</span>{% endfor %}</div>{% endif %}
+        </div>
+        {% endif %}
+      </section>
 
-    <!-- Left: bio + links -->
-    <div class="lg:col-span-2 space-y-5">
-
-      {% if creator.bio %}
-      <div class="bg-neutral-900/50 border border-neutral-800 rounded-xl p-5">
-        <h2 class="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-3">About</h2>
-        <p class="text-gray-300 text-sm leading-relaxed whitespace-pre-line">{{ creator.bio }}</p>
-      </div>
+      {% if highlight_feed.clips or highlight_feed.session or is_own_creator %}
+      <section id="creator-highlights" data-latest-highlight="{% if highlight_feed.clips %}{{ highlight_feed.clips.0.public_id }}{% endif %}" class="rounded-2xl border border-purple-500/20 bg-gradient-to-br from-purple-950/20 to-neutral-900/60 p-5 sm:p-6">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div><p class="text-xs font-black uppercase tracking-[0.16em] text-purple-400">Highlight Hunter</p><h2 class="mt-1 text-xl font-bold text-white">Latest stream moments</h2>{% if highlight_feed.session %}<p class="mt-1 text-xs text-gray-500">{{ highlight_feed.session.title }}</p>{% endif %}</div>
+          <a id="new-highlight-notice" href="{{ request.path }}#creator-highlights" class="hidden rounded-lg bg-purple-600 px-3 py-2 text-xs font-black text-white">New highlight available — refresh</a>
+        </div>
+        {% if highlight_feed.clips %}
+          {% with featured=highlight_feed.clips.0 %}
+          <div class="mt-5 overflow-hidden rounded-xl border border-neutral-800 bg-neutral-950">
+            <div class="aspect-video bg-black"><iframe src="{{ featured.embed_url }}" title="{{ featured.title }}" class="h-full w-full" allow="autoplay; fullscreen" allowfullscreen loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
+            <div class="p-4"><h3 class="font-bold text-white">{{ featured.title }}</h3><p class="mt-1 text-xs text-gray-500">{{ featured.duration_seconds }} seconds</p><a href="{% url 'questlog_web_highlight_clip' featured.public_id %}" class="mt-3 inline-flex text-sm font-bold text-purple-300 hover:text-purple-200">Open shareable clip page <i class="fas fa-arrow-right ml-2 mt-1 text-xs"></i></a></div>
+          </div>
+          {% endwith %}
+          {% if highlight_feed.clips|length > 1 %}<div class="mt-4 grid gap-2 sm:grid-cols-2">{% for clip in highlight_feed.clips|slice:"1:" %}<a href="{% url 'questlog_web_highlight_clip' clip.public_id %}" class="rounded-lg border border-neutral-800 bg-neutral-950/60 p-3 transition hover:border-purple-500/40"><span class="block truncate text-sm font-bold text-gray-200">{{ clip.title }}</span><span class="mt-1 block text-xs text-gray-500">{{ clip.duration_seconds }} seconds</span></a>{% endfor %}</div>{% endif %}
+        {% elif highlight_feed.session and highlight_feed.processing %}
+          <div class="mt-5 rounded-xl border border-dashed border-purple-500/30 p-6 text-center"><i class="fas fa-spinner text-purple-300"></i><p class="mt-2 font-bold text-gray-200">A new highlight is processing</p><p class="mt-1 text-sm text-gray-500">It will appear after public playback is verified.</p></div>
+        {% elif highlight_feed.session %}
+          <div class="mt-5 rounded-xl border border-dashed border-neutral-700 p-6 text-center"><p class="font-bold text-gray-300">No playable highlights yet</p><p class="mt-1 text-sm text-gray-500">Approved moments from this live session will appear here.</p></div>
+        {% else %}
+          <div class="mt-5 rounded-xl border border-dashed border-purple-500/25 bg-neutral-950/40 p-6 text-center"><span class="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-purple-500/10 text-purple-300"><i class="fas fa-wand-magic-sparkles"></i></span><p class="mt-3 font-bold text-gray-200">Your highlight shelf is ready</p><p class="mx-auto mt-1 max-w-lg text-sm text-gray-500">Highlight Hunter has not received a stream session yet. Set up the local companion on your streaming PC to capture and approve your first moment.</p><a href="{% url 'questlog_web_highlight_review' %}" class="mt-4 inline-flex rounded-lg bg-purple-600 px-4 py-2 text-sm font-bold text-white hover:bg-purple-500">Open setup guide</a><span class="sr-only">Highlight feed is offline</span></div>
+        {% endif %}
+        {% if highlight_feed.unavailable %}<p class="mt-3 text-xs text-amber-300">{{ highlight_feed.unavailable }} approved highlight{{ highlight_feed.unavailable|pluralize }} temporarily unavailable.</p>{% endif %}
+      </section>
       {% endif %}
 
-      <!-- Latest YouTube video -->
-      {% if creator.latest_youtube_video_id %}
-      <div class="bg-neutral-900/50 border border-neutral-800 rounded-xl p-5">
-        <h2 class="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-3">
-          <i class="fab fa-youtube text-red-500 mr-2"></i>Latest Video
-        </h2>
-        <a href="https://www.youtube.com/watch?v={{ creator.latest_youtube_video_id }}" target="_blank" rel="noopener noreferrer"
-           class="flex gap-3 group">
-          {% if creator.latest_youtube_thumbnail_url %}
-          <img src="{{ creator.latest_youtube_thumbnail_url }}" alt="Video thumbnail"
-               class="w-32 h-18 rounded-lg object-cover flex-shrink-0 group-hover:opacity-80 transition">
-          {% endif %}
-          <div>
-            <p class="text-white text-sm font-medium group-hover:text-red-400 transition line-clamp-2">
-              {{ creator.latest_youtube_video_title|default:"Watch on YouTube" }}
-            </p>
-            <p class="text-gray-500 text-xs mt-1">YouTube</p>
+      {% if latest_video_url %}
+      <section id="creator-content" class="scroll-mt-24 rounded-2xl border border-neutral-800 bg-neutral-900/60 p-5 sm:p-6">
+        <div class="mb-4 flex items-center justify-between gap-3">
+          <div><p class="text-xs font-black uppercase tracking-[0.16em] text-red-400">Latest from YouTube</p><h2 class="mt-1 text-xl font-bold text-white">Latest video</h2></div>
+          {% for link in platform_links %}{% if link.key == 'youtube' %}<a href="{{ link.url }}" target="_blank" rel="noopener noreferrer" class="text-xs font-semibold text-gray-500 hover:text-red-300">Visit channel <i class="fas fa-arrow-up-right-from-square ml-1"></i></a>{% endif %}{% endfor %}
+        </div>
+        <a href="{{ latest_video_url }}" target="_blank" rel="noopener noreferrer" class="group grid gap-4 rounded-xl border border-neutral-800 bg-neutral-950/60 p-3 transition hover:border-red-500/40 sm:grid-cols-[13rem_minmax(0,1fr)]">
+          <div class="relative aspect-video overflow-hidden rounded-lg bg-neutral-800">
+            {% if latest_video_thumbnail_url %}<img src="{{ latest_video_thumbnail_url }}" alt="" class="h-full w-full object-cover transition group-hover:scale-105" data-hide-on-error>{% endif %}
+            <span class="absolute inset-0 flex items-center justify-center"><span class="flex h-11 w-11 items-center justify-center rounded-full bg-red-600/90 text-white shadow-lg"><i class="fas fa-play ml-0.5"></i></span></span>
           </div>
+          <div class="self-center"><h3 class="font-bold leading-snug text-white transition group-hover:text-red-300">{{ creator.latest_youtube_video_title|default:"Watch the latest video" }}</h3><p class="mt-2 text-sm text-gray-500"><i class="fab fa-youtube mr-1.5 text-red-500"></i>Watch on YouTube</p></div>
         </a>
-      </div>
-      {% endif %}
-
-      <!-- Latest stream -->
-      {% if creator.latest_stream_title %}
-      <div class="bg-neutral-900/50 border border-neutral-800 rounded-xl p-5">
-        <h2 class="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-3">
-          <i class="fas fa-broadcast-tower text-purple-400 mr-2"></i>Last Stream
-        </h2>
-        <div class="flex gap-3">
-          {% if creator.latest_stream_thumbnail_url %}
-          <img src="{{ creator.latest_stream_thumbnail_url }}" alt="Stream thumbnail"
-               class="w-32 rounded-lg object-cover flex-shrink-0">
-          {% endif %}
-          <div>
-            <p class="text-white text-sm font-medium">{{ creator.latest_stream_title }}</p>
-            {% if creator.latest_stream_platform %}
-            <p class="text-gray-500 text-xs mt-1 capitalize">{{ creator.latest_stream_platform }}</p>
-            {% endif %}
-          </div>
+      </section>
+      {% elif creator.latest_stream_title %}
+      <section id="creator-content" class="scroll-mt-24 rounded-2xl border border-neutral-800 bg-neutral-900/60 p-5 sm:p-6">
+        <p class="text-xs font-black uppercase tracking-[0.16em] text-indigo-400">Recently streamed</p>
+        <div class="mt-3 flex gap-4">
+          {% if latest_stream_thumbnail_url %}<img src="{{ latest_stream_thumbnail_url }}" alt="" class="hidden h-24 w-40 rounded-lg object-cover sm:block" data-hide-on-error>{% endif %}
+          <div><h2 class="text-lg font-bold text-white">{{ creator.latest_stream_title }}</h2>{% if creator.latest_stream_platform %}<p class="mt-1 text-sm text-gray-500">{{ creator.latest_stream_platform|title }}</p>{% endif %}</div>
         </div>
-      </div>
+      </section>
       {% endif %}
-
     </div>
 
-    <!-- Right: platform links + stats -->
-    <div class="space-y-5">
+    <aside class="space-y-6">
+      {% if creator.twitch_follower_count or creator.youtube_subscriber_count or creator.kick_follower_count or creator_user.follower_count %}
+      <section class="rounded-2xl border border-neutral-800 bg-neutral-900/60 p-5">
+        <h2 class="text-xs font-black uppercase tracking-[0.14em] text-gray-500">Community</h2>
+        <dl class="mt-4 grid grid-cols-2 gap-4">
+          {% if creator.twitch_follower_count %}<div><dt class="text-[11px] text-gray-500">Twitch</dt><dd class="text-xl font-black text-purple-300">{{ creator.twitch_follower_count }}</dd><span class="text-[10px] text-gray-600">followers</span></div>{% endif %}
+          {% if creator.youtube_subscriber_count %}<div><dt class="text-[11px] text-gray-500">YouTube</dt><dd class="text-xl font-black text-red-300">{{ creator.youtube_subscriber_count }}</dd><span class="text-[10px] text-gray-600">subscribers</span></div>{% endif %}
+          {% if creator.kick_follower_count %}<div><dt class="text-[11px] text-gray-500">Kick</dt><dd class="text-xl font-black text-green-300">{{ creator.kick_follower_count }}</dd><span class="text-[10px] text-gray-600">followers</span></div>{% endif %}
+          {% if creator_user.follower_count %}<div><dt class="text-[11px] text-gray-500">QuestLog</dt><dd class="text-xl font-black text-indigo-300">{{ creator_user.follower_count }}</dd><span class="text-[10px] text-gray-600">followers</span></div>{% endif %}
+        </dl>
+      </section>
+      {% endif %}
 
-      <!-- Platform links -->
-      <div class="bg-neutral-900/50 border border-neutral-800 rounded-xl p-5">
-        <h2 class="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-3">Find Me On</h2>
-        <div class="space-y-2">
-          {% if creator.twitch_url %}
-          <a href="{{ creator.twitch_url }}" target="_blank" rel="noopener noreferrer"
-             class="flex items-center gap-3 text-sm text-gray-300 hover:text-purple-300 transition p-2 rounded-lg hover:bg-purple-500/10">
-            <i class="fab fa-twitch text-purple-400 w-4 text-center"></i>
-            <span>Twitch{% if creator.twitch_display_name %} - {{ creator.twitch_display_name }}{% endif %}</span>
-          </a>
-          {% endif %}
-          {% if creator.youtube_url %}
-          <a href="{{ creator.youtube_url }}" target="_blank" rel="noopener noreferrer"
-             class="flex items-center gap-3 text-sm text-gray-300 hover:text-red-300 transition p-2 rounded-lg hover:bg-red-500/10">
-            <i class="fab fa-youtube text-red-400 w-4 text-center"></i>
-            <span>YouTube{% if creator.youtube_channel_name %} - {{ creator.youtube_channel_name }}{% endif %}</span>
-          </a>
-          {% endif %}
-          {% if creator.kick_url %}
-          <a href="{{ creator.kick_url }}" target="_blank" rel="noopener noreferrer"
-             class="flex items-center gap-3 text-sm text-gray-300 hover:text-green-300 transition p-2 rounded-lg hover:bg-green-500/10">
-            <i class="fas fa-broadcast-tower text-green-400 w-4 text-center"></i>
-            <span>Kick{% if creator.kick_display_name %} - {{ creator.kick_display_name }}{% endif %}</span>
-          </a>
-          {% endif %}
-          {% if creator.tiktok_url %}
-          <a href="{{ creator.tiktok_url }}" target="_blank" rel="noopener noreferrer"
-             class="flex items-center gap-3 text-sm text-gray-300 hover:text-white transition p-2 rounded-lg hover:bg-neutral-700/50">
-            <i class="fab fa-tiktok text-white w-4 text-center"></i>
-            <span>TikTok</span>
-          </a>
-          {% endif %}
-          {% if creator.twitter_url %}
-          <a href="{{ creator.twitter_url }}" target="_blank" rel="noopener noreferrer"
-             class="flex items-center gap-3 text-sm text-gray-300 hover:text-sky-300 transition p-2 rounded-lg hover:bg-sky-500/10">
-            <i class="fab fa-twitter text-sky-400 w-4 text-center"></i>
-            <span>X / Twitter</span>
-          </a>
-          {% endif %}
-          {% if creator.bluesky_url %}
-          <a href="{{ creator.bluesky_url }}" target="_blank" rel="noopener noreferrer"
-             class="flex items-center gap-3 text-sm text-gray-300 hover:text-sky-300 transition p-2 rounded-lg hover:bg-sky-500/10">
-            <i class="fas fa-cloud text-sky-400 w-4 text-center"></i>
-            <span>Bluesky</span>
-          </a>
-          {% endif %}
-          {% if creator.discord_url %}
-          <a href="{{ creator.discord_url }}" target="_blank" rel="noopener noreferrer"
-             class="flex items-center gap-3 text-sm text-gray-300 hover:text-indigo-300 transition p-2 rounded-lg hover:bg-indigo-500/10">
-            <i class="fab fa-discord text-indigo-400 w-4 text-center"></i>
-            <span>Discord</span>
-          </a>
-          {% endif %}
-          {% if creator.fluxer_url %}
-          <a href="{{ creator.fluxer_url }}" target="_blank" rel="noopener noreferrer"
-             class="flex items-center gap-3 text-sm text-gray-300 hover:text-cyan-300 transition p-2 rounded-lg hover:bg-cyan-500/10">
-            <i class="fas fa-bolt text-cyan-400 w-4 text-center"></i>
-            <span>Fluxer</span>
-          </a>
-          {% endif %}
-          {% if creator.website_url %}
-          <a href="{{ creator.website_url }}" target="_blank" rel="noopener noreferrer"
-             class="flex items-center gap-3 text-sm text-gray-300 hover:text-white transition p-2 rounded-lg hover:bg-neutral-700/50">
-            <i class="fas fa-globe text-gray-400 w-4 text-center"></i>
-            <span>Website</span>
-          </a>
-          {% endif %}
-          {% if not creator.twitch_url and not creator.youtube_url and not creator.kick_url and not creator.tiktok_url and not creator.twitter_url and not creator.discord_url and not creator.fluxer_url and not creator.website_url %}
-          <p class="text-gray-600 text-sm">No links added yet.</p>
-          {% endif %}
+      {% if creator_schedule %}
+      <section id="creator-schedule" class="scroll-mt-24 rounded-2xl border border-neutral-800 bg-neutral-900/60 p-5">
+        <h2 class="text-xs font-black uppercase tracking-[0.14em] text-gray-500"><i class="fas fa-calendar-alt mr-1.5 text-indigo-400"></i>Stream schedule</h2>
+        <div class="mt-4 space-y-2">{% for slot in creator_schedule %}<div class="flex items-center gap-3 text-sm"><span class="w-9 shrink-0 font-bold text-indigo-300">{{ slot.day_label }}</span><span class="text-gray-300">{{ slot.start_label }} – {{ slot.end_label }}</span></div>{% endfor %}</div>
+        <p class="mt-3 text-[11px] text-gray-600">Times shown in the creator's timezone: {{ creator_timezone }}</p>
+      </section>
+      {% endif %}
+
+      <section id="creator-links" class="scroll-mt-24 rounded-2xl border border-neutral-800 bg-neutral-900/60 p-5">
+        <h2 class="text-xs font-black uppercase tracking-[0.14em] text-gray-500">Channels and links</h2>
+        {% if platform_links %}
+        <div class="mt-4 grid gap-2">
+          {% for link in platform_links %}<a href="{{ link.url }}" target="_blank" rel="noopener noreferrer" class="flex items-center justify-between rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-2.5 text-sm text-gray-300 transition hover:border-purple-500/40 hover:text-white"><span><i class="{{ link.icon }} mr-2 w-4 text-center text-purple-400"></i>{{ link.label }}</span><i class="fas fa-arrow-up-right-from-square text-[10px] text-gray-600"></i></a>{% endfor %}
         </div>
-      </div>
-
-      <!-- Stats -->
-      <div class="bg-neutral-900/50 border border-neutral-800 rounded-xl p-5">
-        <h2 class="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-3">Stats</h2>
-        <div class="space-y-2">
-          {% if creator.twitch_follower_count %}
-          <div class="flex justify-between text-sm">
-            <span class="text-gray-500">Twitch Followers</span>
-            <span class="text-white font-medium">{{ creator.twitch_follower_count|floatformat:"0" }}</span>
-          </div>
-          {% endif %}
-          {% if creator.youtube_subscriber_count %}
-          <div class="flex justify-between text-sm">
-            <span class="text-gray-500">YouTube Subs</span>
-            <span class="text-white font-medium">{{ creator.youtube_subscriber_count|floatformat:"0" }}</span>
-          </div>
-          {% endif %}
-          {% if creator.youtube_video_count %}
-          <div class="flex justify-between text-sm">
-            <span class="text-gray-500">Videos</span>
-            <span class="text-white font-medium">{{ creator.youtube_video_count }}</span>
-          </div>
-          {% endif %}
-        </div>
-      </div>
-
-    </div>
+        {% else %}<p class="mt-3 text-sm text-gray-500">No public channels have been added yet.</p>{% endif %}
+      </section>
+    </aside>
   </div>
-
-</div>
+</main>
+<script nonce="{{ request.csp_nonce }}">
+(() => {
+  const section = document.getElementById('creator-highlights');
+  const notice = document.getElementById('new-highlight-notice');
+  if (!section || !notice) return;
+  const current = section.dataset.latestHighlight || '';
+  const endpoint = '{% url "questlog_web_api_public_creator_highlights" creator_user.username %}';
+  window.setInterval(async () => {
+    if (document.hidden) return;
+    try {
+      const response = await fetch(endpoint, {headers: {'Accept': 'application/json'}});
+      if (!response.ok) return;
+      const payload = await response.json();
+      const latest = payload.clips && payload.clips[0] ? payload.clips[0].public_id : '';
+      if (latest && latest !== current) notice.classList.remove('hidden');
+    } catch (error) {
+      // Polling is advisory and must never interrupt playback.
+    }
+  }, 30000);
+})();
+</script>
 {% endblock %}

@@ -10,6 +10,7 @@ import requests
 import time
 from typing import Optional, Dict, Any, List
 from datetime import datetime, timedelta
+from urllib.parse import urlparse
 
 
 class TwitchAPIError(Exception):
@@ -44,6 +45,7 @@ class TwitchService:
             'user:read:chat',
             'user:bot',
             'channel:bot',
+            'channel:manage:clips',
         ]
 
         params = {
@@ -79,16 +81,56 @@ class TwitchService:
             raise TwitchAPIError(f"Failed to authorize Twitch clip sync: {exc}") from exc
 
     def get_clips(self, access_token: str, broadcaster_id: str,
-                  started_at: str, ended_at: str, max_results: int = 100) -> List[Dict[str, Any]]:
-        """Get clips captured for a broadcaster in a bounded UTC window."""
+                  started_at: Optional[str] = None,
+                  ended_at: Optional[str] = None,
+                  max_results: int = 100) -> List[Dict[str, Any]]:
+        """Get a broadcaster's clips, optionally within a bounded UTC window."""
+        if bool(started_at) != bool(ended_at):
+            raise TwitchAPIError("Twitch clip windows require both start and end times")
+        remaining = max(1, min(1000, int(max_results)))
+        clips = []
+        cursor = None
+        try:
+            while remaining > 0:
+                params = {
+                    'broadcaster_id': broadcaster_id,
+                    'first': min(100, remaining),
+                }
+                if started_at and ended_at:
+                    params.update({'started_at': started_at, 'ended_at': ended_at})
+                if cursor:
+                    params['after'] = cursor
+                response = requests.get(
+                    'https://api.twitch.tv/helix/clips',
+                    params=params,
+                    headers={
+                        'Authorization': f'Bearer {access_token}',
+                        'Client-Id': self.client_id,
+                    },
+                    timeout=15,
+                )
+                response.raise_for_status()
+                payload = response.json()
+                page = payload.get('data', [])
+                clips.extend(page[:remaining])
+                remaining -= len(page)
+                cursor = payload.get('pagination', {}).get('cursor')
+                if not page or not cursor:
+                    break
+            return clips
+        except requests.exceptions.RequestException as exc:
+            raise TwitchAPIError(f"Failed to synchronize Twitch clips: {exc}") from exc
+
+    def get_clip_download_url(self, access_token: str, broadcaster_id: str,
+                              clip_id: str) -> str:
+        """Return Twitch's short-lived, creator-authorized clip media URL."""
         try:
             response = requests.get(
-                'https://api.twitch.tv/helix/clips',
+                'https://api.twitch.tv/helix/clips/downloads',
                 params={
                     'broadcaster_id': broadcaster_id,
-                    'started_at': started_at,
-                    'ended_at': ended_at,
-                    'first': max(1, min(100, int(max_results))),
+                    'editor_id': broadcaster_id,
+                    'clip_id': clip_id,
                 },
                 headers={
                     'Authorization': f'Bearer {access_token}',
@@ -97,9 +139,27 @@ class TwitchService:
                 timeout=15,
             )
             response.raise_for_status()
-            return response.json().get('data', [])
+            rows = response.json().get('data') or []
+            media_url = rows[0].get('landscape_download_url') if rows else None
+            if not media_url and rows:
+                media_url = rows[0].get('portrait_download_url')
+            parsed = urlparse(str(media_url or ''))
+            hostname = (parsed.hostname or '').lower()
+            trusted_host = (
+                hostname == 'clips.twitchcdn.net'
+                or hostname.endswith('.clips.twitchcdn.net')
+                or hostname.endswith('.cloudfront.net')
+            )
+            if (parsed.scheme != 'https'
+                    or not trusted_host
+                    or parsed.username is not None
+                    or parsed.password is not None):
+                raise TwitchAPIError("Twitch clip media is temporarily unavailable")
+            return media_url
         except requests.exceptions.RequestException as exc:
-            raise TwitchAPIError(f"Failed to synchronize Twitch clips: {exc}") from exc
+            raise TwitchAPIError(
+                "Clean Twitch playback needs a fresh Twitch connection in CreatorOS."
+            ) from exc
 
     def exchange_code_for_token(self, code: str) -> Dict[str, Any]:
         """

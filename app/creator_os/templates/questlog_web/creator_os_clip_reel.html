@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <meta name="referrer" content="no-referrer">
+  <title>CreatorOS Clip Reel</title>
+  <style nonce="{{ request.csp_nonce }}">
+    *{box-sizing:border-box}html,body,#screen{width:100%;height:100%;margin:0;overflow:hidden;background:#000;color:#fff;font-family:system-ui,sans-serif}
+    #player{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000}
+    #player.contain{object-fit:contain}#player.cover{object-fit:cover}
+    #status{position:absolute;inset:0;display:grid;place-items:center;padding:4vw;text-align:center;color:#aaa;font-size:clamp(16px,2vw,32px)}
+    #credit{position:absolute;left:2.5%;right:2.5%;bottom:3%;padding:12px 16px;border-radius:12px;background:rgba(0,0,0,.72);text-shadow:0 1px 2px #000}
+    .is-hidden{display:none!important}
+    #credit strong{display:block;font-size:clamp(14px,1.8vw,28px)}#credit span{font-size:clamp(11px,1.1vw,18px);color:#ccc}
+  </style>
+</head>
+<body>
+<main id="screen" data-next-url="{% url 'questlog_web_api_creator_os_clip_reel_next' reel_token %}">
+  <div id="status">Waiting for an eligible clip...</div>
+  <div id="credit" class="is-hidden"><strong></strong><span></span></div>
+</main>
+<script nonce="{{ request.csp_nonce }}">
+(function () {
+  const screen = document.getElementById('screen');
+  const status = document.getElementById('status');
+  const credit = document.getElementById('credit');
+  const played = [];
+  let timer = null;
+  function schedule(seconds) {
+    window.clearTimeout(timer);
+    timer = window.setTimeout(next, Math.max(0, seconds) * 1000);
+  }
+  async function next() {
+    const old = document.getElementById('player');
+    if (old) old.remove();
+    credit.classList.add('is-hidden');
+    status.classList.remove('is-hidden');
+    try {
+      const url = new URL(screen.dataset.nextUrl, window.location.origin);
+      if (played.length) url.searchParams.set('exclude', played.join(','));
+      const response = await fetch(url, {cache: 'no-store', credentials: 'omit'});
+      if (!response.ok) throw new Error('Clip Reel is unavailable.');
+      const data = await response.json();
+      if (!data.item) { status.textContent = 'No eligible clips yet. Sync Twitch or approve YouTube Shorts in CreatorOS.'; schedule(15); return; }
+      const item = data.item;
+      played.push(item.id); if (played.length > 20) played.shift();
+      let player;
+      if (item.provider === 'twitch') {
+        if (!item.media_url) throw new Error(item.playback_error || 'Reconnect Twitch in CreatorOS for clean clip playback.');
+        player = document.createElement('video');
+        player.autoplay = true;
+        player.muted = Boolean(item.muted);
+        player.playsInline = true;
+        player.preload = 'auto';
+        player.controls = false;
+        player.disablePictureInPicture = true;
+        player.disableRemotePlayback = true;
+        player.src = item.media_url;
+        player.addEventListener('playing', function () { status.classList.add('is-hidden'); });
+        player.addEventListener('ended', function () { schedule(item.intermission_seconds); });
+        player.addEventListener('error', function () { status.textContent = 'This Twitch clip could not be played. Trying another clip...'; schedule(3); });
+        player.addEventListener('canplay', async function startPlayback() {
+          player.removeEventListener('canplay', startPlayback);
+          try {
+            await player.play();
+          } catch (error) {
+            player.muted = true;
+            try { await player.play(); } catch (ignored) { schedule(3); }
+          }
+        });
+      } else {
+        player = document.createElement('iframe');
+        player.referrerPolicy = 'strict-origin';
+        player.allow = 'autoplay; fullscreen'; player.allowFullscreen = true;
+        const source = new URL('https://www.youtube.com/embed/' + encodeURIComponent(item.external_id));
+        source.searchParams.set('autoplay', '1');
+        source.searchParams.set('mute', item.muted ? '1' : '0');
+        source.searchParams.set('playsinline', '1');
+        source.searchParams.set('rel', '0');
+        source.searchParams.set('origin', window.location.origin);
+        player.src = source.href;
+        player.addEventListener('load', function () { status.classList.add('is-hidden'); });
+      }
+      player.id = 'player'; player.className = item.fit_mode === 'cover' ? 'cover' : 'contain';
+      screen.insertBefore(player, status);
+      if (item.show_attribution) {
+        credit.querySelector('strong').textContent = item.title;
+        credit.querySelector('span').textContent = item.provider === 'twitch' ? 'Twitch clip · ' + item.creator_name : 'YouTube Short · ' + item.creator_name;
+        credit.classList.remove('is-hidden');
+      }
+      schedule(item.duration_seconds + item.intermission_seconds + 5);
+    } catch (error) {
+      status.textContent = error.message || 'Clip Reel could not load.';
+      schedule(15);
+    }
+  }
+  next();
+})();
+</script>
+</body>
+</html>

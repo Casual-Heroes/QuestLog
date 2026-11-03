@@ -1,7 +1,7 @@
 {% extends "questlog_web/base_web.html" %}
 {% load static %}
 
-{% block title %}Creator Profile - QuestLog{% endblock %}
+{% block title %}Creator Studio - QuestLog{% endblock %}
 
 {% block web_content %}
 <!-- csp-static-style-migration -->
@@ -27,26 +27,31 @@
 </script>
 
 <!-- Header -->
-<div class="bg-gradient-to-br from-neutral-900 to-neutral-950 border-b border-neutral-800 p-6 mb-6">
-  <div class="max-w-4xl mx-auto">
-    <div class="flex items-center gap-3">
-      <a href="{% url 'questlog_web_creators' %}" class="text-gray-400 hover:text-white transition">
-        <i class="fas fa-arrow-left"></i>
-      </a>
+<div class="mb-6 border-b border-neutral-800 bg-gradient-to-br from-purple-950/55 via-neutral-950 to-neutral-950 px-4 py-7">
+  <div class="mx-auto max-w-6xl">
+    <div class="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
       <div>
-        <h1 class="text-3xl font-bold text-white flex items-center gap-3">
-          <i class="fas fa-video text-red-400"></i>
-          Creator Profile
+        <a href="{% url 'questlog_web_creators' %}" class="mb-3 inline-flex items-center gap-2 text-xs font-semibold text-gray-500 transition hover:text-white">
+          <i class="fas fa-arrow-left"></i>Creator directory
+        </a>
+        <h1 class="flex items-center gap-3 text-3xl font-black text-white">
+          <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-purple-500/15 text-purple-300"><i class="fas fa-wand-magic-sparkles"></i></span>
+          Creator Studio
         </h1>
-        <p class="text-gray-400 mt-1">{% if profile %}Edit your creator profile{% else %}Set up your creator profile{% endif %}</p>
+        <p class="mt-2 max-w-2xl text-sm text-gray-400">Manage the identity, channels, discovery settings, and schedule shown on your public creator page.</p>
       </div>
+      {% if profile %}
+      <a href="{% url 'questlog_web_creator_profile' web_user.username %}" class="inline-flex items-center justify-center gap-2 rounded-lg border border-purple-500/30 bg-purple-500/10 px-4 py-2.5 text-sm font-bold text-purple-100 transition hover:bg-purple-500/20">
+        <i class="fas fa-eye"></i>{% if profile.allow_discovery %}View public page{% else %}Preview hidden page{% endif %}
+      </a>
+      {% endif %}
     </div>
   </div>
 </div>
 
 <!-- Messages -->
 {% if messages %}
-<div class="max-w-4xl mx-auto px-4 mb-4">
+<div class="mx-auto mb-4 max-w-6xl px-4">
   {% for msg in messages %}
   <div class="p-3 rounded-lg text-sm mb-2
     {% if msg.tags == 'error' %}bg-red-900/30 border border-red-700/50 text-red-300
@@ -58,14 +63,47 @@
 </div>
 {% endif %}
 
+<!-- Studio status -->
+<div class="mx-auto mb-6 max-w-6xl px-4">
+  <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
+    <section class="rounded-2xl border border-neutral-800 bg-neutral-900/60 p-5">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p class="text-xs font-black uppercase tracking-[0.16em] text-purple-400">Page readiness</p>
+          <h2 class="mt-1 text-xl font-bold text-white">{{ studio_progress.percent }}% complete</h2>
+          <p class="mt-1 text-sm text-gray-500">{{ studio_progress.complete }} of {{ studio_progress.total }} profile essentials are ready.</p>
+        </div>
+        <span class="rounded-full px-3 py-1 text-xs font-bold {% if profile and profile.allow_discovery %}bg-emerald-500/15 text-emerald-300{% else %}bg-amber-500/15 text-amber-200{% endif %}">
+          {% if profile and profile.allow_discovery %}<i class="fas fa-circle-check mr-1"></i>Public{% else %}<i class="fas fa-eye-slash mr-1"></i>Hidden{% endif %}
+        </span>
+      </div>
+      <div class="mt-5 grid gap-2 sm:grid-cols-2">
+        {% for check in studio_progress.checks %}
+        <div class="flex items-center gap-2 text-xs {% if check.done %}text-gray-300{% else %}text-gray-500{% endif %}">
+          <i class="{% if check.done %}fas fa-circle-check text-emerald-400{% else %}far fa-circle text-neutral-600{% endif %}"></i>{{ check.label }}
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+    <aside class="rounded-2xl border border-neutral-800 bg-neutral-900/60 p-5">
+      <p class="text-xs font-black uppercase tracking-[0.14em] text-gray-500">Page connections</p>
+      <dl class="mt-4 grid grid-cols-2 gap-4">
+        <div><dt class="text-[11px] text-gray-500">OAuth channels</dt><dd class="mt-1 text-2xl font-black text-white">{{ connected_platform_count }}</dd></div>
+        <div><dt class="text-[11px] text-gray-500">Public links</dt><dd class="mt-1 text-2xl font-black text-white">{{ public_link_count }}</dd></div>
+      </dl>
+      <p class="mt-4 border-t border-neutral-800 pt-4 text-xs leading-5 text-gray-500">Only information saved here is used on the public creator page. CreatorOS project data stays private.</p>
+    </aside>
+  </div>
+</div>
+
 <!-- Form -->
-<div class="max-w-4xl mx-auto px-4 pb-8">
+<div class="mx-auto max-w-6xl px-4 pb-8">
   <form id="creatorForm" class="space-y-6">
 
     <!-- Connected Platforms (OAuth) -->
     <div class="bg-neutral-900/50 rounded-lg border border-neutral-800 p-6">
       <h2 class="text-lg font-semibold text-white mb-4">
-        <i class="fas fa-plug text-indigo-400 mr-2"></i>Connected Platforms
+        <i class="fas fa-plug text-indigo-400 mr-2"></i>Connected Channels
       </h2>
       <p class="text-sm text-gray-400 mb-4">Connect your accounts to automatically sync your channel info and enable live stream tracking.</p>
 
@@ -175,7 +213,7 @@
     <!-- Basic Info -->
     <div class="bg-neutral-900/50 rounded-lg border border-neutral-800 p-6">
       <h2 class="text-lg font-semibold text-white mb-4">
-        <i class="fas fa-user text-blue-400 mr-2"></i>About You
+        <i class="fas fa-user text-blue-400 mr-2"></i>Public Identity
       </h2>
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
@@ -351,7 +389,7 @@
     <!-- Discovery Settings -->
     <div class="bg-neutral-900/50 rounded-lg border border-neutral-800 p-6">
       <h2 class="text-lg font-semibold text-white mb-4">
-        <i class="fas fa-eye text-green-400 mr-2"></i>Discovery &amp; Privacy
+        <i class="fas fa-eye text-green-400 mr-2"></i>Page Visibility
       </h2>
       <div class="space-y-3">
         <label class="flex items-center gap-3 cursor-pointer">
@@ -424,12 +462,13 @@
     </div>
 
     <!-- Submit -->
-    <div class="flex items-center justify-between">
-      <a href="{% url 'questlog_web_creators' %}" class="text-gray-400 hover:text-white transition">
-        <i class="fas fa-arrow-left mr-2"></i>Back to Creators
-      </a>
-      <button type="submit" id="submitBtn" class="bg-red-600 hover:bg-red-700 text-white px-8 py-3 rounded-lg font-semibold transition">
-        <i class="fas fa-save mr-2"></i>{% if profile %}Update{% else %}Save{% endif %} Creator Profile
+    <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div>
+        <p id="saveStatus" class="text-sm text-gray-500" role="status" aria-live="polite">Changes are not public until you save them.</p>
+        {% if profile %}<a href="{% url 'questlog_web_creator_profile' web_user.username %}" class="mt-1 inline-block text-xs font-semibold text-purple-300 hover:text-purple-200">Open your creator page <i class="fas fa-arrow-up-right-from-square ml-1"></i></a>{% endif %}
+      </div>
+      <button type="submit" id="submitBtn" class="rounded-lg bg-purple-600 px-8 py-3 font-semibold text-white transition hover:bg-purple-500">
+        <i class="fas fa-save mr-2"></i>{% if profile %}Save page changes{% else %}Create creator page{% endif %}
       </button>
     </div>
   </form>
@@ -440,8 +479,10 @@ document.getElementById('creatorForm').addEventListener('submit', async (e) => {
   e.preventDefault();
 
   const btn = document.getElementById('submitBtn');
+  const status = document.getElementById('saveStatus');
   btn.disabled = true;
   btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Saving...';
+  status.textContent = 'Saving your creator page...';
 
   const val = (id) => { const el = document.getElementById(id); return el ? (el.value || null) : undefined; };
   const formData = {
@@ -485,25 +526,21 @@ document.getElementById('creatorForm').addEventListener('submit', async (e) => {
     const data = await response.json();
 
     if (data.success || data.id) {
-      btn.innerHTML = '<i class="fas fa-check mr-2"></i>Saved!';
-      btn.classList.remove('bg-red-600', 'hover:bg-red-700');
-      btn.classList.add('bg-green-600');
+      btn.innerHTML = '<i class="fas fa-check mr-2"></i>Saved';
+      status.textContent = 'Your creator page changes are saved.';
       setTimeout(() => {
-        btn.innerHTML = '<i class="fas fa-save mr-2"></i>Update Creator Profile';
-        btn.classList.remove('bg-green-600');
-        btn.classList.add('bg-red-600', 'hover:bg-red-700');
-        btn.disabled = false;
-      }, 2000);
+        window.location.reload();
+      }, 700);
     } else {
-      alert(data.error || 'Failed to save creator profile');
+      status.textContent = data.error || 'Failed to save your creator page.';
       btn.disabled = false;
-      btn.innerHTML = '<i class="fas fa-save mr-2"></i>Save Creator Profile';
+      btn.innerHTML = '<i class="fas fa-save mr-2"></i>Save page changes';
     }
   } catch (error) {
     console.error('Failed to save creator profile:', error);
-    alert('Failed to save creator profile. Please try again.');
+    status.textContent = 'Failed to save your creator page. Please try again.';
     btn.disabled = false;
-    btn.innerHTML = '<i class="fas fa-save mr-2"></i>Save Creator Profile';
+    btn.innerHTML = '<i class="fas fa-save mr-2"></i>Save page changes';
   }
 });
 

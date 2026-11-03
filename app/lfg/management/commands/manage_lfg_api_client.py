@@ -12,6 +12,8 @@ from app.lfg.lfg_portability_schema import ensure_lfg_portability_schema
 ALLOWED_SCOPES = {
     "lfg:read", "lfg:write", "lfg:act-as", "lfg:*",
     "progression:write", "progression:*",
+    "highlight:write", "highlight:*",
+    "creator:recording:read", "creator:recording:write",
 }
 
 
@@ -54,6 +56,17 @@ class Command(BaseCommand):
             invalid = scopes - ALLOWED_SCOPES
             if invalid:
                 raise CommandError("Invalid scopes: " + ", ".join(sorted(invalid)))
+            if scopes & {"creator:recording:read", "creator:recording:write"}:
+                if scopes - {"creator:recording:read", "creator:recording:write"}:
+                    raise CommandError("Recording capture requires a dedicated recording-only client")
+                if not options.get('expires_days') or not 1 <= options['expires_days'] <= 365:
+                    raise CommandError("Recording clients require --expires-days between 1 and 365")
+                owner = connection.execute(text(
+                    'SELECT id FROM web_users WHERE id=:id AND is_admin=1 '
+                    'AND COALESCE(is_banned,0)=0 AND COALESCE(is_disabled,0)=0 LIMIT 1'
+                ), {'id': options['owner_user_id']}).scalar()
+                if not owner:
+                    raise CommandError('Recording clients require an active admin owner')
             owner = connection.execute(text(
                 "SELECT id FROM web_users WHERE id=:id LIMIT 1"
             ), {"id": options["owner_user_id"]}).fetchone()

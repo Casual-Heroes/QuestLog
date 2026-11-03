@@ -1,5 +1,8 @@
+import re
+from html.parser import HTMLParser
 from pathlib import Path
 
+from django.template.loader import render_to_string
 from django.test import SimpleTestCase
 
 
@@ -12,7 +15,24 @@ CREATORS_TEMPLATE = (
     / "questlog_web"
     / "creators.html"
 )
+PUBLIC_PROFILE_TEMPLATE = (
+    APP_ROOT
+    / "communities_social"
+    / "templates"
+    / "questlog_web"
+    / "public_profile.html"
+)
 DISCOVERY_VIEW = APP_ROOT / "discovery_library" / "views_discovery.py"
+
+
+class _FirstLinkParser(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.attributes = None
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "a" and self.attributes is None:
+            self.attributes = dict(attrs)
 
 
 class CreatorDiscoveryFrontendTests(SimpleTestCase):
@@ -30,7 +50,53 @@ class CreatorDiscoveryFrontendTests(SimpleTestCase):
         self.assertIn("data-fallback-on-error", self.source)
         self.assertIn("data-hide-on-error", self.source)
         self.assertIn("avatarHtml(creator.username, creator.avatar_url", self.source)
-        self.assertIn("creator.display_name || creator.username", self.source)
+
+    def test_creator_cards_open_accessible_full_creator_pages(self):
+        rendered = render_to_string(
+            "questlog_web/creators.html",
+            {"web_user": None},
+        )
+        overlay = re.search(
+            r"function creatorProfileOverlay\(username, displayName\).*?return `(?P<html>.*?)`;",
+            rendered,
+            re.DOTALL,
+        )
+        self.assertIsNotNone(overlay)
+        markup = overlay.group("html").replace(
+            "${encodeURIComponent(username)}", "Ryven"
+        ).replace(
+            "${escapeHtml(displayName)}", "Ryven"
+        )
+        parser = _FirstLinkParser()
+        parser.feed(markup)
+        self.assertEqual(parser.attributes["href"], "/creators/Ryven/")
+        self.assertEqual(
+            parser.attributes["aria-label"],
+            "View Ryven's creator page",
+        )
+        self.assertIn("ql-creator-overlay", parser.attributes["class"].split())
+        self.assertIn(
+            ".ql-creator-overlay:focus-visible{outline:3px solid #c084fc;outline-offset:-3px}",
+            rendered,
+        )
+        self.assertEqual(
+            rendered.count(
+                "${creatorProfileOverlay(creator.username, creator.display_name)}"
+            ),
+            2,
+        )
+        self.assertIn('class="relative z-20 flex gap-2 mt-2"', self.source)
+        self.assertIn('class="relative z-20 px-3 py-2.5', self.source)
+        self.assertNotIn('role="link"', self.source)
+        self.assertNotIn("function openCreatorPageWithKeyboard(event)", self.source)
+        self.assertNotIn('id="creatorModal"', self.source)
+
+    def test_member_profile_links_to_the_creator_page(self):
+        profile_source = PUBLIC_PROFILE_TEMPLATE.read_text(encoding="utf-8")
+        self.assertIn(
+            "{% url 'questlog_web_creator_profile' profile_user.username %}",
+            profile_source,
+        )
 
     def test_creator_template_has_no_inline_style_or_event_attributes(self):
         self.assertNotRegex(self.source, r"\sstyle\s*=")

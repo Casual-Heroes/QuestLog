@@ -821,6 +821,8 @@ def api_privacy_export(request):
         """), {'user_id': user.id}).mappings().all()
         from app.questlog_web.profile_customization import load_profile_style
         profile_customization = load_profile_style(db, user.id)
+        from app.highlight_hunter.privacy import export_highlight_data
+        highlight_hunter = export_highlight_data(db, user.id)
 
         export_data = {
             'export_date': int(time.time()),
@@ -901,6 +903,7 @@ def api_privacy_export(request):
                 'is_public': bool(row['is_public']),
             } for row in legacy_records],
             'notification_count': len(notifications),
+            'highlight_hunter': highlight_hunter,
         }
 
     response = JsonResponse(export_data)
@@ -920,10 +923,41 @@ def api_privacy_delete(request):
     _ip = get_client_ip(request)
     logger.warning("Account self-deletion initiated: user_id=%s ip=%s", user_id, _ip)
 
+    acknowledge_drive_files = False
+    if request.content_type == 'application/json':
+        try:
+            payload = json.loads(request.body.decode('utf-8') or '{}')
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            return JsonResponse({'error': 'Send a valid JSON object.'}, status=400)
+        if not isinstance(payload, dict):
+            return JsonResponse({'error': 'Send a valid JSON object.'}, status=400)
+        acknowledge_drive_files = payload.get('acknowledge_drive_files') is True
+    else:
+        acknowledge_drive_files = str(
+            request.POST.get('acknowledge_drive_files') or ''
+        ).lower() in {'1', 'true', 'yes', 'on'}
+
     with get_db_session() as db:
         user = db.query(WebUser).filter_by(id=user_id).first()
         if not user:
             return JsonResponse({'error': 'User not found'}, status=404)
+        from app.highlight_hunter.privacy import (
+            HighlightDriveCleanupRequired,
+            delete_highlight_data,
+        )
+        try:
+            delete_highlight_data(
+                db,
+                user_id,
+                acknowledge_drive_files=acknowledge_drive_files,
+            )
+        except HighlightDriveCleanupRequired as exc:
+            return JsonResponse({
+                'error': str(exc),
+                'code': 'highlight_drive_cleanup_required',
+                'pending_drive_clips': exc.count,
+                'pending_drive_files': exc.files,
+            }, status=409)
 
         # Gather file paths to delete from disk after the DB transaction
         post_ids = [p.id for p in db.query(WebPost.id).filter_by(author_id=user_id).all()]
