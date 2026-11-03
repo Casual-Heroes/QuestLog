@@ -72,7 +72,7 @@ class SteamQuestRegressionTests(SimpleTestCase):
             '/api/steamquest/interaction/',
         )
         with open(
-            'app/questlog_web/templates/questlog_web/steamquest.html',
+            'app/discovery_library/templates/questlog_web/steamquest.html',
             encoding='utf-8',
         ) as template_file:
             template = template_file.read()
@@ -84,10 +84,11 @@ class SteamQuestRegressionTests(SimpleTestCase):
             encoding='utf-8',
         ) as base_file:
             base_template = base_file.read()
-        self.assertIn('id="ql-global-game-search"', base_template)
-        self.assertIn('current context, global game search', base_template)
+        self.assertIn('id="ql-global-wiki-search"', base_template)
+        self.assertNotIn('id="ql-global-game-search"', base_template)
+        self.assertIn('current context, global wiki search', base_template)
         self.assertIn('width: 100vw;', base_template)
-        self.assertIn('Help Me Choose', base_template)
+        self.assertIn('Pick a Steam Game', base_template)
         self.assertIn('View My Games', base_template)
         self.assertNotIn('>What Should I Play?</a>', base_template)
         self.assertNotIn('aria-label="QuestLog shortcuts"', base_template)
@@ -96,7 +97,8 @@ class SteamQuestRegressionTests(SimpleTestCase):
             encoding='utf-8',
         ) as home_file:
             member_home = home_file.read()
-        self.assertIn('Not sure? What should I play?', member_home)
+        self.assertIn("data-library-url=\"{% url 'api_steamquest_library' %}\"", member_home)
+        self.assertIn('My Games', member_home)
 
     def test_tag_command_reads_current_steam_contract(self):
         user = SimpleNamespace(steam_id='76561198000000000')

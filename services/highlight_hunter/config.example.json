@@ -1,0 +1,34 @@
+{
+  "state_path": "",
+  "output_dir": "",
+  "questlog_url": "https://questlog.casual-heroes.com",
+  "creator_username": "",
+  "capture_adapter": "manual",
+  "streamerbot_url": "http://127.0.0.1:7474",
+  "streamerbot_action": "",
+  "streamerbot_notify_action": "",
+  "drive_root_folder_id": "",
+  "feed_limit": 5,
+  "score_threshold": 65,
+  "source_scores": {
+    "streamer_marker": 88,
+    "boss_clear": 86,
+    "chat_burst": 72,
+    "transcript": 56,
+    "spark": 52
+  },
+  "keyword_scores": {
+    "no way": 10,
+    "clutch": 8,
+    "finally": 8
+  },
+  "cooldown_seconds": 90,
+  "stable_file_seconds": 5,
+  "minimum_file_bytes": 65536,
+  "processing_timeout_seconds": 21600,
+  "retention_days": 30,
+  "trash_grace_days": 14,
+  "permanent_delete_enabled": false,
+  "review_host": "127.0.0.1",
+  "review_port": 8765
+}

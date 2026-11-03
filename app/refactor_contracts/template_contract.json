@@ -432,6 +432,7 @@
   "questlog_web/twitch_panel_setup.html",
   "questlog_web/unified_dashboard.html",
   "questlog_web/whats_new.html",
+  "questlog_web/wiki_search_results.html",
   "reviews.html",
   "security_hof.html",
   "site_activity_tracker_admin.html",
