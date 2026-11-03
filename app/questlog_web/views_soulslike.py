@@ -1592,8 +1592,9 @@ def api_sl_death(request, token):
 @csrf_exempt
 @require_http_methods(['GET'])
 def api_sl_session_status(request, token):
-    """GET /api/soulslike/session/<token>/status/ - polled by overlay every 3s"""
+    """Return the authoritative run snapshot for pages, apps, and overlays."""
     now = int(time.time())
+    compact = request.GET.get('compact') == '1'
     with get_db_session() as db:
         session = db.execute(text("""
             SELECT id, build_name, game, spoiler_mode, started_at,
@@ -1784,11 +1785,13 @@ def api_sl_session_status(request, token):
         # Deaths per individual boss - only counts deaths logged while that boss was focused.
         # Grouped by boss_key (not boss_name) since multiple bosses share names across
         # locations (e.g. several "Erdtree Avatar" fights) - name alone can't disambiguate.
-        deaths_by_boss_rows = db.execute(text("""
-            SELECT boss_key, COUNT(*) FROM sl_death_events
-            WHERE session_id=:sid AND boss_key IS NOT NULL
-            GROUP BY boss_key
-        """), {'sid': sid}).fetchall()
+        deaths_by_boss_rows = []
+        if not compact:
+            deaths_by_boss_rows = db.execute(text("""
+                SELECT boss_key, COUNT(*) FROM sl_death_events
+                WHERE session_id=:sid AND boss_key IS NOT NULL
+                GROUP BY boss_key
+            """), {'sid': sid}).fetchall()
         deaths_by_boss_key = {r[0]: r[1] for r in deaths_by_boss_rows}
 
         bosses = [
@@ -1836,11 +1839,13 @@ def api_sl_session_status(request, token):
                 # one optional build-matchup adapter cannot be presented.
                 logger.exception('Could not build the MS2 overlay context')
 
-        deaths_log = db.execute(text("""
-            SELECT boss_name, area_name, died_at, life_duration_sec, boss_key
-            FROM sl_death_events WHERE session_id=:sid
-            ORDER BY died_at DESC LIMIT 10
-        """), {'sid': sid}).fetchall()
+        deaths_log = []
+        if not compact:
+            deaths_log = db.execute(text("""
+                SELECT boss_name, area_name, died_at, life_duration_sec, boss_key
+                FROM sl_death_events WHERE session_id=:sid
+                ORDER BY died_at DESC LIMIT 10
+            """), {'sid': sid}).fetchall()
 
     total_items = len(items)
     collected   = sum(1 for i in items if i[2])
@@ -1929,19 +1934,23 @@ def api_sl_session_status(request, token):
         # Boss progress (mortality)
         'bosses_defeated':  bosses_defeated,
         'bosses_total':     bosses_total,
-        'bosses':           bosses,
+        # Browser overlays only render the aggregate and three recent clears.
+        # Avoid sending the complete registry (hundreds of records) on every
+        # reconciliation poll when compact=1.
+        'bosses':           [] if compact else bosses,
         'recent_bosses':    _recent_defeated_bosses(bosses),
         # Collection progress
         'progress':     f'{collected}/{total_items}',
         'collected':    collected,
         'total':        total_items,
-        'items': [
+        'items': [(
+            {'name': i[0], 'type': i[1], 'collected': bool(i[2])}
+            if compact else
             {'name': i[0], 'type': i[1], 'collected': bool(i[2]),
              'collected_at': i[3], 'method': i[4] or '', 'hint': item_hint(i),
              'status_id': i[6]}
-            for i in items
-        ],
-        'recent_deaths': [
+        ) for i in items],
+        'recent_deaths': [] if compact else [
             {'boss': d[0] or '', 'area': d[1] or '', 'at': d[2], 'life': d[3] or 0, 'boss_key': d[4] or ''}
             for d in deaths_log
         ],
@@ -7653,7 +7662,9 @@ def sl_overlay_hollow(request, token):
 
 def sl_overlay_combined(request, token):
     """Combined overlay - Deaths + Rage + Boss Tracker + Items. Single OBS source."""
-    poll_url = request.build_absolute_uri(f'/api/soulslike/session/{token}/status/')
+    poll_url = request.build_absolute_uri(
+        f'/api/soulslike/session/{token}/status/?compact=1'
+    )
     overlay_theme = (
         'classic' if request.GET.get('theme') == 'classic' else 'relic'
     )

@@ -96,7 +96,7 @@ def r2_hub(request):
 @add_web_user_context
 def r2_builder(request):
     """Build planner - archetypes, gear, traits, weapons."""
-    from .views_soulslike import builder_journey_context
+    from app.questlog_web.views_soulslike import builder_journey_context
     share_token = request.GET.get('load', '')[:32]
     load_build = None
     if share_token:

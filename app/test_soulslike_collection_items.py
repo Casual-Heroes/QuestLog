@@ -115,6 +115,9 @@ class SoulslikeCollectionItemTests(SimpleTestCase):
                 )
                 context = render_mock.call_args.args[2]
                 self.assertEqual(context['overlay_theme'], expected)
+                self.assertTrue(context['poll_url'].endswith(
+                    '/api/soulslike/session/test-token/status/?compact=1'
+                ))
 
         source = (
             Path(__file__).parent
@@ -182,8 +185,14 @@ class SoulslikeCollectionItemTests(SimpleTestCase):
         self.assertLess(source.index(helper), source.index('cspSetStyle(bar,'))
         self.assertIn('var loadInFlight = false;', source)
         self.assertIn('if (loadInFlight) return;', source)
-        self.assertIn('setInterval(load, 3000);', source)
+        self.assertIn('var POLL_HEALTHY_MS = 5000;', source)
+        self.assertIn('var POLL_MAX_BACKOFF_MS = 60000;', source)
+        self.assertIn('Math.pow(2, pollFailures - 1)', source)
+        self.assertIn('scheduleLoad(nextPollDelay());', source)
+        self.assertNotIn('setInterval(load,', source)
         self.assertNotIn('setInterval(load, 1000)', source)
+        self.assertIn('if (!TOKEN || activeEventSource !== null) return;', source)
+        self.assertNotIn('setTimeout(connectSSE', source)
 
     def test_standalone_overlays_load_dependencies_and_poll_safely(self):
         template_dir = (

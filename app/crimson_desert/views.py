@@ -208,7 +208,7 @@ def crimson_desert_item_detail(request, category, item_id):
 @ensure_csrf_cookie
 @add_web_user_context
 def crimson_desert_builder(request):
-    from .views_soulslike import builder_journey_context
+    from app.questlog_web.views_soulslike import builder_journey_context
     group_labels = {
         "player": ("Your gear", "Weapons, armor, accessories, packs, and tools."),
         "mount": ("Mount", "Build the equipment carried by your mount."),

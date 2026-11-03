@@ -965,9 +965,30 @@ function renderOverlayItems(items, force) {
 }
 
 var loadInFlight = false;
+var pollTimer = null;
+var pollFailures = 0;
+var POLL_HEALTHY_MS = 5000;
+var POLL_HIDDEN_MS = 30000;
+var POLL_MAX_BACKOFF_MS = 60000;
+
+function nextPollDelay() {
+  if (pollFailures > 0) {
+    return Math.min(POLL_HEALTHY_MS * Math.pow(2, pollFailures - 1), POLL_MAX_BACKOFF_MS);
+  }
+  return document.hidden ? POLL_HIDDEN_MS : POLL_HEALTHY_MS;
+}
+
+function scheduleLoad(delay) {
+  if (pollTimer !== null) window.clearTimeout(pollTimer);
+  pollTimer = window.setTimeout(load, delay);
+}
 
 function load() {
   if (loadInFlight) return;
+  if (pollTimer !== null) {
+    window.clearTimeout(pollTimer);
+    pollTimer = null;
+  }
   loadInFlight = true;
   fetch(POLL_URL, {cache:'no-store'})
     .then(function(r){
@@ -976,6 +997,7 @@ function load() {
     })
     .then(function(d) {
       if (!d || d.error) return;
+      pollFailures = 0;
 
       var fullName = d.build_name || 'Run';
       var bnEl = document.getElementById('bname');
@@ -1069,19 +1091,23 @@ function load() {
       }
     })
     .catch(function(err){
+      pollFailures = Math.min(pollFailures + 1, 8);
       console.warn(err);
     })
     .finally(function(){
       loadInFlight = false;
+      scheduleLoad(nextPollDelay());
     });
 }
 
 // ── SSE real-time push ────────────────────────────────────────────────────────
 var TOKEN = POLL_URL.match(/session\/([^\/]+)\/status/)?.[1] || '';
+var activeEventSource = null;
 
 function connectSSE() {
-  if (!TOKEN) return;
+  if (!TOKEN || activeEventSource !== null) return;
   var sse = new EventSource('/api/soulslike/session/' + TOKEN + '/stream/');
+  activeEventSource = sse;
   sse.onmessage = function(e) {
     try {
       var d = JSON.parse(e.data);
@@ -1192,11 +1218,19 @@ function connectSSE() {
       }
     } catch(err) {}
   };
-  sse.onerror = function() { setTimeout(connectSSE, 3000); };
+  // EventSource already retries transient failures. Creating another source
+  // here multiplies live connections and can exhaust synchronous web workers.
+  sse.onerror = function() {};
 }
 
+window.addEventListener('beforeunload', function() {
+  if (activeEventSource !== null) activeEventSource.close();
+  activeEventSource = null;
+});
+document.addEventListener('visibilitychange', function() {
+  scheduleLoad(0);
+});
 load();
-setInterval(load, 3000);
 </script>
 </body>
 </html>
