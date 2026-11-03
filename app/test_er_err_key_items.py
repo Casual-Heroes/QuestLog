@@ -19,6 +19,7 @@ from app.questlog_web.views_pages import (
     _er_goods_event_map_markers,
     _er_map_payload_with_quests,
 )
+from app.questlog_web.er_err_site_release import map_payload
 
 
 class ErErrKeyItemCatalogTests(SimpleTestCase):
@@ -26,6 +27,66 @@ class ErErrKeyItemCatalogTests(SimpleTestCase):
         for cached in (catalog_rows, _raw_catalog_rows, _route_index, _name_index):
             cached.cache_clear()
         _er_goods_event_map_markers.cache_clear()
+        map_payload.cache_clear()
+
+    def test_mohgs_shackle_has_complete_record_and_area_anchored_pickup(self):
+        expected_ids = {
+            "elden_ring": "er:goods:2150",
+            "err": "err:goods:2150",
+        }
+        for game, stable_id in expected_ids.items():
+            with self.subTest(game=game):
+                row = next(
+                    item for item in catalog_rows(game, "goods")
+                    if item.get("stable_id") == stable_id
+                )
+                self.assertEqual(row["kind"], "Reusable tool")
+                self.assertEqual(row["category"], "reusable_tool")
+                self.assertEqual(row["max_quantity"], 1)
+                self.assertFalse(row["consumed_on_use"])
+                self.assertEqual(row["behavior"]["effect_radius"], 25.0)
+                self.assertEqual(
+                    row["behavior"]["maximum_successful_uses_per_encounter"],
+                    2,
+                )
+                self.assertEqual(row["behavior"]["restrain_duration_seconds"], 5)
+                self.assertEqual(row["behavior"]["works_against"], [
+                    "Mohg, the Omen", "Mohg, Lord of Blood",
+                ])
+                self.assertIn("five seconds", row["summary"])
+                self.assertIn("stops working in Phase 2", row["behavior"]["limitations"])
+                self.assertIn("Bloodboon Ritual (Nihil)", row["behavior"]["limitations"])
+                self.assertIn("power—enough", row["caption"])
+
+                locations = _prepared_map_locations(game, "goods", row)
+                self.assertEqual(len(locations), 1)
+                self.assertEqual(locations[0]["source_id"], 35000310)
+                self.assertEqual(locations[0]["quantity"], 1)
+                self.assertEqual(
+                    locations[0]["description"],
+                    "Found in the lower sewers of the Subterranean "
+                    "Shunning-Grounds beneath Leyndell.",
+                )
+                marker = next(
+                    value for value in map_payload(game)["markers"]
+                    if value.get("id") == (
+                        f"{stable_id}:m35_00_00_00:AEG099_990_9001"
+                    )
+                )
+                self.assertTrue(marker["area_level"])
+                self.assertEqual(marker["source_map_id"], "m35_00_00_00")
+                self.assertEqual(marker["source_local_position"], {
+                    "x": -101.524, "y": -138.364, "z": -256.396,
+                })
+                self.assertFalse(marker["in_chest"])
+                self.assertIn("from the ground", marker["how_to_get"])
+                public_copy = " ".join((
+                    marker["description"], marker["how_to_get"],
+                )).casefold()
+                for internal_term in (
+                    "record", "atlas", "coordinate", "map id", "preserved",
+                ):
+                    self.assertNotIn(internal_term, public_copy)
 
     def _payload(self, game):
         request = RequestFactory().get("/", {"kind": "key item"})

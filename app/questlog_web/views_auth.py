@@ -3255,11 +3255,11 @@ def twitch_oauth_initiate(request):
     client_id = django_settings.TWITCH_CLIENT_ID
     if not client_id:
         messages.error(request, "Twitch integration is not configured.")
-        return redirect('questlog_web_creator_register')
+        return redirect('questlog_web_creator_studio')
 
     scopes = (
         'user:read:email channel:read:subscriptions '
-        'user:read:chat user:bot channel:bot'
+        'user:read:chat user:bot channel:bot channel:manage:clips'
     )
     auth_url = (
         f"https://id.twitch.tv/oauth2/authorize?"
@@ -3280,16 +3280,16 @@ def twitch_oauth_callback(request):
 
     if error or not code:
         messages.error(request, "Twitch authorization was cancelled or failed.")
-        return redirect('questlog_web_creator_register')
+        return redirect('questlog_web_creator_studio')
 
     saved_state = request.session.pop('twitch_oauth_state', None)
     saved_ts = request.session.pop('twitch_oauth_ts', None)
     if not saved_state or not state or not hmac.compare_digest(state, saved_state):
         messages.error(request, "Invalid OAuth state. Please try again.")
-        return redirect('questlog_web_creator_register')
+        return redirect('questlog_web_creator_studio')
     if saved_ts and (int(time.time()) - saved_ts) > 1800:
         messages.error(request, "OAuth session expired. Please try again.")
-        return redirect('questlog_web_creator_register')
+        return redirect('questlog_web_creator_studio')
 
     try:
         from app.services.twitch_service import TwitchService
@@ -3311,14 +3311,14 @@ def twitch_oauth_callback(request):
         refresh_token = token_data.get('refresh_token')
         if not access_token:
             messages.error(request, "Failed to get Twitch access token.")
-            return redirect('questlog_web_creator_register')
+            return redirect('questlog_web_creator_studio')
 
         user_info = svc.get_user_info(access_token)
         channel_info = svc.get_channel_info(access_token, user_info['id'])
     except Exception as e:
         logger.error(f"Twitch OAuth callback error: {e}")
         messages.error(request, "Failed to connect Twitch account.")
-        return redirect('questlog_web_creator_register')
+        return redirect('questlog_web_creator_studio')
 
     now = int(time.time())
     with get_db_session() as db:
@@ -3350,7 +3350,7 @@ def twitch_oauth_callback(request):
 
     request.session.cycle_key()
     messages.success(request, f"Twitch account connected: {user_info['display_name']}")
-    return redirect('questlog_web_creator_register')
+    return redirect('questlog_web_creator_studio')
 
 
 @require_http_methods(["POST"])
@@ -3363,7 +3363,7 @@ def twitch_disconnect(request):
         profile = db.query(WebCreatorProfile).filter_by(user_id=request.web_user.id).first()
         if not profile or not profile.twitch_user_id:
             messages.error(request, "No Twitch account connected.")
-            return redirect('questlog_web_creator_register')
+            return redirect('questlog_web_creator_studio')
 
         if profile.twitch_access_token:
             try:
@@ -3389,7 +3389,7 @@ def twitch_disconnect(request):
         db.commit()
 
     messages.success(request, "Twitch account disconnected.")
-    return redirect('questlog_web_creator_register')
+    return redirect('questlog_web_creator_studio')
 
 
 # --- YouTube OAuth (creator profile) ----------------------------------------
@@ -3405,7 +3405,7 @@ def youtube_oauth_initiate(request):
     redirect_uri = django_settings.YOUTUBE_REDIRECT_URI_QL
     if not client_id:
         messages.error(request, "YouTube integration is not configured.")
-        return redirect('questlog_web_creator_register')
+        return redirect('questlog_web_creator_studio')
 
     scopes = ' '.join(django_settings.YOUTUBE_OAUTH_SCOPES)
     from urllib.parse import urlencode
@@ -3435,16 +3435,16 @@ def youtube_oauth_callback(request):
 
     if error or not code:
         messages.error(request, "YouTube authorization was cancelled or failed.")
-        return redirect('questlog_web_creator_register')
+        return redirect('questlog_web_creator_studio')
 
     saved_state = request.session.pop('youtube_oauth_state', None)
     saved_ts = request.session.pop('youtube_oauth_ts', None)
     if not saved_state or not state or not hmac.compare_digest(state, saved_state):
         messages.error(request, "Invalid OAuth state. Please try again.")
-        return redirect('questlog_web_creator_register')
+        return redirect('questlog_web_creator_studio')
     if saved_ts and (int(time.time()) - saved_ts) > 1800:
         messages.error(request, "OAuth session expired. Please try again.")
-        return redirect('questlog_web_creator_register')
+        return redirect('questlog_web_creator_studio')
 
     try:
         redirect_uri = django_settings.YOUTUBE_REDIRECT_URI_QL
@@ -3470,7 +3470,7 @@ def youtube_oauth_callback(request):
                 str(token_data.get('error') or 'missing_access_token')[:100],
             )
             messages.error(request, "Failed to get YouTube access token.")
-            return redirect('questlog_web_creator_register')
+            return redirect('questlog_web_creator_studio')
 
         from app.services.youtube_service import YouTubeService
         svc = YouTubeService()
@@ -3478,7 +3478,7 @@ def youtube_oauth_callback(request):
     except Exception as e:
         logger.error(f"YouTube OAuth callback error: {e}")
         messages.error(request, "Failed to connect YouTube account.")
-        return redirect('questlog_web_creator_register')
+        return redirect('questlog_web_creator_studio')
 
     now = int(time.time())
     with get_db_session() as db:
@@ -3523,7 +3523,7 @@ def youtube_oauth_callback(request):
         db.commit()
 
     messages.success(request, f"YouTube channel connected: {channel_info.get('title', 'Unknown')}")
-    return redirect('questlog_web_creator_register')
+    return redirect('questlog_web_creator_studio')
 
 
 @require_http_methods(["POST"])
@@ -3534,7 +3534,7 @@ def youtube_disconnect(request):
         profile = db.query(WebCreatorProfile).filter_by(user_id=request.web_user.id).first()
         if not profile or not profile.youtube_channel_id:
             messages.error(request, "No YouTube account connected.")
-            return redirect('questlog_web_creator_register')
+            return redirect('questlog_web_creator_studio')
 
         profile.youtube_channel_id = None
         profile.youtube_channel_name = None
@@ -3556,7 +3556,7 @@ def youtube_disconnect(request):
         db.commit()
 
     messages.success(request, "YouTube account disconnected.")
-    return redirect('questlog_web_creator_register')
+    return redirect('questlog_web_creator_studio')
 
 
 # --- Kick OAuth (creator profile) --------------------------------------------
@@ -3572,7 +3572,7 @@ def kick_oauth_initiate(request):
     redirect_uri = getattr(django_settings, 'KICK_REDIRECT_URI_QL', '')
     if not client_id:
         messages.error(request, "Kick integration is not configured.")
-        return redirect('questlog_web_creator_register')
+        return redirect('questlog_web_creator_studio')
 
     from urllib.parse import urlencode
     auth_url = (
@@ -3599,16 +3599,16 @@ def kick_oauth_callback(request):
 
     if error or not code:
         messages.error(request, "Kick authorization was cancelled or failed.")
-        return redirect('questlog_web_creator_register')
+        return redirect('questlog_web_creator_studio')
 
     saved_state = request.session.pop('kick_oauth_state', None)
     saved_ts = request.session.pop('kick_oauth_ts', None)
     if not saved_state or not state or not hmac.compare_digest(state, saved_state):
         messages.error(request, "Invalid OAuth state. Please try again.")
-        return redirect('questlog_web_creator_register')
+        return redirect('questlog_web_creator_studio')
     if saved_ts and (int(time.time()) - saved_ts) > 1800:
         messages.error(request, "OAuth session expired. Please try again.")
-        return redirect('questlog_web_creator_register')
+        return redirect('questlog_web_creator_studio')
 
     client_id = getattr(django_settings, 'KICK_CLIENT_ID', '')
     client_secret = getattr(django_settings, 'KICK_CLIENT_SECRET', '')
@@ -3633,7 +3633,7 @@ def kick_oauth_callback(request):
         refresh_token = token_data.get('refresh_token')
         if not access_token:
             messages.error(request, "Failed to get Kick access token.")
-            return redirect('questlog_web_creator_register')
+            return redirect('questlog_web_creator_studio')
 
         # Fetch user info
         user_resp = _requests.get(
@@ -3665,7 +3665,7 @@ def kick_oauth_callback(request):
     except Exception as e:
         logger.error(f"Kick OAuth callback error: {e}")
         messages.error(request, "Failed to connect Kick account.")
-        return redirect('questlog_web_creator_register')
+        return redirect('questlog_web_creator_studio')
 
     now = int(time.time())
     with get_db_session() as db:
@@ -3693,7 +3693,7 @@ def kick_oauth_callback(request):
         db.commit()
 
     messages.success(request, f"Kick account connected: {kick_display_name or kick_slug}")
-    return redirect('questlog_web_creator_register')
+    return redirect('questlog_web_creator_studio')
 
 
 @require_http_methods(["POST"])
@@ -3704,7 +3704,7 @@ def kick_disconnect(request):
         profile = db.query(WebCreatorProfile).filter_by(user_id=request.web_user.id).first()
         if not profile or not profile.kick_user_id:
             messages.error(request, "No Kick account connected.")
-            return redirect('questlog_web_creator_register')
+            return redirect('questlog_web_creator_studio')
 
         profile.kick_user_id = None
         profile.kick_display_name = None
@@ -3719,7 +3719,7 @@ def kick_disconnect(request):
         db.commit()
 
     messages.success(request, "Kick account disconnected.")
-    return redirect('questlog_web_creator_register')
+    return redirect('questlog_web_creator_studio')
 
 
 # =============================================================================

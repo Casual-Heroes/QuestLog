@@ -76,6 +76,20 @@ class GameAdminRequestSecurityTests(SimpleTestCase):
             is_banned=False,
         )
 
+    def test_status_rate_key_supports_unix_socket_requests(self):
+        from app.admin_operations.views_admin import _quest_control_rate_key
+
+        request = self.factory.get(
+            "/api/admin/quest-control/server/status/?bot=ShroudQuest01",
+            REMOTE_ADDR="",
+        )
+        request.web_user = self.admin
+
+        self.assertEqual(
+            _quest_control_rate_key(None, request),
+            "user:7",
+        )
+
     @mock.patch("app.questlog_web.views_admin.get_web_user")
     def test_requires_json_content_type(self, get_web_user):
         from app.questlog_web.views_admin import api_quest_control_god_action

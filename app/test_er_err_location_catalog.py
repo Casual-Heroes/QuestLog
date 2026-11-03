@@ -48,6 +48,21 @@ class ErErrLocationCatalogTests(SimpleTestCase):
         self.assertEqual(er_imp["placement_count"], 16)
         self.assertEqual(err_imp["placement_count"], 17)
 
+    def test_mohgs_shackle_is_one_non_chest_interior_pickup(self):
+        for game in ("elden_ring", "err"):
+            with self.subTest(game=game):
+                location = next(
+                    row for row in catalog_rows(game, "locations")
+                    if row["name"] == "Subterranean Shunning-Grounds"
+                )
+                shackle = next(
+                    row for row in location["items"]
+                    if row["name"] == "Mohg's Shackle"
+                )
+                self.assertEqual(shackle["placement_count"], 1)
+                self.assertEqual(shackle["quantity"], 1)
+                self.assertFalse(shackle["in_chest"])
+
     def test_location_detail_prepares_safe_links(self):
         location = next(
             row for row in catalog_rows("err", "locations")

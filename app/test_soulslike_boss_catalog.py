@@ -11,15 +11,16 @@ from app.questlog_web.soulslike_boss_catalog import (
     find_supplemental_boss,
     supplemental_bosses,
 )
+from app.questlog_web.er_err_regulation_release import boss_handoff_receipt
 from app.questlog_web.soulslike_database_release import (
     _SOULSLIKE_BOSS_COMBAT_PATH,
     _SOULSLIKE_BOSS_REGULATION_VERSIONS,
-    _VANILLA_BUILDER_REGULATION_PATH,
     _boss_detail_payload,
     api_sl_boss_matchup,
     _public_boss_key,
     _soulslike_boss_combat,
     _soulslike_database_patch_history,
+    _vanilla_builder_regulation,
 )
 
 
@@ -73,12 +74,13 @@ class SupplementalBossCatalogTests(SimpleTestCase):
             for detail in group['details']
         }
 
-        self.assertEqual(history['current'], '2.3.6.3')
-        self.assertEqual(history['compared_with'], '2.3.5.3')
-        self.assertTrue(any('Gilded Note' in row for row in details))
+        self.assertEqual(history['current'], '2.3.7.1')
+        self.assertEqual(history['compared_with'], '2.3.6.3')
         self.assertTrue(any('Astel NPC rows' in row for row in details))
         self.assertIn('Reforged developers', history['attribution'])
         previous = history['previous_releases'][0]
+        self.assertEqual(previous['version'], '2.3.6.3')
+        previous = history['previous_releases'][1]
         previous_details = {
             detail
             for group in previous['groups']
@@ -86,13 +88,13 @@ class SupplementalBossCatalogTests(SimpleTestCase):
         }
         self.assertEqual(previous['version'], '2.3.5.3')
         self.assertTrue(any('Madness effects' in row for row in previous_details))
-        prior = history['previous_releases'][1]
+        prior = history['previous_releases'][2]
         prior_details = {
             detail for group in prior['groups'] for detail in group['details']
         }
         self.assertEqual(prior['version'], '2.3.5.2')
         self.assertTrue(any('Backhand Blades' in row for row in prior_details))
-        older = history['previous_releases'][2]
+        older = history['previous_releases'][3]
         older_details = {
             detail for group in older['groups'] for detail in group['details']
         }
@@ -154,6 +156,49 @@ class SupplementalBossCatalogTests(SimpleTestCase):
         self.assertNotIn(
             'Hand Ballista', {row['name'] for row in payload['rankings']},
         )
+
+    def test_err_sanguine_proc_stays_out_of_ar_and_uses_boss_defenses(self):
+        equipped_spec = json.dumps({
+            'slot': 'rh1',
+            'name': 'Duelist Greataxe',
+            'affinity': 'Standard',
+            'upgrade_level': 25,
+            'enkindling': {
+                'affix': 'Sanguine',
+                'rarity': 'rare',
+                # The API must ignore caller-supplied proc magnitudes and use
+                # the checked-in regulation contract.
+                'raw_attack_power': 999,
+            },
+        })
+        request = RequestFactory().post(
+            '/api/soulslike/boss-matchup/',
+            {
+                'game': 'err',
+                'boss': 'Fire Giant (Mountaintops of the Giants)',
+                'equipped': 'Duelist Greataxe',
+                'equipped_spec': equipped_spec,
+                'include_unusable': '1',
+            },
+        )
+        request.META['REMOTE_ADDR'] = '127.0.0.3'
+
+        response = api_sl_boss_matchup(request)
+        payload = json.loads(response.content)
+        equipped = next(
+            row for row in payload['equipped'] if row['slot'] == 'rh1'
+        )
+        proc = equipped['enkindling_damage_procs'][0]
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(proc['affix'], 'Sanguine')
+        self.assertEqual(proc['damage_type'], 'fire')
+        self.assertEqual(proc['raw_attack_power'], 18)
+        self.assertEqual(proc['defense'], 55)
+        self.assertEqual(proc['negation'], 50)
+        self.assertEqual(proc['normalized_damage'], 1)
+        self.assertFalse(proc['sheet_ar_inclusion'])
+        self.assertEqual(equipped['sheet_ar'], equipped['base_sheet_ar'])
 
     def test_matchup_pages_send_large_calculations_in_post_bodies(self):
         template_root = (
@@ -230,8 +275,7 @@ class SupplementalBossCatalogTests(SimpleTestCase):
                     self.assertEqual(match.kwargs['boss_key'], boss_key)
 
     def test_elden_ring_boss_release_matches_checked_in_exports(self):
-        with _VANILLA_BUILDER_REGULATION_PATH.open(encoding='utf-8') as source:
-            builder_release = json.load(source)['regulation_version']
+        builder_release = _vanilla_builder_regulation()['regulation_version']
         boss_data = _soulslike_boss_combat()['games']['elden_ring']
         boss_release = boss_data['regulation_version']
         self.assertEqual(
@@ -241,7 +285,10 @@ class SupplementalBossCatalogTests(SimpleTestCase):
         self.assertEqual(builder_release, boss_release)
         self.assertEqual(
             boss_data['verification']['status'],
-            'carried_forward_no_game_data_changes',
+            'carried_forward_after_exact_source_row_audit',
+        )
+        self.assertEqual(
+            boss_data['verification']['referenced_npc_rows_checked'], 743,
         )
 
     def test_elden_ring_export_profiles_are_not_hidden_by_release_guard(self):
@@ -262,33 +309,62 @@ class SupplementalBossCatalogTests(SimpleTestCase):
 
         self.assertTrue(bosses[0]['combat_verified'])
         self.assertEqual(coverage['coverage'], 1)
-        self.assertEqual(coverage['regulation_version'], '1.17.1')
+        self.assertEqual(coverage['regulation_version'], '1.17.3')
 
     def test_err_boss_export_is_audited_for_active_release(self):
         data = _soulslike_boss_combat()['games']['err']
 
-        self.assertEqual(data['regulation_version'], '2.3.6.3')
+        self.assertEqual(data['regulation_version'], '2.3.7.1')
         self.assertEqual(
             data['verification']['status'],
-            'carried_forward_after_exact_source_row_audit',
+            'carried_forward_with_explicit_row_updates',
+        )
+        self.assertEqual(
+            data['verification']['referenced_npc_rows_checked'], 720,
+        )
+
+    def test_boss_handoff_receipt_is_pinned_to_the_active_release(self):
+        receipt = boss_handoff_receipt()
+
+        self.assertEqual(receipt['versions'], {
+            'elden_ring': '1.17.3', 'err': '2.3.7.1',
+        })
+        self.assertTrue(
+            receipt['boss_diffs']['elden_ring']['safe_to_carry_forward'],
+        )
+        self.assertEqual(
+            receipt['boss_diffs']['err']['changed_rows'],
+            [{
+                'table': 'NpcParam', 'row_id': 46200062, 'field': 'hp',
+                'before': 5988, 'after': 6766,
+            }],
+        )
+        self.assertEqual(
+            len(receipt['verified_player_style_chara_init']), 13,
         )
 
     def test_vyke_player_style_source_is_preserved(self):
         profile = _soulslike_boss_combat()['games']['err']['bosses'][
-            'Roundtable Knight Vyke (Mountaintops of the Giants)'
+            "Roundtable Knight Vyke (Lord Contender's Evergaol)"
         ]
 
         self.assertEqual(profile['location'], "Lord Contender's Evergaol")
         self.assertEqual(profile['player_style_source']['chara_init_id'], 23040)
         self.assertEqual(
             profile['source_archive_sha256'],
-            'cbce1c0832bcb00ff64451849950cc6ecae2075c884df860ef770438ed268942',
+            '4b1528bee7d61ee5d315618f1e0ab449927961626e477b3d01c0722ba42dbb37',
         )
+        self.assertEqual(profile['player_style_release_verification'], {
+            'game_version': '2.3.7.1',
+            'source_table': 'CharaInitParam',
+            'source_row_id': 23040,
+            'handoff_archive_sha256': (
+                '4b1528bee7d61ee5d315618f1e0ab449927961626e477b3d01c0722ba42dbb37'
+            ),
+        })
         self.assertTrue(profile['damage_negation_verified'])
-        self.assertAlmostEqual(
-            profile['damage_negation']['fire'], 36.2022, places=4,
-        )
-        self.assertFalse(profile['flat_defense_verified'])
+        self.assertEqual(profile['damage_negation']['fire'], 0)
+        self.assertTrue(profile['flat_defense_verified'])
         self.assertTrue(profile['status_resistance_verified'])
         self.assertEqual(
             {
@@ -296,13 +372,13 @@ class SupplementalBossCatalogTests(SimpleTestCase):
                 for key, value in profile['status_resistance'].items()
             },
             {
-                'poison': 387,
-                'scarlet_rot': 387,
-                'bleed': 494,
-                'frost': 494,
-                'sleep': 262,
-                'madness': 262,
-                'death_blight': 314,
+                'poison': 176,
+                'scarlet_rot': 176,
+                'bleed': 134,
+                'frost': 134,
+                'sleep': 134,
+                'madness': 134,
+                'death_blight': 144,
             },
         )
         self.assertEqual(
@@ -314,14 +390,14 @@ class SupplementalBossCatalogTests(SimpleTestCase):
                 'Fingerprint Greaves',
             ],
         )
-        self.assertFalse(
+        self.assertTrue(
             __import__(
                 'app.questlog_web.soulslike_database_release',
                 fromlist=['_boss_combat_profile_complete'],
             )._boss_combat_profile_complete(profile)
         )
 
-    def test_vyke_matchup_uses_verified_absorption_but_stays_partial(self):
+    def test_vyke_matchup_uses_complete_deep_scan_profile(self):
         payload = _boss_detail_payload(
             'err',
             'Roundtable Knight Vyke (Mountaintops of the Giants)',
@@ -332,24 +408,24 @@ class SupplementalBossCatalogTests(SimpleTestCase):
             },
         )
 
-        self.assertFalse(payload['combat_profile_complete'])
+        self.assertTrue(payload['combat_profile_complete'])
         self.assertTrue(payload['damage_negation_verified'])
         self.assertTrue(payload['status_resistance_verified'])
         self.assertEqual(
             {row['key']: row['threshold'] for row in payload['status_rows']},
             {
-                'poison': 387,
-                'scarlet_rot': 387,
-                'bleed': 494,
-                'frost': 494,
-                'sleep': 262,
-                'madness': 262,
-                'death_blight': 314,
+                'poison': 176,
+                'scarlet_rot': 176,
+                'bleed': 134,
+                'frost': 134,
+                'sleep': 134,
+                'madness': 134,
+                'death_blight': 144,
             },
         )
         damage = {row['key']: row for row in payload['damage_rows']}
-        self.assertAlmostEqual(damage['fire']['negation'], 36.2022, places=4)
-        self.assertAlmostEqual(damage['lightning']['negation'], 26.6559, places=4)
+        self.assertEqual(damage['fire']['negation'], 0)
+        self.assertEqual(damage['lightning']['negation'], 0)
 
     def test_fire_giant_melee_scope_excludes_hand_ballista(self):
         payload = _boss_detail_payload(
@@ -421,7 +497,7 @@ class SupplementalBossCatalogTests(SimpleTestCase):
         ):
             self.assertNotIn(internal_notice, content)
         self.assertIn('What can proc', content)
-        self.assertIn('1st proc: 387 buildup', content)
+        self.assertIn('1st proc: 176 buildup', content)
 
     def test_full_player_style_release_covers_static_dynamic_and_components(self):
         profiles = _soulslike_boss_combat()['games']['err']['bosses']
@@ -434,12 +510,12 @@ class SupplementalBossCatalogTests(SimpleTestCase):
         self.assertEqual(
             sum(row['profile_type'] == 'static_player_style'
                 for row in player_styles.values()),
-            13,
+            15,
         )
         self.assertEqual(
-            sum(row['profile_type'] == 'static_player_style_review_required'
+            sum(row['profile_type'] == 'npc'
                 for row in player_styles.values()),
-            3,
+            1,
         )
         self.assertEqual(
             sum(row.get('status_resistance_verified') is True
@@ -449,6 +525,7 @@ class SupplementalBossCatalogTests(SimpleTestCase):
         verified_static = [
             row for row in player_styles.values()
             if row.get('profile_type') == 'static_player_style'
+            and row.get('status_resistance_verified') is True
         ]
         self.assertTrue(all(
             len(row.get('status_resistance') or {}) == 7
@@ -499,12 +576,14 @@ class SupplementalBossCatalogTests(SimpleTestCase):
             ]['player_style_components']),
             10,
         )
+        self.assertFalse(player_styles[
+            'Azash, Pride of the Redmanes (Redmane Castle)'
+        ]['damage_negation_verified'])
         for key in (
-            'Azash, Pride of the Redmanes (Redmane Castle)',
             'Dryleaf Dane (Scadu Altus)',
             "Thief-Taker Acacio (Malefactor's Evergaol)",
         ):
-            self.assertFalse(player_styles[key]['damage_negation_verified'])
+            self.assertTrue(player_styles[key]['damage_negation_verified'])
 
     def test_err_catalog_contains_caelid_alabaster_lord(self):
         bosses = supplemental_bosses('elden_ring', 'err')

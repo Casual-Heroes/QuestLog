@@ -61,7 +61,10 @@ class ErErrRegulationReleaseTests(SimpleTestCase):
             profile for profile in release["bosses"].values()
             if profile.get("npc_param_id") in {46200062, 46200063, 46200952}
         ]
-        self.assertGreaterEqual(len(profiles), 2)
+        # The complete encounter handoff consolidates the duplicate Astel
+        # identities into the one active Grand Cloister profile.
+        self.assertEqual(len(profiles), 1)
+        self.assertEqual(profiles[0]["npc_param_id"], 46200063)
         self.assertTrue(all(profile["hp"] == 6766 for profile in profiles))
         for profile in profiles:
             scaling = profile.get("area_scaling") or {}

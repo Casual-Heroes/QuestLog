@@ -1,0 +1,32 @@
+{
+  "schema": "questlog.err.armor-acquisition-markers.v1",
+  "release": "ERR 2.3.7.1",
+  "markers": [
+    {
+      "id": "err:enemy-drop:battlemage:m60_40_55_00:c3704_9000",
+      "layer": "lands_between",
+      "x": 3243.05,
+      "y": 2504.5,
+      "kind": "armor",
+      "kinds": ["armor"],
+      "label": "Battlemage armor drops",
+      "description": "Farm the Battlemage on the hill east of West Windmill Pasture in Altus Plateau. In ERR 2.3.7.1, the robe, manchettes, and legwraps are separate Item Discovery-affected enemy drops rather than a guaranteed full-set reward.",
+      "loot": [
+        {"id": "err:protector:1000100", "name": "Battlemage Robe", "category": "armor", "quantity": 1},
+        {"id": "err:protector:1000200", "name": "Battlemage Manchettes", "category": "armor", "quantity": 1},
+        {"id": "err:protector:1000300", "name": "Battlemage Legwraps", "category": "armor", "quantity": 1}
+      ],
+      "lot_id": 370400250,
+      "acquisition_label": "Battlemage enemy drop · east of West Windmill Pasture",
+      "acquisition_source_type": "enemy_drop",
+      "source": "regulation_enemy_item_lot_and_map_entity",
+      "source_regulation_version": "2.3.7.1",
+      "source_map_version": "2.3.2.2",
+      "source_npc_param_id": 37040830,
+      "source_map_id": "m60_40_55_00",
+      "item_discovery_affected": true,
+      "drop_base_points": 15,
+      "source_lot_rows": [370400251, 370400252, 370400253]
+    }
+  ]
+}

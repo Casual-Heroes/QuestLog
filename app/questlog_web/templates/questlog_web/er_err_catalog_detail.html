@@ -163,6 +163,18 @@
       {% if item.price > 0 %}<div class="erc-panel rounded-xl border border-neutral-800 p-4"><span class="text-[10px] font-black uppercase tracking-wider text-neutral-500">Base value</span><strong class="mt-2 block text-white">{{ item.price }}</strong></div>{% endif %}
       {% if item.sell_value > 0 %}<div class="erc-panel rounded-xl border border-neutral-800 p-4"><span class="text-[10px] font-black uppercase tracking-wider text-neutral-500">Sell value</span><strong class="mt-2 block text-white">{{ item.sell_value }}</strong></div>{% endif %}
     </section>
+    {% if item.behavior %}
+    <section class="erc-panel mt-6 rounded-2xl border border-neutral-800 p-6">
+      <p class="erc-accent text-[10px] font-black uppercase tracking-[.18em]">How it works</p>
+      <h2 class="mt-2 text-2xl font-black text-white">What this item does</h2>
+      {% if item.summary %}<p class="mt-3 max-w-3xl text-sm leading-7 text-neutral-200">{{ item.summary }}</p>{% endif %}
+      <dl class="mt-5 grid gap-3 text-sm sm:grid-cols-2">
+        {% if item.behavior.works_against %}<div class="rounded-xl border border-neutral-800 bg-neutral-950 p-4"><dt class="font-black text-white">Works against</dt><dd class="mt-1 leading-6 text-neutral-300">{{ item.behavior.works_against|join:", " }}</dd></div>{% endif %}
+        {% if item.behavior.maximum_successful_uses_per_encounter %}<div class="rounded-xl border border-neutral-800 bg-neutral-950 p-4"><dt class="font-black text-white">Uses per fight</dt><dd class="mt-1 leading-6 text-neutral-300">{{ item.behavior.maximum_successful_uses_per_encounter }} successful uses. Reusable and not consumed.</dd></div>{% endif %}
+        {% if item.behavior.recommended_timing %}<div class="rounded-xl border border-neutral-800 bg-neutral-950 p-4 sm:col-span-2"><dt class="font-black text-white">Lord of Blood restriction</dt><dd class="mt-1 leading-6 text-neutral-300">{{ item.behavior.recommended_timing }} {{ item.behavior.limitations }}</dd></div>{% endif %}
+      </dl>
+    </section>
+    {% endif %}
     {% if item.caption %}<section class="erc-panel mt-6 rounded-2xl border border-neutral-800 p-6"><p class="erc-accent text-[10px] font-black uppercase tracking-[.18em]">Item description</p><div class="mt-3 max-w-3xl whitespace-pre-line text-sm leading-7 text-neutral-200">{{ item.caption }}</div></section>{% endif %}
     {% if item.remembrance_exchanges %}
     <section class="erc-panel mt-6 rounded-2xl border border-neutral-800 p-6">

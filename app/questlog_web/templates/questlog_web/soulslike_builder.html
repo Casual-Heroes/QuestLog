@@ -185,21 +185,27 @@ body.nrftw-picker-open {
 }
 #picker-panel:not(.hidden) {
   position: fixed;
-  top: clamp(1rem, 5vh, 4rem);
+  top: 50%;
   left: 50%;
   z-index: 190;
   display: flex;
   width: min(44rem, calc(100vw - 2rem));
+  height: min(44rem, calc(100vh - 2rem));
+  height: min(44rem, calc(100dvh - 2rem));
   max-height: calc(100vh - 2rem);
-  transform: translateX(-50%);
+  max-height: calc(100dvh - 2rem);
+  transform: translate(-50%, -50%);
   flex-direction: column;
   overflow: hidden;
   box-shadow: 0 24px 70px rgba(0,0,0,0.72);
 }
 #picker-panel:not(.hidden) #picker-results {
-  flex: 1;
+  flex: 1 1 auto;
   max-height: none;
-  min-height: 12rem;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
 }
 .nrftw-picker-open::before {
   content: '';
@@ -211,21 +217,42 @@ body.nrftw-picker-open {
 }
 #nrftw-equipment-picker:not(.hidden) {
   position: fixed;
-  top: clamp(1rem, 5vh, 4rem);
+  top: 50%;
   left: 50%;
   z-index: 190;
   display: flex;
   width: min(48rem, calc(100vw - 2rem));
+  height: min(44rem, calc(100vh - 2rem));
+  height: min(44rem, calc(100dvh - 2rem));
   max-height: calc(100vh - 2rem);
-  transform: translateX(-50%);
+  max-height: calc(100dvh - 2rem);
+  transform: translate(-50%, -50%);
   flex-direction: column;
   overflow: hidden;
   box-shadow: 0 24px 70px rgba(0,0,0,0.72);
 }
 #nrftw-equipment-picker:not(.hidden) #nrftw-picker-list {
-  flex: 1;
+  flex: 1 1 auto;
   max-height: none;
-  min-height: 12rem;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+@media (max-height: 30rem) {
+  /* On very short displays the controls can be taller than the viewport.
+     Scroll the complete panel so every result remains reachable. */
+  #picker-panel:not(.hidden),
+  #nrftw-equipment-picker:not(.hidden) {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  #picker-panel:not(.hidden) #picker-results,
+  #nrftw-equipment-picker:not(.hidden) #nrftw-picker-list {
+    flex: none;
+    min-height: min(8rem, 30dvh);
+    overflow: visible;
+  }
 }
 .sl-unequip-button:hover,
 .sl-unequip-button:focus-visible {
@@ -360,6 +387,18 @@ body.nrftw-picker-open {
   font-size: 0.8125rem;
   font-weight: 400;
   line-height: 1.4;
+}
+.sl-picker-power {
+  float: right;
+  margin-left: 0.65rem;
+  color: #fbbf24;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.35rem;
+  white-space: nowrap;
+}
+.sl-picker-power.warning {
+  color: #f87171;
 }
 .sl-weapon-slot-meta {
   margin-top: 0.25rem;
@@ -521,6 +560,68 @@ body.nrftw-picker-open {
   border-color: rgba(250, 204, 21, 0.48);
   background: rgba(161, 98, 7, 0.2);
   color: #fde68a;
+}
+.sl-aow-badge.family {
+  border-color: rgba(248, 113, 113, 0.42);
+  background: rgba(127, 29, 29, 0.2);
+  color: #fca5a5;
+}
+.sl-aow-badge.family.generic {
+  border-color: rgba(148, 163, 184, 0.34);
+  background: rgba(51, 65, 85, 0.18);
+  color: #cbd5e1;
+}
+.sl-equipped-item-icon {
+  position: relative;
+  overflow: hidden;
+  min-width: 0;
+}
+.sl-equipped-item-image {
+  display: none;
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  box-sizing: border-box;
+  padding: 0.125rem;
+  object-fit: contain;
+  object-position: center;
+}
+.sl-equipped-item-icon.has-image .sl-equipped-item-image {
+  display: block;
+}
+.sl-equipped-item-icon.has-image .sl-equipped-item-fallback,
+.sl-equipped-item-image.hidden,
+.sl-equipped-item-fallback.hidden {
+  display: none !important;
+}
+.sl-equipped-spell-icon {
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.25rem;
+  background: rgba(38, 38, 38, 0.9);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+}
+.sl-enkindle-effects {
+  border-top: 1px solid rgba(234, 179, 8, 0.14);
+  background: rgba(10, 10, 10, 0.72);
+  padding: 0.5rem 0.65rem 0.6rem;
+}
+.sl-enkindle-effect-row {
+  display: grid;
+  grid-template-columns: 4.6rem minmax(0, 1fr);
+  gap: 0.45rem;
+  margin-top: 0.35rem;
+  color: var(--ql-text-primary);
+  font-size: 0.72rem;
+  line-height: 1rem;
+}
+.sl-enkindle-tier {
+  color: #facc15;
+  font-weight: 800;
 }
 .sl-aow-description {
   margin-top: 0.55rem;
@@ -1170,8 +1271,9 @@ body.nrftw-picker-open {
           {% for wslot, wlabel, wicon, wside in weapon_slots %}{% if wside == 'right' %}
           <div class="relative border border-dashed border-amber-900/30 rounded-lg" id="weapon-row-{{ wslot }}">
             <div class="sl-equip-slot group border-0 rounded-none" id="slot-{{ wslot }}">
-              <div class="w-7 h-9 bg-neutral-800 rounded flex items-center justify-center flex-shrink-0">
-                <i class="{{ wicon }} text-gray-600 text-xs"></i>
+              <div class="sl-equipped-item-icon w-7 h-9 bg-neutral-800 rounded flex items-center justify-center flex-shrink-0" id="slot-{{ wslot }}-icon">
+                <img class="sl-equipped-item-image hidden" id="slot-{{ wslot }}-image" alt="">
+                <i class="sl-equipped-item-fallback {{ wicon }} text-gray-600 text-xs" id="slot-{{ wslot }}-fallback-icon"></i>
               </div>
               <div class="flex-1 min-w-0">
                 <label class="sl-slot-name" for="weapon-combo-{{ wslot }}">{{ wlabel }}</label>
@@ -1232,6 +1334,7 @@ body.nrftw-picker-open {
                 <option value="legendary">Legendary</option>
               </select>
             </div>
+            <div id="enkindle-effects-{{ wslot }}" class="sl-enkindle-effects hidden"></div>
           </div>
           {% endif %}{% endfor %}
           </div>
@@ -1242,8 +1345,9 @@ body.nrftw-picker-open {
           {% for wslot, wlabel, wicon, wside in weapon_slots %}{% if wside == 'left' %}
           <div class="relative border border-dashed border-neutral-700/40 rounded-lg" id="weapon-row-{{ wslot }}">
             <div class="sl-equip-slot group border-0 rounded-none" id="slot-{{ wslot }}">
-              <div class="w-7 h-9 bg-neutral-800 rounded flex items-center justify-center flex-shrink-0">
-                <i class="{{ wicon }} text-gray-600 text-xs"></i>
+              <div class="sl-equipped-item-icon w-7 h-9 bg-neutral-800 rounded flex items-center justify-center flex-shrink-0" id="slot-{{ wslot }}-icon">
+                <img class="sl-equipped-item-image hidden" id="slot-{{ wslot }}-image" alt="">
+                <i class="sl-equipped-item-fallback {{ wicon }} text-gray-600 text-xs" id="slot-{{ wslot }}-fallback-icon"></i>
               </div>
               <div class="flex-1 min-w-0">
                 <label class="sl-slot-name" for="weapon-combo-{{ wslot }}">{{ wlabel }}</label>
@@ -1304,6 +1408,7 @@ body.nrftw-picker-open {
                 <option value="legendary">Legendary</option>
               </select>
             </div>
+            <div id="enkindle-effects-{{ wslot }}" class="sl-enkindle-effects hidden"></div>
           </div>
           {% endif %}{% endfor %}
           </div>
@@ -1314,8 +1419,9 @@ body.nrftw-picker-open {
           <div class="p-2 grid grid-cols-1 gap-1.5">
             {% for slot, label, icon in armor_slots %}
             <div class="sl-equip-slot sl-armor-slot group relative" id="slot-{{ slot }}">
-              <div class="w-7 h-7 mt-0.5 rounded bg-neutral-800 flex items-center justify-center flex-shrink-0">
-                <i class="{{ icon }} text-gray-600 text-xs"></i>
+              <div class="sl-equipped-item-icon w-7 h-7 mt-0.5 rounded bg-neutral-800 flex items-center justify-center flex-shrink-0" id="slot-{{ slot }}-icon">
+                <img class="sl-equipped-item-image hidden" id="slot-{{ slot }}-image" alt="">
+                <i class="sl-equipped-item-fallback {{ icon }} text-gray-600 text-xs" id="slot-{{ slot }}-fallback-icon"></i>
               </div>
               <div class="flex-1 min-w-0">
                 <label class="sl-slot-name" for="gear-combo-{{ slot }}">{{ label }}</label>
@@ -1362,8 +1468,9 @@ body.nrftw-picker-open {
           <div class="grid grid-cols-1 gap-1.5">
             {% for i in talisman_slots %}
             <div class="sl-equip-slot sl-talisman-slot group relative" id="slot-talisman{{ i }}">
-              <div class="w-7 h-7 mt-0.5 rounded bg-neutral-800 flex items-center justify-center flex-shrink-0">
-                <i class="fas fa-gem text-gray-600 text-[10px]"></i>
+              <div class="sl-equipped-item-icon w-7 h-7 mt-0.5 rounded bg-neutral-800 flex items-center justify-center flex-shrink-0" id="slot-talisman{{ i }}-icon">
+                <img class="sl-equipped-item-image hidden" id="slot-talisman{{ i }}-image" alt="">
+                <i class="sl-equipped-item-fallback fas fa-gem text-gray-600 text-[10px]" id="slot-talisman{{ i }}-fallback-icon"></i>
               </div>
               <div class="flex-1 min-w-0">
                 <label class="sl-slot-name" for="gear-combo-talisman{{ i }}">Talisman {{ i }}</label>
@@ -1395,8 +1502,9 @@ body.nrftw-picker-open {
           <div>
             <div class="text-[10px] text-gray-500 uppercase tracking-wider mb-1.5">Spirit Ash</div>
             <div class="sl-equip-slot group relative" id="slot-spirit-ash">
-              <div class="w-7 h-9 bg-neutral-800 rounded flex items-center justify-center flex-shrink-0">
-                <i class="fas fa-ghost text-gray-600 text-xs"></i>
+              <div class="sl-equipped-item-icon w-7 h-9 bg-neutral-800 rounded flex items-center justify-center flex-shrink-0" id="slot-spirit-ash-icon">
+                <img class="sl-equipped-item-image hidden" id="slot-spirit-ash-image" alt="">
+                <i class="sl-equipped-item-fallback fas fa-ghost text-gray-600 text-xs" id="slot-spirit-ash-fallback-icon"></i>
               </div>
               <div class="flex-1 min-w-0">
                 <label class="sl-slot-name" for="gear-combo-spirit-ash">Spirit Ash</label>
@@ -2606,11 +2714,56 @@ function renderWeaponSlotSummary(slot, weapon) {
   meta.classList.remove('hidden');
 }
 
+function hydrateEquippedItemImage(image, fallback, item) {
+  if (!image || !fallback) return;
+
+  const container = image.closest('.sl-equipped-item-icon');
+  const source = String(item?.image_url || '').trim();
+  image.onload = null;
+  image.onerror = null;
+  image.dataset.source = source;
+  image.classList.add('hidden');
+  fallback.classList.remove('hidden');
+  container?.classList.remove('has-image');
+
+  if (!source) {
+    image.removeAttribute('src');
+    image.alt = '';
+    return;
+  }
+
+  const showImage = () => {
+    if (image.dataset.source !== source) return;
+    image.classList.remove('hidden');
+    fallback.classList.add('hidden');
+    container?.classList.add('has-image');
+  };
+  const showFallback = () => {
+    if (image.dataset.source !== source) return;
+    image.classList.add('hidden');
+    fallback.classList.remove('hidden');
+    container?.classList.remove('has-image');
+  };
+  image.onload = showImage;
+  image.onerror = showFallback;
+  image.alt = `${item.name} icon`;
+  image.src = source;
+  if (image.complete && image.naturalWidth > 0) showImage();
+}
+
+function renderEquipmentSlotIcon(slot, item) {
+  const image = document.getElementById('slot-' + slot + '-image');
+  const fallback = document.getElementById('slot-' + slot + '-fallback-icon');
+  hydrateEquippedItemImage(image, fallback, item);
+}
+
 function syncWeaponSlotCombobox(slot) {
   const input = document.getElementById('weapon-combo-' + slot);
+  const weapon = BUILD.slots[slot];
+  renderEquipmentSlotIcon(slot, weapon);
   if (!input) return;
-  input.value = BUILD.slots[slot]?.name || '';
-  renderWeaponSlotSummary(slot, BUILD.slots[slot]);
+  input.value = weapon?.name || '';
+  renderWeaponSlotSummary(slot, weapon);
 }
 
 function renderWeaponSlotComboboxes() {
@@ -2683,6 +2836,14 @@ function renderWeaponComboboxMenu(slot, search = '') {
         image.alt = '';
         image.loading = 'lazy';
         option.appendChild(image);
+      }
+      const power = weaponPickerPower(weapon);
+      if (power) {
+        const preview = document.createElement('span');
+        preview.className = 'sl-picker-power' + (power.warning ? ' warning' : '');
+        preview.textContent = power.text;
+        preview.title = power.title;
+        option.appendChild(preview);
       }
       const name = document.createElement('span');
       name.textContent = weapon.name;
@@ -2854,6 +3015,7 @@ function gearComboboxData(slot) {
 function syncGearCombobox(slot) {
   const input = document.getElementById('gear-combo-' + slot);
   const data = gearComboboxData(slot);
+  if (data && slot !== 'spells') renderEquipmentSlotIcon(slot, data.selected);
   if (!input || !data) return;
   input.value = slot === 'spells' ? '' : (data.selected?.name || '');
 }
@@ -2926,6 +3088,14 @@ function renderGearComboboxMenu(slot, search = '') {
         image.loading = 'lazy';
         option.appendChild(image);
       }
+      const power = gearPickerPower(slot, item);
+      if (power) {
+        const preview = document.createElement('span');
+        preview.className = 'sl-picker-power' + (power.warning ? ' warning' : '');
+        preview.textContent = power.text;
+        preview.title = power.title;
+        option.appendChild(preview);
+      }
       const name = document.createElement('span');
       name.textContent = item.name;
       option.appendChild(name);
@@ -2995,7 +3165,19 @@ function loadSpells() {
     .then(r => r.json()).then(d => {
       if (BUILD.game !== requestedGame) return;
       ALL_SPELLS = d.spells || [];
+      // A saved build can render before the catalog request completes. Merge
+      // those lightweight saved spell records with the full catalog objects
+      // so their validated image URLs and calculation metadata appear as soon
+      // as the request finishes.
+      BUILD.spells = BUILD.spells.map(equipped => {
+        const catalog = ALL_SPELLS.find(spell =>
+          Number(spell.id) === Number(equipped.id) ||
+          spell.name === equipped.name
+        );
+        return catalog ? {...equipped, ...catalog} : equipped;
+      });
       renderGearComboboxes();
+      renderEquippedSpells();
     }).catch(() => { if (BUILD.game === requestedGame) renderGearComboboxes(); });
   return SPELLS_READY;
 }
@@ -3027,6 +3209,8 @@ function loadAow() {
           compatible_weapon_types: s.compatible_weapon_types || [],
           allowed_affinities: s.allowed_affinities || [],
           enkindling_variants: s.enkindling_variants || [],
+          skill_families: s.skill_families || [],
+          skill_family_categories: s.skill_family_categories || [],
           compatibility_label: s.compatibility_label || s.armaments || '', image_url: s.image_url || '',
           description: s.description || s.effect || '', effect: s.effect,
           regulation_verified: Boolean(s.regulation_verified), scaling_note: s.scaling_note,
@@ -3073,6 +3257,8 @@ function loadEnkindlingAffixes() {
       if (BUILD.game !== requestedGame) return;
       ENKINDLING_AFFIXES_BY_NAME = {};
       (d.affixes || []).forEach(a => { ENKINDLING_AFFIXES_BY_NAME[a.name] = a; });
+      Object.keys(BUILD.enkindle || {}).forEach(renderEnkindleEffects);
+      renderCombatEffects();
       // Saved builds can restore before this independent request completes.
       // Recalculate every Enkindling consumer when the affix rules arrive so
       // Smoldering/resources, stat bonuses, load, poise, and typed AR cannot
@@ -3087,6 +3273,97 @@ function loadEnkindlingAffixes() {
 
 const _ENKINDLE_RARITY_TIER = { common: 1, rare: 2, legendary: 3 };
 
+function renderEnkindleEffects(weaponSlot) {
+  const panel = document.getElementById('enkindle-effects-' + weaponSlot);
+  if (!panel) return;
+  const selected = BUILD.enkindle?.[weaponSlot];
+  const affix = selected?.affix
+    ? ENKINDLING_AFFIXES_BY_NAME[selected.affix]
+    : null;
+  const maxTier = _ENKINDLE_RARITY_TIER[selected?.rarity] || 0;
+  const tiers = (affix?.tiers || [])
+    .filter(tier => tier.star <= maxTier && tier.text);
+  if (!selected || !affix || !tiers.length) {
+    panel.replaceChildren();
+    panel.classList.add('hidden');
+    return;
+  }
+
+  const tierNames = {1: 'Common', 2: 'Rare', 3: 'Legendary'};
+  const calculationStatus = tier => {
+    const effect = tier.static_effect;
+    const context = tier.context_effect;
+    const proc = tier.damage_proc;
+    const unresolvedProc = tier.unresolved_damage_proc;
+    if (proc) {
+      const damageLabel = String(proc.damage_type || 'damage')
+        .replace(/^./, letter => letter.toUpperCase());
+      return {
+        label: `Separate proc · +${proc.raw_attack_power} ${damageLabel}`,
+        classes: 'border-orange-800/70 bg-orange-950/30 text-orange-300',
+        title: `${proc.display_formula}. Separate attack; never included in sheet AR.`,
+      };
+    }
+    if (unresolvedProc) {
+      return {
+        label: 'Separate proc · value unresolved',
+        classes: 'border-neutral-700 bg-neutral-900/60 text-gray-400',
+        title: unresolvedProc.reason,
+      };
+    }
+    if (context || effect?.type === 'damage_mult_vs_enemy_type' ||
+        (effect?.type === 'damage_mult' && effect.damage_type === 'slash')) {
+      return {
+        label: 'Combat preview',
+        classes: 'border-cyan-800/70 bg-cyan-950/30 text-cyan-300',
+        title: 'Activate this exact conditional calculation in the Combat tab',
+      };
+    }
+    if (effect?.type === 'damage_mult' && effect.damage_type === 'spell_all') {
+      return {
+        label: 'Spell damage only',
+        classes: 'border-purple-800/60 bg-purple-950/30 text-purple-300',
+        title: 'Kept out of weapon AR because it affects spells rather than weapon attacks',
+      };
+    }
+    if (effect) {
+      return {
+        label: 'Calculated',
+        classes: 'border-emerald-800/60 bg-emerald-950/30 text-emerald-300',
+        title: 'Included automatically in the builder values it affects',
+      };
+    }
+    return {
+      label: 'Shown only',
+      classes: 'border-neutral-700 bg-neutral-900/60 text-gray-400',
+      title: 'No honest build-sheet total exists for this conditional or timed effect',
+    };
+  };
+  const selectedRarity = tierNames[maxTier] || 'Selected';
+  const includes = tiers.map(tier => tierNames[tier.star]).join(' + ');
+  panel.innerHTML = `
+    <div class="text-[10px] uppercase tracking-wider text-yellow-500 font-bold">
+      ${escapeHtml(affix.name)} · ${escapeHtml(selectedRarity)} includes ${escapeHtml(includes)}
+    </div>
+    ${tiers.map(tier => {
+      const status = calculationStatus(tier);
+      const procDetail = tier.damage_proc
+        ? `<span class="mt-1 block text-[10px] leading-4 text-orange-300">${escapeHtml(tier.damage_proc.display_formula)}. This is a separate attack, not AR.</span>`
+        : tier.unresolved_damage_proc
+        ? `<span class="mt-1 block text-[10px] leading-4 text-gray-500">${escapeHtml(tier.unresolved_damage_proc.reason)}</span>`
+        : '';
+      return `
+      <div class="sl-enkindle-effect-row">
+        <span class="sl-enkindle-tier">${escapeHtml(tierNames[tier.star])}</span>
+        <span>${escapeHtml(tier.text)} <span class="ml-1 inline-flex rounded border px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide ${status.classes}" title="${escapeHtml(status.title)}">${escapeHtml(status.label)}</span>${procDetail}</span>
+      </div>
+    `; }).join('')}
+    <div class="mt-1.5 text-[10px] leading-4 text-gray-500">
+      All listed tiers are active. Separate damage procs are resolved as their own attacks and never added to sheet AR.
+    </div>`;
+  panel.classList.remove('hidden');
+}
+
 // Aggregates every equipped weapon slot's Enkindling selection into one modifier
 // bundle the AR/stat calculators can apply. Rarity unlocks cumulative tiers:
 // Common=tier 1, Rare=tiers 1-2, and Legendary=tiers 1-3.
@@ -3098,7 +3375,7 @@ function calcEnkindleModifiers() {
     hpMult: 1, fpMult: 1, staminaMult: 1, equipLoadMult: 1,
     poiseFlat: 0,
     damageMult: {},            // damage_type -> multiplier (multiplicative across slots)
-    damageMultVsEnemyType: [], // [{damage_type, enemy_type, value}] - UI applies only if toggled on
+    damageMultVsEnemyType: [], // exposed as opt-in Combat previews, never blanket sheet AR
   };
   if (BUILD.game !== 'err') return mods;
 
@@ -3313,6 +3590,7 @@ function loadArData() {
       AR_CURVES = d.curves || {};
       AR_AEC = d.aec || {};
       AR_REINFORCE = d.reinforce || {};
+      refreshOpenPickerPowerPreviews();
     }).catch(() => {});
   return AR_DATA_READY;
 }
@@ -3453,6 +3731,79 @@ function getSpellScalingLabel(variant, result) {
   return parts.join(' · ');
 }
 
+function weaponPickerPower(weapon) {
+  const variant = weapon?.ar_preview_variant;
+  if (!variant) return null;
+  const result = computeAR(variant, getEffectiveStats(), variant.max_upgrade);
+  if (!result) return null;
+  const casting = getSpellScalingLabel(variant, result);
+  return {
+    text: [`AR ${result.total}`, casting, `+${result.upgradeLevel}`].filter(Boolean).join(' · ')
+      + (result.ineffective?.length ? ' ⚠' : ''),
+    title: result.ineffective?.length
+      ? `Current stats do not meet: ${result.reqMissingText}`
+      : `${weapon.ar_preview_affinity || 'Standard'} +${result.upgradeLevel} from current effective stats`,
+    warning: !!result.ineffective?.length,
+  };
+}
+
+function spellPickerPower(spell) {
+  const requirements = spell?.requirements || {};
+  const stats = getEffectiveStats();
+  const missing = [['int', 'INT', 'intelligence'], ['fai', 'FAI', 'faith'], ['arc', 'ARC', 'arcane']]
+    .filter(([key, , stat]) => Number(requirements[key] || 0) > Number(stats[stat] || 1))
+    .map(([key, label, stat]) => `${label} ${requirements[key]} (have ${stats[stat] || 1})`);
+  const setup = bestSpellCastingSetup(spell);
+  if (!setup) return {
+    text: 'No usable caster',
+    title: 'Equip a catalyst that can cast this spell and meets its requirements.',
+    warning: true,
+  };
+  const label = String(spell?.type || '').toLowerCase() === 'incantation'
+    ? 'Incant' : 'Sorc';
+  const value = Number.isInteger(setup.effectiveScaling)
+    ? setup.effectiveScaling : setup.effectiveScaling.toFixed(1);
+  return {
+    text: `${label} ${value}${missing.length ? ' ⚠' : ''}`,
+    title: missing.length
+      ? `Spell requirements not met: ${missing.join(', ')}`
+      : `Best current setup: ${setup.casterSlot.toUpperCase()} ${setup.casterName}`,
+    warning: !!missing.length,
+  };
+}
+
+function gearPickerPower(slot, item) {
+  if (slot === 'spells') return spellPickerPower(item);
+  if (slot === 'spirit-ash') return {
+    text: `Summon +${BUILD.spirit_ash_upgrade || 0}`,
+    title: 'Spirit Ashes scale with summon upgrades, not player attributes.',
+    warning: false,
+  };
+  return null;
+}
+
+function refreshOpenPickerPowerPreviews() {
+  WEAPON_EQUIP_SLOTS.forEach(slot => {
+    const wrapper = document.querySelector(`[data-weapon-combobox="${slot}"]`);
+    if (!wrapper?.classList.contains('open')) return;
+    renderWeaponComboboxMenu(
+      slot,
+      document.getElementById('weapon-combo-' + slot)?.value || '',
+    );
+  });
+  SIMPLE_GEAR_COMBO_SLOTS.forEach(slot => {
+    const wrapper = document.querySelector(`[data-gear-combobox="${slot}"]`);
+    if (!wrapper?.classList.contains('open')) return;
+    renderGearComboboxMenu(
+      slot,
+      document.getElementById('gear-combo-' + slot)?.value || '',
+    );
+  });
+  if (!activePicker || document.getElementById('picker-panel')?.classList.contains('hidden')) return;
+  if (activePicker.category === 'spirit_ash') renderSpiritAshPicker();
+  else if (['weapon', 'spell'].includes(activePicker.category)) renderPickerResults();
+}
+
 function faithOnlyIncantationScaling(variant, stats, requestedUpgradeLevel) {
   if (!variant?.incantation_tool) return null;
   const requirements=variant.requirements||{};
@@ -3549,6 +3900,7 @@ function updateWeaponAR(slot) {
     const result = computeAR(variant, statsForAR, weapon.upgradeLevel);
     if (!result || !arEl) return;
     EQUIPPED_AR_CACHE[slot]={variant,result};
+    refreshOpenPickerPowerPreviews();
 
     const scaduLevel = BUILD.scadutree || 0;
     const scaduMult = SCADU_DMG_MULT[scaduLevel] || 1;
@@ -3580,6 +3932,7 @@ function updateWeaponAR(slot) {
     // Affinity variants can change actual equipped weight (notably
     // Gravitational and a handful of Fated weapons).
     updateEquipLoad();
+    renderEquippedSpells();
   });
 }
 
@@ -3588,6 +3941,7 @@ function updateAllWeaponARs() {
   ['rh1','rh2','rh3','lh1','lh2','lh3'].forEach(updateWeaponAR);
   updateARSummary();
   scheduleWeaponRankings();
+  refreshOpenPickerPowerPreviews();
 }
 
 const SLOT_LABELS = {rh1:'RH1', rh2:'RH2', rh3:'RH3', lh1:'LH1', lh2:'LH2', lh3:'LH3'};
@@ -3971,6 +4325,7 @@ function appendEquippedWeaponSpecs(query) {
       name: weapon.name,
       affinity: weapon.equippedAffinity || 'Standard',
       upgrade_level: Number(weapon.upgradeLevel || 0),
+      enkindling: BUILD.game === 'err' ? (BUILD.enkindle?.[slot] || null) : null,
       attack_multipliers: attack,
       status_multipliers: context.statusMultipliers || {},
       equip_attack_context: {
@@ -4152,12 +4507,26 @@ async function exactEquippedWeaponAgainstBoss(slot, matchup = ACTIVE_BOSS_MATCHU
     negation: Number(channel.negation || 0),
     after: Number(channel.normalized_damage || 0),
   }));
+  const enkindlingProcs = (row.enkindling_damage_procs || []).map(proc => ({
+    affix: String(proc.affix || ''),
+    damageType: String(proc.damage_type || proc.described_damage_type || 'damage')
+      .replace(/^./, letter => letter.toUpperCase()),
+    raw: Number(proc.raw_attack_power || 0),
+    defense: Number(proc.defense || 0),
+    negation: Number(proc.negation || 0),
+    after: proc.normalized_damage == null
+      ? null : Number(proc.normalized_damage),
+    trigger: String(proc.trigger || '').replaceAll('_', ' '),
+    condition: String(proc.condition || '').replace(/^target_/, '').replaceAll('_', ' '),
+    unresolved: Boolean(proc.value_unresolved),
+    reason: String(proc.reason || ''),
+  }));
   return {
     slot, name: row.name, affinity: row.affinity,
     level: Number(row.upgrade_level || 0),
     sheetAr: Number(row.sheet_ar || 0),
     adjustedAr: Number(row.normalized_damage || 0),
-    channels, requirementsMet: Boolean(row.requirements_met),
+    channels, enkindlingProcs, requirementsMet: Boolean(row.requirements_met),
     missing: (row.unmet_requirements || []).map(item =>
       `${item.label} ${item.current}/${item.required}`
     ).join(' · '),
@@ -4255,6 +4624,10 @@ async function renderBuildBossReport(matchup) {
         <div class="text-right"><p class="font-bold text-emerald-300">${row.adjustedAr} normalized damage</p><p class="text-[10px] text-gray-500">After boss defenses · ${row.sheetAr} sheet AR</p></div>
       </div>
       <div class="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-gray-400">${row.channels.map(channel => `<span>${channel.label} ${channel.sheet} → ${channel.after}</span>`).join('')}</div>
+      ${row.enkindlingProcs.length ? `<div class="mt-2 border-t border-orange-950/70 pt-2 text-[10px] text-orange-300">${row.enkindlingProcs.map(proc => proc.unresolved
+        ? `<p>${escapeHtml(proc.affix)} ${escapeHtml(proc.damageType)} proc · value unresolved${proc.reason ? ` · ${escapeHtml(proc.reason)}` : ''}</p>`
+        : `<p>${escapeHtml(proc.affix)} separate proc · ${proc.raw} ${escapeHtml(proc.damageType)} → <strong>${proc.after} HP</strong> after ${proc.defense} defense / ${proc.negation}% negation${proc.condition ? ` · requires ${escapeHtml(proc.condition)}` : ''}</p>`
+      ).join('')}</div>` : ''}
     </div>`).join('') : '<p class="rounded border border-neutral-800 p-3 text-gray-500">No equipped weapon can be calculated yet.</p>';
   body.innerHTML = `
     <div class="grid grid-cols-2 gap-2">
@@ -4264,7 +4637,7 @@ async function renderBuildBossReport(matchup) {
     <div class="mt-3 space-y-2">${rowMarkup}</div>
     <div class="mt-3 rounded border border-neutral-800 p-2.5"><p class="text-[9px] font-bold text-gray-500">BUILD INCLUDED IN THIS READ</p><p class="mt-1 leading-5 text-gray-400">${extras.map(escapeHtml).join(' · ')}</p></div>
     <div class="mt-3 rounded border border-cyan-950 bg-cyan-950/10 p-2.5"><p class="text-[9px] font-bold text-cyan-400">WHAT TO REVIEW</p><ul class="mt-1 space-y-1 text-gray-400">${suggestions.map(item => `<li>• ${escapeHtml(item)}</li>`).join('')}</ul></div>
-    <p class="mt-3 text-[9px] leading-4 text-gray-500">This report uses the build's exact weapon levels, affinities, attributes, unconditional equipped effects, and this game version's boss defenses. The direct-hit score uses one shared baseline; a specific light, heavy, jumping, or skill attack can produce a different result. Status remains separate.</p>`;
+    <p class="mt-3 text-[9px] leading-4 text-gray-500">This report uses the build's exact weapon levels, affinities, attributes, unconditional equipped effects, and this game version's boss defenses. The direct-hit score uses one shared baseline; a specific light, heavy, jumping, or skill attack can produce a different result. Enkindling damage procs and status remain separate from sheet AR.</p>`;
 }
 
 async function calculateWeaponRankingComparator(matchup = ACTIVE_BOSS_MATCHUP) {
@@ -5111,6 +5484,7 @@ function renderSpiritAshPicker() {
         <div class="sl-item-meta">${glovewort} · FP ${a.fp_cost || '-'}${enrageInfo}</div>
         ${a.passive_behavior ? `<div class="text-[10px] text-gray-600 leading-relaxed">${escapeHtml(a.passive_behavior)}</div>` : ''}
       </div>
+      <div class="sl-picker-power" title="Spirit Ashes scale with summon upgrades, not player attributes.">Summon +${BUILD.spirit_ash_upgrade || 0}</div>
     </div>`;
   }).join('') || '<div class="text-gray-600 text-xs text-center py-4">No spirit ashes found</div>';
 }
@@ -5293,6 +5667,104 @@ const ERR_COMBAT_EFFECT_CONTRACTS = {
   'spell:Frenzyflame Armament': {group:'Reforged weapon coating',stackingKey:'err:weapon-coating',stackingScope:'weapon',duration:60,attack:{2:1.015},weaponCoating:{damageType:2,faithOnlyIncantationCoefficient:0.07,onHitStatus:{madness:25},onHitStance:25,statusUsesErrArcaneCorrection:true},summary:"For 60 seconds, adds Fire damage equal to 7% of the casting seal's Faith-only incantation scaling, then applies the coating's 1.5% Fire rate. Each connected weapon hit adds 25 base Madness buildup and 25 stance damage. The cast has a separate 175 base Madness and 25 stance event; it is not repeated on each weapon hit."},
 };
 
+function enkindlingPreviewAttack(damageType, value) {
+  const multiplier = Number(value) || 1;
+  const channels = {
+    physical: [0], magic: [1], fire: [2], lightning: [3], holy: [4],
+    slash: [0], all: [0, 1, 2, 3, 4],
+  }[damageType] || [];
+  return Object.fromEntries(channels.map(channel => [channel, multiplier]));
+}
+
+function equippedEnkindlingCombatEffects() {
+  if (BUILD.game !== 'err') return [];
+  const effects = [];
+  Object.entries(BUILD.enkindle || {}).forEach(([slot, selected]) => {
+    if (!selected?.affix || !BUILD.slots[slot]) return;
+    const affix = ENKINDLING_AFFIXES_BY_NAME[selected.affix];
+    const maxTier = _ENKINDLE_RARITY_TIER[selected.rarity] || 1;
+    const aow = activeAowForSlot(slot);
+    (affix?.tiers || []).forEach(tier => {
+      if (tier.star > maxTier) return;
+      const context = tier.context_effect;
+      const sheetEffect = tier.static_effect;
+      const damageProc = tier.damage_proc;
+      const unresolvedProc = tier.unresolved_damage_proc;
+      let name = '';
+      let group = '';
+      let summary = '';
+      let boundary = '';
+      let attack = {};
+
+      if (damageProc) {
+        const trigger = damageProc.trigger === 'skill_hit'
+          ? 'skill hit' : 'weapon hit';
+        const conditions = {
+          target_drowsy: ' against drowsy targets',
+          target_stance_broken: ' against stance-broken targets',
+          target_burning: ' against burning targets',
+          target_full_health: ' against full-health targets',
+          target_rotted: ' against rotted targets',
+        };
+        const condition = conditions[damageProc.condition] || '';
+        const damageLabel = String(damageProc.damage_type || 'damage')
+          .replace(/^./, letter => letter.toUpperCase());
+        name = `${selected.affix}: +${damageProc.raw_attack_power} ${damageLabel}`;
+        group = 'Verified separate damage proc';
+        summary = `Each qualifying ${trigger}${condition} creates a separate +${damageProc.raw_attack_power} ${damageLabel} attack-power hit.`;
+        boundary = 'Final HP damage uses the target defense and negation pipeline. This proc is never included in weapon sheet AR.';
+      } else if (unresolvedProc) {
+        name = `${selected.affix}: ${unresolvedProc.described_damage_type} proc`;
+        group = 'Separate damage proc';
+        summary = unresolvedProc.catalog_text;
+        boundary = unresolvedProc.reason;
+      } else if (context?.type === 'skill_family_damage_mult') {
+        const families = Array.isArray(aow?.skill_families)
+          ? aow.skill_families : [];
+        if (!families.includes(context.skill_family)) return;
+        attack = enkindlingPreviewAttack(
+          context.damage_type || 'all', context.value
+        );
+        name = `${selected.affix}: ${context.skill_family} skill`;
+        group = 'Enkindling skill preview';
+        summary = `${Math.round((Number(context.value) - 1) * 1000) / 10}% more attack power for ${context.skill_family} skill hits.`;
+        boundary = 'This modifies the skill preview only. It is never included in ordinary weapon sheet AR.';
+      } else if (sheetEffect?.type === 'damage_mult_vs_enemy_type') {
+        attack = enkindlingPreviewAttack(
+          sheetEffect.damage_type || 'all', sheetEffect.value
+        );
+        const enemy = String(sheetEffect.enemy_type || 'matching');
+        name = `${selected.affix}: ${enemy.replace(/^./, letter => letter.toUpperCase())} target`;
+        group = 'Enkindling matchup preview';
+        summary = `${Math.round((Number(sheetEffect.value) - 1) * 1000) / 10}% more attack power against ${enemy} enemies.`;
+        boundary = `Activate only when the target is classified as ${enemy}.`;
+      } else if (
+        sheetEffect?.type === 'damage_mult' &&
+        sheetEffect.damage_type === 'slash'
+      ) {
+        attack = enkindlingPreviewAttack('slash', sheetEffect.value);
+        name = `${selected.affix}: Slash attack`;
+        group = 'Enkindling attack preview';
+        summary = `${Math.round((Number(sheetEffect.value) - 1) * 1000) / 10}% more physical attack power for Slash attacks.`;
+        boundary = 'Activate only for a Slash motion. Generic weapon AR includes other attack types and remains unchanged.';
+      } else {
+        return;
+      }
+
+      effects.push({
+        id: combatEffectId('enkindling', `${selected.affix}-${tier.star}`, slot),
+        name, source: `Enkindling · ${slot.toUpperCase()}`, group,
+        stackingKey: `err:enkindling:${slot}:${selected.affix}:${tier.star}`,
+        stackingScope: 'weapon', targetSlot: slot, attack, summary, boundary,
+        toggleable: damageProc || unresolvedProc ? false : true,
+        infoStateLabel: damageProc
+          ? 'Verified proc' : unresolvedProc ? 'Value unresolved' : '',
+      });
+    });
+  });
+  return effects;
+}
+
 function combatEffectId(source, name, slot) {
   const slug=String(name||'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,80);
   return `${source}${slot ? `-${slot}` : ''}-${slug}`;
@@ -5350,6 +5822,7 @@ function equippedCombatEffects() {
       effects.push({id:combatEffectId('armor',piece.name,slot),name:piece.name,source:`Armor · ${slot}`,targetSlot:'',...resolved});
     });
   });
+  effects.push(...equippedEnkindlingCombatEffects());
   effects.forEach(effect => {
     effect.conflictKey=effect.stackingScope==='weapon'
       ? `${effect.stackingKey}:${effect.targetSlot||'unassigned'}`
@@ -5398,7 +5871,7 @@ function renderCombatEffects() {
   list.innerHTML=effects.length ? activeRead+effects.map(effect => {
     const active=BUILD.active_effect_ids.includes(effect.id);
     const toggleable=effect.toggleable!==false;
-    const stateLabel=toggleable ? (active?'Active':'Off') : 'Data needed';
+    const stateLabel=effect.infoStateLabel || (toggleable ? (active?'Active':'Off') : 'Data needed');
     return `<button type="button" ${toggleable?'data-builder-action="toggle-combat-effect"':''} data-effect-id="${escapeHtml(effect.id)}" data-effect-conflict="${escapeHtml(effect.conflictKey)}" aria-pressed="${active?'true':'false'}" ${toggleable?'':'disabled'} class="rounded-lg border ${active?'border-cyan-500 bg-cyan-950/30':'border-neutral-700 bg-neutral-950/60'} p-3 text-left"><span class="flex justify-between gap-2"><strong class="text-sm text-gray-100">${escapeHtml(effect.name)}</strong><span class="text-[11px] font-bold uppercase ${active?'text-cyan-300':toggleable?'text-gray-500':'text-amber-300'}">${stateLabel}</span></span><span class="mt-1 block text-xs text-gray-500">${escapeHtml(effect.source)} · ${escapeHtml(effect.group)}${effect.duration?` · ${effect.duration} sec`:''}</span><span class="mt-1 block text-sm leading-5 text-gray-300">${escapeHtml(effect.summary)}</span>${effect.boundary?`<span class="mt-1 block text-xs leading-5 text-amber-300">${escapeHtml(effect.boundary)}</span>`:''}</button>`;
   }).join('') : '<p class="rounded-lg border border-neutral-800 bg-neutral-950/50 p-3 text-sm text-gray-500">Equip a supported temporary buff or weapon skill to simulate it here.</p>';
 }
@@ -7289,6 +7762,30 @@ function isNoSkillAow(aow) {
   return String(aow?.name || '').trim().toLowerCase() === 'no skill';
 }
 
+function aowDisplayLabel(aowOrName) {
+  const supplied = typeof aowOrName === 'object' ? aowOrName : null;
+  const name = String(supplied?.name || aowOrName || 'No Skill');
+  const aow = supplied || ALL_AOW.find(item =>
+    String(item.name || '').toLowerCase() === name.toLowerCase()
+  );
+  const families = Array.isArray(aow?.skill_families)
+    ? aow.skill_families.filter(Boolean) : [];
+  return families.length ? `${name} · ${families.join(' / ')}` : name;
+}
+
+function aowSkillFamilyBadges(aow) {
+  const categories = Array.isArray(aow?.skill_family_categories)
+    ? aow.skill_family_categories : [];
+  const fallback = (aow?.skill_families || []).map(name => ({name, source: ''}));
+  return (categories.length ? categories : fallback).map(family => {
+    const name = String(family?.name || '').trim();
+    if (!name) return '';
+    const source = String(family?.source || 'Current ERR skill-family classification');
+    const generic = name === 'General' ? ' generic' : '';
+    return `<span class="sl-aow-badge family${generic}" title="${escapeHtml(source)}"><i class="fas fa-shield-halved mr-1"></i>${escapeHtml(name)} skill</span>`;
+  }).join('');
+}
+
 function weaponRequiresLegendaryAow(weapon) {
   return BUILD.game === 'err' &&
     weapon?.is_somber === true &&
@@ -7397,6 +7894,7 @@ function renderPickerResults() {
         !w.is_infusable ? 'Fixed affinity' : '',
         fixedAffinities.length ? fixedAffinities.join(' / ') : '',
       ].filter(Boolean).join(' · ');
+      const power = weaponPickerPower(w);
       return `<div class="sl-item-row ${!met ? 'opacity-60' : ''}" data-builder-action="equip-item" data-item-type="weapon" data-item="${encodeURIComponent(JSON.stringify(w))}">
         <div class="flex-1 min-w-0">
           <div class="sl-item-name truncate">${escapeHtml(w.name)}</div>
@@ -7404,7 +7902,7 @@ function renderPickerResults() {
           <div class="mt-0.5 text-[10px] ${!met ? 'text-red-400' : 'text-gray-500'}">${reqStr ? escapeHtml(reqStr) : 'No attribute requirement'}${scalingRead ? ` · Scales ${escapeHtml(scalingRead)}` : ''}${!hasData ? ' · Stats pending' : ''}</div>
         </div>
         <div class="text-right flex-shrink-0">
-          <div class="sl-item-meta" title="Base physical damage">${w.damage.phy || 0} <span class="text-[9px] text-gray-600">phy</span></div>
+          ${power ? `<div class="text-xs font-bold ${power.warning ? 'text-red-400' : 'text-amber-400'}" title="${escapeHtml(power.title)}">${escapeHtml(power.text)}</div>` : '<div class="sl-item-meta">AR unavailable</div>'}
           <div class="text-[10px] text-gray-600">${w.weight > 0 ? w.weight + ' wt' : ''}</div>
         </div>
       </div>`;
@@ -7421,17 +7919,22 @@ function renderPickerResults() {
     }).slice(0, 150);
 
     el.innerHTML = items.map(sp => {
-      const met = BUILD.stats.intelligence >= (sp.requirements.int||0) &&
-                  BUILD.stats.faith       >= (sp.requirements.fai||0) &&
-                  BUILD.stats.arcane      >= (sp.requirements.arc||0);
+      const effectiveStats = getEffectiveStats();
+      const met = effectiveStats.intelligence >= (sp.requirements.int||0) &&
+                  effectiveStats.faith       >= (sp.requirements.fai||0) &&
+                  effectiveStats.arcane      >= (sp.requirements.arc||0);
       const reqParts = [];
       if (sp.requirements.int) reqParts.push(`INT ${sp.requirements.int}`);
       if (sp.requirements.fai) reqParts.push(`FAI ${sp.requirements.fai}`);
       if (sp.requirements.arc) reqParts.push(`ARC ${sp.requirements.arc}`);
+      const power = spellPickerPower(sp);
       return `<div class="sl-item-row ${!met ? 'opacity-60' : ''}" data-builder-action="equip-spell" data-item="${encodeURIComponent(JSON.stringify(sp))}">
         <div class="flex-1">
           <div class="sl-item-name">${escapeHtml(sp.name)}</div>
           <div class="sl-item-meta">${escapeHtml(sp.type)} · FP ${sp.fp_cost} · ${sp.slots} slot${sp.slots!==1?'s':''}${reqParts.length ? ' · ' + reqParts.join(' ') : ''}</div>
+        </div>
+        <div class="text-right flex-shrink-0">
+          <div class="text-xs font-bold ${power.warning ? 'text-red-400' : 'text-violet-400'}" title="${escapeHtml(power.title)}">${escapeHtml(power.text)}</div>
         </div>
       </div>`;
     }).join('') || '<div class="text-gray-600 text-xs text-center py-4">No spells found</div>';
@@ -7555,6 +8058,7 @@ function renderPickerResults() {
           <div class="sl-aow-badges">
             <span class="sl-aow-badge affinity"><i class="fas fa-flask mr-1"></i>${escapeHtml(a.affinity || 'Standard')}</span>
             <span class="sl-aow-badge fp"><i class="fas fa-wand-sparkles mr-1"></i>FP ${escapeHtml(aowFpLabel(a))}</span>
+            ${aowSkillFamilyBadges(a)}
             <span class="sl-aow-badge"><i class="fas fa-person-running mr-1"></i>Stamina varies by attack</span>
             ${legendaryOptions.length ? '<span class="sl-aow-badge legendary"><i class="fas fa-star mr-1"></i>Legendary only</span>' : ''}
             ${isNoSkillAow(a) && weaponRequiresLegendaryAow(equippedWeapon) ? '<span class="sl-aow-badge"><i class="fas fa-lock-open mr-1"></i>No Enkindling needed</span>' : ''}
@@ -8068,7 +8572,7 @@ function equipItem(category, item) {
       item.is_somber === true &&
       item.can_equip_legendary_enkindled_aow === true;
     const canChooseAow = !isLockedSkill || canReplaceWithLegendary;
-    const defaultSkillLabel = item.default_skill || 'No Skill';
+    const defaultSkillLabel = aowDisplayLabel(item.default_skill || 'No Skill');
 
     // AoW row: always show when weapon equipped
     if (aowRow) {
@@ -8168,7 +8672,12 @@ function equipAow(aow) {
   if (weapon) weapon.equippedAow = aow.name;
   const nameEl   = document.getElementById('aow-' + slot + '-name');
   const clearBtn = document.getElementById('clear-aow-' + slot);
-  if (nameEl) { nameEl.textContent = aow.name; cspSetStyle(nameEl, 'color', '#fbbf24'); }
+  if (nameEl) {
+    nameEl.textContent = aowDisplayLabel(aow);
+    nameEl.title = (aow.skill_families || []).length
+      ? `${aow.skill_families.join(' / ')} skill family (ERR regulation)` : '';
+    cspSetStyle(nameEl, 'color', '#fbbf24');
+  }
   if (clearBtn) cspSetStyle(clearBtn, 'display', '');
   document.getElementById('tab-aow')?.classList.add('hidden');
   closePicker();
@@ -8204,7 +8713,11 @@ function clearAow(weaponSlot) {
   const clearBtn = document.getElementById('clear-aow-' + weaponSlot);
   // Revert to weapon's default skill
   const defaultSkill = weapon?.default_skill || 'No Skill';
-  if (nameEl) { nameEl.textContent = defaultSkill; cspSetStyle(nameEl, 'color', '#d97706'); }
+  if (nameEl) {
+    nameEl.textContent = aowDisplayLabel(defaultSkill);
+    nameEl.title = '';
+    cspSetStyle(nameEl, 'color', '#d97706');
+  }
   if (clearBtn) cspSetStyle(clearBtn, 'display', 'none');
   clearEnkindle(weaponSlot);
   if (BUILD.game === 'err') {
@@ -8287,6 +8800,7 @@ function refreshEnkindleOptions(weaponSlot) {
   if (BUILD.game !== 'err' || !aow || !weaponAllowsCustomAow(weapon) ||
       (isNoSkillAow(aow) && !customNoSkill)) {
     row.classList.add('hidden');
+    renderEnkindleEffects(weaponSlot);
     return Promise.resolve();
   }
   const legendaryRequired = slotRequiresLegendaryEnkindling(weaponSlot);
@@ -8297,6 +8811,7 @@ function refreshEnkindleOptions(weaponSlot) {
     row.classList.add('hidden');
     affixSel.replaceChildren();
     raritySel?.classList.add('hidden');
+    renderEnkindleEffects(weaponSlot);
     return Promise.resolve();
   }
 
@@ -8324,6 +8839,7 @@ function refreshEnkindleOptions(weaponSlot) {
     ? 'Only exact Legendary Enkindling variants compatible with this Somber weapon are available'
     : 'Affix and rarity choices come from exact ERR regulation variants';
   syncEnkindleRarityOptions(weaponSlot, saved?.rarity || '');
+  renderEnkindleEffects(weaponSlot);
   return Promise.resolve();
 }
 
@@ -8341,9 +8857,12 @@ function onEnkindleChange(weaponSlot) {
   const rarity = syncEnkindleRarityOptions(weaponSlot, raritySel?.value || '');
   if (!rarity) {
     BUILD.enkindle[weaponSlot] = null;
+    renderEnkindleEffects(weaponSlot);
     return;
   }
   BUILD.enkindle[weaponSlot] = { affix: affixName, rarity };
+  renderEnkindleEffects(weaponSlot);
+  renderCombatEffects();
   updateAllStatBars();
   updateAllWeaponARs();
   updateDerivedStats();
@@ -8356,6 +8875,8 @@ function clearEnkindle(weaponSlot) {
   const raritySel = document.getElementById('enkindle-rarity-' + weaponSlot);
   if (affixSel) affixSel.value = '';
   if (raritySel) raritySel.classList.add('hidden');
+  renderEnkindleEffects(weaponSlot);
+  renderCombatEffects();
   updateAllStatBars();
   updateAllWeaponARs();
   updateDerivedStats();
@@ -8412,6 +8933,79 @@ function removeSpell(id) {
   updateAllWeaponARs();
 }
 
+function heldSpellBonus(variant, spell) {
+  const spellType = String(spell?.type || '').toLowerCase();
+  const categories = new Set((spell?.school_category_ids || []).map(Number));
+  let multiplier = 1;
+  const effects = [];
+  (variant?.held_spell_effects || []).forEach(effect => {
+    const types = (effect.spell_types || []).map(value => String(value).toLowerCase());
+    if (!types.includes(spellType)) return;
+    const schools = (effect.school_category_ids || []).map(Number);
+    if (schools.length && !schools.some(value => categories.has(value))) return;
+    const rates = Object.values(effect.damage_multipliers || {}).map(Number);
+    if (!rates.length || rates.some(value => !Number.isFinite(value))) return;
+    const first = rates[0];
+    // A single effective scaling value is valid only when every damage channel
+    // receives the same multiplier. Channel-specific held effects belong in a
+    // future per-contact spell damage view and must not be overstated here.
+    if (!rates.every(value => Math.abs(value - first) < 0.000001)) return;
+    multiplier *= first;
+    effects.push(effect);
+  });
+  return {multiplier, effects};
+}
+
+function bestSpellCastingSetup(spell) {
+  const spellType = String(spell?.type || '').toLowerCase();
+  const candidates = [];
+  Object.entries(EQUIPPED_AR_CACHE).forEach(([casterSlot, cached]) => {
+    const isCaster = spellType === 'sorcery'
+      ? cached.variant?.sorcery_tool
+      : spellType === 'incantation' && cached.variant?.incantation_tool;
+    if (!isCaster || cached.result?.ineffective?.length) return;
+    const damageKey = spellType === 'incantation'
+      ? (cached.result.spellScaling?.[4] != null ? 4 : 0)
+      : (cached.result.spellScaling?.[1] != null ? 1 : 0);
+    const baseScaling = Number(cached.result.spellScaling?.[damageKey] || 0);
+    if (!baseScaling) return;
+    const casterBonus = heldSpellBonus(cached.variant, spell);
+    const oppositePrefix = casterSlot.startsWith('rh') ? 'lh' : 'rh';
+    const opposite = [[null, null], ...Object.entries(EQUIPPED_AR_CACHE)
+      .filter(([slot]) => slot.startsWith(oppositePrefix))];
+    opposite.forEach(([heldSlot, held]) => {
+      const heldBonus = held ? heldSpellBonus(held.variant, spell) : {multiplier:1,effects:[]};
+      const multiplier = casterBonus.multiplier * heldBonus.multiplier;
+      candidates.push({
+        casterSlot,
+        casterName: BUILD.slots[casterSlot]?.name || casterSlot.toUpperCase(),
+        heldSlot,
+        heldName: heldSlot ? (BUILD.slots[heldSlot]?.name || heldSlot.toUpperCase()) : '',
+        baseScaling,
+        multiplier,
+        effectiveScaling: baseScaling * multiplier,
+      });
+    });
+  });
+  return candidates.sort((left, right) =>
+    right.effectiveScaling - left.effectiveScaling
+    || left.casterSlot.localeCompare(right.casterSlot)
+  )[0] || null;
+}
+
+function renderSpellCastingSetup(spell) {
+  const setup = bestSpellCastingSetup(spell);
+  if (!setup) return '<div class="text-[10px] text-amber-500">No usable equipped catalyst</div>';
+  const label = String(spell?.type || '').toLowerCase() === 'incantation' ? 'Incant' : 'Sorc';
+  const held = setup.heldSlot
+    ? ` + ${setup.heldSlot.toUpperCase()} ${escapeHtml(setup.heldName)}` : '';
+  const equation = setup.multiplier > 1.000001
+    ? `${setup.baseScaling} ×${setup.multiplier.toFixed(2)} = ${setup.effectiveScaling.toFixed(1)}`
+    : `${setup.baseScaling}`;
+  return `<div class="text-[10px] text-violet-300">Best cast: ${setup.casterSlot.toUpperCase()} ${escapeHtml(setup.casterName)}${held}</div>
+    <div class="text-[10px] text-violet-400">School-adjusted ${label} ${equation}</div>`;
+}
+
 function renderEquippedSpells() {
   const el = document.getElementById('equipped-spells');
   const usedSlots = BUILD.spells.reduce((a, s) => a + (s.slots || 1), 0);
@@ -8423,16 +9017,28 @@ function renderEquippedSpells() {
     el.innerHTML = '<div class="text-gray-600 text-xs text-center py-3">No spells equipped</div>';
     return;
   }
-  el.innerHTML = BUILD.spells.map(s => `
+  el.innerHTML = BUILD.spells.map((s, index) => `
     <div class="flex items-center gap-2 px-1 py-1 rounded hover:bg-white/5 group">
+      <div class="sl-equipped-item-icon sl-equipped-spell-icon">
+        <img class="sl-equipped-item-image hidden" data-equipped-spell-image="${index}" alt="">
+        <i class="sl-equipped-item-fallback fas fa-wand-sparkles text-violet-500 text-xs" data-equipped-spell-fallback="${index}"></i>
+      </div>
       <div class="flex-1">
         <div class="text-xs text-gray-200">${escapeHtml(s.name)}</div>
         <div class="text-[10px] text-gray-500">${s.fp_cost} FP · ${s.slots} slot${s.slots!==1?'s':''}</div>
+        ${renderSpellCastingSetup(s)}
       </div>
       <button type="button" data-builder-action="remove-spell" data-spell-id="${s.id}" class="text-gray-600 hover:text-red-400 opacity-0 group-hover:opacity-100 transition text-xs">
         <i class="fas fa-times"></i>
       </button>
     </div>`).join('');
+  BUILD.spells.forEach((spell, index) => {
+    hydrateEquippedItemImage(
+      el.querySelector(`[data-equipped-spell-image="${index}"]`),
+      el.querySelector(`[data-equipped-spell-fallback="${index}"]`),
+      spell,
+    );
+  });
 }
 
 // ── Playstyle tags ────────────────────────────────────────────────────────────

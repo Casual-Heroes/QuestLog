@@ -72,7 +72,7 @@ def build_primary_navigation(user):
                 _item("posts", "Posts", "questlog_web_feed", "stream", ("feed",)),
                 _item("play_together", "Play Together", "questlog_web_lfg_browse", "user-group", ("lfg_browse", "lfg_create", "lfg_calendar", "lfg_my_groups", "gamers")),
                 _item("communities", "Communities", "questlog_web_communities", "shield-halved", ("communities", "community_detail")),
-                _item("creators", "Creators", "questlog_web_creators", "video", ("creators", "creator_register", "creator_profile")),
+                _item("creators", "Creators", "questlog_web_creators", "video", ("creators", "creator_studio", "creator_profile")),
             ),
         ),
         _item(

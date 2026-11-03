@@ -80,8 +80,13 @@ from .er_err_site_release import (
     map_item_acquisitions,
     map_payload,
 )
-from .er_err_regulation_release import apply_boss_release, apply_builder_release
+from .er_err_regulation_release import (
+    apply_boss_release,
+    apply_builder_release,
+    boss_missing_v2_receipt_digest,
+)
 from .views_er_err_catalog import catalog_rows, weapon_player_profile
+from .spell_catalyst_calculations import attach_held_spell_effects
 from django.http import JsonResponse
 from django.views.decorators.http import require_GET
 
@@ -95,6 +100,10 @@ _ERR_SUPPLEMENTAL_PATH = err_data_file('err_supplemental_v2_3_5_0.json')
 
 _ERR_ENKINDLING_DETERMINISTIC_PATH = err_data_file(
     'err_enkindling_deterministic_v2_3_6_3.json'
+)
+
+_ERR_ENKINDLING_DAMAGE_PROCS_PATH = err_data_file(
+    'err_enkindling_damage_procs_v2_3_7_1.json'
 )
 
 _ERR_TALISMAN_DETERMINISTIC_PATH = err_data_file(
@@ -210,6 +219,7 @@ def boss_matchup_release_digest(game):
             hashlib.sha256(_SOULSLIKE_BOSS_PHASES_PATH.read_bytes()).hexdigest()
             if _SOULSLIKE_BOSS_PHASES_PATH.exists() else None
         ),
+        'boss_phase_correction_digest': boss_missing_v2_receipt_digest(),
         'player_style_boss_digest': (
             hashlib.sha256(
                 _ERR_PLAYER_STYLE_BOSS_PROFILES_PATH.read_bytes()
@@ -813,6 +823,7 @@ def _err_builder_regulation():
     with _ERR_BUILDER_REGULATION_PATH.open(encoding='utf-8') as source:
         regulation = json.load(source)
     apply_builder_release(regulation, 'err')
+    attach_held_spell_effects(regulation, 'err')
     regulation.setdefault('status_buildup_model', {
         'source': 'SpEffectParam.isUseStatusAilmentAtkPowerCorrect + CalcCorrectGraph 6',
         'arcane_curve_id': 6,
@@ -822,6 +833,16 @@ def _err_builder_regulation():
     })
     with _ERR_ENKINDLING_DETERMINISTIC_PATH.open(encoding='utf-8') as source:
         regulation['enkindling'] = json.load(source)
+    with _ERR_ENKINDLING_DAMAGE_PROCS_PATH.open(encoding='utf-8') as source:
+        damage_proc_contract = json.load(source)
+    if damage_proc_contract.get('regulation_version') != regulation.get(
+        'regulation_version'
+    ):
+        raise RuntimeError(
+            'ERR Enkindling damage-proc contract version does not match the '
+            'active regulation release'
+        )
+    regulation['enkindling_damage_proc_contract'] = damage_proc_contract
     regulation['scaling_tiers'] = _scaling_tiers_payload('err')
     with _ERR_TALISMAN_DETERMINISTIC_PATH.open(encoding='utf-8') as source:
         talisman_contract = json.load(source)
@@ -858,6 +879,7 @@ def _vanilla_builder_regulation():
     # compact builder filename retains its historical 1.17 name, so normalize
     # the public release metadata at the single load boundary.
     apply_builder_release(regulation, 'er')
+    attach_held_spell_effects(regulation, 'er')
     regulation['scaling_tiers'] = _scaling_tiers_payload('elden_ring')
 
     deterministic_keys = {
@@ -2822,7 +2844,7 @@ def _boss_matchup_rows(
         weapon_name, affinity, variant, upgrade_level,
         multiplier_override=None, context_override=None,
         flat_attack_override=None, status_additions_override=None,
-        status_multipliers_override=None,
+        status_multipliers_override=None, enkindling_override=None,
     ):
         calculated = _regulation_weapon_ar(
             regulation, variant, stats, game, upgrade_level,
@@ -2948,6 +2970,70 @@ def _boss_matchup_rows(
                     float(status_buildup[status]) * float(multiplier or 1)
                     + 0.000000001
                 )
+        enkindling_damage_procs = []
+        if game == 'err' and isinstance(enkindling_override, dict):
+            affix = str(enkindling_override.get('affix') or '')[:64]
+            rarity = str(enkindling_override.get('rarity') or '').casefold()
+            max_star = {'common': 1, 'rare': 2, 'legendary': 3}.get(
+                rarity, 0,
+            )
+            proc_contract = regulation.get(
+                'enkindling_damage_proc_contract', {}
+            )
+            for proc in proc_contract.get('resolved_bonus_damage_procs', []):
+                if (
+                    proc.get('affix') != affix
+                    or int(proc.get('star') or 0) > max_star
+                ):
+                    continue
+                damage_type = str(proc.get('damage_type') or '')
+                defense_key = (
+                    'physical'
+                    if damage_type in {'physical', 'strike', 'slash', 'pierce'}
+                    else damage_type
+                )
+                defense = float(defenses.get(defense_key, 0) or 0)
+                negation = float(
+                    negations.get(
+                        damage_type,
+                        negations.get('physical', 0)
+                        if defense_key == 'physical' else 0,
+                    ) or 0
+                )
+                raw_attack_power = int(proc.get('raw_attack_power') or 0)
+                normalized_damage = int(
+                    _boss_normalized_channel_damage(
+                        game, raw_attack_power, defense, negation,
+                    ) + 0.000000001
+                )
+                enkindling_damage_procs.append({
+                    'affix': affix,
+                    'star': int(proc.get('star') or 0),
+                    'trigger': proc.get('trigger'),
+                    'condition': proc.get('condition'),
+                    'damage_type': damage_type,
+                    'raw_attack_power': raw_attack_power,
+                    'defense': defense,
+                    'negation': negation,
+                    'normalized_damage': normalized_damage,
+                    'sheet_ar_inclusion': False,
+                })
+            for proc in proc_contract.get('unresolved_bonus_damage_procs', []):
+                if (
+                    proc.get('affix') != affix
+                    or int(proc.get('star') or 0) > max_star
+                ):
+                    continue
+                enkindling_damage_procs.append({
+                    'affix': affix,
+                    'star': int(proc.get('star') or 0),
+                    'trigger': proc.get('trigger'),
+                    'condition': proc.get('condition'),
+                    'described_damage_type': proc.get('described_damage_type'),
+                    'value_unresolved': True,
+                    'reason': proc.get('reason'),
+                    'sheet_ar_inclusion': False,
+                })
         return {
             'name': weapon_name,
             'affinity': affinity,
@@ -2984,6 +3070,7 @@ def _boss_matchup_rows(
             'status_matchup': _boss_weapon_status_rows(
                 status_buildup, combat, game,
             ),
+            'enkindling_damage_procs': enkindling_damage_procs,
             'requirements_met': calculated['requirements_met'],
             'unmet': calculated['unmet'],
             'unmet_requirements': unmet_requirements,
@@ -3127,6 +3214,7 @@ def _boss_matchup_rows(
                 raw_spec.get('flat_attack'),
                 raw_spec.get('status_additions'),
                 raw_spec.get('status_multipliers'),
+                raw_spec.get('enkindling'),
             )
             if not scored:
                 continue
@@ -3148,6 +3236,7 @@ def _boss_matchup_rows(
                     raw_spec.get('flat_attack'),
                     raw_spec.get('status_additions'),
                     raw_spec.get('status_multipliers'),
+                    raw_spec.get('enkindling'),
                 )
                 if option_score:
                     available_affinities.append({
@@ -4824,7 +4913,11 @@ def soulslike_weapon_detail(request, weapon_name, game_id=None):
         key=lambda row: (-row['ar'], row['affinity'] != 'Standard', row['affinity'])
     )
     player_profile = weapon_player_profile(game, canonical_name)
-    weapon_acquisition = player_profile.get('acquisitions') or ()
+    # Use the canonical acquisition resolver here as well as on the map.  The
+    # catalog projection deliberately classifies global utility shop rows as
+    # non-map evidence, while this resolver also carries reviewed exceptions
+    # such as Scepter of Serenity and the exact Stoneshield Claws marker.
+    weapon_acquisition = weapon_acquisition_records(game, canonical_name)
     build_token = _public_build_token(request.GET.get('build'))
     return render(request, 'questlog_web/soulslike_weapon_detail.html', {
         'web_user': request.web_user,
@@ -4845,8 +4938,8 @@ def soulslike_weapon_detail(request, weapon_name, game_id=None):
         'weapon_guard': standard_variant.get('guard') or {},
         'weapon_native_skill': weapon_native_skill,
         'weapon_map_url': (
-            player_profile.get('map_url')
-            or _weapon_map_url(game, canonical_name, weapon_acquisition)
+            _weapon_map_url(game, canonical_name, weapon_acquisition)
+            or player_profile.get('map_url')
         ),
         'weapon_is_fixed': weapon_is_fixed,
         'weapon_upgrade_level': weapon_upgrade_level,
@@ -5348,6 +5441,7 @@ def api_sl_boss_matchup(request):
         spec_flat_attack = spec.get('flat_attack') or {}
         spec_status_additions = spec.get('status_additions') or {}
         spec_status_multipliers = spec.get('status_multipliers') or {}
+        spec_enkindling = spec.get('enkindling') or {}
         spec_equip = spec.get('equip_attack_context') or {}
         if not isinstance(spec_attack, dict):
             spec_attack = {}
@@ -5357,6 +5451,8 @@ def api_sl_boss_matchup(request):
             spec_status_additions = {}
         if not isinstance(spec_status_multipliers, dict):
             spec_status_multipliers = {}
+        if not isinstance(spec_enkindling, dict):
+            spec_enkindling = {}
         if not isinstance(spec_equip, dict):
             spec_equip = {}
         spec_load_mode = str(spec_equip.get('load_mode') or '')[:8]
@@ -5406,6 +5502,10 @@ def api_sl_boss_matchup(request):
             'stance_addition': bounded_spec_float(
                 spec.get('stance_addition', 0), 0.0, 0.0, 1000.0,
             ),
+            'enkindling': {
+                'affix': str(spec_enkindling.get('affix') or '')[:64],
+                'rarity': str(spec_enkindling.get('rarity') or '')[:16],
+            },
             'equip_attack_context': {
                 'load_mode': (
                     spec_load_mode if spec_load_mode in {'add', 'max'} else ''

@@ -26,7 +26,7 @@ from .er_err_site_release import (
     map_payload,
 )
 from .er_err_regulation_release import (
-    apply_goods_release, category_payload,
+    apply_goods_release, category_payload, item_record_patches,
 )
 from .er_err_armor_release import armor_records
 from .er_err_talisman_release import talisman_records
@@ -855,6 +855,22 @@ def _normalized_quests(game):
 
 def _normalize_location_row(game, source):
     row = dict(source)
+    if row.get("route_key") == "location-m35_00_00_00-subterranean-shunning-grounds":
+        stable_id = (
+            "err:goods:2150" if game == "err" else "er:goods:2150"
+        )
+        patch = item_record_patches().get(stable_id) or {}
+        acquisition = patch.get("acquisition") or {}
+        row["items"] = [
+            {
+                **item,
+                "placement_count": 1,
+                "quantity": acquisition.get("quantity", 1),
+                "in_chest": acquisition.get("in_chest", False),
+            }
+            if item.get("stable_id") == stable_id else dict(item)
+            for item in row.get("items") or []
+        ]
     wanted = _text_key(source.get("name"))
     matches = [
         marker for marker in (map_payload(game) or {}).get("markers", ())

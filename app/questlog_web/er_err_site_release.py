@@ -8,6 +8,7 @@ allowlist whose entries were size/hash checked during staging.
 
 from __future__ import annotations
 
+from copy import deepcopy
 from functools import lru_cache
 import hashlib
 import json
@@ -20,6 +21,9 @@ from django.conf import settings
 from .er_err_armor_release import armor_world_markers
 from .er_err_talisman_release import talisman_world_markers
 from .er_err_weapon_release import weapon_world_markers
+
+from .er_err_regulation_release import item_record_patches
+
 
 ARCHIVE_SHA256 = "c0f871079d3b0dff73a580116aa5682e09ced5f727007c3f9b1935f477b35013"
 RELEASE_ID = "er-25080141-err-2.3.6.3-complete-site-v7"
@@ -136,6 +140,12 @@ ERR_MAP_ACQUISITION_SUPPLEMENT = (
     / "elden_ring_reforged"
     / "data"
     / "err_map_acquisition_markers_v2_3_6_3.json"
+)
+ERR_ARMOR_ACQUISITION_SUPPLEMENT = (
+    Path(__file__).resolve().parents[1]
+    / "elden_ring_reforged"
+    / "data"
+    / "err_armor_acquisition_markers_v2_3_7_1.json"
 )
 ERR_MAP_EVIDENCE_UPDATE = (
     Path(__file__).resolve().parents[1]
@@ -526,6 +536,25 @@ def _err_map_acquisition_supplement():
 
 
 @lru_cache(maxsize=1)
+def _err_armor_acquisition_supplement():
+    """Load regulation-linked armor drops with verified world placements."""
+    try:
+        value = json.loads(
+            ERR_ARMOR_ACQUISITION_SUPPLEMENT.read_text(encoding="utf-8")
+        )
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+        return {}
+    if (
+        not isinstance(value, dict)
+        or value.get("schema") != "questlog.err.armor-acquisition-markers.v1"
+        or value.get("release") != "ERR 2.3.7.1"
+        or not isinstance(value.get("markers"), list)
+    ):
+        return {}
+    return value
+
+
+@lru_cache(maxsize=1)
 def _err_map_evidence_update():
     """Load the reviewed evidence payload without projecting interior maps."""
     try:
@@ -699,6 +728,58 @@ def _err_world_boss_markers_from_evidence():
     return markers
 
 
+def _item_record_patch_markers(game, existing_markers):
+    """Anchor verified interior pickups without inventing atlas coordinates."""
+    stable_id = (
+        "err:goods:2150" if game == "err" else "er:goods:2150"
+    )
+    patch = item_record_patches().get(stable_id)
+    if not patch:
+        return ()
+    acquisition = patch.get("acquisition") or {}
+    anchor = next((
+        marker for marker in existing_markers
+        if isinstance(marker, dict)
+        and marker.get("id") == "reference:r-M00-subterranean-shunning-grounds"
+    ), None)
+    if not anchor:
+        return ()
+    return ({
+        "id": f"{stable_id}:m35_00_00_00:AEG099_990_9001",
+        "layer": anchor.get("layer") or "lands_between",
+        "x": anchor.get("x"),
+        "y": anchor.get("y"),
+        "kind": "item",
+        "kinds": ["item"],
+        "label": patch["name"],
+        "description": (
+            "Found in the lower sewers of the Subterranean Shunning-Grounds "
+            "beneath Leyndell."
+        ),
+        "how_to_get": (
+            "Explore the lower sewer section and collect Mohg's Shackle "
+            "from the ground; it is not inside a chest."
+        ),
+        "loot": [{
+            "id": stable_id,
+            "name": patch["name"],
+            "category": "item",
+            "quantity": acquisition["quantity"],
+        }],
+        "lot_id": acquisition["item_lot_id"],
+        "acquisition_label": "Subterranean Shunning-Grounds lower sewer pickup",
+        "acquisition_source_type": "map_pickup",
+        "source": "verified_interior_area_anchor",
+        "area_level": True,
+        "precision": "interior_local_coordinate",
+        "source_map_id": acquisition["map_id"],
+        "source_local_position": deepcopy(acquisition["local_position"]),
+        "treasure_part": acquisition["treasure_part"],
+        "acquisition_flag": acquisition["acquisition_flag"],
+        "in_chest": acquisition["in_chest"],
+    },)
+
+
 @lru_cache(maxsize=1)
 def release_manifest():
     path = release_root() / "release.json"
@@ -721,6 +802,7 @@ def clear_release_cache():
     release_manifest.cache_clear()
     err_piece_markers.cache_clear()
     _err_map_acquisition_supplement.cache_clear()
+    _err_armor_acquisition_supplement.cache_clear()
     _err_map_evidence_update.cache_clear()
     _err_boss_map_replacement.cache_clear()
     map_payload.cache_clear()
@@ -955,6 +1037,7 @@ def map_payload(game):
             **marker,
             "loot": [dict(item) for item in marker.get("loot", [])],
         } for marker in weapon_world_markers(game))
+    markers.extend(_item_record_patch_markers(game, markers))
     for marker in value.get("markers", []):
         marker_id = str(marker.get("id") or "")
         if marker_id == ROUNDTABLE_HOLD_MAP_ANCHOR["marker_id"]:

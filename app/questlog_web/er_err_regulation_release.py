@@ -53,6 +53,14 @@ _BOSS_MISSING_V2_ARCHIVE_SHA256 = (
     "4b1528bee7d61ee5d315618f1e0ab449927961626e477b3d01c0722ba42dbb37"
 )
 _BOSS_MISSING_V2_PREFIX = "questlog_er_err_boss_missing_v2/"
+_ITEM_RECORD_PATCHES_PATH = (
+    Path(__file__).resolve().parent
+    / "data"
+    / "er_err_item_record_patches_v1.json"
+)
+_ITEM_RECORD_PATCHES_SHA256 = (
+    "07effc71452405169de38f09fd5de6a1aa462270e30fcbe26b6fd1b8d08907d7"
+)
 
 
 def release_root() -> Path:
@@ -234,12 +242,55 @@ def boss_missing_v2_receipt_digest() -> str:
     return _BOSS_MISSING_V2_ARCHIVE_SHA256
 
 
+@lru_cache(maxsize=1)
+def item_record_patches() -> dict:
+    """Load reviewed current-version item patches keyed by game and stable ID."""
+    raw = _ITEM_RECORD_PATCHES_PATH.read_bytes()
+    if hashlib.sha256(raw).hexdigest() != _ITEM_RECORD_PATCHES_SHA256:
+        raise RuntimeError("Invalid ER/ERR item-record patch checksum")
+    payload = json.loads(raw)
+    records = payload.get("records") or []
+    if (
+        payload.get("schema") != "questlog.item-record-patch.v1"
+        or len(records) != 2
+        or not all(payload.get("validation", {}).values())
+    ):
+        raise RuntimeError("Invalid ER/ERR item-record patch")
+    indexed = {}
+    for record in records:
+        game = record.get("game")
+        stable_id = record.get("stable_id")
+        expected_version = {
+            "elden_ring": VERSIONS["er"], "err": VERSIONS["err"],
+        }.get(game)
+        if (
+            expected_version is None
+            or record.get("game_version") != expected_version
+            or record.get("item_type") != "goods"
+            or record.get("id") != 2150
+            or record.get("name") != "Mohg's Shackle"
+            or stable_id != (
+                "er:goods:2150" if game == "elden_ring" else "err:goods:2150"
+            )
+            or stable_id in indexed
+        ):
+            raise RuntimeError("Invalid Mohg's Shackle item-record patch")
+        indexed[stable_id] = deepcopy(record)
+    er = indexed["er:goods:2150"]
+    err = indexed["err:goods:2150"]
+    if err.get("inherits_record") != er["stable_id"]:
+        raise RuntimeError("Invalid ERR Mohg's Shackle inheritance")
+    indexed[err["stable_id"]] = {**deepcopy(er), **err}
+    return indexed
+
+
 def clear_release_cache() -> None:
     release_manifest.cache_clear()
     category_payload.cache_clear()
     boss_handoff_receipt.cache_clear()
     boss_missing_v2_receipt.cache_clear()
     boss_missing_v2_release.cache_clear()
+    item_record_patches.cache_clear()
 
 
 def apply_builder_release(payload: dict, game: str) -> dict:
@@ -555,10 +606,37 @@ def apply_boss_release(payload: dict) -> dict:
 
 
 def apply_goods_release(rows: list[dict], game: str) -> list[dict]:
-    """Overlay exact changed shop rows without rebuilding location evidence."""
+    """Overlay reviewed item records and exact changed ERR shop rows."""
+    release_manifest()
+    expected_prefix = "err:" if game == "err" else "er:"
+    patches = item_record_patches()
+    for row in rows:
+        stable_id = str(row.get("stable_id") or "")
+        patch = patches.get(stable_id)
+        if not patch or not stable_id.startswith(expected_prefix):
+            continue
+        row.update({
+            "kind": "Reusable tool",
+            "category": patch["category"],
+            "caption": patch["caption"],
+            "description": patch["description"],
+            "summary": patch["summary"],
+            "max_quantity": patch["maximum_carried"],
+            "key_item": patch["key_item"],
+            "importance": patch["importance"],
+            "consumed_on_use": patch["consumed_on_use"],
+            "discardable": patch["discardable"],
+            "depositable": patch["depositable"],
+            "usable_in_multiplayer": patch["usable_in_multiplayer"],
+            "rarity": patch["rarity"],
+            "icon_id": patch["icon_id"],
+            "behavior": deepcopy(patch["behavior"]),
+            "acquisition": deepcopy(patch["acquisition"]),
+            "data_status": patch.get("data_status") or "",
+            "record_patch_version": patch["game_version"],
+        })
     if game != "err":
         return rows
-    release_manifest()
     shop_changes = {
         100010: {"price": 800},
         100011: {"price": 400, "quantity": 12},

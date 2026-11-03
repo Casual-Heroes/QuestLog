@@ -705,7 +705,35 @@
     const result = scalar(value);
     return result === null ? 'Unknown' : number(result);
   };
-  const bossStatuses = item => Object.entries(item.combat?.status_resistance || item.combat?.status_resistances || item.combat?.statuses || {});
+  const combatStatuses = combat => Object.entries(combat?.status_resistance || combat?.status_resistances || combat?.statuses || {});
+  const bossStatuses = item => combatStatuses(item.combat);
+  const statusPriority = ['bleed','death_blight','frost','poison','scarlet_rot','madness','sleep'];
+  const sortBossStatuses = entries => [...entries].sort((a,b) => {
+    const left = scalar(a[1]); const right = scalar(b[1]);
+    if (left === null && right !== null) return 1;
+    if (right === null && left !== null) return -1;
+    if (left !== right) return left - right;
+    const leftRank = statusPriority.indexOf(a[0]);
+    const rightRank = statusPriority.indexOf(b[0]);
+    return (leftRank < 0 ? 99 : leftRank) - (rightRank < 0 ? 99 : rightRank);
+  });
+  const statusSummary = entries => {
+    const sorted = sortBossStatuses(entries);
+    const available = sorted.filter(([_key,value]) => scalar(value) !== null && String(statusValueText(value)).toLocaleLowerCase() !== 'immune');
+    if (available.length) {
+      const threshold = scalar(available[0][1]);
+      const easiest = available.filter(([_key,value]) => scalar(value) === threshold);
+      return {
+        lead: `${humanList(easiest.map(([key]) => label(key)))} · ${statusValueText(easiest[0][1])} buildup`,
+        detail: sorted.map(([key,value]) => `${label(key)}: ${statusValueText(value)}${String(statusValueText(value)).toLocaleLowerCase() === 'immune' ? '' : ' buildup'}`).join(' · '),
+      };
+    }
+    const immune = sorted.filter(([_key,value]) => String(statusValueText(value)).toLocaleLowerCase() === 'immune').map(([key]) => label(key));
+    return {
+      lead: immune.length ? `Immune to ${humanList(immune)}` : 'Status data unavailable',
+      detail: '',
+    };
+  };
   const humanList = values => values.length < 2 ? (values[0] || '') : values.length === 2 ? `${values[0]} and ${values[1]}` : `${values.slice(0,-1).join(', ')}, and ${values.at(-1)}`;
   const bossBaseProfileIncomplete = item => {
     if (item.combat_profile_scope === 'base_only' || item.combat_profile_complete === false && item.combat_verified) return true;
@@ -742,16 +770,18 @@
   };
   const bossStatusText = item => {
     if (bossBaseProfileIncomplete(item)) return '<strong class="text-amber-200">Status data unavailable</strong><span class="gdb-full-only mt-1 block text-[11px] text-neutral-300">This encounter needs scaling before status buildup can be shown.</span>';
+    const phaseProfiles = Object.values(item.combat?.phase_profiles || {}).filter(phase => combatStatuses(phase).length);
+    if (phaseProfiles.length > 1) {
+      return phaseProfiles.map((phase,index) => {
+        const summary = statusSummary(combatStatuses(phase));
+        const phaseLabel = phase.label || `Phase ${index + 1}`;
+        return `<span class="${index ? 'mt-3 ' : ''}block"><strong class="gdb-game-accent">${escapeHtml(phaseLabel)}: ${escapeHtml(summary.lead)}</strong>${summary.detail ? `<span class="gdb-full-only mt-1 block text-[11px] text-neutral-300">${escapeHtml(summary.detail)}</span>` : ''}</span>`;
+      }).join('');
+    }
     const entries = bossStatuses(item);
     if (!entries.length) return '<span class="text-neutral-500">Detailed stats unavailable</span>';
-    const sorted = [...entries].sort((a,b) => {
-      const left = scalar(a[1]); const right = scalar(b[1]);
-      if (left === null) return 1; if (right === null) return -1; return left - right;
-    });
-    const easiest = sorted.find(([_key,value]) => scalar(value) !== null);
-    const immune = sorted.filter(([_key,value]) => String(statusValueText(value)).toLocaleLowerCase() === 'immune').map(([key]) => label(key));
-    const lead = easiest ? `Easiest to trigger: ${label(easiest[0])} · ${statusValueText(easiest[1])} buildup` : immune.length ? `Immune to ${humanList(immune)}` : 'Status data unavailable';
-    return `<strong class="gdb-game-accent">${escapeHtml(lead)}</strong><span class="gdb-full-only mt-1 block text-[11px] text-neutral-300">${sorted.map(([key,value]) => `${escapeHtml(label(key))}: ${escapeHtml(statusValueText(value))}${String(statusValueText(value)).toLocaleLowerCase() === 'immune' ? '' : ' buildup'}`).join(' · ')}</span>`;
+    const summary = statusSummary(entries);
+    return `<strong class="gdb-game-accent">Easiest to trigger: ${escapeHtml(summary.lead)}</strong><span class="gdb-full-only mt-1 block text-[11px] text-neutral-300">${escapeHtml(summary.detail)}</span>`;
   };
   const csrfToken = () => getCSRFToken();
   const endpoint = {

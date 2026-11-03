@@ -700,16 +700,25 @@ def _world_media_revision():
     return artifact[0].get('revision', '') if artifact else ''
 
 
+def _media_item_ids():
+    """Return the item ids that have a published media record."""
+    media = load_dataset('nrftw_media') or {}
+    return {
+        record.get('item_id') for record in media.get('media', [])
+        if isinstance(record, dict)
+    }
+
+
 def _image_url(item_id, revision=None, media_ids=None):
-    revision = revision or _media_revision()
+    # ``revision is None`` means "not resolved yet". An already-resolved empty
+    # revision (no active media artifact) must not trigger another full
+    # artifact read for every item.
+    if revision is None:
+        revision = _media_revision()
     if not revision or not valid_item_id(item_id):
         return ''
     if media_ids is None:
-        media = load_dataset('nrftw_media') or {}
-        media_ids = {
-            record.get('item_id') for record in media.get('media', [])
-            if isinstance(record, dict)
-        }
+        media_ids = _media_item_ids()
     if item_id not in media_ids:
         return ''
     return reverse('api_nrftw_item_media', args=[revision, item_id])
@@ -751,7 +760,7 @@ def _world_image_url(category, record_id):
     )
 
 
-def _present_item(item, media_revision=None):
+def _present_item(item, media_revision=None, media_ids=None):
     presentation = item.get('presentation') or {}
     weapon = item.get('weapon') or {}
     return {
@@ -766,7 +775,7 @@ def _present_item(item, media_revision=None):
             presentation.get('description')
         )).strip(),
         'url': _item_url(item),
-        'image_url': _image_url(item['id'], media_revision),
+        'image_url': _image_url(item['id'], media_revision, media_ids),
     }
 
 

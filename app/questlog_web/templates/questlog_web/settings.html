@@ -588,7 +588,18 @@ function hideDeleteConfirm() {
   document.getElementById('deleteStatus').classList.add('hidden');
 }
 
-async function executeDeleteAccount() {
+function confirmDriveFileErasure(data) {
+  const files = (data.pending_drive_files || []).map((file) =>
+    `• ${file.name || 'Highlight clip'}${file.url ? `\n  ${file.url}` : ''}`
+  ).join('\n');
+  const count = Number(data.pending_drive_clips || 0);
+  return window.confirm(
+    `${data.error}\n\n${count} Drive file${count === 1 ? '' : 's'} may remain in your own Google Drive.\n` +
+    `${files ? `\n${files}\n` : ''}\nDelete your QuestLog account anyway?`
+  );
+}
+
+async function executeDeleteAccount(acknowledgeDriveFiles = false) {
   const input = document.getElementById('deleteConfirmInput').value.trim();
   const expected = '{{ web_user.username }}';
   const status = document.getElementById('deleteStatus');
@@ -604,7 +615,11 @@ async function executeDeleteAccount() {
   btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i>Deleting…';
 
   try {
-    const res = await csrfFetch('/api/privacy/delete/', { method: 'POST' });
+    const res = await csrfFetch('/api/privacy/delete/', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ acknowledge_drive_files: acknowledgeDriveFiles }),
+    });
     const data = await res.json();
     if (data.success) {
       btn.innerHTML = '<i class="fas fa-check mr-1"></i>Account deleted';
@@ -612,6 +627,9 @@ async function executeDeleteAccount() {
       status.className = 'text-xs text-green-400';
       status.classList.remove('hidden');
       setTimeout(() => { window.location.href = '/'; }, 2000);
+    } else if (res.status === 409 && data.code === 'highlight_drive_cleanup_required'
+               && !acknowledgeDriveFiles && confirmDriveFileErasure(data)) {
+      return executeDeleteAccount(true);
     } else {
       status.textContent = data.error || 'Deletion failed. Please try again.';
       status.classList.remove('hidden');

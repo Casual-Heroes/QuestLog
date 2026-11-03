@@ -102,8 +102,19 @@ class ErrBlackCradleTests(SimpleTestCase):
         self.assertTrue(resolved['combat_verified'])
         self.assertTrue(resolved['combat_profile_complete'])
         self.assertEqual(resolved['combat']['npc_param_id'], 75800060)
-        self.assertEqual(resolved['combat']['hp'], 36300)
-        self.assertEqual(resolved['combat']['encounter_effective_hp'], 36300)
+        self.assertEqual(resolved['combat']['hp'], 3000)
+        self.assertEqual(resolved['combat']['encounter_effective_hp'], 6600)
+        self.assertEqual(
+            resolved['combat']['encounter_health_pool_model'],
+            'single_persistent_pool',
+        )
+        self.assertEqual(
+            sum(
+                phase['effective_damage']
+                for phase in resolved['combat']['phase_profiles'].values()
+            ),
+            36300,
+        )
         self.assertEqual(resolved['combat']['stance'], 90)
         self.assertTrue(resolved['combat']['stance_verified'])
         self.assertEqual(

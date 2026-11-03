@@ -1,0 +1,65 @@
+{% extends 'questlog_web/base_web.html' %}
+
+{% block title %}{% if wiki_search_query %}{{ wiki_search_query }} · {% endif %}Wiki Search · QuestLog{% endblock %}
+
+{% block web_content %}
+<section class="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+  <div class="rounded-2xl border border-neutral-800 bg-neutral-950/70 p-5 sm:p-7">
+    <p class="text-[10px] font-black uppercase tracking-[0.24em] text-amber-400">{{ search_scope_label }}</p>
+    <h1 class="mt-2 text-2xl font-black text-white sm:text-3xl">{% if wiki_search_query %}Results for “{{ wiki_search_query }}”{% else %}Search QuestLog wikis{% endif %}</h1>
+    {% if wiki_search_query|length >= 2 %}
+    <p class="mt-2 text-sm text-gray-400">{% if search_result_capped %}Showing the top {{ search_result_cap }} matching records. Refine your search to narrow the results.{% else %}{{ search_result_count }} matching record{{ search_result_count|pluralize }} found.{% endif %} Open a result for its complete wiki or database entry.</p>
+    {% else %}
+    <p class="mt-2 text-sm text-gray-400">Enter at least two characters in the search bar above.</p>
+    {% endif %}
+  </div>
+
+  {% if search_unavailable %}
+  <p role="alert" class="mt-4 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">Wiki search is temporarily unavailable. Please try again in a moment.</p>
+  {% elif search_partial %}
+  <p role="status" class="mt-4 rounded-xl border border-amber-500/30 bg-amber-500/5 px-4 py-3 text-xs text-amber-200/90">Some wikis did not respond, so these results may be incomplete.</p>
+  {% endif %}
+
+  {% if search_results %}
+  <div class="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+    {% for item in search_results %}
+    <a href="{{ item.url }}" class="group flex min-w-0 gap-4 rounded-2xl border border-neutral-800 bg-neutral-900/70 p-4 transition hover:border-amber-500/50 hover:bg-neutral-900">
+      <span class="relative flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-neutral-800 text-xl text-gray-600">
+        <span class="ql-wiki-image-fallback{% if item.icon_url %} hidden{% endif %}"><i class="fas fa-gamepad" aria-hidden="true"></i></span>
+        {% if item.icon_url %}<img src="{{ item.icon_url }}" alt="" loading="lazy" decoding="async" class="ql-wiki-result-image absolute inset-0 h-full w-full object-contain">{% endif %}
+      </span>
+      <span class="min-w-0 py-1">
+        <span class="block text-[10px] font-black uppercase tracking-wider text-amber-400">{{ item.game_label }} · {{ item.type }}</span>
+        <span class="mt-1 block text-base font-black text-white transition group-hover:text-amber-200">{{ item.label }}</span>
+        {% if item.summary %}<span class="mt-2 line-clamp-3 block text-xs leading-5 text-gray-400">{{ item.summary }}</span>{% endif %}
+        <span class="mt-3 inline-flex items-center gap-1 text-[11px] font-bold text-gray-300">Open full entry <i class="fas fa-arrow-right text-[9px]" aria-hidden="true"></i></span>
+      </span>
+    </a>
+    {% endfor %}
+  </div>
+
+  {% if search_results.has_other_pages %}
+  <nav class="mt-8 flex items-center justify-center gap-2" aria-label="Search result pages">
+    {% if search_results.has_previous %}<a href="?q={{ wiki_search_query|urlencode }}{% if wiki_search_game %}&amp;game={{ wiki_search_game|urlencode }}{% endif %}&amp;page={{ search_results.previous_page_number }}" class="rounded-lg border border-neutral-700 px-3 py-2 text-xs font-bold text-gray-300 hover:border-amber-500/50 hover:text-white">Previous</a>{% endif %}
+    <span class="px-3 py-2 text-xs text-gray-500">Page {{ search_results.number }} of {{ search_results.paginator.num_pages }}</span>
+    {% if search_results.has_next %}<a href="?q={{ wiki_search_query|urlencode }}{% if wiki_search_game %}&amp;game={{ wiki_search_game|urlencode }}{% endif %}&amp;page={{ search_results.next_page_number }}" class="rounded-lg border border-neutral-700 px-3 py-2 text-xs font-bold text-gray-300 hover:border-amber-500/50 hover:text-white">Next</a>{% endif %}
+  </nav>
+  {% endif %}
+  {% elif wiki_search_query|length >= 2 and not search_unavailable %}
+  {# An empty page object is falsy, so this empty state must live on the #}
+  {# outer if; a for/empty inside it can never render. #}
+  <div class="mt-6 rounded-2xl border border-dashed border-neutral-800 px-5 py-12 text-center text-sm text-gray-500">No wiki records matched “{{ wiki_search_query }}”.</div>
+  {% endif %}
+</section>
+<script nonce="{{ request.csp_nonce }}">
+document.querySelectorAll('.ql-wiki-result-image').forEach(image => {
+  const showFallback = () => {
+    image.classList.add('hidden');
+    image.previousElementSibling?.classList.remove('hidden');
+  };
+  image.addEventListener('error', showFallback, {once: true});
+  // An image can fail before this script runs; the error event is then lost.
+  if (image.complete && image.naturalWidth === 0) showFallback();
+});
+</script>
+{% endblock %}
