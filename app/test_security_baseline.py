@@ -1,3 +1,5 @@
+import hashlib
+import json
 from pathlib import Path
 
 from django.conf import settings
@@ -28,12 +30,31 @@ class SecurityDependencyBaselineTests(SimpleTestCase):
 
     def test_dompurify_is_patched_and_served_locally(self):
         template = (ROOT / 'app/templates/base.html').read_text(encoding='utf-8')
+        package = json.loads((ROOT / 'package.json').read_text(encoding='utf-8'))
+        package_lock = json.loads(
+            (ROOT / 'package-lock.json').read_text(encoding='utf-8')
+        )
+        vendored_asset = (
+            ROOT / 'app/static/vendor/dompurify/purify.min.js'
+        ).read_bytes()
+
+        self.assertEqual(package['dependencies']['dompurify'], '3.4.17')
+        self.assertEqual(
+            package_lock['packages']['']['dependencies']['dompurify'],
+            '3.4.17',
+        )
+        self.assertEqual(
+            package_lock['packages']['node_modules/dompurify']['version'],
+            '3.4.17',
+        )
         self.assertIn(
-            "vendor/dompurify/purify.min.js' %}?v=3.4.16",
+            "vendor/dompurify/purify.min.js' %}?v=3.4.17",
             template,
         )
-        self.assertTrue(
-            (ROOT / 'app/static/vendor/dompurify/purify.min.js').is_file()
+        self.assertIn(b'DOMPurify 3.4.17', vendored_asset[:300])
+        self.assertEqual(
+            hashlib.sha256(vendored_asset).hexdigest(),
+            'cd37898f9782adf54820c413191b5691803f0f137c799d6edcfd38523b4c2c31',
         )
         self.assertNotIn('cdn.jsdelivr.net/npm/dompurify', template)
         self.assertNotIn('dompurify@3.0.6', template)
