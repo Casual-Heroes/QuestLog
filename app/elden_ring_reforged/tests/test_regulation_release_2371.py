@@ -25,7 +25,9 @@ class ErErrRegulationReleaseTests(SimpleTestCase):
         receipt = release_manifest()
         self.assertEqual(receipt["release_id"], RELEASE_ID)
         self.assertEqual(receipt["archive_sha256"], ARCHIVE_SHA256)
-        self.assertEqual(receipt["versions"], {"er": "1.17.3", "err": "2.3.7.1"})
+        self.assertEqual(receipt["versions"], {"er": "1.17.3", "err": "2.3.8.1"})
+        self.assertEqual(receipt["baseline_versions"]["err"], "2.3.7.1")
+        self.assertEqual(receipt["game_releases"]["err"]["category_count"], 32)
         self.assertEqual(receipt["category_count"], 28)
         self.assertEqual(len(CATEGORIES), 28)
         self.assertEqual(
@@ -44,7 +46,7 @@ class ErErrRegulationReleaseTests(SimpleTestCase):
             _vanilla_builder_regulation()["regulation_version"], "1.17.3"
         )
         err = _err_builder_regulation()
-        self.assertEqual(err["regulation_version"], "2.3.7.1")
+        self.assertEqual(err["regulation_version"], "2.3.8.1")
         variant = next(
             variant
             for weapon in err["weapons"].values()
@@ -56,7 +58,7 @@ class ErErrRegulationReleaseTests(SimpleTestCase):
 
     def test_changed_err_boss_rows_use_current_hp_and_scaling(self):
         release = _soulslike_boss_combat()["games"]["err"]
-        self.assertEqual(release["regulation_version"], "2.3.7.1")
+        self.assertEqual(release["regulation_version"], "2.3.8.1")
         profiles = [
             profile for profile in release["bosses"].values()
             if profile.get("npc_param_id") in {46200062, 46200063, 46200952}
@@ -87,7 +89,7 @@ class ErErrRegulationReleaseTests(SimpleTestCase):
         self.assertEqual(acquisitions[100011]["quantity"], 12)
 
     def test_patch_history_reports_the_active_versions(self):
-        self.assertEqual(_soulslike_database_patch_history("err")["current"], "2.3.7.1")
+        self.assertEqual(_soulslike_database_patch_history("err")["current"], "2.3.8.1")
         self.assertEqual(
             _soulslike_database_patch_history("elden_ring")["current"], "1.17.3"
         )

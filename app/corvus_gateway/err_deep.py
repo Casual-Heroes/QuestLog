@@ -33,6 +33,7 @@ ERR_RELEASE_IDENTITY_KEYS = frozenset({
     "source_manifest_sha256", "source_manifest_entries",
     "release_audit_sha256", "release_audit_table_count",
     "combat_contract_manifest_sha256", "combat_contract_verified_entries",
+    "combat_promotion_receipt_sha256",
 })
 
 # Server-owned aliases into the active decoded builder release. Callers cannot
@@ -117,6 +118,7 @@ def err_release_identity(regulation=None):
         "combat_contract_verified_entries": regulation.get(
             "combat_contract_verified_entries"
         ),
+        "combat_promotion_receipt_sha256": regulation.get("combat_promotion_receipt_sha256"),
     }
 
 

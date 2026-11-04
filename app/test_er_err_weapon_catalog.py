@@ -33,8 +33,8 @@ class ErErrWeaponCatalogTests(SimpleTestCase):
         self.assertEqual(weapon_release("err")["source_archive_sha256"],
                          "f52eb814c5b86cfe56b264c54dcdb1e6280d7da5ab82cfbc7842825632460f46")
         self.assertEqual(weapon_release_versions("err"), {
-            "acquisition_version": "2.3.8.1", "calculation_version": "2.3.7.1",
-            "calculation_upgrade_pending": True,
+            "acquisition_version": "2.3.8.1", "calculation_version": "2.3.8.1",
+            "calculation_upgrade_pending": False,
         })
         self.assertFalse(weapon_release_versions("elden_ring")["calculation_upgrade_pending"])
 
@@ -70,7 +70,7 @@ class ErErrWeaponCatalogTests(SimpleTestCase):
             row = next(row for row in catalog_rows("err", "weapons") if row["name"] == name)
             record = _public_record("err", {**row, "type": "weapons", "catalog_entity_type": "weapons"})
             self.assertEqual(record["data"]["release_versions"]["acquisition_version"], "2.3.8.1")
-            self.assertEqual(record["data"]["release_versions"]["calculation_version"], "2.3.7.1")
+            self.assertEqual(record["data"]["release_versions"]["calculation_version"], "2.3.8.1")
             self.assertTrue(record["data"]["acquisitions"])
             self.assertIn("/soulslike/database/", record["canonical_url"])
             if name == "Scripture Wooden Shield":

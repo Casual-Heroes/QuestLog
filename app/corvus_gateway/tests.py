@@ -143,8 +143,10 @@ class CorvusGatewaySecurityTests(SimpleTestCase):
         self.assertIn("enkindling-calculations", domains)
         self.assertFalse(payload["boundaries"]["arbitrary_tables"])
         self.assertEqual(
-            payload["release_coverage"]["top_level_key_count"], 42,
+            payload["release_coverage"]["top_level_key_count"], 43,
         )
+        self.assertEqual(payload["release"]["regulation_version"], "2.3.8.1")
+        self.assertEqual(len(payload["release"]["combat_promotion_receipt_sha256"]), 64)
         self.assertEqual(
             payload["release_coverage"]["unexposed_top_level_keys"], [],
         )

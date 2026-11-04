@@ -549,6 +549,8 @@ def _err_builder_regulation():
         regulation['enkindling'] = json.load(source)
     with _ERR_ENKINDLING_DAMAGE_PROCS_PATH.open(encoding='utf-8') as source:
         damage_proc_contract = json.load(source)
+    from .err_combat_release import artifact
+    damage_proc_contract = deepcopy(artifact('enkindling_procs'))
     if damage_proc_contract.get('regulation_version') != regulation.get(
         'regulation_version'
     ):
@@ -565,6 +567,12 @@ def _err_builder_regulation():
     with _ERR_FORTUNE_DETERMINISTIC_PATH.open(encoding='utf-8') as source:
         regulation['fortune_calculation_contract'] = json.load(source)
     regulation['talisman_calculation_contract'] = talisman_contract
+    from .err_combat_release import verify_effect_contract
+    for key in ('enkindling', 'binding_rune_calculation_contract',
+                'fortune_calculation_contract', 'talisman_calculation_contract'):
+        verify_effect_contract(regulation[key])
+    from .err_combat_release import refresh_fortune_contract
+    refresh_fortune_contract(regulation['fortune_calculation_contract'])
     for name, modifiers in talisman_contract['talismans'].items():
         if name in regulation.get('talismans', {}):
             regulation['talismans'][name]['modifiers'] = modifiers
@@ -635,7 +643,9 @@ def _vanilla_builder_regulation():
 def _soulslike_aow_regulation():
     """Exact EquipParamGem compatibility and SwordArtsParam FP costs."""
     with _SOULSLIKE_AOW_REGULATION_PATH.open(encoding='utf-8') as source:
-        return json.load(source)
+        payload = json.load(source)
+    from .err_combat_release import apply_aow
+    return apply_aow(payload)
 
 
 def _normalize_aow_name(name):

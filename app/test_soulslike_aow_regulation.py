@@ -132,7 +132,7 @@ class SoulslikeAowRegulationTests(SimpleTestCase):
 
     def test_err_2322_decodes_dlc_weapon_category_bitfields(self):
         err = _soulslike_aow_regulation()['games']['err']
-        self.assertEqual(err['regulation_version'], '2.3.6.3')
+        self.assertEqual(err['regulation_version'], '2.3.8.1')
         ashes = err['ashes']
         self.assertEqual(
             ashes['Piercing Throw']['compatible_weapon_types'],
@@ -380,7 +380,7 @@ class SoulslikeAowRegulationTests(SimpleTestCase):
             side_effect=fake_session,
         ):
             payload = json.loads(api_sl_err_aow_skills(request).content)
-        self.assertEqual(payload['regulation_version'], '2.3.7.1')
+        self.assertEqual(payload['regulation_version'], '2.3.8.1')
 
         cragblade = payload['skills'][0]
         self.assertEqual(cragblade['editorial_armaments'], 'Melee Armaments - No Whips')

@@ -187,7 +187,7 @@ _SOULSLIKE_BOSS_REGULATION_VERSIONS = {
     # Unchanged boss rows carry forward under the complete regulation-only
     # handoff; changed stable IDs are overlaid at the load boundary.
     'elden_ring': '1.17.3',
-    'err': '2.3.7.1',
+    'err': '2.3.8.1',
 }
 
 
@@ -308,7 +308,10 @@ def _status_resistance_progression(game, base_threshold, correction_param_id):
 @lru_cache(maxsize=1)
 def _soulslike_stance_moves():
     with _SOULSLIKE_STANCE_MOVES_PATH.open(encoding='utf-8') as source:
-        return json.load(source)
+        payload = json.load(source)
+    from .err_combat_release import artifact
+    payload['games']['err'] = deepcopy(artifact('stance'))
+    return payload
 
 
 def _stance_hits_to_break(boss_stance, stance_damage):
@@ -835,6 +838,8 @@ def _err_builder_regulation():
         regulation['enkindling'] = json.load(source)
     with _ERR_ENKINDLING_DAMAGE_PROCS_PATH.open(encoding='utf-8') as source:
         damage_proc_contract = json.load(source)
+    from .err_combat_release import artifact
+    damage_proc_contract = deepcopy(artifact('enkindling_procs'))
     if damage_proc_contract.get('regulation_version') != regulation.get(
         'regulation_version'
     ):
@@ -851,6 +856,12 @@ def _err_builder_regulation():
     with _ERR_FORTUNE_DETERMINISTIC_PATH.open(encoding='utf-8') as source:
         regulation['fortune_calculation_contract'] = json.load(source)
     regulation['talisman_calculation_contract'] = talisman_contract
+    from .err_combat_release import verify_effect_contract
+    for key in ('enkindling', 'binding_rune_calculation_contract',
+                'fortune_calculation_contract', 'talisman_calculation_contract'):
+        verify_effect_contract(regulation[key])
+    from .err_combat_release import refresh_fortune_contract
+    refresh_fortune_contract(regulation['fortune_calculation_contract'])
     for name, modifiers in talisman_contract['talismans'].items():
         if name in regulation.get('talismans', {}):
             regulation['talismans'][name]['modifiers'] = modifiers
@@ -1938,7 +1949,9 @@ def _saved_build_matchup_context(
 def _soulslike_aow_regulation():
     """Exact EquipParamGem compatibility and SwordArtsParam FP costs."""
     with _SOULSLIKE_AOW_REGULATION_PATH.open(encoding='utf-8') as source:
-        return json.load(source)
+        payload = json.load(source)
+    from .err_combat_release import apply_aow
+    return apply_aow(payload)
 
 
 @lru_cache(maxsize=1)
@@ -3755,37 +3768,38 @@ def _soulslike_database_patch_history(game):
     if game == 'err':
         return {
             'ready': True,
-            'current': '2.3.7.1',
-            'compared_with': '2.3.6.3',
+            'current': '2.3.8.1',
+            'compared_with': '2.3.7.1',
             'attribution': 'Update from the Elden Ring Reforged developers',
-            'summary': 'ERR 2.3.7.1 updates combat rows, three Astel HP records, two Gatekeeper Gostoc shop entries, and Rabbath’s Cannon. Existing verified maps and media are unchanged.',
+            'summary': 'ERR 2.3.8.1 refreshes the complete combat inputs, weapon scaling, attack and stance rows, spell routing, effects, shops, and verified Fallingstar Beast HP. ER and existing map geometry remain unchanged.',
             'groups': (
                 {
                     'label': 'Bosses and combat',
                     'show_counts': False,
                     'details': (
-                        'Three Astel NPC rows now use 6,766 base HP.',
-                        'Installed the supplied attack, behavior, projectile, final-damage, region, item-lot, and special-effect changes by stable row ID.',
+                        'Changed Fallingstar Beast NPC rows use 3,767 base HP; each encounter retains its verified resident-effect HP multiplier.',
+                        'Rebuilt weapon, skill and spell stance values from the supplied current attack, behavior, projectile and magic rows.',
                     ),
                 },
                 {
                     'label': 'Equipment and shops',
                     'show_counts': False,
                     'details': (
-                        'Rabbath’s Cannon now uses a 1.125 stamina-consumption rate.',
-                        'Gatekeeper Gostoc sells the Silver-Pickled Fowl Foot for 800 runes and up to 12 Stormhawk Feathers for 400 runes each.',
+                        'Updated Fated weapon values, current SwordArts costs, goods and shop rows by stable regulation ID.',
+                        'Scripture Wooden Shield and Iron Roundshield now use their updated merchant and enemy-drop sources.',
                     ),
                 },
                 {
                     'label': 'QuestLog data verification',
                     'show_counts': False,
                     'details': (
-                        'Installed complete replacement exports for all 28 regulation categories after validating every file against the supplied manifest.',
+                        'Installed complete current exports for all 32 ERR regulation categories after validating every file against the supplied manifest.',
                         'Kept the prior verified maps, icons, events, and localization because this handoff is regulation-only.',
                     ),
                 },
             ),
             'previous_releases': (
+                {'version': '2.3.7.1', 'summary': 'Updated Astel HP, Gatekeeper Gostoc shop entries, Rabbath’s Cannon and combat rows.', 'groups': ()},
                 {
                     'version': '2.3.6.3',
                     'summary': 'Refreshed equipment, magic, shops, item lots, enemy rows, the public item catalog, and affected map treasure markers.',
@@ -3936,7 +3950,7 @@ def _soulslike_database_patch_history(game):
                     ),
                 },
             ),
-            'source_note': 'These game changes were published by the Elden Ring Reforged developers and are summarized here by QuestLog. Regulation coverage comes from the checksum-verified 2.3.7.1 handoff; maps and media remain on their separately verified release.',
+            'source_note': 'Regulation coverage comes from the checksum-verified 2.3.8.1 handoff. Historical encounter identities, event/animation evidence, maps and media retain their independently verified provenance.',
         }
     if game == 'elden_ring':
         return {

@@ -18,7 +18,8 @@ import zipfile
 
 ARCHIVE_SHA256 = "cb551e3db0c0170bbea530f1b9483f9a1c4a20ad689f283f17cd503c3e3e025f"
 RELEASE_ID = "er-1.17.3-err-2.3.7.1-regulation-v1"
-VERSIONS = {"er": "1.17.3", "err": "2.3.7.1"}
+BASELINE_VERSIONS = {"er": "1.17.3", "err": "2.3.7.1"}
+VERSIONS = {"er": "1.17.3", "err": "2.3.8.1"}
 CATEGORIES = frozenset({
     "armor", "ash_of_war", "atk_npc", "atk_pc",
     "attack_element_correct", "behavior", "behavior_pc", "bullet",
@@ -76,14 +77,23 @@ def release_manifest() -> dict:
     if (
         payload.get("release_id") != RELEASE_ID
         or payload.get("archive_sha256") != ARCHIVE_SHA256
-        or payload.get("versions") != VERSIONS
+        or payload.get("versions") != BASELINE_VERSIONS
     ):
         raise RuntimeError("Invalid active ER/ERR regulation release receipt")
-    return payload
+    from . import err_combat_release as current
+    promoted = current.receipt()
+    return {**payload, "versions": dict(VERSIONS),
+            "baseline_versions": dict(BASELINE_VERSIONS),
+            "game_releases": {"err": {"release_id": current.RELEASE_ID,
+                "archive_sha256": current.ARCHIVE_SHA256, "category_count": len(promoted['categories'])},
+                "er": {"release_id": RELEASE_ID, "archive_sha256": ARCHIVE_SHA256}}}
 
 
 @lru_cache(maxsize=56)
 def category_payload(game: str, category: str) -> dict:
+    if game == 'err':
+        from .err_combat_release import category_payload as current_category
+        return current_category(category)
     if game not in VERSIONS or category not in CATEGORIES:
         raise ValueError("Unsupported ER/ERR regulation category")
     release_manifest()
@@ -110,7 +120,7 @@ def boss_handoff_receipt() -> dict:
     if (
         payload.get("schema") != "questlog.er-err.boss-handoff-receipt.v1"
         or payload.get("versions") != {
-            "elden_ring": VERSIONS["er"], "err": VERSIONS["err"],
+            "elden_ring": BASELINE_VERSIONS["er"], "err": BASELINE_VERSIONS["err"],
         }
         or not payload.get("boss_diffs", {}).get(
             "elden_ring", {}
@@ -130,7 +140,7 @@ def boss_missing_v2_receipt() -> dict:
     if (
         payload.get("schema") != "questlog.er-err.boss-missing-receipt.v2"
         or payload.get("versions") != {
-            "elden_ring": VERSIONS["er"], "err": VERSIONS["err"],
+            "elden_ring": BASELINE_VERSIONS["er"], "err": BASELINE_VERSIONS["err"],
         }
         or payload.get("archive", {}).get("sha256")
         != _BOSS_MISSING_V2_ARCHIVE_SHA256
@@ -201,7 +211,7 @@ def boss_missing_v2_release() -> dict:
             )
         }
     expected_versions = {
-        "elden_ring": VERSIONS["er"], "err": VERSIONS["err"],
+        "elden_ring": BASELINE_VERSIONS["er"], "err": BASELINE_VERSIONS["err"],
     }
     final_hp = loaded["final_encounter_hp.json"]
     unique_keys = {(row.get("game"), row.get("boss_key")) for row in final_hp}
@@ -261,7 +271,7 @@ def item_record_patches() -> dict:
         game = record.get("game")
         stable_id = record.get("stable_id")
         expected_version = {
-            "elden_ring": VERSIONS["er"], "err": VERSIONS["err"],
+            "elden_ring": BASELINE_VERSIONS["er"], "err": BASELINE_VERSIONS["err"],
         }.get(game)
         if (
             expected_version is None
@@ -285,6 +295,9 @@ def item_record_patches() -> dict:
 
 
 def clear_release_cache() -> None:
+    from .err_combat_release import receipt, artifact
+    receipt.cache_clear()
+    artifact.cache_clear()
     release_manifest.cache_clear()
     category_payload.cache_clear()
     boss_handoff_receipt.cache_clear()
@@ -296,11 +309,27 @@ def clear_release_cache() -> None:
 def apply_builder_release(payload: dict, game: str) -> dict:
     """Overlay only fields proven changed and represented by the compact builder."""
     release_manifest()
+    if game == 'err':
+        from . import err_combat_release as current
+        payload.clear()
+        payload.update(deepcopy(current.artifact('builder')))
+        payload.update({'regulation_release_id': current.RELEASE_ID,
+                        'regulation_archive_sha256': current.ARCHIVE_SHA256,
+                        'combat_promotion_receipt_sha256': current.RECEIPT_SHA256})
+        payload['coverage'].update({
+            'raw_parameter_tables': current.receipt()['coverage']['current_table_count'],
+            'armor': len(payload['armor']), 'talismans': len(payload['talismans']),
+            'named_magic_rows': sum(bool(name) for name in payload['magic']),
+            'named_weapon_calculations': len(payload['weapons']),
+            'weapon_variants': sum(len(variants) for variants in payload['weapons'].values()),
+            'name_source': 'Prior audited names joined to current 2.3.8.1 rows by stable ID; no new FMG bundle supplied.',
+        })
+        return payload
     payload["regulation_version"] = VERSIONS[game]
     payload["source_release"] = (
         "Elden Ring 1.17.3 regulation handoff"
         if game == "er"
-        else "Elden Ring Reforged 2.3.7.1 regulation handoff"
+        else f"Elden Ring Reforged {VERSIONS[game]} regulation handoff"
     )
     payload["regulation_release_id"] = RELEASE_ID
     payload["regulation_archive_sha256"] = ARCHIVE_SHA256
@@ -377,7 +406,7 @@ def _apply_player_style_record(profile: dict, record: dict) -> None:
         "damage_negation_verified": True,
         "status_resistance_verified": True,
         "player_style_release_verification": {
-            "game_version": VERSIONS["err"],
+            "game_version": BASELINE_VERSIONS["err"],
             "source_table": "CharaInitParam",
             "source_row_id": record.get("chara_init_param_id"),
             "handoff_archive_sha256": _BOSS_MISSING_V2_ARCHIVE_SHA256,
@@ -476,7 +505,7 @@ def _apply_complete_boss_release(games: dict, release: dict) -> None:
                 profile.get("status_resistance"),
             )
         profile["identity_verification"] = {
-            "game_version": VERSIONS["err"],
+            "game_version": BASELINE_VERSIONS["err"],
             "archive_sha256": _BOSS_MISSING_V2_ARCHIVE_SHA256,
         }
 
@@ -602,6 +631,8 @@ def apply_boss_release(payload: dict) -> dict:
             "handoff_archive_sha256": receipt["handoff_archive"]["sha256"],
         }
     _apply_complete_boss_release(games, missing_v2)
+    from .err_combat_release import apply_bosses
+    apply_bosses(games, missing_v2)
     return result
 
 
@@ -651,4 +682,5 @@ def apply_goods_release(rows: list[dict], game: str) -> list[dict]:
                 updated["regulation_version"] = VERSIONS["err"]
             acquisitions.append(updated)
         row["acquisitions"] = acquisitions
-    return rows
+    from .err_combat_release import apply_goods
+    return apply_goods(rows)
