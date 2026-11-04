@@ -1,0 +1,3 @@
+# Hourly lifecycle cleanup; install only after the Tracker schema is installed.
+# Credentials remain in the approved application configuration, never here.
+17 * * * * fulldata cd /srv/ch-webserver && /srv/ch-webserver/chwebsiteprj/bin/python manage.py manage_alfador_tracker prune

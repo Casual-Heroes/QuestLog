@@ -1,0 +1,16 @@
+"""Limit new-boundary input before CSRF/form parsing; private errors too."""
+from .protocol import TrackerError, opaque
+from .views import private, failure
+
+
+class TrackerBoundaryMiddleware:
+    def __init__(self,get_response):self.get_response=get_response
+    def __call__(self,request):
+        bounded=(request.path.startswith('/api/v1/alfador-tracker/') or
+                 request.path.startswith('/alfador-tracker/'))
+        if bounded:
+            length=request.META.get('CONTENT_LENGTH','0') or '0'
+            if not str(length).isdigit() or int(length)>8192 or len(request.META.get('QUERY_STRING','').encode())>4096:
+                return failure(TrackerError('request_too_large',status=413),opaque())
+        response=self.get_response(request)
+        return private(response) if bounded else response

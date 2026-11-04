@@ -7,6 +7,5 @@ query string (OAuth codes and other transient credentials can appear there).
 """
 
 access_log_format = (
-    '%({cf-connecting-ip}i)s %(l)s %(u)s %(t)s '
-    '"%(m)s %(U)s %(H)s" %(s)s %(b)s "%(f)s" "%(a)s"'
+    '%(h)s %(t)s "%(m)s %(U)s %(H)s" %(s)s %(b)s'
 )

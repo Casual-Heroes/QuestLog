@@ -4,6 +4,7 @@
 from django.urls import include, path
 from django.shortcuts import redirect
 from django.views.generic import RedirectView
+from app.alfador_tracker.urls import urlpatterns as alfador_tracker_urlpatterns
 
 from app.elden_ring.urls import database_urlpatterns as elden_ring_database_urlpatterns
 from app.elden_ring.urls import landing_urlpatterns as elden_ring_landing_urlpatterns
@@ -642,7 +643,7 @@ from app.lfg.views_pages import (
 )
 
 
-urlpatterns = [
+urlpatterns = alfador_tracker_urlpatterns + [
     path('admin/platform-monitoring/', platform_monitoring, name='questlog_web_platform_monitoring'),
     path('admin/operations/', operations_center, name='questlog_web_operations_center'),
     path('admin/route-studio/', route_studio, name='questlog_web_route_studio'),

@@ -272,6 +272,7 @@ MIDDLEWARE = [
     'app.middleware.DashboardDomainMiddleware',
     'django.middleware.common.CommonMiddleware',
     'app.csrf_cookie_middleware.HostOnlyCsrfCookieMigrationMiddleware',
+    'app.alfador_tracker.middleware.TrackerBoundaryMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'app.account_ban_middleware.AccountBanMiddleware',
