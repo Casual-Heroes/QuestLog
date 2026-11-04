@@ -6,7 +6,7 @@ from collections import Counter, defaultdict
 from functools import lru_cache
 import json
 
-from app.crimson_desert.builds import normalize_snapshot
+from app.crimson_desert.builds import normalize_snapshot,read_snapshot
 from app.crimson_desert.release import (
     BUILD,
     BUILDER_SLOTS,
@@ -16,7 +16,11 @@ from app.crimson_desert.release import (
     catalog,
     equipment_by_id,
     release_status,
+    wiki_equipment,
+    _read_json,
+    equipment_detail,
 )
+from app.crimson_desert import wiki_data
 
 from .build_analysis import BuildAnalysisError
 
@@ -42,15 +46,16 @@ CD_DERIVED_DOMAINS = frozenset({
     "refinement", "sockets", "passive-skills", "stats", "slots",
     "rarities", "release", "calculation-contract",
 })
-CD_FUTURE_DOMAINS = frozenset({"locations", "loot", "world-rewards"})
+CD_FUTURE_DOMAINS = frozenset({"loot", "world-rewards"})
+CD_SOURCE_DOMAINS = {('source-'+k if k in {*CD_CATEGORY_DOMAINS,*CD_DERIVED_DOMAINS} else k):k
+    for k in wiki_data.SOURCE_DOMAINS}
 CD_DOMAINS = frozenset({
-    *CD_CATEGORY_DOMAINS, *CD_DERIVED_DOMAINS, *CD_FUTURE_DOMAINS,
+    *CD_CATEGORY_DOMAINS, *CD_DERIVED_DOMAINS, *CD_FUTURE_DOMAINS, *CD_SOURCE_DOMAINS,
 })
 
 
 def _load_json(name):
-    with (DATA_ROOT / name).open(encoding="utf-8") as source:
-        return json.load(source)
+    return _read_json(name)
 
 
 def _page(rows, query, limit, offset):
@@ -75,19 +80,18 @@ def _item_url(category, item_id):
 def _with_acquisition(row, category):
     stores = row.get("stores") or ()
     recipes = row.get("recipes") or ()
+    notes=row.get('acquisition') if isinstance(row.get('acquisition'),(list,tuple)) else ()
     methods = []
     if stores:
         methods.append({
             "type": "store",
-            "status": "verified",
-            "stores": tuple({
-                "id": store.get("id"), "name": store.get("name"),
-            } for store in stores),
+            "status": "authored_conditional",
+            "stores": stores,
         })
     if recipes:
         methods.append({
             "type": "refinement",
-            "status": "verified",
+            "status": "authored_refinement_not_initial_acquisition",
             "steps": len(recipes),
             "details_field": "recipes",
         })
@@ -96,16 +100,17 @@ def _with_acquisition(row, category):
         "category": category,
         "database_url": _item_url(category, row["id"]),
         "acquisition": {
-            "status": "verified" if methods else "insufficient_data",
+            "status": "authored_conditional" if stores else ('reported_or_authored' if notes else 'insufficient_data'),
+            "notes":notes,
             "methods": methods,
             "world_location": None,
-            "world_location_status": "not_in_promoted_release",
+            "world_location_status": "conditional_or_reported_evidence_is_not_confirmed_pickup",
         },
     }
 
 
 def _catalog_rows(category):
-    return tuple(_with_acquisition(row, category) for row in catalog(category))
+    return tuple(_with_acquisition(row, category) for row in catalog(category,package='all'))
 
 
 @lru_cache(maxsize=1)
@@ -120,8 +125,12 @@ def _all_equipment():
         _with_acquisition(
             row, category_by_class.get(row["item_class"], "equipment"),
         )
-        for row in builder_candidates()
+        for row in wiki_equipment()
     )
+
+
+def crimson_desert_public_catalog_rows():
+    return (*_all_equipment(),*_catalog_rows('items'))
 
 
 @lru_cache(maxsize=1)
@@ -195,14 +204,18 @@ def _derived_rows():
     }
 
 
-def crimson_desert_manifest():
+def crimson_desert_manifest(*,include_source=False):
     status = release_status()
-    counts = {key: len(catalog(key)) for key in CATEGORY_CLASSES}
+    counts = {key: len(catalog(key,package='all')) for key in CATEGORY_CLASSES}
+    counts['equipment']=len(wiki_equipment())
     return {
         "schema": CD_MANIFEST_SCHEMA,
         "game": "crimson_desert",
         "release": {
             "build": BUILD,
+            "revision":'r11',
+            "patch":'2.04.04',
+            "source_manifest_sha256":wiki_data.MANIFEST_SHA256,
             "candidate_sha256": status["candidate_sha256"],
             "catalog_ready": status["catalog_ready"],
             "icons_ready": status["icons_ready"],
@@ -212,14 +225,17 @@ def crimson_desert_manifest():
             "key": key,
             "url": f"/api/v1/corvus/crimson-desert/{key}/",
             "record_count": (
-                counts.get(key)
+                wiki_data.metadata()['domains'][CD_SOURCE_DOMAINS[key]] if key in CD_SOURCE_DOMAINS else counts.get(key)
                 if key in counts else len(crimson_desert_domain_rows(key))
             ),
             "status": (
                 "awaiting_promoted_evidence"
-                if key in CD_FUTURE_DOMAINS else "available"
+                if key in CD_FUTURE_DOMAINS else 'not_exposed_in_player_projection'
+                if key in {'sockets','passive-skills'} else "available"
             ),
-        } for key in sorted(CD_DOMAINS)],
+        } for key in sorted(CD_DOMAINS) if include_source or key not in CD_SOURCE_DOMAINS],
+        "catalog_role":"player_equipment",
+        "source_archive":{"separate":True,"admin_only":True,"explicit_discovery_parameter":"include_source=1"},
         "calculations": {
             "saved_build_analysis": {
                 "method": "GET",
@@ -278,6 +294,8 @@ def crimson_desert_manifest():
             "dps": False,
             "status_proc_simulation": False,
             "unknown_values_are_zero": False,
+            "automatic_dlc_precedence":False,
+            "conditional_geometry_is_confirmed_pickup":False,
         },
         "coverage": {
             "catalog_counts": counts,
@@ -297,6 +315,13 @@ def crimson_desert_manifest():
 
 
 def crimson_desert_domain_rows(domain):
+    if domain in CD_SOURCE_DOMAINS:
+        key=CD_SOURCE_DOMAINS[domain]
+        # Legacy callers must not materialize the large corpus accidentally.
+        if wiki_data.metadata()['domains'][key]>100:
+            raise BuildAnalysisError('paged_domain_required','Use the paginated domain endpoint.',status=400)
+        rows,_=wiki_data.source_page(key,limit=100)
+        return tuple(rows)
     if domain in CD_CATEGORY_DOMAINS:
         return _catalog_rows(CD_CATEGORY_DOMAINS[domain])
     if domain == "equipment":
@@ -337,15 +362,29 @@ def crimson_desert_domain_rows(domain):
     )
 
 
-def crimson_desert_domain(domain, *, query="", limit=25, offset=0):
-    rows, total = _page(
-        crimson_desert_domain_rows(domain), query, limit, offset,
-    )
+def crimson_desert_domain(domain, *, query="", limit=25, offset=0,record_index=None,part=0,package='all'):
+    if package not in ('base','dlc/dlc_01','all'):raise BuildAnalysisError('invalid_source_package','Choose base, dlc/dlc_01 or all.',status=400)
+    if record_index is not None:
+        if domain not in CD_SOURCE_DOMAINS:raise BuildAnalysisError('invalid_source_domain','Select a source-data domain.',status=400)
+        try:return wiki_data.source_part(CD_SOURCE_DOMAINS[domain],int(record_index),int(part))
+        except (TypeError,ValueError):raise BuildAnalysisError('source_part_not_found','Source record part not found.',status=404) from None
+    if domain in CD_SOURCE_DOMAINS:
+        rows,total=wiki_data.source_page(CD_SOURCE_DOMAINS[domain],query,limit,offset,package=package)
+        for row in rows:
+            position=row['_questlog_record_index']
+            row['record_parts_url']=f'https://questlog.casual-heroes.com/api/v1/corvus/crimson-desert/{domain}/?record_index={position}&part=0'
+    else:
+        candidates=crimson_desert_domain_rows(domain)
+        if package!='all':candidates=tuple(r for r in candidates if r.get('package')==package)
+        rows, total = _page(candidates, query, limit, offset)
     return {
         "schema": CD_DOMAIN_SCHEMA,
         "game": "crimson_desert",
         "release": BUILD,
+        "release_revision":'r11',
+        "evidence_policy":'Source data is not runtime proof; locations are conditional geometry, not confirmed pickups.',
         "domain": domain,
+        "source_package":package,
         "query": query,
         "results": rows,
         "page": {
@@ -369,7 +408,7 @@ def _resolve_item(item_id=None, name=""):
     if item_id not in (None, ""):
         item = equipment_by_id().get(str(item_id))
         if item:
-            return item
+            return equipment_detail(str(item_id))
         item = next((
             row for row in catalog("items") if row["id"] == str(item_id)
         ), None)
@@ -378,7 +417,7 @@ def _resolve_item(item_id=None, name=""):
     normalized = " ".join(str(name or "").casefold().split())
     if normalized:
         matches = [
-            row for row in builder_candidates()
+            row for row in wiki_equipment()
             if " ".join(row["name"].casefold().split()) == normalized
         ]
         matches.extend(
@@ -387,7 +426,7 @@ def _resolve_item(item_id=None, name=""):
             and row["id"] not in {match["id"] for match in matches}
         )
         if len(matches) == 1:
-            return matches[0]
+            return equipment_detail(matches[0]['id']) if matches[0]['id'] in equipment_by_id() else matches[0]
         if len(matches) > 1:
             raise BuildAnalysisError(
                 "ambiguous_crimson_desert_item",
@@ -424,14 +463,17 @@ def analyze_crimson_desert_item(*, item_id=None, name="", enhancement_level=0):
     ), "items" if item.get("item_class") in {"consumables", "materials", "tools"}
        else "equipment")
     presented = _with_acquisition(item, category)
+    status='complete' if selected is not None and selected.get('stats') else (
+        'not_applicable' if item.get('can_use_in_builder') and not item.get('show_enhancement_section') else 'insufficient_data')
     return {
         "schema": CD_ITEM_ANALYSIS_SCHEMA,
         "game": "crimson_desert",
         "release": BUILD,
+        "release_revision":'r11',
         "item": presented,
         "requested_enhancement_level": requested_level,
         "selected_tier": selected,
-        "status": "complete" if selected is not None else "insufficient_data",
+        "status":status,
         "verified_values": (selected or {}).get("stats") or (),
         "interpretation": {
             "DDD": "Displayed Attack contribution; exact item component, not damage after defense.",
@@ -439,8 +481,8 @@ def analyze_crimson_desert_item(*, item_id=None, name="", enhancement_level=0):
             "tier_values_are_selected_not_added": True,
             "unknown_values_are_zero": False,
         },
-        "limitations": ([] if selected is not None else [
-            f"The promoted release has no verified {tier_name} row for this item."
+        "limitations": (['This utility item has no displayed combat-stat enhancement section.'] if status=='not_applicable' else [] if selected is not None and selected.get('stats') else [
+            f"The promoted release has no verified display values for {tier_name} for this item."
         ]),
     }
 
@@ -474,6 +516,7 @@ def compare_crimson_desert_items(items):
         "schema": CD_ITEM_COMPARE_SCHEMA,
         "game": "crimson_desert",
         "release": BUILD,
+        "release_revision":'r11',
         "items": analyses,
         "verified_stat_matrix": [{
             "stat": key,
@@ -494,7 +537,7 @@ def compare_crimson_desert_items(items):
 
 def analyze_crimson_desert_build(snapshot, *, build=None):
     try:
-        normalized = normalize_snapshot(snapshot)
+        normalized,unavailable = read_snapshot(snapshot)
     except (TypeError, ValueError) as error:
         raise BuildAnalysisError(
             "invalid_crimson_desert_build", str(error), status=400,
@@ -525,21 +568,15 @@ def analyze_crimson_desert_build(snapshot, *, build=None):
             },
             "selected_tier": selected_tier,
         }
+    # R10 revalidates per-item tiers, not historical loadout/socket aggregation.
     verified_component_sums = {}
-    for stat, rows in components.items():
-        values = [row.get("value") for row in rows]
-        if values and all(isinstance(value, (int, float)) for value in values):
-            verified_component_sums[stat] = {
-                "value": sum(values),
-                "component_count": len(values),
-                "components": rows,
-                "scope": "selected validated item components only",
-                "is_complete_character_sheet_total": False,
-            }
     return {
         "schema": CD_BUILD_ANALYSIS_SCHEMA,
+        "status":"partial" if unavailable else "complete",
+        "unavailable_equipment":unavailable,
         "game": "crimson_desert",
         "release": BUILD,
+        "release_revision":'r11',
         "build": build or {
             "name": normalized["name"], "persistent": False,
         },
@@ -548,6 +585,8 @@ def analyze_crimson_desert_build(snapshot, *, build=None):
         "calculated": {
             "equipped_count": len(hydrated),
             "verified_component_sums": verified_component_sums,
+            "selected_item_components":dict(components),
+            "loadout_aggregation_status":"not_revalidated_for_3479",
         },
         "calculation_contract": {
             "profile": release_status()["calculation_profile"],
@@ -575,6 +614,7 @@ def compare_crimson_desert_builds(left, right):
         "schema": CD_BUILD_COMPARE_SCHEMA,
         "game": "crimson_desert",
         "release": BUILD,
+        "release_revision":'r11',
         "left": left,
         "right": right,
         "verified_component_differences": [{

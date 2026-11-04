@@ -15,7 +15,7 @@ from app.crimson_desert.views import crimson_desert_builder_catalog
 from app.questlog_web.views_soulslike import _normalize_session_game
 
 
-class CrimsonDesert2976ReleaseTests(SimpleTestCase):
+class CrimsonDesert3479ReleaseTests(SimpleTestCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
@@ -23,26 +23,26 @@ class CrimsonDesert2976ReleaseTests(SimpleTestCase):
 
     def test_release_is_checksum_verified_and_version_pinned(self):
         status = release_status()
-        self.assertEqual(BUILD, "1.0.0.2976")
+        self.assertEqual(BUILD, "1.0.0.3479")
         self.assertTrue(status["catalog_ready"])
         self.assertTrue(status["icons_ready"])
-        self.assertEqual(status["candidate_count"], 2696)
-        self.assertEqual(status["verified_stat_count"], 2661)
-        self.assertEqual(status["refinable_item_count"], 742)
-        self.assertEqual(status["store_item_count"], 639)
+        self.assertEqual(status["candidate_count"], 1460)
+        self.assertEqual(status["verified_stat_count"], 1181)
+        self.assertEqual(status["refinable_item_count"], 1099)
+        self.assertEqual(status["store_item_count"], 780)
         self.assertFalse(status["formula_ready"])
 
     def test_rich_structured_equipment_is_presented_without_raw_guesswork(self):
         earthsplitter = self.items["15100"]
-        self.assertEqual(earthsplitter["slots"], ("main_hand",))
-        self.assertFalse(earthsplitter["slot_is_verified"])
+        self.assertEqual(tuple(earthsplitter["slots"]), ("main_hand","off_hand"))
+        self.assertNotIn('slot_is_verified',earthsplitter)
         self.assertTrue(earthsplitter["icon_available"])
         base = next(value for value in earthsplitter["stats_by_tier"] if value["name"] == "Base")
         plus_zero = next(
             value for value in earthsplitter["stats_by_tier"]
             if value["name"] == "Enhance +0"
         )
-        self.assertEqual(base["stats"], ())
+        self.assertFalse(base["stats"])
         self.assertEqual(
             {(row["key"], row["value"]) for row in plus_zero["stats"]},
             {("DDD", 16), ("CriticalRate", 1)},
@@ -50,9 +50,11 @@ class CrimsonDesert2976ReleaseTests(SimpleTestCase):
 
     def test_store_socket_and_refinement_relationships_survive_promotion(self):
         feather_pen = self.items["1000390"]
-        self.assertEqual(feather_pen["slots"], ("tool",))
-        self.assertEqual(feather_pen["stores"][0]["name"], "Var Stable")
-        self.assertEqual(feather_pen["stores"][0]["refills"], 1)
+        self.assertEqual(tuple(feather_pen["slots"]), ("tool",))
+        # Current authored offers no longer support the historical Var Stable claim.
+        self.assertFalse(feather_pen["stores"])
+        self.assertEqual(self.items['15100']['stores'][0]['name'],'House Azerian Cannonwright')
+        self.assertNotIn('guaranteed_availability',self.items['15100']['stores'][0])
 
         white_horn = self.items["8501"]
         self.assertEqual(len(white_horn["recipes"]), 14)
@@ -100,9 +102,9 @@ class CrimsonDesert2976ReleaseTests(SimpleTestCase):
         response = crimson_desert_builder_catalog(request)
         self.assertEqual(response.status_code, 200)
         payload = json.loads(response.content)
-        self.assertEqual(payload["build"], "1.0.0.2976")
+        self.assertEqual(payload["build"], "1.0.0.3479")
         self.assertIn("recipes", payload["item"])
-        self.assertIn("socket_defaults", payload["item"])
+        self.assertIn("show_enhancement_section", payload["item"])
         self.assertIn("rarity", payload["item"])
         self.assertIn("prices", payload["item"])
         self.assertNotIn("field_confidence", payload["item"])

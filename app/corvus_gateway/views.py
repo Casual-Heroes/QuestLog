@@ -72,6 +72,8 @@ from .crimson_desert import (
     crimson_desert_domain as calculate_crimson_desert_domain,
     crimson_desert_domain_rows,
     crimson_desert_manifest as calculate_crimson_desert_manifest,
+    crimson_desert_public_catalog_rows,
+    CD_SOURCE_DOMAINS,
 )
 from .err_deep import (
     CATALYST_RANKINGS_SCHEMA,
@@ -975,12 +977,8 @@ def _custom_catalog_rows(game):
         )
     if game == "crimson_desert":
         return tuple(
-            {**dict(row), "type": category}
-            for category in (
-                "weapons", "armor", "accessories", "companions", "mounts",
-                "items",
-            )
-            for row in crimson_desert_domain_rows(category)
+            {**dict(row), "type": row['category']}
+            for row in crimson_desert_public_catalog_rows()
         )
     if game == "helldivers_2":
         from app.helldivers_2.catalog import load_catalog
@@ -1748,7 +1746,10 @@ def err_domain(request, domain):
 @corvus_read_required
 def crimson_desert_manifest(request):
     """Advertise the release-pinned Crimson Desert data contract."""
-    return JsonResponse(calculate_crimson_desert_manifest())
+    include_source=request.GET.get('include_source')=='1'
+    if include_source and not getattr(request.corvus_principal.actor,'is_admin',False):
+        return JsonResponse({'error':{'code':'archive_access_forbidden','message':'Source archives require administrator access.'}},status=403)
+    return JsonResponse(calculate_crimson_desert_manifest(include_source=include_source))
 
 
 @ratelimit(key="ip", rate="120/m", method="GET", block=True)
@@ -1756,6 +1757,8 @@ def crimson_desert_manifest(request):
 def crimson_desert_domain(request, domain):
     """Page one bounded Crimson Desert domain without arbitrary data access."""
     query = " ".join(str(request.GET.get("q") or "").split())[:100]
+    if domain in CD_SOURCE_DOMAINS and not getattr(request.corvus_principal.actor,'is_admin',False):
+        return JsonResponse({'error':{'code':'archive_access_forbidden','message':'Source archives require administrator access.'}},status=403)
     try:
         limit = max(1, min(int(request.GET.get("limit") or 25), 100))
     except (TypeError, ValueError):
@@ -1763,6 +1766,8 @@ def crimson_desert_domain(request, domain):
     try:
         result = calculate_crimson_desert_domain(
             domain, query=query, limit=limit, offset=_offset(request),
+            record_index=request.GET.get('record_index'),part=request.GET.get('part') or 0,
+            package=request.GET.get('package') or 'all',
         )
     except BuildAnalysisError as error:
         return _analysis_error(error)

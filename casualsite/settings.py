@@ -414,6 +414,8 @@ STATICFILES_DIRS = [
     # is already discovered by Django's AppDirectoriesFinder because ``app``
     # is installed, so listing it here would collect the same files twice.
     os.path.join(BASE_DIR, 'app', 'questlog_web', 'static'),
+    ('questlog_web/crimson_desert/1_0_0_3479_r11',
+     '/mnt/gamestoreage1/modding/crimsondesertmods/questlog-releases/3479-r11/media/webp'),
 ]
 
 STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles')

@@ -37,7 +37,7 @@
       </nav>
       <div class="mt-8 grid items-end gap-8 lg:grid-cols-[1fr_auto]">
         <div>
-          <div class="flex flex-wrap gap-2"><span class="cd-badge inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-[10px] font-black uppercase tracking-[.16em]"><span class="cd-pulse h-2 w-2 rounded-full"></span>Verified gear totals</span><span class="inline-flex items-center rounded-full border border-emerald-900 bg-emerald-950/35 px-3 py-1.5 text-[10px] font-black uppercase tracking-[.14em] text-emerald-200">Build {{ release.build }} catalog + icons loaded</span></div>
+          <div class="flex flex-wrap gap-2"><span class="cd-badge inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-[10px] font-black uppercase tracking-[.16em]"><span class="cd-pulse h-2 w-2 rounded-full"></span>Verified item-tier stats</span><span class="inline-flex items-center rounded-full border border-emerald-900 bg-emerald-950/35 px-3 py-1.5 text-[10px] font-black uppercase tracking-[.14em] text-emerald-200">Build {{ release.build }} catalog + icons loaded</span></div>
           <p class="cd-accent mt-5 text-[11px] font-black uppercase tracking-[.22em]">Crimson Desert</p>
           <h1 class="mt-2 max-w-4xl text-4xl font-black leading-tight text-white sm:text-6xl">{% if database_mode %}{% if database_section %}{{ database_section.label }} database{% else %}Explore the Crimson Desert catalog.{% endif %}{% else %}Choose what you want to carry into the desert.{% endif %}</h1>
           <p class="mt-5 max-w-3xl text-sm leading-7 text-neutral-300 sm:text-base">{% if database_section and catalog_is_ready %}{{ database_section.description }} Compare gear, review enhancement stats and sockets, and find where each item is sold or refined.{% elif database_section %}{{ database_section.description }} This section is being organized so you can find and compare what you need for your build.{% else %}Plan your Crimson Desert loadout, compare equipment and enhancements, choose sockets, and find the stores and materials you need to complete your build.{% endif %}</p>
@@ -63,6 +63,7 @@
         <div><p class="cd-accent text-[10px] font-black uppercase tracking-[.18em]">Build {{ release.build }}</p><h2 class="mt-1 text-3xl font-black text-white">{{ database_section.label }}</h2><p class="mt-2 text-sm text-neutral-400">{{ catalog_total }} matching records{% if equipment_category %} · upgrade values shown without unvalidated totals{% endif %}</p></div>
         <form method="get" class="grid w-full gap-2 sm:grid-cols-2 lg:max-w-4xl lg:grid-cols-[minmax(14rem,1fr)_minmax(11rem,auto)_minmax(10rem,auto)_auto]">
           <input type="hidden" name="rarity" value="{{ catalog_rarity }}">
+          <label class="sm:col-span-2"><span class="text-xs text-neutral-400">Content</span><select name="package" class="ml-2 rounded border border-neutral-700 bg-neutral-950 p-2 text-sm"><option value="base" {% if catalog_package == 'base' %}selected{% endif %}>Base game</option><option value="dlc/dlc_01" {% if catalog_package == 'dlc/dlc_01' %}selected{% endif %}>DLC</option><option value="all" {% if catalog_package == 'all' %}selected{% endif %}>All content</option></select></label>
           <label><span class="sr-only">Search {{ database_section.label }}</span><input name="q" value="{{ catalog_query }}" maxlength="100" placeholder="Search names, descriptions, types…" class="w-full rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2.5 text-sm text-white outline-none focus:border-[#b7a06a]"></label>
           <label><span class="sr-only">Equipment type</span><select name="type" class="w-full rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2.5 text-sm text-white outline-none focus:border-[#b7a06a]"><option value="">All equipment types</option>{% for value in catalog_equip_types %}<option value="{{ value }}" {% if catalog_equip_type == value %}selected{% endif %}>{{ value }}</option>{% endfor %}</select></label>
           <label><span class="sr-only">Acquisition source</span><select name="source" class="w-full rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2.5 text-sm text-white outline-none focus:border-[#b7a06a]"><option value="">Any source</option><option value="store" {% if catalog_source == 'store' %}selected{% endif %}>Sold by a store</option><option value="refinement" {% if catalog_source == 'refinement' %}selected{% endif %}>Has upgrade path</option></select></label>
@@ -70,21 +71,21 @@
         </form>
       </div>
       <nav class="mt-4 flex gap-2 overflow-x-auto pb-1" aria-label="Filter {{ database_section.label }} by rarity">
-        {% for rarity in catalog_rarity_options %}<a href="?q={{ catalog_query|urlencode }}&amp;type={{ catalog_equip_type|urlencode }}&amp;source={{ catalog_source|urlencode }}&amp;rarity={{ rarity.value }}" class="cd-rarity-pill whitespace-nowrap rounded-md px-3 py-2 text-xs font-black transition"{% if rarity.active %} aria-current="true"{% endif %}>{{ rarity.label }}</a>{% endfor %}
+        {% for rarity in catalog_rarity_options %}<a href="?{{ catalog_filter_query }}&amp;rarity={{ rarity.value }}" class="cd-rarity-pill whitespace-nowrap rounded-md px-3 py-2 text-xs font-black transition"{% if rarity.active %} aria-current="true"{% endif %}>{{ rarity.label }}</a>{% endfor %}
       </nav>
       <div class="mt-6 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         {% for row in catalog_page %}
         <article class="cd-card min-w-0 rounded-2xl border border-neutral-800 p-5">
           <div class="flex items-start gap-3"><span class="cd-icon flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-lg border">{% if row.icon_url %}<img class="cd-item-icon h-12 w-12" src="{{ row.icon_url }}" alt="" loading="lazy" decoding="async">{% else %}<i class="fas {{ database_section.icon }}" aria-hidden="true"></i>{% endif %}</span><div class="min-w-0"><p class="text-[9px] font-black uppercase tracking-[.14em] text-neutral-500">{{ row.equip_type }}{% if row.slots %} · {{ row.slots|join:", " }}{% endif %}</p><h3 class="mt-1 break-words text-lg font-black text-white"><a href="{% url 'questlog_web_database_crimson_desert_item' database_category row.id %}" class="hover:text-[#ddcc9a]">{{ row.name }}</a></h3></div></div>
           {% if row.description %}<p class="mt-3 line-clamp-3 text-xs leading-5 text-neutral-300">{{ row.description }}</p>{% endif %}
-          {% with first_tier=row.default_stats_tier %}{% if first_tier.stats %}<div class="mt-4 grid grid-cols-2 gap-2">{% for stat in first_tier.stats|slice:":4" %}<div class="rounded-lg bg-neutral-900 px-3 py-2"><span class="block text-[9px] uppercase text-neutral-500">{{ stat.name }}</span><strong class="cd-accent mt-1 block text-sm">{{ stat.display_value }}</strong></div>{% endfor %}</div><p class="mt-2 text-[10px] text-neutral-500">{{ first_tier.name }} values</p>{% endif %}{% endwith %}
-          <div class="mt-4 flex flex-wrap gap-2 text-[10px] font-bold">{% if row.tier != None %}<span class="rounded border border-[#665832] bg-[#372f1b]/30 px-2 py-1 text-[#ddcc9a]">{{ row.rarity }}</span>{% endif %}{% for detail in row.details %}<span class="rounded border border-neutral-700 px-2 py-1 text-neutral-300">{{ detail }}</span>{% endfor %}{% if row.dyeable %}<span class="rounded border border-neutral-700 px-2 py-1 text-neutral-300">Dyeable</span>{% endif %}{% if row.socket_enabled %}<span class="rounded border border-[#665832] px-2 py-1 text-[#ddcc9a]">{{ row.socket_count }} socket option{{ row.socket_count|pluralize }}</span>{% endif %}{% if row.passive_skills %}<span class="rounded border border-[#665832] px-2 py-1 text-[#ddcc9a]">{{ row.passive_skills|length }} passive link{{ row.passive_skills|length|pluralize }}</span>{% endif %}</div>
+          {% with first_tier=row.default_stats_tier %}{% if row.show_stat_cards and first_tier.stats %}<div class="mt-4 grid grid-cols-2 gap-2">{% for stat in first_tier.stats|slice:":4" %}<div class="rounded-lg bg-neutral-900 px-3 py-2"><span class="block text-[9px] uppercase text-neutral-500">{{ stat.name }}</span><strong class="cd-accent mt-1 block text-sm">{{ stat.display_value }}</strong></div>{% endfor %}</div><p class="mt-2 text-[10px] text-neutral-500">{{ first_tier.name }} values</p>{% endif %}{% endwith %}
+          <div class="mt-4 flex flex-wrap gap-2 text-[10px] font-bold">{% if row.tier != None %}<span class="rounded border border-[#665832] bg-[#372f1b]/30 px-2 py-1 text-[#ddcc9a]">{{ row.rarity }}</span>{% endif %}{% for detail in row.details %}<span class="rounded border border-neutral-700 px-2 py-1 text-neutral-300">{{ detail }}</span>{% endfor %}{% if row.dyeable %}<span class="rounded border border-neutral-700 px-2 py-1 text-neutral-300">Dyeable</span>{% endif %}{% if row.socket_enabled %}<span class="rounded border border-[#665832] px-2 py-1 text-[#ddcc9a]">{{ row.socket_count }} socket option{{ row.socket_count|pluralize }}</span>{% endif %}</div>
           {% if row.stores or row.recipes %}<div class="mt-4 border-t border-neutral-800 pt-3"><p class="text-[9px] font-black uppercase tracking-wider text-emerald-300">How to get or improve it</p>{% for store in row.stores|slice:":2" %}<p class="mt-1 text-[11px] text-neutral-300">Sold by {{ store.name }}{% if store.refills %} · restocks up to {{ store.refills }}{% endif %}</p>{% endfor %}{% if row.recipes %}<p class="mt-1 text-[11px] text-neutral-300">{{ row.recipes|length }} verified refinement step{{ row.recipes|length|pluralize }}</p>{% endif %}</div>{% endif %}
-          <div class="cd-card-actions"><a href="{% url 'questlog_web_database_crimson_desert_item' database_category row.id %}" class="cd-card-action cd-card-details"><i class="fas fa-book-open mr-2" aria-hidden="true"></i>Full details</a>{% if equipment_category %}<a href="{% url 'questlog_web_soulslike_builder' %}?game=crimson_desert&amp;equip={{ row.id|urlencode }}" class="cd-card-action cd-card-builder"><i class="fas fa-hammer mr-2" aria-hidden="true"></i>Use in builder</a><button type="button" class="cd-card-action cd-card-details" data-cd-item-details="{{ row.id }}"><i class="fas fa-table-columns mr-2" aria-hidden="true"></i>Compare {{ row.stats_by_tier|length }} tiers</button>{% endif %}</div>
+          <div class="cd-card-actions"><a href="{% url 'questlog_web_database_crimson_desert_item' database_category row.id %}" class="cd-card-action cd-card-details"><i class="fas fa-book-open mr-2" aria-hidden="true"></i>Full details</a>{% if equipment_category and row.can_use_in_builder %}<a href="{% url 'questlog_web_soulslike_builder' %}?game=crimson_desert&amp;equip={{ row.id|urlencode }}" class="cd-card-action cd-card-builder"><i class="fas fa-hammer mr-2" aria-hidden="true"></i>Use in builder</a>{% if row.show_upgrade_comparison %}<button type="button" class="cd-card-action cd-card-details" data-cd-item-details="{{ row.id }}"><i class="fas fa-table-columns mr-2" aria-hidden="true"></i>Compare {{ row.stats_by_tier|length }} tiers</button>{% endif %}{% endif %}</div>
         </article>
         {% empty %}<div class="col-span-full rounded-2xl border border-neutral-800 bg-neutral-950 p-7 text-sm text-neutral-300">No equipment matches these filters.</div>{% endfor %}
       </div>
-      {% if catalog_page.paginator.num_pages > 1 %}<nav class="mt-6 flex flex-wrap items-center justify-center gap-2" aria-label="Catalog pages">{% if catalog_page.has_previous %}<a class="rounded-lg border border-neutral-700 px-3 py-2 text-xs font-bold text-white" href="?q={{ catalog_query|urlencode }}&amp;type={{ catalog_equip_type|urlencode }}&amp;source={{ catalog_source|urlencode }}&amp;rarity={{ catalog_rarity }}&amp;page={{ catalog_page.previous_page_number }}">Previous</a>{% endif %}<span class="px-3 py-2 text-xs text-neutral-400">Page {{ catalog_page.number }} of {{ catalog_page.paginator.num_pages }}</span>{% if catalog_page.has_next %}<a class="rounded-lg border border-neutral-700 px-3 py-2 text-xs font-bold text-white" href="?q={{ catalog_query|urlencode }}&amp;type={{ catalog_equip_type|urlencode }}&amp;source={{ catalog_source|urlencode }}&amp;rarity={{ catalog_rarity }}&amp;page={{ catalog_page.next_page_number }}">Next</a>{% endif %}</nav>{% endif %}
+      {% if catalog_page.paginator.num_pages > 1 %}<nav class="mt-6 flex flex-wrap items-center justify-center gap-2" aria-label="Catalog pages">{% if catalog_page.has_previous %}<a class="rounded-lg border border-neutral-700 px-3 py-2 text-xs font-bold text-white" href="?{{ catalog_filter_query }}&amp;rarity={{ catalog_rarity }}&amp;page={{ catalog_page.previous_page_number }}">Previous</a>{% endif %}<span class="px-3 py-2 text-xs text-neutral-400">Page {{ catalog_page.number }} of {{ catalog_page.paginator.num_pages }}</span>{% if catalog_page.has_next %}<a class="rounded-lg border border-neutral-700 px-3 py-2 text-xs font-bold text-white" href="?{{ catalog_filter_query }}&amp;rarity={{ catalog_rarity }}&amp;page={{ catalog_page.next_page_number }}">Next</a>{% endif %}</nav>{% endif %}
     </section>
     {% elif database_section %}
     <section class="cd-pending mt-5 rounded-2xl border p-6 sm:p-8">
@@ -169,7 +170,6 @@
     if (item.important) tags.append(make('span', 'cd-db-tag', 'Important'));
     if (item.dyeable) tags.append(make('span', 'cd-db-tag', 'Dyeable'));
     if (item.socket_enabled) tags.append(make('span', 'cd-db-tag', `${item.socket_count} socket option${item.socket_count === 1 ? '' : 's'}`));
-    if (item.passive_skills?.length) tags.append(make('span', 'cd-db-tag', `${item.passive_skills.length} passive link${item.passive_skills.length === 1 ? '' : 's'}`));
     (item.slots || []).forEach(slot => tags.append(make('span', 'cd-db-tag', slotLabel(slot))));
     if (tags.childNodes.length) intro.append(tags);
   }
@@ -196,12 +196,13 @@
     hero.append(intro);
     modalBody.append(hero);
 
-    if (item.stats_by_tier?.length) {
+    if (item.show_enhancement_section && item.stats_by_tier?.length) {
       const section = make('section', 'cd-db-modal-section');
       const heading = make('div', 'flex flex-wrap items-center justify-between gap-3');
       heading.append(make('h4', '', 'Stats by enhancement'));
       const select = make('select', 'cd-db-field max-w-[220px]');
       item.stats_by_tier.forEach((tier, index) => {
+        if (!tier.stats?.length) return;
         const option = make('option', '', tier.name);
         option.value = String(index);
         option.selected = index === Number(item.default_tier_index || 0);
@@ -241,6 +242,7 @@
       head.append(headRow);
       const body = make('tbody', 'divide-y divide-neutral-800');
       item.stats_by_tier.forEach(tier => {
+        if (!tier.stats?.length) return;
         const row = make('tr');
         row.append(make('th', 'whitespace-nowrap px-3 py-3 font-black text-white', tier.name));
         const byName = new Map((tier.stats || []).map(stat => [stat.name, stat.display_value]));
@@ -250,7 +252,7 @@
       table.append(head, body);
       scroll.append(table);
       comparisonSection.append(scroll);
-      modalBody.append(comparisonSection);
+      if (item.show_upgrade_comparison) modalBody.append(comparisonSection);
     }
 
     if (item.socket_defaults?.length) {
@@ -259,22 +261,15 @@
       modalBody.append(section);
     }
 
-    if (item.passive_skills?.length) {
-      const section = make('section', 'cd-db-modal-section');
-      section.append(make('h4', '', 'Passive links'));
-      item.passive_skills.forEach(skill => section.append(make('p', 'mt-2 text-xs text-neutral-300', `Skill ${skill.skill}${skill.level ? ` · Level ${skill.level}` : ''}`)));
-      modalBody.append(section);
-    }
-
     const recipes = (item.recipes || []).filter(recipe => recipe.to !== null && recipe.to !== undefined || recipe.materials?.length);
-    if (recipes.length) {
+    if (item.show_enhancement_section && recipes.length) {
       const section = make('section', 'cd-db-modal-section');
       section.append(make('h4', '', `Refinement · ${recipes.length} steps`));
       const wrap = make('div', 'cd-db-table-wrap');
       const table = make('table', 'cd-db-table');
       const head = make('thead');
       const headRow = make('tr');
-      ['Level', 'Materials', 'Cost'].forEach(label => headRow.append(make('th', '', label)));
+      ['Level', 'Materials', 'Target-tier base value'].forEach(label => headRow.append(make('th', '', label)));
       head.append(headRow);
       const body = make('tbody');
       recipes.forEach(recipe => {
@@ -298,7 +293,7 @@
     if (item.stores?.length || item.prices?.length) {
       const section = make('section', 'cd-db-modal-section');
       section.append(make('h4', '', 'How to get it'));
-      if (item.prices?.length) section.append(make('p', 'mt-2 text-xs text-neutral-300', `Listed price: ${priceText(item.prices)}`));
+      if (item.prices?.length) section.append(make('p', 'mt-2 text-xs text-neutral-300', `Base value: ${priceText(item.prices)}`));
       (item.stores || []).forEach(store => section.append(make('p', 'mt-2 text-xs text-neutral-300', `Sold by ${store.name}${store.refills ? ` · restocks up to ${store.refills}` : ''}`)));
       modalBody.append(section);
     }
@@ -306,7 +301,7 @@
     const footer = make('div', 'cd-db-modal-footer');
     const useInBuilder = make('a', 'cd-card-action cd-card-builder', 'Use in builder');
     useInBuilder.href = builderUrl + encodeURIComponent(item.id);
-    footer.append(useInBuilder);
+    if (item.can_use_in_builder) footer.append(useInBuilder);
     modalBody.append(footer);
   }
 
@@ -322,7 +317,7 @@
     try {
       let item = itemCache.get(itemId);
       if (!item) {
-        const response = await fetch(`${api}?id=${encodeURIComponent(itemId)}`, {headers: {Accept: 'application/json'}});
+        const response = await fetch(`${api}?release_revision=r11&id=${encodeURIComponent(itemId)}`, {headers: {Accept: 'application/json'},cache:'no-store'});
         const payload = await response.json();
         if (!response.ok || !payload.item) throw new Error(payload.error || 'Equipment details could not be loaded.');
         item = payload.item;

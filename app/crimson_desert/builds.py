@@ -32,7 +32,8 @@ def normalize_snapshot(payload):
         slot = str(slot or "").strip().casefold()
         if slot not in SLOT_KEYS or not isinstance(raw, dict):
             continue
-        item_id = str(raw.get("id") or (raw.get("item") or {}).get("id") or "").strip()
+        nested=raw.get('item') if isinstance(raw.get('item'),dict) else {}
+        item_id = str(raw.get("id") or nested.get("id") or "").strip()
         item = catalog.get(item_id)
         if not item or slot not in item.get("slots", ()):
             raise ValueError("One selected item does not fit its loadout slot.")
@@ -66,15 +67,34 @@ def snapshot_from_row(row):
     return value if isinstance(value, dict) else {}
 
 
+def read_snapshot(snapshot):
+    """Resolve historical selections without deleting them or reviving raw gear."""
+    snapshot=snapshot if isinstance(snapshot,dict) else {}
+    raw=snapshot.get('slots') or {}
+    if not isinstance(raw,dict):raise ValueError('The saved loadout is not valid.')
+    catalog=equipment_by_id();valid={};unavailable=[]
+    for slot,selection in raw.items():
+        if slot not in SLOT_KEYS or not isinstance(selection,dict):continue
+        nested=selection.get('item') if isinstance(selection.get('item'),dict) else {}
+        key=str(selection.get('id') or nested.get('id') or '')
+        item=catalog.get(key)
+        if item is None or slot not in item.get('slots',()):
+            unavailable.append({'slot':slot,'id':key,'status':'unavailable_player_equipment'})
+        else:valid[slot]=selection
+    return normalize_snapshot({**snapshot,'slots':valid}),unavailable
+
+
 def present_snapshot(snapshot):
-    snapshot = normalize_snapshot(snapshot)
+    snapshot,unavailable = read_snapshot(snapshot)
     catalog = equipment_by_id()
     slots = {}
     for slot, selection in snapshot["slots"].items():
         item = catalog.get(selection["id"])
         if item:
             slots[slot] = {"item": item, "tier": selection["tier"]}
-    return {**snapshot, "slots": slots, "equipped_count": len(slots)}
+    count=len(slots)
+    for row in unavailable:slots[row['slot']]={'item':None,'id':row['id'],'status':row['status']}
+    return {**snapshot, "slots": slots, "equipped_count": count,'unavailable_count':len(unavailable)}
 
 
 def record_version(db, build_id, snapshot, created_at, reason="save"):

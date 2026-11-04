@@ -48,19 +48,18 @@ class CrimsonDesertCorvusContractTests(SimpleTestCase):
 
     def test_manifest_exposes_full_release_stable_contract(self):
         payload = crimson_desert_manifest()
-        self.assertEqual(payload["release"]["build"], "1.0.0.2976")
+        self.assertEqual(payload["release"]["build"], "1.0.0.3479")
         self.assertTrue(payload["release"]["catalog_ready"])
         domains = {row["key"]: row for row in payload["domains"]}
         for domain in (
             "weapons", "armor", "accessories", "companions", "mounts",
             "items", "stores", "refinement", "sockets", "stats",
-            "passive-skills", "locations", "loot", "world-rewards",
+            "passive-skills", "loot", "world-rewards",
         ):
             self.assertIn(domain, domains)
-        self.assertEqual(domains["weapons"]["record_count"], 295)
-        self.assertEqual(
-            domains["locations"]["status"], "awaiting_promoted_evidence",
-        )
+        self.assertEqual(domains["weapons"]["record_count"], 661)
+        self.assertNotIn('locations',domains)
+        self.assertEqual(next(r['record_count'] for r in crimson_desert_manifest(include_source=True)['domains'] if r['key']=='locations'),22246)
         self.assertTrue(
             payload["coverage"]["dlc_contract"]["stable_api_paths"],
         )
@@ -82,7 +81,7 @@ class CrimsonDesertCorvusContractTests(SimpleTestCase):
         payload = analyze_crimson_desert_item(
             item_id="8501", enhancement_level=10,
         )
-        self.assertEqual(payload["item"]["acquisition"]["status"], "verified")
+        self.assertEqual(payload["item"]["acquisition"]["status"], "authored_conditional")
         self.assertTrue(payload["item"]["acquisition"]["methods"])
         self.assertEqual(
             payload["item"]["database_url"],
@@ -97,10 +96,11 @@ class CrimsonDesertCorvusContractTests(SimpleTestCase):
         acquisition = payload["item"]["acquisition"]
         self.assertIsNone(acquisition["world_location"])
         self.assertEqual(
-            acquisition["world_location_status"], "not_in_promoted_release",
+            acquisition["world_location_status"], "conditional_or_reported_evidence_is_not_confirmed_pickup",
         )
         locations = crimson_desert_domain("locations")
-        self.assertEqual(locations["results"], [])
+        self.assertEqual(locations['page']['total'],22246)
+        self.assertIn('not confirmed pickups',locations['evidence_policy'])
 
     def test_non_equipment_item_can_be_resolved_without_fake_stats(self):
         payload = analyze_crimson_desert_item(
@@ -119,10 +119,9 @@ class CrimsonDesertCorvusContractTests(SimpleTestCase):
         equipped = payload["hydrated_equipment"]["main_hand"]
         self.assertEqual(equipped["item"]["name"], "Earthsplitter")
         self.assertEqual(equipped["selected_tier"]["name"], "Enhance +0")
-        self.assertFalse(
-            payload["calculated"]["verified_component_sums"]["DDD"]
-            ["is_complete_character_sheet_total"]
-        )
+        self.assertEqual(payload['calculated']['verified_component_sums'],{})
+        self.assertTrue(payload['calculated']['selected_item_components']['DDD'])
+        self.assertEqual(payload['calculated']['loadout_aggregation_status'],'not_revalidated_for_3479')
 
     def test_item_compare_does_not_invent_universal_winner(self):
         payload = compare_crimson_desert_items([
@@ -158,6 +157,22 @@ class CrimsonDesertCorvusContractTests(SimpleTestCase):
         self.assertEqual(response.status_code, 200)
         payload = json.loads(response.content)
         self.assertEqual(payload["results"][0]["name"], "Earthsplitter")
+
+    @patch('app.corvus_gateway.auth.resolve_api_principal')
+    def test_archive_requires_admin_and_explicit_discovery(self,resolve):
+        resolve.return_value=self.read_principal
+        response=crimson_desert_domain_view(self.factory.get('/?q=2111117'),'raw-equipment')
+        self.assertEqual(response.status_code,403)
+        response=crimson_desert_manifest_view(self.factory.get('/?include_source=1'))
+        self.assertEqual(response.status_code,403)
+        self.actor.is_admin=True
+        try:
+            response=crimson_desert_domain_view(self.factory.get('/?q=2111117'),'raw-equipment')
+            self.assertEqual(response.status_code,200)
+            self.assertEqual(json.loads(response.content)['page']['total'],1)
+            response=crimson_desert_manifest_view(self.factory.get('/?include_source=1'))
+            self.assertIn('raw-equipment',{r['key'] for r in json.loads(response.content)['domains']})
+        finally:self.actor.is_admin=False
 
     @patch("app.corvus_gateway.auth.resolve_api_principal")
     def test_item_and_snapshot_calculations_are_non_persistent(self, resolve):
