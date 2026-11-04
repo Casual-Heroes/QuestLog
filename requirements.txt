@@ -30,7 +30,7 @@ django_csp==3.8
 dparse==0.6.4
 et_xmlfile==2.0.0
 feedparser==6.0.12
-filelock==3.20.3
+filelock==4.2.1
 frozenlist==1.7.0
 greenlet==3.2.3
 grpcio==1.75.1
