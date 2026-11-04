@@ -265,7 +265,6 @@ scripts/build_*_release_from_handoff.py
 scripts/build_err_builder_regulation.py
 scripts/build_err_map_catalog.py
 scripts/build_soulslike_aow_regulation.py
-scripts/build_soulslike_stance_release.py
 scripts/enrich_er_err_weapon_status.py
 scripts/enrich_soulslike_armor_passives.py
 scripts/enrich_soulslike_boss_hp_scaling.py
@@ -387,3 +386,11 @@ app/questlog_web/static/questlog_web/crimson_desert/*/
 !/app/static/vendor/dompurify/purify.min.js
 !/app/static/vendor/dompurify/LICENSE
 !/app/static/vendor/dompurify/LICENSE-MPL
+# Restricted database snapshots. Never stage or publish these files.
+/backups/alfador-tracker/
+
+# Reviewed machine contracts and deployment handoffs, not runtime data.
+!/app/alfador_tracker/openapi.json
+!/deploy/alfador-tracker/server-a-handoff.md
+!/deploy/crimson-desert-r10/installation.md
+!/deploy/crimson-desert-r11/installation.md
