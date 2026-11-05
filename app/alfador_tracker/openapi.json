@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "QuestLog independent Alfador Tracker API",
-    "version": "1.0.0",
-    "description": "Implemented v1 server contract. Production registration and owner allowlisting are separately controlled; discover enabled status from manifest. Native token/data endpoints reject cookies and browser Origin headers. No Core/AI, legacy-listener fallback or sync writes. Source/schema tests do not establish live deployment readiness."
+    "version": "1.3.0",
+    "description": "Independent Tracker PKCE/device API. Existing read-only grants remain read-only. Separate explicit scopes for manual build saves and existing ER/ERR Journey end/reopen. No Core/AI, create/delete/publish/progress/binding writes. Production registration and client integration are separate. Missing legacy Curio selections require an explicit preview and human Save; no automatic effect defaults."
   },
   "servers": [
     {
@@ -154,6 +154,429 @@
         }
       }
     },
+    "/api/v1/alfador-tracker/me/builds/{build_id}/repair/": {
+      "get": {
+        "operationId": "trackerBuildRepair",
+        "security": [
+          {
+            "TrackerBearer": []
+          }
+        ],
+        "x-required-scope": "tracker:builds:read",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-App-Version",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-QuestLog-Protocol",
+            "required": true,
+            "schema": {
+              "const": "1"
+            }
+          },
+          {
+            "in": "path",
+            "name": "build_id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ResourceId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Owner-bound, no-store response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuildRepair"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid/unknown/duplicate request fields.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid, expired, revoked, wrong-client or Core credential.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Scope not approved or policy disabled.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Missing and foreign resource are indistinguishable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Unsupported legacy shape, unverified choices, or repair not applicable. No changes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Body size exceeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported content type.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid build or item/slot/affinity compatibility.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "Unsupported application or protocol version.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Unavailable; transaction rolled back.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "Read-only explicit repair descriptor. Missing selections are not defaulted. No complete malformed BuildEditor is returned."
+      },
+      "post": {
+        "operationId": "trackerBuildRepairAction",
+        "security": [
+          {
+            "TrackerBearer": []
+          }
+        ],
+        "x-required-scope": "tracker:builds:write",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-App-Version",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-QuestLog-Protocol",
+            "required": true,
+            "schema": {
+              "const": "1"
+            }
+          },
+          {
+            "in": "path",
+            "name": "build_id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ResourceId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Owner-bound, no-store response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/RepairPreview"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RepairResult"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid/unknown/duplicate request fields.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid, expired, revoked, wrong-client or Core credential.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Scope not approved or policy disabled.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Missing and foreign resource are indistinguishable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Stale revision, changed release/choices, invalid/expired preview, unsupported legacy shape or replay. No partial save.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Body size exceeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported content type.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid build or item/slot/affinity compatibility.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "Unsupported application or protocol version.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Unavailable; transaction rolled back.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "Preview and separate human Save. Existing explicit build-write permission required. Save binds owner, exact resource, raw revision, release and displayed choices, records before/after history, and changes only curio_selections plus updated_at. Final authorization before commit; no guessed index zero.",
+        "x-maximum-body-bytes": 8192,
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/RepairPreviewRequest"
+                  },
+                  {
+                    "$ref": "#/components/schemas/RepairSaveRequest"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/alfador-tracker/repair-manifest/": {
+      "get": {
+        "operationId": "trackerRepairManifest",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Additive repair discovery; does not grant permission.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepairMetadata"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/alfador-tracker/build-repair/{build_id}/": {
+      "get": {
+        "operationId": "trackerBrowserBuildRepair",
+        "security": [
+          {
+            "BrowserSession": []
+          }
+        ],
+        "description": "Owner-only, no-store HTML effect choice page. No selection prefilled. Does not mutate the build.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "build_id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ResourceId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "HTML repair form or already repaired state."
+          },
+          "302": {
+            "description": "Sign in to QuestLog."
+          },
+          "404": {
+            "description": "Missing/foreign build."
+          }
+        }
+      },
+      "post": {
+        "operationId": "trackerBrowserBuildRepairAction",
+        "security": [
+          {
+            "BrowserSession": []
+          }
+        ],
+        "description": "CSRF-protected human preview and separate Save. Build-write policy and verified email are required. Cannot authenticate with a Core or Desktop token.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "build_id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ResourceId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "HTML preview or repair result."
+          },
+          "403": {
+            "description": "Invalid CSRF, unverified email, or build editing disabled."
+          },
+          "409": {
+            "description": "Stale/expired preview. Nothing saved."
+          }
+        }
+      }
+    },
     "/alfador-tracker/authorize/": {
       "get": {
         "operationId": "trackerBrowserAuthorize",
@@ -195,11 +618,21 @@
               "enum": [
                 "tracker:profile:read",
                 "tracker:builds:read",
-                "tracker:profile:read tracker:builds:read",
                 "tracker:journeys:read",
+                "tracker:profile:read tracker:builds:read",
                 "tracker:profile:read tracker:journeys:read",
                 "tracker:builds:read tracker:journeys:read",
-                "tracker:profile:read tracker:builds:read tracker:journeys:read"
+                "tracker:builds:read tracker:builds:write",
+                "tracker:journeys:read tracker:journeys:lifecycle",
+                "tracker:profile:read tracker:builds:read tracker:journeys:read",
+                "tracker:profile:read tracker:builds:read tracker:builds:write",
+                "tracker:profile:read tracker:journeys:read tracker:journeys:lifecycle",
+                "tracker:builds:read tracker:journeys:read tracker:builds:write",
+                "tracker:builds:read tracker:journeys:read tracker:journeys:lifecycle",
+                "tracker:profile:read tracker:builds:read tracker:journeys:read tracker:builds:write",
+                "tracker:profile:read tracker:builds:read tracker:journeys:read tracker:journeys:lifecycle",
+                "tracker:builds:read tracker:journeys:read tracker:builds:write tracker:journeys:lifecycle",
+                "tracker:profile:read tracker:builds:read tracker:journeys:read tracker:builds:write tracker:journeys:lifecycle"
               ]
             }
           },
@@ -3614,6 +4047,1449 @@
           }
         }
       }
+    },
+    "/api/v1/alfador-tracker/me/builds/{build_id}/editor/": {
+      "get": {
+        "operationId": "trackerBuildEditor",
+        "security": [
+          {
+            "TrackerBearer": []
+          }
+        ],
+        "x-required-scope": "tracker:builds:read",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-App-Version",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-QuestLog-Protocol",
+            "required": true,
+            "schema": {
+              "const": "1"
+            }
+          },
+          {
+            "in": "path",
+            "name": "build_id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ResourceId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Owner-bound, no-store response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuildEditor"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid/unknown/duplicate request fields.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid, expired, revoked, wrong-client or Core credential.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Scope not approved or policy disabled.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Missing and foreign resource are indistinguishable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Revision/game/name conflict; no newer edits overwritten.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Body size exceeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported content type.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid build or item/slot/affinity compatibility.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "Unsupported application or protocol version.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Unavailable; transaction rolled back.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/alfador-tracker/me/builds/{build_id}/save/": {
+      "put": {
+        "operationId": "trackerBuildSave",
+        "security": [
+          {
+            "TrackerBearer": []
+          }
+        ],
+        "x-required-scope": "tracker:builds:write",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-App-Version",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-QuestLog-Protocol",
+            "required": true,
+            "schema": {
+              "const": "1"
+            }
+          },
+          {
+            "in": "path",
+            "name": "build_id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ResourceId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Owner-bound, no-store response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuildSaveResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid/unknown/duplicate request fields.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid, expired, revoked, wrong-client or Core credential.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Scope not approved or policy disabled.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Missing and foreign resource are indistinguishable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Revision/game/name conflict; no newer edits overwritten.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Body size exceeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported content type.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid build or item/slot/affinity compatibility.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "Unsupported application or protocol version.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Unavailable; transaction rolled back.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BuildSaveRequest"
+              }
+            }
+          }
+        },
+        "x-maximum-body-bytes": 65536,
+        "description": "Manual existing-build replacement. Require exact revision; ownership and game checked under row lock. Preserve visibility and record history atomically. No create/delete/publish or Journey mutation; final credential recheck before commit."
+      }
+    },
+    "/api/v1/alfador-tracker/catalog/": {
+      "get": {
+        "operationId": "trackerBuildCatalog",
+        "security": [
+          {
+            "TrackerBearer": []
+          }
+        ],
+        "x-required-scope": "tracker:builds:read",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-App-Version",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-QuestLog-Protocol",
+            "required": true,
+            "schema": {
+              "const": "1"
+            }
+          },
+          {
+            "in": "query",
+            "name": "game",
+            "required": true,
+            "schema": {
+              "enum": [
+                "elden_ring",
+                "err"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "category",
+            "required": true,
+            "schema": {
+              "enum": [
+                "weapons",
+                "armor",
+                "talismans",
+                "classes",
+                "spells",
+                "ashes",
+                "spirits",
+                "tears",
+                "fortunes",
+                "curios",
+                "runeforging",
+                "affinities",
+                "enkindling"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
+            "in": "query",
+            "name": "slot",
+            "required": false,
+            "schema": {
+              "enum": [
+                "helm",
+                "chest",
+                "gauntlet",
+                "leg",
+                "rh1",
+                "rh2",
+                "rh3",
+                "lh1",
+                "lh2",
+                "lh3"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 25
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10000,
+              "default": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Owner-bound, no-store response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrackerCatalog"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid/unknown/duplicate request fields.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid, expired, revoked, wrong-client or Core credential.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Scope not approved or policy disabled.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Missing and foreign resource are indistinguishable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Revision/game/name conflict; no newer edits overwritten.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Body size exceeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported content type.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid build or item/slot/affinity compatibility.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "Unsupported application or protocol version.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Unavailable; transaction rolled back.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/alfador-tracker/editor-manifest/": {
+      "get": {
+        "operationId": "trackerEditorManifest",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Additive public editor discovery; original manifest shape remains unchanged.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditorMetadata"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/alfador-tracker/me/journeys/{journey_id}/lifecycle/": {
+      "get": {
+        "operationId": "trackerJourneyLifecycle",
+        "description": "Owner-bound eligibility and lifecycle revision. Completed and active Journeys are available; deleted ones return 404. Does not change state.",
+        "security": [
+          {
+            "TrackerBearer": []
+          }
+        ],
+        "x-required-scope": "tracker:journeys:read",
+        "parameters": [
+          {
+            "name": "X-App-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$",
+              "maxLength": 32
+            }
+          },
+          {
+            "name": "X-QuestLog-Protocol",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            }
+          },
+          {
+            "name": "journey_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ResourceId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Bounded v1 response.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Pragma": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-cache"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JourneyLifecycle"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Safe structured error. No secrets or foreign-resource existence disclosure.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Pragma": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-cache"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Safe structured error. No secrets or foreign-resource existence disclosure.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Pragma": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-cache"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              },
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Safe structured error. No secrets or foreign-resource existence disclosure.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Pragma": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-cache"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Safe structured error. No secrets or foreign-resource existence disclosure.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Pragma": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-cache"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Safe structured error. No secrets or foreign-resource existence disclosure.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Pragma": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-cache"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Safe structured error. No secrets or foreign-resource existence disclosure.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Pragma": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-cache"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Safe structured error. No secrets or foreign-resource existence disclosure.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Pragma": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-cache"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "Safe structured error. No secrets or foreign-resource existence disclosure.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Pragma": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-cache"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Safe structured error. No secrets or foreign-resource existence disclosure.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Pragma": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-cache"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 3600
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Safe structured error. No secrets or foreign-resource existence disclosure.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Pragma": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-cache"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Stale lifecycle revision, game mismatch or finalized/invalid transition. No changes applied.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Pragma": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-cache"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "trackerJourneyTransition",
+        "description": "Explicit human-confirmed end/reopen only. Lock owned row; reject stale revision; preserve progress and save/build bindings. Final authorization and audit before atomic commit. No create/delete, boss/progress editing or AI/Core access.",
+        "security": [
+          {
+            "TrackerBearer": []
+          }
+        ],
+        "x-required-scope": "tracker:journeys:lifecycle",
+        "parameters": [
+          {
+            "name": "X-App-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$",
+              "maxLength": 32
+            }
+          },
+          {
+            "name": "X-QuestLog-Protocol",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            }
+          },
+          {
+            "name": "journey_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ResourceId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Bounded v1 response.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Pragma": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-cache"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JourneyLifecycle"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Safe structured error. No secrets or foreign-resource existence disclosure.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Pragma": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-cache"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Safe structured error. No secrets or foreign-resource existence disclosure.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Pragma": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-cache"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              },
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Safe structured error. No secrets or foreign-resource existence disclosure.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Pragma": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-cache"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Safe structured error. No secrets or foreign-resource existence disclosure.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Pragma": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-cache"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Safe structured error. No secrets or foreign-resource existence disclosure.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Pragma": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-cache"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Safe structured error. No secrets or foreign-resource existence disclosure.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Pragma": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-cache"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Safe structured error. No secrets or foreign-resource existence disclosure.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Pragma": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-cache"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "Safe structured error. No secrets or foreign-resource existence disclosure.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Pragma": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-cache"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Safe structured error. No secrets or foreign-resource existence disclosure.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Pragma": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-cache"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 3600
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Safe structured error. No secrets or foreign-resource existence disclosure.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Pragma": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-cache"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Stale lifecycle revision, game mismatch or finalized/invalid transition. No changes applied.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Pragma": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-cache"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-maximum-body-bytes": 1024,
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JourneyTransition"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/alfador-tracker/journey-manifest/": {
+      "get": {
+        "operationId": "trackerJourneyManifest",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Public, additive lifecycle discovery; does not authorize actions.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JourneyMetadata"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -3910,7 +5786,9 @@
         "enum": [
           "tracker:profile:read",
           "tracker:builds:read",
-          "tracker:journeys:read"
+          "tracker:journeys:read",
+          "tracker:builds:write",
+          "tracker:journeys:lifecycle"
         ]
       },
       "Metadata": {
@@ -4108,11 +5986,21 @@
             "enum": [
               "tracker:profile:read",
               "tracker:builds:read",
-              "tracker:profile:read tracker:builds:read",
               "tracker:journeys:read",
+              "tracker:profile:read tracker:builds:read",
               "tracker:profile:read tracker:journeys:read",
               "tracker:builds:read tracker:journeys:read",
-              "tracker:profile:read tracker:builds:read tracker:journeys:read"
+              "tracker:builds:read tracker:builds:write",
+              "tracker:journeys:read tracker:journeys:lifecycle",
+              "tracker:profile:read tracker:builds:read tracker:journeys:read",
+              "tracker:profile:read tracker:builds:read tracker:builds:write",
+              "tracker:profile:read tracker:journeys:read tracker:journeys:lifecycle",
+              "tracker:builds:read tracker:journeys:read tracker:builds:write",
+              "tracker:builds:read tracker:journeys:read tracker:journeys:lifecycle",
+              "tracker:profile:read tracker:builds:read tracker:journeys:read tracker:builds:write",
+              "tracker:profile:read tracker:builds:read tracker:journeys:read tracker:journeys:lifecycle",
+              "tracker:builds:read tracker:journeys:read tracker:builds:write tracker:journeys:lifecycle",
+              "tracker:profile:read tracker:builds:read tracker:journeys:read tracker:builds:write tracker:journeys:lifecycle"
             ]
           },
           "subject_id": {
@@ -4184,11 +6072,21 @@
               "",
               "tracker:profile:read",
               "tracker:builds:read",
-              "tracker:profile:read tracker:builds:read",
               "tracker:journeys:read",
+              "tracker:profile:read tracker:builds:read",
               "tracker:profile:read tracker:journeys:read",
               "tracker:builds:read tracker:journeys:read",
-              "tracker:profile:read tracker:builds:read tracker:journeys:read"
+              "tracker:builds:read tracker:builds:write",
+              "tracker:journeys:read tracker:journeys:lifecycle",
+              "tracker:profile:read tracker:builds:read tracker:journeys:read",
+              "tracker:profile:read tracker:builds:read tracker:builds:write",
+              "tracker:profile:read tracker:journeys:read tracker:journeys:lifecycle",
+              "tracker:builds:read tracker:journeys:read tracker:builds:write",
+              "tracker:builds:read tracker:journeys:read tracker:journeys:lifecycle",
+              "tracker:profile:read tracker:builds:read tracker:journeys:read tracker:builds:write",
+              "tracker:profile:read tracker:builds:read tracker:journeys:read tracker:journeys:lifecycle",
+              "tracker:builds:read tracker:journeys:read tracker:builds:write tracker:journeys:lifecycle",
+              "tracker:profile:read tracker:builds:read tracker:journeys:read tracker:builds:write tracker:journeys:lifecycle"
             ],
             "description": "The fixed browser form approves the explicitly requested scope subset or denies the entire request."
           },
@@ -4196,6 +6094,18 @@
             "type": "string",
             "minLength": 32,
             "maxLength": 128
+          },
+          "approve_build_write": {
+            "enum": [
+              "yes"
+            ],
+            "description": "Unchecked by default. Omitting it strips write from the human-approved scope subset."
+          },
+          "approve_journey_lifecycle": {
+            "enum": [
+              "yes"
+            ],
+            "description": "Unchecked by default. Omitting it strips lifecycle scope from consent."
           }
         },
         "required": [
@@ -4892,6 +6802,1849 @@
           "next_cursor",
           "observed_at"
         ]
+      },
+      "EditorER": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 1000
+          },
+          "class_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "total_level": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 713
+          },
+          "level_override_enabled": {
+            "type": "boolean"
+          },
+          "playstyle_tag": {
+            "enum": [
+              "pve",
+              "pvp",
+              "boss_rush",
+              "challenge",
+              "beginner"
+            ]
+          },
+          "spells": {
+            "type": "array",
+            "maxItems": 20,
+            "uniqueItems": true,
+            "items": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "spirit_ash_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200
+          },
+          "spirit_ash_upgrade": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10
+          },
+          "tear_1_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200
+          },
+          "tear_2_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200
+          },
+          "scadutree_level": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 20
+          },
+          "weapon_upgrade_levels": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "rh1": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 25
+              },
+              "rh2": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 25
+              },
+              "rh3": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 25
+              },
+              "lh1": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 25
+              },
+              "lh2": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 25
+              },
+              "lh3": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 25
+              }
+            }
+          },
+          "vigor": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 99
+          },
+          "mind": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 99
+          },
+          "endurance": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 99
+          },
+          "strength": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 99
+          },
+          "dexterity": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 99
+          },
+          "intelligence": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 99
+          },
+          "faith": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 99
+          },
+          "arcane": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 99
+          },
+          "rh1_weapon_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "rh2_weapon_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "rh3_weapon_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "lh1_weapon_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "lh2_weapon_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "lh3_weapon_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "rh1_aow_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200
+          },
+          "rh1_affinity": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200
+          },
+          "rh2_aow_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200
+          },
+          "rh2_affinity": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200
+          },
+          "rh3_aow_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200
+          },
+          "rh3_affinity": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200
+          },
+          "lh1_aow_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200
+          },
+          "lh1_affinity": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200
+          },
+          "lh2_aow_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200
+          },
+          "lh2_affinity": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200
+          },
+          "lh3_aow_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200
+          },
+          "lh3_affinity": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200
+          },
+          "helm_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "chest_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "gauntlet_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "leg_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "talisman_1_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "talisman_2_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "talisman_3_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "talisman_4_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          }
+        },
+        "required": [
+          "name",
+          "description",
+          "class_id",
+          "total_level",
+          "level_override_enabled",
+          "playstyle_tag",
+          "spells",
+          "spirit_ash_name",
+          "spirit_ash_upgrade",
+          "tear_1_name",
+          "tear_2_name",
+          "scadutree_level",
+          "weapon_upgrade_levels",
+          "vigor",
+          "mind",
+          "endurance",
+          "strength",
+          "dexterity",
+          "intelligence",
+          "faith",
+          "arcane",
+          "rh1_weapon_id",
+          "rh2_weapon_id",
+          "rh3_weapon_id",
+          "lh1_weapon_id",
+          "lh2_weapon_id",
+          "lh3_weapon_id",
+          "rh1_aow_name",
+          "rh1_affinity",
+          "rh2_aow_name",
+          "rh2_affinity",
+          "rh3_aow_name",
+          "rh3_affinity",
+          "lh1_aow_name",
+          "lh1_affinity",
+          "lh2_aow_name",
+          "lh2_affinity",
+          "lh3_aow_name",
+          "lh3_affinity",
+          "helm_id",
+          "chest_id",
+          "gauntlet_id",
+          "leg_id",
+          "talisman_1_id",
+          "talisman_2_id",
+          "talisman_3_id",
+          "talisman_4_id"
+        ]
+      },
+      "EditorERR": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 1000
+          },
+          "class_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "total_level": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          },
+          "level_override_enabled": {
+            "type": "boolean"
+          },
+          "playstyle_tag": {
+            "enum": [
+              "pve",
+              "pvp",
+              "boss_rush",
+              "challenge",
+              "beginner"
+            ]
+          },
+          "spells": {
+            "type": "array",
+            "maxItems": 20,
+            "uniqueItems": true,
+            "items": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "spirit_ash_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200
+          },
+          "spirit_ash_upgrade": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10
+          },
+          "tear_1_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200
+          },
+          "tear_2_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200
+          },
+          "scadutree_level": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 20
+          },
+          "weapon_upgrade_levels": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "rh1": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 25
+              },
+              "rh2": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 25
+              },
+              "rh3": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 25
+              },
+              "lh1": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 25
+              },
+              "lh2": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 25
+              },
+              "lh3": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 25
+              }
+            }
+          },
+          "vigor": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 99
+          },
+          "mind": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 99
+          },
+          "endurance": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 99
+          },
+          "strength": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 99
+          },
+          "dexterity": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 99
+          },
+          "intelligence": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 99
+          },
+          "faith": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 99
+          },
+          "arcane": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 99
+          },
+          "rh1_weapon_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "rh2_weapon_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "rh3_weapon_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "lh1_weapon_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "lh2_weapon_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "lh3_weapon_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "rh1_aow_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200
+          },
+          "rh1_affinity": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200
+          },
+          "rh2_aow_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200
+          },
+          "rh2_affinity": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200
+          },
+          "rh3_aow_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200
+          },
+          "rh3_affinity": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200
+          },
+          "lh1_aow_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200
+          },
+          "lh1_affinity": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200
+          },
+          "lh2_aow_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200
+          },
+          "lh2_affinity": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200
+          },
+          "lh3_aow_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200
+          },
+          "lh3_affinity": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200
+          },
+          "helm_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "chest_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "gauntlet_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "leg_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "talisman_1_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "talisman_2_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "talisman_3_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "talisman_4_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "fortune_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200
+          },
+          "minor_fortune_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200
+          },
+          "curio_selections": {
+            "type": "object",
+            "maxProperties": 50,
+            "additionalProperties": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "effectIndex",
+                "active"
+              ],
+              "properties": {
+                "effectIndex": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 15
+                },
+                "active": {
+                  "type": "boolean"
+                },
+                "collapsed": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "rune_inventory": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "name",
+                "copies"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "copies": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 100
+                },
+                "category": {
+                  "type": "string"
+                },
+                "effect": {
+                  "type": "string"
+                },
+                "max_copies": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "rh1_enkindle_affix": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200
+          },
+          "rh2_enkindle_affix": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200
+          },
+          "rh3_enkindle_affix": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200
+          },
+          "lh1_enkindle_affix": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200
+          },
+          "lh2_enkindle_affix": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200
+          },
+          "lh3_enkindle_affix": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200
+          },
+          "rh1_enkindle_rarity": {
+            "enum": [
+              null,
+              "common",
+              "rare",
+              "legendary"
+            ]
+          },
+          "rh2_enkindle_rarity": {
+            "enum": [
+              null,
+              "common",
+              "rare",
+              "legendary"
+            ]
+          },
+          "rh3_enkindle_rarity": {
+            "enum": [
+              null,
+              "common",
+              "rare",
+              "legendary"
+            ]
+          },
+          "lh1_enkindle_rarity": {
+            "enum": [
+              null,
+              "common",
+              "rare",
+              "legendary"
+            ]
+          },
+          "lh2_enkindle_rarity": {
+            "enum": [
+              null,
+              "common",
+              "rare",
+              "legendary"
+            ]
+          },
+          "lh3_enkindle_rarity": {
+            "enum": [
+              null,
+              "common",
+              "rare",
+              "legendary"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "description",
+          "class_id",
+          "total_level",
+          "level_override_enabled",
+          "playstyle_tag",
+          "spells",
+          "spirit_ash_name",
+          "spirit_ash_upgrade",
+          "tear_1_name",
+          "tear_2_name",
+          "scadutree_level",
+          "weapon_upgrade_levels",
+          "vigor",
+          "mind",
+          "endurance",
+          "strength",
+          "dexterity",
+          "intelligence",
+          "faith",
+          "arcane",
+          "rh1_weapon_id",
+          "rh2_weapon_id",
+          "rh3_weapon_id",
+          "lh1_weapon_id",
+          "lh2_weapon_id",
+          "lh3_weapon_id",
+          "rh1_aow_name",
+          "rh1_affinity",
+          "rh2_aow_name",
+          "rh2_affinity",
+          "rh3_aow_name",
+          "rh3_affinity",
+          "lh1_aow_name",
+          "lh1_affinity",
+          "lh2_aow_name",
+          "lh2_affinity",
+          "lh3_aow_name",
+          "lh3_affinity",
+          "helm_id",
+          "chest_id",
+          "gauntlet_id",
+          "leg_id",
+          "talisman_1_id",
+          "talisman_2_id",
+          "talisman_3_id",
+          "talisman_4_id",
+          "fortune_name",
+          "minor_fortune_name",
+          "curio_selections",
+          "rune_inventory",
+          "rh1_enkindle_affix",
+          "rh2_enkindle_affix",
+          "rh3_enkindle_affix",
+          "lh1_enkindle_affix",
+          "lh2_enkindle_affix",
+          "lh3_enkindle_affix",
+          "rh1_enkindle_rarity",
+          "rh2_enkindle_rarity",
+          "rh3_enkindle_rarity",
+          "lh1_enkindle_rarity",
+          "lh2_enkindle_rarity",
+          "lh3_enkindle_rarity"
+        ]
+      },
+      "CatalogItem": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "selection_value": {
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "slot": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "icon_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 512,
+            "description": "Allowlisted same-origin staged asset path, or null; never fetch arbitrary remote URLs."
+          },
+          "details": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "selection_value",
+          "name",
+          "category",
+          "slot",
+          "icon_url",
+          "details"
+        ]
+      },
+      "HydratedEditorItem": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "resolution": {
+            "enum": [
+              "resolved",
+              "unresolved",
+              "named"
+            ]
+          },
+          "item": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CatalogItem"
+              },
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "icon_url": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 512,
+                    "description": "Allowlisted same-origin staged asset path, or null; never fetch arbitrary remote URLs."
+                  }
+                },
+                "required": [
+                  "name",
+                  "icon_url"
+                ]
+              }
+            ]
+          }
+        },
+        "required": [
+          "field",
+          "resolution",
+          "item"
+        ]
+      },
+      "BuildEditor": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "schema": {
+            "const": "questlog.alfador-tracker.build-editor.v1"
+          },
+          "id": {
+            "$ref": "#/components/schemas/ResourceId"
+          },
+          "game": {
+            "enum": [
+              "elden_ring",
+              "err"
+            ]
+          },
+          "game_data_version": {
+            "type": "string"
+          },
+          "revision": {
+            "$ref": "#/components/schemas/Revision"
+          },
+          "build": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EditorER"
+              },
+              {
+                "$ref": "#/components/schemas/EditorERR"
+              }
+            ]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HydratedEditorItem"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "read_only": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "is_public": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "is_public"
+            ]
+          },
+          "updated_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "schema",
+          "id",
+          "game",
+          "game_data_version",
+          "revision",
+          "build",
+          "items",
+          "warnings",
+          "read_only",
+          "updated_at"
+        ]
+      },
+      "BuildSaveResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "schema": {
+            "const": "questlog.alfador-tracker.build-editor.v1"
+          },
+          "id": {
+            "$ref": "#/components/schemas/ResourceId"
+          },
+          "game": {
+            "enum": [
+              "elden_ring",
+              "err"
+            ]
+          },
+          "game_data_version": {
+            "type": "string"
+          },
+          "revision": {
+            "$ref": "#/components/schemas/Revision"
+          },
+          "build": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EditorER"
+              },
+              {
+                "$ref": "#/components/schemas/EditorERR"
+              }
+            ]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HydratedEditorItem"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "read_only": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "is_public": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "is_public"
+            ]
+          },
+          "updated_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "history_version": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "schema",
+          "id",
+          "game",
+          "game_data_version",
+          "revision",
+          "build",
+          "items",
+          "warnings",
+          "read_only",
+          "updated_at",
+          "history_version"
+        ]
+      },
+      "BuildSaveRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "game": {
+            "enum": [
+              "elden_ring",
+              "err"
+            ]
+          },
+          "expected_revision": {
+            "$ref": "#/components/schemas/Revision"
+          },
+          "build": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EditorER"
+              },
+              {
+                "$ref": "#/components/schemas/EditorERR"
+              }
+            ]
+          }
+        },
+        "required": [
+          "game",
+          "expected_revision",
+          "build"
+        ]
+      },
+      "TrackerCatalog": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "schema": {
+            "const": "questlog.alfador-tracker.catalog.v1"
+          },
+          "game": {
+            "enum": [
+              "elden_ring",
+              "err"
+            ]
+          },
+          "category": {
+            "type": "string"
+          },
+          "game_data_version": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/components/schemas/CatalogItem"
+            }
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "offset": {
+            "type": "integer"
+          },
+          "total": {
+            "type": "integer"
+          },
+          "next_offset": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "schema",
+          "game",
+          "category",
+          "game_data_version",
+          "items",
+          "limit",
+          "offset",
+          "total",
+          "next_offset"
+        ]
+      },
+      "EditorMetadata": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "schema": {
+            "const": "questlog.alfador-tracker.editor-manifest.v1"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "read_scope": {
+            "const": "tracker:builds:read"
+          },
+          "write_scope": {
+            "const": "tracker:builds:write"
+          },
+          "write_scope_registered": {
+            "type": "boolean"
+          },
+          "editor_url_template": {
+            "type": "string"
+          },
+          "save_url_template": {
+            "type": "string"
+          },
+          "catalog_url": {
+            "type": "string"
+          },
+          "maximum_save_bytes": {
+            "const": 65536
+          },
+          "requires_new_explicit_consent": {
+            "const": true
+          },
+          "create_delete_publish_journey_writes": {
+            "const": false
+          }
+        },
+        "required": [
+          "schema",
+          "enabled",
+          "read_scope",
+          "write_scope",
+          "write_scope_registered",
+          "editor_url_template",
+          "save_url_template",
+          "catalog_url",
+          "maximum_save_bytes",
+          "requires_new_explicit_consent",
+          "create_delete_publish_journey_writes"
+        ]
+      },
+      "JourneyLifecycle": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "schema": {
+            "const": "questlog.alfador-tracker.journey-lifecycle.v1"
+          },
+          "id": {
+            "$ref": "#/components/schemas/ResourceId"
+          },
+          "game": {
+            "enum": [
+              "elden_ring",
+              "err"
+            ]
+          },
+          "status": {
+            "enum": [
+              "active",
+              "completed"
+            ]
+          },
+          "revision": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "ended_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "allowed_actions": {
+            "type": "array",
+            "uniqueItems": true,
+            "maxItems": 1,
+            "items": {
+              "enum": [
+                "end",
+                "reopen"
+              ]
+            },
+            "description": "State-based eligibility, not a grant of authority. Actual granted scope is also required."
+          },
+          "reopen_blocked_reason": {
+            "enum": [
+              null,
+              "finalized_hardcore",
+              "leaderboard_submission",
+              "tournament_submission"
+            ]
+          }
+        },
+        "required": [
+          "schema",
+          "id",
+          "game",
+          "status",
+          "revision",
+          "ended_at",
+          "allowed_actions",
+          "reopen_blocked_reason"
+        ]
+      },
+      "JourneyTransition": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "end",
+              "reopen"
+            ]
+          },
+          "game": {
+            "enum": [
+              "elden_ring",
+              "err"
+            ]
+          },
+          "expected_revision": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "description": "Revision from GET lifecycle, not from the legacy Journey summary. No blind retries."
+          }
+        },
+        "required": [
+          "action",
+          "game",
+          "expected_revision"
+        ]
+      },
+      "JourneyMetadata": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "schema": {
+            "const": "questlog.alfador-tracker.journey-manifest.v1"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "supported_games": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "elden_ring",
+                "err"
+              ]
+            }
+          },
+          "read_scope": {
+            "const": "tracker:journeys:read"
+          },
+          "lifecycle_scope": {
+            "const": "tracker:journeys:lifecycle"
+          },
+          "lifecycle_scope_registered": {
+            "type": "boolean"
+          },
+          "lifecycle_url_template": {
+            "type": "string"
+          },
+          "actions": {
+            "const": [
+              "end",
+              "reopen"
+            ]
+          },
+          "requires_new_explicit_consent": {
+            "const": true
+          },
+          "create_delete_progress_or_binding_writes": {
+            "const": false
+          }
+        },
+        "required": [
+          "schema",
+          "enabled",
+          "supported_games",
+          "read_scope",
+          "lifecycle_scope",
+          "lifecycle_scope_registered",
+          "lifecycle_url_template",
+          "actions",
+          "requires_new_explicit_consent",
+          "create_delete_progress_or_binding_writes"
+        ]
+      },
+      "RepairChoice": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "index": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 15
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 4000
+          }
+        },
+        "required": [
+          "index",
+          "name",
+          "description"
+        ]
+      },
+      "RepairIssue": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "curio": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "missing_field": {
+            "const": "effectIndex"
+          },
+          "choices": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 16,
+            "items": {
+              "$ref": "#/components/schemas/RepairChoice"
+            }
+          }
+        },
+        "required": [
+          "curio",
+          "missing_field",
+          "choices"
+        ]
+      },
+      "BuildRepair": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "schema": {
+            "const": "questlog.alfador-tracker.build-repair.v1"
+          },
+          "id": {
+            "$ref": "#/components/schemas/ResourceId"
+          },
+          "game": {
+            "const": "err"
+          },
+          "game_data_version": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "status": {
+            "enum": [
+              "repair_required",
+              "not_required"
+            ]
+          },
+          "issues": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/components/schemas/RepairIssue"
+            }
+          },
+          "repair_url": {
+            "type": "string",
+            "pattern": "^/alfador-tracker/build-repair/[A-Za-z0-9_-]{22,80}/$"
+          },
+          "automatic_changes": {
+            "const": false
+          }
+        },
+        "required": [
+          "schema",
+          "id",
+          "game",
+          "game_data_version",
+          "revision",
+          "status",
+          "issues",
+          "repair_url",
+          "automatic_changes"
+        ]
+      },
+      "RepairPreviewRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "const": "preview"
+          },
+          "game": {
+            "const": "err"
+          },
+          "expected_revision": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "selections": {
+            "type": "object",
+            "minProperties": 1,
+            "maxProperties": 50,
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 15
+            }
+          }
+        },
+        "required": [
+          "action",
+          "game",
+          "expected_revision",
+          "selections"
+        ]
+      },
+      "RepairSaveRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "const": "save"
+          },
+          "game": {
+            "const": "err"
+          },
+          "expected_revision": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "selections": {
+            "type": "object",
+            "minProperties": 1,
+            "maxProperties": 50,
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 15
+            }
+          },
+          "preview_token": {
+            "type": "string",
+            "maxLength": 12000,
+            "description": "Signed short-lived preview, not an authentication credential. Never log it or place it in a URL."
+          }
+        },
+        "required": [
+          "action",
+          "game",
+          "expected_revision",
+          "selections",
+          "preview_token"
+        ]
+      },
+      "RepairChange": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "curio": {
+            "type": "string"
+          },
+          "field": {
+            "const": "effectIndex"
+          },
+          "previously_present": {
+            "const": false
+          },
+          "selected_index": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 15
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 4000
+          }
+        },
+        "required": [
+          "curio",
+          "field",
+          "previously_present",
+          "selected_index",
+          "description"
+        ]
+      },
+      "RepairPreview": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "schema": {
+            "const": "questlog.alfador-tracker.build-repair-preview.v1"
+          },
+          "id": {
+            "$ref": "#/components/schemas/ResourceId"
+          },
+          "game": {
+            "const": "err"
+          },
+          "revision": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "changes": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/components/schemas/RepairChange"
+            }
+          },
+          "preview_token": {
+            "type": "string",
+            "maxLength": 12000
+          },
+          "expires_in": {
+            "const": 300
+          },
+          "saved": {
+            "const": false
+          }
+        },
+        "required": [
+          "schema",
+          "id",
+          "game",
+          "revision",
+          "changes",
+          "preview_token",
+          "expires_in",
+          "saved"
+        ]
+      },
+      "RepairResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "schema": {
+            "const": "questlog.alfador-tracker.build-repair-result.v1"
+          },
+          "id": {
+            "$ref": "#/components/schemas/ResourceId"
+          },
+          "game": {
+            "const": "err"
+          },
+          "revision": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "history_version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "saved": {
+            "const": true
+          },
+          "changed_fields": {
+            "const": [
+              "curio_selections"
+            ]
+          },
+          "changes": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/components/schemas/RepairChange"
+            }
+          }
+        },
+        "required": [
+          "schema",
+          "id",
+          "game",
+          "revision",
+          "history_version",
+          "saved",
+          "changed_fields",
+          "changes"
+        ]
+      },
+      "RepairMetadata": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "schema": {
+            "const": "questlog.alfador-tracker.repair-manifest.v1"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "read_scope": {
+            "const": "tracker:builds:read"
+          },
+          "write_scope": {
+            "const": "tracker:builds:write"
+          },
+          "write_scope_registered": {
+            "type": "boolean"
+          },
+          "repair_url_template": {
+            "const": "/api/v1/alfador-tracker/me/builds/{id}/repair/"
+          },
+          "browser_url_template": {
+            "const": "/alfador-tracker/build-repair/{id}/"
+          },
+          "supported_repairs": {
+            "const": [
+              "missing_curio_effect_index"
+            ]
+          },
+          "preview_seconds": {
+            "const": 300
+          },
+          "automatic_changes": {
+            "const": false
+          }
+        },
+        "required": [
+          "schema",
+          "enabled",
+          "read_scope",
+          "write_scope",
+          "write_scope_registered",
+          "repair_url_template",
+          "browser_url_template",
+          "supported_repairs",
+          "preview_seconds",
+          "automatic_changes"
+        ]
       }
     }
   },
@@ -4905,14 +8658,17 @@
   "x-authorization-scopes": [
     "tracker:profile:read",
     "tracker:builds:read",
-    "tracker:journeys:read"
+    "tracker:journeys:read",
+    "tracker:builds:write",
+    "tracker:journeys:lifecycle"
   ],
   "x-rollout": "initially disabled; operator approval and log redaction required for pilot",
   "x-privacy-notes": [
     "The initial browser authorization code/state appear transiently in the loopback callback URL, not access/refresh tokens.",
-    "No game database writes are exposed.",
     "Opaque resource-ID bookkeeping and security audit writes are server-owned.",
     "Journey updated_at/ng_plus may be null because the legacy storage has no authoritative values.",
-    "No persistent private API response caching."
-  ]
+    "No persistent private API response caching.",
+    "Journey lifecycle scope permits only explicitly confirmed End/Reopen on owned ER/ERR Journeys. No AI/Core, create/delete/publish/progress or save/build-binding changes."
+  ],
+  "x-editor-maximum-body-bytes": 65536
 }

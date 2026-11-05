@@ -11,6 +11,9 @@ from django.conf import settings
 CLIENT = 'alfador-tracker-windows'
 AUDIENCE = 'questlog.alfador-tracker.v1'
 SCOPES = ('tracker:profile:read', 'tracker:builds:read', 'tracker:journeys:read')
+BUILD_WRITE_SCOPE = 'tracker:builds:write'
+JOURNEY_LIFECYCLE_SCOPE = 'tracker:journeys:lifecycle'
+ALLOWED_SCOPES = (*SCOPES, BUILD_WRITE_SCOPE, JOURNEY_LIFECYCLE_SCOPE)
 ACCESS_SECONDS = 600
 IDLE_SECONDS = 30 * 86400
 ABSOLUTE_SECONDS = 90 * 86400
@@ -58,9 +61,13 @@ def challenge(verifier):
 
 def scopes(value):
     selected = str(value).split(' ')
-    if not selected or len(set(selected)) != len(selected) or any(v not in SCOPES for v in selected):
+    if not selected or len(set(selected)) != len(selected) or any(v not in ALLOWED_SCOPES for v in selected):
         raise TrackerError('invalid_scope')
-    return ' '.join(v for v in SCOPES if v in selected)
+    if BUILD_WRITE_SCOPE in selected and SCOPES[1] not in selected:
+        raise TrackerError('invalid_scope')
+    if JOURNEY_LIFECYCLE_SCOPE in selected and SCOPES[2] not in selected:
+        raise TrackerError('invalid_scope')
+    return ' '.join(v for v in ALLOWED_SCOPES if v in selected)
 
 
 def redirect_uri(value):

@@ -10,7 +10,7 @@ from sqlalchemy import select, insert, update, text, and_
 from . import schema as s
 from .protocol import (CLIENT, AUDIENCE, SCOPES, ACCESS_SECONDS, IDLE_SECONDS,
     ABSOLUTE_SECONDS, TrackerError, opaque, digest, purpose_hash, cipher,
-    decrypt_state, challenge, scopes, redirect_uri, version, identifier)
+    decrypt_state, challenge, scopes, redirect_uri, version, identifier, BUILD_WRITE_SCOPE, JOURNEY_LIFECYCLE_SCOPE)
 
 
 def account(db, owner, *, lock=False):
@@ -269,4 +269,6 @@ def authenticate(db, raw, required, app_version, protocol_version, *, now=None, 
     if required not in grant['scopes'].split():
         raise TrackerError('insufficient_scope',status=403)
     owner = account(db,grant['owner_id'])
+    if required in (BUILD_WRITE_SCOPE, JOURNEY_LIFECYCLE_SCOPE) and not db.execute(text('SELECT email_verified FROM web_users WHERE id=:owner'),{'owner':owner['id']}).scalar_one():
+        raise TrackerError('verify_email','Verify your QuestLog email before changing builds or Journeys.',403)
     return Principal(owner['id'],grant['id'],frozenset(grant['scopes'].split()),str(owner['username']),app_version)

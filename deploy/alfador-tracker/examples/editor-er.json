@@ -1,0 +1,311 @@
+{
+  "schema": "questlog.alfador-tracker.build-editor.v1",
+  "id": "example_elden_ring_build_0000000000000001",
+  "game": "elden_ring",
+  "game_data_version": "1.17.3",
+  "revision": "cb05d3112abbd8ce3c83ed9096137f6fdd90ee8f4d98e6156d6756737ba9d540",
+  "build": {
+    "name": "Desktop integration example - elden_ring",
+    "description": "Synthetic contract fixture, not a saved player build or gameplay recommendation.",
+    "class_id": 1,
+    "total_level": 7,
+    "level_override_enabled": false,
+    "playstyle_tag": "pve",
+    "spells": [
+      1
+    ],
+    "spirit_ash_name": "Albinauric Ashes",
+    "spirit_ash_upgrade": 0,
+    "tear_1_name": "Bloodsucking Cracked Tear",
+    "tear_2_name": "Cerulean Crystal Tear",
+    "scadutree_level": 0,
+    "weapon_upgrade_levels": {
+      "rh1": 0
+    },
+    "vigor": 14,
+    "mind": 9,
+    "endurance": 12,
+    "strength": 16,
+    "dexterity": 9,
+    "intelligence": 7,
+    "faith": 8,
+    "arcane": 11,
+    "rh1_weapon_id": 1,
+    "rh1_aow_name": null,
+    "rh1_affinity": "Standard",
+    "rh2_weapon_id": null,
+    "rh2_aow_name": null,
+    "rh2_affinity": null,
+    "rh3_weapon_id": null,
+    "rh3_aow_name": null,
+    "rh3_affinity": null,
+    "lh1_weapon_id": null,
+    "lh1_aow_name": null,
+    "lh1_affinity": null,
+    "lh2_weapon_id": null,
+    "lh2_aow_name": null,
+    "lh2_affinity": null,
+    "lh3_weapon_id": null,
+    "lh3_aow_name": null,
+    "lh3_affinity": null,
+    "helm_id": 120000,
+    "chest_id": 120100,
+    "gauntlet_id": 120200,
+    "leg_id": 120300,
+    "talisman_1_id": 8060,
+    "talisman_2_id": null,
+    "talisman_3_id": null,
+    "talisman_4_id": null
+  },
+  "items": [
+    {
+      "field": "rh1_weapon_id",
+      "resolution": "resolved",
+      "item": {
+        "id": "er:weapon:1500000",
+        "selection_value": 1,
+        "name": "Main-gauche",
+        "category": "weapons",
+        "slot": null,
+        "icon_url": "/api/soulslike/site-media/elden_ring/icons/weapon/92dd7b50fdcbd4c63016.webp/",
+        "details": {
+          "description": "",
+          "caption": "Dagger with a large hand guard.\n\nIntended to be used in the left hand, thereby complementing a piercing sword or identical blade held in the right to enable a distinctive style of fighting.",
+          "weight": 2.0,
+          "requirements": {
+            "strength": 7,
+            "dexterity": 15,
+            "intelligence": 0,
+            "faith": 0,
+            "arcane": 0
+          },
+          "weapon_type": 1,
+          "affinities": {
+            "Blood": {
+              "max_upgrade": 25
+            },
+            "Cold": {
+              "max_upgrade": 25
+            },
+            "Fire": {
+              "max_upgrade": 25
+            },
+            "Flame Art": {
+              "max_upgrade": 25
+            },
+            "Heavy": {
+              "max_upgrade": 25
+            },
+            "Keen": {
+              "max_upgrade": 25
+            },
+            "Lightning": {
+              "max_upgrade": 25
+            },
+            "Magic": {
+              "max_upgrade": 25
+            },
+            "Occult": {
+              "max_upgrade": 25
+            },
+            "Poison": {
+              "max_upgrade": 25
+            },
+            "Quality": {
+              "max_upgrade": 25
+            },
+            "Sacred": {
+              "max_upgrade": 25
+            },
+            "Standard": {
+              "max_upgrade": 25
+            }
+          }
+        }
+      }
+    },
+    {
+      "field": "helm_id",
+      "resolution": "resolved",
+      "item": {
+        "id": "er:armor:120000",
+        "selection_value": 120000,
+        "name": "Alberich's Pointed Hat",
+        "category": "armor",
+        "slot": "helm",
+        "icon_url": "/api/soulslike/site-media/elden_ring/icons/armor/97b83de783761ec21cb5.webp/",
+        "details": {
+          "description": "Hat of a defected glintstone sorcerer",
+          "caption": "Mad Tongue Alberich's pointed hat, a sign of a heretical practitioner.\n\nSet with red glintstones, said to be formed by the blood of sacrifices. Strengthens thorn sorcery.\n\nAlberich was an aloof yet disturbed heretical sorcerer said to have been driven mad by jeering tongues during his service to the Roundtable Hold long ago.",
+          "weight": 1.7
+        }
+      }
+    },
+    {
+      "field": "chest_id",
+      "resolution": "resolved",
+      "item": {
+        "id": "er:armor:120100",
+        "selection_value": 120100,
+        "name": "Alberich's Robe",
+        "category": "armor",
+        "slot": "chest",
+        "icon_url": "/api/soulslike/site-media/elden_ring/icons/armor/84cb24903f39aa555124.webp/",
+        "details": {
+          "description": "Robe of a defected glintstone sorcerer",
+          "caption": "Mad Tongue Alberich's robe.\n\nSet with red glintstones, said to be formed by the blood of sacrifices. Strengthens thorn sorcery.\n\nAlberich was an aloof yet disturbed heretical sorcerer said to have been driven mad by jeering tongues during his service to the Roundtable Hold long ago.",
+          "weight": 4.1
+        }
+      }
+    },
+    {
+      "field": "gauntlet_id",
+      "resolution": "resolved",
+      "item": {
+        "id": "er:armor:120200",
+        "selection_value": 120200,
+        "name": "Alberich's Bracers",
+        "category": "armor",
+        "slot": "gauntlet",
+        "icon_url": "/api/soulslike/site-media/elden_ring/icons/armor/2a126b83a2f93b3edb54.webp/",
+        "details": {
+          "description": "Gloves of a defected glintstone sorcerer",
+          "caption": "Mad Tongue Alberich's bracers.\n\nSet with red glintstones, said to be formed by the blood of sacrifices. Strengthen thorn sorcery.\n\nAlberich was an aloof yet disturbed heretical sorcerer said to have been driven mad by jeering tongues during his service to the Roundtable Hold long ago.",
+          "weight": 1.4
+        }
+      }
+    },
+    {
+      "field": "leg_id",
+      "resolution": "resolved",
+      "item": {
+        "id": "er:armor:120300",
+        "selection_value": 120300,
+        "name": "Alberich's Trousers",
+        "category": "armor",
+        "slot": "leg",
+        "icon_url": "/api/soulslike/site-media/elden_ring/icons/armor/3cefa5030d619d536ae1.webp/",
+        "details": {
+          "description": "Boots of a defected glintstone sorcerer",
+          "caption": "Mad Tongue Alberich's trousers.\n\nAlberich was an aloof yet disturbed heretical sorcerer said to have been driven mad by jeering tongues during his service to the Roundtable Hold long ago.",
+          "weight": 2.5
+        }
+      }
+    },
+    {
+      "field": "talisman_1_id",
+      "resolution": "resolved",
+      "item": {
+        "id": "er:talisman:8060",
+        "selection_value": 8060,
+        "name": "Aged One's Exultation",
+        "category": "talismans",
+        "slot": null,
+        "icon_url": "/api/soulslike/site-media/elden_ring/icons/talisman/42b806207ca09e8f76a9.webp/",
+        "details": {
+          "description": "Madness in the vicinity increases attack power",
+          "caption": "A talisman depicting the exultation of the aging untouchable, whose head resembles a sprig of ripe grapes.\n\nRaises attack power when madness is triggered in the vicinity.\n\n\"Gift your madness to our Lord.\nBless our brethren with grapes.\nTake care that they fully ripen.\"",
+          "effect": "Madness in the vicinity increases attack power",
+          "weight": 0.9
+        }
+      }
+    },
+    {
+      "field": "class_id",
+      "resolution": "resolved",
+      "item": {
+        "id": "92580d08aa3506ea818dc4f15143e64d3efae906362352f74cb0cb03f9792119",
+        "selection_value": 1,
+        "name": "Hero",
+        "category": "classes",
+        "slot": null,
+        "icon_url": null,
+        "details": {
+          "starting_level": 7,
+          "vigor": 14,
+          "mind": 9,
+          "endurance": 12,
+          "strength": 16,
+          "dexterity": 9,
+          "intelligence": 7,
+          "faith": 8,
+          "arcane": 11
+        }
+      }
+    },
+    {
+      "field": "spirit_ash_name",
+      "resolution": "resolved",
+      "item": {
+        "id": "75896d6f1ded8d942f5469f91355eac699bbe06f325dca55dc8c698d4410082d",
+        "selection_value": "Albinauric Ashes",
+        "name": "Albinauric Ashes",
+        "category": "spirits",
+        "slot": null,
+        "icon_url": "/api/soulslike/site-media/elden_ring/icons/item/f85c405fb6544a0a97ad.webp/",
+        "details": {
+          "description": "",
+          "fp_cost": 53.0
+        }
+      }
+    },
+    {
+      "field": "tear_1_name",
+      "resolution": "resolved",
+      "item": {
+        "id": "65716db661a1dc9bf7fa213c26c8b065ac464a3d663f3603137230ba124b6baa",
+        "selection_value": "Bloodsucking Cracked Tear",
+        "name": "Bloodsucking Cracked Tear",
+        "category": "tears",
+        "slot": null,
+        "icon_url": "/api/soulslike/site-media/elden_ring/icons/item/01114e23f8b09671ddc6.webp/",
+        "details": {
+          "description": "Temporarily boosts attack power but continuously drains HP",
+          "effect": "Temporarily boosts attack power but continuously drains HP"
+        }
+      }
+    },
+    {
+      "field": "tear_2_name",
+      "resolution": "resolved",
+      "item": {
+        "id": "40b77b5aed3de1983258e22ec873fc18cccdefd769afa288ca4680ae86e9cd68",
+        "selection_value": "Cerulean Crystal Tear",
+        "name": "Cerulean Crystal Tear",
+        "category": "tears",
+        "slot": null,
+        "icon_url": "/api/soulslike/site-media/elden_ring/icons/item/77aaf4937267200e6804.webp/",
+        "details": {
+          "description": "Partially restores FP",
+          "effect": "Partially restores FP"
+        }
+      }
+    },
+    {
+      "field": "spells",
+      "resolution": "resolved",
+      "item": {
+        "id": "d4ed66c0851d5dd071a9494760e2176e2c8f9de174c208610e096a1b2aaa7eba",
+        "selection_value": 1,
+        "name": "Furious Blade of Ansbach",
+        "category": "spells",
+        "slot": null,
+        "icon_url": "/api/soulslike/site-media/elden_ring/icons/spell/19db82a5bcd70e1b26a0.webp/",
+        "details": {
+          "fp_cost": 18,
+          "memory_slots": 1,
+          "int_requirement": 0,
+          "fai_requirement": 19,
+          "arc_requirement": 27
+        }
+      }
+    }
+  ],
+  "warnings": [
+    "great_rune_not_stored_in_saved_build"
+  ],
+  "read_only": {
+    "is_public": false
+  },
+  "updated_at": "2026-11-04T00:00:00Z"
+}

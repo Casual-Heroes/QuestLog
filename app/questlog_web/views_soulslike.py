@@ -19,7 +19,8 @@ from django.middleware.csrf import CsrfViewMiddleware
 from django.shortcuts import render, get_object_or_404, redirect
 from django.urls import reverse
 from django.views.decorators.http import require_http_methods
-from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.csrf import csrf_exempt, csrf_protect
+from django.views.decorators.cache import never_cache
 
 from app.db import get_db_session
 from app.trusted_client_ip import trusted_client_ip
@@ -3987,209 +3988,242 @@ def api_sl_checklist_auto_mark(request, token):
 @web_login_required
 @require_http_methods(['POST'])
 def api_sl_session_end(request, token):
-    """POST /api/soulslike/session/<token>/end/ - end a run, snapshot leaderboard"""
-    now = int(time.time())
-    uid = request.web_user.id
+    """End the owned Journey using the shared completion transaction."""
     with get_db_session() as db:
-        session = db.execute(text("""
-            SELECT id, game, game_mode, death_count, session_death_count,
-                   total_survival_sec, longest_life_sec,
-                   hollow_streak, time_in_hollow_sec, hollow_entered_at,
-                   session_start_ts, session_type, rage_pct,
-                   hollow_boss_kills, reset_count, listener_session_sec, undo_count,
-                   timing_mode, lifetime_playtime_sec
-            FROM sl_collection_sessions
-            WHERE session_token=:tok AND user_id=:uid AND ended_at IS NULL
-        """), {'tok': token, 'uid': uid}).fetchone()
-        if not session:
+        result = end_owned_session(
+            db, uid=request.web_user.id, token=token, now=int(time.time()),
+            username=getattr(request.web_user, 'username', '') or '',
+        )
+        if result is None:
             return JsonResponse({'error': 'Session not found or already ended'}, status=404)
-
-        (sid, game, game_mode, deaths, session_deaths, total_surv, longest_life,
-         hollow_streak, time_in_hollow, hollow_entered, session_start,
-         session_type, rage_pct, hollow_boss_kills, reset_count, session_sec, undo_count,
-         timing_mode, lifetime_playtime_sec) = session
-
-        # Finalize hollow time if still hollow at end
-        final_hollow = time_in_hollow or 0
-        if (rage_pct or 0) >= 100 and hollow_entered:
-            final_hollow += max(0, now - hollow_entered)
-
-        # Session wall clock duration
-        session_dur = max(0, now - (session_start or now))
-        manual_elapsed = session_dur if timing_mode == 'manual' and session_start else 0
-        final_session_sec = (
-            (session_sec or 0) + manual_elapsed
-            if timing_mode == 'manual' else (session_sec or session_dur)
-        )
-        final_lifetime_playtime = (lifetime_playtime_sec or 0) + manual_elapsed
-
-        # Final survival = accumulated + current life if never tracked
-        final_surv = total_surv or 0
-
-        # Boss count
-        bosses_def = db.execute(text(
-            "SELECT COUNT(*) FROM sl_session_bosses WHERE session_id=:sid AND is_defeated=1"
-        ), {'sid': sid}).scalar() or 0
-
-        # Deaths per Boss (stored in true_death_rate column) - only boss-focused deaths count
-        boss_deaths = db.execute(text(
-            "SELECT COUNT(*) FROM sl_death_events WHERE session_id=:sid AND boss_name IS NOT NULL"
-        ), {'sid': sid}).scalar() or 0
-        death_rate = round(boss_deaths / bosses_def, 1) if bosses_def >= 1 else 0.0
-
-        hardest_boss = db.execute(text("""
-            SELECT
-                sb.boss_name,
-                sb.boss_key,
-                COUNT(*) AS death_count
-            FROM sl_death_events de
-            JOIN sl_session_bosses sb
-              ON sb.session_id=de.session_id
-             AND sb.is_defeated=1
-             AND (
-                  (
-                      NULLIF(de.boss_key, '') IS NOT NULL
-                      AND BINARY de.boss_key=BINARY sb.boss_key
-                  )
-                  OR (
-                      NULLIF(de.boss_key, '') IS NULL
-                      AND BINARY de.boss_name=BINARY sb.boss_name
-                      AND (
-                          SELECT COUNT(*)
-                          FROM sl_session_bosses unique_boss
-                          WHERE unique_boss.session_id=sb.session_id
-                            AND unique_boss.is_defeated=1
-                            AND BINARY unique_boss.boss_name=BINARY sb.boss_name
-                      )=1
-                  )
-             )
-            WHERE de.session_id=:sid
-            GROUP BY sb.boss_key, sb.boss_name
-            ORDER BY death_count DESC, MAX(sb.defeated_at) DESC
-            LIMIT 1
-        """), {'sid': sid}).mappings().first()
-
-        # HC: check if completed (all bosses, 0 deaths) and calculate final score
-        is_hc = db.execute(text(
-            "SELECT is_hardcore, hc_score, hc_completed FROM sl_collection_sessions WHERE id=:sid"
-        ), {'sid': sid}).fetchone()
-        is_hardcore_run = bool(is_hc and is_hc[0])
-        hc_score_val = (is_hc[1] or 0) if is_hc else 0
-        hc_completed_val = bool(is_hc and is_hc[2]) if is_hc else False
-
-        if is_hardcore_run:
-            # Add item points
-            items_pts = (db.execute(text(
-                "SELECT COUNT(*) FROM sl_collection_item_status "
-                "WHERE session_id=:sid AND is_collected=1"
-            ), {'sid': sid}).scalar() or 0) * HC_ITEM_POINTS
-            hc_score_val += items_pts
-            # Check for deathless completion bonus
-            bosses_total = db.execute(text(
-                "SELECT COUNT(*) FROM sl_session_bosses WHERE session_id=:sid"
-            ), {'sid': sid}).scalar() or 0
-            if (deaths or 0) == 0 and bosses_def == bosses_total and bosses_total > 0:
-                hc_completed_val = True
-                hc_score_val = int(hc_score_val * HC_COMPLETION_MULT)
-                db.execute(text(
-                    "UPDATE sl_collection_sessions SET hc_completed=1, hc_score=:s WHERE id=:sid"
-                ), {'s': hc_score_val, 'sid': sid})
-
-        play_session_id, _ = close_play_session(
-            db,
-            run_id=sid,
-            user_id=uid,
-            ended_at=now,
-            status='run_ended',
-            extra_tracked_seconds=manual_elapsed,
-            survival_seconds=final_surv,
-            longest_life_seconds=longest_life or 0,
-            tracking_health='complete',
-        )
-
-        db.execute(text(
-            "UPDATE sl_collection_sessions SET ended_at=:ts, time_in_hollow_sec=:tih, "
-            "listener_session_sec=:session_sec, lifetime_playtime_sec=:lifetime_sec, "
-            "is_paused=0, session_paused_at=NULL "
-            "WHERE id=:sid"
-        ), {
-            'ts': now, 'tih': final_hollow, 'sid': sid,
-            'session_sec': final_session_sec,
-            'lifetime_sec': final_lifetime_playtime,
-        })
-
-        close_active_run_build_segment(
-            db,
-            session_id=sid,
-            ended_at=now,
-            death_count=deaths,
-            listener_seconds=final_lifetime_playtime,
-            bosses_defeated=bosses_def,
-        )
-
-        completed_run = db.execute(text("""
-            SELECT session_token, user_id, build_name, game, game_mode,
-                   death_count, is_public, ended_at
-            FROM sl_collection_sessions WHERE id=:sid
-        """), {'sid': sid}).mappings().first()
-        if completed_run:
-            from .legacy_history import record_legacy_history
-            run_game_name = (
-                'Elden Ring Reforged'
-                if completed_run['game_mode'] == 'err'
-                else (completed_run['game'] or 'SoulsLike')
-            )
-            record_legacy_history(
-                db,
-                user_id=completed_run['user_id'],
-                record_type='run',
-                source_type='soulslike_run',
-                source_id=str(completed_run['session_token']),
-                title=completed_run['build_name'] or 'Completed run',
-                summary=(
-                    f"Finished with {int(completed_run['death_count'] or 0):,} deaths."
-                ),
-                game_name=run_game_name,
-                record_url=f"/soulslike/runs/{completed_run['session_token']}/",
-                occurred_at=completed_run['ended_at'],
-                is_public=bool(completed_run['is_public']),
-                metadata={'deaths': int(completed_run['death_count'] or 0)},
-            )
-
-        # Auto-enter into tournaments user registered for
-        username = getattr(request.web_user, 'username', '') or ''
-        session_snapshot = {
-            'deaths':            deaths or 0,
-            'longest_life_sec':  longest_life or 0,
-            'true_death_rate':   death_rate,
-            'time_in_hollow_sec': final_hollow,
-            'hollow_streak':     hollow_streak or 0,
-            'bosses_defeated':   bosses_def,
-            'hollow_boss_kills': hollow_boss_kills or 0,
-            'reset_count':       reset_count or 0,
-            'undo_count':        undo_count or 0,
-            'session_sec':       final_session_sec,
-            'is_hardcore':       is_hardcore_run,
-            'hc_score':          hc_score_val,
-            'hc_completed':      hc_completed_val,
-            'hardest_boss_deaths': int(
-                hardest_boss['death_count'] if hardest_boss else 0
-            ),
-            'hardest_boss_name': (
-                hardest_boss['boss_name'] if hardest_boss else ''
-            ),
-        }
-        _auto_enter_tournaments(
-            db, sid, uid, username,
-            game or 'elden_ring', game_mode or 'vanilla',
-            session_snapshot, session_start or now, now
-        )
-
         db.commit()
-        logger.info("sl_session_end uid=%s sid=%s deaths=%s surv=%ss rate=%.1f",
-                    uid, sid, deaths, final_surv, death_rate)
+    logger.info('sl_session_end uid=%s play_session_recorded=%s', request.web_user.id,
+                bool(result.get('play_session_id')))
+    return JsonResponse(result)
 
-    return JsonResponse({'ok': True, 'play_session_id': play_session_id})
+
+def end_owned_session(db, *, uid, token, now, username):
+    """Trusted caller supplies owner; never commit before caller authorization.
+
+    Browser and independent Desktop share completion, sitting, build evidence,
+    Legacy and tournament behavior. The caller owns transaction/credential checks.
+    """
+    dialect = getattr(getattr(db, 'bind', None), 'dialect', None)
+    lock = ' FOR UPDATE' if dialect and dialect.name != 'sqlite' else ''
+    session = db.execute(text("""
+        SELECT id, game, game_mode, death_count, session_death_count,
+               total_survival_sec, longest_life_sec,
+               hollow_streak, time_in_hollow_sec, hollow_entered_at,
+               session_start_ts, session_type, rage_pct,
+               hollow_boss_kills, reset_count, listener_session_sec, undo_count,
+               timing_mode, lifetime_playtime_sec
+        FROM sl_collection_sessions
+        WHERE session_token=:tok AND user_id=:uid AND ended_at IS NULL
+    """ + lock), {'tok': token, 'uid': uid}).fetchone()
+    if not session:
+        return None
+
+    (sid, game, game_mode, deaths, session_deaths, total_surv, longest_life,
+     hollow_streak, time_in_hollow, hollow_entered, session_start,
+     session_type, rage_pct, hollow_boss_kills, reset_count, session_sec, undo_count,
+     timing_mode, lifetime_playtime_sec) = session
+
+    # Finalize hollow time if still hollow at end
+    final_hollow = time_in_hollow or 0
+    if (rage_pct or 0) >= 100 and hollow_entered:
+        final_hollow += max(0, now - hollow_entered)
+
+    # Session wall clock duration
+    session_dur = max(0, now - (session_start or now))
+    manual_elapsed = session_dur if timing_mode == 'manual' and session_start else 0
+    final_session_sec = (
+        (session_sec or 0) + manual_elapsed
+        if timing_mode == 'manual' else (session_sec or session_dur)
+    )
+    final_lifetime_playtime = (lifetime_playtime_sec or 0) + manual_elapsed
+
+    # Final survival = accumulated + current life if never tracked
+    final_surv = total_surv or 0
+
+    # Boss count
+    bosses_def = db.execute(text(
+        "SELECT COUNT(*) FROM sl_session_bosses WHERE session_id=:sid AND is_defeated=1"
+    ), {'sid': sid}).scalar() or 0
+
+    # Deaths per Boss (stored in true_death_rate column) - only boss-focused deaths count
+    boss_deaths = db.execute(text(
+        "SELECT COUNT(*) FROM sl_death_events WHERE session_id=:sid AND boss_name IS NOT NULL"
+    ), {'sid': sid}).scalar() or 0
+    death_rate = round(boss_deaths / bosses_def, 1) if bosses_def >= 1 else 0.0
+
+    hardest_boss = db.execute(text("""
+        SELECT
+            sb.boss_name,
+            sb.boss_key,
+            COUNT(*) AS death_count
+        FROM sl_death_events de
+        JOIN sl_session_bosses sb
+          ON sb.session_id=de.session_id
+         AND sb.is_defeated=1
+         AND (
+              (
+                  NULLIF(de.boss_key, '') IS NOT NULL
+                  AND BINARY de.boss_key=BINARY sb.boss_key
+              )
+              OR (
+                  NULLIF(de.boss_key, '') IS NULL
+                  AND BINARY de.boss_name=BINARY sb.boss_name
+                  AND (
+                      SELECT COUNT(*)
+                      FROM sl_session_bosses unique_boss
+                      WHERE unique_boss.session_id=sb.session_id
+                        AND unique_boss.is_defeated=1
+                        AND BINARY unique_boss.boss_name=BINARY sb.boss_name
+                  )=1
+              )
+         )
+        WHERE de.session_id=:sid
+        GROUP BY sb.boss_key, sb.boss_name
+        ORDER BY death_count DESC, MAX(sb.defeated_at) DESC
+        LIMIT 1
+    """), {'sid': sid}).mappings().first()
+
+    # HC: check if completed (all bosses, 0 deaths) and calculate final score
+    is_hc = db.execute(text(
+        "SELECT is_hardcore, hc_score, hc_completed FROM sl_collection_sessions WHERE id=:sid"
+    ), {'sid': sid}).fetchone()
+    is_hardcore_run = bool(is_hc and is_hc[0])
+    hc_score_val = (is_hc[1] or 0) if is_hc else 0
+    hc_completed_val = bool(is_hc and is_hc[2]) if is_hc else False
+
+    if is_hardcore_run:
+        # Add item points
+        items_pts = (db.execute(text(
+            "SELECT COUNT(*) FROM sl_collection_item_status "
+            "WHERE session_id=:sid AND is_collected=1"
+        ), {'sid': sid}).scalar() or 0) * HC_ITEM_POINTS
+        hc_score_val += items_pts
+        # Check for deathless completion bonus
+        bosses_total = db.execute(text(
+            "SELECT COUNT(*) FROM sl_session_bosses WHERE session_id=:sid"
+        ), {'sid': sid}).scalar() or 0
+        if (deaths or 0) == 0 and bosses_def == bosses_total and bosses_total > 0:
+            hc_completed_val = True
+            hc_score_val = int(hc_score_val * HC_COMPLETION_MULT)
+            db.execute(text(
+                "UPDATE sl_collection_sessions SET hc_completed=1, hc_score=:s WHERE id=:sid"
+            ), {'s': hc_score_val, 'sid': sid})
+
+    play_session_id, _ = close_play_session(
+        db,
+        run_id=sid,
+        user_id=uid,
+        ended_at=now,
+        status='run_ended',
+        extra_tracked_seconds=manual_elapsed,
+        survival_seconds=final_surv,
+        longest_life_seconds=longest_life or 0,
+        tracking_health='complete',
+    )
+
+    db.execute(text(
+        "UPDATE sl_collection_sessions SET ended_at=:ts, time_in_hollow_sec=:tih, "
+        "listener_session_sec=:session_sec, lifetime_playtime_sec=:lifetime_sec, "
+        "is_paused=0, session_paused_at=NULL "
+        "WHERE id=:sid"
+    ), {
+        'ts': now, 'tih': final_hollow, 'sid': sid,
+        'session_sec': final_session_sec,
+        'lifetime_sec': final_lifetime_playtime,
+    })
+
+    close_active_run_build_segment(
+        db,
+        session_id=sid,
+        ended_at=now,
+        death_count=deaths,
+        listener_seconds=final_lifetime_playtime,
+        bosses_defeated=bosses_def,
+    )
+
+    completed_run = db.execute(text("""
+        SELECT session_token, user_id, build_name, game, game_mode,
+               death_count, is_public, ended_at
+        FROM sl_collection_sessions WHERE id=:sid
+    """), {'sid': sid}).mappings().first()
+    if completed_run:
+        from .legacy_history import record_legacy_history
+        run_game_name = (
+            'Elden Ring Reforged'
+            if completed_run['game_mode'] == 'err'
+            else (completed_run['game'] or 'SoulsLike')
+        )
+        record_legacy_history(
+            db,
+            user_id=completed_run['user_id'],
+            record_type='run',
+            source_type='soulslike_run',
+            source_id=str(completed_run['session_token']),
+            title=completed_run['build_name'] or 'Completed run',
+            summary=(
+                f"Finished with {int(completed_run['death_count'] or 0):,} deaths."
+            ),
+            game_name=run_game_name,
+            record_url=f"/soulslike/runs/{completed_run['session_token']}/",
+            occurred_at=completed_run['ended_at'],
+            is_public=bool(completed_run['is_public']),
+            metadata={'deaths': int(completed_run['death_count'] or 0)},
+        )
+
+    # Auto-enter into tournaments user registered for
+    session_snapshot = {
+        'deaths':            deaths or 0,
+        'longest_life_sec':  longest_life or 0,
+        'true_death_rate':   death_rate,
+        'time_in_hollow_sec': final_hollow,
+        'hollow_streak':     hollow_streak or 0,
+        'bosses_defeated':   bosses_def,
+        'hollow_boss_kills': hollow_boss_kills or 0,
+        'reset_count':       reset_count or 0,
+        'undo_count':        undo_count or 0,
+        'session_sec':       final_session_sec,
+        'is_hardcore':       is_hardcore_run,
+        'hc_score':          hc_score_val,
+        'hc_completed':      hc_completed_val,
+        'hardest_boss_deaths': int(
+            hardest_boss['death_count'] if hardest_boss else 0
+        ),
+        'hardest_boss_name': (
+            hardest_boss['boss_name'] if hardest_boss else ''
+        ),
+    }
+    _auto_enter_tournaments(
+        db, sid, uid, username,
+        game or 'elden_ring', game_mode or 'vanilla',
+        session_snapshot, session_start or now, now
+    )
+    return {'ok': True, 'play_session_id': play_session_id}
+
+
+@never_cache
+@api_login_required
+@require_http_methods(['POST'])
+@csrf_protect
+def api_sl_session_reopen(request, token):
+    """Browser owner action; listener/Core/Tracker keys grant no access."""
+    from .soulslike_reopen import ReopenRejected, reopen_owned_journey
+
+    with get_db_session() as db:
+        try:
+            result, sid = reopen_owned_journey(
+                db, user_id=request.web_user.id, token=token, now=int(time.time()),
+            )
+        except ReopenRejected as exc:
+            return JsonResponse({'ok': False, 'error': str(exc)}, status=exc.status)
+        db.commit()
+    if not result['already_open']:
+        logger.info('sl_session_reopen uid=%s sid=%s', request.web_user.id, sid)
+    return JsonResponse(result)
 
 
 @csrf_exempt

@@ -524,7 +524,7 @@ from app.communities_social.views_profile import (
 )
 from .views_soulslike import (
     api_sl_session_create, api_sl_collect, api_sl_uncollect, api_sl_remove_item,
-    api_sl_death, api_sl_session_status, api_sl_session_end, api_sl_reset_deaths, api_sl_heartbeat,
+    api_sl_death, api_sl_session_status, api_sl_session_end, api_sl_session_reopen, api_sl_reset_deaths, api_sl_heartbeat,
     api_sl_stop_session, api_sl_pause_session, api_sl_resume_session,
     api_sl_set_deaths, api_sl_set_session_deaths, api_sl_test_hollow,
     api_sl_boss_mark, api_sl_boss_unmark, api_sl_boss_clear_deaths,
@@ -1070,6 +1070,7 @@ urlpatterns = alfador_tracker_urlpatterns + [
     path('api/soulslike/session/<str:token>/death/',    api_sl_death,           name='api_sl_death'),
     path('api/soulslike/session/<str:token>/status/',   api_sl_session_status,  name='api_sl_session_status'),
     path('api/soulslike/session/<str:token>/end/',          api_sl_session_end,    name='api_sl_session_end'),
+    path('api/soulslike/session/<str:token>/reopen/', api_sl_session_reopen, name='api_sl_session_reopen'),
     path('api/soulslike/session/<str:token>/reset-deaths/', api_sl_reset_deaths,   name='api_sl_reset_deaths'),
     path('api/soulslike/session/<str:token>/stop-session/', api_sl_stop_session,   name='api_sl_stop_session'),
     path('api/soulslike/session/<str:token>/pause/',        api_sl_pause_session,  name='api_sl_pause_session'),

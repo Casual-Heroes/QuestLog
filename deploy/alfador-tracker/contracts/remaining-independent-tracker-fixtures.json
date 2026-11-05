@@ -1,0 +1,169 @@
+{
+  "status": "synthetic_contract_fixtures_not_runtime_or_migration_proof",
+  "candidate": "0.2.0-proposed",
+  "release": {
+    "game": "err",
+    "game_version": "synthetic-version",
+    "catalog_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "regulation_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "adapter_version": "synthetic-adapter"
+  },
+  "journey_create_request": {
+    "game": "err",
+    "name": "Synthetic Journey",
+    "build_id": null,
+    "ng_plus": 0,
+    "release": {
+      "game": "err",
+      "game_version": "synthetic-version",
+      "catalog_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "regulation_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "adapter_version": "synthetic-adapter"
+    }
+  },
+  "journey_create_response": {
+    "schema": "questlog.alfador-tracker.expansion-result.v1",
+    "operation_id": "example_operation_id_000001",
+    "resource_id": "example_journey_id_000001",
+    "game": "err",
+    "revision": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "replayed": false,
+    "server_time": "2026-11-04T00:00:00Z",
+    "release": {
+      "game": "err",
+      "game_version": "synthetic-version",
+      "catalog_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "regulation_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "adapter_version": "synthetic-adapter"
+    }
+  },
+  "mandatory_follow_up": {
+    "method": "GET",
+    "path": "/api/v1/alfador-tracker/me/journeys/example_journey_id_000001/sync-state/"
+  },
+  "follow_up_sync_state": {
+    "schema": "questlog.alfador-tracker.sync-state.v1",
+    "journey_id": "example_journey_id_000001",
+    "game": "err",
+    "progress_revision": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "status": "active",
+    "binding_id": null,
+    "binding_revision": null,
+    "sync_armed": false,
+    "deaths": 0,
+    "collected": 0,
+    "observed_at": "2026-11-04T00:00:00Z",
+    "release": {
+      "game": "err",
+      "game_version": "synthetic-version",
+      "catalog_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "regulation_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "adapter_version": "synthetic-adapter"
+    }
+  },
+  "future_local_lock_claim": {
+    "algorithm": "questlog.local-lock-claim.v1",
+    "owner_subject_id": "example_subject_id_000001",
+    "journey_id": "example_journey_id_000001",
+    "game": "err",
+    "platform": "windows",
+    "local_game_id": "elden_ring_reforged",
+    "local_identity_algorithm": "alfador.save-identity.windows.v1",
+    "save_identity_digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "local_character_id": "dddddddddddddddddddddddddddddddd",
+    "slot": 0,
+    "existing_local_lock_digest": "7b669d108769a90a5a921517f8a1da8a0bb4cd192d792aa33fda69daaaff4e4d"
+  },
+  "canonical_claim_ascii": "[\"questlog.local-lock-claim.v1\",\"example_subject_id_000001\",\"example_journey_id_000001\",\"err\",\"windows\",\"elden_ring_reforged\",\"alfador.save-identity.windows.v1\",\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"dddddddddddddddddddddddddddddddd\",0]",
+  "claim_sha256": "7b669d108769a90a5a921517f8a1da8a0bb4cd192d792aa33fda69daaaff4e4d",
+  "binding_consume_example": {
+    "permit": "synthetic-noncredential-placeholder",
+    "game": "err",
+    "local_lock_digest": "7b669d108769a90a5a921517f8a1da8a0bb4cd192d792aa33fda69daaaff4e4d"
+  },
+  "claim_is_registered": false,
+  "claim_proves_historical_association": false,
+  "claim_proves_active_save": false,
+  "operation_digest_vector": {
+    "method": "POST",
+    "path": "/api/v1/alfador-tracker/me/journeys/",
+    "body_utf8": "{\"game\":\"err\",\"name\":\"Synthetic Journey\",\"build_id\":null,\"ng_plus\":0,\"release\":{\"game\":\"err\",\"game_version\":\"synthetic-version\",\"catalog_sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"regulation_sha256\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"adapter_version\":\"synthetic-adapter\"}}",
+    "preimage_utf8": "questlog.operation.v1\nPOST\n/api/v1/alfador-tracker/me/journeys/\n{\"game\":\"err\",\"name\":\"Synthetic Journey\",\"build_id\":null,\"ng_plus\":0,\"release\":{\"game\":\"err\",\"game_version\":\"synthetic-version\",\"catalog_sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"regulation_sha256\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"adapter_version\":\"synthetic-adapter\"}}",
+    "sha256": "926e0ec4d95965f3947d2d3ac3cad59436ee0b43d76103ef2df8c4335c1ba6a1"
+  },
+  "reconciliation_examples": [
+    {
+      "schema": "questlog.alfador-tracker.operation-reconciliation.v1",
+      "operation_key": "00000000-0000-4000-8000-000000000001",
+      "state": "committed",
+      "resource_id": "example_journey_id_000001",
+      "committed_revision": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "result_sha256": null,
+      "next_action": "read_current_state",
+      "safe_to_retry": false,
+      "observed_at": "2026-11-04T00:00:00Z"
+    },
+    {
+      "schema": "questlog.alfador-tracker.operation-reconciliation.v1",
+      "operation_key": "00000000-0000-4000-8000-000000000001",
+      "state": "rejected",
+      "resource_id": null,
+      "committed_revision": null,
+      "result_sha256": null,
+      "next_action": "manual_review",
+      "safe_to_retry": false,
+      "observed_at": "2026-11-04T00:00:00Z"
+    },
+    {
+      "schema": "questlog.alfador-tracker.operation-reconciliation.v1",
+      "operation_key": "00000000-0000-4000-8000-000000000001",
+      "state": "in_progress",
+      "resource_id": null,
+      "committed_revision": null,
+      "result_sha256": null,
+      "next_action": "wait",
+      "safe_to_retry": false,
+      "observed_at": "2026-11-04T00:00:00Z"
+    },
+    {
+      "schema": "questlog.alfador-tracker.operation-reconciliation.v1",
+      "operation_key": "00000000-0000-4000-8000-000000000001",
+      "state": "committed_receipt_expired",
+      "resource_id": "example_journey_id_000001",
+      "committed_revision": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "result_sha256": null,
+      "next_action": "read_current_state",
+      "safe_to_retry": false,
+      "observed_at": "2026-11-04T00:00:00Z"
+    },
+    {
+      "schema": "questlog.alfador-tracker.operation-reconciliation.v1",
+      "operation_key": "00000000-0000-4000-8000-000000000001",
+      "state": "rejected_receipt_expired",
+      "resource_id": null,
+      "committed_revision": null,
+      "result_sha256": null,
+      "next_action": "manual_review",
+      "safe_to_retry": false,
+      "observed_at": "2026-11-04T00:00:00Z"
+    },
+    {
+      "schema": "questlog.alfador-tracker.operation-reconciliation.v1",
+      "operation_key": "00000000-0000-4000-8000-000000000001",
+      "state": "unknown",
+      "resource_id": null,
+      "committed_revision": null,
+      "result_sha256": null,
+      "next_action": "manual_review",
+      "safe_to_retry": false,
+      "observed_at": "2026-11-04T00:00:00Z"
+    }
+  ],
+  "typed_color": {
+    "space": "srgb",
+    "red": 8,
+    "green": 10,
+    "blue": 16,
+    "alpha": 0.92
+  }
+}

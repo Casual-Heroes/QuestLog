@@ -13,7 +13,7 @@ from django.views.decorators.csrf import csrf_exempt, csrf_protect, ensure_csrf_
 from sqlalchemy.exc import SQLAlchemyError
 from app.questlog_web.helpers import get_web_user, get_client_ip
 from .database import session
-from .protocol import (CLIENT,AUDIENCE,SCOPES,TrackerError,opaque,exact_fields,version)
+from .protocol import (CLIENT,AUDIENCE,SCOPES,BUILD_WRITE_SCOPE,JOURNEY_LIFECYCLE_SCOPE,TrackerError,opaque,exact_fields,version)
 from . import service, reads
 
 log=logging.getLogger(__name__)
@@ -71,7 +71,7 @@ def _safe_app(request):
     return value if re.fullmatch(r'[0-9]{1,5}\.[0-9]{1,5}\.[0-9]{1,5}',value) else None
 
 
-def endpoint(methods, *, scope=None, query=(), native=True):
+def endpoint(methods, *, scope=None, query=(), native=True, body_max=FORM_MAX):
     def decorate(function):
         @wraps(function)
         def wrapped(request,*args,**kwargs):
@@ -85,8 +85,8 @@ def endpoint(methods, *, scope=None, query=(), native=True):
                 if len(request.META.get('QUERY_STRING','').encode())>4096:
                     raise TrackerError('request_too_large',status=413)
                 request.tracker_query=_single(request.GET,query)
-                if request.method=='POST' and (not request.META.get('CONTENT_LENGTH','').isdigit()
-                        or int(request.META['CONTENT_LENGTH'])>FORM_MAX):
+                if request.method in ('POST','PUT','PATCH') and (not request.META.get('CONTENT_LENGTH','').isdigit()
+                        or int(request.META['CONTENT_LENGTH'])>body_max):
                     raise TrackerError('request_too_large',status=413)
                 with session() as db:
                     principal=None
@@ -105,6 +105,8 @@ def endpoint(methods, *, scope=None, query=(), native=True):
                                 request.headers.get('X-App-Version',''),request.headers.get('X-QuestLog-Protocol',''))
                             service.rate(db,'read:'+str(principal.owner)+':'+principal.grant,120)
                             service.rate(db,'burst:'+str(principal.owner)+':'+principal.grant,20,seconds=1)
+                            if scope in (BUILD_WRITE_SCOPE, JOURNEY_LIFECYCLE_SCOPE):
+                                service.rate(db,'write:'+str(principal.owner)+':'+principal.grant,20)
                             db.commit()
                         result=function(request,db,principal,*args,**kwargs)
                         response=result if isinstance(result,HttpResponse) else JsonResponse(result)
@@ -126,7 +128,7 @@ def endpoint(methods, *, scope=None, query=(), native=True):
                             duration_ms=(time.monotonic()-started)*1000)
                         return failure(exc,request_id)
             except TrackerError as exc:
-                log.warning('Tracker request rejected code=%s request_id=%s',exc.code,request_id)
+                log.warning('Tracker request rejected reason=%s request_id=%s',exc.code,request_id)
                 return failure(exc,request_id)
             except (SQLAlchemyError,ValueError,KeyError,TypeError):
                 # Never log SQL parameters, request headers/bodies or exception values.
@@ -141,12 +143,57 @@ def manifest(request,db,principal):
     p=service.policy(db,active=False)
     return {'schema':'questlog.alfador-tracker.manifest.v1','enabled':bool(p['enabled']),
         'issuer':ISSUER,'client_id':CLIENT,'audience':AUDIENCE,
-        'minimum_app_version':p['minimum_version'],'protocol_versions':[1], 'scopes':p['scopes'].split(),
+        'minimum_app_version':p['minimum_version'],'protocol_versions':[1], 'scopes':[value for value in p['scopes'].split() if value in SCOPES],
         'access_token_ttl_seconds':600,'refresh_idle_seconds':2592000,'refresh_absolute_seconds':7776000,
         'minimum_poll_seconds':30,'authorization_endpoint':ISSUER+'/alfador-tracker/authorize/',
         'token_endpoint':ISSUER+'/api/v1/alfador-tracker/token/',
         'revocation_endpoint':ISSUER+'/api/v1/alfador-tracker/revoke/',
         'openapi_url':ISSUER+'/api/v1/alfador-tracker/openapi/'}
+
+
+@endpoint(['GET'],native=False)
+def editor_manifest(request,db,principal):
+    p=service.policy(db,active=False)
+    return {'schema':'questlog.alfador-tracker.editor-manifest.v1','enabled':bool(p['enabled']),
+            'read_scope':SCOPES[1],'write_scope':BUILD_WRITE_SCOPE,
+            'write_scope_registered':BUILD_WRITE_SCOPE in p['scopes'].split(),
+            'editor_url_template':ISSUER+'/api/v1/alfador-tracker/me/builds/{id}/editor/',
+            'save_url_template':ISSUER+'/api/v1/alfador-tracker/me/builds/{id}/save/',
+            'catalog_url':ISSUER+'/api/v1/alfador-tracker/catalog/','maximum_save_bytes':65536,
+            'requires_new_explicit_consent':True,'create_delete_publish_journey_writes':False}
+
+
+@endpoint(['GET'],scope=SCOPES[1])
+def build_editor(request,db,principal,build_id):
+    from .editing import editor
+    return editor(db,principal.owner,build_id)
+
+
+@endpoint(['PUT'],scope=BUILD_WRITE_SCOPE,body_max=65536)
+def build_update(request,db,principal,build_id):
+    from .editing import save
+    if request.content_type != 'application/json':
+        raise TrackerError('unsupported_media_type',status=415)
+    def pairs(values):
+        result={}
+        for key,value in values:
+            if key in result:raise TrackerError('invalid_request')
+            result[key]=value
+        return result
+    if len(request.body)>65536:raise TrackerError('request_too_large',status=413)
+    try:
+        data=json.loads(request.body.decode('utf-8'),object_pairs_hook=pairs,
+            parse_constant=lambda _: (_ for _ in ()).throw(ValueError()))
+    except (ValueError,UnicodeError,RecursionError):
+        raise TrackerError('invalid_request') from None
+    if not isinstance(data,dict):raise TrackerError('invalid_request')
+    return save(db,principal.owner,build_id,data)
+
+
+@endpoint(['GET'],scope=SCOPES[1],query=('game','category','q','slot','limit','offset'))
+def catalog(request,db,principal):
+    from .editing import picker
+    return picker(db,request.tracker_query)
 
 
 @endpoint(['GET'],native=False)
@@ -228,6 +275,52 @@ def bosses(request,db,principal,journey_id):
     return reads.bosses(db,principal.owner,journey_id,request.tracker_query)
 
 
+@endpoint(['GET'],native=False)
+def journey_manifest(request,db,principal):
+    p=service.policy(db,active=False)
+    return {'schema':'questlog.alfador-tracker.journey-manifest.v1',
+        'enabled':bool(p['enabled']),'supported_games':['elden_ring','err'],
+        'read_scope':SCOPES[2],'lifecycle_scope':JOURNEY_LIFECYCLE_SCOPE,
+        'lifecycle_scope_registered':JOURNEY_LIFECYCLE_SCOPE in p['scopes'].split(),
+        'lifecycle_url_template':ISSUER+'/api/v1/alfador-tracker/me/journeys/{id}/lifecycle/',
+        'actions':['end','reopen'],'requires_new_explicit_consent':True,
+        'create_delete_progress_or_binding_writes':False}
+
+
+@endpoint(['GET'],scope=SCOPES[2])
+def journey_lifecycle(request,db,principal,journey_id):
+    from .journeys import lifecycle
+    return lifecycle(db,principal.owner,journey_id)
+
+
+@endpoint(['POST'],scope=JOURNEY_LIFECYCLE_SCOPE,body_max=1024)
+def journey_transition(request,db,principal,journey_id):
+    from .journeys import transition
+    if request.content_type!='application/json':
+        raise TrackerError('unsupported_media_type',status=415)
+    if len(request.body)>1024:raise TrackerError('request_too_large',status=413)
+    def pairs(values):
+        data={}
+        for key,value in values:
+            if key in data:raise TrackerError('invalid_request')
+            data[key]=value
+        return data
+    try:
+        data=json.loads(request.body.decode('utf-8'),object_pairs_hook=pairs,
+            parse_constant=lambda _: (_ for _ in ()).throw(ValueError()))
+    except (ValueError,UnicodeError,RecursionError):
+        raise TrackerError('invalid_request') from None
+    if not isinstance(data,dict):raise TrackerError('invalid_request')
+    return transition(db,principal,journey_id,data)
+
+
+@csrf_exempt
+def journey_lifecycle_dispatch(request,journey_id):
+    # Each branch enforces its own scope; never fall back to browser or Core auth.
+    if request.method=='GET':return journey_lifecycle(request,journey_id)
+    return journey_transition(request,journey_id)
+
+
 AUTH_FIELDS={'response_type','client_id','redirect_uri','scope','state','code_challenge',
              'code_challenge_method','app_version','protocol_version'}
 
@@ -272,7 +365,7 @@ def authorize(request):
                     transaction=query['transaction']
                 else:
                     if request.GET:raise TrackerError('invalid_request')
-                    data=_form(request,{'authorization_request_id','decision','scope','csrfmiddlewaretoken'},
+                    data=_form(request,{'authorization_request_id','decision','scope','csrfmiddlewaretoken','approve_build_write','approve_journey_lifecycle'},
                                {'authorization_request_id','decision','scope'})
                     transaction=data['authorization_request_id']
                 if not owner:
@@ -280,7 +373,14 @@ def authorize(request):
                 service.rate(db,'authorize-step-owner:'+str(owner.id),30)
                 row=service.authorization(db,transaction,binding,owner=owner.id)
                 if request.method=='POST':
-                    uri,query=service.consent(db,transaction,binding,owner.id,data['decision'],data['scope'])
+                    selected=data['scope']
+                    if data.get('approve_build_write') not in (None,'yes'):raise TrackerError('invalid_request')
+                    if data.get('approve_build_write')!='yes':
+                        selected=' '.join(value for value in selected.split() if value!=BUILD_WRITE_SCOPE)
+                    if data.get('approve_journey_lifecycle') not in (None,'yes'):raise TrackerError('invalid_request')
+                    if data.get('approve_journey_lifecycle')!='yes':
+                        selected=' '.join(value for value in selected.split() if value!=JOURNEY_LIFECYCLE_SCOPE)
+                    uri,query=service.consent(db,transaction,binding,owner.id,data['decision'],selected)
                     response=HttpResponseRedirect(uri+'?'+urlencode(query));response.status_code=303
                     return consent_response(response,uri)
                 return consent_response(render(request,'alfador_tracker/consent.html',{

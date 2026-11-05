@@ -264,7 +264,7 @@ def _journey_summary(db,owner,row):
 
 def journeys(db,owner,query):
     game,limit,offset=page_input(owner,'journeys',query)
-    where="user_id=:owner AND game IN ('elden_ring','err')"
+    where="user_id=:owner AND game IN ('elden_ring','err') AND COALESCE(is_archived,0)!=2"
     if game=='err':where+=" AND (game='err' OR game_mode='err')"
     elif game=='elden_ring':where+=" AND game='elden_ring' AND (game_mode IS NULL OR game_mode!='err')"
     rows=list(db.execute(text('SELECT '+','.join(JOURNEY_COLUMNS)+' FROM sl_collection_sessions WHERE '+where+
@@ -276,7 +276,7 @@ def journeys(db,owner,query):
 
 def _journey(db,owner,public):
     mapping=_resource(db,owner,'journey',public)
-    row=db.execute(text('SELECT '+','.join(JOURNEY_COLUMNS)+' FROM sl_collection_sessions WHERE id=:id AND user_id=:owner'),
+    row=db.execute(text('SELECT '+','.join(JOURNEY_COLUMNS)+' FROM sl_collection_sessions WHERE id=:id AND user_id=:owner AND COALESCE(is_archived,0)!=2'),
         {'id':mapping['source_id'],'owner':owner}).mappings().first()
     if not row or _journey_game(row)!=mapping['game']:
         raise TrackerError('not_found',status=404)

@@ -392,5 +392,19 @@ app/questlog_web/static/questlog_web/crimson_desert/*/
 # Reviewed machine contracts and deployment handoffs, not runtime data.
 !/app/alfador_tracker/openapi.json
 !/deploy/alfador-tracker/server-a-handoff.md
+!/deploy/alfador-tracker/build-editor-handoff.md
+!/deploy/alfador-tracker/logging-redaction-operator.md
+!/deploy/alfador-tracker/error-log-sanitizer.md
+!/deploy/alfador-tracker/desktop-1.0.23-acceptance.md
+!/deploy/alfador-tracker/remaining-independent-contracts.md
+!/deploy/alfador-tracker/contracts/remaining-independent-tracker.openapi.json
+!/deploy/alfador-tracker/contracts/remaining-independent-tracker-fixtures.json
+!/deploy/alfador-tracker/examples/
+!/deploy/alfador-tracker/examples/editor-er.json
+!/deploy/alfador-tracker/examples/editor-err.json
 !/deploy/crimson-desert-r10/installation.md
 !/deploy/crimson-desert-r11/installation.md
+!/deploy/crimson-desert-r11/acquisition-additions-r1.md
+!/deploy/crimson-desert-r11/player-quests-r1.md
+!/deploy/crimson-desert-r11/player-quests-r2.md
+!/deploy/crimson-desert-r11/player-skills-r1.md

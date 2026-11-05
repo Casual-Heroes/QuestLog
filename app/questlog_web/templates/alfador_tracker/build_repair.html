@@ -1,0 +1,52 @@
+{% extends "questlog_web/base_web.html" %}
+{% block title %}Review legacy build repair | QuestLog{% endblock %}
+{% block web_content %}
+<main class="mx-auto max-w-3xl px-6 py-12 text-neutral-100">
+  <h1 class="text-3xl font-bold">Review legacy build repair</h1>
+  <p class="mt-4">This changes only missing Curio effect selections. Nothing is chosen automatically. Your equipment, stats, progress, visibility and save bindings stay unchanged.</p>
+  {% if saved %}
+    <p role="status" class="mt-6 rounded border border-emerald-600 p-4">Repair saved as revision {{ saved.history_version }}. Return to Desktop and reload the build. Its original state is preserved in build history.</p>
+  {% elif repair.status == 'not_required' %}
+    <p class="mt-6">This build has no missing Curio effect selections.</p>
+  {% elif not can_save %}
+    <p role="alert" class="mt-6">Saving requires a verified QuestLog email and enabled build editing. No change has been made.</p>
+  {% elif preview %}
+    <h2 class="mt-6 text-xl font-bold">Confirm exactly these changes</h2>
+    <ul class="my-4 space-y-4">
+    {% for change in preview.changes %}
+      <li class="rounded border border-neutral-700 p-4"><strong>{{ change.curio }}</strong>: missing effect selection → effect {{ change.selected_index }}<p class="mt-2">{{ change.description }}</p></li>
+    {% endfor %}
+    </ul>
+    <p>The preview expires in five minutes. Saving checks the build revision again; newer edits will not be overwritten.</p>
+    <form method="post" action="{{ action_url }}" class="mt-6">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="save">
+      <input type="hidden" name="game" value="{{ repair.game }}">
+      <input type="hidden" name="expected_revision" value="{{ preview.revision }}">
+      <input type="hidden" name="preview_token" value="{{ preview.preview_token }}">
+      {% for change in preview.changes %}<input type="hidden" name="curio_{{ forloop.counter0 }}" value="{{ change.selected_index }}">{% endfor %}
+      <button type="submit" class="rounded bg-violet-600 px-5 py-3 font-bold">Save this repair</button>
+      <a href="{{ action_url }}" class="ml-4">Cancel / choose again</a>
+    </form>
+  {% else %}
+    <form method="post" action="{{ action_url }}" class="mt-6 space-y-6">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="preview">
+      <input type="hidden" name="game" value="{{ repair.game }}">
+      <input type="hidden" name="expected_revision" value="{{ repair.revision }}">
+      {% for issue in repair.issues %}
+      <fieldset class="rounded border border-neutral-700 p-4">
+        <legend class="px-2 font-bold">{{ issue.curio }} — effect selection missing</legend>
+        <label for="curio_{{ forloop.counter0 }}">Choose the effect you intended</label>
+        <select required id="curio_{{ forloop.counter0 }}" name="curio_{{ forloop.counter0 }}" class="mt-2 block w-full rounded border border-neutral-600 bg-neutral-900 p-3">
+          <option value="" selected disabled>Choose an effect — no default selected</option>
+          {% for choice in issue.choices %}<option value="{{ choice.index }}">{{ choice.name }}</option>{% endfor %}
+        </select>
+        <ul class="mt-4 space-y-3">{% for choice in issue.choices %}<li><strong>{{ choice.name }}</strong><p>{{ choice.description }}</p></li>{% endfor %}</ul>
+      </fieldset>
+      {% endfor %}
+      <button type="submit" class="rounded bg-violet-600 px-5 py-3 font-bold">Preview repair — do not save yet</button>
+    </form>
+  {% endif %}
+</main>
+{% endblock %}

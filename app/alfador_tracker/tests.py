@@ -25,7 +25,7 @@ class TrackerTests(SimpleTestCase):
         for name in reads.TABLES.values():
             Table(name,meta,*(Column(k,Integer if k=='id' or k.endswith('_id') or k in reads.STATS or k=='total_level' else Text,
                 primary_key=k=='id') for k in ('user_id',*reads.BASE,*reads.EXTRA)))
-        Table('sl_collection_sessions',meta,Column('user_id',Integer),
+        Table('sl_collection_sessions',meta,Column('user_id',Integer),Column('is_archived',Integer,default=0),
             *(Column(k,Integer if k in ('id','build_id','death_count','listener_session_sec','app_session_sec','is_paused') else Text,
                       primary_key=k=='id') for k in reads.JOURNEY_COLUMNS))
         Table('sl_session_bosses',meta,Column('id',Integer,primary_key=True),Column('session_id',Integer),
@@ -245,7 +245,8 @@ class TrackerTests(SimpleTestCase):
             self.assertEqual(response.status_code,415)
 
     def test_invalid_native_requests_still_consume_rate_budget(self):
-        with patch.object(views,'session',self.db):
+        # All requests must remain in one fixed window, even at a minute boundary.
+        with patch.object(views,'session',self.db),patch.object(service.time,'time',return_value=self.now):
             for _ in range(30):
                 response=views.token(self.factory.post('/',{},content_type='application/json'))
                 self.assertEqual(response.status_code,415)

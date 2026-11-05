@@ -436,6 +436,20 @@ function getCsrf() {
   return getCSRFToken();
 }
 
+document.querySelectorAll('.js-reopen-run').forEach(function(button) {
+  button.addEventListener('click', function() {
+    if (!confirm('Reopen this Journey and keep its progress and build links? Finalized hardcore and competition records cannot be reopened.')) return;
+    button.disabled = true;
+    csrfFetch('/api/soulslike/session/' + encodeURIComponent(button.dataset.runToken) + '/reopen/', {method: 'POST'})
+      .then(function(response) { return response.json().then(function(data) {
+        if (!response.ok || !data.ok) throw new Error(data.error || 'Could not reopen Journey.');
+        window.location.reload();
+      }); })
+      .catch(function(error) { window.alert(error.message || 'Could not reopen Journey.'); })
+      .finally(function() { button.disabled = false; });
+  });
+});
+
 document.querySelectorAll('.js-feature-run').forEach(function(button) {
   button.addEventListener('click', function() {
     var clicked = this;

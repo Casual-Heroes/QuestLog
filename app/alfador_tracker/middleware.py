@@ -10,7 +10,9 @@ class TrackerBoundaryMiddleware:
                  request.path.startswith('/alfador-tracker/'))
         if bounded:
             length=request.META.get('CONTENT_LENGTH','0') or '0'
-            if not str(length).isdigit() or int(length)>8192 or len(request.META.get('QUERY_STRING','').encode())>4096:
+            import re
+            editor_write=request.method=='PUT' and re.fullmatch(r'/api/v1/alfador-tracker/me/builds/[A-Za-z0-9_-]{22,80}/save/',request.path)
+            if not str(length).isdigit() or int(length)>(65536 if editor_write else 8192) or len(request.META.get('QUERY_STRING','').encode())>4096:
                 return failure(TrackerError('request_too_large',status=413),opaque())
         response=self.get_response(request)
         return private(response) if bounded else response

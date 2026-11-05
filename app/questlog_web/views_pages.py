@@ -13798,6 +13798,8 @@ def api_sl_build_history(request, build_id):
             snapshots.append({})
     with get_db_session() as db:
         summaries = _sl_build_snapshot_summaries(db, snapshots)
+        from .soulslike_build_history import refresh_history_changes
+        refresh_history_changes(db, game, rows, entries)
     for entry, summary in zip(entries, summaries):
         entry['summary'] = summary
         usage = usage_by_version.get(entry['version'], {})
@@ -14622,21 +14624,12 @@ def api_sl_build_detail_desktop(request, build_ref):
             return {'id': r[0], 'name': r[1], 'type': r[2]} if r else None
 
         def _armor_id_name(aid):
-            if not aid: return None
-            r = db.execute(text("SELECT id, name, armor_type, weight, poise FROM sl_armor WHERE id=:id"), {'id': aid}).fetchone()
-            if not r:
-                return None
-            current = _current_err_armor(r[1]) if game == 'err' else None
-            return {
-                'id': r[0], 'name': r[1], 'type': r[2],
-                'weight': float((current or {}).get('weight', r[3]) or 0),
-                'poise': float((current or {}).get('poise', r[4]) or 0),
-            }
+            from .soulslike_saved_equipment import saved_equipment
+            return saved_equipment(db, game, 'armor', aid)
 
         def _talisman_id_name(tid):
-            if not tid: return None
-            r = db.execute(text("SELECT id, name, effect, weight FROM sl_talismans WHERE id=:id"), {'id': tid}).fetchone()
-            return {'id': r[0], 'name': r[1], 'effect': r[2] or '', 'weight': float(r[3] or 0)} if r else None
+            from .soulslike_saved_equipment import saved_equipment
+            return saved_equipment(db, game, 'talismans', tid)
 
         spell_ids = json.loads(row.get('spells') or '[]')
         spell_details = []
@@ -14654,7 +14647,7 @@ def api_sl_build_detail_desktop(request, build_ref):
         upgrade_levels = _safe_json_loads(
             row.get('weapon_upgrade_levels'), {}
         )
-        return JsonResponse({
+        build_payload = {
             'id': row['id'], 'name': row['name'], 'description': row['description'] or '',
             'author': row['username'], 'author_username': row['username'], 'author_avatar': row['avatar_url'] or '',
             'level': row['total_level'],
@@ -14702,7 +14695,11 @@ def api_sl_build_detail_desktop(request, build_ref):
             'rune_inventory':     _safe_json_loads(row.get('rune_inventory'), []),
             'fortune_name':       row.get('fortune_name') or '',
             'minor_fortune_name': row.get('minor_fortune_name') or '',
-        })
+        }
+        from .soulslike_saved_equipment import unresolved_equipment_fields
+        if unresolved_equipment_fields(row, build_payload):
+            return JsonResponse({'error': 'Saved equipment could not be resolved. No build data was changed; do not save an empty replacement.'}, status=409)
+        return JsonResponse(build_payload)
 
 
 @ratelimit(key='ip', rate='120/h', block=True)
@@ -14779,6 +14776,8 @@ def api_sl_build_history_desktop(request, build_ref):
                 snapshots.append({})
         versions = _present_sl_build_history(rows, now)
         summaries = _sl_build_snapshot_summaries(db, snapshots)
+        from .soulslike_build_history import refresh_history_changes
+        refresh_history_changes(db, game, rows, versions)
         for version, summary in zip(versions, summaries):
             version['summary'] = summary
 
@@ -15461,6 +15460,7 @@ def api_sl_build_detail(request, share_token):
             f"b.weapon_upgrade_levels, "
             f"{'b.curio_selections, b.rune_inventory' if table == 'sl_err_builds' else 'NULL as curio_selections, NULL as rune_inventory'}, "
             f"{'b.fortune_name, b.minor_fortune_name' if table == 'sl_err_builds' else 'NULL as fortune_name, NULL as minor_fortune_name'}, "
+            f"b.user_id AS owner_user_id, "
             f"{_enkindle_select_cols(table)} "
             f"FROM {table} b JOIN web_users u ON u.id = b.user_id "
             f"WHERE b.share_token = :tok AND (b.is_public = 1 OR b.user_id = :uid)"
@@ -15501,21 +15501,12 @@ def api_sl_build_detail(request, share_token):
         return {'id': r[0], 'name': r[1], 'type': r[2]} if r else None
 
     def _armor_id_name(aid):
-        if not aid: return None
-        r = db.execute(text("SELECT id, name, armor_type, weight, poise FROM sl_armor WHERE id=:id"), {'id': aid}).fetchone()
-        if not r:
-            return None
-        current = _current_err_armor(r[1]) if game == 'err' else None
-        return {
-            'id': r[0], 'name': r[1], 'type': r[2],
-            'weight': float((current or {}).get('weight', r[3]) or 0),
-            'poise': float((current or {}).get('poise', r[4]) or 0),
-        }
+        from .soulslike_saved_equipment import saved_equipment
+        return saved_equipment(db, game, 'armor', aid)
 
     def _talisman_id_name(tid):
-        if not tid: return None
-        r = db.execute(text("SELECT id, name, effect, weight FROM sl_talismans WHERE id=:id"), {'id': tid}).fetchone()
-        return {'id': r[0], 'name': r[1], 'effect': r[2] or '', 'weight': float(r[3] or 0)} if r else None
+        from .soulslike_saved_equipment import saved_equipment
+        return saved_equipment(db, game, 'talismans', tid)
 
     spell_details = []
     for sid in spell_ids:
@@ -15584,6 +15575,9 @@ def api_sl_build_detail(request, share_token):
         'fortune_name':       row.get('fortune_name') or '',
         'minor_fortune_name': row.get('minor_fortune_name') or '',
     }
+    from .soulslike_saved_equipment import unresolved_equipment_fields
+    if unresolved_equipment_fields(row, build_payload):
+        return JsonResponse({'error': 'Saved equipment could not be resolved. No build data was changed; do not save an empty replacement.'}, status=409)
     # Keep the public build endpoint as the canonical saved-loadout source,
     # but let the version-pinned calculator own all combat math. This prevents
     # the boss page and builder from growing two different interpretations of

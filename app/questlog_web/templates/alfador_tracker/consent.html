@@ -4,18 +4,20 @@
 <main class="mx-auto max-w-xl px-6 py-12 text-neutral-100">
   <h1 class="text-3xl font-bold">Connect Alfador Tracker</h1>
   <p class="mt-4">Connecting as <strong>{{ web_user.display_name|default:web_user.username }}</strong> <span class="text-neutral-400">(@{{ web_user.username }})</span>.</p>
-  <p class="mt-4">Alfador Desktop {{ device_app_version }} is requesting read-only access to your QuestLog account.</p>
+  <p class="mt-4">Alfador Desktop {{ device_app_version }} is requesting access to your QuestLog account. Read access does not permit saving changes.</p>
   <ul class="my-5 list-disc pl-6">
-    {% for scope in scopes %}<li>{% if scope == 'tracker:profile:read' %}Your basic account display name{% elif scope == 'tracker:builds:read' %}Your saved Elden Ring and Reforged builds{% elif scope == 'tracker:journeys:read' %}Your Elden Ring and Reforged Journeys and boss progress{% endif %}</li>{% endfor %}
+    {% for scope in scopes %}<li>{% if scope == 'tracker:profile:read' %}Your basic account display name{% elif scope == 'tracker:builds:read' %}Your saved Elden Ring and Reforged builds{% elif scope == 'tracker:journeys:read' %}Your active and completed Elden Ring and Reforged Journeys and boss progress{% elif scope == 'tracker:builds:write' %}Optional manual saves to existing builds, only if separately approved below{% elif scope == 'tracker:journeys:lifecycle' %}Optional manual ending/reopening of existing Journeys, only if separately approved below{% endif %}</li>{% endfor %}
   </ul>
-  <p>This does not enable AI, connect to Alfador Core, change your builds, or replace your existing Tracker login. Local tracking works even if you cancel.</p>
-  <p class="mt-3">Access expires after 10 minutes; this installation can renew its read access for up to 90 days, with a 30-day inactivity limit. You can revoke it independently.</p>
-  <form method="post" action="/alfador-tracker/authorize/" class="mt-6 flex gap-3">
+  <p>This does not enable AI, connect to Alfador Core, or replace your existing Tracker login. Local tracking works even if you cancel. Build editing is off unless you explicitly approve it below.</p>
+  <p class="mt-3">Access expires after 10 minutes; this installation can renew its approved access for up to 90 days, with a 30-day inactivity limit. You can revoke it independently.</p>
+  <form method="post" action="/alfador-tracker/authorize/" class="mt-6 flex flex-wrap gap-3">
     {% csrf_token %}
     <input type="hidden" name="authorization_request_id" value="{{ authorization_request_id }}">
     <input type="hidden" name="scope" value="{{ scope_value }}">
+    {% if 'tracker:builds:write' in scopes %}<label class="block basis-full rounded border border-amber-700 p-4"><input type="checkbox" name="approve_build_write" value="yes"> Allow this Tracker installation to save edits to my existing ER/ERR builds when I press Save in Desktop. This does not permit publishing, deleting, editing Journeys, or AI/Core access.</label>{% endif %}
+    {% if 'tracker:journeys:lifecycle' in scopes %}<label class="block basis-full rounded border border-amber-700 p-4"><input type="checkbox" name="approve_journey_lifecycle" value="yes"> Allow this Tracker installation to end or reopen my existing ER/ERR Journeys when I explicitly confirm the action in Desktop. This does not permit creating/deleting Journeys, changing progress or save/build bindings, or AI/Core access. Finalized hardcore and competition records cannot be reopened.</label>{% endif %}
     <button type="submit" name="decision" value="deny" autofocus class="rounded border px-5 py-3">Cancel</button>
-    <button type="submit" name="decision" value="approve" class="rounded border border-violet-400 px-5 py-3">Allow read-only access</button>
+    <button type="submit" name="decision" value="approve" class="rounded border border-violet-400 px-5 py-3">{% if 'tracker:builds:write' in scopes or 'tracker:journeys:lifecycle' in scopes %}Allow selected access{% else %}Allow read-only access{% endif %}</button>
   </form>
 </main>
 {% endblock %}

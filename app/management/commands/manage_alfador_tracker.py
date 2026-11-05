@@ -6,7 +6,7 @@ from sqlalchemy import select, update, delete, text
 from app.alfador_tracker.database import engine, session
 from app.alfador_tracker.operations import install
 from app.alfador_tracker import schema as s, service
-from app.alfador_tracker.protocol import CLIENT, opaque
+from app.alfador_tracker.protocol import CLIENT, opaque, BUILD_WRITE_SCOPE, JOURNEY_LIFECYCLE_SCOPE, scopes
 
 
 class Command(BaseCommand):
@@ -20,7 +20,15 @@ class Command(BaseCommand):
         group.add_argument('--enable',action='store_true');group.add_argument('--disable',action='store_true')
         configure.add_argument('--confirm-log-redaction',action='store_true',
             help='Operator attestation after proxy/Gunicorn query and referrer logging are disabled.')
-        sub.add_parser('status');sub.add_parser('prune');sub.add_parser('verify-mysql')
+        writes=configure.add_mutually_exclusive_group()
+        writes.add_argument('--allow-build-write',action='store_true',help='Permit new explicit browser consent for build editing; existing grants are not elevated.')
+        writes.add_argument('--deny-build-write',action='store_true',help='Remove build-write from the allowed policy; read-only grants remain valid.')
+        sub.add_parser('status');sub.add_parser('prune');sub.add_parser('verify-mysql');sub.add_parser('verify-build-edits')
+        allow=sub.add_parser('allow-build-write',help='After live logging verification, add only the write registration; preserve enabled state, owners and existing grants.')
+        allow.add_argument('--confirm-log-redaction',action='store_true',required=True)
+        lifecycle=sub.add_parser('allow-journey-lifecycle',help='Allow new explicit end/reopen consent; preserve owners, build permissions and old grants.')
+        lifecycle.add_argument('--confirm-log-redaction',action='store_true',required=True)
+        sub.add_parser('deny-journey-lifecycle',help='Remove only Journey lifecycle registration; unchanged read-only grants remain valid.')
         reads=sub.add_parser('verify-reads');reads.add_argument('--owner-user-id',type=int,required=True)
     def handle(self,*args,**options):
         action=options['operation']
@@ -36,6 +44,14 @@ class Command(BaseCommand):
         if action=='verify-mysql':
             from app.alfador_tracker.mysql_verification import verify
             self.stdout.write(json.dumps(verify(engine()),sort_keys=True))
+            return
+        if action=='verify-build-edits':
+            from app.alfador_tracker.mysql_editing_verification import verify
+            try:result=verify(engine())
+            except Exception as exc:
+                # Never expose driver/SQL exception values or fixture credentials.
+                raise CommandError('Tracker build verification failed ('+type(exc).__name__+'); write registration was not changed.') from None
+            self.stdout.write(json.dumps(result,sort_keys=True))
             return
         if action=='verify-reads':
             from pathlib import Path
@@ -61,7 +77,28 @@ class Command(BaseCommand):
                     'credentials_issued':False,'game_data_writes':False}))
             return
         with session() as db:
-            if action=='configure':
+            if action in ('allow-build-write','allow-journey-lifecycle'):
+                if not options['confirm_log_redaction']:raise CommandError('Live log redaction verification is required.')
+                db.execute(select(s.clients).where(s.clients.c.client_id==CLIENT).with_for_update()).mappings().one()
+                current=service.policy(db,active=False)
+                if not current['enabled']:raise CommandError('The existing Tracker client must already be enabled.')
+                for owner in current['owners']:service.account(db,owner)
+                if not current['owners']:raise CommandError('An existing explicit owner allowlist is required.')
+                scope=BUILD_WRITE_SCOPE if action=='allow-build-write' else JOURNEY_LIFECYCLE_SCOPE
+                allowed=scopes(' '.join(sorted(set(current['scopes'].split())|{scope})))
+                db.execute(update(s.clients).where(s.clients.c.client_id==CLIENT).values(scopes=allowed,updated_at=int(time.time())))
+                service.audit(db,'operator_build_write' if action=='allow-build-write' else 'operator_journey_lifecycle','allow','logging_verified')
+                self.stdout.write(json.dumps({'enabled':True,'owner_ids':current['owners'],
+                    ('write_scope_registered' if action=='allow-build-write' else 'lifecycle_scope_registered'):True,
+                    'existing_grants_elevated':False}))
+            elif action=='deny-journey-lifecycle':
+                db.execute(select(s.clients).where(s.clients.c.client_id==CLIENT).with_for_update()).mappings().one()
+                current=service.policy(db,active=False)
+                allowed=scopes(' '.join(value for value in current['scopes'].split() if value!=JOURNEY_LIFECYCLE_SCOPE))
+                db.execute(update(s.clients).where(s.clients.c.client_id==CLIENT).values(scopes=allowed,updated_at=int(time.time())))
+                service.audit(db,'operator_journey_lifecycle','allow','disabled')
+                self.stdout.write(json.dumps({'lifecycle_scope_registered':False,'existing_grants_elevated':False}))
+            elif action=='configure':
                 if options['enable'] and not options['confirm_log_redaction']:
                     raise CommandError('Verify proxy/Gunicorn log redaction first, then explicitly use --confirm-log-redaction.')
                 owners=sorted(set(options['owner_user_id']))
@@ -69,8 +106,13 @@ class Command(BaseCommand):
                 for owner in owners:
                     if owner<=0:raise CommandError('Owner IDs must be positive.')
                     service.account(db,owner)
+                current=service.policy(db,active=False)
+                permitted=set(current['scopes'].split())
+                if options['allow_build_write']:permitted.add(BUILD_WRITE_SCOPE)
+                if options['deny_build_write']:permitted.discard(BUILD_WRITE_SCOPE)
+                allowed=scopes(' '.join(sorted(permitted)))
                 result=db.execute(update(s.clients).where(s.clients.c.client_id==CLIENT).values(
-                    enabled=bool(options['enable']),allowed_owners=json.dumps(owners),updated_at=int(time.time())))
+                    enabled=bool(options['enable']),allowed_owners=json.dumps(owners),scopes=allowed,updated_at=int(time.time())))
                 if result.rowcount!=1:raise CommandError('Install the dedicated schema first.')
                 if options['disable']:
                     db.execute(update(s.grants).where(s.grants.c.client_id==CLIENT,

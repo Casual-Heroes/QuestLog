@@ -3,6 +3,10 @@
 Prepared 2026-11-03; Desktop candidate handoff acknowledged 2026-11-04.
 Contract: v1. Client integration is not yet live-acceptance verified.
 
+Manual build-editor extension: see `build-editor-handoff.md` and OpenAPI 1.1.0.
+That additive contract requires separate operator registration and fresh explicit
+write consent; the original read-only contract recorded here stays unchanged.
+
 This handoff records the original installation snapshot. Its disabled/404
 observations below are historical, not statements about current production.
 Subsequent operator restarts exposed discovery; later browser tests reached
