@@ -21,6 +21,10 @@ from app.crimson_desert.release import (
     equipment_detail,
 )
 from app.crimson_desert import wiki_data
+from app.crimson_desert.acquisition import status as acquisition_status
+from app.crimson_desert.quests import status as quest_status
+from app.crimson_desert import skills as player_skills
+from app.crimson_desert.player_entities import ENTITY_DOMAINS, entity_rows, projection
 
 from .build_analysis import BuildAnalysisError
 
@@ -40,6 +44,7 @@ CD_CATEGORY_DOMAINS = {
     "companions": "companions",
     "mounts": "mounts",
     "items": "items",
+    "packs": "equipment",
 }
 CD_DERIVED_DOMAINS = frozenset({
     "equipment", "consumables", "materials", "tools", "stores",
@@ -47,10 +52,10 @@ CD_DERIVED_DOMAINS = frozenset({
     "rarities", "release", "calculation-contract",
 })
 CD_FUTURE_DOMAINS = frozenset({"loot", "world-rewards"})
-CD_SOURCE_DOMAINS = {('source-'+k if k in {*CD_CATEGORY_DOMAINS,*CD_DERIVED_DOMAINS} else k):k
+CD_SOURCE_DOMAINS = {('source-'+k if k in {*CD_CATEGORY_DOMAINS,*CD_DERIVED_DOMAINS,*ENTITY_DOMAINS} else k):k
     for k in wiki_data.SOURCE_DOMAINS}
 CD_DOMAINS = frozenset({
-    *CD_CATEGORY_DOMAINS, *CD_DERIVED_DOMAINS, *CD_FUTURE_DOMAINS, *CD_SOURCE_DOMAINS,
+    *CD_CATEGORY_DOMAINS, *CD_DERIVED_DOMAINS, *CD_FUTURE_DOMAINS, *CD_SOURCE_DOMAINS, *ENTITY_DOMAINS,
 })
 
 
@@ -82,6 +87,7 @@ def _with_acquisition(row, category):
     recipes = row.get("recipes") or ()
     notes=row.get('acquisition') if isinstance(row.get('acquisition'),(list,tuple)) else ()
     methods = []
+    methods.extend(row.get('acquisition_routes') or ())
     if stores:
         methods.append({
             "type": "store",
@@ -130,7 +136,8 @@ def _all_equipment():
 
 
 def crimson_desert_public_catalog_rows():
-    return (*_all_equipment(),*_catalog_rows('items'))
+    return (*_all_equipment(),*_catalog_rows('items'),
+            *(row for category in ENTITY_DOMAINS for row in entity_rows(category)))
 
 
 @lru_cache(maxsize=1)
@@ -208,6 +215,10 @@ def crimson_desert_manifest(*,include_source=False):
     status = release_status()
     counts = {key: len(catalog(key,package='all')) for key in CATEGORY_CLASSES}
     counts['equipment']=len(wiki_equipment())
+    counts['packs']=len(catalog('equipment',package='all'))
+    counts.update(projection()['counts'])
+    counts.update(quest_status()['counts'])
+    counts['skills'] = player_skills.status()['family_pages']
     return {
         "schema": CD_MANIFEST_SCHEMA,
         "game": "crimson_desert",
@@ -235,6 +246,16 @@ def crimson_desert_manifest(*,include_source=False):
             ),
         } for key in sorted(CD_DOMAINS) if include_source or key not in CD_SOURCE_DOMAINS],
         "catalog_role":"player_equipment",
+        "player_entities": {
+            "projection_version": projection()['projection_version'],
+            "source_manifest_sha256":wiki_data.MANIFEST_SHA256,
+            "boss_classification":"authored_boss_mission_not_verified_combat_profile",
+            "skills":"Localized Knowledge text linked by explicit skill references.",
+            "excluded":"Blocked, unnamed and editor-only records; raw archive remains admin-only.",
+        },
+        "acquisition_additions": acquisition_status(),
+        "player_quests": quest_status(),
+        "player_skills": player_skills.status(),
         "source_archive":{"separate":True,"admin_only":True,"explicit_discovery_parameter":"include_source=1"},
         "calculations": {
             "saved_build_analysis": {
@@ -315,6 +336,8 @@ def crimson_desert_manifest(*,include_source=False):
 
 
 def crimson_desert_domain_rows(domain):
+    if domain in ENTITY_DOMAINS:
+        return entity_rows(domain)
     if domain in CD_SOURCE_DOMAINS:
         key=CD_SOURCE_DOMAINS[domain]
         # Legacy callers must not materialize the large corpus accidentally.
@@ -362,13 +385,23 @@ def crimson_desert_domain_rows(domain):
     )
 
 
-def crimson_desert_domain(domain, *, query="", limit=25, offset=0,record_index=None,part=0,package='all'):
+def crimson_desert_domain(domain, *, query="", limit=25, offset=0,record_index=None,part=0,package='all',character='',identity=None):
+    if domain=='skills':
+        package='all'
+        character=player_skills.normalize_character(character)
     if package not in ('base','dlc/dlc_01','all'):raise BuildAnalysisError('invalid_source_package','Choose base, dlc/dlc_01 or all.',status=400)
     if record_index is not None:
         if domain not in CD_SOURCE_DOMAINS:raise BuildAnalysisError('invalid_source_domain','Select a source-data domain.',status=400)
         try:return wiki_data.source_part(CD_SOURCE_DOMAINS[domain],int(record_index),int(part))
         except (TypeError,ValueError):raise BuildAnalysisError('source_part_not_found','Source record part not found.',status=404) from None
-    if domain in CD_SOURCE_DOMAINS:
+    if domain == 'skills':
+        candidates = player_skills.catalog(query=query, package=package, character=character)
+        if identity is not None:
+            selected = player_skills.skill(identity, package=package, character=character)
+            candidates = (selected,) if selected and (not query or any(row['id']==selected['id'] for row in player_skills.catalog(query=query))) else ()
+            character=(selected['selected_character'] or '') if selected else ''
+        rows, total = list(candidates[offset:offset+limit]), len(candidates)
+    elif domain in CD_SOURCE_DOMAINS:
         rows,total=wiki_data.source_page(CD_SOURCE_DOMAINS[domain],query,limit,offset,package=package)
         for row in rows:
             position=row['_questlog_record_index']
@@ -382,6 +415,11 @@ def crimson_desert_domain(domain, *, query="", limit=25, offset=0,record_index=N
         "game": "crimson_desert",
         "release": BUILD,
         "release_revision":'r11',
+        "player_projection_version":projection()['projection_version'],
+        "acquisition_revision":acquisition_status()['revision'],
+        "quest_revision":quest_status()['revision'],
+        "skill_revision":player_skills.REVISION,
+        "character":character if domain == 'skills' else None,
         "evidence_policy":'Source data is not runtime proof; locations are conditional geometry, not confirmed pickups.',
         "domain": domain,
         "source_package":package,

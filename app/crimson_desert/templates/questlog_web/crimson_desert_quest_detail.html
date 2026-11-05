@@ -1,0 +1,47 @@
+{% extends "questlog_web/base_web.html" %}
+{% block title %}{{ item.name }} | Crimson Desert {{ database_section.label }} | QuestLog{% endblock %}
+{% block og_title %}{{ item.name }} | Crimson Desert{% endblock %}
+{% block web_content %}
+<main class="min-h-screen bg-[#090909] text-white">
+  <div class="mx-auto max-w-5xl px-4 py-10 sm:px-6">
+    <nav class="flex flex-wrap gap-2 text-xs font-bold text-neutral-400" aria-label="Breadcrumb">
+      <a href="{% url 'questlog_web_soulslike' %}">SoulsLike Hub</a><span>/</span>
+      <a href="{% url 'questlog_web_soulslike_crimson_desert' %}">Crimson Desert</a><span>/</span>
+      <a href="{% url 'questlog_web_database_crimson_desert' %}">Database</a><span>/</span>
+      <a href="{% url 'questlog_web_database_crimson_desert_category' database_category %}">{{ database_section.label }}</a><span>/</span>
+      <span aria-current="page">{{ item.name }}</span>
+    </nav>
+    <article class="mt-7 rounded-2xl border border-[#4b4432] bg-[#11110f] p-5 sm:p-8">
+      <header>
+        <p class="text-xs font-bold text-[#cdbb89]">{{ item.equip_type }}{% if item.group_name %} · {{ item.group_name }}{% endif %}</p>
+        <h1 class="mt-2 text-3xl font-black sm:text-5xl">{{ item.name }}</h1>
+        <p class="mt-4 text-sm text-neutral-400">{% if item.show_objective_count %}{{ item.objective_count }} objective{{ item.objective_count|pluralize }} · {% endif %}{% if item.repeatable %}Repeatable · {% endif %}{% if item.package == 'dlc/dlc_01' %}DLC-authored version{% else %}Base-authored version{% endif %}</p>
+        {% if item.description %}<p class="mt-4 whitespace-pre-line text-sm leading-7 text-neutral-300">{{ item.description }}</p>{% endif %}
+        <p class="mt-4 text-xs leading-6 text-neutral-400">Objective order and branches are authored relationships, not a mandatory linear walkthrough. Rewards belong to the listed objective or branch; they are not added together or guaranteed final quest rewards. This page does not infer your completion or DLC activation.</p>
+        {% if item.initial_objective %}<a class="mt-4 inline-block text-sm font-bold text-[#ddcc9a] underline" href="#{{ item.initial_objective.anchor }}">First authored objective: {{ item.initial_objective.name }}</a>{% endif %}
+      </header>
+      {% if item.quest_giver %}<section class="mt-6"><h2 class="font-bold">Quest giver</h2><p>{{ item.quest_giver }}</p></section>{% endif %}
+      {% if item.start_location %}<section class="mt-6"><h2 class="font-bold">Start location</h2><p>{{ item.start_location }}</p></section>{% endif %}
+      {% if item.walkthrough %}<section class="mt-6"><h2 class="font-bold">Walkthrough</h2><p class="whitespace-pre-line">{{ item.walkthrough }}</p></section>{% endif %}
+      <section class="mt-8" aria-labelledby="quest-objectives">
+        <h2 id="quest-objectives" class="text-xl font-black">Objectives</h2>
+        <div class="mt-4 space-y-4">
+          {% for objective in item.objectives %}
+          <article id="{{ objective.anchor }}" class="scroll-mt-24 rounded-xl border border-neutral-800 p-4 sm:p-5">
+            <h3 class="text-lg font-bold">{{ objective.name }}{% if objective.optional %}<span class="ml-2 rounded border border-amber-900 px-2 py-1 text-xs text-amber-200">Optional</span>{% endif %}</h3>
+            {% if objective.parent_objective %}<p class="mt-2 text-xs text-neutral-400">Part of <a class="text-[#ddcc9a] underline" href="#{{ objective.parent_objective.anchor }}">{{ objective.parent_objective.name }}</a></p>{% endif %}
+            {% if objective.description %}<p class="mt-3 whitespace-pre-line text-sm leading-7 text-neutral-300">{{ objective.description }}</p>{% endif %}
+            {% if objective.rewards %}<section class="mt-4"><h4 class="text-xs font-bold uppercase tracking-wide text-emerald-300">Authored objective rewards</h4><ul class="mt-2 space-y-2 text-sm text-neutral-300">{% for reward in objective.rewards %}<li>{% if reward.quantity != None %}{{ reward.quantity }}× {% endif %}{{ reward.name }}{% if reward.kind == 'knowledge' %} · Knowledge{% endif %}{% if reward.conditional %} · Conditional{% endif %}</li>{% endfor %}</ul></section>{% endif %}
+            {% if objective.next_objectives %}<nav class="mt-4 border-t border-neutral-800 pt-3" aria-label="Branches from {{ objective.name }}"><p class="text-xs font-bold text-neutral-400">Linked next objectives</p><ul class="mt-2 space-y-2 text-sm">{% for next in objective.next_objectives %}<li><a class="text-[#ddcc9a] underline" href="#{{ next.anchor }}">{{ next.name }}</a>{% if next.conditional %}<span class="ml-2 text-xs text-neutral-400">Conditional branch</span>{% endif %}{% if next.has_authored_delay %}<span class="ml-2 text-xs text-neutral-400">Authored delay</span>{% endif %}</li>{% endfor %}</ul></nav>{% endif %}
+          </article>
+          {% empty %}<p class="text-sm text-neutral-400">No reviewed objectives are supplied for this collection yet.</p>{% endfor %}
+        </div>
+      </section>
+      <footer class="mt-8 flex flex-wrap gap-3 border-t border-neutral-800 pt-6">
+        <a class="rounded-lg border border-neutral-700 px-4 py-2 text-sm font-bold" href="{% url 'questlog_web_database_crimson_desert_category' database_category %}">Back to {{ database_section.label }}</a>
+        <a class="rounded-lg border border-neutral-700 px-4 py-2 text-sm font-bold" href="{% url 'questlog_web_database_crimson_desert' %}">Database overview</a>
+      </footer>
+    </article>
+  </div>
+</main>
+{% endblock %}

@@ -101,6 +101,45 @@ version alone: R10 and R11 both use1.0.0.3479.
 Controller handoff: `app/docs/crimson_desert_alfador_api.md`. No Server B source
 was accessed or modified.
 
+## Player entity API and navigation extension
+
+The repository now builds a compact player text/relationship projection offline:
+
+```bash
+chwebsiteprj/bin/python manage.py build_crimson_desert_player_entities
+```
+
+Run from `/srv/ch-webserver` before the operator-controlled service restart.
+Output is `app/runtime_data/crimson-desert-r11-player-entities.json` (generated,
+not committed); promotion is atomic. It is pinned to the R11 manifest digest and
+projection version, and the reader fails closed on a mismatch. It never parses
+the full decoder corpus in a web request, touches SQL, issues credentials, or
+changes the original release. Repeat the projection build after a reviewed
+source-release/adapter update; do not reuse this R11 projection with new data.
+
+New ordinary read-scoped domains: quests, missions, npcs, knowledge, stages,
+skills, bosses, world and packs. All screenshot categories now have a player
+catalog API. Raw domains remain separately admin-only. Boss entries are authored
+encounter missions, not verified combat profiles. Skill text resolves through
+explicit Knowledge links. No cross-package identity guessing is performed.
+
+Category and detail templates have linked hierarchy breadcrumbs and related
+entry links. No new static assets were introduced, so this extension does not
+require a new collectstatic run; R11's already-collected icons remain unchanged.
+
+After restart, verify every category list/detail returns200, breadcrumbs link
+back through the hierarchy, and authenticated non-admin discovery/search returns
+the new categories. Source archive requests must remain403 for non-admin callers.
+No production restart is performed by the projection build.
+
+Extension validation: 210 combined Crimson Desert, Corvus, Tracker, QuestLink,
+ER/ERR and desktop-route tests passed using an isolated test cache. Local cold
+manifest generation measured0.805s; a bounded mission search measured0.039s.
+These are local checks, not production load-test or live authenticated evidence.
+The generated player entity projection is present on Server A. Operator restart
+and post-restart live verification remain pending. Source files are not committed
+or pushed as part of this extension.
+
 ## Rollback and reproduction
 
 Preserve R10 and all historical data. Reverse only the R11 player-reader,

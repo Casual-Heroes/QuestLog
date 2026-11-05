@@ -73,8 +73,9 @@ class PlayerWikiR11Tests(SimpleTestCase):
 
     def test_generic_alfador_catalog_is_player_only(self):
         rows=crimson_desert_public_catalog_rows()
-        self.assertFalse(any(r['id']=='2111117' for r in rows))
-        self.assertEqual(sum(r['category']!='items' for r in rows),1661)
+        gear=[r for r in rows if r['category'] in release.CATEGORY_CLASSES and r['category']!='items']
+        self.assertFalse(any(r['id']=='2111117' for r in gear))
+        self.assertEqual(len(gear),1661)
         for row in rows:
             self.assertNotIn('source_record',row)
             self.assertNotIn('provenance',row)

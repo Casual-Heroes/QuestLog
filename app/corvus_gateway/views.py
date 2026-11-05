@@ -693,7 +693,13 @@ def _public_record(game, row):
             "allowed_host": "questlog.casual-heroes.com",
             "requires_user_action": True,
         },
-        "data": _json_safe(row),
+        # The reviewed CD quest feed is a small, schema-bounded JSON projection.
+        # Preserve its full objective graph (some activities exceed100 nodes),
+        # rather than silently applying the generic list/depth truncation.
+        "data": json.loads(json.dumps(row)) if (
+            game == 'crimson_desert' and category in {'quests', 'activities'}
+            and row.get('quest_revision') == 'player-quests-r2'
+        ) else _json_safe(row),
     }
     if game in {"elden_ring", "err"} and category == "bosses" and key:
         record["agent_actions"] = {
@@ -1768,6 +1774,8 @@ def crimson_desert_domain(request, domain):
             domain, query=query, limit=limit, offset=_offset(request),
             record_index=request.GET.get('record_index'),part=request.GET.get('part') or 0,
             package=request.GET.get('package') or 'all',
+            character=str(request.GET.get('character') or '').strip()[:40],
+            identity=str(request.GET['id'])[:110] if 'id' in request.GET else None,
         )
     except BuildAnalysisError as error:
         return _analysis_error(error)

@@ -8,7 +8,7 @@ from urllib.parse import urlencode
 
 from django.http import Http404, JsonResponse
 from django.core.paginator import Paginator
-from django.shortcuts import render
+from django.shortcuts import render, redirect
 from django.urls import reverse
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_http_methods
@@ -17,6 +17,9 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.db import get_db_session
+from .player_entities import ENTITY_DOMAINS, entity_rows, entity_detail, projection
+from .quests import status as quest_status
+from . import skills as player_skills
 
 from app.questlog_web.database_navigation import database_category_groups
 from app.questlog_web.helpers import add_web_user_context, web_verified_required
@@ -45,9 +48,11 @@ from .release import (
 
 
 CRIMSON_DESERT_DATABASE_SECTIONS = (
-    *({'key':key,'label':key.replace('-',' ').title(),'icon':'fa-book',
-       'description':'Quests, characters and activities. Player-facing entries are being organized.'}
+    *({'key':key,'label':'NPCs' if key=='npcs' else key.title(),'icon':'fa-book',
+       'description':'Browse named entries, descriptions and linked progression records.'}
       for key in ('quests','missions','npcs','knowledge','stages')),
+    {'key':'activities','label':'Activities & challenges','icon':'fa-compass',
+     'description':'Reviewed exploration and activity collections, separate from quest lines.'},
     {'key':'equipment','label':'Packs, tools & special gear','icon':'fa-toolbox',
      'description':'Utility packs, tools and special equipment.'},
     {
@@ -76,7 +81,7 @@ CRIMSON_DESERT_DATABASE_SECTIONS = (
     },
     {
         "key": "bosses", "label": "Bosses", "icon": "fa-skull",
-        "description": "Encounter identities, combat profiles, rewards, and matchup planning.",
+        "description": "Authored boss encounter missions and their linked progression. No inferred combat statistics.",
     },
     {
         "key": "world", "label": "World", "icon": "fa-map",
@@ -104,13 +109,20 @@ def _preview_context(request, *, database=False, category="overview"):
     if rarity not in {"", "0", "1", "2", "3", "4", "5"}:
         rarity = ""
     counts = category_counts()
+    counts.update(projection()['counts'])
+    counts.update(quest_status()['counts'])
+    counts['skills'] = player_skills.status()['family_pages']
+    character = str(request.GET.get('character') or '').strip()[:40]
     package=str(request.GET.get('package') or 'base')
     if package not in ('base','dlc/dlc_01','all'):package='base'
-    catalog_is_ready = category in CATEGORY_CLASSES
+    if category=='skills':
+        package='all'
+        character=player_skills.normalize_character(character)
+    catalog_is_ready = category in CATEGORY_CLASSES or category in ENTITY_DOMAINS
     rows = catalog(
         category, query=query, equip_type=equip_type, source=source,
         tier=rarity,package=package,
-    ) if category in CATEGORY_CLASSES else ()
+    ) if category in CATEGORY_CLASSES else entity_rows(category, query=query, package=package, character=character)
     page = Paginator(rows, 36).get_page(request.GET.get("page")) if catalog_is_ready else None
     sections = tuple({**row, "count": counts.get(row["key"])} for row in CRIMSON_DESERT_DATABASE_SECTIONS)
     database_categories = (
@@ -150,7 +162,7 @@ def _preview_context(request, *, database=False, category="overview"):
         "catalog_total": len(rows),
         "catalog_query": query,
         "catalog_package":package,
-        "catalog_filter_query":urlencode({'q':query,'type':equip_type,'source':source,'package':package}),
+        "catalog_filter_query":urlencode({'q':query,'character':character} if category=='skills' else {'q':query,'type':equip_type,'source':source,'package':package,'character':character}),
         "catalog_equip_type": equip_type,
         "catalog_source": source,
         "catalog_rarity": rarity,
@@ -165,7 +177,12 @@ def _preview_context(request, *, database=False, category="overview"):
                 for value, label in RARITY_LABELS.items()
             ),
         ),
-        "catalog_equip_types": equip_types(category) if catalog_is_ready else (),
+        "catalog_equip_types": equip_types(category) if category in CATEGORY_CLASSES else (),
+        "entity_category": category in ENTITY_DOMAINS,
+        "quest_category": category in ('quests', 'activities'),
+        "skill_category": category == 'skills',
+        "skill_characters": player_skills.CHARACTERS,
+        "catalog_character": character,
         "equipment_category": category in {"weapons", "armor", "accessories", "companions", "mounts", "equipment"},
     }
 
@@ -199,27 +216,42 @@ def crimson_desert_database(request, category="overview"):
 def crimson_desert_item_detail(request, category, item_id):
     category = str(category or "").strip().casefold()
     item_id = str(item_id or "").strip()
-    if category not in CATEGORY_CLASSES or not item_id or len(item_id) > 32:
+    if category not in {*CATEGORY_CLASSES, *ENTITY_DOMAINS} or not item_id or len(item_id) > (110 if category == 'skills' else 32):
         raise Http404("Crimson Desert item not found")
-    item = equipment_detail(item_id) if category!='items' else next(
+    item = entity_detail(category, item_id) if category in ENTITY_DOMAINS else equipment_detail(item_id) if category!='items' else next(
         (row for row in catalog(category,package='all') if str(row.get("id")) == item_id),
         None,
     )
     if not item:
         raise Http404("Crimson Desert item not found")
-    if category!='items' and item['item_class'] not in CATEGORY_CLASSES[category]:
+    if category == 'skills':
+        item = player_skills.skill(item_id, character=request.GET.get('character'))
+        if item is None:
+            raise Http404('Crimson Desert skill not found')
+        character = item['selected_character'] or ''
+        old_family = item_id if item_id.startswith('skill-family:') else 'skill-family:'+item_id
+        if old_family in player_skills.page_aliases():
+            url = reverse('questlog_web_database_crimson_desert_item', args=('skills',item['id']))
+            if character:url += '?'+urlencode({'character':character})
+            return redirect(url, permanent=True)
+    if category in CATEGORY_CLASSES and category!='items' and item['item_class'] not in CATEGORY_CLASSES[category]:
         raise Http404('Crimson Desert item not found')
     section = next(
         row for row in CRIMSON_DESERT_DATABASE_SECTIONS
         if row["key"] == category
     )
-    return render(request, "questlog_web/crimson_desert_item_detail.html", {
+    template = "questlog_web/crimson_desert_quest_detail.html" if category in ('quests', 'activities') else "questlog_web/crimson_desert_item_detail.html"
+    if category == 'skills':
+        template = 'questlog_web/crimson_desert_skill_detail.html'
+    return render(request, template, {
         "web_user": request.web_user,
         "active_page": "soulslike_crimson_desert",
         "database_category": category,
         "database_section": section,
         "item": item,
         "release": release_status(),
+        "skill_characters": player_skills.CHARACTERS if category == 'skills' else (),
+        "skill_filter_query": urlencode({'character': character}) if category == 'skills' and character else '',
     })
 
 
@@ -480,6 +512,7 @@ def _builder_item_payload(row):
             "show_stat_cards", "show_enhancement_section", "show_upgrade_comparison",
             "can_use_in_builder", "show_passive_links", "show_source_evidence", "show_prices",
             "price_label", "acquisition", "quest_memory_titles",
+            "acquisition_routes", "initial_crafting_recipes", "acquisition_revision",
         ) if key in row
     }
 

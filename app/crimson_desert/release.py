@@ -472,6 +472,7 @@ def source_equipment():
 
 @lru_cache(maxsize=1)
 def wiki_equipment():
+    from .acquisition import enrich
     layouts=json.loads((DATA_ROOT/'runtime/legacy-tier-layouts.json').read_text())
     output=[]
     for row in player_release().catalog():
@@ -489,7 +490,7 @@ def wiki_equipment():
         item['default_tier_index']=next((i for i,t in enumerate(item['stats_by_tier']) if t['name']==default.get('name')),0)
         item['recipes']=tuple({**r,'from':r['from_level'],'to':r['to_level']} for r in row['recipes'])
         item['recommendation_score']=(row['tier'] or 0)*100
-        output.append(item)
+        output.append(enrich(item, row['variant_id']))
     return tuple(output)
 
 
@@ -501,6 +502,7 @@ def builder_candidates():
 
 @lru_cache(maxsize=None)
 def _feed_rows(feed):
+    from .acquisition import enrich
     rows = []
     path = DATA_ROOT / "normalized" / f"{feed}.jsonl"
     with path.open("r", encoding="utf-8") as handle:
@@ -510,7 +512,7 @@ def _feed_rows(feed):
                 continue
             presented = _present_item(row, feed)
             if presented["name"]:
-                rows.append(presented)
+                rows.append(enrich(presented, (row.get('package') or 'base')+':iteminfo:'+str(row['key'])))
     return tuple(rows)
 
 
