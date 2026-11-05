@@ -475,9 +475,10 @@ RATELIMIT_IP_META_KEY = lambda r: (
 LOGGING = {
     'version': 1,
     'disable_existing_loggers': False,
+    'root': {'handlers': ['console'], 'level': 'WARNING'},
     'formatters': {
         'verbose': {
-            '()': 'app.security_logging.RedactingFormatter',
+            '()': 'app.security_logging.RequestRedactingFormatter',
             'format': '{levelname} {asctime} {module} {message}',
             'style': '{',
         },
@@ -485,7 +486,7 @@ LOGGING = {
     'handlers': {
         'console': {
             'level': 'DEBUG',
-            'class': 'logging.StreamHandler',
+            'class': 'app.security_logging.RequestStreamHandler',
             'formatter': 'verbose',
         },
     },
@@ -498,6 +499,11 @@ LOGGING = {
         'django.request': {
             'handlers': ['console'],
             'level': 'ERROR',
+            'propagate': False,
+        },
+        'django.server': {
+            'handlers': ['console'],
+            'level': 'INFO',
             'propagate': False,
         },
         'app': {
