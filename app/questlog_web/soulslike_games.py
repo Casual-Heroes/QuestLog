@@ -32,6 +32,7 @@ class SoulslikeGameProfile:
     discovery_aliases: tuple[str, ...]
     tools: tuple[SoulslikeTool, ...]
     is_available: bool = True
+    cover_url: str = ''
 
 
 SOULSLIKE_GAMES = (
@@ -72,6 +73,18 @@ SOULSLIKE_GAMES = (
             SoulslikeTool('Reforged builder', 'questlog_web_soulslike_builder', '?game=err', 'fa-hammer'),
             SoulslikeTool('Run tracker', 'questlog_web_soulslike_tracker', '?game=err', 'fa-stopwatch'),
         ),
+    ),
+    SoulslikeGameProfile(
+        key='erv', name='Elden Ring Vins', short_name='Vins',
+        cover_url='/static/questlog_web/vins.0366f4e9a9d9.webp',
+        route_name='questlog_web_soulslike_erv', status='Private preview',
+        status_tone='preview', accent='teal',
+        summary='Explore the isolated Vins 1.9.1 equipment, bosses, NPC dialogue and verified placements.',
+        capabilities=('Build planner preview', 'Weapons', 'Boss phases', 'Acquisition'),
+        steam_app_id=None, discovery_aliases=('elden ring vins', 'vins'),
+        tools=(SoulslikeTool('Vins hub', 'questlog_web_soulslike_erv'),
+               SoulslikeTool('Game database', 'questlog_web_database_erv', icon='fa-table-list'),
+               SoulslikeTool('Build planner', 'questlog_web_erv_builder', icon='fa-shield-halved')),
     ),
     SoulslikeGameProfile(
         key='no_rest_for_the_wicked',

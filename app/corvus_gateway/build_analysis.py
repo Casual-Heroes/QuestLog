@@ -393,6 +393,7 @@ def _minimum_level(regulation, snapshot, stats):
 
 
 def _weapon_results(game, regulation, snapshot, equipment, stats, matchup):
+    from app.questlog_web.weapon_status_application import weapon_status_application
     results = {}
     status_totals = {}
     casting = {}
@@ -479,6 +480,10 @@ def _weapon_results(game, regulation, snapshot, equipment, stats, matchup):
             "ar_channels": channels,
             "unmodified_ar": raw.get("ar"),
             "status_buildup": status,
+            "status_application": weapon_status_application(game, name, affinity, status),
+            "attribute_damage_contributions": raw.get('attribute_damage_contributions') or {},
+            "casting_attribute_contributions": raw.get('casting_attribute_contributions') or {},
+            "spell_scaling_by_damage_type": raw.get('spell_scaling') or {},
             "sorcery_scaling": raw.get("sorcery_scaling"),
             "incantation_scaling": raw.get("incantation_scaling"),
             "requirements_met": raw.get("requirements_met"),
@@ -939,7 +944,14 @@ def boss_matchup_analysis(game, snapshot, equipment, boss, *, options=None,
         game, boss_key, payload["journey_cycle"], payload["encounter_phase"],
     )
     equipped_rows = _linked_weapon_rows(game, payload["equipped"])
-    ranking_rows = _linked_weapon_rows(game, payload["rankings"][:limit])
+    from app.questlog_web.weapon_filtering import filter_weapon_rows
+    try:
+        rankings = filter_weapon_rows(payload['rankings'], {
+            'innate_status': options.get('innate_status', ''),
+        }, stats, affinity)
+    except ValueError as error:
+        raise BuildAnalysisError('invalid_innate_status', str(error)) from None
+    ranking_rows = _linked_weapon_rows(game, rankings[:limit])
     result = {
         "schema": BOSS_MATCHUP_SCHEMA,
         "game": "elden_ring_reforged" if game == "err" else "elden_ring",

@@ -816,6 +816,7 @@ _VANILLA_CRYSTAL_TEAR_MODIFIERS = {
     },
 }
 
+@lru_cache(maxsize=1)
 def _err_builder_regulation():
     """Load ERR regulation values plus the deterministic Enkindling contract.
 
@@ -876,6 +877,7 @@ def _err_builder_regulation():
         }
     return regulation
 
+@lru_cache(maxsize=1)
 def _vanilla_builder_regulation():
     """Load deterministic sheet values verified against Vanilla regulation.bin.
 
@@ -2859,6 +2861,7 @@ def _boss_matchup_rows(
         flat_attack_override=None, status_additions_override=None,
         status_multipliers_override=None, enkindling_override=None,
     ):
+        from .weapon_filtering import native_status_profile
         calculated = _regulation_weapon_ar(
             regulation, variant, stats, game, upgrade_level,
         )
@@ -3075,6 +3078,8 @@ def _boss_matchup_rows(
             'physical_damage_type_source': physical_type_source,
             'breakdown': breakdown,
             'status_buildup': status_buildup,
+            **native_status_profile(regulation,weapon_name),
+            'available_affinities': list((regulation.get('weapons') or {}).get(weapon_name) or {}),
             'status_arcane_multiplier': calculated.get(
                 'status_arcane_multiplier', 1.0,
             ),
@@ -3429,6 +3434,7 @@ def _sync_linked_run_collection_items(
 _SOULSLIKE_DATABASE_SLUGS = {
     'elden-ring': 'elden_ring',
     'elden-ring-reforged': 'err',
+    'elden-ring-vins': 'erv',
     'no-rest-for-the-wicked': 'nrftw',
     'mortal-shell-2': 'mortal_shell_2',
     'remnant-2': 'remnant_2',
@@ -3443,6 +3449,7 @@ _SOULSLIKE_DATABASE_PATHS = {
 _SOULSLIKE_DATABASE_GAME_OPTIONS = (
     {'key': 'elden_ring', 'label': 'Elden Ring'},
     {'key': 'err', 'label': 'Elden Ring Reforged'},
+    {'key': 'erv', 'label': 'Elden Ring Vins'},
     {'key': 'nrftw', 'label': 'No Rest for the Wicked'},
     {'key': 'mortal_shell_2', 'label': 'Mortal Shell II'},
     {'key': 'remnant_2', 'label': 'Remnant 2'},
@@ -4056,6 +4063,9 @@ def soulslike_database(request, game_slug=None, forced_category=None):
         'ms2': 'mortal_shell_2',
         'r2': 'remnant_2',
     }.get(game, game)
+    if game in {'erv','elden_ring_vins','elden-ring-vins','vins'}:
+        from app.elden_ring_vins.catalog import database
+        return database(request,forced_category)
     if game == 'crimson_desert':
         return redirect('questlog_web_database_crimson_desert')
     if game == 'dragons_dogma_2':
@@ -4861,6 +4871,7 @@ def soulslike_weapon_detail(request, weapon_name, game_id=None):
     }
     damage_labels = {'0': 'Physical', '1': 'Magic', '2': 'Fire',
                      '3': 'Lightning', '4': 'Holy'}
+    from .weapon_status_application import weapon_status_application
     affinity_rows = []
     for affinity, variant in variants.items():
         reinforce = regulation.get('reinforce', {}).get(
@@ -4912,6 +4923,9 @@ def soulslike_weapon_detail(request, weapon_name, game_id=None):
         affinity_rows.append({
             'affinity': affinity,
             'affinity_label': affinity,
+            'sorcery_scaling': calculated.get('sorcery_scaling'),
+            'incantation_scaling': calculated.get('incantation_scaling'),
+            'status_application': weapon_status_application(game, canonical_name, affinity, calculated.get('status_buildup') or {}),
             'regulation_id': variant.get('regulation_id'),
             'upgrade_level': calculated['upgrade_level'],
             'max_upgrade': max_level,
@@ -5361,7 +5375,11 @@ def soulslike_boss_detail(request, boss_key):
         weapon_query=weapon_query, journey_cycle=journey_cycle,
         encounter_phase=encounter_phase,
     )
-    context['rankings'] = context['rankings'][:12]
+    from .weapon_filtering import filter_weapon_rows
+    try:
+        context['rankings'] = filter_weapon_rows(context['rankings'],request.GET,stats,context.get('affinity_scope','best'))[:12]
+    except (ValueError,TypeError):
+        return JsonResponse({'error':'Invalid weapon filters'},status=400)
     context.update({
         'web_user': request.web_user,
         'active_page': 'soulslike_database',
@@ -5715,6 +5733,11 @@ def api_sl_boss_matchup(request):
         return JsonResponse(
             {'error': 'Verified boss combat profile not found'}, status=404
         )
+    from .weapon_filtering import filter_weapon_rows
+    try:
+        payload['rankings'] = filter_weapon_rows(payload['rankings'],params,stats,affinity_scope)
+    except (ValueError,TypeError):
+        return JsonResponse({'error':'Invalid weapon filters'},status=400)
     stance_specs_by_slot = {
         str(spec.get('slot') or f'row-{index}'): spec
         for index, spec in enumerate(equipped_specs)
@@ -5924,7 +5947,9 @@ def _regulation_weapon_ar(
     ]
     breakdown = {}
     raw_breakdown = {}
+    attribute_contributions = {}
     spell_scaling = {}
+    casting_contributions = {}
     is_casting_tool = bool(
         variant.get('sorcery_tool') or variant.get('incantation_tool')
     )
@@ -5936,6 +5961,7 @@ def _regulation_weapon_ar(
             continue
         maximum_base = raw_base * float(attack_mult.get(damage_key, 1) or 1)
         correction = aec.get(damage_key) or {}
+        contributions = {}
         if any(correction.get(key) for key in unmet):
             total_scaling = 0.5 if game == 'err' else 0.6
         else:
@@ -5961,17 +5987,27 @@ def _regulation_weapon_ar(
                     )
                 stat_value = min(149, max(0, int(stats.get(long_name) or 1)))
                 if scaling and stat_value < len(curve):
-                    scaling_bonus += float(curve[stat_value] or 0) * scaling
+                    contribution = float(curve[stat_value] or 0) * scaling
+                    scaling_bonus += contribution
+                    contributions[long_name] = contribution
             total_scaling = 1 + scaling_bonus
         if is_casting_tool:
             spell_scaling[damage_key] = int(
                 100 * total_scaling + 0.000000001
             )
+            casting_contributions[damage_key] = {
+                key: round(100 * value, 6) for key, value in contributions.items()
+            }
         if not raw_base:
             continue
         damage_total = maximum_base * total_scaling
         breakdown[damage_key] = int(damage_total + 0.000000001)
         raw_breakdown[damage_key] = damage_total
+        attribute_contributions[damage_key] = {
+            'upgraded_base': maximum_base,
+            'attributes': {key: round(maximum_base * value, 6) for key, value in contributions.items()},
+            'requirement_penalty_applied': any(correction.get(key) for key in unmet),
+        }
         total += damage_total
     ar = int(total + 0.000000001)
     # Keep the displayed channels arithmetically equal to displayed combined
@@ -6041,7 +6077,9 @@ def _regulation_weapon_ar(
         # Boss mitigation must use the unrounded channel totals. Otherwise a
         # split-damage weapon can appear to lose AR against 0% negation.
         'raw_breakdown': raw_breakdown,
+        'attribute_damage_contributions': attribute_contributions,
         'spell_scaling': spell_scaling,
+        'casting_attribute_contributions': casting_contributions,
         'sorcery_scaling': (
             spell_scaling.get('1', spell_scaling.get('0'))
             if variant.get('sorcery_tool') else None
@@ -6084,6 +6122,15 @@ def api_sl_weapon_rankings(request):
     game = str(request.GET.get('game') or 'elden_ring')[:32]
     if game not in {'elden_ring', 'err'}:
         return JsonResponse({'error': 'Unsupported game'}, status=400)
+    requested_names = request.GET.getlist('weapon')
+    if len(requested_names) > 4 or any(not name.strip() or len(name) > 160 for name in requested_names):
+        return JsonResponse({'error': 'Select one to four valid weapon names'}, status=400)
+    name_filter = {_builder_name_key(name) for name in requested_names}
+    from .weapon_filtering import native_status_profile, matches_innate_status, validate_innate_status
+    try:
+        innate_status = validate_innate_status(request.GET.get('innate_status'))
+    except ValueError:
+        return JsonResponse({'error': 'Unknown innate status filter'}, status=400)
     stats = {
         key: safe_int(request.GET.get(key), 10, 1, 99)
         for key in (
@@ -6177,8 +6224,14 @@ def api_sl_weapon_rankings(request):
             {'error': 'Choose an equipped weapon for equal-investment comparison'},
             status=400,
         )
+    from .weapon_status_application import weapon_status_application
     rankings = []
     for weapon_name, variants in regulation.get('weapons', {}).items():
+        if name_filter and _builder_name_key(weapon_name) not in name_filter:
+            continue
+        native_profile = native_status_profile(regulation, weapon_name)
+        if not matches_innate_status(native_profile, innate_status):
+            continue
         candidates = []
         for affinity, variant in variants.items():
             candidate_max = int(variant.get('max_upgrade') or 0)
@@ -6228,11 +6281,16 @@ def api_sl_weapon_rankings(request):
         )
         rankings.append({
             'name': weapon_name,
+            **native_profile,
             'affinity': affinity,
             'ar': _ar,
             'base_ar': result['ar'],
             'breakdown': modified_breakdown,
             'status_buildup': result.get('status_buildup') or {},
+            'status_application': weapon_status_application(game, weapon_name, affinity, result.get('status_buildup') or {}),
+            'attribute_damage_contributions': result.get('attribute_damage_contributions') or {},
+            'casting_attribute_contributions': result.get('casting_attribute_contributions') or {},
+            'spell_scaling': result.get('spell_scaling') or {},
             'status_arcane_multiplier': result.get(
                 'status_arcane_multiplier', 1.0,
             ),
@@ -6259,6 +6317,7 @@ def api_sl_weapon_rankings(request):
     response = JsonResponse({
         'game': game,
         'stats': stats,
+        'weapon_filter': requested_names,
         'upgrade_scope': upgrade_scope,
         'reference_upgrade': reference_upgrade,
         'reference_max_upgrade': reference_max_upgrade,

@@ -1,0 +1,9 @@
+{% extends 'elden_ring_reforged/home.html' %}
+{% block extra_css %}{{ block.super }}
+<style nonce="{{ request.csp_nonce }}">
+.sl-world-vins{--world-glow:rgba(34,211,238,.22);--world-glow-soft:rgba(52,211,153,.12);--world-start:#071b18;--world-end:#071018;--world-accent:#5eead4}
+.vins-field{width:100%;border:1px solid #404040;border-radius:8px;background:#0a0a0a;color:#eee;padding:10px;font-size:13px}
+.vins-label{display:block;font-size:11px;color:#a3a3a3;margin-bottom:5px}
+</style>{% endblock %}
+{% block game_home_journey_action %}<a href="/soulslike/database/elden-ring-vins/bosses/" class="rounded-lg border border-neutral-600 bg-neutral-950/60 px-5 py-3 text-sm font-bold text-white hover:border-teal-400">Explore Bosses</a>{% endblock %}
+{% block game_home_community %}{% endblock %}

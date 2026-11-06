@@ -6,6 +6,9 @@
 <a href="{{ canonical_builder_url }}?game=err" class="w-full border-t border-neutral-800 px-3 py-2 text-left text-xs transition flex items-center justify-between {% if builder_game == 'err' %}bg-amber-950/30 font-bold text-amber-200{% else %}text-gray-200 hover:bg-amber-900/30 hover:text-amber-300{% endif %}">
   Elden Ring Reforged <i id="check-err" class="fas fa-check text-amber-500 text-[10px]{% if builder_game != 'err' %} hidden{% endif %}" aria-hidden="true"></i>
 </a>
+<a href="{{ canonical_builder_url }}?game=erv" class="w-full border-t border-neutral-800 px-3 py-2 text-left text-xs transition flex items-center justify-between text-teal-200 hover:bg-teal-950/30">
+  Elden Ring Vins <i class="fas fa-check text-[10px]{% if builder_game != 'erv' %} hidden{% endif %}" aria-hidden="true"></i>
+</a>
 <a href="{{ canonical_builder_url }}?game=nrftw" class="w-full border-t border-neutral-800 px-3 py-2 text-left text-xs transition flex items-center justify-between {% if builder_game == 'nrftw' %}bg-rose-950/30 font-bold text-rose-200{% else %}text-gray-200 hover:bg-rose-900/30 hover:text-rose-300{% endif %}">
   No Rest for the Wicked <i id="check-nrftw" class="fas fa-check text-rose-500 text-[10px]{% if builder_game != 'nrftw' %} hidden{% endif %}" aria-hidden="true"></i>
 </a>

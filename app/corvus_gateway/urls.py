@@ -2,9 +2,12 @@ from django.urls import path
 
 from . import views
 from .steam_activity import steam_activity
+from app.elden_ring_vins.api import weapon_analysis as vins_weapon_analysis
 
 
 urlpatterns = [
+    path('api/v1/corvus/erv/weapon-analysis/', vins_weapon_analysis, name='corvus_erv_weapon_analysis'),
+    path('api/v1/corvus/erv/locations/', views.vins_locations, name='corvus_erv_locations'),
     path("api/v1/corvus/manifest/", views.manifest, name="corvus_manifest"),
     path("api/v1/corvus/games/", views.games, name="corvus_games"),
     path("api/v1/corvus/knowledge/", views.knowledge, name="corvus_knowledge"),

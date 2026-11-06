@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from copy import deepcopy
 
-from app.questlog_web.soulslike_database_release import _err_builder_regulation
+from app.questlog_web.soulslike_database_release import _err_builder_regulation, _vanilla_builder_regulation
 
 from .build_analysis import BuildAnalysisError, canonical_digest
 from .err_deep import (
@@ -24,6 +24,7 @@ WEAPON_COMPARE_SCHEMA = "questlog.weapon-compare.v1"
 BUILD_AUDIT_COMPARE_SCHEMA = "questlog.build-audit-compare.v1"
 WEAPON_COMPARE_OBJECTIVES = frozenset({
     "sheet_ar", "madness", "status", "lightweight", "casting", "stance",
+    "sorcery_scaling", "incantation_scaling",
 })
 
 
@@ -31,21 +32,22 @@ def _canonical(mapping, requested, *, code, noun):
     requested = str(requested or "").strip()
     match = next((key for key in mapping if key.casefold() == requested.casefold()), None)
     if match is None:
-        raise BuildAnalysisError(code, f"Unknown ERR {noun}: {requested[:80]}.")
+        raise BuildAnalysisError(code, f"Unknown {noun}: {requested[:80]}.")
     return match
 
 
 def compare_weapons(analysis, selections, objectives):
-    """Compare one to four explicit ERR weapon/affinity configurations."""
-    if analysis.get("game_key") != "err":
+    """Compare one to four explicit, game-isolated weapon configurations."""
+    game = analysis.get('game_key')
+    if game not in ('err', 'elden_ring'):
         raise BuildAnalysisError(
-            "unsupported_game", "Weapon comparison currently supports ERR.",
+            "unsupported_game", "Weapon comparison supports ER and ERR.",
         )
     if not isinstance(selections, list) or not 1 <= len(selections) <= 4:
         raise BuildAnalysisError(
             "invalid_weapons", "weapons must contain one to four selections.",
         )
-    regulation = _err_builder_regulation()
+    regulation = _err_builder_regulation() if game == 'err' else _vanilla_builder_regulation()
     stats = deepcopy(analysis["calculated"]["effective_stats"])
     candidates = []
     seen = set()
@@ -69,29 +71,24 @@ def compare_weapons(analysis, selections, objectives):
             variants, selection.get("affinity") or "Standard",
             code="unknown_affinity", noun="affinity",
         )
-        key = (name.casefold(), affinity.casefold(), selection.get("upgrade_level"))
+        upgrade_level = selection.get("upgrade_level")
+        if upgrade_level is not None and (type(upgrade_level) is not int or not 0 <= upgrade_level <= int(variants[affinity].get('max_upgrade') or 0)):
+            raise BuildAnalysisError('invalid_upgrade_level', 'upgrade_level must be a valid integer level for this weapon path.')
+        key = (name.casefold(), affinity.casefold(), upgrade_level)
         if key in seen:
             raise BuildAnalysisError(
                 "duplicate_weapon", "Duplicate weapon selections are not allowed.",
             )
         seen.add(key)
-        upgrade_level = selection.get("upgrade_level")
-        if upgrade_level is not None:
-            try:
-                upgrade_level = int(upgrade_level)
-            except (TypeError, ValueError):
-                raise BuildAnalysisError(
-                    "invalid_upgrade_level", "upgrade_level must be an integer.",
-                )
         candidate = _weapon_candidate(
             regulation, name, affinity, variants[affinity], stats,
-            upgrade_level=upgrade_level,
+            upgrade_level=upgrade_level, game=game,
         )
         candidate["candidate_id"] = (
             f"{candidate['candidate_id']}:+{candidate['upgrade_level']}"
         )
         candidates.append(candidate)
-    stance_release = _enrich_stance(candidates)
+    stance_release = _enrich_stance(candidates, game=game)
     rows = []
     zero = {
         "ar": 0, "weight": 0, "status_buildup": {},
@@ -120,7 +117,11 @@ def compare_weapons(analysis, selections, objectives):
         ]
     result = {
         "schema": WEAPON_COMPARE_SCHEMA,
-        "release": err_release_identity(regulation),
+        "release": err_release_identity(regulation) if game == 'err' else {
+            'game': 'elden_ring', 'game_key': 'elden_ring',
+            'regulation_version': regulation.get('regulation_version'),
+            'regulation_sha256': regulation.get('regulation_sha256'),
+        },
         "build": deepcopy(analysis.get("build") or {}),
         "stats": stats,
         "weapons": candidates,

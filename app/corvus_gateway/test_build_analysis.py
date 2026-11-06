@@ -986,7 +986,7 @@ class BuildAnalysisEndpointTests(SimpleTestCase):
         self, resolve, side, compare,
     ):
         resolve.return_value = self.calculate_principal
-        side.return_value = self.analysis
+        side.return_value = {**self.analysis, 'game_key': 'err'}
         compare.return_value = {
             "schema": "questlog.weapon-compare.v1", "weapons": [],
         }
@@ -1004,7 +1004,54 @@ class BuildAnalysisEndpointTests(SimpleTestCase):
         ))
         self.assertEqual(response.status_code, 200)
         side.assert_called_once_with(77, "err", {"saved_build_id": 11})
-        compare.assert_called_once_with(self.analysis, weapons, ["sheet_ar"])
+        compare.assert_called_once_with(side.return_value, weapons, ["sheet_ar"])
+
+    @patch('app.corvus_gateway.views.compare_weapons')
+    @patch('app.corvus_gateway.views._analysis_side')
+    @patch('app.corvus_gateway.auth.resolve_api_principal')
+    def test_weapon_compare_reference_stats_never_load_private_builds(self, resolve, side, compare):
+        resolve.return_value=self.calculate_principal
+        compare.return_value={'schema':'questlog.weapon-compare.v1'}
+        for game in ('elden_ring','err'):
+            response=weapon_compare(self.factory.post('/api/v1/corvus/weapon-compare/',
+                data=json.dumps({'game':game,'reference_stats':{'intelligence':60},
+                                 'weapons':[{'name':'Academy Glintstone Staff'}]}),content_type='application/json'))
+            self.assertEqual(response.status_code,200)
+            analysis=compare.call_args.args[0]
+            self.assertEqual(analysis['game_key'],game)
+            self.assertEqual(analysis['calculated']['effective_stats']['intelligence'],60)
+            self.assertEqual(analysis['calculated']['effective_stats']['strength'],10)
+            self.assertEqual(analysis['build']['source'],'reference_stats')
+        side.assert_not_called()
+
+    @patch('app.corvus_gateway.views.compare_weapons')
+    @patch('app.corvus_gateway.views._analysis_side')
+    @patch('app.corvus_gateway.auth.resolve_api_principal')
+    def test_weapon_reference_stats_cannot_override_build_or_scope(self, resolve, side, compare):
+        resolve.return_value=self.calculate_principal
+        base={'game':'err','weapons':[{'name':'Dagger'}]}
+        for change in ({'reference_stats':{'strength':True}}, {'reference_stats':{'strength':1.5}},
+                       {'reference_stats':{'strength':100}}, {'reference_stats':{'owner':1}},
+                       {'reference_stats':None}, {'saved_build_id':11,'reference_stats':{'strength':40}},
+                       {'build':{}}, {'build':{'saved_build_id':11},'saved_build_id':12}):
+            response=weapon_compare(self.factory.post('/api/v1/corvus/weapon-compare/',
+                data=json.dumps({**base,**change}),content_type='application/json'))
+            self.assertEqual(response.status_code,400,change)
+        side.assert_not_called();compare.assert_not_called()
+        resolve.return_value=self.read_principal
+        response=weapon_compare(self.factory.post('/api/v1/corvus/weapon-compare/',
+            data=json.dumps(base),content_type='application/json'))
+        self.assertEqual(response.status_code,403)
+
+    @patch('app.corvus_gateway.views._analysis_side')
+    @patch('app.corvus_gateway.auth.resolve_api_principal')
+    def test_weapon_compare_cannot_switch_game_inside_build_selector(self, resolve, side):
+        resolve.return_value=self.calculate_principal
+        side.return_value={**self.analysis,'game_key':'elden_ring'}
+        response=weapon_compare(self.factory.post('/api/v1/corvus/weapon-compare/',
+            data=json.dumps({'game':'err','build':{'game':'elden_ring','saved_build_id':11},
+                             'weapons':[{'name':'Dagger'}]}),content_type='application/json'))
+        self.assertEqual(response.status_code,400)
 
     @patch("app.corvus_gateway.views.compare_build_audits")
     @patch("app.corvus_gateway.views._build_audit_side")

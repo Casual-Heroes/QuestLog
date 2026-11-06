@@ -1,0 +1,2 @@
+{% extends 'questlog_web/soulslike_database.html' %}
+{% block web_content %}{% if database_game == 'erv' %}{{ block.super }}{% else %}<p class="p-8 text-neutral-200">The updated Vins database requires a QuestLog service reload.</p>{% endif %}{% endblock %}

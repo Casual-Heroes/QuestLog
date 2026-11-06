@@ -643,7 +643,19 @@ from app.lfg.views_pages import (
 )
 
 
+from app.elden_ring_vins import views as vins_views
+from app.elden_ring_vins import planner as vins_planner
+from app.elden_ring_vins.catalog import catalog_api as vins_catalog_api
+
 urlpatterns = alfador_tracker_urlpatterns + [
+    path('api/soulslike/vins/build-analysis/', vins_planner.build_analysis, name='questlog_web_erv_public_build_analysis'),
+    path('api/soulslike/vins/catalog/<slug:category>/', vins_catalog_api, name='questlog_web_erv_catalog_api'),
+    path('soulslike/elden-ring-vins/builder/', vins_planner.builder, name='questlog_web_erv_builder'),
+    path('soulslike/elden-ring-vins/', vins_views.hub, name='questlog_web_soulslike_erv'),
+    path('soulslike/database/elden-ring-vins/', vins_views.hub, name='questlog_web_database_erv'),
+    path('soulslike/database/elden-ring-vins/<slug:category>/', vins_views.hub, name='questlog_web_erv_category'),
+    path('soulslike/database/elden-ring-vins/<slug:category>/<slug:route_id>/', vins_views.hub, name='questlog_web_erv_record'),
+    path('api/soulslike/vins/icons/<int:icon_id>/', vins_views.icon, name='questlog_web_erv_icon'),
     path('admin/platform-monitoring/', platform_monitoring, name='questlog_web_platform_monitoring'),
     path('admin/operations/', operations_center, name='questlog_web_operations_center'),
     path('admin/route-studio/', route_studio, name='questlog_web_route_studio'),

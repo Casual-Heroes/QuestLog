@@ -10381,6 +10381,9 @@ def soulslike_builder(request):
         from app.mortal_shell_2.views import mortal_shell_2_builder
 
         return mortal_shell_2_builder(request)
+    if requested_game in {'erv', 'vins', 'elden_ring_vins'}:
+        from app.elden_ring_vins.planner import builder
+        return builder(request)
     if requested_game in {'remnant_2', 'remnant_ii', 'r2'}:
         # Remnant 2 has a game-specific workspace, but the public entry point
         # remains the same canonical builder route used by every game.
@@ -11527,6 +11530,7 @@ def api_sl_weapons(request):
     wtype = request.GET.get('type', '')[:64]
     q     = request.GET.get('q', '')[:100]
     limit = safe_int(request.GET.get('limit', 1000), 1000, 1, 1000)
+    compact = request.GET.get('compact') == '1' and game in {'elden_ring', 'err'}
 
     with get_db_session() as db:
         base_select = (
@@ -11701,12 +11705,20 @@ def api_sl_weapons(request):
              # calculate max-upgrade AR and catalyst scaling against the
              # player's current stats without issuing a request per row.
              'ar_preview_affinity': preview_affinity,
-             'ar_preview_variant': deepcopy(preview_variant) if preview_variant else None,
+             'ar_preview_variant': deepcopy(preview_variant) if preview_variant and not compact else None,
              # ERR fixed affinity effects. `affinity` keeps simple clients
              # compatible; `affinities` preserves multi-affinity weapons.
              'affinity': affinities[0] if affinities else None,
              'affinities': affinities}
         weapon_item = _attach_er_err_database_map(weapon_item, game, 'weapon')
+        if game in {'elden_ring', 'err'}:
+            from .weapon_filtering import native_status_profile
+            weapon_item.update(native_status_profile(
+                _err_builder_regulation() if game == 'err' else _vanilla_builder_regulation(), display_name))
+        if compact:
+            # The database table uses server calculations; the builder still
+            # receives its full local-calculation variant in the default mode.
+            weapon_item.pop('ar_preview_variant', None)
         weapons.append(weapon_item)
 
     response = {

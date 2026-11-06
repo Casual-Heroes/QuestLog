@@ -109,6 +109,36 @@
         </div>
       </section>
 
+      {% if not dd2_weapon_detail %}
+      <section class="gwd-panel mt-5 rounded-2xl border border-neutral-800 p-5">
+        <h2 class="text-xl font-black text-white">Casting and status buildup</h2>
+        <p class="mt-2 text-xs text-neutral-400">At the selected stats and upgrade. Casting scaling is not damage per spell. The table shows how much status buildup one hit applies.</p>
+        <div class="mt-4 grid gap-3 sm:grid-cols-2">
+        {% for row in affinity_rows %}
+          <details class="rounded-xl border border-neutral-800 bg-black/20 p-3">
+            <summary class="cursor-pointer text-sm font-bold text-white">{{ row.affinity }} +{{ row.upgrade_level }}
+              {% if row.sorcery_scaling != None %}<span class="block text-cyan-200">Sorcery {{ row.sorcery_scaling }}</span>{% endif %}
+              {% if row.incantation_scaling != None %}<span class="block text-cyan-200">Incantation {{ row.incantation_scaling }}</span>{% endif %}
+              <span class="block text-xs text-violet-200">{% for status in row.status_buildup %}{{ status.label }} {{ status.value }}{% if not forloop.last %} · {% endif %}{% empty %}No inherent status buildup{% endfor %}</span>
+            </summary>
+            {% if row.status_application.attacks %}
+            <table class="mt-3 w-full text-left text-xs"><thead><tr><th scope="col" class="py-1">Attack</th><th scope="col" class="py-1">Buildup per hit</th></tr></thead><tbody>
+              {% for attack in row.status_application.attacks %}<tr class="border-t border-neutral-800"><td class="py-1">{{ attack.label }}</td><td class="py-1 text-violet-200">{% for name,value in attack.buildup_per_contact.items %}{{ name|title }} {{ value|floatformat:2 }}{% if not forloop.last %} · {% endif %}{% endfor %}</td></tr>{% endfor %}
+            </tbody></table>
+            <p class="mt-3 text-[10px] text-neutral-400">Hits needed depend on the enemy’s resistance or immunity. Combo and dual-wield totals aren’t available yet.</p>
+            <details class="mt-2 text-[10px] text-neutral-500"><summary class="cursor-pointer">Calculation details</summary>
+              <p>Weapon buildup × attack modifier = buildup applied per hit.</p>
+              {% for attack in row.status_application.attacks %}<p>{{ attack.label }}: modifier {{ attack.weapon_status_multiplier }} · Attack ID {{ attack.attack_param_id }}</p>{% endfor %}
+              <p>Attack data: {{ row.status_application.source_release }} · Move data: {{ row.status_application.move_mapping_source_release }}</p>
+              <p>Weapon status component only; excludes attack-specific extra effects and unselected buffs.</p>
+            </details>
+            {% else %}<p class="mt-2 text-xs text-neutral-500">{% if row.status_buildup %}Buildup per hit is not available yet.{% else %}No inherent status buildup.{% endif %}</p>{% endif %}
+          </details>
+        {% endfor %}
+        </div>
+      </section>
+      {% endif %}
+
       {% if dd2_map_facts %}
       <section class="gwd-panel mt-5 rounded-2xl border border-neutral-800 p-5">
         <div class="flex flex-wrap items-end justify-between gap-3"><div><p class="text-[10px] font-black uppercase tracking-wider text-amber-300">World map</p><h2 class="mt-1 text-2xl font-black text-white">Treasure locations</h2></div><a class="rounded-lg border border-amber-600 px-4 py-2.5 text-sm font-black text-amber-200 hover:border-amber-400" href="{{ dd2_map_facts.map_url }}">Show on map <i class="fas fa-arrow-right ml-1" aria-hidden="true"></i></a></div>

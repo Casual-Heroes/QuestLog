@@ -59,6 +59,15 @@ HUB_ACCESS_CATALOG = {
             "home": {"name": "Hub home", "prefixes": ("/soulslike/",), "exact": True, "landing": True},
             "elden_ring": {"name": "Elden Ring", "prefixes": ("/soulslike/elden-ring/", "/soulslike/database/elden-ring/", "/api/soulslike/reference/elden-ring/", "/api/soulslike/site-map/elden-ring/", "/api/soulslike/site-media/elden-ring/")},
             "elden_ring_reforged": {"name": "Elden Ring Reforged", "prefixes": ("/soulslike/err/", "/soulslike/database/elden-ring-reforged/", "/api/soulslike/reference/elden-ring-reforged/", "/api/soulslike/site-map/elden-ring-reforged/", "/api/soulslike/site-media/elden-ring-reforged/")},
+            "elden_ring_vins": {
+                "name": "Elden Ring Vins",
+                "default_mode": ACCESS_VIP_STAFF,
+                "prefixes": (
+                    "/soulslike/elden-ring-vins/",
+                    "/soulslike/database/elden-ring-vins/",
+                    "/api/soulslike/vins/",
+                ),
+            },
             "dragons_dogma_2": {"name": "Dragon's Dogma 2", "prefixes": ("/soulslike/dragons-dogma-2/", "/soulslike/database/dragons-dogma-2/", "/api/soulslike/dragons-dogma-2/", "/api/soulslike/wiki/dragons_dogma_2/")},
             "mortal_shell_2": {"name": "Mortal Shell II", "prefixes": ("/soulslike/mortal-shell-2/", "/soulslike/database/mortal-shell-2/", "/api/soulslike/mortal-shell-2/")},
             "no_rest_for_the_wicked": {"name": "No Rest for the Wicked", "prefixes": ("/soulslike/nrftw/", "/soulslike/database/no-rest-for-the-wicked/", "/api/soulslike/nrftw/", "/api/soulslike/data/nrftw-media/", "/api/soulslike/data/nrftw-entity-media/", "/api/soulslike/data/nrftw-world-media/")},
@@ -222,7 +231,9 @@ def load_hub_access_policy(*, use_cache=True):
             logger.warning("Game Hub access cache read failed", exc_info=True)
             cached = None
         if isinstance(cached, dict):
-            return deepcopy(cached)
+            # A recently registered page must receive its own secure default,
+            # even while a policy cached by older workers is still present.
+            return _normalized_policy(cached)
     policy = None
     try:
         with get_db_session() as db:
@@ -396,6 +407,9 @@ _SOULSLIKE_GAME_PAGE_ALIASES = {
     "elden_ring_reforged": "elden_ring_reforged",
     "reforged": "elden_ring_reforged",
     "err": "elden_ring_reforged",
+    "erv": "elden_ring_vins",
+    "elden_ring_vins": "elden_ring_vins",
+    "vins": "elden_ring_vins",
     "dragons_dogma_2": "dragons_dogma_2",
     "dragonsdogma2": "dragons_dogma_2",
     "dd2": "dragons_dogma_2",

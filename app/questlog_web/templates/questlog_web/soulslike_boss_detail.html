@@ -220,6 +220,8 @@
       <div>
         <div class="max-w-4xl"><p class="text-[10px] font-black uppercase tracking-[.18em] text-violet-300">Build matchup playground</p><h2 id="against-build-title" class="mt-2 text-2xl font-black text-white">{% if affinity_scope == 'best' %}Best {{ weapon_scope }} weapons for these attributes{% else %}Best {{ affinity_scope }} {{ weapon_scope }} weapons for these attributes{% endif %}</h2><p id="matchup-context" class="mt-2 text-sm leading-5 text-neutral-300">{% if comparison_upgrade == 'equipped' %}{{ weapon_scope|title }} weapons matched to your equipped progress{% elif comparison_upgrade == 'maximum' %}Maximum-upgrade {{ weapon_scope }} weapons{% elif upgrade_material == 'all' %}{{ weapon_scope|title }} weapons at equal progress: Smithing +{{ comparison_upgrade }} and Somber +{{ comparison_upgrade_somber }}{% else %}{{ weapon_scope|title }} weapons at +{{ comparison_upgrade }}{% endif %}, ranked after this boss’s defenses{% if affinity_scope != 'best' %} with the {{ affinity_scope }} affinity{% endif %}.</p></div>
         <form id="boss-matchup-form" method="get" action="#against-build" class="mt-5">
+          {% include 'questlog_web/partials/weapon_filters.html' with filter_id='boss-weapon-filters' %}
+          <div id="boss-weapon-filters-chips" aria-live="polite"></div>
           <input type="hidden" name="game" value="{{ database_game }}">{% if database_build_token %}<input type="hidden" name="build" value="{{ database_build_token }}"><input type="hidden" id="matchup-physick-active-input" name="physick_active" value="0">{% endif %}
           {% if phase_options %}<label class="mb-2 block max-w-md rounded-lg border border-violet-700/60 bg-violet-950/20 p-2"><span class="block text-[10px] font-black uppercase tracking-wider text-violet-300">Encounter phase</span><select id="matchup-encounter-phase" name="phase" class="ql-copy-primary mt-1 w-full bg-neutral-950 text-sm font-black outline-none">{% for phase in phase_options %}<option value="{{ phase.key }}"{% if phase.selected %} selected{% endif %}>{{ phase.label }}</option>{% endfor %}</select><span class="mt-1 block text-[9px] leading-4 text-neutral-400">Changing phase recalculates rankings and status thresholds.</span></label>{% endif %}
           <label class="mb-2 block max-w-xs rounded-lg border border-amber-800/60 bg-amber-950/15 p-2"><span class="block text-[10px] font-black uppercase tracking-wider text-amber-300">Journey cycle</span><select id="matchup-ng-plus" name="ng_plus" class="ql-copy-primary mt-1 w-full bg-neutral-950 text-sm font-black outline-none">{% for level in journey_cycle_levels %}<option value="{{ level }}"{% if journey_cycle.cycle == level %} selected{% endif %}>{% if level == 0 %}New Game{% else %}NG+{{ level }}{% endif %}</option>{% endfor %}</select></label>
@@ -289,6 +291,11 @@
 </div>
 
 <script nonce="{{ request.csp_nonce }}">
+(() => {
+  let ready=false;
+  window.QuestLogWeaponFilters?.bind(document.getElementById('boss-weapon-filters'),()=>{if(ready)document.getElementById('boss-matchup-form')?.requestSubmit();});
+  ready=true;
+})();
 document.addEventListener('click', event => {
   const button = event.target.closest('[data-affinity-target]');
   if (!button) return;
@@ -649,6 +656,8 @@ document.addEventListener('click', event => {
     const upgradeMaterial = document.getElementById('matchup-upgrade-material')?.value || 'all';
     const requestedUpgrade = document.getElementById('matchup-upgrade-level')?.value || 'equipped';
     const query = new URLSearchParams({game,boss,scope:weaponScope,affinity:affinityScope,weapon_type:weaponType,weapon_query:weaponQuery,upgrade_material:upgradeMaterial,ng_plus:requested.get('ng_plus') || '0',phase:document.querySelector('[name="phase"]')?.value || '',...matchupStats});
+    const filterRoot=document.getElementById('boss-weapon-filters');
+    if(filterRoot)Object.entries(window.QuestLogWeaponFilters.state(filterRoot)).forEach(([key,value])=>{if(value!=='' && value!==false)query.set(key,value===true?'1':value);});
     const calculationContext = build.matchup_context?.per_slot?.[referenceSpec?.slot] || null;
     if (calculationContext) {
       Object.entries(calculationContext.attack || {}).forEach(([damageType,multiplier]) => query.set(`attack_${damageType}`, String(multiplier)));

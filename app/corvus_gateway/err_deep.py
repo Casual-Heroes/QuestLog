@@ -222,13 +222,18 @@ def err_regulation_domain(domain, *, query="", limit=25, offset=0):
             ).casefold()
         ]
     total = len(entries)
+    page_rows = entries[offset:offset + limit]
+    if domain == 'weapons':
+        for row in page_rows:
+            row['reference_profile'] = reference_weapon_profile('err', row['name'])
+            row['comparison_endpoint'] = '/api/v1/corvus/weapon-compare/'
     result = {
         "schema": ERR_DEEP_SCHEMA,
         "release": err_release_identity(regulation),
         "domain": domain,
         "release_key": release_key,
         "query": query,
-        "results": entries[offset:offset + limit],
+        "results": page_rows,
         "page": {
             "limit": limit,
             "offset": offset,
@@ -249,18 +254,21 @@ def _weapon_type_label(identifier):
 
 
 def _weapon_candidate(regulation, name, affinity, variant, stats,
-                      upgrade_level=None):
+                      upgrade_level=None, game='err'):
     calculation = _regulation_weapon_ar(
-        regulation, variant, stats, "err",
+        regulation, variant, stats, game,
         variant.get("max_upgrade") if upgrade_level is None else upgrade_level,
     )
     scaling = _variant_scaling_at_level(
-        regulation, variant, "err", calculation["upgrade_level"],
+        regulation, variant, game, calculation["upgrade_level"],
     )
     weapon_type_id = variant.get("weapon_type_id")
+    from app.questlog_web.weapon_status_application import weapon_status_application
+    from app.questlog_web.weapon_filtering import native_status_profile
     return {
         "candidate_id": f"{variant.get('regulation_id')}:{affinity}",
         "name": name,
+        **native_status_profile(regulation, name),
         "affinity": affinity,
         "regulation_id": variant.get("regulation_id"),
         "weapon_role": variant.get("weapon_role") or "",
@@ -271,7 +279,11 @@ def _weapon_candidate(regulation, name, affinity, variant, stats,
         "max_upgrade": calculation["max_upgrade"],
         "ar": calculation["ar"],
         "damage_breakdown": calculation["breakdown"],
+        "attribute_damage_contributions": calculation.get("attribute_damage_contributions") or {},
+        "casting_attribute_contributions": calculation.get("casting_attribute_contributions") or {},
+        "spell_scaling": calculation.get("spell_scaling") or {},
         "status_buildup": calculation.get("status_buildup") or {},
+        "status_application": weapon_status_application(game, name, affinity, calculation.get('status_buildup') or {}),
         "status_arcane_multiplier": calculation.get(
             "status_arcane_multiplier", 1.0,
         ),
@@ -288,10 +300,10 @@ def _weapon_candidate(regulation, name, affinity, variant, stats,
         "skill": variant.get("skill_description") or None,
         "database_url": (
             "https://questlog.casual-heroes.com/soulslike/database/weapons/"
-            + quote(name, safe="") + "/?game=err"
+            + quote(name, safe="") + "/?game=" + game
         ),
         "evidence": {
-            "source": "QuestLog immutable ERR builder regulation",
+            "source": "QuestLog immutable " + game + " builder regulation",
             "regulation_version": regulation.get("regulation_version"),
             "regulation_sha256": regulation.get("regulation_sha256"),
             "calculator": "_regulation_weapon_ar",
@@ -299,7 +311,22 @@ def _weapon_candidate(regulation, name, affinity, variant, stats,
     }
 
 
-def _enrich_stance(candidates):
+def reference_weapon_profile(game, name):
+    """A bounded public reference calculation, never an owned build lookup."""
+    if game not in ('err', 'elden_ring'):
+        return None
+    from app.questlog_web.soulslike_database_release import _vanilla_builder_regulation
+    regulation = _err_builder_regulation() if game == 'err' else _vanilla_builder_regulation()
+    variants = (regulation.get('weapons') or {}).get(name) or {}
+    affinity = 'Standard' if 'Standard' in variants else next(iter(variants), None)
+    if affinity is None:
+        return None
+    stats = {key: 10 for key in ('vigor','mind','endurance','strength','dexterity','intelligence','faith','arcane')}
+    return {'stats': stats, 'mode': 'reference_stats_not_player_build',
+            **_weapon_candidate(regulation, name, affinity, variants[affinity], stats, game=game)}
+
+
+def _enrich_stance(candidates, game='err'):
     specs = [
         {
             "slot": f"candidate-{index}",
@@ -309,7 +336,7 @@ def _enrich_stance(candidates):
         }
         for index, row in enumerate(candidates)
     ]
-    stance = _equipped_stance_moves("err", specs)
+    stance = _equipped_stance_moves(game, specs)
     by_slot = {
         row.get("slot"): row for row in stance.get("weapons") or []
     }
@@ -394,6 +421,8 @@ def _objective_key(row, objective):
             metrics.get("incantation_scaling") or 0,
         )
         return (usable, -casting, -metrics["combined_ar"])
+    if objective in ('sorcery_scaling', 'incantation_scaling'):
+        return (usable, -(metrics.get(objective) or 0), -metrics['combined_ar'])
     if objective == "stance":
         return (
             usable,
@@ -405,7 +434,12 @@ def _objective_key(row, objective):
 
 def weapon_rankings(analysis, *, affinity, wield_mode="dual_wield",
                     weapon_scope="melee", objective="sheet_ar", limit=25,
-                    offset=0, include_unusable=False):
+                    offset=0, include_unusable=False, innate_status=''):
+    from app.questlog_web.weapon_filtering import validate_innate_status, matches_innate_status
+    try:
+        innate_status=validate_innate_status(innate_status)
+    except ValueError as error:
+        raise BuildAnalysisError('invalid_innate_status',str(error)) from None
     if analysis.get("game_key") != "err":
         raise BuildAnalysisError(
             "unsupported_game", "Weapon rankings currently support ERR.",
@@ -450,7 +484,7 @@ def weapon_rankings(analysis, *, affinity, wield_mode="dual_wield",
         candidate = _weapon_candidate(
             regulation, name, canonical_affinity, variant, stats,
         )
-        if include_unusable or candidate["requirements_met"]:
+        if matches_innate_status(candidate,innate_status) and (include_unusable or candidate["requirements_met"]):
             candidates.append(candidate)
     stance_release = None
     if objective == "stance":

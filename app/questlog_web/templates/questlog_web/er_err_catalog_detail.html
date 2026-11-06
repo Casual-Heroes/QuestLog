@@ -3,9 +3,11 @@
 {% block og_title %}{{ item.name }} | {{ database_game_label }} Database{% endblock %}
 {% block og_description %}{{ item.description|default:item.caption|truncatechars:180 }}{% endblock %}
 {% block extra_css %}
+{% if database_game == 'erv' %}{% include 'questlog_web/partials/vins_shared_responsive.html' %}{% endif %}
 <style nonce="{{ request.csp_nonce }}">
 .erc-shell{--accent:#f59e0b;min-height:calc(100vh - 64px);background:radial-gradient(circle at 80% 0,rgba(245,158,11,.08),transparent 28%),#0c0c0c;color:#f5f5f5}.erc-shell[data-game="err"]{--accent:#a78bfa;background:radial-gradient(circle at 80% 0,rgba(139,92,246,.10),transparent 28%),#0c0c0c}.erc-panel{background:linear-gradient(145deg,rgba(23,23,23,.98),rgba(7,7,7,.98))}.erc-accent{color:var(--accent)}.erc-icon{width:clamp(96px,14vw,160px);height:clamp(96px,14vw,160px);object-fit:contain;background:#080808}
 .erc-step{position:relative;padding-left:4.25rem}.erc-step-number{position:absolute;left:1.25rem;top:1.25rem;display:grid;width:2rem;height:2rem;place-items:center;border:1px solid var(--accent);border-radius:999px;color:var(--accent);font-size:.75rem;font-weight:900}
+.erc-shell[data-game="erv"]{--accent:#5eead4;background:radial-gradient(circle at 80% 0,rgba(45,212,191,.10),transparent 28%),#0c0c0c}
 </style>
 {% include "questlog_web/partials/wiki_quest_spoiler_styles.html" %}
 {% endblock %}
@@ -212,6 +214,8 @@
     {% endif %}
     {% endif %}
 
+    {% if item.base_combat_phases %}<section class="erc-panel mt-6 rounded-2xl border border-neutral-800 p-6"><p class="erc-accent text-[10px] font-black uppercase tracking-widest">Encounter phases</p><h2 class="mt-2 text-2xl font-black text-white">Base combat profiles</h2><p class="mt-3 text-sm text-neutral-400">Base NPC values before resident and event effects. These are not final boss damage or HP calculations.</p><div class="mt-5 grid gap-4 md:grid-cols-2">{% for phase in item.base_combat_phases %}<article class="rounded-xl border border-neutral-800 bg-neutral-950 p-4"><h3 class="font-black text-white">Phase {{ phase.ordinal }} · {{ phase.name }}</h3><p class="mt-2 text-sm">Base HP {{ phase.hp }}</p>{% for value in phase.defenses %}<p class="mt-1 text-xs text-neutral-300">{{ value.name }} defense: {{ value.value }}</p>{% endfor %}{% for value in phase.negation %}<p class="mt-1 text-xs text-neutral-300">{{ value.name }} negation: {{ value.value }}%</p>{% endfor %}</article>{% endfor %}</div></section>{% endif %}
+    {% if item.dialogue %}<section class="erc-panel mt-6 rounded-2xl border border-neutral-800 p-6"><h2 class="text-2xl font-black text-white">Dialogue</h2>{% for line in item.dialogue %}<p class="mt-3 text-sm leading-6 text-neutral-300">{{ line.text }}</p>{% endfor %}</section>{% endif %}
     {% if entity_type == 'armor' %}
     <section class="mt-6 grid gap-4 sm:grid-cols-3" aria-label="Armor facts">
       <div class="erc-panel rounded-xl border border-neutral-800 p-4"><span class="text-[10px] font-black uppercase tracking-wider text-neutral-500">Slot</span><strong class="mt-2 block text-white">{{ item.kind }}</strong></div>

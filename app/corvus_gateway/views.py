@@ -7,6 +7,7 @@ from collections import Counter
 from copy import deepcopy
 import hashlib
 import json
+import re
 from functools import lru_cache
 import logging
 from pathlib import Path
@@ -100,11 +101,12 @@ MAX_LIMIT = 250
 CATALOG_GAMES = frozenset({
     "crimson_desert", "dragons_dogma_2", "elden_ring", "enshrouded",
     "err", "ffxiv", "helldivers_2", "mortal_shell_2", "nrftw",
-    "remnant_2",
+    "remnant_2", "erv",
 })
 logger = logging.getLogger(__name__)
 PUBLIC_BASE_URL = "https://questlog.casual-heroes.com"
 GAME_DATABASE_URLS = {
+    'erv': '/soulslike/database/elden-ring-vins/',
     "elden_ring": "/soulslike/database/elden-ring/",
     "err": "/soulslike/database/elden-ring-reforged/",
     "mortal_shell_2": "/soulslike/database/mortal-shell-2/",
@@ -319,6 +321,12 @@ def _query_url(root, category, name):
 
 def _canonical_record_path(game, category, row):
     root = GAME_DATABASE_URLS[game]
+    if game == 'erv':
+        # Route IDs come exclusively from the validated, game-owned index.
+        route_id = str(row.get('route_id') or '')
+        if re.fullmatch(r'[a-f0-9]{24}', route_id):
+            return f'{root}{quote(category, safe="")}/{route_id}/'
+        return root
     name = _record_name(row)
     key = _record_key(row)
     if game in {"elden_ring", "err"}:
@@ -384,7 +392,7 @@ def _canonical_record_path(game, category, row):
 
 def _category_path(game, category):
     root = GAME_DATABASE_URLS[game]
-    if game in {"dragons_dogma_2", "enshrouded", "crimson_desert"}:
+    if game in {"dragons_dogma_2", "enshrouded", "crimson_desert", "erv"}:
         return f"{root}{quote(category, safe='')}/"
     if game == "ffxiv":
         return _canonical_record_path(game, category, {})
@@ -668,7 +676,26 @@ def _location_evidence(row):
     }
 
 
-def _public_record(game, row):
+def _public_record(game, row, *, include_vins_detail=False):
+    if game == 'erv' and include_vins_detail:
+        from app.elden_ring_vins.release import record as vins_record
+        supplied = vins_record(row['stable_id'])
+        if supplied is None:
+            raise ValueError('Unknown Vins record')
+        locations = supplied.pop('location_records', [])
+        row = {**supplied, **row, 'locations': locations[:25],
+               'location_count': len(locations),
+               'locations_url': '/api/v1/corvus/erv/locations/?' + urlencode({'record_id': row['stable_id']}),
+               'calculation_support': row['type'] == 'weapons',
+               'calculation_scope': 'native_weapon_sheet_only' if row['type'] == 'weapons' else None}
+        if row['type'] == 'bosses':
+            from app.elden_ring_vins.boss_contracts import phases_for
+            try:
+                row['base_combat_phases'] = phases_for(row['stable_id'])
+                row['combat_profile_scope'] = 'base_npc_only_before_resident_and_event_effects'
+            except OSError:
+                row['base_combat_phases'] = []
+                row['combat_profile_scope'] = 'unavailable'
     row = _record_with_evidence(game, row)
     category = _record_category(row)
     key = _record_key(row)
@@ -711,6 +738,14 @@ def _public_record(game, row):
                 "required_scope": CORVUS_CALCULATE_SCOPE,
             }
         }
+    if game in {'elden_ring', 'err'} and category == 'weapons':
+        from .err_deep import reference_weapon_profile
+        record['reference_profile'] = reference_weapon_profile(game, record['name'])
+        record['agent_actions'] = {'weapon_compare': {
+            'method': 'POST', 'url': '/api/v1/corvus/weapon-compare/',
+            'required_scope': CORVUS_CALCULATE_SCOPE, 'game': game,
+            'weapon_name': record['name'], 'supports_reference_stats_without_build': True,
+        }}
     return record
 
 
@@ -852,6 +887,9 @@ def _err_special_rows():
 @lru_cache(maxsize=9)
 def _custom_catalog_rows(game):
     """Return records from tracked, game-owned public catalog adapters."""
+    if game == 'erv':
+        from app.elden_ring_vins.release import records as vins_records
+        return vins_records()
     if game in {"elden_ring", "err"}:
         rows = []
         from app.questlog_web.views_er_err_catalog import catalog_rows
@@ -1107,7 +1145,7 @@ def _catalog_record(game, record_id):
         )
         return _public_record(game, rows[0]) if rows else None
     return next((
-        _public_record(game, row)
+        _public_record(game, row, include_vins_detail=True)
         for row in _custom_catalog_rows(game)
         if _record_category(row) == category and _record_key(row) == key
     ), None)
@@ -1312,6 +1350,23 @@ def manifest(request):
             for key, value in games.items()
         ],
         "resources": {
+            'vins_reference': {
+                'game': 'erv', 'version': '1.9.1',
+                'categories_url': '/api/v1/corvus/games/erv/categories/',
+                'records_url': '/api/v1/corvus/games/erv/records/',
+                'search_url': '/api/v1/corvus/games/erv/search/?q={query}',
+                'locations_url': '/api/v1/corvus/erv/locations/?record_id={stable_id}&offset={offset}&limit=25',
+                'maximum_locations_per_page': 25,
+                'calculations_supported': True, 'full_build_calculations_supported': False,
+                'private_resources_supported': False,
+                'weapon_analysis': {
+                    'method': 'POST', 'url': '/api/v1/corvus/erv/weapon-analysis/',
+                    'required_scope': CORVUS_CALCULATE_SCOPE,
+                    'supports': ['native_weapon_sheet_ar', 'sorcery_scaling', 'incantation_scaling', 'attribute_contributions'],
+                    'excludes': ['buffs', 'resident_effects', 'status_procs', 'boss_matchups', 'saved_builds'],
+                    'persistent': False,
+                },
+            },
             "steam_activity": steam_activity_discovery(),
             "public": [
                 "games", "knowledge", "game-categories", "game-search",
@@ -1357,6 +1412,7 @@ def manifest(request):
                     "required_scope": CORVUS_CALCULATE_SCOPE,
                     "persistent": False,
                     "supported_games": ["err"],
+                    "innate_status_filter": ["any", "none", "bleed", "frost", "poison", "scarlet_rot", "sleep", "madness", "death_blight"],
                     "supports_saved_builds_and_snapshots": True,
                 },
                 "weapon_compare": {
@@ -1365,6 +1421,11 @@ def manifest(request):
                     "required_scope": CORVUS_CALCULATE_SCOPE,
                     "persistent": False,
                     "maximum_weapons": 4,
+                    "supported_games": ["elden_ring", "err"],
+                    "supports_reference_stats_without_build": True,
+                    "objectives": sorted(WEAPON_COMPARE_OBJECTIVES),
+                    "reference_stats_default": 10,
+                    "returns": ["damage_channels", "attribute_damage_contributions", "sorcery_scaling", "incantation_scaling", "status_buildup", "status_application"],
                     "supports_saved_builds_and_snapshots": True,
                 },
                 "catalyst_rankings": {
@@ -1478,6 +1539,26 @@ def games(request):
             "records_url": f"/api/v1/corvus/games/{key}/records/",
         })
     return JsonResponse({"schema_version": SCHEMA_VERSION, "games": rows})
+
+
+@corvus_read_required
+def vins_locations(request):
+    from app.elden_ring_vins.release import location_page
+    if set(request.GET) - {'record_id', 'offset', 'limit'}:
+        return JsonResponse({'error': {'code': 'invalid_query'}}, status=400)
+    try:
+        offset = int(request.GET.get('offset', 0))
+        limit = int(request.GET.get('limit', 25))
+        if not 0 <= offset <= 300000 or not 1 <= limit <= 25:
+            raise ValueError
+        result = location_page(str(request.GET.get('record_id') or ''), offset, limit)
+    except (TypeError, ValueError):
+        return JsonResponse({'error': {'code': 'invalid_query'}}, status=400)
+    except OSError:
+        return JsonResponse({'error': {'code': 'catalog_unavailable'}}, status=503)
+    if result is None:
+        return JsonResponse({'error': {'code': 'not_found'}}, status=404)
+    return JsonResponse({'schema': 'questlog.erv-locations.v1', **result})
 
 
 @corvus_read_required
@@ -2524,7 +2605,7 @@ def _validated_boss_options(value):
     allowed = {
         "weapon_scope", "affinity", "upgrade_material", "weapon_type",
         "weapon_query", "include_unusable", "limit", "physick_active",
-        "active_effect_ids",
+        "active_effect_ids", "innate_status",
     }
     unknown = sorted(set(value) - allowed)
     if unknown:
@@ -2623,7 +2704,7 @@ def weapon_rankings_view(request):
         allowed = {
             "game", "saved_build_id", "build_snapshot", "build",
             "affinity", "wield_mode", "weapon_scope", "objective",
-            "include_unusable", "limit", "offset",
+            "include_unusable", "limit", "offset", "innate_status",
         }
         unknown = sorted(set(payload) - allowed)
         if unknown:
@@ -2660,6 +2741,7 @@ def weapon_rankings_view(request):
             weapon_scope=str(payload.get("weapon_scope") or "melee"),
             objective=str(payload.get("objective") or "sheet_ar"),
             include_unusable=bool(payload.get("include_unusable", False)),
+            innate_status=payload.get('innate_status',''),
             limit=limit,
             offset=offset,
         )
@@ -2671,12 +2753,13 @@ def weapon_rankings_view(request):
 @ratelimit(key="ip", rate="20/m", method="POST", block=True)
 @corvus_calculate_required
 def weapon_compare(request):
-    """Compare up to four explicit weapons with the ERR site calculator."""
+    """Compare up to four weapons with isolated ER/ERR site calculators."""
     try:
         payload = _analysis_json(request)
         allowed = {
             "game", "saved_build_id", "build_snapshot", "build",
             "weapons", "objectives",
+            "reference_stats",
         }
         unknown = sorted(set(payload) - allowed)
         if unknown:
@@ -2685,11 +2768,11 @@ def weapon_compare(request):
                 "Unsupported request fields: " + ", ".join(unknown),
             )
         game = _analysis_game(payload.get("game") or "err")
-        if game != "err":
-            raise BuildAnalysisError(
-                "unsupported_game", "Weapon comparison currently supports ERR.",
-            )
+        if game not in ('err', 'elden_ring'):
+            raise BuildAnalysisError('unsupported_game', 'Weapon comparison supports ER and ERR.')
         selector = payload.get("build")
+        if selector is not None and any(key in payload for key in ('saved_build_id', 'build_snapshot')):
+            raise BuildAnalysisError('ambiguous_build', 'Choose one build selector.')
         if selector is None:
             selector = {
                 key: payload[key]
@@ -2699,9 +2782,23 @@ def weapon_compare(request):
             payload.get("objectives"), name="objectives",
             allowed=WEAPON_COMPARE_OBJECTIVES, default=("sheet_ar",),
         )
-        analysis = _analysis_side(
-            request.corvus_principal.actor.id, game, selector,
-        )
+        if selector:
+            if 'reference_stats' in payload:
+                raise BuildAnalysisError('ambiguous_build', 'Reference stats cannot override a selected build.')
+            analysis = _analysis_side(request.corvus_principal.actor.id, game, selector)
+            if analysis.get('game_key') != game:
+                raise BuildAnalysisError('game_mismatch', 'The selected build must match the requested game.')
+        else:
+            if any(key in payload for key in ('build', 'saved_build_id', 'build_snapshot')):
+                raise BuildAnalysisError('invalid_build', 'A supplied build selector must not be empty.')
+            reference = payload.get('reference_stats', {})
+            fields = ('vigor','mind','endurance','strength','dexterity','intelligence','faith','arcane')
+            if not isinstance(reference, dict) or set(reference) - set(fields) or any(
+                type(value) is not int or not 1 <= value <= 99 for value in reference.values()
+            ):
+                raise BuildAnalysisError('invalid_reference_stats', 'Reference stats must be named integer attributes from 1 to 99.')
+            analysis = {'game_key': game, 'build': {'source': 'reference_stats', 'saved': False},
+                        'calculated': {'effective_stats': {field: reference.get(field, 10) for field in fields}}}
         result = compare_weapons(
             analysis, payload.get("weapons"), objectives,
         )

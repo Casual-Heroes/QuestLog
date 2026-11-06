@@ -153,6 +153,10 @@ teststats.py
 !enshrouded-mods/audit-*.md
 !enshrouded-mods/research/*.md
 !app/docs/anti_scraping.md
+!app/docs/corvus_weapon_profiles.md
+!app/docs/er_err_combo_contact_handoff.md
+!app/docs/vins_1_9_1_integration.md
+!app/questlog_web/static/questlog_web/vins.0366f4e9a9d9.webp
 !app/docs/anonymous_soulslike_builds.md
 !app/docs/anonymous_device_journeys.md
 !app/docs/guide_discord.md
@@ -408,3 +412,4 @@ app/questlog_web/static/questlog_web/crimson_desert/*/
 !/deploy/crimson-desert-r11/player-quests-r1.md
 !/deploy/crimson-desert-r11/player-quests-r2.md
 !/deploy/crimson-desert-r11/player-skills-r1.md
+app/questlog_web/static/questlog_web/vins.0366f4e9a9d9.webp
