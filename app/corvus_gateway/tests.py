@@ -26,7 +26,9 @@ from .views import (
 class CorvusGatewaySecurityTests(SimpleTestCase):
     def setUp(self):
         self.factory = RequestFactory()
-        self.actor = SimpleNamespace(id=77, username="Ryven", display_name="Ryven")
+        # Catalog behavior fixtures are authorized for installed preview hubs.
+        # Hub-denial behavior is exercised separately with nonstaff principals.
+        self.actor = SimpleNamespace(id=77, username="Ryven", display_name="Ryven",is_admin=True)
         self.principal = APIPrincipal(
             key="client:test:actor:77",
             actor=self.actor,

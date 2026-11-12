@@ -1,0 +1,122 @@
+{
+  "schema": "questlog.ffxiv-source-evidence.v1",
+  "source_revision": "bcdd8acbcc723a188d88c5c5c24ba1cbf24e5e46",
+  "worktree": "dirty; concurrent source is NOT covered by HEAD alone",
+  "registration_enabled": false,
+  "approved_release": false,
+  "game": "ffxiv",
+  "game_patch": null,
+  "patch_verification": "not supplied by installed sources; row patch labels are not a release pin",
+  "release_registry_document": null,
+  "reason": "Do not install this evidence inventory as an approved release. Operator must review actual game patch, loader identity and full transitive code dependencies, recompute after shared-owner integration, then provision exact research release schema.",
+  "dependency_scope": "direct imports, native loaders, data files, route and source/provider contracts audited for this extension; not an exhaustive transitive import closure",
+  "files": [
+    {
+      "path": "app/alfador_ai/ffxiv_research.py",
+      "sha256": "4260cc74868a1a1368c402691560e2c822eb51fb14ed23da7180c5f17ee48501"
+    },
+    {
+      "path": "app/alfador_ai/research_adapters.py",
+      "sha256": "c25448d0a4ec413a460f6125fb37376a31ec949886dedb264e8d032418f87ecc"
+    },
+    {
+      "path": "app/alfador_ai/research_broker.py",
+      "sha256": "16d5bc2b83d3bb6a56594a0f4bfe792646478acbae5a8e981f05e8c32980959d"
+    },
+    {
+      "path": "app/alfador_ai/research_policy.py",
+      "sha256": "a1fc57dd49f3b5d7c88bf3e6b090f76291bd1f6402c9fd92f0d750ba7e2ed436"
+    },
+    {
+      "path": "app/corvus_gateway/game_utilities.py",
+      "sha256": "62cb9dcbddcf7c443f56dd4dfc543a8265f53e98cb4fae9393f42fa7b794f73b"
+    },
+    {
+      "path": "app/corvus_gateway/game_services.py",
+      "sha256": "ae8647931472a3aabb6c30e0e44192755f168832ffcdc93822d19adf1027c5fa"
+    },
+    {
+      "path": "app/corvus_gateway/views.py",
+      "sha256": "aefb2ade73d0badee4c886065f3808a7c26e75a1c9b45100c5ef84859bec5110"
+    },
+    {
+      "path": "app/corvus_gateway/owned_games.py",
+      "sha256": "6d613fd6703e7a21c4967f52f80436cbcb02f90755e258be27e5f52dfc60227d"
+    },
+    {
+      "path": "app/corvus_gateway/registry.py",
+      "sha256": "f5668905c8bf68540a093fa8f893b5be6af8078c90bab4931bcd2dd451208377"
+    },
+    {
+      "path": "app/corvus_gateway/game_api.py",
+      "sha256": "35a7bcf4e86deb7b961f96a040d9bfbca3ed0d04fa597f3005900f93c84f7ef7"
+    },
+    {
+      "path": "app/ffxiv/views_ffxiv.py",
+      "sha256": "6af5ad4a0ef1ae2ecae9ca7e86ad6b565dbf21307b77665fa90e719bfaca3d0b"
+    },
+    {
+      "path": "app/ffxiv/views_ffxiv_hunts.py",
+      "sha256": "615ef26741e2cb7495ff2faf43c30c3f886350363440e5062fe285725bc920fa"
+    },
+    {
+      "path": "app/ffxiv/views_ffxiv_housing.py",
+      "sha256": "f305109c62045dfc09b55a13c43631296a5272c18c4183de017d1d2c178ff760"
+    },
+    {
+      "path": "app/ffxiv/views_ffxiv_marketboard.py",
+      "sha256": "ada687fa5877763b31fc9514e381ceabb5e5c48b30f484fccbbada27af8417f4"
+    },
+    {
+      "path": "app/ffxiv/views_ffxiv_guides.py",
+      "sha256": "d5436c32ab380bb867692113ba9f64a4be8791a8db4c2fbb924c2ef9672d93bb"
+    },
+    {
+      "path": "app/ffxiv/static/data/ffxiv_gathering_nodes.json",
+      "sha256": "5be34fcc9115d3addfc631e075b70ef14b0fe35d2ce7479c4fb7ecd1e543ecf9"
+    },
+    {
+      "path": "app/ffxiv/static/data/ffxiv_duties.json",
+      "sha256": "b5b9db5b0e3c785a9a61da7a94e3dcca28afa98307dd208676d6c8bba130a6cc"
+    },
+    {
+      "path": "app/ffxiv/static/data/ffxiv_mounts.json",
+      "sha256": "a284648c65842313eb2d9784e5880cdbd37d19b9c72a6ecbd0ac824daf54b641"
+    },
+    {
+      "path": "app/ffxiv/static/data/ffxiv_minions.json",
+      "sha256": "712721fcc9ffa2d87bab9d7bb23e99b85a86cf3abaeca0751aa572f9d313ccd6"
+    },
+    {
+      "path": "app/ffxiv/templates/questlog_web/ffxiv_resets.html",
+      "sha256": "7e0b488a42d5ebb0ab61952f1b3912342ad5e0900cfe52a6d1ff531e020752fe"
+    },
+    {
+      "path": "app/ffxiv/urls.py",
+      "sha256": "f5fd603bab875b425e849a5fe0f5d5275c4b38bad8ab6d5633aa6b5ce4827848"
+    },
+    {
+      "path": "app/lfg/lfg_service.py",
+      "sha256": "1e589ae29d3d01f23485d52fd2bf485ec7a7ed9f4d92bc55b1f47ad1d33f61eb"
+    },
+    {
+      "path": "app/lfg/models.py",
+      "sha256": "5f2216eb5941f95f87768b2cf52db1bf9cf5f83d1e9b7a45805c944395db753a"
+    },
+    {
+      "path": "app/questlog_web/models.py",
+      "sha256": "0aff73cdac9ab072d52ae02a30c75fa50940b8e079b88027862befe8c12748df"
+    },
+    {
+      "path": "app/questlog_web/helpers.py",
+      "sha256": "946de1d2c57b90631e5e0d45b2d945a774b1377d075783c6f6bf42652f3f7194"
+    },
+    {
+      "path": "app/questlog_web/urls.py",
+      "sha256": "423068f75dee746d77b306321ddecb4692f4d327c0cb29d98dea84e3ed09a4ff"
+    }
+  ],
+  "shared_integration": true,
+  "phase": "post_integration_source_snapshot",
+  "main_acceptance_receipt": "deploy/alfador-ai/research-candidate-acceptance.json"
+}

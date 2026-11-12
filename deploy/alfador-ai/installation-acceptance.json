@@ -1,0 +1,48 @@
+{
+  "schema": "questlog.alfador-ai.installation-progress.v1",
+  "observed_at": "2026-11-10T15:04:34Z",
+  "schema_installed": true,
+  "registration_enabled": true,
+  "registered_owner_ids": [1],
+  "backup_directory": "/srv/ch-webserver/backups/alfador-tracker/20261110T143445441443Z",
+  "backup_directory_mode": "0700",
+  "backup_file_mode": "0600",
+  "mysql_verification": {
+    "concurrent_code_exchange": "exactly_one_success",
+    "concurrent_refresh": "one_success_then_family_revoked",
+    "concurrent_revoke_refresh": "no_surviving_active_family",
+    "revocation_before_check": "inactive",
+    "fixture_rows_removed": true,
+    "legacy_keys_unchanged": true,
+    "synthetic_negative_owner_only": true
+  },
+  "production_credentials_issued": false,
+  "tracker_rows_changed": false,
+  "services_restarted_by_operator": true,
+  "services_restarted_by_agent": false,
+  "live_mtls_verified": true,
+  "mtls_evidence": {
+    "origin_address": "192.168.1.154",
+    "https_hostname": "questlog.casual-heroes.com",
+    "successful_probe_at": "2026-11-10T15:02:04Z",
+    "request_id": "_1oLqXHeJl28F8enV0ZxtQdx4ZZoFpRqVlSIyw3eJE4",
+    "http_status": 200,
+    "server_a_audit_event": "introspect_window",
+    "server_a_audit_decision": "deny",
+    "denial_reason": "synthetic_token_correctly_inactive_not_certificate_failure",
+    "without_certificate_http_status": 403,
+    "forged_identity_headers_http_status": 403,
+    "cloudflare_route_not_suitable_for_origin_client_mtls": true
+  },
+  "client_certificate_sha256": "fba1d6dfe4c8dac50be54f1d88c393a1dac338e9f5d0daa1cba3bb20383bfad0",
+  "client_certificate_expires_at": "2026-12-10T14:45:12Z",
+  "live_discovery_enabled": true,
+  "real_owner_grants_observed": 0,
+  "owner_end_to_end_acceptance": false,
+  "remaining": [
+    "Core operator-configured direct-origin introspection transport",
+    "permanent service-readable certificate installation on Server B",
+    "Desktop independent AI PKCE integration",
+    "real owner consent, voice, renewal, revocation and Tracker-independence acceptance"
+  ]
+}

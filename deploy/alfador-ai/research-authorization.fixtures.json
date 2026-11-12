@@ -1,0 +1,51 @@
+{
+  "schema": "questlog.alfador-ai.research-authorization-fixtures.v1",
+  "synthetic_only": true,
+  "live_acceptance": false,
+  "research_granted": {
+    "schema": "questlog.alfador-ai.introspection.v3",
+    "active": true,
+    "iss": "https://questlog.casual-heroes.com",
+    "aud": "alfador.core.ai.v1",
+    "client_id": "alfador-ai-windows",
+    "subject_id": "synthetic_subject_xxxxxxxxxxxxxxxx",
+    "grant_id": "synthetic_grant_yyyyyyyyyyyyyyyy",
+    "device_id": "synthetic-device-1",
+    "consent_version": "alfador-ai-connect-v3",
+    "issued_at": 1800000000,
+    "expires_at": 1800000600,
+    "scopes": ["ai:conversation", "ai:research"],
+    "resources": [],
+    "capabilities": {
+      "conversation": true,
+      "local_observations": false,
+      "steam_activity_read": false,
+      "game_research": true,
+      "private_context": false
+    }
+  },
+  "conversation_only": {
+    "schema": "questlog.alfador-ai.introspection.v3",
+    "active": true,
+    "iss": "https://questlog.casual-heroes.com",
+    "aud": "alfador.core.ai.v1",
+    "client_id": "alfador-ai-windows",
+    "subject_id": "synthetic_subject_xxxxxxxxxxxxxxxx",
+    "grant_id": "synthetic_grant_yyyyyyyyyyyyyyyy",
+    "device_id": "synthetic-device-1",
+    "consent_version": "alfador-ai-connect-v3",
+    "issued_at": 1800000000,
+    "expires_at": 1800000600,
+    "scopes": ["ai:conversation"],
+    "resources": [],
+    "capabilities": {
+      "conversation": true,
+      "local_observations": false,
+      "steam_activity_read": false,
+      "game_research": false,
+      "private_context": false
+    }
+  },
+  "revoked_or_expired": {"active": false},
+  "required_denials": ["wrong_device", "wrong_audience", "owner_override", "unrequested_scope", "research_gate_disabled", "unimplemented_broker"]
+}

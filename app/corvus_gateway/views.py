@@ -884,6 +884,16 @@ def _err_special_rows():
     return rows
 
 
+def _catalog_access_error(request, game):
+    """Legacy and new catalog transports honor the same game-hub policy."""
+    from .game_services import authorize_game
+    try:
+        authorize_game(game,request.corvus_principal.actor)
+    except BuildAnalysisError as exc:
+        return _analysis_error(exc)
+    return None
+
+
 @lru_cache(maxsize=9)
 def _custom_catalog_rows(game):
     """Return records from tracked, game-owned public catalog adapters."""
@@ -984,6 +994,7 @@ def _custom_catalog_rows(game):
             "nrftw_items", "nrftw_entities", "nrftw_world",
             "nrftw_systems", "nrftw_gathering", "nrftw_quest_chains",
             "nrftw_elements", "nrftw_calculations",
+            "nrftw_modifiers", "nrftw_balance", "nrftw_calculator_config",
         ):
             payload = load_dataset(dataset)
             if isinstance(payload, dict):
@@ -1327,6 +1338,7 @@ def manifest(request):
     return JsonResponse({
         "schema_version": SCHEMA_VERSION,
         "service": "QuestLog Corvus read gateway",
+        "game_data_openapi_url": "/api/v1/corvus/game-data-openapi/",
         "authority": {
             "scope": CORVUS_READ_SCOPE,
             "granted_scopes": sorted(request.corvus_principal.scopes),
@@ -1346,6 +1358,7 @@ def manifest(request):
                 "categories_url": f"/api/v1/corvus/games/{key}/categories/",
                 "search_url": f"/api/v1/corvus/games/{key}/search/?q={{query}}",
                 "records_url": f"/api/v1/corvus/games/{key}/records/",
+                "deep_manifest_url": f"/api/v1/corvus/games/{key}/manifest/",
             }
             for key, value in games.items()
         ],
@@ -1368,6 +1381,8 @@ def manifest(request):
                 },
             },
             "steam_activity": steam_activity_discovery(),
+            "game_discovery": {"url":"/api/v1/corvus/discovery/manifest/","required_scope":CORVUS_READ_SCOPE},
+            "steamquest_pick": {"method":"POST","url":"/api/v1/corvus/me/steamquest/pick/","required_scope":CORVUS_READ_SCOPE,"owner_only":True},
             "public": [
                 "games", "knowledge", "game-categories", "game-search",
                 "game-records", "game-record-detail", "err-deep-manifest",
@@ -1537,6 +1552,7 @@ def games(request):
             ),
             "categories_url": f"/api/v1/corvus/games/{key}/categories/",
             "records_url": f"/api/v1/corvus/games/{key}/records/",
+            "deep_manifest_url": f"/api/v1/corvus/games/{key}/manifest/",
         })
     return JsonResponse({"schema_version": SCHEMA_VERSION, "games": rows})
 
@@ -1544,6 +1560,8 @@ def games(request):
 @corvus_read_required
 def vins_locations(request):
     from app.elden_ring_vins.release import location_page
+    denied=_catalog_access_error(request,'erv')
+    if denied is not None:return denied
     if set(request.GET) - {'record_id', 'offset', 'limit'}:
         return JsonResponse({'error': {'code': 'invalid_query'}}, status=400)
     try:
@@ -1569,6 +1587,8 @@ def game_search(request, game):
             {"error": {"code": "unsupported_game_search", "message": "This game does not have a registered search adapter."}},
             status=404,
         )
+    denied=_catalog_access_error(request,canonical)
+    if denied is not None:return denied
     query = " ".join(str(request.GET.get("q") or "").split())[:100]
     category = _category(request)
     if len(query) < 2:
@@ -1610,6 +1630,8 @@ def game_records(request, game):
             {"error": {"code": "unsupported_game_catalog", "message": "This game does not have a registered catalog adapter."}},
             status=404,
         )
+    denied=_catalog_access_error(request,canonical)
+    if denied is not None:return denied
     query = " ".join(str(request.GET.get("q") or "").split())[:100]
     category = _category(request)
     limit = _limit(request)
@@ -1649,6 +1671,8 @@ def game_categories(request, game):
             {"error": {"code": "unsupported_game_catalog", "message": "This game does not have a registered catalog adapter."}},
             status=404,
         )
+    denied=_catalog_access_error(request,canonical)
+    if denied is not None:return denied
     try:
         categories = _catalog_categories(canonical)
     except Exception as error:
@@ -1676,6 +1700,8 @@ def game_record(request, game, record_id):
             {"error": {"code": "unsupported_game_catalog", "message": "This game does not have a registered catalog adapter."}},
             status=404,
         )
+    denied=_catalog_access_error(request,canonical)
+    if denied is not None:return denied
     try:
         record = _catalog_record(canonical, record_id)
     except Exception as error:
@@ -1725,6 +1751,9 @@ def knowledge(request):
     results = []
     failed = []
     for game in games_to_query:
+        if _catalog_access_error(request,game) is not None:
+            failed.append(game)
+            continue
         try:
             matches = _catalog_page(
                 game, query, per_game_limit, 0, category=category,

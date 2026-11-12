@@ -48,6 +48,7 @@ ERR_BUILD_COLUMNS = ER_BUILD_COLUMNS[:-2] + (
 
 
 GAME_ALIASES = {
+    "ms2": "mortal_shell_2",
     'erv': 'erv', 'elden_ring_vins': 'erv', 'elden-ring-vins': 'erv',
     "elden_ring": "elden_ring",
     "elden-ring": "elden_ring",

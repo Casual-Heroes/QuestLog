@@ -7,6 +7,7 @@ from app.alfador_tracker.database import engine, session
 from app.alfador_tracker.operations import install
 from app.alfador_tracker import schema as s, service
 from app.alfador_tracker.protocol import CLIENT, opaque, BUILD_WRITE_SCOPE, JOURNEY_LIFECYCLE_SCOPE, scopes
+from app.alfador_tracker.protocol import GAME_READ_SCOPE, GAME_ANALYZE_SCOPE
 
 
 class Command(BaseCommand):
@@ -29,6 +30,8 @@ class Command(BaseCommand):
         lifecycle=sub.add_parser('allow-journey-lifecycle',help='Allow new explicit end/reopen consent; preserve owners, build permissions and old grants.')
         lifecycle.add_argument('--confirm-log-redaction',action='store_true',required=True)
         sub.add_parser('deny-journey-lifecycle',help='Remove only Journey lifecycle registration; unchanged read-only grants remain valid.')
+        data=sub.add_parser('allow-game-data',help='Register new explicit catalog/calculation consent; preserve owners and existing grants. No writes.')
+        data.add_argument('--confirm-log-redaction',action='store_true',required=True)
         reads=sub.add_parser('verify-reads');reads.add_argument('--owner-user-id',type=int,required=True)
     def handle(self,*args,**options):
         action=options['operation']
@@ -77,7 +80,19 @@ class Command(BaseCommand):
                     'credentials_issued':False,'game_data_writes':False}))
             return
         with session() as db:
-            if action in ('allow-build-write','allow-journey-lifecycle'):
+            if action=='allow-game-data':
+                if not options['confirm_log_redaction']:raise CommandError('Live log redaction verification is required.')
+                db.execute(select(s.clients).where(s.clients.c.client_id==CLIENT).with_for_update()).mappings().one()
+                current=service.policy(db,active=False)
+                if not current['enabled'] or not current['owners']:raise CommandError('An enabled owner-restricted pilot is required.')
+                for owner in current['owners']:service.account(db,owner)
+                allowed=scopes(' '.join(sorted(set(current['scopes'].split())|{GAME_READ_SCOPE,GAME_ANALYZE_SCOPE})))
+                db.execute(update(s.clients).where(s.clients.c.client_id==CLIENT).values(scopes=allowed,updated_at=int(time.time())))
+                service.audit(db,'operator_game_data','allow','logging_verified')
+                self.stdout.write(json.dumps({'enabled':True,'owner_ids':current['owners'],
+                    'game_read_scope_registered':True,'game_analyze_scope_registered':True,
+                    'existing_grants_elevated':False,'writes_added':False}))
+            elif action in ('allow-build-write','allow-journey-lifecycle'):
                 if not options['confirm_log_redaction']:raise CommandError('Live log redaction verification is required.')
                 db.execute(select(s.clients).where(s.clients.c.client_id==CLIENT).with_for_update()).mappings().one()
                 current=service.policy(db,active=False)

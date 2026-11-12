@@ -1,0 +1,156 @@
+"""Operator-only native dependency inventory; never caller-selected paths.
+
+Pin complete application Python plus fixed native data roots, not just a
+version label or one manifest. Rehash bytes rather than trusting filesystem
+timestamps, which can be coarse. No filesystem inventory is sent
+to the model. Registration remains independently disabled.
+"""
+import hashlib
+import json
+import os
+from pathlib import Path
+
+from .protocol import Denied
+
+ROOT = Path('/srv/ch-webserver')
+SCHEMA = 'questlog.ai-native-dependencies.v1'
+DATA_ROOTS = {
+    'elden_ring': ('app/questlog_web/data', 'app/elden_ring/data', 'app/elden_ring_reforged/data', 'app/runtime_data/er_err_regulation',
+        'app/runtime_data/er_err_site', 'app/runtime_data/err_combat', 'app/runtime_data/err_map_site'),
+    'err': ('app/questlog_web/data', 'app/elden_ring/data', 'app/elden_ring_reforged/data', 'app/runtime_data/er_err_regulation',
+        'app/runtime_data/er_err_site', 'app/runtime_data/err_combat', 'app/runtime_data/err_map_site'),
+    'ffxiv': ('app/ffxiv/static/data',),
+}
+SUFFIXES = ('.json', '.json.gz', '.zip', '.csv')
+MAX_FILES = 6000
+MAX_BYTES = 4 * 1024**3
+
+
+def canonical(value):
+    return json.dumps(value, sort_keys=True, separators=(',', ':'), allow_nan=False).encode()
+
+
+def allowed(game, relative):
+    path = Path(relative)
+    return (isinstance(relative, str) and not path.is_absolute() and '..' not in path.parts
+        and (relative.startswith('app/') and path.suffix == '.py'
+             or any(relative.startswith(root+'/') for root in DATA_ROOTS.get(game, ()))
+                and relative.endswith(SUFFIXES)))
+
+
+def checked_path(game, relative):
+    if not isinstance(relative, str) or not allowed(game, relative):
+        raise Denied('invalid_native_dependency', 503)
+    path = ROOT/relative
+    if any(p.is_symlink() for p in (path, *path.parents)) or not path.is_file():
+        raise Denied('native_dependency_missing', 503)
+    return path
+
+
+def hashed(relative, device, inode, size, mtime, ctime):
+    path = ROOT/relative
+    value = hashlib.sha256()
+    with path.open('rb') as source:
+        for chunk in iter(lambda: source.read(1024*1024), b''):
+            value.update(chunk)
+    after = path.stat()
+    if (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns) != (device, inode, size, mtime, ctime):
+        raise Denied('native_dependency_changed', 409)
+    return value.hexdigest()
+
+
+def entry(game, relative):
+    path = checked_path(game, relative)
+    stat = path.stat()
+    return {'path': relative, 'bytes': stat.st_size, 'sha256': hashed(relative,
+        stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns)}
+
+
+def verify(document):
+    if (not isinstance(document, dict) or set(document) != {'schema', 'game', 'version', 'files'}
+            or document['schema'] != SCHEMA or document['game'] not in DATA_ROOTS
+            or not isinstance(document['files'], list) or not 1 <= len(document['files']) <= MAX_FILES):
+        raise Denied('invalid_native_dependency_manifest', 503)
+    seen = set(); total = 0
+    for expected in document['files']:
+        if not isinstance(expected, dict) or set(expected) != {'path', 'bytes', 'sha256'}:
+            raise Denied('invalid_native_dependency_manifest', 503)
+        if not isinstance(expected['path'], str) or expected['path'] in seen:
+            raise Denied('invalid_native_dependency_manifest', 503)
+        seen.add(expected['path'])
+        actual = entry(document['game'], expected['path'])
+        total += actual['bytes']
+        if total > MAX_BYTES or actual != expected:
+            raise Denied('native_dependency_changed', 409)
+    return True
+
+
+def build(game):
+    if game not in DATA_ROOTS:
+        raise Denied('native_pin_generator_not_supported', 503)
+    # Load the actual native calculator before recording its source/data tree.
+    if game in ('elden_ring', 'err'):
+        from app.questlog_web.soulslike_database_release import _err_builder_regulation, _vanilla_builder_regulation
+        native = (_err_builder_regulation if game == 'err' else _vanilla_builder_regulation)()
+        version = str(native['regulation_version'])
+    else:
+        # FFXIV provider responses have their own observation/patch semantics;
+        # this identifier pins QuestLog's local catalog, not a claimed FF patch.
+        version = 'questlog-ffxiv-local-catalog-v1'
+    paths = {str(p.relative_to(ROOT)) for p in (ROOT/'app').rglob('*.py')
+             if '__pycache__' not in p.parts and not p.is_symlink()}
+    for relative in DATA_ROOTS[game]:
+        base = ROOT/relative
+        if not base.is_dir():
+            raise Denied('native_dependency_root_missing', 503)
+        paths.update(str(p.relative_to(ROOT)) for p in base.rglob('*')
+                     if p.is_file() and str(p).endswith(SUFFIXES))
+    document = {'schema': SCHEMA, 'game': game, 'version': version,
+        'files': [entry(game, path) for path in sorted(paths)]}
+    verify(document)
+    data = [item for item in document['files'] if not item['path'].endswith('.py')]
+    source = [item for item in document['files'] if item['path'].endswith('.py')]
+    return document, {'game': game, 'version': version,
+        'data_digest': hashlib.sha256(canonical(data)).hexdigest(),
+        'calculator_digest': hashlib.sha256(canonical(source)).hexdigest()}
+
+
+def install_worker_guard(db, game):
+    """A spawned worker may not silently load a new unpinned native artifact.
+
+    The parent verifies bytes on admission/final release. This guard binds actual
+    file opens to that inventory, including settings-directed paths. Standard
+    Python dependencies and OS trust stores are outside this game-data guard.
+    """
+    import sys
+    from sqlalchemy import select
+    from . import research_sessions_schema as s
+    row = db.execute(select(s.releases.c.document_json).where(s.releases.c.game == game)).scalar_one()
+    pin = json.loads(row)
+    paths = set()
+    for artifact in pin['files']:
+        relative = artifact['path']
+        if Path(relative).name.startswith('research-native-dependencies-'):
+            path = ROOT/relative
+            raw = path.read_bytes()
+            if hashlib.sha256(raw).hexdigest() != artifact['sha256']:
+                raise Denied('release_changed', 409)
+            manifest = json.loads(raw)
+            paths.update(str(ROOT/item['path']) for item in manifest['files'])
+            paths.add(str(path))
+    if not paths:
+        raise Denied('native_dependency_inventory_required', 503)
+
+    def opened(event, arguments):
+        if event != 'open' or not isinstance(arguments[0], (str, bytes, os.PathLike)):
+            return
+        path = os.fsdecode(arguments[0])
+        absolute = os.path.abspath(path)
+        is_native = absolute.startswith(str(ROOT/'app')+'/')
+        external_data = absolute.startswith(('/mnt/', '/srv/')) and not absolute.startswith(str(ROOT/'chwebsiteprj')+'/')
+        if not (is_native or external_data) or not absolute.endswith(('.py', *SUFFIXES)):
+            return
+        if absolute not in paths:
+            raise Denied('unverified_native_dependency', 503)
+
+    sys.addaudithook(opened)

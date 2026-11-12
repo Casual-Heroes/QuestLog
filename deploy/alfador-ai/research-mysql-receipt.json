@@ -1,0 +1,18 @@
+{
+  "schema": "questlog.alfador-ai.research.mysql-acceptance.v1",
+  "status": "passed",
+  "real_innodb": true,
+  "synthetic_negative_owner_only": true,
+  "production_tables_mutated": false,
+  "concurrent_session_creation": "one_winner",
+  "concurrent_session_replay": "same_session",
+  "concurrent_calls_and_replay": "one_admission_one_computation_identical_receipt",
+  "end_during_execution": "result_discarded",
+  "revocation_during_execution": "result_discarded_and_replay_denied",
+  "selected_revision_during_execution": "result_discarded",
+  "release_change_during_execution": "result_discarded",
+  "fixture_cleanup_verified": true,
+  "credentials_issued": false,
+  "policy_elevated": false,
+  "live_owner_acceptance": false
+}

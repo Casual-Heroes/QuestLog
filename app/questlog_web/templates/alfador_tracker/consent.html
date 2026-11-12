@@ -1,23 +1,51 @@
 {% extends "questlog_web/base_web.html" %}
-{% block title %}Connect Alfador Tracker | QuestLog{% endblock %}
+{% block title %}Connect QuestLog Tracker | QuestLog{% endblock %}
 {% block web_content %}
-<main class="mx-auto max-w-xl px-6 py-12 text-neutral-100">
-  <h1 class="text-3xl font-bold">Connect Alfador Tracker</h1>
-  <p class="mt-4">Connecting as <strong>{{ web_user.display_name|default:web_user.username }}</strong> <span class="text-neutral-400">(@{{ web_user.username }})</span>.</p>
-  <p class="mt-4">Alfador Desktop {{ device_app_version }} is requesting access to your QuestLog account. Read access does not permit saving changes.</p>
-  <ul class="my-5 list-disc pl-6">
-    {% for scope in scopes %}<li>{% if scope == 'tracker:profile:read' %}Your basic account display name{% elif scope == 'tracker:builds:read' %}Your saved Elden Ring and Reforged builds{% elif scope == 'tracker:journeys:read' %}Your active and completed Elden Ring and Reforged Journeys and boss progress{% elif scope == 'tracker:builds:write' %}Optional manual saves to existing builds, only if separately approved below{% elif scope == 'tracker:journeys:lifecycle' %}Optional manual ending/reopening of existing Journeys, only if separately approved below{% endif %}</li>{% endfor %}
-  </ul>
-  <p>This does not enable AI, connect to Alfador Core, or replace your existing Tracker login. Local tracking works even if you cancel. Build editing is off unless you explicitly approve it below.</p>
-  <p class="mt-3">Access expires after 10 minutes; this installation can renew its approved access for up to 90 days, with a 30-day inactivity limit. You can revoke it independently.</p>
-  <form method="post" action="/alfador-tracker/authorize/" class="mt-6 flex flex-wrap gap-3">
+<main class="mx-auto max-w-xl px-6 py-12 text-neutral-100 space-y-6">
+  <header>
+    <h1 class="text-3xl font-bold">{% if recovery_tracking %}Reconnect and continue tracking{% elif recovery_request %}Reconnect QuestLog Tracker{% else %}Connect QuestLog Tracker{% endif %}</h1>
+    <p class="mt-3">Connecting as <strong>{{ web_user.display_name|default:web_user.username }}</strong> <span class="text-neutral-400">(@{{ web_user.username }})</span>.</p>
+    <p class="mt-2 text-neutral-300">Use your QuestLog account in Alfador Desktop {{ device_app_version }}.</p>
+    {% if recovery_tracking %}<p class="mt-3 text-sm text-neutral-300">Select both reconnection and Journey tracking to resume with this same sign-in. If tracking is not selected, reconnection permission is not granted. Nothing starts automatically.</p>{% endif %}
+  </header>
+
+  {% if connection_notices %}
+  <section class="rounded-xl border border-neutral-700 bg-neutral-900/60 p-5" aria-labelledby="tracker-connection-features">
+    <h2 id="tracker-connection-features" class="font-semibold">Your account in Desktop</h2>
+    <ul class="mt-3 list-disc space-y-2 pl-5 text-sm text-neutral-300">
+      {% for notice in connection_notices %}<li>{{ notice }}</li>{% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
+  <form method="post" action="/alfador-tracker/authorize/" class="space-y-5">
     {% csrf_token %}
     <input type="hidden" name="authorization_request_id" value="{{ authorization_request_id }}">
     <input type="hidden" name="scope" value="{{ scope_value }}">
-    {% if 'tracker:builds:write' in scopes %}<label class="block basis-full rounded border border-amber-700 p-4"><input type="checkbox" name="approve_build_write" value="yes"> Allow this Tracker installation to save edits to my existing ER/ERR builds when I press Save in Desktop. This does not permit publishing, deleting, editing Journeys, or AI/Core access.</label>{% endif %}
-    {% if 'tracker:journeys:lifecycle' in scopes %}<label class="block basis-full rounded border border-amber-700 p-4"><input type="checkbox" name="approve_journey_lifecycle" value="yes"> Allow this Tracker installation to end or reopen my existing ER/ERR Journeys when I explicitly confirm the action in Desktop. This does not permit creating/deleting Journeys, changing progress or save/build bindings, or AI/Core access. Finalized hardcore and competition records cannot be reopened.</label>{% endif %}
-    <button type="submit" name="decision" value="deny" autofocus class="rounded border px-5 py-3">Cancel</button>
-    <button type="submit" name="decision" value="approve" class="rounded border border-violet-400 px-5 py-3">{% if 'tracker:builds:write' in scopes or 'tracker:journeys:lifecycle' in scopes %}Allow selected access{% else %}Allow read-only access{% endif %}</button>
+    <input type="hidden" name="consent_version" value="{{ consent_version }}">
+
+    {% for choice in connection_choices %}
+    <div class="rounded-xl border border-neutral-700 p-4">
+      <label class="flex items-start gap-3">
+        <input type="checkbox" name="{{ choice.field }}" value="yes" class="mt-1">
+        <span><strong class="block">{{ choice.title }}</strong><span class="mt-1 block text-sm text-neutral-300">{{ choice.description }}</span></span>
+      </label>
+      <details class="mt-2 text-xs text-neutral-400"><summary class="cursor-pointer">Technical permissions</summary><ul class="mt-2 list-disc pl-5">{% for scope in choice.scopes %}<li><code>{{ scope }}</code></li>{% endfor %}</ul></details>
+    </div>
+    {% endfor %}
+
+    <p class="text-sm text-neutral-400">This connects Tracker only. Alfador AI is separate and optional. Your game saves are never changed. Local tracking still works if you cancel.</p>
+    <details class="text-sm text-neutral-400">
+      <summary class="cursor-pointer">Connection and privacy details</summary>
+      <p class="mt-2">Desktop can stay connected for up to 90 days, or until 30 days of inactivity. Its short-lived access renews every 10 minutes. You can revoke this device independently.</p>
+      <p class="mt-2">Only your own private records can be changed. Journey linking and device recovery still need confirmation for the specific Journey. Existing save and character locks are preserved. Reconnecting is not an automatic migration from an older Tracker.</p>
+      <p class="mt-2">Tracking does not award XP or competitive scores. Finalized hardcore and competition records cannot be reopened.</p>
+    </details>
+    <p class="text-sm text-neutral-300">Connecting provides the account reads above. Optional features are enabled only when selected; you can enable them later with a new connection approval.</p>
+    <div class="flex gap-3">
+      <button type="submit" name="decision" value="deny" autofocus class="rounded-lg border border-neutral-600 px-5 py-3">Cancel</button>
+      <button type="submit" name="decision" value="approve" class="rounded-lg bg-violet-600 hover:bg-violet-500 px-5 py-3 font-semibold">Connect Tracker</button>
+    </div>
   </form>
 </main>
 {% endblock %}

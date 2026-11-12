@@ -1,0 +1,63 @@
+{
+  "authenticated_acceptance": false,
+  "checks": [
+    {
+      "body_sha256": "ee570b22376dfe031bea604dc49719f34b405c1232eb32bfc769b6f5b7bfab86",
+      "cache_control": "no-store",
+      "enabled": true,
+      "http": 200,
+      "operation_count": 0,
+      "path": "/api/v1/alfador-ai/manifest/",
+      "version": "1.0.0"
+    },
+    {
+      "body_sha256": "2c2fc6cac81e7c1f62b181c840db314d11bb03a30c3ee98a4f7e47cb6ded69a3",
+      "cache_control": "no-store",
+      "enabled": false,
+      "http": 200,
+      "operation_count": 9,
+      "path": "/api/v1/alfador-ai/research/manifest/",
+      "version": "1.0.0"
+    },
+    {
+      "body_sha256": "0a6b8c75b36d1afaf9957c07f7b1391da222ddbeef7aa381ee63ddb11be53f78",
+      "cache_control": "no-store",
+      "enabled": null,
+      "http": 200,
+      "operation_count": 0,
+      "path": "/api/v1/alfador-ai/research/openapi/",
+      "version": null
+    },
+    {
+      "body_sha256": "9655e925e050d9a21ba4bdfc2416597be4d0c304e74143bc880d671bc7991f4a",
+      "cache_control": "no-store",
+      "enabled": true,
+      "http": 200,
+      "operation_count": 0,
+      "path": "/api/v1/alfador-tracker/manifest/",
+      "version": null
+    },
+    {
+      "body_sha256": "e4023ad1c07ae108bb725b8a41c51ec093fb2fe3a76719dd609cc92374157e54",
+      "cache_control": "no-store",
+      "enabled": true,
+      "http": 200,
+      "operation_count": 0,
+      "path": "/api/v1/alfador-tracker/unlink-manifest/",
+      "version": null
+    },
+    {
+      "body_sha256": "3df0a532cc357abd47ae16cb1cbdc95cef59a82f8af97c6dbe8e5ebd5e3c75d5",
+      "cache_control": "no-store",
+      "enabled": true,
+      "http": 200,
+      "operation_count": 0,
+      "path": "/api/v1/alfador-tracker/gameplay/manifest/",
+      "version": null
+    }
+  ],
+  "credential_free": true,
+  "observed_date": "2026-11-11",
+  "production_reload_performed": false,
+  "schema": "questlog.ai-research.public-transport-check.v1"
+}

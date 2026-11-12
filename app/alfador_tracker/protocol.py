@@ -13,7 +13,18 @@ AUDIENCE = 'questlog.alfador-tracker.v1'
 SCOPES = ('tracker:profile:read', 'tracker:builds:read', 'tracker:journeys:read')
 BUILD_WRITE_SCOPE = 'tracker:builds:write'
 JOURNEY_LIFECYCLE_SCOPE = 'tracker:journeys:lifecycle'
-ALLOWED_SCOPES = (*SCOPES, BUILD_WRITE_SCOPE, JOURNEY_LIFECYCLE_SCOPE)
+GAME_READ_SCOPE = 'tracker:data:read'
+GAME_ANALYZE_SCOPE = 'tracker:data:calculate'
+ENROLLMENT_SCOPE = 'tracker:enroll:write'
+PLAY_CONTROL_SCOPE = 'tracker:timing'
+PLAY_DEATH_SCOPE = 'tracker:deaths'
+PLAY_PROGRESS_SCOPE = 'tracker:progress'
+PLAY_ITEMS_SCOPE = 'tracker:collections'
+RECOVERY_SCOPE = 'tracker:recover'
+GAMEPLAY_SCOPES = (PLAY_CONTROL_SCOPE, PLAY_DEATH_SCOPE, PLAY_PROGRESS_SCOPE, PLAY_ITEMS_SCOPE)
+SCOPE_STORAGE_MAX = 256
+ALLOWED_SCOPES = (*SCOPES, BUILD_WRITE_SCOPE, JOURNEY_LIFECYCLE_SCOPE,
+                  GAME_READ_SCOPE, GAME_ANALYZE_SCOPE, ENROLLMENT_SCOPE, *GAMEPLAY_SCOPES, RECOVERY_SCOPE)
 ACCESS_SECONDS = 600
 IDLE_SECONDS = 30 * 86400
 ABSOLUTE_SECONDS = 90 * 86400
@@ -67,7 +78,18 @@ def scopes(value):
         raise TrackerError('invalid_scope')
     if JOURNEY_LIFECYCLE_SCOPE in selected and SCOPES[2] not in selected:
         raise TrackerError('invalid_scope')
-    return ' '.join(v for v in ALLOWED_SCOPES if v in selected)
+    if ENROLLMENT_SCOPE in selected and SCOPES[2] not in selected:
+        raise TrackerError('invalid_scope')
+    if RECOVERY_SCOPE in selected and SCOPES[2] not in selected:
+        raise TrackerError('invalid_scope')
+    if set(selected)&set(GAMEPLAY_SCOPES) and SCOPES[2] not in selected:
+        raise TrackerError('invalid_scope')
+    if set(selected)&{PLAY_DEATH_SCOPE,PLAY_PROGRESS_SCOPE,PLAY_ITEMS_SCOPE} and PLAY_CONTROL_SCOPE not in selected:
+        raise TrackerError('invalid_scope')
+    canonical = ' '.join(v for v in ALLOWED_SCOPES if v in selected)
+    if len(canonical) > SCOPE_STORAGE_MAX:
+        raise TrackerError('invalid_scope')
+    return canonical
 
 
 def redirect_uri(value):

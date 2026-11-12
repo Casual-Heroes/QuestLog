@@ -13,6 +13,7 @@ import requests
 from app.lfg.lfg_api_auth import APIAuthError, APIPrincipal
 from .auth import CORVUS_READ_SCOPE
 from . import steam_activity as service
+from app.questlog_web import steam_activity_shared as shared
 
 
 @override_settings(CACHES={'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'}})
@@ -20,6 +21,33 @@ class SteamActivityTests(SimpleTestCase):
     def setUp(self):
         cache.clear()
         self.actor = SimpleNamespace(id=71, steam_id='00000000000000001', show_playing_status=True)
+        self.actors = {71: self.actor}
+        self.budgets = {}
+        def charge(key, limit, now, minimum_spacing=0):
+            hits = [stamp for stamp in self.budgets.get(key, []) if 0 <= now - stamp < 60]
+            if len(hits) >= limit or (hits and now - hits[-1] < minimum_spacing):
+                return 60
+            self.budgets[key] = hits + [now]
+            return 0
+        handle = patch.object(shared, 'charge', side_effect=charge)
+        handle.start()
+        self.addCleanup(handle.stop)
+        self.failures = {}
+        def failure(owner, now, reason=None):
+            if reason is not None:
+                self.failures[owner] = (now + 60, reason)
+            return self.failures[owner][1] if owner in self.failures and self.failures[owner][0] > now else None
+        handle = patch.object(shared, 'upstream_failure', side_effect=failure)
+        handle.start()
+        self.addCleanup(handle.stop)
+        for target, replacement in ((shared, 'budget_lock'),):
+            handle = patch.object(target, replacement, side_effect=lambda owner: nullcontext())
+            handle.start()
+            self.addCleanup(handle.stop)
+        handle = patch.object(shared, 'owner_snapshot', side_effect=lambda owner: SimpleNamespace(
+            **vars(self.actors[owner]), generation=str(self.actors[owner].steam_id)))
+        handle.start()
+        self.addCleanup(handle.stop)
         self.factory = RequestFactory()
         self.lock = patch.object(service, '_owner_lock', side_effect=lambda owner: nullcontext())
         self.lock_mock = self.lock.start()
@@ -35,6 +63,8 @@ class SteamActivityTests(SimpleTestCase):
         self.addCleanup(self.fetch.stop)
 
     def run_activity(self, actor=None):
+        if actor:
+            self.actors[actor.id] = actor
         return service.activity_for_owner(actor or self.actor, 'fixture-key')
 
     def principal(self, actor=None, scopes=None):
@@ -136,6 +166,8 @@ class SteamActivityTests(SimpleTestCase):
         self.assertEqual(payload['game']['display_name'], 'Other game')
         self.fetch_mock.assert_called_with(other.steam_id, 'fixture-key')
         self.actor.steam_id = '00000000000000003'
+        self.assertEqual(self.run_activity()[1], 503, 'Relinking must not reset the upstream owner cooldown')
+        self.now.return_value = 1031
         self.run_activity()
         self.fetch_mock.assert_called_with(self.actor.steam_id, 'fixture-key')
         self.assertEqual(self.fetch_mock.call_count, 3)
@@ -179,7 +211,9 @@ class SteamActivityTests(SimpleTestCase):
         self.assertGreater(payload['retry_after_seconds'], 0)
         self.assertEqual(self.fetch_mock.call_count, 1)
         self.lock_mock.side_effect = service.ActivityUnavailable('activity_busy')
-        self.assertEqual(self.run_activity()[1], 503)
+        self.now.return_value = 1061
+        with patch.object(shared.time, 'monotonic', side_effect=[0, 7]):
+            self.assertEqual(self.run_activity()[1], 503)
 
     def test_selectors_overrides_and_bad_scope_are_rejected(self):
         with patch('app.corvus_gateway.auth.resolve_api_principal', return_value=self.principal()):

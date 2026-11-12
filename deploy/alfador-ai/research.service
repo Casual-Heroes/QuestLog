@@ -1,0 +1,26 @@
+[Unit]
+Description=QuestLog isolated delegated AI research
+After=network.target mariadb.service mysql.service
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=/srv/ch-webserver
+Environment="PYTHONDONTWRITEBYTECODE=1"
+Environment="PYTHONPYCACHEPREFIX=/run/questlog-ai-research/pycache"
+RuntimeDirectory=questlog-ai-research
+RuntimeDirectoryMode=0750
+ExecStart=/srv/ch-webserver/chwebsiteprj/bin/gunicorn --config /srv/ch-webserver/deploy/alfador-ai/research.gunicorn.py app.alfador_ai.research_wsgi:application
+Restart=on-failure
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+ReadWritePaths=/srv/ch-webserver/cache /srv/ch-webserver/logs /run/questlog-ai-research
+MemoryMax=1G
+TasksMax=32
+
+[Install]
+WantedBy=multi-user.target

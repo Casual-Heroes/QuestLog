@@ -1,0 +1,45 @@
+{
+  "schema": "questlog.tracker-gameplay.server-a-receipt.v1",
+  "source_implemented": true,
+  "schema_installed": true,
+  "schema_enabled": false,
+  "backup_verified": true,
+  "backup_directory": "/srv/ch-webserver/backups/alfador-tracker/20261108T174629315996Z",
+  "gameplay_scopes_registered": false,
+  "existing_grants_elevated": false,
+  "legacy_keys_unchanged": true,
+  "player_journeys_or_builds_changed": false,
+  "credentials_issued_or_exported": false,
+  "production_services_restarted": false,
+  "stream_service_installed": false,
+  "nginx_stream_route_installed": false,
+  "source_tests": {
+    "passed": 261,
+    "skipped": 0,
+    "isolated_nginx_logging_enabled": true,
+    "scope": "independent Tracker plus legacy manual-session and collection tests"
+  },
+  "real_mysql_fixture_acceptance": {
+    "passed": true,
+    "synthetic_negative_owner_only": true,
+    "parent_policy_account_adapters": "isolated fixture adapters, not real-owner acceptance",
+    "concurrent_start": "one winner and one revision conflict",
+    "duplicate_death": "one death and one history row, same receipt",
+    "final_authorization_denial": "state and receipt rolled back",
+    "revoked_grant": "rejected",
+    "concurrent_recovery": "one transfer and one conflict; disarmed; locks unchanged",
+    "old_device_after_transfer": "denied",
+    "fixture_cleanup_verified": true
+  },
+  "origin_discovery": {
+    "enrollment_manifest_http": 200,
+    "gameplay_manifest_http": 404,
+    "note": "Current website workers have not been reloaded with the new source. Public-edge requests from this environment returned 403; external acceptance remains pending."
+  },
+  "live_gameplay_to_desktop_acceptance": false,
+  "measured_gameplay_to_desktop_latency_ms": null,
+  "verified_legacy_migration": false,
+  "handoff_archive": "packages/questlog-tracker-gameplay-1.0.0-20261108.zip",
+  "handoff_archive_sha256": "8ec41fd023bb6b718af246571b9c3cba98c9ebead8f13fab93736ae305b90829",
+  "next_operator_action": "sudo /usr/bin/python3 -I /srv/ch-webserver/scripts/security/install_tracker_gameplay_stream.py --install"
+}

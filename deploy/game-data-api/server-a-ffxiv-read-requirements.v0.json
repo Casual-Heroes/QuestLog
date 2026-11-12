@@ -1,0 +1,64 @@
+{
+  "schema": "alfador.ffxiv.server-a-read-requirements.v0",
+  "status": "requirements_not_a_deployed_contract",
+  "date": "2026-11-11",
+  "recipients": [
+    "server_a_questlog",
+    "server_b_alfador_core"
+  ],
+  "do_not_invent_paths_scopes_or_grants": true,
+  "requested_reads": [
+    "versioned_item_job_zone_duty_unlock_reward_and_prerequisite_catalogs",
+    "market_listings_and_recent_sales_with_quality_stack_total_world_and_upload_time",
+    "ocean_fishing_departures_registration_deadlines_routes_bait_and_conditional_fish",
+    "hunt_sightings_in_combat_kills_predictions_and_retractions_by_world_instance",
+    "fate_reports_by_world_instance_with_explicit_feed_coverage_and_source",
+    "gathering_node_windows_weather_and_folklore_requirements",
+    "cached_housing_plots_lottery_windows_and_provider_sync_age",
+    "job_guides_and_boss_strategy_links_with_patch_and_spoiler_metadata",
+    "owner_collections_cards_relic_goals_and_content_unlocks_where_supported",
+    "owner_deep_dungeon_and_field_operation_progress_where_supported",
+    "authorized_fc_progress_and_opted_in_group_intentions",
+    "reset_schedules_and_account_checklist_state_if_a_server_store_exists",
+    "questlog_lfg_read_results_without_post_or_join_capability"
+  ],
+  "required_contract_details": [
+    "published_discovery_and_openapi_exact_native_paths_methods_schemas_and_scopes",
+    "independent_AI_actor_binding_verification_audience_expiry_and_revocation",
+    "public_vs_private_classification_no_tracker_cookie_or_legacy_fallback",
+    "provider_coverage_missing_null_unknown_false_and_collection_completeness_semantics",
+    "source_observed_updated_expires_and_retraction_timestamps_in_UTC",
+    "current_world_data_center_territory_instance_and_occurrence_identifiers",
+    "pagination_size_limits_rate_limits_caching_retry_and_upstream_shared_budgets",
+    "stream_or_poll_delivery_contract_no_unpublished_real_time_claims",
+    "canonical_QuestLog_tool_and_item_deep_links_not_guessed_query_parameters",
+    "patch_pinned_game_data_ids_and_schema_version_change_policy",
+    "fixtures_for_stale_partial_empty_revoked_rate_limited_and_cross_owner_denied_reads"
+  ],
+  "server_a_owns": [
+    "website_data_authority",
+    "owner_access",
+    "provider_reuse_and_cache",
+    "canonical_links"
+  ],
+  "server_b_owns": [
+    "assistant_policy",
+    "research",
+    "alert_ranking",
+    "voice",
+    "spoilers",
+    "memory"
+  ],
+  "plugin_owns": [
+    "opted_in_typed_local_observations_only"
+  ],
+  "gaps": [
+    "The current reset page uses browser-local checkmarks; native account synchronization is not verified.",
+    "No worldwide FATE feed has been verified by this review.",
+    "Community ToD or a spawn prediction is not proof that a mark is currently alive.",
+    "Native observation callbacks are not verified competitive progress or XP authority."
+  ],
+  "writes_requested_by_this_handoff": false,
+  "automation_requested": false,
+  "live_account_acceptance": false
+}

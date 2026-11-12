@@ -5,6 +5,7 @@ from django.urls import include, path
 from django.shortcuts import redirect
 from django.views.generic import RedirectView
 from app.alfador_tracker.urls import urlpatterns as alfador_tracker_urlpatterns
+from app.alfador_ai.urls import urlpatterns as alfador_ai_urlpatterns
 
 from app.elden_ring.urls import database_urlpatterns as elden_ring_database_urlpatterns
 from app.elden_ring.urls import landing_urlpatterns as elden_ring_landing_urlpatterns
@@ -647,7 +648,7 @@ from app.elden_ring_vins import views as vins_views
 from app.elden_ring_vins import planner as vins_planner
 from app.elden_ring_vins.catalog import catalog_api as vins_catalog_api
 
-urlpatterns = alfador_tracker_urlpatterns + [
+urlpatterns = alfador_ai_urlpatterns + alfador_tracker_urlpatterns + [
     path('api/soulslike/vins/build-analysis/', vins_planner.build_analysis, name='questlog_web_erv_public_build_analysis'),
     path('api/soulslike/vins/catalog/<slug:category>/', vins_catalog_api, name='questlog_web_erv_catalog_api'),
     path('soulslike/elden-ring-vins/builder/', vins_planner.builder, name='questlog_web_erv_builder'),

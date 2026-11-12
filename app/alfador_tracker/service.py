@@ -10,7 +10,7 @@ from sqlalchemy import select, insert, update, text, and_
 from . import schema as s
 from .protocol import (CLIENT, AUDIENCE, SCOPES, ACCESS_SECONDS, IDLE_SECONDS,
     ABSOLUTE_SECONDS, TrackerError, opaque, digest, purpose_hash, cipher,
-    decrypt_state, challenge, scopes, redirect_uri, version, identifier, BUILD_WRITE_SCOPE, JOURNEY_LIFECYCLE_SCOPE)
+    decrypt_state, challenge, scopes, redirect_uri, version, identifier, BUILD_WRITE_SCOPE, JOURNEY_LIFECYCLE_SCOPE, ENROLLMENT_SCOPE, GAMEPLAY_SCOPES, RECOVERY_SCOPE)
 
 
 def account(db, owner, *, lock=False):
@@ -58,6 +58,7 @@ def rate(db, key, limit, *, seconds=60, now=None):
     count = db.execute(select(s.rates.c.count).where(s.rates.c.key == hashed, s.rates.c.window == window)).scalar_one()
     if count > limit:
         raise TrackerError('rate_limited', 'Wait before retrying this request.', 429, persist=True)
+    return count
 
 
 def audit(db, event, decision, reason, *, owner=None, grant=None, request_id=None,
@@ -76,6 +77,12 @@ def begin_authorization(db, data, browser_binding, *, owner=0, now=None):
         raise TrackerError('invalid_request')
     version(data['app_version'], data['protocol_version'], p['minimum_version'])
     selected = scopes(data['scope'])
+    purpose=data.get('authorization_purpose','connect')
+    if purpose not in ('connect','recover_tracking'):
+        raise TrackerError('invalid_request')
+    if purpose=='recover_tracking' and (not {SCOPES[2],RECOVERY_SCOPE,GAMEPLAY_SCOPES[0]}<=set(selected.split())
+            or ENROLLMENT_SCOPE in selected.split()):
+        raise TrackerError('invalid_scope')
     if not set(selected.split()) <= set(p['scopes'].split()):
         raise TrackerError('invalid_scope')
     from .protocol import STATE_RE
@@ -83,12 +90,37 @@ def begin_authorization(db, data, browser_binding, *, owner=0, now=None):
         raise TrackerError('invalid_request')
     uri = redirect_uri(data['redirect_uri'])
     identifier_value = opaque()
+    # Authenticated encryption binds purpose to this exact request and scope
+    # set. No new DB column and no browser-controlled POST context are needed.
+    envelope={'schema':'tracker-authorization-context.v1','state':data['state'],
+        'purpose':purpose,'request_id':identifier_value,'client_id':CLIENT,'scope_digest':digest(selected)}
     db.execute(insert(s.authorizations).values(id=identifier_value, owner_id=owner,
         client_id=CLIENT, browser_hash=digest(browser_binding), state_hash=digest(data['state']),
-        state_encrypted=cipher().encrypt(data['state'].encode()).decode(),
+        state_encrypted=cipher().encrypt(json.dumps(envelope,separators=(',',':')).encode()).decode(),
         pkce_challenge=data['code_challenge'], redirect_uri=uri, scopes=selected,
         status='pending', app_version=data['app_version'], created_at=now, expires_at=now+300))
     return identifier_value
+
+
+def authorization_context(row):
+    """Read immutable intent from the original pending authorization only."""
+    value=decrypt_state(row['state_encrypted'])
+    from .protocol import STATE_RE
+    if STATE_RE.fullmatch(value):
+        return {'state':value,'purpose':'connect'}  # Pending pre-upgrade request.
+    try:
+        envelope=json.loads(value)
+        if (not isinstance(envelope,dict) or set(envelope)!={'schema','state','purpose','request_id','client_id','scope_digest'}
+                or envelope['schema']!='tracker-authorization-context.v1'
+                or envelope['purpose'] not in ('connect','recover_tracking')
+                or envelope['request_id']!=row['id'] or envelope['client_id']!=row['client_id']
+                or envelope['scope_digest']!=digest(row['scopes'])
+                or not isinstance(envelope['state'],str) or not STATE_RE.fullmatch(envelope['state'])
+                or digest(envelope['state'])!=row['state_hash']):
+            raise ValueError()
+    except (ValueError,TypeError):
+        raise TrackerError('invalid_grant') from None
+    return envelope
 
 
 def authorization(db, transaction_id, browser_binding, *, owner, now=None, lock=False):
@@ -110,7 +142,8 @@ def authorization(db, transaction_id, browser_binding, *, owner, now=None, lock=
 def consent(db, transaction_id, browser_binding, owner, decision, selected, *, now=None):
     now = int(time.time()) if now is None else now
     row = authorization(db, transaction_id, browser_binding, owner=owner, now=now, lock=True)
-    state = decrypt_state(row['state_encrypted'])
+    context=authorization_context(row)
+    state=context['state']
     if decision == 'deny':
         db.execute(update(s.authorizations).where(s.authorizations.c.id == row['id']).values(
             status='denied', owner_id=owner, state_encrypted=''))
@@ -121,11 +154,14 @@ def consent(db, transaction_id, browser_binding, owner, decision, selected, *, n
     selected = scopes(selected)
     if not set(selected.split()) <= set(row['scopes'].split()):
         raise TrackerError('invalid_scope')
+    if context['purpose']=='recover_tracking' and RECOVERY_SCOPE in selected.split() and GAMEPLAY_SCOPES[0] not in selected.split():
+        raise TrackerError('recovery_tracking_requires_timing',status=400)
     code = 'qatc_' + secrets.token_urlsafe(32)
     db.execute(update(s.authorizations).where(s.authorizations.c.id == row['id']).values(
         owner_id=owner, status='approved', scopes=selected, code_hash=digest(code),
         code_expires_at=now+60, state_encrypted=''))
     audit(db, 'authorization', 'allow', 'human_approved', owner=owner, now=now)
+    audit(db,'authorization_context','allow',context['purpose'],owner=owner,request_id=row['id'],now=now)
     return row['redirect_uri'], {'code': code, 'state': state}
 
 
@@ -269,6 +305,6 @@ def authenticate(db, raw, required, app_version, protocol_version, *, now=None, 
     if required not in grant['scopes'].split():
         raise TrackerError('insufficient_scope',status=403)
     owner = account(db,grant['owner_id'])
-    if required in (BUILD_WRITE_SCOPE, JOURNEY_LIFECYCLE_SCOPE) and not db.execute(text('SELECT email_verified FROM web_users WHERE id=:owner'),{'owner':owner['id']}).scalar_one():
+    if required in (BUILD_WRITE_SCOPE, JOURNEY_LIFECYCLE_SCOPE, ENROLLMENT_SCOPE,*GAMEPLAY_SCOPES,RECOVERY_SCOPE) and not db.execute(text('SELECT email_verified FROM web_users WHERE id=:owner'),{'owner':owner['id']}).scalar_one():
         raise TrackerError('verify_email','Verify your QuestLog email before changing builds or Journeys.',403)
     return Principal(owner['id'],grant['id'],frozenset(grant['scopes'].split()),str(owner['username']),app_version)

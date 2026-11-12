@@ -413,3 +413,24 @@ app/questlog_web/static/questlog_web/crimson_desert/*/
 !/deploy/crimson-desert-r11/player-quests-r2.md
 !/deploy/crimson-desert-r11/player-skills-r1.md
 app/questlog_web/static/questlog_web/vins.0366f4e9a9d9.webp
+
+# Reviewed delegated AI research contracts and receipts.
+!/deploy/game-data-api/server-a-ffxiv-read-requirements.v0.json
+!/deploy/game-data-api/server-a-ffxiv-capability-matrix.v1.json
+!/deploy/alfador-ai/activity-acceptance.json
+!/deploy/alfador-ai/RESEARCH_AUTHORIZATION_V3.md
+!/deploy/alfador-ai/research-authorization.openapi.json
+!/deploy/alfador-ai/research-authorization.fixtures.json
+!/deploy/alfador-ai/RESEARCH_BROKER_SERVER_A_HANDOFF.md
+!/deploy/alfador-ai/research-broker.openapi.json
+!/deploy/alfador-ai/research-broker.fixtures.json
+!/deploy/alfador-ai/research-operation-matrix.json
+!/deploy/alfador-ai/research-candidate-acceptance.json
+!/deploy/alfador-ai/SERVER_A_EXECUTION_PACKET.md
+!/deploy/alfador-ai/core-v3-receipt.fixtures.json
+!/deploy/alfador-ai/research-*-receipt.json
+!/deploy/game-data-api/server-a-ffxiv-research-arguments.v1.json
+!/deploy/game-data-api/server-a-ffxiv-research-fixtures.v1.json
+!/deploy/game-data-api/server-a-ffxiv-source-evidence.v1.json
+!/deploy/game-data-api/server-a-ffxiv-extension-handoff.v1.md
+!/deploy/game-data-api/server-a-ffxiv-extension-artifacts.v1.json

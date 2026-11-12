@@ -13,7 +13,7 @@ from django.views.decorators.csrf import csrf_exempt, csrf_protect, ensure_csrf_
 from sqlalchemy.exc import SQLAlchemyError
 from app.questlog_web.helpers import get_web_user, get_client_ip
 from .database import session
-from .protocol import (CLIENT,AUDIENCE,SCOPES,BUILD_WRITE_SCOPE,JOURNEY_LIFECYCLE_SCOPE,TrackerError,opaque,exact_fields,version)
+from .protocol import (CLIENT,AUDIENCE,SCOPES,BUILD_WRITE_SCOPE,JOURNEY_LIFECYCLE_SCOPE,ENROLLMENT_SCOPE,GAMEPLAY_SCOPES,RECOVERY_SCOPE,TrackerError,opaque,exact_fields,version)
 from . import service, reads
 
 log=logging.getLogger(__name__)
@@ -92,8 +92,10 @@ def endpoint(methods, *, scope=None, query=(), native=True, body_max=FORM_MAX):
                     principal=None
                     try:
                         ip=get_client_ip(request)
-                        # The per-IP boundary also covers invalid credentials.
-                        service.rate(db,'native-ip:'+str(ip),180 if scope else 30)
+                        # Keep discovery/token traffic independent from normal
+                        # authenticated requests; neither lane resets the other.
+                        lane = 'authenticated' if scope else 'public'
+                        service.rate(db,'native-ip:'+lane+':'+str(ip),180 if scope else 30)
                         # Invalid requests must not roll back their rate charge.
                         db.commit()
                         if scope:
@@ -105,7 +107,7 @@ def endpoint(methods, *, scope=None, query=(), native=True, body_max=FORM_MAX):
                                 request.headers.get('X-App-Version',''),request.headers.get('X-QuestLog-Protocol',''))
                             service.rate(db,'read:'+str(principal.owner)+':'+principal.grant,120)
                             service.rate(db,'burst:'+str(principal.owner)+':'+principal.grant,20,seconds=1)
-                            if scope in (BUILD_WRITE_SCOPE, JOURNEY_LIFECYCLE_SCOPE):
+                            if scope in (BUILD_WRITE_SCOPE, JOURNEY_LIFECYCLE_SCOPE, ENROLLMENT_SCOPE):
                                 service.rate(db,'write:'+str(principal.owner)+':'+principal.grant,20)
                             db.commit()
                         result=function(request,db,principal,*args,**kwargs)
@@ -148,7 +150,11 @@ def manifest(request,db,principal):
         'minimum_poll_seconds':30,'authorization_endpoint':ISSUER+'/alfador-tracker/authorize/',
         'token_endpoint':ISSUER+'/api/v1/alfador-tracker/token/',
         'revocation_endpoint':ISSUER+'/api/v1/alfador-tracker/revoke/',
-        'openapi_url':ISSUER+'/api/v1/alfador-tracker/openapi/'}
+        'openapi_url':ISSUER+'/api/v1/alfador-tracker/openapi/',
+        'status_manifest_url':ISSUER+'/api/v1/alfador-tracker/status-manifest/',
+        'enrollment_manifest_url':ISSUER+'/api/v1/alfador-tracker/enrollment-manifest/',
+        'binding_correction_manifest_url':ISSUER+'/api/v1/alfador-tracker/binding-corrections/manifest/',
+        'gameplay_manifest_url':ISSUER+'/api/v1/alfador-tracker/gameplay/manifest/'}
 
 
 @endpoint(['GET'],native=False)
@@ -270,6 +276,25 @@ def journey(request,db,principal,journey_id):
     return reads.journey_detail(db,principal.owner,journey_id)
 
 
+@endpoint(['GET'],native=False)
+def status_manifest(request,db,principal):
+    from .status import descriptor
+    policy=service.policy(db,active=False)
+    return descriptor(policy['enabled'],policy['scopes'].split())
+
+
+@endpoint(['GET'],native=False)
+def status_openapi(request,db,principal):
+    from .openapi_status import document
+    return document()
+
+
+@endpoint(['GET'],scope=SCOPES[2],query=('limit','cursor','expected_revision'))
+def tracker_status(request,db,principal,journey_id,section='summary'):
+    from .status import read
+    return read(db,principal.owner,journey_id,section,request.tracker_query)
+
+
 @endpoint(['GET'],scope=SCOPES[2],query=('limit','cursor'))
 def bosses(request,db,principal,journey_id):
     return reads.bosses(db,principal.owner,journey_id,request.tracker_query)
@@ -356,7 +381,7 @@ def authorize(request):
                 initial=request.method=='GET' and set(request.GET)!= {'transaction'}
                 service.rate(db,('authorize-start:' if initial else 'authorize-step:')+str(get_client_ip(request)),5 if initial else 60)
                 if initial:
-                    data=_single(request.GET,AUTH_FIELDS,AUTH_FIELDS)
+                    data=_single(request.GET,AUTH_FIELDS|{'authorization_purpose'},AUTH_FIELDS)
                     if owner:service.rate(db,'authorize-start-owner:'+str(owner.id),5)
                     transaction=service.begin_authorization(db,data,binding,owner=owner.id if owner else 0)
                     return private(HttpResponseRedirect('/alfador-tracker/authorize/?'+urlencode({'transaction':transaction})))
@@ -365,13 +390,14 @@ def authorize(request):
                     transaction=query['transaction']
                 else:
                     if request.GET:raise TrackerError('invalid_request')
-                    data=_form(request,{'authorization_request_id','decision','scope','csrfmiddlewaretoken','approve_build_write','approve_journey_lifecycle'},
+                    data=_form(request,{'authorization_request_id','decision','scope','csrfmiddlewaretoken','consent_version','approve_journey_tracking','approve_build_write','approve_journey_lifecycle','approve_enrollment','approve_gameplay_control','approve_gameplay_deaths','approve_gameplay_progress','approve_gameplay_items','approve_recovery'},
                                {'authorization_request_id','decision','scope'})
                     transaction=data['authorization_request_id']
                 if not owner:
                     return private(HttpResponseRedirect('/login/?'+urlencode({'next':'/alfador-tracker/authorize/?'+urlencode({'transaction':transaction})})))
                 service.rate(db,'authorize-step-owner:'+str(owner.id),30)
                 row=service.authorization(db,transaction,binding,owner=owner.id)
+                context=service.authorization_context(row)
                 if request.method=='POST':
                     selected=data['scope']
                     if data.get('approve_build_write') not in (None,'yes'):raise TrackerError('invalid_request')
@@ -380,13 +406,39 @@ def authorize(request):
                     if data.get('approve_journey_lifecycle') not in (None,'yes'):raise TrackerError('invalid_request')
                     if data.get('approve_journey_lifecycle')!='yes':
                         selected=' '.join(value for value in selected.split() if value!=JOURNEY_LIFECYCLE_SCOPE)
+                    if data.get('approve_enrollment') not in (None,'yes'):raise TrackerError('invalid_request')
+                    if data.get('approve_enrollment')!='yes':
+                        selected=' '.join(value for value in selected.split() if value!=ENROLLMENT_SCOPE)
+                    for permission,field in zip(GAMEPLAY_SCOPES,('approve_gameplay_control','approve_gameplay_deaths','approve_gameplay_progress','approve_gameplay_items')):
+                        if data.get(field) not in (None,'yes'):raise TrackerError('invalid_request')
+                        if data.get(field)!='yes':selected=' '.join(value for value in selected.split() if value!=permission)
+                    if GAMEPLAY_SCOPES[0] not in selected.split():
+                        selected=' '.join(value for value in selected.split() if value not in GAMEPLAY_SCOPES[1:])
+                    if data.get('approve_recovery') not in (None,'yes'):raise TrackerError('invalid_request')
+                    if data.get('approve_recovery')!='yes':
+                        selected=' '.join(value for value in selected.split() if value!=RECOVERY_SCOPE)
+                    if 'consent_version' in data:
+                        from .consent_ui import grouped_selection
+                        selected=grouped_selection(data,purpose=context['purpose'])
                     uri,query=service.consent(db,transaction,binding,owner.id,data['decision'],selected)
+                    if data.get('consent_version') and data['decision']=='approve':
+                        from .consent_ui import choices,VERSION
+                        for choice in choices(data['scope'].split(),context['purpose']):
+                            granted=bool(set(choice['scopes'])&set(selected.split()))
+                            service.audit(db,'tracker_consent_choice','allow',
+                                VERSION+':'+choice['field']+(':+granted' if granted else ':-not_granted'),
+                                owner=owner.id,request_id=transaction)
                     response=HttpResponseRedirect(uri+'?'+urlencode(query));response.status_code=303
                     return consent_response(response,uri)
+                from .consent_ui import notices,choices,recovery_request,VERSION
                 return consent_response(render(request,'alfador_tracker/consent.html',{
                     'web_user':owner,
                     'authorization_request_id':transaction,'scopes':row['scopes'].split(),
-                    'scope_value':row['scopes'],'device_app_version':row['app_version']}),row['redirect_uri'])
+                    'scope_value':row['scopes'],'device_app_version':row['app_version'],
+                    'connection_notices':notices(row['scopes'].split()),'consent_version':VERSION,
+                    'connection_choices':choices(row['scopes'].split(),context['purpose']),
+                    'recovery_request':recovery_request(row['scopes'].split(),context['purpose']),
+                    'recovery_tracking':context['purpose']=='recover_tracking'}),row['redirect_uri'])
             except TrackerError as exc:
                 if not exc.persist:db.rollback()
                 service.audit(db,'authorize','deny',exc.code,owner=owner.id if owner else None,request_id=request_id)

@@ -1,0 +1,29 @@
+{% extends "questlog_web/base_web.html" %}
+{% block title %}Review Alfador research | QuestLog{% endblock %}
+{% block web_content %}
+<main class="mx-auto max-w-2xl px-6 py-12 space-y-5">
+  <h1 class="text-3xl font-bold">Review Alfador research</h1>
+  <p>Signed in as <strong>{{ web_user.display_name|default:web_user.username }}</strong>.</p>
+  {% if decision %}
+    <p>{% if decision == 'approve' %}Approved. Return to Alfador. This session cannot change your records.{% else %}Cancelled. No research session was approved.{% endif %}</p>
+  {% else %}
+    <p>Game: {{ row.game }}. {% if row.mode == 'public' %}Public game data and non-saving calculations only. No private records.{% else %}Choose up to four exact records. Only those records may be read.{% endif %}</p>
+    <p>Ends after 15 minutes without tool activity, or 30 minutes at most. No saving, deleting, publishing, Tracker control or game-save changes.</p>
+    {% if kinds %}
+      <nav aria-label="Record categories">{% for kind in kinds %}<a href="?kind={{ kind|urlencode }}">{{ kind }}</a> {% endfor %}</nav>
+    {% endif %}
+    <form method="post" action="/alfador-ai/research/{{ session_id }}/" class="space-y-4">
+      {% csrf_token %}
+      {% if draft %}<p>Already added to this review:</p><ul>{% for item in draft %}<li>{{ item.kind }} — {{ item.name }}</li>{% endfor %}</ul>{% endif %}
+      {% for choice in choices %}<label class="block rounded border p-3"><input type="checkbox" name="selection" value="{{ choice.value }}"> {{ choice.name }}</label>{% endfor %}
+      {% if previous_url %}<a href="{{ previous_url }}">Previous page</a>{% endif %}
+      {% if next_url %}<a href="{{ next_url }}">Next page</a>{% endif %}
+      {% if kinds %}<button type="submit" name="decision" value="stage">Add checked records to this review</button>{% endif %}
+      <p>Add checked records before changing pages or categories. Nothing is shared until you approve the session. Cancel and request a new review to change records already added.</p>
+      <label class="block"><input type="checkbox" name="confirm" value="yes"> I approve this read-only session and the exact records selected above.</label>
+      <button type="submit" name="decision" value="deny" autofocus>Cancel</button>
+      <button type="submit" name="decision" value="approve">Approve research session</button>
+    </form>
+  {% endif %}
+</main>
+{% endblock %}

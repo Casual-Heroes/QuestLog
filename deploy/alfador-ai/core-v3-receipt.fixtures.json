@@ -1,0 +1,71 @@
+{
+  "schema": "questlog.core-v3-receipt.synthetic-fixtures.v1",
+  "synthetic_only": true,
+  "contract_origin": "Server A expected Core consumer contract",
+  "core_runtime_emission_verified": false,
+  "research_permission_without_private_context": {
+    "schema": "alfador.ai-connection-receipt.v3",
+    "connection_id": "00000000000000000000000000000000",
+    "authorization": "server_a_verified",
+    "expires_at": 1800000600,
+    "capabilities": {
+      "conversation": true,
+      "local_observations": false,
+      "selected_questlog_research": false,
+      "steam_activity_read": false,
+      "game_research": true
+    },
+    "tracker_credentials_used": false
+  },
+  "conversation_only": {
+    "schema": "alfador.ai-connection-receipt.v3",
+    "connection_id": "11111111111111111111111111111111",
+    "authorization": "server_a_verified",
+    "expires_at": 1800000600,
+    "capabilities": {
+      "conversation": true,
+      "local_observations": false,
+      "selected_questlog_research": false,
+      "steam_activity_read": false,
+      "game_research": false
+    },
+    "tracker_credentials_used": false
+  },
+  "invalid_cases": [
+    {
+      "reason": "Unknown permission must fail",
+      "receipt": {
+        "schema": "alfador.ai-connection-receipt.v3",
+        "connection_id": "00000000000000000000000000000000",
+        "authorization": "server_a_verified",
+        "expires_at": 1800000600,
+        "capabilities": {
+          "conversation": true,
+          "local_observations": false,
+          "selected_questlog_research": false,
+          "steam_activity_read": false,
+          "game_research": true,
+          "admin": true
+        },
+        "tracker_credentials_used": false
+      }
+    },
+    {
+      "reason": "Connection receipt alone must not claim selected context",
+      "receipt": {
+        "schema": "alfador.ai-connection-receipt.v3",
+        "connection_id": "00000000000000000000000000000000",
+        "authorization": "server_a_verified",
+        "expires_at": 1800000600,
+        "capabilities": {
+          "conversation": true,
+          "local_observations": false,
+          "selected_questlog_research": true,
+          "steam_activity_read": false,
+          "game_research": true
+        },
+        "tracker_credentials_used": false
+      }
+    }
+  ]
+}

@@ -1,6 +1,9 @@
 """Deterministic additive OpenAPI contract for the manual build editor."""
 from copy import deepcopy
-from .protocol import ALLOWED_SCOPES, BUILD_WRITE_SCOPE, JOURNEY_LIFECYCLE_SCOPE
+from .protocol import SCOPES, BUILD_WRITE_SCOPE, JOURNEY_LIFECYCLE_SCOPE, GAME_READ_SCOPE, GAME_ANALYZE_SCOPE
+# This historical 1.1 -> 1.3 generator must not silently acquire newer contract
+# scopes. Enrollment/gameplay publish their own additive consent schemas.
+ALLOWED_SCOPES=(*SCOPES,BUILD_WRITE_SCOPE,JOURNEY_LIFECYCLE_SCOPE,GAME_READ_SCOPE,GAME_ANALYZE_SCOPE)
 from .reads import STATS,SLOTS
 
 

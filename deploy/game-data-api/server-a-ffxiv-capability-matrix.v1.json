@@ -1,0 +1,608 @@
+{
+  "extension_evidence": {
+    "schema": "questlog.ffxiv-research-extension-evidence.v1",
+    "source_revision": "bcdd8acbcc723a188d88c5c5c24ba1cbf24e5e46+dirty-worktree; dependencies separately hashed",
+    "registration_enabled": false,
+    "installed": false,
+    "reloaded": false,
+    "consented": false,
+    "live_acceptance": false,
+    "baseline_policy": "Existing coordination fields/capabilities below are preserved as starting-state inventory. Shared broker wiring is now implemented; research registration remains disabled. The final Server A execution packet controls installation and acceptance state.",
+    "broker_integration": {
+      "method": "POST",
+      "path": "/api/v1/alfador-ai/research/execute/",
+      "native_callable": "app.alfador_ai.ffxiv_research.execute(db, owner, row, operation, arguments)",
+      "argument_schema_callable": "app.alfador_ai.ffxiv_research.argument_schemas()",
+      "scopes": [
+        "ai:conversation",
+        "ai:research"
+      ],
+      "authentication": "existing dedicated mTLS + independent v3 actor/device/audience/grant; broker admission and final delivery required",
+      "advertise_live": false,
+      "rollout_integration_checklist": [
+        "research_broker.OPERATIONS/PRIVATE and adapters.matrix/execute routing",
+        "research_broker_wire closed operation variants and regenerated OpenAPI/matrix",
+        "release registry verified pins; exact dependency set and source change checks",
+        "final authorization and selected resource/release check must remain after compute"
+      ]
+    },
+    "semantics": {
+      "unknown": "null or explicit unsupported, not false/zero/empty",
+      "false": "only source false; never inferred from absence",
+      "empty": "bounded source returned no matching rows, not global completeness",
+      "private": "no-store; exact selected opaque handle; no owner inputs",
+      "times": "UTC RFC3339 for new public lane instants; original selected-record timestamps preserved without guessed units",
+      "text": "untrusted data, never tool/policy/URL authority",
+      "pagination": "limit <=25; next_offset, next_page or next_cursor; complete always false"
+    },
+    "reads": [
+      {
+        "requested_read": "versioned_item_job_zone_duty_unlock_reward_and_prerequisite_catalogs",
+        "status": "partial",
+        "broker_operations": [
+          "search",
+          "record",
+          "record-data",
+          "contract"
+        ],
+        "classification": "public_reference",
+        "source": "app.corvus_gateway.views installed FFXIV loader",
+        "coverage": "duties, gathering_nodes, mounts, minions only",
+        "limitations": [
+          "domain-specific installed IDs; no general item/job/zone/unlock/reward/prerequisite catalog",
+          "no verified current game-patch release pin"
+        ],
+        "identifiers": [
+          "catalog record ID"
+        ],
+        "timestamps": [
+          "installed JSON content; not collection completeness"
+        ],
+        "rollout": "source_only_unregistered",
+        "limits": {
+          "page_max": 25,
+          "ocean_windows_max": 20,
+          "response_bytes": 524288
+        },
+        "cache_retry": "installed/static or native SQL bounded read; no new provider requester; broker rate/work budgets apply",
+        "canonical_link": "Server A fixed verified native tool route or stored guide/group public slug; private rows have no invented record URL",
+        "missing_semantics": "Unknown stays null with limitation; no alive/collection completeness claims; no rows != worldwide absence"
+      },
+      {
+        "requested_read": "market_listings_and_recent_sales_with_quality_stack_total_world_and_upload_time",
+        "status": "partial",
+        "broker_operations": [
+          "ffxiv-market"
+        ],
+        "classification": "public",
+        "source": "app.corvus_gateway.game_utilities._ffxiv -> shared _cached -> Universalis",
+        "coverage": "registered world or data-center; 20 listings + 10 recent sales",
+        "limitations": [
+          "no exhaustive market; no private identities; missing provider total stays null",
+          "provider upload milliseconds is distinct from local cache fetch seconds"
+        ],
+        "identifiers": [
+          "item_id integer",
+          "world registered name or data-center"
+        ],
+        "timestamps": [
+          "provider_uploaded_at",
+          "cache_fetched_at",
+          "per-listing updated_at",
+          "per-sale source_observed_at"
+        ],
+        "rollout": "source_only_unregistered",
+        "limits": {
+          "listings": 20,
+          "recent_sales": 10,
+          "response_bytes": 524288
+        },
+        "cache_retry": "Native shared utility cache: fresh <60s, retention 3600s, lock20s; stale fallback; busy429, unavailable503; broker Retry-After and worker budget preserved; no secondary requester",
+        "canonical_link": "Server A fixed verified native tool route or stored guide/group public slug; private rows have no invented record URL",
+        "missing_semantics": "Unknown stays null with limitation; no alive/collection completeness claims; no rows != worldwide absence"
+      },
+      {
+        "requested_read": "ocean_fishing_departures_registration_deadlines_routes_bait_and_conditional_fish",
+        "status": "partial",
+        "broker_operations": [
+          "ffxiv-ocean-fishing"
+        ],
+        "classification": "public_reference_calculation",
+        "source": "app.ffxiv.views_ffxiv._build_schedule",
+        "coverage": "native 1..20 departure/registration-open windows and route stop/time labels",
+        "limitations": [
+          "native bait/fish claims not independently patch verified; intentionally omitted",
+          "registration deadline not verified; no live departure observation"
+        ],
+        "identifiers": [
+          "window_num",
+          "native route id"
+        ],
+        "timestamps": [
+          "departure_at",
+          "registration_opens_at"
+        ],
+        "rollout": "source_only_unregistered",
+        "limits": {
+          "page_max": 25,
+          "ocean_windows_max": 20,
+          "response_bytes": 524288
+        },
+        "cache_retry": "installed/static or native SQL bounded read; no new provider requester; broker rate/work budgets apply",
+        "canonical_link": "Server A fixed verified native tool route or stored guide/group public slug; private rows have no invented record URL",
+        "missing_semantics": "Unknown stays null with limitation; no alive/collection completeness claims; no rows != worldwide absence"
+      },
+      {
+        "requested_read": "hunt_sightings_in_combat_kills_predictions_and_retractions_by_world_instance",
+        "status": "partial",
+        "broker_operations": [
+          "ffxiv-hunts"
+        ],
+        "classification": "public_community_evidence",
+        "source": "web_ffxiv_hunt_reports; native api_ffxiv_hunt_report/clear audited but NEVER invoked",
+        "coverage": "latest mutable mark/world report only; sight/pull/kill separately typed",
+        "limitations": [
+          "no predictions or retraction feed; native clear deletes rows",
+          "report_id is NOT occurrence_id; no alive boolean or kill confirmation",
+          "report time is update time, not verified occurrence time"
+        ],
+        "identifiers": [
+          "report_id",
+          "hunt_key",
+          "world",
+          "data_center",
+          "instance=null",
+          "territory=null",
+          "occurrence_id=null"
+        ],
+        "timestamps": [
+          "updated_at from reported_at",
+          "source_observed_at=null",
+          "expires_at=null",
+          "retracted_at=null"
+        ],
+        "rollout": "source_only_unregistered",
+        "limits": {
+          "page_max": 25,
+          "ocean_windows_max": 20,
+          "response_bytes": 524288
+        },
+        "cache_retry": "installed/static or native SQL bounded read; no new provider requester; broker rate/work budgets apply",
+        "canonical_link": "Server A fixed verified native tool route or stored guide/group public slug; private rows have no invented record URL",
+        "missing_semantics": "Unknown stays null with limitation; no alive/collection completeness claims; no rows != worldwide absence"
+      },
+      {
+        "requested_read": "fate_reports_by_world_instance_with_explicit_feed_coverage_and_source",
+        "status": "unsupported",
+        "broker_operations": [],
+        "classification": "public_live_provider",
+        "source": "none verified",
+        "coverage": "none",
+        "limitations": [
+          "no reviewed worldwide feed/provider; local add-on current-area observations are not a Server A provider"
+        ],
+        "identifiers": [],
+        "timestamps": [
+          "unknown/null; no synthetic event freshness"
+        ],
+        "rollout": "source_only_unregistered",
+        "limits": {
+          "page_max": 25,
+          "ocean_windows_max": 20,
+          "response_bytes": 524288
+        },
+        "cache_retry": "installed/static or native SQL bounded read; no new provider requester; broker rate/work budgets apply",
+        "canonical_link": "none",
+        "missing_semantics": "Unknown stays null with limitation; no alive/collection completeness claims; no rows != worldwide absence"
+      },
+      {
+        "requested_read": "gathering_node_windows_weather_and_folklore_requirements",
+        "status": "partial",
+        "broker_operations": [
+          "ffxiv-gathering"
+        ],
+        "classification": "public_reference",
+        "source": "app/ffxiv/static/data/ffxiv_gathering_nodes.json",
+        "coverage": "installed timed-node rows; coordinates explicitly not independently verified; placeholder Zone labels retained unresolved",
+        "limitations": [
+          "no stable item/territory/tome IDs; no weather; item names only",
+          "row patch labels are not approved current release identity"
+        ],
+        "identifiers": [
+          "native node id",
+          "item_ids=null",
+          "territory_id=null"
+        ],
+        "timestamps": [
+          "times Eorzea hours",
+          "uptime Eorzea minutes",
+          "no source UTC observation supplied"
+        ],
+        "rollout": "source_only_unregistered",
+        "limits": {
+          "page_max": 25,
+          "ocean_windows_max": 20,
+          "response_bytes": 524288
+        },
+        "cache_retry": "installed/static or native SQL bounded read; no new provider requester; broker rate/work budgets apply",
+        "canonical_link": "Server A fixed verified native tool route or stored guide/group public slug; private rows have no invented record URL",
+        "missing_semantics": "Unknown stays null with limitation; no alive/collection completeness claims; no rows != worldwide absence"
+      },
+      {
+        "requested_read": "cached_housing_plots_lottery_windows_and_provider_sync_age",
+        "status": "partial",
+        "broker_operations": [
+          "ffxiv-housing"
+        ],
+        "classification": "public_cached_provider",
+        "source": "web_ffxiv_housing_cache; PaissaDB shaped by _shape_world_data",
+        "coverage": "cached open plots only, no sync function called",
+        "limitations": [
+          "local cached_at is not provider synchronization time",
+          "native shaper defaults some values; raw missingness cannot be recovered",
+          "subdivision unknown; closed plots absent"
+        ],
+        "identifiers": [
+          "world_id",
+          "district_id",
+          "ward and plot native one-based",
+          "subdivision=null"
+        ],
+        "timestamps": [
+          "cache_synced_at",
+          "cache_age_seconds",
+        "provider_first_seen_at (not source_observed_at)",
+          "updated_at",
+          "lottery_phase_until",
+          "provider_sync_at=null"
+        ],
+        "rollout": "source_only_unregistered",
+        "limits": {
+          "page_max": 25,
+          "ocean_windows_max": 20,
+          "response_bytes": 524288
+        },
+        "cache_retry": "existing SQL cache only; stale >3600s or unknown/future timestamp; no cache row = never_synced; no sync",
+        "canonical_link": "Server A fixed verified native tool route or stored guide/group public slug; private rows have no invented record URL",
+        "missing_semantics": "Unknown stays null with limitation; no alive/collection completeness claims; no rows != worldwide absence"
+      },
+      {
+        "requested_read": "job_guides_and_boss_strategy_links_with_patch_and_spoiler_metadata",
+        "status": "partial",
+        "broker_operations": [
+          "ffxiv-guides"
+        ],
+        "classification": "public_community_content",
+        "source": "game_utilities job-guides: web_ffxiv_guides JOIN active web_users",
+        "coverage": "published AND unhidden; bounded summaries; stored patch_version",
+        "limitations": [
+          "spoiler metadata unknown; no stored canonical boss strategy relation verified",
+          "community guide is not regulation evidence"
+        ],
+        "identifiers": [
+          "guide id",
+          "job_key",
+          "stored slug for canonical link"
+        ],
+        "timestamps": [
+          "updated_at",
+          "patch_version unverified author label"
+        ],
+        "rollout": "source_only_unregistered",
+        "limits": {
+          "page_max": 25,
+          "ocean_windows_max": 20,
+          "response_bytes": 524288
+        },
+        "cache_retry": "installed/static or native SQL bounded read; no new provider requester; broker rate/work budgets apply",
+        "canonical_link": "Server A fixed verified native tool route or stored guide/group public slug; private rows have no invented record URL",
+        "missing_semantics": "Unknown stays null with limitation; no alive/collection completeness claims; no rows != worldwide absence"
+      },
+      {
+        "requested_read": "owner_collections_cards_relic_goals_and_content_unlocks_where_supported",
+        "status": "partial",
+        "broker_operations": [
+          "selected-record",
+          "ffxiv-selected-record"
+        ],
+        "classification": "selected_owner",
+        "source": "research_adapters.execute/owned -> owned_games.SOURCES and registry.OWNED_RESOURCES",
+        "coverage": "exact reviewed opaque handle only: characters, clears, triad_cards/decks, field_ops",
+        "limitations": [
+          "no private enumeration; no relic-goal/content-unlock completeness authority",
+          "mount/minion/job/achievement snapshots retain null/private/error states; completeness unknown",
+          "owner authenticated by caller broker, never source ID"
+        ],
+        "identifiers": [
+          "session-selected opaque handle + kind + full read_revision"
+        ],
+        "timestamps": [
+          "stored last_synced_at, updated_at, obtained_at, cleared_at retained where present; legacy selected-record scalar time encoding retained"
+        ],
+        "rollout": "source_only_unregistered",
+        "limits": {
+          "page_max": 25,
+          "ocean_windows_max": 20,
+          "response_bytes": 524288
+        },
+        "cache_retry": "no-store; no provider sync; broker budget and expiry/revocation checks",
+        "canonical_link": "Server A fixed verified native tool route or stored guide/group public slug; private rows have no invented record URL",
+        "missing_semantics": "Unknown stays null with limitation; no alive/collection completeness claims; no rows != worldwide absence"
+      },
+      {
+        "requested_read": "owner_deep_dungeon_and_field_operation_progress_where_supported",
+        "status": "partial",
+        "broker_operations": [
+          "selected-record",
+          "ffxiv-selected-record"
+        ],
+        "classification": "selected_owner",
+        "source": "owned_games.SOURCES: dd_runs, dd_bests, field_ops",
+        "coverage": "one exact owner-selected row; no all-player aggregation",
+        "limitations": [
+          "PB is one stored personal-best row, not a full run ledger",
+          "no writes/progress awards; no newly achieved milestone inference"
+        ],
+        "identifiers": [
+          "selected opaque handle",
+          "kind and full revision"
+        ],
+        "timestamps": [
+          "stored run_at/updated_at; legacy selected-record scalar encoding retained"
+        ],
+        "rollout": "source_only_unregistered",
+        "limits": {
+          "page_max": 25,
+          "ocean_windows_max": 20,
+          "response_bytes": 524288
+        },
+        "cache_retry": "no-store; no provider sync; broker budget and expiry/revocation checks",
+        "canonical_link": "Server A fixed verified native tool route or stored guide/group public slug; private rows have no invented record URL",
+        "missing_semantics": "Unknown stays null with limitation; no alive/collection completeness claims; no rows != worldwide absence"
+      },
+      {
+        "requested_read": "authorized_fc_progress_and_opted_in_group_intentions",
+        "status": "unsupported",
+        "broker_operations": [],
+        "classification": "selected_group",
+        "source": "native ffxiv_fc/_is_fc_member exist but no independent-AI group authority",
+        "coverage": "none",
+        "limitations": [
+          "missing exact FC resource, role/consent checks, member opt-in, revocation and safe projection",
+          "account access is not group aggregate permission"
+        ],
+        "identifiers": [],
+        "timestamps": [
+          "unknown/null"
+        ],
+        "rollout": "source_only_unregistered",
+        "limits": {
+          "page_max": 25,
+          "ocean_windows_max": 20,
+          "response_bytes": 524288
+        },
+        "cache_retry": "installed/static or native SQL bounded read; no new provider requester; broker rate/work budgets apply",
+        "canonical_link": "none",
+        "missing_semantics": "Unknown stays null with limitation; no alive/collection completeness claims; no rows != worldwide absence"
+      },
+      {
+        "requested_read": "reset_schedules_and_account_checklist_state_if_a_server_store_exists",
+        "status": "partial",
+        "broker_operations": [
+          "ffxiv-resets"
+        ],
+        "classification": "public_reference",
+        "source": "app/ffxiv/templates/questlog_web/ffxiv_resets.html",
+        "coverage": "daily 15:00, GC 20:00, weekly Tuesday 08:00, Cosmic 09:00 UTC",
+        "limitations": [
+          "account checklist unsupported: browser localStorage only",
+          "website schedule copy is not independent patch verification"
+        ],
+        "identifiers": [
+          "static schedule key"
+        ],
+        "timestamps": [
+          "hour_utc/minute_utc/weekday_iso; not owner observation times"
+        ],
+        "rollout": "source_only_unregistered",
+        "limits": {
+          "page_max": 25,
+          "ocean_windows_max": 20,
+          "response_bytes": 524288
+        },
+        "cache_retry": "installed/static or native SQL bounded read; no new provider requester; broker rate/work budgets apply",
+        "canonical_link": "Server A fixed verified native tool route or stored guide/group public slug; private rows have no invented record URL",
+        "missing_semantics": "Unknown stays null with limitation; no alive/collection completeness claims; no rows != worldwide absence"
+      },
+      {
+        "requested_read": "questlog_lfg_read_results_without_post_or_join_capability",
+        "status": "partial",
+        "broker_operations": [
+          "ffxiv-lfg"
+        ],
+        "classification": "public_visibility_filtered",
+        "source": "app.lfg.lfg_service.list_groups",
+        "coverage": "actor=None; community_id=None; mine=False; native public statuses and network-discovery visibility; exact game-name Final Fantasy XIV",
+        "limitations": [
+          "game aliases not aggregated; no private/community-only groups, members or voice URLs",
+          "no post/join/leave/edit/status/wall/broadcast/delivery dispatch"
+        ],
+        "identifiers": [
+          "native cursor created_at/id (pagination only, never authority)",
+          "stored public share_token used ONLY in canonical /lfg/ link"
+        ],
+        "timestamps": [
+          "scheduled_at",
+          "updated_at"
+        ],
+        "rollout": "source_only_unregistered",
+        "limits": {
+          "page_max": 25,
+          "ocean_windows_max": 20,
+          "response_bytes": 524288
+        },
+        "cache_retry": "installed/static or native SQL bounded read; no new provider requester; broker rate/work budgets apply",
+        "canonical_link": "Server A fixed verified native tool route or stored guide/group public slug; private rows have no invented record URL",
+        "missing_semantics": "Unknown stays null with limitation; no alive/collection completeness claims; no rows != worldwide absence"
+      }
+    ]
+  },
+  "schema": "questlog.server-a.ffxiv-capability-matrix.v1",
+  "date": "2026-11-11",
+  "coordination_revision": "alfador-coordination-20261111-v1",
+  "source_only": true,
+  "registration_enabled": false,
+  "installed": false,
+  "live_owner_accepted": false,
+  "statuses": [
+    "implemented",
+    "partial",
+    "unsupported",
+    "blocked_provider"
+  ],
+  "capabilities": [
+    {
+      "id": "catalogs",
+      "requirement": "versioned_item_job_zone_duty_unlock_reward_and_prerequisite_catalogs",
+      "status": "partial",
+      "classification": "public_reference",
+      "candidate_operations": ["catalog.search"],
+      "current_contract": "research broker public search, record, record-data and contract",
+      "current_source": "QuestLog installed FFXIV catalog adapter with four current domains",
+      "coverage": "Common bounded catalog reads exist but do not prove complete item, job, zone, duty, unlock, reward or prerequisite coverage.",
+      "missing": "Complete domain inventory, patch-pinned IDs, prerequisite/reward relations, per-domain completeness and canonical-link fixtures."
+    },
+    {
+      "id": "market",
+      "requirement": "market_listings_and_recent_sales_with_quality_stack_total_world_and_upload_time",
+      "status": "partial",
+      "classification": "public_live_provider",
+      "candidate_operations": ["market.listings.read", "market.sales.read"],
+      "current_contract": "all-game utility market-search and market-prices; no independent-AI broker mapping",
+      "current_source": "Fixed HTTPS FFXIV Teamcraft item search and Universalis prices",
+      "coverage": "Universalis request is world/data-center and item bound, with at most 20 listings and 10 history entries behind the shared bounded utility cache.",
+      "missing": "Typed research operation preserving HQ/quality, stack quantity, total, provider upload time, source coverage, field paging and upstream-budget fixtures."
+    },
+    {
+      "id": "ocean_fishing",
+      "requirement": "ocean_fishing_departures_registration_deadlines_routes_bait_and_conditional_fish",
+      "status": "partial",
+      "classification": "public_reference_calculation",
+      "candidate_operations": ["ocean.schedule.read"],
+      "current_contract": "research broker calculation ocean-fishing",
+      "current_source": "QuestLog native ocean-fishing schedule engine",
+      "coverage": "Bounded departure windows are implemented for count 1..20.",
+      "missing": "Verified registration deadline, route, bait, conditional fish, patch identity, source coverage and canonical-link fields."
+    },
+    {
+      "id": "hunts",
+      "requirement": "hunt_sightings_in_combat_kills_predictions_and_retractions_by_world_instance",
+      "status": "partial",
+      "classification": "public_community_evidence",
+      "candidate_operations": ["hunts.reports.read"],
+      "current_contract": "all-game utility hunt-reports and QuestLog reference definitions; no independent-AI broker mapping",
+      "current_source": "QuestLog community hunt reports",
+      "coverage": "Reports preserve hunt key, world, data center, event type, report time and notes; they are explicitly not confirmed spawn state.",
+      "missing": "Typed occurrence/instance identifiers, separate sight/pull/in-combat/kill/prediction/retraction records, expiry/retraction times, source coverage and broker fixtures."
+    },
+    {
+      "id": "fates",
+      "requirement": "fate_reports_by_world_instance_with_explicit_feed_coverage_and_source",
+      "status": "blocked_provider",
+      "classification": "public_live_provider",
+      "candidate_operations": ["fates.reports.read"],
+      "current_contract": null,
+      "current_source": null,
+      "coverage": "No verified worldwide Server A FATE feed. Add-on observations are partial current-area local evidence and are not a Server A worldwide provider.",
+      "missing": "A reviewed provider/feed, coverage model, occurrence/world/instance IDs, observed/expiry/retraction times, budgets and typed broker contract."
+    },
+    {
+      "id": "gathering",
+      "requirement": "gathering_node_windows_weather_and_folklore_requirements",
+      "status": "partial",
+      "classification": "public_reference",
+      "candidate_operations": ["gathering.windows.read"],
+      "current_contract": "native QuestLog gathering page/static dataset; no independent-AI broker mapping",
+      "current_source": "QuestLog FFXIV gathering-node data",
+      "coverage": "Website/static node evidence exists; versioning and full field coverage have not been established for AI reads.",
+      "missing": "Patch-pinned item/node IDs, windows, territory/coordinates, weather, folklore/tome requirements, completeness semantics, canonical links and fixtures."
+    },
+    {
+      "id": "housing",
+      "requirement": "cached_housing_plots_lottery_windows_and_provider_sync_age",
+      "status": "partial",
+      "classification": "public_cached_provider",
+      "candidate_operations": ["housing.plots.read"],
+      "current_contract": "all-game utility housing-worlds and housing-plots; no independent-AI broker mapping",
+      "current_source": "QuestLog housing cache only",
+      "coverage": "Reads cached payload and cached_at; absent cache returns never_synced and age over one hour is stale. Research reads do not trigger sync.",
+      "missing": "Typed plot/ward/subdivision/status/lottery fields, provider identity/coverage, cache age, canonical links and stale/never-synced fixtures in the research broker."
+    },
+    {
+      "id": "guides",
+      "requirement": "job_guides_and_boss_strategy_links_with_patch_and_spoiler_metadata",
+      "status": "partial",
+      "classification": "public_community_content",
+      "candidate_operations": ["guides.read"],
+      "current_contract": "all-game utility job-guides and guide; no independent-AI broker mapping",
+      "current_source": "Published, unhidden QuestLog community guides",
+      "coverage": "Guide identity, job, title, slug, summary, tags, patch, update time, blocks and canonical database URL are available with author ban/disable filtering.",
+      "missing": "Explicit spoiler metadata, verified boss-strategy relation, source/completeness policy, research mapping and fixtures."
+    },
+    {
+      "id": "owner_collections",
+      "requirement": "owner_collections_cards_relic_goals_and_content_unlocks_where_supported",
+      "status": "partial",
+      "classification": "private_selected_owner",
+      "candidate_operations": ["owner.profiles", "collections.read", "progress.read"],
+      "current_contract": "research broker selected-record candidate, registration disabled",
+      "current_source": "Owner-bound FFXIV characters, clears, triad cards/decks and field-operation rows",
+      "coverage": "Exact owner-selected records can use opaque research handles; character snapshots include stored mount, minion, job and achievement data where present.",
+      "missing": "Per-kind selection fixtures, privacy/completeness and stale/private-provider semantics, relic-goal/unlock projections, safe canonical links and live InnoDB/revocation acceptance."
+    },
+    {
+      "id": "owner_deep_dungeon_field_ops",
+      "requirement": "owner_deep_dungeon_and_field_operation_progress_where_supported",
+      "status": "partial",
+      "classification": "private_selected_owner",
+      "candidate_operations": ["progress.read"],
+      "current_contract": "research broker selected-record candidate, registration disabled",
+      "current_source": "Owner-bound deep-dungeon runs, personal bests and field-operation rows",
+      "coverage": "Native owner-filtered source adapters exist for dd_runs, dd_bests and field_ops.",
+      "missing": "Typed progress projections and selection fixtures, revision invalidation, canonical links and live owner/revocation acceptance."
+    },
+    {
+      "id": "fc_group_intentions",
+      "requirement": "authorized_fc_progress_and_opted_in_group_intentions",
+      "status": "unsupported",
+      "classification": "private_selected_group",
+      "candidate_operations": ["fc.progress.read"],
+      "current_contract": null,
+      "current_source": "QuestLog native FC page and self-reported clears exist but no independent-AI FC/group authorization adapter exists.",
+      "coverage": "No AI authority to aggregate FC members or infer group intent from account access.",
+      "missing": "Exact FC/group resource identity, member opt-in, owner/role authorization, bounded projection, revocation and cross-group denial contract."
+    },
+    {
+      "id": "resets",
+      "requirement": "reset_schedules_and_account_checklist_state_if_a_server_store_exists",
+      "status": "partial",
+      "classification": "public_schedule_and_private_account_state",
+      "candidate_operations": ["resets.read"],
+      "current_contract": "native QuestLog reset page; no independent-AI broker mapping",
+      "current_source": "Static schedule presentation and browser-local checklist state",
+      "coverage": "Reset schedule presentation exists. Browser-local checkmarks are not Server A account state.",
+      "missing": "Typed public reset schedule contract; account checklist remains unsupported until a reviewed server store and owner-bound contract exist."
+    },
+    {
+      "id": "lfg",
+      "requirement": "questlog_lfg_read_results_without_post_or_join_capability",
+      "status": "partial",
+      "classification": "public_or_visibility_filtered_read",
+      "candidate_operations": ["lfg.read"],
+      "current_contract": "native QuestLog LFG list/detail APIs; no fixed independent-AI FFXIV read adapter",
+      "current_source": "QuestLog LFG service",
+      "coverage": "Native LFG reads exist alongside many write/member operations; none are automatically research-broker capabilities.",
+      "missing": "Fixed FFXIV-filtered read-only broker operation with visibility enforcement, bounded pagination, canonical link and proof that post/join/leave/edit/status/wall/broadcast/delivery are unreachable."
+    }
+  ]
+}

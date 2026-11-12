@@ -253,6 +253,41 @@ class TrackerTests(SimpleTestCase):
             response=views.token(self.factory.post('/',{},content_type='application/json'))
             self.assertEqual(response.status_code,429)
 
+    def test_normal_reads_do_not_consume_public_discovery_budget(self):
+        self.now = self.now // 60 * 60 + 1
+        with self.db() as db:
+            token, _ = self.issue(db)
+        with patch.object(views, 'session', self.db), patch.object(service.time, 'time', return_value=self.now) as clock:
+            for index in range(32):
+                clock.return_value = self.now + index // 10
+                response = views.profile(self.factory.get('/', HTTP_AUTHORIZATION='Bearer '+token['access_token'],
+                    HTTP_X_APP_VERSION='1.0.31', HTTP_X_QUESTLOG_PROTOCOL='1'))
+                self.assertEqual(response.status_code, 200)
+            for _ in range(30):
+                self.assertEqual(views.manifest(self.factory.get('/')).status_code, 200)
+            response = views.manifest(self.factory.get('/'))
+            self.assertEqual(response.status_code, 429)
+            self.assertEqual(response['Retry-After'], '60')
+
+    def test_public_limit_does_not_block_authenticated_reads(self):
+        with self.db() as db:
+            token, _ = self.issue(db)
+        with patch.object(views, 'session', self.db), patch.object(service.time, 'time', return_value=self.now):
+            for _ in range(30):
+                self.assertEqual(views.manifest(self.factory.get('/')).status_code, 200)
+            self.assertEqual(views.manifest(self.factory.get('/')).status_code, 429)
+            response = views.profile(self.factory.get('/', HTTP_AUTHORIZATION='Bearer '+token['access_token'],
+                HTTP_X_APP_VERSION='1.0.31', HTTP_X_QUESTLOG_PROTOCOL='1'))
+            self.assertEqual(response.status_code, 200)
+
+    def test_authenticated_ip_cap_still_covers_invalid_credentials(self):
+        with patch.object(views, 'session', self.db), patch.object(service.time, 'time', return_value=self.now):
+            for _ in range(180):
+                self.assertEqual(views.profile(self.factory.get('/')).status_code, 401)
+            response = views.profile(self.factory.get('/'))
+            self.assertEqual(response.status_code, 429)
+            self.assertEqual(views.manifest(self.factory.get('/')).status_code, 200)
+
     def test_redirect_policy_rejects_lan_wildcard_localhost_and_extra_parts(self):
         from .protocol import redirect_uri,scopes
         for uri in ('http://localhost:49152/alfador-tracker/callback','http://192.168.2.154:49152/alfador-tracker/callback',

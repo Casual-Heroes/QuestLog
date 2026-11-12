@@ -261,8 +261,10 @@ def load_journey_state(
             "source_id": source_id,
             "owner_user_id": owner_user_id,
         }).mappings().first()
-    except SQLAlchemyError:
-        logger.warning("Journey-state schema is unavailable", exc_info=True)
+    except SQLAlchemyError as exc:
+        # This query binds an internal run capability. Never log driver SQL,
+        # parameters or exception values when surfacing an unavailable read.
+        logger.warning("Journey-state read unavailable type=%s", type(exc).__name__)
         return _empty_state(available=False)
 
     if not row:

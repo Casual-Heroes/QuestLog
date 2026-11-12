@@ -37,6 +37,7 @@ from .helpers import (
     sanitize_text,
 )
 from .listener_credentials import hash_listener_secret
+from app.alfador_tracker.gameplay_bridge import legacy_write_conflict as _native_tracker_conflict
 from .soulslike_boss_catalog import (
     boss_is_superseded,
     boss_was_defeated,
@@ -1128,6 +1129,9 @@ def api_sl_collect(request, token):
     now       = int(time.time())
 
     with get_db_session() as db:
+        conflict = _native_tracker_conflict(db, token, uid)
+        if conflict is not None:
+            return conflict
         session = db.execute(text(
             "SELECT id FROM sl_collection_sessions WHERE session_token=:tok AND user_id=:uid AND ended_at IS NULL"
         ), {'tok': token, 'uid': uid}).fetchone()
@@ -1207,6 +1211,9 @@ def api_sl_uncollect(request, token):
     item_name = sanitize_text(str(data.get('item_name', ''))[:200])
 
     with get_db_session() as db:
+        conflict = _native_tracker_conflict(db, token, uid)
+        if conflict is not None:
+            return conflict
         session = db.execute(text(
             "SELECT id FROM sl_collection_sessions WHERE session_token=:tok AND user_id=:uid AND ended_at IS NULL"
         ), {'tok': token, 'uid': uid}).fetchone()
@@ -1249,6 +1256,9 @@ def api_sl_remove_item(request, token):
         return JsonResponse({'error': 'status_id is required'}, status=400)
 
     with get_db_session() as db:
+        conflict = _native_tracker_conflict(db, token, uid)
+        if conflict is not None:
+            return conflict
         session = db.execute(text(
             "SELECT id FROM sl_collection_sessions "
             "WHERE session_token=:tok AND user_id=:uid AND ended_at IS NULL"
@@ -1316,6 +1326,9 @@ def api_sl_death(request, token):
     now  = int(time.time())
 
     with get_db_session() as db:
+        conflict = _native_tracker_conflict(db, token, uid)
+        if conflict is not None:
+            return conflict
         session = db.execute(text("""
             SELECT id, death_count, current_life_start, total_survival_sec,
                    longest_life_sec, rage_pct, hollow_streak,
@@ -1719,6 +1732,27 @@ def api_sl_session_status(request, token):
             + (listener_live_delta if game_active else manual_active_elapsed)
         )
 
+        # Native enrollment has its own six-second server liveness lease. Never
+        # extrapolate it using the legacy ten-second/manual clock rules.
+        from app.alfador_tracker.gameplay_bridge import native_clocks
+        clock_owner = db.execute(text('SELECT user_id FROM sl_collection_sessions WHERE id=:sid'), {'sid': sid}).scalar()
+        native_time = native_clocks(db, clock_owner, sid, now)
+        if native_time is not None and is_active:
+            listener_sec = native_time['session_sec']
+            current_life_sec = native_time['streak_sec']
+            longest_life = native_time['longest_life_sec']
+            effective_lifetime_playtime_sec = native_time['lifetime_playtime_sec']
+            effective_session_deaths = native_time['session_deaths']
+            listener_connected = native_time['listener_connected']
+            game_active = native_time['timer_command'] == 'run'
+            manual_active = False
+            is_paused = native_time['state'] == 'paused'
+            listener_boundary_expired = native_time['sitting_boundary_expired']
+            grace_remaining = native_time['grace_remaining_sec']
+            in_grace = bool(grace_remaining and not game_active)
+            session_start = native_time['sitting_epoch_ms'] // 1000
+            life_start = native_time['life_epoch_ms'] // 1000
+
         # Deaths per Boss = total deaths / bosses defeated (calculated after boss_rows query below)
         # true_death_rate set after bosses_defeated is known
 
@@ -2001,6 +2035,9 @@ def api_sl_heartbeat(request, token):
     # are deliberately ignored: QuestLog is the single clock authority.
 
     with get_db_session() as db:
+        conflict = _native_tracker_conflict(db, token, uid)
+        if conflict is not None:
+            return conflict
         row = db.execute(text(
             "SELECT id, listener_last_ping, listener_game_running, game_stopped_at, "
             "       death_count, session_death_count, listener_session_sec, "
@@ -2431,6 +2468,9 @@ def api_sl_reset_deaths(request, token):
     if not uid:
         return JsonResponse({'error': 'Authentication required'}, status=401)
     with get_db_session() as db:
+        conflict = _native_tracker_conflict(db, token, uid)
+        if conflict is not None:
+            return conflict
         where = "session_token=:tok AND user_id=:uid AND ended_at IS NULL"
         params = {'tok': token, 'uid': uid, 'now': now}
 
@@ -2509,6 +2549,9 @@ def api_sl_set_deaths(request, token):
         return JsonResponse({'error': 'Authentication required'}, status=401)
     now = int(time.time())
     with get_db_session() as db:
+        conflict = _native_tracker_conflict(db, token, uid)
+        if conflict is not None:
+            return conflict
         row = db.execute(text(
             "SELECT id, user_id, death_count, session_death_count, is_hardcore, "
             "rage_pct, rage_name, hollow_streak, hollow_entered_at, "
@@ -2640,6 +2683,9 @@ def api_sl_set_session_deaths(request, token):
 
     now = int(time.time())
     with get_db_session() as db:
+        conflict = _native_tracker_conflict(db, token, uid)
+        if conflict is not None:
+            return conflict
         row = db.execute(text("""
             SELECT id, user_id, death_count, session_death_count, is_hardcore,
                    listener_session_sec, app_session_sec,
@@ -2726,6 +2772,9 @@ def api_sl_subtract_death(request, token):
 
     now = int(time.time())
     with get_db_session() as db:
+        conflict = _native_tracker_conflict(db, token, uid)
+        if conflict is not None:
+            return conflict
         session = db.execute(text(
             "SELECT id, death_count, rage_pct, hollow_streak, session_death_count, "
             "last_attempted_boss, last_attempted_boss_key, listener_session_sec, "
@@ -3023,6 +3072,9 @@ def api_sl_stop_session(request, token):
         return JsonResponse({'error': 'Authentication required'}, status=401)
 
     with get_db_session() as db:
+        conflict = _native_tracker_conflict(db, token, uid)
+        if conflict is not None:
+            return conflict
         row = db.execute(text(
             "SELECT id, death_count, timing_mode, session_start_ts "
             "FROM sl_collection_sessions "
@@ -3103,6 +3155,9 @@ def api_sl_manual_start(request, token):
     uid = request.web_user.id
     now = int(time.time())
     with get_db_session() as db:
+        conflict = _native_tracker_conflict(db, token, uid)
+        if conflict is not None:
+            return conflict
         # Get current death_count to set as baseline for this session
         row = db.execute(text(
             "SELECT id, death_count, timing_mode, session_start_ts, session_death_count, "
@@ -3173,6 +3228,9 @@ def api_sl_pause_session(request, token):
         return JsonResponse({'error': 'Authentication required'}, status=401)
     now = int(time.time())
     with get_db_session() as db:
+        conflict = _native_tracker_conflict(db, token, uid)
+        if conflict is not None:
+            return conflict
         row = db.execute(text("""
             SELECT id, timing_mode, session_start_ts, current_life_start,
                    listener_game_running, listener_session_sec,
@@ -3270,6 +3328,9 @@ def api_sl_resume_session(request, token):
         return JsonResponse({'error': 'Authentication required'}, status=401)
     now = int(time.time())
     with get_db_session() as db:
+        conflict = _native_tracker_conflict(db, token, uid)
+        if conflict is not None:
+            return conflict
         row = db.execute(text("""
             SELECT id, timing_mode, is_paused, listener_session_sec,
                    app_session_sec, app_streak_sec, lifetime_playtime_sec
@@ -3359,6 +3420,9 @@ def api_sl_test_hollow(request, token):
         return JsonResponse({'error': 'Authentication required'}, status=401)
 
     with get_db_session() as db:
+        conflict = _native_tracker_conflict(db, token, uid)
+        if conflict is not None:
+            return conflict
         session = db.execute(text(
             "SELECT id, rage_pct, rage_name, hollow_streak FROM sl_collection_sessions "
             "WHERE session_token=:tok AND user_id=:uid AND ended_at IS NULL"
@@ -3418,6 +3482,9 @@ def api_sl_set_focus(request, token):
         return JsonResponse({'error': 'Authentication required'}, status=401)
 
     with get_db_session() as db:
+        conflict = _native_tracker_conflict(db, token, uid)
+        if conflict is not None:
+            return conflict
         session = db.execute(text(
             "SELECT id, game, game_mode FROM sl_collection_sessions "
             "WHERE session_token=:tok AND user_id=:uid AND ended_at IS NULL"
@@ -3521,6 +3588,9 @@ def api_sl_seed_bosses(request, token):
 
     now = int(time.time())
     with get_db_session() as db:
+        conflict = _native_tracker_conflict(db, token, uid)
+        if conflict is not None:
+            return conflict
         session = db.execute(text(
             "SELECT id, game, game_mode FROM sl_collection_sessions "
             "WHERE session_token=:tok AND user_id=:uid AND ended_at IS NULL"
@@ -3581,6 +3651,9 @@ def api_sl_boss_mark(request, token):
     )
 
     with get_db_session() as db:
+        conflict = _native_tracker_conflict(db, token, uid)
+        if conflict is not None:
+            return conflict
         session = db.execute(text("""
             SELECT id, rage_pct, hollow_streak, time_in_hollow_sec,
                    hollow_entered_at
@@ -3831,6 +3904,9 @@ def api_sl_boss_unmark(request, token):
     )
 
     with get_db_session() as db:
+        conflict = _native_tracker_conflict(db, token, uid)
+        if conflict is not None:
+            return conflict
         session = db.execute(text(
             "SELECT id FROM sl_collection_sessions WHERE session_token=:tok AND user_id=:uid AND ended_at IS NULL"
         ), {'tok': token, 'uid': uid}).fetchone()
@@ -3895,6 +3971,9 @@ def api_sl_boss_clear_deaths(request, token):
         return JsonResponse({'error': 'boss_key required'}, status=400)
 
     with get_db_session() as db:
+        conflict = _native_tracker_conflict(db, token, uid)
+        if conflict is not None:
+            return conflict
         session = db.execute(text(
             "SELECT id FROM sl_collection_sessions WHERE session_token=:tok AND user_id=:uid AND ended_at IS NULL"
         ), {'tok': token, 'uid': uid}).fetchone()
@@ -3946,6 +4025,9 @@ def api_sl_checklist_auto_mark(request, token):
     now = int(time.time())
 
     with get_db_session() as db:
+        conflict = _native_tracker_conflict(db, token, uid)
+        if conflict is not None:
+            return conflict
         session = db.execute(text(
             "SELECT id FROM sl_collection_sessions WHERE session_token=:tok AND user_id=:uid AND ended_at IS NULL"
         ), {'tok': token, 'uid': uid}).fetchone()
@@ -6939,6 +7021,7 @@ def sl_run_detail(request, token):
         'active_page': 'questlog_web_sl_runs',
         'token':       token,
         'build_name':  session[1],
+        'tracker_unlink_url': '/alfador-tracker/unlink/'+str(session[0])+'/' if is_owner and session[2]=='elden_ring' else None,
         'game':        session[2],
         'spoiler_mode': session[3],
         'run_started_at': session[4] or 0,

@@ -1,0 +1,35 @@
+{
+  "schema": "questlog.tracker-gameplay.activation-receipt.v1",
+  "observed_at": "2026-11-08T18:22:00Z",
+  "contract_version": "1.0.0",
+  "owner_pilot_ids": [1],
+  "gameplay_enabled": true,
+  "recovery_enabled": true,
+  "stream_enabled": true,
+  "scope_registration": {
+    "tracker:timing": true,
+    "tracker:deaths": true,
+    "tracker:progress": true,
+    "tracker:collections": true,
+    "tracker:recover": true
+  },
+  "existing_grants_elevated": false,
+  "credentials_issued": false,
+  "owner_allowlist_preserved": true,
+  "logging_verification": "owner-supplied live_logging_verified receipt",
+  "current_candidate_innodb_fixture_verification": "passed; disposable fixtures only",
+  "stream_service_active": true,
+  "stream_unauthenticated_http": 401,
+  "public_checks": {
+    "/api/v1/alfador-tracker/manifest/": 200,
+    "/api/v1/alfador-tracker/gameplay/manifest/": 200,
+    "/api/v1/alfador-tracker/gameplay/openapi/": 200
+  },
+  "public_cache_control": "no-store",
+  "fresh_explicit_gameplay_consent_required": true,
+  "existing_enrollment_recovery_requires_browser_approval": true,
+  "verified_legacy_migration": false,
+  "owner_end_to_end_desktop_acceptance": false,
+  "measured_gameplay_to_desktop_latency_ms": null,
+  "note": "Runtime capabilities are enabled for owner-only testing. This supersedes the original disabled-state packet for activation only; no schema change or authenticated real gameplay acceptance is claimed. No production service was restarted by the agent."
+}

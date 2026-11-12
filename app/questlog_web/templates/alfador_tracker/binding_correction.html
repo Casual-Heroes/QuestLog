@@ -1,0 +1,31 @@
+{% extends "questlog_web/base_web.html" %}
+{% block title %}Correct Tracker character | QuestLog{% endblock %}
+{% block web_content %}
+<main class="mx-auto max-w-2xl px-6 py-12 text-neutral-100">
+  <h1 class="text-3xl font-bold">Correct your Tracker character</h1>
+  <p>Signed in as <strong>{{ web_user.display_name|default:web_user.username }}</strong>.</p>
+  {% if decision %}
+    <p>{% if decision == 'approve' %}Correction approved. Return to Desktop to finish. Tracking will stay disarmed.{% else %}Correction cancelled. Nothing was changed.{% endif %}</p>
+  {% else %}
+    <p class="my-4">Review the character change for <strong>{{ journey_name }}</strong>.</p>
+    <dl class="my-6 grid grid-cols-2 gap-3">
+      <dt>Current character</dt><dd>{{ old_claim.character_label }} — slot {{ old_claim.save_slot|add:"1" }}</dd>
+      <dt>Requested character</dt><dd>{{ new_claim.character_label }} — slot {{ new_claim.save_slot|add:"1" }}</dd>
+      <dt>Save identity changes</dt><dd>{% if old_claim.save_identity == new_claim.save_identity %}No{% else %}Yes{% endif %}</dd>
+      <dt>Requesting installation</dt><dd>{{ device_name }}</dd>
+      <dt>Game / release</dt><dd>{{ game }} / {{ release.version }}</dd>
+    </dl>
+    <p>These character and save details are reported by Desktop. QuestLog cannot independently verify the contents of your game save.</p>
+    <p class="my-4">Your Journey, deaths, boss history, collected items, builds and saved timing totals stay intact. The old link evidence is retained. The previous connection loses this link. Tracking stays disarmed until you explicitly resume it in Desktop.</p>
+    <p>Desktop must preserve the old local lock and approval receipt alongside the corrected receipt. This is not a legacy migration, an AI permission, or a change to your game save.</p>
+    <form method="post" action="/alfador-tracker/binding-corrections/{{ request_id }}/" class="mt-6">
+      {% csrf_token %}
+      <label class="block rounded border border-amber-600 p-4"><input type="checkbox" name="confirm_correction" value="yes"> I checked the old and requested character/slot. Correct this exact link using Desktop-reported evidence and preserve the original history and locks.</label>
+      <div class="mt-5 flex gap-4">
+        <button type="submit" name="decision" value="deny" autofocus>Cancel</button>
+        <button type="submit" name="decision" value="approve">Approve character correction</button>
+      </div>
+    </form>
+  {% endif %}
+</main>
+{% endblock %}

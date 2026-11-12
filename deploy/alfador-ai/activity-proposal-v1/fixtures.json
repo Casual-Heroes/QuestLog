@@ -1,0 +1,593 @@
+{
+  "schema": "questlog.alfador-ai.activity-proposed-fixtures.v1",
+  "status": "synthetic_proposal_not_live_evidence",
+  "cases": [
+    {
+      "name": "authorized_playing",
+      "http_status": 200,
+      "response": {
+        "schema": "questlog.alfador-ai.steam-activity.v1",
+        "authorized": true,
+        "iss": "https://questlog.casual-heroes.com",
+        "aud": "alfador.core.ai.v1",
+        "client_id": "alfador-ai-windows",
+        "subject_id": "synthetic_subject_xxxxxxxxxxxxxxxx",
+        "grant_id": "synthetic_grant_yyyyyyyyyyyyyyyy",
+        "device_id": "synthetic-device",
+        "consent_version": "alfador-ai-connect-v2",
+        "issued_at": 1800000000,
+        "expires_at": 1800000600,
+        "scopes": [
+          "ai:conversation",
+          "ai:activity:read"
+        ],
+        "resources": [],
+        "authorized_at": 1800000010,
+        "activity_fresh_until": 1800000065,
+        "activity": {
+          "schema": "questlog.steam-activity.v2",
+          "account_link": "linked",
+          "permission": "permitted",
+          "availability": "available",
+          "activity": "playing",
+          "game": {
+            "steam_app_id": 1282100,
+            "display_name": "Remnant II",
+            "questlog_game_id": "remnant_2",
+            "questlog_game_candidates": [
+              "remnant_2"
+            ],
+            "mapping": "supported"
+          },
+          "reason": "visible_active_game",
+          "observed_at": "2027-01-15T08:00:05.000Z",
+          "age_seconds": 5,
+          "freshness": "fresh",
+          "checked_at": "2027-01-15T08:00:10.000Z",
+          "minimum_poll_interval_seconds": 15,
+          "retry_after_seconds": 15
+        },
+        "next_poll_after_seconds": 15
+      },
+      "expected_badge": "playing"
+    },
+    {
+      "name": "preference_denied",
+      "http_status": 200,
+      "response": {
+        "schema": "questlog.alfador-ai.steam-activity.v1",
+        "authorized": true,
+        "iss": "https://questlog.casual-heroes.com",
+        "aud": "alfador.core.ai.v1",
+        "client_id": "alfador-ai-windows",
+        "subject_id": "synthetic_subject_xxxxxxxxxxxxxxxx",
+        "grant_id": "synthetic_grant_yyyyyyyyyyyyyyyy",
+        "device_id": "synthetic-device",
+        "consent_version": "alfador-ai-connect-v2",
+        "issued_at": 1800000000,
+        "expires_at": 1800000600,
+        "scopes": [
+          "ai:conversation",
+          "ai:activity:read"
+        ],
+        "resources": [],
+        "authorized_at": 1800000010,
+        "activity_fresh_until": null,
+        "activity": {
+          "schema": "questlog.steam-activity.v2",
+          "account_link": "linked",
+          "permission": "denied",
+          "availability": "unavailable",
+          "activity": "unknown",
+          "game": null,
+          "reason": "playing_status_disabled",
+          "observed_at": null,
+          "age_seconds": null,
+          "freshness": "unknown",
+          "checked_at": "2027-01-15T08:00:10.000Z",
+          "minimum_poll_interval_seconds": 15,
+          "retry_after_seconds": 60
+        },
+        "next_poll_after_seconds": 60
+      },
+      "expected_badge": "clear",
+      "must_not_claim_exit": true
+    },
+    {
+      "name": "unlinked",
+      "http_status": 200,
+      "response": {
+        "schema": "questlog.alfador-ai.steam-activity.v1",
+        "authorized": true,
+        "iss": "https://questlog.casual-heroes.com",
+        "aud": "alfador.core.ai.v1",
+        "client_id": "alfador-ai-windows",
+        "subject_id": "synthetic_subject_xxxxxxxxxxxxxxxx",
+        "grant_id": "synthetic_grant_yyyyyyyyyyyyyyyy",
+        "device_id": "synthetic-device",
+        "consent_version": "alfador-ai-connect-v2",
+        "issued_at": 1800000000,
+        "expires_at": 1800000600,
+        "scopes": [
+          "ai:conversation",
+          "ai:activity:read"
+        ],
+        "resources": [],
+        "authorized_at": 1800000010,
+        "activity_fresh_until": null,
+        "activity": {
+          "schema": "questlog.steam-activity.v2",
+          "account_link": "unlinked",
+          "permission": "denied",
+          "availability": "unavailable",
+          "activity": "unknown",
+          "game": null,
+          "reason": "steam_not_linked",
+          "observed_at": null,
+          "age_seconds": null,
+          "freshness": "unknown",
+          "checked_at": "2027-01-15T08:00:10.000Z",
+          "minimum_poll_interval_seconds": 15,
+          "retry_after_seconds": 60
+        },
+        "next_poll_after_seconds": 60
+      },
+      "expected_badge": "clear",
+      "must_not_claim_exit": true
+    },
+    {
+      "name": "privacy_limited",
+      "http_status": 200,
+      "response": {
+        "schema": "questlog.alfador-ai.steam-activity.v1",
+        "authorized": true,
+        "iss": "https://questlog.casual-heroes.com",
+        "aud": "alfador.core.ai.v1",
+        "client_id": "alfador-ai-windows",
+        "subject_id": "synthetic_subject_xxxxxxxxxxxxxxxx",
+        "grant_id": "synthetic_grant_yyyyyyyyyyyyyyyy",
+        "device_id": "synthetic-device",
+        "consent_version": "alfador-ai-connect-v2",
+        "issued_at": 1800000000,
+        "expires_at": 1800000600,
+        "scopes": [
+          "ai:conversation",
+          "ai:activity:read"
+        ],
+        "resources": [],
+        "authorized_at": 1800000010,
+        "activity_fresh_until": null,
+        "activity": {
+          "schema": "questlog.steam-activity.v2",
+          "account_link": "linked",
+          "permission": "privacy_limited",
+          "availability": "available",
+          "activity": "unknown",
+          "game": null,
+          "reason": "profile_visibility_limited",
+          "observed_at": "2027-01-15T08:00:05.000Z",
+          "age_seconds": 5,
+          "freshness": "fresh",
+          "checked_at": "2027-01-15T08:00:10.000Z",
+          "minimum_poll_interval_seconds": 15,
+          "retry_after_seconds": 60
+        },
+        "next_poll_after_seconds": 60
+      },
+      "expected_badge": "clear",
+      "must_not_claim_exit": true
+    },
+    {
+      "name": "no_visible_game_not_confirmed_exit",
+      "http_status": 200,
+      "response": {
+        "schema": "questlog.alfador-ai.steam-activity.v1",
+        "authorized": true,
+        "iss": "https://questlog.casual-heroes.com",
+        "aud": "alfador.core.ai.v1",
+        "client_id": "alfador-ai-windows",
+        "subject_id": "synthetic_subject_xxxxxxxxxxxxxxxx",
+        "grant_id": "synthetic_grant_yyyyyyyyyyyyyyyy",
+        "device_id": "synthetic-device",
+        "consent_version": "alfador-ai-connect-v2",
+        "issued_at": 1800000000,
+        "expires_at": 1800000600,
+        "scopes": [
+          "ai:conversation",
+          "ai:activity:read"
+        ],
+        "resources": [],
+        "authorized_at": 1800000010,
+        "activity_fresh_until": 1800000065,
+        "activity": {
+          "schema": "questlog.steam-activity.v2",
+          "account_link": "linked",
+          "permission": "permitted",
+          "availability": "available",
+          "activity": "unknown",
+          "game": null,
+          "reason": "no_visible_active_game",
+          "observed_at": "2027-01-15T08:00:05.000Z",
+          "age_seconds": 5,
+          "freshness": "fresh",
+          "checked_at": "2027-01-15T08:00:10.000Z",
+          "minimum_poll_interval_seconds": 15,
+          "retry_after_seconds": 15
+        },
+        "next_poll_after_seconds": 15
+      },
+      "expected_badge": "clear",
+      "must_not_claim_exit": true
+    },
+    {
+      "name": "stale_after_timeout",
+      "http_status": 503,
+      "response": {
+        "schema": "questlog.alfador-ai.steam-activity.v1",
+        "authorized": true,
+        "iss": "https://questlog.casual-heroes.com",
+        "aud": "alfador.core.ai.v1",
+        "client_id": "alfador-ai-windows",
+        "subject_id": "synthetic_subject_xxxxxxxxxxxxxxxx",
+        "grant_id": "synthetic_grant_yyyyyyyyyyyyyyyy",
+        "device_id": "synthetic-device",
+        "consent_version": "alfador-ai-connect-v2",
+        "issued_at": 1800000000,
+        "expires_at": 1800000600,
+        "scopes": [
+          "ai:conversation",
+          "ai:activity:read"
+        ],
+        "resources": [],
+        "authorized_at": 1800000010,
+        "activity_fresh_until": null,
+        "activity": {
+          "schema": "questlog.steam-activity.v2",
+          "account_link": "linked",
+          "permission": "permitted",
+          "availability": "unavailable",
+          "activity": "unknown",
+          "game": null,
+          "reason": "steam_timeout",
+          "observed_at": "2027-01-15T07:58:10.000Z",
+          "age_seconds": 120,
+          "freshness": "stale",
+          "checked_at": "2027-01-15T08:00:10.000Z",
+          "minimum_poll_interval_seconds": 15,
+          "retry_after_seconds": 60
+        },
+        "next_poll_after_seconds": 60
+      },
+      "expected_badge": "clear",
+      "must_not_claim_exit": true
+    },
+    {
+      "name": "shared_owner_throttle",
+      "http_status": 429,
+      "response": {
+        "schema": "questlog.alfador-ai.steam-activity.v1",
+        "authorized": true,
+        "iss": "https://questlog.casual-heroes.com",
+        "aud": "alfador.core.ai.v1",
+        "client_id": "alfador-ai-windows",
+        "subject_id": "synthetic_subject_xxxxxxxxxxxxxxxx",
+        "grant_id": "synthetic_grant_yyyyyyyyyyyyyyyy",
+        "device_id": "synthetic-device",
+        "consent_version": "alfador-ai-connect-v2",
+        "issued_at": 1800000000,
+        "expires_at": 1800000600,
+        "scopes": [
+          "ai:conversation",
+          "ai:activity:read"
+        ],
+        "resources": [],
+        "authorized_at": 1800000010,
+        "activity_fresh_until": null,
+        "activity": {
+          "schema": "questlog.steam-activity.v2",
+          "account_link": "linked",
+          "permission": "permitted",
+          "availability": "unavailable",
+          "activity": "unknown",
+          "game": null,
+          "reason": "owner_rate_limited",
+          "observed_at": null,
+          "age_seconds": null,
+          "freshness": "unknown",
+          "checked_at": "2027-01-15T08:00:10.000Z",
+          "minimum_poll_interval_seconds": 15,
+          "retry_after_seconds": 60
+        },
+        "next_poll_after_seconds": 60
+      },
+      "expected_badge": "clear",
+      "must_not_claim_exit": true
+    },
+    {
+      "name": "steam_base_game_not_mod_authority",
+      "http_status": 200,
+      "response": {
+        "schema": "questlog.alfador-ai.steam-activity.v1",
+        "authorized": true,
+        "iss": "https://questlog.casual-heroes.com",
+        "aud": "alfador.core.ai.v1",
+        "client_id": "alfador-ai-windows",
+        "subject_id": "synthetic_subject_xxxxxxxxxxxxxxxx",
+        "grant_id": "synthetic_grant_yyyyyyyyyyyyyyyy",
+        "device_id": "synthetic-device",
+        "consent_version": "alfador-ai-connect-v2",
+        "issued_at": 1800000000,
+        "expires_at": 1800000600,
+        "scopes": [
+          "ai:conversation",
+          "ai:activity:read"
+        ],
+        "resources": [],
+        "authorized_at": 1800000010,
+        "activity_fresh_until": 1800000065,
+        "activity": {
+          "schema": "questlog.steam-activity.v2",
+          "account_link": "linked",
+          "permission": "permitted",
+          "availability": "available",
+          "activity": "playing",
+          "game": {
+            "steam_app_id": 1245620,
+            "display_name": "ELDEN RING",
+            "questlog_game_id": null,
+            "questlog_game_candidates": [
+              "elden_ring",
+              "err"
+            ],
+            "mapping": "ambiguous"
+          },
+          "reason": "visible_active_game",
+          "observed_at": "2027-01-15T08:00:05.000Z",
+          "age_seconds": 5,
+          "freshness": "fresh",
+          "checked_at": "2027-01-15T08:00:10.000Z",
+          "minimum_poll_interval_seconds": 15,
+          "retry_after_seconds": 15
+        },
+        "next_poll_after_seconds": 15
+      },
+      "expected_badge": "base_game_only_until_separately_authorized_complete_local_evidence"
+    },
+    {
+      "name": "conversation_only_no_activity_permission",
+      "http_status": 403,
+      "response": {
+        "error": "insufficient_scope",
+        "request_id": "synthetic_request_zzzzzzzzzzzzzzzz"
+      },
+      "expected_badge": "clear",
+      "activity_data_allowed": false
+    },
+    {
+      "name": "revoked_grant",
+      "http_status": 401,
+      "response": {
+        "error": "invalid_token",
+        "request_id": "synthetic_request_zzzzzzzzzzzzzzzz"
+      },
+      "expected_badge": "clear",
+      "activity_data_allowed": false
+    },
+    {
+      "name": "wrong_device_or_owner",
+      "http_status": 401,
+      "response": {
+        "error": "invalid_token",
+        "request_id": "synthetic_request_zzzzzzzzzzzzzzzz"
+      },
+      "expected_badge": "clear",
+      "activity_data_allowed": false
+    },
+    {
+      "name": "authority_database_unavailable",
+      "http_status": 503,
+      "response": {
+        "error": "service_unavailable",
+        "request_id": "synthetic_request_zzzzzzzzzzzzzzzz"
+      },
+      "expected_badge": "clear",
+      "activity_data_allowed": false
+    },
+    {
+      "name": "early_soft_refresh_failure_is_not_live_evidence",
+      "http_status": 503,
+      "response": {
+        "schema": "questlog.alfador-ai.steam-activity.v1",
+        "authorized": true,
+        "iss": "https://questlog.casual-heroes.com",
+        "aud": "alfador.core.ai.v1",
+        "client_id": "alfador-ai-windows",
+        "subject_id": "synthetic_subject_xxxxxxxxxxxxxxxx",
+        "grant_id": "synthetic_grant_yyyyyyyyyyyyyyyy",
+        "device_id": "synthetic-device",
+        "consent_version": "alfador-ai-connect-v2",
+        "issued_at": 1800000000,
+        "expires_at": 1800000600,
+        "scopes": [
+          "ai:conversation",
+          "ai:activity:read"
+        ],
+        "resources": [],
+        "authorized_at": 1800000043,
+        "activity_fresh_until": null,
+        "activity": {
+          "schema": "questlog.steam-activity.v2",
+          "account_link": "linked",
+          "permission": "permitted",
+          "availability": "unavailable",
+          "activity": "unknown",
+          "game": null,
+          "reason": "steam_timeout",
+          "observed_at": "2027-01-15T08:00:05.000Z",
+          "age_seconds": 38,
+          "freshness": "stale",
+          "checked_at": "2027-01-15T08:00:43.000Z",
+          "minimum_poll_interval_seconds": 15,
+          "retry_after_seconds": 60
+        },
+        "next_poll_after_seconds": 60
+      },
+      "expected_badge": "clear",
+      "must_not_claim_exit": true
+    }
+  ],
+  "acceptance_vectors_without_live_actions": [
+    "revoke_during_provider_fetch_returns_no_activity",
+    "relink_same_or_different_steam_id_discards_previous_generation",
+    "preference_disabled_during_fetch_discards_game",
+    "late_old_actor_response_cannot_restore_badge",
+    "observation_sharing_remains_off_with_activity_scope",
+    "v1_refresh_preserves_v1_introspection_and_scopes",
+    "v2_refresh_preserves_actual_granted_scopes",
+    "activity_pool_saturation_does_not_starve_introspection"
+  ],
+  "introspection_examples": {
+    "v1_conversation_only": {
+      "schema": "questlog.alfador-ai.introspection.v1",
+      "active": true,
+      "iss": "https://questlog.casual-heroes.com",
+      "aud": "alfador.core.ai.v1",
+      "client_id": "alfador-ai-windows",
+      "subject_id": "synthetic_subject_xxxxxxxxxxxxxxxx",
+      "grant_id": "synthetic_grant_yyyyyyyyyyyyyyyy",
+      "device_id": "synthetic-device",
+      "consent_version": "alfador-ai-connect-v1",
+      "issued_at": 1800000000,
+      "expires_at": 1800000600,
+      "scopes": [
+        "ai:conversation"
+      ],
+      "resources": []
+    },
+    "v2_conversation_only": {
+      "schema": "questlog.alfador-ai.introspection.v2",
+      "active": true,
+      "iss": "https://questlog.casual-heroes.com",
+      "aud": "alfador.core.ai.v1",
+      "client_id": "alfador-ai-windows",
+      "subject_id": "synthetic_subject_xxxxxxxxxxxxxxxx",
+      "grant_id": "synthetic_grant_yyyyyyyyyyyyyyyy",
+      "device_id": "synthetic-device",
+      "consent_version": "alfador-ai-connect-v2",
+      "issued_at": 1800000000,
+      "expires_at": 1800000600,
+      "scopes": [
+        "ai:conversation"
+      ],
+      "resources": []
+    },
+    "v2_activity": {
+      "schema": "questlog.alfador-ai.introspection.v2",
+      "active": true,
+      "iss": "https://questlog.casual-heroes.com",
+      "aud": "alfador.core.ai.v1",
+      "client_id": "alfador-ai-windows",
+      "subject_id": "synthetic_subject_xxxxxxxxxxxxxxxx",
+      "grant_id": "synthetic_grant_yyyyyyyyyyyyyyyy",
+      "device_id": "synthetic-device",
+      "consent_version": "alfador-ai-connect-v2",
+      "issued_at": 1800000000,
+      "expires_at": 1800000600,
+      "scopes": [
+        "ai:conversation",
+        "ai:activity:read"
+      ],
+      "resources": []
+    }
+  },
+  "core_receipt_examples": {
+    "v2_activity": {
+      "schema": "alfador.ai-connection-receipt.v2",
+      "connection_id": "1234567890abcdef1234567890abcdef",
+      "authorization": "server_a_verified",
+      "expires_at": 1800000600,
+      "capabilities": {
+        "conversation": true,
+        "local_observations": false,
+        "selected_questlog_research": false,
+        "steam_activity_read": true
+      },
+      "tracker_credentials_used": false
+    },
+    "v2_conversation_only": {
+      "schema": "alfador.ai-connection-receipt.v2",
+      "connection_id": "1234567890abcdef1234567890abcdef",
+      "authorization": "server_a_verified",
+      "expires_at": 1800000600,
+      "capabilities": {
+        "conversation": true,
+        "local_observations": false,
+        "selected_questlog_research": false,
+        "steam_activity_read": false
+      },
+      "tracker_credentials_used": false
+    }
+  },
+  "contract_revision": "1.0.1",
+  "timing_vectors": [
+    {
+      "name": "original_55_second_warm_cache_no_artificial_gap",
+      "initial_observed_at_epoch": 1800000005,
+      "initial_response_at_epoch": 1800000010,
+      "old_evidence_deadline": 1800000065,
+      "poll_at_epochs": [
+        1800000025,
+        1800000040
+      ],
+      "refresh_threshold_age_seconds": 30,
+      "refresh_request_at_epoch": 1800000040,
+      "refresh_response_at_epoch": 1800000048,
+      "new_observed_at_epoch": 1800000047,
+      "new_evidence_deadline": 1800000107,
+      "expected_badge": "continuous_while_fresh_success_arrives_before_old_deadline",
+      "upstream_calls_in_vector": 1
+    },
+    {
+      "name": "cached_poll_does_not_renew_evidence",
+      "observed_at_epoch": 1800000005,
+      "checked_at_epochs": [
+        1800000010,
+        1800000025
+      ],
+      "expected_evidence_deadlines": [
+        1800000065,
+        1800000065
+      ]
+    },
+    {
+      "name": "failure_or_late_response_does_not_get_a_grace_period",
+      "old_evidence_deadline": 1800000065,
+      "response_at_epoch": 1800000068,
+      "expected_badge": "clear_at_old_deadline",
+      "late_old_response_can_restore_state": false
+    },
+    {
+      "name": "shared_refresh_budget_is_not_per_actor",
+      "same_owner_actor_count": 4,
+      "simultaneous_reads_at_epoch": 1800000040,
+      "maximum_upstream_attempts_for_these_reads": 1,
+      "minimum_upstream_spacing_seconds": 30,
+      "maximum_upstream_attempts_per_rolling_minute": 2
+    },
+    {
+      "name": "compatible_clients_are_required",
+      "core_release": "20261110-r53",
+      "core_supports_v2": false,
+      "desktop_verified_v2": false,
+      "v2_grant_issuance_allowed": false
+    },
+    {
+      "name": "transport_time_consumes_poll_interval",
+      "previous_request_start_epoch": 1800000010,
+      "previous_response_arrival_epoch": 1800000018,
+      "interval_seconds": 15,
+      "next_request_start_epoch": 1800000025,
+      "incorrect_response_anchored_next_start_epoch": 1800000033
+    }
+  ]
+}

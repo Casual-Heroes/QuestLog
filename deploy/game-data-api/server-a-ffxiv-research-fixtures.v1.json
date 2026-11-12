@@ -1,0 +1,156 @@
+{
+  "schema": "questlog.ffxiv-research-fixtures.v1",
+  "synthetic_only": true,
+  "network": false,
+  "provider_cases": [
+    {
+      "id": "market_success",
+      "operation": "ffxiv-market",
+      "arguments": {
+        "world": "Cactuar",
+        "item_id": 2
+      },
+      "expected": {
+        "complete": false,
+        "status": "partial"
+      },
+      "provider": {
+        "data": {
+          "listings": [
+            {
+              "hq": false,
+              "quantity": 4,
+              "pricePerUnit": 10,
+              "total": 40,
+              "lastReviewTime": 1800000000
+            }
+          ],
+          "recentHistory": [],
+          "lastUploadTime": 1800000000000
+        },
+        "observed_at": 1800000000,
+        "stale": false
+      }
+    },
+    {
+      "id": "market_stale",
+      "operation": "ffxiv-market",
+      "arguments": {
+        "world": "Cactuar",
+        "item_id": 2
+      },
+      "expected": {
+        "complete": false,
+        "status": "stale"
+      },
+      "provider": {
+        "data": {
+          "listings": [],
+          "recentHistory": []
+        },
+        "observed_at": 1799999000,
+        "stale": true
+      }
+    },
+    {
+      "id": "market_empty_partial",
+      "operation": "ffxiv-market",
+      "arguments": {
+        "world": "Cactuar",
+        "item_id": 2
+      },
+      "expected": {
+        "complete": false,
+        "status": "partial"
+      },
+      "provider": {
+        "data": {
+          "listings": [],
+          "recentHistory": []
+        },
+        "observed_at": 1800000000,
+        "stale": false
+      }
+    },
+    {
+      "id": "housing_never_synced",
+      "operation": "ffxiv-housing",
+      "arguments": {
+        "world_id": 999
+      },
+      "expected": {
+        "complete": false,
+        "status": "never_synced",
+        "results": null
+      }
+    },
+    {
+      "id": "malformed_unknown_fields",
+      "operation": "ffxiv-market",
+      "arguments": {
+        "world": "Cactuar",
+        "item_id": 2,
+        "url": "https://attacker.invalid"
+      },
+      "error": "invalid_request"
+    },
+    {
+      "id": "malformed_boolean_id",
+      "operation": "ffxiv-market",
+      "arguments": {
+        "world": "Cactuar",
+        "item_id": true
+      },
+      "error": "invalid_request"
+    },
+    {
+      "id": "no_fate_provider",
+      "operation": "ffxiv-fates",
+      "arguments": {},
+      "error": "unsupported_operation"
+    },
+    {
+      "id": "no_fc_authority",
+      "operation": "ffxiv-fc",
+      "arguments": {},
+      "error": "unsupported_operation"
+    }
+  ],
+  "authorization_cases": [
+    {
+      "id": "revoked",
+      "test": "test_execute_context_recheck_and_selected_handle_only",
+      "boundary": "adapter account recheck mocked; real v3 grant revocation remains caller broker test"
+    },
+    {
+      "id": "expired",
+      "test": "test_execute_context_recheck_and_selected_handle_only",
+      "boundary": "idle and absolute expiry"
+    },
+    {
+      "id": "cross_owner_denied",
+      "test": "test_execute_context_recheck_and_selected_handle_only",
+      "boundary": "mismatched row owner and unknown opaque handle"
+    },
+    {
+      "id": "provider_unavailable",
+      "test": "test_provider_failure_not_empty_and_invalid_world_no_fetch",
+      "http_status": 503
+    },
+    {
+      "id": "rate_limited",
+      "test": "test_market_uses_existing_cache_and_busy_budget",
+      "http_status": 429
+    },
+    {
+      "id": "retracted",
+      "status": "unsupported",
+      "reason": "native clear deletes latest report; cannot fabricate retraction event"
+    },
+    {
+      "id": "wrong_audience_device_grant",
+      "status": "delegated_to_existing_broker_tests",
+      "reason": "execute hook accepts admitted context, not credentials"
+    }
+  ]
+}

@@ -4,18 +4,16 @@ from contextlib import contextmanager
 from copy import deepcopy
 from datetime import datetime, timezone
 from functools import wraps
-import hashlib
 import json
 import logging
 import re
 import time
 
-from django.core.cache import cache
 from django.http import JsonResponse
 import requests
 from sqlalchemy import text
 
-from app.db import get_engine
+from app.alfador_tracker.database import engine as get_engine
 from app.questlog_web.soulslike_games import SOULSLIKE_GAMES
 from .auth import CORVUS_READ_SCOPE, corvus_read_required
 from .registry import GAME_ALIASES
@@ -165,64 +163,8 @@ def _materialize(entry, now, *, stale=False):
 
 
 def activity_for_owner(actor, api_key):
-    now = time.time()
-    # Every request rechecks the freshly authenticated owner, before cache access.
-    steam_id = getattr(actor, 'steam_id', None)
-    if not steam_id:
-        return _base(now, linked='unlinked', permission='denied', reason='steam_not_linked'), 200
-    if not getattr(actor, 'show_playing_status', False):
-        return _base(now, permission='denied', reason='playing_status_disabled'), 200
-    if not re.fullmatch(r'\d{17}', str(steam_id), flags=re.ASCII):
-        return _base(now, reason='linked_identity_unavailable'), 503
-    if not api_key:
-        return _base(now, reason='steam_service_unconfigured'), 503
-    digest = hashlib.sha256(f'{actor.id}:{steam_id}'.encode()).hexdigest()
-    key = 'corvus:steam-activity:v1:' + digest
-    try:
-        with _owner_lock(actor.id):
-            hits_key = 'corvus:steam-activity:hits:' + str(int(actor.id))
-            hits = [stamp for stamp in cache.get(hits_key, []) if now - stamp < 60]
-            if len(hits) >= MAX_REQUESTS_PER_MINUTE:
-                result = _base(now, reason='owner_rate_limited')
-                result['retry_after_seconds'] = max(1, int(60 - (now - hits[0])) + 1)
-                return result, 429
-            cache.set(hits_key, hits + [now], timeout=60)
-            entry = cache.get(key)
-            if entry and now - entry['observed_epoch'] < POLL_SECONDS:
-                return _materialize(entry, now), 200
-            failure = cache.get(key + ':failure')
-            if not failure:
-                try:
-                    player = _fetch_player(str(steam_id), api_key)
-                    observed = time.time()
-                    payload = _parse_player(player, observed) if player else _base(
-                        observed, permission='unknown', reason='steam_player_unavailable')
-                    if player:
-                        fresh = {'payload': payload, 'observed_epoch': observed}
-                        cache.set(key, fresh, timeout=STALE_SECONDS)
-                        return payload, 200
-                    failure = 'steam_player_unavailable'
-                except requests.Timeout:
-                    failure = 'steam_timeout'
-                except ActivityUnavailable as error:
-                    failure = str(error)
-                except (requests.RequestException, ValueError, TypeError, AttributeError):
-                    failure = 'steam_upstream_error'
-                cache.set(key + ':failure', failure, timeout=POLL_SECONDS)
-            if entry and now - entry['observed_epoch'] <= STALE_SECONDS:
-                payload = _materialize(entry, now, stale=True)
-                payload['reason'] = failure
-                if failure == 'steam_player_unavailable':
-                    payload['permission'] = 'unknown'
-                return payload, 503
-            return _base(now, permission='unknown' if failure == 'steam_player_unavailable' else 'permitted',
-                         reason=failure), 503
-    except ActivityUnavailable as error:
-        return _base(now, reason=str(error)), 503
-    except Exception:
-        # Do not log exception objects/SQL/URLs containing linked Steam identity.
-        logger.warning('Corvus Steam activity storage unavailable')
-        return _base(now, reason='activity_storage_unavailable'), 503
+    from app.questlog_web.steam_activity_shared import read
+    return read(actor, api_key)
 
 
 def _private(view):
