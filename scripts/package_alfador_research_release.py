@@ -45,7 +45,8 @@ def build(destination):
                  'install_tracker_logging.py', 'verify_tracker_logging.py', 'install_tracker_gameplay_stream.py'):
         sources.add(ROOT/'scripts/security'/name)
     sources.update(ROOT/path for path in ('app/questlog_web/urls.py', 'app/gunicorn_logging.py',
-        'app/security_logging.py', 'scripts/package_alfador_research_release.py'))
+        'app/security_logging.py', 'scripts/package_alfador_research_release.py',
+        'scripts/package_tracker_handoff.py'))
     for path in (ROOT/'deploy/alfador-ai').glob('*'):
         if path.is_file() and path.suffix in ('.py', '.conf', '.service', '.timer'):
             sources.add(path)
@@ -56,6 +57,8 @@ def build(destination):
     for path in (ROOT/'deploy/alfador-tracker').glob('*handoff*.md'):
         files['tracker/'+path.name] = path.read_bytes()
     files['tracker/openapi.json'] = (ROOT/'app/alfador_tracker/openapi.json').read_bytes()
+    for name in ('tracker-unlink.openapi.json', 'tracker-unlink.fixtures.json'):
+        files['tracker/'+name] = (ROOT/'deploy/alfador-tracker/contracts'/name).read_bytes()
     for name in ('editor-er.json', 'editor-err.json'):
         files['tracker/examples/'+name] = (ROOT/'deploy/alfador-tracker/examples'/name).read_bytes()
     for name, generate in (('enrollment', openapi_enrollment.document), ('gameplay', openapi_gameplay.document),
@@ -65,6 +68,7 @@ def build(destination):
         if path.is_file() and path.suffix in ('.json', '.md'):
             files['ffxiv/'+path.name] = path.read_bytes()
     files['ffxiv-capability-matrix.json'] = (ROOT/'deploy/game-data-api/server-a-ffxiv-capability-matrix.v1.json').read_bytes()
+    files['FFXIV_INTEGRATION_EXECUTION_DIRECTIVE.md'] = (ROOT/'deploy/game-data-api/FFXIV_INTEGRATION_EXECUTION_DIRECTIVE.md').read_bytes()
     auth, api = authorization(), broker()
     for document in (auth, api):
         for schema in document['components']['schemas'].values():
@@ -74,9 +78,36 @@ def build(destination):
     files['core-v3-receipt.schema.json'] = encoded({'$schema': 'https://json-schema.org/draft/2020-12/schema',
         '$ref': '#/components/schemas/CoreConnectionReceiptV3', 'components': auth['components']})
     files['core-v3-receipt.fixtures.json'] = (ROOT/'deploy/alfador-ai/core-v3-receipt.fixtures.json').read_bytes()
+    validator = Draft202012Validator({**auth, '$ref': '#/components/schemas/CoreConnectionReceiptV3'})
+    core_fixtures = json.loads(files['core-v3-receipt.fixtures.json'])
+    for name in ('research_permission_without_private_context', 'conversation_only'):
+        validator.validate(core_fixtures[name])
+    if any(validator.is_valid(case['receipt']) for case in core_fixtures['invalid_cases']):
+        raise RuntimeError('Invalid Core receipt fixture accepted')
+    unlink_doc = json.loads(files['tracker/tracker-unlink.openapi.json'])
+    unlink_fixtures = json.loads(files['tracker/tracker-unlink.fixtures.json'])
+    for name in ('linked', 'unlinked', 'never_enrolled', 'stale_revision', 'foreign_or_missing'):
+        schema = 'Error' if name in ('stale_revision', 'foreign_or_missing') else 'TrackerLink'
+        Draft202012Validator({**unlink_doc, '$ref': '#/components/schemas/'+schema}).validate(unlink_fixtures[name])
     files['operation-matrix.json'] = encoded({'schema': 'questlog.ai-research-operation-matrix.v1',
         'registration_enabled': False, 'games': {game: research_adapters.matrix(game) for game in CALCULATIONS}})
     files['acceptance.json'] = (ROOT/'deploy/alfador-ai/research-candidate-acceptance.json').read_bytes()
+    from copy import deepcopy
+    from scripts.package_tracker_handoff import fixture_inputs
+    from app.corvus_gateway.build_analysis import analyze_build
+    references = fixture_inputs()
+    for reference in references:
+        args = reference['input']
+        expected = analyze_build(reference['game'], deepcopy(args['snapshot']), deepcopy(args['equipment']))
+        if expected != analyze_build(reference['game'], deepcopy(args['snapshot']), deepcopy(args['equipment'])):
+            raise RuntimeError('Native reference is not repeatable')
+        if expected['game_version'] != {'elden_ring': '1.17.3', 'err': '2.3.8.1'}[reference['game']]:
+            raise RuntimeError('Native reference release changed')
+        reference['expected'] = expected
+    files['public-calculations/eight-native-reference-results.json'] = encoded({
+        'schema': 'questlog.ai-research.native-reference-results.v1', 'synthetic_only': True,
+        'entrypoint': 'app.corvus_gateway.build_analysis.analyze_build',
+        'desktop_parity_verified': False, 'fixtures': references})
     for path in (ROOT/'deploy/alfador-ai').glob('research-*-receipt.json'):
         files['receipts/'+path.name] = path.read_bytes()
     git = lambda *args: subprocess.check_output(['git', *args], cwd=ROOT, text=True).strip()

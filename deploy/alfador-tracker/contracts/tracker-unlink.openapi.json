@@ -1,0 +1,436 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "QuestLog simple Tracker unlink",
+    "version": "1.0.0",
+    "description": "Native read discovery and link state only. Human unlink is the returned first-party authenticated browser URL with CSRF, one confirmation and a revision-bound POST. No native token POST to unlink, no new write scope, no AI authority."
+  },
+  "servers": [
+    {
+      "url": "https://questlog.casual-heroes.com"
+    }
+  ],
+  "paths": {
+    "/api/v1/alfador-tracker/unlink-manifest/": {
+      "get": {
+        "operationId": "trackerUnlinkManifest",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Private no-store JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnlinkManifest"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Safe rejection; no mutation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Safe rejection; no mutation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Safe rejection; no mutation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Safe rejection; no mutation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Safe rejection; no mutation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Safe rejection; no mutation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Safe rejection; no mutation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Safe rejection; no mutation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/alfador-tracker/me/journeys/{journey_id}/tracker-link/": {
+      "get": {
+        "operationId": "trackerOwnedLinkState",
+        "security": [
+          {
+            "IndependentTrackerBearer": []
+          }
+        ],
+        "x-required-scopes": [
+          "tracker:journeys:read"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "journey_id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{22,80}$"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-App-Version",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-QuestLog-Protocol",
+            "required": true,
+            "schema": {
+              "const": "1"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Private no-store JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrackerLink"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Safe rejection; no mutation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Safe rejection; no mutation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Safe rejection; no mutation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Safe rejection; no mutation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Safe rejection; no mutation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Safe rejection; no mutation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Safe rejection; no mutation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Safe rejection; no mutation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "IndependentTrackerBearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Independent Tracker grant only; no AI/Core/Corvus/listener-key/cookie fallback."
+      }
+    },
+    "schemas": {
+      "TrackerLink": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema",
+          "journey_id",
+          "linked",
+          "unlink_url",
+          "new_sign_in_required_to_unlink",
+          "journey_history_preserved",
+          "binding_id",
+          "binding_revision",
+          "unlink_receipt"
+        ],
+        "properties": {
+          "schema": {
+            "const": "questlog.tracker-link.v1"
+          },
+          "journey_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{22,80}$"
+          },
+          "linked": {
+            "type": "boolean"
+          },
+          "unlink_url": {
+            "type": "string",
+            "pattern": "^/alfador-tracker/unlink/[1-9][0-9]*/$"
+          },
+          "new_sign_in_required_to_unlink": {
+            "const": false
+          },
+          "journey_history_preserved": {
+            "const": true
+          },
+          "binding_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{22,80}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "binding_revision": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "unlink_receipt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UnlinkReceipt"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "UnlinkReceipt": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "event_id",
+          "binding_id",
+          "previous_binding_revision",
+          "unlinked_revision",
+          "unlinked_at",
+          "proof"
+        ],
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{22,80}$"
+          },
+          "binding_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{22,80}$"
+          },
+          "previous_binding_revision": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "unlinked_revision": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "unlinked_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "proof": {
+            "const": "owner_browser_unlink"
+          }
+        }
+      },
+      "UnlinkManifest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema",
+          "implemented",
+          "enabled",
+          "info_url_template",
+          "action",
+          "native_read_scope",
+          "native_write_scope",
+          "browser_confirmation_required",
+          "deletes_journey",
+          "relink",
+          "existing_grants_elevated"
+        ],
+        "properties": {
+          "schema": {
+            "const": "questlog.tracker-unlink-manifest.v1"
+          },
+          "implemented": {
+            "const": true
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "info_url_template": {
+            "const": "/api/v1/alfador-tracker/me/journeys/{id}/tracker-link/"
+          },
+          "action": {
+            "const": "open_returned_owner_browser_url"
+          },
+          "native_read_scope": {
+            "const": "tracker:journeys:read"
+          },
+          "native_write_scope": {
+            "type": "null"
+          },
+          "browser_confirmation_required": {
+            "const": true
+          },
+          "deletes_journey": {
+            "const": false
+          },
+          "relink": {
+            "const": "normal_new_enrollment"
+          },
+          "existing_grants_elevated": {
+            "const": false
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "error",
+          "error_description",
+          "request_id"
+        ],
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "error_description": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{22,80}$"
+          }
+        }
+      }
+    }
+  }
+}

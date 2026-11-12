@@ -35,6 +35,7 @@
   ],
   "ffxiv_pin_basis": "local_catalog_snapshot_not_verified_game_patch",
   "research_transport_installed_by_candidate": false,
+  "root_transport_installation_blocked_by": "interactive_sudo_required",
   "effective_research_origin_transport_verified": false,
   "public_discovery_checked": true,
   "public_discovery_still_previous_nine_operation_candidate": true,

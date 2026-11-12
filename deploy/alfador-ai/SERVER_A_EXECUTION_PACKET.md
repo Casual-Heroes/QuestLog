@@ -41,6 +41,9 @@ need separate browser approval and a contract agreed with Core first.
   emit only a fixed diagnostic and correlation ID, not request/SQL content.
 - Research registration and private-selection agreement gates remain false.
   Core/Desktop compatibility and authenticated owner acceptance are not claimed.
+- Root transport installation could not run from the agent: non-interactive sudo
+  requires the operator's password. Enter it only in your own Server A terminal;
+  do not send it to any developer or include it in this packet.
 
 ## Server A operator: install and verify
 
