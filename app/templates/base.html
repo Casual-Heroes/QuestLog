@@ -44,6 +44,7 @@
   <div class="mx-auto max-w-7xl px-4 sm:px-6">
     {% block header %}{% endblock %}
     <div id="main-content">{% block content %}{% endblock %}</div>
+    {% block site_footer %}{% include "partials/site_footer.html" %}{% endblock %}
   </div>
 
   <script nonce="{{ request.csp_nonce }}">

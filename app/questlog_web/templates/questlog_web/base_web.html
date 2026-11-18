@@ -562,6 +562,7 @@ body.text-white, #ql-main-content { color: var(--ql-text-primary) !important; }
     {% block web_content %}
     <!-- Page content goes here -->
     {% endblock %}
+    {% include "partials/site_footer.html" %}
   </div>
 </div>
 </div>
@@ -580,6 +581,8 @@ body.text-white, #ql-main-content { color: var(--ql-text-primary) !important; }
 {% endif %}
 {% include "questlog_web/partials/global_create.html" %}
 {% endblock %}
+
+{% block site_footer %}{% endblock %}
 
 {% block extra_js %}
 <script nonce="{{ request.csp_nonce }}">
