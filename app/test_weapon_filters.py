@@ -110,6 +110,101 @@ if(changes!==2)throw Error('filter change did not render');
             self.assertTrue(all(row['name']=='Uchigatana' for row in rows))
 
 
+class BossMatchupWeightTests(SimpleTestCase):
+    """Exercise filters on real regulation-backed matchup projections."""
+
+    boss_key = 'Fire Giant (Mountaintops of the Giants)'
+    stats = dict.fromkeys((
+        'vigor', 'mind', 'endurance', 'strength', 'dexterity',
+        'intelligence', 'faith', 'arcane',
+    ), 99)
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        from app.questlog_web.soulslike_database_release import (
+            _boss_matchup_rows, _soulslike_boss_combat,
+        )
+        cls.regulations = {}
+        cls.matchups = {}
+        for game, loader in (
+            ('elden_ring', _vanilla_builder_regulation),
+            ('err', _err_builder_regulation),
+        ):
+            cls.regulations[game] = loader()
+            combat = _soulslike_boss_combat()['games'][game]['bosses'][cls.boss_key]
+            cls.matchups[game] = _boss_matchup_rows(
+                game, combat, cls.stats, equipped_names=('Dagger',),
+                weapon_scope='melee', affinity_scope='Standard',
+                include_affinity_details=False,
+            )
+
+    def source_weight(self, game, row):
+        return self.regulations[game]['weapons'][row['name']][row['affinity']]['weight']
+
+    def test_ranked_and_equipped_rows_preserve_their_variant_weight(self):
+        for game, (ranked, equipped) in self.matchups.items():
+            with self.subTest(game=game):
+                self.assertTrue(ranked)
+                self.assertTrue(equipped)
+                for row in ranked + equipped:
+                    self.assertEqual(row['weight'], self.source_weight(game, row))
+
+    def test_weight_limits_filter_actual_matchup_output_in_rank_order(self):
+        for game, (ranked, _) in self.matchups.items():
+            dagger_weight = self.regulations[game]['weapons']['Dagger']['Standard']['weight']
+            self.assertGreater(dagger_weight, 0)
+            for maximum in (0, dagger_weight - 0.1, dagger_weight):
+                with self.subTest(game=game, maximum=maximum):
+                    expected = [row for row in ranked if self.source_weight(game, row) <= maximum]
+                    actual = filter_weapon_rows(ranked, {'max_weight': str(maximum)}, self.stats)
+                    self.assertEqual(actual, expected)
+                    self.assertEqual(any(row['name'] == 'Dagger' for row in actual), maximum == dagger_weight)
+            self.assertEqual(filter_weapon_rows(ranked, {}, self.stats), ranked)
+
+    def test_boss_page_filters_real_rankings(self):
+        from django.http import HttpResponse
+        from app.questlog_web.soulslike_database_release import soulslike_boss_detail
+
+        for game in self.matchups:
+            for maximum in (0, self.regulations[game]['weapons']['Dagger']['Standard']['weight']):
+                with self.subTest(game=game, maximum=maximum):
+                    request = RequestFactory().get('/', {
+                        **self.stats, 'game': game, 'scope': 'melee',
+                        'affinity': 'Standard', 'max_weight': str(maximum),
+                        'stat_preset': 'custom',
+                    })
+                    request.session = {}
+                    with patch('app.questlog_web.helpers.get_web_user', return_value=None), patch(
+                        'app.questlog_web.soulslike_database_release.render', return_value=HttpResponse(),
+                    ) as renderer:
+                        response = soulslike_boss_detail(request, self.boss_key)
+                    self.assertEqual(response.status_code, 200)
+                    rows = renderer.call_args.args[2]['rankings']
+                    self.assertTrue(all(self.source_weight(game, row) <= maximum for row in rows))
+                    if maximum:
+                        self.assertTrue(rows)
+
+    def test_matchup_api_filters_real_rankings_for_get_and_post(self):
+        from app.questlog_web.soulslike_database_release import api_sl_boss_matchup
+
+        for game in self.matchups:
+            for maximum in (0, self.regulations[game]['weapons']['Dagger']['Standard']['weight']):
+                for method in ('get', 'post'):
+                    with self.subTest(game=game, maximum=maximum, method=method):
+                        request = getattr(RequestFactory(), method)('/', {
+                            **self.stats, 'game': game, 'boss': self.boss_key,
+                            'scope': 'melee', 'affinity': 'Standard',
+                            'max_weight': str(maximum),
+                        })
+                        response = api_sl_boss_matchup(request)
+                        self.assertEqual(response.status_code, 200)
+                        rows = json.loads(response.content)['rankings']
+                        self.assertTrue(all(self.source_weight(game, row) <= maximum for row in rows))
+                        if maximum:
+                            self.assertTrue(rows)
+
+
 class VinsReferenceTests(SimpleTestCase):
     def test_game_art_uses_the_supplied_local_asset(self):
         from app.questlog_web.soulslike_games import get_soulslike_game

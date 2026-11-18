@@ -3072,6 +3072,7 @@ def _boss_matchup_rows(
             'upgrade_level': calculated['upgrade_level'],
             'max_upgrade': calculated['max_upgrade'],
             'weapon_role': variant.get('weapon_role') or 'melee',
+            'weight': variant.get('weight', 0),
             'physical_damage_type': selected_physical_type,
             'physical_damage_types': supported_physical_types,
             'physical_damage_type_fallback': physical_type_fallback,
