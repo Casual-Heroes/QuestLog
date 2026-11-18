@@ -38,9 +38,17 @@ def enrich_public_build(game, row):
     return {**evidence, 'record_digest': hashlib.sha256(payload).hexdigest()}
 
 
-def public_build_rows(game):
+def public_build_rows(game, *, record_key=None):
     if game not in SOURCES:
         return []
+    if record_key is not None:
+        # IDs emitted by _record_key for these fixed build tables are canonical
+        # positive integers. Invalid keys stay not-found, never a catalog scan.
+        if (not isinstance(record_key, str) or not record_key.isascii()
+                or not record_key.isdecimal() or len(record_key) > 20
+                or not 0 < int(record_key) <= 2**63 - 1
+                or str(int(record_key)) != record_key):
+            return []
     table, allowed = SOURCES[game]
     with get_db_session() as db:
         available = {column['name'] for column in inspect(db.get_bind()).get_columns(table)}
@@ -54,11 +62,12 @@ def public_build_rows(game):
             and column not in {'user_id', 'owner_user_id', 'owner_id'}
         ))
         projection = ', '.join(f'b.`{column}`' for column in columns)
+        target = ' AND b.id=:build_id' if record_key is not None else ''
         rows = db.execute(text(
             f'SELECT {projection} FROM `{table}` b '
             'JOIN web_users u ON u.id=b.user_id '
-            'WHERE b.is_public=1 AND u.is_banned=0 ORDER BY b.id'
-        )).mappings().all()
+            f'WHERE b.is_public=1 AND u.is_banned=0{target} ORDER BY b.id'
+        ), {'build_id': int(record_key)} if record_key is not None else {}).mappings().all()
     # No cache: unpublishing and owner bans apply on the next request, including
     # direct record and lossless record-data reads, not just search.
     return [dict(row, type='builds', visibility='public',

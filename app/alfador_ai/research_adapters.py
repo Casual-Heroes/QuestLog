@@ -35,6 +35,20 @@ def output(value):
     return value
 
 
+def search_summaries(result):
+    """Discovery references only; full evidence remains on record/data reads.
+
+    Keep the native catalog API lossless. This projection belongs exclusively
+    to delegated research and preserves result order, identity and pagination.
+    """
+    fields = ('record_id', 'game', 'category', 'name', 'summary',
+              'canonical_url', 'database_url', 'record_digest')
+    return {**result, 'projection': 'search_summary',
+            'complete_evidence_requires_record_data': True,
+            'results': [{key: row[key] for key in fields if key in row}
+                        for row in result['results']]}
+
+
 def user(db, owner, game):
     from app.corvus_gateway.game_services import authorize_game
     row = db.execute(text('SELECT id,is_vip,is_mod,is_admin,is_banned,is_disabled FROM web_users '
@@ -175,9 +189,10 @@ def execute(db, owner, row, operation, arguments):
         query = arguments['query']
         if not isinstance(query, str) or not 2 <= len(query.strip()) <= 100:
             raise Denied('invalid_query')
-        return native.records(game, query=query, category=arguments.get('category', ''),
+        result = native.records(game, query=query, category=arguments.get('category', ''),
             limit=native.integer(arguments.get('limit', 25), 1, 25),
             offset=native.integer(arguments.get('offset', 0), 0, 1000000))
+        return search_summaries(result) if game in {'elden_ring', 'err'} else result
     if operation in ('record', 'record-data'):
         native.exact(arguments, {'record_id'} | ({'field', 'limit', 'offset'} if operation == 'record-data' else set()), {'record_id'})
         if not isinstance(arguments['record_id'], str) or len(arguments['record_id']) > 191:

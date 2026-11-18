@@ -73,7 +73,7 @@ def raw_record(game, category, key):
     if category == 'builds':
         from .public_builds import public_build_rows
         from .views import _record_key, _decode_json_fields
-        return next((_decode_json_fields(row) for row in public_build_rows(game)
+        return next((_decode_json_fields(row) for row in public_build_rows(game, record_key=key)
                      if _record_key(row) == key), None)
     entry = _by_key(game).get((category, key))
     return _read(game, entry['raw']) if entry else None
