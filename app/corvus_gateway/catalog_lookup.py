@@ -104,6 +104,8 @@ def canonical_category(game, category):
     category = category.strip().casefold()
     category = _CATEGORY_ALIASES.get(category, category)
     # Builds are a live public source even when no build is currently published.
+    if category == 'builds' and game in RELEASES:
+        return category
     allowed = {row['category'] for row in _index(game)['records']} | {'builds'}
     if category and category not in allowed:fail('unsupported_record_category')
     return category
@@ -113,10 +115,14 @@ def page(game, query, limit, offset, category=''):
     category = canonical_category(game, category)
     from .public_builds import public_build_rows
     from .views import _record_category, _record_key, _record_name, _search_field_values, _decode_json_fields, _public_record
-    candidates = [(entry, None) for entry in _index(game)['records']]
-    # Publication and bans are checked on every request, even a static search,
-    # exactly as in the previous combined catalog. Owner content is never indexed.
-    for source in public_build_rows(game):
+    candidates = ([] if category == 'builds' else
+                  [(entry, None) for entry in _index(game)['records']
+                   if not category or entry['category'] == category])
+    # Only searches that can return builds need the live visibility query.
+    # Explicit static categories contain no owner data. Build/unfiltered searches
+    # still recheck publication and bans; owner content is never indexed/cached.
+    sources = public_build_rows(game) if not category or category == 'builds' else ()
+    for source in sources:
         row = _decode_json_fields(source)
         candidates.append(({'category': _record_category(row), 'key': _record_key(row),
                             'name': ' '.join(_record_name(row).casefold().split()),

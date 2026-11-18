@@ -12,6 +12,40 @@ from app.corvus_gateway import game_services as native, public_builds, catalog_l
 
 
 class ResearchSearchTests(unittest.TestCase):
+    def test_explicit_static_searches_do_not_query_public_build_database(self):
+        with patch.object(public_builds, 'public_build_rows', side_effect=AssertionError('unexpected public-build query')):
+            for game in ('elden_ring', 'err'):
+                result = native.records(game, query='Greatsword', category='weapon', limit=5)
+                self.assertTrue(result['results'])
+
+    def test_build_discovery_avoids_static_index_and_rechecks_live_visibility(self):
+        source = {'id': 7, 'name': 'Unique Public Fixture', 'type': 'builds', 'visibility': 'public'}
+        for game in ('elden_ring', 'err'):
+            with patch.object(catalog_lookup, '_index', side_effect=AssertionError('unneeded static index')):
+                with patch.object(public_builds, 'public_build_rows', side_effect=[[source], []]) as query:
+                    first = native.records(game, query='Unique Public Fixture', category='build', limit=5)
+                    second = native.records(game, query='Unique Public Fixture', category='builds', limit=5)
+                self.assertEqual(first['results'][0]['name'], source['name'])
+                self.assertEqual(second['results'], [])
+                self.assertEqual(query.call_count, 2)
+
+    def test_unfiltered_search_still_rechecks_public_visibility(self):
+        source = {'id': 7, 'name': 'Unique Public Fixture', 'type': 'builds', 'visibility': 'public'}
+        with patch.object(public_builds, 'public_build_rows', side_effect=[[source], []]) as query:
+            first = native.records('err', query='Unique Public Fixture', limit=5)
+            second = native.records('err', query='Unique Public Fixture', limit=5)
+        self.assertEqual(len(first['results']), 1)
+        self.assertEqual(second['results'], [])
+        self.assertEqual(query.call_count, 2)
+
+    def test_requester_authorization_precedes_even_static_search(self):
+        from .protocol import Denied
+        with patch.object(adapters, 'user', side_effect=Denied('invalid_token', 401)):
+            with patch.object(native, 'records') as lookup:
+                with self.assertRaises(Denied):
+                    adapters.execute(None, 1, {'game': 'err'}, 'search', {'query': 'Greatsword', 'category': 'weapons'})
+        lookup.assert_not_called()
+
     def test_real_er_err_searches_are_compact_and_keep_identity_order_and_paging(self):
         with patch.object(public_builds, 'public_build_rows', return_value=[]), patch.object(adapters, 'user'):
             for game in ('elden_ring', 'err'):
