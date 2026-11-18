@@ -76,6 +76,10 @@
 
   <!-- Quick Stats -->
   <div class="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-9 gap-3 mb-6">
+    <div class="bg-neutral-900/50 rounded-lg border border-emerald-800 p-3 text-center" title="Signed-in members who loaded a site page in the last five minutes, not a live connection count.">
+      <p class="text-2xl font-bold text-emerald-400" id="statActiveMembers" aria-live="polite">—</p>
+      <p class="text-xs text-gray-400">Active members · last 5 min</p>
+    </div>
     <div class="bg-neutral-900/50 rounded-lg border border-neutral-800 p-3 text-center">
       <p class="text-2xl font-bold text-white" id="statUsers">-</p>
       <p class="text-xs text-gray-400">Members</p>
@@ -117,6 +121,12 @@
 
 
   <!-- Tab Navigation - dropdown on mobile, pill bar on desktop -->
+  <details class="mb-6 rounded-lg border border-neutral-800 bg-neutral-900/50 p-4">
+    <summary class="cursor-pointer text-sm text-emerald-300">Who’s active on QuestLog?</summary>
+    <p class="text-xs text-gray-400 mt-2">Staff only. Recent signed-in page visits, not live connections. Guests, detected bots, admin pages and Desktop/API traffic are not included. Refreshes every 30 seconds.</p>
+    <p id="activeMembersStatus" class="text-xs text-gray-400 mt-2" role="status">Checking recent activity…</p>
+    <ul id="activeMembersList" class="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3 text-sm text-gray-200"></ul>
+  </details>
   <div class="mb-6">
     <!-- Mobile dropdown -->
     <div class="sm:hidden">
@@ -128,6 +138,7 @@
         {% if not is_mod_only %}<option value="platform-monitoring" data-url="/admin/platform-monitoring/">Platform Monitoring</option>{% endif %}
         {% if not is_mod_only %}<option value="route-studio" data-url="{% url 'questlog_web_route_studio' %}">ER + ERR Route Studio</option>{% endif %}
         {% if not is_mod_only %}<option value="broadcasts">Broadcasts</option>{% endif %}
+        {% if not is_mod_only %}<option value="handoff-reviews">Handoff reviews</option>{% endif %}
         <option value="communities">Communities</option>
         <option value="posts">Content Mod</option>
         <option value="creators">Creators</option>
@@ -250,6 +261,9 @@
           </button>
           <button data-csp-click="switchTab('broadcasts')" id="tab-broadcasts" class="admin-tab px-3 py-1.5 rounded-md text-sm font-medium transition">
             <i class="fas fa-broadcast-tower mr-1"></i>Broadcasts
+          </button>
+          <button data-csp-click="switchTab('handoff-reviews')" id="tab-handoff-reviews" class="admin-tab px-3 py-1.5 rounded-md text-sm font-medium transition">
+            <i class="fas fa-inbox mr-1"></i>Handoff reviews
           </button>
           <button data-csp-click="switchTab('bot-network')" id="tab-bot-network" class="admin-tab px-3 py-1.5 rounded-md text-sm font-medium transition">
             <i class="fas fa-network-wired mr-1"></i>Bot Network
@@ -1388,6 +1402,49 @@ async function toggleLoginLock() {
 // ============================================================
 // STATS
 // ============================================================
+let memberActivityTimer = null;
+let memberActivityLoading = false;
+async function loadMemberActivity() {
+  if (document.hidden || memberActivityLoading) return;
+  memberActivityLoading = true;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 10000);
+  const list = document.getElementById('activeMembersList');
+  const label = document.getElementById('activeMembersStatus');
+  try {
+    const response = await fetch('{% url "questlog_web_api_admin_member_activity" %}', {
+      credentials: 'same-origin', cache: 'no-store', redirect: 'error', signal: controller.signal,
+      headers: {Accept: 'application/json'}
+    });
+    if (!response.ok) throw new Error('Activity unavailable');
+    const data = await response.json();
+    if (!data.available || !Number.isInteger(data.active_members) || !Array.isArray(data.members)) throw new Error('Invalid activity response');
+    document.getElementById('statActiveMembers').textContent = data.active_members;
+    list.replaceChildren();
+    for (const member of data.members) {
+      const item = document.createElement('li');
+      const seconds = Math.max(0, data.observed_at - member.last_seen);
+      item.textContent = `${member.display_name} (@${member.username}) · ${seconds < 60 ? 'just now' : Math.floor(seconds / 60) + ' min ago'}`;
+      list.appendChild(item);
+    }
+    label.textContent = (data.active_members ? (data.truncated ? `Showing the ${data.list_limit} most recently active members.` : 'Members active in the last five minutes.') : 'No signed-in page visits in the last five minutes.') +
+      ' Updated ' + new Date(data.observed_at * 1000).toLocaleTimeString() + '.';
+  } catch (error) {
+    document.getElementById('statActiveMembers').textContent = '—';
+    list.replaceChildren();
+    label.textContent = 'Recent activity is unavailable. Retrying automatically.';
+  } finally {
+    clearTimeout(timeout);
+    memberActivityLoading = false;
+    clearTimeout(memberActivityTimer);
+    memberActivityTimer = setTimeout(loadMemberActivity, 30000);
+  }
+}
+document.addEventListener('visibilitychange', () => {
+  clearTimeout(memberActivityTimer);
+  if (!document.hidden) loadMemberActivity();
+});
+
 async function loadStats() {
   try {
     const r = await fetch('{% url "questlog_web_api_admin_stats" %}');
@@ -3421,8 +3478,11 @@ document.addEventListener('DOMContentLoaded', () => {
   loadMaintenanceStatus();
   loadLoginLockStatus();
   loadStats();
-  const urlTab = new URLSearchParams(window.location.search).get('tab');
-  switchTab(urlTab || 'audit');
+  loadMemberActivity();
+  const adminParams = new URLSearchParams(window.location.search);
+  // Keep existing handoff alert links working after moving reviews out of Broadcasts.
+  const urlTab = adminParams.has('handoff') && adminParams.get('tab') === 'broadcasts' ? 'handoff-reviews' : adminParams.get('tab');
+  switchTab(urlTab && document.getElementById('panel-' + urlTab) ? urlTab : 'audit');
   createCustomSelect({
     container: document.getElementById('eacGenPlatformContainer'),
     name: 'eacGenPlatform',
@@ -4984,6 +5044,11 @@ function renderBotStats(d) {
   </div>
 </div>
 
+{% if not is_mod_only %}
+<div id="panel-handoff-reviews" class="admin-panel hidden">
+  {% include 'questlog_web/partials/handoff_reviews.html' %}
+</div>
+{% endif %}
 <div id="panel-broadcasts" class="admin-panel hidden">
   <h2 class="text-lg font-semibold text-white mb-6"><i class="fas fa-broadcast-tower text-yellow-400 mr-2"></i>Post Broadcasts</h2>
   <p id="bc-load-error" class="hidden mb-4 rounded-lg border border-red-800 bg-red-950/30 px-4 py-3 text-sm text-red-300"></p>

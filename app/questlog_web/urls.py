@@ -367,7 +367,7 @@ from app.stream_arena.views_site import (
 )
 from app.admin_operations.views_admin import (
     admin_verify_pin, admin_panel,
-    api_admin_stats, api_admin_hub_access,
+    api_admin_stats, api_admin_member_activity, api_admin_hub_access,
     api_admin_lfg_games, api_admin_lfg_game_detail,
     api_admin_communities, api_admin_community_action,
     api_admin_creators, api_admin_creator_action,
@@ -1311,6 +1311,7 @@ urlpatterns = alfador_ai_urlpatterns + alfador_tracker_urlpatterns + [
 
     # Admin API endpoints
     path('api/admin/stats/', api_admin_stats, name='questlog_web_api_admin_stats'),
+    path('api/admin/member-activity/', api_admin_member_activity, name='questlog_web_api_admin_member_activity'),
     path('api/admin/hub-access/', api_admin_hub_access, name='questlog_web_api_admin_hub_access'),
     path('api/admin/bot-stats/', api_admin_bot_stats, name='questlog_web_api_admin_bot_stats'),
 

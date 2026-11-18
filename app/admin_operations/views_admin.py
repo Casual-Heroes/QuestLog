@@ -2274,6 +2274,19 @@ def api_admin_stats(request):
     return JsonResponse(stats)
 
 
+@never_cache
+@web_mod_required
+@require_http_methods(['GET'])
+def api_admin_member_activity(request):
+    """Recent website members; staff only, never a public presence directory."""
+    from .member_activity import snapshot
+    try:
+        return JsonResponse(snapshot())
+    except Exception:
+        # Unknown is not zero; never log visitor names, paths or SQL parameters.
+        return JsonResponse({'available':False,'error':'member_activity_unavailable'},status=503)
+
+
 @web_admin_required
 def api_admin_bot_stats(request):
     """API: Bot usage stats for admin panel."""

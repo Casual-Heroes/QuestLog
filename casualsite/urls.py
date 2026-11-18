@@ -20,6 +20,8 @@ from app import views
 
 
 urlpatterns = [
+    path('', include('questlog_handoff_reviews.views')),
+    path('', include('questlog_dispatcher.views')),
     path('admin_tools/', include('admin_tools.urls')),
     path('admin/analytics', views.analytics_view, name='admin-analytics'),
     # Django admin disabled - not in use and causes template errors
