@@ -1,0 +1,20 @@
+[Unit]
+Description=Copy immutable Alfador handoffs from Server A to Server B/FOMO
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /srv/ch-webserver/scripts/sync_alfador_handoffs.py --source /home/fulldata/ServerHandoffs/outbox --remote ryven@192.168.2.154 --port 2222 --destination /home/ryven/ServerHandoffs/inbox/from-server-a
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadOnlyPaths=/srv/ch-webserver /home/fulldata/ServerHandoffs/outbox
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+LockPersonality=true
+MemoryDenyWriteExecute=true
+TimeoutStartSec=10min
+
+[Install]
+WantedBy=default.target

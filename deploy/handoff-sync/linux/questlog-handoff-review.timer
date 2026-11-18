@@ -1,0 +1,10 @@
+[Unit]
+Description=Poll existing Server B metadata queue for human review, never execution
+
+[Timer]
+OnBootSec=30s
+OnUnitInactiveSec=30s
+Unit=questlog-handoff-review.service
+
+[Install]
+WantedBy=timers.target

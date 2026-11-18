@@ -1,0 +1,22 @@
+Alfador Linux to Windows handoff sync - one-time bootstrap v2
+
+Open ordinary PowerShell on the Windows Desktop development machine and run:
+
+$root = 'G:\OneDrive\MeldTools\ServerHandoffs'
+$ssh = 'C:\Users\Tom\.ssh\config'
+scp -F $ssh chcmty:/home/fulldata/ServerHandoffs/alfador-handoff-sync-20261111-v2.zip $root\
+Expand-Archive -LiteralPath "$root\alfador-handoff-sync-20261111-v2.zip" -DestinationPath "$root\handoff-sync" -Force
+Set-Location "$root\handoff-sync\windows"
+.\Install-AlfadorHandoffSync.ps1 -Root $root -SshConfig $ssh
+
+Expected result:
+
+- Windows pulls Server A outbox into From-Server-A.
+- Windows pulls Server B/FOMO outbox into From-Server-B.
+- Windows sends To-Server-A\Pending files to Server A inbox.
+- Windows sends To-Server-B\Pending files to Server B/FOMO inbox.
+- The task repeats every two minutes while this Windows user is logged on.
+- A running transfer may use up to ten minutes; overlapping starts are ignored.
+
+This uses the existing strict SSH aliases and keys. It creates no credentials,
+does not delete remote packets, and does not install or activate product code.

@@ -1,0 +1,19 @@
+[Unit]
+Description=Import handoff metadata into QuestLog Admin and queue opted-in review alerts
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/srv/ch-webserver
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/srv/ch-webserver/chwebsiteprj/bin/python /srv/ch-webserver/manage.py manage_handoff_reviews poll
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/srv/ch-webserver/cache /srv/ch-webserver/logs
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+TimeoutStartSec=90
+MemoryMax=512M
+

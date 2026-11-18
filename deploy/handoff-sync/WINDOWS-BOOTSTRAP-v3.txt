@@ -1,0 +1,27 @@
+Alfador silent Windows handoff sync - repair/bootstrap v3
+
+Open ordinary PowerShell on the Windows Desktop development machine and paste
+this complete block. It immediately disables the noisy task, downloads v3, and
+replaces the task with a console-free launcher:
+
+$task = 'Alfador Server Handoff Sync'
+Disable-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue | Out-Null
+$root = 'G:\OneDrive\MeldTools\ServerHandoffs'
+$ssh = 'C:\Users\Tom\.ssh\config'
+$zip = Join-Path $root 'alfador-handoff-sync-20261111-v3.zip'
+$expanded = Join-Path $root 'handoff-sync-v3'
+scp -F $ssh "chcmty:/home/fulldata/ServerHandoffs/alfador-handoff-sync-20261111-v3.zip" $zip
+if ($LASTEXITCODE -ne 0) { throw 'Download failed; the old task remains disabled.' }
+Expand-Archive -LiteralPath $zip -DestinationPath $expanded -Force
+Set-Location (Join-Path $expanded 'windows')
+.\Install-AlfadorHandoffSync.ps1 -Root $root -SshConfig $ssh
+
+Expected result:
+
+- The installer prints that the task is silent and repeats every two minutes.
+- Future scheduled runs create no PowerShell or Windows Terminal window.
+- The task remains visible in Task Scheduler for inspection and maintenance.
+- Transfers remain checksum verified, immutable, and non-deleting.
+
+This repair does not change credentials, install product code, restart a Linux
+service, or activate any QuestLog feature.
