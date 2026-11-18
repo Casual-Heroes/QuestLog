@@ -111,7 +111,15 @@ def alive(row, now):
 
 def check_context(db, row, operation=None):
     if row['game'] not in research_policy.PILOT_GAMES:
-        raise Denied('game_not_enabled_for_research_pilot', 403)
+        # Extra public games require this exact public-start admission record;
+        # changing a legacy/selected row's game cannot acquire the new lane.
+        from questlog_public_research import schema as public_schema
+        if (row['mode'] != 'public' or row['game'] not in research_policy.PUBLIC_GAMES
+                or not public_schema.ready(db) or not db.execute(select(public_schema.starts.c.session_id).where(
+                    public_schema.starts.c.session_id == row['id'],
+                    public_schema.starts.c.owner_id == row['owner_id'],
+                    public_schema.starts.c.grant_id == row['grant_id'])).first()):
+            raise Denied('game_not_enabled_for_research_pilot', 403)
     if row['mode'] == 'selected' and not research_policy.PRIVATE_SELECTION_AGREED:
         raise Denied('private_selection_contract_not_agreed', 403)
     adapters.user(db, row['owner_id'], row['game'])

@@ -12,6 +12,8 @@ BROKER_IMPLEMENTED = True
 RESEARCH_ROLLOUT_APPROVED = True
 PRIVATE_SELECTION_AGREED = True
 PILOT_GAMES = frozenset({'elden_ring', 'err'})
+# Public catalog/profile reads do not enable selected/private FFXIV review.
+PUBLIC_GAMES = PILOT_GAMES | frozenset({'ffxiv'})
 
 
 def ready(db):

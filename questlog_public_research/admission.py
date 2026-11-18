@@ -53,7 +53,7 @@ def begin(db,authorization,data,now=None):
     service.rate(db,'research-public-request-owner:'+str(owner),MAX_START_REQUESTS,now)
     service.rate(db,'research-public-request-grant:'+receipt['grant_id'],MAX_START_REQUESTS,now)
     game=data['game']
-    if not isinstance(game,str) or game not in research_policy.PILOT_GAMES:
+    if not isinstance(game,str) or game not in research_policy.PUBLIC_GAMES:
         raise Denied('game_not_enabled_for_research_pilot',403)
     adapters.matrix(game);adapters.user(db,owner,game)
     release=adapters.release(db,game)
@@ -110,7 +110,7 @@ def begin(db,authorization,data,now=None):
 
 def descriptor(db):
     config=configuration()
-    matrices={game:adapters.matrix(game) for game in sorted(research_policy.PILOT_GAMES)}
+    matrices={game:adapters.matrix(game) for game in sorted(research_policy.PUBLIC_GAMES)}
     return {'schema':'questlog.ai-public-start-manifest.v1','version':VERSION,
         'implemented':True,'schema_installed':schema.ready(db),
         'enabled':config['enabled'] and schema.ready(db) and research_policy.enabled(db) and broker.ready(db),
@@ -121,7 +121,7 @@ def descriptor(db):
         'session_schema':'questlog.ai-research-session.v1','initial_status':'active','mode':'public',
         'resources_always_empty':True,'browser_review_required':False,
         'selected_resources_browser_review_required':True,'legacy_session_request_unchanged':True,
-        'games':sorted(research_policy.PILOT_GAMES) if research_policy.enabled(db) else [],
+        'games':sorted(research_policy.PUBLIC_GAMES) if research_policy.enabled(db) else [],
         'operations':[op for op in broker.OPERATIONS if op not in broker.PRIVATE],
         'public_operation_matrix':{game:{'operations':matrix['public']+(['calculate'] if matrix['calculations'] else []),
             'calculations':matrix['calculations']} for game,matrix in matrices.items()},

@@ -26,6 +26,40 @@ class PublicAdmissionTests(ResearchBrokerTests):
             return admission.begin(db,authorization or self.authorization,
                 data or {'game':'err','request_key':str(uuid4())},self.now if now is None else now)
 
+    def test_ffxiv_public_admission_and_fresh_execution_without_selected_access(self):
+        self.release['game']='ffxiv'
+        row=self.auto({'game':'ffxiv','request_key':str(uuid4())})
+        self.assertEqual((row['game'],row['mode'],row['status'],row['resources']),('ffxiv','public','active',[]))
+        with patch.object(broker,'compute',return_value={'source':'synthetic public Lodestone','results':[]}):
+            result=self.execute(row,'ffxiv-character-search',{'name':'Synthetic Public Character'})
+        self.assertEqual(result['game'],'ffxiv')
+        self.assertEqual(result['operation'],'ffxiv-character-search')
+        self.assertEqual(self.row(row['session_id'])['call_count'],1)
+        with self.assertRaises(Denied) as caught:self.execute(row,'ffxiv-selected-record',{'handle':'x'*43})
+        self.assertEqual(caught.exception.code,'selected_context_required')
+
+    def test_ffxiv_public_does_not_enable_legacy_or_private_admission(self):
+        for mode in ('public','selected'):
+            with self.assertRaises(Denied) as caught:
+                with self.db() as db:
+                    broker.begin(db,self.authorization,{'game':'ffxiv','mode':mode,'request_key':str(uuid4())},self.now)
+            self.assertEqual(caught.exception.code,'game_not_enabled_for_research_pilot')
+
+    def test_ffxiv_selected_context_still_denied_after_public_admission(self):
+        self.release['game']='ffxiv'
+        request=self.auto({'game':'ffxiv','request_key':str(uuid4())})
+        row=self.row(request['session_id']);row['mode']='selected'
+        with self.assertRaises(Denied) as caught:
+            with self.db() as db:broker.check_context(db,row)
+        self.assertEqual(caught.exception.code,'game_not_enabled_for_research_pilot')
+
+    def test_public_descriptor_advertises_ffxiv_and_keeps_legacy_games(self):
+        from app.alfador_ai import research_policy
+        with self.db() as db:doc=admission.descriptor(db)
+        self.assertIn('ffxiv',doc['games'])
+        self.assertIn('ffxiv-character-search',doc['public_operation_matrix']['ffxiv']['operations'])
+        self.assertEqual(research_policy.PILOT_GAMES,frozenset({'err','elden_ring'}))
+
     def test_public_starts_active_without_browser_or_resources(self):
         row=self.auto()
         self.assertEqual((row['mode'],row['status'],row['resources']),('public','active',[]))
