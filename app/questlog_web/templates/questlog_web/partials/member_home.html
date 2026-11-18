@@ -183,7 +183,7 @@
         <div id="my-questlog-recent-games-grid" class="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-5" aria-label="Recently played games">
         {% for game in member_home.recent_games %}
         <a href="{{ game.href|default:'/discover/games/#all' }}" class="ql-game-art group relative aspect-[3/4] rounded-xl border border-neutral-800 bg-neutral-900 transition hover:border-indigo-500/40">
-          {% if game.cover_url %}<img src="{{ game.cover_url }}" alt="{{ game.name }} cover" class="ql-game-art-cover z-10">{% endif %}
+          {% if game.cover_url %}<img src="{% if game.steam_app_id and '/api/library/cover-fallback/' in game.cover_url %}/api/library/cover-fallback/?name={{ game.name|cut:'®'|cut:'™'|cut:'℠'|urlencode }}&amp;sid={{ game.steam_app_id }}&amp;art=3{% else %}{{ game.cover_url }}{% endif %}" alt="{{ game.name }} cover" data-steam-app-id="{{ game.steam_app_id|default:'' }}" class="ql-game-art-cover z-10">{% endif %}
           <span class="absolute inset-0 z-20 bg-gradient-to-t from-black via-black/45 to-transparent"></span>
           <span class="absolute bottom-2 left-3 right-3 z-30 truncate text-xs font-bold text-white">{{ game.name }}</span>
         </a>
@@ -377,7 +377,43 @@
 
 (function () {
   const region = document.getElementById('my-questlog-recent-games');
-  if (!region || region.dataset.needsSync !== '1') return;
+  if (!region) return;
+
+  function recoverRecentCover(image) {
+    if (!(image instanceof HTMLImageElement)) return;
+    const source = image.getAttribute('src') || '';
+    let lookup;
+    try { lookup = new URL(source, window.location.origin); } catch (_) { return; }
+    if (lookup.origin !== window.location.origin || lookup.pathname !== '/api/library/cover-fallback/') return;
+    const appId = Number(image.dataset.steamAppId || lookup.searchParams.get('sid'));
+    if (!Number.isSafeInteger(appId) || appId <= 0 || image.dataset.recentCoverProbe === source) return;
+    image.dataset.recentCoverProbe = source;
+    // A successful placeholder image never fires error. Inspect the final
+    // public redirect with a one-byte request before accepting it as artwork.
+    fetch(lookup.href, {credentials: 'omit', headers: {'Range': 'bytes=0-0'}})
+      .then(response => {
+        if (response.body) response.body.cancel().catch(() => {});
+        const destination = new URL(response.url, window.location.origin);
+        if (!response.ok || destination.origin !== window.location.origin) return;
+        let artwork;
+        if (destination.pathname === '/static/questlog_web/img/game-cover-placeholder.svg') {
+          artwork = `https://shared.steamstatic.com/store_item_assets/steam/apps/${appId}/library_600x900.jpg`;
+        } else if (destination.pathname.startsWith('/media/game_artwork/')) {
+          // Use the resolved image itself, not another possibly stale lookup.
+          artwork = destination.href;
+        } else return;
+        // A slow old lookup must not replace newer artwork or a detached card.
+        if (!image.isConnected || image.getAttribute('src') !== source) return;
+        image.src = artwork;
+      })
+      .catch(() => {});
+  }
+
+  region.addEventListener('load', event => recoverRecentCover(event.target), true);
+  region.querySelectorAll('img[data-steam-app-id]').forEach(image => {
+    if (image.complete && image.naturalWidth > 0) recoverRecentCover(image);
+  });
+  if (region.dataset.needsSync !== '1') return;
   const grid = document.getElementById('my-questlog-recent-games-grid');
   const label = document.getElementById('my-questlog-recent-games-label');
   const libraryUrl = region.dataset.libraryUrl;
@@ -400,11 +436,15 @@
     link.className = 'ql-game-art group relative aspect-[3/4] rounded-xl border border-neutral-800 bg-neutral-900 transition hover:border-indigo-500/40';
 
     if (Number.isInteger(appId) && appId > 0) {
-      const coverParams = new URLSearchParams({name: String(game.name || '')});
+      // Steam trademarks are display text, not part of an IGDB title query.
+      const artworkName = String(game.name || '').replace(/[®™℠]/gu, '').trim();
+      const coverParams = new URLSearchParams({name: artworkName});
       coverParams.set('sid', String(appId));
+      coverParams.set('art', '3');
       const image = document.createElement('img');
       image.src = `/api/library/cover-fallback/?${coverParams.toString()}`;
       image.alt = `${String(game.name || 'Game')} cover`;
+      image.dataset.steamAppId = String(appId);
       image.className = 'ql-game-art-cover z-10';
       link.appendChild(image);
     }
