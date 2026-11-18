@@ -128,6 +128,10 @@
     "route": "api/ffxiv/hunt/subs/save/"
   },
   {
+    "name": "ffxiv_journey_state",
+    "route": "api/ffxiv/journeys/<str:token>/state/"
+  },
+  {
     "name": "api_mb_prices",
     "route": "api/ffxiv/mb/prices/"
   },
@@ -192,6 +196,10 @@
     "route": "ffxiv/builds/"
   },
   {
+    "name": null,
+    "route": "ffxiv/journeys/"
+  },
+  {
     "name": "ffxiv_tools",
     "route": "ffxiv/tools/"
   },
@@ -242,6 +250,14 @@
   {
     "name": "ffxiv_guide_edit",
     "route": "ffxiv/tools/job-guides/guide/<slug:slug>/edit/"
+  },
+  {
+    "name": "ffxiv_journeys",
+    "route": "ffxiv/tools/journeys/"
+  },
+  {
+    "name": "ffxiv_journey",
+    "route": "ffxiv/tools/journeys/<str:token>/"
   },
   {
     "name": "ffxiv_market_board",

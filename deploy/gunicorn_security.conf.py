@@ -13,3 +13,8 @@ access_log_format = (
 # Format errors (including parser failures and tracebacks) before file/syslog/
 # stderr persistence. Django has its own equivalent handler-boundary formatter.
 logger_class = 'app.gunicorn_logging.RedactingLogger'
+
+
+def post_fork(server, worker):
+    from questlog_public_game_info.provider_hooks import post_fork as provider_post_fork
+    provider_post_fork(server, worker)

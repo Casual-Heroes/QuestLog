@@ -1,12 +1,14 @@
 {% extends "questlog_web/base_web.html" %}
-{% block title %}{{ boss.name }} Matchup | {{ database_game_label }} Database | QuestLog{% endblock %}
-{% block og_title %}{{ boss.name }} Matchup | QuestLog{% endblock %}
-{% block og_description %}Defenses, status thresholds, and build-aware weapon comparisons for {{ boss.name }}.{% endblock %}
+{% block title %}{{ boss.name }} {% if database_game == 'erv' %}Boss Guide{% else %}Matchup{% endif %} | {{ database_game_label }} Database | QuestLog{% endblock %}
+{% block og_title %}{{ boss.name }} {% if database_game == 'erv' %}Boss Guide{% else %}Matchup{% endif %} | QuestLog{% endblock %}
+{% block og_description %}{% if database_game == 'erv' %}Health, stance, base defenses and status resistance for {{ boss.name }}.{% else %}Defenses, status thresholds, and build-aware weapon comparisons for {{ boss.name }}.{% endif %}{% endblock %}
 
 {% block extra_css %}
+{% if database_game == 'erv' %}{% include 'questlog_web/partials/vins_shared_responsive.html' %}{% endif %}
 <style nonce="{{ request.csp_nonce }}">
 .gbd-shell{color:var(--ql-text-primary);background:radial-gradient(circle at 80% 0,rgba(239,68,68,.08),transparent 28%),#0a0a0a;min-height:calc(100vh - 64px)}
 .gbd-panel{background:linear-gradient(145deg,rgba(23,23,23,.98),rgba(5,5,5,.98))}
+.gbd-shell[data-game="erv"]{background:radial-gradient(circle at 80% 0,rgba(45,212,191,.10),transparent 28%),#0a0a0a}
 .gbd-table{border-collapse:separate;border-spacing:0}
 .gbd-table th{position:sticky;top:0;z-index:2;background:#111}
 .gbd-affinity summary{cursor:pointer;list-style:none}
@@ -107,17 +109,17 @@
       </nav>
       <div class="mt-6 flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
         <div>
-          <p class="text-[10px] font-black uppercase tracking-[.2em] text-red-300">Boss matchup</p>
+          <p class="text-[10px] font-black uppercase tracking-[.2em] text-red-300">{% if database_game == 'erv' %}Boss guide{% else %}Boss matchup{% endif %}</p>
           <h1 class="mt-2 text-4xl font-black text-white sm:text-5xl">{{ boss.name }}</h1>
           {% if boss.title %}<p class="mt-1 text-sm font-black uppercase tracking-[0.16em] text-amber-300">{{ boss.title }}</p>{% endif %}
           {% if boss.location or boss.region %}<p class="mt-2 text-sm font-bold text-red-200"><i class="fas fa-location-dot mr-2 text-red-400" aria-hidden="true"></i>{{ boss.location|default:boss.region }}{% if boss.location and boss.region %} · {{ boss.region }}{% endif %}</p>{% endif %}
-          <p class="mt-3 max-w-3xl text-sm leading-7 text-neutral-300">Compare this encounter’s defenses and status thresholds, then test weapons against the fight.</p>
+          <p class="mt-3 max-w-3xl text-sm leading-7 text-neutral-300">{% if database_game == 'erv' %}Check health, stance and defenses, then plan your equipment for the fight.{% else %}Compare this encounter’s defenses and status thresholds, then test weapons against the fight.{% endif %}</p>
         </div>
         <div class="gbd-header-actions flex flex-wrap gap-2">
           {% include "questlog_web/partials/soulslike_database_game_switcher.html" %}
           {% if boss_map_url %}<a href="{{ boss_map_url }}" class="rounded-lg border border-amber-600 bg-amber-950/30 px-4 py-2.5 text-xs font-black text-amber-200 hover:border-amber-400"><i class="fas fa-map-location-dot mr-2" aria-hidden="true"></i>Show on map</a>{% endif %}
           <a href="{{ database_base_url }}?category=bosses{% if database_build_token %}&amp;build={{ database_build_token }}{% endif %}" class="rounded-lg border border-neutral-600 bg-neutral-900 px-4 py-2.5 text-xs font-black text-white hover:border-cyan-500">All Bosses</a>
-          <a href="#against-build" class="rounded-lg border border-violet-700 bg-violet-950/35 px-4 py-2.5 text-xs font-black text-violet-200 hover:border-violet-400">{% if database_build_token %}View Build Matchup{% else %}Choose Saved Build{% endif %}</a>
+{% if database_game != 'erv' %}          <a href="#against-build" class="rounded-lg border border-violet-700 bg-violet-950/35 px-4 py-2.5 text-xs font-black text-violet-200 hover:border-violet-400">{% if database_build_token %}View Build Matchup{% else %}Choose Saved Build{% endif %}</a>{% endif %}
           <a href="{% url 'questlog_web_soulslike_builder' %}?game={{ database_game }}&amp;boss={{ boss_key|urlencode }}{% if database_build_token %}&amp;load={{ database_build_token }}{% endif %}" class="rounded-lg bg-amber-500 px-4 py-2.5 text-xs font-black text-black hover:bg-amber-400">Compare in Build Planner</a>
         </div>
       </div>
@@ -126,6 +128,19 @@
   </header>
 
   <main class="mx-auto max-w-7xl px-4 py-8 sm:px-6">
+    {% if database_game == 'erv' %}
+    <section class="gbd-panel mb-6 rounded-2xl border border-neutral-800 p-5 sm:p-6">
+      <p class="text-[10px] font-black uppercase tracking-wider text-teal-300">Fight overview</p>
+      <h2 class="mt-2 text-xl font-black text-white">{{ vins_selected_profile }}</h2>
+      <p class="mt-2 text-sm leading-6 text-neutral-300">Base stats shown below. Fight conditions and New Game Plus can change them.</p>
+      {% if vins_profiles|length > 1 %}<form method="get" class="mt-4 flex flex-wrap items-end gap-3">
+        <label class="min-w-0 flex-1"><span class="mb-2 block text-xs font-bold text-neutral-300">{{ vins_profile_label }}</span><select name="part" class="w-full rounded-lg border border-neutral-600 bg-neutral-950 px-3 py-2.5 text-sm text-white">{% for profile in vins_profiles %}<option value="{{ profile.key }}"{% if profile.selected %} selected{% endif %}>{{ profile.label }}</option>{% endfor %}</select></label>
+        <button type="submit" class="rounded-lg bg-teal-600 px-4 py-2.5 text-sm font-bold text-white">Show stats</button>
+      </form>{% endif %}
+      {% if vins_defenses %}<h3 class="mt-5 text-sm font-bold text-white">Base defense</h3><dl class="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-5">{% for defense in vins_defenses %}<div class="rounded-lg border border-neutral-800 bg-neutral-950 p-3"><dt class="text-xs text-neutral-400">{{ defense.name }}</dt><dd class="mt-1 text-lg font-bold text-white">{{ defense.value }}</dd></div>{% endfor %}</dl>{% endif %}
+      {% if vins_unresolved %}<p class="mt-4 text-xs text-amber-200">Some forms or enemies in this fight still need their stats confirmed.</p>{% endif %}
+    </section>
+    {% endif %}
     {% if phase_options %}
     <section class="mb-6 rounded-2xl border border-violet-700/50 bg-violet-950/20 p-5" aria-labelledby="encounter-phase-title">
       <p class="text-[10px] font-black uppercase tracking-[.18em] text-violet-300">Verified multi-phase encounter</p>
@@ -155,8 +170,8 @@
     {% elif not phase_options and boss.phase_presentation == 'encounter_components' %}
     <section class="mb-6 rounded-2xl border border-violet-900/60 bg-violet-950/10 p-5">
       <p class="text-[10px] font-black uppercase tracking-[.18em] text-violet-300">Multi-part encounter</p>
-      <h2 class="mt-1 text-xl font-black text-white">Separate encounter components</h2>
-      <p class="mt-2 text-sm leading-6 text-neutral-300">These are distinct combatants or parts, not sequential phases of one blended boss profile.</p>
+      <h2 class="mt-1 text-xl font-black text-white">{% if database_game == 'erv' %}Enemies in this fight{% else %}Separate encounter components{% endif %}</h2>
+      <p class="mt-2 text-sm leading-6 text-neutral-300">{% if database_game == 'erv' %}These are separate enemies or parts, not consecutive phases. Choose one above to see its stats.{% else %}These are distinct combatants or parts, not sequential phases of one blended boss profile.{% endif %}</p>
       <ul class="mt-3 grid gap-2 sm:grid-cols-2">{% for component in boss.encounter_components %}<li class="rounded-lg border border-neutral-800 bg-black/20 px-3 py-2 text-xs text-neutral-200">{{ component.name }}</li>{% endfor %}</ul>
     </section>
     {% endif %}
@@ -177,8 +192,8 @@
       {% endif %}
     </section>{% endif %}
     <section class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-label="Boss combat summary">
-      <article class="gbd-panel rounded-2xl border border-neutral-800 p-5"><p class="text-[10px] font-black uppercase tracking-wider text-neutral-400">{% if boss.selected_phase %}{{ boss.selected_phase.label }} · {% if journey_cycle.cycle %}NG+{{ journey_cycle.cycle }} base HP{% else %}New Game base HP{% endif %}{% elif boss.encounter_effective_hp %}{% if journey_cycle.cycle %}NG+{{ journey_cycle.cycle }} effective encounter HP{% else %}New Game effective encounter HP{% endif %}{% elif boss.profile_type == 'static_player_style' %}NPC base HP{% elif journey_cycle.cycle %}NG+{{ journey_cycle.cycle }} base HP{% else %}New Game base HP{% endif %}</p>{% if boss.selected_phase %}<strong class="mt-2 block text-3xl text-white">{{ boss.phase_base_hp }}</strong>{% elif boss.encounter_effective_hp %}<strong class="mt-2 block text-3xl text-white">{{ boss.encounter_effective_hp }}</strong>{% elif boss.profile_type == 'multi_component_player_style' or boss.profile_type == 'dynamic_player_copy' %}<strong class="mt-2 block text-xl text-amber-200">Varies</strong>{% else %}<strong class="mt-2 block text-3xl text-white">{{ boss.hp }}</strong>{% endif %}{% if boss.area_scaling.area_scaled_hp is not None %}<div class="mt-4 border-t border-neutral-800 pt-4"><p class="text-[10px] font-black uppercase tracking-wider text-emerald-300">Area-scaled HP</p><strong class="mt-1 block text-2xl text-emerald-200">{{ boss.area_scaling.area_scaled_hp }}</strong><p class="mt-1 text-xs text-neutral-300">Includes area and {% if journey_cycle.cycle %}NG+{{ journey_cycle.cycle }}{% else %}New Game{% endif %} scaling</p></div>{% endif %}</article>
-      <article class="gbd-panel rounded-2xl border border-neutral-800 p-5"><p class="text-[10px] font-black uppercase tracking-wider text-neutral-400">Stance</p>{% if combat_profile_complete is not False and boss.stance < 0 %}<strong class="mt-2 block text-xl text-violet-200">Cannot stance break</strong>{% elif combat_profile_complete is not False %}<strong class="mt-2 block text-3xl text-white">{{ boss.stance|floatformat:-1 }}</strong>{% else %}<strong class="mt-2 block text-xl text-amber-200">N/A</strong>{% endif %}</article>
+      <article class="gbd-panel rounded-2xl border border-neutral-800 p-5"><p class="text-[10px] font-black uppercase tracking-wider text-neutral-400">{% if database_game == 'erv' %}Base HP{% elif boss.selected_phase %}{{ boss.selected_phase.label }} · {% if journey_cycle.cycle %}NG+{{ journey_cycle.cycle }} base HP{% else %}New Game base HP{% endif %}{% elif boss.encounter_effective_hp %}{% if journey_cycle.cycle %}NG+{{ journey_cycle.cycle }} effective encounter HP{% else %}New Game effective encounter HP{% endif %}{% elif boss.profile_type == 'static_player_style' %}NPC base HP{% elif journey_cycle.cycle %}NG+{{ journey_cycle.cycle }} base HP{% else %}New Game base HP{% endif %}</p>{% if boss.selected_phase %}<strong class="mt-2 block text-3xl text-white">{{ boss.phase_base_hp }}</strong>{% elif boss.encounter_effective_hp %}<strong class="mt-2 block text-3xl text-white">{{ boss.encounter_effective_hp }}</strong>{% elif boss.profile_type == 'multi_component_player_style' or boss.profile_type == 'dynamic_player_copy' %}<strong class="mt-2 block text-xl text-amber-200">Varies</strong>{% else %}<strong class="mt-2 block text-3xl text-white">{{ boss.hp }}</strong>{% endif %}{% if boss.area_scaling.area_scaled_hp is not None %}<div class="mt-4 border-t border-neutral-800 pt-4"><p class="text-[10px] font-black uppercase tracking-wider text-emerald-300">Area-scaled HP</p><strong class="mt-1 block text-2xl text-emerald-200">{{ boss.area_scaling.area_scaled_hp }}</strong><p class="mt-1 text-xs text-neutral-300">Includes area and {% if journey_cycle.cycle %}NG+{{ journey_cycle.cycle }}{% else %}New Game{% endif %} scaling</p></div>{% endif %}</article>
+      <article class="gbd-panel rounded-2xl border border-neutral-800 p-5"><p class="text-[10px] font-black uppercase tracking-wider text-neutral-400">Stance</p>{% if database_game == 'erv' %}<strong class="mt-2 block text-3xl text-white">{{ vins_stance|default_if_none:"Not confirmed" }}</strong>{% elif combat_profile_complete is not False and boss.stance < 0 %}<strong class="mt-2 block text-xl text-violet-200">Cannot stance break</strong>{% elif combat_profile_complete is not False %}<strong class="mt-2 block text-3xl text-white">{{ boss.stance|floatformat:-1 }}</strong>{% else %}<strong class="mt-2 block text-xl text-amber-200">N/A</strong>{% endif %}</article>
       {% if damage_negation_verified %}<article class="gbd-panel rounded-2xl border border-emerald-900/70 p-5"><p class="text-[10px] font-black uppercase tracking-wider text-emerald-300">{{ best_damage_heading }}</p><strong class="gbd-copy-strong mt-2 block text-2xl">{{ best_damage_label }}</strong><p class="gbd-copy mt-2 text-xs">{{ best_damage_summary }} · {{ best_damage_multiplier_label }} damage{% if best_damage_tied %} · tied{% endif %}</p></article>
       <article class="gbd-panel rounded-2xl border border-red-900/70 p-5"><p class="text-[10px] font-black uppercase tracking-wider text-red-300">Most resistant lane{{ worst_damage_tied|yesno:'s,' }}</p><strong class="gbd-copy-strong mt-2 block text-2xl">{{ worst_damage_label }}</strong><p class="gbd-copy mt-2 text-xs">{{ worst_damage_row.response_label }} · {{ worst_damage_row.multiplier_label }} damage before flat defense{% if worst_damage_tied %} · tied{% endif %}</p></article>{% else %}
       <article class="gbd-panel rounded-2xl border border-amber-900/70 p-5"><p class="text-[10px] font-black uppercase tracking-wider text-amber-300">Damage defenses</p><strong class="mt-2 block text-xl text-amber-200">Encounter scaling required</strong><p class="mt-2 text-xs leading-5 text-neutral-400">Raw zeroes are not treated as neutral defenses.</p></article>
@@ -200,13 +215,20 @@
 
       {% if status_resistance_verified %}<article class="gbd-panel rounded-2xl border border-neutral-800 p-5 sm:p-6">
         <p class="text-[10px] font-black uppercase tracking-[.18em] text-cyan-300">Status plan</p>
-        <h2 class="mt-2 text-2xl font-black text-white">What can proc</h2>
-        <p class="mt-2 text-sm leading-6 text-neutral-300">These are this boss’s resistance thresholds, including the regulation correction applied after every proc. The 6th+ value is the cap. With a saved build, exact light, heavy, jump, skill, and spell counts appear on the equipped weapon cards below.</p>
-        <div class="mt-5 space-y-2">{% for row in status_rows %}<div class="rounded-xl border {% if row.immune %}border-red-900/70 bg-red-950/15{% else %}border-neutral-800 bg-neutral-950{% endif %} px-4 py-3"><div class="flex items-center justify-between gap-3"><strong class="text-sm text-white">{{ row.label }}</strong>{% if row.immune %}<span class="text-xs font-black text-red-300">Immune</span>{% else %}<span class="text-xs font-black text-cyan-200">1st proc: {{ row.threshold_display }} buildup</span>{% endif %}</div>{% if row.later_procs %}<div class="mt-2 flex flex-wrap gap-x-3 gap-y-1 border-t border-neutral-800 pt-2 text-[10px] leading-4 text-neutral-400">{% for proc in row.later_procs %}<span><strong class="text-neutral-200">{{ proc.label }}</strong>: {{ proc.threshold }} <span class="text-cyan-300">(+{{ proc.increase }})</span></span>{% endfor %}</div>{% endif %}</div>{% endfor %}</div>
+        <h2 class="mt-2 text-2xl font-black text-white">{% if database_game == 'erv' %}Status resistance{% else %}What can proc{% endif %}</h2>
+        <p class="mt-2 text-sm leading-6 text-neutral-300">{% if database_game == 'erv' %}Base buildup values for the selected enemy or form. Immunities and changes during the fight aren’t confirmed here yet.{% else %}These are this boss’s resistance thresholds, including the regulation correction applied after every proc. The 6th+ value is the cap. With a saved build, exact light, heavy, jump, skill, and spell counts appear on the equipped weapon cards below.{% endif %}</p>
+        <div class="mt-5 space-y-2">{% for row in status_rows %}<div class="rounded-xl border {% if row.immune %}border-red-900/70 bg-red-950/15{% else %}border-neutral-800 bg-neutral-950{% endif %} px-4 py-3"><div class="flex items-center justify-between gap-3"><strong class="text-sm text-white">{{ row.label }}</strong>{% if row.immune %}<span class="text-xs font-black text-red-300">Immune</span>{% else %}<span class="text-xs font-black text-cyan-200">{% if database_game == 'erv' %}Base:{% else %}1st proc:{% endif %} {{ row.threshold_display }} buildup</span>{% endif %}</div>{% if row.later_procs %}<div class="mt-2 flex flex-wrap gap-x-3 gap-y-1 border-t border-neutral-800 pt-2 text-[10px] leading-4 text-neutral-400">{% for proc in row.later_procs %}<span><strong class="text-neutral-200">{{ proc.label }}</strong>: {{ proc.threshold }} <span class="text-cyan-300">(+{{ proc.increase }})</span></span>{% endfor %}</div>{% endif %}</div>{% endfor %}</div>
       </article>
       {% endif %}
     </section>
 
+    {% if database_game == 'erv' %}
+    <section id="against-build" class="gbd-panel mt-6 rounded-2xl border border-neutral-800 p-5 sm:p-6">
+      <h2 class="text-2xl font-black text-white">Plan your build</h2>
+      <p class="mt-3 max-w-3xl text-sm leading-6 text-neutral-300">Choose your equipment in the Vins planner and compare weapon stats. Weapon rankings against this boss aren’t available yet.</p>
+      <a href="{{ vins_planner_url }}" class="mt-4 inline-block rounded-lg bg-teal-600 px-4 py-2.5 text-sm font-bold text-white">Open Vins planner</a>
+    </section>
+    {% else %}
     <section id="against-build" class="mt-6 scroll-mt-20 rounded-2xl border border-violet-800/60 bg-violet-950/15 p-5 sm:p-6" aria-labelledby="against-build-title">
       {% if combat_profile_complete is False or boss.stance >= 999 %}{% if not damage_negation_verified %}<div class="mb-5 rounded-xl border border-amber-800/60 bg-amber-950/15 px-4 py-3 text-xs leading-5 text-neutral-200">Boss defense values are unavailable, so these results are not an encounter damage ranking.</div>{% endif %}{% endif %}
       {% if web_user %}
@@ -287,9 +309,11 @@
         <div class="rounded-xl border border-amber-900/60 bg-amber-950/15 p-4"><strong class="text-sm text-white">Direct damage and status stay separate</strong><p class="mt-2 text-xs leading-5 text-neutral-300">The Direct hit score uses one shared baseline (100-motion) so weapons can be compared evenly; it is not a specific light or heavy attack. “Hits to trigger” assumes every hit applies the buildup shown and none decays between hits. Specific moves, paired attacks, attack speed, temporary buffs, and conditional effects can change the real result.</p></div>
       </div>
     </section>
+    {% endif %}
   </main>
 </div>
 
+{% if database_game != 'erv' %}
 <script nonce="{{ request.csp_nonce }}">
 (() => {
   let ready=false;
@@ -1035,5 +1059,6 @@ document.addEventListener('click', event => {
   });
 })();
 </script>
+{% endif %}
 {% endif %}
 {% endblock %}

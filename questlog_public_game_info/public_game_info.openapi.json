@@ -1,0 +1,2222 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Alfador public IGDB and Steam information broker - Server A counter-contract",
+    "version": "1.0.0-candidate01"
+  },
+  "x-status": "source_candidate_not_installed_not_registered",
+  "x-contract-agreement-required": true,
+  "x-consent-purpose-review-required": true,
+  "x-existing-grants-elevated": false,
+  "x-private-data": false,
+  "x-source-credentials-server-a-only": true,
+  "x-request-maximum-bytes": 16384,
+  "x-response-maximum-bytes": 131072,
+  "paths": {
+    "/api/v1/alfador-ai/game-info/execute/": {
+      "post": {
+        "security": [
+          {
+            "CoreMutualTLS": []
+          }
+        ],
+        "x-proposed-required-scopes": [
+          "ai:conversation",
+          "ai:research"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "authorization": {
+                    "$ref": "#/components/schemas/Authorization"
+                  },
+                  "request": {
+                    "$ref": "#/components/schemas/PublicGameRequest"
+                  }
+                },
+                "required": [
+                  "authorization",
+                  "request"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Bounded typed public evidence; private,no-store transport",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicGameResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Closed safe denial; Retry-After on429/503",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Closed safe denial; Retry-After on429/503",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Closed safe denial; Retry-After on429/503",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Closed safe denial; Retry-After on429/503",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Closed safe denial; Retry-After on429/503",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Closed safe denial; Retry-After on429/503",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "CoreMutualTLS": {
+        "type": "mutualTLS"
+      }
+    },
+    "schemas": {
+      "Game": {
+        "type": "object",
+        "properties": {
+          "igdb_id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "summary": {
+            "oneOf": [
+              {
+                "type": "string",
+                "minLength": 0,
+                "maxLength": 4000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "summary_truncated": {
+            "type": "boolean"
+          },
+          "game_type": {
+            "enum": [
+              "game",
+              "remake",
+              "remaster",
+              "port",
+              "edition",
+              "dlc",
+              "expansion",
+              "bundle",
+              "other",
+              "unknown"
+            ]
+          },
+          "parent_igdb_id": {
+            "oneOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "version_title": {
+            "oneOf": [
+              {
+                "type": "string",
+                "minLength": 0,
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "release_state": {
+            "enum": [
+              "released",
+              "upcoming",
+              "early_access",
+              "cancelled",
+              "unknown"
+            ]
+          },
+          "release_evidence": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "status": {
+                  "enum": [
+                    "released",
+                    "upcoming",
+                    "early_access",
+                    "cancelled",
+                    "unknown"
+                  ]
+                },
+                "source": {
+                  "enum": [
+                    "igdb",
+                    "steam",
+                    "publisher"
+                  ]
+                },
+                "basis": {
+                  "enum": [
+                    "provider_explicit",
+                    "official_release_announcement",
+                    "conflicting",
+                    "unknown"
+                  ]
+                },
+                "source_url": {
+                  "oneOf": [
+                    {
+                      "type": "string",
+                      "minLength": 0,
+                      "maxLength": 2000
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "checked_at": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 4102444800
+                },
+                "platform_id": {
+                  "oneOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 2147483647
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "region": {
+                  "oneOf": [
+                    {
+                      "type": "string",
+                      "minLength": 0,
+                      "maxLength": 100
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "status",
+                "source",
+                "basis",
+                "source_url",
+                "checked_at",
+                "platform_id",
+                "region"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 20
+          },
+          "platforms": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2147483647
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 100
+          },
+          "genres": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2147483647
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 100
+          },
+          "releases": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "date": {
+                  "oneOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "precision": {
+                  "enum": [
+                    "day",
+                    "month",
+                    "quarter",
+                    "year",
+                    "tbd"
+                  ]
+                },
+                "year": {
+                  "oneOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 1900,
+                      "maximum": 2100
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "month": {
+                  "oneOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 12
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "quarter": {
+                  "oneOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 4
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "platform_id": {
+                  "oneOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 2147483647
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "region": {
+                  "oneOf": [
+                    {
+                      "type": "string",
+                      "minLength": 0,
+                      "maxLength": 100
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "status": {
+                  "oneOf": [
+                    {
+                      "type": "string",
+                      "minLength": 0,
+                      "maxLength": 100
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "date",
+                "precision",
+                "year",
+                "month",
+                "quarter",
+                "platform_id",
+                "region",
+                "status"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 100
+          },
+          "developers": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "maxItems": 100
+          },
+          "publishers": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "maxItems": 100
+          },
+          "steam_app_id": {
+            "oneOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 4294967295
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "igdb_url": {
+            "type": "string",
+            "maxLength": 1000,
+            "pattern": "^https://www[.]igdb[.]com/games/[A-Za-z0-9_-]+/?$"
+          },
+          "provider_updated_at": {
+            "oneOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4102444800
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "igdb_id",
+          "name",
+          "summary",
+          "summary_truncated",
+          "game_type",
+          "parent_igdb_id",
+          "version_title",
+          "release_state",
+          "release_evidence",
+          "platforms",
+          "genres",
+          "releases",
+          "developers",
+          "publishers",
+          "steam_app_id",
+          "igdb_url",
+          "provider_updated_at"
+        ],
+        "additionalProperties": false
+      },
+      "ReleaseDate": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "precision": {
+            "enum": [
+              "day",
+              "month",
+              "quarter",
+              "year",
+              "tbd"
+            ]
+          },
+          "year": {
+            "oneOf": [
+              {
+                "type": "integer",
+                "minimum": 1900,
+                "maximum": 2100
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "month": {
+            "oneOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 12
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "quarter": {
+            "oneOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 4
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "platform_id": {
+            "oneOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "region": {
+            "oneOf": [
+              {
+                "type": "string",
+                "minLength": 0,
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "oneOf": [
+              {
+                "type": "string",
+                "minLength": 0,
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "date",
+          "precision",
+          "year",
+          "month",
+          "quarter",
+          "platform_id",
+          "region",
+          "status"
+        ],
+        "additionalProperties": false
+      },
+      "Authorization": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{43,512}$"
+          },
+          "device_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+          },
+          "audience": {
+            "const": "alfador.core.ai.v1"
+          }
+        },
+        "required": [
+          "token",
+          "device_id",
+          "audience"
+        ],
+        "additionalProperties": false
+      },
+      "PublicGameRequest": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "request_key": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "operation": {
+                "const": "catalog_search"
+              },
+              "arguments": {
+                "type": "object",
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 100
+                  },
+                  "platform_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 2147483647
+                    },
+                    "maxItems": 20
+                  },
+                  "genre_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 2147483647
+                    },
+                    "maxItems": 20
+                  },
+                  "release_from": {
+                    "type": "integer",
+                    "minimum": -2208988800,
+                    "maximum": 4102444800
+                  },
+                  "release_to": {
+                    "type": "integer",
+                    "minimum": -2208988800,
+                    "maximum": 4102444800
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 25
+                  },
+                  "offset": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100000
+                  },
+                  "refresh": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "query"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "request_key",
+              "operation",
+              "arguments"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "request_key": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "operation": {
+                "const": "catalog_details"
+              },
+              "arguments": {
+                "type": "object",
+                "properties": {
+                  "igdb_id": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  },
+                  "refresh": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "igdb_id"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "request_key",
+              "operation",
+              "arguments"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "request_key": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "operation": {
+                "const": "release_calendar"
+              },
+              "arguments": {
+                "type": "object",
+                "properties": {
+                  "platform_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 2147483647
+                    },
+                    "maxItems": 20
+                  },
+                  "genre_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 2147483647
+                    },
+                    "maxItems": 20
+                  },
+                  "release_from": {
+                    "type": "integer",
+                    "minimum": -2208988800,
+                    "maximum": 4102444800
+                  },
+                  "release_to": {
+                    "type": "integer",
+                    "minimum": -2208988800,
+                    "maximum": 4102444800
+                  },
+                  "region_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 2147483647
+                    },
+                    "maxItems": 20
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 25
+                  },
+                  "offset": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100000
+                  },
+                  "refresh": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "release_from",
+                  "release_to"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "request_key",
+              "operation",
+              "arguments"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "request_key": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "operation": {
+                "const": "catalog_references"
+              },
+              "arguments": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "platforms",
+                      "genres",
+                      "regions"
+                    ]
+                  },
+                  "query": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 100
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 25
+                  },
+                  "offset": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100000
+                  },
+                  "refresh": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "query"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "request_key",
+              "operation",
+              "arguments"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "request_key": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "operation": {
+                "const": "steam_news"
+              },
+              "arguments": {
+                "type": "object",
+                "properties": {
+                  "steam_app_id": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 4294967295
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 20
+                  },
+                  "before": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 4102444800
+                  },
+                  "official_only": {
+                    "type": "boolean"
+                  },
+                  "refresh": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "steam_app_id"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "request_key",
+              "operation",
+              "arguments"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "request_key": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "operation": {
+                "const": "steam_reviews"
+              },
+              "arguments": {
+                "type": "object",
+                "properties": {
+                  "steam_app_id": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 4294967295
+                  },
+                  "language": {
+                    "enum": [
+                      "all",
+                      "english"
+                    ]
+                  },
+                  "window": {
+                    "enum": [
+                      "recent",
+                      "all_time"
+                    ]
+                  },
+                  "sample_limit": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 10
+                  },
+                  "refresh": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "steam_app_id"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "request_key",
+              "operation",
+              "arguments"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "request_key": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "operation": {
+                "const": "game_awards"
+              },
+              "arguments": {
+                "type": "object",
+                "properties": {
+                  "igdb_id": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  },
+                  "organizer": {
+                    "enum": [
+                      "the_game_awards"
+                    ]
+                  },
+                  "year": {
+                    "type": "integer",
+                    "minimum": 2014,
+                    "maximum": 2100
+                  },
+                  "refresh": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "igdb_id",
+                  "organizer"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "request_key",
+              "operation",
+              "arguments"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "PublicGameResult": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "schema": {
+                "const": "questlog.alfador-ai.public-game-info.v1"
+              },
+              "request_key": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "request_digest": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "subject_id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{43}$"
+              },
+              "grant_id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{43}$"
+              },
+              "device_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "consent_version": {
+                "const": "alfador-ai-connect-v3"
+              },
+              "token_expires_at": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4102444800
+              },
+              "source": {
+                "enum": [
+                  "igdb",
+                  "steam_news",
+                  "steam_reviews",
+                  "official_awards"
+                ]
+              },
+              "freshness": {
+                "enum": [
+                  "fresh",
+                  "stale"
+                ]
+              },
+              "fetched_at": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4102444800
+              },
+              "checked_at": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4102444800
+              },
+              "fresh_until": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4102444800
+              },
+              "coverage": {
+                "enum": [
+                  "bounded",
+                  "partial"
+                ]
+              },
+              "untrusted_data": {
+                "const": true
+              },
+              "operation": {
+                "const": "catalog_search"
+              },
+              "data": {
+                "type": "object",
+                "properties": {
+                  "matches": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/Game"
+                    },
+                    "maxItems": 25
+                  },
+                  "next_offset": {
+                    "oneOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 2147483647
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "matches",
+                  "next_offset"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "schema",
+              "request_key",
+              "request_digest",
+              "subject_id",
+              "grant_id",
+              "device_id",
+              "consent_version",
+              "token_expires_at",
+              "source",
+              "freshness",
+              "fetched_at",
+              "checked_at",
+              "fresh_until",
+              "coverage",
+              "untrusted_data",
+              "operation",
+              "data"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "schema": {
+                "const": "questlog.alfador-ai.public-game-info.v1"
+              },
+              "request_key": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "request_digest": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "subject_id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{43}$"
+              },
+              "grant_id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{43}$"
+              },
+              "device_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "consent_version": {
+                "const": "alfador-ai-connect-v3"
+              },
+              "token_expires_at": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4102444800
+              },
+              "source": {
+                "enum": [
+                  "igdb",
+                  "steam_news",
+                  "steam_reviews",
+                  "official_awards"
+                ]
+              },
+              "freshness": {
+                "enum": [
+                  "fresh",
+                  "stale"
+                ]
+              },
+              "fetched_at": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4102444800
+              },
+              "checked_at": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4102444800
+              },
+              "fresh_until": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4102444800
+              },
+              "coverage": {
+                "enum": [
+                  "bounded",
+                  "partial"
+                ]
+              },
+              "untrusted_data": {
+                "const": true
+              },
+              "operation": {
+                "const": "catalog_details"
+              },
+              "data": {
+                "type": "object",
+                "properties": {
+                  "game": {
+                    "$ref": "#/components/schemas/Game"
+                  }
+                },
+                "required": [
+                  "game"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "schema",
+              "request_key",
+              "request_digest",
+              "subject_id",
+              "grant_id",
+              "device_id",
+              "consent_version",
+              "token_expires_at",
+              "source",
+              "freshness",
+              "fetched_at",
+              "checked_at",
+              "fresh_until",
+              "coverage",
+              "untrusted_data",
+              "operation",
+              "data"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "schema": {
+                "const": "questlog.alfador-ai.public-game-info.v1"
+              },
+              "request_key": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "request_digest": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "subject_id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{43}$"
+              },
+              "grant_id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{43}$"
+              },
+              "device_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "consent_version": {
+                "const": "alfador-ai-connect-v3"
+              },
+              "token_expires_at": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4102444800
+              },
+              "source": {
+                "enum": [
+                  "igdb",
+                  "steam_news",
+                  "steam_reviews",
+                  "official_awards"
+                ]
+              },
+              "freshness": {
+                "enum": [
+                  "fresh",
+                  "stale"
+                ]
+              },
+              "fetched_at": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4102444800
+              },
+              "checked_at": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4102444800
+              },
+              "fresh_until": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4102444800
+              },
+              "coverage": {
+                "enum": [
+                  "bounded",
+                  "partial"
+                ]
+              },
+              "untrusted_data": {
+                "const": true
+              },
+              "operation": {
+                "const": "release_calendar"
+              },
+              "data": {
+                "type": "object",
+                "properties": {
+                  "games": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/Game"
+                    },
+                    "maxItems": 25
+                  },
+                  "next_offset": {
+                    "oneOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 2147483647
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "games",
+                  "next_offset"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "schema",
+              "request_key",
+              "request_digest",
+              "subject_id",
+              "grant_id",
+              "device_id",
+              "consent_version",
+              "token_expires_at",
+              "source",
+              "freshness",
+              "fetched_at",
+              "checked_at",
+              "fresh_until",
+              "coverage",
+              "untrusted_data",
+              "operation",
+              "data"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "schema": {
+                "const": "questlog.alfador-ai.public-game-info.v1"
+              },
+              "request_key": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "request_digest": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "subject_id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{43}$"
+              },
+              "grant_id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{43}$"
+              },
+              "device_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "consent_version": {
+                "const": "alfador-ai-connect-v3"
+              },
+              "token_expires_at": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4102444800
+              },
+              "source": {
+                "enum": [
+                  "igdb",
+                  "steam_news",
+                  "steam_reviews",
+                  "official_awards"
+                ]
+              },
+              "freshness": {
+                "enum": [
+                  "fresh",
+                  "stale"
+                ]
+              },
+              "fetched_at": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4102444800
+              },
+              "checked_at": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4102444800
+              },
+              "fresh_until": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4102444800
+              },
+              "coverage": {
+                "enum": [
+                  "bounded",
+                  "partial"
+                ]
+              },
+              "untrusted_data": {
+                "const": true
+              },
+              "operation": {
+                "const": "catalog_references"
+              },
+              "data": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "platforms",
+                      "genres",
+                      "regions"
+                    ]
+                  },
+                  "matches": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 2147483647
+                        },
+                        "name": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "maxItems": 25
+                  },
+                  "next_offset": {
+                    "oneOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 2147483647
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "kind",
+                  "matches",
+                  "next_offset"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "schema",
+              "request_key",
+              "request_digest",
+              "subject_id",
+              "grant_id",
+              "device_id",
+              "consent_version",
+              "token_expires_at",
+              "source",
+              "freshness",
+              "fetched_at",
+              "checked_at",
+              "fresh_until",
+              "coverage",
+              "untrusted_data",
+              "operation",
+              "data"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "schema": {
+                "const": "questlog.alfador-ai.public-game-info.v1"
+              },
+              "request_key": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "request_digest": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "subject_id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{43}$"
+              },
+              "grant_id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{43}$"
+              },
+              "device_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "consent_version": {
+                "const": "alfador-ai-connect-v3"
+              },
+              "token_expires_at": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4102444800
+              },
+              "source": {
+                "enum": [
+                  "igdb",
+                  "steam_news",
+                  "steam_reviews",
+                  "official_awards"
+                ]
+              },
+              "freshness": {
+                "enum": [
+                  "fresh",
+                  "stale"
+                ]
+              },
+              "fetched_at": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4102444800
+              },
+              "checked_at": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4102444800
+              },
+              "fresh_until": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4102444800
+              },
+              "coverage": {
+                "enum": [
+                  "bounded",
+                  "partial"
+                ]
+              },
+              "untrusted_data": {
+                "const": true
+              },
+              "operation": {
+                "const": "steam_news"
+              },
+              "data": {
+                "type": "object",
+                "properties": {
+                  "steam_app_id": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 4294967295
+                  },
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "news_id": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100
+                        },
+                        "title": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 500
+                        },
+                        "excerpt": {
+                          "type": "string",
+                          "minLength": 0,
+                          "maxLength": 2000
+                        },
+                        "excerpt_truncated": {
+                          "type": "boolean"
+                        },
+                        "url": {
+                          "oneOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 2000,
+                              "pattern": "^https://(?:store[.]steampowered[.]com|steamcommunity[.]com)/[^\\s]*$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "published_at": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 4102444800
+                        },
+                        "feed_name": {
+                          "type": "string",
+                          "minLength": 0,
+                          "maxLength": 100
+                        },
+                        "source_kind": {
+                          "enum": [
+                            "official",
+                            "external",
+                            "unknown"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "news_id",
+                        "title",
+                        "excerpt",
+                        "excerpt_truncated",
+                        "url",
+                        "published_at",
+                        "feed_name",
+                        "source_kind"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "maxItems": 20
+                  },
+                  "next_before": {
+                    "oneOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 4102444800
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "steam_app_id",
+                  "items",
+                  "next_before"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "schema",
+              "request_key",
+              "request_digest",
+              "subject_id",
+              "grant_id",
+              "device_id",
+              "consent_version",
+              "token_expires_at",
+              "source",
+              "freshness",
+              "fetched_at",
+              "checked_at",
+              "fresh_until",
+              "coverage",
+              "untrusted_data",
+              "operation",
+              "data"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "schema": {
+                "const": "questlog.alfador-ai.public-game-info.v1"
+              },
+              "request_key": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "request_digest": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "subject_id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{43}$"
+              },
+              "grant_id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{43}$"
+              },
+              "device_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "consent_version": {
+                "const": "alfador-ai-connect-v3"
+              },
+              "token_expires_at": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4102444800
+              },
+              "source": {
+                "enum": [
+                  "igdb",
+                  "steam_news",
+                  "steam_reviews",
+                  "official_awards"
+                ]
+              },
+              "freshness": {
+                "enum": [
+                  "fresh",
+                  "stale"
+                ]
+              },
+              "fetched_at": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4102444800
+              },
+              "checked_at": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4102444800
+              },
+              "fresh_until": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4102444800
+              },
+              "coverage": {
+                "enum": [
+                  "bounded",
+                  "partial"
+                ]
+              },
+              "untrusted_data": {
+                "const": true
+              },
+              "operation": {
+                "const": "steam_reviews"
+              },
+              "data": {
+                "type": "object",
+                "properties": {
+                  "steam_app_id": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 4294967295
+                  },
+                  "language": {
+                    "enum": [
+                      "all",
+                      "english"
+                    ]
+                  },
+                  "window": {
+                    "enum": [
+                      "recent",
+                      "all_time"
+                    ]
+                  },
+                  "summary_basis": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  "total_reviews": {
+                    "oneOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 2147483647
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "positive": {
+                    "oneOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 2147483647
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "negative": {
+                    "oneOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 2147483647
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "score_description": {
+                    "oneOf": [
+                      {
+                        "type": "string",
+                        "minLength": 0,
+                        "maxLength": 100
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "sample_count": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 10
+                  },
+                  "sample_method": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  "samples": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "excerpt": {
+                          "type": "string",
+                          "minLength": 0,
+                          "maxLength": 1000
+                        },
+                        "excerpt_truncated": {
+                          "type": "boolean"
+                        },
+                        "recommended": {
+                          "type": "boolean"
+                        },
+                        "created_at": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 4102444800
+                        },
+                        "updated_at": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 4102444800
+                        }
+                      },
+                      "required": [
+                        "excerpt",
+                        "excerpt_truncated",
+                        "recommended",
+                        "created_at",
+                        "updated_at"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "maxItems": 10
+                  }
+                },
+                "required": [
+                  "steam_app_id",
+                  "language",
+                  "window",
+                  "summary_basis",
+                  "total_reviews",
+                  "positive",
+                  "negative",
+                  "score_description",
+                  "sample_count",
+                  "sample_method",
+                  "samples"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "schema",
+              "request_key",
+              "request_digest",
+              "subject_id",
+              "grant_id",
+              "device_id",
+              "consent_version",
+              "token_expires_at",
+              "source",
+              "freshness",
+              "fetched_at",
+              "checked_at",
+              "fresh_until",
+              "coverage",
+              "untrusted_data",
+              "operation",
+              "data"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "schema": {
+                "const": "questlog.alfador-ai.public-game-info.v1"
+              },
+              "request_key": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "request_digest": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "subject_id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{43}$"
+              },
+              "grant_id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{43}$"
+              },
+              "device_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "consent_version": {
+                "const": "alfador-ai-connect-v3"
+              },
+              "token_expires_at": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4102444800
+              },
+              "source": {
+                "enum": [
+                  "igdb",
+                  "steam_news",
+                  "steam_reviews",
+                  "official_awards"
+                ]
+              },
+              "freshness": {
+                "enum": [
+                  "fresh",
+                  "stale"
+                ]
+              },
+              "fetched_at": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4102444800
+              },
+              "checked_at": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4102444800
+              },
+              "fresh_until": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4102444800
+              },
+              "coverage": {
+                "enum": [
+                  "bounded",
+                  "partial"
+                ]
+              },
+              "untrusted_data": {
+                "const": true
+              },
+              "operation": {
+                "const": "game_awards"
+              },
+              "data": {
+                "type": "object",
+                "properties": {
+                  "igdb_id": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  },
+                  "organizer": {
+                    "enum": [
+                      "the_game_awards"
+                    ]
+                  },
+                  "status": {
+                    "enum": [
+                      "verified_records",
+                      "no_verified_records",
+                      "not_announced"
+                    ]
+                  },
+                  "awards": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "event": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "year": {
+                          "type": "integer",
+                          "minimum": 1900,
+                          "maximum": 2100
+                        },
+                        "category": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "outcome": {
+                          "enum": [
+                            "nominated",
+                            "won"
+                          ]
+                        },
+                        "source_url": {
+                          "type": "string",
+                          "maxLength": 2000,
+                          "pattern": "^https://thegameawards[.]com/[^\\s]*$"
+                        },
+                        "published_at": {
+                          "oneOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 4102444800
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "event",
+                        "year",
+                        "category",
+                        "outcome",
+                        "source_url",
+                        "published_at"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "maxItems": 25
+                  },
+                  "coverage_years": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "minimum": 2014,
+                      "maximum": 2100
+                    },
+                    "maxItems": 87
+                  },
+                  "index_updated_at": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 4102444800
+                  },
+                  "coverage_note": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  }
+                },
+                "required": [
+                  "igdb_id",
+                  "organizer",
+                  "status",
+                  "awards",
+                  "coverage_years",
+                  "index_updated_at",
+                  "coverage_note"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "schema",
+              "request_key",
+              "request_digest",
+              "subject_id",
+              "grant_id",
+              "device_id",
+              "consent_version",
+              "token_expires_at",
+              "source",
+              "freshness",
+              "fetched_at",
+              "checked_at",
+              "fresh_until",
+              "coverage",
+              "untrusted_data",
+              "operation",
+              "data"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "Error": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "enum": [
+              "invalid_request",
+              "invalid_token",
+              "insufficient_scope",
+              "not_enabled",
+              "rate_limited",
+              "provider_unavailable",
+              "provider_unconfigured",
+              "mapping_unavailable",
+              "unsupported_operation",
+              "response_too_large"
+            ]
+          },
+          "request_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{43}$"
+          }
+        },
+        "required": [
+          "error",
+          "request_id"
+        ],
+        "additionalProperties": false
+      }
+    }
+  }
+}

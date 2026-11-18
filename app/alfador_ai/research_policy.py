@@ -6,10 +6,12 @@ from sqlalchemy import inspect, select
 from . import research_schema as s
 
 BROKER_IMPLEMENTED = True
-# Operator rollout remains prohibited until exact Core/Desktop compatibility,
-# native release pins, InnoDB and effective transport verification are accepted.
-RESEARCH_ROLLOUT_APPROVED = False
-PRIVATE_SELECTION_AGREED = False
+# Reviewed Core r59 + Desktop 1.0.32 contract support. These are implementation
+# capabilities, NOT activation: root-verified, owner-specific DB policy remains
+# mandatory. Old grants never acquire scopes from registration.
+RESEARCH_ROLLOUT_APPROVED = True
+PRIVATE_SELECTION_AGREED = True
+PILOT_GAMES = frozenset({'elden_ring', 'err'})
 
 
 def ready(db):
@@ -52,6 +54,7 @@ def descriptor(db):
         'research_permission_is_private_context_authority': False,
         'selected_resource_browser_approval_required': True,
         'private_selection_contract_agreed': PRIVATE_SELECTION_AGREED,
+        'pilot_games': sorted(PILOT_GAMES),
         'v1_v2_grants_elevated': False, 'observations_authorized_by_research': False,
         'activity_authorized_by_research': False, 'writes': False,
         'broker_implemented': True, 'broker_endpoints': [

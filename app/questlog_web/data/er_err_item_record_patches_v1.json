@@ -1,0 +1,113 @@
+{
+  "schema": "questlog.item-record-patch.v1",
+  "purpose": "Replace the incomplete Mohg's Shackle page and map record",
+  "records": [
+    {
+      "game": "elden_ring",
+      "game_version": "1.17.3",
+      "stable_id": "er:goods:2150",
+      "item_type": "goods",
+      "category": "reusable_tool",
+      "id": 2150,
+      "name": "Mohg's Shackle",
+      "caption": "A fetish bathed in golden magic.\nShackles were used to bind the accursed people called the Omen, and these ones were made to keep a particular Omen under strictest confinement.\n\nThough faint, the shackles still retain vestiges of power—enough to trap the once-bound Mohg on earth, if only for a short time.",
+      "description": "Briefly binds Mohg, once imprisoned, to earth",
+      "summary": "Activate it while close to the boss to pin him down for about five seconds, creating a safe opening to attack.",
+      "key_item": false,
+      "importance": "major_boss_utility",
+      "consumed_on_use": false,
+      "maximum_carried": 1,
+      "discardable": false,
+      "depositable": true,
+      "usable_in_multiplayer": true,
+      "rarity": 2,
+      "icon_id": 598,
+      "behavior": {
+        "goods_ref_category": 1,
+        "attack_or_bullet_id": 10215000,
+        "effect_radius": 25.0,
+        "use_animation": 64,
+        "works_against": ["Mohg, the Omen", "Mohg, Lord of Blood"],
+        "restrain_duration_seconds": 5,
+        "maximum_successful_uses_per_encounter": 2,
+        "recommended_timing": "Mohg, Lord of Blood: Phase 1 only.",
+        "effect": "Pins the target down for about five seconds without dealing damage.",
+        "limitations": "It stops working in Phase 2 and cannot interrupt the Bloodboon Ritual (Nihil)."
+      },
+      "acquisition": {
+        "type": "world_treasure",
+        "area": "Subterranean Shunning-Grounds",
+        "map_id": "m35_00_00_00",
+        "item_lot_table": "ItemLotParam_map",
+        "item_lot_id": 35000310,
+        "item_lot_slot": 1,
+        "item_lot_category": 1,
+        "quantity": 1,
+        "probability_base_points": 1000,
+        "acquisition_flag": 35007310,
+        "treasure_part": "AEG099_990_9001",
+        "treasure_model": "AEG099_990",
+        "in_chest": false,
+        "starts_disabled": false,
+        "local_position": {"x": -101.524, "y": -138.364, "z": -256.396},
+        "location_note": "World pickup in the Subterranean Shunning-Grounds lower sewer area."
+      },
+      "source_rows": [
+        {"table": "EquipParamGoods", "row_id": 2150},
+        {"table": "ItemLotParam_map", "row_id": 35000310},
+        {"table": "AtkParam_Pc", "row_id": 10215000},
+        {"table": "Bullet", "row_id": 10215000},
+        {"table": "GoodsName", "row_id": 2150},
+        {"table": "GoodsCaption", "row_id": 2150},
+        {"table": "GoodsInfo", "row_id": 2150}
+      ]
+    },
+    {
+      "game": "err",
+      "game_version": "2.3.7.1",
+      "inherits_record": "er:goods:2150",
+      "stable_id": "err:goods:2150",
+      "item_type": "goods",
+      "id": 2150,
+      "name": "Mohg's Shackle",
+      "data_status": "Mechanics and acquisition row are unchanged from ER in ERR 2.3.7.1",
+      "icon_id": 598,
+      "item_lot_id": 35000310,
+      "acquisition_flag": 35007310,
+      "map_id": "m35_00_00_00",
+      "local_position": {"x": -101.524, "y": -138.364, "z": -256.396},
+      "source_rows": [
+        {"table": "EquipParamGoods", "row_id": 2150},
+        {"table": "ItemLotParam_map", "row_id": 35000310},
+        {"table": "AtkParam_Pc", "row_id": 10215000},
+        {"table": "Bullet", "row_id": 10215000},
+        {"table": "GoodsName", "row_id": 2150},
+        {"table": "GoodsCaption", "row_id": 2150},
+        {"table": "GoodsInfo", "row_id": 2150}
+      ]
+    }
+  ],
+  "source_hashes_sha256": {
+    "er_1_17_3_EquipParamGoods.param": "0b10abb4655122dac44821b6ea470ca5549185d4ae385bc9d6e34cda79d26003",
+    "er_1_17_3_ItemLotParam_map.param": "24f97d5ee8709622f99bae5f0f998bbfcee517b48830272662d091db893449b1",
+    "err_2_3_7_1_EquipParamGoods.param": "8096b7a1562232bc70e2080150aca8844427ba7a8840a5931904da639ff3ebad",
+    "err_2_3_7_1_ItemLotParam_map.param": "517f78c0964f13b35b189cb64c65739d47e4953364df0ec3e4d0b0160dfcab6e",
+    "GoodsName.fmg.xml": "979486a745fd792f3fce1957b60d1c62aea16fbb439e8bad816214937da2b310",
+    "GoodsCaption.fmg.xml": "0e21d70f309863c80e0c3dc6c6040cfdaf8f974aa8c7d3fbbdc784e935a00ef1",
+    "GoodsInfo.fmg.xml": "138b33409a6fc5a3aa7228ea559831ae445e07f95fbeece2dc67a198edfd0f9e",
+    "m35_treasure_event.xml": "82d2e0d1eac55f03698da5d2695c47d593f7e710c7bffe2686d91455fbd8b75b",
+    "m35_treasure_asset.xml": "85ec2801dec5e758102ac4c8483b48e3a1ee93ba9fab384ccccea327650ebab4"
+  },
+  "validation": {
+    "er_param_row_found": true,
+    "err_param_row_found": true,
+    "localized_name_found": true,
+    "localized_caption_found": true,
+    "localized_description_found": true,
+    "map_item_lot_join_found": true,
+    "msb_treasure_join_found": true,
+    "map_position_found": true,
+    "icon_association_found": true,
+    "mechanic_reference_found": true
+  }
+}

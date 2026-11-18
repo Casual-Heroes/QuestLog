@@ -1,4 +1,4 @@
-"""Explicit research authorization schema preparation; no activation command yet."""
+"""Explicit schema preparation and root-verified owner-only research pilot."""
 import json
 import time
 
@@ -12,13 +12,23 @@ from app.alfador_ai import research_sessions_schema as broker_schema
 
 
 class Command(BaseCommand):
-    help = 'Prepare the separately gated research authorization schema. Never issue tokens or enable research.'
+    help = 'Prepare research, or register the owner pilot using a fresh root verification receipt. Never issue tokens.'
 
     def add_arguments(self, parser):
-        parser.add_argument('operation', choices=('status', 'install', 'verify-mysql', 'pin-releases'))
+        parser.add_argument('operation', choices=('status', 'install', 'verify-mysql', 'pin-releases', 'configure-pilot', 'disable'))
 
     def handle(self, *args, **options):
         try:
+            if options['operation'] in ('configure-pilot', 'disable'):
+                import os
+                from app.alfador_ai import research_activation
+                if os.geteuid() != 0:
+                    raise CommandError('Run this operator action as root; no password or token is accepted by the command.')
+                with session() as db:
+                    result = (research_activation.configure(db, research_activation.load_proof(), int(time.time()))
+                        if options['operation'] == 'configure-pilot' else research_activation.disable(db, int(time.time())))
+                self.stdout.write(json.dumps(result, sort_keys=True))
+                return
             if options['operation'] == 'verify-mysql':
                 from app.alfador_ai.mysql_research_verification import verify
                 self.stdout.write(json.dumps(verify(engine()), sort_keys=True))

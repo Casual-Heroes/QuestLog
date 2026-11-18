@@ -38,6 +38,156 @@ def artifact(name):
     return json.loads(gzip.decompress(raw))
 
 
+
+class _BoundedJsonReader:
+    """Decode one value at a time; never buffer a complete parameter table."""
+    def __init__(self, stream):
+        self.stream = stream
+        self.buffer = ''
+        self.position = 0
+        self.eof = False
+        self.decoder = json.JSONDecoder()
+
+    def more(self):
+        self.buffer = self.buffer[self.position:]
+        self.position = 0
+        chunk = self.stream.read(64 * 1024)
+        self.eof = not chunk
+        self.buffer += chunk
+        if len(self.buffer) > 8 * 1024 * 1024:
+            raise RuntimeError('ERR parameter row exceeds bounded read')
+
+    def peek(self):
+        while True:
+            while self.position < len(self.buffer) and self.buffer[self.position].isspace():
+                self.position += 1
+            if self.position < len(self.buffer):
+                return self.buffer[self.position]
+            if self.eof:
+                return ''
+            self.more()
+
+    def expect(self, character):
+        if self.peek() != character:
+            raise RuntimeError('Invalid streamed ERR parameter table')
+        self.position += 1
+
+    def value(self):
+        self.peek()
+        while True:
+            try:
+                result, end = self.decoder.raw_decode(self.buffer, self.position)
+            except json.JSONDecodeError:
+                if self.eof:
+                    raise RuntimeError('Incomplete streamed ERR parameter value') from None
+                self.more()
+                continue
+            # A number/literal may end exactly at a chunk boundary. Decode it
+            # again after obtaining its delimiter rather than accepting a prefix.
+            if (end == len(self.buffer) or (isinstance(result, (int, float))
+                    and end < len(self.buffer) and self.buffer[end] in '.eE+-0123456789')) and not self.eof:
+                self.more()
+                continue
+            self.position = end
+            return result
+
+
+def _category_fields(category, effect_ids, field_names):
+    """Select exact verified effect fields without loading the 1GiB table.
+
+    Verify the same compressed artifact checksum/receipt as artifact(), then
+    consume its entire JSON document one row at a time. No generated sidecar,
+    source substitution, checksum exception or calculator change is involved.
+    """
+    if category not in {'sp_effect', 'npc'}:
+        raise ValueError('Unsupported streamed ERR category')
+    wanted = None if effect_ids is None else frozenset(int(value) for value in effect_ids if int(value) > 0)
+    names = frozenset(field_names)
+    if wanted is not None and not wanted:
+        return {}
+    expected = receipt()['artifacts'].get(category + '.json.gz')
+    if not expected:
+        raise ValueError('Unregistered ERR artifact')
+    path = ROOT / (category + '.json.gz')
+    hashed = hashlib.sha256()
+    with path.open('rb') as source:
+        for chunk in iter(lambda: source.read(64 * 1024), b''):
+            hashed.update(chunk)
+    if hashed.hexdigest() != expected:
+        raise RuntimeError('ERR combat artifact checksum mismatch: ' + category)
+    result = {}
+    metadata = {}
+    count = 0
+    with gzip.open(path, 'rt', encoding='utf-8') as source:
+        reader = _BoundedJsonReader(source)
+        reader.expect('{')
+        while reader.peek() != '}':
+            key = reader.value()
+            if not isinstance(key, str) or key in metadata:
+                raise RuntimeError('Invalid streamed ERR parameter key')
+            reader.expect(':')
+            if key == 'rows':
+                metadata[key] = True
+                reader.expect('[')
+                while reader.peek() != ']':
+                    row = reader.value()
+                    if not isinstance(row, dict) or type(row.get('id')) is not int:
+                        raise RuntimeError('Invalid streamed ERR parameter row')
+                    count += 1
+                    if wanted is None or row['id'] in wanted:
+                        if row['id'] in result or not isinstance(row.get('fields'), dict):
+                            raise RuntimeError('Invalid selected ERR parameter row')
+                        result[row['id']] = {key: row['fields'][key] for key in names if key in row['fields']}
+                    if reader.peek() == ']':
+                        break
+                    reader.expect(',')
+                    if reader.peek() == ']':
+                        raise RuntimeError('Invalid trailing ERR row separator')
+                reader.expect(']')
+            else:
+                metadata[key] = reader.value()
+            if reader.peek() == '}':
+                break
+            reader.expect(',')
+            if reader.peek() == '}':
+                raise RuntimeError('Invalid trailing ERR document separator')
+        reader.expect('}')
+        if reader.peek():
+            raise RuntimeError('Trailing streamed ERR parameter content')
+    if (metadata.get('game') != 'err' or metadata.get('version') != VERSION
+            or metadata.get('category') != category or metadata.get('row_count') != count
+            or metadata.get('rows') is not True):
+        raise RuntimeError('Invalid ERR category payload')
+    return result
+
+
+_EFFECT_FIELDS = (
+    'magParamChange', 'miracleParamChange', 'magicSubCategoryChange1',
+    'magicSubCategoryChange2', 'magicSubCategoryChange3',
+    'physicsAttackRate', 'magicAttackRate', 'fireAttackRate',
+    'thunderAttackRate', 'darkAttackRate', 'maxHpRate',
+    *(prefix + name for prefix in ('atkEnemyDmgCorrectRate_', 'atkPlayerDmgCorrectRate_')
+      for name in ('Physics', 'Magic', 'Fire', 'Thunder', 'Dark')),
+)
+
+
+@lru_cache(maxsize=1)
+def _compact_sp_effect_fields():
+    # Reuse the small exact field projection across held effects, Fortunes and
+    # boss HP during one worker call; do not decode the large table three times.
+    return _category_fields('sp_effect', None, _EFFECT_FIELDS)
+
+
+def sp_effect_fields(effect_ids, field_names):
+    names = frozenset(field_names)
+    if not names <= frozenset(_EFFECT_FIELDS):
+        return _category_fields('sp_effect', effect_ids, names)
+    rows = _compact_sp_effect_fields()
+    return {identifier: {key: rows[identifier][key] for key in names if key in rows[identifier]}
+            for identifier in frozenset(int(value) for value in effect_ids)
+            if identifier in rows}
+
+
 def categories():
     return frozenset(receipt()['categories'])
 
@@ -90,7 +240,9 @@ def refresh_fortune_contract(contract):
     # This stable Fortune binding is independently used by the existing ERR
     # builder's weight-source exporter. The old deterministic contract carried
     # only END/equip load and omitted the attack-rate drawback entirely.
-    fields = next(r['fields'] for r in category_payload('sp_effect')['rows'] if r['id'] == 9033000)
+    names = tuple(prefix + name for prefix in ('atkEnemyDmgCorrectRate_', 'atkPlayerDmgCorrectRate_')
+                  for name in ('Physics', 'Magic', 'Fire', 'Thunder', 'Dark'))
+    fields = sp_effect_fields((9033000,), names)[9033000]
     bulwark = contract['main_fortunes']['Bulwark']
     for public, prefix in (('attackPve', 'atkEnemyDmgCorrectRate_'),
                            ('attackPvp', 'atkPlayerDmgCorrectRate_')):
@@ -150,9 +302,17 @@ def apply_bosses(games, historical):
     component records, not stale display NPC IDs or rounded HP ratios, select
     the exact current NpcParam row and resident maxHpRate multiplier.
     """
-    npc = {r['id']: r['fields'] for r in category_payload('npc')['rows']}
-    effects = {r['id']: r['fields'] for r in category_payload('sp_effect')['rows']}
     changed = {r['id']: r for r in artifact('deltas')['NpcParam']['changed']}
+    affected = [row for row in historical['final_encounter_hp.json']
+                if row['game'] == 'err' and any(
+                    'hp' in changed.get(component.get('npc_param_id'), {}).get('fields', {})
+                    for component in row.get('components') or ())]
+    npc = _category_fields('npc',
+        (component['npc_param_id'] for row in affected for component in row.get('components') or ()),
+        ('hp',))
+    effects = sp_effect_fields(
+        (effect['row_id'] for row in affected for component in row.get('components') or ()
+         for effect in component.get('resident_hp_effects', ())), ('maxHpRate',))
     profiles = games['err']['bosses']
     for row in historical['final_encounter_hp.json']:
         if row['game'] != 'err':

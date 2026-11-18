@@ -206,8 +206,9 @@ Current content-addressed datasets:
   ERR Enkindling affix/rarity variants.
 - `bosses_err`: canonical ERR boss registry plus supplemental encounters.
 - `bosses_vanilla`: canonical vanilla boss registry.
-- `err_maps`: ERR-only decoded MSB entities for 964 maps. Vanilla maps were
-  not supplied. See the resolution contract below before displaying names.
+- `err_maps` (schema 2): the normalized ERR atlas, marker layers and validated
+  equipment acquisition records. The November 2026 repair replaces the former
+  2.3.2.2 raw graph; see provenance for inherited geometry and category versions.
 - `nrftw_items`: No Rest for the Wicked item, weapon, armor, ring, recipe,
   housing, rune, and gem catalog for the pinned Steam build.
 - `nrftw_entities` (schema v2): combat profiles, level-scaled HP and base
@@ -327,8 +328,8 @@ Example shape:
       "url": "https://questlog.casual-heroes.com/api/soulslike/data/err_calculations/<SHA-256>/"
     },
     "err_maps": {
-      "schema_version": 1,
-      "regulation_version": "2.3.2.2",
+      "schema_version": 2,
+      "regulation_version": "2.3.8.1",
       "revision": "<64-character SHA-256>",
       "sha256": "<same SHA-256>",
       "bytes": 123,
@@ -342,12 +343,15 @@ Example shape:
 }
 ```
 
-`err_maps` belongs only to Elden Ring Reforged. It contains the 964 decoded
-ERR map files and their verified entity IDs, coordinates, item-lot IDs, and
-character parameter IDs. Vanilla maps were not supplied. Pickup, enemy, and
-boss names remain intentionally unresolved until ItemLotParam, NpcParam, and
-English FMG data can be joined; clients must not infer names or regions from
-map stems.
+`err_maps` belongs only to Elden Ring Reforged. Schema 2 supplies `map_contract:
+questlog.err.normalized-atlas.v2`, canvas, layers, kinds, markers and equipment
+records. This is not the historical schema-1 `maps`/MSB graph. Use normalized
+markers for world pins; interior and technical exact-location records are source
+evidence, not automatically renderable world pins. Preserve provenance: acquisition
+updates do not imply newly exported geometry or every category sharing one version.
+The reference JSON cache now accepts this specific schema-2 dataset, but Desktop's
+actual map renderer must explicitly support its new shape. Never treat unknown
+schemas as compatible or replace the last verified cache after validation failure.
 
 ## App files and cache layout
 

@@ -21,6 +21,7 @@ from .protocol import Denied
 ORIGIN = 'https://questlog.casual-heroes.com'
 DATA_ROOT = Path(__file__).resolve().parents[1] / 'ffxiv/static/data'
 PUBLIC_OPERATIONS = (
+    'ffxiv-character-search', 'ffxiv-character', 'ffxiv-game-search', 'ffxiv-game-record', 
     'ffxiv-market', 'ffxiv-housing', 'ffxiv-hunts', 'ffxiv-guides',
     'ffxiv-gathering', 'ffxiv-ocean-fishing', 'ffxiv-resets', 'ffxiv-lfg',
 )
@@ -44,7 +45,12 @@ def argument_schemas():
     """Closed argument fragments for the broker OpenAPI owner, not discovery."""
     integer = lambda low, high: {'type': 'integer', 'minimum': low, 'maximum': high}
     string = {'type': 'string', 'minLength': 1, 'maxLength': 100}
+    public_kind={'type':'string','enum':['item','action','quest','job','recipe','npc','area','gathering']}
     specs = {
+        'ffxiv-character-search': ({'name':{'type':'string','minLength':2,'maxLength':64},'world':string},['name']),
+        'ffxiv-character': ({'lodestone_id':{'type':'string','pattern':'^[1-9][0-9]{0,11}$'},'section':{'type':'string','enum':['profile','jobs']}},['lodestone_id']),
+        'ffxiv-game-search': ({'kind':public_kind,'query':{'type':'string','minLength':2,'maxLength':80},'limit':integer(1,10)},['kind','query']),
+        'ffxiv-game-record': ({'kind':public_kind,'row_id':integer(1,4294967295),'fields':{'type':'array','minItems':1,'maxItems':8,'items':{'type':'string','minLength':1,'maxLength':120}}},['kind','row_id']),
         'ffxiv-market': ({'world': string, 'item_id': integer(1, 10000000)}, ['world', 'item_id']),
         'ffxiv-housing': ({'world_id': integer(1, 1000000), 'limit': integer(1, 25), 'offset': integer(0, 1000000)}, ['world_id']),
         'ffxiv-hunts': ({'world': string, 'page': integer(1, 40000)}, []),
@@ -68,7 +74,7 @@ def validate_arguments(operation, arguments):
     if not isinstance(arguments, dict) or not Draft202012Validator(schema).is_valid(arguments):
         raise Denied('invalid_request')
     # JSON Schema accepts integral floats; native typed IDs explicitly do not.
-    for key in ('item_id', 'world_id', 'limit', 'offset', 'count', 'page'):
+    for key in ('item_id', 'world_id', 'limit', 'offset', 'count', 'page', 'row_id'):
         if key in arguments and type(arguments[key]) is not int:
             raise Denied('invalid_request')
 
@@ -285,7 +291,18 @@ def read_public(db, operation, arguments, *, now=None):
     now = time.time() if now is None else now
     if operation not in PUBLIC_OPERATIONS:
         raise Denied('unsupported_operation', 403)
-    if operation == 'ffxiv-market':
+    if operation in {'ffxiv-character-search','ffxiv-character','ffxiv-game-search','ffxiv-game-record'}:
+        from .ffxiv_public_sources import character_search,character_profile,game_search,game_record
+        if operation=='ffxiv-character-search':data=character_search(arguments['name'],arguments.get('world'))
+        elif operation=='ffxiv-character':data=character_profile(arguments['lodestone_id'],arguments.get('section','profile'))
+        elif operation=='ffxiv-game-search':data=game_search(arguments['kind'],arguments['query'],arguments.get('limit',5))
+        else:data=game_record(arguments['kind'],arguments['row_id'],arguments.get('fields'))
+        result=_envelope(operation,data['source'],data['coverage'],'/ffxiv/tools/',
+            data=data,status='partial',observed_live=False,
+            source_observed_at=utc(data.get('fetched_at')),
+            canonical_link_scope='QuestLog tools; source IDs identify the public external record',
+            public_snapshot_only=True,personal_progress=None)
+    elif operation == 'ffxiv-market':
         result = _market(arguments)
     elif operation == 'ffxiv-housing':
         result = _housing(db, arguments, now)

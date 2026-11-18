@@ -1,0 +1,25 @@
+[Unit]
+Description=QuestLog independent AI public game information
+After=network.target mariadb.service mysql.service
+
+[Service]
+User=www-data
+Group=www-data
+WorkingDirectory=/srv/ch-webserver
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=QUESTLOG_AI_PRIVATE_MTLS_LISTENER=1
+RuntimeDirectory=questlog-ai-public-game-info
+RuntimeDirectoryMode=0750
+ExecStart=/srv/ch-webserver/chwebsiteprj/bin/gunicorn --bind unix:/run/questlog-ai-public-game-info/info.sock --umask 007 --workers 2 --threads 1 --timeout 12 --limit-request-line 2048 --limit-request-fields 16 --access-logfile /dev/null --logger-class app.gunicorn_logging.RedactingLogger questlog_public_game_info.public_game_wsgi:application
+Restart=on-failure
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+ReadWritePaths=/srv/ch-webserver/cache /srv/ch-webserver/logs /run/questlog-ai-public-game-info
+MemoryMax=512M
+TasksMax=16
+
+[Install]
+WantedBy=multi-user.target

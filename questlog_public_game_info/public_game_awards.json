@@ -1,0 +1,13 @@
+{
+  "schema": "questlog.public-game-awards-index.v1",
+  "organizer": "the_game_awards",
+  "updated_at": 1794499942,
+  "coverage_years": [2022],
+  "coverage": "partial_curated_winners_not_complete_nominations_or_all_games",
+  "records": [
+    {"igdb_id":119133,"event":"The Game Awards","year":2022,"category":"Game of the Year","outcome":"won","source_url":"https://thegameawards.com/rewind/year-2022","published_at":null},
+    {"igdb_id":119133,"event":"The Game Awards","year":2022,"category":"Best Game Direction","outcome":"won","source_url":"https://thegameawards.com/rewind/year-2022","published_at":null},
+    {"igdb_id":119133,"event":"The Game Awards","year":2022,"category":"Best Art Direction","outcome":"won","source_url":"https://thegameawards.com/rewind/year-2022","published_at":null},
+    {"igdb_id":119133,"event":"The Game Awards","year":2022,"category":"Best Role Playing","outcome":"won","source_url":"https://thegameawards.com/rewind/year-2022","published_at":null}
+  ]
+}

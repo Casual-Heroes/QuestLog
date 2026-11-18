@@ -54,7 +54,7 @@ _LANDING_GAME_CAPABILITIES = {
         'cover_url': '/static/questlog_web/vins.0366f4e9a9d9.webp',
         'art_fit': 'contain',
         'badge': 'Vins Private Preview',
-        'capabilities': ['Build planner preview', 'Equipment', 'Boss phases', 'Acquisition'],
+        'capabilities': ['Journey + Build', 'Equipment', 'Boss phases', 'Acquisition'],
         'destination': 'soulslike', 'label': 'Elden Ring Vins tools',
         'copy': 'Plan Vins equipment, compare weapon scaling and prepare for encounters.',
         'actions': [{'href': '/soulslike/elden-ring-vins/builder/', 'icon': 'shield-halved',

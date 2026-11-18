@@ -1,0 +1,339 @@
+{
+  "additional_starting_equipment_labels": [
+    {
+      "category": "weapons",
+      "id": 64500000,
+      "raw_label": "Backhand Blade"
+    },
+    {
+      "category": "weapons",
+      "id": 68500000,
+      "raw_label": "Beast Claw"
+    },
+    {
+      "category": "weapons",
+      "id": 64520000,
+      "raw_label": "Curseblade's Cirque"
+    },
+    {
+      "category": "weapons",
+      "id": 34012000,
+      "raw_label": "Cosmic Seal"
+    },
+    {
+      "category": "weapons",
+      "id": 1500000,
+      "raw_label": "Main-gauche"
+    },
+    {
+      "category": "weapons",
+      "id": 14520000,
+      "raw_label": "Messmer Soldier's Axe"
+    },
+    {
+      "category": "weapons",
+      "id": 17510000,
+      "raw_label": "Messmer Soldier's Spear"
+    },
+    {
+      "category": "weapons",
+      "id": 63500000,
+      "raw_label": "Smithscript Dagger"
+    },
+    {
+      "category": "weapons",
+      "id": 61500000,
+      "raw_label": "Firespark Perfume Bottle"
+    },
+    {
+      "category": "weapons",
+      "id": 61540000,
+      "raw_label": "Deadly Poison Perfume Bottle"
+    },
+    {
+      "category": "weapons",
+      "id": 43510000,
+      "raw_label": "Spread Crossbow - to shotgun"
+    },
+    {
+      "category": "weapons",
+      "id": 60500000,
+      "raw_label": "Dryleaf Arts"
+    },
+    {
+      "category": "weapons",
+      "id": 60510000,
+      "raw_label": "Dane's Footwork"
+    },
+    {
+      "category": "weapons",
+      "id": 66500000,
+      "raw_label": "Great Katana"
+    },
+    {
+      "category": "armor",
+      "id": 5210200,
+      "raw_label": "Ascetic's Wrist Guards"
+    },
+    {
+      "category": "armor",
+      "id": 5020300,
+      "raw_label": "Iron Rivet Greaves"
+    },
+    {
+      "category": "armor",
+      "id": 5210100,
+      "raw_label": "Ascetic's Loincloth"
+    },
+    {
+      "category": "armor",
+      "id": 5280300,
+      "raw_label": "Shadow Militiaman Greaves"
+    },
+    {
+      "category": "armor",
+      "id": 5200100,
+      "raw_label": "Death Knight Armor"
+    },
+    {
+      "category": "armor",
+      "id": 5200200,
+      "raw_label": "Death Knight Gauntlets"
+    },
+    {
+      "category": "armor",
+      "id": 5280000,
+      "raw_label": "Shadow Militiaman Helm"
+    },
+    {
+      "category": "armor",
+      "id": 3000200,
+      "raw_label": "Dryleaf Arm Wraps"
+    },
+    {
+      "category": "armor",
+      "id": 5030300,
+      "raw_label": "Thiollier's Trousers"
+    },
+    {
+      "category": "armor",
+      "id": 3000000,
+      "raw_label": "Dane's Hat"
+    },
+    {
+      "category": "talismans",
+      "id": 8230,
+      "raw_label": "8230 Blade of Mercy"
+    },
+    {
+      "category": "talismans",
+      "id": 8050,
+      "raw_label": "8050 Crusade Insignia"
+    },
+    {
+      "category": "talismans",
+      "id": 8000,
+      "raw_label": "8000 Blessed Blue Dew Talisman"
+    },
+    {
+      "category": "talismans",
+      "id": 8030,
+      "raw_label": "8030 Shattered Stone Talisman"
+    }
+  ],
+  "bosses_with_mapped_base_profile": 257,
+  "categories": {
+    "affinities": 14,
+    "armor": 630,
+    "ashes": 185,
+    "bosses": 257,
+    "classes": 15,
+    "goods": 1743,
+    "npcs": 366,
+    "spells": 320,
+    "spirits": 759,
+    "talismans": 131,
+    "tears": 32,
+    "weapons": 478
+  },
+  "class_localization_request": [
+    {
+      "menu_id": 2000,
+      "raw_menu_label": "Vagabond",
+      "startup_id": 3102,
+      "text_id": 288101
+    },
+    {
+      "menu_id": 2001,
+      "raw_menu_label": "Warrior",
+      "startup_id": 3114,
+      "text_id": 288107
+    },
+    {
+      "menu_id": 2002,
+      "raw_menu_label": "Hero",
+      "startup_id": 3104,
+      "text_id": 288102
+    },
+    {
+      "menu_id": 2003,
+      "raw_menu_label": "Bandit",
+      "startup_id": 3106,
+      "text_id": 288103
+    },
+    {
+      "menu_id": 2004,
+      "raw_menu_label": "Astrologer",
+      "startup_id": 3108,
+      "text_id": 288104
+    },
+    {
+      "menu_id": 2005,
+      "raw_menu_label": "Prophet",
+      "startup_id": 3110,
+      "text_id": 288105
+    },
+    {
+      "menu_id": 2006,
+      "raw_menu_label": "Samurai",
+      "startup_id": 3100,
+      "text_id": 288100
+    },
+    {
+      "menu_id": 2007,
+      "raw_menu_label": "Prisoner",
+      "startup_id": 3116,
+      "text_id": 288108
+    },
+    {
+      "menu_id": 2008,
+      "raw_menu_label": "Confessor",
+      "startup_id": 3112,
+      "text_id": 288106
+    },
+    {
+      "menu_id": 2009,
+      "raw_menu_label": "Wretch",
+      "startup_id": 3120,
+      "text_id": 288110
+    },
+    {
+      "menu_id": 2010,
+      "raw_menu_label": "",
+      "startup_id": 3124,
+      "text_id": 288112
+    },
+    {
+      "menu_id": 2011,
+      "raw_menu_label": "",
+      "startup_id": 3126,
+      "text_id": 288113
+    },
+    {
+      "menu_id": 2012,
+      "raw_menu_label": "",
+      "startup_id": 3128,
+      "text_id": 288114
+    },
+    {
+      "menu_id": 2013,
+      "raw_menu_label": "",
+      "startup_id": 3122,
+      "text_id": 288111
+    },
+    {
+      "menu_id": 2014,
+      "raw_menu_label": "_1",
+      "startup_id": 3118,
+      "text_id": 288109
+    }
+  ],
+  "database_changed": false,
+  "derived_release_id": "erv-decoded-v1-015e6caae87cc282577cecf365ee3dfb37c4a6f5f44af6973b90344f4baa1552",
+  "excluded_legacy_menu_entries": [
+    {
+      "chr_init_id": 1000,
+      "chr_init_record_id": null,
+      "disable_param_nt": 0,
+      "id": "erv:class:1000",
+      "join_status": "unresolved",
+      "menu_id": 1000,
+      "name": "[CNT] Knight",
+      "name_status": "raw_row_name",
+      "origin_chr_init_id": 1000,
+      "origin_chr_init_record_id": null,
+      "playability_status": "unverified_menu_entry",
+      "raw_name": "[CNT] Knight",
+      "text_id": 288050
+    },
+    {
+      "chr_init_id": 1010,
+      "chr_init_record_id": null,
+      "disable_param_nt": 0,
+      "id": "erv:class:1001",
+      "join_status": "unresolved",
+      "menu_id": 1001,
+      "name": "[CNT] Enchanted Knight",
+      "name_status": "raw_row_name",
+      "origin_chr_init_id": 1010,
+      "origin_chr_init_record_id": null,
+      "playability_status": "unverified_menu_entry",
+      "raw_name": "[CNT] Enchanted Knight",
+      "text_id": 288051
+    },
+    {
+      "chr_init_id": 1020,
+      "chr_init_record_id": null,
+      "disable_param_nt": 0,
+      "id": "erv:class:1002",
+      "join_status": "unresolved",
+      "menu_id": 1002,
+      "name": "[CNT] Prophet",
+      "name_status": "raw_row_name",
+      "origin_chr_init_id": 1020,
+      "origin_chr_init_record_id": null,
+      "playability_status": "unverified_menu_entry",
+      "raw_name": "[CNT] Prophet",
+      "text_id": 288052
+    },
+    {
+      "chr_init_id": 1030,
+      "chr_init_record_id": null,
+      "disable_param_nt": 0,
+      "id": "erv:class:1003",
+      "join_status": "unresolved",
+      "menu_id": 1003,
+      "name": "[CNT] Champion",
+      "name_status": "raw_row_name",
+      "origin_chr_init_id": 1030,
+      "origin_chr_init_record_id": null,
+      "playability_status": "unverified_menu_entry",
+      "raw_name": "[CNT] Champion",
+      "text_id": 288053
+    },
+    {
+      "chr_init_id": 1040,
+      "chr_init_record_id": null,
+      "disable_param_nt": 0,
+      "id": "erv:class:1004",
+      "join_status": "unresolved",
+      "menu_id": 1004,
+      "name": "[CNT] Bloody Wolf",
+      "name_status": "raw_row_name",
+      "origin_chr_init_id": 1040,
+      "origin_chr_init_record_id": null,
+      "playability_status": "unverified_menu_entry",
+      "raw_name": "[CNT] Bloody Wolf",
+      "text_id": 288054
+    }
+  ],
+  "game": "erv",
+  "schema": "questlog.erv-coverage.v1",
+  "scope": "Base profiles and source evidence; not a complete effective encounter simulator.",
+  "services_restarted": false,
+  "source_archive_sha256": "5413ca4ea5e7106eea3afd5dcf2cd1a14fad124cad5fa9b2f71474463b6a3898",
+  "unresolved_runtime_phases": [],
+  "unresolved_starting_equipment": [],
+  "version": "1.9.1",
+  "weapon_variants": 2374
+}

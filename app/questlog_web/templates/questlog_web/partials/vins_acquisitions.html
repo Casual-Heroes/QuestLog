@@ -1,0 +1,15 @@
+<div class="mt-5 grid gap-3 md:grid-cols-2">
+{% for acquisition in item.vins_acquisition_details.rows %}
+  <article class="min-w-0 rounded-xl border border-neutral-700 bg-neutral-950 p-4">
+    <p class="text-[10px] font-black uppercase tracking-wider text-neutral-500">{{ acquisition.source_label }}</p>
+    {% if acquisition.url %}<a href="{{ acquisition.url }}" class="mt-2 block break-words font-bold erc-accent hover:underline">{{ acquisition.label }}</a>{% else %}<strong class="mt-2 block break-words text-white">{{ acquisition.label }}</strong>{% endif %}
+    {% if acquisition.description %}<p class="mt-2 text-sm text-neutral-300">{{ acquisition.description }}</p>{% endif %}
+    {% if acquisition.placements %}
+    {% if acquisition.area_names %}<p class="mt-3 text-sm text-neutral-300">{{ acquisition.area_names|join:' · ' }}</p>{% else %}<p class="mt-3 text-xs leading-5 text-neutral-400">Area details aren’t available yet.</p>{% endif %}
+    {% endif %}
+  </article>
+{% empty %}
+  <p class="text-sm leading-6 text-neutral-400">We don’t have a confirmed location for this item yet.</p>
+{% endfor %}
+</div>
+{% if item.vins_acquisition_details.rows and item.vins_acquisition_details.unresolved_sources %}<p class="mt-4 text-xs leading-5 text-neutral-400">This list may be incomplete.</p>{% endif %}

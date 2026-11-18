@@ -21,6 +21,7 @@ from urllib.request import Request, urlopen
 
 SUPPORTED_API_VERSION = 1
 SUPPORTED_SCHEMA_VERSIONS = {1}
+SUPPORTED_DATASET_SCHEMAS = {"err_maps": {1, 2}}
 SUPPORTED_CALCULATION_CONTRACTS = {1}
 MAX_DATASET_BYTES = 32 * 1024 * 1024
 DEFAULT_TIMEOUT_SECONDS = 5
@@ -165,8 +166,18 @@ class CatalogStore:
         payload = self._decode_json(body, name)
         if payload.get("dataset") != name:
             raise CatalogSyncError(f"{name}: dataset identity mismatch")
-        if payload.get("schema_version") not in SUPPORTED_SCHEMA_VERSIONS:
+        schema = payload.get("schema_version")
+        if (schema not in SUPPORTED_DATASET_SCHEMAS.get(name, SUPPORTED_SCHEMA_VERSIONS)
+                or schema != metadata.get("schema_version")):
             raise CatalogSyncError(f"{name}: unsupported schema version")
+        if name == "err_maps" and schema == 2:
+            if (payload.get("game") != "err"
+                    or payload.get("map_contract") != "questlog.err.normalized-atlas.v2"
+                    or not isinstance(payload.get("markers"), list)
+                    or not isinstance(payload.get("layers"), list)
+                    or not isinstance(payload.get("records"), dict)
+                    or payload.get("regulation_version") != metadata.get("regulation_version")):
+                raise CatalogSyncError("err_maps: invalid normalized atlas contract")
         return body
 
     def refresh(self) -> SyncResult:

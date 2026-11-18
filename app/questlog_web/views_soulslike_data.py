@@ -13,7 +13,6 @@ from pathlib import Path
 from django.http import HttpResponse, JsonResponse
 from django.views.decorators.http import require_GET
 
-from app.elden_ring_reforged.data_paths import data_file as err_data_file
 from django_ratelimit.decorators import ratelimit
 from sqlalchemy import text
 
@@ -55,13 +54,6 @@ _STATIC_DATASETS = {
         'schema_version': 1,
         'dataset': 'boss_combat',
         'game': 'elden_ring_and_err',
-    },
-    'err_maps': {
-        'path': err_data_file('err_map_entities_v2_3_2_2.json'),
-        'schema_version': 1,
-        'dataset': 'err_maps',
-        'game': 'err',
-        'regulation_version': '2.3.2.2',
     },
 }
 
@@ -109,6 +101,8 @@ def _boss_dataset(mode):
 
 
 def _dataset_payload(dataset):
+    if dataset == 'err_maps':
+        return _err_maps_payload()
     if dataset == 'vanilla_calculations':
         regulation = _vanilla_builder_regulation()
         return {
@@ -231,6 +225,98 @@ def _dataset_payload(dataset):
             },
         }
     return None
+
+
+def _err_maps_payload():
+    """Schema 2 replaces the unresolved 2.3.2.2 MSB graph, not its label.
+
+    Use the website's normalized atlas and checksum-validated acquisition
+    records. Interior exact locations remain evidence in records, not invented
+    overworld pins. No vanilla data or database-backed quest state is loaded.
+    """
+    from .er_err_site_release import (
+        ARCHIVE_SHA256, RELEASE_ID, map_payload, release_manifest, release_root,
+    )
+    from .er_err_weapon_release import weapon_release
+    from .er_err_armor_release import armor_release
+    from .er_err_talisman_release import talisman_release
+
+    manifest = release_manifest()
+    # Pin the installed normalized base as well as the equipment loaders' own
+    # immutable checksums. Do not silently fall back to the historical graph.
+    try:
+        base = (release_root() / 'err/map.json').read_bytes()
+    except OSError:
+        return None
+    if (
+        manifest.get('maps', {}).get('err', {}).get('payload') != 'err/map.json'
+        or hashlib.sha256(base).hexdigest()
+        != '59ceb0bb1c03b15b77e967f636b97935642c10651ea2f0affe4d2144c1cae2ff'
+    ):
+        return None
+    try:
+        weapons = weapon_release('err')
+        armor = armor_release('err')
+        talismans = talisman_release('err')
+        atlas = map_payload('err')
+    except (OSError, ValueError, RuntimeError):
+        return None
+    if (
+        weapons.get('version') != '2.3.8.1'
+        or atlas.get('game') != 'err'
+        or not atlas.get('layers') or not atlas.get('markers')
+        or atlas.get('weapon_release_versions', {}).get('acquisition_version')
+        != weapons['version']
+    ):
+        return None
+    return {
+        'schema_version': 2,
+        'dataset': 'err_maps',
+        'game': 'err',
+        'regulation_version': weapons['version'],
+        'source_archive_sha256':
+            'e10ff19e59bf0f6a778060abbe57d2ff451800c804d67f0fb51993bf9b846d8e',
+        'map_contract': 'questlog.err.normalized-atlas.v2',
+        'compatibility': {
+            'replaces_schema_version': 1,
+            'note': 'Normalized atlas and acquisition records; not the raw MSB maps graph.',
+        },
+        'location_contract': {
+            'markers': 'Use these normalized, filtered atlas positions for world pins.',
+            'record_exact_locations': (
+                'Source acquisition evidence, including interiors and technical '
+                'actors; do not project every exact-location row as a world pin.'
+            ),
+        },
+        'provenance': {
+            'atlas_release_id': RELEASE_ID,
+            'atlas_source_archive_sha256': ARCHIVE_SHA256,
+            'atlas_base_sha256': hashlib.sha256(base).hexdigest(),
+            'atlas_regulation_version': atlas.get('regulation_version'),
+            'geometry_source': atlas.get('geometry_source'),
+            'update_scope': 'regulation_only',
+            'coordinates_changed': False,
+            'acquisition_sources': {
+                category: {
+                    key: release.get(key, '') for key in (
+                        'version', 'source_archive_sha256', 'source_member_sha256',
+                    )
+                }
+                for category, release in (
+                    ('weapons', weapons), ('armor', armor), ('talismans', talismans),
+                )
+            },
+        },
+        'canvas': atlas['canvas'],
+        'layers': atlas['layers'],
+        'kinds': atlas['kinds'],
+        'markers': atlas['markers'],
+        'records': {
+            'weapons': weapons['records'],
+            'armor': armor['records'],
+            'talismans': talismans['records'],
+        },
+    }
 
 
 @lru_cache(maxsize=len(_STATIC_DATASETS))

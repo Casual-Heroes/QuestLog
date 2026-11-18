@@ -3,6 +3,11 @@
 Status: working matrix for owner review. Nothing in this matrix enables an
 agent or grants production access.
 
+Alfador update (2026-11-05): see [Step 1 service contract](alfador_service_step1.md)
+for dedicated service identity, public build/Journey reads, owner-only proposed
+writes and the absolute deletion ban. Earlier Journey-write denials remain the
+runtime default until separately reviewed typed operations are implemented.
+
 Created: October 22, 2026. Updated: October 23, 2026.
 
 Companion design: `app/docs/game_agent_enforcement_design.md`.

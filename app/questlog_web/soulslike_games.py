@@ -80,7 +80,7 @@ SOULSLIKE_GAMES = (
         route_name='questlog_web_soulslike_erv', status='Private preview',
         status_tone='preview', accent='teal',
         summary='Explore the isolated Vins 1.9.1 equipment, bosses, NPC dialogue and verified placements.',
-        capabilities=('Build planner preview', 'Weapons', 'Boss phases', 'Acquisition'),
+        capabilities=('Journey + Build', 'Weapons', 'Boss phases', 'Acquisition'),
         steam_app_id=None, discovery_aliases=('elden ring vins', 'vins'),
         tools=(SoulslikeTool('Vins hub', 'questlog_web_soulslike_erv'),
                SoulslikeTool('Game database', 'questlog_web_database_erv', icon='fa-table-list'),

@@ -1,0 +1,659 @@
+{
+  "schema": "questlog.err.acquisition-correction.v1",
+  "game": "elden-ring-reforged",
+  "game_version": "2.3.8.1",
+  "record": {
+    "category": "weapons",
+    "id": 3520000,
+    "name": "Lizard Greatsword",
+    "content_origin": "Shadow of the Erdtree weapon retained and redistributed by ERR",
+    "acquisition": {
+      "type": "enemy_drop",
+      "enemy_display_name": "Imp (Lion Head)",
+      "item_lot_id": 587000580,
+      "base_drop_chance_percent": 2.0,
+      "eligible_npc_param_ids": [
+        58700230,
+        58700274,
+        58700281,
+        58700290,
+        58700291,
+        58700295,
+        58700374,
+        58700381,
+        58700390,
+        58700391,
+        58700395
+      ],
+      "verified_placements": [
+        {
+          "map_id": "m40_00_00_00",
+          "location_name": "Fog Rift Catacombs",
+          "entity_id": 40000200,
+          "msb_part_name": "c5870_9000",
+          "npc_param_id": 58700274,
+          "position": {
+            "x": -96.668,
+            "y": 219.015,
+            "z": 3.848
+          }
+        },
+        {
+          "map_id": "m40_00_00_00",
+          "location_name": "Fog Rift Catacombs",
+          "entity_id": 40000202,
+          "msb_part_name": "c5870_9002",
+          "npc_param_id": 58700274,
+          "position": {
+            "x": -134.268,
+            "y": 219.002,
+            "z": -6.092
+          }
+        },
+        {
+          "map_id": "m40_00_00_00",
+          "location_name": "Fog Rift Catacombs",
+          "entity_id": 40000203,
+          "msb_part_name": "c5870_9003",
+          "npc_param_id": 58700274,
+          "position": {
+            "x": -153.331,
+            "y": 223.586,
+            "z": -0.791
+          }
+        },
+        {
+          "map_id": "m40_00_00_00",
+          "location_name": "Fog Rift Catacombs",
+          "entity_id": 40000208,
+          "msb_part_name": "c5870_9008",
+          "npc_param_id": 58700274,
+          "position": {
+            "x": -168.059,
+            "y": 219.0,
+            "z": 27.778
+          }
+        },
+        {
+          "map_id": "m40_00_00_00",
+          "location_name": "Fog Rift Catacombs",
+          "entity_id": 40000212,
+          "msb_part_name": "c5870_9012",
+          "npc_param_id": 58700274,
+          "position": {
+            "x": -143.584,
+            "y": 214.054,
+            "z": 64.77
+          }
+        },
+        {
+          "map_id": "m40_00_00_00",
+          "location_name": "Fog Rift Catacombs",
+          "entity_id": 40000219,
+          "msb_part_name": "c5870_9019",
+          "npc_param_id": 58700274,
+          "position": {
+            "x": -193.386,
+            "y": 198.934,
+            "z": 63.293
+          }
+        },
+        {
+          "map_id": "m40_00_00_00",
+          "location_name": "Fog Rift Catacombs",
+          "entity_id": 40000235,
+          "msb_part_name": "c5870_9035",
+          "npc_param_id": 58700274,
+          "position": {
+            "x": -318.625,
+            "y": 157.441,
+            "z": 60.646
+          }
+        },
+        {
+          "map_id": "m40_00_00_00",
+          "location_name": "Fog Rift Catacombs",
+          "entity_id": 40000238,
+          "msb_part_name": "c5870_9038",
+          "npc_param_id": 58700274,
+          "position": {
+            "x": -290.853,
+            "y": 153.814,
+            "z": 3.959
+          }
+        },
+        {
+          "map_id": "m40_00_00_00",
+          "location_name": "Fog Rift Catacombs",
+          "entity_id": 40000240,
+          "msb_part_name": "c5870_9040",
+          "npc_param_id": 58700274,
+          "position": {
+            "x": -296.433,
+            "y": 151.006,
+            "z": -52.764
+          }
+        },
+        {
+          "map_id": "m40_00_00_00",
+          "location_name": "Fog Rift Catacombs",
+          "entity_id": 40000246,
+          "msb_part_name": "c5870_9046",
+          "npc_param_id": 58700374,
+          "position": {
+            "x": -317.663,
+            "y": 156.065,
+            "z": -61.078
+          }
+        },
+        {
+          "map_id": "m40_00_00_00",
+          "location_name": "Fog Rift Catacombs",
+          "entity_id": 40000252,
+          "msb_part_name": "c5870_9052",
+          "npc_param_id": 58700374,
+          "position": {
+            "x": -284.054,
+            "y": 174.565,
+            "z": -28.83
+          }
+        },
+        {
+          "map_id": "m40_01_00_00",
+          "location_name": "Scorpion River Catacombs",
+          "entity_id": 40010203,
+          "msb_part_name": "c5870_9003",
+          "npc_param_id": 58700295,
+          "position": {
+            "x": 3.545,
+            "y": 250.0,
+            "z": 48.263
+          }
+        },
+        {
+          "map_id": "m40_01_00_00",
+          "location_name": "Scorpion River Catacombs",
+          "entity_id": 40010207,
+          "msb_part_name": "c5870_9007",
+          "npc_param_id": 58700395,
+          "position": {
+            "x": 62.152,
+            "y": 245.0,
+            "z": 77.677
+          }
+        },
+        {
+          "map_id": "m40_01_00_00",
+          "location_name": "Scorpion River Catacombs",
+          "entity_id": 40010210,
+          "msb_part_name": "c5870_9010",
+          "npc_param_id": 58700295,
+          "position": {
+            "x": 63.471,
+            "y": 240.03,
+            "z": 103.987
+          }
+        },
+        {
+          "map_id": "m40_01_00_00",
+          "location_name": "Scorpion River Catacombs",
+          "entity_id": 40010242,
+          "msb_part_name": "c5870_9042",
+          "npc_param_id": 58700295,
+          "position": {
+            "x": 122.677,
+            "y": 235.0,
+            "z": 69.097
+          }
+        },
+        {
+          "map_id": "m40_01_00_00",
+          "location_name": "Scorpion River Catacombs",
+          "entity_id": 40010243,
+          "msb_part_name": "c5870_9043",
+          "npc_param_id": 58700295,
+          "position": {
+            "x": 112.696,
+            "y": 240.0,
+            "z": 31.511
+          }
+        },
+        {
+          "map_id": "m40_01_00_00",
+          "location_name": "Scorpion River Catacombs",
+          "entity_id": 40010244,
+          "msb_part_name": "c5870_9044",
+          "npc_param_id": 58700295,
+          "position": {
+            "x": 125.371,
+            "y": 235.0,
+            "z": 65.846
+          }
+        },
+        {
+          "map_id": "m40_01_00_00",
+          "location_name": "Scorpion River Catacombs",
+          "entity_id": 40010268,
+          "msb_part_name": "c5870_9068",
+          "npc_param_id": 58700295,
+          "position": {
+            "x": 85.838,
+            "y": 196.159,
+            "z": -90.612
+          }
+        },
+        {
+          "map_id": "m40_01_00_00",
+          "location_name": "Scorpion River Catacombs",
+          "entity_id": 40010270,
+          "msb_part_name": "c5870_9070",
+          "npc_param_id": 58700295,
+          "position": {
+            "x": 114.374,
+            "y": 174.981,
+            "z": -84.163
+          }
+        },
+        {
+          "map_id": "m40_01_00_00",
+          "location_name": "Scorpion River Catacombs",
+          "entity_id": 40010276,
+          "msb_part_name": "c5870_9076",
+          "npc_param_id": 58700295,
+          "position": {
+            "x": 83.979,
+            "y": 185.0,
+            "z": -60.18
+          }
+        },
+        {
+          "map_id": "m30_08_00_00",
+          "location_name": "Sainted Hero's Grave",
+          "entity_id": 30080313,
+          "msb_part_name": "c5870_9701",
+          "npc_param_id": 58700230,
+          "position": {
+            "x": 149.50351,
+            "y": 781.913,
+            "z": -123.42503
+          }
+        }
+      ],
+      "verified_placement_count": 21,
+      "counts_by_map": {
+        "m40_00_00_00": 11,
+        "m40_01_00_00": 9,
+        "m30_08_00_00": 1
+      }
+    }
+  },
+  "site_correction": {
+    "remove_claim": "86 matching placements are recorded.",
+    "replacement_claim": "21 exact drop-capable Imp placements are verified in ERR 2.3.8.1.",
+    "join_contract": [
+      "Resolve ItemLotParam_enemy row 587000580.",
+      "Select only NpcParam rows whose itemLotId_enemy is exactly 587000580.",
+      "Join MSB Enemy.NPCParamID to those exact NpcParam IDs.",
+      "Never expand acquisition locations by enemy display name or model name."
+    ],
+    "sainted_heros_grave": {
+      "valid_entity_id": 30080313,
+      "invalid_same_name_entity_id": 30080311,
+      "note": "ERR adds one valid drop-capable Imp here; the other Lion Head Imp uses a different lot."
+    },
+    "cross_game_boundary": "Do not copy the ERR Sainted Hero's Grave placement into vanilla Elden Ring acquisition data."
+  },
+  "excluded_same_model_placements_in_audited_maps": [
+    {
+      "map_id": "m40_00_00_00",
+      "location_name": "Fog Rift Catacombs",
+      "entity_id": 40000210,
+      "msb_part_name": "c5870_9010",
+      "npc_param_id": 58700474,
+      "position": {
+        "x": -175.998,
+        "y": 219.0,
+        "z": 70.39
+      }
+    },
+    {
+      "map_id": "m40_00_00_00",
+      "location_name": "Fog Rift Catacombs",
+      "entity_id": 40000211,
+      "msb_part_name": "c5870_9011",
+      "npc_param_id": 58700474,
+      "position": {
+        "x": -160.687,
+        "y": 214.0,
+        "z": 63.674
+      }
+    },
+    {
+      "map_id": "m40_00_00_00",
+      "location_name": "Fog Rift Catacombs",
+      "entity_id": 40000230,
+      "msb_part_name": "c5870_9030",
+      "npc_param_id": 58700074,
+      "position": {
+        "x": -268.126,
+        "y": 153.879,
+        "z": 64.163
+      }
+    },
+    {
+      "map_id": "m40_00_00_00",
+      "location_name": "Fog Rift Catacombs",
+      "entity_id": 40000231,
+      "msb_part_name": "c5870_9031",
+      "npc_param_id": 58700074,
+      "position": {
+        "x": -272.92,
+        "y": 158.8,
+        "z": 54.99
+      }
+    },
+    {
+      "map_id": "m40_00_00_00",
+      "location_name": "Fog Rift Catacombs",
+      "entity_id": 40000232,
+      "msb_part_name": "c5870_9032",
+      "npc_param_id": 58700074,
+      "position": {
+        "x": -275.194,
+        "y": 153.8,
+        "z": 58.019
+      }
+    },
+    {
+      "map_id": "m40_00_00_00",
+      "location_name": "Fog Rift Catacombs",
+      "entity_id": 40000233,
+      "msb_part_name": "c5870_9033",
+      "npc_param_id": 58700074,
+      "position": {
+        "x": -287.039,
+        "y": 154.047,
+        "z": 65.635
+      }
+    },
+    {
+      "map_id": "m40_00_00_00",
+      "location_name": "Fog Rift Catacombs",
+      "entity_id": 40000242,
+      "msb_part_name": "c5870_9042",
+      "npc_param_id": 58700074,
+      "position": {
+        "x": -292.466,
+        "y": 155.907,
+        "z": -63.603
+      }
+    },
+    {
+      "map_id": "m40_00_00_00",
+      "location_name": "Fog Rift Catacombs",
+      "entity_id": 40000245,
+      "msb_part_name": "c5870_9045",
+      "npc_param_id": 58700074,
+      "position": {
+        "x": -311.376,
+        "y": 150.968,
+        "z": -52.762
+      }
+    },
+    {
+      "map_id": "m40_00_00_00",
+      "location_name": "Fog Rift Catacombs",
+      "entity_id": 40000251,
+      "msb_part_name": "c5870_9051",
+      "npc_param_id": 58700074,
+      "position": {
+        "x": -280.885,
+        "y": 164.0,
+        "z": -21.09
+      }
+    },
+    {
+      "map_id": "m40_00_00_00",
+      "location_name": "Fog Rift Catacombs",
+      "entity_id": 40000257,
+      "msb_part_name": "c5870_9057",
+      "npc_param_id": 58700474,
+      "position": {
+        "x": -232.978,
+        "y": 223.988,
+        "z": 59.957
+      }
+    },
+    {
+      "map_id": "m40_01_00_00",
+      "location_name": "Scorpion River Catacombs",
+      "entity_id": 40010200,
+      "msb_part_name": "c5870_9000",
+      "npc_param_id": 58700195,
+      "position": {
+        "x": -18.586,
+        "y": 261.616,
+        "z": 5.792
+      }
+    },
+    {
+      "map_id": "m40_01_00_00",
+      "location_name": "Scorpion River Catacombs",
+      "entity_id": 40010202,
+      "msb_part_name": "c5870_9002",
+      "npc_param_id": 58700095,
+      "position": {
+        "x": -7.688,
+        "y": 257.7,
+        "z": 61.407
+      }
+    },
+    {
+      "map_id": "m40_01_00_00",
+      "location_name": "Scorpion River Catacombs",
+      "entity_id": 40010205,
+      "msb_part_name": "c5870_9005",
+      "npc_param_id": 58700095,
+      "position": {
+        "x": 36.667,
+        "y": 250.0,
+        "z": 56.384
+      }
+    },
+    {
+      "map_id": "m40_01_00_00",
+      "location_name": "Scorpion River Catacombs",
+      "entity_id": 40010211,
+      "msb_part_name": "c5870_9011",
+      "npc_param_id": 58700095,
+      "position": {
+        "x": 45.469,
+        "y": 245.0,
+        "z": 89.815
+      }
+    },
+    {
+      "map_id": "m40_01_00_00",
+      "location_name": "Scorpion River Catacombs",
+      "entity_id": 40010215,
+      "msb_part_name": "c5870_9015",
+      "npc_param_id": 58700195,
+      "position": {
+        "x": 96.265,
+        "y": 234.999,
+        "z": 96.413
+      }
+    },
+    {
+      "map_id": "m40_01_00_00",
+      "location_name": "Scorpion River Catacombs",
+      "entity_id": 40010220,
+      "msb_part_name": "c5870_9020",
+      "npc_param_id": 58700195,
+      "position": {
+        "x": 131.423,
+        "y": 230.0,
+        "z": 31.076
+      }
+    },
+    {
+      "map_id": "m40_01_00_00",
+      "location_name": "Scorpion River Catacombs",
+      "entity_id": 40010221,
+      "msb_part_name": "c5870_9021",
+      "npc_param_id": 58700095,
+      "position": {
+        "x": 126.763,
+        "y": 235.0,
+        "z": 33.173
+      }
+    },
+    {
+      "map_id": "m40_01_00_00",
+      "location_name": "Scorpion River Catacombs",
+      "entity_id": 40010233,
+      "msb_part_name": "c5870_9033",
+      "npc_param_id": 58700095,
+      "position": {
+        "x": 97.524,
+        "y": 221.932,
+        "z": 20.084
+      }
+    },
+    {
+      "map_id": "m40_01_00_00",
+      "location_name": "Scorpion River Catacombs",
+      "entity_id": 40010235,
+      "msb_part_name": "c5870_9035",
+      "npc_param_id": 58700095,
+      "position": {
+        "x": 106.91,
+        "y": 215.048,
+        "z": 10.678
+      }
+    },
+    {
+      "map_id": "m40_01_00_00",
+      "location_name": "Scorpion River Catacombs",
+      "entity_id": 40010241,
+      "msb_part_name": "c5870_9041",
+      "npc_param_id": 58700095,
+      "position": {
+        "x": 99.742,
+        "y": 247.015,
+        "z": 12.642
+      }
+    },
+    {
+      "map_id": "m40_01_00_00",
+      "location_name": "Scorpion River Catacombs",
+      "entity_id": 40010246,
+      "msb_part_name": "c5870_9046",
+      "npc_param_id": 58700095,
+      "position": {
+        "x": 78.179,
+        "y": 183.11,
+        "z": -51.103
+      }
+    },
+    {
+      "map_id": "m40_01_00_00",
+      "location_name": "Scorpion River Catacombs",
+      "entity_id": 40010248,
+      "msb_part_name": "c5870_9048",
+      "npc_param_id": 58700195,
+      "position": {
+        "x": 37.259,
+        "y": 185.0,
+        "z": -65.513
+      }
+    },
+    {
+      "map_id": "m40_01_00_00",
+      "location_name": "Scorpion River Catacombs",
+      "entity_id": 40010250,
+      "msb_part_name": "c5870_9050",
+      "npc_param_id": 58700095,
+      "position": {
+        "x": 36.693,
+        "y": 185.0,
+        "z": -58.098
+      }
+    },
+    {
+      "map_id": "m40_01_00_00",
+      "location_name": "Scorpion River Catacombs",
+      "entity_id": 40010262,
+      "msb_part_name": "c5870_9062",
+      "npc_param_id": 58700095,
+      "position": {
+        "x": 74.792,
+        "y": 185.0,
+        "z": -88.838
+      }
+    },
+    {
+      "map_id": "m40_01_00_00",
+      "location_name": "Scorpion River Catacombs",
+      "entity_id": 40010263,
+      "msb_part_name": "c5870_9063",
+      "npc_param_id": 58700095,
+      "position": {
+        "x": 69.491,
+        "y": 185.0,
+        "z": -82.632
+      }
+    },
+    {
+      "map_id": "m40_01_00_00",
+      "location_name": "Scorpion River Catacombs",
+      "entity_id": 40010275,
+      "msb_part_name": "c5870_9075",
+      "npc_param_id": 58700195,
+      "position": {
+        "x": 81.353,
+        "y": 192.61,
+        "z": -44.731
+      }
+    },
+    {
+      "map_id": "m30_08_00_00",
+      "location_name": "Sainted Hero's Grave",
+      "entity_id": 30080311,
+      "msb_part_name": "c5870_9700",
+      "npc_param_id": 58700030,
+      "position": {
+        "x": 86.65689,
+        "y": 791.9773,
+        "z": -87.37588
+      }
+    }
+  ],
+  "source_files": [
+    {
+      "name": "NpcParam.param",
+      "sha256": "9638ee6b37d2315828f348df4a84b880db61ba890dbdc108dbb68a6df5718bba",
+      "bytes": 5255481
+    },
+    {
+      "name": "ItemLotParam_enemy.param",
+      "sha256": "93dfe8447da202a815d8549f583fe6ba6dc51b21757f515a839bd4d12d6d16c0",
+      "bytes": 1028805
+    },
+    {
+      "name": "m40_00_00_00.msb.dcx",
+      "sha256": "7182cd8cdc0c0ebe3cf534883d1083c582cbbda0d6290db7e3654a200183baab",
+      "bytes": 193134
+    },
+    {
+      "name": "m40_01_00_00.msb.dcx",
+      "sha256": "4f0750b75d9e78b88a4633f911a89bf954bc1e337fa883560b465d8920aa4aaa",
+      "bytes": 197132
+    },
+    {
+      "name": "m30_08_00_00.msb.dcx",
+      "sha256": "9a633eb44e325c1006af1653dd900ceb79477953a0e35007e5d0a04dd8527990",
+      "bytes": 129822
+    }
+  ]
+}

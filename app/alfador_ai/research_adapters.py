@@ -46,7 +46,7 @@ def user(db, owner, game):
     return result
 
 
-def release(db, game):
+def release(db, game, *, lookup=False):
     """Operator-provisioned immutable release/adapter evidence, never model paths.
 
     Pins must be independently validated against the native loader before pilot
@@ -66,6 +66,7 @@ def release(db, game):
             or not isinstance(document['files'], list) or not 1 <= len(document['files']) <= 32):
         raise Denied('release_not_approved', 503)
     total = 0
+    manifests = []
     for entry in document['files']:
         if not isinstance(entry, dict) or set(entry) != {'path', 'sha256'} or not isinstance(entry['path'], str):
             raise Denied('release_not_approved', 503)
@@ -81,12 +82,18 @@ def release(db, game):
             raise Denied('release_evidence_too_large', 503)
         if hashlib.sha256(path.read_bytes()).hexdigest() != entry['sha256']:
             raise Denied('release_changed', 409)
-        if path.name.startswith('research-native-dependencies-'):
-            from .research_pins import verify
+        kind = ('full' if path.name.startswith('research-native-dependencies-') else
+                'lookup' if path.name.startswith('research-native-lookup-') else None)
+        if kind is not None:
             dependency_manifest = json.loads(path.read_bytes())
             if dependency_manifest.get('game') != game or dependency_manifest.get('version') != document['version']:
                 raise Denied('release_changed', 409)
-            verify(dependency_manifest)
+            manifests.append((kind, dependency_manifest))
+    if manifests:
+        from .research_pins import scoped_manifest, verify
+        verify(scoped_manifest(game, manifests, lookup))
+    elif lookup:
+        raise Denied('lookup_dependency_inventory_required', 503)
     return {key: document[key] for key in ('game', 'version', 'data_digest', 'calculator_digest')} | {
         'binding_digest': digest(document)}
 

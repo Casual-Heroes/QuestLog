@@ -16,19 +16,20 @@ def document():
     resource = obj({'handle': identifier, 'kind': {'type': 'string'}, 'read_revision': digest})
     def ref(name):
         return {'$ref': '#/components/schemas/'+name}
+    from app.corvus_gateway.game_services import field_selector_schema
     args = {
         'search': obj({'query': {'type': 'string', 'minLength': 2, 'maxLength': 100},
             'category': {'type': 'string'}, 'limit': {'type': 'integer', 'minimum': 1, 'maximum': 25}, 'offset': integer}, ['query']),
         'record': obj({'record_id': {'type': 'string', 'maxLength': 191}}),
-        'record-data': obj({'record_id': {'type': 'string', 'maxLength': 191}, 'field': {'type': 'string'},
+        'record-data': obj({'record_id': {'type': 'string', 'maxLength': 191}, 'field': field_selector_schema(),
             'limit': {'type': 'integer', 'minimum': 1, 'maximum': 25}, 'offset': integer}, ['record_id']),
         'contract': obj({'calculation': {'type': 'string'}}),
         'calculate': obj({'calculation': {'type': 'string'}, 'payload': {'type': 'object',
             'description': 'Exact native schema returned by contract. Native validator remains authoritative; no saved IDs, owner or credential selectors.'}}),
-        'selected-record': obj({'handle': identifier, 'field': {'type': 'string'},
+        'selected-record': obj({'handle': identifier, 'field': field_selector_schema(),
             'limit': {'type': 'integer', 'minimum': 1, 'maximum': 25}, 'offset': integer}, ['handle']),
         'selected-progress': obj({'handle': identifier, 'section': {'enum': ['bosses', 'items', 'deaths', 'objectives']},
-            'field': {'type': 'string'}, 'limit': {'type': 'integer', 'minimum': 1, 'maximum': 25}, 'offset': integer}, ['handle', 'section']),
+            'field': field_selector_schema(), 'limit': {'type': 'integer', 'minimum': 1, 'maximum': 25}, 'offset': integer}, ['handle', 'section']),
         'selected-calculate': obj({'handle': identifier, 'calculation': {'type': 'string'},
             'options': {'type': 'object'}, 'projection': {'type': 'object'}}, ['handle', 'calculation']),
         'selected-compare': obj({'handles': {'type': 'array', 'minItems': 2, 'maxItems': 4,

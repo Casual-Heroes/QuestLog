@@ -1,5 +1,6 @@
 """Manifest-pinned player reference release, independent of ER/ERR state."""
 import gzip
+from copy import deepcopy
 import hashlib
 import json
 import re
@@ -8,7 +9,9 @@ from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[1]/'runtime_data/elden_ring_vins'
 CATEGORIES={'weapons':'Weapons','armor':'Armor','talismans':'Talismans','goods':'Items & Goods',
-            'ashes':'Ashes of War','bosses':'Bosses','npcs':'NPCs & Dialogue'}
+            'ashes':'Ashes of War','bosses':'Bosses','npcs':'NPCs & Dialogue',
+            'classes':'Starting Classes','spells':'Magic','spirits':'Spirit Ashes',
+            'tears':'Crystal Tears','affinities':'Affinities'}
 
 
 @lru_cache(maxsize=1)
@@ -24,18 +27,30 @@ def release():
     return path,payload
 
 
-def records(category=None):
+def stored_records(category=None):
     rows=release()[1]['records']
     return [r for r in rows if category is None or r['type']==category]
 
 
-def record(key):
-    row=next((r for r in records() if r['stable_id']==key),None)
+def stored_record(key):
+    row=next((r for r in stored_records() if r['stable_id']==key),None)
     if row is None:return None
     path,index=release();filename=hashlib.sha256(key.encode()).hexdigest()+'.json.gz'
     raw=(path/'records'/filename).read_bytes()
     if hashlib.sha256(raw).hexdigest()!=row['record_sha256']:raise ValueError('Vins record checksum mismatch')
     return json.loads(gzip.decompress(raw))
+
+
+def records(category=None):
+    from .knowledge import extra_records
+    return stored_records(category)+extra_records(category)
+
+
+def record(key):
+    value=stored_record(key)
+    if value is not None:return value
+    from .knowledge import extra_records
+    return next((deepcopy(row) for row in extra_records() if row['stable_id']==key),None)
 
 
 def location_page(key,offset=0,limit=25):

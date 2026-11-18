@@ -1,0 +1,39 @@
+{% if entity_type == 'classes' %}
+<section class="erc-panel mt-6 rounded-2xl border border-neutral-800 p-5 sm:p-6" aria-labelledby="class-attributes-heading">
+  <div class="flex flex-wrap items-center justify-between gap-4">
+    <h2 id="class-attributes-heading" class="text-2xl font-black text-white">Starting attributes</h2>
+    <p class="rounded-lg border border-neutral-700 px-4 py-2 text-sm text-neutral-300">Starting level <strong class="ml-2 text-xl text-white">{{ item.level|default_if_none:'Unavailable' }}</strong></p>
+  </div>
+  <dl class="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+    {% for stat in item.class_overview.attributes %}
+    <div class="min-w-0 rounded-xl border border-neutral-800 bg-neutral-950 p-4">
+      <dt class="text-xs text-neutral-400">{{ stat.label }} <span class="ml-1 text-neutral-500">{{ stat.short }}</span></dt>
+      <dd class="mt-2 text-2xl font-black text-white">{{ stat.value|default_if_none:'Unavailable' }}</dd>
+    </div>
+    {% endfor %}
+  </dl>
+</section>
+<section class="erc-panel mt-6 rounded-2xl border border-neutral-800 p-5 sm:p-6" aria-labelledby="class-equipment-heading">
+  <h2 id="class-equipment-heading" class="text-2xl font-black text-white">Starting equipment</h2>
+  <p class="mt-2 text-sm leading-6 text-neutral-400">Choose this class in the planner to preview its attributes. Starting equipment is applied only after you confirm.</p>
+  {% for group in item.class_overview.equipment_groups %}
+  <h3 class="mt-6 text-xs font-black uppercase tracking-wider erc-accent">{{ group.label }}</h3>
+  <ul class="mt-3 grid gap-3 sm:grid-cols-2">
+    {% for equipment in group.items %}
+    <li class="min-w-0 rounded-xl border border-neutral-800 bg-neutral-950 p-4">
+      <p class="text-xs text-neutral-400">{{ equipment.slot_label }}</p>
+      {% if equipment.url %}<a href="{{ equipment.url }}" class="mt-2 block break-words font-bold erc-accent hover:underline">{{ equipment.name }}</a>{% else %}<p class="mt-2 break-words font-bold text-neutral-300">{{ equipment.name }}</p>{% endif %}
+      {% if group.label == 'Weapons' %}<p class="mt-2 text-xs text-neutral-400">Upgrade +{{ equipment.upgrade_level|default_if_none:'0' }}{% if equipment.affinity %} · {{ equipment.affinity }}{% endif %}</p>{% endif %}
+      {% if equipment.source_gem.name %}<p class="mt-2 text-xs text-neutral-400">Skill reference: {% if equipment.source_gem.detail_url %}<a href="{{ equipment.source_gem.detail_url }}" class="erc-accent hover:underline">{{ equipment.source_gem.name }}</a>{% else %}{{ equipment.source_gem.name }}{% endif %}</p>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% empty %}<p class="mt-4 text-sm text-neutral-400">Starting equipment is not available for this class.</p>{% endfor %}
+  {% if item.class_overview.spells %}
+  <h3 class="mt-6 text-xs font-black uppercase tracking-wider erc-accent">Starting spells</h3>
+  <ul class="mt-3 grid gap-3 sm:grid-cols-2">{% for spell in item.class_overview.spells %}<li class="min-w-0 rounded-xl border border-neutral-800 bg-neutral-950 p-4">{% if spell.url %}<a href="{{ spell.url }}" class="break-words font-bold erc-accent hover:underline">{{ spell.name }}</a>{% else %}<span class="text-neutral-400">{{ spell.name }}</span>{% endif %}</li>{% endfor %}</ul>
+  {% endif %}
+</section>
+{% elif item.vins_player_overview %}
+  {% include 'questlog_web/partials/vins_player_overview.html' %}
+{% endif %}

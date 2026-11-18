@@ -2,6 +2,11 @@
 
 Status: working design, not approved for production activation.
 
+Alfador service supplement (2026-11-05):
+[Step 1 permission and message contract](alfador_service_step1.md). This defines
+the agreed service/owner separation and no-deletion rule; it does not activate
+the service or replace existing client authentication.
+
 Created: October 22, 2026. Updated: October 23, 2026.
 
 Companion contracts:

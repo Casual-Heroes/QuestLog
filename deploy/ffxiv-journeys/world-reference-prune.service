@@ -1,0 +1,16 @@
+[Unit]
+Description=Prune short-lived FFXIV reference replies and session receipts
+
+[Service]
+Type=oneshot
+User=www-data
+Group=www-data
+WorkingDirectory=/srv/ch-webserver
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/srv/ch-webserver/chwebsiteprj/bin/python -B /srv/ch-webserver/scripts/security/manage_ffxiv_world_reference.py --prune
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+ReadWritePaths=/srv/ch-webserver/logs

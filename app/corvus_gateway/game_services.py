@@ -185,11 +185,17 @@ def manifest(game, base):
 
 def records(game, *, category='', query='', limit=25, offset=0, record_id=''):
     from .views import _catalog_page, _catalog_record
+    if game in {'elden_ring', 'err'}:
+        from .catalog_lookup import canonical_category
+        category = canonical_category(game, category)
     if record_id:
         row = _catalog_record(game, record_id)
         if row is None:
             fail('record_not_found', 404)
-        return {'schema': 'questlog.game-record.v1', 'game': game, 'record': row}
+        result = {'schema': 'questlog.game-record.v1', 'game': game, 'record': row}
+        if game in {'elden_ring', 'err'} and row.get('category') == 'builds':
+            result['record_digest'] = row['record_digest']
+        return result
     rows = _catalog_page(game, query, limit + 1, offset, category=category)
     return {'schema': 'questlog.game-records.v1', 'game': game,
             'category': category, 'results': rows[:limit],
@@ -205,7 +211,10 @@ def record_data(game, record_id, *, field='', limit=25, offset=0):
     category, key = _decode_record_id(record_id)
     if not category:
         fail('record_not_found', 404)
-    if game == 'dragons_dogma_2':
+    if game in {'elden_ring', 'err'}:
+        from .catalog_lookup import raw_record
+        row = raw_record(game, category, key)
+    elif game == 'dragons_dogma_2':
         candidates = _dd2_catalog_page('', 1, 0, category=category, record_key=key)
         row = candidates[0] if candidates else None
     else:
@@ -213,12 +222,26 @@ def record_data(game, record_id, *, field='', limit=25, offset=0):
                     if _record_category(row) == category and _record_key(row) == key), None)
     if row is None:
         fail('record_not_found', 404)
+    if game in {'elden_ring', 'err'} and category == 'builds':
+        from .public_builds import enrich_public_build
+        row = enrich_public_build(game, row)
     if game == 'erv':
         from app.elden_ring_vins.release import record as vins_record
         from app.elden_ring_vins.knowledge import enrich_record
         row = {**enrich_record(vins_record(row['stable_id'])), **row}
-    return {'schema': 'questlog.game-record-data.v1', 'game': game,
-            'record_id': record_id,**slice_data(row,field=field,limit=limit,offset=offset)}
+    result = {'schema': 'questlog.game-record-data.v1', 'game': game,
+              'record_id': record_id, **slice_data(row, field=field, limit=limit, offset=offset)}
+    if game in {'elden_ring', 'err'} and category == 'builds':
+        result['record_digest'] = row['record_digest']
+    return result
+
+
+FIELD_SELECTOR_PATTERN = '^(?:[A-Za-z0-9_-]+(?:\\.[A-Za-z0-9_-]+){0,15}|(?:/(?:[^/~\\u0000-\\u001f]|~[01])*){1,16})?$(?![\\s\\S])'
+
+
+def field_selector_schema():
+    return {'type': 'string', 'maxLength': 300, 'pattern': FIELD_SELECTOR_PATTERN,
+            'description': 'One field only: a dotted path or JSON Pointer. Empty selects the root. No wildcards, JSONPath, or comma-separated projections.'}
 
 
 def field_parts(field):

@@ -4613,6 +4613,9 @@ def _weapon_map_url(game, weapon_name, acquisitions):
 @lru_cache(maxsize=1200)
 def weapon_acquisition_records(game, canonical_name):
     """Return the same evidence-backed weapon acquisitions used by detail pages."""
+    if game == 'err' and canonical_name == 'Lizard Greatsword':
+        # The reviewed exact-actor correction supersedes older supplemental joins.
+        return tuple(weapon_player_profile(game, canonical_name).get('acquisitions', ()))
     if game == 'err' and canonical_name in {'Scripture Wooden Shield', 'Iron Roundshield'}:
         profile = weapon_player_profile(game, canonical_name)
         if profile.get('release_versions', {}).get('acquisition_version') == '2.3.8.1':

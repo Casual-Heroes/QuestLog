@@ -1680,6 +1680,9 @@ def steam_link_callback(request):
         if profile and not user.avatar_url:
             user.avatar_url = profile.get('avatar')
         user.updated_at = int(time.time())
+        db.flush()
+        from .steam_activity_shared import record_link_generation
+        record_link_generation(db, user.id, user.steam_id)
         db.commit()
 
     messages.success(request, "Steam account linked! Full QuestLog features are now unlocked.")
@@ -1706,6 +1709,9 @@ def steam_unlink(request):
         user.current_game_appid = None
         user.current_game_started_at = None
         user.updated_at = int(time.time())
+        db.flush()
+        from .steam_activity_shared import record_link_generation
+        record_link_generation(db, user.id, None)
         db.commit()
 
     messages.success(request, "Steam account disconnected.")

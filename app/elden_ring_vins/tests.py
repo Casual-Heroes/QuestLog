@@ -32,7 +32,7 @@ class VinsWorkspaceTests(SimpleTestCase):
         request=RequestFactory().get('/soulslike/elden-ring-vins/builder/');request.session={};request.user=AnonymousUser()
         with patch('app.questlog_web.helpers.get_web_user',return_value=None):response=builder(request)
         for component in ('id="er-builder-shell"','id="weapon-combo-rh1"','id="equip-panel-armor"',
-                          'id="class-grid"','id="ar-summary-list"','vins_shared_builder.20261105.js'):
+                          'id="class-grid"','id="ar-summary-list"','vins_shared_builder.20261107-2.js'):
             self.assertContains(response,component)
         self.assertNotContains(response,'const BUILD =')
         self.assertNotContains(response,'id="vins-build-form"')
@@ -43,7 +43,8 @@ class VinsWorkspaceTests(SimpleTestCase):
     def test_vins_catalog_and_analysis_routes_do_not_accept_owner_overrides(self):
         from .catalog import catalog_rows
         from .planner import build_analysis
-        self.assertEqual(len(catalog_rows('weapons')),464)
+        from .release import records
+        self.assertEqual(len(catalog_rows('weapons')),len(records('weapons')))
         self.assertTrue(all(row['stable_id'].startswith('erv:') for row in catalog_rows('bosses')))
         self.assertEqual(build_analysis(RequestFactory().get('/',{'owner_user_id':1})).status_code,400)
 
@@ -152,7 +153,8 @@ class VinsCalculatorTests(SimpleTestCase):
                         self.assertTrue(math.isclose(left[key],right[key],rel_tol=1e-10,abs_tol=1e-9),key)
 
     def test_canonical_weapon_coverage_and_invalid_inputs(self):
-        self.assertEqual(len(weapon_relationships()),464)
+        from .release import records
+        self.assertEqual(len(weapon_relationships()),len(records('weapons')))
         for identity in weapon_relationships():
             result=analyze_weapon(identity,0,{key:99 for key in STATS})
             self.assertTrue(result['stable_id'].startswith('erv:'))
@@ -179,7 +181,7 @@ class VinsCalculatorTests(SimpleTestCase):
 
     @patch('app.corvus_gateway.auth.resolve_api_principal')
     def test_api_requires_calculation_authority_and_does_not_save(self,resolve):
-        principal=APIPrincipal(key='test',actor=SimpleNamespace(id=77),scopes=frozenset({CORVUS_CALCULATE_SCOPE}),client_key='test',is_token=True)
+        principal=APIPrincipal(key='test',actor=SimpleNamespace(id=77,is_admin=True),scopes=frozenset({CORVUS_CALCULATE_SCOPE}),client_key='test',is_token=True)
         resolve.return_value=principal
         factory=RequestFactory()
         response=weapon_analysis(factory.post('/api/v1/corvus/erv/weapon-analysis/',data=json.dumps({'weapon_id':1000000,'upgrade_level':25,'stats':{'strength':40,'dexterity':40}}),content_type='application/json'))
@@ -192,7 +194,7 @@ class VinsCalculatorTests(SimpleTestCase):
 
     @patch('app.corvus_gateway.auth.resolve_api_principal')
     def test_api_rejects_scope_expansion_and_unsafe_inputs(self,resolve):
-        resolve.return_value=APIPrincipal(key='test',actor=SimpleNamespace(id=77),scopes=frozenset({CORVUS_CALCULATE_SCOPE}),client_key='test',is_token=True)
+        resolve.return_value=APIPrincipal(key='test',actor=SimpleNamespace(id=77,is_admin=True),scopes=frozenset({CORVUS_CALCULATE_SCOPE}),client_key='test',is_token=True)
         factory=RequestFactory()
         for payload in ({'weapon_id':'err:weapon:1000000'},
                         {'weapon_id':1000000,'stats':{'strength':float('nan')}},

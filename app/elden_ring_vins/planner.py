@@ -14,14 +14,26 @@ ARMOR_SLOTS = {'helm':'head','chest':'body','gauntlets':'arms','legs':'legs'}
 
 def build_context(request):
     stats = {}; errors = []
+    classes=records('classes')
+    class_id=request.GET.get('class','')
+    selected_class=next((row for row in classes if row['stable_id']==class_id),None)
+    if class_id and selected_class is None:errors.append('Invalid Vins starting class.')
+    if selected_class and (type(selected_class.get('level')) is not int or
+            any(type(selected_class.get(key)) is not int or not 1<=selected_class[key]<=99 for key in ATTRIBUTES)):
+        errors.append('Vins starting class level or base attributes are unresolved.')
+        selected_class=None
     for name in ATTRIBUTES:
         try:
-            value = int(request.GET.get(name,10))
+            value = int(request.GET.get(name,selected_class[name] if selected_class else 10))
             if not 1 <= value <= 99: raise ValueError
         except (ValueError,TypeError):
             value = 10; errors.append('Invalid '+name+' value; enter an integer from 1 to 99.')
         stats[name] = value
+        if selected_class and value < selected_class[name]:
+            errors.append(name.title()+' cannot be below the selected class base attribute.')
     valid_stats = not errors
+    level=(selected_class['level']+sum(stats[key]-selected_class[key] for key in ATTRIBUTES)
+           if selected_class and valid_stats else None)
     weapon_choices = records('weapons')
     weapon_index = {row['stable_id']:row for row in weapon_choices}
     equipment = {row['stable_id']:row for category in ('armor','talismans') for row in records(category)}
@@ -38,7 +50,8 @@ def build_context(request):
             if not valid_stats:continue
             try:
                 validate_fixtures()
-                result = analyze_weapon(int(identity.rsplit(':',1)[1]),upgrade,{key:stats[key] for key in STATS})
+                result = analyze_weapon(int(identity.rsplit(':',1)[1]),upgrade,{key:stats[key] for key in STATS},
+                                        affinity=request.GET.get(slot+'_affinity','Standard'))
                 result.update(slot=slot.upper(),database_url=choice['detail_url'],
                     channels=[{'name':key.title(),'value':value['displayed_attack']} for key,value in result['elements'].items()])
                 analyses.append(result)
@@ -73,12 +86,13 @@ def build_context(request):
     unknown_weights=[row['name'] for row in selected_equipment if row.get('weight') is None]
     total_weight=sum(float(row['weight']) for row in selected_equipment if row.get('weight') is not None)
     selected_boss=next((row for row in records('bosses') if row['stable_id']==request.GET.get('boss')),None)
-    boss_phases=[]
+    boss_phases=[];boss_evidence=None
     if selected_boss:
         try:
-            from .boss_contracts import phases_for
-            boss_phases=phases_for(selected_boss['stable_id'])
+            from .boss_contracts import encounter_evidence
+            boss_evidence=encounter_evidence(selected_boss['stable_id']);boss_phases=boss_evidence['phases']
         except (OSError,ValueError,KeyError):errors.append('Boss phase evidence is unavailable.')
+    elif request.GET.get('boss'):errors.append('Invalid Vins boss target.')
     context={'web_user':request.web_user,'active_page':'soulslike_erv',
         'attributes':[{'key':key,'name':key.title(),'value':value} for key,value in stats.items()],
         'weapon_choices':weapon_choices,'weapon_slots':weapon_slots,'analyses':analyses,
@@ -86,7 +100,9 @@ def build_context(request):
         'selected_equipment':selected_equipment,'total_weight':round(total_weight,2),
         'unknown_weights':unknown_weights,'armor_poise':armor_poise,
         'armor_negation':[{'name':key.title(),'value':round((1-value)*100,2)} for key,value in negation_remaining.items()],
-        'boss_choices':records('bosses'),'selected_boss':selected_boss,'boss_phases':boss_phases,'errors':errors}
+        'class_choices':classes,'selected_class':selected_class,'level':level,
+        'boss_choices':records('bosses'),'selected_boss':selected_boss,'boss_phases':boss_phases,
+        'boss_evidence':boss_evidence,'errors':errors}
     return context
 
 
@@ -107,8 +123,11 @@ def builder(request):
                      ('gauntlet','Gauntlets','fas fa-mitten'),('leg','Legs','fas fa-walking')],
         talisman_slots=[1,2,3,4],playstyle_tags=[('pve','PvE')],
         vins_seed={'game':'erv','stats':{row['key']:row['value'] for row in context['attributes']},
+            'class':context['selected_class']['stable_id'] if context['selected_class'] else '',
+            'level':context['level'],
             'slots':{key:str(request.GET.get(key,'') or '')[:160] for key in (*WEAPON_SLOTS,*ARMOR_SLOTS,'talisman1','talisman2','talisman3','talisman4')},
             'upgrades':upgrades,
+            'affinities':{key:str(request.GET.get(key+'_affinity','Standard'))[:80] for key in WEAPON_SLOTS},
             'boss':str(request.GET.get('boss','') or '')[:160],'name':''})
     response=render(request,'questlog_web/vins_builder.html',context)
     response['Cache-Control']='private, no-store'
@@ -117,13 +136,13 @@ def builder(request):
 
 @require_GET
 def build_analysis(request):
-    allowed={*ATTRIBUTES,*WEAPON_SLOTS,*ARMOR_SLOTS,'talisman1','talisman2','talisman3','talisman4','boss',
-             *(slot+'_upgrade' for slot in WEAPON_SLOTS)}
+    allowed={*ATTRIBUTES,*WEAPON_SLOTS,*ARMOR_SLOTS,'talisman1','talisman2','talisman3','talisman4','boss','class',
+             *(slot+'_upgrade' for slot in WEAPON_SLOTS),*(slot+'_affinity' for slot in WEAPON_SLOTS)}
     if set(request.GET)-allowed or len(request.META.get('QUERY_STRING',''))>8192:
         return JsonResponse({'error':'Invalid Vins calculation inputs'},status=400)
     request.web_user=getattr(request,'web_user',None)
     context=build_context(request)
-    response=JsonResponse({key:context[key] for key in ('analyses','total_weight','unknown_weights','armor_poise','armor_negation','boss_phases','errors')})
+    response=JsonResponse({key:context[key] for key in ('analyses','level','total_weight','unknown_weights','armor_poise','armor_negation','boss_phases','boss_evidence','errors')})
     response['Cache-Control']='private, no-store'
     return response
 

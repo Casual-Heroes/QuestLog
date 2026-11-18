@@ -8,6 +8,8 @@ import json
 import re
 import time
 import unicodedata
+from functools import lru_cache
+from threading import RLock
 from uuid import UUID
 
 from sqlalchemy import inspect, insert, select, text, update
@@ -42,13 +44,33 @@ def ready(db):
     return True
 
 
-def release(game):
+_RELEASE_LOCK = RLock()
+
+
+@lru_cache(maxsize=2)
+def _release_fingerprint(game, version):
+    # Public calculator construction is expensive and already process-cached
+    # by the website. Never reconstruct/serialize it for every SSE tick.
+    # Keep exactly the existing canonical artifact digest, not a new identity.
     from app.questlog_web.views_soulslike_data import _dataset_artifact
     artifact = _dataset_artifact('err_calculations' if game=='err' else 'vanilla_calculations')
     if not artifact:
         raise TrackerError('release_unavailable', status=503)
     _, _, sha = artifact
-    return {'game': game, 'version': reads.data_version(game), 'sha256': sha}
+    return sha
+
+
+def release(game):
+    if game not in reads.TABLES:
+        raise TrackerError('release_unavailable', status=503)
+    version = reads.data_version(game)
+    # lru_cache alone permits concurrent cold misses. Serialize them so the
+    # four provider slots cannot duplicate regulation decompression in memory.
+    with _RELEASE_LOCK:
+        sha = _release_fingerprint(game, version)
+    # Callers cannot mutate the cached record. Deployment/data-version changes
+    # still require the existing reviewed release/reload process.
+    return {'game': game, 'version': version, 'sha256': sha}
 
 
 def descriptor(db):

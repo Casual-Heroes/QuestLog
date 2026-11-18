@@ -2,6 +2,7 @@
 
 from django.urls import path
 from django.views.generic import RedirectView
+from questlog_ffxiv_journeys import workspace as journeys
 
 from app.ffxiv.views_landing import (
     api_ffxiv_news,
@@ -89,6 +90,10 @@ from app.ffxiv.views_ffxiv_triad import (
 
 
 urlpatterns = [
+    path('ffxiv/tools/journeys/', journeys.page, name='ffxiv_journeys'),
+    path('ffxiv/tools/journeys/<str:token>/', journeys.page, name='ffxiv_journey'),
+    path('api/ffxiv/journeys/<str:token>/state/', journeys.snapshot, name='ffxiv_journey_state'),
+    path('ffxiv/journeys/', RedirectView.as_view(url='/ffxiv/tools/journeys/',permanent=False)),
     path("api/ffxiv/world-status/", api_ffxiv_world_status, name="api_ffxiv_world_status"),
     path("api/ffxiv/news/", api_ffxiv_news, name="api_ffxiv_news"),
     path("ffxiv/", ffxiv_page, name="ffxiv"),

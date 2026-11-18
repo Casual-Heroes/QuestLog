@@ -41,17 +41,20 @@ def build(destination):
                  'manage_tracker_gameplay.py', 'manage_tracker_unlink.py', 'manage_tracker_correction.py'):
         sources.add(ROOT/'app/management/commands'/name)
     for name in ('install_alfador_ai_research.py', 'verify_alfador_ai_research.py',
+                 'activate_alfador_ai_research.py', 'run_research_activation_tests.py',
+                 'test_activate_alfador_ai_research.py', 'test_verify_alfador_ai_research.py',
                  'install_alfador_ai_transport.py', 'install_alfador_ai_activity.py',
                  'install_tracker_logging.py', 'verify_tracker_logging.py', 'install_tracker_gameplay_stream.py'):
         sources.add(ROOT/'scripts/security'/name)
     sources.update(ROOT/path for path in ('app/questlog_web/urls.py', 'app/gunicorn_logging.py',
         'app/security_logging.py', 'scripts/package_alfador_research_release.py',
-        'scripts/package_tracker_handoff.py'))
+        'scripts/package_tracker_handoff.py', 'scripts/publish_alfador_handoff.py'))
     for path in (ROOT/'deploy/alfador-ai').glob('*'):
         if path.is_file() and path.suffix in ('.py', '.conf', '.service', '.timer'):
             sources.add(path)
     files = {'source/'+str(path.relative_to(ROOT)): path.read_bytes() for path in sorted(sources)}
-    files['README.md'] = (ROOT/'deploy/alfador-ai/SERVER_A_EXECUTION_PACKET.md').read_bytes()
+    files['README.md'] = (ROOT/'deploy/alfador-ai/research-pilot-activation-20261111.md').read_bytes()
+    files['BASE_EXECUTION_PACKET.md'] = (ROOT/'deploy/alfador-ai/SERVER_A_EXECUTION_PACKET.md').read_bytes()
     for path in (ROOT/'deploy/alfador-ai').glob('research-*.json'):
         files[path.name] = path.read_bytes()
     for path in (ROOT/'deploy/alfador-tracker').glob('*handoff*.md'):
@@ -69,6 +72,9 @@ def build(destination):
             files['ffxiv/'+path.name] = path.read_bytes()
     files['ffxiv-capability-matrix.json'] = (ROOT/'deploy/game-data-api/server-a-ffxiv-capability-matrix.v1.json').read_bytes()
     files['FFXIV_INTEGRATION_EXECUTION_DIRECTIVE.md'] = (ROOT/'deploy/game-data-api/FFXIV_INTEGRATION_EXECUTION_DIRECTIVE.md').read_bytes()
+    for path in (ROOT/'deploy/handoff-sync').rglob('*'):
+        if path.is_file():
+            files['handoff-sync/'+str(path.relative_to(ROOT/'deploy/handoff-sync'))] = path.read_bytes()
     auth, api = authorization(), broker()
     for document in (auth, api):
         for schema in document['components']['schemas'].values():
@@ -111,7 +117,7 @@ def build(destination):
     for path in (ROOT/'deploy/alfador-ai').glob('research-*-receipt.json'):
         files['receipts/'+path.name] = path.read_bytes()
     git = lambda *args: subprocess.check_output(['git', *args], cwd=ROOT, text=True).strip()
-    dirty = set(git('diff', '--name-only', 'HEAD').splitlines())
+    dirty = set(git('diff', '--name-only', 'HEAD').splitlines()) | set(git('ls-files', '--others', '--exclude-standard').splitlines())
     files['SOURCE-IDENTITY.json'] = encoded({'schema': 'questlog.ai-research.source-identity.v1',
         'commit': git('rev-parse', 'HEAD'), 'branch': git('branch', '--show-current'),
         'component_not_standalone_site': True, 'native_data_archives_included': False,

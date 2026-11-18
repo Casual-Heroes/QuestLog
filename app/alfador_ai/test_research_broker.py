@@ -120,6 +120,17 @@ class ResearchBrokerTests(SimpleTestCase):
         variants = document()['components']['schemas']['ResearchExecute']['oneOf']
         self.assertEqual(len(variants), len(core.OPERATIONS))
 
+    def test_ffxiv_pilot_disabled_even_with_valid_research_grant(self):
+        with self.assertRaises(Denied) as error:
+            self.begin_session(data={'game': 'ffxiv', 'mode': 'public', 'request_key': str(uuid4())})
+        self.assertEqual(error.exception.code, 'game_not_enabled_for_research_pilot')
+        request = self.begin_session('public'); self.approve_session(request, kinds=())
+        with self.db() as db:
+            db.execute(update(s.sessions).where(s.sessions.c.id == request['session_id']).values(game='ffxiv'))
+        with self.assertRaises(Denied) as error:
+            self.execute(request, 'ffxiv-gathering', {})
+        self.assertEqual(error.exception.code, 'game_not_enabled_for_research_pilot')
+
     def test_one_active_session_across_grants(self):
         request = self.begin_session()
         with self.assertRaises(Denied):

@@ -239,7 +239,7 @@ def grant_for(db, raw, kind, device, now):
         raise Denied('invalid_grant', 401)
     if grant['consent_version'] == CONSENT_V3:
         from .research_policy import enabled
-        if not enabled(db, grant['owner_id']):
+        if RESEARCH_SCOPE in grant['scopes'].split() and not enabled(db, grant['owner_id']):
             raise Denied('invalid_grant', 401)
         if ACTIVITY_SCOPE in grant['scopes'].split() and not activity_enabled(db):
             raise Denied('invalid_grant', 401)

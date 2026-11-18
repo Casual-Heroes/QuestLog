@@ -93,6 +93,15 @@ HUB_ACCESS_CATALOG = {
         "pages": {
             "landing": {"name": "FFXIV landing", "prefixes": ("/ffxiv/",), "exact": True, "landing": True},
             "home": {"name": "Tools home", "prefixes": ("/ffxiv/tools/",), "exact": True},
+            "journeys": {
+                "name": "Journeys",
+                "default_mode": ACCESS_VIP_STAFF,
+                "prefixes": (
+                    "/ffxiv/tools/journeys/", "/ffxiv/journeys/",
+                    "/api/ffxiv/journeys/", "/api/v1/alfador-tracker/ffxiv/",
+                    "/alfador-tracker/ffxiv/",
+                ),
+            },
             "application": {"name": "Free Company application", "prefixes": ("/ffxiv/apply/", "/api/ffxiv/apply/")},
             "ocean_fishing": {"name": "Ocean Fishing", "prefixes": ("/ffxiv/tools/ocean-fishing/", "/api/ffxiv/ocean-fishing/")},
             "collection": {"name": "Collection", "prefixes": ("/ffxiv/tools/collection/", "/api/ffxiv/characters/", "/api/ffxiv/clears/")},
@@ -470,6 +479,8 @@ def resolve_request_hub_access_targets(request):
         page for page in (_normalized_game_page(value) for value in selectors)
         if page
     }
+    if any(str(value or '').strip().casefold() in {'ffxiv', 'final_fantasy_xiv'} for value in selectors):
+        targets.append(('ffxiv', 'journeys'))
     if any(str(value or "").strip().casefold() == "err" for value in game_modes):
         selected_pages.discard("elden_ring")
         selected_pages.add("elden_ring_reforged")
@@ -492,7 +503,27 @@ class HubAccessMiddleware:
         return self.get_response(request)
 
     def process_view(self, request, view_func, view_args, view_kwargs):
-        targets = resolve_request_hub_access_targets(request)
+        targets = list(resolve_request_hub_access_targets(request))
+        # Shared Journey URLs have no game selector. Classify the stored record,
+        # never a caller-supplied name, so they cannot bypass a game-page lock.
+        token = view_kwargs.get('token')
+        if isinstance(token,str) and 16 <= len(token) <= 100 and request.path_info.startswith(('/soulslike/runs/', '/api/soulslike/session/')):
+            from sqlalchemy import text
+
+            cache_key = 'questlog:journey-game:v1:' + hashlib.sha256(str(token).encode()).hexdigest()
+            try:
+                game = cache.get(cache_key)
+                if game is None:
+                    with get_db_session() as db:
+                        game = db.execute(text('SELECT game FROM sl_collection_sessions WHERE session_token=:token LIMIT 1'),
+                                          {'token': token}).scalar() or ''
+                    cache.set(cache_key, game, 30)
+                if game == 'ffxiv':
+                    targets.append(('ffxiv', 'journeys'))
+            except Exception:
+                # No access decision from an unavailable record classification.
+                return JsonResponse({'error':'journey_access_unavailable'},status=503,
+                                    headers={'Cache-Control':'private, no-store'})
         if not targets:
             return None
         hub_key, page_key = targets[0]

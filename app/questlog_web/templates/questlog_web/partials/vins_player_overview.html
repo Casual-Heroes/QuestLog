@@ -1,0 +1,36 @@
+{% with overview=item.vins_player_overview %}
+<section class="erc-panel mt-6 rounded-2xl border border-neutral-800 p-5 sm:p-6">
+  <h2 class="text-2xl font-black text-white">{% if entity_type == 'affinities' %}Affinity overview{% elif entity_type == 'ashes' %}What this skill does{% elif entity_type == 'spells' %}Spell details{% elif entity_type == 'spirits' %}Summon details{% else %}Effects and description{% endif %}</h2>
+  {% if overview.spell_type %}<p class="mt-3 text-sm font-bold erc-accent">{{ overview.spell_type }}{% if item.school %} · {{ item.school }}{% endif %}</p>{% endif %}
+  {% if overview.description %}<div class="mt-4 max-w-3xl whitespace-pre-line text-sm leading-7 text-neutral-200">{{ overview.description }}</div>{% elif entity_type == 'spells' %}<p class="mt-4 text-sm text-neutral-400">No verified description is linked to this spell yet.</p>{% endif %}
+  {% if overview.resources %}<dl class="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">{% for resource in overview.resources %}<div class="min-w-0 rounded-xl border border-neutral-800 bg-neutral-950 p-4"><dt class="text-xs text-neutral-400">{{ resource.label }}</dt><dd class="mt-2 text-xl font-black text-white">{{ resource.value|default_if_none:'Not available' }}</dd></div>{% endfor %}</dl>{% endif %}
+  {% if entity_type == 'spells' %}<h3 class="mt-6 font-bold text-white">Attribute requirements</h3><dl class="mt-3 flex flex-wrap gap-3">{% for requirement in overview.requirements %}<div class="rounded-lg border border-neutral-800 px-4 py-3"><dt class="text-xs text-neutral-400">{{ requirement.label }}</dt><dd class="mt-1 font-bold text-white">{{ requirement.value }}</dd></div>{% empty %}<p class="text-sm text-neutral-400">No attribute requirements in the supplied Vins spell record.</p>{% endfor %}</dl>{% endif %}
+  {% if entity_type == 'ashes' %}
+  <h3 class="mt-6 font-bold text-white">FP cost</h3>
+  <dl class="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">{% for cost in overview.fp_costs %}<div class="min-w-0 rounded-xl border border-neutral-800 bg-neutral-950 p-4"><dt class="text-xs text-neutral-400">{{ cost.label }}</dt><dd class="mt-2 text-xl font-black text-white">{{ cost.value }} FP</dd></div>{% empty %}<p class="text-sm text-neutral-400">{% if overview.fp_cost_status == 'no_active_skill' %}This Ash does not assign an active skill.{% elif overview.fp_cost_status == 'no_configured_fp_input' %}No FP-consuming skill input is configured in this record.{% else %}Skill FP cost has not been resolved.{% endif %}</p>{% endfor %}</dl>
+  <p class="mt-3 text-xs leading-5 text-neutral-400">Input-specific costs are separate values, not a combined combo total. Stamina consumption has not been resolved for this skill.</p>
+  <h3 class="mt-6 font-bold text-white">Compatible weapon types</h3>
+  <ul class="mt-3 flex flex-wrap gap-2">{% for weapon_type in overview.compatibility %}<li class="rounded-lg border border-neutral-700 px-3 py-2 text-xs text-neutral-200">{{ weapon_type }}</li>{% empty %}<li class="text-sm text-neutral-400">No mountable weapon types are enabled in this record.</li>{% endfor %}</ul>
+  {% endif %}
+  {% if overview.damage_note %}<h3 class="mt-6 font-bold text-white">Damage</h3><p class="mt-2 max-w-3xl text-sm leading-6 text-neutral-400">{{ overview.damage_note }}</p>{% endif %}
+  {% if entity_type == 'affinities' %}
+  <dl class="mt-5 grid gap-3 sm:grid-cols-3">
+    <div class="rounded-xl border border-neutral-800 bg-neutral-950 p-4"><dt class="text-xs text-neutral-400">Compatible weapons</dt><dd class="mt-2 text-xl font-black text-white">{{ overview.weapon_count }}</dd></div>
+    <div class="rounded-xl border border-neutral-800 bg-neutral-950 p-4"><dt class="text-xs text-neutral-400">Damage channels across compatible weapons</dt><dd class="mt-2 text-sm font-bold text-white">{{ overview.damage_channels|join:', '|default:'No direct damage channel' }}</dd></div>
+    <div class="rounded-xl border border-neutral-800 bg-neutral-950 p-4"><dt class="text-xs text-neutral-400">Scaling attributes across compatible weapons</dt><dd class="mt-2 text-sm font-bold text-white">{{ overview.scaling_attributes|join:', '|default:'No attribute scaling' }}</dd></div>
+  </dl>
+  <p class="mt-3 max-w-3xl text-sm leading-6 text-neutral-400">{{ overview.note }}</p>
+  <h3 class="mt-6 font-bold text-white">Compatible weapons and their damage profiles</h3>
+  <div class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{% for weapon in overview.weapons %}<article class="min-w-0 rounded-xl border border-neutral-800 bg-neutral-950 p-4"><a href="{{ weapon.url }}" class="break-words font-bold erc-accent hover:underline">{{ weapon.name }}</a><p class="mt-2 text-xs text-neutral-300">{{ weapon.damage_channels|join:' · '|default:'No direct damage channel' }}</p><p class="mt-2 text-xs text-neutral-400">Scales with {{ weapon.scaling_attributes|join:', '|default:'no attributes' }}</p></article>{% endfor %}</div>
+  {% endif %}
+  {% if overview.effects %}<dl class="mt-5 grid gap-3 sm:grid-cols-3">{% for effect in overview.effects %}<div class="rounded-xl border border-neutral-800 bg-neutral-950 p-4"><dt class="text-xs text-neutral-400">{{ effect.label }}</dt><dd class="mt-2 font-bold text-white">{{ effect.value }}</dd></div>{% endfor %}</dl>{% endif %}
+  {% if overview.duration_seconds %}<p class="mt-4 text-sm text-neutral-300">Duration: {{ overview.duration_seconds }} seconds</p>{% endif %}
+  {% if overview.note and entity_type != 'affinities' %}<p class="mt-3 text-xs leading-5 text-neutral-400">{{ overview.note }}</p>{% endif %}
+</section>
+{% if entity_type != 'affinities' %}
+<section class="erc-panel mt-6 rounded-2xl border border-neutral-800 p-5 sm:p-6">
+  <h2 class="text-2xl font-black text-white">How to obtain it</h2>
+  {% include 'questlog_web/partials/vins_acquisitions.html' %}
+</section>
+{% endif %}
+{% endwith %}

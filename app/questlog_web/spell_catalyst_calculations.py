@@ -62,12 +62,24 @@ def regulation_held_spell_effects(game: str) -> dict[int, tuple[dict, ...]]:
     """Return spell modifiers granted while a regulation weapon is held."""
     if game not in {"er", "err"}:
         return {}
-    effects = {
-        int(row["id"]): row.get("fields") or {}
-        for row in category_payload(game, "sp_effect").get("rows") or []
-    }
+    weapons = category_payload(game, "weapon").get("rows") or []
+    if game == 'err':
+        from .err_combat_release import sp_effect_fields
+        identifiers = {
+            int((weapon.get('fields') or {}).get(field) or -1)
+            for weapon in weapons
+            for field in ('residentSpEffectId', 'residentSpEffectId1', 'residentSpEffectId2')
+        }
+        fields = ('magParamChange', 'miracleParamChange', 'magicSubCategoryChange1',
+                  'magicSubCategoryChange2', 'magicSubCategoryChange3', *_DAMAGE_RATE_FIELDS.values())
+        effects = sp_effect_fields(identifiers, fields)
+    else:
+        effects = {
+            int(row["id"]): row.get("fields") or {}
+            for row in category_payload(game, "sp_effect").get("rows") or []
+        }
     result = {}
-    for weapon in category_payload(game, "weapon").get("rows") or []:
+    for weapon in weapons:
         fields = weapon.get("fields") or {}
         rows = []
         seen = set()

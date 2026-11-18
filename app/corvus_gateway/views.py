@@ -330,6 +330,8 @@ def _canonical_record_path(game, category, row):
     name = _record_name(row)
     key = _record_key(row)
     if game in {"elden_ring", "err"}:
+        if category == "builds":
+            return "/soulslike/builds/?" + urlencode({"game": game})
         if category == "bosses" and key:
             return (
                 f"/soulslike/database/bosses/{quote(str(key), safe='')}/?"
@@ -392,6 +394,8 @@ def _canonical_record_path(game, category, row):
 
 def _category_path(game, category):
     root = GAME_DATABASE_URLS[game]
+    if game in {"elden_ring", "err"} and category == "builds":
+        return "/soulslike/builds/?" + urlencode({"game": game})
     if game in {"dragons_dogma_2", "enshrouded", "crimson_desert", "erv"}:
         return f"{root}{quote(category, safe='')}/"
     if game == "ffxiv":
@@ -679,9 +683,11 @@ def _location_evidence(row):
 def _public_record(game, row, *, include_vins_detail=False):
     if game == 'erv' and include_vins_detail:
         from app.elden_ring_vins.release import record as vins_record
+        from app.elden_ring_vins.knowledge import enrich_record
         supplied = vins_record(row['stable_id'])
         if supplied is None:
             raise ValueError('Unknown Vins record')
+        supplied=enrich_record(supplied)
         locations = supplied.pop('location_records', [])
         row = {**supplied, **row, 'locations': locations[:25],
                'location_count': len(locations),
@@ -696,6 +702,16 @@ def _public_record(game, row, *, include_vins_detail=False):
             except OSError:
                 row['base_combat_phases'] = []
                 row['combat_profile_scope'] = 'unavailable'
+        row['record_data_url']='/api/v1/corvus/games/erv/records/'+_encode_record_id(_record_category(row),_record_key(row))+'/data/'
+        row['complete_evidence_requires_record_data']=True
+    if game in {"elden_ring", "err"} and _record_category(row) == "builds":
+        if include_vins_detail:
+            from .public_builds import enrich_public_build
+            row = enrich_public_build(game, row)
+        row = {**row,
+               "record_data_url": f"/api/v1/corvus/games/{game}/records/"
+                   + _encode_record_id("builds", _record_key(row)) + "/data/",
+               "complete_evidence_requires_record_data": True}
     row = _record_with_evidence(game, row)
     category = _record_category(row)
     key = _record_key(row)
@@ -728,6 +744,8 @@ def _public_record(game, row, *, include_vins_detail=False):
             and row.get('quest_revision') == 'player-quests-r2'
         ) else _json_safe(row),
     }
+    if game in {"elden_ring", "err"} and category == "builds" and row.get("record_digest"):
+        record["record_digest"] = row["record_digest"]
     if game in {"elden_ring", "err"} and category == "bosses" and key:
         record["agent_actions"] = {
             "boss_matchup": {
@@ -894,8 +912,17 @@ def _catalog_access_error(request, game):
     return None
 
 
-@lru_cache(maxsize=9)
 def _custom_catalog_rows(game):
+    # Static release data may be cached; publication/ban state must stay live.
+    rows = _static_catalog_rows(game)
+    if game not in {"elden_ring", "err"}:
+        return rows
+    from .public_builds import public_build_rows
+    return [*rows, *(_decode_json_fields(row) for row in public_build_rows(game))]
+
+
+@lru_cache(maxsize=9)
+def _static_catalog_rows(game):
     """Return records from tracked, game-owned public catalog adapters."""
     if game == 'erv':
         from app.elden_ring_vins.release import records as vins_records
@@ -1101,12 +1128,17 @@ def _dd2_catalog_page(query, limit, offset, *, category="", record_key=""):
 
 
 def _catalog_page(game, query, limit, offset, *, category=""):
+    if game in {"elden_ring", "err"}:
+        from .catalog_lookup import page
+        return page(game, query, limit, offset, category)
     if game == "dragons_dogma_2":
         rows = _dd2_catalog_page(
             query, limit, offset, category=category,
         )
         return [_public_record(game, row) for row in rows]
-    candidates = _filter_custom_rows(_custom_catalog_rows(game), query)
+    candidates = _filter_custom_rows(
+        _custom_catalog_rows(game), query, prefer_names=game in {"elden_ring", "err"},
+    )
     if category:
         candidates = [
             row for row in candidates if _record_category(row) == category
@@ -1131,6 +1163,9 @@ def _catalog_categories(game):
                 GROUP BY entity_type ORDER BY entity_type
             """)).mappings().all()
         counts = {row["entity_type"]: row["record_count"] for row in rows}
+    elif game in {"elden_ring", "err"}:
+        from .catalog_lookup import categories
+        counts = categories(game)
     else:
         counts = Counter(
             _record_category(row) for row in _custom_catalog_rows(game)
@@ -1150,6 +1185,9 @@ def _catalog_record(game, record_id):
     category, key = _decode_record_id(record_id)
     if not category:
         return None
+    if game in {"elden_ring", "err"}:
+        from .catalog_lookup import public_record
+        return public_record(game, category, key)
     if game == "dragons_dogma_2":
         rows = _dd2_catalog_page(
             "", 1, 0, category=category, record_key=key,
@@ -1162,7 +1200,7 @@ def _catalog_record(game, record_id):
     ), None)
 
 
-def _filter_custom_rows(rows, query):
+def _filter_custom_rows(rows, query, *, prefer_names=False):
     terms = tuple(dict.fromkeys(query.casefold().split()))
     if not terms:
         return list(rows)
@@ -1171,7 +1209,19 @@ def _filter_custom_rows(rows, query):
         haystack = " ".join(_search_field_values(row)).casefold()
         if all(term in haystack for term in terms):
             selected.append(row)
-    return selected
+    if not prefer_names:
+        return selected
+    normalized_query = " ".join(query.casefold().split())
+    def rank(row):
+        name = " ".join(_record_name(row).casefold().split())
+        if name == normalized_query:
+            return 0
+        if name.startswith(normalized_query):
+            return 1
+        if all(term in name for term in terms):
+            return 2
+        return 3
+    return sorted(selected, key=rank)
 
 
 def _search_field_values(row):
@@ -1375,7 +1425,7 @@ def manifest(request):
                 'weapon_analysis': {
                     'method': 'POST', 'url': '/api/v1/corvus/erv/weapon-analysis/',
                     'required_scope': CORVUS_CALCULATE_SCOPE,
-                    'supports': ['native_weapon_sheet_ar', 'sorcery_scaling', 'incantation_scaling', 'attribute_contributions'],
+                    'supports': ['native_weapon_sheet_ar', 'sorcery_scaling', 'incantation_scaling', 'attribute_contributions','verified_affinity_variants','weapon_status_buildup'],
                     'excludes': ['buffs', 'resident_effects', 'status_procs', 'boss_matchups', 'saved_builds'],
                     'persistent': False,
                 },
@@ -2106,10 +2156,15 @@ def _analysis_catalog_indexes(game, category):
 
 
 def _analysis_catalog_record(game, category, *, item_id=None, name=""):
-    by_id, by_name = _analysis_catalog_indexes(game, category)
-    record = None
+    if game in {"elden_ring", "err"}:
+        from .catalog_lookup import analysis_record
+        record = analysis_record(game, category, item_id, name)
+        by_id, by_name = {}, {}
+    else:
+        by_id, by_name = _analysis_catalog_indexes(game, category)
+        record = None
     try:
-        if item_id not in (None, ""):
+        if record is None and item_id not in (None, ""):
             record = by_id.get(int(item_id))
     except (TypeError, ValueError):
         pass

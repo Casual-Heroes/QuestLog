@@ -52,6 +52,9 @@ def weapon_release(game):
         or len({row.get("stable_id") for row in records}) != len(records)
     ):
         raise RuntimeError(f"Invalid weapon release contract: {game}")
+    if game == "err":
+        from app.elden_ring_reforged.acquisition_corrections import apply_acquisition_corrections
+        payload = apply_acquisition_corrections(payload)
     return payload
 
 

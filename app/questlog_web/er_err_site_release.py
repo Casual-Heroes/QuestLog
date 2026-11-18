@@ -1038,6 +1038,37 @@ def map_payload(game):
             "loot": [dict(item) for item in marker.get("loot", [])],
         } for marker in weapon_world_markers(game))
     markers.extend(_item_record_patch_markers(game, markers))
+    if game == "err":
+        corrected_weapon = weapon_record(game, "Lizard Greatsword") or {}
+        interiors = corrected_weapon.get("exact_locations", ())
+        areas = {}
+        for placement in interiors:
+            if placement.get("dungeon_anchor_id"):
+                areas.setdefault(placement["map_id"], []).append(placement)
+        for map_id, placements in areas.items():
+            first = placements[0]
+            anchor = next((r for r in markers if r.get("id") == first["dungeon_anchor_id"]), None)
+            if not anchor or anchor.get("layer") != first["map_layer"]:
+                continue
+            markers.append({
+                "id": f"err:weapon:3520000:dungeon:{map_id}",
+                "layer": anchor["layer"], "x": anchor["x"], "y": anchor["y"],
+                "kind": "weapon", "kinds": ["weapon"],
+                "label": f"Lizard Greatsword — {first['location_name']}",
+                "description": (
+                    f"{first['world_area_label']}. Dropped by Imp (Lion Head) inside "
+                    f"{first['location_name']} ({len(placements)} enemies). "
+                    "2% base drop chance before Item Discovery. "
+                    "Marker shows the dungeon's Site of Grace, not the individual enemies."
+                ),
+                "loot": [{"id": corrected_weapon["stable_id"], "name": "Lizard Greatsword",
+                          "category": "weapon", "quantity": 1}],
+                "acquisition_source_type": "enemy_drop", "acquisition_label": first["location_name"],
+                "source": "err_reviewed_interior_acquisition", "source_map_id": map_id,
+                "source_marker_id": anchor["id"], "shared_map_anchor": True,
+                "confidence": "dungeon_anchor_not_enemy_position",
+                "verified_enemy_count": len(placements), "world_area_label": first["world_area_label"],
+            })
     if game == "err" and weapon_release_versions(game)["acquisition_version"] == "2.3.8.1":
         # The regulation-only handoff explicitly reuses this existing merchant
         # anchor. Its c1000 interior joins are player/dummy parts, not new map

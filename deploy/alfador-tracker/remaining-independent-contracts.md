@@ -399,3 +399,167 @@ required release pins, immutable-live-editor schema compatibility, disabled
 binding registries, canonical future claim/digest vectors, six reconciliation
 states and typed CSS value rejection. No new CSS parser/runtime adapter is
 claimed implemented by these schema/fixture tests.
+
+## Owner-approved new enrollment — separate implemented source candidate (2026-11-08)
+
+Ryven approved explicit browser-confirmed enrollment of one independently
+authenticated Desktop device/save/character to one owned ER/ERR Journey. This
+is a NEW link, not a verified legacy migration, and does not bypass local locks.
+The earlier 0.2-proposed binding/migration/telemetry contract above remains
+unimplemented. No legacy algorithm registry is enabled by this candidate.
+
+Implementation: `app/alfador_tracker/enrollment.py`, `enrollment_views.py`,
+`enrollment_schema.py`, `openapi_enrollment.py`; operator command
+`manage_tracker_enrollment`. Existing read/editor contracts remain independent.
+The enrollment extension also publishes the authorization and token scope
+schemas including the new permission, without rewriting the old editor schemas.
+
+Implemented routes, once the source is loaded:
+
+- `GET /api/v1/alfador-tracker/enrollment-manifest/`
+- `GET /api/v1/alfador-tracker/enrollment-openapi/`
+- `POST /api/v1/alfador-tracker/enrollments/`
+- `GET /api/v1/alfador-tracker/enrollments/{request_id}/`
+- `POST /api/v1/alfador-tracker/enrollments/{request_id}/consume/`
+- Browser-only `GET/POST /alfador-tracker/enrollments/{request_id}/`
+
+No telemetry, streaming, heartbeat, start/resume/pause/disarm, death, progress,
+collection-delta, legacy-migration, automatic-rebind or game-save-write endpoint
+is included. Receipt state is `enrolled_no_tracking_authority`.
+
+### Consent and workflow
+
+1. Operator separately installs the enrollment schema and allows the new narrow
+   `tracker:enroll:write` registration. It requires `tracker:journeys:read`.
+   Existing grants remain unchanged. Fresh PKCE consent includes a separate,
+   unchecked enrollment checkbox. Verified email is required for this authority.
+2. Desktop preserves its existing save and character locks. Using its actual
+   independent grant, it submits the selected opaque Journey ID, exact game and
+   release from discovery, unchanged local 64-hex save identity, 32-hex character
+   identity, zero-based slot 0–9, 64-hex existing-lock commitment, bounded
+   character label and `preserve_existing_locks=true`. No paths, save contents,
+   owner overrides, legacy tokens or Core credentials are accepted.
+3. A canonical UUID `Idempotency-Key` binds the exact semantic request. The server
+   derives owner and originating grant, pins game/release, checks the exact owned
+   non-hardcore, non-completed Journey and rejects existing enrollment conflicts.
+   Request lifetime: five minutes. Reusing a key with different input is 409.
+4. Desktop opens the fixed same-origin `review_url`. The logged-in owner sees
+   the Journey, originating installation, game/release and device-reported
+   character/slot. Browser approval requires CSRF and an explicit checkbox.
+   Labels are untrusted, escaped text, never tool instructions or proof.
+5. Only the originating grant can read its request and retrieve its approval
+   permit. Poll no faster than two seconds. Approval lasts at most five minutes,
+   bounded to ten minutes from initial creation; polling never renews expiry.
+   The permit must remain in the native encrypted boundary, never logs, URLs,
+   model/Core context, stream chat or the renderer.
+6. Desktop confirms that it preserved existing locks, repeats the original
+   lock commitment and consumes the permit with a new UUID operation key. The
+   server rechecks authorization, owner, Journey, game, release, context and
+   conflicts under transaction/parent-row locks. Approval is single-use.
+7. The resulting non-capability enrollment ID and revision can be appended to
+   Desktop's local binding metadata atomically WITHOUT deleting/replacing old
+   locks. The record explicitly grants no live-tracking authority. Desktop
+   must not silently arm sync, claim historical proof, or infer equipped gear.
+
+### Lost receipts, revocation and limits
+
+Retrying the identical create key/input returns its existing request, without
+renewing expiry. Retrying the identical consume key/input returns the same
+receipt only after current authorization and parent eligibility checks. A
+different consume key/input or competing enrollment returns 409. Native GET
+of the original request reveals `consumed` plus the non-capability binding ID,
+without exposing the permit after consumption. Request status can therefore
+reconcile a lost consume response. Unknown outcomes must not trigger automatic
+new requests, new keys or rebinds. Retain the exact submitted request locally.
+
+Revoke, disable, missing scope, account restriction, email loss, ended/deleted
+Journey or release/context change blocks the workflow. Final native grant
+validation occurs before commit; any failure rolls the enrollment transaction
+back. A revoked device cannot replay a previous receipt. A grant renewal keeps
+its identity; a new sign-in grant cannot silently inherit the old enrollment.
+Device replacement/recovery needs another separately reviewed workflow.
+
+Requests are bounded to 8 KiB, five creates/minute/owner, existing native
+20-write/minute and burst/account/IP limits, and the existing 10-second request
+and 512-KiB response bounds. Only literal, bounded claims are stored. Stable
+save+slot and Journey uniqueness prevent conflicting new links. Neither this
+claim nor the browser approval attests to actual save content or past ownership.
+Durable request/receipt retention is not pruned by existing grant cleanup; a
+separate retention/recovery design is required before broad rollout.
+
+### Installation and activation are separate
+
+No production database/schema, registration or services were changed to prepare
+this candidate. Operator commands, NOT executed by the agent:
+
+```bash
+chwebsiteprj/bin/python manage.py manage_tracker_enrollment install
+chwebsiteprj/bin/python manage.py manage_tracker_enrollment status
+```
+
+`install` requires and verifies a private full backup before additive DDL. It
+creates only the two enrollment tables and expands ONLY the existing Tracker
+client/authorization/grant scope columns from 160 to 256 characters. It does not
+modify their values, owner allowlist, enabled state or existing grants. MySQL DDL
+is not transactional: a partial failure requires reviewing the printed backup
+directory and actual schema before retrying; never assume automatic rollback.
+InnoDB, expected columns and required uniqueness must pass readiness checks.
+
+After schema review and MySQL concurrent-consume/final-revocation tests on
+disposable fixtures, the owner must first restart/reload the QuestLog source
+WHILE enrollment registration is still off. Confirm the enrollment manifest is
+served with `schema_installed=true` and `scope_registered=false`, then run the
+root-only active logging verifier. Do not register a new scope while preloaded
+workers still use the old allowed-scope parser. The explicit registration
+command after these checks is:
+
+```bash
+chwebsiteprj/bin/python manage.py manage_tracker_enrollment allow --confirm-log-redaction
+```
+
+It preserves current enabled/owner policy and does not elevate existing grants.
+Check live discovery again after registration, then approve a fresh Desktop
+sign-in and test one new link. This source candidate does not claim that
+MySQL concurrency, installed Desktop or private live enrollment acceptance has
+already occurred. Disable future enrollment with `manage_tracker_enrollment deny`;
+existing read-only grants remain read-only and no stored binding is deleted.
+
+### Installation receipt — 2026-11-08
+
+The owner subsequently approved installation. The backup-verified production
+installation completed: enrollment tables exist and the three scope columns
+are 256 characters. Legacy listener keys were unchanged. Private backup:
+`backups/alfador-tracker/20261108T164017408497Z` (archive mode 0600).
+
+`manage_tracker_enrollment verify-mysql` passed real InnoDB fixture races:
+competing consumes produced one binding/one conflict; identical concurrent
+replays returned one receipt; rollback left no binding and an unconsumed
+approval; a grant revoked before consumption was denied. Negative-owner fixture
+cleanup passed. Account/policy and parent authorization were process-local
+fixtures, not a live owner enrollment test. Existing 98 source tests also passed.
+
+Enrollment registration remains false. Logging services and installed sanitized
+configuration were inspected as active, but the root-only active sentinel
+verifier still requires an operator sudo invocation. No service reload,
+credential issuance, production Journey mutation or real-device enrollment was
+performed. Exact state is in `enrollment-installation-20261108.json`.
+
+### Activation update — 2026-11-08
+
+After the operator reloaded services, they supplied a successful root-verifier
+receipt (`live_logging_verified`, query/referrer removed, sanitized receiver
+verified, old workers drained). Server A then ran
+`manage_tracker_enrollment allow --confirm-log-redaction`. Enabled state and
+owner allowlist were preserved; existing grants were not elevated.
+
+Credential-free public checks now return HTTP 200 for both enrollment discovery
+and OpenAPI. Discovery reports `enabled=true`, `schema_installed=true` and
+`scope_registered=true`. Legacy migration, telemetry writes and Journey
+activation remain false. No credentials were issued or real Journeys changed.
+
+The earlier candidate ZIP remains an immutable source-tested packet, not a
+current activation receipt. Use the updated `enrollment-installation-20261108.json`
+alongside the live public manifest for current activation evidence. Fresh
+Desktop scope consent, exact owner browser approval, originating-device consume
+and preservation of the installed Desktop's local locks still require real
+owner acceptance; those are not established by public discovery alone.

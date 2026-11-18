@@ -115,7 +115,40 @@ def build(game):
         'calculator_digest': hashlib.sha256(canonical(source)).hexdigest()}
 
 
-def install_worker_guard(db, game):
+LOOKUP_OPERATIONS = frozenset({'search', 'record', 'record-data'})
+LOOKUP_ROOT = 'app/runtime_data/er_err_site/research-lookup-20261117-v1/'
+
+
+def public_lookup(game, mode, operation=None):
+    """Trusted server-derived purpose; no request may supply its own file scope."""
+    return (game in {'elden_ring', 'err'} and mode == 'public'
+            and (operation is None or operation in LOOKUP_OPERATIONS))
+
+
+def scoped_manifest(game, manifests, lookup=False):
+    full = [doc for kind, doc in manifests if kind == 'full']
+    if len(full) != 1:
+        raise Denied('native_dependency_inventory_required', 503)
+    if not lookup:return full[0]
+    projected = [doc for kind, doc in manifests if kind == 'lookup']
+    if len(projected) != 1 or game not in {'elden_ring', 'err'}:
+        raise Denied('lookup_dependency_inventory_required', 503)
+    source = full[0]
+    selected = projected[0]
+    prefix = LOOKUP_ROOT + game + '/'
+    expected = [f for f in source['files']
+                if f['path'].endswith('.py') or f['path'] in {prefix+'index.json', prefix+'records.json'}]
+    if (set(selected) != {'schema', 'game', 'version', 'files'}
+            or selected['schema'] != SCHEMA or selected['game'] != game
+            or selected['version'] != source['version']
+            or selected['files'] != expected
+            or {f['path'] for f in expected if not f['path'].endswith('.py')}
+               != {prefix+'index.json', prefix+'records.json'}):
+        raise Denied('invalid_lookup_dependency_manifest', 503)
+    return selected
+
+
+def install_worker_guard(db, game, lookup=False):
     """A spawned worker may not silently load a new unpinned native artifact.
 
     The parent verifies bytes on admission/final release. This guard binds actual
@@ -128,18 +161,21 @@ def install_worker_guard(db, game):
     row = db.execute(select(s.releases.c.document_json).where(s.releases.c.game == game)).scalar_one()
     pin = json.loads(row)
     paths = set()
+    manifests = []
     for artifact in pin['files']:
         relative = artifact['path']
-        if Path(relative).name.startswith('research-native-dependencies-'):
+        name = Path(relative).name
+        kind = ('full' if name.startswith('research-native-dependencies-') else
+                'lookup' if name.startswith('research-native-lookup-') else None)
+        if kind is not None:
             path = ROOT/relative
             raw = path.read_bytes()
             if hashlib.sha256(raw).hexdigest() != artifact['sha256']:
                 raise Denied('release_changed', 409)
-            manifest = json.loads(raw)
-            paths.update(str(ROOT/item['path']) for item in manifest['files'])
+            manifests.append((kind, json.loads(raw)))
             paths.add(str(path))
-    if not paths:
-        raise Denied('native_dependency_inventory_required', 503)
+    manifest = scoped_manifest(game, manifests, lookup)
+    paths.update(str(ROOT/item['path']) for item in manifest['files'])
 
     def opened(event, arguments):
         if event != 'open' or not isinstance(arguments[0], (str, bytes, os.PathLike)):

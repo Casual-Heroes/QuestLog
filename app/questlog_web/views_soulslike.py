@@ -441,6 +441,8 @@ def _merge_linked_err_fortunes(db, items, build_id, user_id, game_mode):
 
 def _normalize_session_game(raw_game, game_mode):
     """Map public game choices to the stable run-storage identity."""
+    if raw_game == 'ffxiv':
+        return 'ffxiv', 'online'
     if raw_game == 'err':
         return 'elden_ring', 'err'
     if raw_game == 'nrftw':
@@ -796,6 +798,9 @@ def api_sl_session_create(request):
 
     user_id      = request.web_user.id
     raw_game     = str(data.get('game', 'elden_ring'))[:32]
+    if raw_game == 'ffxiv':
+        from questlog_ffxiv_journeys.workspace import create_from_shared_flow
+        return create_from_shared_flow(request, data)
     build_name   = sanitize_text(str(data.get('build_name', 'My Journey'))[:200]) or 'My Journey'
     spoiler_mode = str(data.get('spoiler_mode', 'region'))[:16]
     game_mode    = str(data.get('game_mode', 'vanilla'))[:32]
@@ -4110,6 +4115,10 @@ def end_owned_session(db, *, uid, token, now, username):
      session_type, rage_pct, hollow_boss_kills, reset_count, session_sec, undo_count,
      timing_mode, lifetime_playtime_sec) = session
 
+    if game == 'ffxiv':
+        from questlog_ffxiv_journeys.workspace import control_owned
+        return control_owned(db, uid, token, 'end', now=now)
+
     # Finalize hollow time if still hollow at end
     final_hollow = time_in_hollow or 0
     if (rage_pct or 0) >= 100 and hollow_entered:
@@ -4675,6 +4684,8 @@ def _featured_journey_first(runs):
 @add_web_user_context
 def sl_runs(request):
     """List user's collection runs. Auto-archives completed runs older than 30 days."""
+    from questlog_ffxiv_journeys.workspace import allowed as ffxiv_journeys_allowed
+    show_ffxiv = ffxiv_journeys_allowed(request.web_user)
     journey_games = (
         ('elden_ring', 'Elden Ring'),
         ('err', 'Elden Ring Reforged'),
@@ -4684,13 +4695,18 @@ def sl_runs(request):
         ('crimson_desert', 'Crimson Desert'),
         ('dragons_dogma_2', "Dragon's Dogma 2"),
         ('enshrouded', 'Enshrouded'),
+        ('ffxiv', 'Final Fantasy XIV'),
     )
     allowed_games = {key for key, _label in journey_games}
+    if not show_ffxiv:
+        journey_games = tuple(item for item in journey_games if item[0] != 'ffxiv')
     selected_game = str(request.GET.get('game') or 'elden_ring')[:32]
     if selected_game == 'vanilla':
         selected_game = 'elden_ring'
     if selected_game not in allowed_games:
         selected_game = 'elden_ring'
+    if selected_game == 'ffxiv':
+        return redirect('/ffxiv/tools/journeys/')
     if not request.web_user:
         return render(request, 'questlog_web/sl_runs_guest.html', {
             'web_user': None,
@@ -4901,6 +4917,7 @@ def sl_runs(request):
                     'remnant_2': 'Remnant 2',
                     'dragons_dogma_2': "Dragon's Dogma 2",
                     'enshrouded': 'Enshrouded',
+                    'ffxiv': 'Final Fantasy XIV',
                 }.get(
                     str(r[2] or ''),
                     str(r[2] or 'SoulsLike').replace('_', ' ').title(),
@@ -4910,7 +4927,7 @@ def sl_runs(request):
             'is_featured':  bool(r[15]),
             'build_id':     r[16],
         }
-        for r in rows
+        for r in rows if r[2] != 'ffxiv' or show_ffxiv
     ]
 
     idle_builds = [
@@ -6336,6 +6353,8 @@ def _linked_run_build_action(
     db, *, build_id, owner_user_id, game, game_mode, is_owner, build_name='',
 ):
     """Resolve an editable owner link or public read-only build link."""
+    if game == 'ffxiv':
+        return None
     build_id = safe_int(build_id, None, 1)
     build_name = sanitize_text(str(build_name or '')[:200])
     if not build_id and not build_name:
@@ -6879,6 +6898,10 @@ def sl_run_detail(request, token):
         # Non-owners can only view public runs from non-banned users - 404 to avoid confirming existence
         if not is_owner and (not is_public or owner_banned):
             raise Http404
+        if session[2] == 'ffxiv':
+            if not is_owner:
+                raise Http404
+            return redirect('/ffxiv/tools/journeys/'+token+'/')
 
         sid       = session[0]
         is_active = session[5] is None
@@ -7879,6 +7902,8 @@ def _sl_session_create_inner(request):
 
     user_id      = request.web_user.id
     raw_game     = str(data.get('game', 'elden_ring'))[:32]
+    if raw_game == 'ffxiv':
+        return JsonResponse({'error': 'Use the FFXIV Journey workspace and independent Tracker enrollment.'}, status=400)
     build_name   = sanitize_text(str(data.get('build_name', 'My Build'))[:200])
     spoiler_mode = str(data.get('spoiler_mode', 'region'))[:16]
     game_mode    = str(data.get('game_mode', 'vanilla'))[:32]

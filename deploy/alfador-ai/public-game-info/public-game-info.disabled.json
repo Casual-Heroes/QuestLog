@@ -1,0 +1,17 @@
+{
+  "enabled": false,
+  "owner_ids": [1],
+  "consent_purpose_approved": false,
+  "shared_budget_verified": false,
+  "refresh_enabled": false,
+  "watchlist": [],
+  "cache_seconds": {
+    "catalog_search": 21600,
+    "catalog_details": 21600,
+    "release_calendar": 21600,
+    "catalog_references": 21600,
+    "steam_news": 1800,
+    "steam_reviews": 21600,
+    "game_awards": 21600
+  }
+}

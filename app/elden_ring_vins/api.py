@@ -10,13 +10,18 @@ from .release import records
 @ratelimit(key='ip', rate='30/m', method='POST', block=True)
 @corvus_calculate_required
 def weapon_analysis(request):
+    from app.corvus_gateway.game_services import authorize_game
+    from app.corvus_gateway.build_analysis import BuildAnalysisError
+    try:authorize_game('erv',request.corvus_principal.actor)
+    except BuildAnalysisError as exc:
+        return JsonResponse({'error':{'code':exc.code,'message':exc.message}},status=exc.status)
     if request.content_type != 'application/json' or len(request.body) > 8192:
         return JsonResponse({'error': {'code': 'invalid_request'}}, status=400)
     try:
         payload = json.loads(request.body)
-        if not isinstance(payload, dict) or set(payload) - {'weapon_id', 'upgrade_level', 'stats'}:
+        if not isinstance(payload, dict) or set(payload) - {'weapon_id', 'upgrade_level', 'stats','affinity'}:
             raise ValueError('Unknown analysis fields')
-        result = analyze_weapon(payload.get('weapon_id'), payload.get('upgrade_level', 0), payload.get('stats', {}))
+        result = analyze_weapon(payload.get('weapon_id'), payload.get('upgrade_level', 0), payload.get('stats', {}),payload.get('affinity','Standard'))
     except (ValueError, TypeError):
         return JsonResponse({'error': {'code': 'invalid_vins_calculation', 'message': 'Select a canonical Vins weapon, a supported upgrade, and integer attributes from 1 to 99.'}}, status=400)
     except (OSError, KeyError):

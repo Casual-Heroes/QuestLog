@@ -27,10 +27,17 @@
     </div>
 
     <div class="journey-metrics mt-5">
+      {% if run.game == 'ffxiv' %}
+      <div><span class="journey-metric-label">Game</span><strong>FFXIV</strong></div>
+      <div><span class="journey-metric-label">Personal deaths</span><strong>{{ run.deaths }}</strong></div>
+      <div><span class="journey-metric-label">Session time</span><strong>{{ run.session_time }}</strong></div>
+      <div><span class="journey-metric-label">Workspace</span><strong>Goals &amp; duties</strong></div>
+      {% else %}
       <div><span class="journey-metric-label">Bosses defeated</span><strong>{{ run.bosses_killed }}{% if run.bosses_total %}<small>/{{ run.bosses_total }}</small>{% endif %}</strong></div>
       <div><span class="journey-metric-label">Deaths</span><strong>{{ run.deaths }}</strong></div>
       <div><span class="journey-metric-label">Longest life</span><strong>{{ run.longest_life }}</strong></div>
       <div><span class="journey-metric-label">Collection</span><strong>{% if run.total %}{{ run.collected }}<small>/{{ run.total }}</small>{% else %}<small>Not tracked</small>{% endif %}</strong></div>
+      {% endif %}
     </div>
 
     {% if run.total %}
@@ -45,16 +52,21 @@
     <div class="flex flex-wrap gap-2">
       <a href="/soulslike/runs/{{ run.token }}/" class="journey-primary-action"><i class="fas fa-{% if run.is_active %}play{% else %}book-open{% endif %}" aria-hidden="true"></i>{% if run.is_active %}Resume Journey{% else %}Review Journey{% endif %}</a>
       {% if run.build_action %}<a href="{{ run.build_action.url }}" class="journey-secondary-action"><i class="fas fa-shield-halved" aria-hidden="true"></i>Open Build</a>{% endif %}
-      <a href="/soulslike/intelligence/sessions/{{ run.token }}/" class="journey-secondary-action"><i class="fas fa-clock-rotate-left" aria-hidden="true"></i>Sessions</a>
+      {% if run.game == 'ffxiv' %}<a href="/ffxiv/tools/journeys/{{ run.token }}/#goals" class="journey-secondary-action">Goals &amp; watchlist</a>{% else %}<a href="/soulslike/intelligence/sessions/{{ run.token }}/" class="journey-secondary-action"><i class="fas fa-clock-rotate-left" aria-hidden="true"></i>Sessions</a>{% endif %}
     </div>
 
     <details class="journey-more relative">
       <summary aria-label="More journey actions"><i class="fas fa-ellipsis" aria-hidden="true"></i><span>More</span></summary>
       <div class="journey-more-menu">
+        {% if run.game == 'ffxiv' %}
+        <a href="/ffxiv/tools/journeys/{{ run.token }}/#plan">Objectives &amp; notes</a>
+        <a href="/ffxiv/tools/journeys/{{ run.token }}/">Journey settings</a>
+        {% else %}
         <a href="/soulslike/intelligence/compare/{{ run.token }}/"><i class="fas fa-code-compare" aria-hidden="true"></i>Compare journeys</a>
         {% if not run.is_active %}<button type="button" class="js-reopen-run" data-run-token="{{ run.token }}">Reopen Journey</button>{% endif %}
         {% if run.is_active %}<button type="button" data-featured-run-token="{% if not run.is_featured %}{{ run.token }}{% endif %}" class="js-feature-run"><i class="fas fa-{% if run.is_featured %}star{% else %}house{% endif %}" aria-hidden="true"></i>{% if run.is_featured %}Remove from Home{% else %}Show on Home{% endif %}</button>{% endif %}
         <button type="button" class="js-delete-run is-danger" data-run-token="{{ run.token }}" data-run-name="{{ run.build_name|escape }}" data-run-public="{% if run.is_public %}true{% else %}false{% endif %}" data-run-active="{% if run.is_active %}true{% else %}false{% endif %}"><i class="fas fa-trash" aria-hidden="true"></i>Delete journey</button>
+        {% endif %}
       </div>
     </details>
   </div>

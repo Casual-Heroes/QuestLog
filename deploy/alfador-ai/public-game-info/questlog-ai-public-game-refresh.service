@@ -1,0 +1,19 @@
+[Unit]
+Description=Bounded QuestLog public game cache refresh
+After=network.target
+
+[Service]
+Type=oneshot
+User=www-data
+Group=www-data
+WorkingDirectory=/srv/ch-webserver
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/srv/ch-webserver/chwebsiteprj/bin/python -B -m questlog_public_game_info.public_game_refresh
+TimeoutStartSec=180
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/ch-webserver/cache /srv/ch-webserver/logs
+MemoryMax=256M
+TasksMax=8

@@ -53,3 +53,15 @@ def bank_row(bank, row_id):
     if hashlib.sha256(raw).hexdigest() != digest:
         raise ValueError('Vins regulation row checksum mismatch')
     return json.loads(gzip.decompress(raw))
+
+
+def bank_rows(bank):
+    """Iterate a fixed, pinned bank; never accept table names or SQL from HTTP."""
+    if bank not in BANKS:
+        raise ValueError('Unknown Vins bank')
+    path, _ = supplement('calculator')
+    with sqlite3.connect((path / 'banks.sqlite3').as_uri() + '?mode=ro&immutable=1', uri=True) as db:
+        for raw, digest in db.execute('SELECT payload, sha256 FROM rows WHERE bank=? ORDER BY id', (bank,)):
+            if hashlib.sha256(raw).hexdigest() != digest:
+                raise ValueError('Vins regulation row checksum mismatch')
+            yield json.loads(gzip.decompress(raw))

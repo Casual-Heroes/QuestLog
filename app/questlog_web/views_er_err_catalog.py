@@ -948,6 +948,8 @@ def _equipment_npc_name_indexes(game):
 
 
 def _equipment_actor_name(game, location, map_name=""):
+    if location.get("enemy_display_name"):
+        return _clean_acquisition_actor_name(location["enemy_display_name"])
     join_reason = str(location.get("join_reason") or "")
     named_join = re.search(r"\bat\s+([^;]+)\s*$", join_reason, flags=re.I)
     if named_join:
@@ -988,6 +990,12 @@ def _equipment_actor_name(game, location, map_name=""):
 def _equipment_map_url(game, category, item_name, location):
     coordinate = projected_coordinate(location)
     if not coordinate:
+        if game == "err" and item_name == "Lizard Greatsword" and location.get("dungeon_anchor_id"):
+            return "/soulslike/database/elden-ring-reforged/map/?" + urlencode({
+                "layer": location["map_layer"], "q": item_name, "kinds": "weapon",
+                "marker": f"err:weapon:3520000:dungeon:{location['map_id']}",
+                "focus": 1, "zoom": 6,
+            })
         return ""
     game_slug = "elden-ring-reforged" if game == "err" else "elden-ring"
     return (
@@ -1076,7 +1084,7 @@ def _equipment_acquisition_rows(game, source, noun):
     actor_by_evidence = {}
     for location in exact_locations:
         source_type = location.get("location_type") or "verified"
-        map_name = map_names.get(str(location.get("map_id") or ""), "")
+        map_name = location.get("location_name") or map_names.get(str(location.get("map_id") or ""), "")
         actor = _equipment_actor_name(game, location, map_name)
         evidence_id = (
             location.get("lot_id") or location.get("shop_row_id")
@@ -1088,7 +1096,7 @@ def _equipment_acquisition_rows(game, source, noun):
     grouped = {}
     for location in exact_locations:
         source_type = location.get("location_type") or "verified"
-        map_name = map_names.get(str(location.get("map_id") or ""), "")
+        map_name = location.get("location_name") or map_names.get(str(location.get("map_id") or ""), "")
         actor = _equipment_actor_name(game, location, map_name)
         evidence_id = (
             location.get("lot_id") or location.get("shop_row_id")
@@ -1112,7 +1120,7 @@ def _equipment_acquisition_rows(game, source, noun):
             area_label = (
                 "Roundtable Hold · Finger Reader Enia"
                 if is_remembrance else
-                location.get("name") if location else map_names.get(map_id)
+                exact_location.get("location_name") or (location.get("name") if location else map_names.get(map_id))
             )
             if area_label == map_id:
                 area_label = ""
@@ -1129,6 +1137,7 @@ def _equipment_acquisition_rows(game, source, noun):
             seen_placements.add(identity)
             placements.append({
                 "map_id": map_id,
+                "world_area_label": exact_location.get("world_area_label", ""),
                 "label": label or "Verified acquisition location",
                 "url": map_url or (
                     catalog_detail_url(game, "locations", location["route_key"])
@@ -1149,6 +1158,14 @@ def _equipment_acquisition_rows(game, source, noun):
         acquisition_label, description = _acquisition_copy(
             source_type, actor, source["name"], area_names, len(locations), mapped,
         )
+        base_chances = {r.get("base_drop_chance_percent") for r in locations}
+        if source_type == "enemy_drop" and len(base_chances) == 1 and None not in base_chances:
+            description += f" Base drop chance: {next(iter(base_chances)):g}% before Item Discovery."
+        if any(r.get("dungeon_anchor_id") for r in locations):
+            description += " " + "; ".join(
+                f"{p['label']} — {p['world_area_label']}" for p in placements
+                if p.get("world_area_label")
+            ) + ". Map links show the dungeon's Site of Grace, not each enemy."
         rows.append({
             "source_type": source_type, "source_label": label,
             "label": acquisition_label,

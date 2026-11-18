@@ -250,6 +250,12 @@ def main():
     # Use the approved deployment environment; no alternate settings, socket,
     # provider or outbound destination is accepted from a client/CLI argument.
     django.setup()
+    # Complete fixed public-data initialization before accepting sockets.
+    # First-use regulation loading exceeds the 400ms authorized provider budget;
+    # it is not a reason to relax per-request deadlines or authorization.
+    from .enrollment import release
+    for game in ('elden_ring', 'err'):
+        release(game)
     web.run_app(create_app(), path=SOCKET, access_log=None, print=None,
                 shutdown_timeout=3, backlog=32, max_line_size=2048, max_field_size=2048)
 

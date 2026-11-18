@@ -666,7 +666,13 @@
     context.classList.remove('hidden');
   }
   const weaponDetailUrl = item => {
-    if (game === 'erv') return item.detail_url;
+    if (game === 'erv') {
+      const ranked = rankings.get(String(item.name).toLocaleLowerCase());
+      const query = new URLSearchParams(ranked?.stats || item.reference_calculation?.stats || {});
+      query.set('upgrade',ranked?.upgrade_level ?? 0);
+      query.set('affinity',ranked?.affinity || 'Standard');
+      return `${item.detail_url}?${query.toString()}`;
+    }
     const name = typeof item === 'object' ? item.name : item;
     const query = new URLSearchParams({game});
     if (buildToken) query.set('build', buildToken);
@@ -678,6 +684,7 @@
     return `/soulslike/database/weapons/${encodeURIComponent(name)}/?${query.toString()}`;
   };
   const spellDetailUrl = item => {
+    if (game === 'erv') return item.detail_url;
     const gameSlug = game === 'err' ? 'elden-ring-reforged' : 'elden-ring';
     return `/soulslike/database/${gameSlug}/spells/${encodeURIComponent(item.id)}/`;
   };
@@ -761,6 +768,10 @@
     return negations.length > 0 && negations.every(([_key,value]) => value === 0) && statuses.length > 0 && statuses.every(value => value === 0) && stance >= 999;
   };
   const bossDamageText = item => {
+    if (game==='erv') {
+      const values=bossNegations(item).map(([key,value])=>`${bossDamageLabel(key)} ${number(value)}%`).join(' · ');
+      return `<strong class="text-teal-200">Base damage negation</strong><span class="mt-1 block text-xs text-neutral-300">${escapeHtml(values || 'Unresolved')}</span><span class="mt-1 block text-xs text-neutral-500">Before resident/event effects; not a final weakness ranking.</span>`;
+    }
     if (game === 'mortal_shell_2' && item.weakness_summary) {
       const mitigations = (item.explicit_mitigations || []).map(row => `Mitigates ${row.label}: ${row.display}`).join(' · ');
       return `<strong class="text-cyan-300">${escapeHtml(item.weakness_summary)}</strong>${mitigations ? `<span class="gdb-full-only mt-1 block text-[11px] text-neutral-300">${escapeHtml(mitigations)}</span>` : ''}`;
@@ -787,6 +798,10 @@
     return `<strong class="${summaryClass}">${escapeHtml(summary)}</strong><span class="gdb-full-only mt-1 block text-[11px] text-neutral-300">${escapeHtml(allDamage)}</span>`;
   };
   const bossStatusText = item => {
+    if (game==='erv') return (item.vins_base_phases || []).map(phase => {
+      const values=Object.entries(phase.status_resistance || {}).map(([key,value])=>`${label(key)} ${value}`).join(' · ');
+      return `<span class="mt-2 block text-xs text-neutral-300"><strong class="text-teal-200">Phase ${escapeHtml(phase.ordinal)} · base status resistance:</strong> ${escapeHtml(values || phase.unresolved_reason || 'Unresolved')}<span class="block text-neutral-500">Before resident/event effects; not final proc thresholds.</span></span>`;
+    }).join('') || '<span class="text-amber-200">Status resistance unresolved</span>';
     if (bossBaseProfileIncomplete(item)) return '<strong class="text-amber-200">Status data unavailable</strong><span class="gdb-full-only mt-1 block text-[11px] text-neutral-300">This encounter needs scaling before status buildup can be shown.</span>';
     const phaseProfiles = Object.values(item.combat?.phase_profiles || {}).filter(phase => combatStatuses(phase).length);
     if (phaseProfiles.length > 1) {
@@ -836,7 +851,8 @@
           is_best_affinity:true,best_affinity:'Standard',standard_ar:value.total_sheet_ar,difference_from_standard:0,
           sorcery_scaling:value.sorcery_scaling,incantation_scaling:value.incantation_scaling,
           breakdown:Object.fromEntries(Object.values(value.elements).map((channel,index)=>[String(index),channel.displayed_attack])),
-          status_buildup:{},status_calculation_available:false,requirements_met:value.requirements_met,unmet:[],
+          status_buildup:value.status_buildup || {},status_calculation_available:Boolean(value.status_calculation_available),requirements_met:value.requirements_met,unmet:[],stats:value.stats,
+          scaling:Object.fromEntries(Object.entries(value.upgraded_attribute_coefficients || {}).filter(([_key,value])=>value).map(([key,value])=>[({strength:'str',dexterity:'dex',intelligence:'int',faith:'fai',arcane:'arc'})[key] || key,`${Number(value.toPrecision(3))}×`])),
         });
       });
       return payload;
@@ -890,7 +906,7 @@
   }
 
   function normalize(payload) {
-    const payloadKey = {ashes:'aow', spirits:'ashes', enkindling:'affixes', items:'goods'}[category] || category;
+    const payloadKey = game==='erv'?({ashes:'aow'}[category] || category):({ashes:'aow', spirits:'ashes', enkindling:'affixes', items:'goods'}[category] || category);
     let rows = payload[payloadKey] || [];
     if (category === 'runeforging') {
       rows = (payload.categories || []).flatMap(group => (group.binding_runes || []).map(item => ({...item, rune_category:group.category, great_rune:group.great_rune, cost_pieces:group.cost_pieces, max_forges:group.max_forges})));
@@ -960,9 +976,9 @@
       if (category === 'talismans') return {...item, filterType:'Talisman', searchText:[item.name,item.effect,item.location_summary].join(' '), metricWeight:Number(item.weight || 0), verified:Boolean(item.regulation_verified)};
       if (category === 'spells') return {...item, filterType:item.type || '', searchText:[item.name,item.type,item.school].join(' '), metricRequirement:sum(item.requirements), verified:item.regulation_verified};
       if (category === 'ashes') return {...item, detail_url:game==='erv'?item.detail_url:erSystemDetailUrl('ashes',item.name), filterType:item.affinity || 'Standard', searchText:[item.name,item.affinity,item.description,item.compatibility_label].join(' '), verified:item.regulation_verified};
-      if (category === 'classes') return {...item, detail_url:erSystemDetailUrl('classes',item.name), filterType:'Starting class', searchText:item.name, metricRequirement:sum({vigor:item.vigor,mind:item.mind,endurance:item.endurance,strength:item.strength,dexterity:item.dexterity,intelligence:item.intelligence,faith:item.faith,arcane:item.arcane}), verified:true};
-      if (category === 'spirits') return {...item, detail_url:erSystemDetailUrl('spirits',item.name), filterType:item.summon_type || 'Spirit Ash', searchText:[item.name,item.summon_type,item.passive_behavior,item.enraged_behavior,item.acquisition,item.location_summary,item.availability].join(' '), verified:Boolean(item.location_verified)};
-      if (category === 'tears') return {...item, detail_url:erSystemDetailUrl('tears',item.name), filterType:'Crystal Tear', searchText:[item.name,item.effect,item.location].join(' '), verified:Boolean(item.modifiers || item.source_speffect_id)};
+      if (category === 'classes') return {...item, detail_url:game==='erv'?item.detail_url:erSystemDetailUrl('classes',item.name), filterType:'Starting class', searchText:item.name, metricRequirement:sum({vigor:item.vigor,mind:item.mind,endurance:item.endurance,strength:item.strength,dexterity:item.dexterity,intelligence:item.intelligence,faith:item.faith,arcane:item.arcane}), verified:true};
+      if (category === 'spirits') return {...item, detail_url:game==='erv'?item.detail_url:erSystemDetailUrl('spirits',item.name), filterType:item.summon_type || 'Spirit Ash', searchText:[item.name,item.description,item.summon_type,item.passive_behavior,item.enraged_behavior,item.acquisition,item.location_summary,item.availability].join(' '), verified:Boolean(item.location_verified)};
+      if (category === 'tears') return {...item, detail_url:game==='erv'?item.detail_url:erSystemDetailUrl('tears',item.name), filterType:'Crystal Tear', searchText:[item.name,item.effect,item.description,item.location].join(' '), verified:Boolean(item.modifiers || item.source_speffect_id)};
       const combat = item.combat || {};
       const baseHp = combatValue(combat,'hp','health');
       const scaledHp = scalar(combat.area_scaling?.area_scaled_hp);
@@ -1282,7 +1298,12 @@
       return compareCells(base,item);
     }
     if (category === 'affinities') {
-      const detailUrl = erSystemDetailUrl('affinities',item.name);
+      const detailUrl = game==='erv'?item.detail_url:erSystemDetailUrl('affinities',item.name);
+      if (game==='erv') return [
+        `<a href="${escapeHtml(detailUrl)}" class="gdb-game-accent-hover font-black text-white">${escapeHtml(item.name)}</a>`,
+        number(item.weapon_count),escapeHtml((item.damage_types || []).join(' · ') || 'Unresolved; see source evidence'),
+        escapeHtml((item.scaling_stats || []).join(' · ') || 'Weapon-specific'),
+      ];
       const detailButton = `<a href="${detailUrl}" class="gdb-game-accent-hover text-left font-black text-white underline decoration-neutral-700 underline-offset-4">${escapeHtml(item.name)}</a><button type="button" data-affinity-detail="${encodeURIComponent(item.name)}" class="gdb-game-accent mt-1 block text-[11px] font-bold">Show compatible gear →</button>`;
       const base = [
         `${detailButton}${item.is_new ? '<span class="ml-2 rounded-full border border-violet-800 px-2 py-0.5 text-[9px] uppercase text-violet-300">Reforged</span>' : ''}<span class="gdb-game-accent mt-1 block text-[11px] font-bold">View ${number(item.ash_count)} compatible Ash${Number(item.ash_count) === 1 ? '' : 'es'} of War →</span>`,
@@ -1382,8 +1403,8 @@
       const location = item.location_verified && item.map_url
         ? `<a href="${item.map_url}" class="gdb-game-accent-hover font-bold text-white">${escapeHtml(item.location_summary || 'Verified acquisition location')}</a><span class="mt-1 block text-[11px] text-neutral-400">Show on map →</span>`
         : item.has_player_acquisition && item.detail_url
-          ? `<a href="${item.detail_url}" class="font-bold text-neutral-200 hover:text-white">${escapeHtml(item.location_summary || 'Verified acquisition')}</a><span class="mt-1 block text-[11px] text-neutral-500">Open acquisition details →</span>`
-          : '<span class="text-neutral-500">No fixed player pickup</span>';
+          ? `<a href="${game==='erv' ? weaponDetailUrl(item) : item.detail_url}" class="font-bold text-neutral-200 hover:text-white">${escapeHtml(item.location_summary || 'Verified acquisition')}</a><span class="mt-1 block text-[11px] text-neutral-500">Where to get it →</span>`
+          : `<span class="text-neutral-500">${game==='erv' ? 'Location not confirmed' : 'No fixed player pickup'}</span>`;
       const values = detailed
         ? [weaponName,escapeHtml(item.type),location,calculated.affinity,calculated.combined,weaponCastingProfile(ranked),calculated.split,weaponStatusProfile(ranked),calculated.delta,requirementCell,number(item.weight)]
         : [weaponName,escapeHtml(item.type),location,calculated.affinity,calculated.combined,weaponCastingProfile(ranked),weaponStatusProfile(ranked),requirementCell,number(item.weight)];
@@ -1399,7 +1420,7 @@
         ? `<a href="${item.map_url}" class="gdb-game-accent-hover font-bold text-white">${escapeHtml(item.location_summary || 'Verified location')}</a><span class="mt-1 block text-[11px] text-neutral-400">Show on map →</span>`
         : item.has_player_acquisition
           ? `<a href="${detailUrl}" class="font-bold text-neutral-200 hover:text-white">${escapeHtml(item.location_summary || 'Verified acquisition')}</a><span class="mt-1 block text-[11px] text-neutral-500">Open details for the verified source</span>`
-          : '<span class="text-neutral-500">Acquisition not yet resolved</span>';
+          : `<span class="text-neutral-500">${game==='erv' ? 'Location not confirmed' : 'Acquisition not yet resolved'}</span>`;
       const base = [itemIdentity(item, armorName),escapeHtml(item.type),location,number(sum(item.defense)),number(item.poise),number(item.weight)];
       const passives = Array.isArray(item.passive_effects) ? item.passive_effects.join(' · ') : item.passive_effects;
       return detailed ? [base[0],base[1],base[2],escapeHtml(damageText(item.defense)),escapeHtml(readableModifiers(item.resistances) || 'N/A'),escapeHtml(passives || 'N/A'),base[4],base[5]] : base;
@@ -1413,7 +1434,7 @@
         ? `<a href="${item.map_url}" class="gdb-game-accent-hover font-bold text-white">${escapeHtml(item.location_summary || 'Verified location')}</a><span class="mt-1 block text-[11px] text-neutral-400">Show on map →</span>`
         : item.has_player_acquisition
           ? `<a href="${detailUrl}" class="font-bold text-neutral-200 hover:text-white">${escapeHtml(item.location_summary || 'Verified acquisition')}</a><span class="mt-1 block text-[11px] text-neutral-500">Open details for the verified source</span>`
-          : '<span class="text-neutral-500">Acquisition not yet resolved</span>';
+          : `<span class="text-neutral-500">${game==='erv' ? 'Location not confirmed' : 'Acquisition not yet resolved'}</span>`;
       const base = [itemIdentity(item, talismanName),`<span class="leading-5 text-neutral-200">${escapeHtml(item.effect || 'N/A')}</span>`,location,number(item.weight)];
       return base;
     }
@@ -1421,11 +1442,12 @@
       const resource = `FP ${number(item.fp_cost)}${detailed && valueIsPresent(item.stamina_cost) ? ` · Stamina ${number(item.stamina_cost)}` : ''} · ${number(item.slots)} slot${Number(item.slots) === 1 ? '' : 's'}`;
       const detailUrl = spellDetailUrl(item);
       const base = [itemIdentity(item, `<a href="${detailUrl}" class="gdb-game-accent-hover font-black text-white">${escapeHtml(item.name)}</a><a href="${detailUrl}" class="gdb-game-accent mt-1 block text-[11px] font-bold">Open spell details →</a>`),escapeHtml(item.type),resource,escapeHtml(requirementText(item))];
-      return detailed ? [base[0],`${base[1]}<span class="mt-1 block text-[11px] text-neutral-400">${escapeHtml(item.school || 'School not classified')}</span>`,base[2],base[3]] : base;
+      return detailed ? [base[0],`${base[1]}${game==='erv' && !item.school ? '' : `<span class="mt-1 block text-[11px] text-neutral-400">${escapeHtml(item.school || 'School not classified')}</span>`}`,base[2],base[3]] : base;
     }
     if (category === 'ashes') {
       const identity = item.detail_url ? `<a href="${item.detail_url}" class="gdb-game-accent-hover font-black text-white">${escapeHtml(item.name)}</a>` : `<strong class="text-white">${escapeHtml(item.name)}</strong>`;
-      const base = [itemIdentity(item, identity),escapeHtml(item.affinity),number(item.fp_cost),escapeHtml(item.compatibility_label || 'Weapon-specific')];
+      const fpCost = game==='erv' ? (item.fp_costs || []).map(cost => `${escapeHtml(cost.input)}: ${number(cost.cost)} FP`).join('<br>') || (['no_active_skill','no_configured_fp_input'].includes(item.fp_cost_status) ? 'No active FP input' : 'Not available') : number(item.fp_cost);
+      const base = [itemIdentity(item, identity),escapeHtml(item.affinity),fpCost,escapeHtml(item.compatibility_label || 'Weapon-specific')];
       return detailed ? [...base,`<span class="max-w-lg leading-5 text-neutral-200">${escapeHtml(item.description || 'N/A')}</span>`] : base;
     }
     if (category === 'classes') {
@@ -1436,7 +1458,8 @@
     }
     if (category === 'spirits') {
       const identity = item.detail_url ? `<a href="${item.detail_url}" class="gdb-game-accent-hover font-black text-white">${escapeHtml(item.name)}</a>` : `<strong class="text-white">${escapeHtml(item.name)}</strong>`;
-      const base = [itemIdentity(item, identity),escapeHtml(item.summon_type || 'Spirit Ash'),item.hp_cost ? `${number(item.hp_cost)} HP` : `${number(item.fp_cost)} FP`];
+      const summonCost = game==='erv' && !item.hp_cost && !valueIsPresent(item.fp_cost) ? 'Not available' : item.hp_cost ? `${number(item.hp_cost)} HP` : `${number(item.fp_cost)} FP`;
+      const base = [itemIdentity(item, identity),escapeHtml(item.summon_type || 'Spirit Ash'),summonCost];
       const behavior = [item.passive_behavior,item.enraged_behavior || (item.enrage_fp_cost ? `Separate mode cost: ${number(item.enrage_fp_cost)} FP` : '')].filter(Boolean).join(' · ');
       const acquisition = item.location_verified && item.map_url
         ? `<a href="${escapeHtml(item.map_url)}" class="gdb-game-accent-hover font-bold text-white">${escapeHtml(item.location_summary || 'Verified map placement')}</a><span class="mt-1 block text-[11px] text-neutral-400">Open exact marker →</span>`
@@ -1468,7 +1491,7 @@
     const phases = scalar(item.combat?.phases);
     const bossBase = [
       item.verified && ['elden_ring','err','erv','mortal_shell_2'].includes(game)
-        ? `<a href="${bossDetailUrl(item)}" class="gdb-game-accent-hover font-black text-white">${escapeHtml(item.name)}</a><span class="mt-1 block text-[11px] text-neutral-400">${escapeHtml(item.tier === 'enemy' ? 'Boss encounter' : (item.tier_label || label(item.tier) || 'Boss'))} · Open build matchup</span>`
+        ? `<a href="${bossDetailUrl(item)}" class="gdb-game-accent-hover font-black text-white">${escapeHtml(item.name)}</a><span class="mt-1 block text-[11px] text-neutral-400">${escapeHtml(item.tier === 'enemy' ? 'Boss encounter' : (item.tier_label || label(item.tier) || 'Boss'))} · ${game==='erv'?'Open encounter profiles':'Open build matchup'}</span>`
         : `<strong class="text-white">${escapeHtml(item.name)}</strong><span class="mt-1 block text-[11px] text-neutral-400">${escapeHtml(item.tier === 'enemy' ? 'Boss encounter' : (item.tier_label || label(item.tier) || 'Boss'))}</span>`,
       item.verified ? `<strong class="text-white">${hp} base HP</strong>${areaScaledHp !== null ? `<span class="mt-1 block text-[11px] text-emerald-300">${number(areaScaledHp)} after area scaling · ×${number(item.combat.area_scaling.hp_multiplier)}</span>` : ''}<span class="mt-1 block text-[11px] text-neutral-300">${incompleteProfile || item.combat?.stance_verified === false ? 'Stance N/A' : `Stance ${stance}`}${detailed && !incompleteProfile && defense !== null ? ` · Defense ${number(defense)}` : ''}${detailed && phases !== null ? ` · ${number(phases)} phases` : ''}</span>` : '<span class="text-amber-200">Combat stats N/A</span>',
       bossDamageText(item),

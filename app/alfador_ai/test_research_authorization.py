@@ -84,6 +84,19 @@ class ResearchAuthorizationTests(SimpleTestCase):
         self.assertFalse(result['capabilities']['game_research'])
         self.validate('IntrospectionActiveV3', result)
 
+    def test_research_kill_switch_preserves_declined_v3_and_original_v1(self):
+        declined = self.v3_issued(research=False)
+        old, _ = self.issued()
+        with self.db() as db:
+            db.execute(update(rs.policy).values(enabled=False))
+        for token in (declined, old):
+            self.assertTrue(self.inspect(token['access_token'])['active'])
+            with self.db() as db:
+                refreshed = service.refresh(db, {'grant_type': 'refresh_token', 'client_id': CLIENT,
+                    'refresh_token': token['refresh_token'], 'device_id': 'synthetic-device-1'}, self.now+1)
+            self.assertEqual(refreshed['scope'], token['scope'])
+            self.assertNotIn(RESEARCH_SCOPE, refreshed['scope'])
+
     def test_delegated_authorization_derives_owner_rejects_overrides_and_wrong_grants(self):
         token = self.v3_issued()
         data = {'token': token['access_token'], 'device_id': 'synthetic-device-1', 'audience': AUDIENCE}

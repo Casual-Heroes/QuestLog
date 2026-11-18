@@ -1,0 +1,116 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Alfador Step 1 proposed messages; not a deployed API",
+  "oneOf": [
+    {"$ref": "#/$defs/access_request"},
+    {"$ref": "#/$defs/internal_grant"},
+    {"$ref": "#/$defs/tool_request"},
+    {"$ref": "#/$defs/execution_permit"}
+  ],
+  "$defs": {
+    "id": {"type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[A-Za-z0-9_-]+$"},
+    "digest": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "game": {"enum": ["elden_ring", "err", "erv", "mortal_shell_2", "nrftw", "remnant_2", "dragons_dogma_2", "enshrouded", "ffxiv", "crimson_desert", "helldivers_2"]},
+    "capability": {"enum": ["catalog.read", "calculation.run", "public_build.read", "public_journey.read", "visible_post.read", "visible_wall.read", "visible_schedule.read", "visible_lfg.read", "selected_build.read", "selected_journey.read", "build.propose", "journey.propose"]},
+    "selection": {
+      "type": "object", "additionalProperties": false,
+      "properties": {"build_id": {"$ref": "#/$defs/id"}, "journey_id": {"$ref": "#/$defs/id"}}
+    },
+    "resource": {
+      "type": "object", "additionalProperties": false,
+      "required": ["kind", "id", "expected_revision"],
+      "properties": {
+        "kind": {"enum": ["build", "journey"]},
+        "id": {"$ref": "#/$defs/id"},
+        "expected_revision": {"$ref": "#/$defs/id"}
+      }
+    },
+    "access_request": {
+      "type": "object", "additionalProperties": false,
+      "required": ["schema", "game", "workflow", "mode", "resources", "question"],
+      "properties": {
+        "schema": {"const": "questlog.alfador.access-request.v1"},
+        "game": {"$ref": "#/$defs/game"},
+        "workflow": {"enum": ["lookup", "build-analysis", "boss-matchup", "build-comparison", "journey-assistance", "community-lookup"]},
+        "mode": {"enum": ["analyze", "analyze-and-propose"]},
+        "resources": {"$ref": "#/$defs/selection"},
+        "encounter_id": {"$ref": "#/$defs/id"},
+        "question": {"type": "string", "minLength": 1, "maxLength": 4000}
+      },
+      "allOf": [{
+        "if": {"properties": {"mode": {"const": "analyze-and-propose"}}},
+        "then": {"properties": {"resources": {"minProperties": 1}}}
+      }]
+    },
+    "internal_grant": {
+      "type": "object", "additionalProperties": false,
+      "required": ["schema", "service_id", "owner_user_id", "authentication_ref", "consent_ref", "session_id", "agent_id", "agent_definition_digest", "policy_version", "game", "data_release_digest", "capabilities", "resources", "issued_at", "idle_expires_at", "absolute_expires_at", "limits"],
+      "properties": {
+        "schema": {"const": "questlog.alfador.internal-grant.v1"},
+        "service_id": {"$ref": "#/$defs/id"},
+        "owner_user_id": {"type": "integer", "minimum": 1},
+        "authentication_ref": {"$ref": "#/$defs/id"},
+        "consent_ref": {"$ref": "#/$defs/id"},
+        "session_id": {"$ref": "#/$defs/id"},
+        "agent_id": {"$ref": "#/$defs/id"},
+        "agent_definition_digest": {"$ref": "#/$defs/digest"},
+        "policy_version": {"type": "integer", "minimum": 1},
+        "game": {"$ref": "#/$defs/game"},
+        "data_release_digest": {"$ref": "#/$defs/digest"},
+        "capabilities": {"type": "array", "uniqueItems": true, "minItems": 1, "maxItems": 12, "items": {"$ref": "#/$defs/capability"}},
+        "resources": {"type": "array", "uniqueItems": true, "maxItems": 2, "items": {"$ref": "#/$defs/resource"}},
+        "issued_at": {"type": "integer", "minimum": 1},
+        "idle_expires_at": {"type": "integer", "minimum": 1},
+        "absolute_expires_at": {"type": "integer", "minimum": 1},
+        "limits": {
+          "type": "object", "additionalProperties": false,
+          "required": ["idle_seconds", "absolute_seconds", "maximum_tool_calls", "maximum_candidates_per_search"],
+          "properties": {
+            "idle_seconds": {"type": "integer", "minimum": 1, "maximum": 900},
+            "absolute_seconds": {"type": "integer", "minimum": 1, "maximum": 1800},
+            "maximum_tool_calls": {"type": "integer", "minimum": 1, "maximum": 50},
+            "maximum_candidates_per_search": {"type": "integer", "minimum": 1, "maximum": 25}
+          }
+        }
+      }
+    },
+    "tool_request": {
+      "type": "object", "additionalProperties": false,
+      "required": ["schema", "session_id", "capability", "adapter_id", "arguments"],
+      "properties": {
+        "schema": {"const": "questlog.alfador.tool-request.v1"},
+        "session_id": {"$ref": "#/$defs/id"},
+        "capability": {"$ref": "#/$defs/capability"},
+        "adapter_id": {"$ref": "#/$defs/id"},
+        "arguments": {
+          "description": "Fail-closed placeholder. A registered adapter must substitute its reviewed strict argument schema before tool activation.",
+          "type": "object", "additionalProperties": false, "maxProperties": 0
+        }
+      }
+    },
+    "execution_permit": {
+      "type": "object", "additionalProperties": false,
+      "required": ["schema", "permit_id", "service_id", "owner_user_id", "session_id", "consent_ref", "approval_ref", "agent_definition_digest", "policy_version", "game", "data_release_digest", "action", "resource", "proposal_digest", "changes_digest", "issued_at", "expires_at", "single_use"],
+      "properties": {
+        "schema": {"const": "questlog.alfador.execution-permit.v1"},
+        "permit_id": {"$ref": "#/$defs/id"},
+        "service_id": {"$ref": "#/$defs/id"},
+        "owner_user_id": {"type": "integer", "minimum": 1},
+        "session_id": {"$ref": "#/$defs/id"},
+        "consent_ref": {"$ref": "#/$defs/id"},
+        "approval_ref": {"$ref": "#/$defs/id"},
+        "agent_definition_digest": {"$ref": "#/$defs/digest"},
+        "policy_version": {"type": "integer", "minimum": 1},
+        "game": {"$ref": "#/$defs/game"},
+        "data_release_digest": {"$ref": "#/$defs/digest"},
+        "action": {"enum": ["build.revision.apply", "journey.change.apply"]},
+        "resource": {"$ref": "#/$defs/resource"},
+        "proposal_digest": {"$ref": "#/$defs/digest"},
+        "changes_digest": {"$ref": "#/$defs/digest"},
+        "issued_at": {"type": "integer", "minimum": 1},
+        "expires_at": {"type": "integer", "minimum": 1},
+        "single_use": {"const": true}
+      }
+    }
+  }
+}

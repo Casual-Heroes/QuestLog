@@ -33,6 +33,8 @@ class _ManualSessionDb:
 
     def execute(self, statement, params):
         sql = ' '.join(str(statement).split())
+        if sql.startswith('SELECT id FROM web_users WHERE id=:uid AND is_banned=0 AND is_disabled=0'):
+            return _Result(row=(7,))
         if sql.startswith(
             'SELECT death_count, timing_mode, session_start_ts, '
             'session_death_count'
@@ -87,6 +89,12 @@ def _session(db):
 
 
 class SoulslikeManualSessionTests(SimpleTestCase):
+    def setUp(self):
+        # This legacy unit double has no SQLAlchemy connection. The actual
+        # cross-client boundary is exercised with real fixture tables separately.
+        guard=patch('app.questlog_web.views_soulslike._native_tracker_conflict',return_value=None)
+        guard.start();self.addCleanup(guard.stop)
+
     def test_manual_start_then_stop_returns_authoritative_client_state(self):
         db = _ManualSessionDb()
         factory = RequestFactory()

@@ -26,8 +26,8 @@ def _native_worker(pipe, parent_pid, owner, row, operation, arguments):
         from . import research_adapters as adapters
         try:
             with session() as db:
-                from .research_pins import install_worker_guard
-                install_worker_guard(db, row['game'])
+                from .research_pins import install_worker_guard, public_lookup
+                install_worker_guard(db, row['game'], lookup=public_lookup(row['game'], row.get('mode'), operation))
                 data = adapters.output(portable(adapters.execute(db, owner, row, operation, arguments)))
             result = {'ok': True, 'data': data}
         except (Denied, BuildAnalysisError) as exc:

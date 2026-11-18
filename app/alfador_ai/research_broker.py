@@ -17,6 +17,7 @@ from app.alfador_tracker.database import session
 ROOT = '/api/v1/alfador-ai/research/'
 OPERATIONS = ('search', 'record', 'record-data', 'contract', 'calculate', 'selected-record',
     'selected-progress', 'selected-calculate', 'selected-compare',
+    'ffxiv-character-search', 'ffxiv-character', 'ffxiv-game-search', 'ffxiv-game-record', 
     'ffxiv-market', 'ffxiv-housing', 'ffxiv-hunts', 'ffxiv-guides',
     'ffxiv-gathering', 'ffxiv-ocean-fishing', 'ffxiv-resets', 'ffxiv-lfg',
     'ffxiv-selected-record')
@@ -80,6 +81,8 @@ def descriptor(db):
             'maximum_input_bytes': 131072, 'maximum_selected_resources': 4},
         'audit_retention_days': 180, 'writes': False, 'private_enumeration': False,
         'private_selection_contract_agreed': research_policy.PRIVATE_SELECTION_AGREED,
+        'enabled_games': sorted(research_policy.PILOT_GAMES) if research_policy.enabled(db) else [],
+        'ffxiv_research_enabled': False,
         'reserved_control_listener': True,
         'private_context_requires_browser_review': True, 'live_owner_acceptance': False}
 
@@ -106,11 +109,14 @@ def alive(row, now):
         and now-row['last_activity_at'] < (300 if row['status'] == 'pending' else IDLE))
 
 
-def check_context(db, row):
+def check_context(db, row, operation=None):
+    if row['game'] not in research_policy.PILOT_GAMES:
+        raise Denied('game_not_enabled_for_research_pilot', 403)
     if row['mode'] == 'selected' and not research_policy.PRIVATE_SELECTION_AGREED:
         raise Denied('private_selection_contract_not_agreed', 403)
     adapters.user(db, row['owner_id'], row['game'])
-    if adapters.release(db, row['game']) != json.loads(row['release_json']):
+    from .research_pins import public_lookup
+    if adapters.release(db, row['game'], lookup=public_lookup(row['game'], row['mode'], operation)) != json.loads(row['release_json']):
         raise Denied('release_changed', 409)
     for resource in json.loads(row['resources_json']):
         current = adapters.owned(db, row['owner_id'], row['game'], resource['kind'], resource['source_id'])
@@ -137,10 +143,13 @@ def begin(db, authorization, data, now=None):
     exact(data, {'game', 'mode', 'request_key'}); key(data['request_key'])
     if not isinstance(data['game'], str) or data['mode'] not in ('public', 'selected'):
         raise Denied('invalid_request')
+    if data['game'] not in research_policy.PILOT_GAMES:
+        raise Denied('game_not_enabled_for_research_pilot', 403)
     if data['mode'] == 'selected' and not research_policy.PRIVATE_SELECTION_AGREED:
         raise Denied('private_selection_contract_not_agreed', 403)
     adapters.matrix(data['game']); adapters.user(db, owner, data['game'])
-    release = adapters.release(db, data['game'])
+    from .research_pins import public_lookup
+    release = adapters.release(db, data['game'], lookup=public_lookup(data['game'], data['mode']))
     fingerprint = adapters.digest(data)
     previous = db.execute(select(s.sessions).where(s.sessions.c.owner_id == owner,
         s.sessions.c.grant_id == receipt['grant_id'], s.sessions.c.request_key == data['request_key'])).mappings().first()
@@ -256,11 +265,44 @@ def review(db, owner, session_id, decision=None, selections=(), now=None):
     return row
 
 
+
+def reserve_compute_worker(db, game, now):
+    """Keep a heavy ER/ERR cold read inside the existing service memory cap.
+
+    Lock the small existing lease pool during reservation, not during work. A
+    heavy read runs alone; smaller games retain their normal shared slots. This
+    neither raises limits nor creates a second queue/coordinator. Unknown active
+    lease identity is conservatively treated as heavy rather than overcommitted.
+    """
+    pool = db.execute(select(s.workers).order_by(s.workers.c.id)
+                      .with_for_update()).mappings().all()
+    active = [slot for slot in pool if slot['expires_at'] > now]
+    heavy = game in {'elden_ring', 'err'}
+    if active:
+        identities = [slot['session_id'] for slot in active if slot['session_id']]
+        games = dict(db.execute(select(s.sessions.c.id, s.sessions.c.game)
+                                .where(s.sessions.c.id.in_(identities))).all()) if identities else {}
+        if heavy or any(games.get(slot['session_id']) in {None, 'elden_ring', 'err'} for slot in active):
+            raise Denied('research_capacity_exhausted', 429)
+    worker = next((slot for slot in pool if slot['expires_at'] <= now), None)
+    if worker is None:
+        raise Denied('research_capacity_exhausted', 429)
+    return worker
+
+
 def execute(authorization, data):
     """Three short transactions; no authorization row lock across actual work."""
     exact(data, {'session_id', 'call_key', 'operation', 'arguments'}); key(data['call_key'])
     if data['operation'] not in OPERATIONS or not isinstance(data['arguments'], dict):
         raise Denied('unsupported_operation', 403)
+    # Pure selector validation precedes worker admission; no record is opened.
+    if data['operation'] in {'record-data', 'selected-record', 'selected-progress'}:
+        from app.corvus_gateway.game_services import field_parts
+        from app.corvus_gateway.build_analysis import BuildAnalysisError
+        try:
+            field_parts(data['arguments'].get('field', ''))
+        except BuildAnalysisError as exc:
+            raise Denied(exc.code, exc.status) from None
     if not execute_validator().is_valid(data):
         raise Denied('invalid_operation_arguments')
     fingerprint = adapters.digest(data); started = time.monotonic(); now = int(time.time())
@@ -269,7 +311,7 @@ def execute(authorization, data):
         row = row_for(db, owner, receipt, data['session_id'])
         if row['status'] != 'active' or not alive(row, now):
             raise Denied('session_expired_or_unapproved', 403)
-        check_context(db, row)
+        check_context(db, row, data['operation'])
         if data['operation'] in PRIVATE and row['mode'] != 'selected':
             raise Denied('selected_context_required', 403)
         previous = db.execute(select(s.calls).where(s.calls.c.session_id == row['id'], s.calls.c.key == data['call_key'])).mappings().first()
@@ -287,10 +329,7 @@ def execute(authorization, data):
             raise Denied('session_budget_exhausted', 429)
         if row['inflight_key'] and row['inflight_until'] > now:
             raise Denied('session_busy', 429)
-        worker = db.execute(select(s.workers).where(s.workers.c.expires_at <= now).order_by(s.workers.c.id)
-            .limit(1).with_for_update(skip_locked=True)).mappings().first()
-        if worker is None:
-            raise Denied('research_capacity_exhausted', 429)
+        worker = reserve_compute_worker(db, row['game'], now)
         db.execute(update(s.workers).where(s.workers.c.id == worker['id']).values(
             session_id=row['id'], call_key=data['call_key'], expires_at=now+WORK_SECONDS+10))
         db.execute(update(s.sessions).where(s.sessions.c.id == row['id']).values(call_count=row['call_count']+1,
@@ -319,7 +358,7 @@ def execute(authorization, data):
             if (owner != final_owner or receipt != final or current['status'] != 'active'
                     or not alive(current, int(time.time())) or current['inflight_key'] != data['call_key']):
                 raise Denied('authorization_changed', 401)
-            check_context(db, current)
+            check_context(db, current, data['operation'])
             if error is None:
                 response = {'schema': 'questlog.ai-research-result.v1', 'session_id': row['id'],
                     'grant_id': final['grant_id'], 'subject_id': final['subject_id'], 'device_id': final['device_id'],
