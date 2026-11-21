@@ -158,7 +158,7 @@ class Engine:
             if self.journal.get('planning:'+task['id']) and final['next_request'] is None:raise Halt('revision_proposal_required')
             active.update(phase='verify_model',turn_id=turn_id);self.journal.put('active',active)
             return task,{'turn_id':turn_id,'terminal':True,'no_tools':no_tools,'nonempty_final':True,
-                'next_request':final['next_request'],'artifact_path':final['artifact_path']}
+                'summary':final['summary'].strip(),'next_request':final['next_request'],'artifact_path':final['artifact_path']}
         except BaseException:
             if active.get('turn_id'):
                 try:rpc.call('turn/interrupt',{'threadId':self.profile['chat_id'],'turnId':active['turn_id']},timeout=5)
@@ -266,7 +266,7 @@ class Engine:
             'action':task['action'],'checks':{name:'passed' for name in task['checks']},'step_receipts':artifacts,
             'native_configuration_sha256':self.config['_sha256'],'artifact_sha256':task['artifact_sha256']})
         evidence={'checks':{name:'passed' for name in task['checks']},'artifacts':[completed],
-            'summary':'Native executor verified exact authority, independent checks and delivered result bytes.'}
+            'summary':facts.get('summary') or 'Native executor verified exact authority, independent checks and delivered result bytes.'}
         active['phase']='report';self.journal.put('active',active);self.maintain(task)
         if deployment:value=self.proc(task,active,'procedure_report',{'status':'completed','summary':evidence['summary'],'evidence':evidence});finished=value['execution_task']
         else:

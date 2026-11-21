@@ -94,6 +94,30 @@ class RecoveryTests(unittest.TestCase):
             finally:
                 journal.close()
 
+    def test_connection_reset_before_response_is_a_transport_failure(self):
+        class ResetOpener:
+            def open(self, request, timeout):
+                raise ConnectionResetError()
+        with tempfile.TemporaryDirectory() as directory:
+            journal = Journal(Path(directory) / 'journal.sqlite3')
+            try:
+                with self.assertRaisesRegex(Halt, '^dispatcher_offline_reconcile$'):
+                    self.client(journal, ResetOpener()).call('reset-open', 'claim', {})
+            finally:
+                journal.close()
+
+    def test_connection_reset_and_timeout_during_read_never_accept_partial_data(self):
+        for error in (ConnectionResetError(), TimeoutError()):
+            with self.subTest(error=type(error).__name__), tempfile.TemporaryDirectory() as directory:
+                journal = Journal(Path(directory) / 'journal.sqlite3')
+                response = Response(error=error)
+                try:
+                    with self.assertRaisesRegex(Halt, '^dispatcher_offline_reconcile$'):
+                        self.client(journal, Opener(response)).call('reset-read', 'claim', {})
+                    self.assertTrue(response.closed)
+                finally:
+                    journal.close()
+
     def test_complete_invalid_json_is_not_reclassified_as_transient(self):
         with tempfile.TemporaryDirectory() as directory:
             journal = Journal(Path(directory) / 'journal.sqlite3')

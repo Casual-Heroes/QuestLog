@@ -28,7 +28,8 @@ events=Table('web_handoff_review_events',metadata,Column('id',String(36),primary
     Column('review_id',String(36),nullable=False),Column('action',String(32),nullable=False),
     Column('actor_id',BigInteger),Column('revision',BigInteger,nullable=False),
     Column('plan_digest',String(64)),Column('plan_json',Text),Column('created_at',BigInteger,nullable=False),
-    Index('ix_handoff_review_event','review_id','created_at'),**OPTIONS)
+    Index('ix_handoff_review_event','review_id','created_at'),
+    Index('ix_handoff_dispatcher_snapshot','action','review_id','revision','created_at'),**OPTIONS)
 
 
 class Rejected(ValueError):
@@ -62,7 +63,10 @@ def ready(db):
         unique={tuple(c.columns.keys()) for c in table.constraints if isinstance(c,UniqueConstraint)}
         if not unique<={tuple(c['column_names']) for c in checker.get_unique_constraints(table.name)}:return False
         indexes={tuple(v['column_names']) for v in checker.get_indexes(table.name)}
-        if any(tuple(c.name for c in index.columns) not in indexes for index in table.indexes):return False
+        # This additive performance index is installed separately on existing
+        # stores. Its absence must not disable approvals or worker polling.
+        required_indexes=[index for index in table.indexes if index.name!='ix_handoff_dispatcher_snapshot']
+        if any(tuple(c.name for c in index.columns) not in indexes for index in required_indexes):return False
         if db.bind.dialect.name in ('mysql','mariadb'):
             options=checker.get_table_options(table.name)
             if str(options.get('mysql_engine',options.get('mariadb_engine',''))).lower()!='innodb':return False

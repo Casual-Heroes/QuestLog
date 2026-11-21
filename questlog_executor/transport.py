@@ -84,10 +84,10 @@ class Client:
             response=self.opener.open(urllib.request.Request(ORIGIN+PATH,data=body,headers=headers,method='POST'),timeout=15)
         except urllib.error.HTTPError as error:
             code=error.code;error.close();raise Halt('dispatcher_http_'+str(code)) from None
-        except (urllib.error.URLError,TimeoutError):raise Halt('dispatcher_offline_reconcile') from None
+        except (urllib.error.URLError,TimeoutError,ConnectionError):raise Halt('dispatcher_offline_reconcile') from None
         with response:
             try:raw=response.read(65537)
-            except IncompleteRead:raise Halt('dispatcher_offline_reconcile') from None
+            except (IncompleteRead,TimeoutError,ConnectionError):raise Halt('dispatcher_offline_reconcile') from None
             if len(raw)>65536:raise Halt('reply_size')
             value=decode(raw);self.validators[version].validate(value)
             if value.get('version')!=version:raise Halt('reply_version_mismatch')

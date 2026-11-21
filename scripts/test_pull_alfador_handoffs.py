@@ -92,6 +92,18 @@ class ReturnSyncTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'linked_destination'):
                 sync.select_batch([{'name': 'linked.json', 'bytes': 1, 'mtime_ns': 1}], {}, root, 1, 5)
 
+    def test_low_disk_defers_bulk_but_keeps_small_control_packets_moving(self):
+        with tempfile.TemporaryDirectory() as directory:
+            items = [{'name': 'current-request.json', 'bytes': 4096, 'mtime_ns': 1},
+                     {'name': 'large-history.zip', 'bytes': 2 * sync.CONTROL_LIMIT, 'mtime_ns': 2}]
+            batch, pending = sync.select_batch(items, {}, Path(directory), 10, 128 * 1024 * 1024,
+                                               sync.CONTROL_RESERVE + 1024 * 1024)
+            self.assertEqual([r['name'] for r in batch], ['current-request.json'])
+            self.assertEqual(pending, 2)
+            batch, _ = sync.select_batch(items, {}, Path(directory), 10, 128 * 1024 * 1024,
+                                          sync.CONTROL_RESERVE)
+            self.assertEqual(batch, [])
+
 
 if __name__ == '__main__':
     unittest.main()

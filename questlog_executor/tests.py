@@ -259,6 +259,9 @@ class ExecutorTests(SimpleTestCase):
             development=workflow.pending(db,candidate,1);workflow.approve(db,development['id'],development['revision'],1)
         self.assertEqual(self.runner.tick(),'completed');self.assertFalse((product/'installed.txt').exists())
         with self.db() as db:
+            completed=state.latest(db,'dispatcher_task',development['id'])
+            self.assertEqual(completed['last_report'],'Fixture task.')
+            self.assertEqual(completed['evidence']['summary'],'Fixture task.')
             request=next(t for t in state.all_latest(db,'dispatcher_task') if t['action']=='install')
             self.assertEqual(request['state'],'pending_approval')
             workflow.reject(db,request['id'],request['revision'],1,'Document the rollback verification.')

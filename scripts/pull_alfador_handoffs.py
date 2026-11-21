@@ -9,6 +9,7 @@ from pathlib import Path
 import re
 import selectors
 import shlex
+import shutil
 import subprocess
 import tempfile
 import time
@@ -17,6 +18,9 @@ REMOTE = 'ryven@192.168.2.154'
 SOURCE = '/home/ryven/ServerHandoffs/outbox'
 SAFE = re.compile(r'[A-Za-z0-9][A-Za-z0-9._-]{0,239}\Z')
 FORBIDDEN = ('.env', 'credential', 'private-key', 'private_key', 'password', 'secret', 'token')
+CONTROL_LIMIT = 1024 * 1024
+CONTROL_RESERVE = 512 * 1024 * 1024
+BULK_RESERVE = 2 * 1024 * 1024 * 1024
 PROGRAM = r'''
 import os,sys,json,stat,hashlib,re
 from pathlib import Path
@@ -119,7 +123,7 @@ def download(item, staged):
         process.stdout.close()
 
 
-def select_batch(inventory, cache, destination, max_files, max_bytes):
+def select_batch(inventory, cache, destination, max_files, max_bytes, free_bytes=None):
     candidates = []
     for item in inventory:
         if not allowed(item.get('name')) or type(item.get('bytes')) is not int or item['bytes'] < 0:
@@ -141,6 +145,9 @@ def select_batch(inventory, cache, destination, max_files, max_bytes):
         if len(selected) >= max_files:
             break
         if item['bytes'] > max_bytes - total:
+            continue
+        reserve = CONTROL_RESERVE if item['bytes'] <= CONTROL_LIMIT else BULK_RESERVE
+        if free_bytes is not None and free_bytes - total - item['bytes'] < reserve:
             continue
         selected.append(item)
         total += item['bytes']
@@ -181,7 +188,8 @@ def main():
             raise ValueError('linked_state')
         cache = json.loads(state_path.read_text()) if state_path.exists() else {}
         inventory = remote('inventory', [])
-        batch, pending = select_batch(inventory, cache, args.destination, args.max_files, args.max_bytes)
+        free_bytes = shutil.disk_usage(args.destination).free
+        batch, pending = select_batch(inventory, cache, args.destination, args.max_files, args.max_bytes, free_bytes)
         hashes = remote('hash', [item['name'] for item in batch]) if batch else []
         if {h['name'] for h in hashes} != {h['name'] for h in batch}:
             raise ValueError('source_inventory_changed')
@@ -206,7 +214,9 @@ def main():
         temporary_state.write_text(json.dumps(cache, sort_keys=True) + '\n')
         os.replace(temporary_state, state_path)
         print(json.dumps({'direction': 'server_b_to_server_a', 'files': outcomes,
-                          'remaining_candidates': pending - len(batch), 'execution_performed': False}))
+                          'remaining_candidates': pending - len(batch), 'free_bytes_before': free_bytes,
+                          'bulk_reserve_bytes': BULK_RESERVE, 'control_reserve_bytes': CONTROL_RESERVE,
+                          'execution_performed': False}))
 
 
 if __name__ == '__main__':
