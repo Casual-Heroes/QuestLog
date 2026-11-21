@@ -1,0 +1,48 @@
+// Exercise the shipped queue script's tab visibility and selected-task behavior.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+const elements = new Map(), events = new Map(), timers = new Map();
+let hidden = true, observer, requests = 0, timerId = 0, scrolls = 0;
+class Element {
+  constructor() { this.children = []; this.dataset = {}; this.listeners = {}; this.value = ''; this.classList = {contains: () => hidden}; }
+  get options() { return this.children; }
+  set id(value) { this._id = value; elements.set(value, this); }
+  appendChild(child) { this.children.push(child); return child; }
+  replaceChildren(...children) { this.children = children; }
+  addEventListener(name, callback) { this.listeners[name] = callback; }
+  setAttribute() {}
+  querySelector() { return null; }
+  scrollIntoView() { scrolls++; }
+}
+const element = id => { if (!elements.has(id)) elements.set(id, new Element()); return elements.get(id); };
+const taskId = '00000000-0000-4000-8000-000000000001';
+const data = {policy: {enabled: true}, workers: [], tasks: [{id: taskId, action: 'review', team: 'server_b',
+  worker_id: 'core', state: 'completed', display_state: 'completed', queue_order: 1, instructions: 'Synthetic review.',
+  checks: ['result'], worktree: '/synthetic', artifact_sha256: 'a'.repeat(64)},
+  {id: 'older-unresolved', action: 'review', team: 'server_a', worker_id: 'server-a', state: 'reconcile_required',
+    display_state: 'reconcile_required', queue_order: 0, instructions: 'Needs reconciliation.', checks: ['result'],
+    worktree: '/synthetic-server-a', artifact_sha256: 'b'.repeat(64)}]};
+vm.runInNewContext(fs.readFileSync('app/questlog_web/static/questlog_web/questlog-dispatcher.20261121-tab01.js', 'utf8'), {
+  document: {getElementById: element, createElement: () => new Element(), readyState: 'complete', hidden: false,
+    addEventListener(name, fn) { events.set(name, fn); }},
+  location: {search: '?tab=work-approvals&dispatcher_task=' + taskId}, URLSearchParams, AbortController,
+  setTimeout(fn, delay) { const id = ++timerId; timers.set(id, {fn, delay}); return id; },
+  clearTimeout(id) { timers.delete(id); },
+  MutationObserver: class { constructor(fn) { observer = fn; } observe() {} },
+  async csrfFetch(_url, options) { assert.equal(options.method, 'GET'); requests++; return {ok: true, json: async () => data}; }
+});
+const settle = () => new Promise(resolve => setImmediate(resolve));
+await settle(); assert.equal(requests, 0, 'hidden tab makes no queue requests');
+hidden = false; observer(); await settle();
+assert.equal(requests, 1); assert.equal(scrolls, 1, 'selected task is scrolled into view in its own tab');
+assert.equal(element('dispatcher-tasks').children.length, 2);
+assert.equal(element('dispatcher-tasks').children[0]._id, 'dispatcher-task-older-unresolved', 'unresolved work precedes newer completed history');
+assert.ok([...timers.values()].some(timer => timer.delay === 15000));
+hidden = true; observer();
+assert.ok(![...timers.values()].some(timer => timer.delay === 15000), 'closing the tab stops its poll timer');
+events.get('questlog-workflow-changed')(); await settle();
+assert.equal(requests, 1, 'background workflow updates do not load a hidden tab');
+hidden = false; observer(); await settle();
+assert.equal(requests, 2); assert.equal(scrolls, 1, 'reopening refreshes without repeatedly moving focus');
+console.log('Work approvals tab visibility, refresh and selected-task checks passed.');

@@ -139,6 +139,7 @@
         {% if not is_mod_only %}<option value="route-studio" data-url="{% url 'questlog_web_route_studio' %}">ER + ERR Route Studio</option>{% endif %}
         {% if not is_mod_only %}<option value="broadcasts">Broadcasts</option>{% endif %}
         {% if not is_mod_only %}<option value="handoff-reviews">Handoff reviews</option>{% endif %}
+        {% if not is_mod_only %}<option value="work-approvals">Work approvals</option>{% endif %}
         <option value="communities">Communities</option>
         <option value="posts">Content Mod</option>
         <option value="creators">Creators</option>
@@ -264,6 +265,9 @@
           </button>
           <button data-csp-click="switchTab('handoff-reviews')" id="tab-handoff-reviews" class="admin-tab px-3 py-1.5 rounded-md text-sm font-medium transition">
             <i class="fas fa-inbox mr-1"></i>Handoff reviews
+          </button>
+          <button data-csp-click="switchTab('work-approvals')" id="tab-work-approvals" class="admin-tab px-3 py-1.5 rounded-md text-sm font-medium transition">
+            <i class="fas fa-tasks mr-1"></i>Work approvals
           </button>
           <button data-csp-click="switchTab('bot-network')" id="tab-bot-network" class="admin-tab px-3 py-1.5 rounded-md text-sm font-medium transition">
             <i class="fas fa-network-wired mr-1"></i>Bot Network
@@ -3481,7 +3485,8 @@ document.addEventListener('DOMContentLoaded', () => {
   loadMemberActivity();
   const adminParams = new URLSearchParams(window.location.search);
   // Keep existing handoff alert links working after moving reviews out of Broadcasts.
-  const urlTab = adminParams.has('handoff') && adminParams.get('tab') === 'broadcasts' ? 'handoff-reviews' : adminParams.get('tab');
+  const taskOnlyLink = adminParams.has('dispatcher_task') && !adminParams.has('handoff');
+  const urlTab = taskOnlyLink ? 'work-approvals' : adminParams.has('handoff') && adminParams.get('tab') === 'broadcasts' ? 'handoff-reviews' : adminParams.get('tab');
   switchTab(urlTab && document.getElementById('panel-' + urlTab) ? urlTab : 'audit');
   createCustomSelect({
     container: document.getElementById('eacGenPlatformContainer'),
@@ -5047,6 +5052,9 @@ function renderBotStats(d) {
 {% if not is_mod_only %}
 <div id="panel-handoff-reviews" class="admin-panel hidden">
   {% include 'questlog_web/partials/handoff_reviews.html' %}
+</div>
+<div id="panel-work-approvals" class="admin-panel hidden">
+  {% include 'questlog_web/partials/work_approvals.html' %}
 </div>
 {% endif %}
 <div id="panel-broadcasts" class="admin-panel hidden">

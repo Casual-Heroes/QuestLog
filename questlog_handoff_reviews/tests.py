@@ -193,8 +193,15 @@ class ReviewTests(SimpleTestCase):
         self.assertNotIn("partials/handoff_reviews.html",source[source.index('<div id="panel-broadcasts"'):source.index('<div id="panel-broadcasts"')+300])
         partial=render_to_string('questlog_web/partials/handoff_reviews.html')
         for name in ('pending','approved','rejected'):self.assertIn('id="handoff-tab-'+name+'"',partial)
-        self.assertIn('Developer setup: connect a worker',partial)
-        self.assertIn('Advanced: manually assign development work',partial)
+        work=render_to_string('questlog_web/partials/work_approvals.html')
+        self.assertNotIn('id="dispatcher-console"',partial)
+        self.assertIn('id="tab-work-approvals"',source)
+        self.assertIn('<option value="work-approvals">Work approvals</option>',source)
+        self.assertIn('id="panel-work-approvals"',source)
+        self.assertIn('Developer setup: connect a worker',work)
+        self.assertIn('Advanced: manually assign development work',work)
+        self.assertEqual((partial+work).count('id="dispatcher-console"'),1)
+        self.assertEqual((partial+work).count('id="dispatcher-workers"'),1)
 
     def test_unauthenticated_and_non_admin_denied(self):
         self.assertEqual(self.http(views.listing,user=None).status_code,401)
