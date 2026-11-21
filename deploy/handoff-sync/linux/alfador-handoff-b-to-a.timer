@@ -1,0 +1,12 @@
+[Unit]
+Description=Keep Server A current with Server B handoffs and receipts
+
+[Timer]
+OnBootSec=1min
+OnUnitInactiveSec=2min
+AccuracySec=10s
+Persistent=true
+Unit=alfador-handoff-b-to-a.service
+
+[Install]
+WantedBy=timers.target

@@ -14,7 +14,7 @@ ALIASES={'server_a':'server_a','server-a':'server_a','server-a-owner':'server_a'
     'server_b':'server_b','server-b':'server_b','server-b-core':'server_b','Server B Core':'server_b','Server B/Core':'server_b',
     'Server B / Core':'server_b','Server B operator':'server_b',
     'desktop':'desktop','windows-desktop':'desktop','Windows Desktop':'desktop','Desktop':'desktop',
-    'addon':'addon','ffxiv-addon':'addon','FFXIV add-on':'addon','ffxiv':'addon'}
+    'addon':'addon','ffxiv-addon':'addon','FFXIV add-on':'addon','ffxiv':'addon','wow-addon':'addon'}
 
 def identity(value):
     try:return isinstance(value,str) and str(UUID(value))==value

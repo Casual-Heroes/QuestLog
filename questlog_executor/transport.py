@@ -1,5 +1,6 @@
 """Existing device key, fixed signed origin, durable operations and live budgets."""
 import base64,hashlib,json,time,urllib.request,urllib.error,uuid
+from http.client import IncompleteRead
 from pathlib import Path
 from .state import Halt,canonical,digest,regular,file_sha
 
@@ -85,7 +86,8 @@ class Client:
             code=error.code;error.close();raise Halt('dispatcher_http_'+str(code)) from None
         except (urllib.error.URLError,TimeoutError):raise Halt('dispatcher_offline_reconcile') from None
         with response:
-            raw=response.read(65537)
+            try:raw=response.read(65537)
+            except IncompleteRead:raise Halt('dispatcher_offline_reconcile') from None
             if len(raw)>65536:raise Halt('reply_size')
             value=decode(raw);self.validators[version].validate(value)
             if value.get('version')!=version:raise Halt('reply_version_mismatch')
