@@ -130,6 +130,8 @@ class BridgeTests(SimpleTestCase):
         with self.db() as db,self.assertRaises(s.Rejected):b.accept_response(db,self.response(packet,'in_progress',3))
 
     def test_missing_recipient_is_not_guessed(self):
+        self.assertEqual(b.routes({'declared_recipients':['Core source maintainer']},'acknowledge'),['server_b'])
+        self.assertEqual(b.routes({'declared_recipients':['Unknown source maintainer']},'acknowledge'),[])
         self.assertEqual(b.routes({'declared_publisher':'unidentified'},'acknowledge'),[])
         self.assertEqual(b.routes({'description':{'publisher':'Server A / QuestLog','recipients':['windows-desktop']}},'request_info'),['server_a'])
 

@@ -25,7 +25,7 @@ def document_facts(text):
             if current:paragraphs.append(' '.join(current));current=[]
             continue
         if fenced:continue
-        inline=re.match(r'^(From|Sender|Publisher):\s*(.+?)\.\s*(Recipients|Audience|To):\s*(.+)$',line,re.I)
+        inline=re.match(r'^(From|Sender|Publisher):\s*(.+?)\.\s*(Recipients?|Audience|To):\s*(.+)$',line,re.I)
         if inline:
             facts[inline.group(1).lower()]=inline.group(2).strip()[:100]
             facts[inline.group(3).lower()]=inline.group(4).strip().rstrip('.')[:500]
@@ -35,9 +35,12 @@ def document_facts(text):
             headings.append(heading.group(1)[:200])
             if current:paragraphs.append(' '.join(current));current=[]
             continue
-        match=re.match(r'^(From|Sender|Publisher|Recipients|Audience|To|Status|Target|Install location|Working directory):\s*(.+)$',line,re.I)
+        match=re.match(r'^(From|Sender|Publisher|Recipients?|Audience|To|Status|Target|Install location|Working directory):\s*(.+)$',line,re.I)
         if match:
-            facts[match.group(1).lower()]=match.group(2)[:500];continue
+            key=match.group(1).lower();value=match.group(2)
+            if key in ('recipient','recipients','audience','to'):
+                value=re.split(r'\.\s+Purpose:\s*',value,maxsplit=1,flags=re.I)[0]
+            facts[key]=value[:500];continue
         if not line.strip():
             if current:paragraphs.append(' '.join(current));current=[]
         else:current.append(line.strip())
@@ -140,7 +143,7 @@ def interpret(sha,value):
             lines=text.splitlines()
             if lines and lines[0].lstrip().startswith('#'):document_title=lines[0].lstrip('# ').strip()[:200]
             declared_publisher=facts.get('from') or facts.get('sender') or facts.get('publisher')
-            recipient=facts.get('recipients') or facts.get('audience') or facts.get('to')
+            recipient=facts.get('recipients') or facts.get('recipient') or facts.get('audience') or facts.get('to')
             if recipient:declared_recipients=[part.strip().rstrip('.') for part in re.split('[;,]',recipient) if part.strip()]
     else:text=None
     # Bounded companion evidence can supply explicit routing, but never approval.
@@ -161,7 +164,7 @@ def interpret(sha,value):
                 and no_secrets(support['text']) and no_secrets(proof['text']),'supporting_hash_mismatch')
             facts=document_facts(support['text'])
             if not declared_publisher:declared_publisher=facts.get('sender') or facts.get('publisher') or facts.get('from')
-            recipient=facts.get('recipients') or facts.get('audience') or facts.get('to')
+            recipient=facts.get('recipients') or facts.get('recipient') or facts.get('audience') or facts.get('to')
             if not declared_recipients and recipient:declared_recipients=[part.strip().rstrip('.') for part in re.split('[;,]',recipient) if part.strip()]
         except (s.Rejected,ValueError,TypeError):errors.append('Companion routing document could not be matched to this artifact checksum.')
     legacy=value.get('intent')

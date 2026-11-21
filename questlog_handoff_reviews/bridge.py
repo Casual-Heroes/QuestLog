@@ -12,7 +12,7 @@ ALIASES={'server_a':'server_a','server-a':'server_a','server-a-owner':'server_a'
     'server-a-reference':'server_a','Core/Server B':'server_b','FFXIV addon development':'addon',
     'Server A / QuestLog':'server_a','Server A':'server_a',
     'server_b':'server_b','server-b':'server_b','server-b-core':'server_b','Server B Core':'server_b','Server B/Core':'server_b',
-    'Server B / Core':'server_b','Server B operator':'server_b',
+    'Server B / Core':'server_b','Server B operator':'server_b','Core source maintainer':'server_b',
     'desktop':'desktop','windows-desktop':'desktop','Windows Desktop':'desktop','Desktop':'desktop',
     'addon':'addon','ffxiv-addon':'addon','FFXIV add-on':'addon','ffxiv':'addon','wow-addon':'addon'}
 

@@ -159,6 +159,16 @@ class ContextTests(SimpleTestCase):
         self.assertFalse(value['approval_ready'])
         self.assertFalse(any('Do not guess who should install' in error for error in value['errors']))
 
+    def test_singular_source_review_recipient_with_inline_purpose(self):
+        text='# WoW Forever activity advice routing\n\nRecipient: Core source maintainer. Purpose: review the source patch. No installation.\n'
+        value=c.interpret(hashlib.sha256(text.encode()).hexdigest(),envelope(text=text))
+        self.assertEqual(value['declared_recipients'],['Core source maintainer'])
+        self.assertEqual(value['kind'],'documentation')
+        self.assertFalse(value['approval_ready'])
+        from . import bridge
+        self.assertEqual(bridge.routes(value,'acknowledge'),['server_b'])
+
+
     def test_publication_bound_to_exact_artifact_supplies_routing(self):
         value=envelope();metadata={'schema':'alfador.shared-handoff.v1','sha256':'a'*64,
             'source_team':'server-b','recipients':['server-a'],'note':'Review the matched release.'}
