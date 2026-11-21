@@ -68,9 +68,11 @@ def listing(db,request):
     total=db.execute(select(func.count()).select_from(s.reviews).where(buckets[view])).scalar_one()
     counts={key:db.execute(select(func.count()).select_from(s.reviews).where(buckets[key])).scalar_one() for key in ('pending','approved','rejected')}
     values=[s.public(row,now) for row in rows]
-    if chosen and selected not in [row['id'] for row in values]:values.insert(0,s.public(chosen,now))
+    if chosen:
+        values=[row for row in values if row['id']!=selected]
+        values.insert(0,s.public(chosen,now))
     policy=db.execute(select(s.policy).where(s.policy.c.id=='handoffs')).mappings().one()
-    return {'reviews':execution.attach(db,bridge.attach(db,context.attach(db,supporting.attach(db,values)))),'pending_count':counts['pending'],'counts':counts,'view':view,'limit':50,'execution_supported':False,
+    return {'reviews':execution.attach(db,bridge.attach(db,context.attach(db,supporting.attach(db,values)))),'selected_id':chosen['id'] if chosen else None,'pending_count':counts['pending'],'counts':counts,'view':view,'limit':50,'execution_supported':False,
         'context_enabled':context.enabled(db),
         'offset':offset,'total':total,'has_more':offset+50<total,
         'monitor_enabled':bool(policy['enabled']),'last_poll_at':policy['last_poll_at'],

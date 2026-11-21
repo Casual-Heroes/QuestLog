@@ -161,6 +161,24 @@ class ReviewTests(SimpleTestCase):
         value=json.loads(self.http(views.listing,data={'view':'pending','selected':row['id']}).content)
         self.assertEqual(value['view'],'rejected');self.assertEqual(value['reviews'][0]['id'],row['id'])
 
+    def test_selected_request_is_first_and_stays_visible_on_repeated_refreshes(self):
+        with self.db() as db:
+            records=[s.arrival(db,{**self.event,'path':'synthetic/focus-'+str(i)+'.zip'},1000+i)[0] for i in range(55)]
+        for chosen in (records[40], records[0]):
+            for _ in range(2):
+                value=json.loads(self.http(views.listing,data={'view':'pending','selected':chosen['id']}).content)
+                self.assertEqual(value['reviews'][0]['id'],chosen['id'])
+                self.assertEqual(value['selected_id'],chosen['id'])
+                self.assertEqual(sum(row['id']==chosen['id'] for row in value['reviews']),1)
+
+    def test_selected_metadata_link_identifies_its_primary_request(self):
+        primary=self.arrived()
+        with self.db() as db:
+            sidecar,_=s.arrival(db,{**self.event,'path':self.event['path']+'.review.json'},1001)
+        value=json.loads(self.http(views.listing,data={'view':'pending','selected':sidecar['id']}).content)
+        self.assertEqual(value['selected_id'],primary['id'])
+        self.assertEqual(value['reviews'][0]['id'],primary['id'])
+
     def test_status_filter_rejects_unknown_and_duplicate_values(self):
         self.assertEqual(self.http(views.listing,data={'view':'install'}).status_code,400)
         self.assertEqual(self.http(views.listing,data={'view':['pending','approved']}).status_code,400)
