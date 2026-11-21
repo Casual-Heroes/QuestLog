@@ -134,12 +134,12 @@ class ReviewTests(SimpleTestCase):
                 row,_=s.arrival(db,{**self.event,'path':'synthetic/'+str(index)+'.zip'},now)
                 db.execute(update(s.reviews).where(s.reviews.c.id==row['id']).values(status=state,
                     approval_expires_at=now+1000 if index==3 else now-1 if index==8 else None))
-        for view,count in (('pending',5),('approved',2),('rejected',3)):
+        for view,count in (('pending',5),('approved',1),('acked',1),('rejected',3)):
             response=self.http(views.listing,data={'view':view})
             self.assertEqual(response.status_code,200,response.content)
             value=json.loads(response.content)
             self.assertEqual(value['total'],count);self.assertEqual(len(value['reviews']),count)
-            self.assertEqual(value['counts'],{'pending':5,'approved':2,'rejected':3})
+            self.assertEqual(value['counts'],{'pending':5,'approved':1,'acked':1,'rejected':3})
         with self.db() as db:
             self.assertEqual(db.execute(select(func.count()).select_from(s.events).where(s.events.c.action=='approve')).scalar_one(),0)
 
@@ -149,9 +149,11 @@ class ReviewTests(SimpleTestCase):
                 row,_=s.arrival(db,{**self.event,'path':'synthetic/'+str(index)+'.zip'},1000+index)
                 db.execute(update(s.reviews).where(s.reviews.c.id==row['id']).values(status='acknowledged'))
             s.arrival(db,{**self.event,'path':'synthetic/pending.zip'},2000)
-        value=json.loads(self.http(views.listing,data={'view':'approved','offset':'50'}).content)
+        value=json.loads(self.http(views.listing,data={'view':'acked','offset':'50'}).content)
         self.assertEqual(value['total'],53);self.assertEqual(len(value['reviews']),3)
         self.assertTrue(all(row['status']=='acknowledged' for row in value['reviews']))
+        approved=json.loads(self.http(views.listing,data={'view':'approved'}).content)
+        self.assertEqual(approved['total'],0);self.assertEqual(approved['reviews'],[])
         value=json.loads(self.http(views.listing,data={'view':'pending'}).content)
         self.assertEqual(value['total'],1);self.assertEqual(value['reviews'][0]['status'],'pending_review')
 
@@ -160,6 +162,16 @@ class ReviewTests(SimpleTestCase):
         with self.db() as db:db.execute(update(s.reviews).where(s.reviews.c.id==row['id']).values(status='rejected'))
         value=json.loads(self.http(views.listing,data={'view':'pending','selected':row['id']}).content)
         self.assertEqual(value['view'],'rejected');self.assertEqual(value['reviews'][0]['id'],row['id'])
+
+    def test_acknowledged_link_selects_acked_without_changing_the_owner_decision(self):
+        row=self.arrived()
+        with self.db() as db:db.execute(update(s.reviews).where(s.reviews.c.id==row['id']).values(status='acknowledged'))
+        value=json.loads(self.http(views.listing,data={'view':'approved','selected':row['id']}).content)
+        self.assertEqual(value['view'],'acked');self.assertEqual(value['reviews'][0]['id'],row['id'])
+        self.assertEqual(value['reviews'][0]['status'],'acknowledged')
+        self.assertEqual(value['counts']['approved'],0);self.assertEqual(value['counts']['acked'],1)
+        with self.db() as db:
+            self.assertEqual(db.execute(select(func.count()).select_from(s.events).where(s.events.c.action=='approve')).scalar_one(),0)
 
     def test_selected_request_is_first_and_stays_visible_on_repeated_refreshes(self):
         with self.db() as db:
@@ -192,7 +204,7 @@ class ReviewTests(SimpleTestCase):
         self.assertIn('id="panel-handoff-reviews"',source)
         self.assertNotIn("partials/handoff_reviews.html",source[source.index('<div id="panel-broadcasts"'):source.index('<div id="panel-broadcasts"')+300])
         partial=render_to_string('questlog_web/partials/handoff_reviews.html')
-        for name in ('pending','approved','rejected'):self.assertIn('id="handoff-tab-'+name+'"',partial)
+        for name in ('pending','approved','acked','rejected'):self.assertIn('id="handoff-tab-'+name+'"',partial)
         work=render_to_string('questlog_web/partials/work_approvals.html')
         self.assertNotIn('id="dispatcher-console"',partial)
         self.assertIn('id="tab-work-approvals"',source)
@@ -202,6 +214,9 @@ class ReviewTests(SimpleTestCase):
         self.assertIn('Advanced: manually assign development work',work)
         self.assertEqual((partial+work).count('id="dispatcher-console"'),1)
         self.assertEqual((partial+work).count('id="dispatcher-workers"'),1)
+        for name in ('pending','approved','active','completed','rejected','attention','all'):
+            self.assertIn('id="work-tab-'+name+'"',work)
+        self.assertLess(work.index('id="dispatcher-tasks"'),work.index('id="dispatcher-workers"'))
 
     def test_unauthenticated_and_non_admin_denied(self):
         self.assertEqual(self.http(views.listing,user=None).status_code,401)

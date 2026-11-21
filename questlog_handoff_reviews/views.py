@@ -39,17 +39,18 @@ def listing(db,request):
     offset=request.GET.get('offset','0')
     s.require(offset.isascii() and offset.isdecimal() and len(offset)<=7 and int(offset)<=1000000)
     offset=int(offset)
-    view=request.GET.get('view','all');s.require(view in ('all','pending','approved','rejected'),'invalid_review_view')
+    view=request.GET.get('view','all');s.require(view in ('all','pending','approved','acked','rejected'),'invalid_review_view')
     now=int(time.time())
     completions=execution.verified_completions(db)
     completed=s.reviews.c.id.in_(list(completions))
-    approved=or_(s.reviews.c.status=='acknowledged',and_(s.reviews.c.status=='approved',or_(s.reviews.c.approval_expires_at>now,completed)))
+    approved=and_(s.reviews.c.status=='approved',or_(s.reviews.c.approval_expires_at>now,completed))
+    acked=s.reviews.c.status=='acknowledged'
     rejected=s.reviews.c.status.in_(['rejected','revoked','superseded'])
     visible=supporting.visible()
     # SQL NULL approval expiry is expired/unauthorized, not a missing row.
     pending=and_(visible,or_(s.reviews.c.status.not_in(['acknowledged','approved','rejected','revoked','superseded']),
         and_(s.reviews.c.status=='approved',~completed,or_(s.reviews.c.approval_expires_at.is_(None),s.reviews.c.approval_expires_at<=now))))
-    buckets={'all':visible,'pending':pending,'approved':and_(visible,approved),'rejected':and_(visible,rejected)}
+    buckets={'all':visible,'pending':pending,'approved':and_(visible,approved),'acked':and_(visible,acked),'rejected':and_(visible,rejected)}
     chosen=None
     selected=request.GET.get('selected')
     if selected:
@@ -64,11 +65,11 @@ def listing(db,request):
         if chosen and chosen['status']=='receipt_recorded':chosen=None
         if chosen and view!='all':
             state='approved' if chosen['id'] in completions else s.public(chosen,now)['status']
-            view='approved' if state in ('approved','acknowledged') else 'rejected' if state in ('rejected','revoked','superseded') else 'pending'
+            view='acked' if state=='acknowledged' else 'approved' if state=='approved' else 'rejected' if state in ('rejected','revoked','superseded') else 'pending'
     rank=case((s.reviews.c.status.in_(['pending_review','ready']),0),else_=1)
     rows=db.execute(select(s.reviews).where(buckets[view]).order_by(rank,s.reviews.c.created_at.desc(),s.reviews.c.id).limit(50).offset(offset)).mappings().all()
     total=db.execute(select(func.count()).select_from(s.reviews).where(buckets[view])).scalar_one()
-    counts={key:db.execute(select(func.count()).select_from(s.reviews).where(buckets[key])).scalar_one() for key in ('pending','approved','rejected')}
+    counts={key:db.execute(select(func.count()).select_from(s.reviews).where(buckets[key])).scalar_one() for key in ('pending','approved','acked','rejected')}
     values=[s.public(row,now) for row in rows]
     if chosen:
         values=[row for row in values if row['id']!=selected]
