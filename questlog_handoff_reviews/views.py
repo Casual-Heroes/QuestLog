@@ -41,12 +41,14 @@ def listing(db,request):
     offset=int(offset)
     view=request.GET.get('view','all');s.require(view in ('all','pending','approved','rejected'),'invalid_review_view')
     now=int(time.time())
-    approved=or_(s.reviews.c.status=='acknowledged',and_(s.reviews.c.status=='approved',s.reviews.c.approval_expires_at>now))
+    completions=execution.verified_completions(db)
+    completed=s.reviews.c.id.in_(list(completions))
+    approved=or_(s.reviews.c.status=='acknowledged',and_(s.reviews.c.status=='approved',or_(s.reviews.c.approval_expires_at>now,completed)))
     rejected=s.reviews.c.status.in_(['rejected','revoked','superseded'])
     visible=supporting.visible()
     # SQL NULL approval expiry is expired/unauthorized, not a missing row.
     pending=and_(visible,or_(s.reviews.c.status.not_in(['acknowledged','approved','rejected','revoked','superseded']),
-        and_(s.reviews.c.status=='approved',or_(s.reviews.c.approval_expires_at.is_(None),s.reviews.c.approval_expires_at<=now))))
+        and_(s.reviews.c.status=='approved',~completed,or_(s.reviews.c.approval_expires_at.is_(None),s.reviews.c.approval_expires_at<=now))))
     buckets={'all':visible,'pending':pending,'approved':and_(visible,approved),'rejected':and_(visible,rejected)}
     chosen=None
     selected=request.GET.get('selected')
@@ -61,7 +63,7 @@ def listing(db,request):
             selected=chosen['id'] if chosen else None
         if chosen and chosen['status']=='receipt_recorded':chosen=None
         if chosen and view!='all':
-            state=s.public(chosen,now)['status']
+            state='approved' if chosen['id'] in completions else s.public(chosen,now)['status']
             view='approved' if state in ('approved','acknowledged') else 'rejected' if state in ('rejected','revoked','superseded') else 'pending'
     rank=case((s.reviews.c.status.in_(['pending_review','ready']),0),else_=1)
     rows=db.execute(select(s.reviews).where(buckets[view]).order_by(rank,s.reviews.c.created_at.desc(),s.reviews.c.id).limit(50).offset(offset)).mappings().all()
@@ -72,7 +74,7 @@ def listing(db,request):
         values=[row for row in values if row['id']!=selected]
         values.insert(0,s.public(chosen,now))
     policy=db.execute(select(s.policy).where(s.policy.c.id=='handoffs')).mappings().one()
-    return {'reviews':execution.attach(db,bridge.attach(db,context.attach(db,supporting.attach(db,values)))),'selected_id':chosen['id'] if chosen else None,'pending_count':counts['pending'],'counts':counts,'view':view,'limit':50,'execution_supported':False,
+    return {'reviews':execution.attach(db,bridge.attach(db,context.attach(db,supporting.attach(db,values))),completions=completions),'selected_id':chosen['id'] if chosen else None,'pending_count':counts['pending'],'counts':counts,'view':view,'limit':50,'execution_supported':False,
         'context_enabled':context.enabled(db),
         'offset':offset,'total':total,'has_more':offset+50<total,
         'monitor_enabled':bool(policy['enabled']),'last_poll_at':policy['last_poll_at'],

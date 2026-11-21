@@ -4,8 +4,45 @@ from . import store as h,context
 
 EXECUTABLE={'implement','test','package','install','update','activate','restart','rollback'}
 
-def attach(db,rows):
+def verified_completions(db):
+    """Historical results for an unchanged approved plan; never renewed authority."""
+    from sqlalchemy import select
+    from questlog_dispatcher import state as s,workflow,receipts
+    if s.latest(db,'dispatcher_policy',s.SEED,required=False) is None:return {}
+    tasks={t['id']:t for t in s.all_latest(db,'dispatcher_task') if t['state']=='completed'}
+    links=[m for m in s.all_latest(db,workflow.FAMILY) if m.get('review_id') and m['id'] in tasks]
+    if not links:return {}
+    reviews={r['id']:r for r in db.execute(select(h.reviews).where(
+        h.reviews.c.id.in_([m['review_id'] for m in links]),h.reviews.c.status=='approved')).mappings()}
+    result={}
+    for meta in links:
+        row=reviews.get(meta['review_id']);task=tasks[meta['id']]
+        if row is None or not workflow.review_binding_matches(db,meta,row):continue
+        if task['artifact_sha256']!=row['sha256']:continue
+        try:workflow.validate_candidate(task,meta)
+        except h.Rejected:continue
+        evidence=task.get('evidence') or {}
+        for artifact in evidence.get('artifacts',[]):
+            if not isinstance(artifact,dict) or not isinstance(artifact.get('name'),str):continue
+            stored=db.execute(select(h.events).where(h.events.c.id==receipts.record_id(task['worker_id'],artifact['name']),
+                h.events.c.action==receipts.FAMILY,h.events.c.review_id==task['id'])).mappings().first()
+            if stored is None:continue
+            try:
+                value=h.decode(stored['plan_json'])
+                if (value['worker_id']!=task['worker_id'] or value['name']!=artifact['name']
+                    or value['sha256']!=artifact.get('sha256') or stored['plan_digest']!=value['sha256']
+                    or value['receipt']['schema']!='questlog.executor.result.v1'
+                    or evidence.get('checks')!=value['receipt']['checks']):continue
+                receipts.validate_receipt(task,value['name'],value['sha256'],value['receipt'])
+            except (h.Rejected,ValueError,KeyError,TypeError):continue
+            result[row['id']]={'task_id':task['id'],'worker_id':task['worker_id'],
+                'receipt_name':value['name'],'receipt_sha256':value['sha256']}
+            break
+    return result
+
+def attach(db,rows,completions=None):
     if not rows:return rows
+    if completions is None:completions=verified_completions(db)
     from questlog_dispatcher import state as s,workflow,service
     policy=s.latest(db,'dispatcher_policy',s.SEED,required=False)
     metadata=s.all_latest(db,workflow.FAMILY) if policy else []
@@ -17,13 +54,26 @@ def attach(db,rows):
         executable=action in EXECUTABLE or (action=='review_only' and
             (row.get('context') or {}).get('kind')=='action_request')
         links=[m for m in metadata if m.get('review_id')==row['id']]
+        if row['id'] in completions:
+            completed=completions[row['id']]
+            row['execution']={'schema':'questlog.handoff-execution-readiness.v1','state':'completed',
+                'label':'Completed — authenticated result receipt verified. Approval expiry does not request another run.',
+                'requires_execution':executable,'approval_available':False,'task_id':completed['task_id'],
+                'worker_id':completed['worker_id'],'blockers':[],'historical_task_ids':[m['id'] for m in links],
+                'automatic_execution':False,'approval_is_completion':False,'verified_receipt':completed}
+            continue
         # A stale task for an older plan is evidence, not authority for this one.
-        exact=[m for m in links if workflow.review_binding_matches(db,m,row)]
+        # Expiry ends execution authority, not the historical task link. This
+        # normalization is only for read-only display; validators keep expiry.
+        binding_row={**row,'status':'approved'} if row['status']=='expired' else row
+        exact=[m for m in links if workflow.review_binding_matches(db,m,binding_row)]
         link=max(exact,key=lambda m:m['revision']) if exact else None
         task=tasks.get(link['id']) if link else None
         problems=[]
         if not task:problems.append('sender_task_missing')
         else:
+            if row['status']=='expired':problems.append('approval_expired')
+            if task['state']=='completed':problems.append('verified_completion_receipt_missing')
             worker=workers.get(task['worker_id'])
             expected={'review_only':'review','update':'install'}.get(action,action)
             if task['action']!=expected or task['artifact_sha256']!=row['sha256']:
@@ -44,7 +94,9 @@ def attach(db,rows):
             state='approved_not_queued';label='Your approval is saved, but no execution task was linked. Automatic execution and completion are not recorded.'
         elif task:
             state=task['state'];label='Linked work: '+task['state'].replace('_',' ')+'.'
-            if problems:label+=' Worker setup is incomplete; this is not running.'
+            if task['state']=='completed':
+                state='completion_unverified';label='Completion needs review: a matching authenticated result receipt is missing or invalid.'
+            elif problems:label+=' Worker setup is incomplete; this is not running.'
         elif executable:
             state='waiting_for_sender_setup';label='Waiting for the sender to supply a runnable task, required checks and any exact installation procedure. You do not need to enter these.'
         else:
