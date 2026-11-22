@@ -95,7 +95,7 @@ def admin(db,request):
             task['workflow']=workflow.metadata(db,task['id'])
             task['procedure']=s.latest(db,'dispatcher_procedure',task['id'],required=False)
             task['operator_wait']=operator_wait.get(db,task['id'])
-            task['delivered_artifacts']=receipts.metadata(db,task['id'])
+            task['delivered_artifacts']=receipts.metadata(db,task['id'],task=task)
             worker=next((item for item in workers if item['id']==task['worker_id']),None)
             task['display_state']='awaiting_follow_on_approval' if task['follow_on_id'] and s.latest(db,'dispatcher_task',task['follow_on_id'])['state']=='pending_approval' else task['state']
             if task['state']=='queued' and (not worker or not worker['enabled'] or now-worker['last_seen_at']>120):task['display_state']='waiting_for_device'
@@ -195,7 +195,9 @@ def operator_manifest(request):
 def receipt_schema(request):
     if request.method!='GET':return response({'error':'method_not_allowed'},405)
     from .receipt_contracts import openapi as document
-    return response(document())
+    result=response(document())
+    result['X-QuestLog-Findings-Receipts']='signed-native-v1'
+    return result
 
 urlpatterns=[path('api/v1/questlog-dispatcher/worker/',worker),path('api/admin/questlog-dispatcher/',admin),
     path('api/v1/questlog-dispatcher/manifest/',manifest),path('api/v1/questlog-dispatcher/openapi/',openapi),

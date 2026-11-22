@@ -22,7 +22,7 @@ const row = {id: selected, revision: 1, path: 'canary.zip', sha256: 'a'.repeat(6
   context: {kind: 'action_request', approval_ready: true, description: {title: 'Core canary', target: 'server_b', changes: [], prerequisites: []}},
   execution: {requires_execution: true, approval_available: true, task_id: 'exact-task', label: 'Pending approval'}};
 const location = new URL('https://example.invalid/admin/?tab=handoff-reviews&handoff=' + sidecar);
-vm.runInNewContext(fs.readFileSync('app/questlog_web/static/questlog_web/handoff-reviews.20261121-focus03.js', 'utf8'), {
+vm.runInNewContext(fs.readFileSync('app/questlog_web/static/questlog_web/handoff-reviews.20261121-focus04.js', 'utf8'), {
   document: {getElementById: element, createElement: tag => new Element(tag), readyState: 'complete', addEventListener() {}, contains: () => true},
   window: {location, history: {replaceState(_state, _unused, url) { location.href = String(url); }}},
   URL, URLSearchParams, AbortController, MutationObserver: class { observe() {} },
@@ -64,4 +64,10 @@ assert.equal(element('handoff-rows').children[0].children[0].dataset.reviewId, '
 assert.ok(JSON.stringify(element('handoff-rows')).includes('Acked'), 'acknowledgement has its own decision label');
 element('handoff-tab-approved').listeners.click(); await settle();
 assert.ok(!JSON.stringify(element('handoff-rows')).includes('acked-info'), 'acknowledgements never appear under Approved');
+row.status='approved';row.execution={...row.execution,state:'reconcile_required',approval_available:false,label:'Linked work: reconcile required.'};
+row.followup={progress:{label:'Still waiting for team receipt'},delivery:[],team_reports:[]};
+element('handoff-tab-pending').listeners.click();await settle();
+assert.ok(JSON.stringify(element('handoff-rows')).includes('Your approval is saved.'));
+assert.ok(!JSON.stringify(element('handoff-rows')).includes('Waiting for developer setup'));
+assert.ok(!JSON.stringify(element('handoff-rows')).includes('Still waiting for team receipt'));
 console.log('Handoff selected-request refresh and navigation checks passed.');

@@ -169,6 +169,34 @@ class ExecutorTests(SimpleTestCase):
         with self.db() as db:self.assertEqual(state.latest(db,'dispatcher_task',task['id'])['state'],'failed')
         self.assertIsNone(self.journal.get('active'));self.assertIsNotNone(self.journal.get('failed:'+task['id']))
 
+    def test_completed_long_findings_return_in_receipt_without_restarting_model(self):
+        self.config['checks'].update(terminal={'type':'builtin','check':'terminal_turn'},result={'type':'builtin','check':'nonempty_final'})
+        self.config['required_checks']['review']=['terminal','result']
+        case=self;turns=[];starts=[];full='Verified source finding. '*90
+        class Model(self.command_rpc):
+            def call(self,method,params,**kwargs):
+                if method=='thread/resume':return {'thread':{'id':case.worker['chat_id']},'cwd':case.worker['worktree'],
+                    'approvalPolicy':'never','activePermissionProfile':{'id':self.profile}}
+                if method=='thread/read':return {'thread':{'id':case.worker['chat_id'],'status':{'type':'idle'}}}
+                if method=='thread/turns/list':return {'data':turns}
+                if method=='turn/start':
+                    starts.append(params);turn={'id':str(uuid.uuid4()),'status':'completed','items':[
+                        {'type':'userMessage','content':params['input']},
+                        {'type':'agentMessage','phase':'final_answer','text':json.dumps({'summary':full,'next_request':None,'artifact_path':None})}]}
+                    turns.append(turn);return {'turn':{'id':turn['id']}}
+                raise AssertionError(method)
+        self.runner.rpc_factory=Model
+        value=self.assignment('review');value.update(artifact_sha256=next(iter(self.config['artifacts'])),checks=['terminal','result'])
+        with self.db() as db:task=central.create(db,value,1)
+        self.assertEqual(self.runner.tick(),'completed');self.assertEqual(len(starts),1)
+        result=json.loads(next((self.root/'delivered').glob('executor-result-*.json')).read_text())
+        self.assertEqual(result['findings']['text'],full.strip())
+        self.assertFalse(result['findings']['truncated'])
+        with self.db() as db:
+            finished=state.latest(db,'dispatcher_task',task['id'])
+            self.assertLessEqual(len(finished['last_report']),1200)
+            self.assertIn('Shortened',finished['last_report'])
+
     def test_lost_verified_receipt_does_not_repeat_real_install_command(self):
         self.install();self.fail_after='procedure_step:verified'
         with self.assertRaises(Halt):self.runner.tick()

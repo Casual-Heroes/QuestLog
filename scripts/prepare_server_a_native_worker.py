@@ -56,9 +56,13 @@ def main():
             previous=rpc.call('thread/list',{'cwd':str(SOURCE),'limit':20})
             if previous.get('nextCursor') or any(t.get('cwd')==str(SOURCE) for t in previous.get('data',[])):
                 raise RuntimeError('Existing matching thread requires reconciliation')
-            result=rpc.call('thread/start',{'cwd':str(SOURCE),'approvalPolicy':'never','permissions':rpc.profile})
-            thread=result['thread']['id']
         finally:rpc.close()
+        # Bootstrap code is an operator preparation helper, outside model roots;
+        # the installed execution RPC's method allowlist remains unchanged.
+        import importlib.util
+        spec=importlib.util.spec_from_file_location('questlog_executor.bootstrap',ROOT/'questlog_executor/bootstrap.py')
+        bootstrap=importlib.util.module_from_spec(spec);spec.loader.exec_module(bootstrap)
+        thread=bootstrap.durable_thread({**skeleton,'codex_sha256':pin},BASE/'thread-bootstrap-state.json')['thread_id']
         profile={**ids,'team':'server_a','repository':str(ROOT),'worktree':str(SOURCE),'chat_id':thread,
             'public_key':signing.public_key().public_bytes(Encoding.Raw,PublicFormat.Raw).hex(),
             'allowed_actions':['review'],'recipes':{},'enabled':True,'verification_sha256':None}

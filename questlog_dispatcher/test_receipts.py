@@ -7,6 +7,12 @@ from . import receipts,receipt_contracts,state as s,service,views
 from questlog_handoff_reviews import store as h
 
 class ReceiptTests(DispatcherTests):
+    def test_schema_advertises_optional_findings_without_changing_legacy_requirements(self):
+        from django.test import RequestFactory
+        reply=views.receipt_schema(RequestFactory().get('/api/v1/questlog-dispatcher/receipt-openapi/'))
+        self.assertEqual(reply['X-QuestLog-Findings-Receipts'],'signed-native-v1')
+        result=json.loads(reply.content)['components']['schemas']['NativeResultReceipt']
+        self.assertIn('findings',result['properties']);self.assertNotIn('findings',result['required'])
     def fixture_receipt(self):
         self.create('review');task=self.start()
         value={'schema':'questlog.executor.result.v1','task_id':task['id'],'dispatch_id':task['dispatch_id'],
@@ -43,6 +49,20 @@ class ReceiptTests(DispatcherTests):
         task,value=self.fixture_receipt();other={**self.worker,'worker_id':str(uuid4()),'lock_id':str(uuid4()),'worktree':'/tmp/other-receipt-worker','chat_id':'other-receipt-chat'}
         with self.db() as db:service.register(db,other,0)
         with self.assertRaises(h.Rejected):self.send(self.payload(value),other['worker_id'])
+
+    def test_optional_findings_are_authenticated_and_not_completion(self):
+        task,value=self.fixture_receipt();text='Actual source review findings. '*60
+        value['findings']={'text':text,'sha256':__import__('hashlib').sha256(text.encode()).hexdigest(),
+            'original_characters':len(text),'truncated':False}
+        body={'version':receipts.VERSION,'operation':'deliver','operation_id':str(uuid4()),'payload':self.payload(value)}
+        doc=receipt_contracts.openapi()
+        Draft202012Validator({'$ref':'#/components/schemas/ReceiptRequest','components':doc['components']}).validate(body)
+        self.send(body['payload'])
+        with self.db() as db:
+            self.assertEqual(receipts.metadata(db,task['id'])[0]['findings']['text'],text)
+            self.assertEqual(s.latest(db,'dispatcher_task',task['id'])['state'],'running')
+        value['findings']['sha256']='f'*64
+        with self.assertRaisesRegex(h.Rejected,'findings_digest_mismatch'):self.send(self.payload(value))
 
     def test_hash_name_and_context_must_match(self):
         task,value=self.fixture_receipt()

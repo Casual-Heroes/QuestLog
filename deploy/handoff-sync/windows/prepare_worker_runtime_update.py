@@ -1,5 +1,7 @@
 """Prepare three existing Windows worker runtimes; never register or start them."""
 import ctypes
+import argparse
+import copy
 import hashlib
 import io
 import json
@@ -12,6 +14,7 @@ import uuid
 import zipfile
 
 RUNTIME_SHA256='311cacb6ccde4f3e3e2f52a0c364e4aa32600a9e641e02cb2de1aed051ea42f1'
+FINDINGS_RUNTIME_SHA256='9b36a9f69e35d88d86476bb606e317500721a7958b1d1180d97d7c22d4e5d320'
 ROLES={'desktop':('dc35a511-4fd2-44a8-bc44-982e1ac947ff',{
     '2cdc6c34c7833325d22f98a609251e245b183f88393bd7c8005fbe1d91776da3',
     'efe8d096ef8957b3747097c4159a45e335d66110e7986a357f93bada5c1dad42',
@@ -22,8 +25,30 @@ ROLES={'desktop':('dc35a511-4fd2-44a8-bc44-982e1ac947ff',{
 def sha(path):return hashlib.sha256(path.read_bytes()).hexdigest()
 
 def scheduled_task_command(worker):
-    return (r"$ErrorActionPreference='Stop'; $t=Get-ScheduledTask -TaskPath '\' -TaskName 'QuestLog Native Executor "+worker+
-        "'; if(@($t.Actions).Count -ne 1){throw 'one_action_required'}; $t.Actions[0] | Select-Object Execute,Arguments | ConvertTo-Json -Compress")
+    return ("$ErrorActionPreference='Stop'; $t=@(Get-ScheduledTask -TaskName 'QuestLog Native Executor "+worker+
+        "'); if($t.Count -ne 1){throw 'one_named_task_required'}; "
+        "if(@($t[0].Actions).Count -ne 1){throw 'one_action_required'}; "
+        "$t[0] | Select-Object TaskName,TaskPath,@{n='Execute';e={$_.Actions[0].Execute}},"
+        "@{n='Arguments';e={$_.Actions[0].Arguments}} | ConvertTo-Json -Compress")
+
+def prepared_evidence(output,state,runtime,old):
+    config=json.loads((output/'config.json').read_text());proof=json.loads((state/'native-sandbox-proof.json').read_text())
+    if (config['source_roots']!=old['source_roots'] or config['profile']['allowed_actions']!=old['profile']['allowed_actions']
+        or config['signer']!=old['signer'] or Path(config['runtime_dir'])!=runtime):
+        raise RuntimeError('prepared_identity_or_permissions_changed')
+    if any(config['profile'][k]!=old['profile'][k] for k in
+        ('worker_id','device_id','chat_id','repository','worktree','lock_id','public_key','team')):
+        raise RuntimeError('prepared_worker_binding_changed')
+    for name,pin in config['runtime_manifest'].items():
+        try:Path(name).resolve().relative_to(runtime.resolve())
+        except ValueError:raise RuntimeError('prepared_runtime_manifest_outside_runtime') from None
+        if sha(Path(name))!=pin:raise RuntimeError('prepared_runtime_hash_changed')
+    if (proof.get('status')!='passed' or proof['configuration_sha256']!=sha(output/'config.json')
+        or proof.get('command_cancellation_verified') is not True
+        or proof.get('checks')!={'source_write_allowed':True,'private_read_denied':True,
+            'private_write_denied':True,'network_denied':True}):
+        raise RuntimeError('matched_native_proof_required')
+    return config,proof
 
 def task_config(action,worker,allowed):
     """Only the named task's hash-bound configuration is a preparation input."""
@@ -59,43 +84,91 @@ def stage(archive,runtime):
             with target.open('xb') as f:f.write(z.read(name))
 
 def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--prepare-ffxiv-shared-python',action='store_true',
+        help='Prepare FFXIV with the hash-verified existing Desktop launcher Python; no installation or startup.')
+    parser.add_argument('--prepare-findings-runtime',action='store_true',help='Prepare the matched signed-findings runtime in new automation02 directories.')
+    args=parser.parse_args()
     if sys.platform!='win32' or Path(os.environ.get('LOCALAPPDATA',''))!=Path(r'C:\Users\Tom\AppData\Local'):
         raise RuntimeError('run_on_registered_windows_pc_as_tom')
     if ctypes.windll.shell32.IsUserAnAdmin():raise RuntimeError('normal_nonadministrator_terminal_required')
-    archive=Path(__file__).parent/'questlog-worker-runtime-20261121-automation01.zip'
-    if archive.is_symlink() or sha(archive)!=RUNTIME_SHA256:raise RuntimeError('runtime_archive_changed')
-    base=Path(os.environ['LOCALAPPDATA'])/'QuestLogNativePreparation'/'20261121-automation01'
+    runtime_pin=FINDINGS_RUNTIME_SHA256 if args.prepare_findings_runtime else RUNTIME_SHA256
+    archive=Path(__file__).parent/('questlog-worker-runtime-20261121-findings02.zip' if args.prepare_findings_runtime else 'questlog-worker-runtime-20261121-automation01.zip')
+    if archive.is_symlink() or sha(archive)!=runtime_pin:raise RuntimeError('runtime_archive_changed')
+    base=Path(os.environ['LOCALAPPDATA'])/'QuestLogNativePreparation'/('20261121-findings02' if args.prepare_findings_runtime else '20261121-automation01')
     report={'schema':'questlog.windows-worker-runtime-preparation.v1','roles':{},'services_changed':False,
-        'registration_changed':False,'model_turn_started':False,'runtime_sha256':RUNTIME_SHA256}
+        'registration_changed':False,'model_turn_started':False,'runtime_sha256':runtime_pin}
     members={}
     for role,(worker,allowed) in ROLES.items():
+        step='scheduled_task_query'
         try:
             command=scheduled_task_command(worker)
             action=json.loads(subprocess.check_output(['powershell.exe','-NoProfile','-NonInteractive','-Command',command],
                 text=True,stderr=subprocess.DEVNULL,timeout=20))
-            original,pin,old=task_config(action,worker,allowed)
+            step='scheduled_config_validation';original,pin,old=task_config(action,worker,allowed)
             python=Path(old['windowless_python']).with_name('python.exe')
-            subprocess.run([str(python),'-I','-B','-c','import cryptography,jsonschema'],capture_output=True,check=True,timeout=20)
-            runtime=base/role/'runtime';stage(archive,runtime)
+            upgrade_original=original;upgrade_pin=pin
+            step='python_dependency_check'
+            launcher_changed=False
+            try:
+                subprocess.run([str(python),'-I','-B','-c','import cryptography,jsonschema'],capture_output=True,check=True,timeout=20)
+            except subprocess.CalledProcessError:
+                if role!='ffxiv' or not args.prepare_ffxiv_shared_python:raise
+                step='verified_desktop_python_selection'
+                dw,dp=ROLES['desktop']
+                desktop_action=json.loads(subprocess.check_output(['powershell.exe','-NoProfile','-NonInteractive','-Command',scheduled_task_command(dw)],
+                    text=True,stderr=subprocess.DEVNULL,timeout=20))
+                _,_,desktop=task_config(desktop_action,dw,dp)
+                launcher=Path(desktop['windowless_python'])
+                if sha(launcher)!=desktop['windowless_python_sha256']:raise RuntimeError('desktop_launcher_hash_changed')
+                python=launcher.with_name('python.exe')
+                subprocess.run([str(python),'-I','-B','-c','import cryptography,jsonschema'],capture_output=True,check=True,timeout=20)
+                corrected=copy.deepcopy(old)
+                corrected['windowless_python']=str(launcher);corrected['windowless_python_sha256']=sha(launcher)
+                upgrade_original=base/role/'launcher-input.json';upgrade_original.parent.mkdir(parents=True,exist_ok=True)
+                raw=json.dumps(corrected,sort_keys=True,separators=(',',':')).encode()
+                if upgrade_original.exists() and upgrade_original.read_bytes()!=raw:raise RuntimeError('existing_launcher_preparation_changed')
+                if not upgrade_original.exists():
+                    with upgrade_original.open('xb') as f:f.write(raw)
+                upgrade_pin=sha(upgrade_original);launcher_changed=True
+            runtime=base/role/'runtime'
             output=base/role/'config';state=base/role/'state'
-            result=subprocess.run([str(python),'-I','-B',str(runtime/'scripts/run_questlog_executor.py'),'upgrade-config',
-                '--old-config',str(original),'--old-sha256',pin,'--output',str(output),'--state',str(state),'--preflight'],
-                capture_output=True,text=True,timeout=180)
-            (base/role/'preflight-output.txt').write_text(result.stdout,encoding='utf-8')
-            if result.returncode:raise RuntimeError('native_upgrade_or_preflight_failed_preserve_role_output')
-            config=json.loads((output/'config.json').read_text());proof=json.loads((state/'native-sandbox-proof.json').read_text())
-            if config['source_roots']!=old['source_roots'] or config['profile']['allowed_actions']!=old['profile']['allowed_actions']:
-                raise RuntimeError('permissions_changed_refused')
-            if proof['configuration_sha256']!=sha(output/'config.json') or proof.get('command_cancellation_verified') is not True:
-                raise RuntimeError('matched_native_proof_required')
+            reused=runtime.exists()
+            if not reused:
+                step='runtime_staging';stage(archive,runtime)
+                step='native_upgrade_and_preflight'
+                result=subprocess.run([str(python),'-I','-B',str(runtime/'scripts/run_questlog_executor.py'),'upgrade-config',
+                    '--old-config',str(upgrade_original),'--old-sha256',upgrade_pin,'--output',str(output),'--state',str(state),'--preflight'],
+                    capture_output=True,text=True,timeout=180)
+                (base/role/'preflight-output.txt').write_text(result.stdout,encoding='utf-8')
+                if result.returncode:raise RuntimeError('native_upgrade_or_preflight_failed_preserve_role_output')
+            step='verify_prepared_evidence'
+            config,proof=prepared_evidence(output,state,runtime,old)
+            step='durable_thread_resume_check'
+            from activate_worker_runtime_update import VERIFY
+            subprocess.run([str(python),'-I','-B','-c',VERIFY,str(output/'config.json'),sha(output/'config.json')],
+                capture_output=True,text=True,check=True,timeout=60)
             for label,path in [('registration',output/'registration.proposed.json'),('proof',state/'native-sandbox-proof.json')]:
                 members[role+'/'+label+'.json']=path.read_bytes()
             report['roles'][role]={'state':'native_prepared_not_activated','worker_id':worker,'config_path':str(output/'config.json'),
                 'old_config_sha256':pin,'config_sha256':sha(output/'config.json'),
-                'proof_sha256':sha(state/'native-sandbox-proof.json'),'checks':proof['checks']}
+                'proof_sha256':sha(state/'native-sandbox-proof.json'),'checks':proof['checks'],
+                'existing_proof_reused':reused,'scheduled_task_path':action.get('TaskPath'),
+                'shared_existing_launcher_python_prepared':launcher_changed,
+                'canary_artifact_sha256':sorted(config['artifacts'])[0],
+                'review_checks':config['required_checks']['review']}
+            report['roles'][role]['durable_thread_resume_verified']=True
         except Exception as error:
             # No subprocess stderr, configuration contents or credentials are exported.
-            report['roles'][role]={'state':'blocked_preserved','reason':str(error)[:150] if isinstance(error,RuntimeError) else type(error).__name__}
+            detail={'state':'blocked_preserved','failed_step':step,
+                'reason':str(error)[:150] if isinstance(error,RuntimeError) else type(error).__name__}
+            if isinstance(error,subprocess.CalledProcessError):
+                detail['exit_code']=error.returncode
+                stderr=error.stderr or b''
+                if isinstance(stderr,bytes):stderr=stderr.decode(errors='replace')
+                for module in ('cryptography','jsonschema'):
+                    if 'No module named '+repr(module) in stderr:detail['missing_dependency']=module
+            report['roles'][role]=detail
     members['report.json']=(json.dumps(report,sort_keys=True,indent=2)+'\n').encode()
     buffer=io.BytesIO()
     with zipfile.ZipFile(buffer,'w',zipfile.ZIP_DEFLATED) as z:

@@ -37,6 +37,7 @@ def verified_completions(db):
             except (h.Rejected,ValueError,KeyError,TypeError):continue
             result[row['id']]={'task_id':task['id'],'worker_id':task['worker_id'],
                 'receipt_name':value['name'],'receipt_sha256':value['sha256']}
+            if value['receipt'].get('findings'):result[row['id']]['findings']=value['receipt']['findings']
             break
     return result
 

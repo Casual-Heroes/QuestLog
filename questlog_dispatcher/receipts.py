@@ -1,6 +1,7 @@
 """Own-task bounded receipts over the existing signed channel; never authority.
 
-No SSH login, file path, commands, arbitrary blob or private payload is accepted.
+No SSH login, file path, commands or arbitrary file upload is accepted. Optional
+model findings are bounded plain text for the exact own-task result, never code.
 Audit storage is immutable and indexed by the actual task. Legacy transports
 and report schemas are unchanged.
 """
@@ -21,7 +22,7 @@ def validate_receipt(task,name,pin,value):
     step=value.get('schema')=='questlog.executor.step-receipt.v1'
     fields=('schema','task_id','dispatch_id','execution_id','index','exit_code','stdout_sha256','stderr_sha256','procedure_pins') if step else (
         'schema','task_id','dispatch_id','execution_id','chat_id','turn_id','action','checks','step_receipts','native_configuration_sha256','artifact_sha256')
-    w.closed(value,fields);w.identifier(value['execution_id'])
+    w.closed(value,(*fields,'findings') if not step and 'findings' in value else fields);w.identifier(value['execution_id'])
     h.require(value['task_id']==task['id'] and value['dispatch_id']==task['dispatch_id'] and task['dispatch_id'] is not None,
               'receipt_task_identity_mismatch',403)
     if step:
@@ -42,6 +43,17 @@ def validate_receipt(task,name,pin,value):
         for item in value['step_receipts']:
             w.closed(item,('name','sha256'));w.digest(item['sha256']);w.text(item['name'],200)
             h.require(re.fullmatch(r'executor-step-[a-z0-9-]+\.json',item['name']) is not None,'invalid_step_receipt_name')
+        if 'findings' in value:
+            findings=value['findings'];w.closed(findings,('text','sha256','original_characters','truncated'))
+            w.text(findings['text'],8192);w.digest(findings['sha256'])
+            count=findings['original_characters']
+            h.require(type(count) is int and len(findings['text'])<=count<=65536
+                and type(findings['truncated']) is bool,'invalid_findings_size')
+            if findings['truncated']:h.require(count>len(findings['text']),'invalid_findings_truncation')
+            else:
+                import hashlib
+                h.require(count==len(findings['text']) and hashlib.sha256(findings['text'].encode()).hexdigest()==findings['sha256'],
+                    'findings_digest_mismatch',409)
     h.require(name==expected,'receipt_name_identity_mismatch',409)
     raw=json.dumps(value,sort_keys=True,separators=(',',':'),allow_nan=False).encode()
     import hashlib
@@ -75,6 +87,17 @@ def run(db,worker_id,operation,operation_id,payload):
     return {'version':VERSION,'execution_authorized':False,'received':True,'name':name,'sha256':pin,
             'task_id':task['id'],'replayed':bool(previous)}
 
-def metadata(db,task_id):
+def metadata(db,task_id,task=None):
     rows=db.execute(select(h.events.c.plan_json).where(h.events.c.review_id==task_id,h.events.c.action==FAMILY).limit(66)).all()
-    return [{key:value[key] for key in ('name','sha256')} for value in (h.decode(row[0]) for row in rows)]
+    values=[]
+    for row in rows:
+        value=h.decode(row[0]);item={key:value[key] for key in ('name','sha256')}
+        if value.get('receipt',{}).get('findings'):
+            if task is None:task=s.latest(db,'dispatcher_task',task_id)
+            try:
+                h.require(value['worker_id']==task['worker_id'],'receipt_wrong_worker',403)
+                validate_receipt(task,value['name'],value['sha256'],value['receipt'])
+            except (h.Rejected,KeyError,TypeError,ValueError):pass
+            else:item['findings']=value['receipt']['findings']
+        values.append(item)
+    return values

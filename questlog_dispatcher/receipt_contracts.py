@@ -16,6 +16,9 @@ def openapi():
         'action':{'enum':['review','implement','test','package','install','activate','restart','rollback']},
         'checks':{'type':'object','minProperties':1,'maxProperties':12,'additionalProperties':{'const':'passed'}},
         'step_receipts':{'type':'array','maxItems':64,'items':artifact},'native_configuration_sha256':SHA,'artifact_sha256':SHA})
+    # Optional additive result data: old receipts and reply schemas remain valid.
+    result['properties']['findings']=obj({'text':{'type':'string','minLength':1,'maxLength':8192},
+        'sha256':SHA,'original_characters':{'type':'integer','minimum':1,'maximum':65536},'truncated':{'type':'boolean'}})
     request=obj({'version':{'const':VERSION},'operation':{'const':'deliver'},'operation_id':UUID,
         'payload':obj({'task_id':UUID,'name':{'type':'string','maxLength':200},'sha256':SHA,
             'receipt':{'oneOf':[ref('NativeStepReceipt'),ref('NativeResultReceipt')]}})})
