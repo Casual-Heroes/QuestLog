@@ -9,7 +9,28 @@ import zipfile
 from collect_native_worker_status import DESTINATIONS,send
 from prepare_current_product_packages import sha
 
-SKIP={'.git','.ssh','.aws','.codex','.vs','.idea','node_modules','packages','bin','obj','__pycache__'}
+SKIP={'.git','.ssh','.aws','.codex','.vs','.idea','node_modules','packages','bin','obj','__pycache__',
+    'artifacts','worker-results','data','logs','captures','recordings','serverhandoffs','site-packages',
+    'ref','refint'}
+
+
+def source_directory(path):
+    """Prune environments before traversal, including arbitrarily named venvs."""
+    return (not path.name.startswith('.') and path.name.lower() not in SKIP
+        and not path.is_symlink() and not getattr(path,'is_junction',lambda:False)()
+        and not (path/'pyvenv.cfg').exists()
+        and not (path/'Lib/site-packages').is_dir())
+
+
+def source_file(relative):
+    path=Path(relative)
+    if path.suffix.lower() in {'.cs','.csproj','.props','.targets','.md','.py','.ps1','.sh'}:return True
+    # Export code contracts, synthetic fixtures and the plugin manifest, never
+    # arbitrary JSON configuration, accounts, captured observations or saves.
+    parts=tuple(p.lower() for p in path.parts)
+    return (path.suffix.lower()=='.json' and
+        ((parts[:2]==('src','alfa.ffxiv.plugin') and path.name=='Alfa.Ffxiv.Plugin.json')
+         or parts[0]=='contracts' or (parts[0]=='tests' and 'fixtures' in parts)))
 
 
 def collect(spec,output,root_field='worktree'):
@@ -37,11 +58,10 @@ def collect(spec,output,root_field='worktree'):
     for parent,dirs,names in os.walk(root,followlinks=False):
         visited+=1
         if visited>300:raise RuntimeError('bounded_ffxiv_source_directory_limit')
-        dirs[:]=sorted(n for n in dirs if not n.startswith('.') and n.lower() not in SKIP
-            and not (Path(parent)/n).is_symlink() and not getattr(Path(parent)/n,'is_junction',lambda:False)())
+        dirs[:]=sorted(n for n in dirs if source_directory(Path(parent)/n))
         for name in sorted(names):
             path=Path(parent)/name;relative=path.relative_to(root).as_posix()
-            if path.suffix.lower() not in {'.cs','.csproj','.props','.targets','.md','.py','.ps1','.sh'}:continue
+            if not source_file(relative):continue
             if name.startswith('.') or any(v in name.lower() for v in ('credential','password','secret','private-key','private_key')):continue
             regular(path);before=path.stat()
             if before.st_size>512*1024 or len(members)>=200 or total+before.st_size>8*1024*1024:
@@ -57,13 +77,13 @@ def collect(spec,output,root_field='worktree'):
             report['source_files'][str(path)]={'sha256':hashlib.sha256(raw).hexdigest(),'bytes':len(raw)}
     # Inventory only known build-output folders; do not execute a DLL or inspect
     # installed plugin locations, AppData configuration, keys, game files or saves.
-    for release in (root/'bin/Release',root/'artifacts'):
+    for release in (root/'bin/Release',root/'src/Alfa.Ffxiv.Plugin/bin/Release',root/'artifacts'):
         if not release.is_dir():continue
         directory(release);count=0
         for parent,dirs,names in os.walk(release,followlinks=False):
             count+=1
             if count>100:break
-            dirs[:]=sorted(n for n in dirs if not n.startswith('.') and not (Path(parent)/n).is_symlink()
+            dirs[:]=sorted(n for n in dirs if not n.startswith('.') and n.lower() not in {'obj','ref','refint','site-packages'} and not (Path(parent)/n).is_symlink()
                 and not getattr(Path(parent)/n,'is_junction',lambda:False)())
             for name in sorted(names):
                 path=Path(parent)/name
