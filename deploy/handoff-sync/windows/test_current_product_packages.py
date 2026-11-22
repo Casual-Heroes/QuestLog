@@ -164,9 +164,11 @@ class CurrentProductPackageTests(unittest.TestCase):
 
     def test_read_only_inspector_reports_permission_failure_without_path_text(self):
         import inspect_current_product_candidate as inspector
+        from questlog_executor.product_package import build
+        build(self.program,self.program,'desktop','test',self.output/'candidate.zip')
         args=['inspect.py','--artifact',str(self.output/'candidate.zip'),'--target',str(self.program),'--product','desktop']
         out=io.StringIO()
-        with patch.object(sys,'argv',args),patch.object(inspector,'describe',return_value=({},{})),\
+        with patch.object(sys,'argv',args),\
              patch.object(inspector,'inventory',side_effect=PermissionError(13,'Permission denied','private-path')),\
              contextlib.redirect_stdout(out):
             with self.assertRaises(SystemExit):inspector.main()
