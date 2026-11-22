@@ -49,6 +49,43 @@ class FfxivReleasePreparationTests(unittest.TestCase):
         self.assertEqual(env['DOTNET_CLI_TELEMETRY_OPTOUT'],'1')
         self.assertEqual(env['NUGET_PACKAGES'],str(self.root/'packages'))
 
+    def test_windows_nuget_machine_directory_inputs_survive_environment_filter(self):
+        directories={'ProgramFiles':'C:/Program Files','ProgramFiles(x86)':'C:/Program Files (x86)',
+            'ProgramData':'C:/ProgramData','ALLUSERSPROFILE':'C:/ProgramData'}
+        with patch.dict(os.environ,directories,clear=True):
+            env=release.dotnet_environment(self.root,Path('/sdk/dotnet.exe'))
+        for name,value in directories.items():self.assertEqual(env[name],value)
+        # Mirrors NuGetEnvironment's Windows machine-wide base-path inputs:
+        # this raises TypeError if both ProgramFiles values were stripped.
+        self.assertEqual(os.path.join(env.get('ProgramFiles(x86)') or env.get('ProgramFiles'),'NuGet').replace('\\','/'),
+            'C:/Program Files (x86)/NuGet')
+
+    def failed_preparation(self):
+        report={'schema':'questlog.ffxiv-release.preparation.v1','product_files_changed':False,
+            'registrations_changed':False,'tasks_changed':False,'installed':False,
+            'ffxiv':{'state':'blocked_preserved','reason':'offline_dotnet_synthetic-restore_failed_1'}}
+        path=self.root/('FFXIV-RELEASE-PREPARATION-20261122-'+'a'*32+'.json')
+        path.write_text(json.dumps(report))
+        log=self.root/'synthetic-restore.log'
+        log.write_text("NuGet.Configuration.ConfigurationDefaults: Value cannot be null. (Parameter 'path1')")
+        pin=release.sha(path)
+        return {'continuation_report':{'artifact':path.name,'sha256':pin}},pin,log
+
+    def test_exact_failed_preparation_continues_in_a_new_subfolder(self):
+        plan,pin,log=self.failed_preparation();before=log.read_bytes()
+        self.assertEqual(release.continuation_directory(self.root,plan,pin),self.root/'restore-fix02')
+        self.assertEqual(log.read_bytes(),before);self.assertFalse((self.root/'restore-fix02').exists())
+
+    def test_other_failure_or_previously_built_output_cannot_be_resumed(self):
+        plan,pin,log=self.failed_preparation()
+        log.write_text('different restore failure')
+        with self.assertRaisesRegex(RuntimeError,'different_restore_error_preserved'):
+            release.continuation_directory(self.root,plan,pin)
+        log.write_text("NuGet.Configuration.ConfigurationDefaults (Parameter 'path1')")
+        (self.root/'plugin-build.log').write_text('prior build preserved')
+        with self.assertRaisesRegex(RuntimeError,'unexpected_completed_build_preserved'):
+            release.continuation_directory(self.root,plan,pin)
+
     def candidate(self):
         source=self.root/'program';source.mkdir();(source/'Plugin.dll').write_bytes(b'fixture DLL')
         target=self.root/'unloaded';archive=self.root/'candidate.zip'

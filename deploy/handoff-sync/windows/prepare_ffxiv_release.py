@@ -33,7 +33,11 @@ def checked_source(home,plan):
 
 def dotnet_environment(base,sdk):
     # Do not inherit NuGet credentials, proxy settings, tokens or MSBuild overrides.
-    env={k:os.environ[k] for k in ('SystemRoot','WINDIR','COMSPEC') if k in os.environ}
+    # NuGet's ConfigurationDefaults initializes machine paths even with an
+    # explicit feed-free NuGet.Config. These are OS directories, not secrets.
+    env={k:os.environ[k] for k in ('SystemRoot','WINDIR','COMSPEC','SystemDrive',
+        'ProgramFiles','ProgramFiles(x86)','ProgramW6432','ProgramData','ALLUSERSPROFILE',
+        'CommonProgramFiles','CommonProgramFiles(x86)','CommonProgramW6432') if k in os.environ}
     for name in ('home','temp','packages'):(base/name).mkdir(exist_ok=True)
     env.update({'PATH':str(sdk.parent)+os.pathsep+str(Path(os.environ.get('SystemRoot','C:/Windows'))/'System32'),
         'USERPROFILE':str(base/'home'),'APPDATA':str(base/'home/AppData/Roaming'),
@@ -158,7 +162,8 @@ def prepare(home,plan,base):
 
 
 def main():
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--plan-sha256',required=True);args=p.parse_args()
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--plan-sha256',required=True)
+    p.add_argument('--continue-report-sha256');args=p.parse_args()
     if sys.platform!='win32' or os.environ.get('USERNAME','').lower()!='tom' or ctypes.windll.shell32.IsUserAnAdmin():
         raise RuntimeError('normal_tom_windows_terminal_required')
     home=Path(__file__).resolve().parent;path=home/'ffxiv-release-plan01.json'
@@ -168,6 +173,8 @@ def main():
         if sha(home/name)!=pin:raise RuntimeError('pinned_build_packet_changed')
     sys.path.insert(0,str(home/'operator-runtime'))
     base=Path(os.environ['LOCALAPPDATA'])/'QuestLogProductCandidates/20261122-ffxiv022-build01'
+    if args.continue_report_sha256:
+        base=continuation_directory(base,plan,args.continue_report_sha256)
     if base.exists():raise RuntimeError('existing_build_preparation_preserved')
     base.mkdir(parents=True)
     report={'schema':'questlog.ffxiv-release.preparation.v1','product_files_changed':False,
@@ -190,6 +197,31 @@ def main():
     report['deliveries']={team:send(result,Path(os.environ['USERPROFILE'])/'.ssh/config',host,dest)
         for team,(host,dest) in DESTINATIONS.items()}
     print(json.dumps(report))
+
+
+def continuation_directory(base,plan,pin):
+    """Resume only the exact reported pre-compilation failure, never live work."""
+    from questlog_executor.product_release import directory
+    from questlog_executor.state import regular
+    directory(base)
+    prior=plan.get('continuation_report',{})
+    if pin!=prior.get('sha256'):raise RuntimeError('exact_failed_preparation_report_required')
+    name=prior.get('artifact','')
+    if not re.fullmatch(r'FFXIV-RELEASE-PREPARATION-20261122-[a-f0-9]{32}\.json',name):
+        raise RuntimeError('exact_failed_preparation_report_required')
+    path=regular(base/name)
+    if sha(path)!=pin:raise RuntimeError('failed_preparation_report_changed')
+    report=json.loads(path.read_text())
+    if (report.get('schema')!='questlog.ffxiv-release.preparation.v1' or
+        any(report.get(k) is not False for k in ('product_files_changed','registrations_changed','tasks_changed','installed')) or
+        report.get('ffxiv')!={'state':'blocked_preserved','reason':'offline_dotnet_synthetic-restore_failed_1'}):
+        raise RuntimeError('different_failure_requires_reconciliation')
+    text=regular(base/'synthetic-restore.log').read_text(encoding='utf-8-sig',errors='replace')
+    if not all(v in text for v in ('NuGet.Configuration.ConfigurationDefaults',"Parameter 'path1'")):
+        raise RuntimeError('different_restore_error_preserved')
+    if any((base/name).exists() for name in ('synthetic-build.log','plugin-build.log','ffxiv-complete-release.zip')):
+        raise RuntimeError('unexpected_completed_build_preserved')
+    return base/'restore-fix02'
 
 
 if __name__=='__main__':main()
