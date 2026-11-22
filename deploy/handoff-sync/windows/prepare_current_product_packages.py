@@ -22,30 +22,64 @@ def sha(path):
 NATIVE_READ_PROBE=r'''
 import hashlib,json,sys
 from pathlib import Path
+probe_step='validate_activated_configuration'
 p=Path(sys.argv[1]);assert hashlib.sha256(p.read_bytes()).hexdigest()==sys.argv[2]
 c=json.loads(p.read_text());sys.path.insert(0,c['runtime_dir'])
 from questlog_executor.policy import check_config
 from questlog_executor.engine import Engine
+probe_step='check_frozen_runtime_and_recipe_pins'
 check_config(c,p)
 step=c['recipes'][sys.argv[3]]['steps'][0];roots=c['recipes'][sys.argv[3]]['write_roots']
 inspector=Path(sys.argv[5]);public_runtime=inspector.parent/'operator-runtime'
+probe_step='initialize_read_only_sandbox'
 r=Engine(c,None,None).rpc(roots,False,[*step['pins'],sys.argv[4],*step.get('read_roots',[]),str(inspector),str(public_runtime)],deployment=True)
 try:
+ probe_step='execute_read_only_inspector'
  result=r.command([sys.executable,'-I','-B',str(inspector),'--artifact',sys.argv[4],'--target',sys.argv[6],'--product',sys.argv[7]],step['cwd'],seconds=120)
- assert result['exitCode']==0,'native_read_only_candidate_probe_failed'
+ if result['exitCode']!=0:
+  try:
+   value=json.loads(result['stdout'])
+   if value.get('status')=='blocked':print(json.dumps(value));raise SystemExit(1)
+  except (ValueError,AttributeError):pass
+  raise RuntimeError('native_inspector_nonzero_exit')
  value=json.loads(result['stdout']);assert value['native_candidate_and_baseline_read_verified'] is True
  print(json.dumps(value))
 finally:r.close()
 '''
 
 
+READ_PROBE_WRAPPER=r'''
+import json,re,sys
+code=sys.argv.pop(1);scope={}
+try:exec(compile(code,'questlog-read-only-candidate-probe','exec'),scope)
+except Exception as error:
+ detail=getattr(error,'detail','')
+ reason=str(error) if re.fullmatch('[A-Za-z0-9_-]{1,180}',str(error)) else type(error).__name__
+ value={'status':'blocked','reason':reason,'probe_step':scope.get('probe_step','probe_initialization'),'exception_type':type(error).__name__}
+ if hasattr(error,'code'):value['rpc_code']=error.code
+ value['rpc_categories']=[name for name,text in [('deny_acl','apply deny-read ACLs'),('root_read','requires effective `:root` read access'),('permission_denied','Permission denied'),('access_denied','Access is denied'),('sandbox_exec_failure','sandbox denied exec error')] if text in detail]
+ print(json.dumps(value));raise SystemExit(1)
+'''
+
+
+class NativeReadFailure(RuntimeError):
+    def __init__(self,diagnostic):
+        super().__init__('native_read_only_candidate_probe_failed')
+        self.diagnostic=diagnostic
+
+
 def probe_native(spec,config,candidate):
     inspector=Path(__file__).parent/'inspect_current_product_candidate.py'
-    command=[str(Path(config['windowless_python']).with_name('python.exe')),'-I','-B','-c',NATIVE_READ_PROBE,
+    command=[str(Path(config['windowless_python']).with_name('python.exe')),'-I','-B','-c',READ_PROBE_WRAPPER,NATIVE_READ_PROBE,
         spec['config_path'],spec['config_sha256'],spec['product']+'-install',str(candidate),
         str(inspector),spec['target'],spec['product']]
     result=subprocess.run(command,capture_output=True,text=True,timeout=150)
-    if result.returncode:raise RuntimeError('native_read_only_candidate_probe_failed')
+    if result.returncode:
+        for line in reversed(result.stdout.splitlines()):
+            try:value=json.loads(line)
+            except ValueError:continue
+            if isinstance(value,dict) and value.get('status')=='blocked':raise NativeReadFailure(value)
+        raise NativeReadFailure({'status':'blocked','reason':'native_subprocess_failed_'+str(result.returncode)})
     value=json.loads(result.stdout.strip().splitlines()[-1])
     if value.get('native_candidate_and_baseline_read_verified') is not True:
         raise RuntimeError('native_read_only_candidate_probe_unverified')
@@ -73,7 +107,7 @@ def register_artifact_lookup(config,candidate,pin):
     finally:journal.close()
 
 
-def prepare_one(role,spec,output):
+def prepare_one(role,spec,output,existing_archive=None):
     from questlog_executor.product_package import build
     from questlog_executor.product_release import directory,inventory,tree_pin,describe
     from questlog_executor.state import canonical
@@ -88,21 +122,37 @@ def prepare_one(role,spec,output):
             'target':str(target),'source_worktree':config['profile']['worktree'],
             'reason':'A complete tested release is required; no existing installation is available to snapshot.',
             'installed':False},[]
-    files=inventory(target)
-    total=sum((target/name).stat().st_size for name in files)
-    if shutil.disk_usage(output).free<total+256*1024*1024:
-        raise RuntimeError('insufficient_candidate_disk_space')
     version='current-'+role+'-20261122-acceptance01'
-    temporary=output/(role+'-complete-current.zip')
-    result=build(target,target,spec['product'],version,temporary)
+    if existing_archive is None:
+        files=inventory(target)
+        total=sum((target/name).stat().st_size for name in files)
+        if shutil.disk_usage(output).free<total+256*1024*1024:
+            raise RuntimeError('insufficient_candidate_disk_space')
+        temporary=output/(role+'-complete-current.zip')
+        result=build(target,target,spec['product'],version,temporary)
+    else:
+        from questlog_executor.state import regular
+        temporary=regular(Path(existing_archive))
+        if temporary!=output/(role+'-complete-current.zip'):raise RuntimeError('exact_preserved_candidate_required')
+        result={'artifact_sha256':sha(temporary)}
     manifest,_=describe(temporary,spec['product'])
+    if manifest['version']!=version:raise RuntimeError('preserved_candidate_version_changed')
     expected={v['path']:v['sha256'] for v in manifest['files']}
+    if existing_archive is not None:
+        with zipfile.ZipFile(temporary) as z:
+            for name,expected_pin in expected.items():
+                with z.open('files/'+name) as stream:
+                    digest=hashlib.sha256()
+                    while block:=stream.read(1048576):digest.update(block)
+                if digest.hexdigest()!=expected_pin:raise RuntimeError('preserved_candidate_payload_changed')
     if tree_pin(expected)!=manifest['expected_tree_sha256'] or inventory(target)!=expected:
         raise RuntimeError('current_program_changed_during_snapshot')
     if temporary.stat().st_size>config['delivery'].get('max_candidate_bytes',32*1024*1024):
         raise RuntimeError('candidate_exceeds_activated_delivery_limit')
     pin=result['artifact_sha256'];name='executor-candidate-'+pin[:24]+'.zip';candidate=output/name
-    os.link(temporary,candidate)
+    if candidate.exists():
+        if candidate.is_symlink() or sha(candidate)!=pin:raise RuntimeError('existing_candidate_preserved')
+    else:os.link(temporary,candidate)
     # Sandbox inputs cannot live inside denied private worker state. Prove the
     # real Engine can read this exact public candidate and baseline before
     # registering only its existing artifact lookup key (never execution state).
@@ -127,7 +177,11 @@ def prepare_one(role,spec,output):
         'reported_status':'complete_current_bytes_packaged_not_installed','related':[],
         'proposed_command':('Edition: Forever\n' if role=='wow' else '')+
             'Install only artifact '+pin+' at '+str(target)+' using registered '+spec['product']+'-install, with '+spec['product']+'-installed-bytes. Validate the exact live site approval and complete baseline before writes; preserve prior program and return signed results. No process stop/start, restart, game reload or other target.'}
-    descriptor=output/(name+'.review.json');descriptor.write_bytes(canonical(description))
+    descriptor=output/(name+'.review.json');body=canonical(description)
+    if descriptor.exists():
+        if descriptor.read_bytes()!=body:raise RuntimeError('existing_candidate_description_preserved')
+    else:
+        with descriptor.open('xb') as stream:stream.write(body)
     return {'state':'complete_current_program_packaged_not_installed','worker_id':spec['worker_id'],
         'product':spec['product'],'target':str(target),'version':version,'artifact':name,'artifact_sha256':pin,
         'artifact_bytes':candidate.stat().st_size,'files':len(expected),'expected_tree_sha256':manifest['expected_tree_sha256'],
@@ -164,6 +218,7 @@ def main():
         except Exception as error:
             from questlog_executor.state import Halt
             report['roles'][role]={'state':'blocked_preserved','reason':str(error) if isinstance(error,(RuntimeError,Halt)) else type(error).__name__,'installed':False}
+            if isinstance(error,NativeReadFailure):report['roles'][role]['native_read_diagnostic']=error.diagnostic
     path=base/('WINDOWS-CURRENT-PRODUCT-PACKAGES-20261122-'+uuid.uuid4().hex+'.json')
     path.write_text(json.dumps(report,indent=2)+'\n')
     report['deliveries']={team:send(path,Path(os.environ['USERPROFILE'])/'.ssh/config',host,dest) for team,(host,dest) in DESTINATIONS.items()}

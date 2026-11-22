@@ -1,8 +1,11 @@
 """Verify real package/baseline/cache behavior without touching applications."""
 import hashlib
+import contextlib
+import io
 import json
 from pathlib import Path
 import sys
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch,Mock
@@ -27,6 +30,7 @@ class CurrentProductPackageTests(unittest.TestCase):
         self.path=self.root/'config.json';self.path.write_text(json.dumps(self.config))
         self.spec={'config_path':str(self.path),'config_sha256':snapshot.sha(self.path),'worker_id':'test-worker',
             'recipes':self.config['profile']['recipes'],'target':str(self.program),'product':'desktop','proof_sha256':'b'*64}
+        self.real_probe=snapshot.probe_native
         probe=patch.object(snapshot,'probe_native',return_value={'native_candidate_and_baseline_read_verified':True})
         probe.start();self.addCleanup(probe.stop)
 
@@ -125,3 +129,52 @@ class CurrentProductPackageTests(unittest.TestCase):
     def test_linux_entrypoint_stops_before_preparation(self):
         with patch.object(sys,'platform','linux'),patch.object(sys,'argv',['snapshot.py','--plan-sha256','a'*64]):
             with self.assertRaisesRegex(RuntimeError,'normal_tom_windows_terminal_required'):snapshot.main()
+
+    def test_preserved_desktop_candidate_is_reused_without_building_again(self):
+        from questlog_executor.state import Journal
+        initial=Journal(self.root/'private-state/execution.sqlite3');initial.close()
+        failure=snapshot.NativeReadFailure({'status':'blocked','probe_step':'read_installed_program_files','errno':13})
+        with patch.object(snapshot,'probe_native',side_effect=failure):
+            with self.assertRaises(snapshot.NativeReadFailure):snapshot.prepare_one('desktop',self.spec,self.output)
+        archive=self.output/'desktop-complete-current.zip';before=archive.read_bytes()
+        with patch('questlog_executor.product_package.build',side_effect=AssertionError('must not rebuild')):
+            result,files=snapshot.prepare_one('desktop',self.spec,self.output,existing_archive=archive)
+        self.assertFalse(result['installed'])
+        self.assertEqual(archive.read_bytes(),before)
+        self.assertEqual(snapshot.sha(files[1]),hashlib.sha256(before).hexdigest())
+
+    def test_native_wrapper_reports_phase_without_unbounded_error_text(self):
+        private='private details must not escape'
+        code="probe_step='initialize_read_only_sandbox';raise RuntimeError("+repr(private)+")"
+        result=subprocess.run([sys.executable,'-I','-B','-c',snapshot.READ_PROBE_WRAPPER,code],capture_output=True,text=True)
+        self.assertNotEqual(result.returncode,0)
+        self.assertNotIn(private,result.stdout+result.stderr)
+        value=json.loads(result.stdout)
+        self.assertEqual(value['probe_step'],'initialize_read_only_sandbox')
+        self.assertEqual(value['reason'],'RuntimeError')
+
+    def test_native_failure_preserves_structured_rpc_category(self):
+        failure={'status':'blocked','probe_step':'initialize_read_only_sandbox','rpc_code':-32603,'rpc_categories':['root_read']}
+        result=Mock(returncode=1,stdout=json.dumps(failure)+'\n')
+        config={'windowless_python':str(self.root/'pythonw.exe')}
+        with patch.object(snapshot.subprocess,'run',return_value=result):
+            with self.assertRaises(snapshot.NativeReadFailure) as caught:self.real_probe(self.spec,config,self.output/'candidate.zip')
+        self.assertEqual(caught.exception.diagnostic,failure)
+
+    def test_read_only_inspector_reports_permission_failure_without_path_text(self):
+        import inspect_current_product_candidate as inspector
+        args=['inspect.py','--artifact',str(self.output/'candidate.zip'),'--target',str(self.program),'--product','desktop']
+        out=io.StringIO()
+        with patch.object(sys,'argv',args),patch.object(inspector,'describe',return_value=({},{})),\
+             patch.object(inspector,'inventory',side_effect=PermissionError(13,'Permission denied','private-path')),\
+             contextlib.redirect_stdout(out):
+            with self.assertRaises(SystemExit):inspector.main()
+        value=json.loads(out.getvalue())
+        self.assertEqual(value['probe_step'],'read_installed_program_files')
+        self.assertEqual(value['errno'],13)
+        self.assertNotIn('private-path',out.getvalue())
+
+    def test_desktop_continuation_entrypoint_rejects_non_windows_before_reads(self):
+        import resume_desktop_current_package as continuation
+        with patch.object(sys,'platform','linux'),patch.object(sys,'argv',['resume.py','--plan-sha256','a'*64]):
+            with self.assertRaisesRegex(RuntimeError,'normal_tom_windows_terminal_required'):continuation.main()
