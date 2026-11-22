@@ -23,9 +23,18 @@ def idle(c):
             row=db.execute("SELECT v FROM state WHERE k='active'").fetchone()
             if row and json.loads(row[0]) is not None:raise RuntimeError('active_or_uncertain_journal_preserved')
 
-def validate_old_action(action,config,path,pin):
-    if os.path.normcase(action['Execute'])!=os.path.normcase(config['windowless_python']):
+def validate_old_action(action,config,path,pin,observed=None):
+    # The owner plan may bind an independently observed existing action whose
+    # launcher differs from the old config (FFXIV's prior Python repair).
+    # This is an exact executable/bytes/arguments pin, never a launcher allowlist.
+    expected=observed['old_scheduled_executable'] if observed else config['windowless_python']
+    if os.path.normcase(action['Execute'])!=os.path.normcase(expected):
         raise RuntimeError('scheduled_launcher_changed')
+    if observed:
+        if sha(Path(action['Execute']))!=observed['old_scheduled_executable_sha256']:
+            raise RuntimeError('scheduled_launcher_bytes_changed')
+        if hashlib.sha256(action['Arguments'].encode()).hexdigest()!=observed['old_scheduled_arguments_sha256']:
+            raise RuntimeError('scheduled_arguments_bytes_changed')
     parts=[part[1:-1] if part.startswith('"') and part.endswith('"') else part
         for part in shlex.split(action['Arguments'],posix=False)]
     expected=['-I','-B',str(Path(config['runtime_dir'])/'scripts/supervise_questlog_executor.py'),
@@ -71,7 +80,7 @@ def main():
         action=json.loads(powershell(scheduled_task_command(spec['worker_id'])))
         oldpath,_,old=task_config(action,spec['worker_id'],{spec['old_config_sha256']})
         if action['TaskPath']!=spec['scheduled_task_path']:raise RuntimeError('task_folder_changed')
-        validate_old_action(action,old,oldpath,spec['old_config_sha256'])
+        validate_old_action(action,old,oldpath,spec['old_config_sha256'],spec)
         newpath=Path(spec['config_path'])
         if sha(newpath)!=spec['config_sha256']:raise RuntimeError('new_configuration_changed')
         new=json.loads(newpath.read_text());proof=Path(new['sandbox_proof'])
