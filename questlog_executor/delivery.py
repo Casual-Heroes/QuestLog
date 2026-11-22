@@ -28,6 +28,10 @@ class AuthenticatedReceipts:
 
 class Delivery:
     def __init__(self,config):self.config=config
+    def candidate_limit(self):
+        limit=self.config.get('max_candidate_bytes',32*1024*1024)
+        if type(limit) is not int or not 1024*1024<=limit<=1024*1024*1024:raise Halt('bounded_registered_candidate_limit_required')
+        return limit
     def __call__(self,name,raw):
         if not re.fullmatch(r'executor-(?:result|step)-[a-z0-9-]+\.json',name) or len(raw)>65536:raise Halt('bounded_result_name_required')
         return self.publish(name,raw)
@@ -82,15 +86,15 @@ class Delivery:
         return Delivery(peer).publish(name,raw,peer=True)
     def fetch_candidate(self,pin):
         if not re.fullmatch('[a-f0-9]{64}',pin):raise Halt('artifact_hash_required')
-        c=self.config;root=Path(c['spool'])/'inputs';root.mkdir(parents=True,exist_ok=True)
+        c=self.config;limit=self.candidate_limit();root=Path(c['spool'])/'inputs';root.mkdir(parents=True,exist_ok=True)
         name='executor-candidate-'+pin[:24]+'.zip';target=root/name
         if target.exists():
-            if file_sha(regular(target))!=pin:raise Halt('downloaded_artifact_changed')
+            if regular(target).stat().st_size>limit or file_sha(target)!=pin:raise Halt('downloaded_artifact_changed')
             return target
         temporary=root/('.download-'+uuid.uuid4().hex+'.partial')
         if c.get('peer_local_inbox'):
             source=regular(Path('/home/ryven/ServerHandoffs/inbox')/name)
-            if source.stat().st_size>32*1024*1024:raise Halt('candidate_size_limit')
+            if source.stat().st_size>limit:raise Halt('candidate_size_limit')
             import shutil
             shutil.copyfile(source,temporary)
         else:
@@ -100,7 +104,7 @@ class Delivery:
             if c.get('ssh_config'):command+=['-F',c['ssh_config']]
             subprocess.run([*command,'ryven@192.168.2.154:/home/ryven/ServerHandoffs/inbox/'+name,str(temporary)],
                 capture_output=True,check=True,timeout=60)
-        if temporary.stat().st_size>32*1024*1024 or file_sha(regular(temporary))!=pin:raise Halt('downloaded_artifact_hash_or_size_mismatch')
+        if temporary.stat().st_size>limit or file_sha(regular(temporary))!=pin:raise Halt('downloaded_artifact_hash_or_size_mismatch')
         with zipfile.ZipFile(temporary) as archive:
             if archive.testzip() is not None:raise Halt('downloaded_archive_corrupt')
         os.link(temporary,target);temporary.unlink()

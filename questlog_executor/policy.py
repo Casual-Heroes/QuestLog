@@ -34,6 +34,14 @@ def check_config(config,path):
                 continue
             if not name or not procedure['steps']:raise Halt('empty_procedure')
             for step in procedure['steps']:
+                if step.get('transport')=='protected-installer-v1':
+                    from .trusted_installer import validate
+                    validate(step,config['runtime_dir'],recipe=group=='recipes')
+                    if group=='recipes' and procedure['action']!='install':raise Halt('protected_recipe_install_only')
+                    continue
+                if 'transport' in step:raise Halt('unknown_procedure_transport')
+                if step.get('public_result') not in (None,'product-installation-v1'):
+                    raise Halt('unknown_public_step_result_contract')
                 if 'operator' in step:
                     if group!='recipes' or step['operator'] not in ('sudo','terminal'):
                         raise Halt('operator_gate_only_for_registered_deployment')
@@ -109,4 +117,6 @@ def procedure(config,task):
     if recipe is None or recipe['action']!=task['action'] or digest(recipe)!=task['recipe_sha256']:
         raise Halt('local_recipe_not_registered_or_changed')
     if config['profile']['recipes'].get(task['recipe_id'])!=task['recipe_sha256']:raise Halt('server_profile_recipe_mismatch')
+    if recipe.get('edition') and task['instructions'].split('\n',1)[0]!='Edition: '+recipe['edition']:
+        raise Halt('deployment_recipe_edition_mismatch')
     return recipe

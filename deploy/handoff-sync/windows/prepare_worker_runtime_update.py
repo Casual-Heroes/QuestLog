@@ -71,6 +71,11 @@ def stage(archive,runtime):
     with zipfile.ZipFile(archive) as z:
         names=z.namelist()
         if len(names)!=len(set(names)):raise RuntimeError('duplicate_archive_members')
+        required={'native-runtime/scripts/run_questlog_executor.py',
+                  'native-runtime/scripts/supervise_questlog_executor.py',
+                  'native-runtime/questlog_executor/__init__.py',
+                  *{'native-runtime/contracts/'+name+'.openapi.json' for name in ('dispatcher','workflow','operator','receipt')}}
+        if not required.issubset(names):raise RuntimeError('complete_native_runtime_layout_required')
         pins=dict((line.split('  ',1)[1],line.split('  ',1)[0]) for line in z.read('MANIFEST.sha256').decode().splitlines())
         if set(pins)!=set(names)-{'MANIFEST.sha256'}:raise RuntimeError('complete_runtime_manifest_required')
         for name,pin in pins.items():

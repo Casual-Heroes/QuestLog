@@ -180,19 +180,26 @@ class Engine:
             active['step']={'index':index,'phase':'intent','process_id':process_id,'pins':step['pins']};self.journal.put('active',active)
             if procedure_mode:self.proc(task,active,'procedure_step',{'index':index,'phase':'intent','receipt_sha256':None})
             artifact=str(self.artifact(task,edition_roots(self.config,task)))
-            argv=[artifact if a=='{artifact}' else self.profile['worktree'] if a=='{worktree}' else a for a in step['argv']]
-            rpc=self.rpc(roots,procedure_mode or task['action']!='review',
-                [*step['pins'],artifact,*step.get('read_roots',[])],deployment=procedure_mode)
-            try:
-                self.last_live=0.;self.maintain(task)
+            if step.get('transport')=='protected-installer-v1':
+                from .trusted_installer import execute as trusted_install
                 active['step']['phase']='launch_intent';self.journal.put('active',active)
-                with self.watchdog(rpc,process_id=process_id):
-                    result=rpc.command(argv,step['cwd'],step['timeout_seconds'],process_id,tick=lambda:self.maintain(task))
-            except BaseException:
-                try:rpc.call('command/exec/terminate',{'processId':process_id},timeout=5)
-                except Exception:pass
-                raise
-            finally:rpc.close()
+                result=trusted_install(self.config,step,task,artifact,lambda:self.maintain(task))
+            else:
+                substitutions={'{artifact}':artifact,'{worktree}':self.profile['worktree'],
+                    '{task_id}':task['id'],'{dispatch_id}':task['dispatch_id']}
+                argv=[substitutions.get(a,a) for a in step['argv']]
+                rpc=self.rpc(roots,procedure_mode or task['action']!='review',
+                    [*step['pins'],artifact,*step.get('read_roots',[])],deployment=procedure_mode)
+                try:
+                    self.last_live=0.;self.maintain(task)
+                    active['step']['phase']='launch_intent';self.journal.put('active',active)
+                    with self.watchdog(rpc,process_id=process_id):
+                        result=rpc.command(argv,step['cwd'],step['timeout_seconds'],process_id,tick=lambda:self.maintain(task))
+                except BaseException:
+                    try:rpc.call('command/exec/terminate',{'processId':process_id},timeout=5)
+                    except Exception:pass
+                    raise
+                finally:rpc.close()
             # Save a known exit before reporting. Lost HTTP receipts can replay
             # this result; they can NEVER rerun the command above.
             active['step'].update(phase='result',result=result);self.journal.put('active',active)
@@ -203,6 +210,12 @@ class Engine:
         evidence=self.receipt('executor-step-'+active['execution_id']+'-'+str(index)+'.json',value)
         if procedure_mode:self.proc(task,active,'procedure_step',{'index':index,
             'phase':'verified' if result['exitCode']==0 else 'failed','receipt_sha256':evidence['sha256']})
+        if result['exitCode']==0 and step.get('public_result')=='product-installation-v1':
+            from .installation_result import parse
+            public=parse(result['stdout'],task);results=active.setdefault('public_installation_results',{})
+            key=str(index)
+            if key in results and results[key]!=public:raise Halt('public_installation_result_changed')
+            results[key]=public
         active['step'].update(phase='verified' if result['exitCode']==0 else 'failed',artifact=evidence);self.journal.put('active',active)
         if result['exitCode']!=0:raise Halt('independent_command_failed')
         return evidence
@@ -260,6 +273,9 @@ class Engine:
                 path=regular(name)
                 if not within(path,edition_roots(self.config,task)+roots):raise Halt('foreign_expected_artifact')
                 if not path.stat().st_size:raise Halt('empty_expected_artifact')
+        if active.get('public_installation_results'):
+            facts['summary']='Approved installation/check completed; exact bytes independently verified. Production restart remains an owner action.'
+            facts['full_summary']=json.dumps({'installation_results':active['public_installation_results'],'restart_policy':'owner_only'},sort_keys=True,indent=2)
         result_receipt={
             'schema':'questlog.executor.result.v1','task_id':task['id'],'dispatch_id':task['dispatch_id'],
             'execution_id':active['execution_id'],'chat_id':self.profile['chat_id'],'turn_id':active.get('turn_id'),
@@ -366,7 +382,18 @@ class Engine:
                 else:raise Halt('original_turn_identity_required_for_reconciliation')
             active['task']=task;self.journal.put('active',active)
             if active['phase']=='claimed':
-                self.check_policy(task)
+                try:self.check_policy(task);edition_roots(self.config,task)
+                except Halt as error:
+                    # No dispatch, model turn or command exists yet. Report a
+                    # known local rejection rather than halt the whole worker
+                    # and leave a fake uncertain reservation behind.
+                    import re
+                    reason=str(error)
+                    if not re.fullmatch('[A-Za-z0-9_]{1,160}',reason):reason='local_preflight_rejected'
+                    self.call(task['id']+':local-preflight-failed','report',{**self.common(task),'status':'failed',
+                        'summary':'Local preflight rejected: '+reason+'. No dispatch, model turn or installation was started. Corrected scope requires a fresh approval.','evidence':None})
+                    active['preflight_failure']=reason;self.journal.put('failed:'+task['id'],active);self.journal.put('active',None)
+                    return 'failed'
                 payload={**self.common(task),**{k:task[k] for k in ('artifact_sha256','instructions_digest','binding_digest')}}
                 task=self.call(task['id']+':reserve','reserve_dispatch',payload)['task'];active.update(task=task,phase='reserved');self.journal.put('active',active)
             try:return self.execute(task,active)

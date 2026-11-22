@@ -94,6 +94,26 @@ class ExecutorTests(SimpleTestCase):
             {V1:contracts.openapi(),WF:workflow_contracts.openapi()},opener=TimeoutOpener())
         with self.assertRaisesRegex(Halt,'^dispatcher_offline_reconcile$'):
             client.call('timeout-regression','claim',{})
+
+    def test_install_client_receives_only_its_actual_task_and_dispatch_identity(self):
+        self.recipe['steps'][0]['argv']+=['--task-id','{task_id}','--dispatch-id','{dispatch_id}']
+        self.worker['recipes']['fixture-install']=digest(self.recipe)
+        with self.db() as db:central.register(db,self.worker,2)
+        task=self.install();self.assertEqual(self.runner.tick(),'completed')
+        with self.db() as db:finished=state.latest(db,'dispatcher_task',task['id'])
+        argv=self.commands[0]
+        self.assertEqual(argv[argv.index('--task-id')+1],task['id'])
+        self.assertEqual(argv[argv.index('--dispatch-id')+1],finished['dispatch_id'])
+        self.assertNotIn('{task_id}',argv);self.assertNotIn('{dispatch_id}',argv)
+
+    def test_missing_edition_fails_before_reservation_without_stopping_worker(self):
+        self.config['editions']={'Forever':[str(self.root/'source')]}
+        task=self.install();self.assertEqual(self.runner.tick(),'failed')
+        self.assertEqual(self.commands,[]);self.assertIsNone(self.journal.get('active'))
+        with self.db() as db:failed=state.latest(db,'dispatcher_task',task['id'])
+        self.assertEqual(failed['state'],'failed');self.assertIsNone(failed['dispatch_id']);self.assertIsNone(failed['turn_id'])
+        self.assertIn('explicit_registered_edition_required',failed['last_report'])
+        self.assertEqual(self.runner.tick(),'idle')
     def test_real_install_and_independent_verify_finish_without_fake_chat_turn(self):
         task=self.install();self.assertEqual(self.runner.tick(),'completed')
         self.assertEqual(len(self.commands),2);self.assertEqual((self.root/'source/installed.txt').read_text(),'installed')
@@ -102,6 +122,55 @@ class ExecutorTests(SimpleTestCase):
             self.assertEqual(finished['state'],'completed');self.assertIsNone(finished['turn_id'])
             self.assertEqual(proc['verified_steps'],[0,1]);self.assertEqual(proc['state'],'completed')
         self.assertEqual(len(list((self.root/'delivered').glob('executor-result-*'))),1)
+    def test_real_install_output_reaches_result_receipt_with_owner_restart_policy(self):
+        script=self.root/'procedures/install.py'
+        script.write_text(script.read_text()+"import json\nprint(json.dumps({'status':'installed_bytes_verified','restart_performed':False,'product':'desktop'}))\n")
+        step=self.recipe['steps'][0];step['pins'][str(script)]=file_sha(script);step['public_result']='product-installation-v1'
+        self.worker['recipes']['fixture-install']=digest(self.recipe)
+        with self.db() as db:central.register(db,self.worker,2)
+        task=self.install();self.assertEqual(self.runner.tick(),'completed')
+        receipt=json.loads(next((self.root/'delivered').glob('executor-result-*')).read_text())
+        findings=json.loads(receipt['findings']['text'])
+        self.assertEqual(receipt['task_id'],task['id'])
+        self.assertEqual(findings['restart_policy'],'owner_only')
+        self.assertEqual(findings['installation_results']['0']['product'],'desktop')
+        self.assertFalse(findings['installation_results']['0']['restart_performed'])
+        self.assertEqual((self.root/'source/installed.txt').read_text(),'installed')
+
+    def test_typed_installer_request_keeps_normal_checks_and_signed_results(self):
+        import socket,threading
+        from unittest.mock import patch
+        from . import trusted_installer
+        runtime=Path(__file__).resolve().parents[1];endpoint=str(self.root/'installer.sock')
+        listener=socket.socket(socket.AF_UNIX);listener.bind(endpoint);listener.listen(1);listener.settimeout(3)
+        self.addCleanup(listener.close);requests=[]
+        def server():
+            conn,_=listener.accept()
+            with conn:
+                raw=b''
+                while not raw.endswith(b'\n'):raw+=conn.recv(1)
+                request=json.loads(raw);requests.append(request)
+                (self.root/'source/installed.txt').write_text('installed')
+                value={'status':'installed_bytes_verified','product':'core','task_id':request['task_id'],
+                    'archive_sha256':next(iter(self.config['artifacts'])),'restart_performed':False}
+                conn.sendall(canonical({'ok':True,'result':value})+b'\n')
+        thread=threading.Thread(target=server);thread.start()
+        step={'transport':'protected-installer-v1','product':'core','socket':endpoint,'operation':'install',
+            'cwd':str(self.root/'source'),'pins':{str(runtime/'questlog_executor'/n):file_sha(runtime/'questlog_executor'/n) for n in trusted_installer.MODULES},
+            'timeout_seconds':10,'public_result':'product-installation-v1'}
+        self.config['runtime_dir']=str(runtime);self.recipe['steps']=[step];self.worker['recipes']['fixture-install']=digest(self.recipe)
+        with self.db() as db:central.register(db,self.worker,2)
+        task=self.install()
+        try:
+            with patch.dict(trusted_installer.ENDPOINTS,{'core':endpoint}),patch.object(trusted_installer,'endpoint'):
+                self.assertEqual(self.runner.tick(),'completed')
+        finally:thread.join(timeout=4)
+        self.assertEqual(len(self.commands),1) # The actual independent subprocess verifier still runs.
+        self.assertEqual(requests[0]['task_id'],task['id'])
+        self.assertEqual(set(requests[0]),{'operation','task_id','dispatch_id','artifact_path'})
+        receipt=json.loads(next((self.root/'delivered').glob('executor-result-*')).read_text())
+        self.assertEqual(receipt['task_id'],task['id']);self.assertIn('owner_only',receipt['findings']['text'])
+
     def test_missing_owner_approval_runs_no_process(self):
         value=self.assignment('install');value.update(artifact_sha256=next(iter(self.config['artifacts'])),
             recipe_id='fixture-install',recipe_sha256=digest(self.recipe),checks=['verify_install'])
@@ -142,9 +211,11 @@ class ExecutorTests(SimpleTestCase):
         self.assertEqual(self.runner.tick(),'completed')
         self.assertEqual(len(self.commands),2)
     def test_changed_procedure_binary_is_rejected_before_process(self):
-        self.install();self.recipe['steps'][0]['pins'][self.python]='0'*64
-        with self.assertRaises(Halt):self.runner.tick()
+        task=self.install();self.recipe['steps'][0]['pins'][self.python]='0'*64
+        self.assertEqual(self.runner.tick(),'failed')
         self.assertEqual(self.commands,[])
+        with self.db() as db:failed=state.latest(db,'dispatcher_task',task['id'])
+        self.assertEqual(failed['state'],'failed');self.assertIsNone(failed['dispatch_id'])
 
     def test_known_failed_model_turn_reports_failure_and_releases_queue_without_replay(self):
         self.config['checks']['terminal']={'type':'builtin','check':'terminal_turn'}
