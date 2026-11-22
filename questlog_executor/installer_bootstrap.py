@@ -3,7 +3,7 @@
 This does not promote worker registrations, install a product, or restart a
 product. Owner approval pins the plan and all helper bytes before this runs.
 """
-import argparse,grp,hashlib,json,os,pwd,stat,subprocess,sys,zipfile
+import argparse,grp,hashlib,json,os,pwd,stat,subprocess,sys,time,zipfile
 from pathlib import Path
 from .state import Halt,canonical,file_sha,regular,digest
 from .transport import decode
@@ -83,6 +83,17 @@ def safe_directory(path,mode=0o755):
     path.mkdir(mode=mode);os.chown(path,0,0);os.chmod(path,mode)
     return path
 
+def wait_for_socket(path,seconds=15):
+    """Type=simple process activation is not socket readiness."""
+    deadline=time.monotonic()+seconds
+    while time.monotonic()<deadline:
+        try:info=Path(path).lstat()
+        except FileNotFoundError:time.sleep(.1);continue
+        if not stat.S_ISSOCK(info.st_mode) or info.st_uid!=0 or info.st_mode & 0o007:
+            raise Halt('protected_installer_socket_identity_mismatch')
+        return
+    raise Halt('protected_installer_startup_timeout')
+
 def main():
     parser=argparse.ArgumentParser();parser.add_argument('--plan',required=True,type=Path);parser.add_argument('--plan-sha256',required=True)
     parser.add_argument('--bundle',required=True,type=Path);parser.add_argument('--apply',action='store_true');args=parser.parse_args()
@@ -111,6 +122,7 @@ def main():
     subprocess.run(['/usr/bin/systemctl','daemon-reload'],check=True)
     subprocess.run(['/usr/bin/systemctl','enable','--now',p['unit'].name],check=True)
     subprocess.run(['/usr/bin/systemctl','is-active',p['unit'].name],check=True)
+    wait_for_socket(p['socket'])
     print(json.dumps({'status':'protected_installer_service_started_native_activation_still_pending','product':plan['product'],
         'plan_sha256':args.plan_sha256,'product_installed':False,'production_services_restarted':False,'tasks_approved':False}))
 
