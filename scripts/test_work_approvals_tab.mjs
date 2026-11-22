@@ -16,6 +16,7 @@ class Element {
   focus() {}
   click() { this.listeners.click?.(); }
   querySelector() { return null; }
+  remove() {}
   scrollIntoView() { scrolls++; }
 }
 const element = id => { if (!elements.has(id)) elements.set(id, new Element()); return elements.get(id); };
@@ -31,14 +32,24 @@ for (const [id, state, workflow] of [['pending','pending_approval',{state:'await
   ['rejected','cancelled',{state:'rejected'}],['approved-active','queued',{state:'approved'}],['policy-active','queued',null]]) {
   data.tasks.push({...data.tasks[0], id, state, display_state: state, workflow, approval_revision: null});
 }
-vm.runInNewContext(fs.readFileSync('app/questlog_web/static/questlog_web/questlog-dispatcher.20261121-tab03.js', 'utf8'), {
+data.tasks.push({...data.tasks[1],id:'revoked-unresolved',queue_order:-1,authorized_until:0,workflow:{state:'approved'}});
+let cancellations=0;
+vm.runInNewContext(fs.readFileSync('app/questlog_web/static/questlog_web/questlog-dispatcher.20261122-revoked01.js', 'utf8'), {
   document: {getElementById: element, createElement: () => new Element(), readyState: 'complete', hidden: false,
     addEventListener(name, fn) { events.set(name, fn); }},
   location: {search: '?tab=work-approvals&dispatcher_task=' + taskId}, URLSearchParams, AbortController,
   setTimeout(fn, delay) { const id = ++timerId; timers.set(id, {fn, delay}); return id; },
   clearTimeout(id) { timers.delete(id); },
   MutationObserver: class { constructor(fn) { observer = fn; } observe() {} },
-  async csrfFetch(_url, options) { assert.equal(options.method, 'GET'); requests++; return {ok: true, json: async () => data}; }
+  async csrfFetch(_url, options) {
+    if(options.method==='POST'){
+      const body=JSON.parse(options.body);assert.equal(body.operation,'cancel');assert.equal(body.task_id,'older-unresolved');
+      const task=data.tasks.find(task=>task.id===body.task_id);task.authorized_until=0;
+      task.last_report='Owner cancelled/revoked this task.';cancellations++;
+      return {ok:true,json:async()=>({task})};
+    }
+    assert.equal(options.method, 'GET'); requests++; return {ok: true, json: async () => data};
+  }
 });
 const settle = () => new Promise(resolve => setImmediate(resolve));
 await settle(); assert.equal(requests, 0, 'hidden tab makes no queue requests');
@@ -48,7 +59,7 @@ assert.equal(element('dispatcher-tasks').children.length, 1, 'selected completed
 assert.equal(element('work-tab-completed').attrs['aria-selected'], 'true');
 assert.ok(JSON.stringify(element('dispatcher-tasks')).includes('Worker findings'));
 assert.ok(JSON.stringify(element('dispatcher-tasks')).includes('<script>literal finding</script>'));
-for (const [view, expected] of [['pending',1],['approved',2],['active',2],['completed',1],['rejected',1],['attention',1],['all',6]]) {
+for (const [view, expected] of [['pending',1],['approved',2],['active',2],['completed',1],['rejected',1],['attention',2],['all',7]]) {
   element('work-tab-' + view).click();
   assert.equal(element('dispatcher-tasks').children.length, expected, view + ' filters actual task states');
   assert.equal(element('work-tab-' + view).attrs['aria-selected'], 'true');
@@ -63,4 +74,23 @@ events.get('questlog-workflow-changed')(); await settle();
 assert.equal(requests, 1, 'background workflow updates do not load a hidden tab');
 hidden = false; observer(); await settle();
 assert.equal(requests, 2); assert.equal(scrolls, 1, 'reopening refreshes without repeatedly moving focus');
+element('work-tab-attention').click();
+const revokedCard=element('dispatcher-task-revoked-unresolved');
+assert.ok(JSON.stringify(revokedCard).includes('Revoked — reconciliation pending'));
+assert.ok(!revokedCard.children.some(child=>child.textContent==='Cancel / revoke task'));
+const original=data.tasks.find(task=>task.id==='older-unresolved');
+original.workflow={state:'approved'};original.authorized_until=9999999999;original.revision=5;
+events.get('questlog-workflow-changed')();await settle();
+const card=element('dispatcher-task-older-unresolved');
+card.children.find(child=>child.textContent==='Cancel / revoke task').click();
+const confirmation=card.children.find(child=>child.dataset.dispatcherConfirm);
+confirmation.children.find(child=>child.textContent==='Confirm action').click();await settle();
+assert.equal(cancellations,1,'one confirmation sends exactly one cancellation');
+assert.equal(original.state,'reconcile_required','cancellation preserves unresolved dispatch history');
+const updated=element('dispatcher-task-older-unresolved');
+assert.ok(JSON.stringify(updated).includes('Revoked — reconciliation pending'));
+assert.ok(JSON.stringify(updated).includes('no further cancellation is needed'));
+assert.ok(!updated.children.some(child=>child.textContent==='Cancel / revoke task'));
+element('work-tab-approved').click();
+assert.ok(!element('dispatcher-tasks').children.some(child=>child._id==='dispatcher-task-older-unresolved'));
 console.log('Work approvals tab visibility, refresh and selected-task checks passed.');
