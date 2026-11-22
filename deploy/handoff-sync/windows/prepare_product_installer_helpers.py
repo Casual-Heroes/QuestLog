@@ -1,5 +1,5 @@
 """Separate public installer code from denied worker state; never activate."""
-import argparse,ctypes,hashlib,json,os,subprocess,uuid,zipfile
+import argparse,ctypes,hashlib,json,os,subprocess,sys,uuid,zipfile
 from pathlib import Path
 from prepare_product_installers import ROLES,PROBE,sha,VERIFY,powershell,scheduled_task_command,task_config,validate_old_action
 from resume_product_installer_proofs import run,WRAPPER,VERIFY_PREPARED
