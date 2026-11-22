@@ -31,8 +31,9 @@ probe_step='check_frozen_runtime_and_recipe_pins'
 check_config(c,p)
 step=c['recipes'][sys.argv[3]]['steps'][0];roots=c['recipes'][sys.argv[3]]['write_roots']
 inspector=Path(sys.argv[5]);public_runtime=inspector.parent/'operator-runtime'
-probe_step='initialize_read_only_sandbox'
-r=Engine(c,None,None).rpc(roots,False,[*step['pins'],sys.argv[4],*step.get('read_roots',[]),str(inspector),str(public_runtime)],deployment=True)
+probe_step='initialize_registered_installer_permissions'
+# Match the registered installer's permissions; the inspector itself only reads.
+r=Engine(c,None,None).rpc(roots,True,[*step['pins'],sys.argv[4],*step.get('read_roots',[]),str(inspector),str(public_runtime)],deployment=True)
 try:
  probe_step='execute_read_only_inspector'
  result=r.command([sys.executable,'-I','-B',str(inspector),'--artifact',sys.argv[4],'--target',sys.argv[6],'--product',sys.argv[7]],step['cwd'],seconds=120)
@@ -58,6 +59,15 @@ except Exception as error:
  value={'status':'blocked','reason':reason,'probe_step':scope.get('probe_step','probe_initialization'),'exception_type':type(error).__name__}
  if hasattr(error,'code'):value['rpc_code']=error.code
  value['rpc_categories']=[name for name,text in [('deny_acl','apply deny-read ACLs'),('root_read','requires effective `:root` read access'),('permission_denied','Permission denied'),('access_denied','Access is denied'),('sandbox_exec_failure','sandbox denied exec error')] if text in detail]
+ if detail:
+  summary=detail.splitlines()[0][:320]
+  if any(word in summary.lower() for word in ('authorization','bearer','password','secret','api_key','"filesystem"','filesystem=','"environment"','environment=','"headers"','headers=')):
+   summary='SDK detail withheld; structured categories retained'
+  else:
+   summary=re.sub(r'[A-Za-z]:[\\/][^\s\"\x27]+','<path>',summary)
+   summary=re.sub(r'https?://\S+','<url>',summary)
+   summary=re.sub(r'[A-Za-z0-9_-]{32,}','<identifier>',summary)
+  value['rpc_summary']=summary
  print(json.dumps(value));raise SystemExit(1)
 '''
 

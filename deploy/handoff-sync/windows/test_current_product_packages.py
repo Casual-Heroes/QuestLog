@@ -7,6 +7,7 @@ from pathlib import Path
 import sys
 import subprocess
 import tempfile
+import types
 import unittest
 from unittest.mock import patch,Mock
 
@@ -178,3 +179,37 @@ class CurrentProductPackageTests(unittest.TestCase):
         import resume_desktop_current_package as continuation
         with patch.object(sys,'platform','linux'),patch.object(sys,'argv',['resume.py','--plan-sha256','a'*64]):
             with self.assertRaisesRegex(RuntimeError,'normal_tom_windows_terminal_required'):continuation.main()
+
+    def test_probe_uses_existing_install_roots_and_only_runs_the_reader(self):
+        step={'pins':{},'read_roots':[],'cwd':str(self.program.parent)}
+        roots=[str(self.program),str(self.root/'recovery')]
+        c={**self.config,'runtime_dir':str(self.root/'runtime'),
+            'recipes':{'desktop-install':{'write_roots':roots,'steps':[step]}}}
+        self.path.write_text(json.dumps(c));pin=snapshot.sha(self.path)
+        rpc=Mock();rpc.command.return_value={'exitCode':0,'stdout':json.dumps({'native_candidate_and_baseline_read_verified':True})}
+        engine=Mock();engine.return_value.rpc.return_value=rpc
+        policy=types.ModuleType('questlog_executor.policy');policy.check_config=Mock()
+        module=types.ModuleType('questlog_executor.engine');module.Engine=engine
+        args=['probe',str(self.path),pin,'desktop-install',str(self.output/'candidate.zip'),
+            str(self.root/'inspect_current_product_candidate.py'),str(self.program),'desktop']
+        with patch.dict(sys.modules,{'questlog_executor.policy':policy,'questlog_executor.engine':module}),\
+             patch.object(sys,'argv',args),contextlib.redirect_stdout(io.StringIO()):
+            exec(compile(snapshot.NATIVE_READ_PROBE,'probe','exec'),{})
+        self.assertEqual(engine.return_value.rpc.call_args.args[:2],(roots,True))
+        self.assertTrue(engine.return_value.rpc.call_args.kwargs['deployment'])
+        argv=rpc.command.call_args.args[0]
+        self.assertTrue(argv[3].endswith('inspect_current_product_candidate.py'))
+        self.assertNotIn('install',argv)
+        rpc.close.assert_called_once()
+
+    def test_remaining_preparation_entrypoint_rejects_non_windows_before_reads(self):
+        import continue_remaining_product_preparation as continuation
+        with patch.object(sys,'platform','linux'),patch.object(sys,'argv',['continue.py','--plan-sha256','a'*64]):
+            with self.assertRaisesRegex(RuntimeError,'normal_tom_windows_terminal_required'):continuation.main()
+
+    def test_sdk_summary_keeps_generic_filesystem_error_but_withholds_auth_details(self):
+        for detail,expected in [('filesystem profile rejected','filesystem profile rejected'),
+                                ('Authorization Bearer synthetic','SDK detail withheld; structured categories retained')]:
+            code="probe_step='execute_read_only_inspector'\nclass SDKError(RuntimeError):\n detail="+repr(detail)+"\nraise SDKError('rpc_rejected_-32603')"
+            result=subprocess.run([sys.executable,'-I','-B','-c',snapshot.READ_PROBE_WRAPPER,code],capture_output=True,text=True)
+            self.assertEqual(json.loads(result.stdout)['rpc_summary'],expected)
