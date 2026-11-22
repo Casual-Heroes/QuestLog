@@ -56,13 +56,15 @@ def inspect_config(path):
     return result
 
 
-def send(path, ssh_config, host, destination):
+def send(path, ssh_config, host, destination, transfer_timeout=30):
+    if type(transfer_timeout) is not int or not 1<=transfer_timeout<=300:
+        raise ValueError('bounded_transfer_timeout_required')
     suffix = uuid.uuid4().hex
     remote_temp = destination + '/.' + path.name + '.' + suffix + '.partial'
     options = ['-F', str(ssh_config), '-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=yes',
                '-o', 'ConnectTimeout=8']
     subprocess.run(['scp', *options, str(path), host + ':' + remote_temp], check=True,
-                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30)
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=transfer_timeout)
     # Fixed report destination, known UUID name, immutable hash-checked publish.
     code = """import hashlib,os,stat,sys
 from pathlib import Path
