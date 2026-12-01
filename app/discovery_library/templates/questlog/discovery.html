@@ -714,8 +714,8 @@ function updateSelectedFiltersDisplay() {
   container.classList.remove('hidden');
   display.innerHTML = allSelected.map(item => `
     <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-sm font-medium bg-${item.color}-600 text-white">
-      ${item.value}
-      <button type="button" data-csp-click="toggleFilterTag('${item.type}', '${item.value.replace(/'/g, "\\'")}')"
+      ${escapeHtml(item.value)}
+      <button type="button" data-filter-type="${escapeHtml(item.type)}" data-filter-value="${escapeHtml(item.value)}" data-csp-click="toggleFilterTag(this.dataset.filterType, this.dataset.filterValue)"
               class="ml-1 hover:text-${item.color}-200 transition">
         <i class="fas fa-times text-xs"></i>
       </button>
@@ -816,7 +816,7 @@ async function searchKeywords(query) {
     if (!data.keywords || data.keywords.length === 0) {
       dropdown.innerHTML = `
         <div class="px-4 py-3 text-gray-500 text-sm">
-          <i class="fas fa-search mr-2"></i>No keywords found matching "${query}"
+          <i class="fas fa-search mr-2"></i>No keywords found matching "${escapeHtml(query)}"
         </div>
       `;
       dropdown.classList.remove('hidden');
@@ -840,7 +840,7 @@ async function searchKeywords(query) {
 
     // Render results
     dropdown.innerHTML = availableKeywords.map(kw => `
-      <button type="button" data-csp-click="selectKeyword('${kw.name.replace(/'/g, "\\'")}')"
+      <button type="button" data-keyword="${escapeHtml(kw.name)}" data-csp-click="selectKeyword(this.dataset.keyword)"
               class="w-full px-4 py-2.5 text-left text-white hover:bg-neutral-700 transition flex items-center gap-2 border-b border-neutral-700/50 last:border-0">
         <i class="fas fa-tag text-green-500 text-xs"></i>
         <span>${highlightMatch(kw.name, query)}</span>
@@ -864,7 +864,10 @@ async function searchKeywords(query) {
 // Highlight matching text in search results
 function highlightMatch(text, query) {
   const regex = new RegExp(`(${query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi');
-  return text.replace(regex, '<span class="text-green-400 font-semibold">$1</span>');
+  return String(text).split(regex).map((part, index) => {
+    const escaped = escapeHtml(part);
+    return index % 2 ? '<span class="text-green-400 font-semibold">' + escaped + '</span>' : escaped;
+  }).join('');
 }
 
 // Select a keyword from autocomplete
@@ -905,8 +908,8 @@ function renderSelectedKeywords() {
 
   container.innerHTML = selectedFilters.keyword.map(name => `
     <span class="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-sm font-medium bg-green-600 text-white">
-      ${name}
-      <button type="button" data-csp-click="removeKeyword('${name.replace(/'/g, "\\'")}')"
+      ${escapeHtml(name)}
+      <button type="button" data-keyword="${escapeHtml(name)}" data-csp-click="removeKeyword(this.dataset.keyword)"
               class="ml-1 hover:text-green-200 transition">
         <i class="fas fa-times text-xs"></i>
       </button>

@@ -2025,8 +2025,9 @@ def api_quest_control_send_embed(request):
                 return JsonResponse({'ok': False, 'error': 'Instance not found'})
             discord_guild_id = row.discord_guild_id
             fluxer_guild_id  = row.fluxer_guild_id
-    except Exception as e:
-        return JsonResponse({'ok': False, 'error': f'DB error: {e}'})
+    except Exception as exc:
+        logger.error('Could not load game server configuration (%s)', type(exc).__name__)
+        return JsonResponse({'ok': False, 'error': 'Could not load game server configuration.'})
 
     # Legacy bare channel_id (no platform specified): send it to whichever single
     # platform this instance is actually linked to, preferring Fluxer to match the
@@ -2060,8 +2061,9 @@ def api_quest_control_send_embed(request):
                 ), {'g': int(discord_guild_id), 'c': int(discord_channel_id), 'p': payload_json, 't': now_ts})
                 sent_to.append('discord')
             conn.commit()
-    except Exception as e:
-        return JsonResponse({'ok': False, 'error': f'Queue insert failed: {e}'})
+    except Exception as exc:
+        logger.error('Could not queue game server broadcast (%s)', type(exc).__name__)
+        return JsonResponse({'ok': False, 'error': 'Could not queue the broadcast.'})
 
     log_admin_action(request, 'quest_control_send_embed', instance_name, 0,
                      details={'sent_to': sent_to, 'title': title, 'instance': instance_name})
@@ -2099,8 +2101,9 @@ def api_quest_control_claim(request):
             conn.commit()
             if result.rowcount == 0:
                 return JsonResponse({'ok': False, 'error': 'Instance already active or not found'})
-    except Exception as e:
-        return JsonResponse({'ok': False, 'error': f'Activation failed: {e}'})
+    except Exception as exc:
+        logger.error('Could not activate game server (%s)', type(exc).__name__)
+        return JsonResponse({'ok': False, 'error': 'Could not activate this instance.'})
 
     return JsonResponse({'ok': True})
 
@@ -2214,8 +2217,9 @@ def api_quest_control_link_guild(request):
                 f"UPDATE gamebot_configs SET {set_clause} WHERE instance_name = :n"
             ), updates)
             conn.commit()
-    except Exception as e:
-        return JsonResponse({'ok': False, 'error': f'Link update failed: {e}'})
+    except Exception as exc:
+        logger.error('Could not update game server links (%s)', type(exc).__name__)
+        return JsonResponse({'ok': False, 'error': 'Could not update game server links.'})
 
     return JsonResponse({'ok': True})
 
@@ -3865,8 +3869,9 @@ def api_admin_tracker_stats(request):
                 'recent': [{'platform': r[0] or 'unknown', 'created_at': r[1]} for r in recent_dl],
             },
         })
-    except Exception as e:
-        return JsonResponse({'error': str(e)}, status=500)
+    except Exception as exc:
+        logger.error('Could not load Admin analytics (%s)', type(exc).__name__)
+        return JsonResponse({'error': 'Could not load Admin analytics.'}, status=500)
 
 
 @web_mod_required
@@ -5387,8 +5392,9 @@ def api_admin_maintenance(request):
             try:
                 with open(MAINTENANCE_FLAG, 'w') as f:
                     f.write(str(now))
-            except OSError as e:
-                return JsonResponse({'error': f'Could not create flag file: {e}'}, status=500)
+            except OSError as exc:
+                logger.error('Could not enable maintenance mode (%s)', type(exc).__name__)
+                return JsonResponse({'error': 'Could not enable maintenance mode.'}, status=500)
 
             # Disable every non-admin, non-banned user that isn't already disabled
             rows = db.query(WebUser.id).filter(

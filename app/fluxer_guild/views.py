@@ -3606,8 +3606,9 @@ def api_fluxer_discovery_rss_preview(request, guild_id, feed_id):
     try:
         from app.rss_utils import secure_fetch_rss
         parsed, fetch_error = secure_fetch_rss(feed_url)
-    except Exception as e:
-        return JsonResponse({'error': f'Failed to fetch feed: {e}'}, status=502)
+    except Exception as exc:
+        logger.warning('Fluxer RSS preview failed (%s)', type(exc).__name__)
+        return JsonResponse({'error': 'Failed to fetch feed.'}, status=502)
 
     if fetch_error:
         return JsonResponse({'error': fetch_error}, status=502)

@@ -1,9 +1,14 @@
+from inspect import unwrap
+from unittest.mock import patch
+
+from django.contrib.auth.models import AnonymousUser
 from django.test import RequestFactory, SimpleTestCase, override_settings
 
 from app.views import (
     _discord_login_url,
     _safe_csv_cell,
     _safe_redirect_target,
+    api_igdb_keywords_search,
     ql_legacy_redirect,
 )
 
@@ -11,6 +16,19 @@ from app.views import (
 class ViewSecurityRegressionTests(SimpleTestCase):
     def setUp(self):
         self.factory = RequestFactory()
+
+    def test_igdb_keyword_search_failure_keeps_exception_details_internal(self):
+        request = self.factory.get('/keywords/', {'q': 'souls'})
+        request.user = AnonymousUser()
+        request.session = {'discord_user': {'id': '7'}}
+        with (
+            patch('app.discord_cache.get_cache') as get_cache,
+            patch('app.db.get_db_session', side_effect=RuntimeError('database fixture detail')),
+        ):
+            get_cache.return_value.get.return_value = {'is_admin': True}
+            response = unwrap(api_igdb_keywords_search)(request, '42')
+        self.assertEqual(response.status_code, 200)
+        self.assertJSONEqual(response.content, {'keywords': [], 'error': 'Keyword search failed.'})
 
     @override_settings(DASHBOARD_DOMAIN="questlog.example.test", ALLOWED_HOSTS=["testserver"])
     def test_untrusted_next_url_is_replaced_with_known_dashboard_url(self):

@@ -198,9 +198,9 @@ function renderMenus() {
         </div>
 
         <div class="flex flex-wrap items-center gap-4 text-sm text-gray-400 mb-4">
-          <span><i class="fas fa-hashtag mr-1"></i>${channelName(menu.channel_id)}</span>
+          <span><i class="fas fa-hashtag mr-1"></i>${escapeHtml(channelName(menu.channel_id))}</span>
           <span><i class="fas fa-envelope mr-1"></i>Message ID: ${escapeHtml(menu.message_id)}</span>
-          <span><i class="fas fa-tag mr-1"></i>${menu.role_count || (menu.roles ? menu.roles.length : 0)} role${(menu.role_count || (menu.roles ? menu.roles.length : 0)) === 1 ? '' : 's'}</span>
+          <span><i class="fas fa-tag mr-1"></i>${Number(menu.role_count) || (menu.roles ? menu.roles.length : 0)} role${(Number(menu.role_count) || (menu.roles ? menu.roles.length : 0)) === 1 ? '' : 's'}</span>
         </div>
 
         <div class="grid md:grid-cols-2 gap-2 mb-4">
@@ -208,10 +208,10 @@ function renderMenus() {
         </div>
 
         <div class="flex items-center gap-3">
-          <button data-csp-click="openEditMenu('${menu.message_id}')" class="text-blue-400 hover:text-blue-300 text-sm font-medium">
+          <button data-message-id="${escapeHtml(menu.message_id)}" data-csp-click="openEditMenu(this.dataset.messageId)" class="text-blue-400 hover:text-blue-300 text-sm font-medium">
             <i class="fas fa-edit mr-1"></i>Edit
           </button>
-          <button data-csp-click="deleteMenu('${menu.message_id}')" class="text-red-400 hover:text-red-300 text-sm font-medium">
+          <button data-message-id="${escapeHtml(menu.message_id)}" data-csp-click="deleteMenu(this.dataset.messageId)" class="text-red-400 hover:text-red-300 text-sm font-medium">
             <i class="fas fa-trash mr-1"></i>Delete
           </button>
         </div>
@@ -267,7 +267,7 @@ function addRoleRow(roleData = null) {
     <div>
       <label class="block text-xs text-gray-400 mb-1">Role</label>
       <div class="role-select-container"></div>
-      <input type="hidden" class="role-id-input" id="${roleSelectId}" value="${roleData ? roleData.role_id : ''}">
+      <input type="hidden" class="role-id-input" id="${roleSelectId}" value="${roleData ? escapeHtml(roleData.role_id) : ''}">
     </div>
     <div class="space-y-2">
       <label class="flex items-center gap-2 text-xs text-gray-300">

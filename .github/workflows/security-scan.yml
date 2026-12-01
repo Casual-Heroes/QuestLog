@@ -9,6 +9,9 @@ on:
     # Run weekly on Mondays at 9am UTC
     - cron: '0 9 * * 1'
 
+permissions:
+  contents: read
+
 jobs:
   dependency-scan:
     name: Dependency Security Scan
@@ -113,6 +116,9 @@ jobs:
     name: Docker Image Scan
     runs-on: ubuntu-latest
     if: github.event_name == 'push'
+    permissions:
+      contents: read
+      security-events: write
 
     steps:
       - name: Checkout code

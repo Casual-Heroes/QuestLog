@@ -6513,7 +6513,8 @@ def api_xp_import_csv(request, guild_id):
                         created += 1
 
                 except Exception as e:
-                    errors.append(f"Row error: {str(e)}")
+                    logger.warning('Could not import XP row (%s)', type(e).__name__)
+                    errors.append('Could not import this row.')
                     continue
 
         # Record usage for daily tracking (only count successfully processed rows)
@@ -18006,9 +18007,9 @@ def api_igdb_keywords_search(request, guild_id):
 
             return JsonResponse({'keywords': keywords})
 
-    except Exception as e:
-        logger.error(f'Keyword search error: {e}', exc_info=True)
-        return JsonResponse({'keywords': [], 'error': str(e)})
+    except Exception as exc:
+        logger.error('IGDB keyword search failed (%s)', type(exc).__name__)
+        return JsonResponse({'keywords': [], 'error': 'Keyword search failed.'})
 
 
 @require_http_methods(["GET"])
@@ -24178,7 +24179,7 @@ def twitch_oauth_callback(request):
     """
     from app.db import get_db_session
     from app.models import CreatorProfile, ApprovedStreamer, Guild
-    from app.services.twitch_service import TwitchService, TwitchAPIError
+    from app.services.twitch_service import TwitchService
     from app.utils.encryption import encrypt_token
     import secrets
 
@@ -24407,23 +24408,8 @@ def twitch_oauth_callback(request):
             </html>
         """)
 
-    except TwitchAPIError as e:
-        logger.error(f"Twitch API error during OAuth: {e}")
-        return HttpResponse(f"""
-            <html><body>
-                <h1>Error</h1>
-                <p>Twitch API error: {e}</p>
-                <script>
-                    if (window.opener) {{
-                        window.opener.postMessage({{type: 'twitch_oauth_error', error: '{e}'}}, '*');
-                        window.close();
-                    }}
-                </script>
-            </body></html>
-        """, status=500)
-
-    except Exception as e:
-        logger.error(f"Error in Twitch OAuth callback: {e}")
+    except Exception as exc:
+        logger.error('Twitch OAuth callback failed (%s)', type(exc).__name__)
         return HttpResponse(f"""
             <html><body>
                 <h1>Error</h1>
