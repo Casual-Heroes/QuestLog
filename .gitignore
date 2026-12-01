@@ -292,7 +292,7 @@ node_modules/
 env/
 venv/
 .venv/
-chwebsiteprj/
+/chwebsiteprj
 .dev-state/
 .worktrees/
 .git_backup/
