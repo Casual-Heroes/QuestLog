@@ -10,7 +10,7 @@ QuestLog is a gaming companion and community home from Casual Heroes. Plan a bui
 - **Keep a Journey.** Track objectives, milestones, and progress over multiple play sessions. Supported games can also capture events through Alfador Desktop. Share a view-only Journey when the game’s Journey tools support it.
 - **Play with others.** Find or post a group, join events, and see what your Community is doing. A Community can cover many games. A Player Hub gives a guild, clan, or game-specific hangout its own space. Communities can live on QuestLog and optionally connect to Discord or Fluxer.
 - **Use game-specific tools.** The [FFXIV hub](https://questlog.casual-heroes.com/ffxiv/) includes character profiles, collections, relics, Duty Clears, housing, and the market board. [WoW Forever](https://questlog.casual-heroes.com/mmo/wow-forever/) has its own hub with quest resources and an optional Battle.net character connection.
-- **Ask Alfador.** [Alfador Web](https://questlog.casual-heroes.com/alfador/) and Alfador Desktop provide chat and voice. Game research and personal context depend on game support and the access the player allows.
+- COMING SOON FOR PUBLIC - Privat Testing - **Ask Alfador.** [Alfador Web](https://questlog.casual-heroes.com/alfador/) and Alfador Desktop provide chat and voice. Game research and personal context depend on game support and the access the player allows.
 
 ## Run the website locally
 
