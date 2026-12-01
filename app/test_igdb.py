@@ -161,7 +161,7 @@ async def main():
     # Check credentials
     if not igdb.is_configured():
         print("❌ ERROR: IGDB credentials not configured!")
-        print("   Please set TWITCH_CLIENT_ID and TWITCH_CLIENT_SECRET in .env")
+        print("   Export IGDB_CLIENT_ID and IGDB_CLIENT_SECRET in your shell")
         return
 
     print("✅ IGDB credentials found")

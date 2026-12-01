@@ -63,6 +63,8 @@ QUESTLOG_TESTING_CHECKLIST.md
 !app/fluxer_guild/tests/route_contract.json
 !app/questlink/tests/route_contract.json
 !app/helldivers_2/static/helldivers_2/catalog.json
+!app/ffxiv/relic_series.json
+!services/creator-gateway-relay/tsconfig.json
 !app/elden_ring/data/catalogs/*.json
 !app/elden_ring/data/magic_acquisitions.json
 !app/elden_ring_reforged/data/*.json
@@ -290,7 +292,7 @@ node_modules/
 env/
 venv/
 .venv/
-chwebsiteprj/
+/chwebsiteprj
 .dev-state/
 .worktrees/
 .git_backup/

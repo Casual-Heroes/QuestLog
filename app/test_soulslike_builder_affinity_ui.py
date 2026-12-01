@@ -711,3 +711,39 @@ class SoulslikeBuilderAffinityUiTests(SimpleTestCase):
         self.assertIn("item_type: 'crystal_tear'", self.source)
         self.assertIn("item_type: 'binding_rune'", self.source)
         self.assertIn("d.item_sync?.runs", self.source)
+
+    def test_full_height_pickers_keep_their_results_scrollable(self):
+        vh_height = "height: min(44rem, calc(100vh - 2rem));"
+        dvh_height = "height: min(44rem, calc(100dvh - 2rem));"
+        vh_max = "max-height: calc(100vh - 2rem);"
+        dvh_max = "max-height: calc(100dvh - 2rem);"
+        for selector in (
+            "#picker-panel:not(.hidden)",
+            "#nrftw-equipment-picker:not(.hidden)",
+        ):
+            with self.subTest(selector=selector):
+                rule = self.source.split(selector + " {", 1)[1].split("}", 1)[0]
+                self.assertIn("top: 50%;", rule)
+                self.assertIn("transform: translate(-50%, -50%);", rule)
+                self.assertLess(rule.index(vh_height), rule.index(dvh_height))
+                self.assertLess(rule.index(vh_max), rule.index(dvh_max))
+
+        for selector in (
+            "#picker-panel:not(.hidden) #picker-results",
+            "#nrftw-equipment-picker:not(.hidden) #nrftw-picker-list",
+        ):
+            with self.subTest(selector=selector):
+                rule = self.source.split(selector + " {", 1)[1].split("}", 1)[0]
+                self.assertIn("min-height: 0;", rule)
+                self.assertIn("overflow-y: auto;", rule)
+                self.assertIn("overscroll-behavior: contain;", rule)
+                self.assertIn("-webkit-overflow-scrolling: touch;", rule)
+
+        short_screen = self.source.split("@media (max-height: 30rem) {", 1)[1]
+        short_screen = short_screen.split("\n}", 1)[0]
+        self.assertIn("#picker-panel:not(.hidden)", short_screen)
+        self.assertIn("#nrftw-equipment-picker:not(.hidden)", short_screen)
+        self.assertIn("overflow-y: auto;", short_screen)
+        self.assertIn("flex: none;", short_screen)
+        self.assertIn("min-height: min(8rem, 30dvh);", short_screen)
+        self.assertIn("overflow: visible;", short_screen)
