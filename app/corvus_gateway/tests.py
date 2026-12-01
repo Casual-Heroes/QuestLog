@@ -7,6 +7,7 @@ from django.test import Client, RequestFactory, SimpleTestCase
 from app.lfg.lfg_api_auth import APIAuthError, APIPrincipal
 
 from .auth import CORVUS_CALCULATE_SCOPE, CORVUS_READ_SCOPE
+from . import catalog_lookup, views
 from .views import (
     CATALOG_GAMES,
     _custom_catalog_rows,
@@ -36,6 +37,27 @@ class CorvusGatewaySecurityTests(SimpleTestCase):
             client_key="test",
             is_token=True,
         )
+
+    def _use_static_catalog(self, rows):
+        records = []
+        entries = []
+        for row in rows:
+            public = _public_record("elden_ring", row)
+            category, key = views._decode_record_id(public["record_id"])
+            entries.append({
+                "category": category,
+                "key": key,
+                "search": public["name"].casefold(),
+                "name": public["name"].casefold(),
+                "public": len(records),
+            })
+            records.append(public)
+
+        catalog_lookup._by_key.cache_clear()
+        self.addCleanup(catalog_lookup._by_key.cache_clear)
+        self.enterContext(patch.object(catalog_lookup, "_index", return_value={"records": entries}))
+        self.enterContext(patch.object(catalog_lookup, "_read", side_effect=lambda game, index: records[index]))
+        self.enterContext(patch("app.corvus_gateway.public_builds.public_build_rows", return_value=()))
 
     @patch("app.corvus_gateway.auth.resolve_api_principal")
     def test_manifest_requires_exact_corvus_scope(self, resolve):
@@ -147,7 +169,10 @@ class CorvusGatewaySecurityTests(SimpleTestCase):
         self.assertEqual(
             payload["release_coverage"]["top_level_key_count"], 43,
         )
-        self.assertEqual(payload["release"]["regulation_version"], "2.3.8.1")
+        self.assertEqual(
+            payload["release"]["regulation_version"],
+            catalog_lookup.RELEASES["err"]["version"],
+        )
         self.assertEqual(len(payload["release"]["combat_promotion_receipt_sha256"]), 64)
         self.assertEqual(
             payload["release_coverage"]["unexposed_top_level_keys"], [],
@@ -256,14 +281,13 @@ class CorvusGatewaySecurityTests(SimpleTestCase):
             {"error": {"code": "invalid_token", "message": "invalid"}},
         )
 
-    @patch("app.corvus_gateway.views._custom_catalog_rows")
     @patch("app.corvus_gateway.auth.resolve_api_principal")
-    def test_records_return_stable_ids_and_browser_links(self, resolve, catalog):
+    def test_records_return_stable_ids_and_browser_links(self, resolve):
         resolve.return_value = self.principal
-        catalog.return_value = (
+        self._use_static_catalog((
             {"type": "weapons", "id": 1, "name": "Claymore", "description": "A greatsword."},
             {"type": "goods", "route_key": "goods-42", "name": "Remembrance"},
-        )
+        ))
         response = game_records(
             self.factory.get("/api/v1/corvus/games/elden-ring/records/?category=weapons"),
             "elden-ring",
@@ -288,15 +312,14 @@ class CorvusGatewaySecurityTests(SimpleTestCase):
         self.assertEqual(detail.status_code, 200)
         self.assertEqual(json.loads(detail.content)["record"]["name"], "Claymore")
 
-    @patch("app.corvus_gateway.views._custom_catalog_rows")
     @patch("app.corvus_gateway.auth.resolve_api_principal")
-    def test_categories_and_search_cover_player_facing_records(self, resolve, catalog):
+    def test_categories_and_search_cover_player_facing_records(self, resolve):
         resolve.return_value = self.principal
-        catalog.return_value = (
+        self._use_static_catalog((
             {"type": "bosses", "key": "margit", "name": "Margit"},
             {"type": "weapons", "id": 1, "name": "Claymore"},
             {"type": "weapons", "id": 2, "name": "Longsword"},
-        )
+        ))
         categories = game_categories(
             self.factory.get("/api/v1/corvus/games/elden-ring/categories/"),
             "elden-ring",
@@ -376,9 +399,10 @@ class CorvusGatewaySecurityTests(SimpleTestCase):
             "elden-ring-reforged/enkindling/chaotic/",
         )
 
+    @patch("app.corvus_gateway.public_builds.public_build_rows", return_value=())
     @patch("app.corvus_gateway.views._er_err_boss_rows", return_value=())
     @patch("app.questlog_web.views_er_err_catalog.catalog_rows")
-    def test_err_gateway_uses_full_site_catalog_categories(self, catalog, _bosses):
+    def test_err_gateway_uses_full_site_catalog_categories(self, catalog, _bosses, _builds):
         def rows(_game, category):
             fixtures = {
                 "weapons": ({"name": "Weapon", "route_key": "weapon"},),
