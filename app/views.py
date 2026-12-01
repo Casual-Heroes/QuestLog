@@ -64,7 +64,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from casualsite.settings import get_client_ip
 from .decorators import validate_json_schema, require_subscription_tier, bot_owner_required, discovery_approvers_required, server_owner_required
 from app.security_logging import redact_text, safe_exception_summary
-from app.utils.secure_http import require_secure_transport
+from app.utils.secure_http import http_hostname, require_secure_transport
 from app.warden_api_client import warden_api_request
 
 # Configure logger for views
@@ -12208,37 +12208,37 @@ def guild_discovery(request, guild_id):
                         platform_name = None
                         icon = None
                         color = None
-                        url_lower = full_url.lower()
+                        host = http_hostname(full_url)
 
-                        if 'twitch.tv' in url_lower:
+                        if (host == 'twitch.tv' or host.endswith('.twitch.tv')):
                             platform_name = 'Twitch'
                             icon = 'fab fa-twitch'
                             color = 'purple'
-                        elif 'youtube.com' in url_lower or 'youtu.be' in url_lower:
+                        elif (host == 'youtube.com' or host.endswith('.youtube.com')) or (host == 'youtu.be' or host.endswith('.youtu.be')):
                             platform_name = 'YouTube'
                             icon = 'fab fa-youtube'
                             color = 'red'
-                        elif 'twitter.com' in url_lower or 'x.com' in url_lower:
+                        elif (host == 'twitter.com' or host.endswith('.twitter.com')) or (host == 'x.com' or host.endswith('.x.com')):
                             platform_name = 'Twitter'
                             icon = 'fab fa-twitter'
                             color = 'sky'
-                        elif 'tiktok.com' in url_lower:
+                        elif (host == 'tiktok.com' or host.endswith('.tiktok.com')):
                             platform_name = 'TikTok'
                             icon = 'fab fa-tiktok'
                             color = 'black'
-                        elif 'instagram.com' in url_lower:
+                        elif (host == 'instagram.com' or host.endswith('.instagram.com')):
                             platform_name = 'Instagram'
                             icon = 'fab fa-instagram'
                             color = 'pink'
-                        elif 'bsky.app' in url_lower:
+                        elif (host == 'bsky.app' or host.endswith('.bsky.app')):
                             platform_name = 'bsky'
                             icon = 'fab fa-bluesky'
                             color = 'teal'
-                        elif 'facebook.com' in url_lower or 'fb.com' in url_lower:
+                        elif (host == 'facebook.com' or host.endswith('.facebook.com')) or (host == 'fb.com' or host.endswith('.fb.com')):
                             platform_name = 'Facebook'
                             icon = 'fab fa-facebook'
                             color = 'blue'
-                        elif 'kick.com' in url_lower:
+                        elif (host == 'kick.com' or host.endswith('.kick.com')):
                             platform_name = 'Kick'
                             icon = 'fas fa-video'
                             color = 'green'

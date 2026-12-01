@@ -2060,13 +2060,7 @@ def fetch_link_preview(url):
     """
     import socket
     import html as _html
-    from urllib.request import urlopen, Request, HTTPRedirectHandler, build_opener
-    from urllib.error import HTTPError
-
-    # Subclass that blocks ALL redirects
-    class _NoRedirect(HTTPRedirectHandler):
-        def redirect_request(self, req, fp, code, msg, headers, newurl):
-            return None  # never follow
+    from app.rss_utils import _fetch_target_once, _resolve_rss_target
 
     try:
         if not url or not isinstance(url, str):
@@ -2075,36 +2069,15 @@ def fetch_link_preview(url):
         parsed = urlparse(url)
         if parsed.scheme != 'https':
             return None
-        host = parsed.hostname  # properly handles IPv6 brackets, ports
-        if not host:
+        target, _ = _resolve_rss_target(
+            url, max_url_length=None, blocked_address=_is_blocked_ip,
+        )
+        if target is None:
             return None
-
-        # Resolve DNS and block all RFC-reserved ranges (pre-connect SSRF guard)
-        # getaddrinfo returns all records; check every resolved address to prevent SSRF via multi-homed hosts
-        try:
-            records = socket.getaddrinfo(host, None)
-            if not records or any(_is_blocked_ip(r[4][0]) for r in records):
-                return None
-        except Exception:
+        _, _, body, error = _fetch_target_once(target, 3, 524288, preview=True)
+        if error or not body:
             return None
-
-        req = Request(url, headers={
-            'User-Agent': 'Mozilla/5.0 (compatible; QuestLogBot/1.0)',
-            'Accept': 'text/html',
-        })
-        opener = build_opener(_NoRedirect())
-        try:
-            resp = opener.open(req, timeout=3)
-        except HTTPError as e:
-            # 3xx responses raise HTTPError when redirects are blocked - that's fine
-            if e.code in (301, 302, 303, 307, 308):
-                return None
-            raise
-        with resp:
-            content_type = resp.headers.get('Content-Type', '').lower()
-            if 'html' not in content_type:
-                return None
-            raw = resp.read(524288).decode('utf-8', errors='replace')
+        raw = body.decode('utf-8', errors='replace')
 
         def _clean_og(val, max_len=300):
             """Strip tags, decode HTML entities, cap length."""
@@ -2153,8 +2126,8 @@ def fetch_link_preview(url):
         og['source_url'] = url
         return og
 
-    except Exception as e:
-        logger.debug("fetch_link_preview failed for %r: %s", url, e)
+    except Exception:
+        logger.debug("Link preview could not be read")
         return None
 
 
@@ -2437,6 +2410,10 @@ def create_notification(db, user_id, actor_id, notification_type,
     db.add(notif)
 
 
+class UploadValidationError(ValueError):
+    """An upload rejection with a message prepared for the uploader."""
+
+
 def process_uploaded_image(uploaded_file, dest_subdir='posts',
                            max_size_bytes=40 * 1024 * 1024,
                            max_gif_size=15 * 1024 * 1024,
@@ -2464,7 +2441,7 @@ def process_uploaded_image(uploaded_file, dest_subdir='posts',
     ALLOWED_TYPES = {'image/jpeg', 'image/png', 'image/gif', 'image/webp'}
     content_type = uploaded_file.content_type
     if content_type not in ALLOWED_TYPES:
-        raise ValueError('Invalid file type. Only JPEG, PNG, GIF, and WebP are allowed.')
+        raise UploadValidationError('Invalid file type. Only JPEG, PNG, GIF, and WebP are allowed.')
 
     # 2. File size cap (checked before any decoding)
     file_size = uploaded_file.size
@@ -2472,7 +2449,7 @@ def process_uploaded_image(uploaded_file, dest_subdir='posts',
     size_limit = max_gif_size if is_gif else max_size_bytes
     if file_size > size_limit:
         limit_mb = size_limit / (1024 * 1024)
-        raise ValueError(f'File too large. Maximum size is {limit_mb:.0f}MB.')
+        raise UploadValidationError(f'File too large. Maximum size is {limit_mb:.0f}MB.')
 
     # 3. Pillow verify - confirms this is a real image, catches polyglot/malformed files
     try:
@@ -2483,12 +2460,12 @@ def process_uploaded_image(uploaded_file, dest_subdir='posts',
             uploaded_file.seek(0)
             img = Image.open(uploaded_file)
     except Exception:
-        raise ValueError('Invalid image file.')
+        raise UploadValidationError('Invalid image file.')
 
     # 4. Dimension cap - prevents decompression bomb attacks (e.g. 1px PNG expanding to 4GB)
     width, height = img.size
     if width > max_dimension or height > max_dimension:
-        raise ValueError(f'Image too large. Maximum dimensions are {max_dimension}x{max_dimension} pixels.')
+        raise UploadValidationError(f'Image too large. Maximum dimensions are {max_dimension}x{max_dimension} pixels.')
 
     now = datetime.now(timezone.utc)
     file_uuid = uuid.uuid4().hex
@@ -2500,9 +2477,9 @@ def process_uploaded_image(uploaded_file, dest_subdir='posts',
         frame_count = int(getattr(img, 'n_frames', 1) or 1)
         estimated_decoded_bytes = width * height * 4 * frame_count
         if frame_count > max_gif_frames:
-            raise ValueError(f'Animated GIF has too many frames (maximum {max_gif_frames}).')
+            raise UploadValidationError(f'Animated GIF has too many frames (maximum {max_gif_frames}).')
         if estimated_decoded_bytes > max_gif_decoded_bytes:
-            raise ValueError('Animated GIF is too complex to process safely.')
+            raise UploadValidationError('Animated GIF is too complex to process safely.')
         ext = '.gif'
         save_path = os.path.join(base_dir, f'{file_uuid}{ext}')
         # Re-encode through Pillow to strip embedded scripts/metadata rather than writing raw bytes
@@ -2514,16 +2491,16 @@ def process_uploaded_image(uploaded_file, dest_subdir='posts',
                 frames.append(img.copy().convert('RGBA'))
                 durations.append(img.info.get('duration', 100))
                 if sum(durations) > max_gif_duration_ms:
-                    raise ValueError('Animated GIF duration exceeds 10 minutes.')
+                    raise UploadValidationError('Animated GIF duration exceeds 10 minutes.')
             frames[0].save(
                 save_path, format='GIF', save_all=True, append_images=frames[1:],
                 loop=0, duration=durations, optimize=False,
             )
-        except ValueError:
+        except UploadValidationError:
             raise
         except Exception as _gif_err:
             logger.error('GIF multi-frame save failed, rejecting upload: %s', _gif_err)
-            raise ValueError('GIF processing failed - please try a different file.')
+            raise UploadValidationError('GIF processing failed - please try a different file.')
         saved_size = os.path.getsize(save_path)
     else:
         ext = '.webp'

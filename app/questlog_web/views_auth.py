@@ -1272,7 +1272,10 @@ def ql_register(request):
         if not email:
             errors.append("Email is required.")
             failure_details.append('email')
-        elif not re.match(r'^[^@\s]+@[^@\s]+\.[^@\s]+$', email):
+        elif not (
+            re.fullmatch(r'[^@\s]+@[^@\s]+', email)
+            and '.' in email.partition('@')[2][1:-1]
+        ):
             errors.append("Please enter a valid email address.")
             failure_details.append('email')
         elif email.split('@')[-1].lower() in _DISPOSABLE_EMAIL_DOMAINS:

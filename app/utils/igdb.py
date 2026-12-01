@@ -11,6 +11,7 @@ import logging
 import re
 
 from app.security_logging import redact_text, safe_exception_summary
+from app.utils.secure_http import http_hostname
 
 logger = logging.getLogger(__name__)
 
@@ -88,7 +89,8 @@ class IGDBGame:
             if not isinstance(ext, dict):
                 continue
             url = ext.get('url', '')
-            if 'steampowered.com' in url:
+            host = http_hostname(url)
+            if host == 'steampowered.com' or host.endswith('.steampowered.com'):
                 uid = ext.get('uid')
                 if uid and str(uid).isdigit():
                     steam_ids.append(int(uid))

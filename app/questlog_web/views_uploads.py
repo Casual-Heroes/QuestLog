@@ -13,7 +13,7 @@ from .models import WebUser, WebCommunity
 from app.db import get_db_session
 from .helpers import (
     web_login_required, web_verified_required, add_web_user_context,
-    check_banned, process_uploaded_image, _is_valid_giphy_url,
+    check_banned, process_uploaded_image, UploadValidationError, _is_valid_giphy_url,
 )
 
 logger = logging.getLogger(__name__)
@@ -34,7 +34,7 @@ def api_upload_image(request):
     try:
         result = process_uploaded_image(request.FILES['image'], dest_subdir='posts')
         return JsonResponse({'success': True, **result})
-    except ValueError as e:
+    except UploadValidationError as e:
         return JsonResponse({'error': str(e)}, status=400)
     except Exception as e:
         logger.error(f"Image upload error: {e}")
@@ -68,7 +68,7 @@ def api_upload_avatar(request):
         request.session['web_user_avatar'] = result['image_url']
         request.session.modified = True
         return JsonResponse({'success': True, 'avatar_url': result['image_url']})
-    except ValueError as e:
+    except UploadValidationError as e:
         return JsonResponse({'error': str(e)}, status=400)
     except Exception as e:
         logger.error(f"Avatar upload error: {e}")
@@ -100,7 +100,7 @@ def api_upload_banner(request):
                 user.updated_at = int(time.time())
                 db.commit()
         return JsonResponse({'success': True, 'banner_url': result['image_url']})
-    except ValueError as e:
+    except UploadValidationError as e:
         return JsonResponse({'error': str(e)}, status=400)
     except Exception as e:
         logger.error(f"Banner upload error: {e}")
@@ -134,7 +134,7 @@ def api_upload_community_icon(request, community_id):
             community.icon_url = result['image_url']
             community.updated_at = int(time.time())
             db.commit()
-        except ValueError as e:
+        except UploadValidationError as e:
             return JsonResponse({'error': str(e)}, status=400)
         except Exception as e:
             logger.error(f"Community icon upload error: {e}")
@@ -166,7 +166,7 @@ def api_upload_community_banner(request, community_id):
             community.banner_url = result['image_url']
             community.updated_at = int(time.time())
             db.commit()
-        except ValueError as e:
+        except UploadValidationError as e:
             return JsonResponse({'error': str(e)}, status=400)
         except Exception as e:
             logger.error(f"Community banner upload error: {e}")

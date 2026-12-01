@@ -5,9 +5,43 @@ from unittest.mock import MagicMock, patch
 from django.test import SimpleTestCase
 
 from app import rss_utils, views
+from app.questlog_web.helpers import fetch_link_preview
 
 
 class RSSSecurityTests(SimpleTestCase):
+    def test_link_preview_connects_to_the_validated_address(self):
+        url = 'https://preview.example/story'
+        answer = (socket.AF_INET, socket.SOCK_STREAM, 6, '', ('8.8.8.8', 443))
+        pool = MagicMock()
+        pool.urlopen.return_value = SimpleNamespace(
+            status=200, headers={'Content-Type': 'text/html'},
+            read=MagicMock(return_value=b'<title>QuestLog story</title>'),
+            release_conn=MagicMock(),
+        )
+        with patch.object(rss_utils.socket, 'getaddrinfo', return_value=[answer]) as dns:
+            with patch.object(rss_utils.urllib3, 'HTTPSConnectionPool', return_value=pool) as connection:
+                preview = fetch_link_preview(url)
+        self.assertEqual(preview, {'title': 'QuestLog story', 'source_url': url})
+        dns.assert_called_once()
+        self.assertEqual(connection.call_args.args[0], '8.8.8.8')
+        self.assertEqual(connection.call_args.kwargs['assert_hostname'], 'preview.example')
+        self.assertEqual(pool.urlopen.call_args.args, ('GET', '/story'))
+        self.assertFalse(pool.urlopen.call_args.kwargs['redirect'])
+        pool.urlopen.return_value.read.assert_called_once_with(524288)
+
+    def test_link_preview_ignores_redirects_and_non_public_addresses(self):
+        url = 'https://preview.example/story'
+        for address, expected_connections in (('8.8.8.8', 1), ('127.0.0.1', 0), ('224.0.0.1', 0)):
+            with self.subTest(address=address):
+                answer = (socket.AF_INET, socket.SOCK_STREAM, 6, '', (address, 443))
+                with patch.object(rss_utils.socket, 'getaddrinfo', return_value=[answer]):
+                    with patch.object(rss_utils.urllib3, 'HTTPSConnectionPool') as connection:
+                        response = connection.return_value.urlopen.return_value
+                        response.status = 302
+                        self.assertIsNone(fetch_link_preview(url))
+                        self.assertEqual(connection.call_count, expected_connections)
+                        response.read.assert_not_called()
+
     def test_dns_failure_and_mixed_private_answer_fail_closed(self):
         with patch.object(
             rss_utils.socket, 'getaddrinfo', side_effect=socket.gaierror(),

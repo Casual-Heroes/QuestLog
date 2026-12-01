@@ -4,6 +4,9 @@ import re
 import time
 import logging
 import hashlib
+from urllib.parse import urljoin, urlsplit
+
+import requests
 
 from django.http import JsonResponse
 from django.shortcuts import render
@@ -23,6 +26,38 @@ logger = logging.getLogger(__name__)
 
 _INDIE_COVER_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), 'media', 'uploads', 'indie')
 _ALLOWED_COVER_HOSTS = ('images.igdb.com', 'cdn.cloudflare.steamstatic.com', 'steamcdn-a.akamaihd.net', 'shared.cloudflare.steamstatic.com')
+_COVER_REDIRECT_STATUSES = {301, 302, 303, 307, 308}
+_MAX_COVER_REDIRECTS = 5
+_MAX_COVER_BYTES = 2 * 1024 * 1024
+
+
+def _approved_cover_target(url):
+    parsed = urlsplit(url)
+    return parsed.scheme == 'https' and parsed.netloc in _ALLOWED_COVER_HOSTS
+
+
+def _download_cover(url):
+    for hop in range(_MAX_COVER_REDIRECTS + 1):
+        if not _approved_cover_target(url):
+            return None
+        with requests.get(url, timeout=8, stream=True, allow_redirects=False) as response:
+            if response.status_code in _COVER_REDIRECT_STATUSES:
+                location = response.headers.get('Location')
+                if not location or hop == _MAX_COVER_REDIRECTS:
+                    return None
+                url = urljoin(url, location)
+                continue
+            response.raise_for_status()
+            if not 200 <= response.status_code < 300:
+                return None
+            if not response.headers.get('Content-Type', '').lower().startswith('image/'):
+                return None
+            content = bytearray()
+            for chunk in response.iter_content(8192):
+                content.extend(chunk)
+                if len(content) > _MAX_COVER_BYTES:
+                    return None
+            return content
 
 
 def _mirror_cover_url(remote_url):
@@ -31,12 +66,10 @@ def _mirror_cover_url(remote_url):
     if not remote_url:
         return remote_url
     try:
-        from urllib.parse import urlparse
-        parsed = urlparse(remote_url)
-        if parsed.netloc not in _ALLOWED_COVER_HOSTS:
+        if not _approved_cover_target(remote_url):
             return remote_url
         # Stable filename: hash of the URL so re-saving the same URL reuses the file
-        ext = os.path.splitext(parsed.path)[1].lower() or '.jpg'
+        ext = os.path.splitext(urlsplit(remote_url).path)[1].lower() or '.jpg'
         if ext not in ('.jpg', '.jpeg', '.png', '.webp'):
             ext = '.jpg'
         # This digest only creates a stable cache filename; it is not a
@@ -47,25 +80,14 @@ def _mirror_cover_url(remote_url):
         local_path = os.path.join(_INDIE_COVER_DIR, fname)
         if os.path.exists(local_path):
             return f'/media/uploads/indie/{fname}'
-        import requests as _req
-        resp = _req.get(remote_url, timeout=8, stream=True)
-        resp.raise_for_status()
-        content_type = resp.headers.get('content-type', '')
-        if not content_type.startswith('image/'):
+        content = _download_cover(remote_url)
+        if not content:
             return remote_url
-        size = 0
         with open(local_path, 'wb') as f:
-            for chunk in resp.iter_content(8192):
-                size += len(chunk)
-                if size > 2 * 1024 * 1024:  # 2MB cap
-                    break
-                f.write(chunk)
-        if size == 0:
-            os.remove(local_path)
-            return remote_url
+            f.write(content)
         return f'/media/uploads/indie/{fname}'
-    except Exception as e:
-        logger.warning('indie cover mirror failed for %s: %s', remote_url, e)
+    except Exception as exc:
+        logger.warning('Indie cover mirror failed (%s)', type(exc).__name__)
         return remote_url
 
 

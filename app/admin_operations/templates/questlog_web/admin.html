@@ -1177,7 +1177,7 @@ function loadTabData(tab) {
     'dev-applications':     () => { loadDevApplications(); },
     'tracker-stats':        () => { loadTrackerStats(); },
   };
-  if (loaders[tab]) loaders[tab]();
+  if (Object.prototype.hasOwnProperty.call(loaders, tab)) loaders[tab]();
 }
 
 let hubAccessRevision = '';
