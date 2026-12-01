@@ -33,10 +33,16 @@ class GuestTests(SimpleTestCase):
         self.database.assert_not_called()
 
     def test_guest_does_not_receive_a_private_account_record(self):
-        response=w.page(RequestFactory().get(w.ROOT+'a'*22+'/'),token='a'*22)
-        self.assertEqual(response.status_code,302)
-        self.assertTrue(response['Location'].startswith('/login/'))
-        self.database.assert_not_called()
+        with (patch.object(w, 'get_db_session'),
+              patch.object(w.sharing, 'canonical_row', return_value={
+                  'user_id': 1, 'is_public': False, 'build_name': 'Private Fixture',
+              }),
+              patch.object(w.sharing, 'render_view') as render):
+            response = w.page(RequestFactory().get(w.ROOT + 'a' * 22 + '/'), token='a' * 22)
+        self.assertEqual(response.status_code, 404)
+        self.assertIn('no-store', response['Cache-Control'])
+        self.assertNotContains(response, 'Private Fixture', status_code=404)
+        render.assert_not_called()
 
     def test_guest_snapshot_still_requires_login(self):
         self.assertEqual(w.snapshot(RequestFactory().get(w.API+'a'*22+'/state/'),'a'*22).status_code,401)

@@ -1,0 +1,15 @@
+{% extends "questlog_web/base_web.html" %}
+{% block web_content %}
+<main class="max-w-2xl mx-auto px-4 py-10">
+  <h1 class="text-2xl font-bold">Game activity sharing</h1>
+  <p class="mt-4">Device: {{ device_name }}</p>
+  <p class="mt-4">Publish the game you are running and session time in approved Casual Heroes Playing Now channels. This permission does not share characters, zones, private Alfador observations, or Journey details.</p>
+  <p class="mt-4">Sharing is currently {% if sharing_enabled %}on{% else %}off{% endif %} for this device.</p>
+  {% if not available %}<p class="mt-4">Desktop game activity sharing is not enabled on this instance.</p>{% endif %}
+  <form method="post" class="mt-6">
+    {% csrf_token %}
+    {% if available %}<button type="submit" name="sharing" value="on" class="px-4 py-2 rounded bg-indigo-600">Enable game activity sharing</button>{% endif %}
+    <button type="submit" name="sharing" value="off" class="px-4 py-2 rounded bg-neutral-700">Turn off game activity sharing</button>
+  </form>
+</main>
+{% endblock %}

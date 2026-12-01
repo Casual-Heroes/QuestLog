@@ -3,26 +3,12 @@
 {% block title %}Market Board - FFXIV Tools{% endblock %}
 
 {% block web_content %}
-{{ data_centers|json_script:"dc-data" }}
+{% include "questlog_web/partials/ffxiv_hub_style.html" %}
 
 <div class="min-h-screen bg-neutral-950 text-white">
-  <div class="max-w-7xl mx-auto px-4 py-8">
+  <div class="xiv-shell max-w-7xl mx-auto px-4 py-8">
 
-    <!-- Header -->
-    <div class="flex items-center gap-3 mb-2">
-      <a href="/ffxiv/tools/" class="text-gray-500 hover:text-gray-300 transition text-sm flex items-center gap-1">
-        <i class="fas fa-arrow-left text-xs"></i> FFXIV Tools
-      </a>
-    </div>
-    <div class="flex items-center gap-4 mb-6">
-      <div class="w-12 h-12 rounded-xl bg-amber-900/40 flex items-center justify-center flex-shrink-0">
-        <i class="fas fa-coins text-amber-400 text-xl"></i>
-      </div>
-      <div>
-        <h1 class="text-2xl font-bold text-white">Market Board</h1>
-        <p class="text-gray-400 text-sm">Live prices via Universalis - search any item, pick your world or data center</p>
-      </div>
-    </div>
+    {% include "questlog_web/partials/ffxiv_tool_header.html" with heading="Market Board" description="Look up item prices and recent sales by world or data center." scene="coast" %}
 
     <!-- Search bar + world selector -->
     <div class="bg-neutral-900 border border-neutral-800 rounded-2xl p-5 mb-6">
@@ -41,7 +27,7 @@
 
         <!-- World / DC selector -->
         <div class="flex gap-2 items-center">
-          <select id="world-select"
+          <select id="world-select" aria-label="World or data center"
             class="bg-neutral-800 border border-neutral-700 rounded-xl px-3 py-2.5 text-white text-sm focus:outline-none focus:border-amber-500 transition min-w-[160px]">
             <option value="">-- Select World / DC --</option>
             <optgroup label="-- Data Centers --">
@@ -57,7 +43,13 @@
               <option value="Mana">Mana (JP)</option>
               <option value="Meteor">Meteor (JP)</option>
             </optgroup>
-            <optgroup label="-- Individual Worlds --" id="world-optgroup"></optgroup>
+            <optgroup label="-- Individual Worlds --">
+              {% for dc in data_centers %}
+              {% for world in dc.worlds %}
+              <option value="{{ world }}"{% if world == home_world %} selected{% endif %}>{{ world }} ({{ dc.name }})</option>
+              {% endfor %}
+              {% endfor %}
+            </optgroup>
           </select>
           <button id="search-btn" type="button" data-mb-action="search"
             class="px-4 py-2.5 bg-amber-600 hover:bg-amber-500 text-white text-sm font-medium rounded-xl transition flex items-center gap-2">
@@ -162,14 +154,29 @@
     <!-- Error display -->
     <div id="error-msg" class="hidden bg-red-900/30 border border-red-700/40 rounded-2xl p-5 text-red-300 text-sm text-center"></div>
 
-    <!-- Empty state -->
-    <div id="empty-state" class="flex flex-col items-center justify-center py-16 gap-3 text-center">
-      <div class="w-16 h-16 rounded-2xl bg-amber-900/20 flex items-center justify-center mb-2">
-        <i class="fas fa-coins text-amber-500 text-2xl"></i>
+    <section id="empty-state" aria-labelledby="market-activity-heading">
+      <h2 id="market-activity-heading" class="text-xl font-bold text-white">Market activity</h2>
+      <p id="market-activity-status" class="mt-1 mb-4 text-sm text-gray-300" role="status">Choose a World or Data Center to see market activity.</p>
+      <div id="market-activity-lists" class="grid gap-3 lg:grid-cols-3" hidden>
+        <section class="xiv-character-panel xiv-progress" aria-labelledby="market-fast-heading">
+          <h3 id="market-fast-heading" class="mb-2 font-bold text-amber-200"><i class="fas fa-fire mr-1" aria-hidden="true"></i> Fast sellers</h3>
+          <ul id="market-fast-sellers" class="space-y-1"></ul>
+        </section>
+        <section class="xiv-character-panel xiv-plan" aria-labelledby="market-sales-heading">
+          <h3 id="market-sales-heading" class="mb-2 font-bold text-sky-200"><i class="fas fa-coins mr-1" aria-hidden="true"></i> Latest reported sales</h3>
+          <ul id="market-recent-sales" class="space-y-1"></ul>
+        </section>
+        <section class="xiv-character-panel xiv-community" aria-labelledby="market-uploads-heading">
+          <h3 id="market-uploads-heading" class="mb-2 font-bold text-violet-200"><i class="fas fa-clock mr-1" aria-hidden="true"></i> Recently updated</h3>
+          <ul id="market-recent-uploads" class="space-y-1"></ul>
+        </section>
       </div>
-      <p class="text-gray-400 text-sm font-medium">Search for any FFXIV item to see current market prices</p>
-      <p class="text-gray-600 text-xs">Data sourced from <a href="https://universalis.app" target="_blank" rel="noopener" class="text-amber-500 hover:text-amber-400">Universalis</a> - crowd-sourced market data updated by players</p>
-    </div>
+      <p class="mt-3 text-xs text-gray-400">Market data reported by players through <a href="https://universalis.app" target="_blank" rel="noopener" class="text-amber-300 underline">Universalis</a>.</p>
+    </section>
+
+    <style nonce="{{ request.csp_nonce }}">
+      #market-activity-lists[hidden] { display: none; }
+    </style>
 
   </div>
 </div>
@@ -177,30 +184,71 @@
 <script nonce="{{ request.csp_nonce }}">
 document.addEventListener('DOMContentLoaded', function() {
 
-const DCS = JSON.parse(document.getElementById('dc-data').textContent);
-
-// Populate individual worlds in the select
-const worldOptgroup = document.getElementById('world-optgroup');
-DCS.forEach(dc => {
-  dc.worlds.forEach(w => {
-    const opt = document.createElement('option');
-    opt.value = w;
-    opt.textContent = `${w} (${dc.name})`;
-    worldOptgroup.appendChild(opt);
-  });
-});
-
-// Restore saved world preference
-const savedWorld = localStorage.getItem('mb_world') || '';
-if (savedWorld) {
-  const sel = document.getElementById('world-select');
-  sel.value = savedWorld;
+const worldSelect = document.getElementById('world-select');
+if (!worldSelect.value) {
+  const savedWorld = localStorage.getItem('mb_world');
+  if (Array.from(worldSelect.options).some(option => option.value === savedWorld)) {
+    worldSelect.value = savedWorld;
+  }
 }
 
 let selectedItem = null;
 let currentData  = null;
 let searchTimer  = null;
 let searchResults = [];
+let activityRows = [];
+let activityRequest;
+
+function renderActivityList(id, items, summary, emptyMessage) {
+  const list = document.getElementById(id);
+  list.innerHTML = items.map(item => {
+    const index = activityRows.push(item) - 1;
+    return `<li><button type="button" data-mb-activity="${index}" class="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-white/10">
+      ${item.icon ? `<img src="${escapeHtml(item.icon)}" width="32" height="32" loading="lazy" alt="" class="shrink-0 rounded">` : ''}
+      <span class="min-w-0"><strong class="block break-words text-sm text-white">${escapeHtml(item.name)}</strong>
+        <span class="block text-xs text-gray-300">${escapeHtml(summary(item))}</span>
+      </span>
+    </button></li>`;
+  }).join('') || `<li class="py-2 text-sm text-gray-300">${emptyMessage}</li>`;
+}
+
+async function loadActivity() {
+  activityRequest?.abort();
+  const world = worldSelect.value;
+  const status = document.getElementById('market-activity-status');
+  const lists = document.getElementById('market-activity-lists');
+  lists.hidden = true;
+  activityRows = [];
+  if (!world) {
+    status.textContent = 'Choose a World or Data Center to see market activity.';
+    return;
+  }
+  const request = new AbortController();
+  activityRequest = request;
+  status.textContent = `Loading market activity for ${world}…`;
+  try {
+    const response = await fetch(`{% url 'api_mb_activity' %}?world=${encodeURIComponent(world)}`, {signal: request.signal});
+    if (!response.ok) throw new Error('Activity unavailable');
+    const data = await response.json();
+    if (request.signal.aborted) return;
+    if (!data.sample_size) {
+      status.textContent = `Universalis has no recent market updates for ${world}.`;
+      return;
+    }
+    status.textContent = `${world} · Based on ${data.sample_size} recently updated items`;
+    renderActivityList('market-fast-sellers', data.fast_sellers,
+      item => `${item.units_per_day.toLocaleString()} units sold per day`, 'No sales rate reported in this sample.');
+    renderActivityList('market-recent-sales', data.recent_sales,
+      item => `${item.price.toLocaleString()} gil each · ${item.quality} · ${fmtAge(Math.floor(item.timestamp / 1000))}`, 'No sales reported in this sample.');
+    renderActivityList('market-recent-uploads', data.recent_uploads,
+      item => `Updated ${fmtAge(Math.floor(item.uploaded / 1000))}`, 'No matching items in the catalog.');
+    lists.hidden = false;
+  } catch (error) {
+    if (!request.signal.aborted) status.textContent = `Market activity for ${world} is temporarily unavailable. Item lookup is still available.`;
+  }
+}
+
+loadActivity();
 
 // ---- Item search autocomplete ----
 
@@ -266,12 +314,13 @@ window.clearSelection = function() {
   document.getElementById('results-area').classList.add('hidden');
   document.getElementById('empty-state').classList.remove('hidden');
   document.getElementById('error-msg').classList.add('hidden');
+  loadActivity();
 };
 
 // ---- Price lookup ----
 
 window.doSearch = async function() {
-  const world = document.getElementById('world-select').value;
+  const world = worldSelect.value;
   if (!world) { alert('Please select a world or data center first.'); return; }
   if (!selectedItem) {
     const q = searchInput.value.trim();
@@ -435,6 +484,15 @@ document.addEventListener('keydown', e => {
 });
 
 document.addEventListener('click', (event) => {
+  const activity = event.target.closest('[data-mb-activity]');
+  if (activity) {
+    const item = activityRows[Number(activity.dataset.mbActivity)];
+    if (item) {
+      selectItem(item.id, item.name, item.icon, item.item_level, item.category);
+      doSearch();
+    }
+    return;
+  }
   const result = event.target.closest('[data-mb-result]');
   if (result) {
     const item = searchResults[Number(result.dataset.mbResult)];
@@ -450,6 +508,9 @@ document.addEventListener('click', (event) => {
 
 document.addEventListener('change', (event) => {
   if (event.target.matches('[data-mb-hq]')) renderListings();
+});
+worldSelect.addEventListener('change', () => {
+  if (!document.getElementById('empty-state').classList.contains('hidden')) loadActivity();
 });
 
 });

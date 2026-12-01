@@ -1,0 +1,149 @@
+{% extends "questlog_web/base_web.html" %}
+{% load l10n %}
+{% block title %}Relic Tracker | QuestLog{% endblock %}
+{% block web_content %}
+{% include "questlog_web/partials/ffxiv_hub_style.html" %}
+<main class="xiv-shell xiv-tools-layout">
+  {% include "questlog_web/partials/ffxiv_tool_header.html" with heading="Relic Tracker" description="Track relic weapon stages and relic armor pieces." scene="valley" %}
+  <section class="xiv-character-panel xiv-progress" aria-labelledby="relic-series">
+    <h2 id="relic-series" class="text-xl font-bold"><i class="fas fa-gem" aria-hidden="true"></i> {{ group.name }}</h2>
+    <p class="mb-4 text-sm text-gray-300">{{ expansion }} · {{ category }}</p>
+    <form method="get" class="flex flex-wrap items-end gap-3">
+      <div class="min-w-0 w-full sm:flex-1">
+        <label id="xiv-relic-series-label" for="xiv-relic-series-native" class="block text-sm font-semibold">Relic series</label>
+        <select id="xiv-relic-series-native" name="series" data-xiv-combobox data-search-label="Search relic series" class="mt-1 block w-full rounded-lg border border-blue-300/40 bg-neutral-900 p-2">
+          {% for era, entries in series_groups.items %}
+          <optgroup label="{{ era }}">
+            {% for key, name, kind in entries %}
+            <option value="{{ key }}"{% if key == series %} selected{% endif %}>{{ name }} · {{ kind }}</option>
+            {% endfor %}
+          </optgroup>
+          {% endfor %}
+        </select>
+        <div id="xiv-relic-series" data-xiv-combobox-for="xiv-relic-series-native" class="xiv-combobox mt-1" hidden></div>
+      </div>
+      {% if jobs %}
+      <div class="min-w-0 w-full sm:flex-1">
+        <label id="xiv-relic-job-label" for="xiv-relic-job-native" class="block text-sm font-semibold">Job</label>
+        <select id="xiv-relic-job-native" name="job" data-xiv-combobox data-search-label="Search jobs" class="mt-1 block w-full rounded-lg border border-blue-300/40 bg-neutral-900 p-2">
+          {% for code, name in jobs %}
+            <option value="{{ code }}"{% if code == job %} selected{% endif %}>{{ name }}</option>
+          {% endfor %}
+        </select>
+        <div id="xiv-relic-job" data-xiv-combobox-for="xiv-relic-job-native" class="xiv-combobox mt-1" hidden></div>
+      </div>
+      {% elif items %}
+      <div class="min-w-0 w-full sm:flex-1">
+        <label id="xiv-relic-item-label" for="xiv-relic-item-native" class="block text-sm font-semibold">Armor piece to track</label>
+        <select id="xiv-relic-item-native" name="item" data-xiv-combobox data-search-label="Search armor pieces" class="mt-1 block w-full rounded-lg border border-blue-300/40 bg-neutral-900 p-2">
+          {% for entry in items %}
+            <option value="{{ entry.id|unlocalize }}"{% if entry.id == item.id %} selected{% endif %}>{{ entry.name }}</option>
+          {% endfor %}
+        </select>
+        <div id="xiv-relic-item" data-xiv-combobox-for="xiv-relic-item-native" class="xiv-combobox mt-1" hidden></div>
+      </div>
+      {% endif %}
+      <button class="rounded-lg bg-indigo-700 px-3 py-2 text-sm font-semibold text-white">View relic</button>
+    </form>
+  </section>
+  {% if tracked %}
+  <section class="xiv-character-panel xiv-progress" aria-labelledby="relic-tracked">
+    <h2 id="relic-tracked" class="text-lg font-bold">Your tracked relics</h2>
+    <ul class="flex max-h-64 flex-wrap gap-2 overflow-auto">
+      {% for entry in tracked %}
+        <li><a href="{{ entry.url }}" class="block rounded-lg border border-blue-300/40 px-3 py-2 text-sm text-blue-100">
+          {{ entry.name }} · {{ entry.status }}
+        </a></li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+  <section class="xiv-character-panel xiv-plan" aria-labelledby="relic-next">
+    {% if jobs %}
+    <h2 id="relic-next" class="text-lg font-bold">{{ job_name }} · {% if next_stage %}Next step{% else %}Relic complete{% endif %}</h2>
+    {% if next_stage %}
+      <p class="text-lg font-semibold text-white">Stage {{ next_stage.number }} ·
+        {% if next_stage.quest %}{{ next_stage.quest }}{% elif next_stage.rewards %}
+        <a class="text-blue-200 underline" href="{% url 'ffxiv_item' next_stage.rewards.0.id %}">{{ next_stage.title }}</a>
+        {% else %}{{ next_stage.title }}{% endif %}
+      </p>
+      {% include "questlog_web/partials/ffxiv_relic_instructions.html" with instructions=next_stage only %}
+      {% if next_stage.rewards %}
+      <p class="mt-2 text-sm">Reward
+        {% for item in next_stage.rewards %}<a class="text-blue-200 underline" href="{% url 'ffxiv_item' item.id %}">{{ item.name }}</a>{% if not forloop.last %} + {% endif %}{% endfor %}
+      </p>
+      {% endif %}
+    {% endif %}
+    {% elif item %}
+    <h2 id="relic-next" class="text-lg font-bold">{{ item.name }}</h2>
+    <p class="text-sm text-gray-300">{{ item.category }} · iLv {{ item.item_level }}{% if completed %} · Collected{% endif %}</p>
+    <a class="mt-2 inline-block text-sm text-blue-200 underline" href="{% url 'ffxiv_item' item.id %}">View item in QuestLog</a>
+    {% else %}
+    <h2 id="relic-next" class="text-lg font-bold">Relic items</h2>
+    <p class="text-sm text-gray-300">Item details are temporarily unavailable.</p>
+    {% endif %}
+    {% if saved %}<p role="status" class="mt-3 text-sm text-green-300">Progress saved.</p>{% endif %}
+    {% if storage_unavailable %}
+      <p class="mt-4 text-sm text-amber-200" role="status">Progress storage is temporarily unavailable.</p>
+    {% elif character and jobs or character and item %}
+      <form method="post" class="mt-4 flex flex-wrap items-end gap-3">
+        {% csrf_token %}
+        <input type="hidden" name="character" value="{{ character.id|unlocalize }}">
+        <input type="hidden" name="series" value="{{ series }}">
+        {% if jobs %}
+        <input type="hidden" name="job" value="{{ job }}">
+        <div class="min-w-0 w-full sm:flex-1">
+          <label id="xiv-relic-stage-label" for="xiv-relic-stage-native" class="block text-sm font-semibold">Last stage earned by {{ character.character_name }}</label>
+          <select id="xiv-relic-stage-native" name="stage" data-xiv-combobox data-search-label="Search stages" class="mt-1 block w-full rounded-lg border border-blue-300/40 bg-neutral-900 p-2">
+            <option value="0"{% if not completed %} selected{% endif %}>None yet</option>
+            {% for stage in stages %}
+              <option value="{{ stage.number|unlocalize }}"{% if completed == stage.number %} selected{% endif %}>{{ stage.title }}</option>
+            {% endfor %}
+          </select>
+          <div id="xiv-relic-stage" data-xiv-combobox-for="xiv-relic-stage-native" class="xiv-combobox mt-1" hidden></div>
+        </div>
+        <button class="rounded-lg bg-indigo-700 px-3 py-2 text-sm font-semibold text-white">Save progress</button>
+        {% else %}
+        <input type="hidden" name="item" value="{{ item.id|unlocalize }}">
+        <button name="stage" value="{% if completed %}0{% else %}1{% endif %}" class="rounded-lg bg-indigo-700 px-3 py-2 text-sm font-semibold text-white">{% if completed %}Mark as uncollected{% else %}Mark collected{% endif %}</button>
+        {% endif %}
+      </form>
+    {% elif not character %}
+      <p class="mt-4 text-sm"><a class="text-blue-200 underline" href="{% url 'ffxiv_collection' %}">Link a character</a> to save your progress.</p>
+    {% endif %}
+  </section>
+  {% if jobs %}
+  <section class="xiv-character-panel xiv-progress" aria-labelledby="relic-stages">
+    <h2 id="relic-stages" class="text-lg font-bold">Upgrade stages</h2>
+    <ol class="space-y-2 text-sm">
+      {% for stage in stages %}
+      <li id="relic-stage-{{ stage.number|unlocalize }}" class="scroll-mt-24 rounded-lg border border-blue-300/30 px-3 py-2">
+        <span class="font-semibold">{{ stage.number }}. {{ stage.title }}</span>
+        {% if stage.number <= completed %}<span class="ml-2 text-green-300">Complete</span>{% endif %}
+        {% if stage.rewards %}<p class="mt-1">
+          {% for item in stage.rewards %}<a href="{% url 'ffxiv_item' item.id %}" class="text-blue-200 underline">{{ item.name }}</a>{% if not forloop.last %} + {% endif %}{% endfor %}
+        </p>{% endif %}
+      </li>
+      {% endfor %}
+    </ol>
+  </section>
+  {% elif items %}
+  <section class="xiv-character-panel xiv-progress" aria-labelledby="relic-items">
+    <h2 id="relic-items" class="text-lg font-bold">Items in this series</h2>
+    <ul class="x-scroll grid gap-2 sm:grid-cols-2">
+      {% for entry in items %}
+      <li><a href="{% url 'ffxiv_item' entry.id %}" class="flex items-center gap-2 rounded-lg border border-blue-300/30 px-3 py-2 text-sm text-blue-200 hover:underline">
+        {% if entry.icon_url %}<img src="{{ entry.icon_url }}" width="24" height="24" alt="" loading="lazy">{% endif %}
+        <span>{{ entry.name }}{% if entry.collected %} <span class="block text-xs text-green-300">Collected</span>{% endif %}</span>
+      </a></li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+  <p class="mt-4 text-sm text-gray-300">
+    {% if guide %}<a class="text-blue-200 underline" href="{{ guide.1 }}">{{ guide.0 }}</a> · {% endif %}
+    Catalog through patch {{ catalog_patch }} · <a class="text-blue-200 underline" href="https://ffxivcollect.com/">FFXIV Collect</a>
+  </p>
+</main>
+{% include "questlog_web/partials/ffxiv_combobox.html" %}
+{% endblock %}

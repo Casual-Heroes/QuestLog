@@ -117,6 +117,47 @@ class SignupLogDestinationTests(SimpleTestCase):
         self.assertIn('verified their QuestLog email', db.executions[0][1]['p'])
         self.assertEqual(db.commits, 1)
 
+    def test_fluxer_signup_queues_a_staff_message_and_site_bell_notice(self):
+        db = _FakeDb([
+            SimpleNamespace(key='signup_log_enabled', value='1'),
+            SimpleNamespace(key='signup_log_fluxer_guild_id', value='10'),
+            SimpleNamespace(key='signup_log_fluxer_channel_id', value='11'),
+        ])
+
+        @contextmanager
+        def session():
+            yield db
+
+        execute = db.execute
+
+        def execute_with_rowcount(statement, parameters):
+            execute(statement, parameters)
+            return SimpleNamespace(rowcount=1)
+
+        with (
+            patch('app.questlog_web.fluxer_webhooks.get_db_session', session),
+            patch.object(db, 'execute', side_effect=execute_with_rowcount),
+        ):
+            result = notify_member_signup_log(
+                'fixture',
+                'https://questlog.casual-heroes.com/u/fixture/',
+                event='fluxer_joined',
+                method='Fluxer SSO',
+                user_id=42,
+                email_verified=True,
+            )
+
+        self.assertEqual(result['queued'], ['fluxer'])
+        self.assertTrue(result['site_notified'])
+        self.assertEqual(db.commits, 1)
+        broadcast, notification = db.executions
+        self.assertIn('fluxer_pending_broadcasts', broadcast[0])
+        self.assertIn('New QuestLog Fluxer Member', broadcast[1]['p'])
+        self.assertIn('web_notifications', notification[0])
+        self.assertIn('COALESCE(is_admin, 0)=1', notification[0])
+        self.assertEqual(notification[1]['actor_id'], 42)
+        self.assertIn('Fluxer SSO', notification[1]['message'])
+
     def test_admin_serializer_reports_unconfigured_legacy_state(self):
         self.assertEqual(
             _signup_log_config_dict([]),

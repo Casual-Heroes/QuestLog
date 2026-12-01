@@ -1,0 +1,106 @@
+{% include "questlog_web/partials/custom_select.html" %}
+<style nonce="{{ request.csp_nonce }}">
+    select[data-xiv-combobox][hidden], .xiv-combobox[hidden] { display: none; }
+    .xiv-combobox .custom-select-trigger {
+      min-height: 2.75rem;
+      border-color: #596985;
+      background: #10192d;
+    }
+    .xiv-combobox .custom-select-trigger[aria-expanded="true"],
+    .xiv-combobox .custom-select-trigger:focus-visible {
+      border-color: var(--xiv-gold);
+    }
+    .xiv-combobox .custom-select-dropdown {
+      min-width: 0;
+      border-color: #596985;
+      background: #151f36;
+    }
+    .xiv-combobox .custom-select-search {
+      min-height: 2.65rem;
+      background: #10192d;
+    }
+    .xiv-combobox .custom-select-options {
+      max-height: min(18rem, 34vh);
+      overscroll-behavior: contain;
+    }
+    .xiv-combobox .custom-select-option {
+      min-height: 2.75rem;
+      overflow-wrap: anywhere;
+    }
+    .xiv-combobox .custom-select-option:has(.fa-check) {
+      background: #403324;
+      color: #ffe0a5;
+    }
+    .xiv-combobox .custom-select-option .fa-check {
+      color: var(--xiv-gold);
+    }
+    .xiv-combobox .custom-select-no-results {
+      color: var(--xiv-muted);
+    }
+</style>
+<script nonce="{{ request.csp_nonce }}">
+  document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('select[data-xiv-combobox]').forEach(native => {
+      const container = document.querySelector(`[data-xiv-combobox-for="${native.id}"]`);
+      const label = native.labels[0];
+      if (!container || !label) return;
+      const baseId = container.id;
+      const picker = createCustomSelect({
+        container,
+        name: native.name,
+        id: baseId + '-value',
+        placeholder: native.options[0]?.text,
+        items: Array.from(native.options, option => {
+          const group = option.closest('optgroup');
+          return {value: option.value, label: group ? `${option.text} — ${group.label}` : option.text};
+        }),
+        selected: native.value,
+        onSelect: value => {
+          native.value = value;
+          trigger.focus();
+          native.dispatchEvent(new Event('change', {bubbles: true}));
+        }
+      });
+      const trigger = container.querySelector('.custom-select-trigger');
+      const dropdown = container.querySelector('.custom-select-dropdown');
+      const search = container.querySelector('.custom-select-search');
+      const current = trigger.querySelector('.custom-select-label');
+      trigger.id = baseId + '-trigger';
+      current.id = baseId + '-current';
+      dropdown.id = baseId + '-options';
+      trigger.setAttribute('aria-controls', dropdown.id);
+      trigger.setAttribute('aria-labelledby', label.id + ' ' + current.id);
+      label.htmlFor = trigger.id;
+      search.placeholder = native.dataset.searchLabel || 'Search options';
+      search.setAttribute('aria-label', search.placeholder);
+      const updateExpanded = () => trigger.setAttribute('aria-expanded', String(!dropdown.classList.contains('hidden')));
+      new MutationObserver(updateExpanded).observe(dropdown, {attributes: true, attributeFilter: ['class']});
+      updateExpanded();
+
+      container.addEventListener('keydown', event => {
+        if (dropdown.classList.contains('hidden')) return;
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          picker.close();
+          trigger.focus();
+          return;
+        }
+        const searchEnter = event.target === search && event.key === 'Enter';
+        if (!searchEnter && !['ArrowDown', 'ArrowUp'].includes(event.key)) return;
+        event.preventDefault();
+        const options = Array.from(dropdown.querySelectorAll('.custom-select-option')).filter(option => option.offsetHeight > 0);
+        if (searchEnter) {
+          options[0]?.click();
+          return;
+        }
+        const position = options.indexOf(event.target);
+        const next = event.key === 'ArrowDown' ? position + 1 : position - 1;
+        if (next < 0) search.focus();
+        else options[next]?.focus();
+      });
+      container.querySelector('input[type=hidden]').removeAttribute('name');
+      native.hidden = true;
+      container.hidden = false;
+    });
+  });
+</script>

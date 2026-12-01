@@ -46,15 +46,7 @@ window.qlAvatarAttrs = window.qlAvatarAttrs || function (user) {
 (function () {
   /* Apply the saved desktop layout before the page shell paints. */
   try {
-    var layoutVersion = '2';
-    if (localStorage.getItem('ql_sidebar_layout_version') !== layoutVersion) {
-      /* Older builds saved the full-width sidebar as open. Reset that stale
-         preference once so the compact layout reaches existing users. */
-      localStorage.setItem('ql_sidebar_collapsed', '1');
-      localStorage.setItem('ql_sidebar_layout_version', layoutVersion);
-    }
-    if (window.matchMedia('(min-width: 1024px)').matches &&
-        localStorage.getItem('ql_sidebar_collapsed') !== '0') {
+    if (localStorage.getItem('ql_sidebar_collapsed') !== '0') {
       document.documentElement.classList.add('ql-sidebar-is-collapsed');
     }
   } catch (error) {
@@ -80,6 +72,50 @@ window.qlAvatarAttrs = window.qlAvatarAttrs || function (user) {
    controls, artwork, navigation width, and spacing as one system. Explicit
    type sizes below restore Tailwind's normal readable pixel sizes. Mobile
    retains the browser-default root for readability and touch comfort. */
+@media (max-width: 1023px) {
+  #ql-desktop-header .ql-topbar-row {
+    gap: .375rem;
+    min-width: 0;
+  }
+  #ql-desktop-header .ql-topbar-brand {
+    flex: 1 1 auto;
+    min-width: 0;
+    gap: .5rem;
+  }
+  #ql-desktop-header .ql-topbar-brand > a,
+  #ql-desktop-header .ql-topbar-utilities,
+  #ql-desktop-header .ql-topbar-menu {
+    flex-shrink: 0;
+  }
+  #ql-desktop-header .ql-topbar-brand > span:last-child,
+  #ql-desktop-header .ql-topbar-spacer,
+  #ql-desktop-header .ql-topbar-register,
+  #ql-desktop-header .ql-topbar-username {
+    display: none;
+  }
+}
+.ql-topbar-menu { min-height: 44px; flex-shrink: 0; }
+@media (min-width: 1024px) and (max-width: 1439px) {
+  #ql-desktop-header .ql-topbar-row,
+  #ql-desktop-header .ql-topbar-brand { gap: .5rem; }
+  #ql-desktop-header .ql-topbar-username { display: none; }
+}
+body:has(.ql-topbar-menu) :is(#sidebar-expand-tab, #sidebar-tablet-toggle) { display: none; }
+:where(#ql-desktop-header, #web-sidebar, #ql-mobile-navigation) :focus-visible {
+  outline: 2px solid #c4b5fd;
+  outline-offset: -2px;
+}
+body:has(#ql-mobile-navigation) #alfador-launcher {
+  bottom: calc(var(--ql-mobile-nav-height, env(safe-area-inset-bottom, 0px)) + 1rem);
+}
+@media (max-width: 767px) {
+  body:has(#ql-mobile-navigation) #ql-main-content {
+    padding-bottom: max(5rem, var(--ql-mobile-nav-height, 0px));
+  }
+}
+@media (max-width: 380px) {
+  .ql-topbar-brand > a > span { display: none; }
+}
 @media (min-width: 1024px) {
   html {
     font-size: 93%;
@@ -134,6 +170,21 @@ window.qlAvatarAttrs = window.qlAvatarAttrs || function (user) {
 .group:hover .ql-game-art-cover,
 .group:hover .ql-game-art-banner {
   transform: scale(1.025);
+}
+
+.ql-convergence-cover-fill {
+  object-position: 25% center;
+  filter: blur(12px) brightness(.65);
+  scale: 1.12;
+}
+.ql-convergence-cover-title {
+  position: absolute;
+  inset-inline: 0;
+  top: 50%;
+  width: 100%;
+  height: auto;
+  transform: translateY(-50%);
+  mask-image: linear-gradient(transparent, #000 18%, #000 82%, transparent);
 }
 
 /* Governance: player-authored descriptions are content, not card metadata.
@@ -311,7 +362,12 @@ body.text-white, #ql-main-content { color: var(--ql-text-primary) !important; }
     <div class="ql-topbar-row flex items-center justify-between h-14 gap-4">
 
       <!-- Logo + back to CH -->
-      <div class="flex items-center gap-3 flex-shrink-0">
+      <div class="ql-topbar-brand flex items-center gap-3 flex-shrink-0">
+        <button type="button"
+                class="ql-topbar-menu inline-flex items-center justify-center gap-2 rounded-xl border border-neutral-700 bg-neutral-800 px-3 text-white hover:bg-neutral-700"
+                data-sidebar-action="toggle" aria-controls="web-sidebar" aria-expanded="false">
+          <i class="fas fa-bars text-sm" aria-hidden="true"></i><span class="text-sm font-semibold">Menu</span>
+        </button>
         <a href="{% url 'questlog_web_home' %}" class="flex items-center gap-2">
           <img src="{% static 'img/siteassets/ql-logo.png' %}" alt="QuestLog" class="js-hide-on-error w-7 h-7 rounded-lg object-contain flex-shrink-0">
           <span class="hidden font-bold text-white text-sm tracking-tight sm:inline">QuestLog</span>
@@ -325,6 +381,13 @@ body.text-white, #ql-main-content { color: var(--ql-text-primary) !important; }
 
       <!-- Desktop: current context, global wiki search, and one useful action. -->
       <div class="hidden min-w-0 flex-1 items-center gap-4 xl:flex">
+        {% url 'gamer_hubs' as header_gamer_hubs_url %}
+        {% if header_gamer_hubs_url and active_page == 'communities' or header_gamer_hubs_url and active_page == 'gamer_hubs' %}
+        <nav class="flex flex-none items-center gap-1 border-l border-neutral-800 pl-3" aria-label="Community pages">
+          <a href="{% url 'questlog_web_communities' %}" class="whitespace-nowrap rounded-lg px-2.5 py-2 text-xs font-semibold {% if active_page == 'communities' %}bg-purple-900 text-white{% else %}text-gray-300 hover:bg-neutral-800{% endif %}"{% if active_page == 'communities' %} aria-current="page"{% endif %}>Communities</a>
+          <a href="{{ header_gamer_hubs_url }}" class="whitespace-nowrap rounded-lg px-2.5 py-2 text-xs font-semibold {% if active_page == 'gamer_hubs' %}bg-purple-900 text-white{% else %}text-gray-300 hover:bg-neutral-800{% endif %}"{% if active_page == 'gamer_hubs' %} aria-current="page"{% endif %}>Player Hubs</a>
+        </nav>
+        {% else %}
         <div class="ql-topbar-context flex flex-none items-center gap-2 border-l border-neutral-800 pl-4">
           {% if active_page|slice:':6' == 'ffxiv_' %}<i class="fas fa-meteor shrink-0 text-blue-400"></i>
           {% elif 'soulslike' in active_page or active_page == 'sl_my_builds' or active_page == 'questlog_web_sl_runs' or active_page|slice:':15' == 'questlog_web_r2' %}<i class="fas fa-skull shrink-0 text-amber-400"></i>
@@ -346,6 +409,8 @@ body.text-white, #ql-main-content { color: var(--ql-text-primary) !important; }
           {% else %}<i class="fas fa-compass shrink-0 text-gray-500"></i>{% endif %}
           <span class="ql-topbar-context-label whitespace-nowrap text-sm font-semibold text-white">{% include 'questlog_web/partials/topbar_context_label.html' %}</span>
         </div>
+
+        {% endif %}
 
         {% firstof wiki_search_game database_game "" as ql_wiki_game %}
         {% firstof wiki_search_game_label database_game_label "" as ql_wiki_game_label %}
@@ -370,10 +435,10 @@ body.text-white, #ql-main-content { color: var(--ql-text-primary) !important; }
 
       </div>
 
-      <div class="flex-1 xl:hidden"></div>
+      <div class="ql-topbar-spacer flex-1 xl:hidden"></div>
 
       <!-- Right: user menu or login -->
-      <div class="flex items-center gap-2 flex-shrink-0">
+      <div class="ql-topbar-utilities flex items-center gap-2 flex-shrink-0">
         <div class="ql-topbar-action hidden min-w-fit items-center justify-end xl:flex">
           {% if active_page == 'my_questlog' or active_page == 'game_library' or active_page == 'games' %}
           <a href="{% url 'questlog_web_steamquest' %}" class="inline-flex items-center gap-2 whitespace-nowrap rounded-lg border border-blue-700/40 bg-blue-600/15 px-3 py-2 text-xs font-bold text-blue-300 transition hover:bg-blue-600/25 hover:text-blue-200"><i class="fas fa-dice"></i>Pick a Steam Game</a>
@@ -435,6 +500,13 @@ body.text-white, #ql-main-content { color: var(--ql-text-primary) !important; }
               <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-orange-500/15 text-orange-400"><i class="fas fa-route text-xs"></i></span>
               <span><span class="block text-sm font-bold text-white">SoulsLike Run</span><span class="block text-[11px] text-gray-500">Start or continue a journey</span></span>
             </a>
+            {% url 'gamer_hub_create' as gamer_hub_create_url %}
+            {% if gamer_hub_create_url %}
+            <a href="{{ gamer_hub_create_url }}" class="flex items-center gap-3 rounded-xl px-3 py-3 transition hover:bg-neutral-800">
+              <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-purple-500/15 text-purple-400"><i class="fas fa-gamepad text-xs"></i></span>
+              <span><span class="block text-sm font-bold text-white">Player Hub</span><span class="block text-[11px] text-gray-500">Create a space for a game</span></span>
+            </a>
+            {% endif %}
             <a href="{% url 'questlog_web_community_register' %}" class="flex items-center gap-3 rounded-xl px-3 py-3 transition hover:bg-neutral-800">
               <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-purple-500/15 text-purple-400"><i class="fas fa-shield-alt text-xs"></i></span>
               <span><span class="block text-sm font-bold text-white">Community</span><span class="block text-[11px] text-gray-500">List your gaming community</span></span>
@@ -511,17 +583,9 @@ body.text-white, #ql-main-content { color: var(--ql-text-primary) !important; }
         </div>
         {% else %}
         <a href="/login/?next={{ request.path|urlencode }}" class="text-gray-400 hover:text-white text-xs font-medium px-3 py-1.5 rounded-lg hover:bg-neutral-800 transition">Sign In</a>
-        <a href="/register/?next={{ request.path|urlencode }}" class="bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition">Create QuestLog</a>
+        <a href="/register/?next={{ request.path|urlencode }}" class="ql-topbar-register bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition">Create QuestLog</a>
         {% endif %}
 
-        <!-- Mobile hamburger - opens sidebar drawer on phone, dropdown on tablet -->
-        <button
-          type="button"
-          class="lg:hidden flex items-center justify-center w-10 h-10 rounded-xl bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 text-white transition"
-          data-sidebar-action="toggle"
-          aria-label="Menu">
-          <i class="fas fa-bars text-sm"></i>
-        </button>
       </div>
     </div>
 
@@ -568,12 +632,12 @@ body.text-white, #ql-main-content { color: var(--ql-text-primary) !important; }
 </div>
 {% if web_user %}
 {% questlog_navigation web_user as questlog_nav %}
-<nav aria-label="Mobile QuestLog navigation"
+<nav id="ql-mobile-navigation" aria-label="Mobile QuestLog navigation"
      class="fixed inset-x-0 bottom-0 z-50 grid grid-cols-5 border-t border-neutral-800 bg-neutral-950/95 px-1 pb-[max(0.35rem,env(safe-area-inset-bottom))] pt-1.5 shadow-[0_-10px_30px_rgba(0,0,0,0.35)] backdrop-blur md:hidden">
   {% for item in questlog_nav.primary %}
   <a href="{{ item.href }}"
      {% if item|navigation_item_active:active_page %}aria-current="page"{% endif %}
-     class="flex min-w-0 flex-col items-center gap-1 rounded-lg px-1 py-2 text-[9px] font-semibold {% if item|navigation_item_active:active_page %}text-indigo-300{% else %}text-gray-500{% endif %}">
+     class="flex min-w-0 flex-col items-center gap-1 min-h-[44px] rounded-lg px-0.5 py-2 text-xs leading-tight text-center font-semibold {% if item|navigation_item_active:active_page %}text-indigo-300{% else %}text-gray-300{% endif %}">
     <i class="fas fa-{{ item.icon }} text-sm" aria-hidden="true"></i><span>{{ item.label }}</span>
   </a>
   {% endfor %}
@@ -587,6 +651,14 @@ body.text-white, #ql-main-content { color: var(--ql-text-primary) !important; }
 {% block extra_js %}
 <script nonce="{{ request.csp_nonce }}">
 const FLUXER_ICON_URL = '{% static "img/siteassets/fluxer-favicon.png" %}';
+
+const mobileNavigation = document.getElementById('ql-mobile-navigation');
+if (mobileNavigation && typeof ResizeObserver === 'function') {
+  new ResizeObserver(() => {
+    const height = mobileNavigation.offsetHeight;
+    cspSetStyle(document.documentElement, '--ql-mobile-nav-height', height ? height + 'px' : '');
+  }).observe(mobileNavigation);
+}
 
 // Shared navigation without expression evaluation.
 document.querySelectorAll('[data-ql-dropdown]').forEach(dropdown => {
@@ -1087,15 +1159,14 @@ function setPlatformIcon(el, platform, extraClasses) {
           </svg>
         </div>
         <div>
-          <h2 class="text-white font-bold text-lg">Encrypted Messaging</h2>
-          <p class="text-gray-500 text-xs">End-to-end encrypted - we cannot read your messages</p>
+          <h2 class="text-white font-bold text-lg">Set up private messages</h2>
+          <p class="text-gray-500 text-xs">Protect your private conversations</p>
         </div>
       </div>
 
       <div class="bg-neutral-800/60 rounded-xl p-4 mb-4 space-y-2 text-sm text-gray-300">
-        <p>Your messages are encrypted using <strong class="text-white">ECDH + AES-GCM</strong> - industry standard E2EE.</p>
-        <p>A key pair is generated <strong class="text-white">in your browser</strong>. Your private key never leaves this device.</p>
-        <p>A <strong class="text-white">12-word recovery phrase</strong> lets you restore access on new devices.</p>
+        <p>Your browser sets up end-to-end encryption for private messages and saves an encrypted backup with QuestLog.</p>
+        <p>You’ll get <strong class="text-white">12 recovery words</strong>. Save them somewhere safe. You’ll need them to restore message access on a new device or after clearing your browser data.</p>
       </div>
 
       <button type="button" data-key-action="generate" id="generate-keys-btn"
@@ -1103,13 +1174,13 @@ function setPlatformIcon(el, platform, extraClasses) {
         <span id="generate-keys-spinner" class="hidden">
           <svg class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 12 0 12 12h4z"></path></svg>
         </span>
-        Generate Encryption Keys
+        Set up private messages
       </button>
       <button type="button" data-key-action="open-restore" id="restore-keys-btn" class="hidden w-full mt-2 py-2.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 text-gray-300 text-sm font-medium transition">
         Restore from recovery phrase
       </button>
       <button type="button" data-key-action="close" class="w-full mt-2 py-2 text-gray-500 hover:text-gray-300 text-sm transition">
-        Maybe later
+        Not now
       </button>
     </div>
 
@@ -1590,10 +1661,21 @@ document.getElementById('restore-phrase-input')?.addEventListener('input', event
 </div>
 <script nonce="{{ request.csp_nonce }}">
 window.openLightbox = function(src) {
+  if (typeof src !== 'string' || !src.trim()) return;
+  let mediaUrl;
+  try {
+    mediaUrl = new URL(src, window.location.href);
+  } catch {
+    return;
+  }
+  if (mediaUrl.username || mediaUrl.password ||
+      (mediaUrl.protocol !== 'https:' &&
+       !(mediaUrl.protocol === 'http:' && mediaUrl.origin === window.location.origin))) return;
+
   const image = document.getElementById('ql-lightbox-img');
   image.classList.remove('hidden');
-  image.src = src;
-  document.getElementById('ql-lightbox-link').href = src;
+  image.src = mediaUrl.href;
+  document.getElementById('ql-lightbox-link').href = mediaUrl.href;
   document.getElementById('ql-lightbox').classList.remove('hidden');
   document.body.classList.add('overflow-hidden');
 };

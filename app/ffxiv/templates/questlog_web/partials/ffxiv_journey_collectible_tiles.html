@@ -1,0 +1,14 @@
+<ul class="xiv-progress-tiles grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2">
+  {% for entry in entries %}
+  <li>
+    {% if entry.url %}
+    <a href="{{ url_prefix|default:'' }}{{ entry.url }}" class="bg-neutral-900 border border-neutral-700 rounded-xl p-2.5 flex items-center gap-2">
+    {% else %}
+    <div class="bg-neutral-900 border border-neutral-700 rounded-xl p-2.5 flex items-center gap-2">
+    {% endif %}
+      {% if entry.icon %}<img class="w-8 h-8 rounded flex-shrink-0" src="{{ entry.icon }}" alt="" width="32" height="32" loading="lazy" decoding="async">{% endif %}
+      <span class="min-w-0 text-xs">{{ entry.name }}{% if entry.status %}<small class="block">{{ entry.status }}</small>{% endif %}</span>
+    {% if entry.url %}</a>{% else %}</div>{% endif %}
+  </li>
+  {% endfor %}
+</ul>

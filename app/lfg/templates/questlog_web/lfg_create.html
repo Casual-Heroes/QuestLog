@@ -16,12 +16,21 @@
 
 {% include 'questlog_web/partials/play_together_nav.html' %}
 
+{% if request.GET.game == "ffxiv" %}
+{% include "questlog_web/partials/ffxiv_hub_style.html" %}
+<div class="xiv-shell mx-auto max-w-4xl px-4 pt-6">
+  {% include "questlog_web/partials/ffxiv_tool_header.html" with heading="Start an FFXIV group" description="Choose what you want to run, when to meet, and which roles you need." scene="valley" %}
+  <a href="{% url 'questlog_web_lfg_browse' %}?game=ffxiv" class="inline-block mb-4 text-sm text-blue-200 underline">Find FFXIV groups</a>
+</div>
+{% else %}
 <div class="mx-auto max-w-4xl px-4 pb-2 pt-8">
   <a href="{% url 'questlog_web_lfg_browse' %}" class="text-xs font-bold text-neutral-500 hover:text-white"><i class="fas fa-arrow-left mr-2" aria-hidden="true"></i>Back to Groups</a>
   <p class="mt-5 text-[11px] font-black uppercase tracking-[0.18em] text-emerald-400">Start a Group</p>
   <h2 class="mt-2 text-3xl font-black text-white">Turn the goal into a plan.</h2>
   <p class="mt-2 max-w-2xl text-sm leading-6 text-neutral-400">Choose what you are doing first. QuestLog will show only the timing, group, and sharing choices that matter next.</p>
 </div>
+
+{% endif %}
 
 <!-- Form -->
 <div class="max-w-4xl mx-auto px-4 pb-8">
@@ -252,7 +261,7 @@
       {% if selected_lfg_community %}
       <p id="communityOriginHelp" class="mt-2 text-xs font-semibold text-emerald-300"><i class="fas fa-shield-halved mr-1.5" aria-hidden="true"></i>This group will live on {{ selected_lfg_community.name }}'s wall and appear in feeds as a Community post.</p>
       {% else %}
-      <p class="text-xs text-gray-500 mt-2">This chooses where the LFG lives. QuestLog uses that community's bot first, then its saved LFG webhook if needed.</p>
+      <p class="text-xs text-gray-500 mt-2">QuestLog always lists your group. Choose a home community to also post on the selected platform when it has an LFG destination.</p>
       {% endif %}
     </div>
     {% endif %}
@@ -268,8 +277,8 @@
             Also broadcast to QuestLog Network
           </span>
           <p class="text-gray-400 text-xs mt-0.5">
-            Send this LFG to communities subscribed to this game through a configured bot or LFG webhook.
-            Your home community receives it only once.
+            Also send to eligible Discord and Fluxer communities subscribed to this game.
+            QuestLog skips the home destination so it receives one post.
           </p>
         </div>
       </label>

@@ -10,8 +10,9 @@
     // Keep the named submit button enabled until form serialization.
     form.setAttribute('aria-busy', 'true');
   });
-  document.querySelectorAll('[data-plan-form]').forEach(form => {
-    form.addEventListener('input', () => { form.dataset.dirty = 'yes'; });
+  document.addEventListener('input', event => {
+    const form = event.target.form;
+    if (form?.matches('[data-plan-form]')) form.dataset.dirty = 'yes';
   });
   const root = document.querySelector('[data-xiv-workspace]');
   if (!root) return;
@@ -24,8 +25,14 @@
   if (endpoint.origin !== window.location.origin || !endpoint.pathname.startsWith('/api/ffxiv/journeys/') || endpoint.search || endpoint.hash) return;
   let generation = 0, busy = false, timer = null, controller = null;
   let anchor = performance.now(), duration = 0, stale = false, failures = 0, retryAt = 0, terminal = false;
+  // Presentation only. These deadlines never extend the QuestLog tracking lease.
+  const refreshGrace = 8000;
+  let lastContext = null, contextDeadline = 0, journalDeadline = 0;
   const node = id => document.getElementById(id);
-  const text = (id, value) => { const element = node(id); if (element) element.textContent = value; };
+  const text = (id, value) => {
+    const element = node(id);
+    if (element && element.textContent !== String(value)) element.textContent = value;
+  };
   const number = value => typeof value === 'number' && Number.isFinite(value) && value >= 0;
   function time(value) {
     if (!number(value)) return '—';
@@ -90,6 +97,9 @@
     root.querySelectorAll('[name="control_revision"]').forEach(input => { if (input.form.dataset.submitting !== 'yes') input.value = value.control_revision; });
     root.querySelectorAll('[name="expected_revision"]').forEach(input => { if (input.form.dataset.submitting !== 'yes' && number(value.source_revision)) input.value = value.source_revision; });
     root.querySelectorAll('[name="planning_revision"]').forEach(input => {
+      // Visibility actions are based on the objective text and flags in the
+      // rendered form. Only accept edits against that same revision.
+      if (input.form.matches('[data-plan-form], [data-objective-visibility]')) return;
       if (input.form.dataset.dirty !== 'yes' && input.form.dataset.submitting !== 'yes') input.value = value.planning_revision;
     });
     text('xiv-connection-description', value.source_enrolled ? 'A Tracker is linked. Received game facts remain separate from your written plans.' : 'No character is linked to this Journey yet. Your objectives and notes still work without AI.');
@@ -98,30 +108,165 @@
     const unlink = node('xiv-unlink-form');
     if (unlink) unlink.hidden = !value.source_enrolled;
     text('xiv-watchlist-count', value.watchlist_count === null ? 'Not imported' : value.watchlist_count + ' imported');
+    sessionControl(value);
+  }
+  function sessionControl(value) {
     const form = root.querySelector('[data-control-form]');
     if (!form || form.dataset.submitting === 'yes') return;
-    form.querySelectorAll('button,p').forEach(element => element.remove());
     let action, title;
     if (value.ended) { action = 'reopen'; title = 'Reopen Journey'; }
-    else if (value.clock.running) { action = 'pause'; title = 'Pause session'; }
+    else if (!terminal && ((value.clock.running && !value.source_enrolled) ||
+        (lastContext && performance.now() < contextDeadline))) { action = 'pause'; title = 'Pause session'; }
     else if (!value.source_enrolled) { action = 'start'; title = 'Start manual session'; }
-    else { form.append(make('p', 'xiv-help', 'Resume your linked Tracker in Desktop.')); return; }
+    else { action = 'wait'; title = 'Resume your linked Tracker in Desktop.'; }
+    if (form.dataset.renderedAction === action) return;
+    form.dataset.renderedAction = action;
+    form.querySelectorAll('button,p').forEach(element => element.remove());
+    if (action === 'wait') { form.append(make('p', 'xiv-help', title)); return; }
     const button = make('button', 'xiv-button' + (action === 'pause' ? ' secondary' : ''), title);
     button.type = 'submit'; button.name = 'action'; button.value = action; form.append(button);
+  }
+  function questJournal(delta) {
+    const list = node('xiv-quest-journal-rows');
+    if (!list) return;
+    const sample = current.quest_journal;
+    if (terminal || !sample || sample.status !== 'partial' || !number(sample.valid_until)
+        || delta + duration >= sample.valid_until - current.server_now) {
+      if (!terminal && list.renderedRows && performance.now() < journalDeadline
+          && (current.journal_refreshing || sample?.status === 'partial')) {
+        text('xiv-quest-journal-status', 'Updating journal');
+        return;
+      }
+      if (list.childNodes.length) list.replaceChildren();
+      list.renderedRows = null;
+      text('xiv-quest-journal-status', 'Quest journal unavailable');
+      return;
+    }
+    const rows = JSON.stringify(sample.normal);
+    text('xiv-quest-journal-status', sample.normal.length + ' reported · Partial snapshot');
+    if (list.renderedRows === rows) return;
+    const focusedWorkId = list.contains(document.activeElement)
+      ? document.activeElement.closest('[data-work-id]')?.dataset.workId : null;
+    const scroll = list.scrollTop;
+    let focusLink;
+    list.replaceChildren(...sample.normal.map(quest => {
+      const row = make('li', 'xiv-quest-row flex items-center justify-between gap-2');
+      row.dataset.workId = quest.work_id;
+      const hasLink = typeof quest.url === 'string' && /^\/ffxiv\/quests\/[1-9]\d*\/$/.test(quest.url);
+      const title = make(hasLink ? 'a' : 'span', 'xiv-quest-title' + (hasLink ? ' underline' : ''),
+        quest.title || 'Quest title unavailable');
+      if (hasLink) {
+        title.href = quest.url;
+        if (row.dataset.workId === focusedWorkId) focusLink = title;
+      }
+      row.append(title);
+      if (quest.step > 0 && quest.step < 255) row.append(make('span', 'xiv-chip', 'Step ' + quest.step));
+      return row;
+    }));
+    list.scrollTop = scroll;
+    focusLink?.focus({preventScroll: true});
+    list.renderedRows = rows;
+  }
+  function character(fresh) {
+    const refreshing = !terminal && lastContext && performance.now() < contextDeadline;
+    const context = fresh ? current.context : refreshing ? lastContext : null;
+    text('xiv-source-status', fresh ? 'Receiving game data' : refreshing ? 'Updating game data'
+      : stale ? 'Connection interrupted' : current.source_enrolled ? 'Waiting for game data' : 'Desktop not linked');
+    node('xiv-source-status').classList.toggle('is-fresh', fresh);
+    text('xiv-job', context?.job || 'Waiting for character data');
+    text('xiv-level', context?.level ? 'Level ' + context.level + (context.synced_level ? ' · Synced ' + context.synced_level : '')
+      : 'Waiting for fresh character data.');
+    text('xiv-area', context?.area || 'Location unknown');
+  }
+  let gearRequest = null, gearResult = null, gearRendered = '';
+  function companion(fresh) {
+    const value = current.companion;
+    const collections = node('xiv-companion-collections');
+    if (collections) collections.hidden = !value;
+    const panel = node('xiv-companion-gear');
+    if (!panel) return;
+    panel.hidden = !value?.gear_enabled;
+    const gear = value?.gear;
+    const now = performance.now();
+    const seconds = current.server_now + duration + (now - anchor) / 1000;
+    const live = fresh && gear?.slots && gear.valid_until > seconds;
+    const epoch = live ? [current.control_revision, gear.job_id, gear.job_epoch].join(':') : '';
+    if (!epoch || (gearResult && (gearResult.epoch !== epoch
+        || gearResult.expiresAt <= now || gearResult.gear.valid_until <= seconds))) {
+      gearResult = null;
+    }
+    if (!epoch || gearRequest?.epoch !== epoch) gearRequest = null;
+    if (epoch && gear.observed_at > (gearResult?.gear.observed_at ?? -1)
+        && gear.observed_at !== gearRequest?.observedAt && !document.hidden) {
+      const request = {epoch, observedAt: gear.observed_at, startedAt: now};
+      gearRequest = request;
+      const url = new URL(panel.dataset.presentationUrl, location.href);
+      fetch(url, {credentials:'same-origin', cache:'no-store', redirect:'error', referrerPolicy:'no-referrer'})
+        .then(response => {
+          if (gearRequest === request && [401, 403, 404].includes(response.status)) {
+            gearResult = null;
+          }
+          return response.ok ? response.json() : null;
+        })
+        .then(body => {
+          const sample = body?.data?.gear;
+          if (gearRequest !== request || body?.schema !== 'questlog.ffxiv-companion-presentation.v1'
+              || body.view !== 'character' || sample?.job_id !== gear.job_id
+              || sample?.job_epoch !== gear.job_epoch || !Array.isArray(sample.slots)
+              || !number(body.server_now) || !number(sample.observed_at) || !number(sample.valid_until)
+              || sample.observed_at < request.observedAt || sample.observed_at > body.server_now
+              || sample.valid_until <= body.server_now) return;
+          const expiresAt = request.startedAt + (sample.valid_until - body.server_now) * 1000;
+          if (expiresAt <= performance.now()) return;
+          gearResult = {epoch, gear:sample, expiresAt};
+          text('xiv-companion-character', body.data.character?.label || '');
+        })
+        .catch(() => {});
+    }
+    const candidate = gearResult?.gear;
+    const verified = !!candidate;
+    text('xiv-companion-gear-status', verified ? 'Current loadout' : 'Waiting for verified gear for this job.');
+    const renderKey = verified ? JSON.stringify([epoch, candidate.slots]) : '';
+    if (gearRendered === renderKey) return;
+    gearRendered = renderKey;
+    const slots = verified ? candidate.slots : [];
+    node('xiv-companion-gear-list').replaceChildren(...slots.map(slot => {
+      const row = make('li', 'xiv-item-card');
+      const item = slot.item;
+      row.append(make('strong', '', slot.label));
+      const detail = /^\/ffxiv\/items\/[1-9][0-9]*\/$/.test(item?.detail_href || '');
+      const name = make(detail ? 'a' : 'span', 'xiv-item-card-link',
+        item ? item.name || 'Item name unavailable' : 'Empty');
+      if (detail) name.href = item.detail_href;
+      if (/^\/ffxiv\/companion\/assets\/item\/[1-9][0-9]*\/$/.test(item?.icon_href || '')) {
+        const art = make('img', '');
+        art.src = item.icon_href; art.alt = ''; art.height = 36; art.width = 36;
+        name.prepend(art);
+      }
+      row.append(name);
+      return row;
+    }));
   }
   function paint(value, roundTrip = 0) {
     if (value.schema !== 'questlog.ffxiv-workspace.v1' || String(value.source_id) !== sourceId || !value.clock) throw new Error('Journey response mismatch');
     const changed = current.revision !== value.revision || stale;
     const oldPlan = current.planning_revision;
+    if (current.control_revision !== value.control_revision || value.ended || !value.source_enrolled) {
+      lastContext = null; contextDeadline = 0; journalDeadline = 0;
+      gearRequest = null; gearResult = null;
+    }
     current = value; anchor = performance.now(); duration = roundTrip / 1000;
-    const fresh = !!value.source_connected && !stale;
-    text('xiv-source-status', fresh ? 'Receiving game data' : stale ? 'Connection interrupted' : value.source_enrolled ? 'Waiting for game data' : 'Desktop not linked');
-    node('xiv-source-status').classList.toggle('is-fresh', fresh);
+    const until = deadline => anchor + (deadline - value.server_now - duration) * 1000 + refreshGrace;
+    const fresh = !!value.source_connected;
+    if (fresh) {
+      lastContext = value.context; contextDeadline = until(value.clock.valid_until);
+    } else if (!value.source_refreshing) {
+      lastContext = null; contextDeadline = 0;
+    }
+    if (value.quest_journal?.status === 'partial') journalDeadline = until(value.quest_journal.valid_until);
+    else if (!value.journal_refreshing) journalDeadline = 0;
     text('xiv-clock-mode', value.clock.mode === 'manual' ? 'Manual session timer' : 'Tracked session time');
     text('xiv-session-deaths', value.session_deaths); text('xiv-deaths', value.deaths);
-    text('xiv-job', fresh && value.context.job ? value.context.job : 'Waiting for character data');
-    text('xiv-level', fresh && value.context.level ? 'Level ' + value.context.level + (value.context.synced_level ? ' · Synced ' + value.context.synced_level : '') : 'Connect the FFXIV add-on through Desktop.');
-    text('xiv-area', fresh && value.context.area ? value.context.area : 'Location unknown');
     const duty = value.duty;
     text('xiv-duty-name', duty ? duty.name || 'Duty name unavailable' : 'Ready when you enter a duty.');
     text('xiv-duty-status', duty ? duty.completed ? 'Completion reported' : duty.live && fresh ? 'In progress' : 'Last saved duty' : 'No duty received');
@@ -144,16 +289,22 @@
   }
   function clocks() {
     let delta = Math.max(0, (performance.now() - anchor) / 1000);
+    questJournal(delta);
     if (current.clock.valid_until !== null) delta = Math.min(delta, Math.max(0, current.clock.valid_until - current.server_now - duration));
-    if (stale || !current.clock.running) delta = 0;
+    if (terminal || !current.clock.running || (stale && current.clock.valid_until === null)) delta = 0;
     text('xiv-clock', time(current.clock.seconds + delta));
     text('xiv-lifetime', time(current.lifetime_seconds + delta));
-    text('xiv-duty-time', current.duty ? time(current.duty.played_seconds + (current.duty.live && current.source_connected && !stale ? delta : 0)) : '—');
+    text('xiv-duty-time', current.duty ? time(current.duty.played_seconds + (current.duty.live && current.source_connected ? delta : 0)) : '—');
+    const fresh = current.source_connected && !terminal && !stale
+      && performance.now() - anchor < Math.max(0, current.clock.valid_until - current.server_now - duration) * 1000;
+    character(fresh);
+    companion(fresh);
+    sessionControl(current);
+    if (current.duty && !current.duty.completed) text('xiv-duty-status', current.duty.live && fresh ? 'In progress' : 'Last saved duty');
+    if (stale && !terminal && performance.now() >= contextDeadline && failures) {
+      message('Connection interrupted. Showing last saved values; updates will retry automatically.');
+    }
     if (current.clock.valid_until !== null && performance.now() - anchor >= Math.max(0, current.clock.valid_until - current.server_now - duration) * 1000 && current.source_connected) {
-      text('xiv-source-status', 'Waiting for game data'); node('xiv-source-status').classList.remove('is-fresh');
-      text('xiv-job', 'Waiting for character data'); text('xiv-area', 'Location unknown');
-      text('xiv-level', 'Waiting for fresh character data.');
-      if (current.duty && !current.duty.completed) text('xiv-duty-status', 'Last saved duty');
       root.querySelectorAll('.xiv-goal-card .xiv-mini-label').forEach(element => {
         if (element.textContent === 'From your watchlist') element.textContent = 'Last saved progress';
       });
@@ -188,11 +339,11 @@
     } catch (error) {
       if (mine !== generation) return;
       stale = true; failures += 1;
-      text('xiv-source-status', 'Connection interrupted'); node('xiv-source-status').classList.remove('is-fresh');
-      text('xiv-job', 'Waiting for fresh character data'); text('xiv-area', 'Location unknown');
-      text('xiv-level', 'Waiting for fresh character data.');
-      if (current.duty && !current.duty.completed) text('xiv-duty-status', 'Last saved duty');
-      message(terminal ? error.message : 'Connection interrupted. Showing last saved values; updates will retry automatically.'); clocks();
+      if (terminal) {
+        lastContext = null; contextDeadline = 0; journalDeadline = 0;
+        message(error.message);
+      }
+      clocks();
     } finally {
       clearTimeout(deadline);
       if (mine === generation) { busy = false; controller = null; schedule(Math.min(30000, 2000 * Math.pow(2, Math.min(failures, 4)))); }
@@ -200,7 +351,7 @@
   }
   document.addEventListener('visibilitychange', () => {
     generation += 1; clearTimeout(timer); if (controller) controller.abort(); busy = false;
-    if (!document.hidden) { terminal = false; stale = true; poll(); }
+    if (!document.hidden && !terminal) poll();
   });
   window.addEventListener('pagehide', () => { generation += 1; clearTimeout(timer); if (controller) controller.abort(); });
   root.querySelectorAll('time[data-epoch]').forEach(element => { element.textContent = safeDate(Number(element.dataset.epoch)); });

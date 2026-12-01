@@ -1,0 +1,538 @@
+diff --git a/scripts/test-chat-windows.mjs b/scripts/test-chat-windows.mjs
+--- a/scripts/test-chat-windows.mjs
++++ b/scripts/test-chat-windows.mjs
+@@ -220,8 +220,9 @@
+ await manager.loadHistory(async (before) => {
+   assert.equal(before, 22);
+   return { messages: [{ role: 'assistant', text: 'older', id: 21 }], nextBefore: null };
+-}, true);
++}, 'older');
+ assert.equal(portrait.sent.at(-1).value.messages[0].id, 21);
++assert.equal(portrait.sent.at(-1).value.hasNewer, true);
+ 
+ let resolveLate;
+ const late = manager.loadHistory((_before, signal) => new Promise((resolve) => {
+@@ -229,9 +230,90 @@
+     assert.equal(signal.aborted, true);
+     resolve({ messages: [{ role: 'user', text: 'old account', id: 24 }], nextBefore: null });
+   };
+-}));
++}), 'newer');
+ manager.clear();
+ resolveLate();
+ await late;
+ manager.ready(event(portrait));
+ assert.deepEqual(portrait.sent.at(-1).value.messages, []);
++
++// Reconnect after more than 60 pages were written by another device.
++const reads = [];
++let newestId = 20;
++const readSaved = async (before) => {
++  reads.push(before);
++  const end = before === null ? newestId : before - 1;
++  const start = Math.max(1, end - 19);
++  return {
++    messages: Array.from({ length: end - start + 1 }, (_, offset) => ({
++      role: 'assistant',
++      id: start + offset,
++      text: 'Saved ' + (start + offset),
++    })),
++    nextBefore: start > 1 ? start : null,
++  };
++};
++manager.setDraft(event(portrait), 'draft across reconnect');
++await manager.loadHistory(readSaved);
++newestId = 1240;
++const sinceReconnect = portrait.sent.length;
++await manager.loadHistory(readSaved);
++assert.deepEqual(reads, [null, null]);
++assert.equal(portrait.sent.length, sinceReconnect + 1);
++assert.equal(portrait.sent.at(-1).channel, 'alfador:chat-history');
++snapshot = portrait.sent.at(-1).value;
++assert.equal(snapshot.historyGap, true);
++assert.equal(snapshot.hasOlder, true);
++assert.equal(snapshot.messages.length, 20);
++assert.equal(snapshot.messages[0].id, 1221);
++await manager.loadHistory(readSaved);
++assert.equal(reads.length, 3);
++assert.equal(portrait.sent.at(-1).value.messages.length, 20);
++assert.equal(portrait.sent.at(-1).value.historyGap, true);
++manager.ready(event(portrait));
++assert.equal(portrait.sent.at(-1).value.draft, 'draft across reconnect');
++
++await manager.loadHistory(readSaved, 'older');
++await manager.loadHistory(readSaved, 'older');
++assert.deepEqual(reads.slice(-2), [1221, 1201]);
++assert.equal(portrait.sent.at(-1).value.messages[0].id, 1181);
++assert.equal(portrait.sent.at(-1).value.hasNewer, true);
++const whileBrowsing = reads.length;
++await manager.loadHistory(readSaved);
++assert.equal(reads.length, whileBrowsing);
++await manager.loadHistory(readSaved, 'newer');
++assert.equal(reads.at(-1), 1221);
++await manager.loadHistory(readSaved, 'newer');
++assert.equal(reads.at(-1), null);
++assert.equal(portrait.sent.at(-1).value.hasNewer, false);
++for (let id = 1241; id <= 1380; id++)
++  manager.rememberEvent({
++    type: 'companion_response', event_id: 'saved-' + id,
++    text: 'Saved ' + id, history_id: id,
++  });
++newestId = 1380;
++manager.ready(event(portrait));
++snapshot = portrait.sent.at(-1).value;
++assert.equal(snapshot.messages.length, 100);
++assert.equal(snapshot.messages[0].id, 1281);
++assert.equal(snapshot.hasOlder, true);
++await manager.loadHistory(readSaved, 'older');
++assert.equal(reads.at(-1), 1281);
++assert.equal(portrait.sent.at(-1).value.messages.at(-1).id, 1280);
++
++let resolveDisconnected;
++const disconnected = manager.loadHistory((_before, signal) => new Promise((resolve) => {
++  resolveDisconnected = () => {
++    assert.equal(signal.aborted, true);
++    resolve({ messages: [{ role: 'user', text: 'late page', id: 1 }], nextBefore: null });
++  };
++}), 'older');
++const beforeDisconnect = portrait.sent.length;
++manager.cancelHistoryRead();
++resolveDisconnected();
++await disconnected;
++assert.equal(portrait.sent.length, beforeDisconnect);
++manager.ready(event(portrait));
++assert.equal(portrait.sent.at(-1).value.messages.at(-1).id, 1280);
++assert.equal(portrait.sent.at(-1).value.draft, 'draft across reconnect');
++console.log('HISTORY_CATCHUP_OK: one automatic read, bounded saved rows, both page directions, draft and cancellation');
+diff --git a/src/conversation-history.ts b/src/conversation-history.ts
+--- a/src/conversation-history.ts
++++ b/src/conversation-history.ts
+@@ -10,6 +10,16 @@
+   inputId?: string;
+ };
+ export type HistoryPage = { messages: ChatMessage[]; nextBefore: number | null };
++export type HistoryDirection = 'latest' | 'older' | 'newer';
++export const SAVED_VIEW_LIMIT = 100;
++
++export function capSavedView(rows: ChatMessage[]): ChatMessage[] {
++  const saved = rows.flatMap((row) => row.id === undefined ? [] : [row.id]);
++  if (saved.length <= SAVED_VIEW_LIMIT) return rows;
++  saved.sort((first, second) => first - second);
++  const firstKept = saved[saved.length - SAVED_VIEW_LIMIT];
++  return rows.filter((row) => row.id === undefined || row.id >= firstKept);
++}
+ 
+ export function historyId(value: unknown): value is number {
+   return typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
+diff --git a/src/desktop-chat-window.ts b/src/desktop-chat-window.ts
+--- a/src/desktop-chat-window.ts
++++ b/src/desktop-chat-window.ts
+@@ -8,8 +8,8 @@
+ import { ActivityPresentation } from './activity-presentation';
+ 
+ import {
+-  acknowledgeInput, historyId, mergeSavedMessages,
+-  type ChatMessage as Message, type HistoryPage,
++  acknowledgeInput, capSavedView, historyId, mergeSavedMessages,
++  type ChatMessage as Message, type HistoryDirection, type HistoryPage,
+ } from './conversation-history';
+ type ChatEvent = IpcMainEvent | IpcMainInvokeEvent;
+ 
+@@ -19,8 +19,11 @@
+   private bounds: Rectangle | undefined;
+   private messages: Message[] = [];
+   private historyRequest = new AbortController();
+-  private oldest: number | null | undefined;
++  private olderAvailable = false;
+   private lastLoaded = 0;
++  private historyGap = false;
++  private olderPage: HistoryPage | null = null;
++  private pageCursors: number[] = [];
+   private historyBusy = false;
+   private seen = new Set<string>();
+   private draft = '';
+@@ -57,8 +60,7 @@
+   ready(event: ChatEvent): void {
+     if (!this.trusted(event)) throw new Error('Untrusted chat sender');
+     event.sender.send('alfador:chat-state', {
+-      messages: this.messages,
+-      hasOlder: !!this.oldest,
++      ...this.historyView(),
+       draft: this.draft,
+       detached: this.window !== null,
+       lastGameName: this.activity.snapshot().title,
+@@ -99,53 +101,105 @@
+     this.publish('alfador:chat-user', { text });
+   }
+ 
+-  private publishHistory(older = false): void {
+-    this.publish('alfador:chat-history', { messages: this.messages, hasOlder: !!this.oldest, older });
++  private oldestCursor(): number | null {
++    if (this.olderPage) return this.olderPage.nextBefore;
++    if (!this.olderAvailable) return null;
++    const earliest = this.messages.reduce(
++      (minimum, row) => row.id === undefined ? minimum : Math.min(minimum, row.id),
++      Infinity,
++    );
++    return Number.isFinite(earliest) ? earliest : null;
++  }
++
++  private historyView() {
++    return {
++      messages: this.olderPage?.messages ?? this.messages,
++      hasOlder: this.oldestCursor() !== null,
++      hasNewer: this.olderPage !== null,
++      historyGap: this.historyGap && this.olderPage === null,
++    };
++  }
++
++  private publishHistory(): void {
++    this.publish('alfador:chat-history', this.historyView());
++  }
++
++  private limitSavedRows(): void {
++    const bounded = capSavedView(this.messages);
++    if (bounded !== this.messages) {
++      this.messages = bounded;
++      this.olderAvailable = true;
++    }
+   }
+ 
+   acknowledge(inputId: string, id: number): void {
+     const next = acknowledgeInput(this.messages, inputId, id);
+     if (next !== this.messages) {
+-      this.messages = next;
+-      this.publishHistory();
++      this.messages = mergeSavedMessages(next, []);
++      this.limitSavedRows();
++      if (!this.olderPage) this.publishHistory();
+     }
+   }
+ 
+   async loadHistory(
+     read: (before: number | null, signal: AbortSignal) => Promise<HistoryPage>,
+-    older = false,
++    direction: HistoryDirection = 'latest',
+   ): Promise<void> {
+-    if (this.historyBusy || (older && !this.oldest)) return;
++    if (this.historyBusy || (direction === 'latest' && this.olderPage)) return;
++    if (direction === 'newer' && !this.olderPage) return;
++    const before = direction === 'older'
++      ? this.oldestCursor()
++      : direction === 'newer' ? this.pageCursors.at(-2) ?? null : null;
++    if (direction === 'older' && before === null) return;
++
+     const signal = this.historyRequest.signal;
+     this.historyBusy = true;
+     try {
+-      let page = await read(older ? this.oldest! : null, signal);
+-      const latest = page.messages.at(-1)?.id || 0;
+-      const rows = [...page.messages];
+-      if (!older && this.lastLoaded) {
+-        while (!signal.aborted && page.nextBefore &&
+-               !page.messages.some((row) => row.id! <= this.lastLoaded)) {
+-          page = await read(page.nextBefore, signal);
+-          rows.unshift(...page.messages);
++      // A reconnect, focus or page click can issue at most one read.
++      const page = await read(before, signal);
++      if (signal.aborted) return;
++      if (direction === 'older') {
++        this.pageCursors.push(before!);
++        this.olderPage = page;
++        this.historyGap = false;
++      } else if (direction === 'newer' && before !== null) {
++        this.pageCursors.pop();
++        this.olderPage = page;
++      } else {
++        this.pageCursors = [];
++        this.olderPage = null;
++        const first = page.messages[0]?.id;
++        const latest = page.messages.at(-1)?.id;
++        if (first !== undefined && latest !== undefined) {
++          const gap = page.nextBefore !== null && this.lastLoaded > 0 && first > this.lastLoaded;
++          if (gap || this.lastLoaded === 0)
++            this.messages = this.messages.filter((row) => row.id === undefined || row.id >= first);
++          this.messages = mergeSavedMessages(this.messages, page.messages);
++          this.olderAvailable = page.nextBefore !== null;
++          this.historyGap ||= gap;
++          this.lastLoaded = latest;
++          this.limitSavedRows();
+         }
+       }
+-      if (signal.aborted) return;
+-      this.messages = mergeSavedMessages(this.messages, rows);
+-      if (older || this.oldest === undefined || !this.lastLoaded)
+-        this.oldest = page.nextBefore;
+-      if (!older) this.lastLoaded = Math.max(this.lastLoaded, latest);
+-      this.publishHistory(older);
++      this.publishHistory();
+     } finally {
+       if (!signal.aborted) this.historyBusy = false;
+     }
+   }
+ 
+-  clear(): void {
++  cancelHistoryRead(): void {
+     this.historyRequest.abort();
+     this.historyRequest = new AbortController();
+     this.historyBusy = false;
+-    this.oldest = undefined;
++  }
++
++  clear(): void {
++    this.cancelHistoryRead();
++    this.olderAvailable = false;
+     this.lastLoaded = 0;
++    this.historyGap = false;
++    this.olderPage = null;
++    this.pageCursors = [];
+     this.messages = [];
+     this.seen.clear();
+     this.draft = '';
+@@ -153,6 +207,7 @@
+ 
+   private push(role: Message['role'], text: string, id?: number, inputId?: string): void {
+     this.messages.push({ role, text, id, inputId });
++    if (id !== undefined) this.limitSavedRows();
+     if (this.messages.length > 1000) {
+       const local = this.messages.filter((row) => row.id === undefined);
+       if (local.length > 1000) this.messages.splice(this.messages.indexOf(local[0]), 1);
+diff --git a/src/desktop-hud.ts b/src/desktop-hud.ts
+--- a/src/desktop-hud.ts
++++ b/src/desktop-hud.ts
+@@ -1,4 +1,4 @@
+-import { historyId } from './conversation-history';
++import { capSavedView, historyId, type HistoryDirection } from './conversation-history';
+ import type { IpcRenderer } from 'electron';
+ import { ActivityPresentation } from './activity-presentation';
+ import { renderAssistantMarkdown } from './assistant-markdown';
+@@ -76,7 +76,7 @@
+     }
+   };
+   window.addEventListener('focus', () => {
+-    if (expanded) fetchHistory(false);
++    if (expanded) fetchHistory('latest');
+     if (awaitingReview) {
+       awaitingReview = false;
+       void researchAction('refresh');
+@@ -86,14 +86,19 @@
+   let historyRevision = 0;
+   let renderedRevision = -1;
+   let hasOlder = false;
++  let hasNewer = false;
++  let historyGap = false;
+   let floatingText = '';
+   let historyError = false;
+   let historyEpoch = 0;
+-  const fetchHistory = (older: boolean) => {
++  const fetchHistory = (direction: HistoryDirection) => {
+     historyError = false;
+     const epoch = historyEpoch;
+-    void ipc.invoke('alfador:chat-history', older).catch(() => {
+-      if (older && epoch === historyEpoch) { historyError = true; render(); }
++    void ipc.invoke('alfador:chat-history', direction).catch(() => {
++      if (direction !== 'latest' && epoch === historyEpoch) {
++        historyError = true;
++        render();
++      }
+     });
+   };
+   let replyTimer: ReturnType<typeof setTimeout> | undefined;
+@@ -102,6 +107,13 @@
+   const push = (role: Message['role'], text: string, id?: number) => {
+     messages.push({ role, text, id });
+     historyRevision += 1;
++    if (id !== undefined) {
++      const bounded = capSavedView(messages);
++      if (bounded !== messages) {
++        messages.splice(0, messages.length, ...bounded);
++        hasOlder = true;
++      }
++    }
+     if (messages.length > 1000) {
+       const local = messages.filter((row) => row.id === undefined);
+       if (local.length > 1000) messages.splice(messages.indexOf(local[0]), 1);
+@@ -234,9 +246,15 @@
+         '. Process presence does not confirm character data or AI delivery.';
+     const log = root.querySelector('#desktop-chat-log')!;
+     const older = root.querySelector<HTMLButtonElement>('#desktop-chat-older');
+-    if (older) {
+-      older.hidden = !hasOlder;
+-      older.textContent = historyError ? 'Retry loading older messages' : 'Load older messages';
++    if (older) older.hidden = !hasOlder;
++    const newer = root.querySelector<HTMLButtonElement>('#desktop-chat-newer');
++    if (newer) newer.hidden = !hasNewer;
++    const historyStatus = root.querySelector<HTMLElement>('#desktop-chat-history-status');
++    if (historyStatus) {
++      historyStatus.hidden = !historyError && !historyGap;
++      historyStatus.textContent = historyError
++        ? 'Unable to load this page. Try again.'
++        : 'Showing recent messages. Load older messages to see the conversation you missed.';
+     }
+     const logChanged = historyRevision !== renderedRevision;
+     if (logChanged) {
+@@ -269,10 +287,11 @@
+       !connected || !supported;
+     root.querySelector<HTMLTextAreaElement>('textarea')!.disabled =
+       !connected || !supported;
+-    if (expanded && logChanged) log.scrollTop = log.scrollHeight;
++    if (expanded && logChanged) log.scrollTop = hasNewer ? 0 : log.scrollHeight;
+   };
+   const showReply = (text: string, allowFloating = true, savedId?: number) => {
+-    if (!savedId || !messages.some((row) => row.id === savedId)) push('assistant', text, savedId);
++    if (!hasNewer && (!savedId || !messages.some((row) => row.id === savedId)))
++      push('assistant', text, savedId);
+     unread = !expanded;
+     if (!allowFloating) {
+       hideFloating();
+@@ -358,12 +377,16 @@
+         gamePresentation?: unknown;
+         seenIds?: string[];
+         hasOlder?: boolean;
++        hasNewer?: boolean;
++        historyGap?: boolean;
+       },
+     ) => {
+       messages.splice(0, messages.length);
+       historyRevision += 1;
+       seen.clear();
+       hasOlder = value.hasOlder === true;
++      hasNewer = value.hasNewer === true;
++      historyGap = value.historyGap === true;
+       for (const message of (Array.isArray(value.messages) ? value.messages : [])) {
+         if (
+           (message.role === 'user' || message.role === 'assistant') &&
+@@ -384,11 +407,15 @@
+       render();
+     },
+   );
+-  ipc.on('alfador:chat-history', (_event, value: { messages: Message[]; hasOlder: boolean; older: boolean }) => {
+-    const log = root?.querySelector('#desktop-chat-log');
+-    const height = log?.scrollHeight || 0;
+-    const top = log?.scrollTop || 0;
++  ipc.on('alfador:chat-history', (_event, value: {
++    messages: Message[];
++    hasOlder: boolean;
++    hasNewer: boolean;
++    historyGap: boolean;
++  }) => {
+     hasOlder = value.hasOlder === true;
++    hasNewer = value.hasNewer === true;
++    historyGap = value.historyGap === true;
+     historyError = false;
+     messages.splice(0);
+     ++historyRevision;
+@@ -396,11 +423,10 @@
+       if ((row.role === 'user' || row.role === 'assistant') && typeof row.text === 'string')
+         push(row.role, row.text, historyId(row.id) ? row.id : undefined);
+     render();
+-    if (log && value.older) log.scrollTop = top + log.scrollHeight - height;
+   });
+   ipc.on('alfador:chat-user', (_event, value: { text?: string }) => {
+     if (typeof value.text !== 'string') return;
+-    push('user', value.text.slice(0, 4000));
++    if (!hasNewer) push('user', value.text.slice(0, 4000));
+     draft = '';
+     const input = root?.querySelector('textarea');
+     if (input) input.value = '';
+@@ -410,6 +436,8 @@
+   ipc.on('alfador:chat-reset', () => {
+     ++historyEpoch;
+     hasOlder = false;
++    hasNewer = false;
++    historyGap = false;
+     historyError = false;
+     messages.splice(0);
+     seen.clear();
+@@ -631,7 +659,7 @@
+     root.id = 'alfador-desktop-hud';
+     // Static markup only; dynamic content uses text and allowlisted DOM nodes.
+     root.innerHTML =
+-      '<section id="desktop-speech-bubble" class="desktop-bubble assistant" hidden aria-live="polite"><small>Alfador</small><p id="desktop-chat-reply"></p><button id="desktop-float-close" aria-label="Dismiss reply">×</button></section><section id="desktop-chat-panel" hidden><div id="desktop-turn-status" role="status"></div><button id="desktop-chat-older" type="button" hidden>Load older messages</button><div id="desktop-chat-log" role="log" aria-live="polite"></div><p id="desktop-chat-empty">Message Alfador below.</p><form><textarea rows="1" maxlength="4000" aria-label="Message Alfador" placeholder="Message Alfador…"></textarea><button type="submit" aria-label="Send message">↑</button></form><details><summary>Diagnostics</summary><div id="desktop-heard"></div></details></section><div id="desktop-chat-toolbar"><div id="desktop-now-playing" hidden></div><button id="desktop-chat-toggle" aria-controls="desktop-chat-panel" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 1-8 8H5l-4 3V11a9 9 0 0 1 19 0Z"/></svg><span>Chat</span></button></div>';
++      '<section id="desktop-speech-bubble" class="desktop-bubble assistant" hidden aria-live="polite"><small>Alfador</small><p id="desktop-chat-reply"></p><button id="desktop-float-close" aria-label="Dismiss reply">×</button></section><section id="desktop-chat-panel" hidden><div id="desktop-turn-status" role="status"></div><button id="desktop-chat-older" type="button" hidden>Load older messages</button><button id="desktop-chat-newer" type="button" hidden>Load newer messages</button><div id="desktop-chat-history-status" role="status" hidden></div><div id="desktop-chat-log" role="log" aria-live="polite"></div><p id="desktop-chat-empty">Message Alfador below.</p><form><textarea rows="1" maxlength="4000" aria-label="Message Alfador" placeholder="Message Alfador…"></textarea><button type="submit" aria-label="Send message">↑</button></form><details><summary>Diagnostics</summary><div id="desktop-heard"></div></details></section><div id="desktop-chat-toolbar"><div id="desktop-now-playing" hidden></div><button id="desktop-chat-toggle" aria-controls="desktop-chat-panel" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 1-8 8H5l-4 3V11a9 9 0 0 1 19 0Z"/></svg><span>Chat</span></button></div>';
+     document.body.append(root);
+     const researchPanel = document.createElement('section');
+     researchPanel.id = 'desktop-research';
+@@ -694,7 +722,8 @@
+     const toggle = root.querySelector<HTMLButtonElement>(
+       '#desktop-chat-toggle',
+     )!;
+-    root.querySelector('#desktop-chat-older')!.addEventListener('click', () => fetchHistory(true));
++    root.querySelector('#desktop-chat-older')!.addEventListener('click', () => fetchHistory('older'));
++    root.querySelector('#desktop-chat-newer')!.addEventListener('click', () => fetchHistory('newer'));
+     const form = root.querySelector('form')!;
+     const input = root.querySelector('textarea')!;
+     toggle.addEventListener('click', () => {
+@@ -706,14 +735,14 @@
+       if (expanded) {
+         unread = false;
+         floating = false;
+-        fetchHistory(false);
++        fetchHistory('latest');
+       } else {
+         floating = !options.chatWindow && Date.now() < replyExpiresAt;
+       }
+       render();
+       if (expanded) {
+         const log = root!.querySelector('#desktop-chat-log')!;
+-        log.scrollTop = log.scrollHeight;
++        log.scrollTop = hasNewer ? 0 : log.scrollHeight;
+         if (!input.disabled) input.focus();
+       }
+     });
+diff --git a/src/main.ts b/src/main.ts
+--- a/src/main.ts
++++ b/src/main.ts
+@@ -32,7 +32,7 @@
+   FfxivProcessObserver,
+   type FfxivProcessPresence,
+ } from './ffxiv-process-observer';
+-import { HISTORY_RECEIPT, historyId } from './conversation-history';
++import { HISTORY_RECEIPT, historyId, type HistoryDirection } from './conversation-history';
+ import { DesktopChatWindows } from './desktop-chat-window';
+ import { TrackerWorkspace } from './tracker-workspace';
+ import { TrackerTelemetry } from './tracker-telemetry';
+@@ -706,6 +706,7 @@
+   });
+   renewalHoldUntil = 0;
+   connectionEpoch += 1;
++  desktopChat.cancelHistoryRead();
+   trackerWorkspace?.disconnected();
+   coreClient?.stop();
+   gameModuleObserver.stop();
+@@ -821,10 +822,10 @@
+   );
+ };
+ 
+-const refreshChatHistory = async (older = false): Promise<void> => {
++const refreshChatHistory = async (direction: HistoryDirection = 'latest'): Promise<void> => {
+   const client = coreClient;
+   if (client?.historySupported)
+-    await desktopChat.loadHistory((before, signal) => client.fetchHistory(before, signal), older);
++    await desktopChat.loadHistory((before, signal) => client.fetchHistory(before, signal), direction);
+ };
+ 
+ const registerSettingsIpc = (): void => {
+@@ -1009,10 +1010,11 @@
+     if (coreClient?.connected && latestCoreMode)
+       event.sender.send('alfador:core-event', latestCoreMode);
+   });
+-  ipcMain.handle('alfador:chat-history', async (event, older: unknown) => {
+-    if (!desktopChat.trusted(event) || typeof older !== 'boolean')
++  ipcMain.handle('alfador:chat-history', async (event, direction: unknown) => {
++    if (!desktopChat.trusted(event) ||
++        (direction !== 'latest' && direction !== 'older' && direction !== 'newer'))
+       throw new Error('Untrusted chat history request');
+-    await refreshChatHistory(older);
++    await refreshChatHistory(direction);
+   });
+   ipcMain.handle('alfador:chat-detach', (event) => {
+     if (!desktopChat.trusted(event)) throw new Error('Untrusted chat sender');
+@@ -2094,6 +2096,7 @@
+           });
+         }
+         if (status.state !== 'connected') {
++          desktopChat.cancelHistoryRead();
+           desktopStateDiagnostics.update('activity', {
+             fresh: false,
+             playing: null,

@@ -1,9 +1,11 @@
 # QuestLog Web -- TOTP 2FA views
 
+import base64
 import json
 import time
 import secrets
 import logging
+import subprocess
 
 import bcrypt
 import pyotp
@@ -12,6 +14,7 @@ from django.contrib import auth
 from django.contrib.auth.models import User as DjangoUser
 from django.shortcuts import render, redirect
 from django.http import JsonResponse
+from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 from django_ratelimit.decorators import ratelimit
 
@@ -168,6 +171,7 @@ def _complete_2fa_login(request, user_id, db):
 # ---------------------------------------------------------------------------
 
 @web_login_required
+@never_cache
 def totp_setup(request):
     """
     Show the QR code / manual key setup page.
@@ -206,10 +210,21 @@ def totp_setup(request):
             issuer_name=issuer,
         )
 
+    try:
+        # Read the URI on stdin so the setup key never appears in process arguments.
+        png = subprocess.run(
+            ['/usr/bin/qrencode', '-o', '-', '-s', '5'],
+            input=uri.encode('utf-8'), capture_output=True, check=True, timeout=2,
+        ).stdout
+        qr_data_url = 'data:image/png;base64,' + base64.b64encode(png).decode('ascii')
+    except (OSError, subprocess.SubprocessError):
+        logger.warning('Local TOTP QR rendering unavailable')
+        qr_data_url = ''
+
     return render(request, 'questlog_web/2fa_setup.html', {
         'web_user': web_user,
         'active_page': 'profile',
-        'otpauth_uri': uri,
+        'qr_data_url': qr_data_url,
         'manual_secret': secret,
     })
 

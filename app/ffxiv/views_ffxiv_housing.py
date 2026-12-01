@@ -22,7 +22,9 @@ PAISSA_BASE = 'https://paissadb.zhu.codes'
 
 PLOT_SIZE      = {0: 'S', 1: 'M', 2: 'L'}
 PLOT_SIZE_LABEL = {0: 'Small', 1: 'Medium', 2: 'Large'}
-PURCHASE_SYSTEM = {1: 'FCFS', 2: 'Lottery', 3: 'Lottery'}
+LOTTERY = 1
+FREE_COMPANY = 2
+PERSONAL = 4
 
 GAMETORA_DISTRICT_SLUG = {
     339: 'mist',
@@ -93,6 +95,8 @@ def _shape_world_data(data):
             ward = p['ward_number']
             plot = p['plot_number']
             size_int = p.get('size', 0)
+            flags = p.get('purchase_system')
+            has_flags = type(flags) is int and flags >= 0
             plots.append({
                 'ward': ward + 1,
                 'plot': plot + 1,
@@ -103,8 +107,10 @@ def _shape_world_data(data):
                 'last_updated': p.get('last_updated_time'),
                 'lotto_phase': p.get('lotto_phase'),
                 'lotto_phase_until': p.get('lotto_phase_until'),
-                'lotto_entries': p.get('lotto_entries', 0),
-                'purchase_system': PURCHASE_SYSTEM.get(p.get('purchase_system', 3), 'Lottery'),
+                'lotto_entries': p.get('lotto_entries'),
+                'purchase_system': ('Lottery' if flags & LOTTERY else 'FCFS') if has_flags else 'Unknown',
+                'free_company_eligible': bool(flags & FREE_COMPANY) if has_flags else None,
+                'personal_eligible': bool(flags & PERSONAL) if has_flags else None,
                 'gametora_url': _gametora_url(world_name, dist_id),
             })
 

@@ -10,6 +10,8 @@ from . import state as s,wire as w,service
 
 VERSION='questlog.dispatcher.workflow.v1'
 FAMILY='dispatcher_workflow'
+CONTINUATION='dispatcher_continuation'
+CONTINUED_FROM='dispatcher_continued_from'
 TASK_FIELDS=('worker_id','action','artifact_sha256','instructions','checks','dependencies','timeout_seconds','recipe_id','recipe_sha256','deployment')
 
 def owner(db,identity):
@@ -63,6 +65,10 @@ def approve(db,task_id,revision,owner_id):
     worker=service.registered(db,task['worker_id'])
     h.require(worker['enabled'] and worker['binding_digest']==task['binding_digest'],'worker_disabled_or_binding_changed',409)
     h.require(task['action'] in worker['allowed_actions'],'worker_action_not_registered',409)
+    from . import receipts
+    if receipts.REVIEW_DOCUMENT in task['checks']:
+        h.require(meta.get('review_id') and receipts.document_worker_ready(db,worker,task['checks']),
+                  'review_document_worker_not_ready',409)
     if task['action'] in w.PRIVILEGED:
         h.require(worker['recipes'].get(task['recipe_id'])==task['recipe_sha256'],'recipe_pin_changed',409)
     if meta['review_id']:
@@ -89,6 +95,18 @@ def reject(db,task_id,revision,owner_id,reason):
     return task
 
 def review_authority(db,task,now,require_approved=False,ignore_expiry=False):
+    continuation = s.latest(db, CONTINUED_FROM, task['id'], required=False)
+    if continuation:
+        parent = s.latest(db, 'dispatcher_task', continuation['parent_id'])
+        scope = s.latest(db, CONTINUATION, parent['id'])
+        worker = service.registered(db, task['worker_id'])
+        h.require(parent['state'] == 'completed' and parent['follow_on_id'] == task['id']
+            and scope['task_id'] == task['id'] and scope['binding_digest'] == task['binding_digest']
+            and worker['verification_sha256'] == scope['proof_sha256']
+            and scope['candidate_digest'] == h.digest({key:task[key] for key in TASK_FIELDS}),
+            'continuation_scope_changed', 409)
+        review_authority(db, parent, now, require_approved=True)
+        return
     planning=s.latest(db,'dispatcher_revision_plan',task['id'],required=False)
     if planning:
         rejected=metadata(db,planning['rejected_task_id'])
@@ -112,7 +130,7 @@ def review_authority(db,task,now,require_approved=False,ignore_expiry=False):
         and row['approved_by']==task['owner_id'] and (ignore_expiry or renewed or (row['approval_expires_at'] or 0)>now),
         'linked_review_expired_revoked_or_changed',403)
 
-def bind_review(db,review_id,review_revision,plan_digest,candidate,owner_id):
+def bind_review(db,review_id,review_revision,plan_digest,candidate,owner_id,continuation=None):
     s.lock(db);owner(db,owner_id);w.task(candidate)
     row=db.execute(select(h.reviews).where(h.reviews.c.id==w.identifier(review_id)).with_for_update()).mappings().first()
     h.require(row is not None and row['status']=='ready' and type(review_revision) is int
@@ -123,17 +141,139 @@ def bind_review(db,review_id,review_revision,plan_digest,candidate,owner_id):
     h.require(worker['team']==plan['target'] and candidate['action']==action
         and candidate['artifact_sha256']==row['sha256'] and candidate['instructions']==plan['command'],
         'review_and_task_action_mismatch',409)
+    from . import receipts
+    document=receipts.REVIEW_DOCUMENT in candidate['checks']
+    source=receipts.REVIEW_WORKTREE in candidate['checks']
+    h.require(not source or document,'review_worktree_requires_document',409)
+    if action=='review' and row['path'].lower().endswith(('.md','.txt')):
+        h.require(document,'text_review_requires_document_delivery',409)
+    if document:
+        h.require(action=='review' and ('no_tools' in candidate['checks'])!=source,
+                  'exact_read_only_review_scope_required',409)
+        receipts.review_document(db,row)
+        h.require(receipts.document_worker_ready(db,worker,candidate['checks']),
+                  'review_document_worker_not_ready',409)
     old=[m for m in s.all_latest(db,FAMILY) if m['review_id']==review_id and m['review_revision']==review_revision]
     h.require(not old,'review_already_bound',409)
-    return pending(db,candidate,owner_id,review=row)
+    task = pending(db,candidate,owner_id,review=row)
+    if continuation is not None:
+        w.task(continuation)
+        h.require(task['action'] in w.DEVELOPMENT and continuation['action'] in w.DEVELOPMENT
+            and not continuation['dependencies'], 'continuation_requires_pre_install_work', 409)
+        linked = {**continuation, 'dependencies':[task['id']]}
+        receiver = service.registered(db, linked['worker_id'])
+        h.require(receiver['enabled'] and linked['action'] in receiver['allowed_actions']
+            and (linked['action'] == 'review' or receiver['verification_sha256']),
+            'continuation_worker_not_ready', 409)
+        from questlog_handoff_reviews import context
+        details = context.latest(db, [review_id]).get(review_id, {})
+        h.require(details.get('approval_ready') and details.get('kind') == 'action_request',
+            'continuation_requires_reviewed_sender_context', 409)
+        s.append(db, CONTINUATION, task['id'], {'id':task['id'], 'revision':1,
+            'candidate':linked, 'candidate_digest':h.digest(linked), 'binding_digest':receiver['binding_digest'],
+            'proof_sha256':receiver['verification_sha256'], 'recipient':receiver['team'],
+            'state':'awaiting_parent', 'task_id':None})
+    return task
 
-def review_decision(db,review,action,owner_id,reason=''):
+
+def prepare_document_review(db,review_id,revision,artifact_sha256,worker_id,scope,owner_id):
+    """Prepare the sender's exact document plan and bind it without approving."""
+    from . import receipts
+    from questlog_handoff_reviews import context
+
+    s.lock(db)
+    owner(db,owner_id)
+    row=db.execute(select(h.reviews).where(h.reviews.c.id==w.identifier(review_id)).with_for_update()).mappings().one()
+    h.require(row['revision']==revision and row['sha256']==artifact_sha256 and row['status']=='pending_review',
+              'review_changed_reload_required',409)
+    current=context.latest(db,[review_id]).get(review_id,{})
+    description=current.get('description') or {}
+    h.require(current.get('approval_ready') is True and current.get('kind')=='action_request'
+              and description.get('requested_action')=='review_only','read_only_sender_plan_required',409)
+    worker=service.registered(db,w.identifier(worker_id))
+    h.require(worker['enabled'] and worker['team']==description['target']
+              and scope in ('document','worktree'),'exact_read_only_worker_required',409)
+    capability=s.latest(db,'dispatcher_review_capability',worker['id'],required=False)
+    h.require(capability is not None,'review_document_worker_not_ready',409)
+    checks=set(capability['required_checks'])
+    if scope=='worktree':
+        checks=(checks-{'no_tools'})|{receipts.REVIEW_WORKTREE}
+    h.require(receipts.document_worker_ready(db,worker,checks),'review_document_worker_not_ready',409)
+    receipts.review_document(db,row)
+    command=description['proposed_command']
+    plan=h.decision(db,owner_id,review_id,{'action':'prepare','expected_revision':revision,'sha256':artifact_sha256,
+        'plan':{'summary':description['summary'],'action':'review_only','target':worker['team'],'command':command}})
+    return bind_review(db,review_id,plan['revision'],plan['plan_digest'],{
+        'worker_id':worker['id'],'action':'review','artifact_sha256':artifact_sha256,'instructions':command,
+        'checks':sorted(checks),'dependencies':[],'timeout_seconds':300,
+        'recipe_id':None,'recipe_sha256':None,'deployment':None},owner_id)
+
+
+def release_continuations(db):
+    """Release exact reviewed development work only after verified parent completion."""
+    from questlog_handoff_reviews import execution
+
+    if s.latest(db, 'dispatcher_policy', s.SEED, required=False) is None:
+        return 0
+    waiting = [item for item in s.all_latest(db, CONTINUATION) if item['state'] == 'awaiting_parent']
+    if not waiting:
+        return 0
+    s.lock(db)
+    completed = execution.verified_completions(db)
+    now = int(time.time())
+    count = 0
+    for item in waiting:
+        scope = s.latest(db, CONTINUATION, item['id'])
+        if scope['state'] != 'awaiting_parent':
+            continue
+        parent = s.latest(db, 'dispatcher_task', scope['id'])
+        meta = metadata(db, parent['id'])
+        if not meta or parent['state'] != 'completed' or parent['follow_on_id']:
+            if parent['state'] in w.TERMINAL and (parent['state'] != 'completed' or parent['follow_on_id']):
+                s.bump(db, CONTINUATION, scope, state='blocked', reason='parent_cancelled_failed_or_other_followup')
+            continue
+        if completed.get(meta['review_id'], {}).get('task_id') != parent['id']:
+            continue
+        try:
+            with db.begin_nested():
+                h.require((parent['authorized_until'] or 0) > now,'continuation_authority_expired',409)
+                review_authority(db, parent, now, require_approved=True)
+                candidate = scope['candidate']
+                worker = service.registered(db, candidate['worker_id'])
+                h.require(candidate['action'] in w.DEVELOPMENT and worker['binding_digest'] == scope['binding_digest']
+                    and worker['verification_sha256'] == scope['proof_sha256']
+                    and h.digest(candidate) == scope['candidate_digest'], 'continuation_scope_changed',409)
+                task = service.create(db, candidate, parent['owner_id'], parent=parent['id'], require_approval=True)
+                task = s.bump(db, 'dispatcher_task', task, state='queued', authorized_until=parent['authorized_until'])
+                s.append(db, CONTINUED_FROM, task['id'], {'id':task['id'], 'revision':1, 'parent_id':parent['id']})
+                s.bump(db, 'dispatcher_task', parent, follow_on_id=task['id'])
+                s.bump(db, CONTINUATION, scope, state='queued', task_id=task['id'])
+            count += 1
+        except h.Rejected as error:
+            s.bump(db, CONTINUATION, scope, state='blocked', reason=error.code)
+    return count
+
+def review_decision(db,review,action,owner_id,reason='',continuation_digest=None):
     """Called in the SAME transaction as the human handoff decision."""
     matches=[m for m in s.all_latest(db,FAMILY) if m['review_id']==review['id']]
     for meta in matches:
         task=s.latest(db,'dispatcher_task',meta['id'])
+        continuation = s.latest(db, CONTINUATION, task['id'], required=False)
+        if continuation and action in ('prepare','revoke','refresh_context','request_info','reject'):
+            child_id = continuation.get('task_id')
+            child = s.latest(db, 'dispatcher_task', child_id) if child_id else None
+            if child and child['state'] in w.TERMINAL:
+                continue
+            if child:
+                service.cancel(db, child_id, child['revision'], owner_id)
+            s.bump(db, CONTINUATION, continuation, state='blocked', reason='parent_decision_changed')
         if task['state'] in w.TERMINAL:continue
         if action=='approve' and review_binding_matches(db,meta,review):
+            if continuation:
+                h.require(continuation_digest == continuation['candidate_digest'],
+                    'reviewed_continuation_confirmation_required',409)
+            else:
+                h.require(continuation_digest is None,'reviewed_continuation_changed',409)
             approve(db,task['id'],task['revision'],owner_id)
         elif action=='reject' and task['state']=='pending_approval':
             reject(db,task['id'],task['revision'],owner_id,reason)
@@ -195,6 +335,8 @@ def worker_operation(db,worker,operation,payload):
         h.require(candidate['worker_id']==worker['id'] or parent is not None,'completed_owned_parent_required_for_cross_device',403)
         if parent:
             original=s.latest(db,'dispatcher_task',w.identifier(parent))
+            h.require(s.latest(db, CONTINUATION, parent, required=False) is None,
+                'exact_continuation_already_bound',409)
             h.require(original['worker_id']==worker['id'] and original['state']=='completed'
                 and parent in candidate['dependencies'],'completed_owned_parent_required',409)
             h.require(original['follow_on_id'] is None or original['follow_on_id']==replacement,'follow_on_already_created',409)

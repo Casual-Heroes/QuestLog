@@ -87,6 +87,17 @@ SOULSLIKE_GAMES = (
                SoulslikeTool('Build planner', 'questlog_web_erv_builder', icon='fa-shield-halved')),
     ),
     SoulslikeGameProfile(
+        key='convergence', name='Elden Ring The Convergence', short_name='The Convergence',
+        route_name='questlog_web_soulslike_convergence', status='Reference preview',
+        status_tone='preview', accent='violet',
+        summary='Browse weapon, spell, armor, talisman, and shop rows from The Convergence regulation.',
+        capabilities=('Equipment reference', 'Spells', 'Shops'),
+        steam_app_id=None, discovery_aliases=('elden ring convergence', 'elden ring the convergence', 'the convergence'),
+        tools=(SoulslikeTool('Convergence hub', 'questlog_web_soulslike_convergence'),
+               SoulslikeTool('Game database', 'questlog_web_database_convergence', icon='fa-table-list')),
+        cover_url='/static/questlog_web/convergence.a7dc85ccbe02.webp',
+    ),
+    SoulslikeGameProfile(
         key='no_rest_for_the_wicked',
         name='No Rest for the Wicked',
         short_name='No Rest for the Wicked',

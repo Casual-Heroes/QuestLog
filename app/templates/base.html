@@ -1,9 +1,26 @@
-{% load static %}
+{% load static ffxiv_previews %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  {% ffxiv_preview as ffxiv_link_preview %}
+  {% if ffxiv_link_preview %}
+  <meta name="description" content="{{ ffxiv_link_preview.description }}">
+  <meta property="og:title" content="{{ ffxiv_link_preview.title }}">
+  <meta property="og:site_name" content="QuestLog by Casual Heroes">
+  <meta property="og:description" content="{{ ffxiv_link_preview.description }}">
+  <meta property="og:image" content="{{ ffxiv_link_preview.image }}">
+  <meta property="og:image:alt" content="{{ ffxiv_link_preview.alt }}">
+  <meta property="og:url" content="{{ ffxiv_link_preview.url }}">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="{{ ffxiv_link_preview.format }}">
+  <meta name="twitter:title" content="{{ ffxiv_link_preview.title }}">
+  <meta name="twitter:description" content="{{ ffxiv_link_preview.description }}">
+  <meta name="twitter:image" content="{{ ffxiv_link_preview.image }}">
+  <meta name="twitter:image:alt" content="{{ ffxiv_link_preview.alt }}">
+  <link rel="canonical" href="{{ ffxiv_link_preview.url }}">
+  {% else %}
   <meta name="description" content="{% block meta_description %}Keep your games, Builds, Journeys, groups, and communities connected.{% endblock %}">
   <meta property="og:title" content="{% block og_title %}QuestLog{% endblock %}">
   <meta property="og:site_name" content="{% block og_site_name %}QuestLog by Casual Heroes{% endblock %}">
@@ -19,6 +36,7 @@
   <meta name="twitter:title" content="{% block twitter_title %}QuestLog{% endblock %}">
   <meta name="twitter:description" content="{% block twitter_description %}Keep your games, Builds, Journeys, groups, and communities connected.{% endblock %}">
   <meta name="twitter:image" content="{% block twitter_image %}https://questlog.casual-heroes.com/static/img/siteassets/ql-logo.png{% endblock %}">
+  {% endif %}
   <link rel="icon" type="image/png" href="{% block favicon %}{% static 'img/siteassets/ql-logo.png' %}?v=2{% endblock %}">
   <title>{% block title %}QuestLog{% endblock %}</title>
 
@@ -30,7 +48,7 @@
   {% block combobox_assets %}{% endblock %}
   <meta name="csp-nonce" content="{{ request.csp_nonce }}">
   <meta name="csrf-token" content="{{ csrf_token }}">
-  <script src="{% static 'questlog_web/csp_event_bindings.js' %}?v=20260927-4"></script>
+  <script src="{% static 'questlog_web/csp_event_bindings.js' %}?v=d1a220b2599b"></script>
   <script src="{% static 'js/csrf.js' %}?v=20260912-1"></script>
   <style nonce="{{ request.csp_nonce }}">[x-cloak] { display: none !important; }</style>
   {% block alpine_js %}<script nonce="{{ request.csp_nonce }}" defer src="{% static 'vendor/alpine-csp/alpine-csp-3.14.1.min.js' %}"></script>{% endblock %}

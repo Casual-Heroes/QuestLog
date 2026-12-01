@@ -22,7 +22,9 @@ const row = {id: selected, revision: 1, path: 'canary.zip', sha256: 'a'.repeat(6
   context: {kind: 'action_request', approval_ready: true, description: {title: 'Core canary', target: 'server_b', changes: [], prerequisites: []}},
   execution: {requires_execution: true, approval_available: true, task_id: 'exact-task', label: 'Pending approval'}};
 const location = new URL('https://example.invalid/admin/?tab=handoff-reviews&handoff=' + sidecar);
-vm.runInNewContext(fs.readFileSync('app/questlog_web/static/questlog_web/handoff-reviews.20261121-focus04.js', 'utf8'), {
+const partial = fs.readFileSync('app/admin_operations/templates/questlog_web/partials/handoff_reviews.html', 'utf8');
+const asset = partial.match(/static '(questlog_web\/handoff-reviews\.[^']+\.js)'/)[1];
+vm.runInNewContext(fs.readFileSync('app/questlog_web/static/' + asset, 'utf8'), {
   document: {getElementById: element, createElement: tag => new Element(tag), readyState: 'complete', addEventListener() {}, contains: () => true},
   window: {location, history: {replaceState(_state, _unused, url) { location.href = String(url); }}},
   URL, URLSearchParams, AbortController, MutationObserver: class { observe() {} },
@@ -35,8 +37,11 @@ vm.runInNewContext(fs.readFileSync('app/questlog_web/static/questlog_web/handoff
       const query = new URL(url, 'https://example.invalid').searchParams, view = query.get('view');
       const info = {...row, id: 'acked-info', status: 'acknowledged', approval_context_ready: false,
         context: {...row.context, kind: 'receipt'}, execution: {requires_execution: false, label: 'Acknowledged'}};
-      value = {reviews: view === 'acked' ? [info] : view === 'approved' ? [] : [{...row, id: 'other'}, row],
-        selected_id: query.has('selected') ? selected : null, counts: {pending: 315, approved: 0, acked: 1, rejected: 0},
+      const completed = {...row, id: 'finished-task', status: 'approved', approval_context_ready: false,
+        execution: {...row.execution, approval_available: false, state: 'completed', label: 'Completed',
+          verified_receipt: {receipt_name: 'synthetic-result.json'}}};
+      value = {reviews: view === 'acked' ? [info] : view === 'approved' ? [] : view === 'completed' ? [completed] : [{...row, id: 'other'}, row],
+        selected_id: query.has('selected') ? selected : null, counts: {pending: 315, approved: 0, completed: 1, acked: 1, rejected: 0},
         pending_count: 315, has_more: view === 'pending', view};
     }
     return {ok: true, json: async () => value};
@@ -64,10 +69,24 @@ assert.equal(element('handoff-rows').children[0].children[0].dataset.reviewId, '
 assert.ok(JSON.stringify(element('handoff-rows')).includes('Acked'), 'acknowledgement has its own decision label');
 element('handoff-tab-approved').listeners.click(); await settle();
 assert.ok(!JSON.stringify(element('handoff-rows')).includes('acked-info'), 'acknowledgements never appear under Approved');
+element('handoff-tab-completed').listeners.click(); await settle();
+assert.equal(location.searchParams.get('handoff_status'), 'completed');
+assert.equal(element('handoff-rows').children[0].children[0].dataset.reviewId, 'finished-task');
+assert.ok(!JSON.stringify(element('handoff-rows')).includes('Revoke approval'), 'completed cards do not offer revocation');
 row.status='approved';row.execution={...row.execution,state:'reconcile_required',approval_available:false,label:'Linked work: reconcile required.'};
 row.followup={progress:{label:'Still waiting for team receipt'},delivery:[],team_reports:[]};
 element('handoff-tab-pending').listeners.click();await settle();
 assert.ok(JSON.stringify(element('handoff-rows')).includes('Your approval is saved.'));
 assert.ok(!JSON.stringify(element('handoff-rows')).includes('Waiting for developer setup'));
 assert.ok(!JSON.stringify(element('handoff-rows')).includes('Still waiting for team receipt'));
+row.followup.message={decision_id:'fixture-decision',decision:'approve',
+  recipients:['server_b'],published:false,reason:'handoff_source_timeout',can_retry:true};
+element('handoff-tab-bridge').listeners.click();await settle();
+assert.equal(location.searchParams.get('handoff_status'),'bridge');
+assert.ok(JSON.stringify(element('handoff-rows')).includes('The shared exchange timed out.'));
+assert.ok(JSON.stringify(element('handoff-rows')).includes('Retry message delivery'));
+row.followup.message.published=true;row.followup.message.can_retry=false;
+element('handoff-tab-bridge').listeners.click();await settle();
+assert.ok(JSON.stringify(element('handoff-rows')).includes('Waiting for team receipt'));
+assert.ok(!JSON.stringify(element('handoff-rows')).includes('Retry message delivery'));
 console.log('Handoff selected-request refresh and navigation checks passed.');

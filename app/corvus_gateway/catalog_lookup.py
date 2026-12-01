@@ -10,8 +10,10 @@ from functools import lru_cache
 from pathlib import Path
 
 ROOT = Path('/srv/ch-webserver/app/runtime_data/er_err_site/research-lookup-20261117-v1')
+ERR_ROOT = ROOT.with_name('research-lookup-err-23101-parity-v1')
+
 # Filled by the offline compiler; these hashes are part of the pinned source.
-RELEASES = {'err': {'version': '2.3.8.1', 'index_sha256': '8fc11ffd52bfa24a06414b5e09edf5e2bec27c8da008784fb17fe0981cc496c3', 'pack_sha256': '71da41439624f3f1f00c318c0bcb2bee2c9ca572c8f16b024d360f9082bd2ca9', 'pack_bytes': 97747699}, 'elden_ring': {'version': '1.17.3', 'index_sha256': 'e32fb45dd1654f82ac249f1dd18f17678553ea34b4874ce72886b7f4ce1ff4a0', 'pack_sha256': 'ab1b60fc53ee2be1e943b5d8b4cad40e8c09bd6038ed60c79a18c7db4de23aca', 'pack_bytes': 63159619}}
+RELEASES = {'err': {'index_sha256': '80334a88bcc20b90b17dcba9d6ea761cafe14a618921cf94447d63e2f7dd16c9', 'pack_bytes': 176983963, 'pack_sha256': 'bfeff2ab4543d85cb6389d0f79b44ec685e44f081e2997887480ac8ee7d52560', 'version': '2.3.10.1'}, 'elden_ring': {'version': '1.17.3', 'index_sha256': 'e32fb45dd1654f82ac249f1dd18f17678553ea34b4874ce72886b7f4ce1ff4a0', 'pack_sha256': 'ab1b60fc53ee2be1e943b5d8b4cad40e8c09bd6038ed60c79a18c7db4de23aca', 'pack_bytes': 63159619}}
 
 
 def _hashed(path):
@@ -27,7 +29,8 @@ def _index(game):
     expected = RELEASES.get(game)
     if expected is None:
         raise ValueError('Unsupported static lookup game')
-    path = ROOT / game / 'index.json'
+    root = ERR_ROOT if game == 'err' else ROOT
+    path = root / game / 'index.json'
     if path.is_symlink() or path.stat().st_size > 32 * 1024 * 1024:
         raise RuntimeError('Invalid static lookup index')
     raw = path.read_bytes()
@@ -40,7 +43,7 @@ def _index(game):
             or not isinstance(value.get('records'), list)
             or not isinstance(value.get('analysis'), dict)):
         raise RuntimeError('Invalid static lookup contract')
-    pack = ROOT / game / 'records.json'
+    pack = root / game / 'records.json'
     if (pack.is_symlink() or pack.stat().st_size != expected['pack_bytes']
             or _hashed(pack) != expected['pack_sha256']):
         raise RuntimeError('Static lookup record checksum mismatch')
@@ -54,7 +57,8 @@ def _read(game, span):
             or span[0] < 1 or not 0 < span[1] <= 8 * 1024 * 1024
             or sum(span) > RELEASES[game]['pack_bytes']):
         raise RuntimeError('Invalid static lookup record span')
-    with (ROOT / game / 'records.json').open('rb') as stream:
+    root = ERR_ROOT if game == 'err' else ROOT
+    with (root / game / 'records.json').open('rb') as stream:
         stream.seek(span[0]); raw = stream.read(span[1])
     if len(raw) != span[1]:
         raise RuntimeError('Incomplete static lookup record')
@@ -97,11 +101,31 @@ _CATEGORY_ALIASES = {
     'curio': 'curios',
 }
 
+_ERR_CATEGORY_ALIASES = {
+    'shields': 'weapons', 'shield': 'weapons', 'greatshields': 'weapons',
+    'greatshield': 'weapons', 'great shield': 'weapons', 'great shields': 'weapons',
+    'tower shield': 'weapons', 'tower shields': 'weapons', 'towershield': 'weapons',
+    'items': 'goods', 'item': 'goods', 'items and goods': 'goods', 'item goods': 'goods',
+    'key item': 'quest_items', 'key items': 'quest_items', 'quest item': 'quest_items',
+    'quest items': 'quest_items', 'quest and key items': 'quest_items',
+    'quest items and keys': 'quest_items', 'map markers': 'map', 'interactive map': 'map',
+    'patch changes': 'patches', 'patch notes': 'patches', 'patch': 'patches',
+    'sorcery': 'spells', 'sorceries': 'spells', 'incantation': 'spells', 'incantations': 'spells',
+    'magic': 'spells', 'ashes of war': 'ashes', 'ash of war': 'ashes',
+    'starting classes': 'classes', 'starting class': 'classes', 'starting equipment': 'classes',
+    'spirit ashes': 'spirits', 'spirit ash': 'spirits', 'crystal tears': 'tears', 'crystal tear': 'tears',
+    'dungeons': 'locations', 'dungeon': 'locations', 'locations and dungeons': 'locations',
+    'difficulties': 'difficulty', 'challenges': 'difficulty', 'difficulty and challenges': 'difficulty',
+}
+
 
 def canonical_category(game, category):
     from .game_services import fail
     if not isinstance(category, str):fail('invalid_record_category')
     category = category.strip().casefold()
+    if game == 'err':
+        category = ' '.join(re.sub(r'[_-]+', ' ', category.replace('&', ' and ')).split())
+        category = _ERR_CATEGORY_ALIASES.get(category, category)
     category = _CATEGORY_ALIASES.get(category, category)
     # Builds are a live public source even when no build is currently published.
     allowed = {row['category'] for row in _index(game)['records']} | {'builds'}

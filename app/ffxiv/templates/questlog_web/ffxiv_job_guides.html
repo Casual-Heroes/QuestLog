@@ -5,37 +5,15 @@
 
 {% block web_content %}
 
-<!-- Header -->
-<div class="bg-gradient-to-br from-neutral-900 via-neutral-900 to-indigo-950/30 border-b border-neutral-800 p-6 mb-6">
-  <div class="max-w-7xl mx-auto">
-    <div class="flex items-start justify-between gap-4 flex-wrap">
-      <div>
-        <div class="flex items-center gap-2 text-sm text-gray-500 mb-2">
-          <a href="/ffxiv/" class="hover:text-white transition">FFXIV</a>
-          <i class="fas fa-chevron-right text-xs"></i>
-          <span class="text-gray-300">Job Guides</span>
-        </div>
-        <h1 class="text-3xl font-bold text-white flex items-center gap-3">
-          <i class="fas fa-book-open text-indigo-400"></i>
-          Job Guides
-        </h1>
-        <p class="text-gray-400 mt-1">Community-written guides, rotations, BiS, and theory crafting for every job.</p>
-        {% if total_guides %}
-        <p class="text-xs text-gray-500 mt-1">{{ total_guides }} guide{{ total_guides|pluralize }} submitted by the community</p>
-        {% endif %}
-      </div>
-      <div class="flex items-center gap-3">
-        <a href="{{ discord_channel }}" target="_blank" rel="noopener"
-           class="flex items-center gap-2 px-4 py-2 bg-indigo-600/20 border border-indigo-500/40 text-indigo-300 rounded-lg text-sm hover:bg-indigo-600/30 transition">
-          <i class="fab fa-discord" aria-hidden="true"></i>
-          Discuss in Discord
-        </a>
-      </div>
-    </div>
+{% include "questlog_web/partials/ffxiv_hub_style.html" %}
+<div class="xiv-shell max-w-7xl mx-auto px-4 py-6">
+  {% include "questlog_web/partials/ffxiv_tool_header.html" with heading="Job Guides" description="Choose your job for gear recommendations, rotations, and openers from the community." scene="valley" %}
+  <div class="xiv-tool-actions">
+    <a href="{{ fluxer_channel }}" target="_blank" rel="noopener" class="xiv-tool-action xiv-tool-action-secondary">
+      <img src="{% static 'img/siteassets/fluxer-favicon.png' %}" width="16" height="16" class="inline-block rounded-sm" alt=""> Discuss in Fluxer
+    </a>
+    {% if total_guides %}<p class="text-sm text-gray-300">{{ total_guides }} community guide{{ total_guides|pluralize }}</p>{% endif %}
   </div>
-</div>
-
-<div class="max-w-7xl mx-auto px-4 pb-12">
 
   {% for role_group in roles %}
   <div class="mb-10">
@@ -72,10 +50,10 @@
       <p class="text-gray-400 text-sm">Pick your job above and submit your rotation, BiS list, or theory craft. All playstyles welcome - Casual to Savage.</p>
     </div>
     <div class="flex gap-3">
-      <a href="{{ discord_channel }}" target="_blank" rel="noopener"
+      <a href="{{ fluxer_channel }}" target="_blank" rel="noopener"
          class="flex items-center gap-2 px-4 py-2 bg-neutral-800 hover:bg-neutral-700 text-gray-300 rounded-lg text-sm transition">
-        <i class="fab fa-discord" aria-hidden="true"></i>
-        Discuss first in Discord
+        <img src="{% static 'img/siteassets/fluxer-favicon.png' %}" width="16" height="16" class="inline-block rounded-sm" alt="">
+        Discuss in Fluxer
       </a>
     </div>
   </div>

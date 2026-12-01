@@ -19,7 +19,7 @@ import zipfile
 ARCHIVE_SHA256 = "cb551e3db0c0170bbea530f1b9483f9a1c4a20ad689f283f17cd503c3e3e025f"
 RELEASE_ID = "er-1.17.3-err-2.3.7.1-regulation-v1"
 BASELINE_VERSIONS = {"er": "1.17.3", "err": "2.3.7.1"}
-VERSIONS = {"er": "1.17.3", "err": "2.3.8.1"}
+VERSIONS = {"er": "1.17.3", "err": "2.3.10.1"}
 CATEGORIES = frozenset({
     "armor", "ash_of_war", "atk_npc", "atk_pc",
     "attack_element_correct", "behavior", "behavior_pc", "bullet",
@@ -322,9 +322,10 @@ def apply_builder_release(payload: dict, game: str) -> dict:
             'named_magic_rows': sum(bool(name) for name in payload['magic']),
             'named_weapon_calculations': len(payload['weapons']),
             'weapon_variants': sum(len(variants) for variants in payload['weapons'].values()),
-            'name_source': 'Prior audited names joined to current 2.3.8.1 rows by stable ID; no new FMG bundle supplied.',
+            'name_source': 'Prior audited names joined to current regulation rows by stable ID.',
         })
-        return payload
+        from .err_site_2391 import apply_builder_spells
+        return apply_builder_spells(payload)
     payload["regulation_version"] = VERSIONS[game]
     payload["source_release"] = (
         "Elden Ring 1.17.3 regulation handoff"
@@ -683,4 +684,5 @@ def apply_goods_release(rows: list[dict], game: str) -> list[dict]:
             acquisitions.append(updated)
         row["acquisitions"] = acquisitions
     from .err_combat_release import apply_goods
-    return apply_goods(rows)
+    from .err_site_2391 import apply_goods as apply_site_goods
+    return apply_site_goods(apply_goods(rows))

@@ -1,7 +1,7 @@
 """Bounded independent gameplay ingress; all authority is server-derived."""
 from .views import endpoint
 from . import gameplay as core, service
-from .protocol import SCOPES, PLAY_CONTROL_SCOPE
+from .protocol import SCOPES
 from .enrollment_views import body
 
 
@@ -26,27 +26,27 @@ def items(request,db,principal,journey_id):
     return core.items(db,principal,journey_id,request.tracker_query)
 
 
-@endpoint(['POST'],scope=PLAY_CONTROL_SCOPE)
+@endpoint(['POST'],scope=SCOPES[2])
 def control(request,db,principal,journey_id):
     service.rate(db,'gameplay-control:'+principal.grant,20)
     db.commit()
     return core.control(db,principal,journey_id,body(request),request.headers.get('Idempotency-Key'))
 
 
-@endpoint(['POST'],scope=PLAY_CONTROL_SCOPE)
+@endpoint(['POST'],scope=SCOPES[2])
 def heartbeat(request,db,principal,journey_id):
     service.rate(db,'gameplay-heartbeat:'+principal.grant,40)
     db.commit()
     return core.heartbeat(db,principal,journey_id,body(request))
 
 
-@endpoint(['POST'],scope=PLAY_CONTROL_SCOPE,body_max=16384)
+@endpoint(['POST'],scope=SCOPES[2],body_max=16384)
 def events(request,db,principal,journey_id):
     service.rate(db,'gameplay-event-batches:'+principal.grant,20)
     db.commit()
     return core.ingest(db,principal,journey_id,body(request),request.headers.get('Idempotency-Key'))
 
 
-@endpoint(['GET'],scope=PLAY_CONTROL_SCOPE)
+@endpoint(['GET'],scope=SCOPES[2])
 def operation(request,db,principal,journey_id,operation_key):
     return core.operation(db,principal,journey_id,operation_key)

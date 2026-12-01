@@ -9,6 +9,7 @@ used when that community has an LFG channel configured.
 import hashlib
 import json
 import logging
+import re
 import socket
 import time
 from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
@@ -25,9 +26,10 @@ from .models import WebCommunity, WebCommunityBotConfig, WebLFGGroup, WebUser
 logger = logging.getLogger(__name__)
 
 _ENCRYPTED_PREFIX = "fernet:"
+_QUESTLOG_ORIGIN = "https://questlog.casual-heroes.com"
 _WEBHOOK_HOSTS = {
     "discord": {"discord.com", "discordapp.com"},
-    "fluxer": {"fluxer.app", "fluxer.gg"},
+    "fluxer": {"fluxer.app", "fluxer.gg", "fluxer.com"},
 }
 
 
@@ -59,6 +61,17 @@ def validate_community_webhook_url(value, platform=None):
     allowed = _WEBHOOK_HOSTS.get(platform) if platform else set().union(*_WEBHOOK_HOSTS.values())
     if host not in allowed:
         return None
+    if host == "fluxer.com":
+        try:
+            canonical = hostname.lower() == host and parsed.port in (None, 443)
+        except ValueError:
+            return None
+        if (canonical and not parsed.query and not parsed.params
+                and parsed.username is None and parsed.password is None
+                and re.fullmatch(r"/api/(?:v1/)?webhooks/[0-9]+/[A-Za-z0-9_-]+", parsed.path)
+                and not any(ord(char) < 33 for char in value)):
+            return value
+        return None
     path_parts = [part for part in parsed.path.split("/") if part]
     if len(path_parts) < 4 or path_parts[-3] != "webhooks":
         # Expected forms end in /webhooks/{id}/{token}; an optional /api or
@@ -67,6 +80,21 @@ def validate_community_webhook_url(value, platform=None):
     if not path_parts[-2].isdigit() or not path_parts[-1]:
         return None
     return value
+
+
+def request_community_webhook(send, url, **kwargs):
+    """Keep requests to the hosted Fluxer API on its validated origin."""
+    if urlparse(url).hostname == "fluxer.com":
+        response = send(url, allow_redirects=False, **kwargs)
+        if 300 <= response.status_code < 400:
+            raise requests.HTTPError("Unexpected Fluxer webhook redirect", response=response)
+        return response
+    return send(url, **kwargs)
+
+
+def _webhook_failure_message(error):
+    status = getattr(getattr(error, "response", None), "status_code", None)
+    return f"Webhook returned HTTP {status}" if status else "Webhook request failed"
 
 
 def store_webhook_secret(url):
@@ -99,14 +127,40 @@ def masked_webhook_url(value):
     return f"https://{parsed.netloc}/api/webhooks/{webhook_id}/••••••••"
 
 
-def _community_rows(db, community):
-    if not community.community_group_id:
-        return [community]
-    rows = db.query(WebCommunity).filter(
-        WebCommunity.community_group_id == community.community_group_id,
-        WebCommunity.is_active == True,
-    ).all()
-    return rows or [community]
+def _home_destination_keys(db, group, community, *, include_previous=False):
+    platform = community.platform.value if hasattr(community.platform, "value") else str(community.platform)
+    keys = {(platform, str(community.platform_id))} if community.platform_id else set()
+    if include_previous:
+        # Older creates routed to linked platforms. Keep their existing cards
+        # editable and exclude those destinations from a duplicate network send.
+        previous = db.execute(text(
+            "SELECT b.platform,b.guild_id FROM web_lfg_delivery_jobs j "
+            "JOIN web_community_bot_configs b ON b.id=j.config_id AND b.platform=j.platform "
+            "WHERE j.group_id=:group AND j.community_id=:community "
+            "AND j.action='create' AND j.status IN ('delivered','queued') "
+            "AND j.idempotency_key LIKE 'lfg:%'"
+        ), {"group": group.id, "community": community.id}).fetchall()
+        keys.update((str(row[0]), str(row[1])) for row in previous)
+    return keys
+
+
+def _platform_thumbnail(value):
+    """External embeds need an absolute image URL even for QuestLog artwork."""
+    if not isinstance(value, str):
+        return None
+    value = value.strip()
+    if not value or "\\" in value or any(char.isspace() or ord(char) < 32 for char in value):
+        return None
+    if value.startswith("/") and not value.startswith("//"):
+        value = _QUESTLOG_ORIGIN + value
+    try:
+        parsed = urlparse(value)
+        if (len(value) <= 2048 and parsed.scheme in {"http", "https"}
+                and parsed.hostname and parsed.username is None and parsed.password is None):
+            return value
+    except ValueError:
+        pass
+    return None
 
 
 def _query_url(url, **updates):
@@ -149,7 +203,7 @@ def _build_group_embed(db, group):
         current_size=group.current_size,
         scheduled_time=group.scheduled_time,
         lfg_url=lfg_url,
-        game_image_url=group.game_image_url,
+        game_image_url=_platform_thumbnail(group.game_image_url),
         tanks_needed=group.tanks_needed or 0,
         healers_needed=group.healers_needed or 0,
         dps_needed=group.dps_needed or 0,
@@ -236,7 +290,7 @@ def _post_webhook(platform, url, group_id, embed_data):
 def _post_webhook_result(platform, url, group_id, embed_data, db=None):
     metadata = None
     try:
-        response = requests.get(url, timeout=5)
+        response = request_community_webhook(requests.get, url, timeout=5)
         if response.ok:
             metadata = response.json()
     except (requests.RequestException, ValueError):
@@ -250,13 +304,13 @@ def _post_webhook_result(platform, url, group_id, embed_data, db=None):
     }
     endpoint = _query_url(url, wait="true")
     try:
-        response = requests.post(endpoint, json=payload, timeout=8)
+        response = request_community_webhook(requests.post, endpoint, json=payload, timeout=8)
         if response.status_code >= 400:
             # Incoming webhooks can create a thread themselves only when they
             # target a Discord Forum/Media channel.  Standard text-channel
             # webhooks still receive the same embed without a thread.
             payload.pop("thread_name", None)
-            response = requests.post(endpoint, json=payload, timeout=8)
+            response = request_community_webhook(requests.post, endpoint, json=payload, timeout=8)
         response.raise_for_status()
         try:
             message = response.json()
@@ -265,7 +319,7 @@ def _post_webhook_result(platform, url, group_id, embed_data, db=None):
         _record_webhook_message(group_id, platform, metadata, message, db=db)
         return {"ok": True}
     except requests.RequestException as error:
-        logger.warning("Community %s LFG webhook delivery failed: %s", platform, error)
+        logger.warning("Community %s LFG webhook delivery failed: %s", platform, _webhook_failure_message(error))
         status = getattr(getattr(error, "response", None), "status_code", None)
         if status in (401, 403):
             code = "permission_missing"
@@ -285,7 +339,7 @@ def _post_webhook_result(platform, url, group_id, embed_data, db=None):
         return {
             "ok": False,
             "code": code,
-            "message": str(error)[:500],
+            "message": _webhook_failure_message(error),
             "permanent": permanent,
         }
 
@@ -324,15 +378,10 @@ def _delivery_configs(db, group, *, action="create"):
     community = db.query(WebCommunity).filter_by(id=group.community_id, is_active=True).first()
     if not community:
         return []
-    rows = _community_rows(db, community)
+    keys = _home_destination_keys(db, group, community, include_previous=action != "create")
     destinations = []
     for platform in ("discord", "fluxer"):
-        guild_ids = {
-            str(row.platform_id)
-            for row in rows
-            if (row.platform.value if hasattr(row.platform, "value") else str(row.platform)) == platform
-            and row.platform_id
-        }
+        guild_ids = {guild_id for site, guild_id in keys if site == platform}
         if not guild_ids:
             continue
         configs = db.query(WebCommunityBotConfig).filter(
@@ -500,10 +549,7 @@ def enqueue_lfg_network_delivery(group_id, *, action="create"):
                 is_active=True,
             ).first()
             if home:
-                for row in _community_rows(db, home):
-                    platform = row.platform.value if hasattr(row.platform, "value") else str(row.platform)
-                    if row.platform_id:
-                        home_keys.add((platform, str(row.platform_id)))
+                home_keys = _home_destination_keys(db, group, home, include_previous=True)
 
         if action == "create":
             revision = str(group.created_at)
@@ -631,7 +677,7 @@ def _patch_webhook_result(db, config, group, embed_data):
         endpoint = _query_url(endpoint, thread_id=tracked[1])
     payload = {"embeds": [_discord_embed(embed_data)], "allowed_mentions": {"parse": []}}
     try:
-        requests.patch(endpoint, json=payload, timeout=8).raise_for_status()
+        request_community_webhook(requests.patch, endpoint, json=payload, timeout=8).raise_for_status()
         return {"ok": True}
     except requests.RequestException as error:
         status = getattr(getattr(error, "response", None), "status_code", None)
@@ -642,7 +688,7 @@ def _patch_webhook_result(db, config, group, embed_data):
                     "rate_limited" if status == 429 else "network_error"
                 )
             ),
-            "message": str(error)[:500],
+            "message": _webhook_failure_message(error),
             "permanent": status in (401, 403, 404),
         }
 
@@ -668,7 +714,7 @@ def _delete_webhook_result(db, config, group):
     if tracked[1]:
         endpoint = _query_url(endpoint, thread_id=tracked[1])
     try:
-        response = requests.delete(endpoint, timeout=8)
+        response = request_community_webhook(requests.delete, endpoint, timeout=8)
         if response.status_code != 404:
             response.raise_for_status()
         db.execute(text(
@@ -688,7 +734,7 @@ def _delete_webhook_result(db, config, group):
             "code": "permission_missing" if status in (401, 403) else (
                 "rate_limited" if status == 429 else "network_error"
             ),
-            "message": str(error)[:500],
+            "message": _webhook_failure_message(error),
             "permanent": status in (401, 403),
         }
 
@@ -812,7 +858,7 @@ def process_lfg_delivery_jobs(*, limit=25, group_id=None, worker=None):
             outcome = _perform_delivery_job(job)
         except Exception as error:
             logger.exception("Unexpected LFG delivery job failure for %s", job["id"])
-            outcome = {"ok": False, "code": "internal_error", "message": str(error)[:500], "permanent": False}
+            outcome = {"ok": False, "code": "internal_error", "message": _webhook_failure_message(error), "permanent": False}
         attempt = int(job["attempts"] or 0) + 1
         if outcome.get("ok"):
             status = "queued" if outcome.get("queued") else "delivered"

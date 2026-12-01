@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Operator-run Step 1. Privately stage the current QuestLog owner binding.
+set -euo pipefail
+cd /srv/ch-webserver
+sudo -v
+
+receiver=$(cat <<'REMOTE'
+set -eu
+umask 077
+stage=/srv/alfador-core/artifacts/shared-history-20261124
+binding="$stage/.owner-history-binding"
+tmp=$(mktemp "$stage/.owner-binding.XXXXXXXX")
+trap 'rm -f -- "$tmp"' EXIT
+cat > "$tmp"
+if ! python3 -c 'import pathlib,re,sys; sys.exit(not re.fullmatch(rb"ALFADOR_AI_HISTORY_SUBJECT=[A-Za-z0-9_-]{22,64}\n", pathlib.Path(sys.argv[1]).read_bytes()))' "$tmp"; then
+    printf '%s\n' 'FAILED Server B received no valid protected binding. Check the preceding Server A error.' >&2
+    exit 1
+fi
+if [ -e "$binding" ] || [ -L "$binding" ]; then
+    if [ -L "$binding" ] || [ ! -f "$binding" ] ||
+        [ "$(stat -c '%u:%a' "$binding")" != "$(id -u):600" ] ||
+        ! cmp -s "$tmp" "$binding"; then
+        printf '%s\n' 'FAILED Server B already has a different or unsafe staged binding. Inspect it without displaying the value.' >&2
+        exit 1
+    fi
+else
+    ln "$tmp" "$binding"
+fi
+printf '%s\n' 'PASS protected owner binding staged on Server B'
+REMOTE
+)
+
+sudo /srv/ch-webserver/chwebsiteprj/bin/python -I -B \
+    /srv/ch-webserver/deploy/bin/alfador-history-owner-check.py binding |
+    ssh -p 2222 -o BatchMode=yes -o StrictHostKeyChecking=yes ryven@192.168.2.154 "$receiver"

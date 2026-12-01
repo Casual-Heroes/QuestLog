@@ -1,0 +1,27 @@
+{% extends "questlog_web/convergence_reference_base.html" %}
+{% block reference_title %}Compare {{ label|lower }}{% endblock %}
+{% block reference_content %}
+<form method="get" class="mb-5 flex flex-wrap items-end gap-3">
+  <label class="text-sm font-bold">Category
+    <select name="category" class="mt-1 block rounded-lg border border-slate-700 bg-slate-950 px-3 py-2">
+      {% for key, title in categories %}<option value="{{ key }}"{% if key == category %} selected{% endif %}>{{ title }}</option>{% endfor %}
+    </select>
+  </label>
+  <label class="text-sm font-bold">First record ID
+    <input name="left" value="{{ left }}" inputmode="numeric" required maxlength="20" class="mt-1 block rounded-lg border border-slate-700 bg-slate-950 px-3 py-2">
+  </label>
+  <label class="text-sm font-bold">Second record ID
+    <input name="right" value="{{ right }}" inputmode="numeric" required maxlength="20" class="mt-1 block rounded-lg border border-slate-700 bg-slate-950 px-3 py-2">
+  </label>
+  <button class="rounded-lg bg-sky-800 px-4 py-2 font-bold text-white">Compare</button>
+</form>
+{% if invalid_pair %}<p>Enter two existing IDs from the selected category.</p>{% endif %}
+{% if stats %}
+  <table class="w-full max-w-3xl text-left text-sm">
+    <thead class="bg-slate-900"><tr><th scope="col" class="p-3">Stat</th><th scope="col" class="p-3">#{{ left }}</th><th scope="col" class="p-3">#{{ right }}</th></tr></thead>
+    <tbody>
+      {% for stat, a, b in stats %}<tr class="border-t border-slate-800"><th scope="row" class="p-3">{{ stat }}</th><td class="p-3">{{ a }}</td><td class="p-3">{{ b }}</td></tr>{% endfor %}
+    </tbody>
+  </table>
+{% endif %}
+{% endblock %}

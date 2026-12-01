@@ -1,0 +1,45 @@
+{% load l10n %}
+{% if journey_progress %}
+<details class="xiv-panel xiv-more" id="progress-settings" open>
+  <summary>Character and progress sharing</summary>
+  {% with settings=journey_progress.settings %}
+  <form class="mt-3" method="post">
+    {% csrf_token %}
+    <input type="hidden" name="progress_revision" value="{{ settings.revision|default:0 }}">
+    <div class="xiv-journey-picker">
+      <label id="xiv-progress-character-label" for="xiv-progress-character-native" class="block text-sm font-semibold">Journey character</label>
+      <select id="xiv-progress-character-native" name="progress_character" data-xiv-combobox data-search-label="Search linked characters">
+        <option value="">Choose a linked character</option>
+        {% for choice in journey_progress.choices %}
+        <option value="{{ choice.id|unlocalize }}"{% if choice.id == settings.character_id %} selected{% endif %}>{{ choice.character_name }} · {{ choice.world }}</option>
+        {% endfor %}
+      </select>
+      <div id="xiv-progress-character" data-xiv-combobox-for="xiv-progress-character-native" class="xiv-combobox" hidden></div>
+    </div>
+    <p class="xiv-help">Check what visitors can view on your public or invite link. Changing your Journey character clears that character’s sharing choices and personal estate.</p>
+    <div class="xiv-journey-checks">
+      <label class="xiv-journey-check"><input type="checkbox" name="share_character" value="yes"{% if settings.share_character %} checked{% endif %}> Character, jobs and Free Company</label>
+      <label class="xiv-journey-check"><input type="checkbox" name="share_collections" value="yes"{% if settings.share_collections %} checked{% endif %}> Mounts and relics</label>
+      {% if journey_progress.can_share_expanded %}
+      <label class="xiv-journey-check"><input type="checkbox" name="share_expanded_collections" value="yes"{% if journey_progress.share_expanded_collections %} checked{% endif %}> Minions, achievements, and more collections</label>
+      {% endif %}
+      <label class="xiv-journey-check"><input type="checkbox" name="share_activity" value="yes"{% if settings.share_activity %} checked{% endif %}> Account activity trackers</label>
+    </div>
+    {% if settings.character_id %}
+    <fieldset class="xiv-journey-estate">
+      <legend class="text-sm font-semibold">Personal estate</legend>
+      <div class="grid gap-3 sm:grid-cols-2">
+        <label class="xiv-field">World<input name="estate_world" maxlength="80" value="{{ settings.estate_world|default_if_none:'' }}"></label>
+        <label class="xiv-field">District<input name="estate_district" maxlength="80" value="{{ settings.estate_district|default_if_none:'' }}"></label>
+        <label class="xiv-field">Ward<input type="number" name="estate_ward" min="1" max="30" value="{{ settings.estate_ward|default_if_none:'' }}"></label>
+        <label class="xiv-field">Plot<input type="number" name="estate_plot" min="1" max="60" value="{{ settings.estate_plot|default_if_none:'' }}"></label>
+      </div>
+      <label class="xiv-journey-check mt-3"><input type="checkbox" name="share_estate" value="yes"{% if settings.share_estate %} checked{% endif %}> Share personal estate</label>
+    </fieldset>
+    {% endif %}
+    {% if not journey_progress.choices %}<p class="xiv-help"><a href="{% url 'ffxiv_collection' %}">Link a character on My Character</a> to select it here.</p>{% endif %}
+    <button class="xiv-button mt-4" name="action" value="save_progress_settings">Save progress settings</button>
+  </form>
+  {% endwith %}
+</details>
+{% endif %}

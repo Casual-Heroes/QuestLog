@@ -20,10 +20,14 @@
         This form expired or no longer matches your browser session.
       </p>
 
-      <a class="auth-primary" href="{{ request.get_full_path }}">
-        <i class="fas fa-rotate" aria-hidden="true"></i>
-        Reload this page
-      </a>
+      {% if desktop_authorize_post %}
+        <p>Return to Alfador Desktop and start this sign-in again.</p>
+      {% else %}
+        <a class="auth-primary" href="{{ request.get_full_path }}">
+          <i class="fas fa-rotate" aria-hidden="true"></i>
+          Reload this page
+        </a>
+      {% endif %}
 
       <div class="auth-secondary-action">
         <p>Your account and password were not changed.</p>

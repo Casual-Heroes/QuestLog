@@ -9,6 +9,9 @@ from app.alfador_tracker.database import session
 from . import broker_schema as s,release
 from .service import execute as read_reference
 from .index import WorldError
+from .contracts import contract
+
+OPERATIONS = tuple(contract()['request_schemas'])
 
 ROOT='/api/v1/alfador-ai/research/ffxiv-world/'
 IDLE=300
@@ -131,7 +134,7 @@ def execute(envelope,data):
     exact(data,{'session_id','request_key','release_digest','query'});key(data['request_key'])
     if not isinstance(data['query'],dict):raise Denied()
     operation=data['query'].get('operation')
-    if operation not in ('record','search','quest-work-reference','target-reference','next-start'):raise Denied('unsupported_operation',403)
+    if operation not in OPERATIONS:raise Denied('unsupported_operation',403)
     if operation=='search' and (type(data['query'].get('limit')) is not int or not 1<=data['query']['limit']<=25):raise Denied()
     request_digest=release.fingerprint(data)
     now=int(time.time());began=time.monotonic()

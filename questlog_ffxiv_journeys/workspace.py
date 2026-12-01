@@ -9,7 +9,7 @@ import secrets
 import time
 from urllib.parse import urlencode
 
-from django.http import Http404, HttpResponseRedirect, JsonResponse
+from django.http import Http404, HttpResponseNotFound, HttpResponseRedirect, JsonResponse
 from django.shortcuts import render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_protect
@@ -22,10 +22,11 @@ from app.db import get_db_session
 from app.questlog_web.helpers import web_login_required, api_login_required
 from app.questlog_web.hub_access import effective_access_mode, hub_user_allowed
 from app.journeys import state as planning
-from . import schema as extra, service as tracker, state as tracked_state
+from . import progress, schema as extra, service as tracker, sharing, state as tracked_state
 
 ROOT = '/ffxiv/tools/journeys/'
 API = '/api/ffxiv/journeys/'
+PLAN_ACTIONS = ('save_plan','add','queue','complete_current','make_next','remove_queued')
 
 
 class Conflict(ValueError):
@@ -71,7 +72,7 @@ def owned(db, owner, token, *, lock=False):
         raise Http404
     clause = ' FOR UPDATE' if lock and db.bind.dialect.name != 'sqlite' else ''
     row = db.execute(text('SELECT id,user_id,session_token,build_name,game,game_mode,started_at,ended_at,'
-        'death_count,session_death_count,listener_session_sec,lifetime_playtime_sec,session_start_ts,is_paused '
+        'death_count,session_death_count,listener_session_sec,lifetime_playtime_sec,session_start_ts,is_paused,is_public '
         'FROM sl_collection_sessions WHERE session_token=:token AND user_id=:owner '
         "AND game='ffxiv' AND COALESCE(is_archived,0)!=2"+clause), {'token':token,'owner':owner}).mappings().first()
     if row is None:
@@ -206,9 +207,68 @@ def control_owned(db, owner, token, action, *, now=None):
     return {'ok':True,'play_session_id':None}
 
 
-def payload(db, row, now):
-    plan = planning.load_journey_state(db, source_type=planning.SOURCE_SOULSLIKE,
-        source_id=row['session_token'],owner_user_id=row['user_id'],is_owner=True)
+def load_plan(db, row, *, lock=False):
+    return planning.load_journey_state(db, source_type=planning.SOURCE_SOULSLIKE,
+        source_id=row['session_token'], owner_user_id=row['user_id'], is_owner=True, lock=lock)
+
+
+def _owner_share_context(request, db, row):
+    share = sharing.owner_share(db, row)
+    path = ROOT + row['session_token'] + '/' if share['is_public'] else share['invite_path']
+    if path:
+        share['url'] = request.build_absolute_uri(path)
+        if share['include_watchlist']:
+            share['url'] += '#watchlist'
+    return share
+
+
+def apply_plan(db, row, action, values, *, browser_plan=None, existing_plan=None):
+    binding = {'user_id': row['user_id'], 'token': row['session_token']}
+    if action == 'save_plan':
+        visibility = browser_plan
+        if visibility is None:
+            previous = existing_plan if existing_plan is not None else load_plan(db, row, lock=True)
+            # Native clients have no visibility controls. Preserve consent only
+            # while the shared text stays the same.
+            visibility = {
+                flag: bool(previous[flag] and previous[field] == planning.normalize_plain_text(
+                    values.get(field), planning.OBJECTIVE_TITLE_MAX_LENGTH,
+                ))
+                for flag, field in (('share_current_goal', 'current_goal'), ('share_next_action', 'next_action'))
+            }
+        return planning.save_owned_soulslike_state(db, **binding, payload={
+            'current_goal': values.get('current_goal'), 'next_action': values.get('next_action'),
+            'private_notes': values.get('private_notes'), 'current_objective_type': 'goal',
+            'next_objective_type': 'goal', **visibility,
+        })
+    change = {'action': action}
+    if action in ('add', 'queue'):
+        change.update(title=values.get('new_objective_title'), objective_type='goal',
+                      is_public=browser_plan is not None and values.get('share_new_objective') == 'yes')
+    if action in ('make_next', 'remove_queued'):
+        change['objective_id'] = values.get('objective_id')
+    if action == 'set_visibility' and browser_plan is not None:
+        change.update(objective_id=values.get('objective_id'), is_public=values.get('is_public') == 'yes')
+        return planning.mutate_owned_soulslike_plan(db, **binding, payload=change, allow_visibility_edit=True)
+    return planning.mutate_owned_soulslike_plan(db, **binding, payload=change)
+
+
+def recent_moments(db, source_id):
+    labels = {'player_died':'Personal death', 'alive_again':'Alive again', 'duty_wiped':'Duty wipe reported',
+              'duty_started':'Duty started', 'duty_completed':'Duty completed', 'duty_recommenced':'Duty recommenced'}
+    records = db.execute(select(extra.receipts).where(
+        extra.receipts.c.journey_id == source_id,
+        extra.receipts.c.payload.not_like('%"kind":"manual_plan"%'),
+    ).order_by(extra.receipts.c.created_at.desc(), extra.receipts.c.operation_id.desc()).limit(30)).mappings()
+    return [
+        {'title': labels[kind], 'recorded_at': record['created_at']}
+        for record in records
+        if (kind := json.loads(record['payload']).get('event', {}).get('kind')) in labels
+    ]
+
+
+def payload(db, row, now, *, lock_plan=False):
+    plan = load_plan(db, row, lock=lock_plan)
     source = extension(db,row)
     observed = tracker.read_output(db,source,now) if source else None
     value = observed['state'] if observed else None
@@ -221,6 +281,19 @@ def payload(db, row, now):
         goal['name'] = goal['name'] or label('Achievement',goal['achievement_id'])
     context = value['context'] if value and value['fresh'] else None
     duty = value['duty'] if value else None
+    tracking = bool(value and value['status'] == 'tracking' and value['lease_until'])
+    # These owner-only hints carry no stale observations and do not change the lease.
+    presentation_grace = 8
+    refreshing = tracking and not value['fresh'] and now < value['lease_until'] + presentation_grace
+    journal = tracker.quest_journal_projection(db, source, now, browser=True) if source else None
+    journal_refreshing = False
+    if tracking and journal['status'] == 'unavailable' and journal['observed_at'] is None:
+        saved = json.loads(source['state']).get('quest_journal')
+        journal_refreshing = bool(
+            saved and saved['status'] == 'partial'
+            and now < min(value['lease_until'], saved['observed_at'] + tracked_state.LEASE) + presentation_grace
+            and tracker.source_authorized(db, source, now, also_required=(tracker.PLAY_PROGRESS_SCOPE,))
+        )
     output = {'schema':'questlog.ffxiv-workspace.v1','name':row['build_name'],'ended':row['ended_at'] is not None,
         'started_at':row['started_at'],'planning':plan,'source_connected':bool(value and value['fresh']),
         'source_enrolled':bool(source and source['grant_id']), 'watchlist_available':bool(source and source['active_snapshot']),
@@ -235,18 +308,16 @@ def payload(db, row, now):
             'running':bool(value['fresh']) if source and source['grant_id'] else bool(manual_running),
             'valid_until':value['lease_until'] if source and source['grant_id'] else None},
         'lifetime_seconds':(int(json.loads(source['canonical_baseline'] or '{}').get('seconds',0))+value['played_seconds']) if source and source['grant_id'] else int(row['lifetime_playtime_sec'] or 0)+manual_elapsed,
-        'watchlist_count':None,'timeline':[]}
+        'watchlist_count':None,'timeline':[], 'source_refreshing':refreshing,
+        'journal_refreshing':journal_refreshing, 'quest_journal':journal}
     if source:
+        from .companion_tracking import browser_projection
+        companion = browser_projection(db, source, now)
+        if companion is not None:
+            output['companion'] = companion
         snapshot = db.execute(select(extra.snapshots).where(extra.snapshots.c.id == source['active_snapshot'])).mappings().first()
         output['watchlist_count'] = snapshot['row_count'] if snapshot else None
-        records = db.execute(select(extra.receipts).where(extra.receipts.c.journey_id == source['id'])
-            .order_by(extra.receipts.c.created_at.desc()).limit(30)).mappings()
-        labels = {'player_died':'Personal death','alive_again':'Alive again','duty_wiped':'Duty wipe reported',
-            'duty_started':'Duty started','duty_completed':'Duty completed','duty_recommenced':'Duty recommenced'}
-        for record in records:
-            event = json.loads(record['payload']).get('event',{})
-            if event.get('kind') in labels:
-                output['timeline'].append({'title':labels[event['kind']],'recorded_at':record['created_at']})
+        output['timeline'] = recent_moments(db, source['id'])
     versioned = {**output,'clock':{**output['clock'],'seconds':None},'lifetime_seconds':None}
     output['revision'] = revision(versioned)
     output['planning_revision'] = revision(plan)
@@ -260,10 +331,24 @@ def payload(db, row, now):
 @never_cache
 @csrf_protect
 @require_http_methods(['GET','POST'])
+@ratelimit(key='ip', rate='120/m', method='GET', block=True)
 def page(request, token=None):
     from app.questlog_web.helpers import get_web_user
     user = get_web_user(request)
     request.web_user = user
+    if token is not None and request.method == 'GET':
+        try:
+            with get_db_session() as db:
+                row = sharing.canonical_row(db, token=token) if 16 <= len(token) <= 100 else None
+                if not row:
+                    return private(HttpResponseNotFound('Journey unavailable.'))
+                is_owner = user is not None and user.id == row['user_id']
+                if not is_owner:
+                    if not row['is_public'] or row['is_banned'] or row['is_disabled']:
+                        return private(HttpResponseNotFound('Journey unavailable.'))
+                    return sharing.render_view(request, db, row)
+        except SQLAlchemyError:
+            return private(JsonResponse({'error':'Journey workspace is temporarily unavailable.'}, status=503))
     if user is not None:
         return account_page(request,token)
     if not allowed(None):
@@ -288,6 +373,7 @@ def account_page(request, token=None):
     if not allowed(request.web_user):
         return private(JsonResponse({'error':'hub_access_required'},status=403))
     error = ''
+    settings_tab = request.GET.get('tab') == 'settings'
     try:
         with get_db_session() as db:
             if request.method == 'POST':
@@ -300,8 +386,34 @@ def account_page(request, token=None):
                     return browser_private(HttpResponseRedirect(result['manage_url']))
                 row = owned(db,request.web_user.id,token,lock=True)
                 action = request.POST.get('action')
-                live = payload(db,row,int(time.time()))
-                if action in ('save_plan','add','queue','complete_current','make_next','remove_queued'):
+                if action == 'set_automatic_collections':
+                    from .companion_tracking import set_preference
+                    choice = request.POST.get('automatic')
+                    if choice not in ('yes', 'no'):
+                        raise ValueError('Choose whether to track collections automatically.')
+                    set_preference(db, row, choice == 'yes', int(time.time()))
+                    return browser_private(HttpResponseRedirect(ROOT + token + '/?tab=settings#xiv-companion-collections'))
+                if action == 'set_collection_ai':
+                    from .collections_views import update_owner_choice
+                    update_owner_choice(db, row, request.POST, int(time.time()))
+                    return browser_private(HttpResponseRedirect(ROOT + token + '/?tab=settings#xiv-native-collections'))
+                if action == 'save_progress_settings':
+                    progress.save(db, row, request.POST)
+                    return browser_private(HttpResponseRedirect(ROOT + token + '/?tab=settings#share'))
+                if action in ('publish_journey', 'make_private', 'create_invite', 'revoke_invite', 'save_watchlist_visibility'):
+                    if action in ('create_invite', 'revoke_invite'):
+                        sharing.save_private_invite(db, row, create=action == 'create_invite')
+                    else:
+                        public = bool(row['is_public']) if action == 'save_watchlist_visibility' else action == 'publish_journey'
+                        include = None if action == 'make_private' else request.POST.get('include_watchlist') == 'yes'
+                        sharing.save_visibility(db, row, public=public, include_watchlist=include)
+                    return browser_private(HttpResponseRedirect(ROOT + token + '/?tab=settings#share'))
+                publish_plan = action == 'save_and_publish'
+                if publish_plan:
+                    action = 'save_plan'
+                plan_action = action in PLAN_ACTIONS or action == 'set_visibility'
+                live = payload(db,row,int(time.time()),lock_plan=plan_action)
+                if plan_action:
                     if request.POST.get('planning_revision') != live['planning_revision']:
                         raise Conflict('Your plan changed in another window. Your draft is kept below; reload before saving it.')
                 if action in ('start','pause','end','reopen'):
@@ -309,18 +421,13 @@ def account_page(request, token=None):
                         raise Conflict('Session controls changed. Reload before trying again.')
                 if action in ('start','pause','end','reopen'):
                     control_owned(db,request.web_user.id,token,action)
-                elif action == 'save_plan':
-                    planning.save_owned_soulslike_state(db,user_id=request.web_user.id,token=token,payload={
-                        'current_goal':request.POST.get('current_goal'),'next_action':request.POST.get('next_action'),
-                        'private_notes':request.POST.get('private_notes'),'current_objective_type':'goal',
-                        'next_objective_type':'goal','share_current_goal':False,'share_next_action':False})
-                elif action in ('add','queue','complete_current','make_next','remove_queued'):
-                    data = {'action':action}
-                    if action == 'add':
-                        data.update(title=request.POST.get('new_objective_title'),objective_type='goal',is_public=False)
-                    if action in ('make_next','remove_queued'):
-                        data['objective_id'] = request.POST.get('objective_id')
-                    planning.mutate_owned_soulslike_plan(db,user_id=request.web_user.id,token=token,payload=data)
+                elif plan_action:
+                    apply_plan(db, row, action, request.POST, browser_plan={
+                        flag: request.POST.get(flag) == 'yes'
+                        for flag in ('share_current_goal', 'share_next_action')
+                    })
+                    if publish_plan:
+                        sharing.save_visibility(db, row, public=True)
                 elif action in ('add_goal','remove_goal'):
                     source = extension(db,row)
                     if not source:
@@ -333,9 +440,15 @@ def account_page(request, token=None):
                         tracker.unlink(db,request.web_user.id,source['id'],int(request.POST.get('expected_revision','')))
                 else:
                     raise ValueError('Choose a valid Journey action.')
-                return browser_private(HttpResponseRedirect(ROOT+token+'/'))
+                suffix = '/?tab=settings#journey-settings' if settings_tab else '/'
+                return browser_private(HttpResponseRedirect(ROOT+token+suffix))
             if token:
                 row = owned(db,request.web_user.id,token)
+                if request.GET.get('collection_fragment') == '1':
+                    return progress.render_collection_fragment(request, db, row, owner=True)
+                if request.GET.get('companion_presentation') == '1':
+                    from .presentation import owner
+                    return owner(request, db, row, int(time.time()))
                 state = payload(db,row,int(time.time()))
                 watch_rows = []
                 page_number = min(1000000,max(0,int(request.GET.get('page','0'))))
@@ -356,6 +469,10 @@ def account_page(request, token=None):
                         name = label('Achievement',item['achievement_id'])
                         watch_rows.append({**dict(item),'name':name})
                 context = {'journey':state,'token':token,'snapshot_url':API+token+'/state/',
+                    'companion_character_label':source['character_label'] if source and state.get('companion') else None,
+                    'share':_owner_share_context(request, db, row),
+                    'journey_progress': progress.context(db, row, owner=True, params=request.GET),
+                    'duty_groups': sharing.duty_groups(db, source, int(time.time())),
                     'watch_rows':watch_rows[:50],'watch_has_next':len(watch_rows)>50,
                     'source_revision':source['revision'] if source else None,
                     'selected_ids':json.loads(source['selected']) if source else [],
@@ -363,24 +480,39 @@ def account_page(request, token=None):
                     'watch_next_url':'?'+urlencode({'page':page_number+1,'q':request.GET.get('q','')}),
                     'watch_previous_url':'?'+urlencode({'page':max(0,page_number-1),'q':request.GET.get('q','')})}
             else:
-                rows = db.execute(text("SELECT session_token,build_name,started_at,ended_at,death_count FROM sl_collection_sessions "
+                rows = db.execute(text("SELECT session_token,build_name,started_at,ended_at,death_count,is_public FROM sl_collection_sessions "
                     "WHERE user_id=:owner AND game='ffxiv' AND COALESCE(is_archived,0)!=2 ORDER BY started_at DESC LIMIT 100"),
                     {'owner':request.web_user.id}).mappings()
                 context = {'journeys':list(rows)}
     except (ValueError, planning.JourneyStateUnavailable, tracker.TrackerError) as exc:
-        conflict = isinstance(exc,Conflict) or isinstance(exc,tracker.TrackerError) and exc.status == 409
+        conflict = isinstance(exc, (Conflict, progress.StaleProgress)) or isinstance(exc,tracker.TrackerError) and exc.status == 409
         error = str(exc) if isinstance(exc,ValueError) else ('Tracker progress changed. Reload before trying again.' if conflict else 'Journey planning is temporarily unavailable.')
-        draft = request.POST if not token or request.POST.get('action') == 'save_plan' else None
+        draft = request.POST if not token or request.POST.get('action') in ('save_plan', 'save_and_publish') else None
         context = {'form_error':error,'token':token,'draft':draft,'conflict':conflict}
         if token:
+            settings_tab = settings_tab or request.POST.get('action') in (
+                'set_automatic_collections','set_collection_ai','save_progress_settings',
+                'make_private','publish_journey','create_invite','revoke_invite','save_watchlist_visibility')
             try:
                 with get_db_session() as db:
-                    state = payload(db,owned(db,request.web_user.id,token),int(time.time()))
-                    context.update(journey=state,snapshot_url=API+token+'/state/',source_revision=state['source_revision'])
+                    row = owned(db, request.web_user.id, token)
+                    state = payload(db, row, int(time.time()))
+                    context.update(journey=state,snapshot_url=API+token+'/state/',
+                        source_revision=state['source_revision'], share=_owner_share_context(request, db, row),
+                        journey_progress=progress.context(db, row, owner=True))
             except SQLAlchemyError:
                 return private(JsonResponse({'error':'Journey workspace is temporarily unavailable.'},status=503))
     except SQLAlchemyError:
         return private(JsonResponse({'error':'Journey workspace is temporarily unavailable.'},status=503))
+    if settings_tab and token and context.get('journey'):
+        from .collections_views import owner_access
+        try:
+            with get_db_session() as db:
+                canonical = owned(db, request.web_user.id, token)
+                context['collection_access'] = owner_access(db, extension(db,canonical), int(time.time()))
+        except SQLAlchemyError:
+            context['collection_access'] = None
+    context['settings_tab'] = settings_tab
     context.update(web_user=request.web_user,active_page='ffxiv_tools',root=ROOT)
     return browser_private(render(request,'questlog_web/ffxiv_journeys.html',context,status=(409 if context.get('conflict') else 400) if error else 200))
 

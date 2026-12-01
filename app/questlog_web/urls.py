@@ -4,8 +4,10 @@
 from django.urls import include, path
 from django.shortcuts import redirect
 from django.views.generic import RedirectView
+from app.communities_social import views_gamer_hubs, views_group_access
 from app.alfador_tracker.urls import urlpatterns as alfador_tracker_urlpatterns
 from app.alfador_ai.urls import urlpatterns as alfador_ai_urlpatterns
+from app.elden_ring_convergence.urls import urlpatterns as convergence_urlpatterns
 
 from app.elden_ring.urls import database_urlpatterns as elden_ring_database_urlpatterns
 from app.elden_ring.urls import landing_urlpatterns as elden_ring_landing_urlpatterns
@@ -249,6 +251,7 @@ from app.communities_social.views_pages import (
     community_detail_slug,
     community_guidelines,
     community_register,
+    community_settings,
     creator_profile,
     creator_register,
     creator_studio,
@@ -978,8 +981,17 @@ urlpatterns = alfador_ai_urlpatterns + alfador_tracker_urlpatterns + [
     path('api/spotlight/pool/',         api_spotlight_pool_list,     name='questlog_web_api_spotlight_pool'),
 
     # Communities
+    path('gamer-hubs/', views_gamer_hubs.directory, name='gamer_hubs'),
+    path('gamer-hubs/create/', views_gamer_hubs.create, name='gamer_hub_create'),
+    path('gamer-hubs/<int:hub_id>/', views_gamer_hubs.detail, name='gamer_hub_detail'),
+    path('gamer-hubs/<int:hub_id>/submit-discovery/', views_gamer_hubs.submit_discovery, name='gamer_hub_submit_discovery'),
+    path('gamer-hubs/<slug:slug>/', views_gamer_hubs.detail, name='gamer_hub_named_detail'),
     path('communities/', communities, name='questlog_web_communities'),
+    path('communities/invite/', views_group_access.redeem, name='group_invite_redeem'),
+    path('communities/<int:community_id>/access/', views_group_access.group_access, name='group_access'),
+    path('admin/communities/<int:community_id>/access/', views_group_access.admin_group_access, name='admin_group_access'),
     path('communities/register/', community_register, name='questlog_web_community_register'),
+    path('communities/<int:community_id>/settings/', community_settings, name='questlog_web_community_settings'),
     path('communities/<int:community_id>/', community_detail, name='questlog_web_community_detail'),
     path('communities/<slug:slug>/', community_detail_slug, name='questlog_web_community_detail_slug'),
     path('community-guidelines/', community_guidelines, name='questlog_web_community_guidelines'),
@@ -1006,6 +1018,7 @@ urlpatterns = alfador_ai_urlpatterns + alfador_tracker_urlpatterns + [
     *crimson_desert_landing_urlpatterns,
     *elden_ring_landing_urlpatterns,
     *err_landing_urlpatterns,
+    *convergence_urlpatterns,
     *dd2_landing_urlpatterns,
     *ms2_landing_urlpatterns,
     *ms2_api_urlpatterns,

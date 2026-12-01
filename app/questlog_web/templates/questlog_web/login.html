@@ -1,4 +1,5 @@
 {% extends "questlog_web/base_web.html" %}
+{% load static %}
 {% block title %}Welcome Back | QuestLog{% endblock %}
 {% block og_title %}Welcome Back | QuestLog{% endblock %}
 {% block og_description %}Sign in to continue your games, people, and progress on QuestLog.{% endblock %}
@@ -7,10 +8,7 @@
 
 {% block extra_css %}
 <style nonce="{{ request.csp_nonce }}">
-#web-sidebar, #sidebar-expand-tab, #sidebar-overlay { display: none !important; }
-#ql-desktop-header { margin-left: 0 !important; }
-#ql-main-content { margin-left: 0 !important; width: 100% !important; }
-.auth-shell {
+.auth-shell { container-type: inline-size;
   position: relative;
   min-height: calc(100vh - 3.5rem);
   overflow: hidden;
@@ -123,14 +121,18 @@
   transition: filter .15s, transform .15s;
 }
 .auth-sso a:hover { filter: brightness(1.1); transform: translateY(-1px); }
+.auth-fluxer { background: #4a3882; }
+.auth-password-row { display: flex; gap: .5rem; }
+.auth-password-row input { min-width: 0; }
+.auth-password-row button { min-width: 4rem; min-height: 44px; border: 1px solid #52526c; border-radius: .7rem; color: #c4b5fd; }
+.auth-card :focus-visible { outline: 2px solid #c4b5fd; outline-offset: 2px; }
 .auth-discord { background: #5865f2; }
 .auth-divider { display: flex; align-items: center; gap: .7rem; margin: 1.35rem 0; }
 .auth-divider span:first-child, .auth-divider span:last-child { height: 1px; flex: 1; background: #27272a; }
-.auth-divider small { color: #4b5563; font-size: .62rem; font-weight: 800; letter-spacing: .12em; white-space: nowrap; }
+.auth-divider small { color: #b7bbc8; font-size: .875rem; font-weight: 600; text-align: center; }
 .auth-field { margin-bottom: 1rem; }
 .auth-field label {
-  display: block; margin-bottom: .4rem; color: #9ca3af; font-size: .7rem; font-weight: 800;
-  letter-spacing: .08em; text-transform: uppercase;
+  display: block; margin-bottom: .4rem; color: #9ca3af; font-size: .875rem; font-weight: 700;
 }
 .auth-field input {
   box-sizing: border-box; width: 100%; padding: .78rem .9rem;
@@ -176,7 +178,7 @@
 .auth-footer a { color: #818cf8; }
 .auth-forgot { display: block; margin-top: .9rem; color: #6b7280; font-size: .74rem; text-align: center; }
 .auth-forgot:hover { color: #fff; }
-@media (max-width: 920px) {
+@container (max-width: 920px) {
   .auth-layout { grid-template-columns: 1fr; gap: 2.5rem; width: min(680px, calc(100% - 2rem)); padding: 2.5rem 0; }
   .auth-promise { max-width: none; }
   .auth-promise h1 { font-size: clamp(2.4rem, 10vw, 4rem); }
@@ -184,7 +186,7 @@
   .auth-benefits > div { align-items: flex-start; }
   .auth-benefits small { display: none; }
 }
-@media (max-width: 600px) {
+@container (max-width: 600px) {
   .auth-layout { gap: 2rem; width: min(100% - 1.25rem, 540px); padding: 1.5rem 0 2rem; }
   .auth-back-link { margin-bottom: 1.5rem; }
   .auth-lead { font-size: .93rem; }
@@ -208,11 +210,16 @@
 
       {% if not logins_disabled %}
       <div class="auth-sso">
+        {% if fluxer_sso_available %}
+        <a class="auth-fluxer" href="{% url 'questlog_web_fluxer_sso' %}{% if next %}?next={{ next|urlencode }}{% endif %}">
+          <img src="{% static 'img/siteassets/fluxer-favicon.png' %}" width="20" height="20" alt="">Continue with Fluxer
+        </a>
+        {% endif %}
         <a class="auth-discord" href="{% url 'questlog_web_discord_sso' %}{% if next %}?next={{ next|urlencode }}{% endif %}">
           <i class="fab fa-discord text-lg"></i>Continue with Discord
         </a>
       </div>
-      <div class="auth-divider"><span></span><small>OR SIGN IN WITH EMAIL</small><span></span></div>
+      <div class="auth-divider"><span></span><small>Or use your QuestLog account</small><span></span></div>
       {% endif %}
 
       {% if messages %}
@@ -242,7 +249,7 @@
       </div>
       {% endif %}
 
-      <form method="post" action="{% if early_access_bypass %}{% url 'questlog_web_earlyaccess_login' %}{% else %}{% url 'questlog_web_login' %}{% endif %}{% if next %}?next={{ next }}{% endif %}" autocomplete="on">
+      <form method="post" action="{% if early_access_bypass %}{% url 'questlog_web_earlyaccess_login' %}{% else %}{% url 'questlog_web_login' %}{% endif %}{% if next %}?next={{ next|urlencode }}{% endif %}" autocomplete="on">
         {% csrf_token %}
         <input type="hidden" name="next" value="{{ next }}">
 
@@ -252,7 +259,10 @@
         </div>
         <div class="auth-field">
           <label for="id_password">Password</label>
-          <input type="password" id="id_password" name="password" placeholder="Your password" autocomplete="current-password" required>
+          <div class="auth-password-row">
+            <input type="password" id="id_password" name="password" placeholder="Your password" autocomplete="current-password" required>
+            <button type="button" id="login-password-toggle" aria-controls="id_password" aria-label="Show password" hidden>Show</button>
+          </div>
         </div>
 
         {% if turnstile_site_key %}
@@ -281,6 +291,20 @@
   </div>
 </main>
 
+<script nonce="{{ request.csp_nonce }}">
+(() => {
+  const input = document.getElementById('id_password');
+  const toggle = document.getElementById('login-password-toggle');
+  if (!input || !toggle) return;
+  toggle.hidden = false;
+  toggle.addEventListener('click', () => {
+    const show = input.type === 'password';
+    input.type = show ? 'text' : 'password';
+    toggle.textContent = show ? 'Hide' : 'Show';
+    toggle.setAttribute('aria-label', toggle.textContent + ' password');
+  });
+})();
+</script>
 {% if turnstile_site_key %}
 <script nonce="{{ request.csp_nonce }}" src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
 {% endif %}

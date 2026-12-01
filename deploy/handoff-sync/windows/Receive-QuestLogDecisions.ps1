@@ -1,7 +1,8 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory=$true)][ValidateSet('desktop','addon')][string]$Recipient,
-    [string]$Root = 'G:\OneDrive\MeldTools\ServerHandoffs'
+    [string]$Root = 'G:\OneDrive\MeldTools\ServerHandoffs',
+    [long]$NotBefore = 0
 )
 # Metadata receipt only. Never evaluates Instructions, ApprovedPlan or commands.
 $ErrorActionPreference = 'Stop'
@@ -23,9 +24,11 @@ foreach ($file in @(Get-ChildItem -LiteralPath $inbox -Filter 'QUESTLOG-DECISION
         $value = Get-Content -LiteralPath $file.FullName -Raw | ConvertFrom-Json
         if ($value.schema -ne 'questlog.handoff-decision.v1' -or $value.execution_authorized -ne $false -or $value.live_approval_revalidation_required -ne $true) { throw 'Invalid decision boundary' }
         if (@($value.recipients) -notcontains $Recipient) { continue }
+        if ($NotBefore -gt 0 -and [long]$value.decided_at -lt $NotBefore) { continue }
         $decisionId = [guid]::ParseExact($value.decision_id,'D').ToString('D')
         $reviewId = [guid]::ParseExact($value.review_id,'D').ToString('D')
         if ($decisionId -cne $value.decision_id -or $reviewId -cne $value.review_id -or $value.artifact_sha256 -cnotmatch '^[a-f0-9]{64}$') { throw 'Invalid identity' }
+        if ($file.Name -cne ('QUESTLOG-DECISION-' + $decisionId + '.json')) { throw 'Invalid decision filename' }
         $decisionHash = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
         $marker = Join-Path $stateRoot ($file.Name + '.received')
         if (Test-Path -LiteralPath $marker) {

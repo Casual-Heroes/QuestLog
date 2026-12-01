@@ -1,0 +1,45 @@
+<section id="xiv-native-collections" class="mt-4 rounded-xl border border-neutral-700 p-4">
+  {% if panel.connections %}
+    <h3>Alfador collection access</h3>
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="set_collection_ai">
+      {% if panel.connections|length == 1 %}
+        {% with grant=panel.connections.0 %}
+          <input type="hidden" name="ai_grant_id" value="{{ grant.id }}">
+          {% if grant.allowed %}
+            <button class="xiv-button secondary" name="decision" value="revoke">Stop sharing collections</button>
+          {% else %}
+            <button class="xiv-button secondary" name="decision" value="allow">Let Alfador read collections</button>
+          {% endif %}
+        {% endwith %}
+      {% else %}
+        <label>AI connection
+          <select name="ai_grant_id" required>
+            <option value="">Choose a connection</option>
+            {% for grant in panel.connections %}
+              <option value="{{ grant.id }}">{{ grant.created_at|date:"M j, Y, g:i:s a" }} · {% if grant.allowed %}Allowed{% else %}Off{% endif %}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <button class="xiv-button secondary" name="decision" value="allow">Let Alfador read collections</button>
+        <button class="xiv-button secondary" name="decision" value="revoke">Stop sharing collections</button>
+      {% endif %}
+    </form>
+  {% endif %}
+  <details class="xiv-more" data-collection-disclosure="advanced-legacy">
+    <summary>Advanced collection checks</summary>
+    <dl>
+      {% for item in panel.items %}
+        <dt><a href="{{ item.url }}">{{ item.name }}</a></dt>
+        <dd>
+          {% if item.freshness == 'stale' %}Last seen: {% endif %}
+          {% if item.state == 'equipped' %}Equipped
+          {% elif item.state == 'in_inventory' %}In inventory
+          {% elif item.state == 'registered' %}Registered
+          {% else %}Waiting for an in-game check{% endif %}
+        </dd>
+      {% endfor %}
+    </dl>
+  </details>
+</section>

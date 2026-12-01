@@ -56,6 +56,41 @@ class SupportTests(unittest.TestCase):
     def test_const_is_model_enum_not_unconstrained_value(self):
         self.assertEqual(model_schema({'type':'string','const':'fixed','pattern':'ignored'}),{'type':'string','enum':['fixed']})
 
+    def test_upgrade_preserves_protected_installer_input_spool(self):
+        from unittest.mock import patch
+        from . import upgrade_config
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            runtime = root / 'runtime'
+            scripts = runtime / 'scripts'
+            scripts.mkdir(parents=True)
+            for entry in ('run_questlog_executor.py', 'supervise_questlog_executor.py'):
+                (scripts / entry).touch()
+            old = root / 'old.json'
+            old_spool = root / 'old-state' / 'outbox'
+            config = {
+                'runtime_dir': str(root / 'old-runtime'), 'state_dir': str(old_spool.parent),
+                'delivery': {'spool': str(old_spool)}, 'contracts': {}, 'checks': {},
+                'denied_paths': [], 'deployment_denied_paths': [], 'signer': {},
+                'profile': {'worker_id': 'worker', 'recipes': {}},
+            }
+            for protected in (True, False):
+                with self.subTest(protected=protected):
+                    config['recipes'] = {'install': {'steps': [
+                        {'transport': 'protected-installer-v1', 'pins': {}},
+                    ]}} if protected else {}
+                    old.write_text(json.dumps(config))
+                    output, state = root / f'config-{protected}', root / f'state-{protected}'
+                    with patch.object(upgrade_config, '__file__', str(runtime / 'questlog_executor/upgrade_config.py')), patch.object(
+                        upgrade_config, 'check_config'
+                    ):
+                        upgrade_config.upgrade(old, file_sha(old), output, state)
+                    result = json.loads((output / 'config.json').read_text())
+                    expected = old_spool if protected else state / 'outbox'
+                    self.assertEqual(result['delivery']['spool'], str(expected))
+                    self.assertEqual(result['state_dir'], str(state))
+
     def test_upgrade_carries_only_hash_bound_inputs_and_preserves_collision(self):
         from .upgrade_config import carry_artifacts
         with tempfile.TemporaryDirectory() as directory:

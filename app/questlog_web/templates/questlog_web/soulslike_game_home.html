@@ -19,6 +19,10 @@
     --world-glow: rgba(139,92,246,.24); --world-glow-soft: rgba(34,211,238,.10);
     --world-start: #10091d; --world-end: #080d16; --world-accent: #a78bfa;
   }
+  .sl-world-convergence {
+    --world-glow: rgba(56,189,248,.24); --world-glow-soft: rgba(59,130,246,.14);
+    --world-start: #08172a; --world-end: #0a1626; --world-accent: #7dd3fc;
+  }
   .sl-world-nrftw {
     --world-glow: rgba(251,113,133,.19); --world-glow-soft: rgba(245,158,11,.08);
     --world-start: #190b0e; --world-end: #100a08; --world-accent: #fb7185;
@@ -58,17 +62,21 @@
   <section class="sl-world-hero sl-world-grid overflow-hidden border-b border-neutral-800">
     <div class="mx-auto grid min-h-[470px] max-w-6xl grid-cols-1 items-center gap-10 px-5 py-14 sm:px-8 lg:grid-cols-[1.1fr_.9fr]">
       <div>
+        {% block game_home_breadcrumb %}
         <a href="{% url 'questlog_web_soulslike' %}" class="mb-5 inline-flex items-center gap-2 text-xs font-bold text-gray-500 transition hover:text-white">
           <i class="fas fa-arrow-left" aria-hidden="true"></i> SoulsLike Hub
         </a>
+        {% endblock %}
         <p class="sl-world-accent-text text-xs font-black uppercase tracking-[.2em]">{{ game_page.eyebrow }}</p>
         <h1 class="mt-3 max-w-3xl text-4xl font-black leading-tight text-white sm:text-6xl">{{ game_page.headline }}</h1>
         {% block game_home_art %}{% endblock %}
         <p class="mt-5 max-w-2xl text-sm leading-7 text-gray-300 sm:text-base">{{ game_page.intro }}</p>
         <div class="mt-7 flex flex-wrap gap-3">
+          {% block game_home_actions %}
           {% if game_home_builder_url %}<a href="{{ game_home_builder_url }}" class="sl-world-primary rounded-lg px-5 py-3 text-sm font-black transition">Open Build Planner</a>{% endif %}
           <a href="{{ game_home_database_url }}" class="{% if not game_home_builder_url %}sl-world-primary font-black{% else %}border border-neutral-600 bg-neutral-950/60 font-bold text-white hover:border-cyan-500 hover:text-cyan-200{% endif %} rounded-lg px-5 py-3 text-sm transition">Browse Game Database</a>
           {% block game_home_journey_action %}<a href="{% url 'questlog_web_sl_runs' %}?game={{ game_page.mode }}" class="rounded-lg border border-neutral-600 bg-neutral-950/60 px-5 py-3 text-sm font-bold text-white transition hover:border-emerald-500 hover:text-emerald-300">Start a Journey</a>{% endblock %}
+          {% endblock %}
         </div>
       </div>
 
@@ -77,6 +85,7 @@
           <div><p class="text-[10px] font-bold uppercase tracking-[.18em] text-gray-600">Your game home</p><h2 class="mt-1 text-xl font-black text-white">{{ game_page.dashboard_title }}</h2></div>
           <span class="sl-world-accent-soft flex h-10 w-10 items-center justify-center rounded-xl"><i class="fas {{ game_page.hero_icon }}" aria-hidden="true"></i></span>
         </div>
+        {% block game_home_dashboard_art %}{% endblock %}
         <div class="mt-5 grid grid-cols-2 gap-3">
           {% for item in game_page.dashboard_items %}
           <div class="rounded-xl border border-neutral-800 bg-neutral-950/70 p-4">
@@ -93,11 +102,12 @@
   <main class="mx-auto max-w-6xl space-y-14 px-4 py-12 sm:px-6">
     {% if game_page.show_community_stats %}{% include "questlog_web/partials/soulslike_community_stats.html" with show_stats_filter=False %}{% endif %}
 
+    {% block game_home_features %}
     <section>
       <div class="mb-6 max-w-3xl">
         <p class="sl-world-accent-text text-[11px] font-bold uppercase tracking-[.18em]">Built for {{ game_profile.short_name }}</p>
-        <h2 class="mt-1 text-3xl font-black text-white">Everything this journey needs.</h2>
-        <p class="mt-3 text-sm leading-6 text-gray-500">The tools share one QuestLog account, but the language, mechanics, data, and progress stay specific to this game.</p>
+        <h2 class="mt-1 text-3xl font-black text-white">{{ game_page.features_title|default:"Everything this journey needs." }}</h2>
+        {% if not game_page.features_title %}<p class="mt-3 text-sm leading-6 text-gray-500">The tools share one QuestLog account, but the language, mechanics, data, and progress stay specific to this game.</p>{% endif %}
       </div>
       <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
         {% for feature in game_page.features %}
@@ -109,6 +119,7 @@
               <p class="mt-2 text-sm leading-6 text-gray-500">{{ feature.1 }}</p>
               <div class="mt-4">
                 {% if feature.4 %}<a href="{{ feature.4 }}" class="sl-world-accent-text text-xs font-black">Open {{ feature.0 }} <i class="fas fa-arrow-right ml-1" aria-hidden="true"></i></a>
+                {% elif feature.3 == 'planned' %}<span class="text-xs font-bold text-gray-400">Planned</span>
                 {% elif feature.3 == 'builder' %}<a href="{{ game_home_builder_url }}" class="sl-world-accent-text text-xs font-black">Open planner <i class="fas fa-arrow-right ml-1" aria-hidden="true"></i></a>
                 {% elif feature.3 == 'database' %}<a href="{{ game_home_database_url }}" class="sl-world-accent-text text-xs font-black">Browse database <i class="fas fa-arrow-right ml-1" aria-hidden="true"></i></a>
                 {% elif feature.3 == 'runs' %}<a href="{% url 'questlog_web_sl_runs' %}?game={{ game_page.mode }}" class="sl-world-accent-text text-xs font-black">Open journeys <i class="fas fa-arrow-right ml-1" aria-hidden="true"></i></a>
@@ -123,6 +134,7 @@
         {% endfor %}
       </div>
     </section>
+    {% endblock %}
 
     {% block game_home_community %}
     {% include "questlog_web/partials/contextual_activity.html" with activity_title="Latest from players" activity_copy="Questions, discoveries, builds, journey updates, and everyday posts about this game." activity_primary_game=game_profile.name activity_share_url=request.path %}
@@ -137,6 +149,7 @@
       </div>
     </section>
     {% endblock %}
+    {% if gamer_hub_game %}{% include "questlog_web/partials/game_gamer_hubs.html" %}{% endif %}
   </main>
 </div>
 {% endif %}

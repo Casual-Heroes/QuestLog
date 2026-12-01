@@ -1,0 +1,20 @@
+<div class="grid gap-3">
+  {% for hub in cards %}
+  <article class="community-row gamer-hub-card">
+    <div class="community-row-art" aria-hidden="true">
+      {% if hub.banner or hub.cover %}
+        {% firstof hub.banner hub.cover as hub_art %}
+        <img class="community-art-backdrop" src="{{ hub_art }}" alt="" loading="lazy">
+        <img src="{{ hub_art }}" alt="" loading="lazy">
+      {% endif %}
+    </div>
+    <div class="community-row-content">
+      <h3 class="community-heading">{{ hub.name }}</h3>
+      <p class="community-muted mt-1">{{ hub.game_name }} · {{ hub.kind }}</p>
+      {% if hub.description %}<p class="mt-2">{{ hub.description }}</p>{% endif %}
+    </div>
+    <a class="community-action gamer-hub-open" href="{% if hub.url %}{{ hub.url }}{% else %}{% url 'gamer_hub_detail' hub.id %}{% endif %}"
+       aria-label="Open {{ hub.name }}">Open hub</a>
+  </article>
+  {% endfor %}
+</div>

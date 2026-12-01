@@ -2,20 +2,12 @@
 {% load static %}
 {% block title %}Apply to Casual Heroes FC | FFXIV{% endblock %}
 {% block web_content %}
+{% include "questlog_web/partials/ffxiv_hub_style.html" %}
 {% include 'questlog/partials/custom_select.html' %}
 
-<div class="p-4 sm:p-6 max-w-3xl mx-auto">
+<div class="xiv-shell p-4 sm:p-6 max-w-3xl mx-auto">
 
-  <!-- Header -->
-  <div class="flex items-center gap-4 mb-8">
-    <div class="w-14 h-14 rounded-2xl bg-indigo-900/40 border border-indigo-800/40 flex items-center justify-center flex-shrink-0">
-      <img src="{% static 'img/games/guilds/ffxiv.png' %}" class="w-9 h-9 rounded-lg object-cover" alt="FFXIV">
-    </div>
-    <div>
-      <h1 class="text-3xl font-extrabold text-white leading-tight">Join Casual Heroes FC</h1>
-      <p class="text-indigo-300 text-sm font-medium">Final Fantasy XIV - Free Company Application</p>
-    </div>
-  </div>
+  {% include "questlog_web/partials/ffxiv_tool_header.html" with heading="Join Casual Heroes" description="Apply to join the Casual Heroes Free Company on Halicarnassus." scene="coast" %}
 
   <!-- Existing application status -->
   {% if existing %}

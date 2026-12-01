@@ -53,7 +53,7 @@ def begin(db,authorization,data,now=None):
     service.rate(db,'research-public-request-owner:'+str(owner),MAX_START_REQUESTS,now)
     service.rate(db,'research-public-request-grant:'+receipt['grant_id'],MAX_START_REQUESTS,now)
     game=data['game']
-    if not isinstance(game,str) or game not in research_policy.PILOT_GAMES:
+    if not isinstance(game,str) or not broker.game_allowed(db, game, 'public'):
         raise Denied('game_not_enabled_for_research_pilot',403)
     adapters.matrix(game);adapters.user(db,owner,game)
     release=adapters.release(db,game)
@@ -87,16 +87,25 @@ def begin(db,authorization,data,now=None):
     if len(same)>1:raise Denied('public_session_integrity_failed',503)
     if same:
         old=same[0]
-        if old['game']==game:
+        if old['subject_id'] != receipt['subject_id']:
+            raise Denied('public_session_integrity_failed',503)
+        public_state(old,now)
+        same_game = old['game'] == game
+        current_release = same_game and json.loads(old['release_json']) == release
+        if current_release:
             broker.check_context(db,old)
             if old['call_count']>=broker.MAX_CALLS or old['response_bytes']>=broker.MAX_BYTES:
                 raise Denied('session_budget_exhausted',429)
             # No timer, budget or consent extension on repeated starts.
             return remember(old)
         if old['inflight_key'] and old['inflight_until']>now:raise Denied('session_busy',429)
-        public_state(old,now)
+        if same_game and (old['inflight_key'] is not None or db.execute(
+                select(s.workers.c.id).where(s.workers.c.session_id == old['id']).limit(1)).first()):
+            # A rollover cannot retire work whose terminal outcome is still unknown.
+            raise Denied('session_busy',429)
         db.execute(update(s.sessions).where(s.sessions.c.id==old['id']).values(status='ended'))
-        service.audit(db,'research_public_game_switch',owner=owner,grant=receipt['grant_id'],now=now)
+        action = 'research_public_release_rollover' if same_game else 'research_public_game_switch'
+        service.audit(db,action,owner=owner,grant=receipt['grant_id'],now=now)
     elif len(active)>=MAX_PUBLIC_SESSIONS:raise Denied('public_session_capacity_exhausted',429)
     row=dict(id=opaque(),owner_id=owner,grant_id=receipt['grant_id'],device_id=receipt['device_id'],
         subject_id=receipt['subject_id'],game=game,mode='public',release_json=json.dumps(release,sort_keys=True),
@@ -110,7 +119,10 @@ def begin(db,authorization,data,now=None):
 
 def descriptor(db):
     config=configuration()
-    matrices={game:adapters.matrix(game) for game in sorted(research_policy.PILOT_GAMES)}
+    games = set(research_policy.PILOT_GAMES) if research_policy.enabled(db) else set()
+    if games and broker.ready(db) and broker.game_allowed(db, broker.CONVERGENCE, 'public'):
+        games.add(broker.CONVERGENCE)
+    matrices={game:adapters.matrix(game) for game in sorted(games)}
     return {'schema':'questlog.ai-public-start-manifest.v1','version':VERSION,
         'implemented':True,'schema_installed':schema.ready(db),
         'enabled':config['enabled'] and schema.ready(db) and research_policy.enabled(db) and broker.ready(db),
@@ -121,7 +133,7 @@ def descriptor(db):
         'session_schema':'questlog.ai-research-session.v1','initial_status':'active','mode':'public',
         'resources_always_empty':True,'browser_review_required':False,
         'selected_resources_browser_review_required':True,'legacy_session_request_unchanged':True,
-        'games':sorted(research_policy.PILOT_GAMES) if research_policy.enabled(db) else [],
+        'games':sorted(games),
         'operations':[op for op in broker.OPERATIONS if op not in broker.PRIVATE],
         'public_operation_matrix':{game:{'operations':matrix['public']+(['calculate'] if matrix['calculations'] else []),
             'calculations':matrix['calculations']} for game,matrix in matrices.items()},

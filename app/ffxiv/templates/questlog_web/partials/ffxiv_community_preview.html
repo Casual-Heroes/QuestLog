@@ -1,0 +1,42 @@
+{% if preview %}
+<section class="xiv-community-preview" aria-label="FFXIV community">
+  <div class="xiv-preview-panel xiv-plan">
+    <header>
+      <h2><i class="fas fa-users" aria-hidden="true"></i> Groups forming</h2>
+      <a href="{{ preview.groups_url }}">View all groups</a>
+    </header>
+    <ul>
+      {% for group in preview.groups %}
+      <li>
+        <a href="{{ group.url }}" class="xiv-preview-card">
+          <strong>{{ group.title }}</strong>
+          {% if group.activity %}<span>{{ group.activity }}</span>{% endif %}
+          <span>{% if group.scheduled %}<time datetime="{{ group.scheduled|date:'c' }}">{{ group.scheduled|date:'D, M j · g:i a T' }}</time>{% else %}Time to be arranged{% endif %}</span>
+          <span class="xiv-preview-open">{{ group.openings }} spot{{ group.openings|pluralize }} open{% for role in group.roles %} · {{ role.count }} {{ role.label }}{% endfor %}</span>
+        </a>
+      </li>
+      {% empty %}
+      <li class="xiv-preview-empty">{% if preview.unavailable %}Group listings are temporarily unavailable.{% else %}No public FFXIV groups are recruiting right now.{% endif %}</li>
+      {% endfor %}
+    </ul>
+  </div>
+  <div class="xiv-preview-panel xiv-community">
+    <header>
+      <h2><i class="fas fa-comments" aria-hidden="true"></i> Community posts</h2>
+      <a href="{{ preview.posts_url }}">View all posts</a>
+    </header>
+    <ul>
+      {% for post in preview.posts %}
+      <li>
+        <a href="{{ post.url }}" class="xiv-preview-card">
+          <strong>{{ post.author }}</strong>
+          <span>{{ post.excerpt|truncatechars:110|default:"View post" }}</span>
+        </a>
+      </li>
+      {% empty %}
+      <li class="xiv-preview-empty">{% if preview.unavailable %}Posts are temporarily unavailable.{% else %}No recent FFXIV posts to show.{% endif %}</li>
+      {% endfor %}
+    </ul>
+  </div>
+</section>
+{% endif %}

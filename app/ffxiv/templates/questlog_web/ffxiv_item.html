@@ -1,0 +1,106 @@
+{% extends "questlog_web/base_web.html" %}
+{% block title %}{{ item.name }} | FFXIV Item Database | QuestLog{% endblock %}
+{% block web_content %}
+{% include "questlog_web/partials/ffxiv_hub_style.html" %}
+<main class="xiv-shell p-4 sm:p-6 max-w-5xl mx-auto">
+  {% include "questlog_web/partials/ffxiv_navigation.html" %}
+  <a class="mb-3 inline-block text-sm text-blue-200 underline" href="{% url 'ffxiv_items' %}">Back to Item Database</a>
+  <header class="xiv-banner">
+    <div class="flex flex-wrap items-center gap-4">
+      {% if item.icon_url %}<img src="{{ item.icon_url }}" width="64" height="64" alt="" class="rounded-lg border border-blue-300/40">{% endif %}
+      <div class="min-w-0">
+        <p class="text-sm">{{ item.category }}</p>
+        <h1 class="break-words">{{ item.name }}</h1>
+      </div>
+    </div>
+    {% if item.description %}<p class="mt-3 whitespace-pre-line">{{ item.description }}</p>{% endif %}
+  </header>
+  <section class="xiv-profile-panel" aria-labelledby="xiv-item-acquisition">
+    <h2 id="xiv-item-acquisition" class="mb-3 text-xl font-semibold text-white">Where to get it</h2>
+    {% if item.relic %}
+    <div class="mb-3 rounded-lg border border-blue-300/20 bg-neutral-900/60 p-3">
+      <h3 class="font-semibold text-white">{{ item.relic.series }}</h3>
+      <p class="mt-1 text-sm text-gray-300">
+        {{ item.relic.expansion }} · {{ item.relic.category }}{% if item.relic.stage %} · {{ item.relic.stage.job }} · Stage {{ item.relic.stage.number }} of {{ item.relic.stage.total }}{% endif %}
+      </p>
+      {% include "questlog_web/partials/ffxiv_relic_instructions.html" with instructions=item.relic.instructions show_quest=True only %}
+      <p class="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-sm">
+        <a class="font-semibold text-blue-200 underline" href="{{ item.relic.tracker_url }}">Open in Relic Tracker</a>
+        {% if item.relic.guide %}<a class="text-blue-200 underline" href="{{ item.relic.guide.url }}">{{ item.relic.guide.title }}</a>{% endif %}
+      </p>
+    </div>
+    {% endif %}
+    {% if item.shop_offers %}
+    <h3 class="mb-2 text-sm font-semibold text-blue-200">Shop prices</h3>
+    {% include "questlog_web/partials/ffxiv_shop_offers.html" with offers=item.shop_offers only %}
+    {% endif %}
+    {% if acquisition_sources %}
+    <ul class="grid gap-2 sm:grid-cols-2">
+      {% for acquisition in acquisition_sources %}
+      <li class="rounded-lg border border-blue-300/20 bg-neutral-900/60 p-3">
+        <span class="block text-xs font-semibold text-blue-200">{{ acquisition.label }}{% if acquisition.duty_id %} · Duty reward{% endif %}</span>
+        {% if acquisition.quest_id %}
+        <a class="xiv-sheet-link block" href="{% url 'ffxiv_quest' acquisition.quest_id %}">{{ acquisition.name }}</a>
+        {% else %}
+        <span class="block text-sm text-white">{{ acquisition.name }}</span>
+        {% endif %}
+        {% if acquisition.type == 'exchange' %}<span class="text-xs text-gray-300">Trade-in requirements unavailable</span>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    <p class="mt-3 text-xs text-gray-300">Some shops and rewards require an unlock or a limited-time event.</p>
+    {% if source.duty_rewards_revision %}
+    <p class="mt-2 text-xs text-gray-300">Duty rewards from <a class="text-blue-200 underline" href="https://ffxivteamcraft.com/">FFXIV Teamcraft</a>.</p>
+    {% endif %}
+    {% elif not item.relic and not item.shop_offers %}
+    <p class="text-sm text-gray-300">QuestLog has no verified acquisition source for this item yet.</p>
+    {% endif %}
+  </section>
+  {% if item.collection_unlocks or item.container_rewards %}
+  <section class="xiv-character-panel xiv-plan" aria-labelledby="item-unlocks">
+    <h2 id="item-unlocks">What it unlocks</h2>
+    {% if item.collection_unlocks %}
+    <ul class="space-y-2">
+      {% for unlock in item.collection_unlocks %}
+      <li><a class="xiv-sheet-link" href="{% url 'ffxiv_collection_entry' unlock.category unlock.id %}">{{ unlock.name }}</a></li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    {% if item.container_rewards %}
+    <h3 class="mb-2 font-semibold">Possible contents</h3>
+    <ul class="grid gap-2 sm:grid-cols-2">
+      {% for reward in item.container_rewards %}
+      <li class="rounded-lg border border-blue-300/20 bg-neutral-900/60 p-3">
+        <a class="xiv-sheet-link" href="{% url 'ffxiv_item' reward.item_id %}">{{ reward.name }}</a>
+        {% if reward.jobs %}<span class="block text-xs text-gray-300">{{ reward.jobs }}</span>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    <p class="mt-3 text-xs text-gray-300">Container rewards from <a class="xiv-sheet-link" href="https://github.com/Critical-Impact/LuminaSupplemental">LuminaSupplemental</a>.</p>
+    {% endif %}
+  </section>
+  {% endif %}
+  <section class="xiv-profile-panel" aria-labelledby="item-facts">
+    <h2 id="item-facts" class="mb-3 text-xl font-bold text-white">Item details</h2>
+    <dl class="xiv-profile-facts">
+      <div><dt>Item ID</dt><dd>{{ item.id }}</dd></div>
+      {% if item.item_level %}<div><dt>Item level</dt><dd>{{ item.item_level }}</dd></div>{% endif %}
+      {% if item.equip_level %}<div><dt>Required level</dt><dd>{{ item.equip_level }}</dd></div>{% endif %}
+      {% if item.jobs %}<div><dt>Classes and jobs</dt><dd>{{ item.jobs }}</dd></div>{% endif %}
+      <div><dt>Tradable</dt><dd>{{ item.tradable|yesno:"Yes,No" }}</dd></div>
+      <div><dt>High quality version</dt><dd>{{ item.can_be_hq|yesno:"Available,Unavailable" }}</dd></div>
+    </dl>
+  </section>
+  {% if item.stats %}
+  <section class="xiv-profile-panel" aria-labelledby="item-stats">
+    <h2 id="item-stats" class="mb-3 text-xl font-bold text-white">Base stats</h2>
+    <dl class="xiv-profile-facts">
+      {% for label, value in item.stats.items %}<div><dt>{{ label }}</dt><dd>{{ value }}</dd></div>{% endfor %}
+    </dl>
+  </section>
+  {% endif %}
+  <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+    <p class="text-gray-300">Patch {{ source.patch }} · Item data from <a class="text-blue-200 underline" href="https://v2.xivapi.com/">XIVAPI</a>. Game data and artwork © SQUARE ENIX.</p>
+  </div>
+</main>
+{% endblock %}

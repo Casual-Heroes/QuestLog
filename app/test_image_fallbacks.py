@@ -138,6 +138,6 @@ class ImageFallbackTests(SimpleTestCase):
         lightbox_source = ''.join(lightbox)
 
         self.assertIn('image.classList.remove(\'hidden\');', lightbox_source)
-        self.assertIn("image.src = src;", lightbox_source)
+        self.assertIn("image.src = mediaUrl.href;", lightbox_source)
         self.assertIn("removeAttribute('src')", lightbox_source)
         self.assertNotIn('id="ql-lightbox-img" src=""', lightbox_source)

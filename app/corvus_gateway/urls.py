@@ -1,5 +1,7 @@
 from django.urls import path
 
+from app.elden_ring_convergence.api import urlpatterns as convergence_urls
+
 from . import views
 from . import game_api
 from . import discovery_api
@@ -8,6 +10,7 @@ from app.elden_ring_vins.api import weapon_analysis as vins_weapon_analysis
 
 
 urlpatterns = [
+    *convergence_urls,
     path('api/v1/corvus/discovery/manifest/',discovery_api.endpoint,{'operation':'manifest'},name='corvus_discovery_manifest'),
     path('api/v1/corvus/me/steamquest/pick/',discovery_api.steam_pick,name='corvus_steamquest_pick'),
     path('api/v1/corvus/discovery/games/',discovery_api.endpoint,{'operation':'games'},name='corvus_discovery_games'),

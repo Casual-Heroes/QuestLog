@@ -279,3 +279,30 @@ def bridge_visible_to(db, bridge, *, discord_id='', fluxer_id=''):
             fluxer_guild_access_row(db, bridge.fluxer_guild_id), fluxer_id,
         )
     )
+
+
+def bridge_endpoint_names(db, bridge, *, discord_id='', fluxer_id=''):
+    """Label existing endpoints using only the viewer's owned server metadata."""
+    names = {}
+    if discord_id:
+        discord = discord_guild_access_row(db, bridge.discord_guild_id)
+        if discord_identity_owns(discord, discord_id):
+            names['discord_guild_name'] = discord[4] or ''
+            for channel in _json_list(discord[5]):
+                if isinstance(channel, dict) and _id(channel.get('id')) == bridge.discord_channel_id:
+                    names['discord_channel_name'] = str(channel.get('name') or '')
+                    break
+    if fluxer_id:
+        fluxer = fluxer_guild_access_row(db, bridge.fluxer_guild_id)
+        if fluxer_identity_owns(fluxer, fluxer_id):
+            names['fluxer_guild_name'] = fluxer[4] or ''
+            row = db.execute(text("""
+                SELECT channel_name FROM web_fluxer_guild_channels
+                WHERE guild_id = :guild_id AND channel_id = :channel_id
+                LIMIT 1
+            """), {
+                'guild_id': bridge.fluxer_guild_id, 'channel_id': bridge.fluxer_channel_id,
+            }).fetchone()
+            if row:
+                names['fluxer_channel_name'] = row[0] or ''
+    return names

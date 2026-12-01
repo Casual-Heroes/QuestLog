@@ -540,7 +540,7 @@ class HelldiversHubShellTests(SimpleTestCase):
             navigation = source.read()
         ordered_labels = (
             'Soulslike Hub', 'Survival Hub',
-            'Final Fantasy XIV', 'Helldivers 2',
+            'MMO Hub', 'Helldivers 2',
         )
         positions = [navigation.index(label) for label in ordered_labels]
         self.assertEqual(positions, sorted(positions))
@@ -552,7 +552,7 @@ class HelldiversHubShellTests(SimpleTestCase):
         helldivers = build_landing_game_capabilities()['helldivers_2']
         self.assertEqual(
             helldivers['cover_url'],
-            '/api/library/cover-fallback/?name=Helldivers%202&sid=553850',
+            '/static/questlog_web/hub-covers/helldivers-2.e21293659a7a.webp',
         )
         self.assertEqual(
             helldivers['copy'],

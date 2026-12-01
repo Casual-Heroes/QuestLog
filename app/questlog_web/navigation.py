@@ -46,14 +46,14 @@ def build_primary_navigation(user):
                 "game_hubs", "games", "soulslike_hub", "soulslike_elden_ring",
                 "soulslike_err", "soulslike_wicked",
                 "soulslike_mortal_shell_2", "soulslike_remnant_2",
-                "ffxiv", "ffxiv_tools", "survival_hub",
+                "mmo_hub", "wow_forever", "ffxiv", "ffxiv_tools", "survival_hub",
                 "helldivers_2",
             ),
             children=(
                 _item("all_hubs", "All Game Hubs", "questlog_web_game_hubs", "gamepad", ("game_hubs",)),
                 _item("soulslike", "Soulslike Hub", "questlog_web_soulslike", "skull", ("soulslike_hub", "soulslike_elden_ring", "soulslike_err", "soulslike_wicked", "soulslike_mortal_shell_2", "soulslike_remnant_2")),
                 _item("survival", "Survival Hub", "survival_hub", "server", ("survival_hub", "gameservers")),
-                _item("ffxiv", "Final Fantasy XIV", "ffxiv_tools", "meteor", ("ffxiv", "ffxiv_tools")),
+                _item("mmo", "MMO Hub", "questlog_mmo_hub", "globe", ("mmo_hub", "wow_forever", "ffxiv", "ffxiv_tools")),
                 _item(
                     "helldivers_2", "Helldivers 2",
                     "questlog_web_helldivers_2", "satellite-dish",
@@ -66,12 +66,13 @@ def build_primary_navigation(user):
             "community", "Community", "questlog_web_feed", "users",
             (
                 "feed", "lfg_browse", "lfg_create", "lfg_calendar", "lfg_my_groups",
-                "communities", "gamers", "creators",
+                "communities", "community_detail", "gamer_hubs", "gamers", "creators",
             ),
             children=(
                 _item("posts", "Posts", "questlog_web_feed", "stream", ("feed",)),
                 _item("play_together", "Play Together", "questlog_web_lfg_browse", "user-group", ("lfg_browse", "lfg_create", "lfg_calendar", "lfg_my_groups", "gamers")),
                 _item("communities", "Communities", "questlog_web_communities", "shield-halved", ("communities", "community_detail")),
+                _item("gamer_hubs", "Player Hubs", "gamer_hubs", "gamepad", ("gamer_hubs",)),
                 _item("creators", "Creators", "questlog_web_creators", "video", ("creators", "creator_studio", "creator_profile")),
             ),
         ),

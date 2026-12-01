@@ -785,12 +785,11 @@ def api_library_game_communities(request):
             WebCommunity.games != '[]',
         ).all()
 
+        from app.communities_social.gamer_hubs import community_discovery_games
+
         matched = []
         for c in communities:
-            try:
-                games_list = json.loads(c.games or '[]')
-            except (ValueError, TypeError):
-                continue
+            games_list = community_discovery_games(db, c)
             if any(name_lower == g.strip().lower() for g in games_list if isinstance(g, str)):
                 matched.append({
                     'id': c.id,

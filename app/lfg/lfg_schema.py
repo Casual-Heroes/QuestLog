@@ -77,6 +77,8 @@ ALIASES = {
     "remnant 2": "remnant-2",
 }
 
+FFXIV_GAME_NAMES = tuple(name for name, key in ALIASES.items() if key == "ffxiv")
+
 
 def normalize_game_key(value: Any) -> str:
     name = re.sub(r"\s+", " ", str(value or "").strip()).casefold()

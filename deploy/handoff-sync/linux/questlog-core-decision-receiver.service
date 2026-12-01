@@ -1,0 +1,11 @@
+[Unit]
+Description=Read Core's QuestLog decision messages and return delivery receipts
+
+[Service]
+Type=oneshot
+EnvironmentFile=%h/.config/questlog-decision-receiver/receiver.env
+ExecStart=/usr/bin/python3 -B %h/.local/share/questlog-decision-receiver/receive_handoff_decisions.py --inbox %h/ServerHandoffs/outbox --output %h/ServerHandoffs/inbox --state %h/.local/state/questlog-decision-receiver --recipient server_b --not-before ${QUESTLOG_DECISION_SINCE}
+NoNewPrivileges=true
+PrivateTmp=true
+RestrictAddressFamilies=AF_UNIX
+TimeoutStartSec=25

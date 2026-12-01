@@ -20,6 +20,19 @@ class NativeRegistrationTests(DispatcherTests):
         for change in ({'registration_binding_digest':None},{'configuration_sha256':'e'*64},{'status':'pending'}):
             with self.db() as db,self.assertRaises(h.Rejected):
                 native.apply(db,self.worker,{**self.proof(),**change},'d'*64,'c'*64,1)
+    def test_worktree_review_requires_write_denial_proof(self):
+        from .receipts import document_worker_ready
+        checks=['binding','no_tools','review_document','review_worktree']
+        proof={**self.proof(),'review_document_checks':checks,
+               'review_document_required_checks':['binding','no_tools','review_document']}
+        with self.db() as db,self.assertRaisesRegex(h.Rejected,'native_read_only_worktree_proof_required'):
+            native.apply(db,self.worker,proof,'d'*64,'c'*64,1)
+        with self.db() as db:
+            native.apply(db,self.worker,{**proof,'review_worktree_write_denied':True},'d'*64,'c'*64,1)
+            worker=s.latest(db,'dispatcher_worker',self.worker['worker_id'])
+            self.assertTrue(document_worker_ready(db,worker,['binding','review_document','review_worktree']))
+            self.assertFalse(document_worker_ready(db,worker,['review_document','review_worktree']))
+            self.assertFalse(document_worker_ready(db,{**worker,'verification_sha256':'f'*64},checks))
     def test_native_upgrade_cannot_reassign_chat_or_erase_unknown_work(self):
         altered={**self.worker,'chat_id':'different-chat'}
         with self.db() as db,self.assertRaises(h.Rejected):native.apply(db,altered,self.proof(altered),'d'*64,'c'*64,1)

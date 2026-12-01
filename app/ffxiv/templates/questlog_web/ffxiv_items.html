@@ -1,0 +1,154 @@
+{% extends "questlog_web/base_web.html" %}
+{% block title %}FFXIV Item Database | QuestLog{% endblock %}
+{% block web_content %}
+{% include "questlog_web/partials/ffxiv_hub_style.html" %}
+<main class="xiv-shell p-4 sm:p-6 max-w-6xl mx-auto">
+  {% include "questlog_web/partials/ffxiv_navigation.html" %}
+  {% include "questlog_web/partials/ffxiv_tool_header.html" with heading="FFXIV Item Database" description="Look up weapons, armor, materials, and other items." scene="coast" skip_navigation=True %}
+  {% if source %}<p class="mb-3 text-sm text-gray-300">Patch {{ source.patch }} · {{ source.items }} items</p>{% endif %}
+  {% if unavailable %}
+  <p role="status" class="xiv-profile-panel">{{ unavailable_message|default:"The item catalog is temporarily unavailable." }}</p>
+  {% else %}
+  <form id="xiv-item-filters" method="get" class="xiv-profile-panel grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <label class="block min-w-0 text-sm font-semibold">Item name or ID
+      <input name="q" value="{{ query }}" type="search" enterkeyhint="search" maxlength="100" class="mt-1 block w-full rounded-lg border border-blue-300/40 bg-neutral-900 p-2">
+    </label>
+    <div class="min-w-0">
+      <label id="xiv-item-category-label" for="xiv-item-category-native" class="block text-sm font-semibold">Category</label>
+      <select id="xiv-item-category-native" name="category" data-xiv-combobox data-search-label="Search categories" class="mt-1 block w-full rounded-lg border border-blue-300/40 bg-neutral-900 p-2">
+        <option value="">All categories</option>
+        {% for entry in categories %}<option value="{{ entry.id }}"{% if category == entry.id %} selected{% endif %}>{{ entry.name }}</option>{% endfor %}
+      </select>
+      <div id="xiv-item-category" data-xiv-combobox-for="xiv-item-category-native" class="xiv-combobox mt-1" hidden></div>
+    </div>
+    <label class="block min-w-0 text-sm font-semibold">Where it comes from
+      <select id="xiv-item-source-type" name="source_type" class="xiv-item-filter-select">
+        <option value="">Any source</option>
+        {% for group, choices in source_types.items %}
+        {% if choices %}
+        <optgroup label="{{ group }}">
+          {% for key, name in choices.items %}
+          <option value="{{ key }}"{% if source_type == key %} selected{% endif %}>{{ name }}</option>
+          {% endfor %}
+        </optgroup>
+        {% endif %}
+        {% endfor %}
+      </select>
+    </label>
+    <label class="block min-w-0 text-sm font-semibold">Sort by
+      <select name="sort" class="xiv-item-filter-select">
+        {% for key, option in sort_options.items %}
+        <option value="{{ key }}"{% if sort == key %} selected{% endif %}>{{ option.0 }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    {% if duties %}
+    <label id="xiv-item-duty-field" class="block min-w-0 text-sm font-semibold sm:col-span-2">Specific duty
+      <select id="xiv-item-duty" name="duty_id" class="xiv-item-filter-select">
+        <option value="">Any duty</option>
+        {% for kind, group in duties.items %}
+        <optgroup label="{{ group.label }}" data-kind="{{ kind }}">
+          {% for duty in group.entries %}
+          <option value="{{ duty.id }}"{% if duty_id == duty.id %} selected{% endif %}>{{ duty.name }}</option>
+          {% endfor %}
+        </optgroup>
+        {% endfor %}
+      </select>
+    </label>
+    {% endif %}
+    {% if query or category != None or source_type or duty_id != None or sort != 'name' %}
+    <div class="flex items-center sm:col-span-2 lg:col-span-4">
+      <a href="{% url 'ffxiv_items' %}" class="px-2 py-2 text-sm text-blue-200 underline">Clear filters</a>
+    </div>
+    {% endif %}
+  </form>
+  {% include "questlog_web/partials/ffxiv_combobox.html" %}
+  <style nonce="{{ request.csp_nonce }}">
+    .xiv-item-filter-select {
+      display: block;
+      width: 100%;
+      min-height: 2.75rem;
+      margin-top: .25rem;
+      padding: .4rem .65rem;
+      border: 1px solid #596985;
+      border-radius: .5rem;
+      background: #10192d;
+      color: #fff;
+    }
+    .xiv-item-filter-select:focus-visible { outline: 2px solid var(--xiv-gold); outline-offset: 2px; }
+    .xiv-item-source { color: var(--xiv-blue); }
+    #xiv-item-duty-field[hidden] { display: none; }
+  </style>
+  <script nonce="{{ request.csp_nonce }}">
+    document.addEventListener('DOMContentLoaded', () => {
+      const form = document.getElementById('xiv-item-filters');
+      const sourceType = document.getElementById('xiv-item-source-type');
+      const duty = document.getElementById('xiv-item-duty');
+      if (duty) {
+        const field = document.getElementById('xiv-item-duty-field');
+        const groups = Array.from(duty.querySelectorAll('optgroup'));
+        const showDuties = () => {
+          const kind = sourceType.value;
+          for (const group of groups) {
+            group.hidden = group.disabled = Boolean(kind && group.dataset.kind !== kind);
+          }
+          field.hidden = groups.every(group => group.disabled);
+          duty.disabled = field.hidden;
+        };
+        sourceType.addEventListener('change', () => {
+          const selectedGroup = duty.selectedOptions[0]?.closest('optgroup');
+          if (sourceType.value && selectedGroup?.dataset.kind !== sourceType.value) duty.value = '';
+          showDuties();
+        });
+        showDuties();
+      }
+      form.addEventListener('change', event => {
+        if (event.target.matches('select')) form.requestSubmit();
+      });
+      form.elements.namedItem('q').addEventListener('keydown', event => {
+        if (event.key !== 'Enter' || event.isComposing) return;
+        event.preventDefault();
+        form.requestSubmit();
+      });
+    });
+  </script>
+  <p class="mb-3 text-sm text-gray-300">{{ total }} matching item{{ total|pluralize }}</p>
+  <ul class="xiv-tool-grid xiv-plan">
+    {% for item in items %}
+    <li>
+      <a href="{% url 'ffxiv_item' item.id %}" class="xiv-tool-card">
+        {% if item.icon_url %}<img src="{{ item.icon_url }}" width="40" height="40" loading="lazy" alt="" class="rounded-lg shrink-0">{% endif %}
+        <span class="min-w-0">
+          <strong class="block break-words text-white">{{ item.name }}</strong>
+          <span class="block text-sm text-gray-300">{{ item.category }}{% if item.item_level %} · iLv {{ item.item_level }}{% endif %}</span>
+          {% if item.required_level %}<span class="block text-xs text-gray-300">Requires Lv {{ item.required_level }}</span>{% endif %}
+          {% if duty_id != None %}
+          {% for acquisition in item.sources %}
+          {% if acquisition.duty_id == duty_id %}<span class="xiv-item-source mt-1 block text-xs">{{ acquisition.name }}</span>{% endif %}
+          {% endfor %}
+          {% elif item.source_labels %}
+          <span class="xiv-item-source mt-1 block text-xs">{{ item.source_labels|join:" · " }}</span>
+          {% else %}
+          <span class="mt-1 block text-xs text-gray-400">Source unverified</span>
+          {% endif %}
+        </span>
+      </a>
+    </li>
+    {% empty %}
+    <li class="text-gray-300">No items match these filters.</li>
+    {% endfor %}
+  </ul>
+  {% if pages > 1 %}
+  <nav aria-label="Item pages" class="mt-5 flex flex-wrap items-center gap-4 text-sm">
+    {% if previous %}<a class="text-blue-200 underline" href="?{{ previous }}">Previous</a>{% endif %}
+    <span>Page {{ page }} of {{ pages }}</span>
+    {% if next %}<a class="text-blue-200 underline" href="?{{ next }}">Next</a>{% endif %}
+  </nav>
+  {% endif %}
+  <p class="mt-5 text-sm text-gray-300">Item data from <a class="text-blue-200 underline" href="https://v2.xivapi.com/">XIVAPI</a>. Game data and artwork © SQUARE ENIX.</p>
+  {% if source.duty_rewards_revision %}
+  <p class="text-sm text-gray-300">Duty rewards from <a class="text-blue-200 underline" href="https://ffxivteamcraft.com/">FFXIV Teamcraft</a>.</p>
+  {% endif %}
+  {% endif %}
+</main>
+{% endblock %}

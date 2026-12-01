@@ -1,0 +1,37 @@
+{
+  "schema": "questlog.wowf.quest-source.v1",
+  "release": {
+    "id": "server-a-wowf-pilot-20261118-source01",
+    "game": "wow_forever",
+    "client_version": "1.60.1",
+    "client_build": 70959,
+    "interface": 16001,
+    "locale": "enUS",
+    "compatibility": "unverified_exact_build",
+    "reason": "The public source identifies its flavor as WoW Forever but does not bind these records to client build 70959."
+  },
+  "source": {
+    "provider": "Forever Database",
+    "origin": "https://data.morthen.net",
+    "repository": "https://github.com/Stein-N/WoW-Quest-Database",
+    "repository_tag": "v0.1.6",
+    "repository_commit": "8153cf7536636208c91bc88e34082d1dc1bdeac0",
+    "license": "GPL-3.0",
+    "captured_at": "2026-11-19T04:01:27Z",
+    "provider_meta_sha256": "1afefb8d7de145cc51f9912a51d6e70dee2bec1b7f1b8d7581378c82e4aa59ae",
+    "provider_shards": [
+      {"path": "/data/forever/quest/1.json", "sha256": "eee075f9e598f4dccfb51e08211b209eb63b16cf6c4a3eb58d6322ee27866988"},
+      {"path": "/data/forever/quest/2.json", "sha256": "e5a2e23f713a0f5235f86becbf06ab8a7633dac398dc67b1675291f7dd97ecdc"}
+    ],
+    "upstream": {
+      "questie": "5c094f6 2026-10-25",
+      "vmangos": "db-sqlite-70e38cd (2026-11-17)"
+    }
+  },
+  "records": [
+    {"quest_id": 170, "name": "A New Threat", "quest_level": 2, "minimum_level": 1, "prerequisite_ids": [179], "next_quest_ids": [], "area_id": 132, "zone_name": "Coldridge Valley", "ui_map_id": 1426, "reward_xp_source_amount": 170, "source_labels": ["questie", "vmangos"]},
+    {"quest_id": 182, "name": "The Troll Cave", "quest_level": 4, "minimum_level": 1, "prerequisite_ids": [], "next_quest_ids": [218], "area_id": 132, "zone_name": "Coldridge Valley", "ui_map_id": 1426, "reward_xp_source_amount": 355, "source_labels": ["questie", "vmangos"]},
+    {"quest_id": 183, "name": "The Boar Hunter", "quest_level": 3, "minimum_level": 1, "prerequisite_ids": [], "next_quest_ids": [], "area_id": 132, "zone_name": "Coldridge Valley", "ui_map_id": 1426, "reward_xp_source_amount": 250, "source_labels": ["questie", "vmangos"]},
+    {"quest_id": 233, "name": "Coldridge Valley Mail Delivery", "quest_level": 3, "minimum_level": 1, "prerequisite_ids": [179], "next_quest_ids": [234], "area_id": 132, "zone_name": "Coldridge Valley", "ui_map_id": 1426, "reward_xp_source_amount": 190, "source_labels": ["questie", "vmangos"]}
+  ]
+}

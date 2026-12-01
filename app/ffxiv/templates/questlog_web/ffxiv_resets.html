@@ -3,53 +3,31 @@
 {% block title %}Reset Checklist - FFXIV Tools | QuestLog{% endblock %}
 
 {% block web_content %}
-<div class="p-4 sm:p-6 max-w-5xl mx-auto">
+{% include "questlog_web/partials/ffxiv_hub_style.html" %}
+<div class="xiv-shell p-4 sm:p-6 max-w-5xl mx-auto">
 
-  <!-- Header -->
-  <div class="flex flex-col sm:flex-row sm:items-end gap-4 mb-6">
-    <div class="flex items-center gap-4">
-      <div class="w-14 h-14 rounded-2xl bg-purple-900/40 border border-purple-800/40 flex items-center justify-center flex-shrink-0">
-        <i class="fas fa-redo text-purple-400 text-2xl"></i>
-      </div>
-      <div>
-        <div class="flex items-center gap-2 text-sm text-gray-500 mb-1">
-          <a href="/ffxiv/" class="hover:text-white transition">FFXIV</a>
-          <i class="fas fa-chevron-right text-xs"></i>
-          <a href="/ffxiv/tools/" class="hover:text-white transition">Tools</a>
-          <i class="fas fa-chevron-right text-xs"></i>
-          <span class="text-gray-300">Reset Checklist</span>
-        </div>
-        <h1 class="text-3xl font-extrabold text-white leading-tight">Reset Checklist</h1>
-        <p class="text-purple-300 text-sm font-medium">Daily &amp; weekly tasks with live countdowns</p>
-      </div>
-    </div>
-    <div class="sm:ml-auto flex items-center gap-3">
-      <button type="button" data-reset-action="clear-all" class="text-xs text-gray-500 hover:text-red-400 transition border border-neutral-700 hover:border-red-700/50 px-3 py-1.5 rounded-lg">
-        <i class="fas fa-undo mr-1"></i>Clear All
-      </button>
-      <a href="/ffxiv/tools/" class="text-xs text-gray-500 hover:text-gray-300 transition flex items-center gap-1">
-        <i class="fas fa-arrow-left text-[10px]"></i> All Tools
-      </a>
-    </div>
+  {% include "questlog_web/partials/ffxiv_tool_header.html" with heading="Reset Checklist" description="Check off your daily and weekly tasks and see when they reset." scene="valley" %}
+  <div class="xiv-tool-actions">
+    <button type="button" data-reset-action="clear-all" class="xiv-tool-action xiv-tool-action-secondary">Clear checklist</button>
   </div>
 
   <!-- Reset Clocks -->
   <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-8">
     <div class="bg-neutral-900 border border-neutral-800 rounded-2xl p-4">
       <p class="text-xs text-gray-500 font-semibold uppercase tracking-wide mb-1">Daily Reset</p>
-      <p class="text-white font-bold text-lg">15:00 UTC</p>
+      <p class="text-white font-bold text-lg"><time data-reset-time="daily">15:00 UTC</time></p>
       <p id="daily-countdown" class="text-purple-400 font-mono text-sm mt-0.5">--:--:--</p>
       <p class="text-gray-600 text-xs mt-1">Resets in <span id="daily-label" class="text-gray-500"></span></p>
     </div>
     <div class="bg-neutral-900 border border-neutral-800 rounded-2xl p-4">
       <p class="text-xs text-gray-500 font-semibold uppercase tracking-wide mb-1">GC Reset</p>
-      <p class="text-white font-bold text-lg">20:00 UTC</p>
+      <p class="text-white font-bold text-lg"><time data-reset-time="gc">20:00 UTC</time></p>
       <p id="gc-countdown" class="text-blue-400 font-mono text-sm mt-0.5">--:--:--</p>
       <p class="text-gray-600 text-xs mt-1">Supply &amp; Provisioning</p>
     </div>
     <div class="bg-neutral-900 border border-neutral-800 rounded-2xl p-4">
       <p class="text-xs text-gray-500 font-semibold uppercase tracking-wide mb-1">Weekly Reset</p>
-      <p class="text-white font-bold text-lg">Tuesday 08:00 UTC</p>
+      <p class="text-white font-bold text-lg"><time data-reset-time="weekly">Tuesday 08:00 UTC</time></p>
       <p id="weekly-countdown" class="text-indigo-400 font-mono text-sm mt-0.5">--:--:--</p>
       <p class="text-gray-600 text-xs mt-1">Resets in <span id="weekly-label" class="text-gray-500"></span></p>
     </div>
@@ -58,14 +36,14 @@
   <!-- Note -->
   <div class="text-xs text-gray-600 mb-5 flex items-center gap-2">
     <i class="fas fa-info-circle text-neutral-700"></i>
-    Checkboxes are saved in your browser. They auto-clear when the relevant reset occurs.
+    Times use your device’s time zone. Checkboxes are saved in your browser. They auto-clear when the relevant reset occurs.
   </div>
 
   <!-- Daily Section -->
   <div class="mb-8">
     <h2 class="text-xs font-bold uppercase tracking-widest text-purple-400 mb-3 flex items-center gap-2">
       <span class="h-px flex-1 bg-neutral-800"></span>
-      Daily Tasks <span class="text-gray-600 font-normal normal-case tracking-normal">resets 15:00 UTC</span>
+      Daily Tasks <span class="text-gray-600 font-normal normal-case tracking-normal">resets <time data-reset-time="daily">15:00 UTC</time></span>
       <span class="h-px flex-1 bg-neutral-800"></span>
     </h2>
     <div class="space-y-1.5" id="daily-list"></div>
@@ -75,7 +53,7 @@
   <div class="mb-8">
     <h2 class="text-xs font-bold uppercase tracking-widest text-blue-400 mb-3 flex items-center gap-2">
       <span class="h-px flex-1 bg-neutral-800"></span>
-      Grand Company Daily <span class="text-gray-600 font-normal normal-case tracking-normal">resets 20:00 UTC</span>
+      Grand Company Daily <span class="text-gray-600 font-normal normal-case tracking-normal">resets <time data-reset-time="gc">20:00 UTC</time></span>
       <span class="h-px flex-1 bg-neutral-800"></span>
     </h2>
     <div class="space-y-1.5" id="gc-list"></div>
@@ -85,7 +63,7 @@
   <div class="mb-8">
     <h2 class="text-xs font-bold uppercase tracking-widest text-indigo-400 mb-3 flex items-center gap-2">
       <span class="h-px flex-1 bg-neutral-800"></span>
-      Weekly Tasks <span class="text-gray-600 font-normal normal-case tracking-normal">resets Tuesday 08:00 UTC</span>
+      Weekly Tasks <span class="text-gray-600 font-normal normal-case tracking-normal">resets <time data-reset-time="weekly">Tuesday 08:00 UTC</time></span>
       <span class="h-px flex-1 bg-neutral-800"></span>
     </h2>
     <div class="space-y-1.5" id="weekly-list"></div>
@@ -95,7 +73,7 @@
   <div class="mb-8">
     <h2 class="text-xs font-bold uppercase tracking-widest text-cyan-400 mb-3 flex items-center gap-2">
       <span class="h-px flex-1 bg-neutral-800"></span>
-      Cosmic Exploration <span class="text-gray-600 font-normal normal-case tracking-normal">resets 09:00 UTC daily</span>
+      Cosmic Exploration <span class="text-gray-600 font-normal normal-case tracking-normal">resets <time data-reset-time="cosmic">09:00 UTC</time> daily</span>
       <span class="h-px flex-1 bg-neutral-800"></span>
     </h2>
     <div class="space-y-1.5" id="cosmic-list"></div>
@@ -105,21 +83,20 @@
 
 <script nonce="{{ request.csp_nonce }}">
 // Reset time helpers
-function getNextUTCReset(hour, minute) {
-  const now = new Date();
-  const next = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), hour, minute || 0, 0, 0));
+function getNextUTCReset(hour, now = new Date()) {
+  const next = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), hour, 0, 0, 0));
   if (next <= now) next.setUTCDate(next.getUTCDate() + 1);
   return next;
 }
 
-function getNextWeeklyReset() {
+function getNextWeeklyReset(now) {
   // Tuesday 08:00 UTC
-  const now = new Date();
   const next = new Date(now);
   next.setUTCHours(8, 0, 0, 0);
   const day = next.getUTCDay(); // 0=Sun, 2=Tue
-  const daysUntilTue = (2 - day + 7) % 7 || 7;
+  const daysUntilTue = (2 - day + 7) % 7;
   next.setUTCDate(next.getUTCDate() + daysUntilTue);
+  if (next <= now) next.setUTCDate(next.getUTCDate() + 7);
   return next;
 }
 
@@ -137,25 +114,37 @@ function fmtCountdown(ms) {
   return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(sec).padStart(2,'0')}`;
 }
 
+const localTime = new Intl.DateTimeFormat(undefined, {
+  hour: 'numeric', minute: '2-digit', timeZoneName: 'short',
+});
+const localWeeklyTime = new Intl.DateTimeFormat(undefined, {
+  weekday: 'long', hour: 'numeric', minute: '2-digit', timeZoneName: 'short',
+});
+
 function updateClocks() {
-  const now = Date.now();
-  const daily = getNextUTCReset(15, 0);
-  const gc    = getNextUTCReset(20, 0);
-  const weekly = getNextWeeklyReset();
-  const cosmic = getNextUTCReset(9, 0);
+  const now = new Date();
+  const resets = {
+    daily: getNextUTCReset(15, now),
+    gc: getNextUTCReset(20, now),
+    weekly: getNextWeeklyReset(now),
+    cosmic: getNextUTCReset(9, now),
+  };
 
-  const dailyEl = document.getElementById('daily-countdown');
-  const gcEl    = document.getElementById('gc-countdown');
-  const weeklyEl= document.getElementById('weekly-countdown');
-  if (dailyEl)  dailyEl.textContent  = fmtCountdown(daily - now);
-  if (gcEl)     gcEl.textContent     = fmtCountdown(gc - now);
-  if (weeklyEl) weeklyEl.textContent = fmtCountdown(weekly - now);
+  for (const label of document.querySelectorAll('[data-reset-time]')) {
+    const type = label.dataset.resetTime;
+    const reset = resets[type];
+    const timestamp = reset.toISOString();
+    if (label.dateTime !== timestamp) {
+      label.dateTime = timestamp;
+      label.textContent = (type === 'weekly' ? localWeeklyTime : localTime).format(reset);
+    }
+  }
 
-  // Auto-clear checks when reset passes
-  autoReset('daily', daily);
-  autoReset('gc', gc);
-  autoReset('weekly', weekly);
-  autoReset('cosmic', cosmic);
+  for (const [type, reset] of Object.entries(resets)) {
+    const countdown = document.getElementById(`${type}-countdown`);
+    if (countdown) countdown.textContent = fmtCountdown(reset - now);
+    autoReset(type, reset);
+  }
 }
 
 // localStorage key format: ql_ffxiv_check_{type}_{id}
@@ -207,7 +196,7 @@ const TASKS = {
     { id: 'hunt_bills',          label: 'Hunt Daily Mark Bills',            icon: 'fas fa-crosshairs', color: 'text-red-400', note: 'Allied/Centurio Seals' },
     { id: 'mini_cactpot',        label: 'Mini Cactpot (3 tickets)',         icon: 'fas fa-ticket-alt', color: 'text-yellow-300', note: 'Gold Saucer' },
     { id: 'frontline',           label: 'Frontline Daily',                  icon: 'fas fa-flag', color: 'text-blue-400', note: '' },
-    { id: 'leve_allowances',     label: 'Levequest Allowances',             icon: 'fas fa-scroll', color: 'text-amber-400', note: '+3 at 00:00 & 12:00 UTC' },
+    { id: 'leve_allowances',     label: 'Levequest Allowances',             icon: 'fas fa-scroll', color: 'text-amber-400', note: () => `+3 at ${localTime.format(getNextUTCReset(0))} and ${localTime.format(getNextUTCReset(12))}` },
   ],
   gc: [
     { id: 'gc_supply',           label: 'GC Supply & Provisioning',         icon: 'fas fa-shield-alt', color: 'text-blue-400', note: 'Seals + EXP' },
@@ -238,7 +227,7 @@ const TASKS = {
     { id: 'blue_mage_log',       label: 'Masked Carnivale',                  icon: 'fas fa-mask', color: 'text-blue-300',    note: 'Blue Mage weekly targets' },
   ],
   cosmic: [
-    { id: 'cosmic_daily',        label: 'Stellar Successes Daily Objectives', icon: 'fas fa-star', color: 'text-cyan-400', note: 'Resets 09:00 UTC' },
+    { id: 'cosmic_daily',        label: 'Stellar Successes Daily Objectives', icon: 'fas fa-star', color: 'text-cyan-400', note: () => `Resets at ${localTime.format(getNextUTCReset(9))}` },
     { id: 'cosmic_ranking',      label: 'Star Contributor Check-in',          icon: 'fas fa-chart-line', color: 'text-cyan-300', note: 'Daily ranking period' },
   ],
 };
@@ -260,6 +249,7 @@ function renderSection(type) {
 
   el.innerHTML = tasks.map(task => {
     const checked = isChecked(type, task.id);
+    const note = typeof task.note === 'function' ? task.note() : task.note;
     return `
     <label class="flex items-center gap-3 px-4 py-3 rounded-xl border ${SECTION_COLORS[type]} bg-neutral-900/60 cursor-pointer transition select-none ${checked ? 'opacity-50' : ''}">
       <input type="checkbox" class="hidden" data-reset-type="${type}" data-reset-task="${task.id}">
@@ -270,7 +260,7 @@ function renderSection(type) {
       <i class="${task.icon} ${task.color} text-sm flex-shrink-0 w-4 text-center"></i>
       <div class="flex-1 min-w-0">
         <p class="text-sm ${checked ? 'line-through text-gray-600' : 'text-white'}">${task.label}</p>
-        ${task.note ? `<p class="text-[11px] text-gray-600">${task.note}</p>` : ''}
+        ${note ? `<p class="text-[11px] text-gray-600">${note}</p>` : ''}
       </div>
       ${checked ? '<i class="fas fa-check-circle text-green-600 text-sm flex-shrink-0"></i>' : ''}
     </label>`;

@@ -1,0 +1,75 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#15101e">
+  <title>{% if alfador_dock %}Alfador quick chat{% else %}Alfador control panel{% endif %}</title>
+  {% if not alfador_dock %}
+  <link rel="manifest" href="{% url 'alfador_web_manifest' %}" crossorigin="use-credentials">
+  <link rel="icon" href="{% static 'alfador_ai/web-icon.svg' %}">
+  {% endif %}
+  <link rel="stylesheet" href="{% static 'alfador_ai/web-body.css' %}?v=settings01">
+  <script src="{% static 'alfador_ai/web-voice-turn.js' %}?v=2639b8ee" defer></script>
+  <script src="{% static 'alfador_ai/web-body.js' %}?v=reminder-completion01" defer></script>
+</head>
+<body{% if alfador_dock %} class="alfador-dock"{% endif %}>
+  <main id="alfador" data-session="{% url 'alfador_web_session' %}"
+        data-consent="{% url 'alfador_web_consent' %}"
+        data-events="{% url 'alfador_web_events' %}" data-input="{% url 'alfador_web_input' %}"
+        data-history="{% url 'alfador_web_history' %}"
+        {% if alfador_reminders and alfador_reminder_url %}data-reminders="{{ alfador_reminder_url }}"{% endif %}
+        data-voice-worklet="{% static 'alfador_ai/web-voice-input.js' %}?v=d058de8b"
+        data-audio="{% url 'alfador_web_audio' 'RESPONSE_ID' %}">
+    <header>
+      <h1>{% if alfador_dock %}Alfador{% else %}Alfador control panel{% endif %}</h1>
+      {% if not alfador_dock %}
+      {% url 'alfador_web_settings' as settings_url %}
+      {% if settings_url %}<a class="settings-link" href="{{ settings_url }}">Settings</a>{% endif %}
+      {% endif %}
+      <p id="status" role="status">Connecting to Core…</p>
+      <div id="voice-dots" aria-hidden="true" hidden><i></i><i></i><i></i><i></i><i></i></div>
+      <button id="connect" type="button" hidden>Reconnect</button>
+      <button id="consent" type="button" hidden>Allow chat and voice</button>
+      <button id="research-consent" type="button" hidden>Allow QuestLog game lookups</button>
+      <a id="research-review" target="_blank" rel="noopener noreferrer" hidden>Review QuestLog access</a>
+      <button id="play" type="button" hidden>Play voice reply</button>
+    </header>
+    <iframe id="character" src="{% url 'alfador_web_character' %}" title="Alfador the Unamused"
+            sandbox="allow-scripts allow-same-origin" referrerpolicy="no-referrer"></iframe>
+    <p id="history-status" role="status" hidden></p>
+    <button id="history-older" type="button" hidden>Older messages</button>
+    <section id="messages" role="log" aria-label="Conversation" aria-relevant="additions"></section>
+    {% if not alfador_dock %}
+      {% if alfador_reminders %}
+        <details id="reminders-panel" open>
+          <summary>Reminders</summary>
+          <ul id="reminder-list">
+            {% for reminder in alfador_reminders.items %}
+              <li><span>{{ reminder.label }}</span>
+                  <time datetime="{{ reminder.local_due }}">{% if reminder.status == 'due' %}Due · {% endif %}{{ reminder.display_due }}</time></li>
+            {% empty %}
+              <li>{% if alfador_reminders.unavailable %}Reminders are temporarily unavailable.{% else %}No active reminders.{% endif %}</li>
+            {% endfor %}
+          </ul>
+        </details>
+      {% endif %}
+    {% endif %}
+    <form id="composer">
+      {% csrf_token %}
+      <label for="prompt">Message Alfador</label>
+      <div class="entry">
+        <textarea id="prompt" rows="2" maxlength="4000" enterkeyhint="send"></textarea>
+        <button id="send" type="submit" disabled>Send</button>
+      </div>
+      <div class="controls">
+        <button id="voice-mode" type="button" aria-pressed="false" disabled>Voice</button>
+        <button id="mic" type="button" disabled>Talk</button>
+        <button id="stop" type="button" disabled>Stop reply</button>
+      </div>
+    </form>
+    <audio id="voice" preload="none"></audio>
+  </main>
+</body>
+</html>

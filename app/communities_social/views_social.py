@@ -118,6 +118,14 @@ def _community_feed_slug(name):
     return re.sub(r'[^a-z0-9]+', '-', (name or '').lower()).strip('-')
 
 
+def _community_feed_url(db, community):
+    from app.communities_social.gamer_hubs import hub_for, hub_url_for
+
+    if db is not None and hub_for(db, community):
+        return hub_url_for(db, community.id)
+    return f'/communities/{_community_feed_slug(community.name)}/'
+
+
 def _community_feed_links(content):
     """Extract safe links from the full wall post, including links after its excerpt."""
     links = []
@@ -153,7 +161,7 @@ def _community_feed_image_map(db, posts):
 
 def _serialize_community_feed_post(
     post, community, current_user_id=None, *, image_map=None,
-    following_ids=None, lfg_group=None,
+    following_ids=None, lfg_group=None, db=None,
 ):
     """Adapt a canonical wall post for the shared feed card renderer."""
     links = _community_feed_links(post.content)
@@ -184,7 +192,7 @@ def _serialize_community_feed_post(
             'height': None,
         }]
 
-    community_url = f'/communities/{_community_feed_slug(community.name)}/'
+    community_url = _community_feed_url(db, community)
     wall_url = f'{community_url}#post-{post.id}'
     return {
         'id': f'community-{post.id}',
@@ -255,6 +263,29 @@ def _regular_lfg_feed_map(db, posts, viewer=None):
     return build_group_post_payload_map(db, groups, viewer=viewer)
 
 
+def public_regular_feed_query(db, game_filters=()):
+    """Share network post visibility between discovery feeds and game hubs."""
+    # Always exclude posts from banned, disabled, hidden, or
+    # non-discoverable authors. Keep this aligned with trending counts.
+    hidden_ids = [u.id for u in db.query(WebUser.id).filter(
+        (WebUser.is_banned == True) |
+        (WebUser.is_disabled == True) |
+        (WebUser.is_hidden == True) |
+        (WebUser.allow_discovery == False)
+    ).all()]
+    query = db.query(WebPost).filter(
+        WebPost.is_deleted == False,
+        WebPost.is_hidden == False,
+    )
+    if hidden_ids:
+        query = query.filter(~WebPost.author_id.in_(hidden_ids))
+    if game_filters:
+        query = query.filter(func.lower(WebPost.game_tag_name).in_(
+            [name.casefold() for name in game_filters]
+        ))
+    return query
+
+
 def _visible_community_feed_query(
     db, *, blocked_ids=None, author_ids=None, game_filters=None,
 ):
@@ -286,6 +317,47 @@ def _visible_community_feed_query(
             [name.casefold() for name in game_filters]
         ))
     return query
+
+
+def public_game_post_preview(db, *, game_names, viewer, blocked_ids, limit):
+    """Return short public feed cards backed by the original post permalinks."""
+    preferences = _feed_preferences(viewer)
+    regular = _filter_regular_feed_query(public_regular_feed_query(db, game_names), preferences)
+    regular = regular.join(WebUser, WebUser.id == WebPost.author_id).filter(
+        ~WebPost.post_type.in_(('member_joined', 'lfg_group')),
+        WebPost.lfg_group_id.is_(None),
+        WebPost.public_id.isnot(None),
+        WebPost.public_id != '',
+    )
+    if blocked_ids:
+        regular = regular.filter(~WebPost.author_id.in_(blocked_ids))
+    rows = []
+    for post, author in regular.add_entity(WebUser).order_by(
+        WebPost.created_at.desc(), WebPost.id.desc(),
+    ).limit(limit):
+        rows.append({
+            'author': author.display_name or author.username,
+            'excerpt': post.content or '',
+            'created_at': post.created_at,
+            'url': reverse('questlog_web_post_detail', args=[post.public_id]),
+        })
+
+    if preferences['feed_show_community']:
+        community_posts = _visible_community_feed_query(
+            db, blocked_ids=blocked_ids, game_filters=game_names,
+        )
+        community_posts = community_posts.filter(WebCommunityPost.lfg_group_id.is_(None))
+        for post, community in community_posts.order_by(
+            WebCommunityPost.created_at.desc(), WebCommunityPost.id.desc(),
+        ).limit(limit):
+            rows.append({
+                'author': community.name,
+                'excerpt': post.content or '',
+                'created_at': post.created_at,
+                'url': f'{_community_feed_url(db, community)}#post-{post.id}',
+            })
+
+    return sorted(rows, key=lambda row: row['created_at'], reverse=True)[:limit]
 
 
 # =============================================================================
@@ -897,6 +969,7 @@ def _get_feed_posts(request):
                     image_map=image_map,
                     following_ids=following_ids_set,
                     lfg_group=lfg_map.get(post.lfg_group_id),
+                    db=db,
                 ))
             else:
                 serialized = serialize_post(
@@ -1130,24 +1203,7 @@ def api_global_posts(request):
         preferences = _feed_preferences(request.web_user) if request.web_user else {
             field: True for field in _FEED_PREFERENCE_FIELDS
         }
-        # Always exclude posts from banned, disabled, hidden, or
-        # non-discoverable authors. Keep this aligned with trending counts.
-        hidden_ids = [u.id for u in db.query(WebUser.id).filter(
-            (WebUser.is_banned == True) |
-            (WebUser.is_disabled == True) |
-            (WebUser.is_hidden == True) |
-            (WebUser.allow_discovery == False)
-        ).all()]
-        query = db.query(WebPost).filter(
-            WebPost.is_deleted == False,
-            WebPost.is_hidden == False,
-        )
-        if hidden_ids:
-            query = query.filter(~WebPost.author_id.in_(hidden_ids))
-        if game_filters:
-            query = query.filter(func.lower(WebPost.game_tag_name).in_(
-                [name.casefold() for name in game_filters]
-            ))
+        query = public_regular_feed_query(db, game_filters)
         if feed_mode in ('new_players', 'newcomers'):
             query = query.join(WebUser, WebUser.id == WebPost.author_id).filter(
                 WebPost.post_type == 'member_joined',
@@ -1254,6 +1310,7 @@ def api_global_posts(request):
                     image_map=image_map,
                     following_ids=global_following_ids,
                     lfg_group=lfg_map.get(post.lfg_group_id),
+                    db=db,
                 ))
             else:
                 serialized = serialize_post(
@@ -1878,7 +1935,6 @@ def _get_recent_activity(request):
             pass
 
         # Community wall posts (last 2 days, top-level only, from public communities)
-        from app.questlog_web.views_pages import _community_slug as _cslug
         wall_posts = db.query(WebCommunityPost, WebCommunity).join(
             WebCommunity, WebCommunity.id == WebCommunityPost.community_id
         ).filter(
@@ -1901,7 +1957,6 @@ def _get_recent_activity(request):
                 msg += " (GIF)"
             elif post.media_type == 'image':
                 msg += " (photo)"
-            slug = _cslug(community.name)
             ticker.append({
                 'type': 'community_post',
                 'username': author.username,
@@ -1910,7 +1965,7 @@ def _get_recent_activity(request):
                 'message': msg,
                 'timestamp': post.created_at,
                 'community_name': community.name,
-                'community_url': f"/ql/communities/{slug}/#wall",
+                'community_url': f"{_community_feed_url(db, community)}#wall",
             })
 
         # Community game nights announced in last 2 days (upcoming only)
@@ -1927,7 +1982,6 @@ def _get_recent_activity(request):
         ).order_by(WebCommunityEvent.created_at.desc()).limit(6).all()
 
         for event, community in recent_events:
-            slug = _cslug(community.name)
             msg = f"scheduled a Game Night"
             if event.game_tag_name:
                 msg += f": {event.game_tag_name}"
@@ -1942,7 +1996,7 @@ def _get_recent_activity(request):
                 'message': msg,
                 'timestamp': event.created_at,
                 'community_name': community.name,
-                'community_url': f"/ql/communities/{slug}/#wall",
+                'community_url': f"{_community_feed_url(db, community)}#wall",
                 'event_title': event.title,
             })
 
@@ -2471,6 +2525,10 @@ def _notification_target_url(notification, actors=None, post_public_ids=None,
     target_type = notification.target_type
     target_id = safe_int(notification.target_id, None, 1)
 
+    if target_type in ('group_invite', 'group_join_request', 'group_join_result') and target_id:
+        return reverse('group_access', args=[target_id])
+    if target_type == 'group_event' and target_id:
+        return reverse('questlog_web_community_detail', args=[target_id]) + '#events'
     if target_type == 'post' and target_id in post_public_ids:
         return reverse(
             'questlog_web_post_detail',

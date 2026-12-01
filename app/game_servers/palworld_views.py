@@ -395,11 +395,13 @@ def survival_palworld(request):
                 for event, community in event_rows
             ]
 
+            from app.communities_social.gamer_hubs import community_game_match
+
             community_rows = db.query(WebCommunity).filter(
                 WebCommunity.is_active == True,
                 WebCommunity.is_banned == False,
                 WebCommunity.allow_discovery == True,
-                func.lower(WebCommunity.games).like('%palworld%'),
+                community_game_match(db, 'palworld'),
             ).order_by(WebCommunity.member_count.desc()).limit(24).all()
 
             # A community may have separate Discord and Fluxer rows. Present

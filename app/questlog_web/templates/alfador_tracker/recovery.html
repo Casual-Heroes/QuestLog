@@ -1,5 +1,11 @@
 {% extends "questlog_web/base_web.html" %}
 {% block title %}Recover Tracker link | QuestLog{% endblock %}
+{% block head_extra %}
+  {% if not decision %}
+    {# Preserve the first-party Origin on recovery form submissions. #}
+    <meta name="referrer" content="same-origin">
+  {% endif %}
+{% endblock %}
 {% block web_content %}
 <main class="mx-auto max-w-2xl px-6 py-12 text-neutral-100">
   <h1 class="text-3xl font-bold">Recover your existing Tracker link</h1>

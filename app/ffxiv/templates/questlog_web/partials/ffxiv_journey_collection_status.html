@@ -1,0 +1,11 @@
+      {% if collection.owned != None %}
+      <details class="xiv-more" data-collection-disclosure="{{ category }}-owned"><summary>Collected · {% if collection.owned_count != None %}{{ collection.owned_count }}{% else %}{{ collection.owned|length }}{% endif %}</summary>
+        {% include "questlog_web/partials/ffxiv_journey_collectible_tiles.html" with entries=collection.owned only %}
+      </details>
+      {% else %}<p class="xiv-help">Collection snapshot unavailable.</p>{% endif %}
+      {% if collection.missing != None %}
+      <details class="xiv-more mt-2" data-collection-disclosure="{{ category }}-missing"><summary>Missing · {% if collection.missing_count != None %}{{ collection.missing_count }}{% else %}{{ collection.missing|length }}{% endif %}</summary>
+        {% include "questlog_web/partials/ffxiv_journey_collectible_tiles.html" with entries=collection.missing only %}
+      </details>
+      {% elif collection.owned != None %}<p class="xiv-help">The collection or catalog is incomplete. Missing entries are unavailable.</p>{% endif %}
+      {% if synced_at %}<p class="xiv-help mt-2">Last character sync · {{ synced_at|date:"M j, Y" }}</p>{% endif %}

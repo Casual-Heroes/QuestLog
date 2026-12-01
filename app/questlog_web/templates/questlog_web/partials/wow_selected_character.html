@@ -1,0 +1,9 @@
+{% if selected_character %}
+<div class="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-neutral-800 bg-neutral-950/70 px-4 py-3">
+  <div>
+    <p class="text-xs font-bold text-neutral-400">Selected WoW Forever character</p>
+    <p class="mt-1 text-sm font-bold text-white">{{ selected_character.name }} <span class="font-normal text-neutral-400">· {{ selected_character.region|upper }}</span></p>
+  </div>
+  <a class="text-sm font-bold text-amber-300 hover:text-amber-200" href="{% url 'questlog_wow_character' %}">View My Character</a>
+</div>
+{% endif %}

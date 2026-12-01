@@ -34,25 +34,33 @@ class CompletedReviewTests(WorkflowTests):
             db.execute(update(store.reviews).where(store.reviews.c.id==row['id']).values(approval_expires_at=int(time.time())-10))
         return row,completed,name
 
-    def test_completed_receipt_stays_approved_after_expiry_without_renewed_authority(self):
+    def test_verified_work_moves_to_completed_with_or_without_approval_expiry(self):
         row,task,name=self.completed_fixture()
         pending=json.loads(self.http(views.listing,data={'view':'pending'}).content)
         self.assertEqual(pending['pending_count'],0);self.assertEqual(pending['reviews'],[])
         approved=json.loads(self.http(views.listing,data={'view':'approved'}).content)
-        entry=approved['reviews'][0]
+        self.assertEqual(approved['reviews'],[])
+        self.assertEqual(approved['counts']['completed'],1)
+        completed=json.loads(self.http(views.listing,data={'view':'completed'}).content)
+        entry=completed['reviews'][0]
         self.assertEqual(entry['status'],'expired')  # Execution authority really expired.
         self.assertEqual(entry['execution']['state'],'completed')
         self.assertEqual(entry['execution']['verified_receipt']['receipt_name'],name)
         self.assertFalse(entry['execution']['approval_available'])
         self.assertFalse(entry['execution']['automatic_execution'])
         selected=json.loads(self.http(views.listing,data={'view':'pending','selected':row['id']}).content)
-        self.assertEqual(selected['view'],'approved');self.assertEqual(selected['reviews'][0]['id'],row['id'])
+        self.assertEqual(selected['view'],'completed');self.assertEqual(selected['reviews'][0]['id'],row['id'])
         self.assertIsNone(self.op('claim')['task'])
         with self.db() as db:
             original=db.execute(select(store.reviews).where(store.reviews.c.id==row['id'])).mappings().one()
             self.assertLess(original['approval_expires_at'],time.time())
             self.assertEqual(db.execute(select(func.count()).select_from(store.events).where(
                 store.events.c.review_id==row['id'],store.events.c.action=='approve')).scalar_one(),1)
+            db.execute(update(store.reviews).where(store.reviews.c.id==row['id']).values(
+                approval_expires_at=int(time.time())+3600))
+        approved=json.loads(self.http(views.listing,data={'view':'approved'}).content)
+        self.assertEqual(approved['reviews'],[])
+        self.assertEqual(approved['counts']['completed'],1)
 
     def test_completed_label_without_receipt_remains_pending_and_unverified(self):
         row,task,_=self.completed_fixture(with_receipt=False)
@@ -60,6 +68,7 @@ class CompletedReviewTests(WorkflowTests):
         self.assertEqual(result['pending_count'],1)
         self.assertEqual(result['reviews'][0]['execution']['state'],'completion_unverified')
         self.assertFalse(result['reviews'][0]['execution']['approval_available'])
+        self.assertEqual(result['counts']['completed'],0)
 
     def test_wrong_receipt_bytes_do_not_remove_pending_work(self):
         row,task,name=self.completed_fixture()

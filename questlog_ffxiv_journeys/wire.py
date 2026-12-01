@@ -7,7 +7,7 @@ def obj(properties, optional=()):
             'required': [key for key in properties if key not in optional]}
 
 
-def document():
+def document(*, include_planning=True):
     integer = {'type': 'integer', 'minimum': 0, 'maximum': 2**53-1}
     positive = {**integer, 'minimum': 1}
     nullable = lambda value: {'anyOf': [value, {'type': 'null'}]}
@@ -62,7 +62,13 @@ def document():
         'session_progress': {'type': ['integer', 'null']}, 'fresh': {'type': 'boolean'}, 'requires_attention': {'type': 'boolean'}})
     schemas = {'Journey': journey, 'EventRequest': obj({**base, 'event': {'oneOf': events}}),
         'ControlRequest': obj({**base, 'action': {'enum': ['start', 'resume', 'pause', 'end_session']}, 'generation': nullable(generation)}),
-        'SelectGoalsRequest': obj({**base, 'achievement_ids': {'type': 'array', 'maxItems': 3, 'uniqueItems': True, 'items': positive}}),
+        'SelectGoalsRequest': {'oneOf': [
+            obj({**base, 'achievement_ids': {'$ref': '#/components/schemas/GoalSelection'}}),
+            obj({'operation_id': operation, 'expected_snapshot_id': identity,
+                 'expected_achievement_ids': {'$ref': '#/components/schemas/GoalSelection'},
+                 'achievement_ids': {'$ref': '#/components/schemas/GoalSelection'}}),
+        ]},
+        'GoalSelection': {'type': 'array', 'maxItems': 3, 'uniqueItems': True, 'items': positive},
         'SnapshotRequest': {'oneOf': snapshots}, 'WatchPage': watch_page,
         'Goals': obj({'schema': {'const': 'questlog.ffxiv-goals.v1'}, 'revision': positive,
                       'results': {'type': 'array', 'maxItems': 3, 'items': goal}}),
@@ -78,6 +84,30 @@ def document():
             'applied_revision': positive, 'current_revision': positive, 'accepted': {'const': True}, 'recorded_at': stamp}),
         'Error': obj({'error': {'type': 'string', 'pattern': '^[a-z0-9_]{1,80}$'},
                       'error_description': {'type': 'string'}, 'request_id': identity})}
+    quest_row = obj({'work_id': {'type': 'integer', 'minimum': 1, 'maximum': 65535},
+                     'step': {'type': 'integer', 'minimum': 0, 'maximum': 255}})
+    quest_observation = {**base, 'schema': {'const': 'questlog.ffxiv-journey-quest-observation.v1'},
+        'character_commitment': {'type': 'string', 'pattern': '^[a-f0-9]{64}$'},
+        'generation': generation, 'sequence': {'type': 'integer', 'minimum': 1, 'maximum': 2147483647},
+        'observed_at': stamp}
+    schemas['QuestObservation'] = {'oneOf': [
+        obj({**quest_observation, 'status': {'const': 'partial'},
+             'normal': {'type': 'array', 'minItems': 1, 'maxItems': 30, 'items': quest_row}}),
+        obj({**quest_observation, 'status': {'const': 'unavailable'},
+             'normal': {'type': 'array', 'maxItems': 0}}),
+    ]}
+    journal = {
+        'schema': {'const': 'questlog.ffxiv-journey-quest-journal.v1'},
+        'id': identity, 'revision': positive, 'server_now': stamp,
+    }
+    schemas['QuestJournal'] = {'oneOf': [
+        obj({**journal, 'status': {'const': 'partial'}, 'observed_at': stamp,
+             'valid_until': stamp, 'normal': {'type': 'array', 'minItems': 1, 'maxItems': 30,
+            'items': obj({**quest_row['properties'], 'title': nullable({'type': 'string', 'maxLength': 512})})},
+        }),
+        obj({**journal, 'status': {'const': 'unavailable'}, 'observed_at': nullable(stamp),
+             'valid_until': {'type': 'null'}, 'normal': {'type': 'array', 'maxItems': 0}}),
+    ]}
     schemas['Manifest'] = obj({'schema': {'const': 'questlog.ffxiv-journeys-manifest.v1'},
         'version': {'const': '1.0.0'}, 'game': {'const': 'ffxiv'}, 'enabled': {'type': 'boolean'},
         'schema_installed': {'type': 'boolean'}, 'root': {'const': c.ROOT}, 'openapi_url': {'const': c.ROOT+'openapi/'},
@@ -89,6 +119,54 @@ def document():
         'watchlist_producer_compatibility_verified': {'const': False},
         'required_scopes': {'type': 'array', 'items': {'type': 'string'}}, 'sse_supported': {'const': False},
         'delivery': {'const': 'revision_bound_polling'}})
+    if include_planning:
+        plan_revision = {'type': 'string', 'pattern': '^[a-f0-9]{64}$'}
+        short_text = {'type': 'string', 'maxLength': 300}
+        notes = {'type': 'string', 'maxLength': 4000}
+        objective_id = {'type': 'string', 'pattern': '^[A-Za-z0-9]{1,32}$'}
+        objective_type = {'enum': ['session', 'goal', 'challenge']}
+        objective = {'id': objective_id, 'title': short_text, 'type': objective_type, 'is_public': {'type': 'boolean'}}
+        plan_fields = {
+            'available': {'const': True}, 'current_goal': nullable(short_text),
+            'next_action': nullable(short_text), 'private_notes': nullable(notes),
+            'current_objective_type': objective_type, 'next_objective_type': objective_type,
+            'share_current_goal': {'type': 'boolean'}, 'share_next_action': {'type': 'boolean'},
+            'updated_at': nullable(stamp),
+            'quest_queue': {'type': 'array', 'maxItems': 50, 'items': obj(objective)},
+            'completed_objectives': {
+                'type': 'array', 'maxItems': 100, 'items': obj({**objective, 'completed_at': stamp}),
+            },
+        }
+        request_fields = {
+            'operation_id': operation, 'expected_planning_revision': plan_revision,
+            'character_commitment': plan_revision,
+        }
+        plan_actions = {
+            'save_plan': {'current_goal': nullable(short_text), 'next_action': nullable(short_text),
+                          'private_notes': nullable(notes)},
+            'add': {'new_objective_title': short_text}, 'queue': {'new_objective_title': short_text},
+            'complete_current': {}, 'make_next': {'objective_id': objective_id},
+            'remove_queued': {'objective_id': objective_id},
+        }
+        schemas['PlanRequest'] = {'oneOf': [
+            obj({**request_fields, 'action': {'const': action}, **fields}) for action, fields in plan_actions.items()
+        ]}
+        schemas['Plan'] = obj({'schema': {'const': 'questlog.ffxiv-journey-plan.v1'}, 'journey_id': identity,
+                               'planning_revision': plan_revision, 'planning': obj(plan_fields)})
+        schemas['Moments'] = obj({'schema': {'const': 'questlog.ffxiv-journey-moments.v1'}, 'journey_id': identity,
+                                  'results': {'type': 'array', 'maxItems': 30,
+                                              'items': obj({'title': short_text, 'recorded_at': stamp})}})
+        schemas['PlanOperation'] = obj({
+            'schema': {'const': 'questlog.ffxiv-plan-operation.v1'}, 'operation_id': operation,
+            'applied_planning_revision': plan_revision, 'accepted': {'const': True}, 'recorded_at': stamp,
+        })
+        schemas['OperationResult'] = {'oneOf': [
+            {'$ref': '#/components/schemas/Operation'}, {'$ref': '#/components/schemas/PlanOperation'},
+        ]}
+        schemas['PlanConflict'] = obj({
+            **schemas['Error']['properties'], 'error': {'const': 'planning_revision_conflict'},
+            'planning_revision': plan_revision,
+        })
     ref = lambda name: {'$ref': '#/components/schemas/'+name}
     def operation(response, scope, request=None, paged=False):
         result = {'security': [{'trackerBearer': []}], 'x-required-scopes': ['tracker:journeys:read', scope],
@@ -111,9 +189,27 @@ def document():
     target = c.ROOT+'journeys/{journey_id}/'
     paths[target] = {'get': operation('Journey', 'tracker:journeys:read')}
     paths[target+'goals/'] = {'get': operation('Goals', 'tracker:journeys:read')}
-    paths[target+'operations/{operation_id}/'] = {'get': operation('Operation', 'tracker:journeys:read')}
+    paths[target+'quest-journal/'] = {
+        'get': operation('QuestJournal', 'tracker:journeys:read'),
+        'post': operation('QuestJournal', 'tracker:timing', 'QuestObservation'),
+    }
+    paths[target+'quest-journal/']['post']['x-required-scopes'].append('tracker:progress')
+    if include_planning:
+        paths[target+'plan/'] = {
+            'get': operation('Plan', 'tracker:journeys:read'),
+            'post': operation('PlanOperation', 'tracker:timing', 'PlanRequest'),
+        }
+        plan_write = paths[target+'plan/']['post']
+        plan_write['x-required-scopes'].append('tracker:progress')
+        plan_write['responses']['409']['content']['application/json']['schema'] = {
+            'anyOf': [ref('Error'), ref('PlanConflict')],
+        }
+        paths[target+'moments/'] = {'get': operation('Moments', 'tracker:journeys:read')}
+    paths[target+'operations/{operation_id}/'] = {'get': operation(
+        'OperationResult' if include_planning else 'Operation', 'tracker:journeys:read')}
     paths[target+'watchlist/'] = {'get': operation('WatchPage', 'tracker:journeys:read', paged=True)}
     paths[target+'watchlist/']['get']['parameters'].append({'in': 'query', 'name': 'expected_revision', 'schema': positive})
+    paths[target+'watchlist/']['get']['parameters'].append({'in': 'query', 'name': 'expected_snapshot_id', 'schema': identity})
     for suffix, request in (('control', 'ControlRequest'), ('events', 'EventRequest'), ('select-goals', 'SelectGoalsRequest'), ('watchlist-snapshots', 'SnapshotRequest')):
         paths[target+suffix+'/'] = {'post': operation('Journey', 'tracker:timing', request)}
         if suffix in ('select-goals', 'watchlist-snapshots'):

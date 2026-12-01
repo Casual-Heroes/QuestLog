@@ -26,22 +26,33 @@ def account(value, now):
 
 
 def clear(value):
+    value.pop('quest_journal', None)
+    value.pop('companion_job_epoch', None)
+    value.pop('companion_job_observed_at', None)
     value.update(generation=None, sequence=0, source_observed_at=None,
                  lease_until=0, life='unknown', context=None, last_observed_at=0)
     if value['duty'] is not None:
         value['duty']['live'] = False
 
 
+def source_deadline(value):
+    # Until the first context arrives, accounted_at is the reservation time.
+    # Keep this window separate from the lease that accrues actual play time.
+    return value['lease_until'] or value['accounted_at'] + LEASE
+
+
 def control(value, action, now, generation=None):
     value = deepcopy(value)
+    deadline = source_deadline(value)
     account(value, now)
+    value.pop('tracking_auto_wait', None)
     if action in ('pause', 'end_session', 'unlink'):
         value['status'] = 'paused'
         clear(value)
     elif action in ('start', 'resume'):
         if value['status'] == 'ended':
             raise TrackerError('journey_ended', status=409)
-        if value['status'] == 'tracking' and (not value['lease_until'] or now < value['lease_until']):
+        if value['status'] == 'tracking' and now < deadline:
             raise TrackerError('already_tracking', status=409)
         clear(value)
         if action == 'start':
@@ -54,6 +65,7 @@ def control(value, action, now, generation=None):
 
 def observe(value, event, now):
     value = deepcopy(value)
+    deadline = source_deadline(value)
     account(value, now)
     if value['status'] != 'tracking' or event['generation'] != value['generation']:
         raise TrackerError('fresh_tracking_context_required', status=409)
@@ -63,18 +75,22 @@ def observe(value, event, now):
         raise TrackerError('observation_time_regression', status=409)
     if value['sequence'] == 0 and event['kind'] != 'context':
         raise TrackerError('context_baseline_required', status=409)
-    if value['lease_until'] and now >= value['lease_until']:
+    if now >= deadline:
         raise TrackerError('source_expired_resume_required', status=409)
     value.update(sequence=event['sequence'], last_observed_at=event['observed_at'])
     kind = event['kind']
     if kind == 'unavailable':
         clear(value)
         value['status'] = 'paused'
+        value['tracking_auto_wait'] = True
         return value
     if kind in ('context', 'heartbeat'):
         if kind == 'context':
             previous = value['context']
             context = event['context']
+            if previous is None or previous['job_id'] != context['job_id'] or 'companion_job_epoch' not in value:
+                value['companion_job_epoch'] = event['sequence']
+                value['companion_job_observed_at'] = event['observed_at']
             # A context baseline is not evidence of a death/duty result.
             value.update(context=context, life=event['life'])
             if previous and (previous['duty_id'], previous['territory_id']) != (context['duty_id'], context['territory_id']):
@@ -116,6 +132,10 @@ def observe(value, event, now):
 
 def projection(value, now):
     value = deepcopy(value)
+    value.pop('quest_journal', None)  # Separate additive wire, preserve Journey v1.
+    value.pop('tracking_auto_wait', None)
+    value.pop('companion_job_epoch', None)
+    value.pop('companion_job_observed_at', None)
     account(value, now)
     fresh = value['status'] == 'tracking' and value['context'] is not None and now < value['lease_until']
     if not fresh:

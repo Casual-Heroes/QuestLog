@@ -17,6 +17,7 @@ Including another URLconf
 from django.contrib import admin
 from django.urls import path, include
 from app import views
+from questlog_ffxiv_journeys.urls import tracker_urlpatterns
 
 
 urlpatterns = [
@@ -27,4 +28,5 @@ urlpatterns = [
     # Django admin disabled - not in use and causes template errors
     # path('admin/', admin.site.urls),
     path('', include('app.urls')),
+    path('', include(tracker_urlpatterns)),
 ]

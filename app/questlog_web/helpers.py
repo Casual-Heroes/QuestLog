@@ -783,6 +783,38 @@ def _apply_cached_web_user_navigation(web_user, cached_navigation):
     return True
 
 
+def _web_user_navigation_key(user_id):
+    return f'questlog:web-user-navigation:v2:{user_id}'
+
+
+def invalidate_web_user_navigation(user_id):
+    cache.delete(_web_user_navigation_key(user_id))
+
+
+def _sidebar_primary_community(db, community_id):
+    """Display the selected community's designated primary platform."""
+    return db.execute(text("""
+        SELECT display.name, display.icon_url, display.platform
+        FROM web_communities AS selected
+        JOIN web_communities AS display ON (
+            display.id = selected.id OR (
+                selected.community_group_id IS NOT NULL
+                AND selected.community_group_id <> 0
+                AND display.community_group_id = selected.community_group_id
+                AND display.is_primary = 1
+                AND display.is_active = 1
+                AND display.network_status = 'approved'
+            )
+        )
+        WHERE selected.id = :id AND selected.is_active = 1
+        ORDER BY CASE WHEN display.is_primary = 1 AND display.network_status = 'approved'
+                      THEN 0 ELSE 1 END,
+                 CASE WHEN display.id = selected.id THEN 0 ELSE 1 END,
+                 display.id
+        LIMIT 1
+    """), {'id': community_id}).fetchone()
+
+
 def add_web_user_context(view_func):
     @wraps(view_func)
     def wrapper(request, *args, **kwargs):
@@ -802,9 +834,7 @@ def add_web_user_context(view_func):
             # The navigation shell previously repeated community and connected
             # server lookups on every page. Cache only display-safe navigation
             # metadata, with a user-scoped key and a deliberately short TTL.
-            _navigation_cache_key = (
-                f'questlog:web-user-navigation:v1:{request.web_user.id}'
-            )
+            _navigation_cache_key = _web_user_navigation_key(request.web_user.id)
             if _apply_cached_web_user_navigation(
                 request.web_user, cache.get(_navigation_cache_key)
             ):
@@ -893,17 +923,7 @@ def add_web_user_context(view_func):
                             pass
                 if _pc_id:
                     with get_db_session() as _db:
-                        # Honor the exact community row selected by the user. A community
-                        # group may contain separate Discord and Fluxer rows; replacing
-                        # the selected row with its is_primary sibling makes the sidebar
-                        # show the wrong platform.
-                        _pc_row = _db.execute(
-                            sa_text(
-                                "SELECT name, icon_url, platform FROM web_communities "
-                                "WHERE id = :id AND is_active = 1 LIMIT 1"
-                            ),
-                            {'id': _pc_id}
-                        ).fetchone()
+                        _pc_row = _sidebar_primary_community(_db, _pc_id)
                     if _pc_row:
                         _plat_raw = _pc_row[2]
                         request.web_user.primary_community_name = _pc_row[0]

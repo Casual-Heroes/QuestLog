@@ -1,7 +1,7 @@
 {% extends "questlog_web/base_web.html" %}
 {% load static %}
 
-{% block title %}Register Community - QuestLog{% endblock %}
+{% block title %}Community setup | QuestLog{% endblock %}
 
 {% block web_content %}
 <!-- csp-static-style-migration -->
@@ -15,25 +15,21 @@
   const CSRF_TOKEN = '{{ csrf_token }}';
 </script>
 
-<!-- Header -->
-<div class="bg-gradient-to-br from-neutral-900 to-neutral-950 border-b border-neutral-800 p-6 mb-6">
-  <div class="max-w-4xl mx-auto">
-    <div class="flex items-center gap-3">
-      <a href="{% url 'questlog_web_communities' %}" class="text-gray-400 hover:text-white transition">
-        <i class="fas fa-arrow-left"></i>
+{% include "questlog_web/partials/community_hub_style.html" %}
+<div class="ql-community-hub space-y-6">
+  <header class="community-hero">
+    <div>
+      <a href="{% url 'questlog_web_communities' %}" class="community-muted inline-flex items-center gap-2 mb-3 text-sm underline">
+        <i class="fas fa-arrow-left" aria-hidden="true"></i> Communities
       </a>
-      <div>
-        <h1 class="text-3xl font-bold text-white flex items-center gap-3">
-          <i class="fas fa-plus-circle text-purple-400"></i>
-          Register Your Community
-        </h1>
-        <p class="text-gray-400 mt-1">Add your community to the QuestLog Network</p>
-      </div>
+      {% if show_status_page %}
+      <h1 class="community-title">Manage communities</h1>
+      {% else %}
+      <h1 class="community-title">Create a community</h1>
+      <p class="community-muted mt-2">Set up a QuestLog home for your group.</p>
+      {% endif %}
     </div>
-  </div>
-</div>
-
-<div class="max-w-4xl mx-auto px-4 pb-12 space-y-6">
+  </header>
 
 {% if show_status_page %}
 <!-- ── STATUS PAGE ────────────────────────────────────────────────────────── -->
@@ -276,12 +272,135 @@
   const REGISTERED_DISCORD_IDS = new Set(JSON.parse(document.getElementById('reg-discord-data').textContent));
 </script>
 
-<!-- Step 1: Connect Platforms -->
-<div class="bg-neutral-900/50 rounded-lg border border-neutral-800 p-6">
-  <h2 class="text-lg font-semibold text-white mb-1">
-    <i class="fas fa-link text-purple-400 mr-2"></i>Link Your Community Platforms <span class="text-red-400">*</span>
+<!-- Form section: always visible -->
+<div id="formSection" class="block space-y-6">
+
+  <!-- Community info -->
+  <div class="community-register-panel">
+    <h2 class="community-heading mb-4">
+      <i class="fas fa-info-circle text-purple-400 mr-2"></i>Community details
+    </h2>
+    <div class="space-y-4">
+      <div>
+        <label class="text-sm text-gray-300 mb-1.5 block" for="communityName">Community Name <span class="text-red-400">*</span></label>
+        <input type="text" id="communityName" maxlength="200" required
+               placeholder="e.g. Night Owls"
+               class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-purple-500 focus:outline-none">
+      </div>
+      <div>
+        <label class="text-sm text-gray-300 mb-1.5 block" for="shortDescription">Short Tagline <span class="text-gray-500 font-normal">(shown in directory listing)</span></label>
+        <input type="text" id="shortDescription" maxlength="200"
+               placeholder="A quick one-liner about your community"
+               class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-purple-500 focus:outline-none">
+      </div>
+      <div>
+        <label class="text-sm text-gray-300 mb-1.5 block" for="fullDescription">About Your Community <span class="text-red-400">*</span></label>
+        <textarea id="fullDescription" rows="5" minlength="100" maxlength="1000"
+                  placeholder="Tell us about your community, what you play, what kind of gamers you're looking for... (100-1000 characters)"
+                  data-csp-input="updateCharCount()"
+                  class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-purple-500 focus:outline-none resize-none"></textarea>
+        <p id="charCount" class="text-xs text-gray-500 mt-1">0 / 1000 characters (minimum 100)</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Social links -->
+  <div class="community-register-panel">
+    <h2 class="community-heading mb-4">
+      <i class="fas fa-link text-purple-400 mr-2"></i>Links <span class="text-gray-500 font-normal text-sm">(all optional)</span>
+    </h2>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div>
+        <label class="text-sm text-gray-300 mb-1.5 block" for="twitchUrl">Twitch</label>
+        <input type="url" id="twitchUrl" placeholder="https://twitch.tv/yourchannel"
+               class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-purple-500 focus:outline-none">
+      </div>
+      <div>
+        <label class="text-sm text-gray-300 mb-1.5 block" for="youtubeUrl">YouTube</label>
+        <input type="url" id="youtubeUrl" placeholder="https://youtube.com/@yourchannel"
+               class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-purple-500 focus:outline-none">
+      </div>
+      <div>
+        <label class="text-sm text-gray-300 mb-1.5 block" for="twitterUrl">Twitter / X</label>
+        <input type="url" id="twitterUrl" placeholder="https://x.com/yourhandle"
+               class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-purple-500 focus:outline-none">
+      </div>
+      <div>
+        <label class="text-sm text-gray-300 mb-1.5 block" for="websiteUrl">Website</label>
+        <input type="url" id="websiteUrl" placeholder="https://yourcommunity.com"
+               class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-purple-500 focus:outline-none">
+      </div>
+      <div>
+        <label class="text-sm text-gray-300 mb-1.5 block" for="blueskyUrl">Bluesky</label>
+        <input type="url" id="blueskyUrl" placeholder="https://bsky.app/profile/yourhandle"
+               class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-purple-500 focus:outline-none">
+      </div>
+      <div>
+        <label class="text-sm text-gray-300 mb-1.5 block" for="tiktokUrl">TikTok</label>
+        <input type="url" id="tiktokUrl" placeholder="https://tiktok.com/@yourhandle"
+               class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-purple-500 focus:outline-none">
+      </div>
+      <div>
+        <label class="text-sm text-gray-300 mb-1.5 block" for="instagramUrl">Instagram</label>
+        <input type="url" id="instagramUrl" placeholder="https://instagram.com/yourhandle"
+               class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-purple-500 focus:outline-none">
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Tags -->
+  <div class="community-register-panel">
+    <h2 class="community-heading mb-1">
+      <i class="fas fa-tags text-purple-400 mr-2"></i>Community tags <span class="text-gray-500 font-normal text-sm">(up to 8)</span>
+    </h2>
+    <p class="text-sm text-gray-500 mb-4">Tags help players find your community in the directory.</p>
+    <div id="tagGrid" class="grid grid-cols-2 md:grid-cols-4 gap-2"></div>
+    <p id="tagCount" class="text-xs text-gray-500 mt-3">0 / 8 selected</p>
+  </div>
+
+  <!-- In-Game Guild -->
+  <div class="community-register-panel">
+    <h2 class="community-heading mb-1">
+      <i class="fas fa-swords text-purple-400 mr-2"></i>In-game guild, FC or clan <span class="text-gray-500 font-normal text-sm">(optional)</span>
+    </h2>
+    <p class="text-sm text-gray-500 mb-4">If your community is also an in-game guild, FC, or clan - select every game that applies.</p>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div>
+        <label class="text-sm text-gray-300 mb-1.5 block">Game(s)</label>
+        <div id="guildGameContainer"></div>
+      </div>
+      <div>
+        <label class="text-sm text-gray-300 mb-1.5 block" for="guildGameName">Guild / FC / Clan Name <span class="text-gray-600">(as it appears in-game)</span></label>
+        <input type="text" id="guildGameName" maxlength="200"
+               placeholder="e.g. Night Owls &lt;NO&gt;"
+               class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-purple-500 focus:outline-none">
+      </div>
+    </div>
+  </div>
+
+  <!-- Games We Play -->
+  <div class="community-register-panel">
+    <h2 class="community-heading mb-1">
+      <i class="fas fa-gamepad text-indigo-400 mr-2"></i>Games you play <span class="text-gray-500 font-normal text-sm">(optional)</span>
+    </h2>
+    <p class="text-sm text-gray-500 mb-4">Tag the games your community plays so players can find you from game pages. Up to 20 games.</p>
+    <div class="relative mb-2">
+      <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 text-xs"></i>
+      <input type="text" id="communityGamesSearch" placeholder="Search a game to add..."
+        class="w-full bg-neutral-800 border border-neutral-700 rounded-lg pl-8 pr-4 py-2 text-white text-sm focus:border-indigo-500 focus:outline-none">
+      <div id="communityGamesSuggestions" class="hidden absolute left-0 right-0 top-full mt-1 bg-neutral-900 border border-neutral-700 rounded-lg shadow-xl z-50 max-h-48 overflow-y-auto"></div>
+    </div>
+    <div id="communityGamesTags" class="flex flex-wrap gap-2 mt-2 min-h-[28px]"></div>
+    <p id="communityGamesCount" class="text-xs text-gray-600 mt-2">0 / 20 games tagged</p>
+  </div>
+
+<!-- Platform connections -->
+<div class="community-register-panel">
+  <h2 class="community-heading mb-1">
+    Connect a chat platform
   </h2>
-  <p class="text-sm text-gray-500 mb-5">Connect at least one platform so players know how to join. You can link multiple.</p>
+  <p class="text-sm text-gray-500 mb-5">Choose a Discord or Fluxer server, or paste a supported invite. At least one connection is required for this application.</p>
 
   <div class="space-y-4">
 
@@ -302,7 +421,7 @@
           </div>
         </div>
         {% if not has_discord %}
-        <a href="{% url 'questlog_web_discord_link' %}?next={% url 'questlog_web_community_register' %}"
+        <a href="{% url 'questlog_web_discord_link' %}?next={{ request.get_full_path|urlencode }}"
            class="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-1.5 rounded-lg text-xs font-semibold transition">
           <i class="fab fa-discord text-xs"></i>Connect Discord
         </a>
@@ -350,7 +469,7 @@
           </div>
         </div>
         {% if not has_fluxer %}
-        <a href="{% url 'questlog_web_fluxer_link' %}?next={% url 'questlog_web_community_register' %}"
+        <a href="{% url 'questlog_web_fluxer_link' %}?next={{ request.get_full_path|urlencode }}"
            class="flex items-center gap-2 bg-cyan-600 hover:bg-cyan-500 text-white px-4 py-1.5 rounded-lg text-xs font-semibold transition">
           <img src="{% static 'img/siteassets/fluxer-favicon.png' %}" data-csp-style-642fb0646901 alt="Fluxer">Connect Fluxer
         </a>
@@ -411,14 +530,8 @@
 
   </div>
 
-  <p id="platformLinkStatus" class="text-xs text-red-400 mt-4 hidden"><i class="fas fa-exclamation-circle mr-1"></i>At least one platform link is required to submit.</p>
-</div>
-
-<!-- Form section: always visible -->
-<div id="formSection" class="block space-y-6">
-
   <!-- Selection summary -->
-  <div id="selectionSummary" class="bg-neutral-800/50 rounded-lg border border-neutral-700 p-4 flex flex-wrap gap-3 items-center">
+  <div id="selectionSummary" class="hidden bg-neutral-800/50 rounded-lg border border-neutral-700 p-4 mt-4 flex-wrap gap-3 items-center">
     <span class="text-xs text-gray-500 uppercase tracking-wider font-semibold">Linking:</span>
     <span id="summaryFluxer" class="hidden items-center gap-2 bg-cyan-900/30 border border-cyan-700/50 text-cyan-300 text-xs px-3 py-1 rounded-full">
       <img src="{% static 'img/siteassets/fluxer-favicon.png' %}" data-csp-style-f906f27f333a alt="Fluxer">
@@ -430,83 +543,6 @@
     </span>
   </div>
 
-  <!-- Community info -->
-  <div class="bg-neutral-900/50 rounded-lg border border-neutral-800 p-6">
-    <h2 class="text-lg font-semibold text-white mb-4">
-      <i class="fas fa-info-circle text-purple-400 mr-2"></i>Community Info
-    </h2>
-    <div class="space-y-4">
-      <div>
-        <label class="text-sm text-gray-300 mb-1.5 block">Community Name <span class="text-red-400">*</span></label>
-        <input type="text" id="communityName" maxlength="200" required
-               placeholder="e.g. Night Owls"
-               class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-purple-500 focus:outline-none">
-      </div>
-      <div>
-        <label class="text-sm text-gray-300 mb-1.5 block">Short Tagline <span class="text-gray-500 font-normal">(shown in directory listing)</span></label>
-        <input type="text" id="shortDescription" maxlength="200"
-               placeholder="A quick one-liner about your community"
-               class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-purple-500 focus:outline-none">
-      </div>
-      <div>
-        <label class="text-sm text-gray-300 mb-1.5 block">About Your Community <span class="text-red-400">*</span></label>
-        <textarea id="fullDescription" rows="5" minlength="100" maxlength="1000"
-                  placeholder="Tell us about your community, what you play, what kind of gamers you're looking for... (100-1000 characters)"
-                  data-csp-input="updateCharCount()"
-                  class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-purple-500 focus:outline-none resize-none"></textarea>
-        <p id="charCount" class="text-xs text-gray-500 mt-1">0 / 1000 characters (minimum 100)</p>
-      </div>
-    </div>
-  </div>
-
-  <!-- Social links -->
-  <div class="bg-neutral-900/50 rounded-lg border border-neutral-800 p-6">
-    <h2 class="text-lg font-semibold text-white mb-4">
-      <i class="fas fa-link text-purple-400 mr-2"></i>Links <span class="text-gray-500 font-normal text-sm">(all optional)</span>
-    </h2>
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-      <div>
-        <label class="text-sm text-gray-300 mb-1.5 block">Twitch</label>
-        <input type="url" id="twitchUrl" placeholder="https://twitch.tv/yourchannel"
-               class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-purple-500 focus:outline-none">
-      </div>
-      <div>
-        <label class="text-sm text-gray-300 mb-1.5 block">YouTube</label>
-        <input type="url" id="youtubeUrl" placeholder="https://youtube.com/@yourchannel"
-               class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-purple-500 focus:outline-none">
-      </div>
-      <div>
-        <label class="text-sm text-gray-300 mb-1.5 block">Twitter / X</label>
-        <input type="url" id="twitterUrl" placeholder="https://x.com/yourhandle"
-               class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-purple-500 focus:outline-none">
-      </div>
-      <div>
-        <label class="text-sm text-gray-300 mb-1.5 block">Website</label>
-        <input type="url" id="websiteUrl" placeholder="https://yourcommunity.com"
-               class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-purple-500 focus:outline-none">
-      </div>
-      <div>
-        <label class="text-sm text-gray-300 mb-1.5 block">Bluesky</label>
-        <input type="url" id="blueskyUrl" placeholder="https://bsky.app/profile/yourhandle"
-               class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-purple-500 focus:outline-none">
-      </div>
-      <div>
-        <label class="text-sm text-gray-300 mb-1.5 block">TikTok</label>
-        <input type="url" id="tiktokUrl" placeholder="https://tiktok.com/@yourhandle"
-               class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-purple-500 focus:outline-none">
-      </div>
-      <div>
-        <label class="text-sm text-gray-300 mb-1.5 block">Instagram</label>
-        <input type="url" id="instagramUrl" placeholder="https://instagram.com/yourhandle"
-               class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-purple-500 focus:outline-none">
-      </div>
-      <div>
-        <label class="text-sm text-gray-300 mb-1.5 block">Instagram</label>
-        <input type="url" id="instagramUrl" placeholder="https://instagram.com/yourhandle"
-               class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-purple-500 focus:outline-none">
-      </div>
-    </div>
-
     <!-- Platform invite + member count (shown when server selected) -->
     <div id="fluxerInviteField" class="hidden mt-4 pt-4 border-t border-neutral-800">
       <p class="text-xs text-cyan-400 font-semibold uppercase tracking-wider mb-3"><img src="{% static 'img/siteassets/fluxer-favicon.png' %}" data-csp-style-642fb0646901 alt="Fluxer">Fluxer</p>
@@ -540,91 +576,13 @@
       </div>
     </div>
 
-    <!-- Platform invite + member count (shown when server selected) -->
-    <div id="fluxerInviteField" class="hidden mt-4 pt-4 border-t border-neutral-800">
-      <p class="text-xs text-cyan-400 font-semibold uppercase tracking-wider mb-3"><img src="{% static 'img/siteassets/fluxer-favicon.png' %}" data-csp-style-642fb0646901 alt="Fluxer">Fluxer</p>
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div>
-          <label class="text-sm text-gray-300 mb-1.5 block">Fluxer Invite URL</label>
-          <input type="url" id="fluxerInviteUrl" placeholder="https://fluxer.gg/invite/..."
-                 class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-cyan-500 focus:outline-none">
-        </div>
-        <div>
-          <label class="text-sm text-gray-300 mb-1.5 block">Fluxer Member Count</label>
-          <input type="number" id="fluxerMemberCount" min="0" value=""
-                 class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-cyan-500 focus:outline-none">
-        </div>
-      </div>
-    </div>
-
-    <div id="discordInviteField" class="hidden mt-4 pt-4 border-t border-neutral-800">
-      <p class="text-xs text-indigo-400 font-semibold uppercase tracking-wider mb-3"><i class="fab fa-discord mr-1"></i>Discord</p>
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div>
-          <label class="text-sm text-gray-300 mb-1.5 block">Discord Invite URL</label>
-          <input type="url" id="discordInviteUrl" placeholder="https://discord.gg/..."
-                 class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-indigo-500 focus:outline-none">
-        </div>
-        <div>
-          <label class="text-sm text-gray-300 mb-1.5 block">Discord Member Count</label>
-          <input type="number" id="discordMemberCount" min="0" value=""
-                 class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-indigo-500 focus:outline-none">
-        </div>
-      </div>
-    </div>
-
-  </div>
-
-  <!-- Tags -->
-  <div class="bg-neutral-900/50 rounded-lg border border-neutral-800 p-6">
-    <h2 class="text-lg font-semibold text-white mb-1">
-      <i class="fas fa-tags text-purple-400 mr-2"></i>Community Tags <span class="text-gray-500 font-normal text-sm">(up to 8)</span>
-    </h2>
-    <p class="text-sm text-gray-500 mb-4">Tags help players find your community in the directory.</p>
-    <div id="tagGrid" class="grid grid-cols-2 md:grid-cols-4 gap-2"></div>
-    <p id="tagCount" class="text-xs text-gray-500 mt-3">0 / 8 selected</p>
-  </div>
-
-  <!-- In-Game Guild -->
-  <div class="bg-neutral-900/50 rounded-lg border border-neutral-800 p-6">
-    <h2 class="text-lg font-semibold text-white mb-1">
-      <i class="fas fa-swords text-purple-400 mr-2"></i>In-Game Guild <span class="text-gray-500 font-normal text-sm">(optional)</span>
-    </h2>
-    <p class="text-sm text-gray-500 mb-4">If your community is also an in-game guild, FC, or clan - select every game that applies.</p>
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-      <div>
-        <label class="text-sm text-gray-300 mb-1.5 block">Game(s)</label>
-        <div id="guildGameContainer"></div>
-      </div>
-      <div>
-        <label class="text-sm text-gray-300 mb-1.5 block">Guild / FC / Clan Name <span class="text-gray-600">(as it appears in-game)</span></label>
-        <input type="text" id="guildGameName" maxlength="200"
-               placeholder="e.g. Night Owls &lt;NO&gt;"
-               class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-purple-500 focus:outline-none">
-      </div>
-    </div>
-  </div>
-
-  <!-- Games We Play -->
-  <div class="bg-neutral-900/50 rounded-lg border border-neutral-800 p-6">
-    <h2 class="text-lg font-semibold text-white mb-1">
-      <i class="fas fa-gamepad text-indigo-400 mr-2"></i>Games We Play <span class="text-gray-500 font-normal text-sm">(optional)</span>
-    </h2>
-    <p class="text-sm text-gray-500 mb-4">Tag the games your community plays so players can find you from game pages. Up to 20 games.</p>
-    <div class="relative mb-2">
-      <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 text-xs"></i>
-      <input type="text" id="communityGamesSearch" placeholder="Search a game to add..."
-        class="w-full bg-neutral-800 border border-neutral-700 rounded-lg pl-8 pr-4 py-2 text-white text-sm focus:border-indigo-500 focus:outline-none">
-      <div id="communityGamesSuggestions" class="hidden absolute left-0 right-0 top-full mt-1 bg-neutral-900 border border-neutral-700 rounded-lg shadow-xl z-50 max-h-48 overflow-y-auto"></div>
-    </div>
-    <div id="communityGamesTags" class="flex flex-wrap gap-2 mt-2 min-h-[28px]"></div>
-    <p id="communityGamesCount" class="text-xs text-gray-600 mt-2">0 / 20 games tagged</p>
-  </div>
+  <p id="platformLinkStatus" class="text-xs text-red-400 mt-4 hidden"><i class="fas fa-exclamation-circle mr-1"></i>At least one platform link is required to submit.</p>
+</div>
 
   <!-- Discovery settings -->
-  <div class="bg-neutral-900/50 rounded-lg border border-neutral-800 p-6">
-    <h2 class="text-lg font-semibold text-white mb-4">
-      <i class="fas fa-eye text-purple-400 mr-2"></i>Discovery Settings
+  <div class="community-register-panel">
+    <h2 class="community-heading mb-4">
+      <i class="fas fa-eye text-purple-400 mr-2"></i>Visibility and progression
     </h2>
     <div class="space-y-4">
       <label class="flex items-start gap-3 cursor-pointer">
@@ -684,11 +642,11 @@
   <!-- Submit -->
   <div class="flex justify-end">
     <button id="submitBtn" data-csp-click="submitForm()" disabled
-            class="flex items-center gap-2 bg-purple-600 hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed text-white px-8 py-3 rounded-lg font-semibold text-sm transition">
+            class="community-action disabled:opacity-50 disabled:cursor-not-allowed">
       <i class="fas fa-paper-plane"></i>Submit Application
     </button>
   </div>
-  <div id="submitError" class="hidden bg-red-900/20 border border-red-700/40 rounded-lg p-4 text-red-400 text-sm"></div>
+  <div id="submitError" role="alert" class="hidden bg-red-900/20 border border-red-700/40 rounded-lg p-4 text-red-400 text-sm"></div>
 
 </div><!-- end #formSection -->
 
@@ -870,6 +828,12 @@ function updateSubmitBtn() {
 function updateFormVisibility() {
   // formSection is always visible now - just update summary badges and submit btn
   updateSubmitBtn();
+  const summary = document.getElementById('selectionSummary');
+  if (summary) {
+    const hasSelection = Boolean(selectedFluxerId || selectedDiscordId);
+    summary.classList.toggle('hidden', !hasSelection);
+    summary.classList.toggle('flex', hasSelection);
+  }
   const sf = document.getElementById('summaryFluxer');
   const sd = document.getElementById('summaryDiscord');
   if (sf) {
@@ -953,6 +917,7 @@ function updateCharCount() {
 
 // ── Tags ────────────────────────────────────────────────────────────────────
 const TAGS = [
+  { label: 'Multi-game community', icon: 'fas fa-layer-group' },
   { label: 'Casual',            icon: 'fas fa-couch' },
   { label: 'Competitive',       icon: 'fas fa-trophy' },
   { label: 'PvE',               icon: 'fas fa-shield-alt' },

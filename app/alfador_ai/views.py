@@ -179,6 +179,9 @@ def browser_response(response, callback=None):
     if callback:
         # The submitting document's policy may also cover its 303 destination.
         response._csp_update = {'form-action': (redirect(callback),)}
+        if response.status_code == 200:
+            # Keep a same-origin form's Origin usable for CSRF without sending its URL to loopback.
+            response['Referrer-Policy'] = 'same-origin'
     response['X-Frame-Options'] = 'DENY'
     return response
 

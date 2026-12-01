@@ -9,6 +9,9 @@
 <a href="{{ canonical_builder_url }}?game=erv" class="w-full border-t border-neutral-800 px-3 py-2 text-left text-xs transition flex items-center justify-between text-teal-200 hover:bg-teal-950/30">
   Elden Ring Vins <i class="fas fa-check text-[10px]{% if builder_game != 'erv' %} hidden{% endif %}" aria-hidden="true"></i>
 </a>
+<a href="{{ canonical_builder_url }}?game=elden_ring_convergence" class="w-full border-t border-neutral-800 px-3 py-2 text-left text-xs transition flex items-center justify-between text-sky-200 hover:bg-sky-950/30"{% if builder_game == 'elden_ring_convergence' %} aria-current="page"{% endif %}>
+  Elden Ring The Convergence <i class="fas fa-check text-[10px]{% if builder_game != 'elden_ring_convergence' %} hidden{% endif %}" aria-hidden="true"></i>
+</a>
 <a href="{{ canonical_builder_url }}?game=nrftw" class="w-full border-t border-neutral-800 px-3 py-2 text-left text-xs transition flex items-center justify-between {% if builder_game == 'nrftw' %}bg-rose-950/30 font-bold text-rose-200{% else %}text-gray-200 hover:bg-rose-900/30 hover:text-rose-300{% endif %}">
   No Rest for the Wicked <i id="check-nrftw" class="fas fa-check text-rose-500 text-[10px]{% if builder_game != 'nrftw' %} hidden{% endif %}" aria-hidden="true"></i>
 </a>

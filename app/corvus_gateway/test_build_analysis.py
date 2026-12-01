@@ -467,7 +467,7 @@ class BuildAnalysisEngineTests(SimpleTestCase):
         }
         catalog = _spell_catalog(_err_builder_regulation())
 
-        self.assertEqual(len(names), 282)
+        self.assertEqual(len(names), 288)
         self.assertEqual(names - set(catalog), set())
         self.assertEqual(catalog["Ancient Tracer"]["regulation_id"], 5200)
         self.assertEqual(catalog["Ancient Tracer"]["requirements"]["int"], 41)
@@ -484,7 +484,7 @@ class BuildAnalysisEngineTests(SimpleTestCase):
                 analysis, ordered_names[index:index + 4],
             )["spells"])
 
-        self.assertEqual(len(resolved), 282)
+        self.assertEqual(len(resolved), 288)
         missing_calculation_evidence = [
             row["name"] for row in resolved
             if not row.get("direct_components")

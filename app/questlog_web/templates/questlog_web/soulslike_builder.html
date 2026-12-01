@@ -1,10 +1,10 @@
 {% extends "questlog_web/base_web.html" %}
 {% load static %}
 {% block device_vault_assets %}
-<script nonce="{{ request.csp_nonce }}" src="{% static 'questlog_web/device_build_vault.js' %}?v=20260914-2"></script>
+{% if not catalog_builder_mode %}<script nonce="{{ request.csp_nonce }}" src="{% static 'questlog_web/device_build_vault.js' %}?v=20260914-2"></script>
 <script nonce="{{ request.csp_nonce }}" src="{% static 'questlog_web/device_build_share.js' %}?v=20260914-2"></script>
 {% if web_user %}<script nonce="{{ request.csp_nonce }}" defer src="{% static 'questlog_web/device_build_import.js' %}?v=20260914-1"></script>{% endif %}
-{% endblock %}
+{% endif %}{% endblock %}
 {% block title %}SoulsLike Build Planner | QuestLog{% endblock %}
 {% block og_title %}SoulsLike Build Planner | QuestLog{% endblock %}
 {% block og_description %}Plan version-aware builds for Elden Ring, Elden Ring Reforged, and No Rest for the Wicked.{% endblock %}
@@ -976,7 +976,7 @@ body.nrftw-picker-open {
       <!-- Game selector -->
       <div class="relative" id="game-selector-wrap">
         <button data-builder-action="toggle-game-menu" class="flex items-center gap-1.5 text-xs font-semibold text-gray-300 bg-neutral-800 hover:bg-neutral-700 border border-neutral-600 hover:border-amber-700/50 px-3 py-1.5 rounded transition" id="game-selector-btn">
-          <span id="game-selector-label">{% if vins_builder_mode %}Elden Ring Vins{% elif ms2_builder_mode %}Mortal Shell II{% else %}Elden Ring{% endif %}</span>
+          <span id="game-selector-label">{% if builder_label %}{{ builder_label }}{% elif vins_builder_mode %}Elden Ring Vins{% elif ms2_builder_mode %}Mortal Shell II{% else %}Elden Ring{% endif %}</span>
           <i class="fas fa-chevron-down text-gray-500 text-[10px]"></i>
         </button>
         <div id="game-menu" class="hidden absolute top-full left-0 mt-1 bg-neutral-900 border border-neutral-700 rounded shadow-xl z-50 min-w-[180px]">
@@ -1042,7 +1042,7 @@ body.nrftw-picker-open {
         </div>
         {% endif %}
 
-        {% if not vins_builder_mode %}<div>
+        {% if not vins_builder_mode and not catalog_builder_mode %}<div>
           <span class="mb-1 block px-1 text-[9px] font-black uppercase tracking-[.14em] text-emerald-500">Play</span>
           {% if ms2_builder_mode %}
             {% if web_user %}
@@ -1889,7 +1889,7 @@ body.nrftw-picker-open {
           {% if web_user %}
           <div class="flex h-full min-h-0 flex-col overflow-hidden rounded-lg border border-neutral-800 bg-black/20">
             <div class="flex items-center justify-between gap-3 border-b border-neutral-800 px-3 py-2">
-              <a href="/soulslike/my-builds/" class="font-bold text-gray-300 hover:text-amber-400 transition">My builds</a>
+              <a href="{{ convergence_saved_url|default:'/soulslike/my-builds/' }}" class="font-bold text-gray-300 hover:text-amber-400 transition">My builds</a>
               <a href="/soulslike/builds/" class="text-[10px] text-gray-500 hover:text-amber-400 transition">Browse public builds ↗</a>
             </div>
             <div id="my-builds-list" class="min-h-0 flex-1 space-y-1 overflow-y-auto p-2">
@@ -2256,8 +2256,12 @@ body.nrftw-picker-open {
 <!-- Item detail tooltip -->
 <div id="item-tooltip" class="hidden fixed z-50 bg-neutral-900 border border-amber-700/40 rounded-lg p-3 shadow-2xl max-w-xs text-xs pointer-events-none"></div>
 
+{% include 'questlog_web/partials/starting_class_optimizer.html' %}
 {% block builder_runtime %}
-{% if vins_builder_mode %}
+{% include 'questlog_web/partials/builder_boss_report.html' %}
+{% if catalog_builder_mode %}
+{% include 'questlog_web/partials/catalog_builder_runtime.html' with builder_seed=catalog_builder_seed %}
+{% elif vins_builder_mode %}
 {% include 'questlog_web/partials/vins_shared_builder_runtime.html' %}
 {% else %}
 <script nonce="{{ request.csp_nonce }}">
@@ -4541,14 +4545,8 @@ async function exactEquippedWeaponAgainstBoss(slot, matchup = ACTIVE_BOSS_MATCHU
 }
 
 function renderBossRankingContext(matchup) {
-  const context = document.getElementById('weapon-rank-boss-context');
-  const detail = document.getElementById('weapon-rank-boss-detail');
-  if (!context || !detail) return;
   if (!matchup?.boss) {
-    context.classList.add('hidden');
-    context.textContent = '';
-    detail.classList.add('hidden');
-    detail.removeAttribute('href');
+    builderBossReport.context(null);
     return;
   }
   const best = matchup.damage_rows?.[0];
@@ -4558,26 +4556,25 @@ function renderBossRankingContext(matchup) {
   if (best) reads.push(`Best damage type: ${best.label} (${best.negation}% negation)`);
   if (worst) reads.push(`Most resisted: ${worst.label} (${worst.negation}% negation)`);
   if (easiestStatus) reads.push(`Lowest status threshold: ${easiestStatus.label} ${easiestStatus.threshold}`);
-  context.innerHTML = `<strong class="text-white">Against ${escapeHtml(matchup.boss.name)}</strong><span class="mt-1 block">${reads.map(escapeHtml).join(' · ')}</span>`;
   const query = new URLSearchParams({game: BUILD.game, ...getEffectiveStats()});
   if (BUILD.share_token) query.set('build', BUILD.share_token);
   if ((BUILD.active_effect_ids || []).length) query.set('active_effects', BUILD.active_effect_ids.join(','));
   query.set('ng_plus', String(BUILD.journey_cycle || 0));
   const group = document.getElementById('weapon-rank-group')?.value || 'melee';
   query.set('scope', group);
-  detail.href = `/soulslike/database/bosses/${encodeURIComponent(matchup.boss_key)}/?${query.toString()}`;
-  detail.textContent = `Open full ${matchup.boss.name} breakdown`;
-  detail.classList.remove('hidden');
+  builderBossReport.context({
+    name: matchup.boss.name,
+    reads,
+    href: `/soulslike/database/bosses/${encodeURIComponent(matchup.boss_key)}/?${query.toString()}`,
+  });
 }
 
 async function renderBuildBossReport(matchup) {
   const panel = document.getElementById('build-boss-report');
   const body = document.getElementById('build-boss-report-body');
-  const version = document.getElementById('build-boss-report-version');
   if (!panel || !body) return;
   if (ACTIVE_BUILD_ANALYSIS_MODE !== 'boss' || !matchup?.boss || !ACTIVE_BOSS_TARGET_KEY) {
-    panel.classList.add('hidden');
-    body.innerHTML = '';
+    builderBossReport.report(null);
     return;
   }
   const bossKey = ACTIVE_BOSS_TARGET_KEY;
@@ -4587,8 +4584,7 @@ async function renderBuildBossReport(matchup) {
   const equippedRows = (await Promise.all(
     slots.map(slot => exactEquippedWeaponAgainstBoss(slot, matchup))
   )).filter(Boolean).sort((left, right) => right.adjustedAr - left.adjustedAr);
-  if (bossKey !== ACTIVE_BOSS_TARGET_KEY) return;
-  if (version) version.textContent = `Game version ${matchup.regulation_version || ''}`;
+  if (bossKey !== ACTIVE_BOSS_TARGET_KEY || ACTIVE_BUILD_ANALYSIS_MODE !== 'boss') return;
   const best = equippedRows[0];
   const weakestRequirement = equippedRows.find(row => !row.requirementsMet);
   const bestLane = matchup.damage_rows?.[0];
@@ -4636,15 +4632,17 @@ async function renderBuildBossReport(matchup) {
         : `<p>${escapeHtml(proc.affix)} separate proc · ${proc.raw} ${escapeHtml(proc.damageType)} → <strong>${proc.after} HP</strong> after ${proc.defense} defense / ${proc.negation}% negation${proc.condition ? ` · requires ${escapeHtml(proc.condition)}` : ''}</p>`
       ).join('')}</div>` : ''}
     </div>`).join('') : '<p class="rounded border border-neutral-800 p-3 text-gray-500">No equipped weapon can be calculated yet.</p>';
-  body.innerHTML = `
-    <div class="grid grid-cols-2 gap-2">
-      <div class="rounded border border-neutral-800 bg-neutral-950/45 p-2.5"><p class="text-[9px] font-bold text-gray-500">STRONGEST EQUIPPED OPTION</p><p class="mt-1 font-bold text-gray-200">${best ? `${escapeHtml(best.name)} · ${best.adjustedAr}` : 'None equipped'}</p></div>
-      <div class="rounded border border-neutral-800 bg-neutral-950/45 p-2.5"><p class="text-[9px] font-bold text-gray-500">EQUIPMENT LOAD</p><p class="mt-1 font-bold text-gray-200">${escapeHtml(weight)} · ${escapeHtml(roll)}</p></div>
-    </div>
-    <div class="mt-3 space-y-2">${rowMarkup}</div>
+  builderBossReport.report({
+    version: matchup.regulation_version,
+    cards: [
+      ['STRONGEST EQUIPPED OPTION', best ? `${best.name} · ${best.adjustedAr}` : 'None equipped'],
+      ['EQUIPMENT LOAD', `${weight} · ${roll}`],
+    ],
+    footnote: "This report uses the build's exact weapon levels, affinities, attributes, unconditional equipped effects, and this game version's boss defenses. The direct-hit score uses one shared baseline; a specific light, heavy, jumping, or skill attack can produce a different result. Enkindling damage procs and status remain separate from sheet AR.",
+  }, `
+    ${rowMarkup}
     <div class="mt-3 rounded border border-neutral-800 p-2.5"><p class="text-[9px] font-bold text-gray-500">BUILD INCLUDED IN THIS READ</p><p class="mt-1 leading-5 text-gray-400">${extras.map(escapeHtml).join(' · ')}</p></div>
-    <div class="mt-3 rounded border border-cyan-950 bg-cyan-950/10 p-2.5"><p class="text-[9px] font-bold text-cyan-400">WHAT TO REVIEW</p><ul class="mt-1 space-y-1 text-gray-400">${suggestions.map(item => `<li>• ${escapeHtml(item)}</li>`).join('')}</ul></div>
-    <p class="mt-3 text-[9px] leading-4 text-gray-500">This report uses the build's exact weapon levels, affinities, attributes, unconditional equipped effects, and this game version's boss defenses. The direct-hit score uses one shared baseline; a specific light, heavy, jumping, or skill attack can produce a different result. Enkindling damage procs and status remain separate from sheet AR.</p>`;
+    <div class="mt-3 rounded border border-cyan-950 bg-cyan-950/10 p-2.5"><p class="text-[9px] font-bold text-cyan-400">WHAT TO REVIEW</p><ul class="mt-1 space-y-1 text-gray-400">${suggestions.map(item => `<li>• ${escapeHtml(item)}</li>`).join('')}</ul></div>`);
 }
 
 async function calculateWeaponRankingComparator(matchup = ACTIVE_BOSS_MATCHUP) {
@@ -5991,18 +5989,8 @@ function runOptimizer() {
   // Class RL = SUM(MAX(class_base[stat], target[stat]) for all stats) - 79
   // For stats with target=0, use the class base (those stats still count toward RL).
   // This matches: =SUM(D4:D11)-79 where each cell = MAX(class_base, target).
-  const scored = CLASSES.map(c => {
-    let sumStats = 0;
-    STAT_KEYS.forEach(k => {
-      const base = c[k] || 0;
-      const tgt  = targets[k] || 0;
-      sumStats += tgt > 0 ? Math.max(base, tgt) : base;
-    });
-    const rl = sumStats - 79;  // 79 = sum of all stats at Wretch (10x8 - 1 for Wretch being Lv1)
-    return { c, rl };
-  });
-
-  scored.sort((a, b) => a.rl - b.rl);
+  const scored = window.QuestLogRankStartingClasses(CLASSES, STAT_KEYS, targets,
+    (_profile, allocated) => Object.values(allocated).reduce((total, stat) => total + stat, 0) - 79);
   const bestRL = scored[0].rl;
 
   resultsEl.innerHTML = scored.map(s => {

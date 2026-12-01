@@ -1,0 +1,4 @@
+<span class="inline-flex min-w-0 items-center gap-2">
+  {% if item.image_url %}<img src="{{ item.image_url }}" class="h-10 w-10 shrink-0 object-contain" width="40" height="40" alt="" loading="lazy" decoding="async">{% endif %}
+  {% if item.url %}<a class="text-sky-300 hover:underline" href="{{ item.url }}">{{ item.name }}</a>{% else %}{{ item.name }}{% endif %}
+</span>

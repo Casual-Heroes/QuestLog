@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Operator-run on Server B. Promote the exact FFXIV selected-target release.
+set -euo pipefail
+root=/srv/alfador-core
+baseline=20261124-r119-shared-history-candidate01
+release=20261125-r119-ffxiv-selected-target-candidate01
+archive="$root/artifacts/ffxiv-selected-target-20261125/alfador-core-code-$release.zip"
+expected=e494e6dbbe71da85a9ce0ad1683bf7116852a74111d631971ecc6beed1ea2925
+
+fail() { printf 'FAILED %s\n' "$1" >&2; exit 1; }
+
+[[ "$(readlink -f "$root/current")" == "$root/releases/$baseline" ]] ||
+    fail 'Core is on a different release. Verify the active release before promotion.'
+systemctl is-active --quiet alfador-core.service || fail 'Existing Core is inactive.'
+[[ -f "$archive" && ! -L "$archive" ]] || fail 'Candidate archive is missing or unsafe.'
+printf '%s  %s\n' "$expected" "$archive" | sha256sum --strict -c -
+(cd "$root/current" && sha256sum --strict --quiet -c deploy/release-content.sha256)
+for file in deploy/alfador-core.service deploy/alfador-core.logrotate; do
+    unzip -p "$archive" "$file" | cmp - "$root/current/$file"
+done
+
+sudo -v
+[[ "$(readlink -f "$root/current")" == "$root/releases/$baseline" ]] ||
+    fail 'Core changed during the preflight.'
+before=$(systemctl show alfador-core.service -p ExecMainStartTimestampMonotonic --value)
+sudo /usr/local/sbin/alfador-promote-release "$archive" "$release"
+[[ "$(readlink -f "$root/current")" == "$root/releases/$release" ]] ||
+    fail 'The promoted release does not match the approved candidate.'
+(cd "$root/current" && sha256sum --strict --quiet -c deploy/release-content.sha256)
+sudo systemctl restart alfador-core.service
+for attempt in {1..15}; do
+    after=$(systemctl show alfador-core.service -p ExecMainStartTimestampMonotonic --value)
+    if [[ "$after" -gt "$before" ]] && systemctl is-active --quiet alfador-core.service &&
+       health=$(curl -fsS --max-time 2 http://127.0.0.1:9780/health 2>/dev/null) &&
+       python3 -c 'import json,sys; sys.exit(json.load(sys.stdin).get("status") != "running")' <<< "$health"; then
+        printf 'PASS Core is running %s\n' "$release"
+        exit 0
+    fi
+    sleep 1
+done
+fail 'Core did not become healthy. Use the reviewed rollback procedure.'

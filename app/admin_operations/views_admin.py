@@ -70,6 +70,7 @@ from app.questlog_web.bridge_authorization import (
     authenticated_fluxer_id,
     authorized_discord_guilds,
     authorized_fluxer_guilds,
+    bridge_endpoint_names,
     discord_channel_belongs_to_guild,
     discord_guild_access_row,
     discord_identity_can_manage,
@@ -2219,6 +2220,21 @@ def api_quest_control_link_guild(request):
     return JsonResponse({'ok': True})
 
 
+def _community_review_groups(db, rows):
+    from app.communities_social.gamer_hubs import GamerHub, hub_table_available
+    from app.questlog_web.models import PlatformType
+
+    candidate_ids = [
+        row.id for row in rows
+        if getattr(row, 'platform', None) == PlatformType.OTHER and not getattr(row, 'platform_id', None)
+    ]
+    if not candidate_ids or not hub_table_available(db):
+        return group_community_rows(rows)
+    hub_ids = {row[0] for row in db.query(GamerHub.community_id).filter(GamerHub.community_id.in_(candidate_ids))}
+    return [*group_community_rows(row for row in rows if row.id not in hub_ids),
+            *([row] for row in rows if row.id in hub_ids)]
+
+
 @web_mod_required
 def api_admin_stats(request):
     """API: Get admin dashboard stats."""
@@ -2226,7 +2242,7 @@ def api_admin_stats(request):
     seven_days_ago = now - (7 * 24 * 60 * 60)
     with get_db_session() as db:
         community_rows = db.query(WebCommunity).all()
-        community_groups = group_community_rows(community_rows)
+        community_groups = _community_review_groups(db, community_rows)
         discord_review_filter = or_(
             WebUser.discord_protection_status.in_([
                 'restricted', 'appeal_pending',
@@ -2484,7 +2500,7 @@ def api_admin_communities(request):
             WebCommunity.is_primary.desc(),
         ).all()
         data = []
-        for group in group_community_rows(rows):
+        for group in _community_review_groups(db, rows):
             c = representative_community(group)
             platforms = []
             connections = []
@@ -2567,10 +2583,21 @@ def api_admin_community_action(request, community_id):
         if not community:
             return JsonResponse({'error': 'Not found'}, status=404)
 
+        from app.communities_social.gamer_hubs import hub_for
+        hub = hub_for(db, community)
+        if hub and action == 'toggle_discovery' and community.network_status != 'approved':
+            return JsonResponse({'error': 'Approve the Player Hub before listing it.'}, status=400)
+        if hub and action == 'toggle_unified_xp':
+            return JsonResponse({'error': 'Unified XP is available on linked communities.'}, status=400)
+        if hub and action in {'deny', 'ban', 'unban', 'remove_from_network'}:
+            community.allow_discovery = False
+
         if action == 'approve':
             community.network_status = 'approved'
-            community.network_member = True
+            community.network_member = hub is None
             community.network_approved_at = int(time.time())
+            if hub:
+                community.allow_discovery = True
         elif action == 'deny':
             community.network_status = 'denied'
             community.network_member = False
@@ -3430,6 +3457,44 @@ def api_admin_rss_feed_fetch_now(request, feed_id):
 
 # --- User Admin ---
 
+
+def _signup_account_counts(db, since):
+    """Count usable accounts by their original signup method."""
+    rows = db.execute(sa_text("""
+        WITH signup_events AS (
+            SELECT user_id,
+                   CASE
+                       WHEN utm_campaign LIKE 'intent=%|method=email|detail=success|%' THEN 'email'
+                       WHEN utm_campaign LIKE 'intent=%|method=discord|detail=success|%' THEN 'discord'
+                       WHEN utm_campaign LIKE 'intent=%|method=fluxer|detail=success|%' THEN 'fluxer'
+                   END AS method
+            FROM web_page_views
+            WHERE created_at >= :since
+              AND section = 'interaction'
+              AND utm_source = 'registration'
+              AND path = '/interaction/registration_succeeded'
+              AND user_id IS NOT NULL
+        ),
+        historical_methods AS (
+            SELECT user_id, MIN(method) AS method
+            FROM signup_events
+            GROUP BY user_id
+            HAVING COUNT(DISTINCT method) = 1
+        )
+        SELECT COALESCE(u.signup_method, h.method, 'unknown') AS method,
+               COUNT(*) AS accounts
+        FROM web_users u
+        LEFT JOIN historical_methods h ON h.user_id = u.id AND u.signup_method IS NULL
+        WHERE u.created_at >= :since
+          AND COALESCE(u.is_banned, 0) = 0
+          AND COALESCE(u.is_disabled, 0) = 0
+          AND COALESCE(u.discord_protection_status, '') NOT IN ('restricted', 'appeal_pending')
+        GROUP BY COALESCE(u.signup_method, h.method, 'unknown')
+        ORDER BY accounts DESC, method
+    """), {'since': since})
+    return dict(rows.tuples().all())
+
+
 @web_admin_required
 @require_http_methods(['GET'])
 def api_admin_tracker_stats(request):
@@ -3666,21 +3731,7 @@ def api_admin_tracker_stats(request):
                 "GROUP BY reason ORDER BY visitors DESC, events DESC"
             ), {'s': since}).fetchall()
 
-            # Account rows are authoritative for completed registrations. Do
-            # not count denied Discord shell accounts as usable memberships.
-            new_account_rows = db.execute(_t(
-                "SELECT CASE "
-                "WHEN discord_id IS NOT NULL THEN 'discord' "
-                "WHEN fluxer_id IS NOT NULL THEN 'fluxer' "
-                "ELSE 'email' END AS method, COUNT(*) AS accounts "
-                "FROM web_users WHERE created_at >= :s "
-                "AND COALESCE(is_banned, 0)=0 "
-                "AND COALESCE(is_disabled, 0)=0 "
-                "AND (discord_protection_status IS NULL OR "
-                "discord_protection_status NOT IN ('restricted', 'appeal_pending')) "
-                "GROUP BY method ORDER BY accounts DESC"
-            ), {'s': since}).fetchall()
-            new_accounts_by_method = {r[0]: r[1] for r in new_account_rows}
+            new_accounts_by_method = _signup_account_counts(db, since)
             new_accounts = sum(new_accounts_by_method.values())
 
             # Tracker downloads
@@ -7819,7 +7870,9 @@ def api_admin_bot_network(request):
 
         bridges = db.query(WebBridgeConfig).order_by(WebBridgeConfig.id).all()
         bridge_list = [
-            _admin_bridge_dict(bridge) for bridge in bridges
+            {**_admin_bridge_dict(bridge), **bridge_endpoint_names(
+                db, bridge, discord_id=discord_id, fluxer_id=fluxer_id,
+            )} for bridge in bridges
             if bridge_visible_to(
                 db, bridge, discord_id=discord_id, fluxer_id=fluxer_id,
             )
@@ -7952,7 +8005,12 @@ def api_admin_bridge_configs(request):
                 )
             ]
             return JsonResponse({
-                'bridges': [_admin_bridge_dict(b) for b in owned]
+                'bridges': [
+                    {**_admin_bridge_dict(bridge), **bridge_endpoint_names(
+                        db, bridge, discord_id=discord_id, fluxer_id=fluxer_id,
+                    )}
+                    for bridge in owned
+                ],
             })
 
     try:

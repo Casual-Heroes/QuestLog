@@ -6,11 +6,13 @@ Installing this library does not enable the separate reference broker policy.
 import json
 from .index import require, WorldError
 from .schedule import next_start
+from .quest_starts import OPERATION
 
 
 def execute(catalog, request):
     require(isinstance(request,dict), 'invalid_world_request')
     fields = {
+        OPERATION: {'operation','zone','limit','offset'},
         'record': {'operation','kind','row_id'},
         'search': {'operation','kind','query','limit','offset'},
         'quest-work-reference': {'operation','work_id'},
@@ -24,7 +26,11 @@ def execute(catalog, request):
     except (TypeError, ValueError, RecursionError):
         raise WorldError('invalid_world_request') from None
     require(encoded_size <= 4096, 'world_request_too_large')
-    if operation == 'record':
+    if operation == OPERATION:
+        starts = getattr(catalog, 'quest_starts', None)
+        require(starts is not None, 'quest_starts_unavailable')
+        result = starts.page(request['zone'], request['limit'], request['offset'])
+    elif operation == 'record':
         result = catalog.record(request['kind'],request['row_id'])
     elif operation == 'search':
         result = catalog.search(request['kind'],request['query'],limit=request['limit'],offset=request['offset'])

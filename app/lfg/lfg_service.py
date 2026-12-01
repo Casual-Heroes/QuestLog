@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from typing import Any
 from urllib.parse import urlparse
 
-from sqlalchemy import and_, or_
+from sqlalchemy import and_, case, func, or_
 
 from app.questlog_web.game_artwork import normalize_game_artwork_url
 from app.questlog_web.helpers import generate_post_public_id, sanitize_text, safe_int
@@ -579,7 +579,25 @@ def _community_ids(db, community):
     return [row[0] for row in rows] or [community.id]
 
 
-def _require_community_access(db, actor, community_id):
+def can_create_community_group(db, actor, community):
+    """Only owners and members may create LFGs under this logical group."""
+    if not actor or not community.is_active or community.is_banned:
+        return False
+    ids = _community_ids(db, community)
+    if db.query(WebCommunity.id).filter(
+        WebCommunity.id.in_(ids), WebCommunity.owner_id == actor.id,
+        WebCommunity.is_banned.is_(False),
+    ).first():
+        return True
+    return db.query(WebCommunityMember.id).join(
+        WebCommunity, WebCommunity.id == WebCommunityMember.community_id,
+    ).filter(
+        WebCommunityMember.community_id.in_(ids), WebCommunityMember.user_id == actor.id,
+        WebCommunity.is_banned.is_(False),
+    ).first() is not None
+
+
+def require_community_creation_access(db, actor, community_id):
     if not community_id:
         return None
     community = db.query(WebCommunity).filter_by(
@@ -589,16 +607,7 @@ def _require_community_access(db, actor, community_id):
     ).first()
     if not community:
         raise LFGError("community_not_found", "Community not found", 404)
-    ids = _community_ids(db, community)
-    owner = db.query(WebCommunity).filter(
-        WebCommunity.id.in_(ids),
-        WebCommunity.owner_id == actor.id,
-    ).first()
-    member = db.query(WebCommunityMember).filter(
-        WebCommunityMember.community_id.in_(ids),
-        WebCommunityMember.user_id == actor.id,
-    ).first()
-    if not owner and not member and not getattr(actor, "is_admin", False):
+    if not can_create_community_group(db, actor, community):
         raise LFGError(
             "community_membership_required",
             "You must belong to that community to post an LFG there",
@@ -638,7 +647,7 @@ def create_group(db, actor, payload, *, origin=None, publish_activity=False):
             {"field": "group_size"},
         )
     community_id = safe_int(payload.get("community_id"), default=None, min_val=1)
-    community = _require_community_access(db, actor, community_id)
+    community = require_community_creation_access(db, actor, community_id)
     resolved_schema = resolve_lfg_schema(db, game_name, community.id if community else None)
     try:
         member_selections, group_values = validate_field_values(
@@ -1072,6 +1081,39 @@ def archive_stale_groups(db, *, now=None, stale_days=7, long_session_days=14):
     return archived
 
 
+def _network_discovery_groups(query):
+    return query.filter(WebLFGGroup.allow_network_discovery == True)
+
+
+def list_forming_groups(db, *, game_names, blocked_ids, now, limit):
+    """Like network discovery, restricted to open groups with upcoming slots."""
+    query = _network_discovery_groups(db.query(WebLFGGroup)).join(
+        WebUser, WebLFGGroup.creator_id == WebUser.id,
+    ).outerjoin(WebCommunity, WebLFGGroup.community_id == WebCommunity.id).filter(
+        WebLFGGroup.status == 'open',
+        WebLFGGroup.current_size < WebLFGGroup.group_size,
+        or_(WebLFGGroup.scheduled_time.is_(None), WebLFGGroup.scheduled_time >= now),
+        func.lower(WebLFGGroup.game_name).in_(game_names),
+        WebUser.is_banned == False,
+        WebUser.is_disabled == False,
+        WebUser.is_hidden == False,
+        WebUser.allow_discovery == True,
+        or_(WebLFGGroup.community_id.is_(None), and_(
+            WebCommunity.is_active == True,
+            WebCommunity.is_banned == False,
+            WebCommunity.allow_discovery == True,
+        )),
+    )
+    if blocked_ids:
+        query = query.filter(~WebLFGGroup.creator_id.in_(blocked_ids))
+    return query.order_by(
+        case((WebLFGGroup.scheduled_time.is_(None), 1), else_=0),
+        WebLFGGroup.scheduled_time.asc(),
+        WebLFGGroup.created_at.desc(),
+        WebLFGGroup.id.desc(),
+    ).limit(limit).all()
+
+
 def list_groups(db, *, actor=None, game=None, community_id=None, mine=False,
                 limit=25, before=None):
     """Return canonical groups only. Platform compatibility rows never enter here."""
@@ -1092,7 +1134,7 @@ def list_groups(db, *, actor=None, game=None, community_id=None, mine=False,
                 raise LFGError("community_not_found", "Community not found", 404)
             query = query.filter(WebLFGGroup.community_id.in_(_community_ids(db, community)))
         else:
-            query = query.filter(WebLFGGroup.allow_network_discovery == True)
+            query = _network_discovery_groups(query)
     if game:
         normalized = re.sub(r"\s+", " ", str(game).strip()).casefold()[:200]
         query = query.filter(WebLFGGroup.game_name.ilike(normalized))

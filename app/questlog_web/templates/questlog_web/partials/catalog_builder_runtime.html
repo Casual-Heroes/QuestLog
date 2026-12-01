@@ -1,0 +1,13 @@
+{% include 'questlog_web/partials/vins_shared_responsive.html' %}
+{{ builder_seed|json_script:'catalog-builder-seed' }}
+<style nonce="{{ request.csp_nonce }}">
+.sl-catalog-builder .sl-panel{border-color:rgba(45,212,191,.24)}
+.sl-catalog-builder .sl-panel-title,.sl-catalog-builder .sl-slot-name,.sl-catalog-builder .sl-workspace-step{color:#5eead4}
+.sl-catalog-builder .sl-section-tab.active{border-bottom-color:#2dd4bf;color:#99f6e4}
+.sl-catalog-builder[data-catalog-game="elden_ring_convergence"] .sl-panel{border-color:rgba(56,189,248,.26)}
+.sl-catalog-builder[data-catalog-game="elden_ring_convergence"] :is(.sl-panel-title,.sl-slot-name,.sl-workspace-step){color:#7dd3fc}
+.sl-catalog-builder[data-catalog-game="elden_ring_convergence"] .sl-section-tab.active{border-bottom-color:#38bdf8;color:#bae6fd}
+.sl-catalog-builder [data-builder-action="start-run"],.sl-catalog-builder [data-context-post-game],
+.sl-vins-builder #build-history-button,.sl-catalog-builder #build-intelligence-button{display:none}
+</style>
+{% include 'questlog_web/partials/catalog_builder_controller.html' %}

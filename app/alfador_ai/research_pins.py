@@ -18,8 +18,14 @@ DATA_ROOTS = {
     'elden_ring': ('app/questlog_web/data', 'app/elden_ring/data', 'app/elden_ring_reforged/data', 'app/runtime_data/er_err_regulation',
         'app/runtime_data/er_err_site', 'app/runtime_data/err_combat', 'app/runtime_data/err_map_site'),
     'err': ('app/questlog_web/data', 'app/elden_ring/data', 'app/elden_ring_reforged/data', 'app/runtime_data/er_err_regulation',
-        'app/runtime_data/er_err_site', 'app/runtime_data/err_combat', 'app/runtime_data/err_map_site'),
+        'app/runtime_data/er_err_site', 'app/runtime_data/err_combat', 'app/runtime_data/err_map_site', 'app/runtime_data/err_matched'),
     'ffxiv': ('app/ffxiv/static/data',),
+    'elden_ring_convergence': ('app/elden_ring_convergence/data',),
+}
+EXTRA_DATA = {
+    'elden_ring_convergence': frozenset({
+        'app/runtime_data/er_err_site/er-25080141-err-2.3.6.3-complete-site-v7/release.json',
+    }),
 }
 SUFFIXES = ('.json', '.json.gz', '.zip', '.csv')
 MAX_FILES = 6000
@@ -34,8 +40,8 @@ def allowed(game, relative):
     path = Path(relative)
     return (isinstance(relative, str) and not path.is_absolute() and '..' not in path.parts
         and (relative.startswith('app/') and path.suffix == '.py'
-             or any(relative.startswith(root+'/') for root in DATA_ROOTS.get(game, ()))
-                and relative.endswith(SUFFIXES)))
+             or (any(relative.startswith(root+'/') for root in DATA_ROOTS.get(game, ()))
+                 or relative in EXTRA_DATA.get(game, ())) and relative.endswith(SUFFIXES)))
 
 
 def checked_path(game, relative):
@@ -93,6 +99,10 @@ def build(game):
         from app.questlog_web.soulslike_database_release import _err_builder_regulation, _vanilla_builder_regulation
         native = (_err_builder_regulation if game == 'err' else _vanilla_builder_regulation)()
         version = str(native['regulation_version'])
+    elif game == 'elden_ring_convergence':
+        from app.elden_ring_convergence.views import CONVERGENCE_VERSION, calculation_data
+        calculation_data()
+        version = CONVERGENCE_VERSION
     else:
         # FFXIV provider responses have their own observation/patch semantics;
         # this identifier pins QuestLog's local catalog, not a claimed FF patch.
@@ -105,6 +115,7 @@ def build(game):
             raise Denied('native_dependency_root_missing', 503)
         paths.update(str(p.relative_to(ROOT)) for p in base.rglob('*')
                      if p.is_file() and str(p).endswith(SUFFIXES))
+    paths.update(EXTRA_DATA.get(game, ()))
     document = {'schema': SCHEMA, 'game': game, 'version': version,
         'files': [entry(game, path) for path in sorted(paths)]}
     verify(document)
@@ -135,7 +146,16 @@ def scoped_manifest(game, manifests, lookup=False):
         raise Denied('lookup_dependency_inventory_required', 503)
     source = full[0]
     selected = projected[0]
-    prefix = LOOKUP_ROOT + game + '/'
+    if game == 'err':
+        # The release registry selects the data pair. Both are fixed reviewed
+        # roots so rolling back can restore the previous exact manifest.
+        prefix = 'app/runtime_data/er_err_site/research-lookup-err-23101-skills-v1/err/'
+        parity = 'app/runtime_data/er_err_site/research-lookup-err-23101-parity-v1/err/'
+        if any(item['path'] in {parity + 'index.json', parity + 'records.json'}
+               for item in source['files']):
+            prefix = parity
+    else:
+        prefix = LOOKUP_ROOT + game + '/'
     expected = [f for f in source['files']
                 if f['path'].endswith('.py') or f['path'] in {prefix+'index.json', prefix+'records.json'}]
     if (set(selected) != {'schema', 'game', 'version', 'files'}

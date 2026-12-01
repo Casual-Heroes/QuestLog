@@ -1,5 +1,6 @@
 from django.urls import path
 from . import views
+from . import presence_views
 from . import repair_views
 from . import game_data
 from . import discovery
@@ -9,7 +10,20 @@ from . import recovery_views
 from . import correction_views
 from . import unlink_views
 
+from . import tracking_setup_views
+
 urlpatterns=[
+    path('api/v1/alfador-tracker/setup/manifest/', tracking_setup_views.manifest),
+    path('api/v1/alfador-tracker/setup/proofs/', tracking_setup_views.proof),
+    path('api/v1/alfador-tracker/setup/', tracking_setup_views.begin),
+    path('api/v1/alfador-tracker/setup/<str:operation_id>/ffxiv-binding/', tracking_setup_views.ffxiv_binding),
+    path('api/v1/alfador-tracker/setup/<str:operation_id>/complete/', tracking_setup_views.complete),
+    path('api/v1/alfador-tracker/setup/<str:operation_id>/reconnect/', tracking_setup_views.reconnect),
+    path('api/v1/alfador-tracker/setup/<str:operation_id>/', tracking_setup_views.status),
+    path('alfador-tracker/setup/<str:review_id>/', tracking_setup_views.review),
+    path('alfador-tracker/presence/<str:grant_id>/',presence_views.consent,name='desktop_presence_consent'),
+    path('api/v1/alfador-tracker/presence/manifest/',presence_views.manifest,name='desktop_presence_manifest'),
+    path('api/v1/alfador-tracker/me/presence/',presence_views.dispatch,name='desktop_presence'),
     path('api/v1/alfador-tracker/unlink-manifest/',unlink_views.manifest,name='alfador_tracker_unlink_manifest'),
     path('api/v1/alfador-tracker/me/journeys/<str:journey_id>/tracker-link/',unlink_views.info,name='alfador_tracker_link_info'),
     path('alfador-tracker/unlink/<int:source_id>/',unlink_views.browser,name='alfador_tracker_unlink'),

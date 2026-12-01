@@ -128,7 +128,7 @@ def public(row,now=None):
     return result
 
 
-def decision(db,owner,identity,data,now=None):
+def decision(db,owner,identity,data,now=None,*,automated_prepare=False):
     now=int(time.time()) if now is None else now
     authorized(db,owner)
     reason=None
@@ -145,6 +145,7 @@ def decision(db,owner,identity,data,now=None):
     require(type(data['expected_revision']) is int and data['expected_revision']==row['revision']
         and data['sha256']==row['sha256'],'review_changed_reload_required',409)
     action=data['action'];require(action in ('prepare','approve','reject','revoke','acknowledge','request_info','refresh_context'))
+    require(not automated_prepare or action=='prepare','automated_decision_prohibited',403)
     require(row['status']!='superseded','artifact_replaced',409)
     changes={'revision':row['revision']+1,'approval_expires_at':None,'approved_by':None}
     from . import context
@@ -186,7 +187,7 @@ def decision(db,owner,identity,data,now=None):
         else:
             require(row['status']=='approved','not_approved',409);changes.update(status='revoked')
     db.execute(update(reviews).where(reviews.c.id==identity).values(**changes))
-    result={**row,**changes};audit(db,result,action,owner,now)
+    result={**row,**changes};audit(db,result,action,None if automated_prepare else owner,now)
     if reason:
         audit(db,{**result,'plan_json':json.dumps({'schema':'questlog.handoff-feedback.v1','reason':reason})},'owner_feedback',owner,now)
     return public(result,now)

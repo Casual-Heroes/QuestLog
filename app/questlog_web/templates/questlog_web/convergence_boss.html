@@ -1,0 +1,50 @@
+{% extends "questlog_web/soulslike_boss_detail.html" %}
+{% block boss_content %}
+<section class="gbd-panel rounded-2xl border border-neutral-800 p-4 sm:p-6">
+<p class="mb-4 text-sm text-slate-300">Base actor stats before encounter modifiers or New Game Plus scaling.</p>
+<dl class="grid gap-3 sm:grid-cols-2">
+  <div class="rounded-xl border border-slate-800 bg-slate-900 p-4"><dt>Base HP</dt><dd class="mt-2 text-2xl font-bold">{{ profile.base_hp }}</dd></div>
+  {% if profile.stance %}
+  <div class="rounded-xl border border-slate-800 bg-slate-900 p-4"><dt>Stance</dt><dd class="mt-2 text-2xl font-bold">{{ profile.stance }}</dd></div>
+  {% endif %}
+</dl>
+<div class="my-5 flex flex-wrap gap-4 text-sm font-bold text-sky-300">
+  {% if other_phase %}<a class="hover:underline" href="{% url 'questlog_web_convergence_boss' profile.other_phase %}">View phase {{ other_phase.phase }} · {{ other_phase.name }}</a>{% endif %}
+  {% for key, phase in phase_links %}<a class="hover:underline" href="{% url 'questlog_web_convergence_boss' key %}">View phase {{ phase.phase }} · {{ phase.name }}</a>{% endfor %}
+  {% if interior_url %}<a class="hover:underline" href="{{ interior_url.1 }}">Show actor placement in {{ interior_url.0 }}</a>{% endif %}
+  {% if map_url %}<a class="hover:underline" href="{{ map_url }}">Show actor placement on map</a>{% endif %}
+  {% if profile.stance %}<a class="hover:underline" href="{% url 'questlog_web_soulslike_builder' %}?game=elden_ring_convergence&amp;boss={{ boss_key }}">Compare weapon stance damage</a>{% endif %}
+</div>
+{% if profile.placement_variant %}<p class="my-4 text-sm text-slate-300">An alternate placement contains this actor. Map coordinates are unavailable.</p>{% endif %}
+{% if profile.stance_recovery %}
+<h2 class="mt-5 text-xl font-bold">Stance recovery</h2>
+<dl class="mt-2 grid gap-3 sm:grid-cols-2">
+  <div class="rounded-xl border border-slate-800 bg-slate-900 p-3"><dt>Recovery time correction</dt><dd>{{ profile.stance_recovery.time_correction }}</dd></div>
+  <div class="rounded-xl border border-slate-800 bg-slate-900 p-3"><dt>Recovery speed multiplier</dt><dd>×{{ profile.stance_recovery.rate_multiplier }}</dd></div>
+</dl>
+<p class="mt-2 text-sm text-slate-300">Absolute recovery time is unavailable.</p>
+{% endif %}
+{% if scaling_rows %}
+<h2 class="text-xl font-bold">New Game and NG+ estimates</h2>
+<p class="mt-2 text-sm text-slate-300">Uses the placed actor’s attached effects and cycle modifiers.
+  {% if profile.phase_entry %}The phase change applies these maximum HP adjustments in order{% for effect in profile.phase_entry.effects %}{% if not forloop.first %} then{% endif %} {{ effect.delta_percent|stringformat:"+g" }}%{% endfor %}. Estimates assume the phase-two actor starts at full health before those effects.{% endif %}</p>
+<div class="mt-2 overflow-x-auto"><table class="w-full text-left text-sm">
+  <thead><tr><th scope="col" class="p-3">Cycle</th><th scope="col" class="p-3">Maximum HP</th>{% if profile.phase_entry %}<th scope="col" class="p-3">Phase-entry HP estimate</th>{% endif %}<th scope="col" class="p-3">Stance damage received multiplier</th></tr></thead>
+  <tbody>{% for label, estimate in scaling_rows %}<tr class="border-t border-slate-800">
+    <th scope="row" class="p-3">{{ label }}</th><td class="p-3">{{ estimate.hp }}</td>{% if profile.phase_entry %}<td class="p-3">{{ estimate.phase_entry_hp }}</td>{% endif %}<td class="p-3">×{{ estimate.stance_damage_rate }}</td>
+  </tr>{% endfor %}</tbody>
+</table></div>
+{% endif %}
+<h2 class="mt-5 text-xl font-bold">Base defenses</h2>
+<table class="mt-2 w-full text-left text-sm">
+  <thead><tr><th scope="col" class="p-3">Type</th><th scope="col" class="p-3">Defense</th><th scope="col" class="p-3">Negation</th></tr></thead>
+  <tbody>{% for channel, defense, negation in profile.defenses %}<tr class="border-t border-slate-800">
+    <th scope="row" class="p-3 capitalize">{{ channel }}</th><td class="p-3">{{ defense }}</td><td class="p-3">{{ negation }}%</td>
+  </tr>{% endfor %}</tbody>
+</table>
+<h2 class="mt-5 text-xl font-bold">Base status resistance</h2>
+<dl class="mt-3 grid gap-3 sm:grid-cols-3">
+  {% for label, value in profile.resistances %}<div class="rounded-xl border border-slate-800 bg-slate-900 p-3"><dt class="capitalize">{{ label }}</dt><dd>{{ value }}</dd></div>{% endfor %}
+</dl>
+</section>
+{% endblock %}

@@ -1,0 +1,581 @@
+diff --git a/alphador_core/ai_connections.py b/alphador_core/ai_connections.py
+--- a/alphador_core/ai_connections.py
++++ b/alphador_core/ai_connections.py
+@@ -17,6 +17,7 @@
+ import math
+ import os
+ import re
++import sqlite3
+ import tempfile
+ import time
+ import uuid
+@@ -26,7 +27,7 @@
+ 
+ from alphador_core.ai_acceptance import (
+     AcceptanceDenied, AcceptanceUnavailable, ConnectionAuthority, MTLSIntrospector, OBSERVATIONS,
+-    TOKEN, DEVICE, CLIENT, AUDIENCE, V1, V2, V3, RESEARCH, strict_json,
++    TOKEN, DEVICE, CLIENT, AUDIENCE, V1, V2, V3, RESEARCH, OPAQUE, strict_json,
+ )
+ from alphador_core.combat import CombatEvidence, APPROVED_PROFILES, USED as COMBAT_USED
+ from alphador_core.ai_activity import ActorActivityMonitor, MTLSActivityReader
+@@ -40,6 +41,10 @@
+ from alphador_core.gaming_modules.ffxiv.ffxiv_world_bootstrap import WorldCapabilityUpdates
+ from alphador_core.gaming_modules.ffxiv.ffxiv_world_broker import ActorWorldReferences, MTLSWorldReferenceBroker, USED as REFERENCE_USED
+ from alphador_core.server import CoreServer
++from alphador_core.conversation_history import (
++    ConversationHistory, INPUT as HISTORY_INPUT, CAPABILITY as HISTORY_CAPABILITY,
++    CURSOR_HEADER as HISTORY_CURSOR, before_cursor as history_before_cursor,
++)
+ 
+ from alphador_core.death_commentary import DeathCommentary, BanterStore, validate_wire as validate_death_wire
+ from alphador_core.banter_diagnostics import CODES as DIAGNOSTIC_CODES
+@@ -105,6 +110,7 @@
+ 
+     def connection_capabilities(self):
+         return {**({'wow_activity': WOW_CAPABILITY} if getattr(self.actor, 'wow_activity', None) is not None else {}),
++                **({'conversation_history': HISTORY_CAPABILITY} if getattr(self.actor, 'history', None) else {}),
+                 'response_delivery':'chat_audio.v1','ai_connection': self.actor.authority.receipt(self.actor.id),
+                 'speech_output': SPEECH_CAPABILITY if ActorSpeech.supported() else None,
+                 'authorization_renewal':{**RENEWAL_CAPABILITY,'epoch':self.actor.authority.epoch},
+@@ -297,11 +303,41 @@
+         elif kind in {'speech.started','speech.ended'}:
+             from alphador_core.lookup_diagnostics import emit
+             emit('input','speech_started' if kind=='speech.started' else 'speech_ended',lane='turn')
+-        await super().dispatch(event)
++        history = getattr(self.actor, 'history', None)
++        if history is None or kind not in {'text.submit', 'utterance.final'}:
++            await super().dispatch(event)
++        else:
++            pending = {'actor': self.actor, 'event_id': event['event_id'], 'id': None}
++            marker = HISTORY_INPUT.set(pending)
++            try:
++                await super().dispatch(event)
++            finally:
++                HISTORY_INPUT.reset(marker)
++            if pending['id'] is not None and not self.actor.closed:
++                await super().publish_controller_event({
++                    'type': HISTORY_CAPABILITY['receipt_type'],
++                    'input_event_id': pending['event_id'], 'history_id': pending['id'],
++                })
+         observer = getattr(self.actor, 'wow_activity', None)
+         if kind == 'observations.sharing' and not event['payload']['enabled'] and observer is not None:
+             if observer.clear():
+                 await self.controller.refresh_catalog_activity()
++
++    def save_history(self, role, delivery, text):
++        authority = self.actor.authority
++        if self.actor.closed or authority.revoked or time.time() >= authority.grant.expires_at:
++            return None
++        try:
++            return self.actor.history.append(authority.grant.subject, role, delivery, text)
++        except (OSError, sqlite3.Error):
++            log.error('AI conversation history write failed')
++            return None
++
++    def remember_history_input(self, text):
++        pending = HISTORY_INPUT.get()
++        if pending is not None and pending['actor'] is self.actor:
++            delivery = self.actor.authority.device + ':' + pending['event_id']
++            pending['id'] = self.save_history('user', delivery, text)
+ 
+     async def publish_controller_event(self, payload):
+         from alphador_core.turn_reliability import publication
+@@ -406,6 +442,24 @@
+                 self.actor.ffxiv_playback_response = payload.get('response_id') if playback is not None else None
+                 outward[name] = self.audio_prefix + filename
+                 outward['audio_url'] = self.audio_prefix + filename
++        dependencies = getattr(self.controller, '_response_dependencies', None)
++        pending = HISTORY_INPUT.get()
++        if (pending is not None and pending['actor'] is self.actor and pending['id'] is not None
++                and not outward.get('links') and public_item_url is None
++                and outward.get('type') in {'companion_text', 'companion_response'}
++                and outward.get('source') in {'ai', 'fallback'}
++                and getattr(dependencies, 'phase', None) == 'dialogue'
++                and dependencies.current(self.controller.version, asyncio.current_task())
++                and all(evidence is None for evidence in (
++                    research_use, public_use, ffxiv_use, world_use, reference_use, combat_use, wowf_use,
++                ))):
++            response = outward.get('response_id')
++            text = outward.get('text')
++            if (isinstance(response, str) and CONNECTION_ID.fullmatch(response)
++                    and isinstance(text, str) and text and len(text) <= 12000):
++                history_id = self.save_history('assistant', response, text)
++                if history_id is not None:
++                    outward['history_id'] = history_id
+         await super().publish_controller_event(outward)
+         response_id = outward.get('response_id')
+         if (public_item_url is not None and research_use is not None
+@@ -727,7 +781,7 @@
+ 
+ 
+ class AIConnections:
+-    def __init__(self, *, enabled=False, introspect=None, controller_factory=isolated_controller, activity_reader=None, combat_enabled=False, combat_profiles=None, research_broker=None, ffxiv_enabled=False, public_game_broker=None, banter_store=None, world_enabled=False, world_broker=None, wowf_import_enabled=False, wow_activity_enabled=False, wow_area_enabled=False, nearby_enabled=False, nearby_pilot_binding=None):
++    def __init__(self, *, enabled=False, introspect=None, controller_factory=isolated_controller, activity_reader=None, combat_enabled=False, combat_profiles=None, research_broker=None, ffxiv_enabled=False, public_game_broker=None, banter_store=None, world_enabled=False, world_broker=None, wowf_import_enabled=False, wow_activity_enabled=False, wow_area_enabled=False, nearby_enabled=False, nearby_pilot_binding=None, history=None, history_subject=None):
+         if enabled and introspect is None:
+             raise ValueError('AI acceptance requires an authenticated introspector')
+         if activity_reader is not None and not enabled:
+@@ -773,6 +827,12 @@
+         self.activity_reader = activity_reader
+         self.enabled, self.introspect = enabled, introspect
+         self.controller_factory = controller_factory
++        if (history is None) != (history_subject is None) or (
++            history is not None and (not enabled or not OPAQUE.fullmatch(history_subject))
++        ):
++            raise ValueError('AI history requires one verified conversation subject')
++        self.history = history
++        self.history_subject = history_subject
+         self.actors = {}
+         self.creating = 0
+         self.stopping = False
+@@ -825,6 +885,9 @@
+         wowf_import = os.getenv('ALFADOR_AI_WOWF_IMPORT_ENABLED', 'false')
+         if wowf_import not in {'true', 'false'} or wowf_import == 'true' and enabled != 'true':
+             raise ValueError('WoW historical import requires independent AI acceptance')
++        history_subject = os.getenv('ALFADOR_AI_HISTORY_SUBJECT', '') or None
++        if history_subject is not None and (enabled != 'true' or not OPAQUE.fullmatch(history_subject)):
++            raise ValueError('AI history requires one verified conversation subject')
+         if enabled == 'false':
+             if research == 'true': raise ValueError('Research requires independent AI acceptance')
+             if ffxiv == 'true': raise ValueError('FFXIV requires independent AI acceptance')
+@@ -845,7 +908,9 @@
+                    public_game_broker=MTLSPublicGameInfo(introspect) if public_info == 'true' else None,
+                    combat_enabled=combat == 'true', combat_profiles=APPROVED_PROFILES, ffxiv_enabled=ffxiv == 'true',
+                    world_enabled=world=='true',world_broker=MTLSWorldReferenceBroker(introspect) if world=='true' and research=='true' else None,
+-                   nearby_pilot_binding=pilot)
++                   nearby_pilot_binding=pilot, history_subject=history_subject,
++                   history=ConversationHistory('/var/lib/alfador-core/conversation-history.sqlite3')
++                   if history_subject is not None else None)
+ 
+     def install(self, app):
+         from alphador_core.access_log import PRIVATE_AI_TASK, install_private_task_filter
+@@ -864,6 +929,7 @@
+         app.router.add_get('/v1/ai/openapi', self.openapi)
+         app.router.add_get('/v1/ai/ws', self.websocket)
+         app.router.add_get('/v1/ai/connection', self.connection)
++        app.router.add_get(HISTORY_CAPABILITY['path'], self.conversation_history, allow_head=False)
+         app.router.add_post('/v1/ai/connection/renew', self.renew_connection)
+         app.router.add_post('/v1/ai/disconnect', self.disconnect)
+         app.router.add_post('/v1/ai/stt', self.transcribe)
+@@ -950,6 +1016,9 @@
+                 combat_enabled=self.combat_enabled, combat_profiles=self.combat_profiles,
+                 research_broker=self.research_broker, ffxiv_enabled=self.ffxiv_enabled, public_game_broker=self.public_game_broker,banter_store=self.banter_store,
+                 world_enabled=self.world_enabled,world_broker=self.world_broker)
++            if self.history is not None and authority.grant.subject == self.history_subject:
++                actor.history = self.history
++                actor.controller.remember_history_input = actor.core.remember_history_input
+             if self._nearby_for(authority.grant):
+                 actor.nearby_intake = NearbySpeech(actor)
+             if self.wowf_intake.enabled:
+@@ -1004,6 +1073,22 @@
+             return actor
+         except AcceptanceDenied as exc:
+             raise denied(exc) from None
++
++    async def conversation_history(self, request):
++        actor = await self.lookup(request)
++        history = getattr(actor, 'history', None)
++        if history is None:
++            raise web.HTTPNotFound(headers=HEADERS)
++        try:
++            before = history_before_cursor(request.headers.getall(HISTORY_CURSOR, []))
++        except ValueError:
++            raise web.HTTPBadRequest(text='Invalid history cursor', headers=HEADERS) from None
++        try:
++            page = history.page(actor.authority.grant.subject, before)
++        except (OSError, sqlite3.Error):
++            log.error('AI conversation history read failed')
++            raise web.HTTPServiceUnavailable(text='AI history temporarily unavailable', headers=HEADERS) from None
++        return web.json_response(page, headers=HEADERS)
+ 
+     async def connection(self, request):
+         actor = await self.lookup(request)
+diff --git a/cc_controller_service.py b/cc_controller_service.py
+--- a/cc_controller_service.py
++++ b/cc_controller_service.py
+@@ -3080,6 +3080,9 @@
+             text = f'{self.pending_utterance} {fragment}'[:MAX_INPUT_CHARS]
+             log.info('Merged STT fragment into pending utterance')
+ 
++        remember_history_input = getattr(self, 'remember_history_input', None)
++        if remember_history_input is not None:
++            remember_history_input(fragment)
+         self.memory.append((now, "user", fragment))
+         if self.remote_core is None:
+             self.remember('user', fragment)
+diff --git a/contracts/ai-acceptance-core.openapi.json b/contracts/ai-acceptance-core.openapi.json
+--- a/contracts/ai-acceptance-core.openapi.json
++++ b/contracts/ai-acceptance-core.openapi.json
+@@ -17,6 +17,107 @@
+   "x-device-actions-enabled": false,
+   "x-protocol": "Existing Core 1.0 events; online timestamp window 30 seconds; 180 events per connection per minute; duplicate event IDs rejected within a bounded 256-event window. HTTP carries Bearer and X-Alfador-Device. Connection-specific HTTP additionally carries X-Alfador-AI-Connection from core.hello. No credentials in query strings.",
+   "paths": {
++    "/v1/ai/history": {
++      "get": {
++        "operationId": "readAIConversationHistory",
++        "description": "Reads the verified account subject's saved dialogue. The connection must allow ai:conversation and advertise conversation_history. Rows are ordered by ascending ID. No audio or actions are included.",
++        "parameters": [
++          {
++            "$ref": "#/components/parameters/Device"
++          },
++          {
++            "$ref": "#/components/parameters/Connection"
++          },
++          {
++            "in": "header",
++            "name": "X-Alfador-History-Before",
++            "schema": {
++              "type": "string",
++              "pattern": "^[1-9][0-9]{0,15}$"
++            }
++          }
++        ],
++        "responses": {
++          "200": {
++            "description": "A private, no-store transcript page",
++            "content": {
++              "application/json": {
++                "schema": {
++                  "type": "object",
++                  "additionalProperties": false,
++                  "required": [
++                    "schema",
++                    "messages",
++                    "next_before"
++                  ],
++                  "properties": {
++                    "schema": {
++                      "const": "alfador.ai-conversation-history.v1"
++                    },
++                    "messages": {
++                      "type": "array",
++                      "maxItems": 20,
++                      "items": {
++                        "type": "object",
++                        "additionalProperties": false,
++                        "required": [
++                          "id",
++                          "role",
++                          "text"
++                        ],
++                        "properties": {
++                          "id": {
++                            "type": "integer",
++                            "minimum": 1,
++                            "maximum": 9007199254740991
++                          },
++                          "role": {
++                            "enum": [
++                              "user",
++                              "assistant"
++                            ]
++                          },
++                          "text": {
++                            "type": "string",
++                            "minLength": 1,
++                            "maxLength": 12000
++                          }
++                        }
++                      }
++                    },
++                    "next_before": {
++                      "type": [
++                        "integer",
++                        "null"
++                      ],
++                      "minimum": 1,
++                      "maximum": 9007199254740991
++                    }
++                  }
++                }
++              }
++            }
++          },
++          "400": {
++            "description": "Invalid exclusive cursor"
++          },
++          "401": {
++            "description": "Missing, revoked, or mismatched connection authorization"
++          },
++          "404": {
++            "description": "History is unavailable on this authorized connection"
++          },
++          "503": {
++            "description": "Core, authorization, or storage is temporarily unavailable"
++          }
++        },
++        "security": [
++          {
++            "AIGrant": []
++          }
++        ]
++      }
++    },
+     "/v1/ai/manifest": {
+       "get": {
+         "operationId": "aiAcceptanceManifest",
+diff --git a/alphador_core/conversation_history.py b/alphador_core/conversation_history.py
+new file mode 100644
+--- /dev/null
++++ b/alphador_core/conversation_history.py
+@@ -0,0 +1,85 @@
++"""Subject-bound text history for authenticated Core conversation turns."""
++
++import os
++import re
++import sqlite3
++import stat
++from contextlib import closing
++from contextvars import ContextVar
++
++
++INPUT = ContextVar("conversation_history_input", default=None)
++PAGE_SIZE = 20
++MAX_ID = 2**53 - 1
++SCHEMA = "alfador.ai-conversation-history.v1"
++CURSOR_HEADER = "X-Alfador-History-Before"
++CAPABILITY = {
++    "schema": SCHEMA,
++    "path": "/v1/ai/history",
++    "receipt_type": "conversation.history.appended",
++    "cursor_header": CURSOR_HEADER,
++    "page_size": PAGE_SIZE,
++}
++
++
++def before_cursor(values):
++    if not values:
++        return MAX_ID + 1
++    if (len(values) != 1 or not re.fullmatch(r"[1-9][0-9]{0,15}", values[0])
++            or int(values[0]) > MAX_ID):
++        raise ValueError("Invalid history cursor")
++    return int(values[0])
++
++
++class ConversationHistory:
++    def __init__(self, path):
++        self.path = path
++        fd = os.open(path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
++        try:
++            details = os.fstat(fd)
++            if (not stat.S_ISREG(details.st_mode)
++                    or details.st_uid != os.geteuid() or details.st_mode & 0o077):
++                raise ValueError("Conversation history requires service-owned private storage")
++        finally:
++            os.close(fd)
++        with self.connect() as db, db:
++            db.execute("""
++                CREATE TABLE IF NOT EXISTS conversation_history (
++                    id INTEGER PRIMARY KEY,
++                    subject TEXT NOT NULL,
++                    role TEXT NOT NULL CHECK (role IN ('user', 'assistant')),
++                    delivery TEXT NOT NULL,
++                    text TEXT NOT NULL,
++                    UNIQUE (subject, role, delivery)
++                )
++            """)
++            db.execute(
++                "CREATE INDEX IF NOT EXISTS conversation_history_subject "
++                "ON conversation_history(subject, id)"
++            )
++
++    def connect(self):
++        return closing(sqlite3.connect(self.path, timeout=0.25))
++
++    def append(self, subject, role, delivery, text):
++        with self.connect() as db, db:
++            db.execute(
++                "INSERT INTO conversation_history(subject, role, delivery, text) "
++                "VALUES (?, ?, ?, ?) ON CONFLICT(subject, role, delivery) DO NOTHING",
++                (subject, role, delivery, text),
++            )
++            return db.execute(
++                "SELECT id FROM conversation_history WHERE subject = ? AND role = ? AND delivery = ?",
++                (subject, role, delivery),
++            ).fetchone()[0]
++
++    def page(self, subject, before):
++        with self.connect() as db:
++            rows = db.execute(
++                "SELECT id, role, text FROM conversation_history WHERE subject = ? AND id < ? "
++                "ORDER BY id DESC LIMIT ?",
++                (subject, before, PAGE_SIZE + 1),
++            ).fetchall()
++        messages = [dict(id=key, role=role, text=text) for key, role, text in reversed(rows[:PAGE_SIZE])]
++        return {"schema": SCHEMA, "messages": messages,
++                "next_before": messages[0]["id"] if len(rows) > PAGE_SIZE else None}
+diff --git a/tests/test_conversation_history.py b/tests/test_conversation_history.py
+new file mode 100644
+--- /dev/null
++++ b/tests/test_conversation_history.py
+@@ -0,0 +1,171 @@
++"""Synthetic Core history tests using the existing AI acceptance fixtures."""
++
++import tempfile
++from pathlib import Path
++from types import SimpleNamespace
++from unittest import mock, IsolatedAsyncioTestCase
++
++from alphador_core.ai_acceptance import CONVERSATION
++from alphador_core.conversation import ConversationDecision
++from alphador_core.conversation_history import (
++    CAPABILITY, CURSOR_HEADER, INPUT, ConversationHistory,
++)
++from alphador_core.protocol import make_event
++
++import test_ai_acceptance as acceptance
++from test_ai_acceptance import TOKEN_A, TOKEN_B, claims
++
++
++class CoreHistoryTests(IsolatedAsyncioTestCase):
++    async def asyncSetUp(self):
++        fixture = acceptance.EndpointTests()
++        await fixture.asyncSetUp()
++        self.addAsyncCleanup(fixture.asyncTearDown)
++        self.endpoint = fixture
++        original_factory = fixture.service.controller_factory
++
++        def factory(directory):
++            controller = original_factory(directory)
++
++            async def transcript(text, *, direct_text=False):
++                if text != 'ignored':
++                    controller.remember_history_input(text)
++
++            controller.on_transcript = transcript
++            return controller
++
++        fixture.service.controller_factory = factory
++        storage = self.enterContext(tempfile.TemporaryDirectory())
++        self.path = Path(storage) / 'history.sqlite3'
++        fixture.service.history = ConversationHistory(self.path)
++        fixture.service.history_subject = 'x' * 32
++
++        async def introspect(token, device):
++            value = claims(token, device)
++            if token == TOKEN_B and device == 'mobile':
++                value['subject_id'] = 'x' * 32
++                value['scopes'] = [CONVERSATION]
++            if token == TOKEN_A:
++                value['active'] = fixture.active
++            return value
++
++        fixture.service.introspect = introspect
++
++    async def read(self, token, device, connection, *, cursor=None, query=''):
++        headers = self.endpoint.headers(token, device, connection)
++        if cursor is not None:
++            headers[CURSOR_HEADER] = cursor
++        return await self.endpoint.client.get(
++            self.endpoint.origin + CAPABILITY['path'] + query, headers=headers,
++        )
++
++    async def submit(self, ws, session, device, text, identifier):
++        await ws.send_json(make_event('text.submit', {'text': text},
++                                      device_id=device, session_id=session, event_id=identifier))
++
++    async def receipt(self, ws):
++        for _ in range(8):
++            payload = (await ws.receive_json(timeout=2))['payload']
++            if payload.get('type') == CAPABILITY['receipt_type']:
++                return payload
++        self.fail('Missing history receipt')
++
++    async def test_shared_history_read_authorization_and_reopen(self):
++        desktop, session, desktop_id = await self.endpoint.connect()
++        mobile, mobile_session, mobile_id = await self.endpoint.connect(TOKEN_B, 'mobile')
++        outsider, _, outsider_id = await self.endpoint.connect(TOKEN_B, 'other-owner')
++        await self.submit(desktop, session, 'device-a', 'ignored', '0' * 32)
++        await self.submit(desktop, session, 'device-a', 'Desktop asks', '1' * 32)
++        first = await self.receipt(desktop)
++        await self.submit(mobile, mobile_session, 'mobile', 'Mobile asks', '2' * 32)
++        second = await self.receipt(mobile)
++        expected = [
++            {'id': first['history_id'], 'role': 'user', 'text': 'Desktop asks'},
++            {'id': second['history_id'], 'role': 'user', 'text': 'Mobile asks'},
++        ]
++        for token, device, connection in ((TOKEN_A, 'device-a', desktop_id),
++                                          (TOKEN_B, 'mobile', mobile_id)):
++            async with await self.read(token, device, connection) as response:
++                self.assertEqual(response.status, 200)
++                self.assertEqual(response.headers['Cache-Control'], 'no-store')
++                self.assertEqual((await response.json())['messages'], expected)
++        async with await self.read(TOKEN_B, 'other-owner', outsider_id) as response:
++            self.assertEqual(response.status, 404)
++        async with await self.read(TOKEN_B, 'other-owner', desktop_id) as response:
++            self.assertEqual(response.status, 401)
++        async with await self.read(TOKEN_B, 'mobile', mobile_id, cursor='0') as response:
++            self.assertEqual(response.status, 400)
++        async with await self.read(TOKEN_B, 'mobile', mobile_id, query='?subject=other') as response:
++            self.assertEqual(response.status, 401)
++        self.endpoint.active = False
++        async with await self.read(TOKEN_A, 'device-a', desktop_id) as response:
++            self.assertEqual(response.status, 401)
++        self.assertEqual(ConversationHistory(self.path).page('x' * 32, 100)['messages'], expected)
++        for ws in (desktop, mobile, outsider):
++            await ws.close()
++
++    async def test_split_reply_uses_one_id_and_private_evidence_stays_local(self):
++        ws, _, connection = await self.endpoint.connect()
++        actor = self.endpoint.service.actors[connection]
++        pending = {'actor': actor, 'event_id': 'e' * 32, 'id': 1}
++        marker = INPUT.set(pending)
++        dependencies = SimpleNamespace(phase='dialogue', current=mock.Mock(return_value=True))
++        actor.controller._response_dependencies = dependencies
++        response = {'type': 'companion_text', 'source': 'ai', 'response_id': 'a' * 32,
++                    'text': 'Shared answer'}
++        await actor.core.publish_controller_event(response)
++        await actor.core.publish_controller_event({**response, 'type': 'companion_response'})
++        with mock.patch('alphador_core.ai_connections.RESEARCH_USED') as evidence:
++            evidence.get.return_value = object()
++            with mock.patch.object(actor.research, 'verify_use', mock.AsyncMock(return_value=True)):
++                await actor.core.publish_controller_event(
++                    {**response, 'response_id': 'b' * 32, 'text': 'Private evidence'})
++        dependencies.phase = "restricted"
++        await actor.core.publish_controller_event(
++            {**response, 'response_id': 'c' * 32, 'text': 'Restricted routing'})
++        async with await self.read(TOKEN_A, 'device-a', connection) as result:
++            messages = (await result.json())['messages']
++        self.assertEqual([row['text'] for row in messages], ['Shared answer'])
++        INPUT.reset(marker)
++        ids = []
++        for _ in range(4):
++            payload = (await ws.receive_json(timeout=2))['payload']
++            ids.append(payload.get('history_id'))
++        self.assertEqual(ids, [messages[0]['id'], messages[0]['id'], None, None])
++        await ws.close()
++
++    async def test_exclusive_cursor_paginates_in_order(self):
++        history = self.endpoint.service.history
++        for number in range(21):
++            history.append('x' * 32, 'user', str(number), str(number))
++            history.append('y' * 32, 'user', str(number), 'Separate subject')
++        ws, _, connection = await self.endpoint.connect()
++        async with await self.read(TOKEN_A, 'device-a', connection) as response:
++            latest = await response.json()
++        self.assertEqual([row['text'] for row in latest['messages']], list(map(str, range(1, 21))))
++        async with await self.read(TOKEN_A, 'device-a', connection,
++                                   cursor=str(latest['next_before'])) as response:
++            older = await response.json()
++        self.assertEqual([row['text'] for row in older['messages']], ['0'])
++        self.assertIsNone(older['next_before'])
++        await ws.close()
++
++    async def test_real_controller_saves_plain_typed_turn(self):
++        ws, session, connection = await self.endpoint.connect()
++        controller = self.endpoint.service.actors[connection].controller
++        controller.on_transcript = type(controller).on_transcript.__get__(controller)
++        with mock.patch('cc_controller_service.plan_conversation_sync',
++                        return_value=ConversationDecision('answer', text='I hear you.')):
++            await self.submit(ws, session, 'device-a', 'Can you hear me?', 'd' * 32)
++            for _ in range(15):
++                payload = (await ws.receive_json(timeout=3))['payload']
++                if payload.get('type') == 'companion_response':
++                    self.assertIsInstance(payload.get('history_id'), int)
++                    break
++            else:
++                self.fail('Expected an actual controller response')
++        async with await self.read(TOKEN_A, 'device-a', connection) as result:
++            messages = (await result.json())['messages']
++        self.assertEqual([(row['role'], row['text']) for row in messages],
++                         [('user', 'Can you hear me?'), ('assistant', 'I hear you.')])
++        await ws.close()

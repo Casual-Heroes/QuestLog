@@ -130,6 +130,27 @@ def csrf_failure(request, reason=''):
         request.path,
         reason or 'unspecified reason',
     )
+    journey_form = (request.method == 'POST' and request.path.startswith('/ffxiv/tools/journeys/')
+                    and request.POST.get('action') in ('set_automatic_collections', 'set_collection_ai'))
+    if journey_form:
+        from django.urls import Resolver404, resolve
+        from questlog_ffxiv_journeys.workspace import get_db_session, owned, private
+        try:
+            match = resolve(request.path)
+        except Resolver404:
+            match = None
+        viewer = get_web_user(request) if match and match.url_name == 'ffxiv_journey' else None
+        if viewer is not None:
+            from sqlalchemy.exc import SQLAlchemyError
+            from django.http import Http404
+            try:
+                with get_db_session() as db:
+                    owned(db, viewer.id, match.kwargs['token'])
+            except (Http404, SQLAlchemyError):
+                pass
+            else:
+                return private(render(request, 'questlog_web/partials/ffxiv_journey_stale_form.html',
+                                      {'journey_url':request.path+'?tab=settings','web_user':viewer}, status=403))
     if request.path.startswith('/api/'):
         response = JsonResponse({
             'error': 'Your secure form token expired. Please try again.',
@@ -140,6 +161,9 @@ def csrf_failure(request, reason=''):
         response = render(
             request,
             'questlog_web/csrf_failure.html',
+            {'desktop_authorize_post': request.method == 'POST' and request.path in (
+                '/alfador-ai/authorize/', '/alfador-tracker/authorize/',
+            )},
             status=403,
         )
     response['Cache-Control'] = 'no-store'
@@ -320,6 +344,7 @@ def ql_login(request, early_access_bypass=False):
                 logger.warning("Turnstile failed on early access login from %s", _get_remote_ip(request))
                 messages.error(request, "Security check failed. Please try again.")
                 return render(request, 'questlog_web/login.html', {
+                    'fluxer_sso_available': bool(_FLUXER_CLIENT_ID and _FLUXER_CLIENT_SECRET),
                     'next': next_url,
                     'early_access_bypass': True,
                     'turnstile_site_key': turnstile_site_key,
@@ -331,6 +356,7 @@ def ql_login(request, early_access_bypass=False):
                 logger.warning("Turnstile failed on early access login from %s", _get_remote_ip(request))
                 messages.error(request, "Security check failed. Please try again.")
                 return render(request, 'questlog_web/login.html', {
+                    'fluxer_sso_available': bool(_FLUXER_CLIENT_ID and _FLUXER_CLIENT_SECRET),
                     'next': next_url,
                     'early_access_bypass': True,
                     'turnstile_site_key': turnstile_site_key,
@@ -358,6 +384,7 @@ def ql_login(request, early_access_bypass=False):
                 if not pending.is_active and pending.check_password(password):
                     messages.warning(request, 'Your email is not yet verified. Check your inbox or use the resend link below.')
                     return render(request, 'questlog_web/login.html', {
+                        'fluxer_sso_available': bool(_FLUXER_CLIENT_ID and _FLUXER_CLIENT_SECRET),
                         'next': next_url,
                         'pending_verification': pending.email,
                         'early_access_bypass': early_access_bypass,
@@ -367,6 +394,7 @@ def ql_login(request, early_access_bypass=False):
                 pass
             messages.error(request, "Invalid username or password.")
             return render(request, 'questlog_web/login.html', {
+                'fluxer_sso_available': bool(_FLUXER_CLIENT_ID and _FLUXER_CLIENT_SECRET),
                 'next': next_url,
                 'early_access_bypass': early_access_bypass,
                 'turnstile_site_key': turnstile_site_key,
@@ -411,6 +439,7 @@ def ql_login(request, early_access_bypass=False):
                 django_logout(request)
                 messages.error(request, "This account has been disabled. Contact support if you believe this is an error.")
                 return render(request, 'questlog_web/login.html', {
+                    'fluxer_sso_available': bool(_FLUXER_CLIENT_ID and _FLUXER_CLIENT_SECRET),
                     'next': next_url,
                     'early_access_bypass': early_access_bypass,
                     'turnstile_site_key': turnstile_site_key,
@@ -421,6 +450,7 @@ def ql_login(request, early_access_bypass=False):
                 reason = f": {user.ban_reason}" if user.ban_reason else ""
                 messages.error(request, f"This account has been banned{reason}.")
                 return render(request, 'questlog_web/login.html', {
+                    'fluxer_sso_available': bool(_FLUXER_CLIENT_ID and _FLUXER_CLIENT_SECRET),
                     'next': next_url,
                     'early_access_bypass': early_access_bypass,
                     'turnstile_site_key': turnstile_site_key,
@@ -432,6 +462,7 @@ def ql_login(request, early_access_bypass=False):
                 request.session['pending_verification_email'] = django_user.email
                 messages.warning(request, "Please verify your email before logging in. Check your inbox or request a new link below.")
                 return render(request, 'questlog_web/login.html', {
+                    'fluxer_sso_available': bool(_FLUXER_CLIENT_ID and _FLUXER_CLIENT_SECRET),
                     'next': next_url,
                     'pending_verification': django_user.email,
                     'early_access_bypass': early_access_bypass,
@@ -464,6 +495,7 @@ def ql_login(request, early_access_bypass=False):
     next_url = safe_redirect_url(request.GET.get('next', ''))
     pending_email = request.session.get('pending_verification_email', '')
     return render(request, 'questlog_web/login.html', {
+        'fluxer_sso_available': bool(_FLUXER_CLIENT_ID and _FLUXER_CLIENT_SECRET),
         'next': next_url,
         'pending_verification': pending_email,
         'early_access_bypass': early_access_bypass,
@@ -1100,6 +1132,7 @@ def ql_register(request):
             onboarding_state = {}
     next_url = safe_redirect_url(raw_next or onboarding_state.get('next', ''))
     registration_context = {
+        'fluxer_sso_available': bool(_FLUXER_CLIENT_ID and _FLUXER_CLIENT_SECRET),
         'next': next_url,
         'registration_intent': _registration_intent(next_url, onboarding_state),
         'onboarding_game': onboarding_state.get('game', ''),
@@ -1336,6 +1369,7 @@ def ql_register(request):
             user = WebUser(
                 username=django_user.username,
                 display_name=django_user.username,
+                signup_method='email',
                 email=email,
                 email_verified=False,
                 is_indie_dev=False,
@@ -1929,6 +1963,7 @@ def discord_sso_callback(request):
         user = WebUser(
             username=django_user.username,
             display_name=discord_username or django_user.username,
+            signup_method='discord',
             email=discord_email or '',
             email_verified=assessment.email_verified is True,
             discord_id=discord_id,
@@ -2004,8 +2039,13 @@ def fluxer_sso(request):
     state = secrets.token_urlsafe(32)
     request.session['ql_fluxer_sso_state'] = state
     request.session['ql_fluxer_sso_ts'] = int(time.time())
-    next_url = safe_redirect_url(request.GET.get('next', ''), default='')
-    request.session['ql_fluxer_sso_intent'] = _registration_intent(next_url)['key']
+    onboarding_state = _active_onboarding_state(request)
+    next_url = safe_redirect_url(
+        request.GET.get('next', '') or onboarding_state.get('next', ''),
+        default='',
+    )
+    request.session['ql_fluxer_sso_intent'] = _registration_intent(next_url, onboarding_state)['key']
+    request.session.pop('ql_fluxer_sso_next', None)
     if next_url:
         request.session['ql_fluxer_sso_next'] = next_url
     request.session.modified = True
@@ -2033,6 +2073,7 @@ def fluxer_sso_callback(request):
     stored_ts    = request.session.pop('ql_fluxer_sso_ts', 0)
     next_url     = request.session.pop('ql_fluxer_sso_next', None)
     funnel_intent = request.session.pop('ql_fluxer_sso_intent', 'general')
+    onboarding_state = _active_onboarding_state(request)
 
     if not state or not stored_state or not hmac.compare_digest(state, stored_state):
         messages.error(request, "Invalid OAuth state. Please try again.")
@@ -2086,6 +2127,8 @@ def fluxer_sso_callback(request):
         if existing:
             if _web_user_restricted(existing):
                 return _restricted_sso_response(request)
+            _save_onboarding_game(existing.id, onboarding_state)
+            request.session.pop('questlog_onboarding', None)
             if _sso_login(
                 request,
                 existing,
@@ -2115,6 +2158,8 @@ def fluxer_sso_callback(request):
                 if avatar_url and not email_match.avatar_url:
                     email_match.avatar_url = avatar_url
                 db.commit()
+                _save_onboarding_game(email_match.id, onboarding_state)
+                request.session.pop('questlog_onboarding', None)
                 if _sso_login(
                     request,
                     email_match,
@@ -2125,7 +2170,11 @@ def fluxer_sso_callback(request):
                 messages.success(request, f"Welcome back, {email_match.display_name or email_match.username}! Your Fluxer account has been linked.")
                 return redirect(safe_redirect_url(next_url) or '/discover/')
 
-        # 3. Brand new user - create account
+        # New Fluxer signups must respect the site's registration gates.
+        config = db.query(WebSiteConfig).filter_by(key='logins_disabled').first()
+        if (config and config.value == '1') or getattr(django_settings, 'EARLY_ACCESS_ENABLED', False):
+            messages.error(request, "Account creation currently requires an invite. Use the email form to enter your code.")
+            return redirect('questlog_web_register')
         request.session['sso_new_account_hint'] = 'fluxer'
         base = re.sub(r'[^a-zA-Z0-9_-]', '', fluxer_username)[:20] or 'gamer'
         username = _unique_username(db, base)
@@ -2148,6 +2197,7 @@ def fluxer_sso_callback(request):
         user = WebUser(
             username=django_user.username,
             display_name=fluxer_username or django_user.username,
+            signup_method='fluxer',
             email=fluxer_email or '',
             email_verified=bool(fluxer_email and fluxer_email_verified),
             fluxer_id=fluxer_id,
@@ -2162,6 +2212,8 @@ def fluxer_sso_callback(request):
         db.refresh(user)
         ensure_member_joined_post(db, user, created_at=now)
         db.commit()
+        _save_onboarding_game(user.id, onboarding_state)
+        request.session.pop('questlog_onboarding', None)
         if _sso_login(
             request,
             user,
@@ -2517,7 +2569,8 @@ def _sync_community_memberships(db, web_user_id, platform, platform_user_id):
         if platform == 'discord':
             # Include the platform join date so the ticker doesn't show stale members as new
             rows = db.execute(sa_text("""
-                SELECT wc.id, COALESCE(gm.first_seen, :now) AS platform_joined
+                SELECT wc.id, COALESCE(gm.first_seen, :now) AS platform_joined,
+                       COALESCE(wc.community_group_id, wc.id) AS group_id
                 FROM web_communities wc
                 JOIN guild_members gm
                   ON CAST(wc.platform_id AS UNSIGNED) = gm.guild_id
@@ -2526,7 +2579,8 @@ def _sync_community_memberships(db, web_user_id, platform, platform_user_id):
             """), {'uid': int(platform_user_id), 'now': now}).fetchall()
         elif platform == 'fluxer':
             rows = db.execute(sa_text("""
-                SELECT wc.id, COALESCE(fm.joined_at, :now) AS platform_joined
+                SELECT wc.id, COALESCE(fm.joined_at, :now) AS platform_joined,
+                       COALESCE(wc.community_group_id, wc.id) AS group_id
                 FROM web_communities wc
                 JOIN web_fluxer_members fm
                   ON CAST(wc.platform_id AS UNSIGNED) = fm.guild_id
@@ -2536,7 +2590,12 @@ def _sync_community_memberships(db, web_user_id, platform, platform_user_id):
         else:
             return
 
-        community_ids = [(r[0], r[1]) for r in rows]
+        from app.communities_social.group_access import GroupUserPolicy, schema_ready
+
+        removed = {group_id for (group_id,) in db.query(GroupUserPolicy.group_id).filter_by(
+            user_id=web_user_id, removed=True,
+        )} if rows and schema_ready(db) else set()
+        community_ids = [(row[0], row[1]) for row in rows if row[2] not in removed]
         for cid, platform_joined in community_ids:
             # Use the real platform join date - prevents stale members showing as new in the ticker
             db.execute(sa_text("""
@@ -2557,12 +2616,21 @@ def _remove_community_memberships(db, web_user_id, platform):
     Called on Discord/Fluxer account unlink.
     """
     try:
+        from app.communities_social.group_access import schema_ready
+
+        source_filter = """
+          AND NOT EXISTS (
+              SELECT 1 FROM web_group_access_user_policy p
+              WHERE p.group_id = COALESCE(wc.community_group_id, wc.id)
+                AND p.user_id = :uid AND p.managed_membership = 1
+          )
+        """ if schema_ready(db) else ''
         db.execute(sa_text("""
             DELETE wcm FROM web_community_members wcm
             JOIN web_communities wc ON wc.id = wcm.community_id
             WHERE wcm.user_id = :uid AND wc.platform = :plat AND wc.is_active = 1
-              AND wcm.role NOT IN ('owner', 'admin', 'moderator')
-        """), {'uid': web_user_id, 'plat': platform})
+              AND wcm.role NOT IN ('owner', 'admin', 'moderator', 'officer', 'recruiter')
+        """ + source_filter), {'uid': web_user_id, 'plat': platform})
         db.commit()
         logger.info(f"_remove_community_memberships: removed user {web_user_id} from {platform} communities")
     except Exception as e:

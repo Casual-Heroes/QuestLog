@@ -1,0 +1,6 @@
+<script nonce="{{ request.csp_nonce }}">
+window.QuestLogRankStartingClasses = (classes, stats, targets, levelFor) => classes.map(profile => {
+  const allocated = Object.fromEntries(stats.map(stat => [stat, Math.max(profile[stat] || 0, targets[stat] || 0)]));
+  return {c:profile, stats:allocated, rl:levelFor(profile, allocated)};
+}).sort((a,b) => a.rl - b.rl);
+</script>

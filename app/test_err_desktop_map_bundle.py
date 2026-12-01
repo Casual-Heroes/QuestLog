@@ -9,6 +9,7 @@ from django.test import RequestFactory, SimpleTestCase, override_settings
 
 from app.questlog_web import views_soulslike_data as data
 from app.questlog_web import er_err_site_release as site
+from app.questlog_web.er_err_regulation_release import VERSIONS
 from app.questlog_web.er_err_weapon_release import weapon_release
 from app.questlog_web.er_err_armor_release import armor_release
 from app.questlog_web.er_err_talisman_release import talisman_release
@@ -31,7 +32,7 @@ class ErrDesktopMapBundleTests(SimpleTestCase):
         self.assertEqual(payload['schema_version'], 2)
         self.assertEqual(payload['dataset'], 'err_maps')
         self.assertEqual(payload['game'], 'err')
-        self.assertEqual(payload['regulation_version'], '2.3.8.1')
+        self.assertEqual(payload['regulation_version'], VERSIONS['err'])
         self.assertNotIn('maps', payload)
         self.assertEqual(payload['markers'], site.map_payload('err')['markers'])
         self.assertEqual(payload['layers'], site.map_payload('err')['layers'])
@@ -39,7 +40,6 @@ class ErrDesktopMapBundleTests(SimpleTestCase):
         self.assertEqual(hashlib.sha256(content).hexdigest(), digest)
         self.assertEqual(json.loads(content), payload)
         self.assertEqual(data._dataset_artifact('err_maps')[2], digest)
-        self.assertNotIn('err_maps', data._STATIC_DATASETS)
 
     def test_acquisition_records_are_the_validated_installed_sources(self):
         payload = self.artifact[0]
@@ -92,7 +92,6 @@ class ErrDesktopMapBundleTests(SimpleTestCase):
         vanilla_before = deepcopy(site.map_payload('elden_ring'))
         err_before = deepcopy(site.map_payload('err'))
         equipment_before = deepcopy(weapon_release('elden_ring'))
-        static_before = deepcopy(data._STATIC_DATASETS)
         with patch.object(data, 'get_db_session', side_effect=AssertionError('DB access')):
             payload = data._err_maps_payload()
         self.assertEqual(payload['game'], 'err')
@@ -100,18 +99,28 @@ class ErrDesktopMapBundleTests(SimpleTestCase):
         self.assertEqual(site.map_payload('elden_ring'), vanilla_before)
         self.assertEqual(site.map_payload('err'), err_before)
         self.assertEqual(weapon_release('elden_ring'), equipment_before)
-        self.assertEqual(data._STATIC_DATASETS, static_before)
 
     def test_manifest_download_hash_and_conditional_http_contract(self):
         artifact = self.artifact
-        with patch.object(data, '_dataset_artifact', side_effect=lambda name: artifact if name == 'err_maps' else None):
+        fixtures = {'err_maps': artifact}
+        version = {'regulation_version': VERSIONS['err']}
+        for name in ('err_calculations', 'boss_combat', 'aow_regulation'):
+            payload = {'schema_version': 1, 'dataset': name}
+            if name == 'err_calculations':
+                payload.update(version)
+            else:
+                payload['games'] = {'err': version}
+            body = data._canonical_json(payload)
+            fixtures[name] = payload, body, hashlib.sha256(body).hexdigest()
+        with patch.object(data, '_dataset_artifact', side_effect=fixtures.get):
             response = data.api_sl_data_manifest(self.factory.get('/api/soulslike/data/manifest/'))
+        self.assertEqual(response.status_code, 200)
         manifest = json.loads(response.content)
         metadata = manifest['datasets']['err_maps']
         self.assertEqual(manifest['schema_version'], 1)
         self.assertEqual(manifest['calculation_contract_version'], 1)
         self.assertEqual(metadata['schema_version'], 2)
-        self.assertEqual(metadata['regulation_version'], '2.3.8.1')
+        self.assertEqual(metadata['regulation_version'], VERSIONS['err'])
         self.assertEqual(metadata['source_archive_sha256'], artifact[0]['source_archive_sha256'])
         self.assertEqual(metadata['sha256'], artifact[2])
         self.assertEqual(metadata['bytes'], len(artifact[1]))

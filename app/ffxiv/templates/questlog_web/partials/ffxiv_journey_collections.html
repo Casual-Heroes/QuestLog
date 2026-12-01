@@ -1,0 +1,55 @@
+<div id="xiv-journey-collections" data-collection-fragment>
+  {% if journey_progress.collection_tabs %}
+  <section class="mt-4 rounded-xl border border-neutral-700 p-4" aria-labelledby="xiv-journey-collections-heading">
+    <h3 id="xiv-journey-collections-heading">Journey Collections</h3>
+    <nav class="flex flex-wrap gap-2 mt-3 mb-4" aria-label="Collection categories">
+      {% for tab in journey_progress.collection_tabs %}
+      <a class="xiv-button {% if not tab.selected %}secondary{% endif %}" href="{{ tab.href }}" data-collection-nav{% if tab.selected %} aria-current="page"{% endif %}>{{ tab.label }}</a>
+      {% endfor %}
+    </nav>
+    {% if journey_progress.verified_collections %}
+      {% include "questlog_web/partials/ffxiv_journey_verified_collections.html" with verified=journey_progress.verified_collections category=journey_progress.collection_selected only %}
+    {% endif %}
+    {% with selected=journey_progress.collection_selected %}
+      {% if selected == 'mounts' or selected == 'minions' %}
+        <h4>{{ journey_progress.collection_title }}</h4>
+        {% if selected == 'mounts' %}
+          {% include "questlog_web/partials/ffxiv_journey_collection_status.html" with collection=journey_progress.mounts synced_at=journey_progress.collection_synced_at category=selected only %}
+        {% else %}
+          {% include "questlog_web/partials/ffxiv_journey_collection_status.html" with collection=journey_progress.minions synced_at=journey_progress.collection_synced_at category=selected only %}
+        {% endif %}
+        <a class="xiv-button secondary mt-3" href="{% url 'ffxiv_collection' %}">Collection Tracker</a>
+      {% elif selected == 'cards' %}
+        <h4>{% if journey_progress.triad_journey %}Gold Saucer · Triple Triad{% else %}Triple Triad{% endif %}</h4>
+        {% if journey_progress.triad_journey %}
+        <form method="get" class="xiv-inline-form">
+          <input type="hidden" name="collection" value="cards">
+          <label>Search cards <input type="search" name="collection_search" maxlength="80" value="{{ journey_progress.triad.search }}"></label>
+          <button class="xiv-button secondary">Search</button>
+        </form>
+        {% else %}<p class="xiv-caption">QuestLog account activity</p>{% endif %}
+        {% include "questlog_web/partials/ffxiv_journey_collection_status.html" with collection=journey_progress.triad category="triad" only %}
+        <a class="xiv-button secondary mt-3" href="{% url 'ffxiv_triple_triad' %}{% if journey_progress.triad_journey %}?journey={{ journey_progress.triad_journey|urlencode }}{% endif %}">Triple Triad Tracker</a>
+      {% elif selected == 'relics' %}
+        {% if journey_progress.show_relics or progress_owner %}
+          {% if journey_progress.relics %}
+          <details class="xiv-more" data-collection-disclosure="tracked-relics">
+            <summary>Tracked relics · {{ journey_progress.relics|length }}</summary>
+            {% url 'ffxiv_relics' as relic_tracker_url %}
+            {% include "questlog_web/partials/ffxiv_journey_collectible_tiles.html" with entries=journey_progress.relics url_prefix=relic_tracker_url only %}
+          </details>
+          {% else %}
+          <p class="xiv-help">{% if journey_progress.relics == None %}Relic progress unavailable.{% else %}No relics tracked for this character.{% endif %}</p>
+          {% endif %}
+        {% endif %}
+        {% if journey_progress.expanded_collections %}
+          {% include "questlog_web/partials/ffxiv_journey_collection_catalog.html" with catalog=journey_progress.expanded_collections only %}
+        {% endif %}
+        <a class="xiv-button secondary mt-3" href="{% url 'ffxiv_relics' %}">Relic Tracker</a>
+      {% else %}
+        {% include "questlog_web/partials/ffxiv_journey_collection_catalog.html" with catalog=journey_progress.expanded_collections only %}
+      {% endif %}
+    {% endwith %}
+  </section>
+  {% endif %}
+</div>

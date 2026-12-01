@@ -25,14 +25,18 @@ ISSUER='https://questlog.casual-heroes.com'
 def private(response):
     response['Cache-Control']='no-store'
     response['Pragma']='no-cache'
-    response['Referrer-Policy']='no-referrer'
+    if response.get('Referrer-Policy') != 'same-origin':
+        response['Referrer-Policy']='no-referrer'
     response['X-Content-Type-Options']='nosniff'
     response['Vary']='Authorization'
     return response
 
 
 def failure(error,request_id):
-    response=JsonResponse({'error':error.code,'error_description':error.message,'request_id':request_id},status=error.status)
+    payload = {'error': error.code, 'error_description': error.message, 'request_id': request_id}
+    if error.code == 'planning_revision_conflict' and getattr(error, 'planning_revision', None):
+        payload['planning_revision'] = error.planning_revision
+    response = JsonResponse(payload, status=error.status)
     if error.status==401:response['WWW-Authenticate']='Bearer realm="alfador-tracker", error="invalid_token"'
     if error.status==429:response['Retry-After']='60'
     return private(response)
@@ -359,7 +363,11 @@ def consent_response(response,callback):
     """
     from .protocol import redirect_uri
     response._csp_update={'form-action':(redirect_uri(callback),)}
-    return private(response)
+    private(response)
+    if response.status_code == 200:
+        # Preserve the same-origin POST's Origin for CSRF, and suppress the loopback referrer.
+        response['Referrer-Policy']='same-origin'
+    return response
 
 
 @ensure_csrf_cookie

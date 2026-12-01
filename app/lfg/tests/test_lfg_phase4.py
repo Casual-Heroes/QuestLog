@@ -3,10 +3,13 @@ import json
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
+from requests import HTTPError
+
 from django.test import RequestFactory, SimpleTestCase
 
 from app.questlog_web.lfg_delivery import (
     _bot_is_installed,
+    request_community_webhook,
     validate_community_webhook_url,
 )
 from app.questlog_web.lfg_service import (
@@ -80,6 +83,24 @@ class LFGPhase4ContractTests(SimpleTestCase):
         self.assertIsNone(validate_community_webhook_url('https://evil.discord.com/api/webhooks/1/x'))
         self.assertIsNone(validate_community_webhook_url('https://discord.com/channels/1/2'))
         self.assertIsNone(validate_community_webhook_url('https://user:pass@discord.com/api/webhooks/1/x'))
+
+    def test_hosted_fluxer_webhook_uses_exact_https_host_and_path(self):
+        for prefix in ('api', 'api/v1'):
+            url = f'https://fluxer.com/{prefix}/webhooks/123456/fixture-token'
+            self.assertEqual(validate_community_webhook_url(url, 'fluxer'), url)
+            self.assertIsNone(validate_community_webhook_url(url, 'discord'))
+        for url in (
+            'https://fluxer.com.example.test/api/v1/webhooks/1/fixture',
+            'https://fluxer.com:8443/api/v1/webhooks/1/fixture',
+            'https://fluxer.com/help/webhooks/1/fixture',
+            'https://fluxer.com/api/webhooks/1/fixture/messages/2',
+            'https://fluxer.com/api/webhooks/1/fixture?next=example',
+        ):
+            self.assertIsNone(validate_community_webhook_url(url, 'fluxer'))
+        send = MagicMock(return_value=SimpleNamespace(status_code=307))
+        with self.assertRaises(HTTPError):
+            request_community_webhook(send, 'https://fluxer.com/api/webhooks/1/fixture')
+        send.assert_called_once_with('https://fluxer.com/api/webhooks/1/fixture', allow_redirects=False)
 
     def test_create_no_longer_implicitly_fans_out_to_the_network(self):
         create_start = self.discovery.index('def api_lfg_list(request):')

@@ -1,0 +1,112 @@
+#!/usr/bin/env bash
+# Read-only checks for the matched Alfador history source release.
+set -uo pipefail
+
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." || exit 1
+core=deploy/alfador-ai/core-history
+clients=deploy/alfador-ai/client-history
+review=/home/fulldata/ServerHandoffs/inbox
+review_name=MYTHIC-DESKTOP-SHARED-HISTORY-20261124-SOURCE-REVIEW01.md
+build_review=MYTHIC-DESKTOP-SHARED-HISTORY-20261124-BUILD-REVIEW01.sha256
+build_receipt=MYTHIC-DESKTOP-SHARED-HISTORY-20261124-BUILD-RECEIPT01.json
+core_baseline=/srv/alfador-core/releases/20261124-r119-ffxiv-nearby-pilot-candidate06
+problems=0
+
+check() {
+    local label=$1
+    shift
+    if "$@"; then
+        printf 'PASS  %s\n' "$label"
+    else
+        printf 'CHECK %s\n' "$label"
+        problems=$((problems + 1))
+    fi
+}
+
+manifest() {
+    (cd -- "$1" && sha256sum --strict --quiet -c SHA256SUMS)
+}
+
+mythic_review() {
+    local hash
+    hash=$(sha256sum "$clients/desktop-history.patch") || return 1
+    (
+        cd -- "$review" &&
+        sha256sum --strict --quiet -c "$review_name.sha256" &&
+        grep -Fq -- "${hash%% *}" "$review_name"
+    )
+}
+
+mythic_build() {
+    (cd -- "$review" && sha256sum --strict --quiet -c "$build_review") || return 1
+    python3 - "$review/$build_receipt" "$clients" <<'PY'
+import hashlib
+import json
+from pathlib import Path
+import sys
+
+receipt_path, clients = map(Path, sys.argv[1:])
+receipt = json.loads(receipt_path.read_text(encoding="utf-8-sig"))
+bindings = {
+    "desktop_history_patch_sha256": clients / "desktop-history.patch",
+    "desktop_history_catchup_patch_sha256": clients / "catchup01/desktop-history-catchup.patch",
+}
+if not all(hashlib.sha256(path.read_bytes()).hexdigest() == receipt.get(key)
+           for key, path in bindings.items()):
+    raise SystemExit("Mythic build receipt does not match the history patches")
+print("Mythic candidate: " + receipt["version"])
+PY
+}
+
+server_b_baseline() {
+    ssh -p 2222 -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=5 \
+        ryven@192.168.2.154 '
+            set -eu
+            active=$(readlink -f /srv/alfador-core/current)
+            printf "Core active source: %s\n" "$active"
+            test "$active" = /srv/alfador-core/releases/20261124-r119-ffxiv-nearby-pilot-candidate06
+            cd -- "$active"
+            sha256sum --strict --quiet -c -
+        ' < "$core/BASELINE.sha256"
+}
+
+show_target() {
+    local label=$1 source=$2 target=$3
+    if [[ -L "$target" || ! -f "$target" || ! -r "$target" ]]; then
+        printf 'CHECK %s target needs inspection (%s)\n' "$label" "$target"
+        problems=$((problems + 1))
+    elif cmp -s -- "$source" "$target"; then
+        printf 'MATCH %s files match on disk\n' "$label"
+    else
+        printf 'PEND  %s differs from the candidate\n' "$label"
+    fi
+}
+
+printf 'Alfador history | source preflight\n'
+check 'Core patch and contract checksums' manifest "$core"
+check 'Desktop patch and relay review checksums' manifest "$clients"
+check 'Desktop reconnect fix checksums' manifest "$clients/catchup01"
+check 'Server A working source matches the release manifest' \
+    sha256sum --strict --quiet -c "$clients/SERVER-A.sha256"
+check 'Mythic review binds the original Desktop patch' mythic_review
+if [[ -f "$review/$build_review" ]]; then
+    check 'Mythic Windows archive and build receipt bind both history patches' mythic_build
+else
+    printf '%s\n' 'PEND  Mythic package and test receipt must bind the reconnect fix.'
+fi
+check "Server B source matches ${core_baseline##*/}" server_b_baseline
+
+show_target 'Server A relay unit' deploy/systemd/alfador-web-relay.service \
+    /etc/systemd/system/alfador-web-relay.service
+for asset in web-body.js web-body.css; do
+    show_target "Server A $asset" "app/questlog_web/static/alfador_ai/$asset" \
+        "staticfiles/alfador_ai/$asset"
+done
+
+printf '%s\n' 'PEND  Matched activation and owner-account live checks require their own receipts.'
+
+if ((problems)); then
+    printf 'Source preflight checks needing attention: %d\n' "$problems"
+    exit 1
+fi
+printf 'Source preflight passed.\n'

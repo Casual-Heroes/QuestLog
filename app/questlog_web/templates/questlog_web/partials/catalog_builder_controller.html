@@ -1,0 +1,530 @@
+<script nonce="{{ request.csp_nonce }}">
+/* Data controller for the catalog-backed games in the universal planner. */
+(() => {
+  'use strict';
+  const byId=id=>document.getElementById(id);
+  const frame=document.querySelector('.sl-builder-frame');
+  if(!frame)return;
+  frame.classList.add('sl-catalog-builder');
+  const text=(id,value)=>{const node=byId(id);if(node)node.textContent=String(value??'—');};
+  const node=(tag,value,classes='')=>{const element=document.createElement(tag);element.textContent=value;element.className=classes;return element;};
+  const message=value=>{text('build-change-status',value);byId('build-change-status')?.classList.remove('hidden');};
+  let seed;
+  try{seed=JSON.parse(byId('catalog-builder-seed').textContent);if(!seed?.game)throw Error();}
+  catch{message('The build planner could not load its game configuration.');return;}
+  const config=seed.config || {
+    label:'Elden Ring Vins',version:'1.9.1',databaseUrl:'/soulslike/database/elden-ring-vins/',
+    analysisUrl:'/api/soulslike/vins/build-analysis/', catalogPrefix:'/api/soulslike/vins/catalog/',
+  };
+  const convergence=seed.game==='elden_ring_convergence';
+  const spellSlots=config.spellSlots||[];
+  const draftKey='questlog.'+seed.game+'.draft.v2';
+  frame.dataset.catalogGame=seed.game;
+  if(!convergence)frame.classList.add('sl-vins-builder');
+  const state={game:seed.game,cycle:seed.cycle||'base',class:seed.class||'',stats:{...seed.stats},slots:{...seed.slots},upgrades:{...seed.upgrades},affinities:{...seed.affinities},boss:seed.boss||'',name:seed.name||''};
+  const attrs=['vigor','mind','endurance','strength','dexterity','intelligence','faith','arcane'];
+  const weaponSlots=['rh1','rh2','rh3','lh1','lh2','lh3'];
+  const slots=[...weaponSlots,'helm','chest','gauntlet','leg','talisman1','talisman2','talisman3','talisman4',...spellSlots];
+  const apiSlot=slot=>(convergence
+    ? {rh1:'weapon',rh2:'right2',rh3:'right3',lh1:'left1',lh2:'left2',lh3:'left3',helm:'head',gauntlet:'hands',leg:'legs'}
+    : {gauntlet:'gauntlets',leg:'legs'})[slot]||slot;
+  const identity=value=>convergence ? String(value||'').split(':').at(-1) : value;
+  state.slots.gauntlet=state.slots.gauntlets||'';
+  state.slots.leg=state.slots.legs||'';
+  const catalogs={weapons:[],armor:[],talismans:[],bosses:[],classes:[],spells:[],affinities:[],tears:[],spirits:[]};
+  function mobileColumn(column){
+    ['character','equipment','summary'].forEach(key=>{
+      byId('mob-col-'+key)?.classList.toggle('mob-active',key===column);
+      byId('mob-tab-'+key)?.classList.toggle('active',key===column);
+    });
+  }
+  mobileColumn('character');
+  const items=new Map();let requestId=0,controller,timer,ready=false;
+  const permitted=new Set(['toggle-game-menu','open-game-database','save-build','reset-build','clear-slot',
+    'equip-tab','left-tab','mobile-column','toggle-weapon-combobox','toggle-gear-combobox',
+    'open-weapon-analysis','open-boss-analysis','close-build-analysis','refresh-weapon-rankings','clear-boss-target']);
+  if(config.saveUrl){
+    permitted.add('save-private-build');
+    permitted.add('publish-build');
+  }
+  if(seed.editing?.historyUrl){
+    permitted.add('open-history');
+    byId('build-history-button')?.classList.remove('hidden');
+  }
+  document.querySelectorAll('[data-builder-action]').forEach(button=>{
+    if(!permitted.has(button.dataset.builderAction)){button.disabled=true;button.title='Unavailable for '+config.label;}
+  });
+  [...['combat','scadu','curios','fortunes','runes'],...(convergence?['physick','spirit']:[])].forEach(tab=>{
+    const button=byId('equip-tab-'+tab);if(button){button.disabled=true;button.title='Unavailable for '+config.label;}
+  });
+  text('game-selector-label',config.label);text('total-level','—');
+  byId('build-name').value=state.name;
+  const manual=node('div','Manual attributes · '+config.version,'col-span-2 rounded border border-teal-900 p-3 text-xs text-teal-200');
+  byId('class-grid')?.replaceChildren(manual);
+  // Magic is a source-backed reference browser, not a damage/loadout simulator.
+  const magicPanel=byId('equip-panel-spells');
+  if(magicPanel){magicPanel.replaceChildren(node('h3',convergence?'Equipped spells':'Vins magic reference','font-bold text-teal-200'),
+    node('p','Costs, slots, requirements and source references. Spell damage and active spell effects are not simulated.','my-3 text-xs text-neutral-300'));
+    const search=node('input','','sl-weapon-combobox-input');search.type='search';search.placeholder='Search spells';search.setAttribute('aria-label','Search spells');
+    search.addEventListener('input',()=>paintMagic(search.value));magicPanel.append(search);
+    const results=node('div');results.id='vins-magic-results';magicPanel.append(results);
+    if(convergence){
+      const equipment=node('div','','my-3 grid grid-cols-2 gap-2');equipment.id='catalog-spell-slots';
+      magicPanel.insertBefore(equipment,search);
+    }
+  }
+  if(!convergence)byId('left-tab-optimizer')?.setAttribute('disabled','');
+  byId('level-override-toggle')?.setAttribute('disabled','');
+  text('weapon-rank-method',convergence?'Convergence weapon and encounter data.':'Native Vins weapon comparison. Base encounter profiles exclude resident/event effects.');
+  const cycleField=byId('weapon-rank-ng-plus');
+  let analysisMode=convergence && state.boss ? 'boss' : 'closed';
+  if(convergence){
+    cycleField?.addEventListener('change',()=>{state.cycle=cycleField.value;schedule();});
+    const cycleHelp=byId('weapon-rank-cycle-control')?.lastElementChild;
+    if(cycleHelp)cycleHelp.textContent='Uses the selected encounter’s available scaling.';
+  }
+
+  function showConvergenceAnalysis() {
+    if(!convergence)return;
+    const bossMode=analysisMode==='boss';
+    const comparison=analysisMode==='compare';
+    const hasBoss=bossMode&&Boolean(state.boss);
+    byId('weapon-rank-panel').classList.toggle('hidden',analysisMode==='closed');
+    byId('weapon-rank-boss-controls').classList.toggle('hidden',!bossMode);
+    byId('weapon-rank-cycle-control').classList.toggle('hidden',!hasBoss);
+    byId('weapon-rank-boss-clear').classList.toggle('hidden',!hasBoss);
+    byId('weapon-rank-primary-filters').classList.add('hidden');
+    byId('weapon-rank-secondary-filters').classList.add('hidden');
+    byId('weapon-rank-summary').classList.toggle('hidden',!comparison);
+    byId('weapon-rank-results').classList.toggle('hidden',!comparison);
+    byId('weapon-rank-footer').classList.toggle('hidden',!comparison&&!hasBoss);
+    text('weapon-rank-panel-title',bossMode?'Prepare for a boss':'Compare weapons');
+    for(const mode of ['boss','weapon']) {
+      const button=document.querySelector(`[data-builder-action="open-${mode}-analysis"]`);
+      button?.setAttribute('aria-expanded',String(mode==='boss'?bossMode:comparison));
+    }
+    if(!hasBoss){
+      builderBossReport.context(null);
+      builderBossReport.report(null);
+    }
+  }
+
+  function chooseBoss(boss) {
+    state.boss=boss?.stable_id||'';
+    state.cycle='base';
+    byId('weapon-rank-boss').value=boss?.name||'';
+    closeBossOptions();
+    paintCycles();
+    showConvergenceAnalysis();
+    builderBossReport.context(null);
+    builderBossReport.report(null);
+    schedule();
+  }
+
+  function closeBossOptions(){
+    byId('weapon-rank-boss-options').classList.add('hidden');
+    byId('weapon-rank-boss')?.setAttribute('aria-expanded','false');
+  }
+
+  function openBossOptions(input){
+    const menu=byId('weapon-rank-boss-options');
+    const q=input.value.trim().toLocaleLowerCase();
+    const options=catalogs.bosses.filter(boss=>boss.name.toLocaleLowerCase().includes(q)).slice(0,60);
+    menu.replaceChildren(...options.map(boss=>{
+      const button=node('button',boss.name,'block w-full rounded px-3 py-2 text-left text-xs font-bold text-white hover:bg-violet-950/70');
+      button.type='button';
+      button.setAttribute('role','option');
+      button.setAttribute('aria-selected',String(boss.stable_id===state.boss));
+      button.addEventListener('click',()=>chooseBoss(boss));
+      return button;
+    }));
+    if(!options.length)menu.append(node('p','No bosses match that search.','px-3 py-4 text-center text-xs text-gray-300'));
+    menu.classList.remove('hidden');
+    input.setAttribute('aria-expanded','true');
+  }
+
+  function renderConvergenceBoss(report) {
+    const boss=items.get(state.boss);
+    const phase=report.boss_phases?.[0];
+    if(analysisMode!=='boss'||!boss||!phase){
+      builderBossReport.context(null);
+      builderBossReport.report(null);
+      return;
+    }
+    const {escape}=builderBossReport;
+    const defenses=[...phase.negation].sort((a,b)=>a.value-b.value);
+    const statuses=Object.entries(phase.status_resistance);
+    const best=defenses[0], worst=defenses.at(-1);
+    const reads=[];
+    if(best&&worst&&best.value!==worst.value){
+      reads.push(`Best damage type: ${best.name} (${best.value}% negation)`,
+                 `Most resisted: ${worst.name} (${worst.value}% negation)`);
+    }else if(best)reads.push(`All listed damage types have ${best.value}% negation`);
+    const detail=boss.detail_url?.startsWith(config.databaseUrl)?boss.detail_url:null;
+    builderBossReport.context({name:boss.name,reads,href:detail});
+    const stats=(title,rows)=>`<section class="rounded border border-neutral-800 bg-neutral-950/45 p-2.5">
+      <h3 class="font-bold text-gray-200">${escape(title)}</h3>
+      <dl class="mt-2 grid gap-x-4 gap-y-1 sm:grid-cols-2">
+        ${rows.map(([name,value])=>`<div class="flex justify-between gap-3"><dt>${escape(name)}</dt><dd class="font-bold text-gray-200">${escape(value)}</dd></div>`).join('')}
+      </dl></section>`;
+    builderBossReport.report({
+      version:config.version,
+      cards:[
+        [state.cycle==='base'?'BASE HP':'ESTIMATED CYCLE HP',phase.hp?.toLocaleString()??'Unavailable'],
+        ['STANCE',phase.stance??'Unavailable'],
+        ['EQUIPMENT LOAD',`${report.total_weight} / ${report.capacity} · ${report.load_percent}%`],
+        ['ENCOUNTER SCALE',cycleField.selectedOptions[0]?.textContent||'Base stats'],
+      ],
+    }, `${stats('Damage negation',defenses.map(row=>[row.name,`${row.value}%`]))}
+        ${statuses.length?stats('Base status thresholds',statuses):''}`);
+  }
+
+  function referenceLink(item,label=item.name){const link=node('a',label,'block text-xs font-bold text-teal-200');
+    if(item.detail_url?.startsWith(config.databaseUrl))link.href=item.detail_url;return link;}
+  function sourceDetails(item,label='All source fields'){const details=node('details');details.append(node('summary',label,'cursor-pointer text-xs text-teal-200'));
+    details.addEventListener('toggle',()=>{if(details.open&&!details.querySelector('pre'))details.append(node('pre',JSON.stringify(item,null,2),'whitespace-pre-wrap break-words text-xs text-neutral-400'));});return details;}
+  function paintMagic(query=''){
+    const results=byId('vins-magic-results');if(!results)return;results.replaceChildren();
+    catalogs.spells.filter(item=>[item.name,item.description,item.school,item.type].join(' ').toLocaleLowerCase().includes(query.toLocaleLowerCase())).forEach(item=>{
+      const box=node('article','','my-3 rounded border border-neutral-800 p-3');box.append(referenceLink(item));
+      box.append(node('p',item.description||'','mt-2 text-xs text-neutral-300'));
+      box.append(node('p',`FP ${item.fp_cost??'Unresolved'} · Stamina ${item.stamina_cost??'Unresolved'} · Slots ${item.slots??'Unresolved'}`,'mt-2 text-xs text-neutral-200'));
+      box.append(node('p','Requirements: '+Object.entries(item.requirements||{}).map(([key,value])=>key.toUpperCase()+' '+value).join(' · '),'mt-2 text-xs text-neutral-300'));
+      if(!convergence)box.append(sourceDetails(item));results.append(box);
+    });
+  }
+  function paintClasses(){const grid=byId('class-grid');if(!grid)return;grid.replaceChildren();
+    const manualButton=node('button','Manual attributes','rounded border border-neutral-700 p-2 text-xs');manualButton.type='button';
+    manualButton.setAttribute('aria-pressed',String(!state.class));
+    if(!state.class)manualButton.classList.add('border-sky-400','text-sky-200');
+    manualButton.addEventListener('click',()=>{
+      state.class='';paintClasses();schedule();
+      message('Manual attributes selected. Current stats and equipment were kept.');
+      byId('stat-vigor')?.focus();
+    });grid.append(manualButton);
+    catalogs.classes.forEach(item=>{const button=node('button',item.name+' · Lv '+item.level,'rounded border p-2 text-xs '+(state.class===item.stable_id?'border-teal-400 text-teal-200':'border-neutral-700'));button.type='button';button.setAttribute('aria-pressed',String(state.class===item.stable_id));
+      button.disabled=!Number.isInteger(item.level)||attrs.some(key=>!Number.isInteger(item[key])||item[key]<1||item[key]>99);
+      if(button.disabled)button.title='Source level or base attributes unresolved';
+      button.addEventListener('click',()=>{state.class=item.stable_id;attrs.forEach(key=>state.stats[key]=item[key]);paint();paintClasses();schedule();message('Starting attributes applied. Existing equipment was kept.');});grid.append(button);});
+    const chosen=items.get(state.class);if(!chosen)return;
+    grid.append(referenceLink(chosen,'Class stats and starting equipment →'));
+    grid.append(node('p',chosen.description||'','col-span-2 text-xs text-neutral-400'));
+    const loadout=node('button','Apply resolved starting equipment…','col-span-2 rounded border border-teal-800 p-2 text-xs text-teal-200');loadout.type='button';
+    loadout.addEventListener('click',()=>applyStartingLoadout(chosen));grid.append(loadout);
+  }
+  function runOptimizer(){
+    const host=byId('optimizer-results');
+    const targets=Object.fromEntries(attrs.map(stat=>[stat,
+      Math.max(0,Math.min(99,Number.parseInt(byId('opt-'+stat).value,10)||0))]));
+    host.replaceChildren();
+    if(!Object.values(targets).some(Boolean)){
+      host.append(node('div','Enter target stats above','text-center text-xs text-gray-500'));
+      return;
+    }
+    const scores=window.QuestLogRankStartingClasses(catalogs.classes,attrs,targets,(profile,allocated)=>
+      profile.level+attrs.reduce((sum,stat)=>sum+allocated[stat]-profile[stat],0));
+    for(const [index,result] of scores.entries()){
+      const details=result.rl===scores[0].rl?' · Optimal':' · +'+(result.rl-scores[0].rl)+' vs best';
+      const button=node('button',result.c.name+' · Lv '+result.rl+details,
+        'block w-full rounded border border-neutral-800 px-3 py-2 text-left text-xs '+(index===0?'text-sky-200':'text-neutral-200'));
+      button.type='button';
+      button.addEventListener('click',()=>{
+        state.class=result.c.stable_id;state.stats={...result.stats};
+        paint();paintClasses();schedule();
+        message(result.c.name+' and target attributes applied. Existing equipment was kept.');
+      });
+      host.append(button);
+    }
+  }
+  function openCharacterTab(tab){
+    if(!convergence)return;
+    for(const key of ['class','optimizer']){
+      byId('left-panel-'+key)?.classList.toggle('hidden',key!==tab);
+      byId('left-tab-'+key)?.classList.toggle('active',key===tab);
+    }
+    if(tab==='optimizer')runOptimizer();
+  }
+  function paintReferences(){for(const [tab,category,title] of [['spirit','spirits','Vins Spirit Ashes'],['physick','tears','Vins Crystal Tears']]){
+    const panel=byId('equip-panel-'+tab);if(!panel)continue;panel.replaceChildren(node('h3',title,'font-bold text-teal-200'),
+      node('p','Source reference only. Summon combat, timed effects and modifiers are not simulated.','my-3 text-xs text-neutral-400'));
+    catalogs[category].forEach(item=>{const box=node('article','','my-3 rounded border border-neutral-800 p-3');box.append(referenceLink(item),node('p',item.description||'','mt-2 text-xs text-neutral-300'));
+      box.append(sourceDetails(item));panel.append(box);});
+  }}
+  function applyStartingLoadout(chosen){
+    // Only source-declared, slot-qualified links can replace equipment.
+    const equipment=chosen.starting_equipment;
+    if(!equipment||!Array.isArray(equipment)){message('Starting equipment is available on the class detail page; no slot-qualified loadout is supplied.');return;}
+    const projected=equipment.map(item=>({slot:slots.find(slot=>slot===item.slot||apiSlot(slot)===item.slot),id:item.stable_id,affinity:item.affinity||'Standard',upgrade:item.upgrade_level??0}));
+    const changes=projected.filter(change=>change.slot&&choices(change.slot).some(item=>item.stable_id===change.id));
+    const skipped=projected.length-changes.length;
+    if(!changes.length){message('Starting loadout has no resolved supported equipment. Existing equipment was kept.');return;}
+    if(!window.confirm('Apply '+chosen.name+' resolved starting equipment? This replaces: '+changes.map(change=>change.slot.toUpperCase()).join(', ')+'. Other slots are kept. '+skipped+' unresolved or unsupported entries will be skipped.'+(convergence?'':' Starting spells and custom Ashes/skills are reference-only; they are not applied.')))return;
+    changes.forEach(change=>{state.slots[change.slot]=change.id;state.upgrades[change.slot]=change.upgrade;state.affinities[change.slot]=change.affinity;});paint();schedule();
+    message('Resolved starting equipment applied. '+skipped+' unresolved or unsupported entries kept unchanged.');
+  }
+  function choices(slot){
+    if(spellSlots.includes(slot))return catalogs.spells;
+    if(weaponSlots.includes(slot))return catalogs.weapons;
+    if(slot.startsWith('talisman'))return catalogs.talismans;
+    const type={helm:'head',chest:'body',gauntlet:'arms',leg:'legs'}[slot];
+    return catalogs.armor.filter(item=>item.type===type);
+  }
+  function paintSlot(slot){
+    const item=items.get(state.slots[slot]);const weapon=weaponSlots.includes(slot);
+    byId('affinity-row-'+slot)?.classList.toggle('hidden',!item);
+    const input=byId((weapon?'weapon':'gear')+'-combo-'+slot);
+    if(input)input.value=item?.name||'';
+    text('slot-'+slot+'-name',item?.name||'Empty');
+    const image=byId('slot-'+slot+'-image');
+    const url=item?.image_url||'';
+    const allowed=convergence
+      ? ['/api/soulslike/site-media/elden_ring/','/soulslike/database/elden-ring-convergence/icons/']
+      : ['/api/soulslike/vins/icons/'];
+    const hasIcon=allowed.some(prefix=>url.startsWith(prefix));
+    if(image){image.classList.toggle('hidden',!hasIcon);if(hasIcon)image.src=url;else image.removeAttribute('src');}
+    byId('slot-'+slot+'-fallback-icon')?.classList.toggle('hidden',hasIcon);
+    byId('slot-'+slot+'-ar')?.classList.toggle('hidden',!item);
+    const info=byId('slot-'+slot+'-details');
+    if(info){info.textContent=item?.description||item?.effect||'';info.classList.toggle('hidden',!item);}
+    byId('upgrade-row-'+slot)?.classList.toggle('hidden',!item);
+    if(weapon&&item){const select=byId('upgrade-'+slot);select.replaceChildren();
+      const available=item.affinity_upgrades?.[state.affinities[slot]||'Standard']||item.upgrades;
+      for(const value of available)select.add(new Option('+'+value,String(value)));
+      if(!available.includes(Number(state.upgrades[slot])))state.upgrades[slot]=0;
+      select.value=String(state.upgrades[slot]||0);
+      const row=byId('affinity-row-'+slot);if(row){row.classList.remove('hidden');row.removeAttribute('data-builder-action');
+        let affinity=byId('vins-affinity-'+slot);if(!affinity){row.replaceChildren();const label=node('label','Affinity','text-xs text-neutral-400');label.htmlFor='vins-affinity-'+slot;
+          affinity=node('select','','bg-neutral-900 text-xs text-teal-200');affinity.id='vins-affinity-'+slot;affinity.dataset.builderChange='weapon-affinity';affinity.dataset.slot=slot;row.append(label,affinity);}
+        affinity.replaceChildren();(item.available_affinities||['Standard']).forEach(value=>affinity.add(new Option(value,value)));
+        if(!(item.available_affinities||['Standard']).includes(state.affinities[slot]))state.affinities[slot]=item.available_affinities?.[0]||'Standard';affinity.value=state.affinities[slot]||'Standard';}
+    }
+  }
+  function choose(slot,item){state.slots[slot]=item?.stable_id||'';state.upgrades[slot]=0;state.affinities[slot]=item?.available_affinities?.[0]||'Standard';paintSlot(slot);byId('affinity-row-'+slot)?.classList.toggle('hidden',!item);closeMenus();schedule();}
+  function closeMenus(){document.querySelectorAll('.sl-weapon-combobox-menu').forEach(menu=>menu.classList.add('hidden'));
+    document.querySelectorAll('.sl-weapon-combobox.open').forEach(box=>box.classList.remove('open'));
+    document.querySelectorAll('[role="combobox"]').forEach(input=>input.setAttribute('aria-expanded','false'));}
+  function openMenu(slot,query=''){
+    const weapon=weaponSlots.includes(slot),menu=byId((weapon?'weapon':'gear')+'-options-'+slot);
+    if(!menu)return;closeMenus();menu.replaceChildren();const search=query.trim().toLocaleLowerCase();
+    const filtered=choices(slot).filter(item=>!search||item.name.toLocaleLowerCase().includes(search));
+    filtered.slice(0,100).forEach(item=>{const button=node('button',item.name,'sl-weapon-combobox-option');
+      button.type='button';button.setAttribute('role','option');button.addEventListener('click',()=>choose(slot,item));menu.append(button);});
+    if(filtered.length>100)menu.append(node('p','Type to narrow '+filtered.length+' results.','px-3 py-2 text-xs text-neutral-400'));
+    menu.classList.remove('hidden');menu.closest('.sl-weapon-combobox')?.classList.add('open');byId((weapon?'weapon':'gear')+'-combo-'+slot)?.setAttribute('aria-expanded','true');
+  }
+  function draftList(){const list=byId('my-builds-list')||byId('device-builds-list');if(!list)return;list.replaceChildren();
+    let value;try{value=JSON.parse(localStorage.getItem(draftKey)||'null');}catch{return;}
+    if(value?.game===seed.game){const load=node('button',value.name||'Browser draft','w-full rounded p-3 text-left text-sm text-teal-200');load.type='button';
+      load.addEventListener('click',()=>{if(!value.stats||!value.slots||!value.upgrades){message('Invalid browser draft.');return;}
+        state.stats={...seed.stats};attrs.forEach(key=>{const v=Number(value.stats[key]);if(Number.isInteger(v)&&v>=1&&v<=99)state.stats[key]=v;});
+        slots.forEach(slot=>{state.slots[slot]=choices(slot).some(item=>item.stable_id===value.slots[slot])?value.slots[slot]:'';state.upgrades[slot]=Number(value.upgrades[slot])||0;});
+        state.class=catalogs.classes.some(item=>item.stable_id===value.class)?value.class:'';state.affinities={};weaponSlots.forEach(slot=>{state.affinities[slot]=String(value.affinities?.[slot]||'Standard');});
+        state.name=String(value.name||'').slice(0,120);state.boss=catalogs.bosses.some(item=>item.stable_id===value.boss)?value.boss:'';paint();paintClasses();schedule();message('Browser draft loaded.');});list.append(load);}
+  }
+  function paint(){attrs.forEach(key=>{byId('stat-'+key).value=state.stats[key];});slots.forEach(paintSlot);byId('build-name').value=state.name;
+    if(convergence){
+      const panel=byId('catalog-spell-slots');panel?.replaceChildren();
+      spellSlots.forEach((slot,index)=>{
+        const label=node('label','Spell '+(index+1),'grid gap-1 text-xs');
+        const select=node('select','','w-full rounded border border-neutral-700 bg-neutral-900 p-2');
+        select.add(new Option('Empty',''));
+        catalogs.spells.forEach(item=>select.add(new Option(item.name,item.stable_id)));
+        select.value=state.slots[slot]||'';
+        select.addEventListener('change',()=>{state.slots[slot]=select.value;schedule();});
+        label.append(select);panel?.append(label);
+      });
+      paintCycles();
+    }
+    const boss=items.get(state.boss);if(byId('weapon-rank-boss'))byId('weapon-rank-boss').value=boss?.name||'';
+    showConvergenceAnalysis();}
+
+  function schedule(){if(!ready)return;clearTimeout(timer);timer=setTimeout(recalculate,180);}
+  function paintCycles(){
+    const cycles=items.get(state.boss)?.cycles||[];
+    cycleField.replaceChildren(new Option('Base stats','base'),...cycles.map(key=>new Option(key==='ng'?'New Game':'NG+'+key.slice(2),key)));
+    if(state.cycle!=='base'&&!cycles.includes(state.cycle))state.cycle='base';
+    cycleField.value=state.cycle;
+  }
+  function parameters(){
+    const query=new URLSearchParams(state.stats);
+    for(const slot of slots){
+      const selected=state.slots[slot];
+      if(!selected)continue;
+      const item=items.get(selected);
+      const isWeapon=weaponSlots.includes(slot);
+      const path=state.affinities[slot];
+      query.set(apiSlot(slot),convergence && isWeapon ? item?.variant_ids?.[path] || identity(selected) : identity(selected));
+      if(isWeapon && convergence)query.set(slot==='rh1'?'upgrade':apiSlot(slot)+'_upgrade',state.upgrades[slot]||0);
+    }
+    if(convergence){if(!query.has('upgrade'))query.set('upgrade',0);query.set('boss_cycle',state.cycle);}
+    else weaponSlots.forEach(slot=>{query.set(slot+'_upgrade',state.upgrades[slot]||0);query.set(slot+'_affinity',state.affinities[slot]||'Standard');});
+    if(state.boss)query.set('boss',identity(state.boss));if(state.class)query.set(convergence?'origin':'class',identity(state.class));
+    return query;
+  }
+  function errorText(report){
+    if(!report.errors)return report.error;
+    return Array.isArray(report.errors)?report.errors.join(' '):Object.values(report.errors).flat().map(error=>error.message).join(' ');
+  }
+  let saving=false;
+  async function save(isPublic=false){
+    if(saving)return;
+    state.name=byId('build-name').value.slice(0,config.saveUrl?200:120);
+    if(!config.saveUrl){
+      try{localStorage.setItem(draftKey,JSON.stringify(state));message('Draft saved on this device.');draftList();}
+      catch{message('Browser storage is unavailable.');}
+      return;
+    }
+    const body=parameters();body.set('name',state.name);
+    if(isPublic)body.set('is_public','1');
+    if(seed.editing?.token){body.set('edit_token',seed.editing.token);body.set('expected_revision',seed.editing.revision);}
+    saving=true;
+    try{
+      const response=await fetch(config.saveUrl,{method:'POST',headers:{Accept:'application/json','X-CSRFToken':config.csrf},body});
+      const result=await response.json();
+      if(!response.ok)throw Error(errorText(result)||'Build could not be saved.');
+      if(!result.url?.startsWith('/soulslike/builder/?'))throw Error('Saved build link is unavailable.');
+      location.assign(result.url);
+    }catch(error){message(error.message);}
+    finally{saving=false;}
+  }
+  async function recalculate(){
+    const revision=++requestId,bossKey=state.boss,cycle=state.cycle;controller?.abort();controller=new AbortController();
+    try{const response=await fetch(config.analysisUrl+'?'+parameters(),{headers:{Accept:'application/json'},signal:controller.signal});
+      const report=await response.json();if(revision!==requestId||convergence&&(bossKey!==state.boss||cycle!==state.cycle))return;
+      if(!response.ok)throw Error(errorText(report)||'Calculation unavailable.');
+      text('total-level',report.level??'—');
+      if(convergence){
+        for(const [key,value] of Object.entries(report.resources||{}))text('derived-'+({HP:'hp',FP:'fp',Stamina:'stam'}[key]),value);
+        text('derived-eqload',report.capacity);
+        const prior=byId('catalog-combat-detail');prior?.remove();
+        if(report.combat_url){const link=node('a','Detailed combat calculations','block my-2 text-xs font-bold text-sky-200');
+          link.href=report.combat_url;link.id='catalog-combat-detail';byId('ar-summary-list').before(link);}
+      }
+      text('total-weight',report.total_weight);text('total-poise',report.armor_poise);text('derived-weight',report.total_weight);text('derived-poise',report.armor_poise);
+      const summary=byId('ar-summary-list');summary.replaceChildren();
+      report.analyses.forEach(value=>{const box=node('div','','rounded border border-neutral-800 p-3');
+        const link=node('a',value.slot+' · '+value.name+' +'+value.upgrade_level,'block text-xs font-bold text-teal-200');link.href=value.database_url;box.append(link);
+        box.append(node('p',value.total_sheet_ar+' sheet AR','mt-2 text-lg font-black text-white'));
+        if(value.sorcery_scaling!==null)box.append(node('p','Sorcery scaling '+value.sorcery_scaling,'text-xs text-neutral-300'));
+        if(value.incantation_scaling!==null)box.append(node('p','Incantation scaling '+value.incantation_scaling,'text-xs text-neutral-300'));
+        if(!value.requirements_met)box.append(node('p',convergence?'Weapon requirements not met.':'Requirements not met; penalties not included.','text-xs text-amber-300'));
+        box.append(node('p','Status buildup: '+(Object.entries(value.status_buildup||{}).map(([key,value])=>key+' '+value).join(' · ')||'No resolved buildup'),'mt-2 text-xs text-neutral-300'));
+        summary.append(box);text('slot-'+value.slot.toLowerCase()+'-ar',value.total_sheet_ar+' AR');byId('slot-'+value.slot.toLowerCase()+'-ar')?.classList.remove('hidden');
+      });
+      if(!report.analyses.length)summary.append(node('p','No weapons equipped','p-3 text-xs text-neutral-400'));
+      if(convergence){
+        const gear=node('div','','rounded border border-neutral-800 p-3 text-xs text-neutral-200');
+        gear.append(node('p',`Equip load ${report.load_percent}% · Spell memory used ${report.memory}`));
+        gear.append(node('p','Armor negation: '+report.armor_negation.map(([name,value])=>name+' '+value+'%').join(' · '),'mt-2'));
+        summary.append(gear);
+      }
+      const results=byId('weapon-rank-results');results.replaceChildren();
+      if(convergence&&analysisMode==='boss'){
+        renderConvergenceBoss(report);
+      }else if(!convergence&&state.boss){report.boss_phases.forEach(phase=>{const box=node('div','','mb-3 rounded border border-neutral-800 p-3');box.append(node('h3','Phase '+phase.ordinal+' · '+phase.name,'font-bold text-white'));box.append(node('p','Base HP '+phase.hp,'mt-2 text-xs text-neutral-200'));
+          if(phase.unresolved_reason)box.append(node('p',phase.unresolved_reason,'text-xs text-amber-200'));
+          box.append(node('p','Base stance: '+(phase.stance??'Unresolved'),'text-xs text-neutral-300'));
+          [...(phase.defenses||[]),...(phase.negation||[]).map(v=>({name:v.name+' negation (%)',value:v.value})),...Object.entries(phase.status_resistance||{}).map(([key,value])=>({name:'Base '+key+' resistance',value}))].forEach(value=>box.append(node('p',value.name+': '+value.value,'mt-1 text-xs text-neutral-300')));results.append(box);});
+        if(report.boss_evidence){(report.boss_evidence.unresolved||[]).forEach(phase=>results.append(node('p','Unresolved phase '+(phase.ordinal??'?')+' · '+(phase.name||phase.encounter_id||'')+': '+phase.reason,'my-3 rounded border border-amber-900 p-3 text-xs text-amber-200')));
+          results.append(sourceDetails(report.boss_evidence,'Encounter contracts, coverage and source hashes'));}
+        if(items.get(state.boss))results.append(referenceLink(items.get(state.boss),'Open boss detail →'));
+        text('weapon-rank-summary','Base NPC profiles only. Resident/event scaling and full boss damage are not resolved.');
+      }else{report.analyses.forEach(value=>results.append(node('p',value.name+': '+value.total_sheet_ar+' AR','p-3 text-sm text-teal-200')));text('weapon-rank-summary','Equipped weapon comparison at your current attributes.');}
+      if(report.errors.length)message(report.errors.join(' '));
+    }catch(error){if(error.name!=='AbortError'&&revision===requestId)message(error.message);}
+  }
+  document.addEventListener('click',event=>{
+    if(!event.target.closest('.sl-weapon-combobox'))closeMenus();
+    if(convergence&&!event.target.closest('#weapon-rank-boss-combobox'))closeBossOptions();
+    const control=event.target.closest('[data-builder-action]');if(!control||control.disabled)return;
+    const action=control.dataset.builderAction;if(!permitted.has(action))return;event.preventDefault();
+    if(action==='toggle-game-menu')byId('game-menu').classList.toggle('hidden');
+    else if(action==='open-game-database')location.assign(config.databaseUrl);
+    else if(action==='toggle-weapon-combobox'||action==='toggle-gear-combobox')openMenu(control.dataset.slot);
+    else if(action==='clear-slot')choose(control.dataset.slot,null);
+    else if(action==='equip-tab'){document.querySelectorAll('[id^="equip-panel-"]').forEach(panel=>panel.classList.toggle('hidden',panel.id!=='equip-panel-'+control.dataset.tab));document.querySelectorAll('[data-builder-action="equip-tab"]').forEach(button=>button.classList.toggle('active',button===control));}
+    else if(action==='left-tab'&&ready)openCharacterTab(control.dataset.tab);
+    else if(action==='mobile-column')mobileColumn(control.dataset.column);
+    else if(action==='save-build'&&ready&&!config.saveUrl)save();
+    else if(ready&&(action==='save-private-build'||action==='publish-build'))save(action==='publish-build');
+    else if(action==='open-history')location.assign(seed.editing.historyUrl);
+    else if(action==='reset-build'){slots.forEach(slot=>state.slots[slot]='');state.stats={...seed.stats};state.class=seed.class||'';state.affinities={...seed.affinities};state.boss=seed.boss||'';state.cycle=seed.cycle||'base';paint();paintClasses();schedule();}
+    else if(action==='open-weapon-analysis'||action==='open-boss-analysis'){
+      if(convergence){
+        analysisMode=action==='open-boss-analysis'?'boss':'compare';
+        if(analysisMode==='compare')chooseBoss(null);
+        showConvergenceAnalysis();
+        if(analysisMode==='boss'){
+          const input=byId('weapon-rank-boss');
+          input?.focus();
+          if(input&&!state.boss)openBossOptions(input);
+        }
+      }else{
+        byId('weapon-rank-panel').classList.remove('hidden');
+        byId('weapon-rank-boss')?.focus();
+      }
+      recalculate();
+    }
+    else if(action==='close-build-analysis'){
+      if(convergence){analysisMode='closed';showConvergenceAnalysis();}
+      else byId('weapon-rank-panel').classList.add('hidden');
+    }
+    else if(action==='clear-boss-target'){
+      if(convergence)chooseBoss(null);
+      else{state.boss='';byId('weapon-rank-boss').value='';schedule();}
+    }
+    else if(action==='refresh-weapon-rankings')recalculate();
+  });
+  document.addEventListener('input',event=>{const input=event.target;
+    if(input.dataset.builderInput==='stat'){const value=Number(input.value);if(Number.isInteger(value)&&value>=1&&value<=99){state.stats[input.dataset.stat]=value;schedule();}}
+    else if(convergence&&ready&&input.dataset.builderInput==='optimizer')runOptimizer();
+    else if(input.dataset.builderInput==='weapon-slot-search'||input.dataset.builderInput==='gear-slot-search')openMenu(input.dataset.slot,input.value);
+    else if(convergence&&input.id==='weapon-rank-boss')openBossOptions(input);
+    else if(input.id==='weapon-rank-boss'){const menu=byId('weapon-rank-boss-options');menu.replaceChildren();const q=input.value.toLocaleLowerCase();catalogs.bosses.filter(boss=>boss.name.toLocaleLowerCase().includes(q)).slice(0,60).forEach(boss=>{const button=node('button',boss.name,'block w-full rounded px-3 py-2 text-left text-xs text-neutral-200 hover:bg-teal-950');button.type='button';button.addEventListener('click',()=>{state.boss=boss.stable_id;state.cycle='base';input.value=boss.name;menu.classList.add('hidden');if(convergence)paintCycles();schedule();});menu.append(button);});menu.classList.remove('hidden');}
+  });
+  document.addEventListener('change',event=>{if(event.target.dataset.builderChange==='weapon-upgrade'){state.upgrades[event.target.dataset.slot]=Number(event.target.value);schedule();}
+    else if(event.target.dataset.builderChange==='weapon-affinity'){const slot=event.target.dataset.slot;state.affinities[slot]=event.target.value;paintSlot(slot);schedule();}});
+  document.addEventListener('keydown',event=>{
+    if(event.key==='Escape'){
+      closeMenus();
+      if(convergence){
+        if(event.target.closest('#weapon-rank-boss-options'))byId('weapon-rank-boss').focus();
+        closeBossOptions();
+      }
+      return;
+    }
+    if(convergence&&event.target.id==='weapon-rank-boss'&&event.key==='ArrowDown'){
+      event.preventDefault();
+      openBossOptions(event.target);
+      byId('weapon-rank-boss-options')?.querySelector('[role="option"]')?.focus();
+    }
+    if(convergence&&event.target.closest('#weapon-rank-boss-options')&&['ArrowDown','ArrowUp'].includes(event.key)){
+      const options=[...byId('weapon-rank-boss-options').querySelectorAll('[role="option"]')];
+      const next=options.indexOf(event.target)+(event.key==='ArrowDown'?1:-1);
+      event.preventDefault();
+      options[(next+options.length)%options.length]?.focus();
+    }
+    const input=event.target.closest('[data-builder-input="weapon-slot-search"],[data-builder-input="gear-slot-search"]');
+    if(input&&event.key==='ArrowDown'){event.preventDefault();openMenu(input.dataset.slot,input.value);const menu=byId((weaponSlots.includes(input.dataset.slot)?'weapon':'gear')+'-options-'+input.dataset.slot);menu?.querySelector('[role="option"]')?.focus();}
+    const option=event.target.closest('.sl-weapon-combobox-option');
+    if(option&&['ArrowDown','ArrowUp'].includes(event.key)){event.preventDefault();const options=[...option.parentElement.querySelectorAll('[role="option"]')];const index=options.indexOf(option);options[(index+(event.key==='ArrowDown'?1:-1)+options.length)%options.length]?.focus();}
+  });
+  async function loadCatalogs(){
+    const fetchJSON=async url=>{
+      const response=await fetch(url,{headers:{Accept:'application/json'}});
+      if(!response.ok)throw Error(config.label+' catalog could not load.');
+      return response.json();
+    };
+    if(config.catalogUrl)Object.assign(catalogs,await fetchJSON(config.catalogUrl));
+    else await Promise.all(Object.keys(catalogs).map(async category=>{
+      catalogs[category]=(await fetchJSON(config.catalogPrefix+category+'/'))[category];
+    }));
+    Object.values(catalogs).flat().forEach(item=>items.set(item.stable_id,item));
+  }
+  loadCatalogs().then(()=>{
+    ready=true;
+    slots.forEach(slot=>{if(!choices(slot).some(item=>item.stable_id===state.slots[slot]))state.slots[slot]='';});
+    paint();paintClasses();paintMagic();if(!convergence)paintReferences();draftList();recalculate();
+  }).catch(error=>message(error.message));
+})();
+</script>

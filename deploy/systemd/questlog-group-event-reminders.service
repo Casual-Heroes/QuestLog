@@ -1,0 +1,16 @@
+[Unit]
+Description=Queue QuestLog group event reminders
+After=network-online.target mariadb.service mysql.service
+
+[Service]
+Type=oneshot
+User=www-data
+Group=www-data
+WorkingDirectory=/srv/ch-webserver
+Environment=DJANGO_SETTINGS_MODULE=casualsite.settings
+ExecStart=/srv/ch-webserver/chwebsiteprj/bin/python -B manage.py send_group_event_reminders
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/ch-webserver/logs /srv/ch-webserver/cache

@@ -61,6 +61,8 @@ def contract():
         'next-start': closed({'operation':{'const':'next-start'},
             'utc_milliseconds':{'type':'integer','minimum':0,'maximum':4102444800000},
             'hhmm':{'type':'integer','minimum':0,'maximum':65535}})}
+    from .quest_starts import OPERATION, request_schema
+    request_schemas[OPERATION] = request_schema()
     return {'schema':'questlog.ffxiv-world-reference-contract.v1', 'version':'1.0.0',
         'record_schemas':{kind:record_schema(kind) for kind in KINDS},
         'request_schemas':request_schemas, 'entrypoint':'questlog_ffxiv_world.service.execute',

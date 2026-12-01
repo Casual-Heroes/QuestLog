@@ -1,0 +1,79 @@
+  {% if journey.companion %}
+  <section class="xiv-panel" id="xiv-companion-collections" aria-labelledby="xiv-companion-collections-heading">
+    <h3 id="xiv-companion-collections-heading">Tracking</h3>
+    <form method="post" class="xiv-inline-form">{% csrf_token %}
+      <label class="xiv-field">Automatic tracking
+        <select name="automatic">
+          <option value="no"{% if not journey.companion.automatic %} selected{% endif %}>Off</option>
+          <option value="yes"{% if journey.companion.automatic %} selected{% endif %}>On</option>
+        </select>
+      </label>
+      <button class="xiv-button secondary" name="action" value="set_automatic_collections">Save</button>
+    </form>
+    <p class="xiv-help">Track earned relic achievements, registered cards and Orchestrion rolls for the character linked to this Journey.</p>
+  </section>
+  {% endif %}
+  {% if collection_access %}
+  <section class="xiv-panel" id="xiv-native-collections" aria-labelledby="xiv-alfador-access">
+    <div class="xiv-section-heading">
+      <h3 id="xiv-alfador-access">Alfador collection access</h3>
+      <span class="xiv-chip">{% if collection_access.active %}On{% else %}Off{% endif %}</span>
+    </div>
+    {% if not collection_access.active %}
+      <p class="xiv-help">Open Alfador Desktop to set up collection access for this Journey.</p>
+    {% endif %}
+    {% if collection_access.can_revoke %}
+      <form method="post" action="?tab=settings" class="xiv-inline-form">{% csrf_token %}
+        <input type="hidden" name="action" value="set_collection_ai">
+        <button class="xiv-button secondary" name="decision" value="revoke">Turn off collection access</button>
+      </form>
+    {% endif %}
+  </section>
+  {% endif %}
+    {% include "questlog_web/partials/ffxiv_journey_progress_settings.html" %}
+    <details class="xiv-panel xiv-more" id="share"{% if share.url %} open{% endif %}>
+      <summary>Journey visibility</summary>
+      <p class="xiv-help">{% if share.is_public %}Anyone can open this Journey in view-only mode.{% else %}Only you and anyone you give an invite code to can view this Journey.{% endif %} Viewers can see recorded playtime, deaths, completed duties, recent moments, pinned achievements, and objectives you choose to share. Private notes, quest journal, and live location stay private.</p>
+      <form method="post" class="xiv-inline-form">{% csrf_token %}
+        {% if share.available %}<label class="xiv-journey-check"><input type="checkbox" name="include_watchlist" value="yes"{% if share.include_watchlist %} checked{% endif %}> Include full watchlist</label>{% endif %}
+        {% if share.is_public %}
+        {% if share.available %}<button class="xiv-button secondary" type="submit" name="action" value="save_watchlist_visibility">Save visibility</button>{% endif %}
+        {% else %}
+        <button class="xiv-button" type="submit" name="action" value="publish_journey">Save &amp; Publish</button>
+        {% if share.available and share.invite_path %}<button class="xiv-button secondary" type="submit" name="action" value="save_watchlist_visibility">Save invite visibility</button>{% endif %}
+        {% endif %}
+      </form>
+      {% if share.url %}
+      <div class="xiv-inline-form">
+        <label class="sr-only" for="xiv-public-link">Journey link</label>
+        <input id="xiv-public-link" type="url" value="{{ share.url }}" readonly>
+        <button id="xiv-copy-link" class="xiv-button secondary" type="button">{% if share.is_public %}Copy Journey link{% else %}Copy invite link{% endif %}</button>
+        {% if share.is_public %}<a class="xiv-button secondary" href="{{ share.url }}">Open Journey</a>{% else %}<a class="xiv-button secondary" href="{{ share.url }}">Open invite view</a>{% endif %}
+      </div>
+      <p id="xiv-copy-link-status" class="xiv-help" role="status"></p>
+      {% endif %}
+      {% if share.is_public %}
+        <form method="post">{% csrf_token %}<button class="xiv-text-button danger" name="action" value="make_private">Make Private</button></form>
+      {% elif share.available %}
+        <form method="post">{% csrf_token %}{% if share.invite_path %}
+          <button class="xiv-text-button danger" name="action" value="revoke_invite">Revoke invite code</button>
+        {% else %}
+          <button class="xiv-button secondary" name="action" value="create_invite">Create invite code</button>
+        {% endif %}</form>
+      {% endif %}
+    </details>
+    <section class="xiv-panel" aria-labelledby="xiv-objective-sharing-heading">
+      <h3 id="xiv-objective-sharing-heading">Objective sharing</h3>
+    {% if journey.planning.available %}
+    <div class="xiv-journey-checks">
+      <label class="xiv-journey-check"><input form="xiv-plan-form" type="checkbox" name="share_current_goal" value="yes"{% if draft %}{% if draft.share_current_goal == 'yes' %} checked{% endif %}{% elif journey.planning.share_current_goal %} checked{% endif %}> Share current objective</label>
+      <label class="xiv-journey-check"><input form="xiv-plan-form" type="checkbox" name="share_next_action" value="yes"{% if draft %}{% if draft.share_next_action == 'yes' %} checked{% endif %}{% elif journey.planning.share_next_action %} checked{% endif %}> Share up next</label>
+    </div>
+    <div class="xiv-form-footer"><p class="xiv-help">Save your plan and objective sharing choices.</p><button form="xiv-plan-form" formaction="?tab=settings" class="xiv-button" type="submit" name="action" value="save_plan">Save objective sharing</button>{% if not share.is_public %}<button form="xiv-plan-form" formaction="?tab=settings" class="xiv-button secondary" type="submit" name="action" value="save_and_publish">Save &amp; Publish</button>{% endif %}</div>
+    {% endif %}
+    </section>
+  <details class="xiv-panel xiv-more" id="journey-management">
+    <summary>Journey management</summary>
+        <form id="xiv-unlink-form" method="post" {% if not journey.source_enrolled %}hidden{% endif %} data-confirm="Unlink this Tracker? Your Journey, goals and history will be kept.">{% csrf_token %}<input type="hidden" name="expected_revision" value="{{ source_revision }}"><button class="xiv-text-button danger" name="action" value="unlink">Unlink Tracker</button></form>
+    <form id="xiv-end-form" method="post" {% if journey.ended %}hidden{% endif %} data-confirm="End this Journey? All saved history and goals will be kept.">{% csrf_token %}<input type="hidden" name="control_revision" value="{{ journey.control_revision }}"><button class="xiv-text-button danger" name="action" value="end">End Journey</button></form>
+  </details>

@@ -1,5 +1,6 @@
 from copy import deepcopy
 from .contracts import openapi as legacy,obj,ref,UUID,SHA
+from . import receipts
 from .receipts import VERSION
 from .wire import WORKER_PATH
 
@@ -24,6 +25,15 @@ def openapi():
             'receipt':{'oneOf':[ref('NativeStepReceipt'),ref('NativeResultReceipt')]}})})
     reply=obj({'version':{'const':VERSION},'execution_authorized':{'const':False},'received':{'const':True},
         'name':{'type':'string','maxLength':200},'sha256':SHA,'task_id':UUID,'replayed':{'type':'boolean'}})
+    # An existing process may lazily import this schema after files are staged.
+    # Advertise the new transport only when its receipt handler is loaded.
+    if hasattr(receipts,'read_review_document'):
+        read_request=obj({'version':{'const':VERSION},'operation':{'const':'read_review_document'},'operation_id':UUID,
+            'payload':obj({'task_id':UUID,'lease_id':UUID,'fence':{'type':'integer'},'dispatch_id':UUID,'artifact_sha256':SHA})})
+        read_reply=obj({'version':{'const':VERSION},'execution_authorized':{'const':False},
+            'task_id':UUID,'artifact_sha256':SHA,'document':{'type':'string','minLength':1,'maxLength':receipts.DOCUMENT_LIMIT}})
+        request={'oneOf':[request,read_request]}
+        reply={'oneOf':[reply,read_reply]}
     doc['components']['schemas'].update(ReceiptRequest=request,ReceiptReply=reply,NativeStepReceipt=step,NativeResultReceipt=result)
     post=doc['paths'][WORKER_PATH]['post'];post['operationId']='deliverOwnTaskReceipt'
     post['requestBody']['content']['application/json']['schema']=ref('ReceiptRequest')

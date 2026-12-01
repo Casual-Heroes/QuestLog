@@ -8,6 +8,7 @@ from .eso.urls import (
     status_urlpatterns as eso_status_urlpatterns,
 )
 from .questlog_web.views_auth import csrf_token_refresh
+from .wowf.foreverdb_verification import foreverdb_verification
 
 urlpatterns = [
     # SEO and crawlers
@@ -21,6 +22,7 @@ urlpatterns = [
     ),
     path('robots.txt', views.robots_txt, name='robots_txt'),
     path('sitemap.xml', views.sitemap_xml, name='sitemap_xml'),
+    path('.well-known/foreverdb.txt', foreverdb_verification, name='foreverdb_verification'),
 
     path('', views.home, name='home'),
 
@@ -33,6 +35,7 @@ urlpatterns = [
     path('', include('app.corvus_gateway.urls')),
     path('', include('app.warden.urls')),
     path('', include('app.ffxiv.urls')),
+    path('mmo/', include('app.wowf.hub_urls')),
     *eso_status_urlpatterns,
 
 

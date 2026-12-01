@@ -35,6 +35,9 @@ def _name_key(value):
 
 @lru_cache(maxsize=2)
 def armor_release(game):
+    if game == 'err':
+        from .err_23101 import equipment
+        return equipment('armor')
     expected = RELEASES.get(game)
     if not expected:
         raise ValueError("Unsupported ER/ERR armor game")
@@ -52,6 +55,9 @@ def armor_release(game):
         or len({_name_key(row.get("name")) for row in records}) != len(records)
     ):
         raise RuntimeError(f"Invalid armor release contract: {game}")
+    if game == 'err':
+        from .err_equipment_2391 import apply_equipment_projection
+        payload = apply_equipment_projection(payload, 'armor')
     return payload
 
 

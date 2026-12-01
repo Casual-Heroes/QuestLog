@@ -423,7 +423,7 @@ def _record_with_evidence(game, row):
             weapon_acquisition_records,
         )
 
-        acquisitions = weapon_acquisition_records(game, name)
+        acquisitions = weapon_acquisition_records(game, name, row.get("regulation_id"))
         return {
             **row,
             "name": name,
@@ -450,6 +450,15 @@ def _record_with_evidence(game, row):
             markers = talisman_world_markers(game)
         if not source:
             return row
+        acquisitions = list(source.get("acquisitions") or ())
+        if game == "err":
+            from app.questlog_web.views_er_err_catalog import _equipment_acquisition_rows
+
+            noun = "armor" if category == "armor" else "talisman"
+            acquisitions.extend(
+                method for method in _equipment_acquisition_rows(game, source, noun)
+                if method["source_type"] in {"named_event_reward", "reviewed_event"}
+            )
         matching_markers = [
             marker for marker in markers
             if _name_key(marker.get("label")) == _name_key(name)
@@ -463,7 +472,7 @@ def _record_with_evidence(game, row):
             )
         return {
             **row,
-            "acquisitions": list(source.get("acquisitions") or []),
+            "acquisitions": acquisitions,
             "exact_locations": list(source.get("exact_locations") or []),
             "encounter_reward_placements": list(
                 source.get("encounter_reward_placements") or []
@@ -669,7 +678,7 @@ def _location_evidence(row):
     summary = str(row.get("acquisition_summary") or hint).strip()[:500]
     encounters = _evidence_list(row.get("encounter_reward_placements"))
     map_url = _absolute_url(row.get("map_url") or "")
-    has_evidence = bool(summary or acquisitions or locations or encounters or map_url)
+    has_evidence = bool(summary or acquisitions or locations or encounters or map_url or row.get("location_context"))
     return {
         "status": "available" if has_evidence else "not_exposed_by_active_release",
         "acquisition_summary": summary,
@@ -677,6 +686,8 @@ def _location_evidence(row):
         "locations": _json_safe(locations),
         "encounter_reward_placements": _json_safe(encounters),
         "map_url": map_url,
+        **({"named_locations": _json_safe(row["location_context"])}
+           if row.get("location_context") else {}),
     }
 
 
@@ -921,6 +932,19 @@ def _custom_catalog_rows(game):
     return [*rows, *(_decode_json_fields(row) for row in public_build_rows(game))]
 
 
+def _err_public_catalog_row(row):
+    """Expose active ERR catalog identity without internal acquisition pins."""
+    from app.questlog_web.err_combat_release import VERSION
+    data = dict(row)
+    data.pop('release_versions', None)
+    data['catalog_version'] = VERSION
+    from app.questlog_web.views_er_err_catalog import err_public_location_context
+    named_locations = err_public_location_context(data)
+    if named_locations:
+        data['location_context'] = named_locations
+    return data
+
+
 @lru_cache(maxsize=9)
 def _static_catalog_rows(game):
     """Return records from tracked, game-owned public catalog adapters."""
@@ -978,7 +1002,7 @@ def _static_catalog_rows(game):
                 } for row in _typed_rows(
                     "difficulty", difficulty.get(section) or [],
                 ))
-        return tuple(rows)
+        return tuple(_err_public_catalog_row(row) for row in rows) if game == "err" else tuple(rows)
     if game == "mortal_shell_2":
         from app.mortal_shell_2.mortal_shell_2_reference import (
             build_reference_data,

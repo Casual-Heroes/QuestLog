@@ -217,6 +217,11 @@ def spell_detail_record(game: str, spell_id: int):
     if game not in {"elden_ring", "err"} or spell_id < 1:
         return None
 
+    if game == "err":
+        from app.questlog_web.err_23101 import spell_detail
+        if new_spell := spell_detail(spell_id):
+            return new_spell
+
     is_err_exclusive = game == "err" and spell_id >= 10000
     with get_db_session() as db:
         if is_err_exclusive:
@@ -302,9 +307,15 @@ def spell_detail_record(game: str, spell_id: int):
         .get(str(current.get("regulation_id")), {})
     )
     combat_presentation = _combat_presentation(record["name"], combat_profile)
-    _apply_known_acquisition(record, game)
-    _apply_reference_acquisition(record)
-    _apply_map_acquisition(record, game)
+    if game == "err":
+        from app.elden_ring_reforged.spell_acquisitions import spell_acquisition
+
+        record.update(spell_acquisition(record["name"]))
+        record["show_acquisition_routes"] = True
+    else:
+        _apply_known_acquisition(record, game)
+        _apply_reference_acquisition(record)
+        _apply_map_acquisition(record, game)
     record.update(
         {
             "fp_cost": current.get("fp_cost", record.get("fp_cost") or 0),

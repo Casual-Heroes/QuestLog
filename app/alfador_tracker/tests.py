@@ -346,7 +346,8 @@ class TrackerTests(SimpleTestCase):
 
     @override_settings(SESSION_ENGINE='django.contrib.sessions.backends.cache',
         CACHES={'default':{'BACKEND':'django.core.cache.backends.locmem.LocMemCache'}},
-        MIDDLEWARE=['django.contrib.sessions.middleware.SessionMiddleware',
+        MIDDLEWARE=['app.security_middleware.SecurityMiddleware',
+                    'django.contrib.sessions.middleware.SessionMiddleware',
                     'csp.middleware.CSPMiddleware',
                     'app.alfador_tracker.middleware.TrackerBoundaryMiddleware',
                     'django.middleware.csrf.CsrfViewMiddleware'],
@@ -363,8 +364,9 @@ class TrackerTests(SimpleTestCase):
             with self.db() as db:
                 transaction,data,verifier=self.authorization(db)
                 db.execute(update(s.authorizations).where(s.authorizations.c.id==transaction).values(browser_hash=digest(binding)))
-            response=client.get('/alfador-tracker/authorize/',{'transaction':transaction})
+            response=client.get('/alfador-tracker/authorize/',{'transaction':transaction},secure=True)
             self.assertEqual(response.status_code,200)
+            self.assertEqual(response['Referrer-Policy'],'same-origin')
             self.assertContains(response,'Signed in: Test1')
             self.assertContains(response,'Connecting as')
             self.assertContains(response,'(@Test1)')
@@ -386,11 +388,17 @@ class TrackerTests(SimpleTestCase):
             self.assertEqual(response.status_code,403)
             self.assertEqual(response['Cache-Control'],'no-store')
             from django.conf import settings
-            response=client.post('/alfador-tracker/authorize/',urlencode({
+            form=urlencode({
                 'authorization_request_id':transaction,'decision':'approve','scope':data['scope'],
-                'csrfmiddlewaretoken':client.cookies[settings.CSRF_COOKIE_NAME].value}),
+                'csrfmiddlewaretoken':client.cookies[settings.CSRF_COOKIE_NAME].value})
+            response=client.post('/alfador-tracker/authorize/',form,secure=True,HTTP_ORIGIN='null',
+                content_type='application/x-www-form-urlencoded')
+            self.assertContains(response,'Return to Alfador Desktop',status_code=403)
+            self.assertNotContains(response,'Reload this page',status_code=403)
+            response=client.post('/alfador-tracker/authorize/',form,secure=True,HTTP_ORIGIN='https://testserver',
                 content_type='application/x-www-form-urlencoded')
             self.assertEqual(response.status_code,303)
+            self.assertEqual(response['Referrer-Policy'],'no-referrer')
             self.assertIn(data['redirect_uri'],response['Content-Security-Policy'])
             callback=urlsplit(response['Location'])
             self.assertEqual(callback.scheme+'://'+callback.netloc+callback.path,data['redirect_uri'])

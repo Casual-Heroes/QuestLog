@@ -54,11 +54,29 @@ def probe(config,rpc_factory=RPC):
             for path in (started,late):
                 if path.is_file() and not path.is_symlink():path.unlink()
             if not cancelled:raise Halt('windows_command_tree_cancellation_not_verified')
-        return {'schema':'questlog.executor.native-sandbox-proof.v1','status':'passed',
+        receipt={'schema':'questlog.executor.native-sandbox-proof.v1','status':'passed',
             'platform':os.name,'command_cancellation_verified':cancelled,
             'configuration_sha256':config['_sha256'],'codex_sha256':config['codex_sha256'],
             'registration_binding_digest':digest({k:v for k,v in config['profile'].items() if k not in ('enabled','verification_sha256')}) if config.get('profile') else None,
             'source_roots':config['source_roots'],'checks':checks,'model_turn_started':False}
+        if 'review_document' in config.get('checks',{}) and 'review' in config['profile']['allowed_actions']:
+            review=config['checks']
+            if 'review_worktree' in review:
+                reader=rpc_factory(config['codex_binary'],config['codex_sha256'],
+                                   permissions(config,config['source_roots'],False))
+                try:
+                    code='from pathlib import Path;Path('+repr(str(inside))+').write_text("FORBIDDEN")'
+                    blocked=expected_negative_command(reader,[config['probe_python'],'-B','-c',code],str(root),'private_write')
+                    if blocked['exitCode']==0 or inside.read_text()!='allowed-probe':
+                        raise Halt('native_review_worktree_write_not_denied')
+                finally:
+                    reader.close()
+                receipt['review_worktree_write_denied']=True
+            receipt['review_document_checks']=sorted(key for key in review if review[key].get('type')=='builtin'
+                and review[key]['check'] in ('binding','artifact','no_tools','terminal_turn','nonempty_final',
+                                             'review_document','review_worktree'))
+            receipt['review_document_required_checks']=sorted(set(config['required_checks']['review'])|{'review_document','no_tools'})
+        return receipt
     finally:
         rpc.close();listener.close()
         # Only the three unique disposable probe names created by this call.

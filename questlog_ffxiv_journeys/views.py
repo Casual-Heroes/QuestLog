@@ -7,7 +7,7 @@ from urllib.parse import urlencode
 
 from django.http import HttpResponse, HttpResponseRedirect
 from django.template import engines, RequestContext
-from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
+from django.views.decorators.csrf import csrf_exempt, csrf_protect, ensure_csrf_cookie
 from sqlalchemy import select, func, text
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -18,7 +18,7 @@ from app.alfador_tracker.protocol import (TrackerError, SCOPES, ENROLLMENT_SCOPE
     PLAY_CONTROL_SCOPE, opaque)
 from app.alfador_tracker import service as auth
 from app.questlog_web.helpers import get_web_user, get_client_ip
-from . import service as core, schema as s
+from . import native_plan, service as core, schema as s
 
 
 @endpoint(['GET'], native=False)
@@ -44,7 +44,8 @@ def manifest(request, db, principal):
 @endpoint(['GET'], native=False)
 def openapi(request, db, principal):
     from .wire import document
-    return document()
+    # Installed Desktop builds require the exact v1 discovery document.
+    return document(include_planning=False)
 
 
 @endpoint(['GET'], scope=SCOPES[2], query=('offset', 'limit'))
@@ -82,7 +83,7 @@ def operation(request, db, principal, journey_id, operation_id):
     return core.operation(db, principal, journey_id, operation_id)
 
 
-@endpoint(['GET'], scope=SCOPES[2], query=('offset', 'limit', 'expected_revision'))
+@endpoint(['GET'], scope=SCOPES[2], query=('offset', 'limit', 'expected_revision', 'expected_snapshot_id'))
 def watchlist(request, db, principal, journey_id):
     offset, limit = page(request)
     raw = request.tracker_query.get('expected_revision')
@@ -90,7 +91,8 @@ def watchlist(request, db, principal, journey_id):
     if raw is not None:
         core.require(re.fullmatch(r'[0-9]{1,12}', raw) is not None)
         expected = int(raw)
-    return core.watch_page(db, principal, journey_id, offset, limit, expected_revision=expected)
+    return core.watch_page(db, principal, journey_id, offset, limit, expected_revision=expected,
+                           expected_snapshot_id=request.tracker_query.get('expected_snapshot_id'))
 
 
 @endpoint(['POST'], scope=ENROLLMENT_SCOPE)
@@ -111,8 +113,10 @@ def link_status(request, db, principal, link_id):
             'journey_id': row['journey_id'], 'expires_at': row['expires_at']}
 
 
-def write_endpoint(function):
-    @endpoint(['POST'], scope=PLAY_CONTROL_SCOPE, body_max=16384)
+def write_endpoint(function, *, setup_tracking=False):
+    scope = SCOPES[2] if setup_tracking else PLAY_CONTROL_SCOPE
+
+    @endpoint(['POST'], scope=scope, body_max=16384)
     def call(request, db, principal, journey_id):
         auth.rate(db, 'ffxiv-writes:'+principal.grant, 40)
         db.commit()
@@ -120,10 +124,47 @@ def write_endpoint(function):
     return call
 
 
-control = write_endpoint(core.control)
-event = write_endpoint(core.event)
+control = write_endpoint(core.control, setup_tracking=True)
+event = write_endpoint(core.event, setup_tracking=True)
 select_goals = write_endpoint(core.select_goals)
 watch_snapshot = write_endpoint(core.watchlist)
+write_quest_journal = write_endpoint(core.observe_quest_journal, setup_tracking=True)
+
+
+@endpoint(['GET'], scope=SCOPES[2])
+def read_quest_journal(request, db, principal, journey_id):
+    return core.get_quest_journal(db, principal, journey_id)
+
+
+@endpoint(['GET'], scope=SCOPES[2])
+def read_plan(request, db, principal, journey_id):
+    return native_plan.read_plan(db, principal, journey_id)
+
+
+write_plan = write_endpoint(native_plan.write_plan)
+
+
+@csrf_exempt
+def plan(request, journey_id):
+    view = write_plan if request.method == 'POST' else read_plan
+    response = view(request, journey_id=journey_id)
+    if response.status_code == 405:
+        response['Allow'] = 'GET, POST'
+    return response
+
+
+@endpoint(['GET'], scope=SCOPES[2])
+def moments(request, db, principal, journey_id):
+    return native_plan.read_moments(db, principal, journey_id)
+
+
+@csrf_exempt
+def quest_journal(request, journey_id):
+    view = write_quest_journal if request.method == 'POST' else read_quest_journal
+    response = view(request, journey_id=journey_id)
+    if response.status_code == 405:
+        response['Allow'] = 'GET, POST'
+    return response
 
 
 def html(request, context):

@@ -24,7 +24,7 @@ def descriptor(db):
     result={name:spec['const'] for name,spec in props.items() if 'const' in spec}
     result.update(schema_installed=installed,enabled=enabled,release=info,
         limits={key:spec['const'] for key,spec in props['limits']['properties'].items()},
-        operations=['record','search','quest-work-reference','target-reference','next-start'])
+        operations=list(b.OPERATIONS))
     return result
 
 

@@ -82,6 +82,19 @@
             <span class="block text-xs text-gray-500">Start or continue a journey.</span>
           </span>
         </a>
+        {% url 'gamer_hub_create' as gamer_hub_create_url %}
+        {% if gamer_hub_create_url %}
+        <a href="{{ gamer_hub_create_url }}"
+           class="group flex items-center gap-3 rounded-xl border border-neutral-800 bg-neutral-950/70 p-4 transition hover:border-purple-500/40 hover:bg-neutral-950">
+          <span class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-purple-500/15 text-purple-400">
+            <i class="fas fa-gamepad"></i>
+          </span>
+          <span class="min-w-0 flex-1">
+            <span class="block text-sm font-bold text-white">Player Hub</span>
+            <span class="block text-xs text-gray-500">Create a space for a game.</span>
+          </span>
+        </a>
+        {% endif %}
         <a href="{% url 'questlog_web_community_register' %}"
            class="group flex items-center gap-3 rounded-xl border border-neutral-800 bg-neutral-950/70 p-4 transition hover:border-purple-500/40 hover:bg-neutral-950">
           <span class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-purple-500/15 text-purple-400">

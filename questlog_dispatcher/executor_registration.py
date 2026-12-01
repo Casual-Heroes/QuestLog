@@ -34,6 +34,24 @@ def apply(db,registration,proof,proof_pin,config_pin,revision):
             ('source_write_allowed','private_read_denied','private_write_denied','network_denied')),
         'matching_actual_native_proof_required',409)
     promoted={**registration,'verification_sha256':proof_pin}
+    review_checks=proof.get('review_document_checks')
+    if review_checks is not None:
+        from .receipts import REVIEW_DOCUMENT,REVIEW_WORKTREE
+        h.require('review' in registration['allowed_actions'] and isinstance(review_checks,list)
+                  and 1<=len(review_checks)<=12 and REVIEW_DOCUMENT in review_checks
+                  and all(isinstance(check,str) and 1<=len(check)<=200 for check in review_checks)
+                  and len(set(review_checks))==len(review_checks),'invalid_native_review_document_checks')
+        h.require(REVIEW_WORKTREE not in review_checks or proof.get('review_worktree_write_denied') is True,
+                  'native_read_only_worktree_proof_required',409)
+        required=proof.get('review_document_required_checks')
+        h.require(isinstance(required,list) and all(isinstance(check,str) for check in required)
+                  and {REVIEW_DOCUMENT,'no_tools'}<=set(required)<=set(review_checks)
+                  and REVIEW_WORKTREE not in required,'invalid_native_required_review_checks')
+        previous=s.latest(db,'dispatcher_review_capability',registration['worker_id'],required=False)
+        if not previous or previous['proof_sha256']!=proof_pin:
+            s.append(db,'dispatcher_review_capability',registration['worker_id'],{
+                'id':registration['worker_id'],'revision':previous['revision']+1 if previous else 1,
+                'proof_sha256':proof_pin,'checks':review_checks,'required_checks':required})
     if current and all(current.get(k)==v for k,v in promoted.items()):
         return {'status':'native_registration_already_applied','revision':current['revision'],'replayed':True,
             'services_restarted':False,'tasks_created':False}

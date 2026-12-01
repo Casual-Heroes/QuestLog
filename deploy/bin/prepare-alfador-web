@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# Stage the approved web relay and static assets. This script starts no services.
+set -euo pipefail
+
+cd /srv/ch-webserver
+manifest=/srv/ch-webserver/runtime_data/reviews/20261124-alfador-web-launch01/SHA256SUMS
+sha256sum --strict --quiet -c "$manifest"
+
+if [[ ${1-} == --check && $# == 1 ]]; then
+    systemd-analyze verify deploy/systemd/alfador-web-relay.service
+    printf 'Alfador web candidate verified. No files installed.\n'
+    exit 0
+fi
+if [[ $# != 1 || $1 != --install || $EUID != 0 ]]; then
+    printf 'Run with --check, or run as root with --install after release review.\n' >&2
+    exit 2
+fi
+
+assets=(web-launcher.js web-launcher.css web-body.js web-body.css web-character.js
+        web-character.css web-icon.svg web-icon-192.png web-icon-512.png)
+sources=(deploy/systemd/alfador-web-relay.service deploy/systemd/casualheroes-alfador-web.conf)
+targets=(/etc/systemd/system/alfador-web-relay.service
+         /etc/systemd/system/casualheroes.service.d/96-alfador-web.conf)
+for asset in "${assets[@]}"; do
+    sources+=("app/questlog_web/static/alfador_ai/$asset")
+    targets+=("/srv/ch-webserver/staticfiles/alfador_ai/$asset")
+done
+for index in "${!targets[@]}"; do
+    target=${targets[$index]}
+    if [[ -L "$target" || ! -d "${target%/*}" ]] ||
+       { [[ -e "$target" ]] && ! cmp -s "${sources[$index]}" "$target"; }; then
+        printf 'Alfador install target conflict: %s\n' "$target" >&2
+        exit 1
+    fi
+done
+
+# The credential is generated and remains in the approved configuration file.
+python3 - <<'PY'
+import os
+import re
+import secrets
+import stat
+from pathlib import Path
+
+path = Path("/etc/casual-heroes/alfador-web.env")
+values = {
+    "ALFADOR_WEB_OWNER_ID": "1",
+    "ALFADOR_WEB_CORE_ORIGIN": "http://127.0.0.1:9782",
+    "ALFADOR_WEB_LOCAL_CORE_ORIGIN": "https://alfador.casual-heroes.com",
+}
+if path.exists() or path.is_symlink():
+    details = path.lstat()
+    if not stat.S_ISREG(details.st_mode) or details.st_uid or stat.S_IMODE(details.st_mode) != 0o600:
+        raise SystemExit("Existing Alfador configuration has unexpected ownership or permissions.")
+    existing = dict(line.split("=", 1) for line in path.read_text().splitlines())
+    token = existing.pop("ALFADOR_WEB_CORE_TOKEN", "")
+    if existing != values or not re.fullmatch("[A-Za-z0-9_-]{43}", token):
+        raise SystemExit("Existing Alfador configuration differs from the reviewed candidate.")
+else:
+    values["ALFADOR_WEB_CORE_TOKEN"] = secrets.token_urlsafe(32)
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(fd, "w") as out:
+        for key, value in values.items():
+            out.write(f"{key}={value}\n")
+PY
+
+for index in "${!targets[@]}"; do
+    target=${targets[$index]}
+    if [[ ! -e "$target" ]]; then
+        install -m 0644 -- "${sources[$index]}" "$target"
+    fi
+    cmp -s "${sources[$index]}" "$target"
+done
+printf 'Alfador web assets and service files installed. No service started or restarted.\n'

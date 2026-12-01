@@ -46,6 +46,9 @@
     .ql-login-card { padding: 36px 20px; }
 }
 
+.authenticator-qr { display: block; max-width: 100%; height: auto; margin: .75rem auto 1rem; border-radius: .5rem; }
+.authenticator-manual { margin-bottom: 1.25rem; }
+.authenticator-manual summary, #copy-authenticator-key { min-height: 44px; padding: .65rem; color: #c4b5fd; cursor: pointer; }
 [data-csp-style-6aa34d7432e7] { display:none }
 [data-csp-style-adae5588afa6] { color:#9ca3af;font-size:0.85rem;margin-bottom:10px }
 [data-csp-style-7d9e882c410b] { background:#0b0f17;border:1px solid #1f2937;border-radius:10px;padding:14px;text-align:center;margin-bottom:16px }
@@ -76,14 +79,22 @@
 
     <div id="2fa-setup-form">
       <p data-csp-style-adae5588afa6>
-        1. Add a new account in your authenticator app using this key:
+        1. {% if qr_data_url %}Scan this code with your authenticator app.{% else %}Add a new account in your authenticator app using the setup key.{% endif %}
       </p>
-      <div data-csp-style-7d9e882c410b>
-        <code data-csp-style-fd0a4aae6ea8>{{ manual_secret }}</code>
-      </div>
-      <p data-csp-style-6e53d21c9544>
-        Issuer: CasualHeroes QuestLog &middot; Account: your QuestLog username
-      </p>
+      {% if qr_data_url %}
+      <img class="authenticator-qr" src="{{ qr_data_url }}" alt="QR code for adding QuestLog to your authenticator app">
+      {% endif %}
+      <details class="authenticator-manual"{% if not qr_data_url %} open{% endif %}>
+        <summary>Use a setup key instead</summary>
+        <div data-csp-style-7d9e882c410b>
+          <code id="authenticator-key" data-csp-style-fd0a4aae6ea8>{{ manual_secret }}</code>
+          <button type="button" id="copy-authenticator-key" hidden>Copy setup key</button>
+          <p id="copy-authenticator-status" role="status"></p>
+        </div>
+        <p data-csp-style-6e53d21c9544>
+          Issuer: CasualHeroes QuestLog &middot; Account: your QuestLog username
+        </p>
+      </details>
 
       <p data-csp-style-adae5588afa6>
         2. Enter the 6-digit code your app is showing:
@@ -113,6 +124,19 @@
 
 <script nonce="{{ request.csp_nonce }}">
 document.addEventListener('DOMContentLoaded', function() {
+  const copyButton = document.getElementById('copy-authenticator-key');
+  if (copyButton && navigator.clipboard) {
+    copyButton.hidden = false;
+    copyButton.addEventListener('click', async () => {
+      const status = document.getElementById('copy-authenticator-status');
+      try {
+        await navigator.clipboard.writeText(document.getElementById('authenticator-key').textContent.trim());
+        status.textContent = 'Setup key copied.';
+      } catch {
+        status.textContent = 'Select the setup key above to copy it manually.';
+      }
+    });
+  }
   var form = document.getElementById('2fa-enable-form');
   form.addEventListener('submit', function(e) {
     e.preventDefault();

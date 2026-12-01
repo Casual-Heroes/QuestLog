@@ -50,22 +50,27 @@ class PrimaryNavigationHubTests(SimpleTestCase):
         self.assertIn('fa-gamepad', html)
         self.assertNotIn('fa-grid-2', html)
         self.assertIn('href="/soulslike/"', html)
-        self.assertIn('href="/ffxiv/tools/"', html)
+        self.assertIn('href="/mmo/"', html)
+        self.assertIn('<span>MMO Hub</span>', html)
+        self.assertNotIn('href="/ffxiv/tools/"', html)
         self.assertIn('href="/survival/"', html)
         self.assertNotIn('/ffxiv/tools/housing/', html)
         self.assertNotIn('/soulslike/tracker/', html)
         self.assertNotIn('/survival/palworld/', html)
 
     def test_active_game_page_opens_game_hubs(self):
-        html = self.render_navigation(active_page='ffxiv_tools')
-        self.assertRegex(
-            html,
-            r'id="primary-game_hubs-trigger"[\s\S]+?aria-expanded="true"',
-        )
-        self.assertNotRegex(
-            html,
-            r'id="primary-game_hubs-panel"[^>]*class="hidden ',
-        )
+        for active_page in ('ffxiv_tools', 'mmo_hub', 'wow_forever'):
+            with self.subTest(active_page=active_page):
+                html = self.render_navigation(active_page=active_page)
+                self.assertRegex(
+                    html,
+                    r'id="primary-game_hubs-trigger"[\s\S]+?aria-expanded="true"',
+                )
+                self.assertRegex(html, r'href="/mmo/"\s+aria-current="page"')
+                self.assertNotRegex(
+                    html,
+                    r'id="primary-game_hubs-panel"[^>]*class="hidden ',
+                )
 
     def test_navigation_does_not_add_inline_event_handlers(self):
         html = self.render_navigation()

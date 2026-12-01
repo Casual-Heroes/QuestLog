@@ -7,11 +7,11 @@ import json
 import math
 from pathlib import Path
 
-VERSION = '2.3.8.1'
-RELEASE_ID = 'err-2.3.8.1-combat-v2'
-ARCHIVE_SHA256 = '7b8f16f6b92232fa31f3760c03f9ecb0c2d33becf3c8da3dcad3856290fc2a67'
+VERSION = '2.3.10.1'
+RELEASE_ID = 'err-2.3.10.1-combat-review02'
+ARCHIVE_SHA256 = 'dcc344bc0577a3fe4a86e8be79b6a0b640bb46037f4563db5e707efdeadfb7b5'
 ROOT = Path(__file__).resolve().parents[1] / 'runtime_data/err_combat/releases' / RELEASE_ID
-RECEIPT_SHA256 = '1a618b68e46c82e8de7d80de52fde70378a46aba74a9010dee32b7734f73276b'
+RECEIPT_SHA256 = '280f548651ed08780ac145b6c089dea830138f60a57bb3ca4398306c529b74a4'
 
 
 @lru_cache(maxsize=1)
@@ -296,7 +296,7 @@ def apply_aow(payload):
 
 
 def apply_bosses(games, historical):
-    """Recompute changed HP using the verified encounter identity/effect chain.
+    """Refresh combat values using verified encounter and parameter identities.
 
     The prior archive remains the source for MSB/EMEVD identities. Its complete
     component records, not stale display NPC IDs or rounded HP ratios, select
@@ -314,6 +314,22 @@ def apply_bosses(games, historical):
         (effect['row_id'] for row in affected for component in row.get('components') or ()
          for effect in component.get('resident_hp_effects', ())), ('maxHpRate',))
     profiles = games['err']['bosses']
+    for profile in profiles.values():
+        identifier = profile.get('npc_param_id')
+        fields = changed.get(identifier, {}).get('fields', {})
+        # Phase and player-style profiles can combine multiple native rows.
+        # Only overwrite a direct NPC value when it matches the prior input.
+        for source_key, profile_key in (
+            ('superArmorDurability', 'stance'),
+            ('superArmorRecoverCorrection', 'stance_recovery'),
+        ):
+            change = fields.get(source_key)
+            if change and profile.get(profile_key) == change['old']:
+                profile[profile_key] = change['new']
+                profile.setdefault('npc_stat_verification', {})[profile_key] = {
+                    'source_npc_param_id': identifier, 'source_field': source_key,
+                    'game_version': VERSION, 'archive_sha256': ARCHIVE_SHA256,
+                }
     for row in historical['final_encounter_hp.json']:
         if row['game'] != 'err':
             continue
@@ -345,7 +361,7 @@ def apply_bosses(games, historical):
     games['err']['regulation_version'] = VERSION
     games['err']['verification'] = {
         'status': 'carried_forward_with_verified_regulation_delta',
-        'from_version': '2.3.7.1', 'to_version': VERSION,
+        'from_version': receipt()['baseline'], 'to_version': VERSION,
         'handoff_archive_sha256': ARCHIVE_SHA256,
         'changed_binary_tables': receipt()['coverage']['changed_binary_tables'],
         'identity_and_geometry': 'preserved_from_checksum_verified_historical_handoffs',

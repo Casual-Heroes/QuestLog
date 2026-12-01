@@ -1,4 +1,5 @@
 """Central FIFO, fencing and live authority. No tasks are imported from old ACKs."""
+import json
 import time
 from uuid import uuid4
 from questlog_handoff_reviews import store as h
@@ -75,6 +76,23 @@ def cancel(db,task_id,expected_revision,owner):
     # An uncertain/in-flight turn keeps its resource lock until reconciled.
     next_state='reconcile_required' if task['state'] in ACTIVE and task['dispatch_id'] else 'cancelled'
     return s.bump(db,'dispatcher_task',task,state=next_state,authorized_until=0,last_report='Owner cancelled/revoked this task.')
+
+def acknowledge_failure(db, task_id, expected_revision, owner):
+    """Record an owner review without changing the failed task or its evidence."""
+    s.lock(db)
+    h.authorized(db, owner)
+    h.require(owner == s.policy(db)['owner_id'] and owner_active(db, owner), 'wrong_dispatcher_owner', 403)
+    task = s.latest(db, 'dispatcher_task', w.identifier(task_id))
+    h.require(type(expected_revision) is int and task['revision'] == expected_revision
+        and task['state'] == 'failed', 'task_revision_or_state_conflict', 409)
+    recorded = s.latest(db, 'dispatcher_failure_ack', task['id'], required=False)
+    if not recorded or recorded['revision'] != task['revision']:
+        h.audit(db, {
+            'id': task['id'], 'revision': task['revision'],
+            'plan_json': json.dumps({'revision': task['revision']}),
+        }, 'dispatcher_failure_ack', owner)
+    return {**task, 'failure_acknowledged': True}
+
 
 def live(db,task,worker,now=None):
     now=int(time.time()) if now is None else now
@@ -202,6 +220,9 @@ def worker_operation(db,worker,operation,payload):
     if operation=='follow_on':
         task=owned(db,worker,payload,('task_id','candidate'))
         h.require(task['state']=='completed','completed_parent_required',409)
+        from .workflow import CONTINUATION
+        h.require(s.latest(db,CONTINUATION,task['id'],required=False) is None,
+            'exact_continuation_already_bound',409)
         w.task(payload['candidate']);h.require(payload['candidate']['action'] in w.PRIVILEGED,'follow_on_requires_distinct_deployment_request')
         h.require(task['id'] in payload['candidate']['dependencies'],'follow_on_must_depend_on_parent')
         h.require(task['follow_on_id'] is None,'follow_on_already_created',409)

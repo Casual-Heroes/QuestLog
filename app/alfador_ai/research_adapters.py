@@ -42,7 +42,11 @@ def user(db, owner, game):
     if not row:
         raise Denied('invalid_token', 401)
     result = SimpleNamespace(**dict(row))
-    authorize_game(game, result)
+    if game == 'elden_ring_convergence':
+        from app.elden_ring_convergence import research
+        research.authorize(result, research.catalog.path_for('overview'))
+    else:
+        authorize_game(game, result)
     return result
 
 
@@ -92,8 +96,9 @@ def release(db, game, *, lookup=False):
     if manifests:
         from .research_pins import scoped_manifest, verify
         verify(scoped_manifest(game, manifests, lookup))
-    elif lookup:
-        raise Denied('lookup_dependency_inventory_required', 503)
+    elif lookup or game == 'elden_ring_convergence':
+        raise Denied('native_dependency_inventory_required' if game == 'elden_ring_convergence'
+                     else 'lookup_dependency_inventory_required', 503)
     return {key: document[key] for key in ('game', 'version', 'data_digest', 'calculator_digest')} | {
         'binding_digest': digest(document)}
 
@@ -139,6 +144,14 @@ def owned(db, owner, game, kind, source_id):
 def matrix(game):
     from app.corvus_gateway.game_services import CALCULATIONS
     from app.corvus_gateway.owned_games import SOURCES
+    from .random_builds import GAMES
+    addition = ['random-build'] if game in GAMES else []
+    if game == 'elden_ring_convergence':
+        from app.elden_ring_convergence.research import CALCULATIONS, OPERATIONS
+        return {'public': [op for op in OPERATIONS if op != 'calculate'],
+                'calculations': [*CALCULATIONS, *addition], 'selected': [],
+                'intelligence': {'supported': False, 'reason': 'no_native_convergence_tracker_binding'},
+                'prohibited': ['private-list', 'trends', 'save', 'delete', 'publish', 'arbitrary-url', 'arbitrary-tool']}
     if game not in CALCULATIONS:
         raise Denied('unsupported_game', 404)
     private = ['selected-record'] if any(game in sources for sources in SOURCES.values()) else []
@@ -154,7 +167,7 @@ def matrix(game):
         public.extend(PUBLIC_OPERATIONS)
         private.extend(SELECTED_OPERATIONS)
     return {'public': public,
-        'calculations': list(CALCULATIONS[game]),
+        'calculations': [*CALCULATIONS[game], *addition],
         'selected': private,
         'intelligence': {'supported': False,
             'reason': 'native_intelligence_reads_unselected_build_history_requires_narrow_adapter'},
@@ -163,7 +176,18 @@ def matrix(game):
 
 def execute(db, owner, row, operation, arguments):
     from app.corvus_gateway import game_services as native
-    game = row['game']; user(db, owner, game)
+    game = row['game']
+    principal = user(db, owner, game)
+    if operation in {'contract', 'calculate'} and arguments.get('calculation') == 'random-build':
+        from .random_builds import GAMES, contract, roll
+        if row.get('mode') != 'public' or game not in GAMES:
+            raise Denied('unsupported_calculation', 403)
+        keys = {'calculation'} if operation == 'contract' else {'calculation', 'payload'}
+        native.exact(arguments, keys, keys)
+        return contract(game) if operation == 'contract' else roll(game, principal, owner, arguments['payload'])
+    if game == 'elden_ring_convergence':
+        from app.elden_ring_convergence.research import execute as convergence_execute
+        return convergence_execute(principal, operation, arguments)
     if operation not in matrix(game)['public']+matrix(game)['selected']+(['calculate'] if matrix(game)['calculations'] else []):
         raise Denied('unsupported_operation', 403)
     native.bounded(arguments)
@@ -175,9 +199,16 @@ def execute(db, owner, row, operation, arguments):
         query = arguments['query']
         if not isinstance(query, str) or not 2 <= len(query.strip()) <= 100:
             raise Denied('invalid_query')
-        return native.records(game, query=query, category=arguments.get('category', ''),
+        results = native.records(game, query=query, category=arguments.get('category', ''),
             limit=native.integer(arguments.get('limit', 25), 1, 25),
             offset=native.integer(arguments.get('offset', 0), 0, 1000000))
+        if game == 'err':
+            # Search establishes identity; record and record-data supply the evidence.
+            results['results'] = [
+                {key: record[key] for key in ('record_id', 'game', 'category', 'name', 'canonical_url')}
+                for record in results['results']
+            ]
+        return results
     if operation in ('record', 'record-data'):
         native.exact(arguments, {'record_id'} | ({'field', 'limit', 'offset'} if operation == 'record-data' else set()), {'record_id'})
         if not isinstance(arguments['record_id'], str) or len(arguments['record_id']) > 191:

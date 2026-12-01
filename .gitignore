@@ -147,6 +147,7 @@ teststats.py
 *.md
 !SECURITY.md
 !AGENTS.md
+!/DECISION-DOCUMENTS.md
 !deploy/questlog-steam-activity.md
 !deploy/creatoros-r32-inline-notes-and-annotation-proposal.md
 !app/elden_ring/README.md
@@ -355,6 +356,7 @@ cache/
 !app/ffxiv/static/img/games/guilds/ffxiv.png
 !app/ffxiv/static/img/games/guilds/ffxiv_logo.png
 !app/ffxiv/static/img/games/guilds/ffxivguild.png
+!app/ffxiv/static/ffxiv/art/*.webp
 
 # Superseded NRFTW browser bundles remain local until archived privately. The
 # template loads only the current, cache-busted build below.
@@ -487,6 +489,22 @@ app/questlog_web/static/questlog_web/vins.0366f4e9a9d9.webp
 !/questlog_ffxiv_journeys/data/en-v1.json
 !/app/ffxiv/static/ffxiv_journeys/workspace.20261113-1.js
 !/app/questlog_web/data/er_err_item_record_patches_v1.json
+!/app/wowf/data/forever-quest-pilot-20261118.json
+!/app/wowf/DESIGN.md
 
 # Shared guest Journey persistence used by the Journeys and FFXIV pages.
 !/app/journeys/static/questlog_web/device_journey_vault.js
+
+# Alfador browser renderer and Android launcher assets.
+!/app/questlog_web/static/alfador_ai/web-body.css
+!/app/questlog_web/static/alfador_ai/web-body.js
+!/app/questlog_web/static/alfador_ai/web-voice-input.js
+!/app/questlog_web/static/alfador_ai/web-voice-turn.js
+!/app/questlog_web/static/alfador_ai/web-launcher.css
+!/app/questlog_web/static/alfador_ai/web-launcher.js
+!/app/questlog_web/static/alfador_ai/web-character.css
+!/app/questlog_web/static/alfador_ai/web-character.js
+!/app/questlog_web/static/alfador_ai/web-icon.svg
+!/app/questlog_web/static/alfador_ai/web-icon-192.png
+!/app/questlog_web/static/alfador_ai/web-icon-512.png
+!/deploy/alfador-ai/WEB_BODY_HANDOFF.md

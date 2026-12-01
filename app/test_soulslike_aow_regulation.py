@@ -13,7 +13,7 @@ from app.questlog_web.views_pages import (
     api_sl_err_enkindling,
     api_sl_err_enkindling_eligible,
 )
-from app.questlog_web.er_err_regulation_release import category_payload
+from app.questlog_web.er_err_regulation_release import VERSIONS, category_payload
 
 
 class _Result:
@@ -132,7 +132,7 @@ class SoulslikeAowRegulationTests(SimpleTestCase):
 
     def test_err_2322_decodes_dlc_weapon_category_bitfields(self):
         err = _soulslike_aow_regulation()['games']['err']
-        self.assertEqual(err['regulation_version'], '2.3.8.1')
+        self.assertEqual(err['regulation_version'], VERSIONS['err'])
         ashes = err['ashes']
         self.assertEqual(
             ashes['Piercing Throw']['compatible_weapon_types'],
@@ -380,7 +380,7 @@ class SoulslikeAowRegulationTests(SimpleTestCase):
             side_effect=fake_session,
         ):
             payload = json.loads(api_sl_err_aow_skills(request).content)
-        self.assertEqual(payload['regulation_version'], '2.3.8.1')
+        self.assertEqual(payload['regulation_version'], VERSIONS['err'])
 
         cragblade = payload['skills'][0]
         self.assertEqual(cragblade['editorial_armaments'], 'Melee Armaments - No Whips')

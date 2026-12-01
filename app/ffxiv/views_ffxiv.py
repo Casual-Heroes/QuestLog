@@ -6,13 +6,17 @@ import logging
 import requests
 from datetime import datetime, timezone, timedelta
 from django.shortcuts import render, redirect
-from django.http import JsonResponse
+from django.http import Http404, JsonResponse
 from django.views.decorators.http import require_POST, require_GET
+from app.ffxiv.community_preview import build_community_preview
 from app.db import get_db_session
+from app.ffxiv import item_catalog, lodestone_profile
+from app.ffxiv.fc_clear_catalog import CLEAR_EXPANSIONS, canonical_clear_key, clear_catalog, matching_clear_keys
 from app.ffxiv.models import (
     WebFfxivAchievementReward, WebFfxivCharacter, WebFfxivClear,
     WebFfxivItemName,
 )
+from app.ffxiv.views_relics import relic_collection
 from app.questlog_web.models import WebLFGGroup, WebLFGMember, WebUser
 from app.questlog_web.helpers import get_web_user, sanitize_text, web_login_required, add_web_user_context, award_xp, award_legacy
 from app.questlog_web.lfg_service import (
@@ -35,13 +39,14 @@ _FFXIV_COLLECT_BASE = 'https://ffxivcollect.com/api'
 _CH_FC_NAME = 'Casual Heroes'  # In-game FC name - used for auto-gate once FC is built
 
 
-def _is_fc_member(db, user_id):
+def _is_fc_member(db, user_id, *, lock=False):
     """
     Returns True if the user is allowed to write to FC progression.
     Gate: manual is_ffxiv_member flag OR linked character is in the CH in-game FC.
     The FC auto-gate activates automatically once members join the in-game FC.
     """
-    user = db.query(WebUser).filter_by(id=user_id).first()
+    query = db.query(WebUser).filter_by(id=user_id)
+    user = (query.with_for_update() if lock else query).first()
     if not user:
         return False
     if user.is_ffxiv_member:
@@ -315,7 +320,6 @@ def ffxiv_fc(request):
     web_user_id = request.session.get('web_user_id')
 
     members = []
-    my_clears = []
     # Map of user_id -> set of content_keys for all members
     all_clears = {}
 
@@ -350,22 +354,19 @@ def ffxiv_fc(request):
                 'last_synced':    char.last_synced_at or 0,
             })
 
-        # Load all clears for all members in one query
-        member_ids = [m['user_id'] for m in members]
+        member_ids = {member['user_id'] for member in members}
+        if web_user_id:
+            member_ids.add(web_user_id)
         if member_ids:
-            clear_rows = db.query(WebFfxivClear).filter(
-                WebFfxivClear.user_id.in_(member_ids)
-            ).all()
-            for c in clear_rows:
-                if c.user_id not in all_clears:
-                    all_clears[c.user_id] = []
-                all_clears[c.user_id].append(c.content_key)
-                if web_user_id and c.user_id == web_user_id:
-                    my_clears.append(c.content_key)
+            rows = db.query(WebFfxivClear).filter(WebFfxivClear.user_id.in_(member_ids)).all()
+            for clear in rows:
+                all_clears.setdefault(clear.user_id, set()).add(
+                    canonical_clear_key(clear.content_key),
+                )
 
-    # Attach clears list to each member
-    for m in members:
-        m['clears'] = all_clears.get(m['user_id'], [])
+    for member in members:
+        member['clears'] = sorted(all_clears.get(member['user_id'], ()))
+    my_clears = sorted(all_clears.get(web_user_id, ()))
 
     # Check if the current user has FC write access
     user_is_fc_member = False
@@ -376,10 +377,14 @@ def ffxiv_fc(request):
     return render(request, 'questlog_web/ffxiv_fc.html', {
         'web_user':          web_user,
         'active_page':       'ffxiv_fc',
-        'members':           json.dumps(members),
+        'members':           members,
         'member_count':      len(members),
-        'my_clears':         json.dumps(my_clears),
+        'my_clears':         my_clears,
+        'clear_categories':  clear_catalog()[0],
+        'clear_expansions':  CLEAR_EXPANSIONS,
         'user_is_fc_member': user_is_fc_member,
+        'featured_company':  lodestone_profile.casual_heroes_company(_LODESTONE_HEADERS),
+        'featured_company_url': lodestone_profile.CASUAL_HEROES_FC_URL,
     })
 
 
@@ -396,20 +401,23 @@ def api_ffxiv_toggle_clear(request, content_key):
         return JsonResponse({'error': 'Invalid content key'}, status=400)
 
     with get_db_session() as db:
-        if not _is_fc_member(db, web_user_id):
+        if not _is_fc_member(db, web_user_id, lock=True):
             return JsonResponse({'error': 'FC members only - ask an admin to grant access.'}, status=403)
 
-        existing = db.query(WebFfxivClear).filter_by(
-            user_id=web_user_id, content_key=content_key
-        ).first()
+        canonical, matching = matching_clear_keys(content_key)
+        existing = db.query(WebFfxivClear).filter(
+            WebFfxivClear.user_id == web_user_id,
+            WebFfxivClear.content_key.in_(matching),
+        ).all()
         if existing:
-            db.delete(existing)
+            for clear in existing:
+                db.delete(clear)
             db.commit()
             return JsonResponse({'cleared': False})
         else:
             new_clear = WebFfxivClear(
                 user_id=web_user_id,
-                content_key=content_key,
+                content_key=canonical,
                 cleared_at=int(time.time()),
             )
             db.add(new_clear)
@@ -674,40 +682,78 @@ FFXIV_LODESTONE_ACHIEVEMENT_MAP = {
 # Lodestone scraper helpers
 # ---------------------------------------------------------------------------
 
-def _lodestone_search_characters(name, world=None):
-    """Search Lodestone for characters by name (+optional world). Returns list of dicts."""
+class LodestoneSearchUnavailable(Exception):
+    pass
+
+
+class UnknownLodestoneWorld(ValueError):
+    pass
+
+
+def _lodestone_search_page(name, world):
+    from bs4 import BeautifulSoup
+
     try:
-        from bs4 import BeautifulSoup
-        params = {'q': name}
-        if world:
-            params['worldname'] = world
-        url = f'{_LODESTONE_BASE}/character/'
-        resp = requests.get(url, params=params, headers=_LODESTONE_HEADERS, timeout=10)
-        if resp.status_code != 200:
-            return []
-        soup = BeautifulSoup(resp.text, 'html.parser')
-        results = []
-        for entry in soup.select('.entry')[:10]:
-            name_el = entry.select_one('.entry__name')
-            world_el = entry.select_one('.entry__world')
-            avatar_el = entry.select_one('.entry__chara__face img')
-            link_el = entry.select_one('a.entry__link')
-            if not name_el or not link_el:
-                continue
-            href = link_el.get('href', '')
-            lid_match = re.search(r'/character/(\d+)/', href)
-            if not lid_match:
-                continue
-            results.append({
-                'lodestone_id': lid_match.group(1),
-                'name': name_el.get_text(strip=True),
-                'world': world_el.get_text(strip=True).replace('\xa0', ' ') if world_el else '',
-                'avatar_url': avatar_el.get('src', '') if avatar_el else '',
-            })
+        response = requests.get(f'{_LODESTONE_BASE}/character/', params={'q': name, 'worldname': world},
+                                headers=_LODESTONE_HEADERS, timeout=10)
+        response.raise_for_status()
+    except requests.RequestException as exc:
+        raise LodestoneSearchUnavailable(type(exc).__name__) from exc
+    soup = BeautifulSoup(response.text, 'html.parser')
+    field = soup.select_one('form[action="/lodestone/character/"] select[name="worldname"]')
+    selected = field.select_one('option[selected][value]') if field else None
+    worlds = {option['value'].casefold(): option['value'] for option in
+              field.select('optgroup[label="Home World"] option[value]')} if field else {}
+    if selected is None or not worlds:
+        raise LodestoneSearchUnavailable('Lodestone search form did not match')
+    results = []
+    for link in soup.select('.entry a.entry__link'):
+        match = re.fullmatch(r'/lodestone/character/([0-9]{1,20})/', link.get('href', ''))
+        name_el = link.select_one('.entry__name')
+        world_el = link.select_one('.entry__world')
+        if not (match and name_el and world_el):
+            continue
+        avatar = link.select_one('.entry__chara__face img')
+        results.append({
+            'lodestone_id': match.group(1),
+            'name': name_el.get_text(strip=True),
+            'world': world_el.get_text(strip=True).replace('\xa0', ' '),
+            'avatar_url': avatar.get('src', '') if avatar else '',
+        })
+        if len(results) == 10:
+            break
+    empty = soup.select_one('p.parts__zero')
+    if not results and not (empty and empty.get_text(strip=True) == 'Your search yielded no results.'):
+        raise LodestoneSearchUnavailable('Lodestone search results did not match')
+    return selected['value'], worlds, results
+
+
+def _lodestone_search_characters(name, world=''):
+    """Keep the validated Home World filter and distinguish upstream errors from no matches."""
+    selected, worlds, results = _lodestone_search_page(name, world)
+    if selected == world and (not world or world.casefold() in worlds):
         return results
-    except Exception as e:
-        logger.warning(f'Lodestone search failed: {e}')
-        return []
+    if not world:
+        raise LodestoneSearchUnavailable('Lodestone did not apply the all-world filter')
+    suffix = re.fullmatch(r'(.+?)\s*(?:\[([^\[\]]+)\]|\(([^()]+)\))', world)
+    home_world = suffix[1].strip() if suffix else world
+    canonical = worlds.get(home_world.casefold())
+    if not canonical:
+        raise UnknownLodestoneWorld
+    selected, _, results = _lodestone_search_page(name, canonical)
+    if selected != canonical:
+        raise LodestoneSearchUnavailable('Lodestone did not apply the Home World filter')
+    if suffix:
+        from app.ffxiv.views_ffxiv_marketboard import DATA_CENTERS
+
+        center = (suffix[2] or suffix[3]).strip().casefold()
+        reported = {match[1].strip().casefold() for row in results
+                    if (match := re.search(r'\[([^\[\]]+)\]$', row['world']))}
+        if not reported:
+            reported = {dc['name'].casefold() for dc in DATA_CENTERS if canonical in dc['worlds']}
+        if center not in reported:
+            raise UnknownLodestoneWorld
+    return results
 
 
 def _lodestone_fetch_character(lodestone_id):
@@ -743,6 +789,7 @@ def _lodestone_fetch_character(lodestone_id):
         datacenter = world_parts[1].rstrip('])').strip() if len(world_parts) > 1 else ''
 
         return {
+            'public_profile': lodestone_profile.parse_public_profile(soup, lodestone_id),
             'lodestone_id': str(lodestone_id),
             'character_name': name_el.get_text(strip=True) if name_el else '',
             'world': world_name,
@@ -1279,7 +1326,14 @@ def api_ffxiv_search_characters(request):
     world = request.GET.get('world', '').strip()
     if len(name) < 2:
         return JsonResponse({'error': 'Name too short'}, status=400)
-    results = _lodestone_search_characters(name, world or None)
+    try:
+        results = _lodestone_search_characters(name, world)
+    except UnknownLodestoneWorld:
+        return JsonResponse({'error': 'Enter a valid FFXIV Home World.', 'field': 'world'}, status=400)
+    except LodestoneSearchUnavailable as exc:
+        logger.warning('Lodestone character search unavailable: %s', exc)
+        return JsonResponse({'error': 'Lodestone character search is temporarily unavailable. Please try again.'},
+                            status=503)
     return JsonResponse({'results': results})
 
 
@@ -1353,6 +1407,7 @@ def api_ffxiv_link_character(request):
                 awarded_at=now,
             ))
 
+        lodestone_profile.store_snapshot(char, char_data.get('public_profile'))
         db.commit()
 
     return JsonResponse({
@@ -1405,6 +1460,11 @@ def api_ffxiv_sync_character(request):
             char.last_synced_at = int(time.time())
             char.updated_at = int(time.time())
             db.commit()
+            profile = _lodestone_fetch_character(lodestone_id) or {}
+            public_profile = profile.get('public_profile')
+            lodestone_profile.add_equipped_item_details(public_profile, _LODESTONE_HEADERS)
+            lodestone_profile.store_snapshot(char, public_profile)
+            db.commit()
             return JsonResponse({'error': char.sync_error, 'status': 'private'}, status=200)
 
         # Fetch minions
@@ -1434,7 +1494,7 @@ def api_ffxiv_sync_character(request):
 
         # Update character data from Lodestone profile too
         char_data = _lodestone_fetch_character(lodestone_id)
-        if char_data:
+        if char_data and char_data.get('character_name'):
             char.character_name = char_data['character_name']
             char.world = char_data['world']
             char.datacenter = char_data['datacenter']
@@ -1468,6 +1528,10 @@ def api_ffxiv_sync_character(request):
         # Check and award collection milestones (mounts/minions + job milestones)
         rewards = _process_collection_rewards(db, web_user_id, char, old_mount_count, old_minion_count)
         rewards += _process_job_rewards(db, web_user_id, char, jobs)
+        db.commit()
+        public_profile = char_data.get('public_profile') if char_data else None
+        lodestone_profile.add_equipped_item_details(public_profile, _LODESTONE_HEADERS)
+        lodestone_profile.store_snapshot(char, public_profile)
         db.commit()
 
         # Resolve unknown names in background thread (won't block response)
@@ -1526,6 +1590,45 @@ def api_ffxiv_achievements_ready(request):
 # Collection Tracker View
 # ---------------------------------------------------------------------------
 
+@require_GET
+@web_login_required
+def ffxiv_equipped_item(request):
+    """Resolve a named item from the current owner's linked gear snapshot."""
+    expected = (
+        request.GET.get('slot'), request.GET.get('name'), request.GET.get('level') or '',
+    )
+    with get_db_session() as db:
+        character = db.query(WebFfxivCharacter).filter_by(
+            user_id=request.session['web_user_id'], is_primary=True,
+        ).first()
+        if not character:
+            raise Http404('No linked character')
+        profile = lodestone_profile.read_snapshot(character)
+        lodestone_id = str(character.lodestone_id)
+    item = next((entry for entry in profile.get('gear', []) if (
+        entry.get('slot'), entry.get('name'), str(entry.get('item_level') or ''),
+    ) == expected and entry.get('name')), None)
+    if not item:
+        raise Http404('Equipped item is no longer in the saved profile')
+    catalog_id = item_catalog.link_equipped_items([item])[0].get('catalog_id')
+    if catalog_id:
+        response = redirect('ffxiv_item', item_id=catalog_id)
+        response['Cache-Control'] = 'private, no-store'
+        return response
+    url = item.get('database_url') or lodestone_profile.resolve_legacy_gear_url(
+        lodestone_id, item, _LODESTONE_HEADERS,
+    )
+    if not url:
+        return render(request, 'questlog_web/ffxiv_items.html', {
+            'active_page': 'ffxiv_tools',
+            'unavailable': True,
+            'unavailable_message': 'Lodestone could not confirm this equipped item. Sync your character and try again.',
+        }, status=404)
+    response = redirect(url)
+    response['Cache-Control'] = 'private, no-store'
+    return response
+
+
 @add_web_user_context
 @web_login_required
 def ffxiv_collection(request):
@@ -1537,6 +1640,8 @@ def ffxiv_collection(request):
     mounts_owned = []
     minions_owned = []
     jobs_by_role = []
+    profile = {}
+    active_job = None
     rewards_earned = []
     achievements_by_cat = {}  # {cat_name: [{id, name, icon, pts, completed}]}
 
@@ -1546,6 +1651,7 @@ def ffxiv_collection(request):
         ).first()
 
         if character:
+            profile = lodestone_profile.read_snapshot(character)
             if character.mounts_json:
                 try:
                     mounts_owned = json.loads(character.mounts_json)
@@ -1564,6 +1670,12 @@ def ffxiv_collection(request):
             if character.jobs_json:
                 try:
                     raw_jobs = json.loads(character.jobs_json)
+                    active_job = next(
+                        (job for job in raw_jobs if
+                         (profile.get('job_icon') and job.get('icon_url') == profile['job_icon']) or
+                         (not profile.get('job_icon') and job.get('name') == character.active_job)),
+                        None,
+                    )
                     # Group by role in canonical order
                     role_map = {}
                     for job in raw_jobs:
@@ -1603,7 +1715,6 @@ def ffxiv_collection(request):
         ('fashions',    'fashions'),
         ('records',     'records'),
         ('achievements','achievements'),
-        ('relics',      'relics'),
     ]
     def _cache_data_is_stale(data):
         """Return True if cached catalog has un-flattened dict fields (pre-_name() fix)."""
@@ -1669,15 +1780,6 @@ def ffxiv_collection(request):
                     return t
             return len(catalogs.get(catalog_key or key, []))
 
-        # Relics: sum owned counts across sub-types (weapons/ultimate/armor/tools)
-        relic_cc = cc.get('relics', {})
-        relic_owned_count = sum(
-            sub.get('count', 0) for sub in relic_cc.values() if isinstance(sub, dict)
-        ) or None
-        relic_total_count = sum(
-            sub.get('total', 0) for sub in relic_cc.values() if isinstance(sub, dict)
-        ) or len(catalogs.get('relics', []))
-
         char_dict = {
             'lodestone_id': character.lodestone_id,
             'character_name': character.character_name,
@@ -1711,19 +1813,10 @@ def ffxiv_collection(request):
             'record_count':       _cc_count('records'),
             'achievement_total':  sum(len(v) for v in achievements_by_cat.values()) or _cc_total('achievements'),
             'achievement_count':  sum(sum(1 for a in v if a.get('completed')) for v in achievements_by_cat.values()) or _cc_count('achievements'),
-            'relic_owned_count':  relic_owned_count,
-            'relic_total_count':  relic_total_count,
             'card_total':         _cc_total('cards') or 473,
             'card_count':         _cc_count('cards'),
             'collect_url': f'https://ffxivcollect.com/characters/{character.lodestone_id}',
         }
-
-    # Group relics by type for accordion display
-    relics_by_type = {}
-    for relic in catalogs.get('relics', []):
-        t = relic.get('type') or 'Other'
-        relics_by_type.setdefault(t, []).append(relic)
-    relics_grouped = sorted(relics_by_type.items(), key=lambda x: x[0])
 
     def _group_by_field(items, field, sort_key=None):
         """Group catalog items by a named string field. Returns sorted list of (group_name, [items])."""
@@ -1759,6 +1852,7 @@ def ffxiv_collection(request):
     return render(request, 'questlog_web/ffxiv_collection.html', {
         'web_user': web_user,
         'active_page': 'ffxiv_collection',
+        'community_preview': build_community_preview(web_user, limit=1),
         'character': char_dict,
         'character_json': json.dumps(char_dict) if char_dict else 'null',
         # Mounts/minions - fully owned via Lodestone scrape
@@ -1768,6 +1862,9 @@ def ffxiv_collection(request):
         'minions_missing': _missing(minions_owned, minion_catalog),
         # Class/job levels grouped by role
         'jobs_by_role': jobs_by_role,
+        'lodestone_profile': {**profile, 'gear': item_catalog.link_equipped_items(profile.get('gear', []))},
+        'attribute_groups': lodestone_profile.group_attributes(profile.get('attributes', [])),
+        'active_job': active_job,
         # Catalogs grouped for accordion display
         'emotes_grouped':       emotes_grouped,
         'orchestrions_grouped': orchestrions_grouped,
@@ -1786,8 +1883,7 @@ def ffxiv_collection(request):
         'catalog_records':      catalogs.get('records', []),
         'catalog_achievements': catalogs.get('achievements', []),
         'achievements_by_cat': achievements_by_cat,
-        'relics_grouped':       relics_grouped,
-        'relic_total':          len(catalogs.get('relics', [])),
+        'relic_collection': relic_collection(character.id) if character else None,
         'mount_total': len(mount_catalog),
         'minion_total': len(minion_catalog),
         'rewards_earned': rewards_earned,

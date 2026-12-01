@@ -1,0 +1,8 @@
+<nav aria-label="Final Fantasy XIV" class="{% if sidebar_mode %}grid gap-1{% else %}mb-5 flex flex-wrap gap-1 rounded-xl border border-neutral-800 bg-neutral-900 p-1{% endif %}">
+  <a href="{% url 'ffxiv' %}" {% if active_page == 'ffxiv' %}aria-current="page"{% endif %}
+     class="rounded-lg px-3 py-2.5 text-sm font-semibold hover:bg-neutral-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-400 {% if active_page == 'ffxiv' %}bg-indigo-950 text-indigo-200{% else %}text-gray-300{% endif %}">FFXIV Home</a>
+  <a href="{% url 'ffxiv_collection' %}" {% if active_page == 'ffxiv_collection' %}aria-current="page"{% endif %}
+     class="rounded-lg px-3 py-2.5 text-sm font-semibold hover:bg-neutral-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-400 {% if active_page == 'ffxiv_collection' %}bg-indigo-950 text-indigo-200{% else %}text-gray-300{% endif %}">My Character</a>
+  <a href="{% url 'ffxiv_tools' %}" {% if active_page == 'ffxiv_tools' %}aria-current="page"{% endif %}
+     class="rounded-lg px-3 py-2.5 text-sm font-semibold hover:bg-neutral-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-400 {% if active_page == 'ffxiv_tools' %}bg-indigo-950 text-indigo-200{% else %}text-gray-300{% endif %}">All Tools</a>
+</nav>

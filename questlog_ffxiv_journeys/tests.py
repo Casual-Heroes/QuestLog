@@ -93,6 +93,144 @@ class JourneyTests(SimpleTestCase):
     def rows(self, count=1, current=0):
         return [{'achievement_id': i+1, 'current': current, 'target': 100, 'completed': None} for i in range(count)]
 
+    def test_resume_replaces_only_an_expired_wait_for_first_context(self):
+        self.linked()
+        attempt = {'expected_revision': self.revision, 'operation_id': str(uuid4()),
+            'action': 'resume', 'generation': self.generation}
+        started = self.call(core.control, self.journey, attempt)
+        self.revision = started['revision']
+        deadline = self.now + state.LEASE
+        replacement = {**attempt, 'operation_id': str(uuid4()),
+            'expected_revision': self.revision, 'generation': 'c' * 32}
+        with self.assertRaises(TrackerError) as held:
+            self.call(core.control, self.journey, replacement, now=deadline - 1)
+        self.assertEqual(held.exception.code, 'already_tracking')
+
+        context = {'kind': 'context', 'generation': self.generation, 'sequence': 1,
+            'observed_at': deadline, 'life': 'alive', 'context': {
+                'job_id': 35, 'level': 92, 'synced_level': None, 'territory_id': 1,
+                'duty_id': None, 'world_id': 1}}
+        with self.assertRaises(TrackerError) as late:
+            self.mutate(core.event, {'event': context}, now=deadline)
+        self.assertEqual(late.exception.code, 'source_expired_resume_required')
+        self.assertEqual(self.call(core.control, self.journey, attempt, now=deadline)['revision'], self.revision)
+        resumed = self.call(core.control, self.journey, replacement, now=deadline)
+        self.revision = resumed['revision']
+        self.assertFalse(resumed['state']['fresh'])
+        self.assertEqual(resumed['state']['session_seconds'], 0)
+        with self.assertRaises(TrackerError) as superseded:
+            self.mutate(core.event, {'event': context}, now=deadline)
+        self.assertEqual(superseded.exception.code, 'fresh_tracking_context_required')
+        context['generation'] = replacement['generation']
+        live = self.mutate(core.event, {'event': context}, now=deadline)
+        self.assertTrue(live['state']['fresh'])
+        self.assertEqual(live['state']['lease_until'], deadline + state.LEASE)
+
+    def quest_sample(self, **changes):
+        return {'schema': 'questlog.ffxiv-journey-quest-observation.v1',
+                'operation_id': str(uuid4()), 'expected_revision': self.revision,
+                'character_commitment': self.claim['character_commitment'], 'generation': self.generation,
+                'sequence': 1, 'observed_at': self.now, 'status': 'partial',
+                'normal': [{'work_id': 5061, 'step': 1}], **changes}
+
+    def test_quest_observation_lease_retry_and_withdrawal(self):
+        self.start()
+        body = self.quest_sample()
+        result = self.call(core.observe_quest_journal, self.journey, body)
+        self.revision = result['revision']
+        self.assertEqual(result['normal'], [{'work_id': 5061, 'step': 1, 'title': 'Molting Season'}])
+        self.assertEqual(result['valid_until'], self.now + 10)
+        self.assertEqual(self.call(core.observe_quest_journal, self.journey, body), result)
+        self.assertEqual(self.call(core.operation, self.journey, body['operation_id'])['applied_revision'], self.revision)
+        with self.db() as db:
+            saved = db.execute(select(s.receipts.c.payload).where(
+                s.receipts.c.journey_id == self.journey, s.receipts.c.operation_id == body['operation_id'])).scalar_one()
+        self.assertEqual(json.loads(saved), {'kind': 'quest_journal', 'expected_revision': body['expected_revision']})
+        self.observe('heartbeat', now=self.now + 7)
+        expired = self.call(core.get_quest_journal, self.journey, now=self.now + 10)
+        self.assertEqual((expired['status'], expired['normal']), ('unavailable', []))
+        late = self.call(core.observe_quest_journal, self.journey, body, now=self.now + 10)
+        self.assertEqual(late['revision'], self.revision)
+        self.assertEqual(late['normal'], [])
+        cleared = self.call(core.observe_quest_journal, self.journey,
+            self.quest_sample(sequence=2, observed_at=self.now + 8, status='unavailable', normal=[]),
+            now=self.now + 8)
+        self.assertEqual((cleared['status'], cleared['normal']), ('unavailable', []))
+        self.revision = cleared['revision']
+        with self.assertRaisesRegex(TrackerError, 'sequence_regression'):
+            self.call(core.observe_quest_journal, self.journey, self.quest_sample(observed_at=self.now + 8),
+                      now=self.now + 8)
+
+    def test_quest_observation_rejects_wrong_source_and_does_not_change_legacy_wire(self):
+        self.start()
+        for changes, error in (
+            ({'character_commitment': 'd' * 64}, 'not_found'),
+            ({'generation': 'd' * 32}, 'fresh_tracking_context_required'),
+            ({'observed_at': self.now - 10}, 'stale_quest_observation'),
+            ({'normal': [{'work_id': 5061, 'step': 1}, {'work_id': 5061, 'step': 2}]}, 'invalid_request'),
+            ({'normal': []}, 'invalid_request'),
+        ):
+            with self.subTest(changes=changes), self.assertRaisesRegex(TrackerError, error):
+                self.call(core.observe_quest_journal, self.journey, self.quest_sample(**changes))
+        self.assertEqual(self.call(core.get, self.journey)['revision'], self.revision)
+        result = self.call(core.observe_quest_journal, self.journey,
+                           self.quest_sample(normal=[{'work_id': 65535, 'step': 0}]))
+        self.assertIsNone(result['normal'][0]['title'])
+        self.revision = result['revision']
+        Draft202012Validator({**wire.document(), '$ref': '#/components/schemas/Journey'}).validate(
+            self.call(core.get, self.journey))
+        self.mutate(core.control, {'action': 'pause', 'generation': None})
+        self.assertEqual(self.call(core.get_quest_journal, self.journey)['normal'], [])
+
+    def test_quest_observation_missing_scope_foreign_and_revocation(self):
+        self.start()
+        body = self.quest_sample()
+        result = self.call(core.observe_quest_journal, self.journey, body)
+        with self.db() as db:
+            issued, _ = self.issue(db, owner=2, scope=self.scopes)
+            other = auth.authenticate(db, issued['access_token'], ENROLLMENT_SCOPE, '1.0.15', '1', now=self.now)
+            issued, _ = self.issue(db, owner=1, scope=self.scopes)
+            other_binding = auth.authenticate(db, issued['access_token'], ENROLLMENT_SCOPE, '1.0.15', '1', now=self.now)
+            issued, _ = self.issue(db, owner=1, scope=' '.join(SCOPES))
+            reader = auth.authenticate(db, issued['access_token'], SCOPES[2], '1.0.15', '1', now=self.now)
+            db.execute(update(a.grants).where(a.grants.c.id == self.principal.grant).values(revoked_at=self.now))
+        with self.db() as db:
+            with self.assertRaisesRegex(TrackerError, 'not_found'):
+                core.get_quest_journal(db, other, self.journey, self.now)
+            with self.assertRaisesRegex(TrackerError, 'not_found'):
+                core.observe_quest_journal(db, other, self.journey, body, self.now)
+            with self.assertRaisesRegex(TrackerError, 'ffxiv_browser_link_required'):
+                core.observe_quest_journal(db, other_binding, self.journey, body, self.now)
+            with self.assertRaisesRegex(TrackerError, 'insufficient_scope'):
+                core.observe_quest_journal(db, reader, self.journey, body, self.now)
+            self.assertEqual(core.get_quest_journal(db, reader, self.journey, self.now)['normal'], [])
+            self.assertEqual(core.get_quest_journal(db, reader, self.journey, self.now)['revision'], result['revision'])
+
+    def test_reconnected_goals_wait_for_a_current_generation_snapshot(self):
+        self.start()
+        self.snapshot(self.rows(current=5))
+        self.mutate(core.select_goals, {'achievement_ids': [1]})
+        self.assertTrue(self.call(core.goals, self.journey)['results'][0]['fresh'])
+
+        self.mutate(core.control, {'action': 'pause', 'generation': None})
+        self.generation = 'c' * 32
+        self.mutate(core.control, {'action': 'resume', 'generation': self.generation})
+        self.sequence = 0
+        self.observe('context', context={'job_id': 35, 'level': 92, 'synced_level': 90,
+            'territory_id': 1, 'world_id': 1, 'duty_id': 10}, life='alive')
+        retained = self.call(core.goals, self.journey)['results'][0]
+        self.assertEqual(retained['current'], 5)
+        self.assertIs(retained['fresh'], False)
+        self.assertFalse(self.call(core.watch_page, self.journey)['fresh'])
+
+        self.snapshot(self.rows(current=6), complete=False)
+        self.assertFalse(self.call(core.goals, self.journey)['results'][0]['fresh'])
+        self.snapshot(self.rows(current=7))
+        current = self.call(core.goals, self.journey)['results'][0]
+        self.assertEqual(current['current'], 7)
+        self.assertIs(current['fresh'], True)
+        self.assertTrue(self.call(core.watch_page, self.journey)['fresh'])
+
     def test_browser_review_required_and_disarmed_after_approval(self):
         request = self.call(core.begin_link, self.claim)
         self.assertEqual(request['status'], 'pending')
@@ -436,6 +574,33 @@ class JourneyTests(SimpleTestCase):
         with self.db() as db, self.assertRaises(TrackerError):
             core.watch_page(db, self.principal, self.journey, offset=50, limit=50,
                 expected_revision=old_revision, now=self.now)
+
+    def test_watchlist_snapshot_paging_survives_heartbeats_and_rejects_replacement(self):
+        self.start()
+        snapshot = self.snapshot(self.rows(130))
+        self.observe('heartbeat')
+        with self.db() as db:
+            page = core.watch_page(db, self.principal, self.journey, offset=100, limit=50,
+                                   expected_snapshot_id=snapshot, now=self.now)
+        self.assertEqual((page['snapshot_id'], len(page['results'])), (snapshot, 30))
+        self.snapshot([])
+        with self.db() as db, self.assertRaises(TrackerError) as failure:
+            core.watch_page(db, self.principal, self.journey, expected_snapshot_id=snapshot, now=self.now)
+        self.assertEqual(failure.exception.code, 'watchlist_snapshot_changed')
+
+    def test_snapshot_pins_survive_heartbeats_and_reject_a_concurrent_edit(self):
+        self.start()
+        snapshot = self.snapshot(self.rows(4))
+        request = {'expected_snapshot_id': snapshot, 'expected_achievement_ids': [],
+                   'operation_id': str(uuid4()), 'achievement_ids': [1, 2, 3]}
+        self.observe('heartbeat')
+        result = self.call(core.select_goals, self.journey, request)
+        self.assertEqual(result['selected_achievements'], [1, 2, 3])
+        self.assertEqual(self.call(core.select_goals, self.journey, request)['revision'], result['revision'])
+        with self.assertRaises(TrackerError) as failure:
+            self.call(core.select_goals, self.journey, {**request, 'operation_id': str(uuid4()),
+                                                       'achievement_ids': [4]})
+        self.assertEqual(failure.exception.code, 'goal_selection_changed')
 
     def test_resume_never_reuses_retired_generation(self):
         self.start()

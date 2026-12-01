@@ -1,0 +1,10 @@
+{% include "questlog_web/partials/community_hub_style.html" %}
+<section class="ql-community-hub" aria-label="Player Hubs for this game">
+  <div class="community-section-title flex flex-wrap items-center justify-between gap-3">
+    <h2 class="community-heading">Player Hubs</h2>
+    <a class="community-action" href="{% url 'gamer_hubs' %}?game={{ gamer_hub_game|urlencode }}">Find Player Hubs</a>
+  </div>
+  {% if published_gamer_hubs %}
+    {% include "questlog_web/partials/gamer_hub_cards.html" with cards=published_gamer_hubs only %}
+  {% endif %}
+</section>

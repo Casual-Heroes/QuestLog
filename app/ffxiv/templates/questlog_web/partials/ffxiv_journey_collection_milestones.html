@@ -1,0 +1,42 @@
+<section class="mt-4 rounded-xl border border-neutral-700 p-4" aria-labelledby="xiv-milestones-heading">
+  <h3 id="xiv-milestones-heading">In-game milestones</h3>
+  {% if panel.relic_milestones %}
+    <details class="xiv-more">
+      <summary>Earned relic steps ({{ panel.relic_milestones|length }})</summary>
+      {% for family in panel.relic_families %}
+        <details class="xiv-more">
+          <summary>{{ family.family|capfirst }}</summary>
+          {% for job in family.jobs %}
+            <h4>{{ job.job }}</h4>
+            <ul>
+            {% for item in job.steps %}
+              <li>
+                <span>Step {{ item.step }} · Earned{% if item.record_id == 2857 %} · {{ item.name }}{% endif %}</span>
+                <span class="xiv-help">
+                  {% for gear in item.items %}<a class="xiv-item-card-link" href="{{ gear.url }}">{% url 'ffxiv_companion_presentation_asset' 'item' gear.id as icon %}
+                    {% if icon %}<img src="{{ icon }}" alt="" width="36" height="36" loading="lazy">{% endif %}{{ gear.name }}</a>{% if not forloop.last %} · {% endif %}{% endfor %}
+                </span>
+              </li>
+            {% endfor %}
+            </ul>
+          {% endfor %}
+        </details>
+      {% endfor %}
+    </details>
+  {% endif %}
+  {% if panel.seasonal_events %}
+    <details class="xiv-more">
+      <summary>Completed seasonal events ({{ panel.seasonal_events|length }})</summary>
+      <ul>{% for item in panel.seasonal_events %}<li>{{ item.name }}</li>{% endfor %}</ul>
+    </details>
+  {% endif %}
+  {% if panel.orchestrions %}
+    <details class="xiv-more">
+      <summary>Registered Orchestrion rolls ({{ panel.orchestrions|length }})</summary>
+      <ul>{% for item in panel.orchestrions %}<li>{{ item.name }}</li>{% endfor %}</ul>
+    </details>
+  {% endif %}
+  {% if not panel.relic_milestones and not panel.seasonal_events and not panel.orchestrions %}
+    <p>Waiting for an in-game collection check.</p>
+  {% endif %}
+</section>

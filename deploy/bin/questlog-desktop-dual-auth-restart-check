@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# Read-only preflight for the reviewed dual-auth restart.
+set -euo pipefail
+cd /srv/ch-webserver
+review=runtime_data/reviews/20261125-alfador-dual-auth01
+test "$(git rev-parse HEAD)" = 486b8346cc3257110b8de556baed0058f0062b95
+systemctl is-active --quiet casualheroes.service
+start=$(systemctl show casualheroes.service -p ExecMainStartTimestamp --value)
+test "$(date -d "$start" +%s)" = "$(date -d '2026-11-25 00:17:45 -0500' +%s)"
+sha256sum --strict --quiet -c "$review/CANDIDATE.sha256"
+
+python3 - "$review" <<'PY'
+import hashlib
+from datetime import datetime
+from pathlib import Path
+import subprocess
+import sys
+
+review = Path(sys.argv[1])
+expected = dict(line.split("  ", 1)[::-1] for line in (review / "WEB-SOURCE.sha256").read_text().splitlines())
+above = ("app/", "casualsite/", "questlog_", "services/", "gamestatus/", "core/", "utils/", "templates/")
+suffixes = {".py", ".html", ".js", ".css", ".json", ".yaml", ".yml", ".toml"}
+root = {"manage.py", "urls.py", "views.py", "gunicorn.conf.py"}
+names = set(subprocess.check_output(
+    ["git", "ls-files", "-z", "-c", "-o", "--exclude-standard"]
+).decode().split("\0"))
+current = {name for name in names if not name.startswith("app/management/commands/")
+           and (name in root or (name.startswith(above) and Path(name).suffix in suffixes))}
+for name in sorted(set(expected) ^ current):
+    print("Unexpected source inventory change: " + name, file=sys.stderr)
+if set(expected) != current:
+    raise SystemExit(1)
+for name, digest in expected.items():
+    path = Path(name)
+    if not path.is_file() or path.is_symlink():
+        raise SystemExit("Unexpected source path: " + name)
+    with path.open("rb") as file:
+        if hashlib.file_digest(file, "sha256").hexdigest() != digest:
+            raise SystemExit("Source changed since review: " + name)
+
+start = datetime.fromisoformat("2026-11-25T00:17:45-05:00").timestamp()
+unit = Path("/etc/systemd/system/casualheroes.service")
+paths = [unit, *unit.with_suffix(".service.d").glob("*.conf")]
+paths += [Path("/etc/casual-heroes") / name for name in ("secrets.env", "warden.env", "alfador-web.env")]
+for path in paths:
+    if not path.is_file() or path.stat().st_mtime > start:
+        raise SystemExit("Production configuration needs review: " + str(path))
+print(f"PASS reviewed web source snapshot ({len(expected)} files), auth hashes and service baseline")
+PY

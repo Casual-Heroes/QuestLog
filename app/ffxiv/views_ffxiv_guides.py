@@ -23,8 +23,7 @@ from app.fluxer_guild.webhooks import notify_new_job_guide
 
 logger = logging.getLogger(__name__)
 
-FLUXER_GUIDES_CHANNEL = '1499144185146676012'
-DISCORD_GUIDES_INVITE = 'https://discord.gg/DrNyP6gSHx'
+FLUXER_GUIDES_URL = 'https://fluxer.gg/zplS0MwI'
 
 # ---------------------------------------------------------------------------
 # Job definitions
@@ -298,7 +297,7 @@ def ffxiv_job_guides(request):
         'active_page':'ffxiv_job_guides',
         'roles':      roles,
         'total_guides': sum(counts.values()),
-        'discord_channel': DISCORD_GUIDES_INVITE,
+        'fluxer_channel': FLUXER_GUIDES_URL,
     }
     return render(request, 'questlog_web/ffxiv_job_guides.html', context)
 
@@ -375,7 +374,7 @@ def ffxiv_job_hub(request, job_key):
         'total_pages':   (total + per_page - 1) // per_page,
         'tag_filter':    tag_filter,
         'guide_tags':    GUIDE_TAGS,
-        'discord_channel': DISCORD_GUIDES_INVITE,
+        'fluxer_channel': FLUXER_GUIDES_URL,
     }
     return render(request, 'questlog_web/ffxiv_job_hub.html', context)
 
@@ -438,7 +437,7 @@ def ffxiv_guide_detail(request, slug):
         'is_admin':        is_admin,
         'guide_tags':      GUIDE_TAGS,
         'patches':         PATCHES,
-        'discord_channel': DISCORD_GUIDES_INVITE,
+        'fluxer_channel': FLUXER_GUIDES_URL,
     }
     return render(request, 'questlog_web/ffxiv_guide_detail.html', context)
 

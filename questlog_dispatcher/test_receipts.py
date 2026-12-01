@@ -7,6 +7,62 @@ from . import receipts,receipt_contracts,state as s,service,views
 from questlog_handoff_reviews import store as h
 
 class ReceiptTests(DispatcherTests):
+    def test_exact_review_document_requires_proven_worker_and_live_bound_approval(self):
+        from . import workflow
+        from questlog_handoff_reviews import context
+        from questlog_handoff_reviews.test_context import descriptor,envelope
+
+        text='Public review input\r\nRead the existing scoped evidence.\r\n'
+        pin=hashlib.sha256(text.encode()).hexdigest()
+        description={**descriptor(pin),'requested_action':'review_only'}
+        checks=['artifact','review_document','no_tools']
+        with self.db() as db:
+            row,_=h.arrival(db,{**self.event,'path':'request.md','sha256':pin})
+            context.configure(db,True)
+            context.save(db,row['id'],pin,context.interpret(pin,envelope(description,text)))
+            revision=row['revision']+1
+            with self.assertRaisesRegex(h.Rejected,'review_document_worker_not_ready'):
+                workflow.prepare_document_review(db,row['id'],revision,pin,self.worker['worker_id'],'document',1)
+            s.append(db,'dispatcher_review_capability',self.worker['worker_id'],{
+                'id':self.worker['worker_id'],'revision':1,'proof_sha256':self.worker['verification_sha256'],
+                'checks':checks,'required_checks':checks})
+            task=workflow.prepare_document_review(db,row['id'],revision,pin,self.worker['worker_id'],'document',1)
+            self.assertIsNone(task['authorized_until'])
+        self.assertIsNone(self.op('claim')['task'])
+        with self.db() as db:
+            plan=workflow.metadata(db,task['id'])
+            approved=h.decision(db,1,row['id'],{'action':'approve','expected_revision':plan['review_revision'],
+                'sha256':pin,'plan_digest':plan['review_plan_digest']})
+            workflow.review_decision(db,approved,'approve',1)
+        active=self.start()
+        payload={**self.common(active),'dispatch_id':active['dispatch_id'],'artifact_sha256':pin}
+        body={'version':receipts.VERSION,'operation':'read_review_document','operation_id':str(uuid4()),'payload':payload}
+        schema=receipt_contracts.openapi()['components']
+        Draft202012Validator({'$ref':'#/components/schemas/ReceiptRequest','components':schema}).validate(body)
+        with patch.object(views,'session',self.db):response=views.worker(self.signed(body))
+        self.assertEqual(response.status_code,200,response.content)
+        value=json.loads(response.content)
+        Draft202012Validator({'$ref':'#/components/schemas/ReceiptReply','components':schema}).validate(value)
+        self.assertEqual(value['document'],text)
+        self.assertFalse(value['execution_authorized'])
+        from questlog_executor.engine import Engine
+        from questlog_executor.state import Halt
+        from types import SimpleNamespace
+        client=SimpleNamespace(common=self.common,call=lambda *_:value)
+        self.assertEqual(Engine.review_document(client,active),text)
+        value['document']=text+'changed'
+        with self.assertRaisesRegex(Halt,'review_document_hash_or_binding_changed'):
+            Engine.review_document(client,active)
+        with self.db() as db:
+            worker=service.registered(db,self.worker['worker_id'])
+            other={**worker,'id':str(uuid4())}
+            for member,change in ((worker,{'artifact_sha256':'f'*64}),(other,{})):
+                with self.assertRaises(h.Rejected):
+                    receipts.read_review_document(db,member,{**payload,**change})
+            service.cancel(db,active['id'],active['revision'],1)
+            with self.assertRaises(h.Rejected):
+                receipts.read_review_document(db,worker,payload)
+
     def test_schema_advertises_optional_findings_without_changing_legacy_requirements(self):
         from django.test import RequestFactory
         reply=views.receipt_schema(RequestFactory().get('/api/v1/questlog-dispatcher/receipt-openapi/'))

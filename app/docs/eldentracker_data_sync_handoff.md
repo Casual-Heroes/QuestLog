@@ -516,7 +516,7 @@ The reference updater implements these rules:
 2. A `304` means use the cached manifest and datasets.
 3. Reject an unsupported API/schema version.
 4. Reject a dataset if its URL is not on the configured QuestLog API origin.
-5. Reject downloads larger than 32 MiB.
+5. Reject downloads larger than 32 MiB, with a 48 MiB limit for the normalized `err_maps` dataset. Bound each dataset read by its declared byte length.
 6. Verify exact byte count and SHA-256 before parsing or installing.
 7. Verify the inner `dataset` name and `schema_version`.
 8. Write to a temporary file, flush it, and use `os.replace`; a crash cannot leave a

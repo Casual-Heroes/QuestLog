@@ -1,0 +1,12 @@
+{% extends "questlog_web/wow_reference_page.html" %}
+
+{% block wow_reference_intro %}
+<p class="mt-4 text-sm leading-6 text-neutral-300">Opening Battle.net to authorize your WoW Forever character connection.</p>
+{% endblock %}
+
+{% block wow_reference_content %}
+<a id="wow-battlenet-continue" href="{{ authorization_url }}" referrerpolicy="no-referrer" class="inline-flex rounded-lg bg-amber-500 px-4 py-2 text-sm font-black text-neutral-950 hover:bg-amber-400">Continue to Battle.net</a>
+<script nonce="{{ request.csp_nonce }}">
+  window.location.assign(document.getElementById('wow-battlenet-continue').href);
+</script>
+{% endblock %}

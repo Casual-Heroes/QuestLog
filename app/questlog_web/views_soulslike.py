@@ -762,14 +762,14 @@ def _locked_build_journey(
     """Return another Journey using this build while locking its game scope."""
     if not build_id:
         return None
+    lock = '' if db.bind.dialect.name == 'sqlite' else ' FOR UPDATE'
     rows = db.execute(text("""
         SELECT id, session_token, build_name, build_id
         FROM sl_collection_sessions
         WHERE user_id=:uid AND game=:game
           AND COALESCE(game_mode, 'vanilla')=:game_mode
           AND COALESCE(is_archived, 0) != 2
-        FOR UPDATE
-    """), {
+    """ + lock), {
         'uid': user_id,
         'game': game,
         'game_mode': game_mode,
@@ -4423,6 +4423,7 @@ def api_sl_publish_run(request, token):
             WHERE session_token=:token
               AND user_id=:uid
               AND COALESCE(is_archived, 0) != 2
+              AND (game IS NULL OR game <> 'ffxiv')
             LIMIT 1
         """), {'token': token, 'uid': uid}).fetchone()
         if not session:
@@ -5198,7 +5199,7 @@ def sl_community_runs(request):
         with get_db_session() as db:
             filters = (
                 "WHERE s.is_public=1 AND u.is_banned=0 "
-                "AND (s.is_archived=0 OR s.is_archived IS NULL)"
+                "AND (s.is_archived=0 OR s.is_archived IS NULL) AND (s.game IS NULL OR s.game <> 'ffxiv')"
             )
             params = {}
             if game == 'err':
@@ -7892,6 +7893,68 @@ def api_sl_desktop_session_create(request):
     return _sl_session_create_inner(request)
 
 
+def _insert_desktop_journey(
+    db, *, user_id, game, game_mode, build_id, build_name, spoiler_mode,
+    session_type, timing_mode, is_hardcore, is_public, items, now, token,
+):
+    """Create the Journey, build snapshot and checklist in the caller's transaction."""
+    inserted = db.execute(text("""
+        INSERT INTO sl_collection_sessions
+            (build_id, game, user_id, spoiler_mode, build_name, started_at,
+             session_type, game_mode, timing_mode, is_hardcore, is_public,
+             session_start_ts, current_life_start,
+             total_survival_sec, longest_life_sec, rage_pct, rage_name,
+             hollow_streak, time_in_hollow_sec)
+        VALUES (:bid, :game, :uid, :sm, :bn, :ts,
+                :stype, :gmode, :tmode, :hc, :pub, :ts, :ts,
+                0, 0, 0, 'Maiden''s Grace', 0, 0)
+    """), {
+        'bid': build_id,
+        'game': game, 'uid': user_id,
+        'sm': spoiler_mode, 'bn': build_name, 'ts': now,
+        'stype': session_type, 'gmode': game_mode, 'tmode': timing_mode,
+        'hc': is_hardcore, 'pub': is_public,
+    })
+    session_id = inserted.lastrowid
+    capture_run_build_snapshot(
+        db,
+        session_id=session_id,
+        user_id=user_id,
+        game=game,
+        game_mode=game_mode,
+        build_id=build_id,
+        captured_at=now,
+    )
+    db.execute(text(
+        "UPDATE sl_collection_sessions SET session_token=:tok WHERE id=:sid"
+    ), {'tok': token, 'sid': session_id})
+
+    boss_rows = _session_boss_rows(db, game, game_mode)
+    boss_insert = 'INSERT OR IGNORE' if db.bind.dialect.name == 'sqlite' else 'INSERT IGNORE'
+    for b in boss_rows:
+        db.execute(text(f"""
+            {boss_insert} INTO sl_session_bosses
+                (session_id, boss_key, boss_name, location, region, tier, game, game_mode)
+            VALUES (:sid, :key, :name, :loc, :region, :tier, :g, :gm)
+        """), {'sid': session_id, 'key': b[0], 'name': b[1],
+               'loc': b[2], 'region': b[3], 'tier': b[4],
+               'g': game, 'gm': game_mode})
+
+    for item in items[:200]:
+        itype = str(item.get('item_type', 'weapon'))[:16]
+        iid   = safe_int(item.get('item_id'), 0) or 0  # 0 for non-DB items
+        iname = sanitize_text(str(item.get('item_name', ''))[:200])
+        hint  = sanitize_text(str(item.get('location_hint', ''))[:300])
+        if not iname:
+            continue
+        db.execute(text("""
+            INSERT INTO sl_collection_item_status
+                (session_id, item_type, item_id, item_name, location_hint, is_collected, collection_method)
+            VALUES (:sid, :itype, :iid, :iname, :hint, 0, NULL)
+        """), {'sid': session_id, 'itype': itype, 'iid': iid, 'iname': iname, 'hint': hint})
+    return session_id, len(boss_rows)
+
+
 def _sl_session_create_inner(request):
     """Shared session create logic used by both web and desktop endpoints."""
     import secrets as _sec
@@ -8021,62 +8084,15 @@ def _sl_session_create_inner(request):
             db, items, build_id, user_id, game_mode
         )
 
-        db.execute(text("""
-            INSERT INTO sl_collection_sessions
-                (build_id, game, user_id, spoiler_mode, build_name, started_at,
-                 session_type, game_mode, timing_mode, is_hardcore, is_public,
-                 session_start_ts, current_life_start,
-                 total_survival_sec, longest_life_sec, rage_pct, rage_name,
-                 hollow_streak, time_in_hollow_sec)
-            VALUES (:bid, :game, :uid, :sm, :bn, :ts,
-                    :stype, :gmode, :tmode, :hc, :pub, :ts, :ts,
-                    0, 0, 0, 'Maiden''s Grace', 0, 0)
-        """), {
-            'bid': build_id,
-            'game': game, 'uid': user_id,
-            'sm': spoiler_mode, 'bn': build_name, 'ts': now,
-            'stype': session_type, 'gmode': game_mode, 'tmode': timing_mode,
-            'hc': is_hardcore, 'pub': is_public,
-        })
-        session_id = db.execute(text("SELECT LAST_INSERT_ID()")).scalar()
-        capture_run_build_snapshot(
-            db,
-            session_id=session_id,
-            user_id=user_id,
-            game=game,
-            game_mode=game_mode,
-            build_id=build_id,
-            captured_at=now,
+        session_id, boss_count = _insert_desktop_journey(
+            db, user_id=user_id, game=game, game_mode=game_mode, build_id=build_id,
+            build_name=build_name, spoiler_mode=spoiler_mode, session_type=session_type,
+            timing_mode=timing_mode, is_hardcore=is_hardcore, is_public=is_public,
+            items=items, now=now, token=token,
         )
-        db.execute(text(
-            "UPDATE sl_collection_sessions SET session_token=:tok WHERE id=:sid"
-        ), {'tok': token, 'sid': session_id})
-
-        boss_rows = _session_boss_rows(db, game, game_mode)
-        for b in boss_rows:
-            db.execute(text("""
-                INSERT IGNORE INTO sl_session_bosses
-                    (session_id, boss_key, boss_name, location, region, tier, game, game_mode)
-                VALUES (:sid, :key, :name, :loc, :region, :tier, :g, :gm)
-            """), {'sid': session_id, 'key': b[0], 'name': b[1],
-                   'loc': b[2], 'region': b[3], 'tier': b[4],
-                   'g': game, 'gm': game_mode})
-
-        for item in items[:200]:
-            itype = str(item.get('item_type', 'weapon'))[:16]
-            iid   = safe_int(item.get('item_id'), 0) or 0  # 0 for non-DB items
-            iname = sanitize_text(str(item.get('item_name', ''))[:200])
-            hint  = sanitize_text(str(item.get('location_hint', ''))[:300])
-            if not iname:
-                continue
-            db.execute(text("""
-                INSERT INTO sl_collection_item_status
-                    (session_id, item_type, item_id, item_name, location_hint, is_collected, collection_method)
-                VALUES (:sid, :itype, :iid, :iname, :hint, 0, NULL)
-            """), {'sid': session_id, 'itype': itype, 'iid': iid, 'iname': iname, 'hint': hint})
 
         logger.info("sl_session_create uid=%s game=%s/%s session_id=%s bosses=%d items=%d",
-                    user_id, game, game_mode, session_id, len(boss_rows), len(items))
+                    user_id, game, game_mode, session_id, boss_count, len(items))
         db.commit()
 
     def _url(path):

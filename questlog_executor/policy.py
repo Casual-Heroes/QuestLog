@@ -10,6 +10,23 @@ def within(path,roots):
     path=Path(path).resolve()
     return any(path==Path(root).resolve() or Path(root).resolve() in path.parents for root in roots)
 
+def protected_transport_step(config,step):
+    """Preserve a registered install recipe while proving the new transport bytes match."""
+    baseline=config.get('protected_transport_baseline_runtime')
+    if baseline is None:return step
+    from .trusted_installer import MODULES
+    paths={str(Path(baseline)/'questlog_executor'/name):name for name in MODULES}
+    if not set(step['pins']) & set(paths):return step
+    if set(step['pins'])!=set(paths):raise Halt('complete_previous_protected_transport_pins_required')
+    translated={}
+    for original,name in paths.items():
+        current=str(Path(config['runtime_dir'])/'questlog_executor'/name)
+        pin=step['pins'][original]
+        if file_sha(regular(original))!=pin or file_sha(regular(current))!=pin:
+            raise Halt('protected_transport_upgrade_must_preserve_bytes')
+        translated[current]=pin
+    return {**step,'pins':translated}
+
 def check_config(config,path):
     roots=config['source_roots'];state=Path(config['state_dir']);runtime=Path(path).parent
     if not roots or any(not Path(p).is_absolute() or not Path(p).is_dir() or any(linklike(x) for x in (Path(p),*Path(p).parents)) for p in roots):
@@ -30,13 +47,23 @@ def check_config(config,path):
                     if not pathroot.is_absolute() or pathroot.resolve() in (Path(pathroot.anchor),home.resolve()):
                         raise Halt('broad_installation_root_forbidden')
             if group=='checks' and procedure.get('type')=='builtin':
-                if procedure.get('check') not in ('binding','artifact','no_tools','terminal_turn','nonempty_final'):raise Halt('unknown_builtin_check')
+                if procedure.get('check') not in ('binding','artifact','no_tools','terminal_turn','nonempty_final',
+                                                   'review_document','review_worktree'):raise Halt('unknown_builtin_check')
+                if procedure['check'] in ('review_document','review_worktree') and name!=procedure['check']:
+                    raise Halt('review_check_name_mismatch')
                 continue
             if not name or not procedure['steps']:raise Halt('empty_procedure')
             for step in procedure['steps']:
+                if step.get('transport')=='desktop-reforged-lookup-v1':
+                    from .desktop_lookup import CHECK, REQUIRED, validate
+                    if group!='checks' or name!=CHECK or len(procedure['steps'])!=1 or set(
+                        config['required_checks'].get('test', ()))!=REQUIRED:
+                        raise Halt('fixed_desktop_lookup_check_required')
+                    validate(config,step)
+                    continue
                 if step.get('transport')=='protected-installer-v1':
                     from .trusted_installer import validate
-                    validate(step,config['runtime_dir'],recipe=group=='recipes')
+                    validate(protected_transport_step(config,step),config['runtime_dir'],recipe=group=='recipes')
                     if group=='recipes' and procedure['action']!='install':raise Halt('protected_recipe_install_only')
                     continue
                 if 'transport' in step:raise Halt('unknown_procedure_transport')

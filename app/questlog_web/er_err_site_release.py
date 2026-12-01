@@ -18,6 +18,7 @@ import re
 
 from django.conf import settings
 
+from .err_acquisition_routes import MATERIAL_PICKUPS, material_pickup_marker
 from .er_err_armor_release import armor_world_markers
 from .er_err_talisman_release import talisman_world_markers
 from .er_err_weapon_release import weapon_world_markers, weapon_record, weapon_release_versions
@@ -353,6 +354,14 @@ def _marker_quality(marker):
 
 def _merge_marker_evidence(primary, duplicate):
     merged = dict(primary)
+    aliases = dict.fromkeys((
+        *primary.get("marker_aliases", ()), duplicate.get("id"),
+        *duplicate.get("marker_aliases", ()),
+    ))
+    aliases.pop(None, None)
+    aliases.pop(primary.get("id"), None)
+    if aliases:
+        merged["marker_aliases"] = list(aliases)
     kinds = []
     for value in (
         *(primary.get("kinds") or []), primary.get("kind"),
@@ -425,6 +434,17 @@ def _deduplicate_map_markers(markers, tolerance=0.25):
         else:
             candidates[match_index] = _merge_marker_evidence(existing, marker)
     return [grouped[key][index] for key, index in order]
+
+
+@lru_cache(maxsize=2)
+def map_marker_aliases(game):
+    markers = map_payload(game).get("markers", [])
+    canonical_ids = {row["id"] for row in markers}
+    return {
+        alias: row["id"] for row in markers
+        for alias in row.get("marker_aliases", ())
+        if alias not in canonical_ids
+    }
 
 
 def _promote_blessing_markers(value):
@@ -882,6 +902,14 @@ def item_icon_url(game, category, name):
     category = str(category or "")
     if game not in SUPPORTED_GAMES or category not in SAFE_CATEGORIES:
         return ""
+    if game == "err":
+        from .err_23101 import icon_key as current_icon
+        if key := current_icon(category, _name_key(name)):
+            return f"/api/soulslike/site-media/{game}/{key}/"
+        from .err_map_2391 import icon_key
+        key = icon_key(category, _name_key(name))
+        if key:
+            return f"/api/soulslike/site-media/{game}/{key}/"
     lookup_name = name
     if category == "spell":
         lookup_name = SPELL_ICON_ALIASES.get(game, {}).get(
@@ -909,6 +937,12 @@ def public_asset(game, asset_key):
     """Resolve one allowlisted file and re-check its immutable receipt."""
     if game not in SUPPORTED_GAMES or not _SAFE_ASSET_KEY.fullmatch(asset_key or ""):
         return None
+    if game == "err" and asset_key.startswith("err-2.3.10.1/"):
+        from .err_23101 import public_asset as current_asset
+        return current_asset(asset_key)
+    if game == "err" and asset_key.startswith("err-2.3.9.1/"):
+        from .err_map_2391 import icon_asset
+        return icon_asset(asset_key)
     receipt = release_manifest().get("assets", {}).get(game, {}).get(asset_key)
     if not isinstance(receipt, dict) or receipt.get("mime") != "image/webp":
         return None
@@ -930,6 +964,9 @@ def public_asset(game, asset_key):
 
 @lru_cache(maxsize=2)
 def map_payload(game):
+    if game == "err":
+        from .err_23101 import map_payload as current_map
+        return current_map()
     if game not in SUPPORTED_GAMES:
         return {}
     manifest = release_manifest()
@@ -948,6 +985,19 @@ def map_payload(game):
         return {}
     markers = value.setdefault("markers", [])
     if game == "err":
+        # These reference markers have been superseded by verified rewards
+        # and exchanges in the current acquisition data.
+        obsolete_rewards = {
+            ("reference:i1052", "Anvil Hammer"),
+            ("reference:i1054", "Ancient Meteoric Ore Greatsword"),
+            ("reference:i1384", "Ruins Greatsword"),
+            ("reference:i1523", "Barbed Staff-Spear"),
+            ("reference:i614", "Crimsonburst Dried Tear"),
+        }
+        markers[:] = [
+            marker for marker in markers
+            if (marker.get("id"), marker.get("label")) not in obsolete_rewards
+        ]
         existing_ids = {
             str(marker.get("id") or "") for marker in markers
             if isinstance(marker, dict)
@@ -1038,37 +1088,6 @@ def map_payload(game):
             "loot": [dict(item) for item in marker.get("loot", [])],
         } for marker in weapon_world_markers(game))
     markers.extend(_item_record_patch_markers(game, markers))
-    if game == "err":
-        corrected_weapon = weapon_record(game, "Lizard Greatsword") or {}
-        interiors = corrected_weapon.get("exact_locations", ())
-        areas = {}
-        for placement in interiors:
-            if placement.get("dungeon_anchor_id"):
-                areas.setdefault(placement["map_id"], []).append(placement)
-        for map_id, placements in areas.items():
-            first = placements[0]
-            anchor = next((r for r in markers if r.get("id") == first["dungeon_anchor_id"]), None)
-            if not anchor or anchor.get("layer") != first["map_layer"]:
-                continue
-            markers.append({
-                "id": f"err:weapon:3520000:dungeon:{map_id}",
-                "layer": anchor["layer"], "x": anchor["x"], "y": anchor["y"],
-                "kind": "weapon", "kinds": ["weapon"],
-                "label": f"Lizard Greatsword — {first['location_name']}",
-                "description": (
-                    f"{first['world_area_label']}. Dropped by Imp (Lion Head) inside "
-                    f"{first['location_name']} ({len(placements)} enemies). "
-                    "2% base drop chance before Item Discovery. "
-                    "Marker shows the dungeon's Site of Grace, not the individual enemies."
-                ),
-                "loot": [{"id": corrected_weapon["stable_id"], "name": "Lizard Greatsword",
-                          "category": "weapon", "quantity": 1}],
-                "acquisition_source_type": "enemy_drop", "acquisition_label": first["location_name"],
-                "source": "err_reviewed_interior_acquisition", "source_map_id": map_id,
-                "source_marker_id": anchor["id"], "shared_map_anchor": True,
-                "confidence": "dungeon_anchor_not_enemy_position",
-                "verified_enemy_count": len(placements), "world_area_label": first["world_area_label"],
-            })
     if game == "err" and weapon_release_versions(game)["acquisition_version"] == "2.3.8.1":
         # The regulation-only handoff explicitly reuses this existing merchant
         # anchor. Its c1000 interior joins are player/dummy parts, not new map
@@ -1110,8 +1129,25 @@ def map_payload(game):
                 float(marker.get("y") or 0) + ROUNDTABLE_HOLD_MAP_OFFSET["y"], 2
             )
             marker.update(ROUNDTABLE_HOLD_WEAPON_MARKER_COPY.get(marker_id, {}))
+    if game == "err":
+        from .err_site_2391 import map_markers
+        markers.extend(map_markers())
+        from .err_map_2391 import add_atlas_content
+        add_atlas_content(value)
+        value["atlas_base_regulation_version"] = value.get("regulation_version")
+        value["regulation_version"] = value["map_marker_release"]
     _promote_exact_item_marker_kinds(value)
     value["markers"] = _deduplicate_map_markers(value.get("markers", []))
+    if game == "err":
+        by_id = {marker["id"]: marker for marker in value["markers"]}
+        for ident in MATERIAL_PICKUPS:
+            corrected = material_pickup_marker(ident)
+            marker = by_id.get(corrected["id"])
+            if marker and marker.get("lot_id") == corrected["lot_id"]:
+                marker.update({key: corrected[key] for key in (
+                    "chest", "acquisition_source_type", "acquisition_label", "description", "loot",
+                )})
+
     _promote_blessing_markers(value)
     kind_counts = {
         kind_id: sum(
@@ -1151,7 +1187,9 @@ def map_image_url(game, asset_key):
 def map_item_acquisitions(game, category, name):
     """Return public overworld pickup evidence for one exact catalog item."""
     needle = _name_key(name)
-    if game not in SUPPORTED_GAMES or category not in SAFE_CATEGORIES or not needle:
+    if game not in SUPPORTED_GAMES or not needle:
+        return []
+    if category not in SAFE_CATEGORIES and category not in {"crystal", "spirit"}:
         return []
     labels = {"lands_between": "The Lands Between", "shadow_realm": "Realm of Shadow"}
     rows = []
@@ -1164,8 +1202,17 @@ def map_item_acquisitions(game, category, name):
         reference_match = (
             marker.get("source") == "reference"
             and _name_key(marker.get("label")) == needle
+            and (
+                category not in {"crystal", "spirit"}
+                or marker.get("kind") == category
+                or (category == "crystal" and marker.get("kind") == "tear")
+            )
         )
-        if not loot_match and not reference_match:
+        crystal_match = (
+            category == "crystal" and marker.get("kind") in {"crystal", "tear"}
+            and _name_key(marker.get("label")) == needle
+        )
+        if not loot_match and not reference_match and not crystal_match:
             continue
         identity = (marker.get("layer"), marker.get("lot_id"), marker.get("x"), marker.get("y"))
         if identity in seen:

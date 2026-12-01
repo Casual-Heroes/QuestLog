@@ -1,0 +1,66 @@
+{% extends "questlog_web/base_web.html" %}
+{% load ffxiv_artwork %}
+{% block title %}FFXIV Characters | QuestLog{% endblock %}
+{% block web_content %}
+{% include "questlog_web/partials/ffxiv_hub_style.html" %}
+<div class="xiv-shell p-4 sm:p-6 max-w-6xl mx-auto">
+  {% include "questlog_web/partials/ffxiv_navigation.html" %}
+  <header class="xiv-banner xiv-tools-banner">
+    <img src="{% ffxiv_banner_art %}" alt="" class="xiv-tools-art">
+    <div><h1>Characters</h1><p>Find a player in Final Fantasy XIV or browse linked characters from QuestLog members.</p></div>
+  </header>
+
+  <section class="xiv-character-panel xiv-progress" aria-labelledby="xiv-find-title">
+    <h2 id="xiv-find-title"><i class="fas fa-search" aria-hidden="true"></i> Find a Character</h2>
+    <form class="xiv-directory-form" method="get" action="{% url 'ffxiv_characters' %}">
+      <label>Character name<input name="name" value="{{ name }}" required maxlength="100" placeholder="First and last name"></label>
+      <label>Home World <span>(optional)</span><input name="world" value="{{ world }}" maxlength="80" placeholder="Halicarnassus"></label>
+      <button type="submit">Search Lodestone</button>
+    </form>
+    {% if search_error %}
+      <p role="alert" class="mt-3 text-amber-200">{{ search_error }}</p>
+    {% elif results %}
+      <ul class="xiv-character-results">
+        {% for result in results %}
+          <li><a href="{% url 'ffxiv_public_character' result.lodestone_id %}">
+            {% if result.avatar_url %}<img src="{{ result.avatar_url }}" alt="" width="44" height="44" loading="lazy">{% endif %}
+            <span><strong>{{ result.name }}</strong><small>{{ result.world }}</small></span>
+          </a></li>
+        {% endfor %}
+      </ul>
+    {% elif name %}
+      <p class="mt-3 text-gray-300">Lodestone found no public characters matching that search.</p>
+    {% endif %}
+  </section>
+
+  <section id="browse" class="xiv-character-panel xiv-community" aria-labelledby="xiv-browse-title">
+    <h2 id="xiv-browse-title"><i class="fas fa-users" aria-hidden="true"></i> Browse QuestLog Characters</h2>
+    <form class="xiv-directory-form" method="get" action="{% url 'ffxiv_characters' %}#browse">
+      <label>Home World<input name="directory_world" value="{{ directory_world }}" maxlength="50" placeholder="Any world"></label>
+      <label>Free Company<input name="company" value="{{ company }}" maxlength="200" placeholder="Any Free Company"></label>
+      <button type="submit">Filter characters</button>
+    </form>
+    {% if entries %}
+      <ul class="xiv-character-results">
+        {% for entry in entries %}
+          <li><a href="{% url 'ffxiv_public_character' entry.id %}">
+            {% if entry.avatar %}<img src="{{ entry.avatar }}" alt="" width="44" height="44" loading="lazy">{% endif %}
+            <span><strong>{{ entry.name }}</strong><small>{{ entry.world }}{% if entry.datacenter %} · {{ entry.datacenter }}{% endif %}</small>
+            {% if entry.free_company %}<small>{{ entry.free_company }}</small>{% endif %}</span>
+          </a></li>
+        {% endfor %}
+      </ul>
+    {% elif directory_world or company %}
+      <p class="mt-3 text-gray-300">No listed characters match those filters. <a class="underline" href="{% url 'ffxiv_characters' %}#browse">Clear filters</a></p>
+    {% else %}
+      <p class="mt-3 text-gray-300">No linked characters are visible in the directory yet.</p>
+    {% endif %}
+    {% if previous or next %}
+      <nav aria-label="Character directory pages" class="xiv-jump mt-4">
+        {% if previous %}<a href="{{ previous }}">Previous</a>{% endif %}
+        {% if next %}<a href="{{ next }}">Next</a>{% endif %}
+      </nav>
+    {% endif %}
+  </section>
+</div>
+{% endblock web_content %}

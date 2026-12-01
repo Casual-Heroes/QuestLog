@@ -24,6 +24,7 @@ SUPPORTED_SCHEMA_VERSIONS = {1}
 SUPPORTED_DATASET_SCHEMAS = {"err_maps": {1, 2}}
 SUPPORTED_CALCULATION_CONTRACTS = {1}
 MAX_DATASET_BYTES = 32 * 1024 * 1024
+DATASET_BYTE_LIMITS = {"err_maps": 48 * 1024 * 1024}
 DEFAULT_TIMEOUT_SECONDS = 5
 
 
@@ -94,7 +95,9 @@ class CatalogStore:
         self.manifest_path = self.cache_dir / "manifest.json"
         self.state_path = self.cache_dir / "state.json"
 
-    def _request(self, url: str, etag: str | None = None) -> tuple[int, bytes, str | None]:
+    def _request(
+        self, url: str, etag: str | None = None, *, max_bytes: int = MAX_DATASET_BYTES
+    ) -> tuple[int, bytes, str | None]:
         headers = {
             "Accept": "application/json",
             "User-Agent": f"QuestLog-EldenTracker/{self.app_version}",
@@ -105,11 +108,11 @@ class CatalogStore:
         try:
             with urlopen(request, timeout=self.timeout) as response:
                 content_length = response.headers.get("Content-Length")
-                if content_length and int(content_length) > MAX_DATASET_BYTES:
-                    raise CatalogSyncError("download exceeds the 32 MiB safety limit")
-                body = response.read(MAX_DATASET_BYTES + 1)
-                if len(body) > MAX_DATASET_BYTES:
-                    raise CatalogSyncError("download exceeds the 32 MiB safety limit")
+                if content_length and int(content_length) > max_bytes:
+                    raise CatalogSyncError("download exceeds its byte limit")
+                body = response.read(max_bytes + 1)
+                if len(body) > max_bytes:
+                    raise CatalogSyncError("download exceeds its byte limit")
                 return response.status, body, response.headers.get("ETag")
         except HTTPError as error:
             if error.code == 304:
@@ -150,12 +153,13 @@ class CatalogStore:
             raise CatalogSyncError(f"{name}: incomplete manifest entry")
         if revision != expected_hash or len(expected_hash) != 64:
             raise CatalogSyncError(f"{name}: invalid content revision")
-        if not isinstance(expected_size, int) or not 0 < expected_size <= MAX_DATASET_BYTES:
+        size_limit = DATASET_BYTE_LIMITS.get(name, MAX_DATASET_BYTES)
+        if type(expected_size) is not int or not 0 < expected_size <= size_limit:
             raise CatalogSyncError(f"{name}: invalid declared byte length")
         if not url.startswith(f"{self.base_url}/api/soulslike/data/"):
             raise CatalogSyncError(f"{name}: rejected download origin")
 
-        status, body, _ = self._request(url)
+        status, body, _ = self._request(url, max_bytes=expected_size)
         if status != 200:
             raise CatalogSyncError(f"{name}: unexpected HTTP {status}")
         if len(body) != expected_size:

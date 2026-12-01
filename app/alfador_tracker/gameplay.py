@@ -115,8 +115,14 @@ def _refresh_view(db,principal,binding,row):
 
 def _authorize(db, principal, public, scope=None, *, allow_ended=False):
     identifier(public)
-    if SCOPES[2] not in principal.scopes or (scope and scope not in principal.scopes):
+    if SCOPES[2] not in principal.scopes:
         raise TrackerError('insufficient_scope', status=403)
+    from . import tracking_setup
+    if scope and scope not in principal.scopes and not tracking_setup.ready(db):
+        raise TrackerError('insufficient_scope', status=403)
+    if scope and not db.execute(text('SELECT email_verified FROM web_users WHERE id=:owner'),
+                                {'owner': principal.owner}).scalar_one_or_none():
+        raise TrackerError('verify_email', status=403)
     if not enabled(db):
         raise TrackerError('gameplay_disabled', status=403)
     # Native wrapper verifies the actual grant/account/scope before and after.
@@ -146,6 +152,15 @@ def _authorize(db, principal, public, scope=None, *, allow_ended=False):
         enrollment_schema.bindings.c.grant_id==principal.grant).with_for_update()).mappings().first()
     if not binding:
         raise TrackerError('enrollment_required_for_this_device',status=409)
+    setup_scopes = frozenset()
+    if scope and not set((PLAY_CONTROL_SCOPE, PLAY_DEATH_SCOPE, PLAY_PROGRESS_SCOPE)) <= principal.scopes:
+        binding_key = tracking_setup.binding_fingerprint([
+            binding['id'], binding['source_id'], binding['save_digest'], binding['character_digest'], binding['save_slot'],
+        ])
+        setup_scopes = tracking_setup.scoped_play(
+            db, principal.owner, principal.grant, binding['game'], public, int(time.time()), binding_key=binding_key)
+    if scope and scope not in principal.scopes | setup_scopes:
+        raise TrackerError('insufficient_scope', status=403)
     if row['is_hardcore'] or (row['ended_at'] is not None and not allow_ended):
         raise TrackerError('journey_ineligible',status=409)
     if scope:
@@ -154,11 +169,15 @@ def _authorize(db, principal, public, scope=None, *, allow_ended=False):
             f'SELECT 1 FROM {table} WHERE session_id=:id LIMIT 1'),{'id':row['id']}).first()
             for table in ('sl_tournament_entries','sl_leaderboard_entries')):
             raise TrackerError('competitive_journey_requires_site_review',status=409)
-    if json.loads(binding['release_json'])!=enrollment.release(binding['game']):
+    from .release_transition import binding_release_mode
+    release_mode = binding_release_mode(db, binding)
+    if release_mode is None:
         raise TrackerError('release_changed',status=409)
     state = db.execute(select(s.state).where(s.state.c.binding_id==binding['id'],
         s.state.c.owner_id==principal.owner).with_for_update()).mappings().first()
     binding,row=dict(binding),dict(row)
+    binding['catalog_transition_timing_only'] = release_mode == 'timing_only'
+    binding['setup_scopes'] = setup_scopes
     _refresh_view(db,principal,binding,row)
     return binding,row,dict(state) if state else None
 
@@ -280,7 +299,7 @@ def _receipt(db,principal,public,binding,key,fingerprint,result,now):
     return result
 
 
-def control(db,principal,public,data,key,*,now=None):
+def control(db,principal,public,data,key,*,now=None,auto_reconnect=False):
     now=int(time.time()*1000) if now is None else now
     binding,row,state=_authorize(db,principal,public,PLAY_CONTROL_SCOPE,allow_ended=True)
     fingerprint,old=_operation(db,principal,public,binding,key,data,'control',now)
@@ -292,6 +311,9 @@ def control(db,principal,public,data,key,*,now=None):
     action=data['action']
     if not isinstance(action,str) or action not in ('start','resume','pause','disarm','end'):
         raise TrackerError('invalid_request')
+    if auto_reconnect and not ((state is None and action == 'start')
+            or (state is not None and state['mode'] == 'running' and action == 'resume')):
+        raise TrackerError('explicit_resume_required', status=409)
     if action=='end' and JOURNEY_LIFECYCLE_SCOPE not in principal.scopes:
         raise TrackerError('insufficient_scope',status=403)
     if state is None:
@@ -306,7 +328,7 @@ def control(db,principal,public,data,key,*,now=None):
     if action in ('start','resume'):
         if action=='start' and state['mode']=='running':
             raise TrackerError('already_started',status=409)
-        if now-state['last_seen_ms']>GRACE_MS:
+        if not auto_reconnect and now-state['last_seen_ms']>GRACE_MS:
             state.update(session_ms=0,session_deaths=0,sitting_epoch_ms=now,
                 life_ms=0,life_epoch_ms=now)
         state.update(mode='running',game_running=False,last_seen_ms=now,accounted_ms=now,
@@ -537,10 +559,11 @@ def ingest(db,principal,public,data,key,*,now=None):
     if not isinstance(data,dict) or not isinstance(data.get('events'),list) or not 1<=len(data['events'])<=50:
         raise TrackerError('invalid_event_batch')
     permission={'death':PLAY_DEATH_SCOPE,'boss':PLAY_PROGRESS_SCOPE,'encounter':PLAY_PROGRESS_SCOPE,'collection':PLAY_ITEMS_SCOPE}
+    effective_scopes = principal.scopes | binding['setup_scopes']
     ids=[]
     for item in data['events']:
         _event_shape(item,now)
-        if permission[item['kind']] not in principal.scopes:
+        if permission[item['kind']] not in effective_scopes:
             raise TrackerError('insufficient_scope',status=403)
         ids.append(item['event_id'])
     if len(set(ids))!=len(ids) or sum(v['kind']=='death' for v in data['events'])>1:
@@ -552,6 +575,9 @@ def ingest(db,principal,public,data,key,*,now=None):
     if old:
         return old
     _input(data,binding,_revision(state,binding,row),{'events'})
+    if binding['catalog_transition_timing_only'] and any(
+            item['kind'] != 'death' or item['boss_key'] is not None for item in data['events']):
+        raise TrackerError('release_changed', status=409)
     if (not state or state['mode']!='running' or not state['game_running'] or
             not 0<=now-state['last_seen_ms']<=LEASE_MS or row['ended_at'] is not None):
         raise TrackerError('live_running_tracker_required',status=409)

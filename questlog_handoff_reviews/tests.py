@@ -134,12 +134,12 @@ class ReviewTests(SimpleTestCase):
                 row,_=s.arrival(db,{**self.event,'path':'synthetic/'+str(index)+'.zip'},now)
                 db.execute(update(s.reviews).where(s.reviews.c.id==row['id']).values(status=state,
                     approval_expires_at=now+1000 if index==3 else now-1 if index==8 else None))
-        for view,count in (('pending',5),('approved',1),('acked',1),('rejected',3)):
+        for view,count in (('pending',5),('approved',1),('completed',0),('acked',1),('rejected',3)):
             response=self.http(views.listing,data={'view':view})
             self.assertEqual(response.status_code,200,response.content)
             value=json.loads(response.content)
             self.assertEqual(value['total'],count);self.assertEqual(len(value['reviews']),count)
-            self.assertEqual(value['counts'],{'pending':5,'approved':1,'acked':1,'rejected':3})
+            self.assertEqual(value['counts'],{'pending':5,'approved':1,'completed':0,'acked':1,'rejected':3,'bridge':0,'stalled':0})
         with self.db() as db:
             self.assertEqual(db.execute(select(func.count()).select_from(s.events).where(s.events.c.action=='approve')).scalar_one(),0)
 
@@ -204,7 +204,7 @@ class ReviewTests(SimpleTestCase):
         self.assertIn('id="panel-handoff-reviews"',source)
         self.assertNotIn("partials/handoff_reviews.html",source[source.index('<div id="panel-broadcasts"'):source.index('<div id="panel-broadcasts"')+300])
         partial=render_to_string('questlog_web/partials/handoff_reviews.html')
-        for name in ('pending','approved','acked','rejected'):self.assertIn('id="handoff-tab-'+name+'"',partial)
+        for name in ('pending','approved','completed','acked','rejected'):self.assertIn('id="handoff-tab-'+name+'"',partial)
         work=render_to_string('questlog_web/partials/work_approvals.html')
         self.assertNotIn('id="dispatcher-console"',partial)
         self.assertIn('id="tab-work-approvals"',source)

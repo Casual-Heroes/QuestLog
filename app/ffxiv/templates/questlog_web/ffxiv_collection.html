@@ -1,6 +1,6 @@
 {% extends "questlog_web/base_web.html" %}
-{% load static %}
-{% block title %}Collection Tracker | FFXIV Tools | QuestLog{% endblock %}
+{% load static l10n %}
+{% block title %}My Character | FFXIV | QuestLog{% endblock %}
 {% block web_content %}
 <!-- csp-static-style-migration -->
 <style nonce="{{ request.csp_nonce }}">
@@ -9,36 +9,64 @@
 </style>
 
 
-<div class="p-4 sm:p-6 max-w-7xl mx-auto">
+{% include "questlog_web/partials/ffxiv_hub_style.html" %}
+<div class="xiv-shell xiv-tools-layout">
 
-  <!-- Breadcrumb -->
-  <div class="flex items-center gap-2 text-xs text-gray-500 mb-6">
-    <a href="/ffxiv/" class="hover:text-gray-300 transition">FFXIV</a>
-    <span class="text-gray-700">/</span>
-    <a href="/ffxiv/tools/" class="hover:text-gray-300 transition">Tools</a>
-    <span class="text-gray-700">/</span>
-    <span class="text-gray-300">Collection Tracker</span>
-  </div>
+  {% include "questlog_web/partials/ffxiv_navigation.html" %}
+  {% if character %}
+  <h1 class="xiv-tool-title mb-2">My Character</h1>
+  {% else %}
+  {% include "questlog_web/partials/ffxiv_tool_header.html" with heading="My Character" description="Link your character to see your gear, jobs, mounts, and minions." scene="grove" skip_navigation=True %}
+  {% endif %}
 
-  <!-- Header -->
-  <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
-    <div>
-      <div class="flex items-center gap-3 mb-1">
-        <div class="w-8 h-8 rounded-lg bg-yellow-900/40 flex items-center justify-center">
-          <i class="fas fa-dragon text-yellow-400 text-sm"></i>
-        </div>
-        <h1 class="text-2xl font-bold text-white">Collection Tracker</h1>
-      </div>
-      <p class="text-gray-400 text-sm">Link your Lodestone character to track mounts, minions, and earn QuestLog XP.</p>
-    </div>
-  </div>
-
+  <p id="character-status" role="status" class="hidden mb-4 rounded-lg border border-neutral-700 bg-neutral-900 p-3 text-sm text-gray-200" tabindex="-1"></p>
+  <div id="collection-content" data-character-id="{{ character.lodestone_id|default:'' }}">
   {% if not character %}
   <!-- ── LINK CHARACTER PANEL ───────────────────────────────────────────── -->
   <div class="max-w-2xl mx-auto">
 
+    <!-- Search form -->
+    <div class="xiv-profile-panel">
+      <h2 class="text-white font-bold text-lg mb-1">Link Your Character</h2>
+      <p class="text-gray-400 text-sm mb-4">Search for your character on Lodestone by name and world.</p>
+
+      <form id="character-search-form" class="mb-3 grid gap-3 sm:grid-cols-2">
+        <div>
+          <label for="char-name-input" class="mb-1 block text-sm font-semibold text-gray-200">Character name</label>
+          <input type="text" id="char-name-input" autocomplete="off" placeholder="First Last"
+            class="w-full rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-3 text-white focus:border-indigo-400">
+        </div>
+        <div>
+          <label for="char-world-input" class="mb-1 block text-sm font-semibold text-gray-200">Home World (optional)</label>
+          <input type="text" id="char-world-input" autocomplete="off" placeholder="Any Home World" aria-describedby="search-error"
+            class="w-full rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-3 text-white focus:border-indigo-400">
+        </div>
+        <button type="submit" id="search-btn" class="rounded-lg bg-indigo-700 px-4 py-3 font-semibold text-white hover:bg-indigo-600 sm:justify-self-start">Search</button>
+      </form>
+      <p id="search-error" role="alert" class="hidden mb-3 text-sm text-red-300"></p>
+
+      <div id="search-results" class="space-y-2 hidden"></div>
+      <template id="character-result-template">
+        <div class="flex flex-wrap items-center gap-3 rounded-xl border border-neutral-700 bg-neutral-800 p-3">
+          <img alt="" class="hidden h-10 w-10 shrink-0 rounded-full object-cover">
+          <div class="min-w-0 flex-1">
+            <span data-character-name class="block font-bold text-white"></span>
+            <span data-character-world class="block text-sm text-gray-300"></span>
+          </div>
+          <button type="button" data-link-and-sync class="rounded-lg bg-indigo-700 px-4 py-3 text-sm font-semibold text-white hover:bg-indigo-600 disabled:opacity-60">Link and sync</button>
+        </div>
+      </template>
+
+      <p class="text-gray-400 text-sm mt-4">
+        <i class="fas fa-info-circle mr-1"></i>
+        Make sure your Lodestone profile is set to <strong class="text-gray-400">Public</strong> so we can read your mounts and minions.
+        <a href="https://na.finalfantasyxiv.com/lodestone/my/setting/account/" target="_blank" class="text-indigo-400 hover:text-indigo-300 ml-1">Update privacy settings</a>
+      </p>
+    </div>
+    {% include "questlog_web/partials/ffxiv_community_preview.html" with preview=community_preview only %}
+
     <!-- XP reward teaser -->
-    <div class="bg-gradient-to-r from-yellow-900/20 to-amber-900/10 border border-yellow-700/30 rounded-2xl p-5 mb-6">
+    <div class="bg-gradient-to-r from-yellow-900/20 to-amber-900/10 border border-yellow-700/30 rounded-2xl p-5 mt-6">
       <p class="text-yellow-300 font-bold text-sm mb-3"><i class="fas fa-star mr-2"></i>Earn XP and Legacy Rank points for your in-game achievements</p>
       <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
         <div class="bg-neutral-900/60 rounded-lg p-2.5">
@@ -68,102 +96,60 @@
       </div>
     </div>
 
-    <!-- Search form -->
-    <div class="bg-neutral-900 border border-neutral-800 rounded-2xl p-6">
-      <h2 class="text-white font-bold text-lg mb-1">Link Your Character</h2>
-      <p class="text-gray-400 text-sm mb-4">Search for your character on Lodestone by name and world.</p>
-
-      <div class="flex gap-2 mb-3">
-        <input type="text" id="char-name-input" placeholder="Character Name (First Last)"
-          class="flex-1 bg-neutral-800 border border-neutral-700 text-white placeholder-gray-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-indigo-500">
-        <input type="text" id="char-world-input" placeholder="World (optional)"
-          class="w-32 bg-neutral-800 border border-neutral-700 text-white placeholder-gray-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-indigo-500">
-        <button data-csp-click="searchCharacters()" id="search-btn"
-          class="bg-indigo-700 hover:bg-indigo-600 text-white font-semibold px-4 py-2 rounded-lg text-sm transition">
-          <i class="fas fa-search mr-1"></i>Search
-        </button>
-      </div>
-
-      <div id="search-error" class="hidden text-red-400 text-xs mb-3"></div>
-
-      <!-- Results -->
-      <div id="search-results" class="space-y-2 hidden"></div>
-
-      <!-- Confirm panel -->
-      <div id="confirm-panel" class="hidden mt-4 bg-neutral-800/60 border border-indigo-700/40 rounded-xl p-4">
-        <p class="text-xs text-gray-400 mb-3">Confirm this is your character:</p>
-        <div class="flex items-center gap-3 mb-4">
-          <img id="confirm-avatar" src="" alt="" class="w-12 h-12 rounded-full object-cover border border-neutral-600">
-          <div>
-            <p id="confirm-name" class="text-white font-bold"></p>
-            <p id="confirm-world" class="text-gray-400 text-xs"></p>
-          </div>
-        </div>
-        <button data-csp-click="linkCharacter()" id="link-btn"
-          class="w-full bg-indigo-700 hover:bg-indigo-600 text-white font-bold py-2.5 rounded-lg text-sm transition">
-          <i class="fas fa-link mr-1"></i>Link This Character
-        </button>
-        <button data-csp-click="cancelConfirm()" class="w-full mt-2 text-gray-500 hover:text-gray-300 text-xs transition">
-          Cancel - search again
-        </button>
-      </div>
-
-      <p class="text-gray-600 text-xs mt-4">
-        <i class="fas fa-info-circle mr-1"></i>
-        Make sure your Lodestone profile is set to <strong class="text-gray-400">Public</strong> so we can read your mounts and minions.
-        <a href="https://na.finalfantasyxiv.com/lodestone/my/setting/account/" target="_blank" class="text-indigo-400 hover:text-indigo-300 ml-1">Update privacy settings</a>
-      </p>
-    </div>
   </div>
 
   {% else %}
   <!-- ── CHARACTER LINKED - COLLECTION VIEW ────────────────────────────── -->
 
-  <!-- Character Card -->
-  <div class="bg-neutral-900 border border-neutral-800 rounded-2xl overflow-hidden mb-6">
-    <div class="h-1 bg-gradient-to-r from-indigo-600 to-purple-600"></div>
-    <div class="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center gap-4">
-      <div class="flex items-center gap-4 flex-1">
-        {% if character.avatar_url %}
-        <img src="{{ character.avatar_url }}" alt="{{ character.character_name }}" class="w-14 h-14 rounded-full object-cover border-2 border-indigo-700/50">
-        {% else %}
-        <div class="w-14 h-14 rounded-full bg-indigo-800 flex items-center justify-center text-xl font-bold text-white">{{ character.character_name|slice:":1" }}</div>
+  <nav class="xiv-sheet-nav" id="xiv-sheet-nav" aria-label="Character sections">
+    <a href="#xiv-sheet-nav" data-prevent-default data-xiv-target="overview" data-csp-click="showCharacterSection('overview', true)" aria-current="true">Overview</a>
+    <a href="#xiv-profile-details" data-prevent-default data-xiv-target="profile" data-csp-click="showCharacterSection('profile', true)">Profile</a>
+    <a href="#xiv-gear" data-prevent-default data-xiv-target="gear" data-csp-click="showCharacterSection('gear', true)">Gear</a>
+    <a href="#xiv-job-overview" data-prevent-default data-xiv-target="jobs" data-csp-click="showCharacterSection('jobs', true)">Jobs</a>
+    <a href="#xiv-collections" data-prevent-default data-xiv-target="collections" data-csp-click="showCharacterSection('collections', true)">Collections</a>
+  </nav>
+  <div class="mb-3" data-xiv-section="overview">
+    <section class="xiv-profile xiv-sheet-hero" aria-labelledby="xiv-character-name">
+      <div class="xiv-profile-body">
+        {% if character.title %}<p class="mb-2 text-sm">{{ character.title }}</p>{% endif %}
+        <h2 id="xiv-character-name" class="font-bold">{{ character.character_name }}</h2>
+        {% if active_job or character.active_job or lodestone_profile.job_level %}
+        <p class="xiv-active-job mt-2 flex flex-wrap items-center gap-2 font-semibold">
+          {% if lodestone_profile.job_icon %}<img src="{{ lodestone_profile.job_icon }}" alt="" width="28" height="28">
+          {% elif active_job.icon_url %}<img src="{{ active_job.icon_url }}" alt="" width="28" height="28">{% endif %}
+          {% if active_job %}{{ active_job.name }}{% elif not lodestone_profile.job_icon %}{{ character.active_job|default:'' }}{% endif %}
+          {% if lodestone_profile.job_level %}<span>Level {{ lodestone_profile.job_level }}</span>{% elif active_job.level %}<span>Level {{ active_job.level }}</span>{% endif %}
+        </p>
         {% endif %}
-        <div>
-          {% if character.title %}
-          <p class="text-indigo-300 text-xs mb-0.5">{{ character.title }}</p>
-          {% endif %}
-          <p class="text-white font-bold text-lg leading-tight">{{ character.character_name }}</p>
-          <p class="text-gray-400 text-sm">{{ character.world }} &bull; {{ character.datacenter }}
-            {% if character.free_company %}<span class="ml-2 text-gray-500">{% if character.fc_tag %}&lt;{{ character.fc_tag }}&gt; {% endif %}{{ character.free_company }}</span>{% endif %}
-          </p>
+        <p class="mt-2"><i class="fas fa-map-marker-alt mr-2" aria-hidden="true"></i>{{ character.world }}{% if character.datacenter %} · {{ character.datacenter }}{% endif %}</p>
+        {% if character.free_company %}
+        <p class="mt-1"><i class="fas fa-shield-alt mr-2" aria-hidden="true"></i>{% if character.fc_tag %}&lt;{{ character.fc_tag }}&gt; {% endif %}{{ character.free_company }}</p>
+        {% endif %}
+        {% if lodestone_profile.resources %}
+        <dl class="xiv-sheet-resources" aria-label="Character resources">
+          {% for resource in lodestone_profile.resources %}
+          <div><dt>{{ resource.label }}</dt><dd>{{ resource.value }}</dd></div>
+          {% endfor %}
+        </dl>
+        {% endif %}
+        <div class="xiv-profile-actions mt-5 items-center">
+          <button type="button" data-csp-click="syncCharacter('{{ character.lodestone_id }}')" id="sync-btn"
+            class="xiv-cta rounded-lg px-4 py-3 text-sm font-bold disabled:opacity-60">Sync now</button>
+          <a href="https://na.finalfantasyxiv.com/lodestone/character/{{ character.lodestone_id }}/" class="text-sm text-blue-200 underline">View on Lodestone</a>
+          <a href="#character-sharing" class="text-sm text-blue-200 underline">Share Character</a>
         </div>
+        <p class="mt-2 text-sm">Last synced
+          <span id="sync-ago" data-timestamp="{{ character.last_synced_at|default_if_none:''|unlocalize }}">{% if character.last_synced_at %}recently{% else %}never{% endif %}</span>
+        </p>
       </div>
-
-      <!-- Stats -->
-      <div class="flex items-center gap-6">
-        <div class="text-center">
-          <p class="text-2xl font-extrabold text-yellow-400">{{ character.mount_count }}</p>
-          <p class="text-gray-500 text-xs">Mounts</p>
-        </div>
-        <div class="text-center">
-          <p class="text-2xl font-extrabold text-blue-400">{{ character.minion_count }}</p>
-          <p class="text-gray-500 text-xs">Minions</p>
-        </div>
-        <div>
-          <button data-csp-click="syncCharacter('{{ character.lodestone_id }}')" id="sync-btn"
-            class="flex items-center gap-2 bg-neutral-800 hover:bg-neutral-700 text-gray-300 hover:text-white font-semibold px-3 py-2 rounded-lg text-xs transition">
-            <i class="fas fa-sync-alt" id="sync-icon"></i>
-            {% if character.sync_status == 'ok' %}Sync Now{% elif character.sync_status == 'private' %}Profile Private{% else %}Sync{% endif %}
-          </button>
-          {% if character.last_synced_at %}
-          <p class="text-gray-600 text-[10px] text-center mt-1" id="sync-time">
-            Synced <span id="sync-ago">recently</span>
-          </p>
-          {% endif %}
-        </div>
+      <div class="xiv-character-stage">
+        {% if character.portrait_url and not lodestone_profile.private %}
+        <img src="{{ character.portrait_url }}" alt="{{ character.character_name }}'s Lodestone portrait" class="xiv-portrait">
+        {% elif character.avatar_url %}
+        <img src="{{ character.avatar_url }}" alt="{{ character.character_name }}'s Lodestone avatar" class="xiv-portrait-avatar">
+        {% endif %}
       </div>
-    </div>
+    </section>
 
     {% if character.sync_status == 'private' %}
     <div class="px-5 pb-4">
@@ -183,124 +169,240 @@
     {% endif %}
   </div>
 
-  <!-- XP/Legacy reward teaser - always visible when linked -->
-  <div class="bg-gradient-to-r from-yellow-900/20 to-amber-900/10 border border-yellow-700/30 rounded-2xl p-4 mb-4">
-    <p class="text-yellow-300 font-bold text-sm mb-2"><i class="fas fa-star mr-2"></i>Earn XP and Legacy Rank points for your in-game achievements</p>
-    <div class="grid grid-cols-3 sm:grid-cols-6 gap-1.5 text-xs">
-      <div class="bg-neutral-900/60 rounded-lg p-2 text-center"><p class="text-white font-bold">+300 XP</p><p class="text-gray-500 text-[10px]">Mentor Crown</p></div>
-      <div class="bg-neutral-900/60 rounded-lg p-2 text-center"><p class="text-white font-bold">+250 XP</p><p class="text-gray-500 text-[10px]">Ultimate Clear</p></div>
-      <div class="bg-neutral-900/60 rounded-lg p-2 text-center"><p class="text-white font-bold">+500 XP</p><p class="text-gray-500 text-[10px]">All Mounts</p></div>
-      <div class="bg-neutral-900/60 rounded-lg p-2 text-center"><p class="text-indigo-300 font-bold">+500 LM</p><p class="text-gray-500 text-[10px]">Mentor Crown</p></div>
-      <div class="bg-neutral-900/60 rounded-lg p-2 text-center"><p class="text-indigo-300 font-bold">+300 LM</p><p class="text-gray-500 text-[10px]">Ultimate Clear</p></div>
-      <div class="bg-neutral-900/60 rounded-lg p-2 text-center"><p class="text-indigo-300 font-bold">+500 LM</p><p class="text-gray-500 text-[10px]">All Mounts</p></div>
-    </div>
-  </div>
-
-  <!-- Rewards earned -->
-  {% if rewards_earned %}
-  <div class="bg-neutral-900 border border-yellow-700/20 rounded-2xl p-4 mb-6">
-    <p class="text-yellow-400 font-bold text-sm mb-3"><i class="fas fa-star mr-2"></i>Achievements Rewarded</p>
-    <div class="flex flex-wrap gap-2">
-      {% for r in rewards_earned %}
-      <div class="flex items-center gap-2 bg-neutral-800/60 border border-neutral-700/50 rounded-lg px-3 py-1.5">
-        <i class="fas fa-check-circle text-green-400 text-xs"></i>
-        <span class="text-gray-300 text-xs font-semibold">{{ r.name }}</span>
-        {% if r.xp %}<span class="text-yellow-400 text-[10px] font-bold">+{{ r.xp }}XP</span>{% endif %}
-        {% if r.legacy %}<span class="text-indigo-400 text-[10px] font-bold">+{{ r.legacy }}LM</span>{% endif %}
+  <div class="xiv-sheet-grid" id="xiv-sheet-grid">
+    <section id="xiv-gear" data-xiv-section="overview gear" class="xiv-profile-panel xiv-sheet-gear" aria-labelledby="xiv-gear-heading">
+      <h2 id="xiv-gear-heading"><i class="fas fa-shield-alt" aria-hidden="true"></i> Gear</h2>
+      {% if lodestone_profile.gear %}
+      <ul class="xiv-equipment">
+        {% for item in lodestone_profile.gear %}
+        <li>
+          {% if item.catalog_id %}
+          <a class="xiv-equipment-tile" href="{% url 'ffxiv_item' item.catalog_id %}" target="_blank" rel="noopener noreferrer" title="Open item in QuestLog">
+          {% else %}
+          <div class="xiv-equipment-tile">
+          {% endif %}
+            {% if item.icon_url %}<img src="{{ item.icon_url }}" width="40" height="40" alt="">{% endif %}
+            <span><strong>{{ item.name|default:item.slot }}</strong>
+              {% if item.name %}<small>{{ item.slot }}{% if item.item_level %} · iLv {{ item.item_level }}{% endif %}</small>{% endif %}
+            </span>
+            {% if item.catalog_id %}<i class="fas fa-external-link-alt xiv-equipment-link-icon" aria-hidden="true"></i>{% endif %}
+          {% if item.catalog_id %}</a>{% else %}</div>{% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+      {% if lodestone_profile.stale or lodestone_profile.gear_stale %}
+      <p class="xiv-sheet-note">Showing the last saved gear. Lodestone did not return updated equipment.</p>
+      {% elif lodestone_profile.gear_partial %}
+      <p class="xiv-sheet-note">Some equipped item details were unavailable from Lodestone.</p>
+      {% endif %}
+      {% elif lodestone_profile.private %}
+      <p class="xiv-sheet-note">This profile is private on Lodestone.</p>
+      {% else %}
+      <p class="xiv-sheet-note">Use Sync now to load your equipped gear from Lodestone.</p>
+      {% endif %}
+    </section>
+    <section id="xiv-job-overview" data-xiv-section="overview jobs" class="xiv-profile-panel xiv-sheet-jobs" aria-labelledby="xiv-jobs-heading">
+      <h2 id="xiv-jobs-heading"><i class="fas fa-compass" aria-hidden="true"></i> Jobs</h2>
+      {% for role, jobs in jobs_by_role %}
+      {% if forloop.first %}<div class="xiv-job-groups">{% endif %}
+      <div class="xiv-job-group">
+        <h3>{{ role }}</h3>
+        <ul>
+          {% for job in jobs %}
+          <li title="{{ job.name }}">
+            {% if job.icon_url %}<img src="{{ job.icon_url }}" width="28" height="28" alt="{{ job.name }}">
+            {% else %}<span class="xiv-job-fallback" aria-label="{{ job.name }}">{{ job.name|slice:":3" }}</span>{% endif %}
+            <span aria-label="{% if job.level %}Level {{ job.level }}{% else %}Unleveled{% endif %}">{{ job.level|default:"–" }}</span>
+          </li>
+          {% endfor %}
+        </ul>
       </div>
+      {% if forloop.last %}</div>{% endif %}
+      {% empty %}
+      <p class="xiv-sheet-note">Use Sync now to load your job levels.</p>
       {% endfor %}
-    </div>
+      {% if jobs_by_role %}<a href="#panel-jobs" data-prevent-default data-csp-click="openCharacterCollection('jobs')" class="xiv-sheet-link">View job details <span aria-hidden="true">→</span></a>{% endif %}
+    </section>
   </div>
-  {% endif %}
 
-  <!-- Tab nav (scrollable on mobile) -->
-  <div class="overflow-x-auto pb-1 mb-1">
-  <div class="flex gap-1 bg-neutral-900 border border-neutral-800 rounded-xl p-1 w-max min-w-full">
-    <button data-csp-click="switchTab('mounts')" id="tab-mounts"
+  <div class="xiv-collection-summary xiv-sheet-totals" data-xiv-section="overview">
+    <a href="#tab-mounts" data-prevent-default data-csp-click="openCharacterCollection('mounts')"><i class="fas fa-horse" aria-hidden="true"></i> <strong data-count="mounts">{{ character.mount_count }}</strong> Mounts <span aria-hidden="true">→</span></a>
+    <a href="#tab-minions" data-prevent-default data-csp-click="openCharacterCollection('minions')"><i class="fas fa-paw" aria-hidden="true"></i> <strong data-count="minions">{{ character.minion_count }}</strong> Minions <span aria-hidden="true">→</span></a>
+  </div>
+  <div data-xiv-section="overview">
+    {% include "questlog_web/partials/ffxiv_community_preview.html" with preview=community_preview only %}
+  </div>
+  <details id="character-sharing" data-xiv-section="overview" class="xiv-character-panel xiv-community">
+    <summary class="font-semibold text-violet-200">Share Character</summary>
+    <div class="mt-3">
+      <p class="text-sm text-gray-300">Share this link to your public Lodestone profile on QuestLog.</p>
+      <label class="sr-only" for="xiv-character-share-url">Public character link</label>
+      <div class="xiv-directory-form mt-2">
+        <input id="xiv-character-share-url" value="{{ request.scheme }}://{{ request.get_host }}{% url 'ffxiv_public_character' character.lodestone_id %}" readonly>
+        <button type="button" id="xiv-copy-character">Copy link</button>
+        <a class="self-end underline text-sm text-blue-200" href="{% url 'ffxiv_public_character' character.lodestone_id %}">View public profile</a>
+      </div>
+      <p id="xiv-copy-status" role="status" class="mt-2 text-sm"></p>
+    </div>
+  </details>
+
+  <section id="xiv-profile-details" data-xiv-section="profile" class="xiv-profile-panel xiv-attribute-sheet hidden" aria-labelledby="xiv-profile-heading">
+    <header class="xiv-attribute-heading">
+      {% if character.avatar_url %}<img class="xiv-attribute-avatar" src="{{ character.avatar_url }}" width="56" height="56" alt="">{% endif %}
+      <div>
+        <h2 id="xiv-profile-heading">{{ character.character_name }}</h2>
+        <p class="xiv-attribute-job">
+          {% if lodestone_profile.job_icon %}<img src="{{ lodestone_profile.job_icon }}" width="24" height="24" alt="">
+          {% elif active_job.icon_url %}<img src="{{ active_job.icon_url }}" width="24" height="24" alt="">{% endif %}
+          {% if active_job %}<span>{{ active_job.name }}</span>{% elif character.active_job %}<span>{{ character.active_job }}</span>{% endif %}
+          {% if lodestone_profile.job_level %}<span>Level {{ lodestone_profile.job_level }}</span>{% elif active_job.level %}<span>Level {{ active_job.level }}</span>{% endif %}
+        </p>
+        <p>{{ character.world }}{% if character.datacenter %} · {{ character.datacenter }}{% endif %}</p>
+      </div>
+      {% if lodestone_profile.resources %}
+      <dl class="xiv-sheet-resources" aria-label="Character resources">
+        {% for resource in lodestone_profile.resources %}
+        <div><dt>{{ resource.label }}</dt><dd>{{ resource.value }}</dd></div>
+        {% endfor %}
+      </dl>
+      {% endif %}
+    </header>
+
+    <div class="xiv-attribute-columns">
+      <section aria-labelledby="xiv-attributes-heading">
+        <h3 id="xiv-attributes-heading" class="xiv-attribute-title">Character attributes</h3>
+        {% if attribute_groups %}
+        <div class="xiv-attribute-groups">
+          {% for group in attribute_groups %}
+          <section class="xiv-stat-group" data-stat-group="{{ group.key }}" aria-labelledby="xiv-stat-{{ group.key }}">
+            <h4 id="xiv-stat-{{ group.key }}"><i class="fas {{ group.icon }}" aria-hidden="true"></i> {{ group.title }}</h4>
+            <dl>
+              {% for attribute in group.rows %}
+              <div><dt>{{ attribute.label }}</dt><dd>{{ attribute.value }}</dd></div>
+              {% endfor %}
+            </dl>
+          </section>
+          {% endfor %}
+        </div>
+        {% elif lodestone_profile.private %}
+        <p class="xiv-sheet-note">This profile is private on Lodestone.</p>
+        {% else %}
+        <p class="xiv-sheet-note">Use Sync now to load your public attributes from Lodestone.</p>
+        {% endif %}
+      </section>
+
+      <section aria-labelledby="xiv-background-heading">
+        <h3 id="xiv-background-heading" class="xiv-attribute-title">Character background</h3>
+        <dl class="xiv-profile-badges">
+          {% if character.free_company %}
+          <div><dt><i class="fas fa-flag xiv-background-icon" aria-hidden="true"></i> Free Company</dt><dd>{{ character.free_company }}</dd></div>
+          {% endif %}
+          {% for detail in lodestone_profile.details %}
+          <div>
+            <dt>
+              {% if detail.icon_url %}<img class="xiv-background-icon" src="{{ detail.icon_url }}" width="28" height="28" alt="">
+              {% elif detail.label == 'Nameday' %}<i class="fas fa-moon xiv-background-icon" aria-hidden="true"></i>
+              {% else %}<i class="fas fa-scroll xiv-background-icon" aria-hidden="true"></i>{% endif %}
+              {{ detail.label }}
+            </dt>
+            <dd>{{ detail.value }}</dd>
+          </div>
+          {% endfor %}
+        </dl>
+        {% if lodestone_profile.stale %}<p class="mt-3 text-sm text-amber-200">Showing the last available Lodestone snapshot.</p>{% endif %}
+        {% if lodestone_profile.fetched_at %}<p class="mt-3 text-sm text-gray-300">Profile updated {{ lodestone_profile.fetched_at|date:"M j, Y, g:i a T" }}</p>{% endif %}
+      </section>
+    </div>
+  </section>
+  <div data-xiv-section="collections" class="hidden">
+  <section id="xiv-collections" class="xiv-profile-panel" aria-labelledby="xiv-collections-heading">
+    <h2 id="xiv-collections-heading" class="mb-3 text-xl font-bold text-white">Collections</h2>
+    <div class="xiv-collection-controls">
+    <button data-csp-click="switchTab('mounts')" id="tab-mounts" type="button" aria-pressed="true" aria-controls="panel-mounts"
       class="tab-btn whitespace-nowrap px-3 py-2 rounded-lg text-xs font-semibold transition bg-yellow-600 text-white">
       <i class="fas fa-horse mr-1"></i>Mounts
       <span class="ml-1 bg-yellow-800/60 px-1.5 py-0.5 rounded-full text-[10px]">{{ character.mount_count }}/{{ mount_total }}</span>
     </button>
-    <button data-csp-click="switchTab('minions')" id="tab-minions"
+    <button data-csp-click="switchTab('minions')" id="tab-minions" type="button" aria-pressed="false" aria-controls="panel-minions"
       class="tab-btn whitespace-nowrap px-3 py-2 rounded-lg text-xs font-semibold transition text-gray-400 hover:text-white">
       <i class="fas fa-paw mr-1"></i>Minions
       <span class="ml-1 bg-neutral-700 px-1.5 py-0.5 rounded-full text-[10px]">{{ character.minion_count }}/{{ minion_total }}</span>
     </button>
-    <button data-csp-click="switchTab('jobs')" id="tab-jobs"
-      class="tab-btn whitespace-nowrap px-3 py-2 rounded-lg text-xs font-semibold transition text-gray-400 hover:text-white">
-      <i class="fas fa-fist-raised mr-1"></i>Jobs
-      {% if jobs_by_role %}<span class="ml-1 bg-neutral-700 px-1.5 py-0.5 rounded-full text-[10px]">{{ jobs_by_role|length }}</span>{% endif %}
-    </button>
-    <button data-csp-click="switchTab('missing-mounts')" id="tab-missing-mounts"
+    <button data-csp-click="switchTab('missing-mounts')" id="tab-missing-mounts" type="button" aria-pressed="false" aria-controls="panel-missing-mounts"
       class="tab-btn whitespace-nowrap px-3 py-2 rounded-lg text-xs font-semibold transition text-gray-400 hover:text-white">
       <i class="fas fa-question-circle mr-1"></i>Missing Mounts
       <span class="ml-1 bg-neutral-700 px-1.5 py-0.5 rounded-full text-[10px]">{{ mounts_missing|length }}</span>
     </button>
-    <button data-csp-click="switchTab('missing-minions')" id="tab-missing-minions"
+    <button data-csp-click="switchTab('missing-minions')" id="tab-missing-minions" type="button" aria-pressed="false" aria-controls="panel-missing-minions"
       class="tab-btn whitespace-nowrap px-3 py-2 rounded-lg text-xs font-semibold transition text-gray-400 hover:text-white">
       <i class="fas fa-question-circle mr-1"></i>Missing Minions
       <span class="ml-1 bg-neutral-700 px-1.5 py-0.5 rounded-full text-[10px]">{{ minions_missing|length }}</span>
     </button>
-    <button data-csp-click="switchTab('hairstyles')" id="tab-hairstyles"
-      class="tab-btn whitespace-nowrap px-3 py-2 rounded-lg text-xs font-semibold transition text-gray-400 hover:text-white">
-      <i class="fas fa-cut mr-1"></i>Hairstyles
-      <span class="ml-1 bg-neutral-700 px-1.5 py-0.5 rounded-full text-[10px]">{% if character.hairstyle_count %}{{ character.hairstyle_count }}/{% endif %}{{ character.hairstyle_total }}</span>
-    </button>
-    <button data-csp-click="switchTab('emotes')" id="tab-emotes"
-      class="tab-btn whitespace-nowrap px-3 py-2 rounded-lg text-xs font-semibold transition text-gray-400 hover:text-white">
-      <i class="fas fa-theater-masks mr-1"></i>Emotes
-      <span class="ml-1 bg-neutral-700 px-1.5 py-0.5 rounded-full text-[10px]">{% if character.emote_count %}{{ character.emote_count }}/{% endif %}{{ character.emote_total }}</span>
-    </button>
-    <button data-csp-click="switchTab('orchestrions')" id="tab-orchestrions"
-      class="tab-btn whitespace-nowrap px-3 py-2 rounded-lg text-xs font-semibold transition text-gray-400 hover:text-white">
-      <i class="fas fa-music mr-1"></i>Orchestrion
-      <span class="ml-1 bg-neutral-700 px-1.5 py-0.5 rounded-full text-[10px]">{% if character.orchestrion_count %}{{ character.orchestrion_count }}/{% endif %}{{ character.orchestrion_total }}</span>
-    </button>
-    <button data-csp-click="switchTab('spells')" id="tab-spells"
-      class="tab-btn whitespace-nowrap px-3 py-2 rounded-lg text-xs font-semibold transition text-gray-400 hover:text-white">
-      <i class="fas fa-book-open mr-1"></i>Blue Magic
-      <span class="ml-1 bg-neutral-700 px-1.5 py-0.5 rounded-full text-[10px]">{% if character.spell_count %}{{ character.spell_count }}/{% endif %}{{ character.spell_total }}</span>
-    </button>
-    <button data-csp-click="switchTab('bardings')" id="tab-bardings"
-      class="tab-btn whitespace-nowrap px-3 py-2 rounded-lg text-xs font-semibold transition text-gray-400 hover:text-white">
-      <i class="fas fa-shield-alt mr-1"></i>Bardings
-      <span class="ml-1 bg-neutral-700 px-1.5 py-0.5 rounded-full text-[10px]">{% if character.barding_count %}{{ character.barding_count }}/{% endif %}{{ character.barding_total }}</span>
-    </button>
-    <button data-csp-click="switchTab('fashions')" id="tab-fashions"
-      class="tab-btn whitespace-nowrap px-3 py-2 rounded-lg text-xs font-semibold transition text-gray-400 hover:text-white">
-      <i class="fas fa-tshirt mr-1"></i>Fashion
-      <span class="ml-1 bg-neutral-700 px-1.5 py-0.5 rounded-full text-[10px]">{% if character.fashion_count %}{{ character.fashion_count }}/{% endif %}{{ character.fashion_total }}</span>
-    </button>
-    <button data-csp-click="switchTab('achievements')" id="tab-achievements"
+    <button data-csp-click="switchTab('achievements')" id="tab-achievements" type="button" aria-pressed="false" aria-controls="panel-achievements"
       class="tab-btn whitespace-nowrap px-3 py-2 rounded-lg text-xs font-semibold transition text-gray-400 hover:text-white">
       <i class="fas fa-award mr-1"></i>Achievements
       <span class="ml-1 bg-neutral-700 px-1.5 py-0.5 rounded-full text-[10px]">{% if character.achievement_count %}{{ character.achievement_count }}/{% endif %}{{ character.achievement_total }}</span>
     </button>
-    <button data-csp-click="switchTab('relics')" id="tab-relics"
+    <button data-csp-click="switchTab('relics')" id="tab-relics" type="button" aria-pressed="false" aria-controls="panel-relics"
       class="tab-btn whitespace-nowrap px-3 py-2 rounded-lg text-xs font-semibold transition text-gray-400 hover:text-white">
       <i class="fas fa-gem mr-1"></i>Relics
-      <span class="ml-1 bg-neutral-700 px-1.5 py-0.5 rounded-full text-[10px]">{% if character.relic_owned_count %}{{ character.relic_owned_count }}/{% endif %}{{ character.relic_total_count }}</span>
+      <span class="ml-1 bg-neutral-700 px-1.5 py-0.5 rounded-full text-[10px]">{% if relic_collection.progress_available %}{{ relic_collection.collected }}/{% endif %}{{ relic_collection.total }}</span>
     </button>
-    <button data-csp-click="switchTab('records')" id="tab-records"
+    </div>
+    <details class="xiv-more-collections">
+      <summary>More collections</summary>
+      <div class="xiv-collection-controls mt-2">
+    <button data-csp-click="switchTab('hairstyles')" id="tab-hairstyles" type="button" aria-pressed="false" aria-controls="panel-hairstyles"
+      class="tab-btn whitespace-nowrap px-3 py-2 rounded-lg text-xs font-semibold transition text-gray-400 hover:text-white">
+      <i class="fas fa-cut mr-1"></i>Hairstyles
+      <span class="ml-1 bg-neutral-700 px-1.5 py-0.5 rounded-full text-[10px]">{% if character.hairstyle_count %}{{ character.hairstyle_count }}/{% endif %}{{ character.hairstyle_total }}</span>
+    </button>
+    <button data-csp-click="switchTab('emotes')" id="tab-emotes" type="button" aria-pressed="false" aria-controls="panel-emotes"
+      class="tab-btn whitespace-nowrap px-3 py-2 rounded-lg text-xs font-semibold transition text-gray-400 hover:text-white">
+      <i class="fas fa-theater-masks mr-1"></i>Emotes
+      <span class="ml-1 bg-neutral-700 px-1.5 py-0.5 rounded-full text-[10px]">{% if character.emote_count %}{{ character.emote_count }}/{% endif %}{{ character.emote_total }}</span>
+    </button>
+    <button data-csp-click="switchTab('orchestrions')" id="tab-orchestrions" type="button" aria-pressed="false" aria-controls="panel-orchestrions"
+      class="tab-btn whitespace-nowrap px-3 py-2 rounded-lg text-xs font-semibold transition text-gray-400 hover:text-white">
+      <i class="fas fa-music mr-1"></i>Orchestrion
+      <span class="ml-1 bg-neutral-700 px-1.5 py-0.5 rounded-full text-[10px]">{% if character.orchestrion_count %}{{ character.orchestrion_count }}/{% endif %}{{ character.orchestrion_total }}</span>
+    </button>
+    <button data-csp-click="switchTab('spells')" id="tab-spells" type="button" aria-pressed="false" aria-controls="panel-spells"
+      class="tab-btn whitespace-nowrap px-3 py-2 rounded-lg text-xs font-semibold transition text-gray-400 hover:text-white">
+      <i class="fas fa-book-open mr-1"></i>Blue Magic
+      <span class="ml-1 bg-neutral-700 px-1.5 py-0.5 rounded-full text-[10px]">{% if character.spell_count %}{{ character.spell_count }}/{% endif %}{{ character.spell_total }}</span>
+    </button>
+    <button data-csp-click="switchTab('bardings')" id="tab-bardings" type="button" aria-pressed="false" aria-controls="panel-bardings"
+      class="tab-btn whitespace-nowrap px-3 py-2 rounded-lg text-xs font-semibold transition text-gray-400 hover:text-white">
+      <i class="fas fa-shield-alt mr-1"></i>Bardings
+      <span class="ml-1 bg-neutral-700 px-1.5 py-0.5 rounded-full text-[10px]">{% if character.barding_count %}{{ character.barding_count }}/{% endif %}{{ character.barding_total }}</span>
+    </button>
+    <button data-csp-click="switchTab('fashions')" id="tab-fashions" type="button" aria-pressed="false" aria-controls="panel-fashions"
+      class="tab-btn whitespace-nowrap px-3 py-2 rounded-lg text-xs font-semibold transition text-gray-400 hover:text-white">
+      <i class="fas fa-tshirt mr-1"></i>Fashion
+      <span class="ml-1 bg-neutral-700 px-1.5 py-0.5 rounded-full text-[10px]">{% if character.fashion_count %}{{ character.fashion_count }}/{% endif %}{{ character.fashion_total }}</span>
+    </button>
+    <button data-csp-click="switchTab('records')" id="tab-records" type="button" aria-pressed="false" aria-controls="panel-records"
       class="tab-btn whitespace-nowrap px-3 py-2 rounded-lg text-xs font-semibold transition text-gray-400 hover:text-white">
       <i class="fas fa-scroll mr-1"></i>Records
       <span class="ml-1 bg-neutral-700 px-1.5 py-0.5 rounded-full text-[10px]">{% if character.record_count %}{{ character.record_count }}/{% endif %}{{ character.record_total }}</span>
     </button>
-  </div>
-  </div><!-- end scrollable wrapper -->
-
-  <!-- Search within tab -->
-  <div class="mb-4">
-    <input type="text" id="collection-search" data-csp-input="filterCollection()" placeholder="Search..."
-      class="bg-neutral-800 border border-neutral-700 text-white placeholder-gray-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-indigo-500 w-full sm:w-64">
-  </div>
+      </div>
+    </details>
+    <div class="xiv-collection-search">
+      <label for="collection-search" class="sr-only">Search this collection</label>
+      <input type="search" id="collection-search" data-csp-input="resetCollectionSearch()" placeholder="Search this collection"
+        class="bg-neutral-800 border border-neutral-700 text-white rounded-lg px-3 py-2 text-sm">
+      <span id="collection-result-count" role="status"></span>
+    </div>
+  </section>
 
   <!-- Mounts Owned -->
   <div id="panel-mounts">
     {% if mounts_owned %}
     <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2" id="mounts-grid">
       {% for mount in mounts_owned %}
-      <a href="{{ mount.url }}" target="_blank" rel="noopener"
+      <a href="{% if mount.id %}{% url 'ffxiv_collection_entry' 'mounts' mount.id %}{% else %}{% url 'ffxiv_collection_category' 'mounts' %}?q={{ mount.name|urlencode }}{% endif %}"
         class="collection-item bg-neutral-900 border border-yellow-800/30 rounded-xl p-2.5 flex items-center gap-2 hover:border-yellow-600/50 hover:bg-neutral-800 transition group"
         data-name="{{ mount.name|lower }}">
         {% if mount.icon %}
@@ -330,7 +432,7 @@
     {% if minions_owned %}
     <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2" id="minions-grid">
       {% for minion in minions_owned %}
-      <a href="{{ minion.url }}" target="_blank" rel="noopener"
+      <a href="{% if minion.id %}{% url 'ffxiv_collection_entry' 'minions' minion.id %}{% else %}{% url 'ffxiv_collection_category' 'minions' %}?q={{ minion.name|urlencode }}{% endif %}"
         class="collection-item bg-neutral-900 border border-blue-800/30 rounded-xl p-2.5 flex items-center gap-2 hover:border-blue-600/50 hover:bg-neutral-800 transition group"
         data-name="{{ minion.name|lower }}">
         {% if minion.icon %}
@@ -363,7 +465,7 @@
     <p class="text-gray-500 text-xs mb-3">{{ mounts_missing|length }} of {{ mount_total }} mounts you don't have yet.</p>
     <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2" id="missing-mounts-grid">
       {% for mount in mounts_missing %}
-      <a href="{{ mount.url }}" target="_blank" rel="noopener"
+      <a href="{% if mount.id %}{% url 'ffxiv_collection_entry' 'mounts' mount.id %}{% else %}{% url 'ffxiv_collection_category' 'mounts' %}?q={{ mount.name|urlencode }}{% endif %}"
         class="collection-item bg-neutral-900/60 border border-neutral-800/50 rounded-xl p-2.5 flex items-center gap-2 opacity-60 hover:opacity-100 hover:border-yellow-800/40 transition group"
         data-name="{{ mount.name|lower }}">
         {% if mount.icon %}
@@ -399,7 +501,7 @@
     <p class="text-gray-500 text-xs mb-3">{{ minions_missing|length }} of {{ minion_total }} minions you don't have yet.</p>
     <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2" id="missing-minions-grid">
       {% for minion in minions_missing %}
-      <a href="{{ minion.url }}" target="_blank" rel="noopener"
+      <a href="{% if minion.id %}{% url 'ffxiv_collection_entry' 'minions' minion.id %}{% else %}{% url 'ffxiv_collection_category' 'minions' %}?q={{ minion.name|urlencode }}{% endif %}"
         class="collection-item bg-neutral-900/60 border border-neutral-800/50 rounded-xl p-2.5 flex items-center gap-2 opacity-60 hover:opacity-100 hover:border-blue-800/40 transition group"
         data-name="{{ minion.name|lower }}">
         {% if minion.icon %}
@@ -428,7 +530,8 @@
   </div>
 
   <!-- Jobs / Class Levels Panel -->
-  <div id="panel-jobs" class="hidden">
+  <div id="panel-jobs" class="xiv-profile-panel hidden">
+    <h2 class="mb-3 text-xl font-bold text-white">Jobs</h2>
     {% if jobs_by_role %}
     <div class="space-y-6">
       {% for role, jobs in jobs_by_role %}
@@ -447,7 +550,7 @@
         </h3>
         <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2">
           {% for job in jobs %}
-          <div class="collection-item bg-neutral-900/60 border {% if job.level >= 90 %}border-yellow-600/30{% elif job.level > 0 %}border-neutral-700/50{% else %}border-neutral-800/30{% endif %} rounded-xl p-3 flex flex-col gap-2"
+          <div class="collection-item bg-neutral-900/60 border {% if job.level == 100 %}border-yellow-600/30{% elif job.level > 0 %}border-neutral-700/50{% else %}border-neutral-800/30{% endif %} rounded-xl p-3 flex flex-col gap-2"
                data-name="{{ job.name|lower }}">
             <div class="flex items-center gap-2">
               {% if job.icon_url %}
@@ -462,12 +565,9 @@
                 <div class="flex items-center gap-1 mt-0.5">
                   {% if job.level == 0 %}
                   <span class="text-gray-600 text-[10px]">Unleveled</span>
-                  {% elif job.level >= 100 %}
+                  {% elif job.level == 100 %}
                   <span class="text-yellow-400 font-bold text-xs">Lv {{ job.level }}</span>
                   <span class="text-yellow-500 text-[10px] ml-0.5">MAX</span>
-                  {% elif job.level >= 90 %}
-                  <span class="text-yellow-400 font-bold text-xs">Lv {{ job.level }}</span>
-                  <span class="text-yellow-600/70 text-[10px] ml-0.5">CAP</span>
                   {% else %}
                   <span class="text-gray-300 font-semibold text-xs">Lv {{ job.level }}</span>
                   {% endif %}
@@ -476,7 +576,7 @@
             </div>
             {% if job.level > 0 and job.xp_max > 0 %}
             <div class="w-full bg-neutral-800 rounded-full h-1">
-              <div class="h-1 rounded-full {% if job.level >= 90 %}bg-yellow-500{% else %}bg-indigo-500{% endif %} csp-width-{% widthratio job.xp_current job.xp_max 100 %}"></div>
+              <div class="h-1 rounded-full {% if job.level == 100 %}bg-yellow-500{% else %}bg-indigo-500{% endif %} csp-width-{% widthratio job.xp_current job.xp_max 100 %}"></div>
             </div>
             {% endif %}
           </div>
@@ -517,7 +617,7 @@
         <div class="cat-group-body hidden px-4 pb-4">
           <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2 mt-2">
             {% for item in items %}
-            <a href="{{ item.url }}" target="_blank" rel="noopener"
+            <a {% url 'ffxiv_collection_entry' 'hairstyles' item.id as detail_url %}href="{{ detail_url }}"
               class="collection-item bg-neutral-800/60 border border-neutral-700/50 rounded-xl p-2.5 flex items-center gap-2 hover:border-pink-700/40 hover:bg-neutral-800 transition group"
               data-name="{{ item.name|lower }}">
               {% if item.icon %}<img src="{{ item.icon }}" alt="" class="w-8 h-8 rounded flex-shrink-0">{% endif %}
@@ -555,7 +655,7 @@
         <div class="cat-group-body hidden px-4 pb-4">
           <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2 mt-2">
             {% for item in items %}
-            <a href="{{ item.url }}" target="_blank" rel="noopener"
+            <a {% url 'ffxiv_collection_entry' 'emotes' item.id as detail_url %}href="{{ detail_url }}"
               class="collection-item bg-neutral-800/60 border border-neutral-700/50 rounded-xl p-2.5 flex items-center gap-2 hover:border-purple-700/40 hover:bg-neutral-800 transition group"
               data-name="{{ item.name|lower }}">
               {% if item.icon %}<img src="{{ item.icon }}" alt="" class="w-8 h-8 rounded flex-shrink-0">{% endif %}
@@ -596,7 +696,7 @@
         <div class="cat-group-body hidden px-4 pb-4">
           <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2 mt-2">
             {% for item in items %}
-            <a href="{{ item.url }}" target="_blank" rel="noopener"
+            <a {% url 'ffxiv_collection_entry' 'orchestrions' item.id as detail_url %}href="{{ detail_url }}"
               class="collection-item bg-neutral-800/60 border border-neutral-700/50 rounded-xl p-2.5 flex items-center gap-2 hover:border-green-700/40 hover:bg-neutral-800 transition group"
               data-name="{{ item.name|lower }}">
               {% if item.icon %}<img src="{{ item.icon }}" alt="" class="w-8 h-8 rounded flex-shrink-0">{% endif %}
@@ -634,7 +734,7 @@
         <div class="cat-group-body hidden px-4 pb-4">
           <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 mt-2">
             {% for item in items %}
-            <a href="{{ item.url }}" target="_blank" rel="noopener"
+            <a {% url 'ffxiv_collection_entry' 'spells' item.id as detail_url %}href="{{ detail_url }}"
               class="collection-item bg-neutral-800/60 border border-neutral-700/50 rounded-xl p-2.5 flex items-center gap-2 hover:border-blue-700/40 hover:bg-neutral-800 transition group"
               data-name="{{ item.name|lower }}">
               {% if item.icon %}<img src="{{ item.icon }}" alt="" class="w-8 h-8 rounded flex-shrink-0">{% endif %}
@@ -675,7 +775,7 @@
         <div class="cat-group-body hidden px-4 pb-4">
           <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2 mt-2">
             {% for item in items %}
-            <a href="{{ item.url }}" target="_blank" rel="noopener"
+            <a {% url 'ffxiv_collection_entry' 'bardings' item.id as detail_url %}href="{{ detail_url }}"
               class="collection-item bg-neutral-800/60 border border-neutral-700/50 rounded-xl p-2.5 flex items-center gap-2 hover:border-amber-700/40 hover:bg-neutral-800 transition group"
               data-name="{{ item.name|lower }}">
               {% if item.icon %}<img src="{{ item.icon }}" alt="" class="w-8 h-8 rounded flex-shrink-0">{% endif %}
@@ -713,7 +813,7 @@
         <div class="cat-group-body hidden px-4 pb-4">
           <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2 mt-2">
             {% for item in items %}
-            <a href="{{ item.url }}" target="_blank" rel="noopener"
+            <a {% url 'ffxiv_collection_entry' 'fashions' item.id as detail_url %}href="{{ detail_url }}"
               class="collection-item bg-neutral-800/60 border border-neutral-700/50 rounded-xl p-2.5 flex items-center gap-2 hover:border-rose-700/40 hover:bg-neutral-800 transition group"
               data-name="{{ item.name|lower }}">
               {% if item.icon %}<img src="{{ item.icon }}" alt="" class="w-8 h-8 rounded flex-shrink-0">{% endif %}
@@ -776,8 +876,7 @@
         <div class="ach-cat-body hidden px-4 pb-4">
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 mt-2">
             {% for item in items %}
-            <a href="https://na.finalfantasyxiv.com/lodestone/character/{{ character.lodestone_id }}/achievement/detail/{{ item.id }}/"
-              target="_blank" rel="noopener"
+            <a href="{% url 'ffxiv_collection_entry' 'achievements' item.id %}"
               class="ach-item flex items-center gap-3 rounded-xl p-2.5 border transition group {% if item.completed %}bg-green-900/10 border-green-800/30 hover:border-green-600/50 hover:bg-green-900/20{% else %}bg-neutral-800/40 border-neutral-700/40 hover:border-neutral-600 hover:bg-neutral-800 opacity-60 hover:opacity-100{% endif %}"
               data-owned="{% if item.completed %}1{% else %}0{% endif %}">
               {% if item.icon %}
@@ -810,32 +909,38 @@
   </div>
 
   <div id="panel-relics" class="hidden">
-    <div class="flex items-center justify-between mb-4">
-      <p class="text-gray-500 text-xs">{% if character.relic_owned_count %}<span class="text-violet-400 font-bold">{{ character.relic_owned_count }}/{{ character.relic_total_count }}</span> owned - {% endif %}{{ relic_total }} relics across {{ relics_grouped|length }} series - click a section to expand</p>
-      <a href="{{ character.collect_url }}" target="_blank" rel="noopener" class="text-indigo-400 hover:text-indigo-300 text-xs flex items-center gap-1"><i class="fas fa-external-link-alt text-[10px]"></i> View progress on FFXIV Collect</a>
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+      <p class="text-gray-300 text-sm">
+        {% if relic_collection.progress_available %}{{ relic_collection.collected }} of {{ relic_collection.total }} relic items recorded in QuestLog.{% else %}Saved relic progress is temporarily unavailable.{% endif %}
+      </p>
+      <div class="flex flex-wrap gap-3">
+        <a href="{% url 'ffxiv_relics' %}" class="text-blue-200 underline text-sm">Open Relic Tracker</a>
+        <a href="{{ character.collect_url }}" target="_blank" rel="noopener" class="text-indigo-400 hover:text-indigo-300 text-xs flex items-center gap-1"><i class="fas fa-external-link-alt text-[10px]" aria-hidden="true"></i> View FFXIV Collect profile</a>
+      </div>
     </div>
+    {% if relic_collection.items_available %}
     <div class="space-y-2" id="relics-accordion">
-      {% for type_name, items in relics_grouped %}
+      {% for group in relic_collection.groups %}
       <div class="relic-group bg-neutral-900 border border-neutral-800 rounded-xl overflow-hidden">
-        <button type="button" data-csp-click="toggleRelicGroup(this)"
+        <button type="button" data-csp-click="toggleRelicGroup(this)" aria-expanded="false" aria-controls="relic-collection-{{ group.id }}"
           class="w-full flex items-center justify-between px-4 py-3 hover:bg-neutral-800 transition text-left">
           <div class="flex items-center gap-3">
             <i class="fas fa-gem text-violet-400 text-xs"></i>
-            <span class="text-white font-semibold text-sm">{{ type_name }}</span>
-            <span class="text-gray-600 text-xs">({{ items|length }})</span>
+            <span class="text-white font-semibold text-sm">{{ group.name }}</span>
+            <span class="text-gray-600 text-xs">{{ group.expansion }} · {% if relic_collection.progress_available %}{{ group.collected }}/{% endif %}{{ group.total }}</span>
           </div>
           <i class="fas fa-chevron-down text-gray-600 text-xs transition-transform relic-chevron"></i>
         </button>
-        <div class="relic-group-content hidden px-4 pb-4">
+        <div id="relic-collection-{{ group.id }}" class="relic-group-content hidden px-4 pb-4">
           <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2 pt-2">
-            {% for item in items %}
-            <a href="{{ item.url }}" target="_blank" rel="noopener"
+            {% for item in group.items %}
+            <a href="{% url 'ffxiv_item' item.id %}"
               class="collection-item bg-neutral-800/60 border border-neutral-700/50 rounded-xl p-2.5 flex items-center gap-2 hover:border-violet-700/40 hover:bg-neutral-800 transition group"
               data-name="{{ item.name|lower }}">
-              {% if item.icon %}<img src="{{ item.icon }}" alt="" class="w-8 h-8 rounded flex-shrink-0">{% else %}<div class="w-8 h-8 rounded bg-violet-900/30 flex items-center justify-center flex-shrink-0"><i class="fas fa-gem text-violet-600 text-[10px]"></i></div>{% endif %}
+              {% if item.icon_url %}<img src="{{ item.icon_url }}" alt="" class="w-8 h-8 rounded flex-shrink-0" loading="lazy">{% else %}<div class="w-8 h-8 rounded bg-violet-900/30 flex items-center justify-center flex-shrink-0"><i class="fas fa-gem text-violet-600 text-[10px]"></i></div>{% endif %}
               <div class="min-w-0 flex-1">
                 <span class="text-gray-300 text-xs font-medium truncate block group-hover:text-white">{{ item.name }}</span>
-                {% if item.owned_pct %}<span class="text-indigo-400/60 text-[10px]">{{ item.owned_pct }} own</span>{% endif %}
+                {% if item.collected %}<span class="text-green-300 text-[10px]">Collected</span>{% endif %}
               </div>
             </a>
             {% endfor %}
@@ -844,6 +949,7 @@
       </div>
       {% endfor %}
     </div>
+    {% else %}<p class="text-sm text-gray-300">Relic item details are temporarily unavailable.</p>{% endif %}
   </div>
 
   <!-- RECORDS panel - grouped by patch era -->
@@ -867,7 +973,7 @@
         <div class="cat-group-body hidden px-4 pb-4">
           <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 mt-2">
             {% for item in items %}
-            <a href="{{ item.url }}" target="_blank" rel="noopener"
+            <a {% url 'ffxiv_collection_entry' 'records' item.id as detail_url %}href="{{ detail_url }}"
               class="collection-item bg-neutral-800/60 border border-neutral-700/50 rounded-xl p-2.5 flex items-center gap-2 hover:border-teal-700/40 hover:bg-neutral-800 transition group"
               data-name="{{ item.name|lower }}">
               {% if item.icon %}<img src="{{ item.icon }}" alt="" class="w-8 h-8 rounded flex-shrink-0">{% endif %}
@@ -886,172 +992,333 @@
   </div>
 
 
+  <div id="collection-next" class="hidden my-3">
+    <button type="button" id="collection-more-button" data-csp-click="showMoreCollectionItems()" class="xiv-list-more">Show more</button>
+  </div>
+
+  <!-- XP/Legacy reward teaser -->
+  <div class="bg-gradient-to-r from-yellow-900/20 to-amber-900/10 border border-yellow-700/30 rounded-2xl p-4 mb-4">
+    <p class="text-yellow-300 font-bold text-sm mb-2"><i class="fas fa-star mr-2"></i>Earn XP and Legacy Rank points for your in-game achievements</p>
+    <div class="grid grid-cols-3 sm:grid-cols-6 gap-1.5 text-xs">
+      <div class="bg-neutral-900/60 rounded-lg p-2 text-center"><p class="text-white font-bold">+300 XP</p><p class="text-gray-500 text-[10px]">Mentor Crown</p></div>
+      <div class="bg-neutral-900/60 rounded-lg p-2 text-center"><p class="text-white font-bold">+250 XP</p><p class="text-gray-500 text-[10px]">Ultimate Clear</p></div>
+      <div class="bg-neutral-900/60 rounded-lg p-2 text-center"><p class="text-white font-bold">+500 XP</p><p class="text-gray-500 text-[10px]">All Mounts</p></div>
+      <div class="bg-neutral-900/60 rounded-lg p-2 text-center"><p class="text-indigo-300 font-bold">+500 LM</p><p class="text-gray-500 text-[10px]">Mentor Crown</p></div>
+      <div class="bg-neutral-900/60 rounded-lg p-2 text-center"><p class="text-indigo-300 font-bold">+300 LM</p><p class="text-gray-500 text-[10px]">Ultimate Clear</p></div>
+      <div class="bg-neutral-900/60 rounded-lg p-2 text-center"><p class="text-indigo-300 font-bold">+500 LM</p><p class="text-gray-500 text-[10px]">All Mounts</p></div>
+    </div>
+  </div>
+
+  <!-- Rewards earned -->
+  {% if rewards_earned %}
+  <div class="bg-neutral-900 border border-yellow-700/20 rounded-2xl p-4 mb-6">
+    <p class="text-yellow-400 font-bold text-sm mb-3"><i class="fas fa-star mr-2"></i>Achievements Rewarded</p>
+    <div class="flex flex-wrap gap-2">
+      {% for r in rewards_earned %}
+      <div class="flex items-center gap-2 bg-neutral-800/60 border border-neutral-700/50 rounded-lg px-3 py-1.5">
+        <i class="fas fa-check-circle text-green-400 text-xs"></i>
+        <span class="text-gray-300 text-xs font-semibold">{{ r.name }}</span>
+        {% if r.xp %}<span class="text-yellow-400 text-[10px] font-bold">+{{ r.xp }}XP</span>{% endif %}
+        {% if r.legacy %}<span class="text-indigo-400 text-[10px] font-bold">+{{ r.legacy }}LM</span>{% endif %}
+      </div>
+      {% endfor %}
+    </div>
+  </div>
   {% endif %}
 
+  </div>
+  {% endif %}
+  </div>
 </div>
 
 <script nonce="{{ request.csp_nonce }}">
-document.addEventListener('DOMContentLoaded', function() {
-  {% if character %}
-  // Sync time display
-  const lastSynced = {{ character.last_synced_at|default:"null" }};
-  if (lastSynced) {
-    const ago = Math.floor((Date.now()/1000 - lastSynced) / 60);
-    const agoEl = document.getElementById('sync-ago');
-    if (agoEl) {
-      if (ago < 1) agoEl.textContent = 'just now';
-      else if (ago < 60) agoEl.textContent = ago + 'm ago';
-      else agoEl.textContent = Math.floor(ago/60) + 'h ago';
-    }
+let characterActionBusy = false;
+let syncGeneration = 0;
+let activeCollectionTab = 'mounts';
+let activeCharacterSection = 'overview';
+const collectionBatch = 16;
+let collectionLimit = collectionBatch;
+
+document.addEventListener('DOMContentLoaded', () => {
+  if (new URLSearchParams(window.location.search).get('tab') === 'relics' && document.getElementById('panel-relics')) {
+    openCharacterCollection('relics');
   }
-  {% endif %}
 });
 
-// ── Character Search ───────────────────────────────────────────────────────
+function revealCharacterSharing() {
+  const sharing = document.getElementById('character-sharing');
+  if (sharing && window.location.hash === '#character-sharing') sharing.open = true;
+}
 
-let selectedCharacter = null;
+window.addEventListener('hashchange', revealCharacterSharing);
+document.addEventListener('click', async event => {
+  if (event.target.closest('a[href="#character-sharing"]')) {
+    const sharing = document.getElementById('character-sharing');
+    if (sharing) sharing.open = true;
+  }
+  if (!event.target.closest('#xiv-copy-character')) return;
+  const field = document.getElementById('xiv-character-share-url');
+  const status = document.getElementById('xiv-copy-status');
+  try {
+    await navigator.clipboard.writeText(field.value);
+    status.textContent = 'Character link copied.';
+  } catch {
+    field.focus();
+    field.select();
+    status.textContent = 'The link is selected. Use your browser’s copy command.';
+  }
+});
 
-function searchCharacters() {
+document.addEventListener('DOMContentLoaded', () => {
+  revealCharacterSharing();
+  const form = document.getElementById('character-search-form');
+  form?.addEventListener('submit', event => {
+    event.preventDefault();
+    searchCharacters();
+  });
+  if (document.getElementById('xiv-sheet-nav')) filterCollection();
+  updateLastSynced();
+  updateAchievementProgress();
+});
+
+function characterStatus(message) {
+  const status = document.getElementById('character-status');
+  status.textContent = message;
+  status.classList.toggle('hidden', !message);
+}
+
+function searchError(message) {
+  const error = document.getElementById('search-error');
+  error.textContent = message;
+  error.classList.toggle('hidden', !message);
+}
+
+function updateLastSynced() {
+  const label = document.getElementById('sync-ago');
+  const timestamp = Number(label?.dataset.timestamp || 0);
+  if (!timestamp) return;
+  const minutes = Math.max(0, Math.floor((Date.now() / 1000 - timestamp) / 60));
+  label.textContent = minutes < 1 ? 'just now' : minutes < 60
+    ? minutes + ' min ago' : Math.floor(minutes / 60) + ' hr ago';
+}
+
+async function searchCharacters() {
+  const form = document.getElementById('character-search-form');
   const name = document.getElementById('char-name-input').value.trim();
-  const world = document.getElementById('char-world-input').value.trim();
-  const errEl = document.getElementById('search-error');
-  const resultsEl = document.getElementById('search-results');
+  const world = document.getElementById('char-world-input');
+  const results = document.getElementById('search-results');
   const btn = document.getElementById('search-btn');
-
-  errEl.classList.add('hidden');
+  if (characterActionBusy || btn.disabled) return;
+  searchError('');
+  world.removeAttribute('aria-invalid');
   if (name.length < 2) {
-    errEl.textContent = 'Enter at least 2 characters.';
-    errEl.classList.remove('hidden');
+    searchError('Enter at least 2 characters.');
     return;
   }
-
   btn.disabled = true;
-  btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i>Searching...';
-  resultsEl.innerHTML = '';
-  resultsEl.classList.add('hidden');
-
+  btn.textContent = 'Searching…';
+  results.replaceChildren();
+  results.classList.add('hidden');
   const params = new URLSearchParams({name});
-  if (world) params.set('world', world);
-
-  csrfFetch('/api/ffxiv/characters/search/?' + params.toString())
-    .then(r => r.json())
-    .then(data => {
-      btn.disabled = false;
-      btn.innerHTML = '<i class="fas fa-search mr-1"></i>Search';
-      if (data.error) {
-        errEl.textContent = data.error;
-        errEl.classList.remove('hidden');
-        return;
-      }
-      if (!data.results || data.results.length === 0) {
-        errEl.textContent = 'No characters found. Check the name spelling and try including the world name.';
-        errEl.classList.remove('hidden');
-        return;
-      }
-      resultsEl.classList.remove('hidden');
-      resultsEl.innerHTML = data.results.map(c => `
-        <button data-csp-click='selectCharacter(${JSON.stringify(c)})'
-          class="w-full flex items-center gap-3 bg-neutral-800/60 hover:bg-neutral-800 border border-neutral-700/50 rounded-xl p-3 text-left transition">
-          ${c.avatar_url ? `<img src="${escapeHtml(c.avatar_url)}" class="w-10 h-10 rounded-full object-cover flex-shrink-0" alt="">` : '<div class="w-10 h-10 rounded-full bg-indigo-800 flex-shrink-0"></div>'}
-          <div>
-            <p class="text-white font-bold text-sm">${escapeHtml(c.name)}</p>
-            <p class="text-gray-400 text-xs">${escapeHtml(c.world)}</p>
-          </div>
-          <i class="fas fa-chevron-right text-gray-600 text-xs ml-auto"></i>
-        </button>
-      `).join('');
-    })
-    .catch(() => {
-      btn.disabled = false;
-      btn.innerHTML = '<i class="fas fa-search mr-1"></i>Search';
-      errEl.textContent = 'Search failed. Please try again.';
-      errEl.classList.remove('hidden');
-    });
-}
-
-function selectCharacter(c) {
-  selectedCharacter = c;
-  document.getElementById('confirm-avatar').src = c.avatar_url || '';
-  document.getElementById('confirm-name').textContent = c.name;
-  document.getElementById('confirm-world').textContent = c.world;
-  document.getElementById('search-results').classList.add('hidden');
-  document.getElementById('confirm-panel').classList.remove('hidden');
-}
-
-function cancelConfirm() {
-  selectedCharacter = null;
-  document.getElementById('confirm-panel').classList.add('hidden');
-  document.getElementById('search-results').classList.remove('hidden');
-}
-
-function linkCharacter() {
-  if (!selectedCharacter) return;
-  const btn = document.getElementById('link-btn');
-  btn.disabled = true;
-  btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i>Linking...';
-
-  csrfFetch('/api/ffxiv/characters/link/', {
-    method: 'POST',
-    headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({lodestone_id: selectedCharacter.lodestone_id}),
-  }).then(r => r.json()).then(data => {
+  if (world.value.trim()) params.set('world', world.value.trim());
+  try {
+    const response = await csrfFetch('/api/ffxiv/characters/search/?' + params);
+    const data = await response.json();
     if (data.error) {
-      btn.disabled = false;
-      btn.innerHTML = '<i class="fas fa-link mr-1"></i>Link This Character';
-      document.getElementById('search-error').textContent = data.error;
-      document.getElementById('search-error').classList.remove('hidden');
+      searchError(data.error);
+      if (data.field === 'world') {
+        world.setAttribute('aria-invalid', 'true');
+        world.focus();
+      }
       return;
     }
-    // Reload to show the collection view
-    window.location.reload();
-  }).catch(() => {
+    if (!response.ok) throw new Error('Search failed.');
+    if (!data.results.length) {
+      searchError('No characters found. Check the name spelling and try including the Home World.');
+      return;
+    }
+    if (!form.isConnected) return;
+    const template = document.getElementById('character-result-template');
+    for (const character of data.results) {
+      const row = template.content.firstElementChild.cloneNode(true);
+      row.querySelector('[data-character-name]').textContent = character.name;
+      row.querySelector('[data-character-world]').textContent = character.world;
+      if (character.avatar_url) {
+        const avatar = row.querySelector('img');
+        avatar.src = character.avatar_url;
+        avatar.classList.remove('hidden');
+      }
+      const link = row.querySelector('[data-link-and-sync]');
+      link.setAttribute('aria-label', 'Link and sync ' + character.name + ' on ' + character.world);
+      link.addEventListener('click', () => linkCharacter(character, link));
+      results.appendChild(row);
+    }
+    results.classList.remove('hidden');
+  } catch (error) {
+    searchError('Search failed. Please try again.');
+  } finally {
     btn.disabled = false;
-    btn.innerHTML = '<i class="fas fa-link mr-1"></i>Link This Character';
-  });
+    btn.textContent = 'Search';
+  }
 }
 
-// ── Sync ──────────────────────────────────────────────────────────────────
-
-function syncCharacter(lodestoneId) {
-  const btn = document.getElementById('sync-btn');
-  const icon = document.getElementById('sync-icon');
-  btn.disabled = true;
-  icon.className = 'fas fa-spinner fa-spin';
-  btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Syncing...';
-
-  csrfFetch('/api/ffxiv/characters/sync/', {
+async function characterPost(action, lodestoneId) {
+  const response = await csrfFetch('/api/ffxiv/characters/' + action + '/', {
     method: 'POST',
     headers: {'Content-Type': 'application/json'},
     body: JSON.stringify({lodestone_id: lodestoneId}),
-  }).then(r => r.json()).then(data => {
-    btn.disabled = false;
-    if (data.error) {
-      btn.innerHTML = '<i class="fas fa-exclamation-circle text-red-400"></i> ' + escapeHtml(data.error);
-      return;
-    }
-    // Show rewards toast if any
-    if (data.rewards && data.rewards.length > 0) {
-      data.rewards.forEach(r => showRewardToast(r.name, r.xp, r.legacy));
-    }
-    // Mounts/minions done. Achievements scrape runs in background - poll until ready then reload.
-    btn.innerHTML = '<i class="fas fa-spinner fa-spin text-yellow-400"></i> Loading achievements...';
-    let pollCount = 0;
-    function pollAchievements() {
-      pollCount++;
-      if (pollCount > 20) { window.location.reload(); return; } // give up after 40s
-      fetch('/api/ffxiv/characters/achievements-ready/?lodestone_id=' + encodeURIComponent(lodestoneId))
-        .then(r => r.json()).then(d => {
-          if (d.ready) { window.location.reload(); }
-          else { setTimeout(pollAchievements, 2000); }
-        }).catch(() => setTimeout(pollAchievements, 2000));
-    }
-    setTimeout(pollAchievements, 3000);
-  }).catch(() => {
-    btn.disabled = false;
-    btn.innerHTML = '<i class="fas fa-sync-alt"></i> Sync Now';
   });
+  const data = await response.json();
+  if (!response.ok || !data.ok) {
+    const error = new Error(data.error || 'QuestLog could not complete the request.');
+    error.syncStatus = data.status;
+    throw error;
+  }
+  return data;
 }
 
+function showPendingCharacter(character) {
+  const content = document.getElementById('collection-content');
+  const card = document.createElement('section');
+  card.className = 'rounded-xl border border-neutral-800 bg-neutral-900 p-5';
+  const name = document.createElement('h2');
+  name.className = 'text-xl font-bold text-white';
+  name.textContent = character.name;
+  const world = document.createElement('p');
+  world.className = 'mb-3 text-gray-300';
+  world.textContent = [character.world, character.datacenter].filter(Boolean).join(' · ');
+  const counts = document.createElement('p');
+  counts.className = 'mb-3 text-gray-300';
+  counts.id = 'pending-collection-counts';
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.id = 'sync-btn';
+  button.className = 'rounded-lg bg-indigo-700 px-4 py-3 text-sm font-semibold text-white disabled:opacity-60';
+  button.textContent = 'Sync now';
+  button.addEventListener('click', () => syncCharacter(character.lodestone_id));
+  card.append(name, world, counts, button);
+  content.dataset.characterId = character.lodestone_id;
+  content.replaceChildren(card);
+}
+
+async function refreshCollection(lodestoneId, generation) {
+  const response = await fetch(window.location.pathname, {credentials: 'same-origin', cache: 'no-store'});
+  if (!response.ok || response.redirected) throw new Error('Collection refresh failed.');
+  const page = new DOMParser().parseFromString(await response.text(), 'text/html');
+  const next = page.getElementById('collection-content');
+  const current = document.getElementById('collection-content');
+  if (generation !== syncGeneration) return;
+  if (next?.dataset.characterId !== lodestoneId || current.dataset.characterId !== lodestoneId) {
+    throw new Error('Collection refresh did not match this character.');
+  }
+  const focusId = current.contains(document.activeElement) ? document.activeElement.id : '';
+  const search = current.querySelector('#collection-search')?.value || '';
+  const sharingWasOpen = current.querySelector('#character-sharing')?.open;
+  current.replaceWith(next);
+  if (sharingWasOpen) {
+    const sharing = next.querySelector('#character-sharing');
+    if (sharing) sharing.open = true;
+  }
+  revealCharacterSharing();
+  showCharacterSection(activeCharacterSection);
+  const savedLimit = collectionLimit;
+  switchTab(activeCollectionTab);
+  collectionLimit = savedLimit;
+  const filter = document.getElementById('collection-search');
+  if (filter) {
+    filter.value = search;
+    filterCollection();
+  }
+  if (focusId) document.getElementById(focusId)?.focus({preventScroll: true});
+  updateLastSynced();
+  updateAchievementProgress();
+}
+
+async function linkCharacter(character, button) {
+  if (characterActionBusy) return;
+  characterActionBusy = true;
+  const searchButton = document.getElementById('search-btn');
+  searchButton.disabled = true;
+  button.disabled = true;
+  searchError('');
+  characterStatus('Linking ' + character.name + '…');
+  try {
+    const result = await characterPost('link', character.lodestone_id);
+    if (result.character?.lodestone_id !== character.lodestone_id) throw new Error('Could not confirm the linked character.');
+    showPendingCharacter(result.character);
+  } catch (error) {
+    searchError(error.message || 'Linking failed. Please try again.');
+    characterStatus('');
+    return;
+  } finally {
+    searchButton.disabled = false;
+    button.disabled = false;
+    characterActionBusy = false;
+  }
+  document.getElementById('character-status').focus({preventScroll: true});
+  await syncCharacter(character.lodestone_id);
+}
+
+async function syncCharacter(lodestoneId) {
+  const content = document.getElementById('collection-content');
+  if (characterActionBusy || content.dataset.characterId !== lodestoneId) return;
+  characterActionBusy = true;
+  const generation = ++syncGeneration;
+  const button = document.getElementById('sync-btn');
+  const hadFocus = document.activeElement === button;
+  button.disabled = true;
+  characterStatus('Syncing your character…');
+  let synced = false;
+  try {
+    const data = await characterPost('sync', lodestoneId);
+    synced = true;
+    const mounts = content.querySelector('[data-count="mounts"]');
+    const minions = content.querySelector('[data-count="minions"]');
+    const pending = document.getElementById('pending-collection-counts');
+    if (mounts) mounts.textContent = data.mount_count;
+    if (minions) minions.textContent = data.minion_count;
+    if (pending) pending.textContent = data.mount_count + ' mounts · ' + data.minion_count + ' minions';
+    for (const reward of data.rewards || []) showRewardToast(reward.name, reward.xp, reward.legacy);
+    characterStatus('Mounts and minions synced. Loading achievements…');
+    await refreshCollection(lodestoneId, generation);
+    void waitForAchievements(lodestoneId, generation);
+  } catch (error) {
+    if (!synced && error.syncStatus === 'private') {
+      try {
+        await refreshCollection(lodestoneId, generation);
+      } catch {
+        // The original sync error is still reported below.
+      }
+    }
+    characterStatus(synced ? 'Sync finished. Refresh My Character to see the full collection.'
+      : 'Your character is linked. ' + (error.message || 'Sync failed. Please try again.'));
+    document.getElementById('sync-btn').textContent = 'Retry sync';
+  } finally {
+    characterActionBusy = false;
+    const syncButton = document.getElementById('sync-btn');
+    syncButton.disabled = false;
+    if (hadFocus && document.activeElement === document.body) syncButton.focus({preventScroll: true});
+  }
+}
+
+async function waitForAchievements(lodestoneId, generation) {
+  const endpoint = '/api/ffxiv/characters/achievements-ready/?lodestone_id=' + encodeURIComponent(lodestoneId);
+  for (let attempt = 0; attempt < 20; attempt++) {
+    await new Promise(resolve => setTimeout(resolve, attempt ? 2000 : 3000));
+    if (generation !== syncGeneration) return;
+    try {
+      const response = await fetch(endpoint, {cache: 'no-store', credentials: 'same-origin'});
+      if (response.ok && !response.redirected && (await response.json()).ready) {
+        await refreshCollection(lodestoneId, generation);
+        if (generation === syncGeneration) characterStatus('Character synced.');
+        return;
+      }
+    } catch (error) {
+      // The synced collection remains usable while the background check retries.
+    }
+  }
+  if (generation === syncGeneration) characterStatus('Mounts and minions synced. Achievements are still unavailable.');
+}
 function showRewardToast(name, xp, legacy) {
   const toast = document.createElement('div');
   toast.className = 'fixed bottom-6 right-6 bg-yellow-600 text-white font-bold text-sm px-5 py-3 rounded-xl shadow-xl z-50 flex items-center gap-2';
@@ -1068,11 +1335,36 @@ const TABS = [
   'bardings', 'fashions', 'achievements', 'relics', 'records',
 ];
 
+function showCharacterSection(section, revealNavigation = false) {
+  activeCharacterSection = section;
+  for (const panel of document.querySelectorAll('[data-xiv-section]')) {
+    panel.classList.toggle('hidden', !panel.dataset.xivSection.split(' ').includes(section));
+  }
+  const grid = document.getElementById('xiv-sheet-grid');
+  if (grid) {
+    grid.classList.toggle('hidden', !['overview', 'gear', 'jobs'].includes(section));
+    grid.classList.toggle('xiv-single-panel', section !== 'overview');
+  }
+  document.querySelectorAll('#xiv-sheet-nav a').forEach(link => {
+    const selected = link.dataset.xivTarget === section;
+    link.setAttribute('aria-current', selected ? 'true' : 'false');
+  });
+  if (revealNavigation) document.getElementById('xiv-sheet-nav')?.scrollIntoView({block: 'start'});
+}
+
+function openCharacterCollection(tab) {
+  showCharacterSection('collections', true);
+  switchTab(tab);
+}
+
 function switchTab(tab) {
+  collectionLimit = collectionBatch;
+  activeCollectionTab = tab;
   TABS.forEach(t => {
     document.getElementById('panel-' + t)?.classList.add('hidden');
     const btn = document.getElementById('tab-' + t);
     if (btn) {
+      btn.setAttribute('aria-pressed', 'false');
       btn.classList.remove('bg-yellow-600', 'text-white');
       btn.classList.add('text-gray-400', 'hover:text-white');
     }
@@ -1080,6 +1372,7 @@ function switchTab(tab) {
   document.getElementById('panel-' + tab)?.classList.remove('hidden');
   const activeBtn = document.getElementById('tab-' + tab);
   if (activeBtn) {
+    activeBtn.setAttribute('aria-pressed', 'true');
     activeBtn.classList.add('bg-yellow-600', 'text-white');
     activeBtn.classList.remove('text-gray-400', 'hover:text-white');
   }
@@ -1122,7 +1415,7 @@ function filterAchievements(mode, btn) {
   });
 }
 
-document.addEventListener('DOMContentLoaded', function() {
+function updateAchievementProgress() {
   // Compute earned count + progress bar per category
   document.querySelectorAll('.ach-cat').forEach(cat => {
     const items = cat.querySelectorAll('.ach-item');
@@ -1133,13 +1426,14 @@ document.addEventListener('DOMContentLoaded', function() {
     const bar = cat.querySelector('.ach-cat-bar');
     if (bar) cspSetStyle(bar, 'width', total ? `${Math.round(done / total * 100)}%` : '0%');
   });
-});
+}
 
 function toggleRelicGroup(btn) {
   const content = btn.nextElementSibling;
   const chevron = btn.querySelector('.relic-chevron');
   const isHidden = content.classList.contains('hidden');
   content.classList.toggle('hidden', !isHidden);
+  btn.setAttribute('aria-expanded', String(isHidden));
   if (chevron) cspSetStyle(chevron, 'transform', isHidden ? 'rotate(180deg)' : '');
 }
 
@@ -1153,18 +1447,42 @@ function toggleCatGroup(btn) {
 
 // ── Collection search filter ──────────────────────────────────────────────
 
+function resetCollectionSearch() {
+  collectionLimit = collectionBatch;
+  filterCollection();
+}
+
+function showMoreCollectionItems() {
+  collectionLimit += collectionBatch;
+  filterCollection();
+}
+
 function filterCollection() {
-  const q = document.getElementById('collection-search').value.toLowerCase();
+  const q = document.getElementById('collection-search').value.trim().toLowerCase();
+  const activePanel = document.getElementById('panel-' + activeCollectionTab);
+  const paginate = ['mounts', 'minions', 'missing-mounts', 'missing-minions'].includes(activeCollectionTab);
+  let matching = 0;
   document.querySelectorAll('.collection-item').forEach(el => {
-    const visible = el.dataset.name.includes(q);
+    let visible = el.dataset.name.includes(q);
+    if (visible && activePanel?.contains(el)) {
+      matching++;
+      visible = !paginate || matching <= collectionLimit;
+    }
     cspSetStyle(el, 'display', visible ? '' : 'none');
   });
+  const more = document.getElementById('collection-next');
+  more.classList.toggle('hidden', !paginate || matching <= collectionLimit);
+  document.getElementById('collection-result-count').textContent = paginate
+    ? `${Math.min(matching, collectionLimit)} of ${matching} items`
+    : activeCollectionTab === 'relics' && q ? `${matching} matching items` : '';
   // Relic groups
   document.querySelectorAll('.relic-group').forEach(group => {
     const content = group.querySelector('.relic-group-content');
     if (!content) return;
     if (!q) {
+      group.classList.remove('hidden');
       content.classList.add('hidden');
+      group.querySelector('[aria-expanded]')?.setAttribute('aria-expanded', 'false');
       const chevron = group.querySelector('.relic-chevron');
       if (chevron) cspSetStyle(chevron, 'transform', '');
       return;
@@ -1172,7 +1490,9 @@ function filterCollection() {
     const hasVisible = Array.from(content.querySelectorAll('.collection-item')).some(
       el => el.dataset.name.includes(q)
     );
+    group.classList.toggle('hidden', activeCollectionTab === 'relics' && !hasVisible);
     content.classList.toggle('hidden', !hasVisible);
+    group.querySelector('[aria-expanded]')?.setAttribute('aria-expanded', String(hasVisible));
     const chevron = group.querySelector('.relic-chevron');
     if (chevron) cspSetStyle(chevron, 'transform', hasVisible ? 'rotate(180deg)' : '');
   });
@@ -1195,12 +1515,5 @@ function filterCollection() {
   });
 }
 
-// Allow Enter key in character search
-document.addEventListener('DOMContentLoaded', function() {
-  const nameInput = document.getElementById('char-name-input');
-  if (nameInput) {
-    nameInput.addEventListener('keydown', e => { if (e.key === 'Enter') searchCharacters(); });
-  }
-});
 </script>
 {% endblock web_content %}

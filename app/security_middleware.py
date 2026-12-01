@@ -386,11 +386,13 @@ class SecurityMiddleware:
                 return HttpResponseNotFound()
 
         response = self.get_response(request)
+        microphone = 'self' if getattr(response, 'alfador_web_microphone', False) else ''
         response['Permissions-Policy'] = (
-            'camera=(), microphone=(), geolocation=(), payment=(), usb=()'
+            f'camera=(), microphone=({microphone}), geolocation=(), payment=(), usb=()'
         )
         response['X-Content-Type-Options'] = 'nosniff'
-        response['Referrer-Policy'] = 'strict-origin-when-cross-origin'
+        if response.get('Referrer-Policy') not in ('no-referrer', 'same-origin'):
+            response['Referrer-Policy'] = 'strict-origin-when-cross-origin'
         return response
 
     @staticmethod

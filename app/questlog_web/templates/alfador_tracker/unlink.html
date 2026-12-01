@@ -1,5 +1,11 @@
 {% extends "questlog_web/base_web.html" %}
 {% block title %}Unlink Tracker | QuestLog{% endblock %}
+{% block head_extra %}
+  {{ block.super }}
+  {% if linked %}
+    <meta name="referrer" content="same-origin">
+  {% endif %}
+{% endblock %}
 {% block web_content %}
 <main class="mx-auto max-w-xl px-6 py-12 space-y-5">
   <h1 class="text-3xl font-bold">Unlink Tracker</h1>

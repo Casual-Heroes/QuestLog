@@ -1256,6 +1256,12 @@ class BridgeAuthorizationTests(SimpleTestCase):
             [1, 3],
         )
         self.assertEqual([bridge['id'] for bridge in payload['bridges']], [1])
+        bridge = payload['bridges'][0]
+        self.assertEqual(
+            (bridge['discord_guild_name'], bridge['discord_channel_name'],
+             bridge['fluxer_guild_name'], bridge['fluxer_channel_name']),
+            ('Discord 100', 'general', 'Fluxer 200', 'general'),
+        )
 
     def test_existing_bridge_remains_visible_to_discord_owner_without_fluxer_link(self):
         self.add_discord_guild(100, 7, 101)
@@ -1278,6 +1284,8 @@ class BridgeAuthorizationTests(SimpleTestCase):
         payload = json.loads(response.content)
         self.assertEqual([bridge['id'] for bridge in payload['bridges']], [1])
         self.assertEqual(payload['bridge_fluxer_guilds'], [])
+        self.assertEqual(payload['bridges'][0]['discord_channel_name'], 'general')
+        self.assertNotIn('fluxer_channel_name', payload['bridges'][0])
 
     def test_fresh_fluxer_dashboard_session_is_valid_owner_proof(self):
         request = RequestFactory().get('/dashboard/fluxer/')

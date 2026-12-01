@@ -134,11 +134,12 @@ def _revision(row):
     return reads.revision({field: row[field] for field in ('id', 'user_id', 'game', 'game_mode', 'ended_at', 'is_hardcore', 'is_archived')})
 
 
-def _payload(data):
+def _payload(data, *, allow_new=False):
     fields = {'journey_id', 'game', 'release', 'save_identity', 'character_identity',
         'save_slot', 'existing_lock_commitment', 'character_label', 'preserve_existing_locks'}
     exact_fields(data, fields, fields)
-    identifier(data['journey_id'])
+    if not (allow_new and data['journey_id'] is None):
+        identifier(data['journey_id'])
     if not isinstance(data['game'], str) or data['game'] not in reads.TABLES or data['preserve_existing_locks'] is not True:
         raise TrackerError('invalid_request')
     for field, size in (('save_identity', 64), ('character_identity', 32), ('existing_lock_commitment', 64)):

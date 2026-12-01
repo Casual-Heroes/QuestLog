@@ -3,79 +3,179 @@
 {% block title %}FFXIV Housing Tracker | QuestLog{% endblock %}
 
 {% block web_content %}
-<div class="p-4 sm:p-6 max-w-7xl mx-auto">
-
-  <!-- Header -->
-  <div class="flex flex-col sm:flex-row sm:items-end gap-4 mb-6">
-    <div class="flex items-center gap-4">
-      <div class="w-14 h-14 rounded-2xl bg-teal-900/40 border border-teal-800/40 flex items-center justify-center flex-shrink-0">
-        <i class="fas fa-home text-teal-400 text-2xl"></i>
-      </div>
-      <div>
-        <h1 class="text-3xl font-extrabold text-white leading-tight">Housing Tracker</h1>
-        <p class="text-teal-300 text-sm font-medium">Open plots across all FFXIV worlds - powered by PaissaDB</p>
-      </div>
+{% include "questlog_web/partials/ffxiv_hub_style.html" %}
+<style nonce="{{ request.csp_nonce }}">
+.xiv-housing-controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: .8rem;
+}
+.xiv-housing-controls select { min-height: 2.75rem; }
+.xiv-housing-control-panel, .xiv-housing-status {
+  border: 1px solid #425978;
+  border-radius: .85rem;
+  background: linear-gradient(120deg, #15283e, #121b30);
+}
+.xiv-housing .xiv-banner {
+  min-height: 8rem;
+  padding: .9rem 1.2rem;
+  margin-bottom: .75rem;
+  border-color: #769dc3;
+  background: radial-gradient(ellipse at 85% -35%, #3d668c, transparent 70%),
+    linear-gradient(120deg, #142137, #262241);
+}
+.xiv-housing .xiv-banner h1 { color: #e5f7ff; font-size: clamp(1.65rem, 4vw, 2.35rem); }
+.xiv-housing-plot {
+  display: grid;
+  min-width: 0;
+  align-content: start;
+  gap: .6rem;
+  overflow: hidden;
+  padding: .8rem;
+  border: 1px solid #435c77;
+  border-radius: .7rem;
+  background: linear-gradient(145deg, #182841, #151c2f);
+}
+.xiv-housing-plot:hover { border-color: var(--district-accent, var(--xiv-blue)); }
+.xiv-housing-plot[data-district="339"] {
+  --district-accent: #79cef6;
+  --district-art: url("{% static 'ffxiv/art/mist.webp' %}");
+}
+.xiv-housing-plot[data-district="340"] {
+  --district-accent: #94daae;
+  --district-art: url("{% static 'ffxiv/art/lavender-beds.webp' %}");
+}
+.xiv-housing-plot[data-district="341"] {
+  --district-accent: #f1c281;
+  --district-art: url("{% static 'ffxiv/art/goblet.webp' %}");
+}
+.xiv-housing-plot[data-district="641"] {
+  --district-accent: #ffaac7;
+  --district-art: url("{% static 'ffxiv/art/shirogane.webp' %}");
+}
+.xiv-housing-plot[data-district="979"] {
+  --district-accent: #bfbbff;
+  --district-art: url("{% static 'ffxiv/art/empyreum.webp' %}");
+}
+.xiv-plot-heading, .xiv-plot-badges, .xiv-plot-footer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .35rem .55rem;
+}
+.xiv-plot-heading {
+  align-content: end;
+  margin: -.8rem -.8rem 0;
+  padding: 2.8rem .8rem .55rem;
+  border-bottom: 2px solid var(--district-accent, #425570);
+  background: linear-gradient(0deg, #101a2b, #101a2b70 55%, #101a2b16),
+    var(--district-art, none) center 48% / cover;
+  background-color: #182841;
+}
+.xiv-plot-heading i { color: var(--district-accent, var(--xiv-blue)); }
+.xiv-plot-heading h3 { font-weight: 700; color: #fff; text-shadow: 0 1px 5px #030811; overflow-wrap: anywhere; }
+.xiv-plot-badges span {
+  border: 1px solid #53708f;
+  border-radius: 999px;
+  padding: .15rem .5rem;
+  color: #d6ecff;
+  background: #1c2d46;
+  font-size: .75rem;
+  font-weight: 700;
+}
+.xiv-plot-badges .xiv-plot-eligibility { border-color: #9e7d4c; color: #ffe0a5; background: #352b2d; }
+.xiv-plot-badges .xiv-plot-unknown { border-color: #53708f; color: #c2cde2; background: #202b41; }
+.xiv-plot-facts { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: .4rem; }
+.xiv-plot-facts dt, .xiv-housing-plot-meta { color: var(--xiv-muted); font-size: .75rem; }
+.xiv-plot-facts dd { color: #f8faff; font-size: .88rem; font-weight: 700; overflow-wrap: anywhere; }
+.xiv-plot-facts .xiv-plot-entries { color: #ffdda3; }
+.xiv-plot-footer { justify-content: space-between; border-top: 1px solid #3a4a64; padding-top: .45rem; }
+.xiv-plot-map { color: var(--xiv-blue); font-weight: 700; font-size: .78rem; }
+.xiv-filter-row { display: flex; flex-wrap: wrap; gap: .45rem .85rem; margin-top: .6rem; }
+.xiv-filter-group { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; min-width: 0; }
+.xiv-filter-group legend { color: #c2d9ed; font-size: .8rem; padding-bottom: .2rem; }
+.xiv-filter-group button {
+  border: 1px solid #4b6280;
+  border-radius: .45rem;
+  padding: .38rem .62rem;
+  color: #e4edf9;
+  background: #101b30;
+  font-size: .82rem;
+}
+.xiv-filter-group button[aria-pressed="true"] {
+  border-color: #e4c483;
+  color: #ffe8b4;
+  background: #413326;
+}
+.xiv-housing-stat { color: var(--xiv-blue); font-weight: 700; }
+</style>
+<div class="xiv-shell xiv-housing p-4 sm:p-6 max-w-7xl mx-auto">
+  {% include "questlog_web/partials/ffxiv_navigation.html" with active_page="ffxiv_tools" %}
+  <header class="xiv-banner xiv-tools-banner">
+    <img src="{% static 'ffxiv/art/shirogane.webp' %}" alt="" class="xiv-tools-art">
+    <div>
+      <h1><i class="fas fa-home text-2xl" aria-hidden="true"></i> Housing Tracker</h1>
+      <p>Find FFXIV plots and check when you can enter the lottery.</p>
     </div>
-    <div class="sm:ml-auto">
-      <a href="/ffxiv/tools/" class="text-xs text-gray-500 hover:text-gray-300 transition flex items-center gap-1">
-        <i class="fas fa-arrow-left text-[10px]"></i> Back to FFXIV Tools
-      </a>
-    </div>
-  </div>
-
-  <!-- Info banner -->
-  <div class="bg-teal-900/20 border border-teal-800/30 rounded-xl p-4 mb-6 flex items-start gap-3">
-    <i class="fas fa-info-circle text-teal-400 mt-0.5 flex-shrink-0"></i>
-    <div class="text-xs text-gray-400 leading-relaxed">
-      Plot data is <span class="text-white font-medium">manually synced</span> from the PaissaDB community scouting network.
-      All current plots use the <span class="text-white font-medium">Lottery system</span>.
-      Click any plot card to open that district on <span class="text-white font-medium">Gametora's ward map</span> for that world.
-      Always verify availability in-game before entering a lottery.
-    </div>
-  </div>
+  </header>
 
   <!-- Controls -->
-  <div class="bg-neutral-900 border border-neutral-800 rounded-xl p-4 mb-6">
-    <div class="flex flex-col sm:flex-row gap-3">
+  <div class="xiv-housing-control-panel p-4 mb-4">
+    <div class="xiv-housing-controls">
       <div class="flex-1">
-        <label class="block text-xs text-gray-500 mb-1.5">Datacenter</label>
+        <label for="dc-select" class="block text-sm font-semibold text-gray-200 mb-1.5">Data center</label>
         <select id="dc-select" class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-teal-600">
-          <option value="">-- Select Datacenter --</option>
+          <option value="">All data centers</option>
         </select>
       </div>
       <div class="flex-1">
-        <label class="block text-xs text-gray-500 mb-1.5">World</label>
+        <label for="world-select" class="block text-sm font-semibold text-gray-200 mb-1.5">World</label>
         <select id="world-select" disabled class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-teal-600 disabled:opacity-50">
-          <option value="">-- Select World --</option>
+          <option value="">Choose a world</option>
         </select>
       </div>
-      <div class="sm:w-40">
-        <label class="block text-xs text-gray-500 mb-1.5">Plot Size</label>
-        <select id="size-filter" class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-teal-600">
-          <option value="">All Sizes</option>
-          <option value="S">Small</option>
-          <option value="M">Medium</option>
-          <option value="L">Large</option>
-        </select>
-      </div>
-      <div class="sm:w-52">
-        <label class="block text-xs text-gray-500 mb-1.5">District</label>
-        <select id="district-filter" class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-teal-600">
-          <option value="">All Districts</option>
-          <option value="Mist">Mist</option>
-          <option value="The Lavender Beds">The Lavender Beds</option>
-          <option value="The Goblet">The Goblet</option>
-          <option value="Shirogane">Shirogane</option>
-          <option value="Empyreum">Empyreum</option>
-        </select>
-      </div>
+    </div>
+    <div class="xiv-filter-row" id="housing-filters">
+      <fieldset class="xiv-filter-group">
+        <legend>District</legend>
+        <button type="button" data-filter="district" data-value="" aria-pressed="true">All</button>
+        <button type="button" data-filter="district" data-value="Mist" aria-pressed="false">Mist</button>
+        <button type="button" data-filter="district" data-value="The Lavender Beds" aria-pressed="false">Lavender Beds</button>
+        <button type="button" data-filter="district" data-value="The Goblet" aria-pressed="false">The Goblet</button>
+        <button type="button" data-filter="district" data-value="Shirogane" aria-pressed="false">Shirogane</button>
+        <button type="button" data-filter="district" data-value="Empyreum" aria-pressed="false">Empyreum</button>
+      </fieldset>
+      <fieldset class="xiv-filter-group">
+        <legend>Size</legend>
+        <button type="button" data-filter="size" data-value="" aria-pressed="true">Any</button>
+        <button type="button" data-filter="size" data-value="S" aria-pressed="false">Small</button>
+        <button type="button" data-filter="size" data-value="M" aria-pressed="false">Medium</button>
+        <button type="button" data-filter="size" data-value="L" aria-pressed="false">Large</button>
+      </fieldset>
+      <fieldset class="xiv-filter-group">
+        <legend>Available to</legend>
+        <button type="button" data-filter="buyer" data-value="" aria-pressed="true">All plots</button>
+        <button type="button" data-filter="buyer" data-value="free_company_eligible" aria-pressed="false">FC</button>
+        <button type="button" data-filter="buyer" data-value="personal_eligible" aria-pressed="false">Personal</button>
+      </fieldset>
+      <fieldset class="xiv-filter-group">
+        <legend>Lottery</legend>
+        <button type="button" data-filter="phase" data-value="" aria-pressed="true">All stages</button>
+        <button type="button" data-filter="phase" data-value="1" aria-pressed="false">Entry reported</button>
+        <button type="button" data-filter="phase" data-value="2" aria-pressed="false">Results reported</button>
+        <button type="button" data-filter="phase" data-value="3" aria-pressed="false">Next entry</button>
+      </fieldset>
+    </div>
+    <div class="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm">
+      <span id="housing-filter-count" class="xiv-housing-stat" role="status"></span>
+      <button id="clear-filters" type="button" class="px-2 py-1 text-blue-200 underline">Clear filters</button>
     </div>
   </div>
 
   <!-- Sync bar (shows after world selected) -->
-  <div id="sync-bar" class="hidden mb-4 bg-neutral-900 border border-neutral-800 rounded-xl px-4 py-3 flex flex-col sm:flex-row sm:items-center gap-3">
+  <div id="sync-bar" class="hidden xiv-housing-status mb-4 px-4 py-3 flex flex-col sm:flex-row sm:items-center gap-3">
     <div class="flex-1">
-      <span class="text-xs text-gray-500">Last synced: </span>
+      <span class="text-xs text-gray-500">Cache refreshed </span>
       <span class="text-xs text-gray-300 font-medium" id="sync-time">Never</span>
       <span class="text-xs text-gray-600 ml-2" id="sync-stale-note"></span>
     </div>
@@ -90,20 +190,20 @@
   <!-- Results area -->
   <div id="results-area">
 
-    <div id="empty-state" class="text-center py-20">
+    <div id="empty-state" class="text-center py-8">
       <div class="w-16 h-16 bg-teal-900/30 rounded-2xl flex items-center justify-center mx-auto mb-4">
         <i class="fas fa-home text-teal-400 text-2xl"></i>
       </div>
-      <p class="text-gray-400 font-medium">Select a datacenter and world to view open plots</p>
+      <p class="text-gray-400 font-medium">Choose a world to see its reported plots</p>
       <p class="text-gray-600 text-xs mt-1">Data from the PaissaDB community scouting network</p>
     </div>
 
-    <div id="loading-state" class="hidden text-center py-20">
+    <div id="loading-state" class="hidden text-center py-8">
       <div class="w-12 h-12 border-2 border-teal-600 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
       <p class="text-gray-400 text-sm">Loading plots...</p>
     </div>
 
-    <div id="never-synced-state" class="hidden text-center py-20">
+    <div id="never-synced-state" class="hidden text-center py-8">
       <div class="w-16 h-16 bg-yellow-900/30 rounded-2xl flex items-center justify-center mx-auto mb-4">
         <i class="fas fa-cloud-download-alt text-yellow-400 text-2xl"></i>
       </div>
@@ -115,7 +215,7 @@
       {% endif %}
     </div>
 
-    <div id="error-state" class="hidden text-center py-20">
+    <div id="error-state" class="hidden text-center py-8">
       <div class="w-16 h-16 bg-red-900/30 rounded-2xl flex items-center justify-center mx-auto mb-4">
         <i class="fas fa-exclamation-triangle text-red-400 text-2xl"></i>
       </div>
@@ -124,7 +224,7 @@
     </div>
 
     <!-- Summary bar -->
-    <div id="summary-bar" class="hidden mb-4 flex items-center justify-between">
+    <div id="summary-bar" class="hidden mb-4 flex flex-wrap items-center justify-between gap-2" aria-live="polite">
       <div class="flex items-center gap-3">
         <span class="text-white font-bold text-lg" id="summary-world"></span>
         <span class="text-teal-400 text-sm font-medium" id="summary-count"></span>
@@ -133,11 +233,13 @@
     </div>
 
     <div id="districts-container"></div>
+    <button id="housing-more" type="button" class="hidden xiv-list-more">Show more plots</button>
   </div>
 
   <!-- Footer credits -->
-  <div class="mt-10 pt-6 border-t border-neutral-800 text-center text-xs text-gray-600 space-y-1">
+  <div class="mt-6 pt-4 border-t border-neutral-800 text-center text-xs text-gray-600 space-y-1">
     <p>Plot availability data provided by <a href="https://paissadb.zhu.codes" target="_blank" rel="noopener noreferrer" class="text-teal-500 hover:text-teal-400 transition">PaissaDB</a> - a community-driven FFXIV housing scouting network.</p>
+    <p>District artwork © Square Enix. Source <a href="https://na.finalfantasyxiv.com/lodestone/playguide/contentsguide/housing_land/" class="text-teal-500 hover:text-teal-400">The Lodestone</a>.</p>
     <p>Ward maps and district viewer powered by <a href="https://gametora.com/ffxiv/housing-plot-viewer" target="_blank" rel="noopener noreferrer" class="text-teal-500 hover:text-teal-400 transition">Gametora Housing Plot Viewer</a>.</p>
     <p class="text-gray-700">Always verify availability in-game before entering a lottery. Cached data may be hours old.</p>
   </div>
@@ -150,13 +252,19 @@ document.addEventListener('DOMContentLoaded', function() {
 
   const dcSelect       = document.getElementById('dc-select');
   const worldSelect    = document.getElementById('world-select');
-  const sizeFilter     = document.getElementById('size-filter');
-  const districtFilter = document.getElementById('district-filter');
+  const filterButtons = document.querySelectorAll('#housing-filters button');
+  const filters = {district: '', size: '', buyer: '', phase: ''};
+  const filterCount = document.getElementById('housing-filter-count');
   const syncBar        = document.getElementById('sync-bar');
 
   let allData    = null;
   let currentWid = null;
-  let worldsMap  = {};
+  const worldsMap = {};
+  const plotBatch = 24;
+  let plotLimit = plotBatch;
+  const morePlots = document.getElementById('housing-more');
+  let plotRequest = 0;
+  const phaseLabels = {1: 'Entry reported', 2: 'Results reported', 3: 'Next entry period'};
   const characterDefault = JSON.parse(
     document.getElementById('housing-character-default')?.textContent || '{}'
   );
@@ -166,15 +274,14 @@ document.addEventListener('DOMContentLoaded', function() {
   }
 
   function populateWorlds(datacenter, preferredWorld = '') {
-    worldSelect.innerHTML = '<option value="">-- Select World --</option>';
-    worldSelect.disabled = true;
-    (worldsMap[datacenter] || []).forEach(world => {
-      const option = document.createElement('option');
-      option.value = world.id;
-      option.textContent = world.name;
-      worldSelect.appendChild(option);
-    });
-    worldSelect.disabled = !datacenter;
+    worldSelect.replaceChildren(new Option('Choose a world', ''));
+    for (const group of datacenter ? [datacenter] : Object.keys(worldsMap)) {
+      const parent = document.createElement('optgroup');
+      parent.label = group;
+      for (const world of worldsMap[group] || []) parent.append(new Option(world.name, world.id));
+      worldSelect.append(parent);
+    }
+    worldSelect.disabled = !worldSelect.querySelector('optgroup');
     const match = (worldsMap[datacenter] || []).find(world => sameName(world.name, preferredWorld));
     if (match) worldSelect.value = String(match.id);
     return match || null;
@@ -191,6 +298,7 @@ document.addEventListener('DOMContentLoaded', function() {
         opt.textContent = dc.datacenter;
         dcSelect.appendChild(opt);
       });
+      populateWorlds('');
       let preferredDc = data.datacenters.find(dc => sameName(dc.datacenter, characterDefault.datacenter));
       if (!preferredDc && characterDefault.world) {
         preferredDc = data.datacenters.find(dc => dc.worlds.some(world => sameName(world.name, characterDefault.world)));
@@ -208,33 +316,66 @@ document.addEventListener('DOMContentLoaded', function() {
 
   dcSelect.addEventListener('change', function() {
     allData = null; currentWid = null;
+    plotRequest++;
     syncBar.classList.add('hidden');
     showState('empty');
     populateWorlds(this.value);
   });
 
   worldSelect.addEventListener('change', function() {
-    if (!this.value) { showState('empty'); syncBar.classList.add('hidden'); return; }
+    if (!this.value) {
+      currentWid = null;
+      allData = null;
+      plotRequest++;
+      showState('empty');
+      syncBar.classList.add('hidden');
+      return;
+    }
     currentWid = this.value;
     loadPlots(currentWid);
   });
 
-  sizeFilter.addEventListener('change', renderFiltered);
-  districtFilter.addEventListener('change', renderFiltered);
+  function updateFilters() {
+    plotLimit = plotBatch;
+    for (const button of filterButtons) {
+      button.setAttribute('aria-pressed', String(filters[button.dataset.filter] === button.dataset.value));
+    }
+    renderFiltered();
+  }
+
+  for (const button of filterButtons) {
+    button.addEventListener('click', () => {
+      filters[button.dataset.filter] = button.dataset.value;
+      updateFilters();
+    });
+  }
+  document.getElementById('clear-filters').addEventListener('click', () => {
+    for (const key of Object.keys(filters)) filters[key] = '';
+    updateFilters();
+  });
+
+  morePlots.addEventListener('click', () => {
+    plotLimit += plotBatch;
+    renderFiltered();
+  });
 
   function loadPlots(wid) {
+    plotLimit = plotBatch;
+    const request = ++plotRequest;
+    allData = null;
     showState('loading');
     syncBar.classList.add('hidden');
     fetch(`/api/ffxiv/housing/plots/${wid}/`)
       .then(r => r.json())
       .then(data => {
+        if (request !== plotRequest) return;
         if (data.error) { showError(data.error); return; }
         updateSyncBar(data.cached_at, data.world_name);
         if (data.never_synced) { showState('never-synced'); return; }
         allData = data;
         renderFiltered();
       })
-      .catch(() => showError('Network error'));
+      .catch(() => { if (request === plotRequest) showError('Network error'); });
   }
 
   function updateSyncBar(cachedAt, worldName) {
@@ -258,6 +399,8 @@ document.addEventListener('DOMContentLoaded', function() {
 
   window.syncWorld = async function() {
     if (!currentWid) return;
+    const selectedWorld = currentWid;
+    const request = plotRequest;
     const btn = document.getElementById('sync-btn');
     if (!btn) return;
     btn.disabled = true;
@@ -270,9 +413,14 @@ document.addEventListener('DOMContentLoaded', function() {
           'Accept': 'application/json',
           'Content-Type': 'application/json'
         },
-        body: JSON.stringify({world_id: parseInt(currentWid)}),
+        body: JSON.stringify({world_id: Number(selectedWorld)}),
       });
       const data = await resp.json();
+      if (request !== plotRequest) {
+        btn.disabled = false;
+        btn.textContent = 'Sync from PaissaDB';
+        return;
+      }
       if (data.ok) {
         allData = data.data;
         allData.world_id = currentWid;
@@ -297,28 +445,31 @@ document.addEventListener('DOMContentLoaded', function() {
 
   function renderFiltered() {
     if (!allData) return;
-    const sizeVal     = sizeFilter.value;
-    const districtVal = districtFilter.value;
+    const {size, district, buyer, phase} = filters;
     const container   = document.getElementById('districts-container');
     container.innerHTML = '';
     let totalVisible  = 0;
 
+    let unknownEligibility = 0;
     allData.districts.forEach(dist => {
-      if (districtVal && dist.name !== districtVal) return;
-      const plots = dist.plots.filter(p => !sizeVal || p.size === sizeVal);
+      if (district && dist.name !== district) return;
+      const plots = dist.plots.filter(p => {
+        if ((size && p.size !== size) || (phase && String(p.lotto_phase) !== phase)) return false;
+        if (buyer && p[buyer] == null) unknownEligibility++;
+        return !buyer || p[buyer] === true;
+      });
       if (plots.length === 0) return;
+      const displayed = plots.slice(0, Math.max(0, plotLimit - totalVisible));
+      if (displayed.length) container.appendChild(buildDistrictSection(dist, displayed, plots.length));
       totalVisible += plots.length;
-      container.appendChild(buildDistrictSection(dist, plots));
     });
 
     document.getElementById('summary-world').textContent = allData.world_name;
     document.getElementById('summary-count').textContent =
       `${totalVisible} open plot${totalVisible !== 1 ? 's' : ''}`;
-    const notes = [];
-    if (sizeVal) notes.push(sizeVal === 'S' ? 'Small' : sizeVal === 'M' ? 'Medium' : 'Large');
-    if (districtVal) notes.push(districtVal);
-    document.getElementById('summary-filter-note').textContent =
-      notes.length ? `Filtered: ${notes.join(' + ')}` : '';
+    filterCount.textContent = `${totalVisible} matching plot${totalVisible === 1 ? '' : 's'}`;
+    document.getElementById('summary-filter-note').textContent = unknownEligibility
+      ? `${unknownEligibility} with unknown eligibility excluded` : '';
 
     if (totalVisible === 0) {
       container.innerHTML = `
@@ -328,6 +479,7 @@ document.addEventListener('DOMContentLoaded', function() {
         </div>`;
     }
     showState('results');
+    morePlots.classList.toggle('hidden', totalVisible <= plotLimit);
   }
 
   const districtColors = {
@@ -342,7 +494,7 @@ document.addEventListener('DOMContentLoaded', function() {
     'The Goblet':'fa-sun', 'Shirogane':'fa-torii-gate', 'Empyreum':'fa-cloud',
   };
 
-  function buildDistrictSection(dist, plots) {
+  function buildDistrictSection(dist, plots, matchingCount) {
     const c    = districtColors[dist.color] || districtColors.blue;
     const icon = districtIcons[dist.name] || 'fa-home';
     const sec  = document.createElement('div');
@@ -353,57 +505,63 @@ document.addEventListener('DOMContentLoaded', function() {
           <i class="fas ${icon} ${c.icon} text-sm"></i>
           <span class="text-white font-semibold text-sm">${escapeHtml(dist.name)}</span>
         </div>
-        <span class="text-xs font-medium px-2.5 py-0.5 rounded-full ${c.badge}">${plots.length} open</span>
+        <span class="text-xs font-medium px-2.5 py-0.5 rounded-full ${c.badge}">${matchingCount} matching</span>
       </div>
       <div class="p-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2" id="dg-${dist.id}"></div>
     `;
     const grid = sec.querySelector(`#dg-${dist.id}`);
-    plots.forEach(p => grid.appendChild(buildPlotCard(p, c)));
+    plots.forEach(plot => grid.appendChild(buildPlotCard(plot, dist, icon)));
     return sec;
   }
 
-  function buildPlotCard(p, c) {
+  function buildPlotCard(plot, district, icon) {
     const card = document.createElement('a');
-    card.href   = p.gametora_url;
+    card.href = plot.gametora_url;
     card.target = '_blank';
-    card.rel    = 'noopener noreferrer';
-    card.className = `group block bg-neutral-800 hover:bg-neutral-750 border border-neutral-700 hover:${c.border} rounded-lg p-3 transition`;
+    card.rel = 'noopener noreferrer';
+    card.className = 'xiv-housing-plot';
+    card.dataset.district = district.id;
 
-    const sizeColor = p.size === 'L' ? 'text-amber-400 bg-amber-900/30' :
-                      p.size === 'M' ? 'text-sky-400 bg-sky-900/30' :
-                                       'text-gray-400 bg-neutral-700';
-    const phaseUntil = p.lotto_phase_until
-      ? new Date(p.lotto_phase_until * 1000).toLocaleDateString(undefined, {month:'short', day:'numeric', hour:'2-digit', minute:'2-digit'})
-      : null;
-    const lottoHtml = p.lotto_phase !== null && p.lotto_phase !== undefined ? `
-      <div class="flex items-center gap-1 mt-1 flex-wrap">
-        <i class="fas fa-ticket-alt text-violet-400 text-[9px]"></i>
-        <span class="text-[10px] text-violet-300">Phase ${escapeHtml(String(p.lotto_phase))}</span>
-        ${p.lotto_entries > 0 ? `<span class="text-[10px] text-gray-500">&bull; ${p.lotto_entries} entr${p.lotto_entries === 1 ? 'y' : 'ies'}</span>` : '<span class="text-[10px] text-gray-600">&bull; 0 entries</span>'}
-        ${phaseUntil ? `<span class="text-[10px] text-gray-600">ends ${phaseUntil}</span>` : ''}
-      </div>` : '';
+    const lottery = plot.purchase_system === 'Lottery';
+    const reportedEnd = plot.lotto_phase_until
+      ? new Date(plot.lotto_phase_until * 1000).toLocaleString(undefined, {month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'})
+      : '';
+    const phase = phaseLabels[plot.lotto_phase] || 'Lottery stage unavailable';
+    const entries = Number.isInteger(plot.lotto_entries) && plot.lotto_entries >= 0
+      ? plot.lotto_entries.toLocaleString() : 'Unknown';
+    const eligible = [plot.free_company_eligible === true && 'FC', plot.personal_eligible === true && 'Personal'].filter(Boolean);
+    const eligibility = eligible.join(' + ') || 'Eligibility unknown';
 
     card.innerHTML = `
-      <div class="flex items-start justify-between gap-2 mb-2">
-        <div>
-          <div class="text-white font-bold text-sm">Ward ${p.ward} &bull; Plot ${p.plot}</div>
-          <div class="text-gray-500 text-xs">${escapeHtml(p.purchase_system)}</div>
-          ${lottoHtml}
-        </div>
-        <span class="text-[10px] font-bold px-2 py-0.5 rounded ${sizeColor} flex-shrink-0">${p.size}</span>
+      <div class="xiv-plot-heading">
+        <i class="fas ${icon}" aria-hidden="true"></i>
+        <h3>${escapeHtml(district.name)}</h3>
       </div>
-      <div class="text-teal-300 font-semibold text-sm mb-2">${p.price.toLocaleString()} <span class="text-[10px] text-gray-500">gil</span></div>
-      <div class="flex items-center justify-between">
-        <div class="text-[10px] text-gray-600">Open ${timeAgo(p.first_seen)}</div>
-        <span class="text-[10px] ${c.tag} px-1.5 py-0.5 rounded flex items-center gap-1 opacity-0 group-hover:opacity-100 transition">
-          <i class="fas fa-external-link-alt text-[8px]"></i> Gametora
-        </span>
+      <div class="xiv-plot-badges">
+        <span>${escapeHtml(plot.size_label || plot.size)}</span>
+        <span class="xiv-plot-eligibility${eligible.length ? '' : ' xiv-plot-unknown'}">${eligibility}</span>
       </div>
-    `;
+      <dl class="xiv-plot-facts">
+        <div><dt>Location</dt><dd>Ward ${escapeHtml(plot.ward)} · Plot ${escapeHtml(plot.plot)}</dd></div>
+        ${lottery ? `<div><dt>Entries</dt><dd class="xiv-plot-entries">${entries}</dd></div>` : ''}
+        <div><dt>Price</dt><dd>${Number(plot.price).toLocaleString()} gil</dd></div>
+      </dl>
+      <div class="xiv-housing-plot-meta">
+        ${lottery ? escapeHtml(phase) : escapeHtml(plot.purchase_system)}
+        ${lottery && reportedEnd ? ` · Reported end ${escapeHtml(reportedEnd)}` : ''}
+      </div>
+      <div class="xiv-plot-footer">
+        <span class="xiv-housing-plot-meta">Scouted ${plot.last_updated ? timeAgo(plot.last_updated) : 'time unknown'}</span>
+        <span class="xiv-plot-map"><i class="fas fa-map-marker-alt" aria-hidden="true"></i> View map</span>
+      </div>`;
     return card;
   }
 
   function showState(state) {
+    if (state !== 'results') {
+      filterCount.textContent = '';
+      morePlots.classList.add('hidden');
+    }
     ['empty','loading','never-synced','error','results'].forEach(s => {
       const el = document.getElementById(s === 'results' ? 'summary-bar' : `${s}-state`);
       if (el) el.classList.add('hidden');

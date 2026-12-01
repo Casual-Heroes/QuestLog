@@ -1,0 +1,89 @@
+{% extends "questlog_web/base_web.html" %}
+{% block title %}{{ entry.name }} | FFXIV Collections | QuestLog{% endblock %}
+{% block web_content %}
+{% include "questlog_web/partials/ffxiv_hub_style.html" %}
+<main class="xiv-shell xiv-tools-layout">
+  {% include "questlog_web/partials/ffxiv_navigation.html" %}
+  <a class="mb-3 inline-block text-sm text-blue-200 underline" href="{% url 'ffxiv_collection_category' category %}">Back to {{ heading }}</a>
+  <header class="xiv-banner xiv-tool-header">
+    <div class="flex flex-wrap items-center gap-5">
+      {% if entry.image or entry.icon %}<img src="{{ entry.image|default:entry.icon }}" width="96" height="96" class="h-24 w-24 rounded-xl object-contain" alt="">{% endif %}
+      <div class="min-w-0">
+        <p class="text-sm">{{ heading }}</p>
+        <h1>{{ entry.name }}</h1>
+        {% if entry.description %}<p class="mt-2 whitespace-pre-line">{{ entry.description }}</p>{% endif %}
+      </div>
+    </div>
+  </header>
+  <section class="xiv-character-panel xiv-progress" aria-labelledby="xiv-entry-facts">
+    <h2 id="xiv-entry-facts">Collection details</h2>
+    <dl class="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+      {% if entry.patch %}<div><dt>Patch</dt><dd>{{ entry.patch }}</dd></div>{% endif %}
+      {% if entry.category %}<div><dt>Category</dt><dd>{{ entry.category }}</dd></div>{% endif %}
+      {% if entry.type %}<div><dt>Type</dt><dd>{{ entry.type }}</dd></div>{% endif %}
+      {% if entry.owned %}<div><dt>Tracked players who own it</dt><dd>{{ entry.owned }}</dd></div>{% endif %}
+      {% if entry.tradeable != None %}<div><dt>Tradable</dt><dd>{{ entry.tradeable|yesno:"Yes,No" }}</dd></div>{% endif %}
+      {% if entry.movement %}<div><dt>Movement</dt><dd>{{ entry.movement }}</dd></div>{% endif %}
+      {% if entry.seats %}<div><dt>Seats</dt><dd>{{ entry.seats }}</dd></div>{% endif %}
+      {% if entry.custom_music != None %}<div><dt>Custom music</dt><dd>{{ entry.custom_music|yesno:"Yes,No" }}</dd></div>{% endif %}
+      {% if entry.behavior %}<div><dt>Behavior</dt><dd>{{ entry.behavior }}</dd></div>{% endif %}
+      {% if entry.race %}<div><dt>Race</dt><dd>{{ entry.race }}</dd></div>{% endif %}
+      {% if entry.stars %}<div><dt>Stars</dt><dd>{{ entry.stars }}</dd></div>{% endif %}
+      {% if entry.points != None %}<div><dt>Achievement points</dt><dd>{{ entry.points }}</dd></div>{% endif %}
+      {% if entry.command %}<div><dt>Command</dt><dd><code>{{ entry.command }}</code></dd></div>{% endif %}
+      {% if entry.rank %}<div><dt>Rank</dt><dd>{{ entry.rank }}</dd></div>{% endif %}
+      {% if entry.aspect %}<div><dt>Aspect</dt><dd>{{ entry.aspect }}</dd></div>{% endif %}
+      {% if entry.rarity %}<div><dt>Rarity</dt><dd>{{ entry.rarity }}</dd></div>{% endif %}
+      {% if entry.location %}<div><dt>Location</dt><dd>{{ entry.location }}</dd></div>{% endif %}
+      {% if entry.number %}<div><dt>Collection number</dt><dd>{{ entry.number }}</dd></div>{% endif %}
+    </dl>
+  </section>
+  {% if entry.sources or entry.items or entry.reward or entry.related_record %}
+  <section class="xiv-character-panel xiv-plan" aria-labelledby="xiv-entry-sources">
+    <h2 id="xiv-entry-sources">How to get it and rewards</h2>
+    <ul class="space-y-2">
+      {% for source in entry.sources %}
+      <li>
+        {% if source.type %}<span class="text-sm text-gray-300">{{ source.type }} · </span>{% endif %}
+        {% if source.achievement_id %}<a class="xiv-sheet-link" href="{% url 'ffxiv_collection_entry' 'achievements' source.achievement_id %}">{{ source.text }}</a>
+        {% else %}{{ source.text }}{% endif %}
+      </li>
+      {% endfor %}
+      {% for item in entry.items %}
+      <li>
+        {% if item.relation == 'unlock' %}Unlock item{% else %}Item reward{% endif %} · <a class="xiv-sheet-link" href="{% url 'ffxiv_item' item.item_id %}">{{ item.name }}</a>
+        {% if item.shop_offers %}
+        <div class="mt-2">
+          {% include "questlog_web/partials/ffxiv_shop_offers.html" with offers=item.shop_offers only %}
+        </div>
+        {% endif %}
+      </li>
+      {% empty %}
+        {% if entry.reward.name %}<li>{{ entry.reward.type }} reward · {{ entry.reward.name }}</li>{% endif %}
+      {% endfor %}
+      {% if entry.related_record %}<li>Related field record · <a class="xiv-sheet-link" href="{% url 'ffxiv_collection_entry' 'records' entry.related_record.id %}">{{ entry.related_record.name }}</a></li>{% endif %}
+    </ul>
+  </section>
+  {% endif %}
+  {% if entry.enhanced_description or entry.tooltip %}
+  <section class="xiv-character-panel xiv-community" aria-labelledby="xiv-entry-journal">
+    <h2 id="xiv-entry-journal">Journal</h2>
+    {% if entry.enhanced_description %}<p class="whitespace-pre-line">{{ entry.enhanced_description }}</p>{% endif %}
+    {% if entry.tooltip %}<blockquote class="mt-3 border-l-2 border-violet-300 pl-3 italic">{{ entry.tooltip }}</blockquote>{% endif %}
+  </section>
+  {% endif %}
+  {% if entry.verminion or entry.stats %}
+  <section class="xiv-character-panel xiv-progress" aria-labelledby="xiv-entry-gameplay">
+    <h2 id="xiv-entry-gameplay">{% if entry.verminion %}Lord of Verminion{% else %}Triple Triad ranks{% endif %}</h2>
+    {% if entry.verminion %}
+    <p>HP {{ entry.verminion.hp }} · Attack {{ entry.verminion.attack }} · Defense {{ entry.verminion.defense }} · Speed {{ entry.verminion.speed }} · Cost {{ entry.verminion.cost }}</p>
+    <p class="mt-2 font-semibold">{{ entry.verminion.skill }}</p>
+    <p>{{ entry.verminion.skill_description }}</p>
+    {% else %}
+    <p>Top {{ entry.stats.top }} · Right {{ entry.stats.right }} · Bottom {{ entry.stats.bottom }} · Left {{ entry.stats.left }}</p>
+    {% endif %}
+  </section>
+  {% endif %}
+  <p class="mt-4 text-sm text-gray-300">Collection data from <a class="xiv-sheet-link" href="https://ffxivcollect.com/">FFXIV Collect</a>. Game data and artwork © SQUARE ENIX.</p>
+</main>
+{% endblock %}

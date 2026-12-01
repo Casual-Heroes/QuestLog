@@ -5,69 +5,58 @@ import requests
 from django.shortcuts import render
 from django.http import JsonResponse
 from django.views.decorators.http import require_POST, require_GET
-from django.views.decorators.cache import cache_page
+from django.core.cache import cache
+from django.utils.cache import add_never_cache_headers
 from app.db import get_db_session
+from app.ffxiv.item_catalog import CatalogUnavailable
+from questlog_ffxiv_journeys import triad
 from app.ffxiv.models import WebFfxivTriadCard, WebFfxivTriadDeck
 from app.questlog_web.models import WebUser
 from app.questlog_web.helpers import get_web_user, web_login_required, add_web_user_context, safe_int
 
 logger = logging.getLogger(__name__)
 
-XIVAPI_BASE = 'https://xivapi.com'
-TRIAD_CARD_CACHE = {'cards': None, 'fetched_at': 0}
-CACHE_TTL = 3600  # 1 hour
+CARD_CATALOG_URL = 'https://ffxivcollect.com/api/triad/cards'
+CARD_CACHE_KEY = 'ffxiv:triad-cards:v2'
+CARD_REFRESH_TTL = 3600
+CARD_STALE_TTL = 7 * 24 * 3600
 
-# ---------------------------------------------------------------------------
-# Static card data fetch
-# ---------------------------------------------------------------------------
 
 def _get_all_cards():
-    """Fetch all Triple Triad cards from XIVAPI, cached in-process for 1h."""
+    """Keep the last valid card catalog available during provider errors."""
+    saved = cache.get(CARD_CACHE_KEY)
     now = time.time()
-    if TRIAD_CARD_CACHE['cards'] and (now - TRIAD_CARD_CACHE['fetched_at']) < CACHE_TTL:
-        return TRIAD_CARD_CACHE['cards']
-
+    if saved and (now < saved['refresh_after'] or cache.get(f'{CARD_CACHE_KEY}:retry')):
+        return saved['cards']
     try:
-        cards = []
-        page = 1
-        while True:
-            resp = requests.get(
-                f'{XIVAPI_BASE}/TripleTriadCard',
-                params={'limit': 500, 'page': page, 'columns': 'ID,Name,TripleTriadCardRarity.Stars'},
-                timeout=10,
-                headers={'User-Agent': 'QuestLog-CH/1.0'},
-            )
-            resp.raise_for_status()
-            data = resp.json()
-            results = data.get('Results', [])
-            if not results:
-                break
-            for r in results:
-                cid = r.get('ID')
-                if not cid:
-                    continue
-                stars = 0
-                rarity = r.get('TripleTriadCardRarity')
-                if rarity and rarity.get('Stars'):
-                    stars = rarity['Stars']
-                icon = f"https://ffxivcollect.com/images/cards/large/{cid}.png"
-                cards.append({
-                    'id':    cid,
-                    'name':  r.get('Name', ''),
-                    'icon':  icon,
-                    'stars': stars,
-                })
-            if len(results) < 500:
-                break
-            page += 1
+        response = requests.get(
+            CARD_CATALOG_URL, params={'limit': 2000}, timeout=8,
+            headers={'User-Agent': 'QuestLog-CH/1.0'},
+        )
+        response.raise_for_status()
+        rows = response.json()['results']
+        cards = [
+            {'id': row['id'], 'name': row['name'], 'stars': row['stars'],
+             'icon': f"https://ffxivcollect.com/images/cards/large/{row['id']}.png"}
+            for row in rows
+        ]
+        if not cards or len({card['id'] for card in cards}) != len(cards) or any(
+            type(card['id']) is not int or card['id'] <= 0
+            or not isinstance(card['name'], str) or not card['name'].strip()
+            or type(card['stars']) is not int or not 1 <= card['stars'] <= 5
+            for card in cards
+        ):
+            raise ValueError('Invalid Triple Triad card catalog')
+        cards.sort(key=lambda card: card['id'])
+    except (requests.RequestException, KeyError, TypeError, ValueError) as exc:
+        logger.warning('Triple Triad card catalog refresh failed: %s', type(exc).__name__)
+        if saved:
+            cache.set(f'{CARD_CACHE_KEY}:retry', True, timeout=60)
+            return saved['cards']
+        return None
 
-        cards.sort(key=lambda c: c['id'])
-        TRIAD_CARD_CACHE['cards'] = cards
-        TRIAD_CARD_CACHE['fetched_at'] = now
-        return cards
-    except Exception as e:
-        logger.error('Failed to fetch Triple Triad cards from XIVAPI: %s', e)
-        return TRIAD_CARD_CACHE['cards'] or []
+    cache.set(CARD_CACHE_KEY, {'cards': cards, 'refresh_after': now + CARD_REFRESH_TTL}, timeout=CARD_STALE_TTL)
+    return cards
 
 
 # ---------------------------------------------------------------------------
@@ -97,6 +86,10 @@ CARD_SOURCES = {
 def ffxiv_triple_triad(request):
     web_user = get_web_user(request)
     my_owned = set()
+    registered = set()
+    registered_catalog = None
+    linked_characters = []
+    selected_source = None
     my_decks = []
     fc_counts = {}
 
@@ -104,6 +97,24 @@ def ffxiv_triple_triad(request):
         if web_user:
             rows = db.query(WebFfxivTriadCard).filter_by(user_id=web_user.id).all()
             my_owned = {r.card_id for r in rows}
+
+            sources = triad.linked_sources(db, web_user.id)
+            linked_characters = [
+                {'id': str(source['source_id']), 'label': source['character_label']}
+                for source in sources
+            ]
+            requested = request.GET.get('journey')
+            if requested is None and len(sources) == 1:
+                source = sources[0]
+            else:
+                source = next((source for source in sources if str(source['source_id']) == requested), None)
+            if source is not None:
+                selected_source = str(source['source_id'])
+                registered = triad.registered_ids(db, source)
+                try:
+                    registered_catalog = triad.catalog_cards()
+                except CatalogUnavailable:
+                    pass
 
             my_decks = [
                 {
@@ -136,15 +147,22 @@ def ffxiv_triple_triad(request):
 
         fc_counts = sorted(user_counts.values(), key=lambda x: x['count'], reverse=True)[:10]
 
-    return render(request, 'questlog_web/ffxiv_triple_triad.html', {
+    response = render(request, 'questlog_web/ffxiv_triple_triad.html', {
         'active_page':    'ffxiv_triple_triad',
-        'my_owned_data':  list(my_owned),
+        'my_owned_data':  sorted(my_owned),
+        'registered_data': sorted(registered),
+        'registered_catalog': registered_catalog,
+        'linked_characters': linked_characters,
+        'selected_source': selected_source,
         'my_decks_data':  my_decks,
         'fc_counts_data': list(fc_counts),
         'is_logged_in':   bool(web_user),
         'is_admin':       bool(web_user and web_user.is_admin),
         'web_user':       web_user,
     })
+    if web_user:
+        add_never_cache_headers(response)
+    return response
 
 
 # ---------------------------------------------------------------------------
@@ -168,6 +186,8 @@ def api_triad_clear_all(request):
 @require_GET
 def api_triad_cards(request):
     cards = _get_all_cards()
+    if cards is None:
+        return JsonResponse({'error': 'Triple Triad card catalog is temporarily unavailable.'}, status=503)
     return JsonResponse({'cards': cards})
 
 

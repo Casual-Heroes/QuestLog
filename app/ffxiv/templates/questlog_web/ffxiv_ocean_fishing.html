@@ -2,37 +2,16 @@
 {% load static %}
 {% block title %}Ocean Fishing | FFXIV Tools | QuestLog{% endblock %}
 {% block web_content %}
+{% include "questlog_web/partials/ffxiv_hub_style.html" %}
 
-<div class="p-4 sm:p-6 max-w-7xl mx-auto">
+<div class="xiv-shell p-4 sm:p-6 max-w-7xl mx-auto">
 
-  <!-- Header -->
-  <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
-    <div>
-      <div class="flex items-center gap-3 mb-1">
-        <a href="/ffxiv/tools/" class="text-gray-500 hover:text-gray-300 transition text-xs flex items-center gap-1">
-          <i class="fas fa-arrow-left text-[10px]"></i> Tools
-        </a>
-        <span class="text-gray-700">/</span>
-        <div class="flex items-center gap-2">
-          <div class="w-7 h-7 rounded-lg bg-blue-900/40 flex items-center justify-center">
-            <i class="fas fa-fish text-blue-400 text-xs"></i>
-          </div>
-          <h1 class="text-2xl font-bold text-white">Ocean Fishing</h1>
-        </div>
-      </div>
-      <p class="text-gray-400 text-sm">Next 8 departures from Limsa Lominsa. Register up to 15 min before departure.</p>
-    </div>
-    {% if web_user %}
-    <div class="text-right">
-      <p class="text-xs text-gray-500">Logged in as <span class="text-white font-semibold">{{ web_user.display_name }}</span></p>
-      <p class="text-xs text-gray-600 mt-0.5">Click "I'm Going" to RSVP for any run</p>
-    </div>
-    {% else %}
-    <a href="/ql/login/?next=/ffxiv/tools/ocean-fishing/" class="flex items-center gap-2 bg-indigo-700 hover:bg-indigo-600 text-white font-semibold px-4 py-2 rounded-xl transition text-sm shrink-0">
-      <i class="fas fa-sign-in-alt"></i> Log in to RSVP
-    </a>
-    {% endif %}
+  {% include "questlog_web/partials/ffxiv_tool_header.html" with heading="Ocean Fishing" description="See the next eight departures from Limsa Lominsa. RSVP up to 15 minutes before departure." scene="coast" %}
+  {% if not web_user %}
+  <div class="xiv-tool-actions">
+    <a href="/ql/login/?next=/ffxiv/tools/ocean-fishing/" class="xiv-tool-action">Sign in to RSVP</a>
   </div>
+  {% endif %}
 
   <!-- Live Clock Bar -->
   <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">

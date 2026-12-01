@@ -1,0 +1,57 @@
+#alfador-launcher {
+  position: fixed;
+  z-index: 9050;
+  right: max(1rem, env(safe-area-inset-right));
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  color: #f0e8f8;
+  font: 600 14px/1.4 system-ui, sans-serif;
+}
+#alfador-launcher summary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .45rem;
+  margin-left: auto;
+  width: max-content;
+  min-height: 44px;
+  padding: .35rem .85rem .35rem .45rem;
+  border: 1px solid #8253a1;
+  border-radius: 2rem;
+  background: #281934;
+  cursor: pointer;
+  list-style: none;
+}
+#alfador-launcher summary::-webkit-details-marker { display: none; }
+#alfador-launcher .alfador-launcher-panel {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + .5rem);
+  width: min(25rem, calc(100vw - 2rem));
+  border: 1px solid #8253a1;
+  border-radius: .85rem;
+  overflow: hidden;
+  background: #15101e;
+  box-shadow: 0 12px 38px #0008;
+}
+#alfador-launcher header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-inline: .8rem;
+  border-bottom: 1px solid #4f355c;
+}
+#alfador-launcher a, #alfador-launcher button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: #ead3fa;
+}
+#alfador-launcher a { text-decoration: underline; }
+#alfador-launcher button { padding-inline: .45rem; cursor: pointer; }
+#alfador-launcher button[hidden] { display: none; }
+#alfador-launcher iframe {
+  display: block;
+  width: 100%;
+  height: min(30rem, max(9rem, calc(100dvh - 9rem)));
+  border: 0;
+}

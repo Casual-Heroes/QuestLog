@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+mount=/mnt/gamestoreage2
+root="$mount/DiscordBots/questlog-tmp/staging"
+if [[ ${1-} != -- || $# -lt 2 ]]; then
+    printf 'Usage: bash deploy/bin/questlog-stage -- <command> [args...]\n' >&2
+    exit 2
+fi
+shift
+
+if [[ "$(findmnt -n -o TARGET -T "$root")" != "$mount" ||
+      "$(realpath -e -- "$root")" != "$root" ||
+      "$(stat -c '%u:%a' -- "$root")" != "$UID:700" ]]; then
+    printf 'Private QuestLog staging on /mnt/gamestoreage2 is unavailable.\n' >&2
+    exit 1
+fi
+
+scratch=$(mktemp -d -- "$root/run.XXXXXXXXXX")
+trap 'rm -rf --one-file-system -- "$scratch"' EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
+export TMPDIR="$scratch" TMP="$scratch" TEMP="$scratch"
+"$@"

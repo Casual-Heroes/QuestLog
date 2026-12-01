@@ -21,6 +21,7 @@ from sqlalchemy import inspect, insert, select, update, UniqueConstraint
 from sqlalchemy.exc import IntegrityError
 
 from . import recovery_schema as s, reads, service
+from .release_transition import binding_release_mode
 from .protocol import (AUDIENCE, CLIENT, RECOVERY_SCOPE, SCOPES, TrackerError,
                        exact_fields, identifier, opaque, purpose_hash)
 
@@ -138,14 +139,14 @@ def _request(db, owner, request_id, grant=None, lock=False):
     return row
 
 
-def _context(binding, row, journey):
+def _context(db, binding, row, journey):
     from . import enrollment
     if (binding['source_id'] != journey['id'] or binding['game'] != reads._journey_game(journey)
             or binding['owner_id'] != journey['user_id']
             or binding['revision'] != row['binding_revision'] or binding['grant_id'] != row['old_grant_id']
             or binding['release_json'] != row['release_json']
             or enrollment._revision(journey) != row['journey_revision']
-            or json.loads(binding['release_json']) != enrollment.release(binding['game'])):
+            or binding_release_mode(db, binding) is None):
         raise TrackerError('recovery_context_changed', status=409)
     claim = json.loads(binding['claim_json'])
     expected = {'journey_id': row['journey_id'], 'binding_id': row['binding_id'],
@@ -185,7 +186,7 @@ def info(db, principal, journey_id, *, now=None):
     binding = _binding(db, principal.owner, journey_id)
     if binding['source_id'] != journey['id'] or binding['game'] != reads._journey_game(journey):
         raise TrackerError('not_found', status=404)
-    if json.loads(binding['release_json']) != enrollment.release(binding['game']):
+    if binding_release_mode(db, binding) is None:
         raise TrackerError('release_changed', status=409)
     return {'schema': 'questlog.tracker-recovery-info.v1', 'journey_id': journey_id,
             'binding_id': binding['id'], 'binding_revision': binding['revision'],
@@ -225,10 +226,10 @@ def begin(db, principal, data, operation_key, *, now=None):
     if old:
         if old['request_digest'] != fingerprint:
             raise TrackerError('idempotency_conflict', status=409)
-        if json.loads(binding['release_json']) != enrollment.release(binding['game']):
+        if binding_release_mode(db, binding) is None:
             raise TrackerError('release_changed', status=409)
         if old['status'] != 'consumed':
-            _context(binding, old, journey)
+            _context(db, binding, old, journey)
         elif binding['grant_id'] != principal.grant or binding['revision'] != json.loads(old['receipt_json'])['binding_revision']:
             raise TrackerError('recovery_context_changed', status=409)
         return response(old, now)
@@ -236,7 +237,7 @@ def begin(db, principal, data, operation_key, *, now=None):
         raise TrackerError('already_bound_to_this_grant', status=409)
     if (binding['revision'] != data['binding_revision'] or binding['game'] != data['game']
             or json.loads(binding['release_json']) != data['release']
-            or data['release'] != enrollment.release(data['game'])):
+            or binding_release_mode(db, binding) is None):
         raise TrackerError('recovery_context_changed', status=409)
     claim = json.loads(binding['claim_json'])
     if any(data[name] != claim.get(name) for name in
@@ -264,9 +265,9 @@ def get(db, principal, request_id, *, now=None):
     journey = enrollment._owned(db, principal.owner, row['journey_id'])
     binding = _binding(db, principal.owner, row['journey_id'], row['binding_id'], lock=True)
     if row['status'] != 'consumed':
-        _context(binding, row, journey)
+        _context(db, binding, row, journey)
     elif (binding['grant_id'] != principal.grant or binding['revision'] != json.loads(row['receipt_json'])['binding_revision']
-          or json.loads(binding['release_json']) != enrollment.release(binding['game'])):
+          or binding_release_mode(db, binding) is None):
         raise TrackerError('recovery_context_changed', status=409)
     return response(row, now, private_get=True)
 
@@ -280,7 +281,7 @@ def review(db, owner, request_id, decision=None, *, now=None):
     journey = enrollment._owned(db, owner, initial['journey_id'])
     binding = _binding(db, owner, initial['journey_id'], initial['binding_id'], lock=True)
     row = _request(db, owner, request_id, lock=True)
-    _context(binding, row, journey)
+    _context(db, binding, row, journey)
     if row['status'] != 'pending' or row['expires_at'] <= now:
         raise TrackerError('request_not_pending', status=409)
     if decision is not None:
@@ -322,10 +323,10 @@ def consume(db, principal, request_id, data, operation_key, *, now=None):
         receipt = json.loads(row['receipt_json'])
         if (row['consume_key'] == operation_key and row['consume_digest'] == fingerprint
                 and binding['grant_id'] == principal.grant and binding['revision'] == receipt['binding_revision']
-                and json.loads(binding['release_json']) == enrollment.release(binding['game'])):
+                and binding_release_mode(db, binding) is not None):
             return receipt
         raise TrackerError('already_consumed', status=409)
-    _context(binding, row, journey)
+    _context(db, binding, row, journey)
     if row['status'] != 'approved' or row['expires_at'] <= now:
         raise TrackerError('approval_unavailable', status=409)
     if not hmac.compare_digest(_permit(row), data['approval_permit']):

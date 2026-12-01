@@ -1,0 +1,11 @@
+{% extends "questlog_web/convergence_reference_base.html" %}
+{% block reference_content %}
+<ul class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+  {% for origin in classes %}
+  <li class="rounded-lg border border-slate-800 bg-slate-900 p-4">
+    <a class="font-bold text-sky-300 hover:underline" href="{% url 'questlog_web_convergence_class' origin.id %}">{{ origin.name }}</a>
+    <p class="mt-1 text-sm text-slate-300">Level {{ origin.level }}{% if origin.start %} · {{ origin.start.name }}{% endif %}</p>
+  </li>
+  {% endfor %}
+</ul>
+{% endblock %}

@@ -7,6 +7,7 @@ import math
 
 SITE_OFFSET = {"x": 1152.0, "y": 128.0}
 LOCATION_LABELS = {
+    "reviewed_event": "Event or quest reward",
     "treasure": "Treasure pickup",
     "enemy_drop": "Enemy drop",
     "merchant": "Merchant",
@@ -40,6 +41,8 @@ def is_player_dummy_merchant(location):
 
 
 def projected_coordinate(location):
+    if location.get("hide_acquisition_pin"):
+        return None
     # Remembrance shop rows identify the Finger Reader Enia exchange inside
     # Roundtable Hold. Their packed m60_* coordinates are not Lands Between
     # world positions and must never become map pins.
@@ -147,16 +150,24 @@ def equipment_world_markers(records, game, category):
         for index, location in enumerate(player_map_locations(record)):
             coordinate = projected_coordinate(location)
             source_type = str(location.get("location_type") or "exact_location")
-            label = LOCATION_LABELS.get(source_type, "Verified acquisition")
+            label = location.get("interior_acquisition_label") or LOCATION_LABELS.get(
+                source_type, "Verified acquisition",
+            )
+            if source_type == "treasure" and location.get("lot_weight", 0) < location.get("lot_total", 0):
+                label = "Chance from a fixed pickup"
             source_id = (
                 location.get("lot_id") or location.get("shop_row_id")
                 or location.get("event_id") or location.get("source_marker_id") or 0
             )
             markers.append({
-                "id": f"{game}:{category}:{record['id']}:exact:{source_id}:{index}",
+                "id": location.get("marker_id") or f"{game}:{category}:{record['id']}:exact:{source_id}:{index}",
                 **coordinate, "kind": category, "kinds": [category],
                 "label": record["name"],
-                "description": f"{label} for {record['name']}.",
+                "description": location.get("how_to_get") or (
+                    f"{label} inside {location['location_name']}."
+                    if location.get("interior_acquisition_label") and location.get("location_name")
+                    else f"{label} for {record['name']}."
+                ),
                 "loot": [{
                     "id": record["stable_id"], "name": record["name"],
                     "category": category, "quantity": 1,

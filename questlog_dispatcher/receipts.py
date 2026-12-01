@@ -5,7 +5,7 @@ model findings are bounded plain text for the exact own-task result, never code.
 Audit storage is immutable and indexed by the actual task. Legacy transports
 and report schemas are unchanged.
 """
-import json,time
+import hashlib,json,time
 from uuid import uuid5,NAMESPACE_URL
 from sqlalchemy import select
 from . import wire as w,state as s,service
@@ -13,6 +13,47 @@ from questlog_handoff_reviews import store as h
 
 VERSION='questlog.dispatcher.receipts.v1'
 FAMILY='dispatcher_native_receipt'
+REVIEW_DOCUMENT='review_document'
+REVIEW_WORKTREE='review_worktree'
+DOCUMENT_LIMIT=20000
+
+def review_document(db, row):
+    from questlog_handoff_reviews import context
+    current=context.latest(db,[row['id']]).get(row['id'],{})
+    text=current.get('document_text')
+    h.require(current.get('document_state')=='available' and isinstance(text,str)
+              and 0<len(text.encode())<=DOCUMENT_LIMIT and context.no_secrets(text)
+              and hashlib.sha256(text.encode()).hexdigest()==row['sha256'],
+              'verified_review_document_unavailable',409)
+    return text
+
+def document_worker_ready(db,worker,checks):
+    caps=s.latest(db,'dispatcher_review_capability',worker['id'],required=False)
+    if not caps or not worker.get('verification_sha256') or caps['proof_sha256']!=worker['verification_sha256']:
+        return False
+    required=set(caps['required_checks'])
+    if REVIEW_WORKTREE in checks:required=(required-{'no_tools'})|{REVIEW_WORKTREE}
+    return required<=set(checks)<=set(caps['checks'])
+
+def read_review_document(db,worker,payload):
+    from . import workflow
+    task=service.owned(db,worker,payload,
+        ('task_id','lease_id','fence','dispatch_id','artifact_sha256'))
+    service.fenced(task,payload)
+    now=int(time.time())
+    h.require(task['action']=='review' and REVIEW_DOCUMENT in task['checks']
+              and task['state'] in ('dispatched_to_chat','running')
+              and task['lease_expires_at']>now and task['dispatch_id']==payload['dispatch_id']
+              and task['artifact_sha256']==payload['artifact_sha256'],
+              'review_document_dispatch_mismatch',403)
+    h.require(document_worker_ready(db,worker,task['checks']),'review_document_worker_not_ready',409)
+    service.live(db,task,worker,now)
+    workflow.review_authority(db,task,now,require_approved=True)
+    meta=workflow.metadata(db,task['id'])
+    h.require(meta and meta.get('review_id'),'linked_review_required',403)
+    row=db.execute(select(h.reviews).where(h.reviews.c.id==meta['review_id'])).mappings().one()
+    return {'version':VERSION,'execution_authorized':False,'task_id':task['id'],
+            'artifact_sha256':task['artifact_sha256'],'document':review_document(db,row)}
 
 def record_id(worker_id,name):return str(uuid5(NAMESPACE_URL,'native-receipt:'+worker_id+':'+name))
 
@@ -63,6 +104,7 @@ def validate_receipt(task,name,pin,value):
 def run(db,worker_id,operation,operation_id,payload):
     w.identifier(operation_id);s.lock(db);service.policy(db)
     worker=service.registered(db,worker_id);h.require(worker['enabled'],'worker_disabled',403)
+    if operation=='read_review_document':return read_review_document(db,worker,payload)
     w.closed(payload,('task_id','name','sha256','receipt'))
     task=s.latest(db,'dispatcher_task',w.identifier(payload['task_id']))
     h.require(task['worker_id']==worker['id'] and task['binding_digest']==worker['binding_digest'],

@@ -1,0 +1,306 @@
+<style nonce="{{ request.csp_nonce }}">
+  .ql-community-hub {
+    --community-bg: #121923;
+    --community-card: #171f2e;
+    --community-line: #3d4a63;
+    --community-gold: #ffe1a4;
+    --community-muted: #c5cedd;
+    --community-teal: #8de8ee;
+    max-width: 72rem;
+    margin-inline: auto;
+    padding: 1.25rem clamp(.85rem, 3vw, 2rem) 3rem;
+  }
+  .ql-community-hub .community-action.hidden, .ql-community-hub .community-badge.hidden { display:none; }
+  .ql-community-hub .community-hero {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    display: grid;
+    align-items: center;
+    min-height: 12rem;
+    --hero-padding: clamp(1.2rem, 5vw, 3rem);
+    padding: var(--hero-padding);
+    border: 1px solid var(--community-line);
+    border-radius: 1rem;
+    color: #fff;
+    background: linear-gradient(125deg,#172130,#242040 65%,#1b3643);
+  }
+  .ql-community-hub .community-hero::after {
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .ql-community-hub .community-hero::after {
+    content: "";
+    background: linear-gradient(90deg,rgba(10,15,26,.94),rgba(15,20,35,.76) 62%,rgba(15,20,35,.4));
+  }
+  .ql-community-hub .community-hero-banner {
+    position:relative;
+    overflow:hidden;
+    display: block;
+    width: calc(100% + var(--hero-padding) * 2);
+    max-width: none;
+    height: clamp(7rem, 20vw, 14rem);
+    margin: calc(-1 * var(--hero-padding)) calc(-1 * var(--hero-padding)) 1rem;
+    background: var(--community-bg);
+  }
+  .ql-community-hub .community-hero-banner.hidden { display: none; }
+  .ql-community-hub .community-hero-banner > img { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; }
+  .ql-community-hub .community-hero-banner > .community-art-backdrop {
+    object-fit:cover;
+    filter:blur(18px) brightness(.58);
+    transform:scale(1.15);
+  }
+  .ql-community-hub.community-settings .community-hero {
+    min-height: 0;
+    padding: clamp(1rem, 4vw, 2rem);
+  }
+  .community-settings-breadcrumb, .community-settings-nav {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .65rem;
+    margin-bottom: .75rem;
+  }
+  .community-settings-breadcrumb a, .community-settings-status { color: var(--community-muted); }
+  .community-settings-status:not(:empty) { margin-block: .75rem; }
+  .community-settings-nav { padding-bottom: .65rem; border-bottom: 1px solid var(--community-line); }
+  .community-settings-nav button {
+    min-height: 2.75rem;
+    padding: .5rem .9rem;
+    border: 1px solid var(--community-line);
+    border-radius: .6rem;
+    color: #fff;
+    background: var(--community-card);
+    text-align: left;
+  }
+  .community-settings-nav button[aria-pressed="true"] {
+    border-color: #a88bd0;
+    background: #5f378f;
+  }
+  .community-settings-panel {
+    border: 1px solid var(--community-line);
+    border-radius: .85rem;
+    background: var(--community-card);
+    padding: clamp(1rem, 3vw, 1.75rem);
+  }
+  .community-settings-banner {
+    width: 100%;
+    height: clamp(6rem, 20vw, 13rem);
+    object-fit: cover;
+    border: 1px solid var(--community-line);
+    border-radius: .6rem;
+    margin-bottom: .75rem;
+  }
+  .community-settings-banner.hidden { display: none; }
+  @media (max-width: 36rem) {
+    .community-settings-panel .grid-cols-2 { grid-template-columns: minmax(0, 1fr); }
+  }
+  .ql-community-hub .community-title, .ql-community-hub .community-heading {
+    color: var(--community-gold);
+    font-family: Georgia, serif;
+    font-weight: 700;
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+  }
+  .ql-community-hub .community-title { font-size: clamp(2rem, 5.5vw, 3.45rem); }
+  .ql-community-hub .community-heading { font-size: clamp(1.3rem, 3vw, 1.9rem); }
+  .ql-community-hub .community-section-title {
+    margin: 1rem 0 .7rem;
+    padding-bottom: .5rem;
+    border-bottom: 1px solid #746347;
+  }
+  .ql-community-hub .community-row {
+    display: grid;
+    grid-template-columns: minmax(9rem, 24%) minmax(0,1fr);
+    background: linear-gradient(125deg,var(--community-card),var(--community-bg));
+    border: 1px solid var(--community-line);
+    border-radius: .85rem;
+    overflow: hidden;
+  }
+  .ql-community-hub .community-row:focus-within,
+  .ql-community-hub .community-row:hover { border-color: var(--community-teal); }
+  .ql-community-hub .community-row-no-art { grid-template-columns: minmax(0,1fr); }
+  .ql-community-hub .community-row-art {
+    position: relative;
+    align-self: center;
+    aspect-ratio: 16 / 10;
+    background: linear-gradient(145deg,#25354e,#302548);
+    overflow: hidden;
+  }
+  .ql-community-hub .community-row-art > img { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; }
+  .ql-community-hub .community-row-art > .community-art-backdrop {
+    object-fit:cover;
+    filter:blur(14px) brightness(.53);
+    transform:scale(1.2);
+  }
+  .community-directory .community-row-art {
+    align-self: stretch;
+    aspect-ratio: auto;
+    min-height: 9rem;
+  }
+  .community-directory .community-row-art > img:not(.community-art-backdrop) {
+    padding: .7rem;
+  }
+  .ql-community-hub .game-picker-results {
+    max-height:16rem;
+    overflow:auto;
+    margin-block:.35rem;
+    border:1px solid var(--community-line);
+    border-radius:.6rem;
+    background:var(--community-bg);
+  }
+  .ql-community-hub .game-picker-result {
+    width:100%; display:flex; gap:.7rem; align-items:center; min-height:2.75rem; padding:.55rem .75rem;
+    text-align:left; border-bottom:1px solid var(--community-line); color:#fff;
+  }
+  .ql-community-hub .game-picker-result:hover, .ql-community-hub .game-picker-result:focus-visible {
+    background:#34244f; outline:2px solid var(--community-teal); outline-offset:-2px;
+  }
+  .ql-community-hub .game-picker-result > img { width:1.8rem; height:2.4rem; object-fit:contain; }
+  .ql-community-hub .game-picker summary { cursor:pointer; margin-block:.45rem; }
+  .ql-community-hub .community-row-content { padding: .9rem 1rem; min-width: 0; overflow-wrap: anywhere; }
+  .ql-community-hub .community-badge {
+    display: inline-block; border: 1px solid #4b8490; color: var(--community-teal);
+    border-radius: 1rem; padding: .15rem .55rem; font-size: .8rem; line-height: 1.4;
+  }
+  .ql-community-hub .community-accent { color: var(--community-teal); }
+  .ql-community-hub .community-muted { color: var(--community-muted); }
+  .ql-community-hub .community-action {
+    display: inline-flex; align-items:center; justify-content:center; text-align:center; gap:.4rem;
+    border: 1px solid #a88bd0; border-radius: .56rem; padding: .5rem .85rem;
+    font-weight: 650; font-size: .875rem; color: white; background:#5f378f;
+  }
+  .ql-community-hub .community-action:hover { background:#764bab; }
+  .ql-community-hub .community-platforms {
+    border: 1px solid var(--community-line); border-radius:.85rem; padding:.85rem 1rem; background:var(--community-card);
+  }
+  .ql-community-hub .community-footer {
+    border-top: 1px solid var(--community-line); padding-top:.65rem; margin-top:.6rem;
+    display:flex; justify-content:space-between; gap:.6rem; align-items:center; flex-wrap:wrap;
+  }
+  .ql-community-hub .community-tabs { display:flex; gap:.25rem; flex-wrap:wrap; border-bottom:1px solid var(--community-line); }
+  .ql-community-hub .community-tabs button { flex: 1 0 auto; padding-inline:.6rem; }
+  .ql-community-hub .community-tabs [aria-selected="true"] { color:#fff; background:#34244f; }
+  .ql-community-hub .community-game-tile {
+    display:grid; min-width:0; overflow:hidden; border:1px solid var(--community-line); border-radius:.7rem; background:var(--community-card);
+  }
+  .ql-community-hub .community-game-tile img { width:100%; aspect-ratio:4/3; object-fit:contain; background:var(--community-bg); }
+  .ql-community-hub .community-register-panel {
+    padding: clamp(1rem, 3vw, 1.5rem);
+    border: 1px solid var(--community-line);
+    border-radius: .85rem;
+    background: var(--community-card);
+  }
+  .ql-community-hub .community-game-tile .community-game-name { padding:.5rem; overflow-wrap:anywhere; color:#fff; font-weight:600; }
+  @media(max-width:520px) {
+    .ql-community-hub .community-row { grid-template-columns: minmax(0,1fr); }
+    .ql-community-hub .community-row-art { aspect-ratio: 3 / 1; }
+    .community-directory .community-row-art {
+      aspect-ratio: 16 / 7;
+      min-height: 0;
+    }
+  }
+
+  #ql-main-content:has(> .community-workspace) {
+    background:radial-gradient(ellipse at top right,#1a2538 0%,transparent 42%),#101620;
+  }
+  .ql-community-hub .community-overview-hero,
+  .ql-community-hub.community-settings .community-hero {
+    display:block;
+    min-height:0;
+    padding:0;
+    background:none;
+    border:0;
+  }
+  .ql-community-hub .community-overview-hero::after,
+  .ql-community-hub.community-settings .community-hero::after { content:none; }
+  .ql-community-hub .community-overview-hero .community-hero-banner {
+    width:100%;
+    height:auto;
+    aspect-ratio:3.2 / 1;
+    min-height:6rem;
+    max-height:20rem;
+    margin:0 0 1rem;
+    border:1px solid var(--community-line);
+    border-radius:.8rem;
+  }
+  .ql-community-hub .community-overview-hero .community-hero-banner > .community-art-backdrop {
+    filter:blur(24px) brightness(.45);
+  }
+  .community-settings .community-title { font-size:clamp(1.8rem, 4vw, 2.6rem); }
+  .community-settings .community-settings-panel { background:linear-gradient(145deg,#171f2e,#111a26); }
+  .community-settings .community-settings-nav { gap:.25rem; margin-bottom:1rem; }
+  .community-settings .community-settings-nav button { padding-inline:clamp(.65rem, 3vw, 2rem); }
+  .community-field-label { display:block; color:#fff; font-size:.9rem; font-weight:700; margin-bottom:.35rem; }
+  .community-profile-input {
+    width:100%;
+    border:1px solid #4d5b70;
+    border-radius:.55rem;
+    padding:.6rem .75rem;
+    background:#182331;
+    color:#fff;
+  }
+  .community-settings-banner-row {
+    display:grid;
+    grid-template-columns:minmax(0,1fr) auto;
+    align-items:center;
+    gap:1rem;
+  }
+  .community-settings-banner-frame {
+    min-height:4.5rem;
+    aspect-ratio:4 / 1;
+    overflow:hidden;
+    border-radius:.65rem;
+    border:1px solid var(--community-line);
+    background:linear-gradient(135deg,#152533,#203445);
+  }
+  .community-settings-banner-frame > .community-settings-banner {
+    width:100%; height:100%; margin:0; border:0; object-fit:contain;
+  }
+  .community-file-button { cursor:pointer; white-space:nowrap; }
+  .community-file-button:focus-within { outline:2px solid var(--community-teal); outline-offset:3px; }
+  .community-profile-options { padding-top:.8rem; border-top:1px solid var(--community-line); }
+  .community-profile-options > summary { cursor:pointer; }
+  .ql-community-hub .gamer-hub-card {
+    grid-template-columns:minmax(6rem, 24%) minmax(0,1fr) auto;
+    gap:.8rem;
+    align-items:center;
+    padding:.65rem;
+  }
+  .ql-community-hub .gamer-hub-card .community-row-art { border-radius:.4rem; aspect-ratio:2 / 1; }
+  .ql-community-hub .gamer-hub-card .community-row-content { padding:.25rem 0; }
+  .ql-community-hub .gamer-hub-card .community-heading { font-size:clamp(1.1rem, 2.4vw, 1.65rem); }
+  .ql-community-hub .gamer-hub-open { white-space:nowrap; }
+  @media (max-width: 36rem) {
+    .community-settings-banner-row { grid-template-columns:minmax(0,1fr); justify-items:start; gap:.65rem; }
+    .community-settings-banner-frame { width:100%; }
+    .ql-community-hub .gamer-hub-card { grid-template-columns:minmax(4.5rem, 25%) minmax(0,1fr); }
+    .ql-community-hub .gamer-hub-open { grid-column:2; justify-self:start; }
+  }
+</style>
+<script nonce="{{ request.csp_nonce }}">
+const communityPlatformLabels = {
+  discord: 'Discord', fluxer: 'Fluxer', stoat: 'Stoat', revolt: 'Stoat',
+  root: 'Root', teamspeak: 'TeamSpeak', mumble: 'Mumble', guilded: 'Guilded',
+  kloak: 'Kloak', other: 'Other platform'
+};
+function platformLabel(platform) {
+  return Object.hasOwn(communityPlatformLabels, platform) ? communityPlatformLabels[platform] : String(platform || 'Other platform');
+}
+function communityInviteUrl(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && !url.username && !url.password ? url.href : '';
+  } catch {
+    return '';
+  }
+}
+function communityConnections(community) {
+  return (community.platforms || [])
+    .filter(connection => connection.platform_id || connection.invite_url)
+    .map(connection => ({...connection, invite_url: communityInviteUrl(connection.invite_url)}));
+}
+</script>

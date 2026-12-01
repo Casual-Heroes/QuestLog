@@ -5,6 +5,7 @@ the same regulation-derived calculation data and boss registry as the website,
 while retaining an atomically cached copy for offline use.
 """
 
+import gzip
 import hashlib
 import json
 from functools import lru_cache
@@ -45,17 +46,6 @@ _CLIENT_HANDOFF_PATH = _APP_ROOT / 'docs' / 'eldentracker_data_sync_handoff.md'
 _REFERENCE_CLIENT_PATH = (
     _APP_ROOT / 'docs' / 'examples' / 'eldentracker_catalog_sync.py'
 )
-_STATIC_DATASETS = {
-    'boss_combat': {
-        'path': (
-            _APP_ROOT / 'questlog_web' / 'data'
-            / 'soulslike_boss_combat_v1.json'
-        ),
-        'schema_version': 1,
-        'dataset': 'boss_combat',
-        'game': 'elden_ring_and_err',
-    },
-}
 
 
 def _canonical_json(payload):
@@ -134,6 +124,16 @@ def _dataset_payload(dataset):
             'games': regulation['games'],
             'notes': regulation.get('notes', {}),
         }
+    if dataset == 'boss_combat':
+        from .soulslike_database_release import (
+            _SOULSLIKE_BOSS_REGULATION_VERSIONS, _soulslike_boss_combat,
+        )
+        combat = _soulslike_boss_combat()
+        games = combat.get('games', {})
+        if any(games.get(game, {}).get('regulation_version') != version
+               for game, version in _SOULSLIKE_BOSS_REGULATION_VERSIONS.items()):
+            return None
+        return {**combat, 'dataset': dataset, 'game': 'elden_ring_and_err'}
     if dataset == 'bosses_err':
         return _boss_dataset('err')
     if dataset == 'bosses_vanilla':
@@ -228,122 +228,26 @@ def _dataset_payload(dataset):
 
 
 def _err_maps_payload():
-    """Schema 2 replaces the unresolved 2.3.2.2 MSB graph, not its label.
-
-    Use the website's normalized atlas and checksum-validated acquisition
-    records. Interior exact locations remain evidence in records, not invented
-    overworld pins. No vanilla data or database-backed quest state is loaded.
-    """
-    from .er_err_site_release import (
-        ARCHIVE_SHA256, RELEASE_ID, map_payload, release_manifest, release_root,
-    )
-    from .er_err_weapon_release import weapon_release
-    from .er_err_armor_release import armor_release
-    from .er_err_talisman_release import talisman_release
-
-    manifest = release_manifest()
-    # Pin the installed normalized base as well as the equipment loaders' own
-    # immutable checksums. Do not silently fall back to the historical graph.
+    from .err_23101 import atlas
     try:
-        base = (release_root() / 'err/map.json').read_bytes()
-    except OSError:
+        return atlas()
+    except (OSError, RuntimeError, ValueError):
         return None
-    if (
-        manifest.get('maps', {}).get('err', {}).get('payload') != 'err/map.json'
-        or hashlib.sha256(base).hexdigest()
-        != '59ceb0bb1c03b15b77e967f636b97935642c10651ea2f0affe4d2144c1cae2ff'
-    ):
-        return None
-    try:
-        weapons = weapon_release('err')
-        armor = armor_release('err')
-        talismans = talisman_release('err')
-        atlas = map_payload('err')
-    except (OSError, ValueError, RuntimeError):
-        return None
-    if (
-        weapons.get('version') != '2.3.8.1'
-        or atlas.get('game') != 'err'
-        or not atlas.get('layers') or not atlas.get('markers')
-        or atlas.get('weapon_release_versions', {}).get('acquisition_version')
-        != weapons['version']
-    ):
-        return None
-    return {
-        'schema_version': 2,
-        'dataset': 'err_maps',
-        'game': 'err',
-        'regulation_version': weapons['version'],
-        'source_archive_sha256':
-            'e10ff19e59bf0f6a778060abbe57d2ff451800c804d67f0fb51993bf9b846d8e',
-        'map_contract': 'questlog.err.normalized-atlas.v2',
-        'compatibility': {
-            'replaces_schema_version': 1,
-            'note': 'Normalized atlas and acquisition records; not the raw MSB maps graph.',
-        },
-        'location_contract': {
-            'markers': 'Use these normalized, filtered atlas positions for world pins.',
-            'record_exact_locations': (
-                'Source acquisition evidence, including interiors and technical '
-                'actors; do not project every exact-location row as a world pin.'
-            ),
-        },
-        'provenance': {
-            'atlas_release_id': RELEASE_ID,
-            'atlas_source_archive_sha256': ARCHIVE_SHA256,
-            'atlas_base_sha256': hashlib.sha256(base).hexdigest(),
-            'atlas_regulation_version': atlas.get('regulation_version'),
-            'geometry_source': atlas.get('geometry_source'),
-            'update_scope': 'regulation_only',
-            'coordinates_changed': False,
-            'acquisition_sources': {
-                category: {
-                    key: release.get(key, '') for key in (
-                        'version', 'source_archive_sha256', 'source_member_sha256',
-                    )
-                }
-                for category, release in (
-                    ('weapons', weapons), ('armor', armor), ('talismans', talismans),
-                )
-            },
-        },
-        'canvas': atlas['canvas'],
-        'layers': atlas['layers'],
-        'kinds': atlas['kinds'],
-        'markers': atlas['markers'],
-        'records': {
-            'weapons': weapons['records'],
-            'armor': armor['records'],
-            'talismans': talismans['records'],
-        },
-    }
 
 
-@lru_cache(maxsize=len(_STATIC_DATASETS))
-def _static_dataset_artifact(dataset):
-    """Load immutable bytes once without decoding a large map graph per worker."""
-    metadata = _STATIC_DATASETS.get(dataset)
-    if metadata is None:
-        return None
-    try:
-        content = metadata['path'].read_bytes()
-    except OSError:
-        return None
-    # The canonical generator writes the identity first. This catches a wrong
-    # file without retaining a second, fully decoded 20+ MB object in memory.
-    if not content.startswith(f'{{"dataset":"{dataset}"'.encode('utf-8')):
-        return None
-    digest = hashlib.sha256(content).hexdigest()
-    payload = {
-        key: value for key, value in metadata.items() if key != 'path'
-    }
-    return payload, content, digest
+_ERR_MAP_ENTITIES_ROOT = _APP_ROOT.parent / 'app/runtime_data/err_map_site/releases/err-2.3.10.1-entities-v1'
+_ERR_MAP_ENTITIES_RECEIPT_SHA256 = '32bc0dbce1195db06c5c848b67fc5a0d1fb0ad2080687440ba60fb35ce9ec995'
+
+
+@lru_cache(maxsize=1)
+def _err_map_entities_receipt():
+    raw = (_ERR_MAP_ENTITIES_ROOT / 'receipt.json').read_bytes()
+    if hashlib.sha256(raw).hexdigest() != _ERR_MAP_ENTITIES_RECEIPT_SHA256:
+        raise RuntimeError('ERR map entity receipt checksum mismatch')
+    return json.loads(raw)
 
 
 def _dataset_artifact(dataset):
-    static_artifact = _static_dataset_artifact(dataset)
-    if static_artifact is not None:
-        return static_artifact
     nrftw_artifact = nrftw_active_artifact(dataset)
     if nrftw_artifact is not None:
         metadata, content = nrftw_artifact
@@ -435,6 +339,10 @@ def api_sl_data_reference_client(request):
 @require_GET
 def api_sl_data_manifest(request):
     """Return current public dataset revisions and immutable download URLs."""
+    from .er_err_regulation_release import VERSIONS
+    expected = VERSIONS['err']
+    err_datasets = {'err_calculations', 'err_maps', 'boss_combat', 'aow_regulation'}
+
     datasets = {}
     for dataset in (
         'vanilla_calculations',
@@ -448,6 +356,13 @@ def api_sl_data_manifest(request):
         *NRFTW_DATASET_FILES,
     ):
         artifact = _dataset_artifact(dataset)
+        if dataset in err_datasets:
+            payload = artifact[0] if artifact is not None else {}
+            err_payload = payload.get('games', {}).get('err', {}) if dataset in {
+                'boss_combat', 'aow_regulation',
+            } else payload
+            if err_payload.get('regulation_version') != expected:
+                return _public_error({'error': 'err_release_incomplete'}, status=503)
         if artifact is None:
             continue
         payload, content, digest = artifact
@@ -469,6 +384,17 @@ def api_sl_data_manifest(request):
             datasets[dataset]['source_archive_sha256'] = payload[
                 'source_archive_sha256'
             ]
+
+    entities = _err_map_entities_receipt()['dataset']
+    if entities['regulation_version'] != expected:
+        return _public_error({'error': 'err_release_incomplete'}, status=503)
+    revision = entities['sha256']
+    datasets['err_map_entities'] = {
+        'schema_version': entities['schema_version'], 'revision': revision,
+        'sha256': revision, 'bytes': entities['bytes'],
+        'regulation_version': entities['regulation_version'],
+        'url': request.build_absolute_uri(f'/api/soulslike/data/err_map_entities/{revision}/'),
+    }
 
     manifest = {
         'api_version': CATALOG_API_VERSION,
@@ -585,6 +511,22 @@ def api_sl_data_manifest(request):
 @require_GET
 def api_sl_data_download(request, dataset, revision):
     """Serve a content-addressed dataset; stale/unknown revisions return 404."""
+    if dataset == 'err_map_entities':
+        receipt = _err_map_entities_receipt()['dataset']
+        if revision != receipt['sha256']:
+            return _public_error({'error': 'Dataset revision is no longer current'}, status=404)
+        if _etag_matches(request, revision):
+            return _set_public_headers(HttpResponse(status=304), revision,
+                                       'public, max-age=31536000, immutable')
+        content = (_ERR_MAP_ENTITIES_ROOT / 'entities.json.gz').read_bytes()
+        if (len(content) != receipt['gzip_bytes']
+                or hashlib.sha256(content).hexdigest() != receipt['gzip_sha256']):
+            return _public_error({'error': 'Dataset verification failed'}, status=503)
+        payload = gzip.decompress(content)
+        if len(payload) != receipt['bytes'] or hashlib.sha256(payload).hexdigest() != revision:
+            return _public_error({'error': 'Dataset verification failed'}, status=503)
+        response = HttpResponse(payload, content_type='application/json; charset=utf-8')
+        return _set_public_headers(response, revision, 'public, max-age=31536000, immutable')
     artifact = _dataset_artifact(dataset)
     if artifact is None:
         return _public_error({'error': 'Unknown dataset'}, status=404)

@@ -15,14 +15,15 @@ from app.questlog_web.views_er_err_catalog import weapon_player_profile
 
 
 class LizardGreatswordCorrectionTests(SimpleTestCase):
-    def test_exact_actor_placements_and_no_inferred_pins(self):
+    def test_exact_actor_placements_and_verified_projections(self):
         row = weapon_record("err", "Lizard Greatsword")
         locations = row["exact_locations"]
         self.assertEqual(len(locations), 21)
         self.assertEqual(Counter(p["map_id"] for p in locations), MAP_COUNTS)
         self.assertIn(30080313, {p["entity_id"] for p in locations})
         self.assertNotIn(30080311, {p["entity_id"] for p in locations})
-        self.assertTrue(all(projected_coordinate(p) is None for p in locations))
+        self.assertEqual([p["entity_id"] for p in locations if projected_coordinate(p)], [30080313])
+        self.assertTrue(all(p.get("site_xy") for p in locations))
         self.assertEqual({p["lot_id"] for p in locations}, {587000580})
 
     def test_other_records_and_combat_fields_preserved(self):
@@ -46,7 +47,7 @@ class LizardGreatswordCorrectionTests(SimpleTestCase):
         rows = [r for r in profile["acquisitions"] if r["source_type"] == "enemy_drop"]
         self.assertEqual(len(rows), 1)
         self.assertIn("Imp (Lion Head)", rows[0]["label"])
-        self.assertEqual({p["label"] for p in rows[0]["placements"]}, {
+        self.assertEqual({p["area_name"] for p in rows[0]["placements"]}, {
             "Fog Rift Catacombs", "Scorpion River Catacombs", "Sainted Hero's Grave",
         })
         self.assertIn("2%", rows[0]["description"])
@@ -80,21 +81,20 @@ class LizardGreatswordCorrectionTests(SimpleTestCase):
         self.assertEqual(public["data"]["acquisitions"], expected)
         self.assertEqual(list(weapon_acquisition_records("err", "Lizard Greatsword")), expected)
 
-    def test_map_search_has_three_honestly_labeled_dungeon_anchors(self):
+    def test_map_search_exposes_one_verified_imp(self):
         from app.questlog_web.er_err_site_release import map_payload
+
         markers = map_payload("err")["markers"]
-        pins = [r for r in markers if r["id"].startswith("err:weapon:3520000:dungeon:")]
-        self.assertEqual(len(pins), 3)
-        self.assertEqual({r["source_map_id"]: r["verified_enemy_count"] for r in pins}, MAP_COUNTS)
-        self.assertEqual(Counter(r["layer"] for r in pins), {"shadow_realm": 2, "lands_between": 1})
-        for pin in pins:
-            anchor = next(r for r in markers if r["id"] == pin["source_marker_id"])
-            self.assertEqual((pin["layer"], pin["x"], pin["y"]), (anchor["layer"], anchor["x"], anchor["y"]))
-            self.assertEqual(pin["confidence"], "dungeon_anchor_not_enemy_position")
-            self.assertIn("not the individual enemies", pin["description"])
-            self.assertEqual(pin["loot"][0]["name"], "Lizard Greatsword")
-        profile = weapon_player_profile("err", "Lizard Greatsword")
-        drop = next(r for r in profile["acquisitions"] if r["source_type"] == "enemy_drop")
-        self.assertTrue(all("marker=err%3Aweapon%3A3520000%3Adungeon" in p["map_url"] for p in drop["placements"]))
-        self.assertIn("DLC · Realm of Shadow", drop["description"])
-        self.assertIn("Base game · Lands Between", drop["description"])
+        pins = [row for row in markers if row["id"].startswith("err:weapon:3520000:interior:")]
+        self.assertEqual(len(pins), 1)
+        pin = pins[0]
+        self.assertEqual(pin["id"], "err:weapon:3520000:interior:m30_08_00_00:30080313")
+        locations = weapon_record("err", "Lizard Greatsword")["exact_locations"]
+        point = projected_coordinate(next(p for p in locations if p["marker_id"] == pin["id"]))
+        self.assertEqual({axis: pin[axis] for axis in point}, point)
+        self.assertEqual(pin["acquisition_label"], "Imp (Lion Head)")
+        self.assertEqual(pin["loot"][0]["name"], "Lizard Greatsword")
+        methods = weapon_player_profile("err", "Lizard Greatsword")["acquisitions"]
+        links = [p["map_url"] for m in methods for p in m.get("placements", []) if p["map_url"]]
+        self.assertEqual(len(links), 1)
+        self.assertIn("30080313", links[0])

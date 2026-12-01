@@ -1,3 +1,5 @@
+from collections import Counter
+
 from django.test import SimpleTestCase
 
 from app.questlog_web.er_err_armor_release import (
@@ -5,7 +7,7 @@ from app.questlog_web.er_err_armor_release import (
     armor_records, armor_world_markers,
 )
 from app.questlog_web.er_err_equipment_locations import (
-    player_exact_locations, projected_coordinate,
+    player_exact_locations, player_map_locations, projected_coordinate,
 )
 from app.questlog_web.er_err_talisman_release import (
     SOURCE_ARCHIVE_SHA256 as TALISMAN_ARCHIVE_SHA256,
@@ -35,10 +37,24 @@ class ErErrEquipmentExactLocationTests(SimpleTestCase):
         )
 
     def test_all_distinct_projected_spawns_are_published(self):
-        self.assertEqual(len(armor_world_markers("elden_ring")), 6627)
-        self.assertEqual(len(armor_world_markers("err")), 10975)
-        self.assertEqual(len(talisman_world_markers("elden_ring")), 131)
-        self.assertEqual(len(talisman_world_markers("err")), 143)
+        for game in ("elden_ring", "err"):
+            for records, markers in (
+                (armor_records, armor_world_markers),
+                (talisman_records, talisman_world_markers),
+            ):
+                with self.subTest(game=game, category=records.__name__):
+                    expected = Counter(
+                        (record["stable_id"], location.get("map_id"),
+                         location.get("lot_id"), tuple(projected_coordinate(location).values()))
+                        for record in records(game) for location in player_map_locations(record)
+                    )
+                    actual = Counter(
+                        (marker["loot"][0]["id"], marker["source_map_id"], marker["lot_id"],
+                         (marker["layer"], marker["x"], marker["y"]))
+                        for marker in markers(game)
+                    )
+                    self.assertTrue(expected)
+                    self.assertEqual(actual, expected)
 
     def test_interior_coordinates_are_retained_without_fake_world_projection(self):
         knight = next(

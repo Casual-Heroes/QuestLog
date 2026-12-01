@@ -1,4 +1,5 @@
 import json
+from urllib.parse import parse_qs, urlsplit
 
 from django.test import RequestFactory, SimpleTestCase
 
@@ -8,7 +9,7 @@ from app.questlog_web.er_err_talisman_release import (
 from app.questlog_web.views_er_err_catalog import (
     _talisman_acquisition_rows, catalog_rows,
 )
-from app.questlog_web.views_pages import api_sl_talismans
+from app.questlog_web.views_pages import api_er_err_map, api_sl_talismans
 
 
 class ErErrTalismanCatalogTests(SimpleTestCase):
@@ -69,6 +70,31 @@ class ErErrTalismanCatalogTests(SimpleTestCase):
             and marker["source_map_id"] == "m16_00_00_00"
             for marker in talisman_world_markers("err")
         ))
+
+    def test_arrow_reach_links_to_the_merged_pin_and_old_links_still_work(self):
+        talisman = next(
+            row for row in catalog_rows("err", "talismans")
+            if row["regulation_id"] == 2100
+        )
+        placement = _talisman_acquisition_rows("err", talisman)[0]["placements"][0]
+        params = {
+            key: values[0]
+            for key, values in parse_qs(urlsplit(placement["map_url"]).query).items()
+        }
+        canonical = "err:treasure:2708"
+        self.assertEqual(params["marker"], canonical)
+
+        for marker_id in (canonical, "err:talisman:2100:exact:1042371300:0"):
+            with self.subTest(marker_id=marker_id):
+                response = api_er_err_map(RequestFactory().get(
+                    "/api/soulslike/site-map/err/", {**params, "marker": marker_id},
+                ), "err")
+                self.assertEqual(response.status_code, 200)
+                markers = json.loads(response.content)["markers"]
+                self.assertEqual([row["id"] for row in markers], [canonical])
+                self.assertIn(
+                    "err:talisman:2100:exact:1042371300:0", markers[0]["marker_aliases"],
+                )
 
     def test_talisman_api_uses_complete_release_and_detail_links(self):
         response = api_sl_talismans(RequestFactory().get(

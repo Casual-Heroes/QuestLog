@@ -260,7 +260,7 @@ def save(db,identity,sha,value):
     if previous:
         stable={k:v for k,v in previous.items() if k not in ('read_at','context_digest')}
         same=s.digest(stable)==s.digest(value)
-    if row['status']=='superseded':return False
+    if row['status'] in ('superseded','receipt_recorded'):return False
     if not same and row['status'] in ('approved','ready'):
         s.audit(db,row,'context_invalidated_plan')
     changes={'revision':row['revision']+1}
@@ -315,7 +315,9 @@ def enrich():
         with session() as db:
             if not enabled(db):break
             processed+=int(save(db,row['id'],row['sha256'],value))
-    return {'context_enabled':True,'documents_read':processed,'artifact_execution':False}
+    from . import core_installs
+    return {'context_enabled':True,'documents_read':processed,'artifact_execution':False,
+            'core_install_preparation':core_installs.poll()}
 
 
 def approval_guard(db,row,plan):

@@ -53,7 +53,7 @@ def refresh_runtime_pins(original,upgraded,previous,runtime):
                 for name in step['pins']:
                     if within(name,[runtime]):step['pins'][name]=file_sha(regular(name))
 
-def upgrade(old,old_pin,output,state,windows_root_read=False):
+def upgrade(old,old_pin,output,state,windows_root_read=False,document_review=None):
     old=regular(old)
     if file_sha(old)!=old_pin:raise Halt('original_configuration_changed')
     config=json.loads(old.read_text());previous=Path(config['runtime_dir']);runtime=Path(__file__).resolve().parents[1]
@@ -83,19 +83,52 @@ def upgrade(old,old_pin,output,state,windows_root_read=False):
         upgraded['windows_root_read']=True
     upgraded['runtime_dir']=str(runtime);upgraded['state_dir']=str(state.resolve())
     upgraded['sandbox_proof']=str(state.resolve()/'native-sandbox-proof.json')
-    upgraded['delivery']['spool']=str(state.resolve()/'outbox')
+    protected_installer = any(
+        step.get('transport') == 'protected-installer-v1'
+        for recipe in config['recipes'].values()
+        for step in recipe.get('steps', [])
+    )
+    if protected_installer:
+        # The root-owned installer pins this spool's inputs directory.
+        upgraded['delivery']['spool'] = config['delivery']['spool']
+    else:
+        upgraded['delivery']['spool'] = str(state.resolve() / 'outbox')
     operator_contract=runtime/'contracts/operator.openapi.json'
     if operator_contract.exists():
         upgraded['contracts']['questlog.dispatcher.operator.v1']=str(operator_contract)
     receipt_contract=runtime/'contracts/receipt.openapi.json'
     if receipt_contract.exists():upgraded['contracts']['questlog.dispatcher.receipts.v1']=str(receipt_contract)
+    if document_review:
+        if (document_review not in ('document','worktree') or not receipt_contract.is_file()
+                or 'review' not in upgraded['profile']['allowed_actions']):
+            raise Halt('existing_review_and_signed_receipt_support_required')
+        review_checks=['review_document','no_tools']
+        if document_review=='worktree':review_checks.append('review_worktree')
+        for check in review_checks:
+            if check in upgraded['checks'] and upgraded['checks'][check]!={'type':'builtin','check':check}:
+                raise Halt('document_review_builtin_check_conflict')
+            upgraded['checks'][check]={'type':'builtin','check':check}
     for key in ('denied_paths','deployment_denied_paths'):
         upgraded[key]=list(dict.fromkeys([*upgraded.get(key,[]),config['state_dir']]))
     refresh_runtime_pins(config,upgraded,previous,runtime)
+    if document_review:
+        for group in ('checks','recipes'):
+            for name,spec in config[group].items():
+                for index,step in enumerate(spec.get('steps',[])):
+                    if step.get('transport')=='protected-installer-v1':
+                        upgraded['protected_transport_baseline_runtime']=config.get(
+                            'protected_transport_baseline_runtime',str(previous))
+                        upgraded[group][name]['steps'][index]=copy.deepcopy(step)
     upgraded['profile']['recipes']={name:digest(spec) for name,spec in upgraded['recipes'].items()}
+    if document_review and upgraded['profile']['recipes']!=config['profile']['recipes']:
+        raise Halt('document_review_upgrade_cannot_change_install_recipes')
     upgraded['profile']['verification_sha256']=None
-    upgraded['runtime_manifest']={str(path):file_sha(path) for path in [*sorted((runtime/'questlog_executor').glob('*.py')),
-        *sorted((runtime/'contracts').glob('*.json')),runtime/'scripts/run_questlog_executor.py',runtime/'scripts/supervise_questlog_executor.py']}
+    runtime_files={Path(path) for path in upgraded.get('runtime_manifest',{})} if document_review else set()
+    runtime_files.update([*(runtime/'questlog_executor').glob('*.py'),*(runtime/'contracts').glob('*.json'),
+        runtime/'scripts/run_questlog_executor.py',runtime/'scripts/supervise_questlog_executor.py'])
+    if any(not within(path,[runtime]) for path in runtime_files):
+        raise Halt('upgraded_runtime_inventory_outside_runtime')
+    upgraded['runtime_manifest']={str(path):file_sha(regular(path)) for path in sorted(runtime_files)}
     if upgraded['signer']!=config['signer']:raise Halt('upgrade_cannot_relocate_signer')
     carry_artifacts(config,upgraded,previous,runtime)
     check_config(upgraded,output/'config.json')
@@ -110,7 +143,8 @@ def main():
     p=argparse.ArgumentParser();p.add_argument('--old-config',required=True,type=Path);p.add_argument('--old-sha256',required=True)
     p.add_argument('--output',required=True,type=Path);p.add_argument('--state',required=True,type=Path);p.add_argument('--preflight',action='store_true')
     p.add_argument('--windows-root-read',action='store_true',help='Explicitly approved Windows baseline read profile; retains all denies.')
-    a=p.parse_args();value=upgrade(a.old_config,a.old_sha256,a.output,a.state,a.windows_root_read);print(json.dumps(value),flush=True)
+    p.add_argument('--document-review',choices=('document','worktree'))
+    a=p.parse_args();value=upgrade(a.old_config,a.old_sha256,a.output,a.state,a.windows_root_read,a.document_review);print(json.dumps(value),flush=True)
     if a.preflight:
         subprocess.run([sys.executable,'-I','-B',str(Path(__file__).resolve().parents[1]/'scripts/run_questlog_executor.py'),
             'preflight','--config',value['config'],'--sha256',value['config_sha256']],check=True)

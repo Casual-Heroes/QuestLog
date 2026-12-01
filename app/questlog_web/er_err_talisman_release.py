@@ -36,6 +36,9 @@ def _name_key(value):
 
 @lru_cache(maxsize=2)
 def talisman_release(game):
+    if game == 'err':
+        from .err_23101 import equipment
+        return equipment('talisman')
     expected = RELEASES.get(game)
     if not expected:
         raise ValueError("Unsupported ER/ERR talisman game")
@@ -53,6 +56,9 @@ def talisman_release(game):
         or len({_name_key(row.get("name")) for row in records}) != len(records)
     ):
         raise RuntimeError(f"Invalid talisman release contract: {game}")
+    if game == 'err':
+        from .err_equipment_2391 import apply_equipment_projection
+        payload = apply_equipment_projection(payload, 'talisman')
     return payload
 
 

@@ -3,7 +3,7 @@ from pathlib import Path
 from django.test import SimpleTestCase
 
 from app.ffxiv.views_ffxiv_guides import (
-    DISCORD_GUIDES_INVITE,
+    FLUXER_GUIDES_URL,
     JOBS,
     _available_jobs_for_role,
     _job_icon_url,
@@ -38,7 +38,7 @@ class FfxivJobGuideRegressionTests(SimpleTestCase):
         self.assertIn('bst', limited_jobs)
         self.assertIn('lds-img.finalfantasyxiv.com', _job_icon_url('bst'))
 
-    def test_job_guide_discussion_links_use_discord(self):
+    def test_job_guide_discussion_links_use_fluxer(self):
         template_root = (
             Path(__file__).resolve().parents[1]
             / 'templates'
@@ -50,7 +50,7 @@ class FfxivJobGuideRegressionTests(SimpleTestCase):
             'ffxiv_guide_detail.html',
         ):
             source = (template_root / name).read_text(encoding='utf-8')
-            self.assertIn('discord_channel', source)
-            self.assertNotIn('fluxer_channel', source)
-            self.assertNotIn('Discuss in Fluxer', source)
-        self.assertTrue(DISCORD_GUIDES_INVITE.startswith('https://discord.gg/'))
+            self.assertIn('href="{{ fluxer_channel }}"', source)
+            self.assertIn('Discuss in Fluxer', source)
+            self.assertNotIn('discord_channel', source)
+        self.assertEqual(FLUXER_GUIDES_URL, 'https://fluxer.gg/zplS0MwI')

@@ -102,6 +102,86 @@ class WorkflowTests(DispatcherTests):
         with self.db() as db:task=flow.bind_review(db,row['id'],row['revision'],row['plan_digest'],candidate,1)
         return row,task
 
+    def start_work_request(self, action, continuation=None, confirm_continuation=True):
+        from sqlalchemy import select
+        from questlog_handoff_reviews import context, views as handoff_views
+        from questlog_handoff_reviews.test_context import descriptor, envelope
+        from questlog_handoff_reviews.tests import ReviewTests
+
+        row = ReviewTests.arrived(self)
+        candidate = self.assignment(action)
+        requested = 'review_only' if action == 'review' else action
+        description = descriptor(row['sha256'])
+        description.update(requested_action=requested, proposed_command=candidate['instructions'])
+        current = context.interpret(row['sha256'], envelope(description))
+        with self.db() as db:
+            context.configure(db, True)
+            context.save(db, row['id'], row['sha256'], current)
+            row = db.execute(select(h.reviews).where(h.reviews.c.id == row['id'])).mappings().one()
+            ready = h.decision(db, 1, row['id'], {'action':'prepare', 'expected_revision':row['revision'],
+                'sha256':row['sha256'], 'plan':{'summary':description['summary'], 'action':requested,
+                    'target':'server_b', 'command':candidate['instructions']}})
+            task = flow.bind_review(db, row['id'], ready['revision'], ready['plan_digest'], candidate, 1,
+                continuation=continuation)
+            context_digest = context.latest(db, [row['id']])[row['id']]['context_digest']
+        request = {
+            'action':'start_work', 'expected_revision':ready['revision'], 'sha256':ready['sha256'],
+            'context_digest':context_digest}
+        if continuation and confirm_continuation:
+            request['continuation_digest'] = h.digest({**continuation, 'dependencies':[task['id']]})
+        response = ReviewTests.http(self, handoff_views.change, 'post', request, identity=ready['id'])
+        return task, response
+
+    def test_cross_device_continuation_requires_verified_result_and_releases_once(self):
+        from uuid import uuid4
+        receiver = {**self.worker, 'worker_id':str(uuid4()), 'team':'desktop',
+            'worktree':'/tmp/synthetic-desktop', 'chat_id':'synthetic-desktop-chat', 'lock_id':str(uuid4())}
+        with self.db() as db:
+            d.register(db,receiver,0)
+        candidate = self.assignment('review',worker=receiver)
+        task, response = self.start_work_request('review',continuation=candidate)
+        self.assertEqual(response.status_code,200,response.content)
+        self.assertIsNone(self.op('claim',worker=receiver)['task'])
+        self.finish(self.start())
+        with self.db() as db:
+            self.assertEqual(flow.release_continuations(db),0)
+            meta = flow.metadata(db,task['id'])
+        with patch('questlog_handoff_reviews.execution.verified_completions',
+                   return_value={meta['review_id']:{'task_id':task['id']}}):
+            with self.db() as db:
+                self.assertEqual(flow.release_continuations(db),1)
+                self.assertEqual(flow.release_continuations(db),0)
+                child = s.latest(db,'dispatcher_task',s.latest(db,flow.CONTINUATION,task['id'])['task_id'])
+                self.assertEqual(child['dependencies'],[task['id']])
+        self.assertEqual(self.op('claim',worker=receiver)['task']['id'],child['id'])
+
+    def test_continuation_cannot_be_hidden_from_owner_or_install(self):
+        _, response = self.start_work_request('review',continuation=self.assignment('review'),
+                                              confirm_continuation=False)
+        self.assertEqual(response.status_code,409,response.content)
+        self.assertIn(b'reviewed_continuation_confirmation_required',response.content)
+        self.assertIsNone(self.op('claim')['task'])
+
+    def test_privileged_continuation_cannot_be_bound(self):
+        with self.assertRaisesRegex(h.Rejected,'continuation_requires_pre_install_work'):
+            self.start_work_request('review',continuation=self.assignment('install'))
+
+    def test_start_work_dispatches_exact_task_and_install_proposal_waits(self):
+        task, response = self.start_work_request('review')
+        self.assertEqual(response.status_code, 200, response.content)
+        started = self.start()
+        self.assertEqual(started['id'], task['id'])
+        self.finish(started)
+        proposal = self.propose(self.assignment('install', dependencies=[task['id']]), parent=task['id'])['proposal']
+        self.assertEqual(proposal['state'], 'pending_approval')
+        self.assertIsNone(self.op('claim')['task'])
+
+    def test_start_work_cannot_queue_a_bound_install(self):
+        _, response = self.start_work_request('install')
+        self.assertEqual(response.status_code, 409, response.content)
+        self.assertIn(b'pre_install_work_binding_required', response.content)
+        self.assertIsNone(self.op('claim')['task'])
+
     def test_handoff_approval_and_queue_transition_are_atomic_and_revocation_stops_validation(self):
         row,task=self.bound_handoff()
         with self.db() as db:

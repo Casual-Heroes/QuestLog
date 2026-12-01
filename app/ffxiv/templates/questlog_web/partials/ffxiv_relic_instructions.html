@@ -1,0 +1,11 @@
+{% if instructions.quest %}
+<p class="mt-2 text-sm text-gray-300">
+  {% if show_quest %}Quest <strong>{{ instructions.quest }}</strong>. {% endif %}Complete the Hildibrand quest <strong>{{ instructions.prerequisite }}</strong> to unlock this stage. If you completed this stage on another job, use <strong>{{ instructions.repeatable }}</strong>.
+</p>
+<p class="mt-2 text-sm">
+  Buy 3 × {% if instructions.material_id %}<a class="text-blue-200 underline" href="{% url 'ffxiv_item' instructions.material_id %}">{{ instructions.material }}</a>{% else %}{{ instructions.material }}{% endif %}
+  from Jubrunnah in Radz-at-Han (X:12.2, Y:10.9) for 1,500 Allagan Tomestones of Poetics total.
+</p>
+{% elif instructions.starting_step %}
+<p class="mt-2 text-sm text-gray-300">{{ instructions.starting_step }}</p>
+{% endif %}

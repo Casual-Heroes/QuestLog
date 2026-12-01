@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ $# -gt 1 || ( $# -eq 1 && $1 != --check ) ]]; then
+    printf 'Usage: %s [--check]\n' "${0##*/}" >&2
+    exit 2
+fi
+
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.."
+review=runtime_data/reviews/20261125-tracker-recovery-form01
+patch="$review/questlog-tracker-recovery.patch"
+target=app/questlog_web/templates/alfador_tracker/recovery.html
+unit=casualheroes.service
+
+printf '%s  %s\n' \
+    166f41b9a9a769adafb7ccf28c51efa7691fec817e277329d371a3baedf575be \
+    "$patch" | sha256sum --strict -c -
+
+if sha256sum --strict --status -c "$review/CANDIDATE.sha256"; then
+    needs_patch=false
+else
+    sha256sum --strict -c "$review/PREIMAGE.sha256"
+    git apply --check "$patch"
+    needs_patch=true
+fi
+
+systemctl is-active --quiet "$unit"
+start=$(systemctl show "$unit" --property=ExecMainStartTimestamp --value)
+started_at=$(date -d "$start" +%s)
+if [[ $started_at -le 0 ]]; then
+    printf 'Could not verify when %s started.\n' "$unit" >&2
+    exit 1
+fi
+
+# A web restart would also load unrelated source or configuration changed since startup.
+other_changes=$(find app casualsite -type f \( -name '*.py' -o -name '*.html' \) \
+    ! -path "$target" -newermt "$start" -print)
+config_changes=$(find /etc/systemd/system/casualheroes.service \
+    /etc/systemd/system/casualheroes.service.d \
+    /etc/casual-heroes/{secrets.env,warden.env,alfador-web.env} \
+    -type f -newermt "$start" -print)
+if [[ -n $other_changes || -n $config_changes ]]; then
+    printf 'Rollout stopped. Review files changed since %s started:\n%s\n%s\n' \
+        "$unit" "$other_changes" "$config_changes" >&2
+    exit 1
+fi
+
+if [[ ${1-} == --check ]]; then
+    printf 'PASS approved patch, source baseline and restart scope.\n'
+    exit 0
+fi
+
+if [[ $needs_patch == false && $(stat -c '%Y' "$target") -lt $started_at ]]; then
+    printf 'The verified candidate is already on disk and predates the active web service.\n'
+    exit 0
+fi
+
+sudo -v
+if [[ $needs_patch == true ]]; then
+    git apply "$patch"
+fi
+sha256sum --strict -c "$review/CANDIDATE.sha256"
+sudo systemctl restart "$unit"
+systemctl is-active "$unit"
+printf 'PASS recovery template is installed and %s is active.\n' "$unit"

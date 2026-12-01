@@ -23,7 +23,7 @@ from jsonschema import Draft202012Validator
 from sqlalchemy import create_engine, text, select, update
 from sqlalchemy.orm import Session
 
-from . import schema as s, service, views, introspection_wsgi as mtls
+from . import schema as s, service, views, web_grant, introspection_wsgi as mtls
 from .protocol import CLIENT, AUDIENCE, CONSENT, WORKLOAD, Denied, opaque, challenge, redirect, digest
 from .wire import document
 
@@ -97,6 +97,24 @@ class AIContractTests(SimpleTestCase):
         Draft202012Validator(spec['IntrospectionActive']).validate(result)
         Draft202012Validator(spec['TokenResponse']).validate(token)
         self.assertEqual(self.inspect(token['access_token'], now=self.now + 1)['issued_at'], self.now)
+
+    def test_web_consent_existing_core_introspection_and_device_isolation(self):
+        device = web_grant.device(1, 'a' * 32)
+        with self.db() as db:
+            grant_id = web_grant.create(db, 1, device, self.now)
+            credential = web_grant.access(db, 1, device, grant_id, self.now)
+        token = credential['access_token']
+        active = self.inspect(token, device)
+        self.assertTrue(active['active'])
+        self.assertEqual(active['scopes'], ['ai:conversation'])
+        self.assertNotIn('refresh_token', credential)
+        self.assertEqual(self.inspect(token, web_grant.device(1, 'b' * 32)), {'active': False})
+        with self.assertRaises(Denied):
+            with self.db() as db:
+                web_grant.access(db, 2, device, grant_id, self.now)
+        with self.db() as db:
+            db.execute(update(s.grants).where(s.grants.c.id == grant_id).values(revoked_at=self.now + 1))
+        self.assertEqual(self.inspect(token, device, now=self.now + 2), {'active': False})
 
     def test_standalone_worker_initializes_approved_configuration_before_database_pool(self):
         with tempfile.TemporaryDirectory(prefix='ql-ai-startup-test-') as directory:
@@ -277,17 +295,33 @@ class AIContractTests(SimpleTestCase):
         self.assertIn('This is separate from QuestLog Tracker', page)
 
     def test_complete_browser_flow_and_native_endpoint(self):
+        from django.conf import settings
+        from app.security_middleware import SecurityMiddleware
+
         data, identity = self.pending()
         def browser(request):
             request.session = {'alfador_ai_browser': 'browser'}
-            request._dont_enforce_csrf_checks = True
             with patch.object(views, 'session', self.db), patch.object(views, 'get_web_user', return_value=SimpleNamespace(id=1, username='Synthetic')), patch('app.context_processors._get_emoji_map_json', return_value='{}'):
-                return views.authorize(request)
-        page = browser(self.factory.get('/alfador-ai/authorize/', {'transaction': identity}))
+                return SecurityMiddleware(views.authorize)(request)
+        path = '/alfador-ai/authorize/'
+        page = browser(self.factory.get(path, {'transaction': identity}, secure=True))
         self.assertEqual(page.status_code, 200)
+        self.assertEqual(page['Referrer-Policy'], 'same-origin')
         self.assertNotIn(data['state'].encode(), page.content)
         self.assertEqual(page._csp_update['form-action'], (data['redirect_uri'],))
-        result = browser(self.factory.post('/alfador-ai/authorize/', {'transaction': identity, 'decision': 'approve', 'consent_version': CONSENT}))
+        csrf = page.cookies[settings.CSRF_COOKIE_NAME].value
+        form = {'transaction': identity, 'decision': 'approve', 'consent_version': CONSENT,
+                'csrfmiddlewaretoken': csrf}
+        def submit(origin):
+            request = self.factory.post(path, form, secure=True, HTTP_ORIGIN=origin)
+            request.COOKIES[settings.CSRF_COOKIE_NAME] = csrf
+            return browser(request)
+        rejected = submit('null')
+        self.assertContains(rejected, 'Return to Alfador Desktop', status_code=403)
+        self.assertNotContains(rejected, 'Reload this page', status_code=403)
+        result = submit('https://testserver')
+        self.assertEqual(result.status_code, 303)
+        self.assertEqual(result['Referrer-Policy'], 'no-referrer')
         query = parse_qs(urlsplit(result['Location']).query)
         self.assertEqual(set(query), {'code', 'state'})
         exchange = {'client_id': CLIENT, 'grant_type': 'authorization_code', 'code': query['code'][0],

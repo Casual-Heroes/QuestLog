@@ -8,6 +8,9 @@
 <style nonce="{{ request.csp_nonce }}">
 .gwd-shell{color:var(--ql-text-primary);background:radial-gradient(circle at 82% 0,rgba(245,158,11,.08),transparent 28%),#0a0a0a;min-height:calc(100vh - 64px)}
 .gwd-panel{background:linear-gradient(145deg,rgba(23,23,23,.98),rgba(6,6,6,.98))}
+.gwd-shell[data-game="elden_ring_convergence"]{background:radial-gradient(circle at 82% 0,rgba(56,189,248,.10),transparent 28%),#0a0a0a}
+.gwd-shell[data-game="elden_ring_convergence"] :is(.text-amber-300,.text-amber-400){color:#7dd3fc}
+.gwd-shell[data-game="elden_ring_convergence"] :is(.bg-amber-500,.hover\:bg-amber-400:hover){background-color:#38bdf8}
 .gwd-shell[data-game="erv"]{background:radial-gradient(circle at 82% 0,rgba(45,212,191,.10),transparent 28%),#0a0a0a}
 .gwd-shell[data-game="erv"] :is(.text-amber-300,.text-amber-400){color:#5eead4}
 .gwd-shell[data-game="erv"] .erc-accent{color:#5eead4}
@@ -27,6 +30,8 @@
   .gwd-table tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.7rem;padding:.85rem;border:1px solid #262626;border-radius:.8rem;background:rgba(10,10,10,.75)}
   .gwd-table td{display:block;min-width:0;padding:0!important;border:0!important;overflow-wrap:anywhere}
   .gwd-table td.gwd-wide{display:none}
+  .gwd-shell[data-game="elden_ring_convergence"] .gwd-table td.gwd-scaling{display:block}
+  .gwd-shell[data-game="elden_ring_convergence"] .gwd-table td.gwd-scaling::before{content:"Scaling"}
   .gwd-table td:first-child{grid-column:1/-1;padding-bottom:.65rem!important;border-bottom:1px solid #262626!important}
   .gwd-table td:not(:first-child)::before{display:block;margin-bottom:.2rem;color:var(--ql-text-metadata);font-size:.62rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
   .gwd-table td:nth-child(2)::before{content:"Attack rating"}
@@ -52,7 +57,7 @@
 
   <main class="mx-auto grid max-w-7xl gap-5 px-4 py-8 sm:px-6 {% if not dd2_weapon_detail %}lg:grid-cols-[310px_minmax(0,1fr)]{% endif %}">
     {% if dd2_weapon_detail %}<div class="lg:col-span-full">{% include "questlog_web/partials/dd2_spoiler_control.html" %}</div>{% endif %}
-    {% if not dd2_weapon_detail %}
+    {% if not dd2_weapon_detail and database_game != "elden_ring_convergence" or weapon_has_calculation %}
     <aside>
       <form method="get" class="gwd-panel rounded-2xl border border-neutral-800 p-5">
         <input type="hidden" name="game" value="{{ database_game }}">{% if database_build_token %}<input type="hidden" name="build" value="{{ database_build_token }}">{% endif %}
@@ -70,9 +75,6 @@
 
     <div class="min-w-0">
       {% for warning in weapon_calculation_warnings %}<p class="mb-4 rounded-xl border border-amber-800 p-4 text-sm text-amber-200">{{ warning }}</p>{% endfor %}
-      {% if weapon_release_versions.calculation_upgrade_pending %}
-      <p class="mb-5 rounded-xl border border-amber-500/40 p-4 text-sm text-amber-200">Acquisition and map evidence: ERR {{ weapon_release_versions.acquisition_version }}. Combat calculations remain on {{ weapon_release_versions.calculation_version }} pending validation of the new regulation release.</p>
-      {% endif %}
       {% if weapon_description or weapon_lore or weapon_effects or weapon_native_skill.name or weapon_guard %}
       <section class="gwd-panel mb-5 rounded-2xl border border-neutral-800 p-5">
         <div class="grid gap-5 lg:grid-cols-2">
@@ -85,7 +87,7 @@
             {% if weapon_effects %}<div class="rounded-xl border border-emerald-900/70 bg-emerald-950/20 p-4"><p class="text-[10px] font-black uppercase tracking-wider text-emerald-300">What it does</p>{% for effect in weapon_effects %}<p class="mt-2 whitespace-pre-line text-sm leading-6 text-neutral-200">{{ effect }}</p>{% endfor %}</div>{% endif %}
             {% if weapon_native_skill.name %}
             <div class="rounded-xl border border-violet-900/70 bg-violet-950/20 p-4">
-              <p class="text-[10px] font-black uppercase tracking-wider text-violet-300">{% if database_game == 'erv' %}Weapon skill{% else %}Unique weapon skill{% endif %}</p>
+              <p class="text-[10px] font-black uppercase tracking-wider text-violet-300">Weapon skill</p>
               <h2 class="mt-2 text-xl font-black text-white">{{ weapon_native_skill.name }}</h2>
               {% if weapon_native_skill.fp_cost != None %}<p class="mt-2 text-xs font-bold text-cyan-200">FP cost {{ weapon_native_skill.fp_cost }}</p>{% endif %}
               {% if weapon_native_skill.description %}<p class="mt-3 whitespace-pre-line text-xs leading-5 text-neutral-300">{{ weapon_native_skill.description }}</p>{% endif %}
@@ -100,6 +102,7 @@
         {% endif %}
       </section>
       {% endif %}
+      {% if database_game != "elden_ring_convergence" or weapon_has_calculation %}
       <section class="gwd-panel rounded-2xl border border-neutral-800 p-5">
         <div class="flex flex-col justify-between gap-2 sm:flex-row sm:items-end"><div><p class="text-[10px] font-black uppercase tracking-wider text-violet-300">{% if dd2_weapon_detail %}Verified equipment data{% else %}Against these attributes{% if weapon_upgrade_levels %} at +{{ weapon_upgrade_level }}{% endif %}{% endif %}</p><h2 class="mt-1 text-2xl font-black text-white">{% if dd2_weapon_detail %}Enhancement comparison{% elif weapon_is_fixed %}Weapon calculation{% else %}Affinity comparison{% endif %}</h2></div><p class="text-xs text-neutral-300">{% if dd2_weapon_detail %}Base stats and the exact delta from each enhancement step{% elif weapon_is_fixed %}{% if database_game == 'erv' %}Available Vins upgrade path{% else %}Built-in Standard path · cannot be infused{% endif %}{% if weapon_upgrade_levels %} · {{ weapon_upgrade_material }}{% endif %}{% else %}Sorted by sheet AR{% if weapon_upgrade_levels %} at +{{ weapon_upgrade_level }}{% endif %}{% endif %}</p></div>
         <div class="gwd-table-wrap mt-5 overflow-auto rounded-xl border border-neutral-800">
@@ -107,7 +110,7 @@
             <thead class="uppercase tracking-wider text-neutral-400"><tr>{% if dd2_weapon_detail %}<th class="border-b border-neutral-800 px-4 py-3">Enhancement option</th><th class="border-b border-neutral-800 px-4 py-3">Physical attack</th><th class="gwd-wide border-b border-neutral-800 px-4 py-3">Magick attack</th><th class="border-b border-neutral-800 px-4 py-3">Knockdown</th><th class="gwd-wide border-b border-neutral-800 px-4 py-3">Changes at this step</th><th class="border-b border-neutral-800 px-4 py-3">Vocation requirements</th>{% else %}<th class="border-b border-neutral-800 px-4 py-3">{% if weapon_is_fixed %}Weapon path{% else %}Affinity{% endif %}</th><th class="border-b border-neutral-800 px-4 py-3">AR{% if weapon_upgrade_levels %} at +{{ weapon_upgrade_level }}{% endif %}</th><th class="gwd-wide border-b border-neutral-800 px-4 py-3">Base → {% if weapon_upgrade_levels %}+{{ weapon_upgrade_level }}{% else %}max{% endif %} attack</th><th class="border-b border-neutral-800 px-4 py-3">Status buildup</th><th class="gwd-wide border-b border-neutral-800 px-4 py-3">Scaling at {% if weapon_upgrade_levels %}+{{ weapon_upgrade_level }}{% else %}max{% endif %}</th><th class="border-b border-neutral-800 px-4 py-3">Requirements</th>{% endif %}</tr></thead>
             <tbody>
               {% for row in affinity_rows %}
-              {% if dd2_weapon_detail %}<tr class="hover:bg-white/[.025]"><td class="border-b border-neutral-900 px-4 py-4 align-top"><strong class="text-white">{{ row.affinity_label }}</strong><span class="mt-1 block text-[9px] text-neutral-500">{% if row.upgrade_level %}Rank +{{ row.upgrade_level }}{% else %}Unenhanced{% endif %} · {{ row.weight }} kg</span></td><td class="border-b border-neutral-900 px-4 py-4 align-top"><strong class="text-lg text-amber-300">{% if row.upgrade_level and row.physical_attack > 0 %}+{% endif %}{{ row.physical_attack }}</strong></td><td class="gwd-wide border-b border-neutral-900 px-4 py-4 align-top"><strong class="text-lg text-cyan-300">{% if row.upgrade_level and row.magick_attack > 0 %}+{% endif %}{{ row.magick_attack }}</strong></td><td class="border-b border-neutral-900 px-4 py-4 align-top"><strong class="text-lg text-violet-300">{% if row.upgrade_level and row.knockdown_power > 0 %}+{% endif %}{{ row.knockdown_power }}</strong></td><td class="gwd-wide border-b border-neutral-900 px-4 py-4 align-top text-neutral-300">{% for change in row.step_changes %}<span class="block">{{ change.label }}: {% if change.value > 0 %}+{% endif %}{{ change.value }}</span>{% empty %}<span class="text-neutral-500">Base weapon values</span>{% endfor %}</td><td class="border-b border-neutral-900 px-4 py-4 align-top text-emerald-300">{{ row.requirement_label }}</td></tr>{% else %}<tr class="hover:bg-white/[.025]"><td class="border-b border-neutral-900 px-4 py-4 align-top"><strong class="text-white">{% if weapon_is_fixed %}Standard{% else %}{{ row.affinity_label }}{% endif %}</strong>{% if weapon_is_fixed %}<span class="mt-1 block text-[9px] text-neutral-400">{% if database_game == 'erv' %}One supplied upgrade path{% else %}Built-in path · cannot be changed{% endif %}</span>{% endif %}<span class="mt-1 block text-[9px] text-neutral-500">{% if weapon_upgrade_levels %}+{{ row.upgrade_level }} of {% endif %}+{{ row.max_upgrade }} · {{ row.weight }} weight</span></td><td class="border-b border-neutral-900 px-4 py-4 align-top"><strong class="text-lg text-amber-300">{{ row.ar }}</strong><div class="mt-1 text-[9px] text-neutral-400">{% for type, value in row.ar_breakdown.items %}{{ type }} {{ value }}{% if not forloop.last %} · {% endif %}{% endfor %}</div></td><td class="gwd-wide border-b border-neutral-900 px-4 py-4 align-top text-neutral-300">{% for attack in row.attack_progression %}<span class="block">{{ attack.type }} {{ attack.base }} → {% if weapon_upgrade_levels %}{{ attack.selected }}{% else %}{{ attack.maximum }}{% endif %}</span>{% endfor %}</td><td class="border-b border-neutral-900 px-4 py-4 align-top text-neutral-300">{% for status in row.status_buildup %}<span class="block"><strong class="text-violet-300">{{ status.label }}</strong> {{ status.value }}</span>{% empty %}<span class="text-neutral-500">None</span>{% endfor %}<span class="mt-1 block text-[9px] text-neutral-500">{% if database_game == 'erv' %}Weapon buildup{% else %}Per 100-status contact{% endif %}</span></td><td class="gwd-wide border-b border-neutral-900 px-4 py-4 align-top text-neutral-300">{% if weapon_upgrade_levels %}{% for stat, grade in row.selected_scaling.items %}{% if grade != '-' %}<span class="mr-2 inline-block">{{ stat|upper }} <strong class="text-cyan-300">{{ grade }}</strong></span>{% endif %}{% endfor %}{% else %}{% for stat, grade in row.max_scaling.items %}{% if grade != '-' %}<span class="mr-2 inline-block">{{ stat|upper }} <strong class="text-cyan-300">{{ grade }}</strong></span>{% endif %}{% endfor %}{% endif %}</td><td class="border-b border-neutral-900 px-4 py-4 align-top"><div class="{% if row.requirements_met %}text-emerald-300{% else %}text-red-300{% endif %}">{% for stat, value in row.requirements.items %}{{ stat|upper }} {{ value }}{% if not forloop.last %} · {% endif %}{% empty %}None{% endfor %}</div>{% if not row.requirements_met %}<span class="mt-1 block text-[9px] text-red-300">Missing {% for stat in row.unmet %}{{ stat|upper }}{% if not forloop.last %}/{% endif %}{% endfor %}</span>{% endif %}</td></tr>{% endif %}
+              {% if dd2_weapon_detail %}<tr class="hover:bg-white/[.025]"><td class="border-b border-neutral-900 px-4 py-4 align-top"><strong class="text-white">{{ row.affinity_label }}</strong><span class="mt-1 block text-[9px] text-neutral-500">{% if row.upgrade_level %}Rank +{{ row.upgrade_level }}{% else %}Unenhanced{% endif %} · {{ row.weight }} kg</span></td><td class="border-b border-neutral-900 px-4 py-4 align-top"><strong class="text-lg text-amber-300">{% if row.upgrade_level and row.physical_attack > 0 %}+{% endif %}{{ row.physical_attack }}</strong></td><td class="gwd-wide border-b border-neutral-900 px-4 py-4 align-top"><strong class="text-lg text-cyan-300">{% if row.upgrade_level and row.magick_attack > 0 %}+{% endif %}{{ row.magick_attack }}</strong></td><td class="border-b border-neutral-900 px-4 py-4 align-top"><strong class="text-lg text-violet-300">{% if row.upgrade_level and row.knockdown_power > 0 %}+{% endif %}{{ row.knockdown_power }}</strong></td><td class="gwd-wide border-b border-neutral-900 px-4 py-4 align-top text-neutral-300">{% for change in row.step_changes %}<span class="block">{{ change.label }}: {% if change.value > 0 %}+{% endif %}{{ change.value }}</span>{% empty %}<span class="text-neutral-500">Base weapon values</span>{% endfor %}</td><td class="border-b border-neutral-900 px-4 py-4 align-top text-emerald-300">{{ row.requirement_label }}</td></tr>{% else %}<tr class="hover:bg-white/[.025]"><td class="border-b border-neutral-900 px-4 py-4 align-top"><strong class="text-white">{% if weapon_is_fixed %}Standard{% else %}{{ row.affinity_label }}{% endif %}</strong>{% if weapon_is_fixed %}<span class="mt-1 block text-[9px] text-neutral-400">{% if database_game == 'erv' %}One supplied upgrade path{% else %}Built-in path · cannot be changed{% endif %}</span>{% endif %}<span class="mt-1 block text-[9px] text-neutral-500">{% if weapon_upgrade_levels %}+{{ row.upgrade_level }} of {% endif %}+{{ row.max_upgrade }} · {{ row.weight }} weight</span></td><td class="border-b border-neutral-900 px-4 py-4 align-top"><strong class="text-lg text-amber-300">{{ row.ar }}</strong><div class="mt-1 text-[9px] text-neutral-400">{% for type, value in row.ar_breakdown.items %}{{ type }} {{ value }}{% if not forloop.last %} · {% endif %}{% endfor %}</div></td><td class="gwd-wide border-b border-neutral-900 px-4 py-4 align-top text-neutral-300">{% for attack in row.attack_progression %}<span class="block">{{ attack.type }} {{ attack.base }} → {% if weapon_upgrade_levels %}{{ attack.selected }}{% else %}{{ attack.maximum }}{% endif %}</span>{% endfor %}</td><td class="border-b border-neutral-900 px-4 py-4 align-top text-neutral-300">{% for status in row.status_buildup %}<span class="block"><strong class="text-violet-300">{{ status.label }}</strong> {{ status.value }}</span>{% empty %}<span class="text-neutral-500">None</span>{% endfor %}<span class="mt-1 block text-[9px] text-neutral-500">{% if database_game == 'erv' or database_game == 'elden_ring_convergence' %}Weapon buildup{% else %}Per 100-status contact{% endif %}</span></td><td class="gwd-wide border-b border-neutral-900 px-4 py-4 align-top text-neutral-300 gwd-scaling">{% if weapon_upgrade_levels %}{% for stat, grade in row.selected_scaling.items %}{% if grade != '-' %}<span class="mr-2 inline-block">{{ stat|upper }} <strong class="text-cyan-300">{{ grade }}</strong></span>{% endif %}{% endfor %}{% else %}{% for stat, grade in row.max_scaling.items %}{% if grade != '-' %}<span class="mr-2 inline-block">{{ stat|upper }} <strong class="text-cyan-300">{{ grade }}</strong></span>{% endif %}{% endfor %}{% endif %}</td><td class="border-b border-neutral-900 px-4 py-4 align-top"><div class="{% if row.requirements_met %}text-emerald-300{% else %}text-red-300{% endif %}">{% for stat, value in row.requirements.items %}{{ stat|upper }} {{ value }}{% if not forloop.last %} · {% endif %}{% empty %}None{% endfor %}</div>{% if not row.requirements_met %}<span class="mt-1 block text-[9px] text-red-300">Missing {% for stat in row.unmet %}{{ stat|upper }}{% if not forloop.last %}/{% endif %}{% endfor %}</span>{% endif %}</td></tr>{% endif %}
               {% endfor %}
             </tbody>
           </table>
@@ -117,7 +120,7 @@
       {% if not dd2_weapon_detail %}
       <section class="gwd-panel mt-5 rounded-2xl border border-neutral-800 p-5">
         <h2 class="text-xl font-black text-white">Casting and status buildup</h2>
-        <p class="mt-2 text-xs text-neutral-400">At the selected stats and upgrade. Casting scaling is not damage per spell. {% if database_game == 'erv' %}Status shows the weapon’s buildup. How much each hit applies depends on the attack.{% else %}The table shows how much status buildup one hit applies.{% endif %}</p>
+        <p class="mt-2 text-xs text-neutral-400">At the selected stats and upgrade. Casting scaling is not damage per spell. {% if database_game == 'erv' or database_game == 'elden_ring_convergence' %}Status shows the weapon’s buildup. How much each hit applies depends on the attack.{% else %}The table shows how much status buildup one hit applies.{% endif %}</p>
         <div class="mt-4 grid gap-3 sm:grid-cols-2">
         {% for row in affinity_rows %}
           <details class="rounded-xl border border-neutral-800 bg-black/20 p-3">
@@ -144,6 +147,7 @@
       </section>
       {% endif %}
 
+      {% endif %}
       {% if dd2_map_facts %}
       <section class="gwd-panel mt-5 rounded-2xl border border-neutral-800 p-5">
         <div class="flex flex-wrap items-end justify-between gap-3"><div><p class="text-[10px] font-black uppercase tracking-wider text-amber-300">World map</p><h2 class="mt-1 text-2xl font-black text-white">Treasure locations</h2></div><a class="rounded-lg border border-amber-600 px-4 py-2.5 text-sm font-black text-amber-200 hover:border-amber-400" href="{{ dd2_map_facts.map_url }}">Show on map <i class="fas fa-arrow-right ml-1" aria-hidden="true"></i></a></div>
@@ -156,27 +160,8 @@
         <h2 class="text-2xl font-black text-white">How to get this weapon</h2>
         {% include 'questlog_web/partials/vins_acquisitions.html' %}
       </section>
-      {% elif weapon_acquisition %}
-      <section class="gwd-panel mt-5 rounded-2xl border border-neutral-800 p-5">
-        <div class="flex flex-wrap items-end justify-between gap-3"><h2 class="text-2xl font-black text-white">How to get this weapon</h2>{% if weapon_map_url %}<a href="{{ weapon_map_url }}" class="rounded-lg border border-emerald-700 px-3 py-2 text-xs font-black text-emerald-200">Show on map</a>{% endif %}</div>
-        {% if weapon_remembrance %}
-        <div class="mt-4 grid gap-3 sm:grid-cols-2">
-          {% if weapon_remembrance.boss %}<a href="{{ weapon_remembrance.boss.url }}" class="rounded-xl border border-red-900/70 bg-red-950/20 p-4 hover:border-red-600"><span class="text-[9px] font-black uppercase tracking-wider text-red-300">Required boss</span><strong class="mt-2 block text-lg text-white">{{ weapon_remembrance.boss.name }}</strong>{% if weapon_remembrance.boss.location %}<span class="mt-1 block text-sm text-neutral-300">{{ weapon_remembrance.boss.location }}{% if weapon_remembrance.boss.region and weapon_remembrance.boss.region != weapon_remembrance.boss.location %} · {{ weapon_remembrance.boss.region }}{% endif %}</span>{% endif %}<span class="mt-3 block text-xs font-black text-red-200">Open boss guide →</span></a>{% endif %}
-          <a {% if weapon_remembrance.url %}href="{{ weapon_remembrance.url }}"{% endif %} class="rounded-xl border border-amber-900/70 bg-amber-950/20 p-4 {% if weapon_remembrance.url %}hover:border-amber-600{% endif %}"><span class="text-[9px] font-black uppercase tracking-wider text-amber-300">Required remembrance</span><strong class="mt-2 block text-lg text-white">{{ weapon_remembrance.name }}</strong><span class="mt-1 block text-sm text-neutral-300">Exchange with Finger Reader Enia at Roundtable Hold.</span>{% if weapon_remembrance.url %}<span class="mt-3 block text-xs font-black text-amber-200">Open remembrance details →</span>{% endif %}</a>
-        </div>
-        {% endif %}
-        <div class="mt-4 grid gap-3 sm:grid-cols-2">
-          {% for source in weapon_acquisition %}
-          <article class="rounded-xl border border-neutral-800 bg-black/30 p-4">
-            <span class="rounded-full border border-emerald-900 bg-emerald-950/30 px-2 py-0.5 text-[9px] font-black uppercase tracking-wider text-emerald-300">{{ source.source_label }}</span>
-            <h3 class="mt-3 text-base font-black text-white">{{ source.label }}</h3>
-            {% if source.description %}<p class="mt-2 text-xs leading-5 text-neutral-300">{{ source.description }}</p>{% endif %}
-            {% if source.placements %}<div class="mt-3 flex flex-wrap gap-2">{% for place in source.placements %}{% if place.url %}<a href="{{ place.url }}" class="rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2 text-[10px] font-black text-emerald-200 hover:border-emerald-600">{{ place.label }} →</a>{% else %}<span class="rounded-lg border border-neutral-800 bg-neutral-950 px-3 py-2 text-[10px] font-bold text-neutral-300">{{ place.label }}</span>{% endif %}{% endfor %}</div>{% endif %}
-            {% if source.quantity and source.quantity != 1 or source.stock and source.stock > 0 %}<p class="mt-2 text-[10px] text-neutral-500">{% if source.quantity and source.quantity != 1 %}Quantity {{ source.quantity }}{% endif %}{% if source.quantity and source.quantity != 1 and source.stock and source.stock > 0 %} · {% endif %}{% if source.stock and source.stock > 0 %}Stock {{ source.stock }}{% endif %}</p>{% endif %}
-          </article>
-          {% endfor %}
-        </div>
-      </section>
+      {% elif weapon_acquisition or database_game == 'elden_ring_convergence' %}
+      {% include 'questlog_web/partials/equipment_acquisitions.html' with panel_class="gwd-panel" acquisition_heading="How to get this weapon" acquisition_rows=weapon_acquisition acquisition_map_url=weapon_map_url weapon_remembrance=weapon_remembrance only %}
       {% endif %}
 
     </div>

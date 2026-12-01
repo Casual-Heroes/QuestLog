@@ -67,6 +67,24 @@ class DispatcherTests(SimpleTestCase):
     def evidence(self,check='unit_checks'):
         return {'checks':{check:'passed'},'artifacts':[{'name':'synthetic-tests.json','sha256':'b'*64}],'summary':'Synthetic checks passed.'}
 
+    def test_acknowledging_failure_preserves_task_and_cannot_clear_reconciliation(self):
+        task = self.create()
+        with self.db() as db:
+            unresolved = s.bump(db, 'dispatcher_task', task, state='reconcile_required')
+            with self.assertRaises(h.Rejected):
+                d.acknowledge_failure(db, unresolved['id'], unresolved['revision'], 1)
+            failed = s.bump(db, 'dispatcher_task', unresolved, state='failed', last_report='Original failure')
+            with self.assertRaises(h.Rejected):
+                d.acknowledge_failure(db, failed['id'], unresolved['revision'], 1)
+            for _ in range(2):
+                self.assertTrue(d.acknowledge_failure(db, failed['id'], failed['revision'], 1)['failure_acknowledged'])
+            self.assertEqual(s.latest(db, 'dispatcher_task', failed['id']), failed)
+            from sqlalchemy import select
+            events = db.execute(select(h.events).where(h.events.c.review_id == failed['id'],
+                h.events.c.action == 'dispatcher_failure_ack')).mappings().all()
+            self.assertEqual(len(events), 1)
+            self.assertEqual(events[0]['actor_id'], 1)
+
     def finish(self,task):return self.op('report',{**self.common(task),'status':'completed','summary':'Checks completed.','evidence':self.evidence()})['task']
 
     def signed(self,body=None,signature_private=None,request_id=None):

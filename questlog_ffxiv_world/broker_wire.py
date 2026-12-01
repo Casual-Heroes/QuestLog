@@ -2,6 +2,7 @@
 from copy import deepcopy
 from .contracts import contract,closed,KINDS,record_schema
 from .mappings import LEVEL
+from .quest_starts import reply_schema
 
 
 def document():
@@ -41,7 +42,7 @@ def document():
     reply=closed({'schema':{'const':'questlog.ffxiv-world-reply.v1'},'session_id':opaque,'request_key':request_key,
         'subject_id':opaque,'grant_id':opaque,'device_id':device,'release_digest':digest,'computed_at':stamp,
         'expires_at':stamp,'evidence_kind':{'const':'static_reference'},'native_live_mapping_verified':{'const':False},
-        'data':{'oneOf':[record,search,mapping,schedule]}})
+        'data':{'oneOf':[record,search,mapping,schedule,reply_schema()]}})
     schemas={'Authorization':auth,'Query':{'oneOf':query},'Session':session,'Reply':reply,
         'Error':closed({'error':{'type':'string','pattern':'^[a-z0-9_]{1,80}$'},'request_id':opaque}),
         'Start':closed({'request_key':request_key,'expected_release':digest}),
@@ -62,7 +63,7 @@ def document():
         'public_browser_review_required':{'const':False},'private_journal_ingestion':{'const':False},
         'private_resources':{'const':False},'provider_network_calls':{'const':False},
         'enables_other_ffxiv_research':{'const':False},'native_live_mapping_verified':{'const':False},
-        'operations':{'type':'array','items':{'enum':['record','search','quest-work-reference','target-reference','next-start']},'minItems':5,'maxItems':5}})
+        'operations':{'type':'array','items':{'enum':list(b.OPERATIONS)},'minItems':len(b.OPERATIONS),'maxItems':len(b.OPERATIONS),'uniqueItems':True}})
     schemas['Envelope']=closed({'authorization':auth,'request':{'type':'object'}})
     paths={}
     for suffix,request,response in (('start','Start','Session'),('status','SessionRequest','Session'),

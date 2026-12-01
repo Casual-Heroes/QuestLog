@@ -1,0 +1,28 @@
+{% extends "questlog_web/convergence_reference_base.html" %}
+{% block reference_content %}
+<form method="get" class="mb-5 flex flex-wrap items-end gap-3">
+  <label class="text-sm font-bold">Boss name
+    <input type="search" name="q" value="{{ query }}" maxlength="100" class="mt-1 block rounded-lg border border-slate-700 bg-slate-950 px-3 py-2">
+  </label>
+  <button class="rounded-lg bg-sky-800 px-4 py-2 font-bold text-white">Find boss</button>
+</form>
+{% if page %}
+<div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+  {% for key, boss in page %}
+  <a class="rounded-xl border border-slate-800 bg-slate-900 p-4 hover:border-sky-400" href="{% url 'questlog_web_convergence_boss' key %}">
+    <h2 class="text-lg font-bold text-sky-300">{{ boss.name }}</h2>
+    <p class="mt-2 text-sm text-slate-300">{{ boss.base_hp }} base HP{% if boss.stance %} · {{ boss.stance }} stance{% endif %}</p>
+  </a>
+  {% endfor %}
+</div>
+{% else %}
+<p>No bosses match your search.</p>
+{% endif %}
+{% if page.has_other_pages %}
+<nav class="mt-5 flex gap-4 text-sm" aria-label="Boss results">
+  {% if page.has_previous %}<a class="text-sky-300" href="?q={{ query|urlencode }}&amp;page={{ page.previous_page_number }}">Previous</a>{% endif %}
+  <span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+  {% if page.has_next %}<a class="text-sky-300" href="?q={{ query|urlencode }}&amp;page={{ page.next_page_number }}">Next</a>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}

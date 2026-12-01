@@ -1,0 +1,12 @@
+{% extends "elden_ring_reforged/home.html" %}
+{% load static %}
+
+{% block game_home_art %}
+  <img src="{% static 'questlog_web/convergence.0c6caa4848a6.jpg' %}" width="1920" height="1080" alt="" class="mt-6 w-full rounded-xl border border-neutral-800">
+{% endblock %}
+
+{% block game_home_journey_action %}
+  <a href="{{ mod_url }}" class="rounded-lg border border-neutral-600 bg-neutral-950/60 px-5 py-3 text-sm font-bold text-white hover:border-sky-400">Mod on Nexus Mods</a>
+{% endblock %}
+
+{% block game_home_community %}{% endblock %}

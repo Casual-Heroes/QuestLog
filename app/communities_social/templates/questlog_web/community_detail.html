@@ -1,17 +1,22 @@
 {% extends "questlog_web/base_web.html" %}
 {% load static %}
 
-{% block title %}Community - QuestLog{% endblock %}
+{% block title %}{% if is_gamer_hub %}{{ hub_name }}{% else %}Community{% endif %} - QuestLog{% endblock %}
 
 {% block web_content %}
 {% include "questlog_web/partials/post_card.html" %}
+{% include "questlog_web/partials/community_hub_style.html" %}
 <!-- csp-static-style-migration -->
 <style nonce="{{ request.csp_nonce }}">
+.community-gif-scroll { max-height: min(420px, 55vh); overflow-y: auto; }
+.community-gif-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(132px, 100%), 1fr)); gap: .5rem; }
+.community-gif-option { height: 128px; background: #171717; overflow: hidden; }
+.community-gif-option img { width: 100%; height: 100%; object-fit: contain; }
 [data-csp-style-44ef92906bbb] { vertical-align:-3px }
 [data-csp-style-7e4b71aeb99e] { vertical-align:-2px }
 </style>
 
-<div class="max-w-4xl mx-auto px-3 sm:px-4 pb-10">
+<div class="ql-community-hub community-workspace">
 
   <!-- Loading -->
   <div id="loadingState" class="text-center text-gray-500 py-16">
@@ -24,48 +29,71 @@
   <!-- Main content (hidden until loaded) -->
   <div id="communityContent" class="hidden">
 
-    <!-- Banner -->
-    <div id="bannerWrap" class="hidden -mx-3 sm:-mx-4 mb-0">
-      <div id="bannerImg" class="h-44 sm:h-56 bg-cover bg-center bg-neutral-800 rounded-b-none"></div>
-    </div>
-
-    <!-- Header card -->
-    <div class="bg-neutral-900 border border-neutral-800 rounded-2xl overflow-hidden mb-1">
-      <div class="px-5 pt-4 pb-5">
-        <div class="flex items-end gap-4 mb-3">
-          <div id="communityIcon" class="w-20 h-20 rounded-xl bg-neutral-800 border-2 border-neutral-700 flex items-center justify-center flex-shrink-0 overflow-hidden">
-            <svg class="w-8 h-8 text-gray-600" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C6.477 2 2 6.477 2 12s4.477 10 10 10 10-4.477 10-10S17.523 2 12 2z"/></svg>
-          </div>
-          <div class="flex-1 min-w-0 pb-1">
-            <h1 id="communityName" class="text-2xl font-bold text-white truncate"></h1>
-            <div class="flex flex-wrap items-center gap-2 mt-1 text-xs text-gray-400">
-              <span id="communityPlatformBadge"></span>
-              <span id="communityMembersBadge"></span>
-              <span id="communityActivityBadge"></span>
-            </div>
-          </div>
-          <div class="flex flex-shrink-0 items-center gap-2 pb-1">
-            <div id="joinBtn"></div>
-            <button id="ownerDeliveryBtn" type="button"
-                    class="hidden items-center gap-2 rounded-xl border border-indigo-500/30 bg-indigo-500/10 px-3 py-2 text-sm font-semibold text-indigo-300 hover:bg-indigo-500/20 transition">
-              <i class="fas fa-paper-plane text-xs"></i><span class="hidden sm:inline">Delivery</span>
-            </button>
-          </div>
-        </div>
-        <p id="communityShortDesc" class="hidden text-sm font-medium text-gray-300 mb-1"></p>
-        <p id="communityDesc" class="hidden text-sm text-gray-400 leading-relaxed"></p>
-        <div id="communityGuilds" class="hidden flex items-center gap-2 mt-2"></div>
-        <!-- Social links -->
-        <div id="socialLinks" class="hidden flex flex-wrap gap-2 mt-3"></div>
+    {% if is_gamer_hub %}
+    <nav aria-label="Breadcrumb" class="community-settings-breadcrumb">
+      <a href="{% url 'gamer_hubs' %}">Player Hubs</a>
+      {% if parent_id %}<span aria-hidden="true">/</span><a href="{% url 'questlog_web_community_detail' parent_id %}">{{ parent_name }}</a>{% endif %}
+    </nav>
+    {% endif %}
+    <header class="community-hero community-overview-hero">
+      {% if is_gamer_hub %}
+      <div id="communityBanner" class="community-hero-banner{% if not hub_banner %} hidden{% endif %}">
+        <img id="bannerBackdrop" class="community-art-backdrop" alt=""{% if hub_banner %} src="{{ hub_banner }}"{% endif %}>
+        <img id="bannerImg" alt=""{% if hub_banner %} src="{{ hub_banner }}"{% endif %}>
       </div>
-    </div>
+      {% endif %}
+      <div class="flex flex-wrap items-center gap-4">
+        <div id="communityIcon" class="w-16 h-16 sm:w-20 sm:h-20 rounded-xl bg-neutral-800 border border-neutral-600 overflow-hidden flex items-center justify-center flex-shrink-0">
+          <i class="fas fa-users text-gray-300 text-2xl" aria-hidden="true"></i>
+        </div>
+        <div class="min-w-0 flex-1">
+          <h1 id="communityName" class="community-title">{{ hub_name }}</h1>
+          {% if is_gamer_hub %}<p class="community-accent mt-2">{{ hub_game }} · {{ hub_kind }}</p>{% endif %}
+          <p id="communityKindBadge" class="community-badge mt-2 hidden"></p>
+          <p id="communityActivityBadge" class="community-muted text-sm mt-2 hidden"></p>
+        </div>
+      </div>
+      <p id="communityShortDesc" class="hidden community-muted text-sm mt-3"></p>
+      <div class="flex flex-wrap gap-2 mt-3">
+        {% if web_user %}<a class="community-action hidden" href="{% url 'group_access' community_id %}" id="groupAccessLink">Members and invitations</a>{% endif %}
+        <button id="communityManageBtn" type="button" class="community-action hidden">Manage community</button>
+        <button id="ownerDeliveryBtn" type="button" class="community-action hidden">
+          <i class="fas fa-paper-plane" aria-hidden="true"></i> Delivery
+        </button>
+      </div>
+      {% if is_gamer_hub %}
+      <div class="mt-3 flex flex-wrap gap-2 items-center">
+        {% if web_user and not hub_owner %}
+          <button type="button" id="joinGamerHub" class="community-action hidden">Join Player Hub</button>
+          <p id="gamerHubJoinStatus" role="status" class="community-muted"></p>
+        {% elif not web_user %}
+          <a class="community-action" href="{% url 'questlog_web_login' %}?next={{ request.path|urlencode }}">Sign in to join</a>
+        {% endif %}
+        {% if hub_invite %}
+          <a class="community-action" href="{{ hub_invite }}" target="_blank" rel="noopener noreferrer">Open chat invite</a>
+        {% endif %}
+        {% if hub_owner and hub_status == 'none' %}
+          <form method="post" action="{% url 'gamer_hub_submit_discovery' community_id %}">
+            {% csrf_token %}<button type="submit" class="community-action">Request directory listing</button>
+          </form>
+        {% elif hub_owner and hub_status == 'pending' %}
+          <span class="community-muted">Directory review pending</span>
+        {% endif %}
+      </div>
+      {% endif %}
+      <div id="socialLinks" class="hidden flex flex-wrap gap-2 mt-3"></div>
+    </header>
 
     <!-- Tab bar -->
-    <div class="flex gap-1 mt-3 mb-4 bg-neutral-900 border border-neutral-800 rounded-xl p-1" role="tablist" aria-label="Community sections">
+    <div class="community-tabs mt-3 mb-4 p-1" role="tablist" aria-label="Community sections">
       <button id="communityTabOverview" type="button" data-community-tab="overview" role="tab" aria-controls="communityPanelOverview" aria-selected="true"
               class="flex-1 py-2 rounded-lg text-sm font-semibold transition bg-white text-neutral-900">Overview</button>
+      <button id="communityTabGames" type="button" data-community-tab="games" role="tab" aria-controls="communityPanelGames" aria-selected="false"
+              class="flex-1 py-2 rounded-lg text-sm font-semibold transition text-gray-400 hover:text-white">Games</button>
+      <button id="communityTabEvents" type="button" data-community-tab="events" role="tab" aria-controls="communityPanelEvents" aria-selected="false"
+              class="flex-1 py-2 rounded-lg text-sm font-semibold transition text-gray-400 hover:text-white">Events</button>
       <button id="communityTabWall" type="button" data-community-tab="wall" role="tab" aria-controls="communityPanelWall" aria-selected="false"
-              class="flex-1 py-2 rounded-lg text-sm font-semibold transition text-gray-400 hover:text-white">Wall</button>
+              class="flex-1 py-2 rounded-lg text-sm font-semibold transition text-gray-400 hover:text-white">Posts</button>
       <button id="communityTabLfg" type="button" data-community-tab="lfg" role="tab" aria-controls="communityPanelLfg" aria-selected="false"
               class="flex-1 py-2 rounded-lg text-sm font-semibold transition text-gray-400 hover:text-white">LFG</button>
       <button id="communityTabMembers" type="button" data-community-tab="members" role="tab" aria-controls="communityPanelMembers" aria-selected="false"
@@ -80,40 +108,50 @@
     <!-- OVERVIEW TAB -->
     <div id="communityPanelOverview" data-community-panel="overview" role="tabpanel" aria-labelledby="communityTabOverview" class="space-y-4">
 
-      <!-- Games We Play -->
-      <div id="gamesSection" class="hidden bg-neutral-900 border border-neutral-800 rounded-2xl p-5">
-        <h3 class="text-sm font-semibold text-white mb-4 flex items-center gap-2">
-          <svg class="w-4 h-4 text-indigo-400" fill="currentColor" viewBox="0 0 24 24"><path d="M21 6H3c-1.1 0-2 .9-2 2v8c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm-10 7H8v3H6v-3H3v-2h3V8h2v3h3v2zm4.5 2c-.83 0-1.5-.67-1.5-1.5S14.67 12 15.5 12s1.5.67 1.5 1.5S16.33 15 15.5 15zm3-3c-.83 0-1.5-.67-1.5-1.5S17.67 10 18.5 10s1.5.67 1.5 1.5S19.33 12 18.5 12z"/></svg>
-          Games We Play
-        </h3>
-        <div id="gamesList" class="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 gap-3"></div>
-      </div>
-
-      <!-- Tags -->
-      <div id="tagsSection" class="hidden">
-        <div id="tagsList" class="flex flex-wrap gap-2"></div>
-      </div>
-
-      <!-- Stats -->
-      <div class="grid grid-cols-3 gap-3">
-        <div class="bg-neutral-900 border border-neutral-800 rounded-xl p-4 text-center">
-          <p class="text-2xl font-bold text-white" id="statMembers">-</p>
-          <p class="text-xs text-gray-500 mt-1">Members</p>
+      {% if not is_gamer_hub %}
+      <section aria-labelledby="community-gamer-hubs">
+        <div class="flex flex-wrap items-center justify-between gap-3 community-section-title">
+          <h2 id="community-gamer-hubs" class="community-heading">Player Hubs</h2>
+          {% url 'gamer_hub_create' as create_gamer_hub_url %}
+          {% if create_gamer_hub_url %}<a id="communityCreateGamerHub" class="community-action hidden" href="{{ create_gamer_hub_url }}?parent={{ community_id }}"><i class="fas fa-plus" aria-hidden="true"></i> Create a Player Hub</a>{% endif %}
         </div>
-        <div class="bg-neutral-900 border border-neutral-800 rounded-xl p-4 text-center">
-          <p class="text-xl font-bold text-white capitalize" id="statPlatform">-</p>
-          <p class="text-xs text-gray-500 mt-1">Platform</p>
-        </div>
-        <div class="bg-neutral-900 border border-neutral-800 rounded-xl p-4 text-center">
-          <p class="text-xl font-bold" id="statActivity">-</p>
-          <p class="text-xs text-gray-500 mt-1">Activity</p>
-        </div>
-        <p id="communityShortDesc" class="hidden text-sm font-medium text-gray-300 mb-1"></p>
-        <p id="communityDesc" class="hidden text-sm text-gray-400 leading-relaxed"></p>
-        <div id="communityGuilds" class="hidden flex items-center gap-2 mt-2"></div>
-        <!-- Social links -->
-        <div id="socialLinks" class="hidden flex flex-wrap gap-2 mt-3"></div>
+        {% if gamer_hubs %}
+          {% include "questlog_web/partials/gamer_hub_cards.html" with cards=gamer_hubs only %}
+        {% endif %}
+        {% if gamer_hub_events %}
+        <h3 class="community-heading mt-4">Coming up in Player Hubs</h3>
+        <ul class="mt-2 grid gap-2">
+          {% for event in gamer_hub_events %}
+          <li class="community-settings-panel"><a class="community-accent underline" href="{% if event.url %}{{ event.url }}{% else %}{% url 'gamer_hub_detail' event.hub_id %}{% endif %}#events">{{ event.name }}</a>
+            <span class="community-muted"> · {{ event.hub_name }} · {{ event.starts_at|date:"M j, g:i A T" }}</span>
+          </li>
+          {% endfor %}
+        </ul>
+        {% endif %}
+      </section>
+      {% endif %}
+      <section id="communityGameGroups" class="hidden" aria-labelledby="community-group-heading">
+        <h2 id="community-group-heading" class="community-heading community-section-title">Game groups</h2>
+        <div id="communityGameGroupCard"></div>
+      </section>
+      {% if is_gamer_hub and web_user %}
+      <p class="mb-3 hidden" data-community-lfg-create><a class="community-action" href="{% url 'questlog_web_lfg_create' %}?community_id={{ community_id }}&amp;game={{ hub_game|urlencode }}">Form a group</a></p>
+      {% endif %}
+      <div id="communityOverviewGames">
+      <section id="gamesSection" class="hidden" aria-labelledby="community-games-heading">
+        <h2 id="community-games-heading" class="community-heading community-section-title">Games we play</h2>
+        <div id="gamesList" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
+      </section>
       </div>
+      <section class="community-platforms flex flex-wrap items-center gap-3" aria-labelledby="community-chat-heading">
+        <h2 id="community-chat-heading" class="font-semibold text-white"><i class="fas fa-comments mr-1" aria-hidden="true"></i> Community chat</h2>
+        <div id="communityConnections" class="community-accent flex flex-wrap gap-3 text-sm"></div>
+      </section>
+      <section id="communityAbout" class="hidden community-settings-panel" aria-labelledby="community-about-heading">
+        <h2 id="community-about-heading" class="community-heading">About</h2>
+        <p id="communityDesc" class="community-muted text-sm mt-2"></p>
+      </section>
+      <div id="tagsSection" class="hidden"><div id="tagsList" class="flex flex-wrap gap-2"></div></div>
 
       <!-- Owner management panel -->
       <div id="ownerPanel" class="hidden bg-neutral-900 border border-indigo-500/20 rounded-2xl overflow-hidden">
@@ -157,6 +195,10 @@
               <textarea id="editDescription" rows="3" maxlength="2000"
                 class="w-full bg-neutral-800 border border-neutral-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-indigo-500 transition resize-none"></textarea>
             </div>
+            <label class="sm:col-span-2 flex items-center gap-2 text-sm text-gray-200">
+              <input type="checkbox" id="editMultiGameTag">
+              Multi-game community
+            </label>
             <div>
               <label class="block text-xs text-gray-400 mb-1">Invite URL</label>
               <p id="editInviteUrl" class="w-full bg-neutral-800/50 border border-neutral-700 rounded-xl px-3 py-2 text-gray-300 text-sm truncate">-</p>
@@ -297,9 +339,17 @@
 
     </div>
 
+    <div id="communityPanelGames" data-community-panel="games" role="tabpanel" aria-labelledby="communityTabGames" class="hidden">
+      <p id="communityGamesEmpty" class="community-muted py-4">No games have been added.</p>
+    </div>
+    <div id="communityPanelEvents" data-community-panel="events" role="tabpanel" aria-labelledby="communityTabEvents" class="hidden">
+      <p id="communityEventsEmpty" class="community-muted py-4 hidden">No scheduled events.</p>
+    </div>
+
     <!-- WALL TAB -->
     <div id="communityPanelWall" data-community-panel="wall" role="tabpanel" aria-labelledby="communityTabWall" class="hidden space-y-4">
 
+      <div id="communityEventContent">
       <!-- Community events - header always visible to owner, list shown when events exist -->
       <div id="gameNightsHeader" class="hidden">
         <div class="flex items-center justify-between mb-3">
@@ -416,6 +466,7 @@
           </div>
         </div>
       </div>
+      </div>
 
       <!-- Composer (shown if can post) -->
       <div id="wallComposer" class="hidden bg-neutral-900 border border-neutral-800 rounded-2xl overflow-hidden">
@@ -482,10 +533,12 @@
             <div class="p-2 border-b border-neutral-700">
               <input type="text" id="wallGifSearch" placeholder="Search GIFs..."
                 class="w-full bg-neutral-900 border border-neutral-600 rounded-lg px-3 py-1.5 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-purple-500"
-                data-csp-input="wallSearchGifs(this.value)">
+                aria-label="Search GIFs">
             </div>
-            <div id="wallGifResults" class="grid grid-cols-3 gap-1 p-2 max-h-56 overflow-y-auto">
-              <p class="col-span-3 text-gray-500 text-xs text-center py-4">Search or browse trending GIFs</p>
+            <div class="community-gif-scroll p-2">
+              <div class="community-gif-grid" data-gif-results></div>
+              <p class="text-gray-300 text-sm text-center py-3" role="status" data-gif-status></p>
+              <button type="button" class="hidden w-full rounded-lg bg-neutral-700 px-3 py-2 text-sm text-white" data-gif-more>Load more</button>
             </div>
             <div class="px-2 py-1 border-t border-neutral-700 text-right"><span class="text-gray-600 text-xs">Powered by GIPHY</span></div>
           </div>
@@ -502,8 +555,8 @@
       <!-- Not a member notice -->
       <div id="wallJoinNotice" class="hidden bg-neutral-900 border border-neutral-800 rounded-2xl p-4 text-center">
         <i class="fas fa-users text-gray-600 text-2xl mb-2"></i>
-        <p class="text-gray-400 text-sm">You must be a member of this community's Discord or Fluxer server to post here.</p>
-        <p class="text-gray-600 text-xs mt-1">Join their server - your membership syncs automatically.</p>
+        <p class="text-gray-400 text-sm">Posting is limited to community members.</p>
+        <p id="wallSyncHint" class="hidden text-gray-400 text-xs mt-1">Membership syncs from connected Discord and Fluxer servers.</p>
         <div id="wallJoinBtnWrap" class="mt-3"></div>
       </div>
 
@@ -523,7 +576,7 @@
     <div id="communityPanelLfg" data-community-panel="lfg" role="tabpanel" aria-labelledby="communityTabLfg" class="hidden space-y-3">
       <div class="flex items-center justify-between gap-3">
         <div><p class="text-sm font-bold text-white">Community groups</p><p class="mt-0.5 text-xs text-gray-500">Groups created here live on this community's wall.</p></div>
-        <a href="/lfg/create/?community_id={{ community_id }}" class="flex-shrink-0 rounded-lg bg-emerald-500 px-3 py-2 text-xs font-black text-neutral-950 transition hover:bg-emerald-400"><i class="fas fa-plus mr-1.5" aria-hidden="true"></i>Start a Group</a>
+        <a href="{% url 'questlog_web_lfg_create' %}?community_id={{ community_id }}" data-community-lfg-create class="hidden flex-shrink-0 rounded-lg bg-emerald-500 px-3 py-2 text-xs font-black text-neutral-950 transition hover:bg-emerald-400"><i class="fas fa-plus mr-1.5" aria-hidden="true"></i>Start a Group</a>
       </div>
       <div id="lfgLoading" class="text-center py-8 text-gray-600">
         <svg class="w-6 h-6 mx-auto animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 12 0 12 12h4z"></path></svg>
@@ -623,6 +676,7 @@
 <script nonce="{{ request.csp_nonce }}">
 document.addEventListener('DOMContentLoaded', function() {
   const communityId = {{ community_id }};
+  const isGamerHub = {{ is_gamer_hub|yesno:"true,false" }};
   const isSiteAdmin = {{ web_user.is_admin|yesno:"true,false" }};
   const isSiteMod = {{ web_user.is_mod|yesno:"true,false" }};
 
@@ -635,6 +689,8 @@ document.addEventListener('DOMContentLoaded', function() {
   let membersLoaded = false;
   let networkLoaded = false;
   let isOwner = false;
+  let canManageGroupEvents = false;
+  let loadedCommunityTags = [];
   let isMember = false;
   let communityHasDiscordBot = false;
   let communityHasEventWebhook = false;
@@ -644,7 +700,7 @@ document.addEventListener('DOMContentLoaded', function() {
   window.membersLoaded = false;
   window.networkLoaded = false;
 
-  const communityTabs = ['overview', 'wall', 'lfg', 'members', 'network'];
+  const communityTabs = ['overview', 'games', 'events', 'wall', 'lfg', 'members', 'network'];
 
   function communityTabFromHash() {
     const hash = window.location.hash;
@@ -668,6 +724,13 @@ document.addEventListener('DOMContentLoaded', function() {
     document.querySelectorAll('[data-community-panel]').forEach(function(panel) {
       panel.classList.toggle('hidden', panel.dataset.communityPanel !== selectedTab);
     });
+
+    const games = document.getElementById('gamesSection');
+    const gameDestination = document.getElementById(selectedTab === 'games' ? 'communityPanelGames' : 'communityOverviewGames');
+    if (games.parentElement !== gameDestination) gameDestination.append(games);
+    const events = document.getElementById('communityEventContent');
+    const eventDestination = document.getElementById(selectedTab === 'events' ? 'communityPanelEvents' : 'communityPanelWall');
+    if (events.parentElement !== eventDestination) eventDestination.prepend(events);
 
     if (settings.updateHistory) {
       const nextUrl = selectedTab === 'overview'
@@ -706,8 +769,7 @@ document.addEventListener('DOMContentLoaded', function() {
     });
   });
   document.getElementById('ownerDeliveryBtn').addEventListener('click', function() {
-    window.selectCommunityTab('overview');
-    window.openOwnerIntegrations();
+    window.location.assign('/communities/' + communityId + '/settings/#delivery');
   });
   window.addEventListener('hashchange', function() {
     window.selectCommunityTab(communityTabFromHash(), { updateHistory: false });
@@ -756,36 +818,66 @@ document.addEventListener('DOMContentLoaded', function() {
       document.title = c.name + ' - QuestLog';
       document.getElementById('communityName').textContent = c.name;
 
-      if (c.banner_url) {
-        document.getElementById('bannerWrap').classList.remove('hidden');
-        cspSetStyle(document.getElementById('bannerImg'), 'backgroundImage', "url('" + escapeHtml(c.banner_url) + "')");
+      const banner = document.getElementById('bannerImg');
+      if (banner && c.banner_url) {
+        banner.src = c.banner_url;
+        document.getElementById('bannerBackdrop').src = c.banner_url;
+        document.getElementById('communityBanner').classList.remove('hidden');
       }
       if (c.icon_url) {
-        document.getElementById('communityIcon').innerHTML = '<img src="' + escapeHtml(c.icon_url) + '" class="w-full h-full object-cover" alt="">';
+        document.getElementById('communityIcon').innerHTML = '<img src="' + escapeHtml(c.icon_url) + '" class="w-full h-full object-contain" alt="">';
       }
-
-      const tier = ACTIVITY_TIERS[c.activity_level] || { label: 'Unknown', color: 'text-gray-500' };
-      document.getElementById('communityPlatformBadge').innerHTML = '<span class="capitalize">' + escapeHtml(c.platform) + '</span>';
-      document.getElementById('communityMembersBadge').textContent = (c.member_count || 0).toLocaleString() + ' members';
-      document.getElementById('communityActivityBadge').innerHTML = '<span class="' + tier.color + '">' + escapeHtml(tier.label) + '</span>';
-
+      const kind = document.getElementById('communityKindBadge');
+      const connections = communityConnections(c);
+      loadedCommunityTags = c.tags || [];
+      document.getElementById('editMultiGameTag').checked = loadedCommunityTags.includes('Multi-game community');
+      if (loadedCommunityTags.includes('Multi-game community')) {
+        kind.textContent = 'Multi-game community';
+        kind.classList.remove('hidden');
+      }
+      const activity = ACTIVITY_TIERS[c.activity_level];
+      if (activity) {
+        const badge = document.getElementById('communityActivityBadge');
+        badge.textContent = activity.label;
+        badge.classList.remove('hidden');
+      }
       if (c.short_description) {
         const el = document.getElementById('communityShortDesc');
-        el.textContent = c.short_description; el.classList.remove('hidden');
+        el.textContent = c.short_description;
+        el.classList.remove('hidden');
       }
-      if (c.description) {
+      if (c.description && c.description !== c.short_description) {
         const el = document.getElementById('communityDesc');
-        el.textContent = c.description; el.classList.remove('hidden');
+        el.textContent = c.description;
+        document.getElementById('communityAbout').classList.remove('hidden');
+      }
+      document.getElementById('communityConnections').innerHTML = connections.length ? connections.map(connection => {
+        const label = escapeHtml(platformLabel(connection.platform));
+        const count = connection.id === c.id ? c.member_count : connection.member_count;
+        const title = platformIconHtml(connection.platform, 'mr-1') + ' ' + label;
+        const destination = connection.invite_url
+          ? '<a class="underline" href="' + escapeHtml(connection.invite_url) + '" target="_blank" rel="noopener noreferrer">' + title + '</a>' : title;
+        return '<span>' + destination + (Number(count) > 0 ? ' · ' + Number(count).toLocaleString() + ' on ' + label : '') + '</span>';
+      }).join('') : 'QuestLog only';
+      const invite = communityInviteUrl(c.invite_url);
+      if (connections.some(connection => ['discord', 'fluxer'].includes(connection.platform))) {
+        document.getElementById('wallSyncHint').classList.remove('hidden');
+      }
+      if (invite && !isGamerHub) {
+        const label = escapeHtml(platformLabel(c.platform));
+        document.getElementById('wallJoinBtnWrap').innerHTML = '<a href="' + escapeHtml(invite) + '" target="_blank" rel="noopener noreferrer" class="community-action">Join on ' + label + '</a>';
       }
 
-      // Join button (header)
-      if (c.allow_joins && c.invite_url) {
-        document.getElementById('joinBtn').innerHTML = '<a href="' + escapeHtml(c.invite_url) + '" target="_blank" rel="noopener" class="flex items-center gap-2 bg-green-600 hover:bg-green-500 text-white px-5 py-2 rounded-xl font-semibold text-sm transition">Join Community</a>';
-      }
-      // Wall join notice - show invite link if available
-      if (c.invite_url) {
-        const platLabel = c.platform === 'fluxer' ? 'Fluxer' : c.platform === 'discord' ? 'Discord' : 'Community';
-        document.getElementById('wallJoinBtnWrap').innerHTML = '<a href="' + escapeHtml(c.invite_url) + '" target="_blank" rel="noopener" class="inline-block px-4 py-2 bg-green-600 hover:bg-green-500 text-white text-sm font-semibold rounded-xl transition">Join on ' + platLabel + '</a>';
+      if (c.fc_page || c.guild_game_name) {
+        const card = document.getElementById('communityGameGroupCard');
+        card.innerHTML = c.fc_page
+          ? '<article class="community-row"><div class="community-row-art"><img src="{% static "ffxiv/art/loading-10.webp" %}" alt="" loading="lazy"></div>'
+            + '<div class="community-row-content"><h3 class="community-heading">Casual Heroes FC</h3>'
+            + '<p class="community-muted text-sm mt-1">Final Fantasy XIV · Halicarnassus</p>'
+            + '<div class="community-footer"><span class="community-accent text-sm">Part of ' + escapeHtml(c.name) + '</span>'
+            + '<a class="community-action" href="' + escapeHtml(c.fc_page) + '">Open Free Company</a></div></div></article>'
+          : '<div class="community-platforms">' + escapeHtml(c.guild_game_name) + '</div>';
+        document.getElementById('communityGameGroups').classList.remove('hidden');
       }
 
       // Social links
@@ -801,29 +893,25 @@ document.addEventListener('DOMContentLoaded', function() {
       // Games
       if (c.games && c.games.length) {
         document.getElementById('gamesSection').classList.remove('hidden');
+        document.getElementById('communityGamesEmpty').classList.add('hidden');
         document.getElementById('gamesList').innerHTML = c.games.map(function(g) {
           const name = typeof g === 'string' ? g : g.name;
           const cover = (typeof g === 'object' && g.cover_url) ? g.cover_url : null;
           const appId = (typeof g === 'object' && g.steam_app_id) ? g.steam_app_id : null;
           const steamUrl = appId ? 'https://store.steampowered.com/app/' + appId + '/' : 'https://store.steampowered.com/search/?term=' + encodeURIComponent(name);
-          const img = cover ? '<img src="' + escapeHtml(cover) + '" alt="' + escapeHtml(name) + '" class="w-full h-full object-cover" loading="lazy">' : '<div class="w-full h-full flex items-center justify-center"><svg class="w-5 h-5 text-gray-600" fill="currentColor" viewBox="0 0 24 24"><path d="M21 6H3c-1.1 0-2 .9-2 2v8c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm-10 7H8v3H6v-3H3v-2h3V8h2v3h3v2zm4.5 2c-.83 0-1.5-.67-1.5-1.5S14.67 12 15.5 12s1.5.67 1.5 1.5S16.33 15 15.5 15zm3-3c-.83 0-1.5-.67-1.5-1.5S17.67 10 18.5 10s1.5.67 1.5 1.5S19.33 12 18.5 12z"/></svg></div>';
-          return '<a href="' + steamUrl + '" target="_blank" rel="noopener" title="' + escapeHtml(name) + '" class="block aspect-[2/3] rounded-xl overflow-hidden bg-neutral-800 border border-neutral-700 hover:border-indigo-500/50 transition">' + img + '</a>';
+          const img = cover ? '<img src="' + escapeHtml(cover) + '" alt="" loading="lazy">' : '<div class="w-full h-full flex items-center justify-center"><svg class="w-5 h-5 text-gray-600" fill="currentColor" viewBox="0 0 24 24"><path d="M21 6H3c-1.1 0-2 .9-2 2v8c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm-10 7H8v3H6v-3H3v-2h3V8h2v3h3v2zm4.5 2c-.83 0-1.5-.67-1.5-1.5S14.67 12 15.5 12s1.5.67 1.5 1.5S16.33 15 15.5 15zm3-3c-.83 0-1.5-.67-1.5-1.5S17.67 10 18.5 10s1.5.67 1.5 1.5S19.33 12 18.5 12z"/></svg></div>';
+          return '<a href="' + steamUrl + '" target="_blank" rel="noopener" class="community-game-tile">' + (cover ? img : '') + '<span class="community-game-name">' + escapeHtml(name) + '</span></a>';
         }).join('');
       }
 
       // Tags
-      if (c.tags && c.tags.length) {
+      const otherTags = loadedCommunityTags.filter(tag => tag !== 'Multi-game community');
+      if (otherTags.length) {
         document.getElementById('tagsSection').classList.remove('hidden');
-        document.getElementById('tagsList').innerHTML = c.tags.map(function(t) {
+        document.getElementById('tagsList').innerHTML = otherTags.map(function(t) {
           return '<span class="text-xs bg-neutral-800 border border-neutral-700 text-gray-300 px-3 py-1 rounded-full">' + escapeHtml(t) + '</span>';
         }).join('');
       }
-
-      // Stats
-      document.getElementById('statMembers').textContent = (c.member_count || 0).toLocaleString();
-      document.getElementById('statPlatform').textContent = c.platform;
-      document.getElementById('statActivity').textContent = tier.label;
-      document.getElementById('statActivity').className = 'text-xl font-bold ' + tier.color;
 
       isOwner = c.is_owner;
       communityHasDiscordBot = !!c.discord_native_events_available;
@@ -834,8 +922,15 @@ document.addEventListener('DOMContentLoaded', function() {
       // Owner panel
       if (c.is_owner) {
         const panel = document.getElementById('ownerPanel');
-        panel.classList.remove('hidden');
-        document.getElementById('ownerDeliveryBtn').classList.remove('hidden');
+        if (!isGamerHub) panel.classList.remove('hidden');
+        document.getElementById('communityCreateGamerHub')?.classList.remove('hidden');
+        const manage = document.getElementById('communityManageBtn');
+        manage.classList.remove('hidden');
+        if (isGamerHub) manage.textContent = 'Manage Player Hub';
+        manage.onclick = () => {
+          window.location.assign('/communities/' + communityId + '/settings/');
+        };
+        if (!isGamerHub) document.getElementById('ownerDeliveryBtn').classList.remove('hidden');
         document.getElementById('ownerDeliveryBtn').classList.add('inline-flex');
         document.getElementById('editMemberCount').value = c.member_count || 0;
         const _actTier = ACTIVITY_TIERS[c.activity_level] || { label: 'Unknown', color: 'text-gray-400' };
@@ -865,7 +960,7 @@ document.addEventListener('DOMContentLoaded', function() {
         nativeStatus.className = communityHasDiscordBot
           ? 'mt-3 rounded-lg border border-green-500/20 bg-green-500/5 px-3 py-2 text-xs text-green-300'
           : 'mt-3 rounded-lg border border-neutral-800 bg-neutral-900/70 px-3 py-2 text-xs text-gray-500';
-        loadLfgDeliveryHealth();
+        if (!isGamerHub) loadLfgDeliveryHealth();
       }
 
       document.getElementById('loadingState').classList.add('hidden');
@@ -902,8 +997,21 @@ document.addEventListener('DOMContentLoaded', function() {
       if (r.ok) {
         const d = await r.json();
         isMember = d.is_member;
+        document.querySelectorAll('[data-community-lfg-create]').forEach(control => {
+          control.classList.toggle('hidden', d.can_create_group !== true);
+        });
+        const accessLink = document.getElementById('groupAccessLink');
+        if (accessLink && (isOwner || d.is_member || d.can_invite)) {
+          accessLink.classList.remove('hidden');
+          if (d.can_invite) accessLink.textContent = isOwner ? 'Invite and manage members' : 'Invite players';
+        }
       }
     } catch(e) {}
+    const join = document.getElementById('joinGamerHub');
+    if (join) {
+      join.classList.remove('hidden');
+      join.textContent = isMember ? 'Leave Player Hub' : 'Join Player Hub';
+    }
     canPost = isOwner || isMember || isSiteAdmin || isSiteMod;
     if (canPost) {
       document.getElementById('wallComposer').classList.remove('hidden');
@@ -912,6 +1020,23 @@ document.addEventListener('DOMContentLoaded', function() {
       document.getElementById('wallJoinNotice').classList.remove('hidden');
     }
   }
+
+  const joinGamerHub = document.getElementById('joinGamerHub');
+  if (joinGamerHub) joinGamerHub.addEventListener('click', async () => {
+    joinGamerHub.disabled = true;
+    try {
+      const response = await csrfFetch('/api/communities/' + communityId + '/membership/', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({action: isMember ? 'leave' : 'join'}),
+      });
+      const updated = await response.json();
+      if (!response.ok) throw new Error(updated.error || 'Could not update your membership.');
+      window.location.reload();
+    } catch (error) {
+      document.getElementById('gamerHubJoinStatus').textContent = error.message;
+      joinGamerHub.disabled = false;
+    }
+  });
 
   // ---- Wall ----
   window.loadWall = async function(more) {
@@ -949,7 +1074,6 @@ document.addEventListener('DOMContentLoaded', function() {
   let wallUploadedImages = [];   // up to four { image_url, thumbnail_url }
   let wallSelectedGif = null;    // { url }
   let wallSelectedGame = null;   // { name, steam_id }
-  let wallGifTimeout = null;
   let wallGameTimeout = null;
 
   const WALL_EMOJIS = {
@@ -1050,30 +1174,91 @@ document.addEventListener('DOMContentLoaded', function() {
     document.getElementById('wallGameResults').classList.add('hidden');
     const gp = document.getElementById('wallGifPicker');
     gp.classList.toggle('hidden');
-    if (!gp.classList.contains('hidden') && !document.getElementById('wallGifResults').children.length) {
-      wallFetchGifs('');
+    if (!gp.classList.contains('hidden')) openCommunityGifPicker(gp, wallSelectGif);
+  };
+
+  const communityGifPickers = new WeakSet();
+
+  function openCommunityGifPicker(picker, selectGif) {
+    const input = picker.querySelector('input');
+    input.focus();
+    if (communityGifPickers.has(picker)) return;
+    communityGifPickers.add(picker);
+
+    const results = picker.querySelector('[data-gif-results]');
+    const status = picker.querySelector('[data-gif-status]');
+    const more = picker.querySelector('[data-gif-more]');
+    const displayed = new Set();
+    let query = '';
+    let nextOffset = 0;
+    let controller;
+    let searchTimer;
+
+    async function loadPage() {
+      const request = new AbortController();
+      controller = request;
+      more.classList.add('hidden');
+      status.textContent = query ? 'Searching GIFs…' : 'Loading trending GIFs…';
+      const params = new URLSearchParams({offset: nextOffset});
+      if (query) params.set('q', query);
+      try {
+        const response = await fetch(
+          '/api/gifs/' + (query ? 'search' : 'trending') + '/?' + params,
+          {signal: request.signal}
+        );
+        if (!response.ok) throw new Error('GIF request failed');
+        const page = await response.json();
+        if (request.signal.aborted) return;
+        for (const gif of page.results) {
+          if (displayed.has(gif.url)) continue;
+          displayed.add(gif.url);
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'community-gif-option rounded-lg hover:ring-2 hover:ring-purple-500 focus-visible:ring-2 focus-visible:ring-purple-400';
+          button.setAttribute('aria-label', gif.title || 'Select GIF');
+          const image = document.createElement('img');
+          image.src = gif.preview;
+          image.alt = '';
+          image.loading = 'lazy';
+          button.append(image);
+          button.addEventListener('click', () => selectGif(gif.url, gif.preview));
+          results.append(button);
+        }
+        nextOffset = page.next_offset;
+        status.textContent = displayed.size ? '' : 'No GIFs found.';
+        more.textContent = 'Load more';
+        more.classList.toggle('hidden', nextOffset == null);
+      } catch {
+        if (request.signal.aborted) return;
+        status.textContent = 'GIFs couldn’t load. Try again.';
+        more.textContent = 'Try again';
+        more.classList.remove('hidden');
+      }
     }
-  };
 
-  window.wallSearchGifs = function(q) {
-    clearTimeout(wallGifTimeout);
-    wallGifTimeout = setTimeout(function() { wallFetchGifs(q); }, 400);
-  };
-
-  function wallFetchGifs(q) {
-    const container = document.getElementById('wallGifResults');
-    container.innerHTML = '<p class="col-span-3 text-gray-500 text-xs text-center py-4">Loading...</p>';
-    const url = q ? '/api/gifs/search/?q=' + encodeURIComponent(q) : '/api/gifs/trending/';
-    fetch(url).then(function(r) { return r.json(); }).then(function(d) {
-      const gifs = d.gifs || d.results || [];
-      if (!gifs.length) { container.innerHTML = '<p class="col-span-3 text-gray-500 text-xs text-center py-4">No results</p>'; return; }
-      container.innerHTML = gifs.map(function(g) {
-        const preview = g.preview || g.url;
-        return '<img src="' + escapeHtml(preview) + '" class="w-full h-20 object-cover rounded cursor-pointer hover:opacity-80 transition" data-csp-click="wallSelectGif(\'' + escapeHtml(g.url) + '\',\'' + escapeHtml(preview) + '\')" loading="lazy">';
-      }).join('');
-    }).catch(function() {
-      container.innerHTML = '<p class="col-span-3 text-gray-500 text-xs text-center py-4">Failed to load GIFs</p>';
+    more.addEventListener('click', loadPage);
+    input.addEventListener('input', () => {
+      const term = input.value.trim();
+      const nextQuery = term.length >= 2 ? term : '';
+      if (query === nextQuery) return;
+      clearTimeout(searchTimer);
+      controller?.abort();
+      query = nextQuery;
+      nextOffset = 0;
+      displayed.clear();
+      results.replaceChildren();
+      results.parentElement.scrollTop = 0;
+      more.classList.add('hidden');
+      status.textContent = '';
+      if (query) searchTimer = setTimeout(runSearch, 400);
+      else runSearch();
     });
+    function runSearch() {
+      searchTimer = undefined;
+      loadPage();
+    }
+
+    loadPage();
   }
 
   window.wallSelectGif = function(url, preview) {
@@ -1396,8 +1581,12 @@ document.addEventListener('DOMContentLoaded', function() {
           + '</div>'
           // GIF picker
           + '<div id="reply-gif-' + postId + '" class="hidden mt-2 bg-neutral-900 border border-neutral-700 rounded-xl overflow-hidden">'
-            + '<div class="p-2 border-b border-neutral-700"><input type="text" placeholder="Search GIFs..." class="w-full bg-neutral-800 border border-neutral-600 rounded-lg px-2 py-1 text-xs text-white placeholder-gray-500 focus:outline-none" data-csp-input="replySearchGifs(this.value,' + postId + ')"></div>'
-            + '<div id="reply-gif-results-' + postId + '" class="grid grid-cols-3 gap-1 p-2 max-h-40 overflow-y-auto"><p class="col-span-3 text-gray-500 text-xs text-center py-3">Search GIFs...</p></div>'
+            + '<div class="p-2 border-b border-neutral-700"><input type="text" placeholder="Search GIFs..." aria-label="Search GIFs" class="w-full bg-neutral-800 border border-neutral-600 rounded-lg px-3 py-2 text-sm text-white placeholder-gray-500"></div>'
+            + '<div class="community-gif-scroll p-2">'
+              + '<div class="community-gif-grid" data-gif-results></div>'
+              + '<p class="text-gray-300 text-sm text-center py-3" role="status" data-gif-status></p>'
+              + '<button type="button" class="hidden w-full rounded-lg bg-neutral-700 px-3 py-2 text-sm text-white" data-gif-more>Load more</button>'
+            + '</div>'
             + '<div class="px-2 py-1 border-t border-neutral-700 text-right"><span class="text-gray-600 text-[10px]">Powered by GIPHY</span></div>'
           + '</div>'
           // Game search
@@ -1459,28 +1648,8 @@ document.addEventListener('DOMContentLoaded', function() {
     const gp = document.getElementById('reply-gif-' + postId);
     gp.classList.toggle('hidden');
     if (!gp.classList.contains('hidden')) {
-      const container = document.getElementById('reply-gif-results-' + postId);
-      if (container.children.length <= 1) replyFetchGifs('', postId);
+      openCommunityGifPicker(gp, (url, preview) => replySelectGif(url, preview, postId));
     }
-  };
-
-  function replyFetchGifs(q, postId) {
-    const container = document.getElementById('reply-gif-results-' + postId);
-    container.innerHTML = '<p class="col-span-3 text-gray-500 text-xs text-center py-3">Loading...</p>';
-    const url = q ? '/api/gifs/search/?q=' + encodeURIComponent(q) : '/api/gifs/trending/';
-    fetch(url).then(function(r) { return r.json(); }).then(function(d) {
-      const gifs = d.gifs || d.results || [];
-      if (!gifs.length) { container.innerHTML = '<p class="col-span-3 text-gray-500 text-xs text-center py-3">No results</p>'; return; }
-      container.innerHTML = gifs.map(function(g) {
-        return '<img src="' + escapeHtml(g.preview || g.url) + '" class="w-full h-16 object-cover rounded cursor-pointer hover:opacity-80 transition" data-csp-click="replySelectGif(\'' + escapeHtml(g.url) + '\',\'' + escapeHtml(g.preview || g.url) + '\',' + postId + ')" loading="lazy">';
-      }).join('');
-    }).catch(function() {});
-  }
-
-  let _replyGifTimeouts = {};
-  window.replySearchGifs = function(q, postId) {
-    clearTimeout(_replyGifTimeouts[postId]);
-    _replyGifTimeouts[postId] = setTimeout(function() { replyFetchGifs(q, postId); }, 400);
   };
 
   window.replySelectGif = function(url, preview, postId) {
@@ -1760,8 +1929,8 @@ document.addEventListener('DOMContentLoaded', function() {
         const el = document.createElement('a');
         el.href = '/u/' + m.username + '/';
         el.className = 'flex flex-col items-center gap-1.5 p-3 rounded-xl bg-neutral-900 border border-neutral-800 hover:border-indigo-500/40 transition group';
-        const roleBadge = (m.role === 'owner' || m.role === 'admin' || m.role === 'moderator')
-          ? '<span class="text-[10px] text-indigo-400 font-medium capitalize">' + escapeHtml(m.role) + '</span>'
+        const roleBadge = Boolean(m.role_label || m.role)
+          ? '<span class="text-[10px] text-indigo-400 font-medium">' + escapeHtml(m.role_label || m.role) + '</span>'
           : '';
         el.innerHTML = avatarHtml(m.avatar_url, m.display_name, 'w-12 h-12')
           + '<p class="text-xs text-gray-300 group-hover:text-white truncate w-full text-center transition">' + escapeHtml(m.display_name) + '</p>'
@@ -1993,7 +2162,11 @@ document.addEventListener('DOMContentLoaded', function() {
       const r = await fetch('/api/communities/' + communityId + '/events/');
       if (!r.ok) return;
       const d = await r.json();
+      canManageGroupEvents = Boolean(d.can_manage);
+      document.getElementById('createEventBtn').classList.toggle('hidden', !canManageGroupEvents);
       const events = d.events || [];
+      if (canManageGroupEvents) document.getElementById('gameNightsHeader').classList.remove('hidden');
+      document.getElementById('communityEventsEmpty').classList.toggle('hidden', Boolean(events.length));
       const section = document.getElementById('eventsSection');
       const list = document.getElementById('eventsList');
       if (events.length) {
@@ -2004,7 +2177,7 @@ document.addEventListener('DOMContentLoaded', function() {
       } else {
         section.classList.add('hidden');
         list.innerHTML = '';
-        if (!isOwner) document.getElementById('gameNightsHeader').classList.add('hidden');
+        if (!canManageGroupEvents) document.getElementById('gameNightsHeader').classList.add('hidden');
       }
     } catch(e) {}
   }
@@ -2083,7 +2256,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const list = document.getElementById('eventsList');
     if (list && !list.children.length) {
       document.getElementById('eventsSection').classList.add('hidden');
-      if (!isOwner) document.getElementById('gameNightsHeader').classList.add('hidden');
+      if (!canManageGroupEvents) document.getElementById('gameNightsHeader').classList.add('hidden');
     }
   }
 
@@ -2116,7 +2289,7 @@ document.addEventListener('DOMContentLoaded', function() {
         const list = document.getElementById('eventsList');
         if (list) list.innerHTML = '';
         document.getElementById('eventsSection').classList.add('hidden');
-        if (!isOwner) document.getElementById('gameNightsHeader').classList.add('hidden');
+        if (!canManageGroupEvents) document.getElementById('gameNightsHeader').classList.add('hidden');
       } else {
         alert(d.error || 'QuestLog could not remove this event series from Discord. The series was not cancelled.');
       }
@@ -2134,9 +2307,10 @@ document.addEventListener('DOMContentLoaded', function() {
     now.setMinutes(now.getMinutes() + 5);
     now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
     document.getElementById('evDate').min = now.toISOString().slice(0, 16);
-    document.getElementById('evDiscordNative').checked = communityHasDiscordBot;
-    document.getElementById('evDiscordNative').disabled = !communityHasDiscordBot;
-    document.getElementById('evWebhook').checked = communityHasEventWebhook;
+    document.getElementById('evDiscordNative').checked = isOwner && communityHasDiscordBot;
+    document.getElementById('evDiscordNative').disabled = !isOwner || !communityHasDiscordBot;
+    document.getElementById('evWebhook').checked = isOwner && communityHasEventWebhook;
+    document.getElementById('evWebhook').disabled = !isOwner;
     document.getElementById('evDiscordNativeHelp').textContent = communityHasDiscordBot
       ? 'Adds the activity to Discord’s server Events panel.'
       : 'Connect the QuestLog bot with Create Events permission first.';
@@ -2195,8 +2369,9 @@ document.addEventListener('DOMContentLoaded', function() {
       document.getElementById('evRecurrence').value = 'none';
       document.getElementById('evActivityType').value = 'game_night';
       document.getElementById('evLocation').value = '';
-      document.getElementById('evWebhook').checked = communityHasEventWebhook;
-      document.getElementById('evDiscordNative').checked = communityHasDiscordBot;
+      document.getElementById('evWebhook').checked = isOwner && communityHasEventWebhook;
+    document.getElementById('evWebhook').disabled = !isOwner;
+      document.getElementById('evDiscordNative').checked = isOwner && communityHasDiscordBot;
       evClearGame();
       // Reload events - header already visible, section will appear with events
       loadEvents();
@@ -2845,6 +3020,15 @@ document.addEventListener('DOMContentLoaded', function() {
   // ---- Save edits ----
   window.saveCommunityEdits = async function() {
     const status = document.getElementById('saveStatus');
+    const tags = loadedCommunityTags.filter(tag => tag !== 'Multi-game community');
+    if (document.getElementById('editMultiGameTag').checked) {
+      if (tags.length >= 8) {
+        status.textContent = 'Remove a tag in directory settings before adding another.';
+        status.className = 'text-xs text-red-400';
+        return;
+      }
+      tags.push('Multi-game community');
+    }
     status.textContent = 'Saving...';
     status.className = 'text-xs text-gray-400';
     try {
@@ -2856,6 +3040,7 @@ document.addEventListener('DOMContentLoaded', function() {
           member_count: parseInt(document.getElementById('editMemberCount').value) || 0,
           short_description: document.getElementById('editShortDesc').value.trim(),
           description: document.getElementById('editDescription').value.trim(),
+          tags,
         }),
       });
       if (resp.ok) {

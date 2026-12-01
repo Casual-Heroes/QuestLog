@@ -1,0 +1,750 @@
+diff --git a/scripts/test-chat-windows.mjs b/scripts/test-chat-windows.mjs
+index 8305d11..035a322 100644
+--- a/scripts/test-chat-windows.mjs
++++ b/scripts/test-chat-windows.mjs
+@@ -65,6 +65,14 @@ activityModule._compile(
+   }).outputText,
+   activityFile,
+ );
++const historyFile = path.resolve('src/conversation-history.ts');
++const historyModule = new Module(historyFile);
++historyModule._compile(
++  ts.transpileModule(fs.readFileSync(historyFile, 'utf8'), {
++    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
++  }).outputText,
++  historyFile,
++);
+ const mod = new Module(filename);
+ mod.paths = Module._nodeModulePaths(process.cwd());
+ mod.require = (id) =>
+@@ -79,7 +87,9 @@ mod.require = (id) =>
+       }
+     : id === './activity-presentation'
+       ? activityModule.exports
+-      : require(id);
++      : id === './conversation-history'
++        ? historyModule.exports
++        : require(id);
+ mod._compile(
+   ts.transpileModule(fs.readFileSync(filename, 'utf8'), {
+     compilerOptions: {
+@@ -189,3 +199,39 @@ assert.throws(() => manager.ready(event(new Window())), /Untrusted/);
+ console.log(
+   'CHAT_WINDOWS_OK: bounded shared history/draft, attach/detach/close, popup/navigation/IPC boundaries, shutdown; no Core/audio/network',
+ );
++
++
++manager.clear();
++manager.recordUser('same prompt', 'desktop-turn');
++await manager.loadHistory(async () => ({
++  messages: [{ role: 'user', text: 'same prompt', id: 22 },
++             { role: 'assistant', text: 'saved reply', id: 23 }],
++  nextBefore: 22,
++}));
++manager.acknowledge('desktop-turn', 22);
++snapshot = portrait.sent.at(-1).value;
++assert.deepEqual(snapshot.messages.map((row) => row.id), [22, 23]);
++assert.equal(portrait.sent.at(-1).channel, 'alfador:chat-history');
++manager.rememberEvent({
++  type: 'companion_response', event_id: 'live', text: 'saved reply', history_id: 23,
++});
++manager.ready(event(portrait));
++assert.equal(portrait.sent.at(-1).value.messages.length, 2);
++await manager.loadHistory(async (before) => {
++  assert.equal(before, 22);
++  return { messages: [{ role: 'assistant', text: 'older', id: 21 }], nextBefore: null };
++}, true);
++assert.equal(portrait.sent.at(-1).value.messages[0].id, 21);
++
++let resolveLate;
++const late = manager.loadHistory((_before, signal) => new Promise((resolve) => {
++  resolveLate = () => {
++    assert.equal(signal.aborted, true);
++    resolve({ messages: [{ role: 'user', text: 'old account', id: 24 }], nextBefore: null });
++  };
++}));
++manager.clear();
++resolveLate();
++await late;
++manager.ready(event(portrait));
++assert.deepEqual(portrait.sent.at(-1).value.messages, []);
+diff --git a/src/core-client.ts b/src/core-client.ts
+index 32196b5..d2edf95 100644
+--- a/src/core-client.ts
++++ b/src/core-client.ts
+@@ -4,6 +4,10 @@ import {
+   wowfCapability,
+   WOWF_IMPORT_PATH,
+ } from './wowf-historical-import';
++import {
++  HISTORY_CURSOR, HISTORY_PATH, HISTORY_RECEIPT, historyAvailable, historyId,
++  readHistoryPage, type HistoryPage,
++} from './conversation-history';
+ import { mp3Capability } from './response-delivery';
+ import { trackerDiagnostic } from './tracker-diagnostics';
+ import WebSocket, { type RawData } from 'ws';
+@@ -77,6 +81,7 @@ type EventPayload = Record<string, unknown>;
+ const MAX_AUDIO_BYTES = 8 * 1024 * 1024;
+ 
+ export class AlfadorCoreClient {
++  #historyAdvertised = false;
+   #settings: CoreConnectionSettings | null = null;
+   #socket: WebSocket | null = null;
+   #sessionId: string | null = null;
+@@ -1018,6 +1023,7 @@ export class AlfadorCoreClient {
+       });
+     this.#playbackCompletion.reset();
+     this.#stopping = true;
++    this.#historyAdvertised = false;
+     this.#requests.abort();
+     this.#settings = null;
+     if (this.#reconnectTimer) clearTimeout(this.#reconnectTimer);
+@@ -1075,22 +1081,40 @@ export class AlfadorCoreClient {
+     this.#send('recording.status', { recording });
+   }
+ 
+-  async submitUtterance(text: string): Promise<void> {
++  get historySupported(): boolean {
++    return this.#historyAdvertised && this.connected && this.acceptedAI;
++  }
++
++  async fetchHistory(before: number | null, signal: AbortSignal): Promise<HistoryPage> {
++    if (!this.historySupported) throw new Error('Conversation history is unavailable');
++    const socket = this.#socket;
++    const response = await fetch(this.#httpUrl(HISTORY_PATH), {
++      headers: { ...this.#authHeaders(), ...(before ? { [HISTORY_CURSOR]: String(before) } : {}) },
++      signal: AbortSignal.any([signal, this.#requests.signal, AbortSignal.timeout(8000)]),
++      cache: 'no-store', credentials: 'omit', redirect: 'error',
++    });
++    const page = await readHistoryPage(response, before);
++    if (socket !== this.#socket || !this.historySupported || signal.aborted)
++      throw new Error('Conversation history connection ended');
++    return page;
++  }
++
++  async submitUtterance(text: string): Promise<string | undefined> {
+     const cleaned = text.trim();
+     if (!cleaned) return;
+     this.death.cancelPlayback();
+     this.#playbackCompletion.cancel();
+-    this.#send('utterance.final', { text: cleaned });
++    return this.#send('utterance.final', { text: cleaned });
+   }
+ 
+-  async submitText(text: string): Promise<void> {
++  async submitText(text: string): Promise<string> {
+     if (!this.connected || !this.#textInput)
+       throw new Error('Core does not support desktop text input');
+     if (!text.trim() || text.length > 4000)
+       throw new Error('Invalid message length');
+     this.death.cancelPlayback();
+     this.#playbackCompletion.cancel();
+-    this.#send('text.submit', { text });
++    return this.#send('text.submit', { text });
+   }
+ 
+   async fetchRuntimeSettings(): Promise<CoreRuntimeSettings> {
+@@ -1485,6 +1509,7 @@ export class AlfadorCoreClient {
+           (code === 1008 || (settings.expiresAt || 0) <= Date.now() / 1000),
+       });
+       this.#socket = null;
++      this.#historyAdvertised = false;
+       this.wowActivity.reset();
+       this.#nativeWowPresented = false;
+       this.worldDiscovery.reset();
+@@ -1631,6 +1656,7 @@ export class AlfadorCoreClient {
+       const sessionId = String(event.session_id || '');
+       if (!sessionId) return;
+       this.#sessionId = sessionId;
++      this.#historyAdvertised = this.acceptedAI && historyAvailable(hello.conversation_history);
+       this.#coreTime =
+         this.acceptedAI && this.#helloSent
+           ? CoreTime.accept(
+@@ -1735,6 +1761,16 @@ export class AlfadorCoreClient {
+       )
+         return;
+       const researchEvent = event.payload as EventPayload;
++      if (researchEvent.type === HISTORY_RECEIPT) {
++        if (this.historySupported && event.session_id === this.#sessionId &&
++            typeof researchEvent.input_event_id === 'string' &&
++            /^[a-f0-9]{32}$/.test(researchEvent.input_event_id) &&
++            historyId(researchEvent.history_id)) this.onEvent(researchEvent);
++        return;
++      }
++      if ('history_id' in researchEvent &&
++          (!this.historySupported || event.session_id !== this.#sessionId || !historyId(researchEvent.history_id)))
++        delete researchEvent.history_id;
+       if (
+         this.#settings?.acceptance &&
+         String(researchEvent.type).toUpperCase() === 'CLIENT_ACTION_REQUEST'
+@@ -1884,7 +1920,7 @@ export class AlfadorCoreClient {
+     }
+   }
+ 
+-  #send(type: string, payload: EventPayload): void {
++  #send(type: string, payload: EventPayload): string {
+     if (
+       !this.#settings ||
+       !this.#sessionId ||
+@@ -1893,17 +1929,19 @@ export class AlfadorCoreClient {
+     ) {
+       throw new Error('Alfador Desktop is not connected to Alfador');
+     }
++    const eventId = randomUUID().replaceAll('-', '');
+     this.#socket.send(
+       JSON.stringify({
+         version: '1.0',
+         type,
+-        event_id: randomUUID().replaceAll('-', ''),
++        event_id: eventId,
+         session_id: this.#sessionId,
+         device_id: this.#settings.deviceId,
+         timestamp: Date.now() / 1000,
+         payload,
+       }),
+     );
++    return eventId;
+   }
+ 
+   #scheduleReconnect(): void {
+diff --git a/src/desktop-chat-window.ts b/src/desktop-chat-window.ts
+index 1d2fa7b..acd57b2 100644
+--- a/src/desktop-chat-window.ts
++++ b/src/desktop-chat-window.ts
+@@ -7,7 +7,10 @@ import {
+ } from 'electron';
+ import { ActivityPresentation } from './activity-presentation';
+ 
+-type Message = { role: 'user' | 'assistant'; text: string };
++import {
++  acknowledgeInput, historyId, mergeSavedMessages,
++  type ChatMessage as Message, type HistoryPage,
++} from './conversation-history';
+ type ChatEvent = IpcMainEvent | IpcMainInvokeEvent;
+ 
+ /** UI history only. Never model memory, authentication or assistant policy. */
+@@ -15,6 +18,10 @@ export class DesktopChatWindows {
+   private window: BrowserWindow | null = null;
+   private bounds: Rectangle | undefined;
+   private messages: Message[] = [];
++  private historyRequest = new AbortController();
++  private oldest: number | null | undefined;
++  private lastLoaded = 0;
++  private historyBusy = false;
+   private seen = new Set<string>();
+   private draft = '';
+   private activity = new ActivityPresentation();
+@@ -51,6 +58,7 @@ export class DesktopChatWindows {
+     if (!this.trusted(event)) throw new Error('Untrusted chat sender');
+     event.sender.send('alfador:chat-state', {
+       messages: this.messages,
++      hasOlder: !!this.oldest,
+       draft: this.draft,
+       detached: this.window !== null,
+       lastGameName: this.activity.snapshot().title,
+@@ -80,24 +88,75 @@ export class DesktopChatWindows {
+       if (this.seen.size > 2000)
+         this.seen.delete(this.seen.values().next().value!);
+     }
+-    this.push('assistant', payload.text.slice(0, 12000));
++    const history = historyId(payload.history_id) ? payload.history_id : undefined;
++    if (!history || !this.messages.some((row) => row.id === history))
++      this.push('assistant', payload.text.slice(0, 12000), history);
+   }
+ 
+-  recordUser(text: string): void {
+-    this.push('user', text.slice(0, 4000));
++  recordUser(text: string, inputId: string): void {
++    this.push('user', text.slice(0, 4000), undefined, inputId);
+     this.draft = '';
+     this.publish('alfador:chat-user', { text });
+   }
+ 
++  private publishHistory(older = false): void {
++    this.publish('alfador:chat-history', { messages: this.messages, hasOlder: !!this.oldest, older });
++  }
++
++  acknowledge(inputId: string, id: number): void {
++    const next = acknowledgeInput(this.messages, inputId, id);
++    if (next !== this.messages) {
++      this.messages = next;
++      this.publishHistory();
++    }
++  }
++
++  async loadHistory(
++    read: (before: number | null, signal: AbortSignal) => Promise<HistoryPage>,
++    older = false,
++  ): Promise<void> {
++    if (this.historyBusy || (older && !this.oldest)) return;
++    const signal = this.historyRequest.signal;
++    this.historyBusy = true;
++    try {
++      let page = await read(older ? this.oldest! : null, signal);
++      const latest = page.messages.at(-1)?.id || 0;
++      const rows = [...page.messages];
++      if (!older && this.lastLoaded) {
++        while (!signal.aborted && page.nextBefore &&
++               !page.messages.some((row) => row.id! <= this.lastLoaded)) {
++          page = await read(page.nextBefore, signal);
++          rows.unshift(...page.messages);
++        }
++      }
++      if (signal.aborted) return;
++      this.messages = mergeSavedMessages(this.messages, rows);
++      if (older || this.oldest === undefined || !this.lastLoaded)
++        this.oldest = page.nextBefore;
++      if (!older) this.lastLoaded = Math.max(this.lastLoaded, latest);
++      this.publishHistory(older);
++    } finally {
++      if (!signal.aborted) this.historyBusy = false;
++    }
++  }
++
+   clear(): void {
++    this.historyRequest.abort();
++    this.historyRequest = new AbortController();
++    this.historyBusy = false;
++    this.oldest = undefined;
++    this.lastLoaded = 0;
+     this.messages = [];
+     this.seen.clear();
+     this.draft = '';
+   }
+ 
+-  private push(role: Message['role'], text: string): void {
+-    this.messages.push({ role, text });
+-    if (this.messages.length > 1000) this.messages.shift();
++  private push(role: Message['role'], text: string, id?: number, inputId?: string): void {
++    this.messages.push({ role, text, id, inputId });
++    if (this.messages.length > 1000) {
++      const local = this.messages.filter((row) => row.id === undefined);
++      if (local.length > 1000) this.messages.splice(this.messages.indexOf(local[0]), 1);
++    }
+   }
+ 
+   detach(): void {
+@@ -184,8 +243,6 @@ export class DesktopChatWindows {
+   dispose(): void {
+     this.disposing = true;
+     this.window?.destroy();
+-    this.draft = '';
+-    this.messages = [];
+-    this.seen.clear();
++    this.clear();
+   }
+ }
+diff --git a/src/desktop-hud.ts b/src/desktop-hud.ts
+index dfaa380..67235dc 100644
+--- a/src/desktop-hud.ts
++++ b/src/desktop-hud.ts
+@@ -1,3 +1,4 @@
++import { historyId } from './conversation-history';
+ import type { IpcRenderer } from 'electron';
+ import { ActivityPresentation } from './activity-presentation';
+ import { renderAssistantMarkdown } from './assistant-markdown';
+@@ -8,7 +9,7 @@ export function installDesktopHud(
+   ipc: IpcRenderer,
+   options: { chatWindow?: boolean } = {},
+ ): void {
+-  type Message = { role: 'user' | 'assistant'; text: string };
++  type Message = { role: 'user' | 'assistant'; text: string; id?: number };
+   const messages: Message[] = [];
+   const seen = new Set<string>();
+   let root: HTMLElement | null = null;
+@@ -75,6 +76,7 @@ export function installDesktopHud(
+     }
+   };
+   window.addEventListener('focus', () => {
++    if (expanded) fetchHistory(false);
+     if (awaitingReview) {
+       awaitingReview = false;
+       void researchAction('refresh');
+@@ -83,13 +85,27 @@ export function installDesktopHud(
+   let lastError = false;
+   let historyRevision = 0;
+   let renderedRevision = -1;
++  let hasOlder = false;
++  let floatingText = '';
++  let historyError = false;
++  let historyEpoch = 0;
++  const fetchHistory = (older: boolean) => {
++    historyError = false;
++    const epoch = historyEpoch;
++    void ipc.invoke('alfador:chat-history', older).catch(() => {
++      if (older && epoch === historyEpoch) { historyError = true; render(); }
++    });
++  };
+   let replyTimer: ReturnType<typeof setTimeout> | undefined;
+   let replyExpiresAt = 0;
+   let waitTimer: ReturnType<typeof setTimeout> | undefined;
+-  const push = (role: Message['role'], text: string) => {
+-    messages.push({ role, text });
++  const push = (role: Message['role'], text: string, id?: number) => {
++    messages.push({ role, text, id });
+     historyRevision += 1;
+-    if (messages.length > 1000) messages.shift();
++    if (messages.length > 1000) {
++      const local = messages.filter((row) => row.id === undefined);
++      if (local.length > 1000) messages.splice(messages.indexOf(local[0]), 1);
++    }
+   };
+   const hideFloating = () => {
+     floating = false;
+@@ -101,6 +117,7 @@ export function installDesktopHud(
+     const reply = root?.querySelector('#desktop-chat-reply');
+     if (reply) reply.textContent = '';
+     renderedReply = '';
++    floatingText = '';
+     hideFloating();
+     clearTimeout(waitTimer);
+   };
+@@ -216,6 +233,11 @@ export function installDesktopHud(
+         ffxivProcessStatus +
+         '. Process presence does not confirm character data or AI delivery.';
+     const log = root.querySelector('#desktop-chat-log')!;
++    const older = root.querySelector<HTMLButtonElement>('#desktop-chat-older');
++    if (older) {
++      older.hidden = !hasOlder;
++      older.textContent = historyError ? 'Retry loading older messages' : 'Load older messages';
++    }
+     const logChanged = historyRevision !== renderedRevision;
+     if (logChanged) {
+       log.replaceChildren();
+@@ -235,13 +257,10 @@ export function installDesktopHud(
+     }
+     root.querySelector<HTMLElement>('#desktop-chat-empty')!.hidden =
+       messages.length > 0;
+-    const last = [...messages]
+-      .reverse()
+-      .find((message) => message.role === 'assistant');
+     root.querySelector<HTMLElement>('#desktop-speech-bubble')!.hidden =
+-      options.chatWindow === true || expanded || !floating || !last;
++      options.chatWindow === true || expanded || !floating || !floatingText;
+     const reply = root.querySelector('#desktop-chat-reply')!;
+-    const replySource = last?.text || '';
++    const replySource = floatingText;
+     if (renderedReply !== replySource) {
+       renderAssistantMarkdown(reply, replySource);
+       renderedReply = replySource;
+@@ -252,8 +271,8 @@ export function installDesktopHud(
+       !connected || !supported;
+     if (expanded && logChanged) log.scrollTop = log.scrollHeight;
+   };
+-  const showReply = (text: string, allowFloating = true) => {
+-    push('assistant', text);
++  const showReply = (text: string, allowFloating = true, savedId?: number) => {
++    if (!savedId || !messages.some((row) => row.id === savedId)) push('assistant', text, savedId);
+     unread = !expanded;
+     if (!allowFloating) {
+       hideFloating();
+@@ -262,6 +281,7 @@ export function installDesktopHud(
+     showSpokenReply(text);
+   };
+   const showSpokenReply = (text: string) => {
++    floatingText = text;
+     // A detached/minimized chat must not suppress the portrait's reply bubble.
+     // Detached chat has its own history; it never renders a second floating HUD.
+     floating = !expanded && !options.chatWindow;
+@@ -337,20 +357,19 @@ export function installDesktopHud(
+         lastGameName?: string;
+         gamePresentation?: unknown;
+         seenIds?: string[];
++        hasOlder?: boolean;
+       },
+     ) => {
+       messages.splice(0, messages.length);
+       historyRevision += 1;
+       seen.clear();
+-      for (const message of (Array.isArray(value.messages)
+-        ? value.messages
+-        : []
+-      ).slice(-1000)) {
++      hasOlder = value.hasOlder === true;
++      for (const message of (Array.isArray(value.messages) ? value.messages : [])) {
+         if (
+           (message.role === 'user' || message.role === 'assistant') &&
+           typeof message.text === 'string'
+         )
+-          push(message.role, message.text.slice(0, 12000));
++          push(message.role, message.text.slice(0, 12000), historyId(message.id) ? message.id : undefined);
+       }
+       detached = value.detached === true;
+       activity.restore(value.gamePresentation);
+@@ -365,6 +384,20 @@ export function installDesktopHud(
+       render();
+     },
+   );
++  ipc.on('alfador:chat-history', (_event, value: { messages: Message[]; hasOlder: boolean; older: boolean }) => {
++    const log = root?.querySelector('#desktop-chat-log');
++    const height = log?.scrollHeight || 0;
++    const top = log?.scrollTop || 0;
++    hasOlder = value.hasOlder === true;
++    historyError = false;
++    messages.splice(0);
++    ++historyRevision;
++    for (const row of value.messages)
++      if ((row.role === 'user' || row.role === 'assistant') && typeof row.text === 'string')
++        push(row.role, row.text, historyId(row.id) ? row.id : undefined);
++    render();
++    if (log && value.older) log.scrollTop = top + log.scrollHeight - height;
++  });
+   ipc.on('alfador:chat-user', (_event, value: { text?: string }) => {
+     if (typeof value.text !== 'string') return;
+     push('user', value.text.slice(0, 4000));
+@@ -375,6 +408,9 @@ export function installDesktopHud(
+   });
+   // Explicit account boundaries, not transport or speech-bubble lifecycle.
+   ipc.on('alfador:chat-reset', () => {
++    ++historyEpoch;
++    hasOlder = false;
++    historyError = false;
+     messages.splice(0);
+     seen.clear();
+     ++historyRevision;
+@@ -466,6 +502,7 @@ export function installDesktopHud(
+           value.text.slice(0, 12_000),
+           value.presentation !== 'chat_only' &&
+             value.presentation !== 'playback_started',
++          historyId(value.history_id) ? value.history_id : undefined,
+         );
+       }
+       if (value.presentation === 'playback_started')
+@@ -594,7 +631,7 @@ export function installDesktopHud(
+     root.id = 'alfador-desktop-hud';
+     // Static markup only; dynamic content uses text and allowlisted DOM nodes.
+     root.innerHTML =
+-      '<section id="desktop-speech-bubble" class="desktop-bubble assistant" hidden aria-live="polite"><small>Alfador</small><p id="desktop-chat-reply"></p><button id="desktop-float-close" aria-label="Dismiss reply">×</button></section><section id="desktop-chat-panel" hidden><div id="desktop-turn-status" role="status"></div><div id="desktop-chat-log" role="log" aria-live="polite"></div><p id="desktop-chat-empty">Message Alfador below.</p><form><textarea rows="1" maxlength="4000" aria-label="Message Alfador" placeholder="Message Alfador…"></textarea><button type="submit" aria-label="Send message">↑</button></form><details><summary>Diagnostics</summary><div id="desktop-heard"></div></details></section><div id="desktop-chat-toolbar"><div id="desktop-now-playing" hidden></div><button id="desktop-chat-toggle" aria-controls="desktop-chat-panel" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 1-8 8H5l-4 3V11a9 9 0 0 1 19 0Z"/></svg><span>Chat</span></button></div>';
++      '<section id="desktop-speech-bubble" class="desktop-bubble assistant" hidden aria-live="polite"><small>Alfador</small><p id="desktop-chat-reply"></p><button id="desktop-float-close" aria-label="Dismiss reply">×</button></section><section id="desktop-chat-panel" hidden><div id="desktop-turn-status" role="status"></div><button id="desktop-chat-older" type="button" hidden>Load older messages</button><div id="desktop-chat-log" role="log" aria-live="polite"></div><p id="desktop-chat-empty">Message Alfador below.</p><form><textarea rows="1" maxlength="4000" aria-label="Message Alfador" placeholder="Message Alfador…"></textarea><button type="submit" aria-label="Send message">↑</button></form><details><summary>Diagnostics</summary><div id="desktop-heard"></div></details></section><div id="desktop-chat-toolbar"><div id="desktop-now-playing" hidden></div><button id="desktop-chat-toggle" aria-controls="desktop-chat-panel" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 1-8 8H5l-4 3V11a9 9 0 0 1 19 0Z"/></svg><span>Chat</span></button></div>';
+     document.body.append(root);
+     const researchPanel = document.createElement('section');
+     researchPanel.id = 'desktop-research';
+@@ -657,6 +694,7 @@ export function installDesktopHud(
+     const toggle = root.querySelector<HTMLButtonElement>(
+       '#desktop-chat-toggle',
+     )!;
++    root.querySelector('#desktop-chat-older')!.addEventListener('click', () => fetchHistory(true));
+     const form = root.querySelector('form')!;
+     const input = root.querySelector('textarea')!;
+     toggle.addEventListener('click', () => {
+@@ -668,6 +706,7 @@ export function installDesktopHud(
+       if (expanded) {
+         unread = false;
+         floating = false;
++        fetchHistory(false);
+       } else {
+         floating = !options.chatWindow && Date.now() < replyExpiresAt;
+       }
+@@ -713,7 +752,9 @@ export function installDesktopHud(
+       lastError = false;
+       render();
+       wait();
++      const epoch = historyEpoch;
+       void ipc.invoke('alfador:chat-submit', text).catch(() => {
++        if (epoch !== historyEpoch) return;
+         if (!input.value) {
+           input.value = text;
+           draft = text;
+diff --git a/src/main.ts b/src/main.ts
+index bdcdd41..5639d93 100644
+--- a/src/main.ts
++++ b/src/main.ts
+@@ -14,6 +14,7 @@ import {
+   Menu,
+   nativeImage,
+   Notification,
++  powerMonitor,
+   screen,
+   session,
+   shell,
+@@ -31,6 +32,7 @@ import {
+   FfxivProcessObserver,
+   type FfxivProcessPresence,
+ } from './ffxiv-process-observer';
++import { HISTORY_RECEIPT, historyId } from './conversation-history';
+ import { DesktopChatWindows } from './desktop-chat-window';
+ import { TrackerWorkspace } from './tracker-workspace';
+ import { TrackerTelemetry } from './tracker-telemetry';
+@@ -819,6 +821,12 @@ const reviewIndependentAI = async (): Promise<void> => {
+   );
+ };
+ 
++const refreshChatHistory = async (older = false): Promise<void> => {
++  const client = coreClient;
++  if (client?.historySupported)
++    await desktopChat.loadHistory((before, signal) => client.fetchHistory(before, signal), older);
++};
++
+ const registerSettingsIpc = (): void => {
+   ipcMain.handle(
+     'alfador:settings:keep-above-games',
+@@ -989,6 +997,7 @@ const registerAudioIpc = (): void => {
+   ipcMain.handle('alfador:desktop-ready', (event) => {
+     if (!desktopChat.trusted(event)) throw new Error('Untrusted chat sender');
+     desktopChat.ready(event);
++    void refreshChatHistory().catch(() => {});
+     event.sender.send('alfador:core-event', {
+       type: 'STATE_UPDATE',
+       action: 'AI_RESEARCH_SESSION',
+@@ -1000,6 +1009,11 @@ const registerAudioIpc = (): void => {
+     if (coreClient?.connected && latestCoreMode)
+       event.sender.send('alfador:core-event', latestCoreMode);
+   });
++  ipcMain.handle('alfador:chat-history', async (event, older: unknown) => {
++    if (!desktopChat.trusted(event) || typeof older !== 'boolean')
++      throw new Error('Untrusted chat history request');
++    await refreshChatHistory(older);
++  });
+   ipcMain.handle('alfador:chat-detach', (event) => {
+     if (!desktopChat.trusted(event)) throw new Error('Untrusted chat sender');
+     desktopChat.detach();
+@@ -1019,9 +1033,11 @@ const registerAudioIpc = (): void => {
+       throw new Error('Alfador is paused or muted');
+     if (!coreClient?.connected) throw new Error('Alfador is disconnected');
+     voiceEpoch += 1;
+-    await coreClient.submitText(text);
++    const epoch = connectionEpoch;
++    const inputId = await coreClient.submitText(text);
++    if (epoch !== connectionEpoch) return;
+     renewalHoldUntil = performance.now() + 90_000;
+-    desktopChat.recordUser(text);
++    desktopChat.recordUser(text, inputId);
+   });
+   ipcMain.removeHandler('alfador:audio-devices:list');
+   ipcMain.removeHandler('alfador:audio:test-output');
+@@ -1188,13 +1204,14 @@ const registerAudioIpc = (): void => {
+             );
+             return;
+           }
+-          await coreClient.submitUtterance(text);
+-          if (epoch !== voiceEpoch || !coreClient?.connected) return;
++          const inputId = await coreClient.submitUtterance(text);
++          if (!inputId || epoch !== voiceEpoch || !coreClient?.connected) return;
+           renewalHoldUntil = performance.now() + 90_000;
+-          desktopChat.recordUser(text);
++          desktopChat.recordUser(text, inputId);
+           desktopAudioStatus('submitted', 'Sent to Core', text);
+         })
+         .catch((error: unknown) => {
++          if (epoch !== voiceEpoch) return;
+           audioStatus = {
+             state: 'error',
+             detail: error instanceof Error ? error.message : String(error),
+@@ -1883,6 +1900,7 @@ void app
+   .whenReady()
+   .then(async () => {
+     app.setAppUserModelId('com.casual-heroes.alfador-desktop');
++    powerMonitor.on('resume', () => void refreshChatHistory().catch(() => {}));
+     session.defaultSession.setPermissionCheckHandler(
+       (_webContents, permission) =>
+         permission === 'media' || permission === 'speaker-selection',
+@@ -1903,6 +1921,11 @@ void app
+     settingsStore.setAiEnabled(false);
+     coreClient = new AlfadorCoreClient(
+       (payload) => {
++        if (payload.type === HISTORY_RECEIPT && typeof payload.input_event_id === 'string' &&
++            historyId(payload.history_id)) {
++          desktopChat.acknowledge(payload.input_event_id, payload.history_id);
++          return;
++        }
+         if (payload.action === 'AI_THINKING' || payload.thinking === true)
+           renewalHoldUntil = performance.now() + 90_000;
+         if (payload.action === 'ACTIVE_GAME_CHANGED') {
+@@ -2059,8 +2082,10 @@ void app
+         }
+         // Read-only discovery refresh; never renews grants or restarts Core.
+         // The existing renewed()/permission-review flow reconnects separately.
+-        if (status.state === 'connected')
++        if (status.state === 'connected') {
+           void aiAccount?.checkActivityAvailability();
++          void refreshChatHistory().catch(() => {});
++        }
+         trackerWorkspace?.connectionChanged();
+         gameModuleObserver.stop();
+         if (status.state === 'connected' && coreClient?.gameModuleProbe) {
+diff --git a/src/conversation-history.ts b/src/conversation-history.ts
+new file mode 100644
+index 0000000..8ac6d4f
+--- /dev/null
++++ b/src/conversation-history.ts
+@@ -0,0 +1,80 @@
++export const HISTORY_PATH = '/v1/ai/history';
++export const HISTORY_SCHEMA = 'alfador.ai-conversation-history.v1';
++export const HISTORY_CURSOR = 'X-Alfador-History-Before';
++export const HISTORY_RECEIPT = 'conversation.history.appended';
++
++export type ChatMessage = {
++  role: 'user' | 'assistant';
++  text: string;
++  id?: number;
++  inputId?: string;
++};
++export type HistoryPage = { messages: ChatMessage[]; nextBefore: number | null };
++
++export function historyId(value: unknown): value is number {
++  return typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
++}
++
++export function historyAvailable(value: unknown): boolean {
++  if (!value || typeof value !== 'object') return false;
++  const capability = value as Record<string, unknown>;
++  return capability.schema === HISTORY_SCHEMA && capability.path === HISTORY_PATH &&
++    capability.cursor_header === HISTORY_CURSOR && capability.receipt_type === HISTORY_RECEIPT &&
++    capability.page_size === 20;
++}
++
++export async function readHistoryPage(response: Response, before: number | null): Promise<HistoryPage> {
++  if (!response.ok || response.headers.get('content-type')?.split(';')[0] !== 'application/json')
++    throw new Error('Conversation history is unavailable');
++  const reader = response.body?.getReader();
++  if (!reader) throw new Error('Conversation history is unavailable');
++  const decoder = new TextDecoder('utf-8', { fatal: true });
++  let text = '';
++  let bytes = 0;
++  try {
++    for (;;) {
++      const chunk = await reader.read();
++      if (chunk.done) break;
++      bytes += chunk.value.byteLength;
++      if (bytes > 3 * 1024 * 1024) throw new Error('History page exceeds its size limit');
++      text += decoder.decode(chunk.value, { stream: true });
++    }
++  } catch (error) {
++    await reader.cancel().catch(() => {});
++    throw error;
++  } finally {
++    reader.releaseLock();
++  }
++  const page = JSON.parse(text + decoder.decode());
++  if (page?.schema !== HISTORY_SCHEMA || !Array.isArray(page.messages) || page.messages.length > 20)
++    throw new Error('Invalid history page');
++  let last = 0;
++  const messages: ChatMessage[] = page.messages.map((row: Record<string, unknown> | null) => {
++    if (!row || (row.role !== 'user' && row.role !== 'assistant') || !historyId(row.id) ||
++        row.id <= last || (before !== null && row.id >= before) || typeof row.text !== 'string' ||
++        row.text.length === 0 || [...row.text].length > (row.role === 'user' ? 4096 : 12000))
++      throw new Error('Invalid history row');
++    last = row.id;
++    return { role: row.role, text: row.text, id: row.id };
++  });
++  const nextBefore = page.next_before;
++  if (nextBefore !== null && (!historyId(nextBefore) || messages.length !== 20 || nextBefore !== messages[0].id))
++    throw new Error('Invalid next history page');
++  return { messages, nextBefore };
++}
++
++export function mergeSavedMessages(existing: ChatMessage[], saved: ChatMessage[]): ChatMessage[] {
++  const seen = new Set(existing.map((row) => row.id));
++  const merged = [...saved.filter((row) => !seen.has(row.id)), ...existing];
++  const ordered = merged.filter((row) => row.id !== undefined)
++    .sort((first, second) => first.id! - second.id!);
++  let index = 0;
++  return merged.map((row) => row.id === undefined ? row : ordered[index++]);
++}
++
++export function acknowledgeInput(rows: ChatMessage[], inputId: string, id: number): ChatMessage[] {
++  const local = rows.find((row) => row.role === 'user' && row.inputId === inputId);
++  if (!local) return rows;
++  if (rows.some((row) => row !== local && row.id === id)) return rows.filter((row) => row !== local);
++  return rows.map((row) => row === local ? { role: 'user', text: row.text, id } : row);
++}

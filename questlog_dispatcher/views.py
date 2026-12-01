@@ -6,6 +6,7 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 from django.views.decorators.cache import never_cache
 from django.core.cache import cache
+from sqlalchemy import select, func
 from app.alfador_tracker.database import session
 from questlog_handoff_reviews import store as h
 from questlog_handoff_reviews.views import guarded
@@ -56,7 +57,7 @@ def worker(request):
         w.identifier(data['operation_id'])
         allowed=('feedback','feedback_received','plan_revision','propose','procedure_started','procedure_step','procedure_report','procedure_status','procedure_resume','procedure_resolve') if data['version']==workflow.VERSION else ('poll','status','claim','validate','reserve_dispatch','heartbeat','started','report','reconcile','follow_on')
         if data['version']==operator_wait.VERSION:allowed=('wait','status','begin','complete')
-        if data['version']==receipts.VERSION:allowed=('deliver',)
+        if data['version']==receipts.VERSION:allowed=('deliver','read_review_document')
         h.require(data['operation'] in allowed,'unknown_dispatcher_operation')
         # Bound verification work without trusting forwarded/client-selected IPs.
         import hashlib
@@ -85,13 +86,16 @@ def admin(db,request):
         # Derive contact from authenticated requests without changing their
         # registration revision or binding simply to draw an online indicator.
         if workers:
-            from sqlalchemy import select,func
             contacts=dict(db.execute(select(h.events.c.review_id,func.max(h.events.c.created_at)).where(
                 h.events.c.action=='dispatcher_nonce',h.events.c.review_id.in_([item['id'] for item in workers]))
                 .group_by(h.events.c.review_id)).all())
             for item in workers:item['last_seen_at']=max(item['last_seen_at'],contacts.get(item['id'],0))
         tasks=s.all_latest(db,'dispatcher_task')
+        failed_ids=[task['id'] for task in tasks if task['state']=='failed']
+        reviewed=set(db.execute(select(h.events.c.review_id,h.events.c.revision).where(
+            h.events.c.action=='dispatcher_failure_ack',h.events.c.review_id.in_(failed_ids))).all()) if failed_ids else set()
         for task in tasks:
+            task['failure_acknowledged']=(task['id'],task['revision']) in reviewed
             task['workflow']=workflow.metadata(db,task['id'])
             task['procedure']=s.latest(db,'dispatcher_procedure',task['id'],required=False)
             task['operator_wait']=operator_wait.get(db,task['id'])
@@ -127,6 +131,9 @@ def admin(db,request):
         current=service.registered(db,w.identifier(data['worker_id']))
         h.require(type(data['expected_revision']) is int and current['revision']==data['expected_revision'],'registration_revision_conflict',409)
         return {'worker':s.public_worker(s.bump(db,'dispatcher_worker',current,enabled=data['enabled']))}
+    if operation=='acknowledge_failure':
+        w.closed(data,('operation','task_id','expected_revision'))
+        return {'task':service.acknowledge_failure(db,data['task_id'],data['expected_revision'],owner)}
     if operation in ('approve','cancel'):
         w.closed(data,('operation','task_id','expected_revision'))
         fn=(workflow.approve if workflow.metadata(db,data['task_id']) else service.approve) if operation=='approve' else service.cancel

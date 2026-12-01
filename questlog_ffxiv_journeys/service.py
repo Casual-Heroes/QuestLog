@@ -68,13 +68,21 @@ def policy(db, owner=None):
     return row
 
 
-def grant(db, owner, grant_id, required, now):
+def grant(db, owner, grant_id, required, now, *, also_required=(), setup_journey=None, setup_collection=False):
     row = db.execute(select(a.grants).where(a.grants.c.id == grant_id,
         a.grants.c.owner_id == owner, a.grants.c.client_id == CLIENT,
         a.grants.c.audience == AUDIENCE).with_for_update(read=True)).mappings().first()
     current = auth._valid_grant(db, row, now=now, current=True)
-    needed = {SCOPES[2], required}
-    require(needed <= set(row['scopes'].split()) and needed <= set(current['scopes'].split()), 'insufficient_scope', 403)
+    needed = {SCOPES[2], required, *also_required}
+    granted = set(row['scopes'].split())
+    if setup_journey is not None and not needed <= granted:
+        from app.alfador_tracker import tracking_setup
+        source = owned(db, owner, setup_journey)
+        if source['grant_id'] == grant_id and source['source_id'] is not None and source['character_commitment']:
+            key = tracking_setup.binding_fingerprint([source['id'], source['source_id'], source['character_commitment']])
+            granted.update(tracking_setup.scoped_play(
+                db, owner, grant_id, 'ffxiv', setup_journey, now, binding_key=key, collection=setup_collection))
+    require(needed <= granted and needed <= set(current['scopes'].split()), 'insufficient_scope', 403)
     auth.account(db, owner)
     if required != SCOPES[2]:
         require(bool(db.execute(sqltext('SELECT email_verified FROM web_users WHERE id=:owner'),
@@ -82,10 +90,12 @@ def grant(db, owner, grant_id, required, now):
     return row
 
 
-def authorize(db, principal, required, now):
+def authorize(db, principal, required, now, *, setup_journey=None, setup_collection=False):
     policy(db, principal.owner)
-    grant(db, principal.owner, principal.grant, required, now)
-    require(required in principal.scopes and SCOPES[2] in principal.scopes, 'insufficient_scope', 403)
+    grant(db, principal.owner, principal.grant, required, now, setup_journey=setup_journey,
+          setup_collection=setup_collection)
+    require(SCOPES[2] in principal.scopes and (required in principal.scopes or setup_journey is not None),
+            'insufficient_scope', 403)
 
 
 def owned(db, owner, identity, lock=False):
@@ -116,12 +126,13 @@ def output(row, now):
             'competitive_or_xp_authority': False}
 
 
-def source_authorized(db, row, now):
+def source_authorized(db, row, now, *, also_required=()):
     if row['grant_id'] is None:
         return False
     try:
         policy(db,row['owner_id'])
-        grant(db, row['owner_id'], row['grant_id'], PLAY_CONTROL_SCOPE, now)
+        grant(db, row['owner_id'], row['grant_id'], PLAY_CONTROL_SCOPE, now,
+              also_required=also_required, setup_journey=row['id'])
         return True
     except TrackerError:
         return False
@@ -221,15 +232,20 @@ def review(db, owner, identity, decision=None, now=None):
     return {'id': identity, 'status': 'approved' if journey_id else 'denied', 'journey_id': journey_id}
 
 
-def mutation(db, principal, identity, data, scope, now, apply):
-    authorize(db, principal, scope, now)
+def mutation(db, principal, identity, data, scope, now, apply, *, compare=None,
+             bind=None, journal_only=False, setup_tracking=False):
+    setup_journey = identity if setup_tracking else None
+    authorize(db, principal, scope, now, setup_journey=setup_journey)
     row = owned(db, principal.owner, identity, lock=True)
     require(row['grant_id'] == principal.grant, 'ffxiv_browser_link_required', 409)
+    if bind is not None:
+        bind(row)
     if row['source_id'] is not None:
         ended = db.execute(sqltext('SELECT ended_at FROM sl_collection_sessions WHERE id=:id AND user_id=:owner'),
             {'id':row['source_id'],'owner':principal.owner}).scalar()
         require(ended is None or data.get('action') in ('pause','end_session'), 'journey_completed',409)
-    number(data['expected_revision'], 1)
+    if compare is None:
+        number(data['expected_revision'], 1)
     operation = uuid(data['operation_id'])
     digest = hashlib.sha256(encode(data).encode()).hexdigest()
     old = db.execute(select(s.receipts).where(s.receipts.c.journey_id == identity,
@@ -237,16 +253,21 @@ def mutation(db, principal, identity, data, scope, now, apply):
     if old:
         require(old['digest'] == digest, 'idempotency_conflict', 409)
         return output(row, now)
-    require(row['revision'] == data['expected_revision'], 'revision_conflict', 409)
+    if compare is None:
+        require(row['revision'] == data['expected_revision'], 'revision_conflict', 409)
+    else:
+        compare(row)
     changes = apply(row)
     # Revalidate at the commit boundary; revoke-before-commit wins or serializes.
-    grant(db, principal.owner, principal.grant, scope, now)
+    grant(db, principal.owner, principal.grant, scope, now,
+          also_required=(PLAY_CONTROL_SCOPE,) if journal_only else (), setup_journey=setup_journey)
     db.execute(update(s.journeys).where(s.journeys.c.id == identity).values(**changes, revision=row['revision']+1))
-    if row['source_id'] is not None and 'state' in changes:
+    if not journal_only and row['source_id'] is not None and 'state' in changes:
         from .workspace import sync_canonical
         sync_canonical(db,row,json.loads(changes['state']))
+    payload = {'expected_revision': data['expected_revision'], 'kind': 'quest_journal'} if journal_only else data
     db.execute(insert(s.receipts).values(journey_id=identity, operation_id=operation, digest=digest,
-        created_at=now, payload=encode(data)))
+        created_at=now, payload=encode(payload)))
     auth.audit(db, 'ffxiv_journey_update', 'allow', 'applied', owner=principal.owner, grant=principal.grant, now=now)
     return output({**row, **changes, 'revision': row['revision']+1}, now)
 
@@ -266,7 +287,8 @@ def control(db, principal, identity, data, now=None):
             require(used is None, 'source_generation_already_used', 409)
             db.execute(insert(s.generations).values(journey_id=identity, generation=data['generation'], created_at=now))
         return {'state': encode(state.control(json.loads(row['state']), data['action'], now, data['generation']))}
-    return mutation(db, principal, identity, data, PLAY_CONTROL_SCOPE, now, apply)
+    return mutation(db, principal, identity, data, PLAY_CONTROL_SCOPE, now, apply,
+                    setup_tracking=data['action'] != 'end_session')
 
 
 def event(db, principal, identity, data, now=None):
@@ -297,23 +319,116 @@ def event(db, principal, identity, data, now=None):
     elif value['kind'].startswith('duty_'):
         scope = PLAY_PROGRESS_SCOPE
     return mutation(db, principal, identity, data, scope, now,
-                    lambda row: {'state': encode(state.observe(json.loads(row['state']), value, now))})
+                    lambda row: {'state': encode(state.observe(json.loads(row['state']), value, now))}, setup_tracking=True)
+
+
+def quest_journal_projection(db, row, now, *, browser=False):
+    value = json.loads(row['state'])
+    sample = value.get('quest_journal')
+    empty = {'status': 'unavailable', 'observed_at': None, 'valid_until': None, 'normal': []}
+    if (not sample or value['status'] != 'tracking' or value['context'] is None
+            or sample['observed_at'] > now
+            or now >= min(value['lease_until'], sample['observed_at'] + state.LEASE)
+            or not source_authorized(db, row, now, also_required=(PLAY_PROGRESS_SCOPE,))):
+        return empty
+    if sample['status'] == 'unavailable':
+        return {**empty, 'observed_at': sample['observed_at']}
+    from .labels import quest_reference_row
+    entries = [(quest, *quest_reference_row(quest['work_id'])) for quest in sample['normal']]
+    normal = [{**quest, 'title': title} for quest, title, _ in entries]
+    if browser:
+        from django.urls import reverse
+        from app.ffxiv.quest_catalog import existing_quest_ids
+
+        known_ids = existing_quest_ids({row_id for _, _, row_id in entries if type(row_id) is int})
+        for entry, (_, _, row_id) in zip(normal, entries):
+            if row_id in known_ids:
+                entry['url'] = reverse('ffxiv_quest', args=[row_id])
+    return {'status': 'partial', 'observed_at': sample['observed_at'],
+            'valid_until': min(value['lease_until'], sample['observed_at'] + state.LEASE),
+            'normal': normal}
+
+
+def get_quest_journal(db, principal, identity, now=None):
+    now = int(time.time()) if now is None else now
+    authorize(db, principal, SCOPES[2], now)
+    row = owned(db, principal.owner, identity)
+    return {'schema': 'questlog.ffxiv-journey-quest-journal.v1', 'id': identity,
+            'revision': row['revision'], 'server_now': now,
+            **quest_journal_projection(db, row, now)}
+
+
+def observe_quest_journal(db, principal, identity, data, now=None):
+    now = int(time.time()) if now is None else now
+    exact(data, ('schema', 'operation_id', 'expected_revision', 'character_commitment',
+                 'generation', 'sequence', 'observed_at', 'status', 'normal'))
+    require(data['schema'] == 'questlog.ffxiv-journey-quest-observation.v1')
+    token(data['character_commitment'], r'[a-f0-9]{64}')
+    token(data['generation'], r'[a-f0-9]{32}')
+    number(data['sequence'], 1, 2**31-1)
+    number(data['observed_at'])
+    normal = data['normal']
+    require(isinstance(normal, list) and
+            ((data['status'] == 'partial' and 1 <= len(normal) <= 30)
+             or (data['status'] == 'unavailable' and not normal)))
+    work_ids = set()
+    for quest in normal:
+        exact(quest, ('work_id', 'step'))
+        number(quest['work_id'], 1, 65535)
+        number(quest['step'], 0, 255)
+        require(quest['work_id'] not in work_ids)
+        work_ids.add(quest['work_id'])
+    authorize(db, principal, PLAY_CONTROL_SCOPE, now, setup_journey=identity)
+
+    def bind(row):
+        require(row['source_id'] is not None and row['character_commitment'] == data['character_commitment'],
+                'not_found', 404)
+
+    def apply(row):
+        value = json.loads(row['state'])
+        require(now-state.LEASE < data['observed_at'] <= now, 'stale_quest_observation', 409)
+        require(value['status'] == 'tracking' and value['context'] is not None and now < value['lease_until']
+                and value['generation'] == data['generation'], 'fresh_tracking_context_required', 409)
+        began = db.execute(select(s.generations.c.created_at).where(
+            s.generations.c.journey_id == identity, s.generations.c.generation == data['generation'])).scalar_one()
+        require(data['observed_at'] >= began, 'stale_quest_observation', 409)
+        previous = value.get('quest_journal')
+        if previous:
+            require(data['sequence'] > previous['sequence'], 'sequence_regression', 409)
+            require(data['observed_at'] >= previous['observed_at'], 'observation_time_regression', 409)
+        value['quest_journal'] = {key: data[key] for key in ('sequence', 'observed_at', 'status', 'normal')}
+        return {'state': encode(value)}
+
+    mutation(db, principal, identity, data, PLAY_PROGRESS_SCOPE, now, apply, bind=bind, journal_only=True, setup_tracking=True)
+    return get_quest_journal(db, principal, identity, now)
 
 
 def select_goals(db, principal, identity, data, now=None):
     now = int(time.time()) if now is None else now
-    exact(data, ('expected_revision', 'operation_id', 'achievement_ids'))
-    ids = data['achievement_ids']
-    require(isinstance(ids, list) and len(ids) <= 3 and len(set(ids)) == len(ids))
-    for item in ids:
-        number(item, 1)
+    def validated_ids(ids):
+        require(isinstance(ids, list) and len(ids) <= 3)
+        for item in ids:
+            number(item, 1)
+        require(len(set(ids)) == len(ids))
+        return ids
+    compare = None
+    if isinstance(data, dict) and 'expected_snapshot_id' in data:
+        exact(data, ('expected_snapshot_id', 'expected_achievement_ids', 'operation_id', 'achievement_ids'))
+        expected_snapshot = token(data['expected_snapshot_id'])
+        expected_ids = validated_ids(data['expected_achievement_ids'])
+        def compare(row):
+            require(row['active_snapshot'] == expected_snapshot, 'watchlist_snapshot_changed', 409)
+            require(json.loads(row['selected']) == expected_ids, 'goal_selection_changed', 409)
+    else:
+        exact(data, ('expected_revision', 'operation_id', 'achievement_ids'))
+    ids = validated_ids(data['achievement_ids'])
     def apply(row):
         if ids:
             available = set(db.execute(select(s.watch.c.achievement_id).where(
                 s.watch.c.snapshot_id == row['active_snapshot'], s.watch.c.achievement_id.in_(ids))).scalars())
             require(set(ids) <= available, 'achievement_not_in_complete_watchlist', 409)
         return {'selected': encode(ids)}
-    return mutation(db, principal, identity, data, PLAY_PROGRESS_SCOPE, now, apply)
+    return mutation(db, principal, identity, data, PLAY_PROGRESS_SCOPE, now, apply, compare=compare)
 
 
 def watchlist(db, principal, identity, data, now=None):
@@ -391,12 +506,21 @@ def watchlist(db, principal, identity, data, now=None):
     return mutation(db, principal, identity, data, PLAY_PROGRESS_SCOPE, now, apply)
 
 
-def watch_page(db, principal, identity, offset=0, limit=50, now=None, expected_revision=None):
+def snapshot_is_current(snapshot, current_state, now):
+    return bool(snapshot and now < snapshot['observed_at'] + state.LEASE
+                and current_state['status'] == 'tracking' and now < current_state['lease_until']
+                and current_state['generation'] == snapshot['generation'])
+
+
+def watch_page(db, principal, identity, offset=0, limit=50, now=None, expected_revision=None,
+               expected_snapshot_id=None):
     now = int(time.time()) if now is None else now
     authorize(db, principal, SCOPES[2], now)
     row = owned(db, principal.owner, identity)
     if expected_revision is not None:
         require(row['revision'] == number(expected_revision, 1), 'revision_conflict', 409)
+    if expected_snapshot_id is not None:
+        require(row['active_snapshot'] == token(expected_snapshot_id), 'watchlist_snapshot_changed', 409)
     number(offset)
     number(limit, 1, 100)
     identity = row['active_snapshot']
@@ -417,9 +541,7 @@ def watch_page(db, principal, identity, offset=0, limit=50, now=None, expected_r
             'count': snapshot['row_count'] if snapshot else None, 'offset': offset, 'limit': limit,
             'completeness': 'complete' if snapshot else 'unavailable',
             'observed_at': snapshot['observed_at'] if snapshot else None,
-            'fresh': bool(snapshot and source_authorized(db, row, now) and now < snapshot['observed_at']+state.LEASE
-                and current_state['status'] == 'tracking' and now < current_state['lease_until']
-                and current_state['generation'] == snapshot['generation']),
+            'fresh': snapshot_is_current(snapshot, current_state, now) and source_authorized(db, row, now),
             'selected_achievement_ids': json.loads(row['selected'])}
 
 
@@ -434,8 +556,9 @@ def goal_projection(db, row, now):
     identity = row['id']
     current_state = json.loads(row['state'])
     results = []
+    source_is_authorized = None
     for achievement in json.loads(row['selected']):
-        query = select(s.watch, s.snapshots.c.observed_at).join(s.snapshots,
+        query = select(s.watch, s.snapshots.c.observed_at, s.snapshots.c.generation).join(s.snapshots,
             s.snapshots.c.id == s.watch.c.snapshot_id).where(s.snapshots.c.journey_id == identity,
             s.snapshots.c.status == 'committed', s.snapshots.c.complete.is_(True), s.watch.c.achievement_id == achievement)
         active = db.execute(query.where(s.snapshots.c.id == row['active_snapshot'])).mappings().first()
@@ -445,6 +568,9 @@ def goal_projection(db, row, now):
         numeric = last and last['current'] is not None and last['target'] is not None
         delta = (active['current'] - baseline['current'] if active and baseline and active['current'] is not None
             and baseline['current'] is not None and active['target'] == baseline['target'] else None)
+        fresh = snapshot_is_current(active, current_state, now)
+        if fresh and source_is_authorized is None:
+            source_is_authorized = source_authorized(db, row, now)
         results.append({'achievement_id': achievement, 'name': metadata['name'] if metadata else None,
             'reward': metadata['reward'] if metadata else None,
             'watched': bool(active) if row['active_snapshot'] else None,
@@ -452,8 +578,7 @@ def goal_projection(db, row, now):
             'completed': last['completed'] if last else None,
             'remaining': last['target']-last['current'] if numeric else None,
             'observed_at': last['observed_at'] if last else None, 'session_progress': delta,
-            'fresh': bool(active and source_authorized(db, row, now) and now < active['observed_at']+state.LEASE
-                and current_state['status'] == 'tracking' and now < current_state['lease_until']),
+            'fresh': fresh and source_is_authorized,
             'requires_attention': bool(row['active_snapshot'] and not active)})
     return {'schema': 'questlog.ffxiv-goals.v1', 'revision': row['revision'], 'results': results}
 
@@ -503,6 +628,10 @@ def operation(db, principal, identity, operation_id, now=None):
         s.receipts.c.operation_id == uuid(operation_id))).mappings().first()
     require(receipt is not None, 'not_found', 404)
     payload = json.loads(receipt['payload'])
+    if payload.get('kind') == 'manual_plan':
+        from .native_plan import receipt_output
+
+        return receipt_output(row, principal, receipt, payload)
     return {'schema': 'questlog.ffxiv-operation.v1', 'operation_id': operation_id,
             'applied_revision': payload['expected_revision']+1, 'current_revision': row['revision'],
             'accepted': True, 'recorded_at': receipt['created_at']}

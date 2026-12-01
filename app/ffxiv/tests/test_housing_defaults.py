@@ -66,3 +66,30 @@ class FfxivHousingDefaultTests(SimpleTestCase):
         self.assertIn("characterDefault.world", template)
         self.assertIn("populateWorlds(preferredDc.datacenter", template)
         self.assertIn("loadPlots(currentWid)", template)
+
+
+class FfxivHousingEligibilityTests(SimpleTestCase):
+    def test_paissadb_purchase_system_flags_and_missing_eligibility(self):
+        from app.ffxiv.views_ffxiv_housing import _shape_world_data
+
+        raw = {
+            "name": "Halicarnassus",
+            "districts": [{
+                "id": 339,
+                "name": "Mist",
+                "open_plots": [
+                    {"ward_number": 0, "plot_number": i, "purchase_system": flags}
+                    for i, flags in enumerate([0, 1, 2, 3, 4, 5, 7, None])
+                ],
+            }],
+        }
+        results = _shape_world_data(raw)["districts"][0]["plots"]
+        self.assertEqual(
+            [(plot["purchase_system"], plot["free_company_eligible"], plot["personal_eligible"]) for plot in results],
+            [
+                ("FCFS", False, False), ("Lottery", False, False),
+                ("FCFS", True, False), ("Lottery", True, False),
+                ("FCFS", False, True), ("Lottery", False, True),
+                ("Lottery", True, True), ("Unknown", None, None),
+            ],
+        )

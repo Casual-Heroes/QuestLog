@@ -3,6 +3,7 @@ import time
 from . import store as h,context
 
 EXECUTABLE={'implement','test','package','install','update','activate','restart','rollback'}
+PRE_INSTALL_ACTIONS={'review_only','implement','test','package'}
 
 def verified_completions(db):
     """Historical results for an unchanged approved plan; never renewed authority."""
@@ -44,7 +45,7 @@ def verified_completions(db):
 def attach(db,rows,completions=None):
     if not rows:return rows
     if completions is None:completions=verified_completions(db)
-    from questlog_dispatcher import state as s,workflow,service
+    from questlog_dispatcher import state as s,workflow,service,receipts
     policy=s.latest(db,'dispatcher_policy',s.SEED,required=False)
     metadata=s.all_latest(db,workflow.FAMILY) if policy else []
     tasks={t['id']:t for t in s.all_latest(db,'dispatcher_task')} if policy else {}
@@ -55,13 +56,17 @@ def attach(db,rows,completions=None):
         executable=action in EXECUTABLE or (action=='review_only' and
             (row.get('context') or {}).get('kind')=='action_request')
         links=[m for m in metadata if m.get('review_id')==row['id']]
+        continuation = None
         if row['id'] in completions:
             completed=completions[row['id']]
             row['execution']={'schema':'questlog.handoff-execution-readiness.v1','state':'completed',
-                'label':'Completed — authenticated result receipt verified. Approval expiry does not request another run.',
+                'label':'Completed — authenticated result verified.',
                 'requires_execution':executable,'approval_available':False,'task_id':completed['task_id'],
                 'worker_id':completed['worker_id'],'blockers':[],'historical_task_ids':[m['id'] for m in links],
                 'automatic_execution':False,'approval_is_completion':False,'verified_receipt':completed}
+            continuation = s.latest(db, workflow.CONTINUATION, completed['task_id'], required=False)
+            if continuation:
+                row['execution']['continuation'] = continuation
             continue
         # A stale task for an older plan is evidence, not authority for this one.
         # Expiry ends execution authority, not the historical task link. This
@@ -86,6 +91,8 @@ def attach(db,rows,completions=None):
             elif worker['binding_digest']!=task['binding_digest']:problems.append('worker_binding_changed')
             elif task['action'] not in worker['allowed_actions']:problems.append('worker_action_not_registered')
             elif task['action']!='review' and not worker.get('verification_sha256'):problems.append('native_worker_setup_required')
+            if worker and receipts.REVIEW_DOCUMENT in task['checks'] and not receipts.document_worker_ready(db,worker,task['checks']):
+                problems.append('review_document_worker_not_ready')
             if task['action'] in ('install','activate','restart','rollback') and worker and worker['recipes'].get(task['recipe_id'])!=task['recipe_sha256']:
                 problems.append('registered_installation_procedure_missing')
             if task['state']=='pending_approval' and link['state']!='awaiting_decision':problems.append('request_replaced')
@@ -104,9 +111,16 @@ def attach(db,rows,completions=None):
             state='review_or_information_only';label='Review / decision delivery only. This does not install software.'
         row['execution']={'schema':'questlog.handoff-execution-readiness.v1','state':state,'label':label,
             'requires_execution':executable,'approval_available':bool(task and not problems and task['state']=='pending_approval') or (not executable and not task),
+            'start_work_available':bool(task and not problems and action in PRE_INSTALL_ACTIONS
+                and task['state']=='pending_approval' and row['status']=='ready'),
             'task_id':task['id'] if task else None,'worker_id':task['worker_id'] if task else None,
             'blockers':problems if executable or task else [],'historical_task_ids':[m['id'] for m in links],
             'automatic_execution':bool(task and not problems),'approval_is_completion':False}
+        if task:
+            continuation = s.latest(db, workflow.CONTINUATION, task['id'], required=False)
+            if continuation:
+                row['execution']['continuation'] = {**continuation,
+                    'worktree': workers.get(continuation['candidate']['worker_id'], {}).get('worktree')}
     return rows
 
 def require_approvable(db,row):
@@ -119,8 +133,10 @@ def require_approvable(db,row):
 def approve_sender(db,identity,data,owner):
     """Prepare from the displayed sender context and decide atomically, no form."""
     from sqlalchemy import select
-    h.require(isinstance(data,dict) and set(data)=={'action','expected_revision','sha256','context_digest'},'invalid_sender_decision')
-    h.require(data['action']=='approve_sender','invalid_sender_decision')
+    fields = {'action','expected_revision','sha256','context_digest'}
+    h.require(isinstance(data,dict) and (set(data)==fields or
+        data.get('action')=='start_work' and set(data)==fields|{'continuation_digest'}),'invalid_sender_decision')
+    h.require(data['action'] in ('approve_sender','start_work'),'invalid_sender_decision')
     row=db.execute(select(h.reviews).where(h.reviews.c.id==identity).with_for_update()).mappings().first()
     h.require(row is not None,'not_found',404)
     h.require(type(data['expected_revision']) is int and row['revision']==data['expected_revision']
@@ -130,6 +146,9 @@ def approve_sender(db,identity,data,owner):
         and current.get('context_digest')==data['context_digest'],'sender_plan_changed_reload_required',409)
     description=current['description']
     h.require(row['status'] in ('pending_review','ready'),'review_not_pending',409)
+    if data['action']=='start_work':
+        readiness=require_approvable(db,dict(row))
+        h.require(readiness.get('start_work_available') is True,'pre_install_work_binding_required',409)
     if row['status']=='ready':prepared=h.public(row)
     else:
         prepared=h.decision(db,owner,identity,{'action':'prepare','expected_revision':row['revision'],'sha256':row['sha256'],

@@ -47,6 +47,7 @@ from .community_identity import (
 )
 from .lfg_service import (
     LFGError,
+    require_community_creation_access,
     join_group as join_canonical_lfg,
     leave_group as leave_canonical_lfg,
     remove_member as remove_canonical_lfg_member,
@@ -82,7 +83,7 @@ from .soulslike_intelligence import owned_run_trends
 from .soulslike_physick_contracts import (
     ERR_DETERMINISTIC_PHYSICK_OVERLAYS,
 )
-from .er_err_site_release import item_icon_url, map_kind_icon_url, map_payload, public_asset
+from .er_err_site_release import item_icon_url, map_kind_icon_url, map_marker_aliases, map_payload, public_asset
 from .er_err_regulation_release import apply_builder_release, category_payload
 from .spell_catalyst_calculations import (
     attach_held_spell_effects,
@@ -4025,7 +4026,7 @@ def _build_member_return_state(web_user, member_home):
                     'author_name': author.display_name or author.username,
                     'community_name': community.name,
                     'community_icon': community.icon_url or '',
-                    'url': f'/communities/{_community_slug(community.name)}/#wall',
+                    'url': f'{_community_public_url(db, community)}#wall',
                 } for post, community, author in community_post_rows[:4]]
             state['recent_posts'] = _rotate_player_updates(
                 feed_updates, user_id, limit=4,
@@ -4083,7 +4084,7 @@ def _build_member_return_state(web_user, member_home):
                 'game_name': event.game_tag_name or community.name,
                 'starts_at': event.starts_at,
                 'starts_label': _member_home_time_label(event.starts_at),
-                'url': f'/communities/{_community_slug(community.name)}/#events',
+                'url': f'{_community_public_url(db, community)}#events',
                 'context': 'Going' if rsvp.status == 'going' else 'Maybe',
             } for event, community, rsvp in registered_event_rows)
             state['registered_sessions'] = sorted(
@@ -4142,7 +4143,7 @@ def _build_member_return_state(web_user, member_home):
                     'game_name': event.game_tag_name or community.name,
                     'starts_at': event.starts_at,
                     'starts_label': _member_home_time_label(event.starts_at),
-                    'url': f'/communities/{_community_slug(community.name)}/#events',
+                    'url': f'{_community_public_url(db, community)}#events',
                     'context': 'Based on your games',
                 } for event, community in recommended_event_rows)
                 state['recommended_sessions'] = sorted(
@@ -4183,9 +4184,11 @@ def _render_member_home(request):
     return_state['recent_posts'] = _rotate_player_updates(
         feed_update_candidates, user_id, limit=4,
     )
+    from app.communities_social.views_gamer_hubs import read_hubs
     return render(request, 'questlog_web/my_questlog.html', {
         'web_user': request.web_user,
         'active_page': 'my_questlog',
+        'joined_gamer_hubs': read_hubs(user_id=request.web_user.id, include_public=False, limit=6),
         'member_home': member_home,
         'member_people': member_people,
         'play_together': play_together,
@@ -4402,7 +4405,8 @@ def lfg_calendar(request):
                 'guild_name': community_map[e.community_id].name if e.community_id in community_map else '',
                 'community_name': community_map[e.community_id].name if e.community_id in community_map else '',
                 'community_id': e.community_id,
-                'community_slug': _community_slug(community_map[e.community_id].name) if e.community_id in community_map else '',
+                'community_slug': _community_route_key(db, community_map[e.community_id]) if e.community_id in community_map else '',
+                'community_url': _community_public_url(db, community_map[e.community_id]) if e.community_id in community_map else '',
                 'description': e.description or '',
                 'activity_type': e.activity_type or 'game_night',
                 'activity_label': _community_activity_label(e.activity_type),
@@ -4474,6 +4478,22 @@ def lfg_calendar(request):
     return render(request, 'questlog_web/lfg_calendar.html', context)
 
 
+def _community_route_key(db, community):
+    from app.communities_social.gamer_hubs import hub_for
+
+    if hub_for(db, community):
+        return str(community.id)
+    return _community_slug(community.name)
+
+
+def _community_public_url(db, community):
+    from app.communities_social.gamer_hubs import hub_for, hub_url_for
+
+    if hub_for(db, community):
+        return hub_url_for(db, community.id)
+    return f'/communities/{_community_slug(community.name)}/'
+
+
 def _community_slug(name):
     return re.sub(r'[^a-z0-9]+', '-', name.lower()).strip('-')
 
@@ -4505,6 +4525,11 @@ def lfg_create(request):
     play_together_request_token = request.GET.get('play_together_request', '').strip()[:48]
     if request.web_user:
         with get_db_session() as db:
+            if requested_community_id:
+                try:
+                    require_community_creation_access(db, request.web_user, requested_community_id)
+                except LFGError as exc:
+                    return HttpResponse(exc.message, status=exc.status, content_type='text/plain')
             if requested_journey:
                 journey_row = db.execute(text("""
                     SELECT session_token, game, game_mode
@@ -4566,12 +4591,18 @@ def lfg_create(request):
                 if community.owner_id == request.web_user.id
                 or community.id in member_ids
             ]
+            from app.communities_social.gamer_hubs import GamerHub, hub_table_available
+            hub_ids = set()
+            if eligible_rows and hub_table_available(db):
+                hub_ids = {row[0] for row in db.query(GamerHub.community_id).filter(
+                    GamerHub.community_id.in_([community.id for community in eligible_rows]),
+                )}
             for community in dedupe_community_rows(eligible_rows):
                 platform = community.platform.value if hasattr(community.platform, 'value') else str(community.platform)
                 lfg_communities.append({
                     'id': community.id,
                     'name': community.name,
-                    'platform': platform,
+                    'platform': 'Player Hub' if community.id in hub_ids else platform,
                     'selected': bool(
                         requested_community_id
                         and requested_community_id in (
@@ -5546,40 +5577,37 @@ def community_detail(request, community_id):
         if not c:
             from django.http import Http404
             raise Http404
+        from app.communities_social.gamer_hubs import hub_for, hub_url_for
+        if hub_for(db, c):
+            return redirect(hub_url_for(db, c.id))
         slug = _re.sub(r'[^a-z0-9]+', '-', c.name.lower()).strip('-')
     return redirect('questlog_web_community_detail_slug', slug=slug)
 
 
 @add_web_user_context
 def community_detail_slug(request, slug):
-    """View community details by slug (generated from name)."""
+    """View a community by its name slug."""
     import re as _re
+
+    from django.http import Http404
+    from app.communities_social.gamer_hubs import GamerHub, hub_table_available
+    from app.communities_social.views_gamer_hubs import parent_hub_context
+
     with get_db_session() as db:
-        # Find the primary community row whose name converts to the requested slug
-        all_communities = db.query(WebCommunity).filter_by(is_active=True, is_primary=True).all()
-        community = None
-        for c in all_communities:
-            c_slug = _re.sub(r'[^a-z0-9]+', '-', c.name.lower()).strip('-')
-            if c_slug == slug:
-                community = c
-                break
-        # Fallback: if no primary match, try any active row (handles communities with no is_primary set)
-        if not community:
-            all_communities = db.query(WebCommunity).filter_by(is_active=True).all()
-            for c in all_communities:
-                c_slug = _re.sub(r'[^a-z0-9]+', '-', c.name.lower()).strip('-')
-                if c_slug == slug:
-                    community = c
-                    break
-    if not community:
-        from django.http import Http404
-        raise Http404
-    context = {
-        'web_user': request.web_user,
-        'active_page': 'communities',
-        'community_id': community.id,
-        'community_slug': slug,
-    }
+        rows = db.query(WebCommunity).filter_by(is_active=True)
+        if hub_table_available(db):
+            rows = rows.filter(~WebCommunity.id.in_(db.query(GamerHub.community_id)))
+        community = next((row for row in rows.order_by(WebCommunity.is_primary.desc(), WebCommunity.id)
+                          if _re.sub(r'[^a-z0-9]+', '-', row.name.lower()).strip('-') == slug), None)
+        if community is None:
+            raise Http404
+        context = {
+            'web_user': request.web_user,
+            'active_page': 'communities',
+            'community_id': community.id,
+            'community_slug': slug,
+            **parent_hub_context(db, community, request.web_user),
+        }
     return render(request, 'questlog_web/community_detail.html', context)
 
 
@@ -8719,7 +8747,8 @@ def api_calendar_game_nights(request):
                 'guild_name': community_map[e.community_id].name if e.community_id in community_map else '',
                 'community_name': community_map[e.community_id].name if e.community_id in community_map else '',
                 'community_id': e.community_id,
-                'community_slug': _community_slug(community_map[e.community_id].name) if e.community_id in community_map else '',
+                'community_slug': _community_route_key(db, community_map[e.community_id]) if e.community_id in community_map else '',
+                'community_url': _community_public_url(db, community_map[e.community_id]) if e.community_id in community_map else '',
                 'description': e.description or '',
                 'activity_type': e.activity_type or 'game_night',
                 'activity_label': _community_activity_label(e.activity_type),
@@ -9965,6 +9994,7 @@ def render_soulslike_live_game(
     template_name='questlog_web/soulslike_game_home.html',
 ):
     """Render one game's home while shared tools stay reusable underneath it."""
+    from app.communities_social.views_gamer_hubs import read_hubs
     from .soulslike_games import get_soulslike_game
 
     page = page or _SOULSLIKE_LIVE_GAME_PAGES[game_key]
@@ -9976,6 +10006,7 @@ def render_soulslike_live_game(
         'remnant_2': '/soulslike/database/remnant-2/',
         'dragons_dogma_2': '/soulslike/database/dragons-dogma-2/',
     }
+    gamer_hub_game = 'elden_ring_reforged' if game_key == 'err' else game_key
     return render(request, template_name, {
         'web_user': request.web_user,
         'active_page': page['active_page'],
@@ -9983,6 +10014,8 @@ def render_soulslike_live_game(
             'no_rest_for_the_wicked' if game_key == 'nrftw' else game_key
         ),
         'game_page': page,
+        'gamer_hub_game': gamer_hub_game,
+        'published_gamer_hubs': read_hubs(game=gamer_hub_game, limit=4),
         'wiki_search_game': game_key,
         'wiki_search_game_label': page['eyebrow'],
         'game_home_database_url': database_urls[game_key],
@@ -10093,14 +10126,16 @@ def survival_enshrouded(request):
                 'title': event.title,
                 'starts_at': event.starts_at,
                 'community_name': community.name,
-                'community_url': f'/communities/{_community_slug(community.name)}/',
+                'community_url': f'{_community_public_url(db, community)}',
             } for event, community in event_rows]
+
+            from app.communities_social.gamer_hubs import community_game_match
 
             community_rows = db.query(WebCommunity).filter(
                 WebCommunity.is_active == True,
                 WebCommunity.is_banned == False,
                 WebCommunity.allow_discovery == True,
-                func.lower(WebCommunity.games).like('%enshrouded%'),
+                community_game_match(db, 'enshrouded'),
             ).order_by(WebCommunity.member_count.desc()).limit(24).all()
             primary_communities = {}
             for community in community_rows:
@@ -10125,7 +10160,7 @@ def survival_enshrouded(request):
             communities = [{
                 'name': community.name,
                 'member_count': community.member_count or 0,
-                'url': f'/communities/{_community_slug(community.name)}/',
+                'url': f'{_community_public_url(db, community)}',
             } for community in rows]
     except Exception as exc:
         logger.warning('survival_enshrouded: hub data unavailable: %s', exc)
@@ -10401,11 +10436,10 @@ def soulslike_builder(request):
         if requested_game in {'elden_ring', 'err', 'nrftw'}
         else 'elden_ring'
     )
-    return render(request, 'questlog_web/soulslike_builder.html', {
+    context = {
         'web_user': request.web_user,
         'active_page': 'soulslike_builder',
         'builder_game': builder_game,
-        **builder_journey_context(request, builder_game),
         'stats_list': [
             ('vigor',        'Vigor',        'red'),
             ('mind',         'Mind',         'blue'),
@@ -10447,6 +10481,12 @@ def soulslike_builder(request):
             ('challenge', 'Challenge'),
             ('beginner',  'Beginner'),
         ],
+    }
+    if requested_game in {'elden_ring_convergence', 'convergence'}:
+        from app.elden_ring_convergence.planner import builder
+        return builder(request, context)
+    return render(request, 'questlog_web/soulslike_builder.html', {
+        **context, **builder_journey_context(request, builder_game),
     })
 
 
@@ -11380,8 +11420,10 @@ def api_er_err_map(request, game):
         value for value in request.GET.get('kinds', '').split(',')
         if value and len(value) <= 32
     }
-    search_query = request.GET.get('q', '')[:100].strip().casefold()
     requested_marker = request.GET.get('marker', '')[:190].strip()
+    if requested_marker:
+        requested_marker = map_marker_aliases(game).get(requested_marker, requested_marker)
+    search_query = '' if requested_marker else request.GET.get('q', '')[:100].strip().casefold()
     allowed_kinds = {row.get('id') for row in payload.get('kinds', [])}
     if requested_kinds and not requested_kinds <= allowed_kinds:
         return JsonResponse({'error': 'Unknown marker type'}, status=400)
@@ -11444,6 +11486,8 @@ def _er_err_database_map_name_index(game):
         for loot in marker.get('loot') or []:
             if isinstance(loot, dict) and loot.get('category') and loot.get('name'):
                 rows.append((str(loot['category']), loot['name']))
+                if marker_kind == 'crystal' and loot.get('id', '').startswith('err:goods:'):
+                    rows.append((marker_kind, loot['name']))
         for kind, name in rows:
             key = (kind, _builder_name_key(name))
             matches = index.setdefault(key, [])
@@ -11781,6 +11825,10 @@ def api_sl_spells(request):
                 f"FROM sl_spells WHERE {where} ORDER BY spell_type, name LIMIT :lim"
             ), params).fetchall()
 
+    if game == 'err':
+        from .err_23101 import extra_spell_choices
+        rows = extra_spell_choices(rows, q, stype)[:limit]
+
     current_regulation = (
         _err_builder_regulation() if game == 'err'
         else _vanilla_builder_regulation() if game == 'elden_ring'
@@ -11825,6 +11873,11 @@ def api_sl_spells(request):
             'regulation_id': current.get('regulation_id'),
             'regulation_verified': bool(current),
         }, game, 'spell'))
+    if game == 'err':
+        from app.elden_ring_reforged.spell_acquisitions import spell_acquisition
+
+        for spell in spells:
+            spell.update(spell_acquisition(spell['name']))
     response = {
         'spells': spells,
         'resource_scale': 100 if game == 'err' else 10,
@@ -12990,6 +13043,10 @@ def api_sl_crystal_tears(request):
                     'is_new': int(current.get('regulation_id', 0)) >= 2000000,
                     **current,
                 }, game, 'crystal'))
+            from .views_er_err_catalog import err_system_map_details
+
+            for tear in tears:
+                tear.update(err_system_map_details("tears", tear))
             tears.sort(key=lambda value: value['name'])
             return JsonResponse({
                 'tears': tears,

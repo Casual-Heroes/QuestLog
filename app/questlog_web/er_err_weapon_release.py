@@ -29,12 +29,42 @@ RELEASES = {
 _DATA_ROOT = Path(__file__).resolve().parent / "data"
 
 
+def _add_base_game_skills(records):
+    from .er_err_regulation_release import category_payload
+
+    weapons = {row["id"]: row["fields"] for row in category_payload("er", "weapon")["rows"]}
+    arts = {row["id"]: row for row in category_payload("er", "sword_arts")["rows"]}
+    # DLC English ArtsName_dlc01 text row 4200. The regulation export
+    # retains the text ID but has no English label for this particular row.
+    dlc_names = {4200: "Shield Strike"}
+    for record in records:
+        skill_id = weapons[record["id"]]["swordArtsParamId"]
+        art = arts.get(skill_id, {})
+        text_id = art.get("fields", {}).get("textId")
+        same_text = arts.get(text_id, {})
+        name = art.get("name") or ""
+        if not name or name == "%null%":
+            name = dlc_names.get(text_id) or (
+                same_text.get("name") if same_text.get("fields", {}).get("textId") == text_id else ""
+            ) or ""
+        if record["category"] == "ammunition":
+            name, status = "", "not_applicable"
+        else:
+            if name == "%null%":
+                name = ""
+            status = "none" if name == "No Skill" else "verified" if name else "unavailable"
+        record["skill"] = {"id": skill_id, "text_id": text_id, "name": name, "status": status}
+
+
 def _name_key(value):
     return " ".join(str(value or "").casefold().replace("’", "'").split())
 
 
 @lru_cache(maxsize=2)
 def weapon_release(game):
+    if game == 'err':
+        from .err_23101 import equipment
+        return equipment('weapon')
     expected = RELEASES.get(game)
     if not expected:
         raise ValueError("Unsupported ER/ERR weapon game")
@@ -52,9 +82,7 @@ def weapon_release(game):
         or len({row.get("stable_id") for row in records}) != len(records)
     ):
         raise RuntimeError(f"Invalid weapon release contract: {game}")
-    if game == "err":
-        from app.elden_ring_reforged.acquisition_corrections import apply_acquisition_corrections
-        payload = apply_acquisition_corrections(payload)
+    _add_base_game_skills(records)
     return payload
 
 
@@ -77,10 +105,18 @@ def weapon_release_versions(game):
 
 @lru_cache(maxsize=2)
 def weapon_name_index(game):
-    return {_name_key(row.get("name")): row for row in weapon_records(game)}
+    records = weapon_records(game)
+    index = {_name_key(row.get("name")): row for row in records}
+    if game == "err":
+        # A disabled copy shares the display name. Name-only lookups should
+        # resolve to the public weapon that the invasion actually awards.
+        index[_name_key("Vyke's War Spear")] = next(row for row in records if row["id"] == 17050000)
+    return index
 
 
-def weapon_record(game, name):
+def weapon_record(game, name, regulation_id=None):
+    if game == "err" and regulation_id in (17050000, 17080000):
+        return next((row for row in weapon_records(game) if row["id"] == regulation_id), None)
     key = _name_key(name)
     if game == "err" and key == _name_key("Erdsteel Dagger"):
         key = _name_key("Brass Dagger")

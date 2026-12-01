@@ -1,0 +1,83 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#15101e">
+  <title>Settings · Alfador</title>
+  <link rel="stylesheet" href="{% static 'alfador_ai/web-body.css' %}?v=settings01">
+</head>
+<body>
+  <main class="alfador-settings">
+    <header>
+      <a class="settings-link" href="{% url 'alfador_web' %}">Back to Alfador</a>
+      <h1>Alfador settings</h1>
+    </header>
+    {% if alfador_reminders %}
+    <section class="settings-card" aria-labelledby="reminder-settings-title">
+      <h2 id="reminder-settings-title">Reminders</h2>
+      {% if timing_saved %}<p role="status">Reminder timing saved.</p>{% endif %}
+      {% if alfador_reminders.lead_minutes != None %}
+      <form action="{% url 'alfador_reminder_timing' %}" method="post">
+        {% csrf_token %}
+        <label for="reminder-lead">Spoken heads-up (minutes before)</label>
+        <div class="controls">
+          <input type="number" id="reminder-lead" name="lead_minutes" min="0" max="120"
+                 value="{{ alfador_reminders.lead_minutes }}" required aria-describedby="reminder-lead-note">
+          <button type="submit">Save</button>
+        </div>
+        <small id="reminder-lead-note">Set to 0 to turn spoken reminders off.</small>
+      </form>
+      {% else %}
+      <p>Reminder timing is temporarily unavailable.</p>
+      {% endif %}
+    </section>
+    {% endif %}
+    {% if alfador_gmail %}
+    {% url 'alfador_gmail_manage' as gmail_manage_url %}
+    {% if gmail_manage_url %}
+      <section class="settings-card" aria-labelledby="gmail-settings-title">
+        <h2 id="gmail-settings-title">Gmail</h2>
+        {% if alfador_gmail_notice %}<p role="status">{{ alfador_gmail_notice }}</p>{% endif %}
+        {% for capability in alfador_gmail %}
+          <form action="{{ gmail_manage_url }}" method="post">
+            {% csrf_token %}
+            <input type="hidden" name="capability" value="{{ capability.id }}">
+            {% if capability.mailbox %}
+              <p>{{ capability.label }} · {{ capability.mailbox }}</p>
+              <button name="action" value="disconnect" type="submit">Disconnect {{ capability.label }}</button>
+            {% else %}
+              <button name="action" value="connect" type="submit">{{ capability.label }}</button>
+            {% endif %}
+          </form>
+        {% endfor %}
+      </section>
+    {% endif %}
+    {% endif %}
+    {% if alfador_calendar %}
+    {% url 'alfador_calendar_manage' as calendar_manage %}
+    {% url 'alfador_calendar_choose' as calendar_choose %}
+    {% if calendar_manage %}
+    <section class="settings-card" aria-labelledby="calendar-settings-title">
+      <h2 id="calendar-settings-title">Google Calendar</h2>
+      {% if alfador_calendar_notice %}<p role="status">{{ alfador_calendar_notice }}</p>{% endif %}
+      {% if alfador_calendar.connected %}
+        {% if alfador_calendar.calendar_name %}<p>New reminders sync to {{ alfador_calendar.calendar_name }}.</p>{% endif %}
+        <p><a class="settings-link" href="{{ calendar_choose }}">Choose reminder calendar</a></p>
+      {% endif %}
+      <form action="{{ calendar_manage }}" method="post">
+        {% csrf_token %}
+        <input type="hidden" name="capability" value="calendar">
+        {% if alfador_calendar.connected %}
+        <button type="submit" name="action" value="disconnect">Disconnect Google Calendar</button>
+        {% else %}
+        <button type="submit" name="action" value="connect">Connect Google Calendar</button>
+        {% endif %}
+      </form>
+    </section>
+    {% endif %}
+    {% endif %}
+  </main>
+</body>
+</html>

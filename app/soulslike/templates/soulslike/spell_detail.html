@@ -5,29 +5,31 @@
 
 {% block web_content %}
 <main class="mx-auto max-w-5xl px-4 py-10 sm:px-6">
-  <a href="{{ spell_back_url }}" class="text-sm font-bold text-amber-300 hover:text-amber-200">
+  <a href="{{ spell_back_url }}" class="text-sm font-bold {{ spell_accent|default:"text-amber-300" }} hover:text-white">
     <i class="fas fa-arrow-left mr-2" aria-hidden="true"></i>Back to {{ spell_game_name }} Magic
   </a>
 
-  <section class="mt-6 rounded-2xl border border-amber-900/50 bg-neutral-950 p-6 shadow-2xl sm:p-8">
+  <section class="mt-6 rounded-2xl border {{ spell_border|default:"border-amber-900/50" }} bg-neutral-950 p-6 shadow-2xl sm:p-8">
     <div class="flex flex-col gap-6 sm:flex-row sm:items-start">
       {% if spell.image_url %}<img src="{{ spell.image_url }}" alt="" class="h-28 w-28 rounded-xl border border-neutral-800 bg-black object-contain p-2">{% endif %}
       <div class="min-w-0 flex-1">
         <p class="text-xs font-black uppercase tracking-[.18em] text-amber-400">{{ spell.spell_type }}{% if spell.school %} · {{ spell.school }}{% endif %}</p>
         <h1 class="mt-2 text-3xl font-black text-white sm:text-5xl">{{ spell.name }}</h1>
         {% if spell.description %}<p class="mt-4 max-w-3xl text-sm leading-7 text-neutral-300">{{ spell.description }}</p>{% endif %}
+        {% if spell.damage_type or spell.is_missable or spell.ng_plus_only or spell.is_err_exclusive or spell.is_generator or spell.is_mystic_ash %}
         <div class="mt-4 flex flex-wrap gap-2 text-xs font-bold">
           {% if spell.damage_type %}<span class="rounded-full border border-neutral-700 px-3 py-1 text-neutral-200">{{ spell.damage_type }}</span>{% endif %}
           {% if spell.is_missable %}<span class="rounded-full border border-red-800 px-3 py-1 text-red-300">Missable</span>{% endif %}
           {% if spell.ng_plus_only %}<span class="rounded-full border border-violet-800 px-3 py-1 text-violet-300">New Game Plus</span>{% endif %}
-          {% if spell.regulation_verified %}<span class="rounded-full border border-emerald-800 px-3 py-1 text-emerald-300">Regulation verified</span>{% endif %}
           {% if spell.is_err_exclusive %}<span class="rounded-full border border-violet-800 px-3 py-1 text-violet-300">Reforged exclusive</span>{% endif %}
           {% if spell.is_generator %}<span class="rounded-full border border-sky-800 px-3 py-1 text-sky-300">Generator</span>{% endif %}
           {% if spell.is_mystic_ash %}<span class="rounded-full border border-fuchsia-800 px-3 py-1 text-fuchsia-300">Mystic Ash</span>{% endif %}
         </div>
+        {% endif %}
       </div>
     </div>
 
+    {% if spell_builder_url %}<a href="{{ spell_builder_url }}" class="mt-5 inline-block text-sm font-bold {{ spell_accent }}">Use in Build Planner</a>{% endif %}
     <dl class="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
       <div class="rounded-xl border border-neutral-800 bg-black/30 p-4"><dt class="text-xs uppercase text-neutral-500">FP cost</dt><dd class="mt-2 text-xl font-black text-white">{{ spell.fp_cost }}{% if spell.fp_cost_charged %} <span class="text-sm font-normal text-neutral-400">· {{ spell.fp_cost_charged }} charged</span>{% endif %}</dd></div>
       <div class="rounded-xl border border-neutral-800 bg-black/30 p-4"><dt class="text-xs uppercase text-neutral-500">Stamina cost</dt><dd class="mt-2 text-xl font-black text-white">{{ spell.stamina_cost|default:"Not listed" }}</dd></div>
@@ -39,20 +41,45 @@
   {% if spell.combat_profile_rows %}
   <section class="mt-6 rounded-2xl border border-neutral-800 bg-neutral-950 p-6 sm:p-8">
     <p class="text-xs font-black uppercase tracking-[.18em] text-amber-400">Verified combat data</p>
-    <h2 class="mt-2 text-2xl font-black text-white">Stance-break data</h2>
+    <h2 class="mt-2 text-2xl font-black text-white">{% if spell_attack_power_components %}Spell attack and stance data{% else %}Stance-break data{% endif %}</h2>
     <p class="mt-3 max-w-3xl text-sm leading-6 text-neutral-300">Stance damage is the hidden pressure each contact applies toward staggering an enemy and opening them to a critical attack.</p>
     <div class="mt-5 overflow-x-auto">
       <table class="w-full min-w-[540px] text-left text-sm">
-        <thead class="border-b border-neutral-800 text-xs uppercase text-neutral-500"><tr><th class="p-3">Spell contact</th><th class="p-3">Stance damage</th></tr></thead>
-        <tbody>{% for profile in spell.combat_profile_rows %}<tr class="border-b border-neutral-900"><td class="p-3 font-bold text-white">{{ profile.label }}</td><td class="p-3 text-neutral-200">{{ profile.stance_damage|floatformat:-2 }}</td></tr>{% endfor %}</tbody>
+        <thead class="border-b border-neutral-800 text-xs uppercase text-neutral-500"><tr><th class="p-3">Spell contact</th>{% if spell_attack_power_components %}<th class="p-3">Base attack power</th><th class="p-3">Attack correction</th>{% endif %}<th class="p-3">{% if spell_contact_components %}Flat stance damage{% else %}Stance damage{% endif %}</th>{% if spell_contact_components %}<th class="p-3">Weapon stance multiplier</th><th class="p-3">Can repeat</th>{% endif %}</tr></thead>
+        <tbody>{% for profile in spell.combat_profile_rows %}<tr class="border-b border-neutral-900"><td class="p-3 font-bold text-white">{{ profile.label }}</td>
+          {% if spell_attack_power_components %}
+          <td class="p-3">{% for damage_type, value in profile.attack_power.items %}<div>{{ damage_type|capfirst }} {{ value }}</div>{% empty %}—{% endfor %}</td>
+          <td class="p-3">{% for damage_type, value in profile.motion.items %}<div>{{ damage_type|capfirst }} {% if value is None %}—{% else %}{{ value }}%{% endif %}</div>{% empty %}—{% endfor %}</td>
+          {% endif %}
+          <td class="p-3 text-neutral-200">{{ profile.stance_damage|floatformat:-2 }}</td>{% if spell_contact_components %}<td class="p-3">{{ profile.weapon_multiplier }}×</td><td class="p-3">{{ profile.repeatable|yesno:"Yes,No,Unknown" }}</td>{% endif %}</tr>{% endfor %}</tbody>
       </table>
     </div>
+    {% if spell_attack_power_components %}<p class="mt-4 text-xs leading-5 text-neutral-400">These values describe individual contacts before catalyst scaling and target defenses. Landed hits depend on the cast and target.</p>{% endif %}
+    {% if spell_scaling_note %}<p class="mt-3 text-xs leading-5 text-neutral-400">{{ spell_scaling_note }}</p>{% endif %}
     {% if spell.combat_profile_note %}<p class="mt-4 text-xs leading-5 text-neutral-400">{{ spell.combat_profile_note }}</p>{% endif %}
     {% if spell.combat_profile.verification_note %}<p class="mt-4 text-xs leading-5 text-neutral-400">{{ spell.combat_profile.verification_note }}</p>{% endif %}
   </section>
   {% endif %}
 
-  {% if spell.location_region or spell.location_subarea or spell.acquisition_type or spell.acquisition_detail or spell.map_url %}<section class="mt-6 rounded-2xl border border-neutral-800 bg-neutral-950 p-6 sm:p-8">
+  {% if spell.active_effect %}
+  <section class="mt-6 rounded-2xl border border-neutral-800 bg-neutral-950 p-6 sm:p-8">
+    <h2 class="text-2xl font-black text-white">Active effect</h2>
+    <p class="mt-2 text-sm text-neutral-300">{{ spell.active_effect.condition }}. Base duration {{ spell.active_effect.duration|floatformat:-1 }} seconds.</p>
+    <dl class="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+      {% for modifier in spell.active_effect.multipliers %}
+      <div class="rounded-xl border border-neutral-800 p-3">
+        <dt class="text-neutral-400">{{ modifier.label }}</dt>
+        <dd class="font-bold text-white">{{ modifier.percentage|floatformat:-2 }}% of normal</dd>
+      </div>
+      {% endfor %}
+    </dl>
+  </section>
+  {% endif %}
+
+  {% if spell.show_acquisition_routes %}
+  {% include 'questlog_web/partials/equipment_acquisitions.html' with panel_class="bg-neutral-950" acquisition_heading="How to get this spell" acquisition_rows=spell.acquisition_routes acquisition_map_url=spell.map_url only %}
+  {% if spell.notes %}<p class="mt-4 whitespace-pre-line text-sm leading-7 text-neutral-300">{{ spell.notes }}</p>{% endif %}
+  {% elif spell.location_region or spell.location_subarea or spell.acquisition_type or spell.acquisition_detail or spell.map_url %}<section class="mt-6 rounded-2xl border border-neutral-800 bg-neutral-950 p-6 sm:p-8">
     <h2 class="text-2xl font-black text-white">Where to find it</h2>
     <dl class="mt-5 grid gap-4 sm:grid-cols-2">
       {% if spell.location_region or spell.location_subarea %}<div><dt class="text-xs uppercase text-neutral-500">Region</dt><dd class="mt-1 font-bold text-neutral-200">{{ spell.location_region }}{% if spell.location_subarea %} · {{ spell.location_subarea }}{% endif %}</dd></div>{% endif %}
