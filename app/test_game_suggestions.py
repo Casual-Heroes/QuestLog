@@ -2,14 +2,18 @@ import json
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
-from django.test import RequestFactory, SimpleTestCase
+from django.test import RequestFactory, SimpleTestCase, override_settings
 
 from app.views import api_gamesuggest
 from app.fluxer_guild.webhooks import notify_game_suggestion
 
 
+@override_settings(CACHES={"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}})
 class GameSuggestionEndpointTests(SimpleTestCase):
     def setUp(self):
+        from django.core.cache import cache
+
+        cache.clear()
         self.factory = RequestFactory()
         self.user = SimpleNamespace(id=42, username="PlayerOne")
         self.endpoint = api_gamesuggest.__wrapped__
@@ -102,6 +106,45 @@ class GameSuggestionEndpointTests(SimpleTestCase):
         self.assertEqual(null_response.status_code, 400)
         self.assertEqual(id_response.status_code, 400)
 
+    def test_rejects_unauthenticated_request_before_database_access(self):
+        with (
+            patch("app.questlog_web.helpers.get_web_user", return_value=None),
+            patch("app.db.get_db_session") as get_session,
+            patch("app.fluxer_guild.webhooks.notify_game_suggestion") as notify,
+        ):
+            response = self.endpoint(self._request({
+                "game_tag_name": "A Good Game",
+                "whySupport": "It fits the community.",
+            }))
+
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(
+            json.loads(response.content),
+            {"error": "Login required"},
+        )
+        get_session.assert_not_called()
+        notify.assert_not_called()
+
+    def test_database_failure_returns_503_without_notification(self):
+        manager = MagicMock()
+        manager.__enter__.side_effect = RuntimeError("database unavailable")
+
+        with (
+            patch("app.questlog_web.helpers.get_web_user", return_value=self.user),
+            patch("app.db.get_db_session", return_value=manager),
+            patch("app.fluxer_guild.webhooks.notify_game_suggestion") as notify,
+        ):
+            response = self.endpoint(self._request({
+                "game_tag_name": "A Good Game",
+                "whySupport": "It fits the community.",
+            }))
+
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(
+            json.loads(response.content),
+            {"error": "Could not save suggestion."},
+        )
+        notify.assert_not_called()
 
 class GameSuggestionNotificationTests(SimpleTestCase):
     def test_discord_payload_uses_safe_embed_shape(self):
