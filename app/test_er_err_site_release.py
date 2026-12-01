@@ -267,6 +267,14 @@ class ErErrSiteReleaseTests(SimpleTestCase):
 
 
 class ErErrSiteTemplateContractTests(SimpleTestCase):
+    def test_marker_focus_bypasses_stale_viewport_and_recenters_once(self):
+        template = Path(
+            'app/questlog_web/templates/questlog_web/er_err_world_map.html'
+        ).read_text()
+        self.assertIn("if(markerId)q.set('marker',markerId)", template)
+        self.assertIn('state.x=target.x;state.y=target.y', template)
+        self.assertIn('focusPending=false', template)
+
     def test_name_search_returns_exact_marker_from_another_layer(self):
         payload = {
             'canvas': 10496,
@@ -533,8 +541,26 @@ class ErErrSiteTemplateContractTests(SimpleTestCase):
                     release, '_err_map_acquisition_supplement',
                     return_value={},
                 ), patch.object(
+                    release, '_err_armor_acquisition_supplement',
+                    return_value={},
+                ), patch.object(
+                    release, 'armor_world_markers',
+                    return_value=(),
+                ), patch.object(
+                    release, 'talisman_world_markers',
+                    return_value=(),
+                ), patch.object(
                     release, '_err_map_evidence_update',
                     return_value={},
+                ), patch.multiple(
+                    release,
+                    # This fixture tests only interior entrance markers; real
+                    # installed map/catalog supplements must not enter it.
+                    err_piece_markers=lambda: (),
+                    _err_world_boss_markers_from_evidence=lambda: (),
+                    _err_replacement_boss_markers=lambda markers: (),
+                    weapon_world_markers=lambda game: (),
+                    _item_record_patch_markers=lambda game, markers: (),
                 ):
                     release.map_payload.cache_clear()
                     payload = release.map_payload('err')

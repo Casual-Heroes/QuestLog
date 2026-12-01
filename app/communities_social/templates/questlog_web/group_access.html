@@ -1,0 +1,138 @@
+{% extends "questlog_web/base_web.html" %}
+{% block title %}Group access | QuestLog{% endblock %}
+{% block web_content %}
+{% include "questlog_web/partials/community_hub_style.html" %}
+<div class="ql-community-hub community-workspace space-y-4">
+{% if unavailable %}
+  <h1 class="community-title">Group access</h1>
+  <p role="status">Invitations and group settings are temporarily unavailable.</p>
+{% else %}
+  <header class="community-hero">
+    <a class="community-accent" href="{{ group_url }}">{{ group_name }}</a>
+    <h1 class="community-title">Members and invitations</h1>
+  </header>
+  {% if is_site_admin %}<a class="community-accent" href="/admin/?tab=communities">Back to QuestLog Admin</a>{% endif %}
+  {% for message in messages %}<p role="status">{{ message }}</p>{% endfor %}
+  {% if invite_link %}
+    <div class="community-settings-panel">
+      <label for="group-invite-link">Copy this single-use link. It expires in seven days.</label>
+      <input class="w-full bg-neutral-900 p-2 rounded" id="group-invite-link" type="text" value="{{ invite_link }}" readonly>
+    </div>
+  {% endif %}
+  {% if can_invite %}
+    <section class="community-settings-panel space-y-3" id="invite">
+      <h2 class="community-section-heading">Invite a player</h2>
+      <form method="post" class="flex flex-wrap items-end gap-2">{% csrf_token %}
+        <label class="grid gap-1">QuestLog username<input class="bg-neutral-900 rounded border p-2" name="username" maxlength="100" required></label>
+        <button class="community-action" name="action" value="send">Send invitation</button>
+      </form>
+      <form method="post">{% csrf_token %}
+        <button class="community-action" name="action" value="link">Create a single-use link</button>
+      </form>
+    </section>
+  {% endif %}
+  {% if incoming %}
+    <section class="community-settings-panel space-y-3">
+      <h2 class="community-section-heading">Invitations for you</h2>
+      {% for invite in incoming %}
+        <form method="post" class="flex flex-wrap items-center gap-2">{% csrf_token %}
+          <input type="hidden" name="invite_id" value="{{ invite.id }}">
+          <span>From {{ invite.sender }}</span>
+          <button class="community-action" name="action" value="accept">{% if approval %}Request to join{% else %}Accept and join{% endif %}</button>
+          <button class="community-action" name="action" value="decline">Decline</button>
+        </form>
+      {% endfor %}
+    </section>
+  {% endif %}
+  {% if member or incoming or restriction.muted %}
+    <section class="community-settings-panel space-y-3">
+      <h2 class="community-section-heading">Your notifications</h2>
+      <form method="post">{% csrf_token %}
+        <button class="community-action" name="action" value="{% if restriction.muted %}unmute{% else %}mute{% endif %}">{% if restriction.muted %}Unmute{% else %}Mute{% endif %} invitations from this group</button>
+      </form>
+      {% if member %}
+      <form method="post" class="flex flex-wrap items-center gap-2">{% csrf_token %}
+        <label><input type="checkbox" name="event_alerts" value="yes"{% if restriction.event_alerts %} checked{% endif %}> Notify me about new events</label>
+        <button class="community-action" name="action" value="alerts">Save alerts</button>
+      </form>
+      {% endif %}
+    </section>
+  {% endif %}
+  {% if manager %}
+    <section class="community-settings-panel space-y-3">
+      <h2 class="community-section-heading">Group settings</h2>
+      <form method="post" class="space-y-3">{% csrf_token %}
+        <label class="grid gap-1">Group name<input class="bg-neutral-900 rounded border p-2" name="name" value="{{ group_name }}" maxlength="200" required></label>
+        <div class="grid gap-3 sm:grid-cols-2">
+          {% for role, title in labels.items %}
+            <label class="grid gap-1">{{ role|title }} role label<input class="bg-neutral-900 rounded border p-2" name="{{ role }}_label" value="{{ title }}" maxlength="40" required></label>
+          {% endfor %}
+        </div>
+        <label class="block"><input type="checkbox" name="officer_invites" value="yes"{% if policy.officer_invites %} checked{% endif %}> Let officers send invitations</label>
+        <label class="grid gap-1">Join policy
+          <select class="bg-neutral-900 rounded border p-2" name="join_rule">
+            <option value="default"{% if join_rule == "default" %} selected{% endif %}>Use current group rules</option>
+            <option value="approval"{% if join_rule == "approval" %} selected{% endif %}>Require owner approval</option>
+            <option value="open"{% if join_rule == "open" %} selected{% endif %}>Allow invited players to join when membership is open</option>
+          </select>
+        </label>
+        <button class="community-action" name="action" value="settings">Save group settings</button>
+      </form>
+    </section>
+    <section class="community-settings-panel space-y-3">
+      <h2 class="community-section-heading">Manage members</h2>
+      <form method="post" class="flex flex-wrap items-end gap-2">{% csrf_token %}
+        <label class="grid gap-1">QuestLog username<input class="bg-neutral-900 rounded border p-2" name="username" maxlength="100" required></label>
+        <label class="grid gap-1">Role<select class="bg-neutral-900 rounded border p-2" name="role">
+          {% for role, title in labels.items %}{% if role in roles %}<option value="{{ role }}"{% if role == "member" %} selected{% endif %}>{{ title }}{% if is_site_admin %} ({{ role }}){% endif %}</option>{% endif %}{% endfor %}
+        </select></label>
+        <button class="community-action" name="action" value="set_member">Add or update member</button>
+        <button class="community-action" name="action" value="remove_member">Remove member</button>
+        {% if is_site_admin %}<button class="community-action" name="action" value="pause_sender">Pause this sender's invitations</button>{% endif %}
+      </form>
+      {% if roster %}<details><summary>Current QuestLog members</summary>
+        <ul>{% for entry in roster %}<li>{{ entry.name }} · {{ entry.label }}</li>{% endfor %}</ul>
+      </details>{% endif %}
+      {% for invite in requests %}
+        <form method="post" class="flex flex-wrap items-center gap-2">{% csrf_token %}
+          <input type="hidden" name="invite_id" value="{{ invite.id }}">
+          <span>{{ invite.recipient }} requested to join</span>
+          <button class="community-action" name="action" value="approve">Approve</button>
+          <button class="community-action" name="action" value="deny">Deny</button>
+        </form>
+      {% endfor %}
+    </section>
+  {% endif %}
+  {% if outgoing %}
+    <section class="community-settings-panel space-y-3">
+      <h2 class="community-section-heading">Invitation history</h2>
+      {% for invite in outgoing %}
+        <form method="post" class="flex flex-wrap items-center gap-2">{% csrf_token %}
+          <input type="hidden" name="invite_id" value="{{ invite.id }}">
+          <span>{{ invite.sender }} → {{ invite.recipient }} · {{ invite.state|title }}</span>
+          {% if invite.state == "pending" or manager and invite.state == "requested" %}
+            <button class="community-action" name="action" value="revoke">Revoke</button>
+          {% endif %}
+        </form>
+      {% endfor %}
+    </section>
+  {% endif %}
+  {% if is_site_admin %}
+    <section class="community-settings-panel space-y-3">
+      <h2 class="community-section-heading">Moderation and audit</h2>
+      <form method="post">{% csrf_token %}
+        <button class="community-action" name="action" value="{% if policy.invites_paused %}resume_group{% else %}pause_group{% endif %}">{% if policy.invites_paused %}Resume{% else %}Pause{% endif %} group invitations</button>
+      </form>
+      {% for sender in paused_senders %}
+        <form method="post" class="flex flex-wrap items-center gap-2">{% csrf_token %}
+          <input type="hidden" name="username" value="{{ sender }}">
+          <span>{{ sender }} · Invitations paused</span>
+          <button class="community-action" name="action" value="resume_sender">Resume this sender</button>
+        </form>
+      {% endfor %}
+      <ul>{% for entry in audit %}<li>{{ entry.event }} · Actor {{ entry.actor_id }}{% if entry.target_id %} · Player {{ entry.target_id }}{% endif %} · <time datetime="{{ entry.timestamp|date:'c' }}">{{ entry.timestamp|date:'N j, Y H:i T' }}</time></li>{% empty %}<li>No actions recorded.</li>{% endfor %}</ul>
+    </section>
+  {% endif %}
+{% endif %}
+</div>
+{% endblock %}

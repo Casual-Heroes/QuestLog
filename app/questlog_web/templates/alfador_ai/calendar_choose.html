@@ -1,0 +1,35 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Choose reminder calendar · Alfador</title>
+  <link rel="stylesheet" href="{% static 'alfador_ai/web-body.css' %}?v=settings01">
+</head>
+<body>
+  <main class="alfador-settings">
+    <header>
+      <a class="settings-link" href="{% url 'alfador_web_settings' %}">Back to Settings</a>
+      <h1>Choose reminder calendar</h1>
+    </header>
+    <section class="settings-card">
+    {% if calendars %}
+      <form method="post">
+        {% csrf_token %}
+        <label for="reminder-calendar">Sync new reminders to</label>
+        <div class="controls">
+          <select name="calendar_id" id="reminder-calendar" required>
+            <option value="">Choose a writable calendar</option>
+            {% for id, name in calendars.items %}<option value="{{ id }}">{{ name }}</option>{% endfor %}
+          </select>
+          <button type="submit">Save calendar</button>
+        </div>
+      </form>
+    {% else %}
+      <p>Google returned no writable calendars.</p>
+    {% endif %}
+    </section>
+  </main>
+</body>
+</html>

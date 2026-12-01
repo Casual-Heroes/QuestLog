@@ -1,0 +1,32 @@
+[Unit]
+Description=Gunicorn instance to serve Casual Heroes Django
+After=network.target mariadb.service mysql.service
+
+[Service]
+User=www-data
+Group=www-data
+WorkingDirectory=/srv/ch-webserver
+Environment="PATH=/srv/ch-webserver/chwebsiteprj/bin"
+ExecStart=/srv/ch-webserver/chwebsiteprj/bin/gunicorn \
+    --workers 4 \
+    --timeout 120 \
+    --no-control-socket \
+    --bind unix:/run/casualheroes/casualheroes.sock \
+    --access-logfile /srv/ch-webserver/logs/gunicorn_access.log \
+    --error-logfile - \
+    --log-level warning \
+    --capture-output \
+    --preload casualsite.wsgi:application
+ExecReload=/bin/kill -s HUP $MAINPID
+Restart=always
+RestartSec=2
+RuntimeDirectory=casualheroes
+RuntimeDirectoryMode=775
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/ch-webserver/media /srv/ch-webserver/logs /srv/ch-webserver/cache /run/casualheroes
+
+[Install]
+WantedBy=multi-user.target

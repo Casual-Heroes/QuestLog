@@ -1,0 +1,11 @@
+[Unit]
+Description=Bounded FFXIV world-reference reply retention
+
+[Timer]
+OnBootSec=60
+OnUnitActiveSec=5min
+Persistent=true
+Unit=questlog-ffxiv-world-prune.service
+
+[Install]
+WantedBy=timers.target

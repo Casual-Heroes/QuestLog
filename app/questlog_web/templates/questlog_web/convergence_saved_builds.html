@@ -1,0 +1,28 @@
+{% extends "questlog_web/convergence_reference_base.html" %}
+{% block reference_content %}
+<ul class="grid gap-3">
+  {% for build in builds %}
+  <li class="rounded-lg border border-slate-800 bg-slate-900 p-4">
+    {% if build.catalog_release_id == release %}
+    <a class="font-bold text-sky-300 hover:underline" href="{% url 'questlog_web_convergence_saved_build' build.share_token %}">{{ build.name }}</a>
+    <a class="ml-4 text-sm text-sky-300" href="{% url 'questlog_web_soulslike_builder' %}?game=elden_ring_convergence&amp;edit={{ build.share_token }}">Edit</a>
+    <a class="ml-4 text-sm text-sky-300" href="{% url 'questlog_web_convergence_build_history' build.share_token %}">History</a>
+    {% if build.is_public %}<a class="ml-4 text-sm text-sky-300" href="{% url 'questlog_web_convergence_shared_build' build.share_token %}">Public link</a>{% endif %}
+    {% else %}
+    <strong>{{ build.name }}</strong><span class="ml-2 text-sm text-slate-300">Saved for an earlier release</span>
+    {% endif %}
+    {% if build.journey_token %}
+    <a class="ml-4 font-bold text-sky-300 hover:underline" href="{% url 'questlog_web_convergence_journey' build.journey_token %}">Open Journey</a>
+    {% elif build.catalog_release_id == release and web_user.email_verified %}
+    <form class="ml-4 inline-block" method="post" action="{% url 'questlog_web_convergence_start_journey' build.share_token %}">
+      {% csrf_token %}
+      <button class="font-bold text-sky-300 hover:underline">Start Journey</button>
+    </form>
+    {% endif %}
+  </li>
+  {% empty %}
+  <li class="text-slate-300">No saved Convergence builds.</li>
+  {% endfor %}
+</ul>
+<a class="mt-5 inline-block font-bold text-sky-300" href="{% url 'questlog_web_soulslike_builder' %}?game=elden_ring_convergence">Open build calculator</a>
+{% endblock %}

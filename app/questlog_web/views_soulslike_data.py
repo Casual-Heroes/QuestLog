@@ -5,6 +5,7 @@ the same regulation-derived calculation data and boss registry as the website,
 while retaining an atomically cached copy for offline use.
 """
 
+import gzip
 import hashlib
 import json
 from functools import lru_cache
@@ -13,7 +14,6 @@ from pathlib import Path
 from django.http import HttpResponse, JsonResponse
 from django.views.decorators.http import require_GET
 
-from app.elden_ring_reforged.data_paths import data_file as err_data_file
 from django_ratelimit.decorators import ratelimit
 from sqlalchemy import text
 
@@ -46,24 +46,6 @@ _CLIENT_HANDOFF_PATH = _APP_ROOT / 'docs' / 'eldentracker_data_sync_handoff.md'
 _REFERENCE_CLIENT_PATH = (
     _APP_ROOT / 'docs' / 'examples' / 'eldentracker_catalog_sync.py'
 )
-_STATIC_DATASETS = {
-    'boss_combat': {
-        'path': (
-            _APP_ROOT / 'questlog_web' / 'data'
-            / 'soulslike_boss_combat_v1.json'
-        ),
-        'schema_version': 1,
-        'dataset': 'boss_combat',
-        'game': 'elden_ring_and_err',
-    },
-    'err_maps': {
-        'path': err_data_file('err_map_entities_v2_3_2_2.json'),
-        'schema_version': 1,
-        'dataset': 'err_maps',
-        'game': 'err',
-        'regulation_version': '2.3.2.2',
-    },
-}
 
 
 def _canonical_json(payload):
@@ -109,6 +91,8 @@ def _boss_dataset(mode):
 
 
 def _dataset_payload(dataset):
+    if dataset == 'err_maps':
+        return _err_maps_payload()
     if dataset == 'vanilla_calculations':
         regulation = _vanilla_builder_regulation()
         return {
@@ -140,6 +124,16 @@ def _dataset_payload(dataset):
             'games': regulation['games'],
             'notes': regulation.get('notes', {}),
         }
+    if dataset == 'boss_combat':
+        from .soulslike_database_release import (
+            _SOULSLIKE_BOSS_REGULATION_VERSIONS, _soulslike_boss_combat,
+        )
+        combat = _soulslike_boss_combat()
+        games = combat.get('games', {})
+        if any(games.get(game, {}).get('regulation_version') != version
+               for game, version in _SOULSLIKE_BOSS_REGULATION_VERSIONS.items()):
+            return None
+        return {**combat, 'dataset': dataset, 'game': 'elden_ring_and_err'}
     if dataset == 'bosses_err':
         return _boss_dataset('err')
     if dataset == 'bosses_vanilla':
@@ -233,31 +227,27 @@ def _dataset_payload(dataset):
     return None
 
 
-@lru_cache(maxsize=len(_STATIC_DATASETS))
-def _static_dataset_artifact(dataset):
-    """Load immutable bytes once without decoding a large map graph per worker."""
-    metadata = _STATIC_DATASETS.get(dataset)
-    if metadata is None:
-        return None
+def _err_maps_payload():
+    from .err_23101 import atlas
     try:
-        content = metadata['path'].read_bytes()
-    except OSError:
+        return atlas()
+    except (OSError, RuntimeError, ValueError):
         return None
-    # The canonical generator writes the identity first. This catches a wrong
-    # file without retaining a second, fully decoded 20+ MB object in memory.
-    if not content.startswith(f'{{"dataset":"{dataset}"'.encode('utf-8')):
-        return None
-    digest = hashlib.sha256(content).hexdigest()
-    payload = {
-        key: value for key, value in metadata.items() if key != 'path'
-    }
-    return payload, content, digest
+
+
+_ERR_MAP_ENTITIES_ROOT = _APP_ROOT.parent / 'app/runtime_data/err_map_site/releases/err-2.3.10.1-entities-v1'
+_ERR_MAP_ENTITIES_RECEIPT_SHA256 = '32bc0dbce1195db06c5c848b67fc5a0d1fb0ad2080687440ba60fb35ce9ec995'
+
+
+@lru_cache(maxsize=1)
+def _err_map_entities_receipt():
+    raw = (_ERR_MAP_ENTITIES_ROOT / 'receipt.json').read_bytes()
+    if hashlib.sha256(raw).hexdigest() != _ERR_MAP_ENTITIES_RECEIPT_SHA256:
+        raise RuntimeError('ERR map entity receipt checksum mismatch')
+    return json.loads(raw)
 
 
 def _dataset_artifact(dataset):
-    static_artifact = _static_dataset_artifact(dataset)
-    if static_artifact is not None:
-        return static_artifact
     nrftw_artifact = nrftw_active_artifact(dataset)
     if nrftw_artifact is not None:
         metadata, content = nrftw_artifact
@@ -349,6 +339,10 @@ def api_sl_data_reference_client(request):
 @require_GET
 def api_sl_data_manifest(request):
     """Return current public dataset revisions and immutable download URLs."""
+    from .er_err_regulation_release import VERSIONS
+    expected = VERSIONS['err']
+    err_datasets = {'err_calculations', 'err_maps', 'boss_combat', 'aow_regulation'}
+
     datasets = {}
     for dataset in (
         'vanilla_calculations',
@@ -362,6 +356,13 @@ def api_sl_data_manifest(request):
         *NRFTW_DATASET_FILES,
     ):
         artifact = _dataset_artifact(dataset)
+        if dataset in err_datasets:
+            payload = artifact[0] if artifact is not None else {}
+            err_payload = payload.get('games', {}).get('err', {}) if dataset in {
+                'boss_combat', 'aow_regulation',
+            } else payload
+            if err_payload.get('regulation_version') != expected:
+                return _public_error({'error': 'err_release_incomplete'}, status=503)
         if artifact is None:
             continue
         payload, content, digest = artifact
@@ -383,6 +384,17 @@ def api_sl_data_manifest(request):
             datasets[dataset]['source_archive_sha256'] = payload[
                 'source_archive_sha256'
             ]
+
+    entities = _err_map_entities_receipt()['dataset']
+    if entities['regulation_version'] != expected:
+        return _public_error({'error': 'err_release_incomplete'}, status=503)
+    revision = entities['sha256']
+    datasets['err_map_entities'] = {
+        'schema_version': entities['schema_version'], 'revision': revision,
+        'sha256': revision, 'bytes': entities['bytes'],
+        'regulation_version': entities['regulation_version'],
+        'url': request.build_absolute_uri(f'/api/soulslike/data/err_map_entities/{revision}/'),
+    }
 
     manifest = {
         'api_version': CATALOG_API_VERSION,
@@ -499,6 +511,22 @@ def api_sl_data_manifest(request):
 @require_GET
 def api_sl_data_download(request, dataset, revision):
     """Serve a content-addressed dataset; stale/unknown revisions return 404."""
+    if dataset == 'err_map_entities':
+        receipt = _err_map_entities_receipt()['dataset']
+        if revision != receipt['sha256']:
+            return _public_error({'error': 'Dataset revision is no longer current'}, status=404)
+        if _etag_matches(request, revision):
+            return _set_public_headers(HttpResponse(status=304), revision,
+                                       'public, max-age=31536000, immutable')
+        content = (_ERR_MAP_ENTITIES_ROOT / 'entities.json.gz').read_bytes()
+        if (len(content) != receipt['gzip_bytes']
+                or hashlib.sha256(content).hexdigest() != receipt['gzip_sha256']):
+            return _public_error({'error': 'Dataset verification failed'}, status=503)
+        payload = gzip.decompress(content)
+        if len(payload) != receipt['bytes'] or hashlib.sha256(payload).hexdigest() != revision:
+            return _public_error({'error': 'Dataset verification failed'}, status=503)
+        response = HttpResponse(payload, content_type='application/json; charset=utf-8')
+        return _set_public_headers(response, revision, 'public, max-age=31536000, immutable')
     artifact = _dataset_artifact(dataset)
     if artifact is None:
         return _public_error({'error': 'Unknown dataset'}, status=404)

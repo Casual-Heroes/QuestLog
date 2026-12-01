@@ -1,0 +1,27 @@
+{% extends "questlog_web/wow_reference_page.html" %}
+
+{% block wow_reference_intro %}
+<p class="mt-4 max-w-3xl text-base leading-7 text-neutral-200">Alfador is your gaming companion. He can guide you, look up game info, explain quests, help you put together a build, and review your gear and talents. He’ll poke fun at you when you die and keep you company through those late-night solo grinds.</p>
+{% endblock %}
+
+{% block wow_reference_content %}
+<section aria-labelledby="alfador-setup">
+  <h2 id="alfador-setup" class="mb-4 text-2xl font-black text-white">Connect your quest journal</h2>
+  <ol class="grid grid-cols-1 gap-4 md:grid-cols-3">
+    <li class="rounded-2xl bg-neutral-900/50 border border-neutral-800 p-6"><h3 class="text-lg font-black text-white">1. Capture in WoW</h3><p class="mt-2 text-sm leading-6 text-gray-400">Export a snapshot from the add-on. It describes the journal and character context at capture time.</p></li>
+    <li class="rounded-2xl bg-neutral-900/50 border border-neutral-800 p-6"><h3 class="text-lg font-black text-white">2. Import in Alfador Desktop</h3><p class="mt-2 text-sm leading-6 text-gray-400">With observation sharing enabled on your signed-in connection, explicitly import the snapshot. Desktop sends it to Alfador Core.</p></li>
+    <li class="rounded-2xl bg-neutral-900/50 border border-neutral-800 p-6"><h3 class="text-lg font-black text-white">3. Ask Alfador</h3><p class="mt-2 text-sm leading-6 text-gray-400">Core validates the snapshot and can use the captured journal as context. The public quest reference works separately.</p></li>
+  </ol>
+  <dl class="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+    <div class="rounded-2xl bg-neutral-900/50 border border-neutral-800 p-6">
+      <dt class="text-lg font-black text-white">What the snapshot shares</dt>
+      <dd class="mt-2 text-sm leading-6 text-gray-400">Capture time, client build and locale, captured character and zone context, quest IDs and names, journal states, and objectives or rewards where available in the export.</dd>
+    </div>
+    <div class="rounded-2xl bg-neutral-900/50 border border-neutral-800 p-6">
+      <dt class="text-lg font-black text-white">What we want to verify next</dt>
+      <dd class="mt-2 text-sm leading-6 text-gray-400">Current zone changes, fresh quest progress, and eventually equipped items, stats, and talents where the client exposes them and the player opts in. Live zone delivery is still under verification.</dd>
+    </div>
+  </dl>
+  <p class="mt-4 rounded-xl border border-amber-500/30 bg-amber-950/20 p-4 text-sm leading-6 text-gray-300">The snapshot represents your character at capture time. Current quest availability still needs in-game confirmation.</p>
+</section>
+{% endblock %}

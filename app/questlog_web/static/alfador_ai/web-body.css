@@ -1,0 +1,149 @@
+:root {
+  color-scheme: dark;
+  font-family: system-ui, sans-serif;
+  background: #15101e;
+  color: #eee6f6;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+main {
+  width: min(100%, 42rem);
+  min-height: 100dvh;
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  padding: max(1rem, env(safe-area-inset-top)) 1rem max(1rem, env(safe-area-inset-bottom));
+}
+header { text-align: center; }
+h1 { margin: 0; font-family: Georgia, serif; font-weight: 500; }
+#status { color: #d0b9df; margin: .4rem 0; }
+#character {
+  display: block;
+  flex: none;
+  border: 0;
+  width: 100%;
+  height: clamp(125px, 29dvh, 300px);
+  color-scheme: dark;
+  background: #15101e;
+}
+#messages {
+  display: grid;
+  align-content: start;
+  align-content: safe end;
+  gap: .65rem;
+  flex: 1;
+  overflow-y: auto;
+  max-height: 47dvh;
+  min-height: 5rem;
+  padding-block: .5rem;
+}
+#messages p {
+  margin: 0;
+  padding: .65rem .8rem;
+  background: #251a32;
+  border-radius: .6rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+#messages .user { background: #38224b; margin-left: 12%; }
+form { margin-top: auto; padding-top: .5rem; }
+.entry { display: flex; gap: .5rem; margin-top: .25rem; }
+textarea, button {
+  font: inherit;
+  color: inherit;
+  border: 1px solid #77548e;
+  border-radius: .55rem;
+  padding: .55rem .75rem;
+  background: #251a32;
+}
+textarea { flex: 1; min-width: 0; resize: vertical; }
+button { min-height: 44px; cursor: pointer; }
+button:disabled { opacity: .5; cursor: default; }
+.controls { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .5rem; }
+#history-older {
+  align-self: flex-end;
+  background: transparent;
+  border-color: transparent;
+  color: #d0b9df;
+  font-size: .85rem;
+  padding-inline: .35rem;
+}
+#history-older:hover, #history-older:focus-visible { text-decoration: underline; }
+#reminders-panel {
+  margin-block: .5rem;
+  padding: .65rem .8rem;
+  background: #251a32;
+  border-radius: .6rem;
+}
+#reminders-panel summary { cursor: pointer; }
+#reminder-list {
+  list-style: none;
+  margin: .5rem 0 0;
+  padding: 0;
+  max-height: 9rem;
+  overflow-y: auto;
+}
+#reminder-list li { padding-block: .35rem; overflow-wrap: anywhere; }
+#reminder-list time { display: block; color: #d0b9df; font-size: .85rem; }
+#mic[aria-pressed="true"] { background: #77345a; }
+#voice-mode[aria-pressed="true"] { background: #432564; border-color: #ba86e4; }
+#voice-dots:not([hidden]) {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: .28rem;
+  min-height: 1.25rem;
+}
+#voice-dots i {
+  width: .42rem;
+  height: .42rem;
+  border-radius: 1rem;
+  background: #c38aef;
+  animation: alfador-voice-pulse .95s ease-in-out infinite alternate;
+}
+#voice-dots i:nth-child(2n) { animation-delay: -.35s; }
+#voice-dots i:nth-child(3n) { animation-delay: -.65s; }
+#voice-dots[data-phase="listening"] i { opacity: .68; animation-duration: 1.5s; }
+#voice-dots[data-phase="hearing"] i,
+#voice-dots[data-phase="speaking"] i { animation-duration: .42s; }
+#voice-dots[data-phase="hearing"] i { background: #84d8d1; }
+#voice-dots[data-phase="thinking"] i { background: #a6a8f9; }
+@keyframes alfador-voice-pulse { to { transform: scaleY(2.6); opacity: .56; } }
+@media (prefers-reduced-motion: reduce) {
+  #voice-dots i { animation: none; }
+}
+.alfador-dock main { padding: .65rem .8rem; }
+.alfador-dock h1 { font-size: 1.2rem; }
+.alfador-dock #character { height: clamp(114px, 28dvh, 150px); }
+.alfador-dock #messages { max-height: 38dvh; min-height: 2rem; }
+
+.settings-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: .7rem;
+  color: #e5c5fa;
+}
+.settings-link:focus-visible { outline: 2px solid #c38aef; outline-offset: 2px; }
+.alfador-settings { gap: 1rem; }
+.alfador-settings header { text-align: left; }
+.settings-card {
+  background: #251a32;
+  border: 1px solid #4b365d;
+  border-radius: .7rem;
+  padding: 1rem;
+  overflow-wrap: anywhere;
+}
+.settings-card h2 { margin: 0 0 .65rem; font-size: 1.1rem; }
+.settings-card label, .settings-card small { display: block; }
+.settings-card small { color: #d0b9df; }
+.settings-card .controls { margin-block: .65rem; }
+.settings-card input[type="number"] {
+  max-width: 7rem;
+  padding: .55rem .65rem;
+  border: 1px solid #77548e;
+  border-radius: .55rem;
+  background: #15101e;
+  color: inherit;
+  font: inherit;
+}

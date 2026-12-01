@@ -19,9 +19,10 @@ from app.questlog_web.helpers import (
     add_web_user_context,
     is_blocked,
     public_game_label,
+    web_login_required,
     web_verified_required,
 )
-from app.questlog_web.models import WebCreatorProfile, WebUser
+from app.questlog_web.models import WebCommunity, WebCreatorProfile, WebUser
 
 
 logger = logging.getLogger(__name__)
@@ -47,6 +48,34 @@ community_detail_slug = _delegate(legacy_views.community_detail_slug)
 community_guidelines = _delegate(legacy_views.community_guidelines)
 profile = _delegate(legacy_views.profile)
 profile_edit = _delegate(legacy_views.profile_edit)
+
+
+@web_login_required
+@add_web_user_context
+@require_GET
+def community_settings(request, community_id):
+    """Render the same editor for both the directory and community home."""
+    with get_db_session() as db:
+        community = db.query(WebCommunity).filter_by(
+            id=community_id, owner_id=request.web_user.id, is_active=True, is_banned=False,
+        ).first()
+        if community is None:
+            raise Http404
+        from app.communities_social.gamer_hubs import KINDS, hub_for
+        hub = hub_for(db, community)
+        settings = {'id': community.id, 'name': community.name,
+                    'kind': hub.kind if hub else None, 'kinds': KINDS}
+    response = render(request, 'questlog_web/communities.html', {
+        'web_user': request.web_user,
+        'active_page': 'communities',
+        'community_settings_id': settings['id'],
+        'community_settings_name': settings['name'],
+        'community_hub_kind': settings['kind'],
+        'community_hub_kinds': settings['kinds'],
+    })
+    response['Cache-Control'] = 'private, no-store'
+    return response
+
 
 _CREATOR_TYPE_CHOICES = (
     ("Streamer", "fas fa-broadcast-tower"),

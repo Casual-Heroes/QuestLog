@@ -477,6 +477,14 @@ function renderCalendar() {
 let _modalEvent = null;  // current event data from ALL_EVENTS
 let _modalDetail = null; // full detail fetched from API
 
+function calendarCommunityUrl(event) {
+  if (!event) return null;
+  const url = event.community_url;
+  if (typeof url === 'string' && /^\/(?:gamer-hubs|communities)\/[a-z0-9_-]+\/$/.test(url)) return url;
+  const slug = event.community_slug;
+  return typeof slug === 'string' && /^[a-z0-9_-]+$/.test(slug) ? `/ql/communities/${slug}/` : null;
+}
+
 function _sidebarItem(e) {
   const isGN = e.type === 'game_night';
   const s = isGN ? STATUS_CHIP.game_night : (STATUS_CHIP[e.status] || STATUS_CHIP.closed);
@@ -486,7 +494,7 @@ function _sidebarItem(e) {
     : `<span class="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded-full border ${s.chip} flex-shrink-0"><span class="w-1 h-1 rounded-full ${s.dot}"></span>${e.status}</span>`;
   const recurTag = !isGN && e.recurrence && e.recurrence !== 'none'
     ? `<span class="text-indigo-400 text-[10px]"><i class="fas fa-redo mr-0.5"></i>${RECUR_LABELS[e.recurrence]}</span>` : '';
-  const communityUrl = isGN && e.community_slug ? `/ql/communities/${e.community_slug}/#wall` : null;
+  const communityUrl = isGN && calendarCommunityUrl(e) ? `${calendarCommunityUrl(e)}#wall` : null;
   const myRsvp = e.my_rsvp || null;
   const safeEid = escapeHtmlLocal(String(e.id));
   const wallLink = communityUrl
@@ -531,7 +539,7 @@ function _sidebarDayItem(e) {
   const statusBadge = isGN
     ? `<span class="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded-full border ${s.chip} flex-shrink-0"><i class="fas fa-calendar text-indigo-400 text-[9px]"></i>${activityLabel}</span>`
     : `<span class="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded-full border ${s.chip} flex-shrink-0"><span class="w-1 h-1 rounded-full ${s.dot}"></span>${e.status}</span>`;
-  const communityUrl2 = isGN && e.community_slug ? `/ql/communities/${e.community_slug}/` : null;
+  const communityUrl2 = isGN ? calendarCommunityUrl(e) : null;
   const bottomRow = isGN
     ? (communityUrl2
         ? `<a href="${communityUrl2}" class="text-xs text-indigo-400 hover:text-indigo-300 hover:underline transition">${escapeHtmlLocal(e.community_name || '')}</a>`
@@ -609,7 +617,7 @@ function showEventModal(eventId) {
   // Community link (game_night)
   const commLink = document.getElementById('modal-community-link');
   if (isGameNight && e.community_name) {
-    const url = e.community_slug ? `/ql/communities/${e.community_slug}/` : '/ql/discover/';
+    const url = calendarCommunityUrl(e) || '/ql/discover/';
     commLink.href = url;
     commLink.querySelector('span').textContent = e.community_name;
     commLink.classList.remove('hidden');
@@ -656,7 +664,7 @@ function showEventModal(eventId) {
     document.getElementById('modal-comment-error').classList.add('hidden');
     document.getElementById('modal-comment-confirm').classList.add('hidden');
     // Set wall link immediately if community_slug known
-    const wallUrl = e.community_slug ? `/ql/communities/${e.community_slug}/#wall` : null;
+    const wallUrl = calendarCommunityUrl(e) ? `${calendarCommunityUrl(e)}#wall` : null;
     if (wallUrl) {
       document.getElementById('modal-wall-link').href = wallUrl;
       document.getElementById('modal-comment-wall-link').href = wallUrl;
@@ -683,9 +691,8 @@ function _renderModalActions(e, detail) {
   const isGameNight = e.type === 'game_night';
   let html = '';
   if (isGameNight) {
-    const communityUrl = (detail && detail.community_slug)
-      ? `/ql/communities/${detail.community_slug}/#wall`
-      : (e.community_slug ? `/ql/communities/${e.community_slug}/#wall` : '/ql/discover/');
+    const baseUrl = calendarCommunityUrl(detail) || calendarCommunityUrl(e);
+    const communityUrl = baseUrl ? `${baseUrl}#wall` : '/ql/discover/';
     html += `<a href="${communityUrl}" class="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold transition"><i class="fas fa-users"></i>Visit Community Wall</a>`;
   } else {
     const groupUrl = e.share_url || (e.share_token ? `/lfg/${e.share_token}/` : (e.guild_id ? `/fluxer/${e.guild_id}/lfg/browse/` : '/lfg/'));
@@ -797,8 +804,8 @@ async function _fetchModalDetail(e) {
     if (_modalEvent) _renderModalActions(_modalEvent, d);
 
     // Update wall links with confirmed community_slug from API
-    if (isGN && d.community_slug) {
-      const wallUrl = `/ql/communities/${d.community_slug}/#wall`;
+    if (isGN && calendarCommunityUrl(d)) {
+      const wallUrl = `${calendarCommunityUrl(d)}#wall`;
       const wallLinkEl = document.getElementById('modal-wall-link');
       const wallConfirmEl = document.getElementById('modal-comment-wall-link');
       if (wallLinkEl) wallLinkEl.href = wallUrl;
@@ -977,8 +984,8 @@ async function calPostComment() {
     if (!r.ok) { errEl.textContent = d.error || 'Failed to post.'; errEl.classList.remove('hidden'); return; }
     document.getElementById('modal-comment-text').value = '';
     errEl.classList.add('hidden');
-    const slug = _modalDetail.community_slug || (_modalEvent.community_slug || '');
-    const wallUrl = slug ? `/ql/communities/${slug}/#post-${eventPostId || ''}` : null;
+    const baseUrl = calendarCommunityUrl(_modalDetail) || calendarCommunityUrl(_modalEvent);
+    const wallUrl = baseUrl ? `${baseUrl}#post-${eventPostId || ''}` : null;
     if (wallUrl) document.getElementById('modal-comment-wall-link').href = wallUrl;
     document.getElementById('modal-comment-confirm').classList.remove('hidden');
   } catch (_) { errEl.textContent = 'Request failed.'; errEl.classList.remove('hidden'); }

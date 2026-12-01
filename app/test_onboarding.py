@@ -87,12 +87,12 @@ class GuestOnboardingTests(SimpleTestCase):
         source = GUEST_HOME.read_text(encoding='utf-8')
 
         self.assertIn('href="#supported-games"', source)
-        self.assertIn('See QuestLog for your game', source)
+        self.assertIn('Find your game', source)
         self.assertIn('role="combobox"', source)
         self.assertIn('role="listbox"', source)
         self.assertIn("event.key === 'ArrowDown'", source)
         self.assertIn('Choose your game.', source)
-        self.assertIn('landing_game_capabilities.items', source)
+        self.assertIn('landing_game_capabilities.values|dictsort:"name"', source)
         self.assertIn('Open Game Hub', source)
         self.assertIn('capability.actions', source)
         self.assertIn('Open the SoulsLike Hub', source)
@@ -136,7 +136,7 @@ class GuestOnboardingTests(SimpleTestCase):
         self.assertIn('Discover QuestLog players', member_source)
 
         self.assertNotIn('data-guest-game="Survival Games"', guest_source)
-        self.assertIn('landing_game_capabilities.items', guest_source)
+        self.assertIn('landing_game_capabilities.values|dictsort:"name"', guest_source)
         self.assertIn('game.cover_url', guest_source)
         self.assertIn('game.hub_href', guest_source)
         self.assertIn('game.capabilities', guest_source)

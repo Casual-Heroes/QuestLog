@@ -214,6 +214,8 @@ def get_steam_owned_games(
     include_free: bool = True,
     *,
     raise_on_error: bool = False,
+    timeout=15,
+    max_response_bytes=None,
 ) -> Optional[list]:
     """
     Fetch user's owned Steam games.
@@ -243,7 +245,8 @@ def get_steam_owned_games(
     try:
         # Use the documented GET parameter for this endpoint only. Keep this
         # compatibility exception isolated and guarded in secure_http.
-        response = steam_owned_games_get(api_key, params=params, timeout=15)
+        budgets={'max_response_bytes':max_response_bytes} if max_response_bytes is not None else {}
+        response = steam_owned_games_get(api_key, params=params, timeout=timeout,**budgets)
         if response.status_code in (401, 403):
             logger.error(
                 "Steam owned-games request rejected credentials status=%s",

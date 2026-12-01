@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# Operator-run on Server A, after Core activation.
+(
+  set -euo pipefail
+  cd /srv/ch-webserver
+  packet=runtime_data/reviews/20261124-alfador-history-release01/questlog-alfador-history-server-a-candidate01.tar.gz
+  unit=/etc/systemd/system/alfador-web-relay.service
+  relay_env=/etc/casual-heroes/alfador-web.env
+  target=staticfiles/alfador_ai
+  source=app/questlog_web/static/alfador_ai
+
+  printf '%s  %s\n' ba1d74d02196ee17da78e9ecc64b41fadc24dc43d543788cf34eb92f731e4ac6 "$packet" |
+    sha256sum --strict -c -
+  sha256sum --strict --quiet -c deploy/alfador-ai/client-history/SERVER-A.sha256
+  bash deploy/bin/alfador-history-verify-core
+  sudo test ! -L "$unit"
+  sudo test ! -L "$relay_env"
+  test ! -L "$target/web-body.js"
+  test ! -L "$target/web-body.css"
+  backup=$(sudo mktemp -d /var/backups/alfador-history-server-a.XXXXXXXX)
+  sudo cp -a -- "$unit" "$relay_env" "$target/web-body.js" "$target/web-body.css" "$backup/"
+  printf 'Protected rollback files: %s\n' "$backup"
+
+  sudo install -o root -g root -m 0644 deploy/systemd/alfador-web-relay.service "$unit"
+  for asset in web-body.js web-body.css; do
+    staged=$(mktemp "$target/.alfador-history.XXXXXXXX")
+    install -m 0644 "$source/$asset" "$staged"
+    mv -fT -- "$staged" "$target/$asset"
+  done
+  sudo python3 - "$relay_env" <<'PY'
+import os
+from pathlib import Path
+import stat
+import sys
+import tempfile
+
+path = Path(sys.argv[1])
+info = path.lstat()
+if not stat.S_ISREG(info.st_mode) or info.st_uid or info.st_mode & 0o077:
+    raise SystemExit("Unsafe protected relay environment")
+data = path.read_bytes()
+key = b"ALFADOR_WEB_HISTORY_SOURCE="
+rows = data.splitlines(keepends=True)
+settings = [row.rstrip(b"\r\n") for row in rows if row.startswith(key)]
+if settings not in ([], [key + b"relay"]):
+    raise SystemExit("Unexpected relay history setting. Inspect prior activation state.")
+data = b"".join(row for row in rows if not row.startswith(key))
+updated = data + (b"\n" if data and not data.endswith(b"\n") else b"") + key + b"core\n"
+fd, temp = tempfile.mkstemp(prefix=".alfador-history-", dir=path.parent)
+try:
+    with os.fdopen(fd, "wb") as out:
+        os.fchown(out.fileno(), info.st_uid, info.st_gid)
+        os.fchmod(out.fileno(), stat.S_IMODE(info.st_mode))
+        out.write(updated)
+    os.replace(temp, path)
+finally:
+    Path(temp).unlink(missing_ok=True)
+PY
+  sudo systemctl daemon-reload
+  sudo systemctl restart alfador-web-relay.service
+  systemctl is-active --quiet alfador-web-relay.service
+  sudo systemctl restart casualheroes.service
+  systemctl is-active --quiet casualheroes.service
+  cmp "$source/web-body.js" "$target/web-body.js"
+  cmp "$source/web-body.css" "$target/web-body.css"
+  curl -fsS --max-time 10 'https://questlog.casual-heroes.com/static/alfador_ai/web-body.js?v=49f4f5fb' |
+    cmp - "$source/web-body.js"
+  curl -fsS --max-time 10 'https://questlog.casual-heroes.com/static/alfador_ai/web-body.css?v=d1f38440' |
+    cmp - "$source/web-body.css"
+  printf '%s\n' 'PASS QuestLog services and public asset hashes. Next verify owner history in Brave and Android.'
+)

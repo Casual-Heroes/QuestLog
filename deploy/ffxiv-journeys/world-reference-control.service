@@ -1,0 +1,24 @@
+[Unit]
+Description=QuestLog reserved FFXIV reference session control
+After=network.target mariadb.service mysql.service
+
+[Service]
+User=www-data
+Group=www-data
+WorkingDirectory=/srv/ch-webserver
+Environment=PYTHONDONTWRITEBYTECODE=1
+RuntimeDirectory=questlog-ffxiv-world-control
+RuntimeDirectoryMode=0750
+ExecStart=/srv/ch-webserver/chwebsiteprj/bin/gunicorn --config /srv/ch-webserver/deploy/ffxiv-journeys/world-reference-control.gunicorn.py questlog_ffxiv_world.broker_wsgi:control_application
+Restart=on-failure
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+ReadWritePaths=/srv/ch-webserver/cache /srv/ch-webserver/logs /run/questlog-ffxiv-world-control
+MemoryMax=512M
+TasksMax=16
+
+[Install]
+WantedBy=multi-user.target

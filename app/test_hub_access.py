@@ -31,6 +31,44 @@ from app.questlog_web.hub_access import (
 
 
 class HubAccessPolicyTests(SimpleTestCase):
+    def test_vins_is_an_admin_control_restricted_by_default(self):
+        policy = _normalized_policy({'hubs': {'soulslike': {
+            'mode': ACCESS_PUBLIC, 'pages': {'elden_ring_reforged': PAGE_INHERIT},
+        }}})
+        self.assertEqual(effective_access_mode('soulslike', 'elden_ring_vins', policy=policy), ACCESS_VIP_STAFF)
+        soulslike = next(h for h in access_catalog_for_admin(policy=policy) if h['key'] == 'soulslike')
+        vins = next(p for p in soulslike['pages'] if p['key'] == 'elden_ring_vins')
+        self.assertEqual(vins['mode'], ACCESS_VIP_STAFF)
+        self.assertFalse(vins['is_landing'])
+        self.assertEqual(effective_access_mode('soulslike', 'elden_ring_reforged', policy=policy), ACCESS_PUBLIC)
+        policy['hubs']['soulslike']['pages']['elden_ring_vins'] = ACCESS_PUBLIC
+        self.assertEqual(effective_access_mode('soulslike', 'elden_ring_vins', policy=policy), ACCESS_PUBLIC)
+
+    def test_vins_routes_and_game_selectors_share_the_lock(self):
+        for path in ('/soulslike/elden-ring-vins/',
+                     '/soulslike/database/elden-ring-vins/weapons/example/',
+                     '/api/soulslike/vins/icons/100/'):
+            self.assertEqual(resolve_hub_access_target(path), ('soulslike', 'elden_ring_vins'))
+        for alias in ('erv', 'vins', 'elden-ring-vins', 'elden_ring_vins'):
+            request = RequestFactory().get('/soulslike/database/', {'game': alias})
+            self.assertIn(('soulslike', 'elden_ring_vins'), resolve_request_hub_access_targets(request))
+
+    @patch('app.questlog_web.hub_access.cache.get')
+    def test_old_cached_policy_does_not_open_new_vins_page(self, cached):
+        old_policy = _default_policy()
+        del old_policy['hubs']['soulslike']['pages']['elden_ring_vins']
+        cached.return_value = old_policy
+        self.assertEqual(effective_access_mode('soulslike', 'elden_ring_vins'), ACCESS_VIP_STAFF)
+
+    @patch('app.questlog_web.helpers.get_web_user', return_value=None)
+    @patch('app.questlog_web.hub_access.load_hub_access_policy', side_effect=lambda: _default_policy())
+    def test_anonymous_vins_hub_and_json_are_blocked(self, policy, user):
+        middleware = HubAccessMiddleware(lambda request: HttpResponse())
+        response = middleware.process_view(RequestFactory().get('/soulslike/elden-ring-vins/'), lambda request: None, (), {})
+        self.assertEqual(response.status_code, 302)
+        response = middleware.process_view(RequestFactory().get('/api/soulslike/vins/icons/100/'), lambda request: None, (), {})
+        self.assertEqual(response.status_code, 401)
+
     def test_newly_registered_hub_is_listed_and_restricted_by_default(self):
         definition = {
             'name': 'Future Hub',
@@ -502,7 +540,7 @@ class HelldiversHubShellTests(SimpleTestCase):
             navigation = source.read()
         ordered_labels = (
             'Soulslike Hub', 'Survival Hub',
-            'Final Fantasy XIV', 'Helldivers 2',
+            'MMO Hub', 'Helldivers 2',
         )
         positions = [navigation.index(label) for label in ordered_labels]
         self.assertEqual(positions, sorted(positions))
@@ -514,7 +552,7 @@ class HelldiversHubShellTests(SimpleTestCase):
         helldivers = build_landing_game_capabilities()['helldivers_2']
         self.assertEqual(
             helldivers['cover_url'],
-            '/api/library/cover-fallback/?name=Helldivers%202&sid=553850',
+            '/static/questlog_web/hub-covers/helldivers-2.e21293659a7a.webp',
         )
         self.assertEqual(
             helldivers['copy'],

@@ -3,9 +3,18 @@
 Status: working matrix for owner review. Nothing in this matrix enables an
 agent or grants production access.
 
+Alfador update (2026-11-05): see [Step 1 service contract](alfador_service_step1.md)
+for dedicated service identity, public build/Journey reads, owner-only proposed
+writes and the absolute deletion ban. Earlier Journey-write denials remain the
+runtime default until separately reviewed typed operations are implemented.
+
 Created: October 22, 2026. Updated: October 23, 2026.
 
 Companion design: `app/docs/game_agent_enforcement_design.md`.
+
+Session contract: `app/docs/game_agent_session_contract.txt`.
+
+Security contract: `app/docs/game_agent_security_contract.txt`.
 
 Platform baseline: `app/docs/warden_agent_control_plane_decision.txt`.
 
@@ -25,6 +34,15 @@ Platform baseline: `app/docs/warden_agent_control_plane_decision.txt`.
   not create an agent session or grant access to a build, Journey, or telemetry.
 - An agent can analyze and create a proposal. Only the authenticated player can
   approve it, and only the deterministic executor can apply it.
+- Phase 1 permits one active Build Agent session per QuestLog account.
+- Manual and adaptive session creation both require the master AI setting.
+- Follow-ups retain the session's original agent, game, resources, release,
+  workflow, authority, and limits. Changing one requires a new session.
+- Direct agent-to-agent communication and persistent cross-session AI memory
+  are prohibited in Phase 1.
+- Every client property, private object, tool call, result, proposal, permit,
+  component version, and cumulative resource use remains subject to the
+  mandatory security gates in `app/docs/game_agent_security_contract.txt`.
 
 An operation is allowed only when every authority layer agrees:
 
@@ -213,10 +231,11 @@ feature parity.
 ## Decisions still required
 
 1. Approve the proposed initial IDs and namespaces.
-2. Decide the human-authentication strength for ordinary personal build-save
-   proposals while preserving the accepted Warden approval boundary.
-3. Decide audit-metadata retention and whether players may retain conversation
-   transcripts separately from enforcement evidence.
+2. Decide risk-based reauthentication and step-up rules for ordinary personal
+   build-save proposals. Reauthentication on every reversible revision is not
+   assumed.
+3. Decide whether players may retain conversation transcripts separately from
+   the accepted 180-day enforcement-audit retention period.
 4. Complete a focused readiness inventory for each game before approving its
    tool rows.
 5. Decide which session authority is preselected in the interface: `Analyze

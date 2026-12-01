@@ -7,6 +7,7 @@ from .views import (
     crimson_desert_builder,
     crimson_desert_builder_catalog,
     crimson_desert_database,
+    crimson_desert_item_detail,
     crimson_desert_home,
     crimson_desert_my_builds,
 )
@@ -21,6 +22,7 @@ landing_urlpatterns = [
 
 database_urlpatterns = [
     path("soulslike/database/crimson-desert/", crimson_desert_database, name="questlog_web_database_crimson_desert"),
+    path("soulslike/database/crimson-desert/<slug:category>/<str:item_id>/", crimson_desert_item_detail, name="questlog_web_database_crimson_desert_item"),
     path("soulslike/database/crimson-desert/<slug:category>/", crimson_desert_database, name="questlog_web_database_crimson_desert_category"),
 ]
 

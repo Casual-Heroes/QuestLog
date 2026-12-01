@@ -1,0 +1,58 @@
+{% extends "questlog_web/wow_reference_page.html" %}
+
+{% block wow_reference_intro %}
+<p class="mt-4 max-w-3xl text-base leading-7 text-neutral-200">Search by quest name or ID and check the quest’s zone and level requirements.</p>
+{% endblock %}
+
+{% block wow_reference_content %}
+  <div class="rounded-2xl bg-neutral-900/50 border border-neutral-800 p-5 sm:p-6">
+    {% if quest_source or foreverdb_catalog %}
+    {% if quest_source %}<p class="mb-4 text-sm text-neutral-300">Showing the Coldridge Valley preview. This snapshot has limited coverage, and compatibility with the current build is unverified.</p>{% endif %}
+    <form class="mb-5" action="{% url 'questlog_wow_quests' %}" method="get" role="search">
+      <label class="text-sm font-bold text-white" for="wow-quest-query">Quest name or ID</label>
+      <div class="mt-2 flex flex-wrap items-center gap-3">
+        <input class="w-full rounded-lg border border-neutral-700 bg-neutral-950 px-4 py-3 text-sm text-white sm:w-auto" type="search" id="wow-quest-query" name="q" maxlength="100" value="{{ query }}" placeholder="e.g. The Troll Cave">
+        <button class="rounded-lg bg-amber-500 text-neutral-950 hover:bg-amber-400 px-5 py-3 text-sm font-black transition" type="submit">Search</button>
+        {% if query %}<a class="text-amber-300 hover:text-amber-200 text-sm font-bold" href="{% url 'questlog_wow_quests' %}">Clear</a>{% endif %}
+      </div>
+    </form>
+    {% if quests %}
+    <div class="overflow-x-auto rounded-xl border border-neutral-800">
+      <table class="w-full text-left text-sm text-gray-300">
+        <caption class="sr-only">WoW Forever quest reference results</caption>
+        <thead class="bg-neutral-900 text-white"><tr><th class="px-4 py-3" scope="col">Quest</th><th class="px-4 py-3" scope="col">ID</th><th class="px-4 py-3" scope="col">Quest level</th><th class="px-4 py-3" scope="col">Minimum level</th><th class="px-4 py-3" scope="col">Zone</th></tr></thead>
+        <tbody class="divide-y divide-neutral-800">
+          {% for quest in quests %}
+          <tr id="quest-{{ quest.quest_id }}">
+            <th class="px-4 py-3 font-bold text-white" scope="row">
+              {% if quest.url %}<a class="text-amber-300 hover:underline" href="{{ quest.url }}">{{ quest.name }}</a>{% else %}{{ quest.name }}{% endif %}
+              {% if foreverdb_catalog and not quest.known_in_forever %}<p class="mt-1 text-xs font-normal text-neutral-400">Forever availability unconfirmed</p>{% endif %}
+            </th>
+            <td class="px-4 py-3">{{ quest.quest_id }}</td>
+            <td class="px-4 py-3">{{ quest.quest_level|default_if_none:"Unknown" }}</td>
+            <td class="px-4 py-3">{{ quest.minimum_level|default_if_none:"Unknown" }}</td>
+            <td class="px-4 py-3">{{ quest.zone_name|default:"Unknown" }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="text-sm text-gray-300" role="status">No matches{% if quest_source %} in this preview{% endif %}{% if query %} for “{{ query }}”{% endif %}.</p>
+    {% endif %}
+    {% if previous_page or next_page %}
+    <nav class="mt-4 flex gap-5 text-sm font-bold text-amber-300" aria-label="Quest results pagination">
+      {% if previous_page %}<a href="?{% if query %}q={{ query|urlencode }}&amp;{% endif %}page={{ previous_page }}">Previous page</a>{% endif %}
+      {% if next_page %}<a href="?{% if query %}q={{ query|urlencode }}&amp;{% endif %}page={{ next_page }}">Next page</a>{% endif %}
+    </nav>
+    {% endif %}
+    {% if foreverdb_catalog %}
+    <p class="mt-4 text-xs text-gray-400"><a class="text-amber-300 hover:text-amber-200" href="{{ foreverdb_credit_url }}">Data from ForeverDB.net</a>{% if foreverdb_catalog.build %} · Build {{ foreverdb_catalog.build }}{% endif %}</p>
+    {% else %}
+    <p class="mt-4 text-xs text-gray-400">Source <a class="text-amber-300 hover:text-amber-200" href="{{ quest_source.repository }}">{{ quest_source.provider }}</a> · {{ quest_source.repository_tag }} · {{ quest_source.license }}</p>
+    {% endif %}
+    {% else %}
+    <p class="text-sm text-gray-300" role="status">The quest reference is currently unavailable.</p>
+    {% endif %}
+  </div>
+{% endblock %}

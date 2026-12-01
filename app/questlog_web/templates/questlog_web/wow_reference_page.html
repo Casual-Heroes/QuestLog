@@ -1,0 +1,26 @@
+{% extends "questlog_web/base_web.html" %}
+{% block title %}{{ page_title }} | WoW Forever | QuestLog{% endblock %}
+
+{% block web_content %}
+<main class="min-h-screen bg-neutral-950">
+  <div class="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+    <nav class="text-xs font-bold text-neutral-400" aria-label="Breadcrumb">
+      <a href="{% url 'questlog_mmo_hub' %}" class="hover:text-white">MMO Hub</a>
+      <span class="mx-2" aria-hidden="true">/</span>
+      <a href="{% url 'questlog_wow_forever' %}" class="hover:text-white">WoW Forever</a>
+    </nav>
+    {% block wow_reference_character %}
+      {% include "questlog_web/partials/wow_selected_character.html" %}
+    {% endblock %}
+    {% block wow_reference_header %}
+    <header class="mt-6 rounded-2xl border border-neutral-800 bg-neutral-900/50 p-6">
+      <h1 class="text-3xl font-black text-white sm:text-5xl">{{ page_title }}</h1>
+      {% block wow_reference_intro %}{% endblock %}
+    </header>
+    {% endblock %}
+    <div class="mt-6">
+      {% block wow_reference_content %}{% endblock %}
+    </div>
+  </div>
+</main>
+{% endblock %}

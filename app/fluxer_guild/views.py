@@ -63,6 +63,7 @@ from app.questlog_web.lfg_delivery import store_webhook_secret, validate_communi
 from app.questlog_web.bridge_authorization import (
     authenticated_discord_id,
     authorized_discord_guilds,
+    bridge_endpoint_names,
     fluxer_guild_access_row,
     fluxer_identity_owns,
     validate_bridge_candidate,
@@ -5906,7 +5907,12 @@ def api_fluxer_guild_bridges(request, guild_id):
             ).order_by(WebBridgeConfig.id).all()
             return JsonResponse({
                 'success': True,
-                'bridges': [_bridge_dict(b) for b in bridges],
+                'bridges': [
+                    {**_bridge_dict(bridge), **bridge_endpoint_names(
+                        db, bridge, discord_id=authenticated_discord_id(request), fluxer_id=request.fluxer_id,
+                    )}
+                    for bridge in bridges
+                ],
             })
 
     # POST - create

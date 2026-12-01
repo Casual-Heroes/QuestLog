@@ -216,6 +216,15 @@ def reconcile_legacy_history_sources(db):
 
 def legacy_history_for_user(db, user_id, *, include_private=False, limit=30):
     public_clause = "" if include_private else "AND is_public=1"
+    # Exact source matching avoids both mismatched MySQL table collations and
+    # accidentally hiding another owner's receipt. Old reopen implementations
+    # only changed is_public, leaving a stale completion in the owner's view.
+    dialect = getattr(getattr(db, 'bind', None), 'dialect', None)
+    source_match = (
+        'BINARY s.session_token=BINARY web_legacy_records.source_id'
+        if dialect and dialect.name == 'mysql'
+        else 's.session_token=web_legacy_records.source_id COLLATE BINARY'
+    )
     try:
         with db.begin_nested():
             rows = db.execute(text(f"""
@@ -223,6 +232,11 @@ def legacy_history_for_user(db, user_id, *, include_private=False, limit=30):
                        legacy_points, occurred_at, is_public, source_type
                 FROM web_legacy_records
                 WHERE user_id=:user_id AND occurred_at <= :now {public_clause}
+                  AND (source_type!='soulslike_run' OR NOT EXISTS (
+                      SELECT 1 FROM sl_collection_sessions s
+                      WHERE s.user_id=:user_id AND {source_match}
+                        AND s.ended_at IS NULL
+                  ))
                 ORDER BY occurred_at DESC, id DESC
                 LIMIT :limit
             """), {

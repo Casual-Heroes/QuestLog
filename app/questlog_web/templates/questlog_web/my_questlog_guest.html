@@ -2,7 +2,7 @@
 {% load static %}
 {% block device_vault_assets %}
 <script nonce="{{ request.csp_nonce }}" src="{% static 'questlog_web/device_build_vault.js' %}?v=20260914-2"></script>
-<script nonce="{{ request.csp_nonce }}" src="{% static 'questlog_web/device_journey_vault.js' %}?v=20261002-1"></script>
+<script nonce="{{ request.csp_nonce }}" src="{% static 'questlog_web/device_journey_vault.js' %}?v=20261114-1"></script>
 {% endblock %}
 {% block title %}My QuestLog | Your Personal Gaming Workspace{% endblock %}
 {% block og_title %}My QuestLog | Pick Up Where You Left Off{% endblock %}
@@ -161,7 +161,8 @@
     mortal_shell_2: 'Mortal Shell II',
     remnant_2: 'Remnant II',
     nrftw: 'No Rest for the Wicked',
-    crimson_desert: 'Crimson Desert'
+    crimson_desert: 'Crimson Desert',
+    ffxiv: 'Final Fantasy XIV'
   };
   loading.classList.add('hidden');
   if (!journeys.length && !builds.length) {

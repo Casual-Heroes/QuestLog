@@ -185,6 +185,16 @@
               <span class="text-xs font-bold text-indigo-300">{{ web_user.username|slice:":2"|upper }}</span>
             </div>
             {% endif %}
+            {% if posting_hubs %}
+            <details class="mb-2">
+              <summary class="text-sm text-violet-200 cursor-pointer">Post to a Player Hub</summary>
+              <ul class="mt-2 grid gap-2 text-sm">
+                {% for hub in posting_hubs %}
+                <li><a class="underline" href="{% if hub.url %}{{ hub.url }}{% else %}{% url 'gamer_hub_detail' hub.id %}{% endif %}#wall">{{ hub.name }}</a></li>
+                {% endfor %}
+              </ul>
+            </details>
+            {% endif %}
             <textarea id="post-content" rows="2" maxlength="{% if web_user.is_admin %}6000{% elif web_user.is_hero %}3000{% else %}1000{% endif %}"
               placeholder="What are you playing? Share a moment… (paste a video link or image!)"
               class="w-full bg-transparent border-0 text-sm text-white placeholder-gray-600 focus:outline-none resize-none leading-relaxed pt-1 overflow-hidden"></textarea>

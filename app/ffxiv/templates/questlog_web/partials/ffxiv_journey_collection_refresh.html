@@ -1,0 +1,99 @@
+<script nonce="{{ request.csp_nonce }}">
+(() => {
+  let section = document.getElementById('xiv-journey-collections');
+  if (!section?.firstElementChild) return;
+  let page = new URL(location.href);
+  const collectionParams = ['collection', 'collection_page', 'relic_series', 'verified_page', 'collection_search'];
+  let pending;
+  let etag;
+  let triadChanged = false;
+
+  function readState() {
+    return new Map([...section.querySelectorAll('[data-collection-disclosure]')].map(detail => [
+      detail.dataset.collectionDisclosure,
+      {open: detail.open, scroll: detail.querySelector('.xiv-progress-tiles')?.scrollTop || 0},
+    ]));
+  }
+
+  async function refresh(url, interactive = false, trigger = null) {
+    if (!interactive && (pending || (document.hidden && !triadChanged))) return;
+    triadChanged = false;
+    pending?.abort();
+    const controller = new AbortController();
+    pending = controller;
+    const requestUrl = new URL(url);
+    requestUrl.searchParams.set('collection_fragment', '1');
+
+    try {
+      const response = await fetch(requestUrl, {
+        cache: 'no-store', credentials: 'same-origin', redirect: 'error', signal: controller.signal,
+        headers: !interactive && etag ? {'If-None-Match': etag} : {},
+      });
+      if (response.status === 304) return;
+      if (!response.ok) throw new Error('Collection request failed');
+      const html = await response.text();
+      const incoming = new DOMParser().parseFromString(html, 'text/html')
+        .getElementById('xiv-journey-collections');
+      if (!incoming || controller.signal.aborted) return;
+
+      const state = readState();
+      const focused = section.contains(document.activeElement) ? document.activeElement : null;
+      const focusedLink = focused?.getAttribute('href');
+      const focusedDisclosure = focused?.closest('[data-collection-disclosure]')?.dataset.collectionDisclosure;
+      section.replaceChildren(...incoming.childNodes);
+      for (const detail of section.querySelectorAll('[data-collection-disclosure]')) {
+        const previous = state.get(detail.dataset.collectionDisclosure);
+        if (!previous) continue;
+        detail.open = previous.open;
+        const tiles = detail.querySelector('.xiv-progress-tiles');
+        if (tiles) tiles.scrollTop = previous.scroll;
+      }
+      etag = response.headers.get('ETag');
+      page = url;
+      if (interactive) {
+        section.querySelector('[data-collection-nav][aria-current="page"]')?.focus({preventScroll: true});
+      } else if (focused) {
+        const replacement = focusedLink && [...section.querySelectorAll('a[href]')]
+          .find(link => link.getAttribute('href') === focusedLink);
+        const disclosure = focusedDisclosure && [...section.querySelectorAll('[data-collection-disclosure]')]
+          .find(detail => detail.dataset.collectionDisclosure === focusedDisclosure);
+        (replacement || disclosure?.querySelector('summary'))?.focus({preventScroll: true});
+      }
+    } catch (error) {
+      if (interactive && error.name !== 'AbortError' && trigger) {
+        trigger.textContent = 'Try again: ' + trigger.textContent.replace(/^Try again: /, '');
+      }
+    } finally {
+      if (pending === controller) {
+        pending = undefined;
+        if (triadChanged) refresh(page);
+      }
+    }
+  }
+
+  section.addEventListener('click', event => {
+    const link = event.target.closest('a[data-collection-nav]');
+    if (!link || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const target = new URL(link.href);
+    const selected = new URL(page);
+    for (const name of collectionParams) {
+      if (target.searchParams.has(name)) selected.searchParams.set(name, target.searchParams.get(name));
+      else selected.searchParams.delete(name);
+    }
+    event.preventDefault();
+    refresh(selected, true, link);
+  });
+  window.setInterval(() => refresh(page), 60000);
+  if (typeof BroadcastChannel === 'function') {
+    const triadUpdates = new BroadcastChannel('questlog-ffxiv-triad');
+    triadUpdates.addEventListener('message', event => {
+      if (event.data !== 'changed') return;
+      triadChanged = true;
+      refresh(page);
+    });
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) refresh(page);
+  });
+})();
+</script>

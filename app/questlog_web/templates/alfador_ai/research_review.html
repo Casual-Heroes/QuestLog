@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Review Alfador research | QuestLog{% endblock %}
+{% block extra_css %}
+{{ block.super }}
+<style nonce="{{ request.csp_nonce }}">
+  [data-research-review] button:disabled { opacity: .45; cursor: not-allowed; }
+  [data-research-review] input[type="checkbox"] { width: 1rem; height: 1rem; flex-shrink: 0; accent-color: #818cf8; }
+</style>
+{% endblock %}
+{% block content %}
+<main class="mx-auto max-w-2xl px-6 py-12 space-y-5">
+  <p class="text-xs font-bold uppercase tracking-wide text-indigo-300">Read-only access</p>
+  <h1 class="text-3xl font-bold text-white">Review Alfador research</h1>
+  <p>Signed in as <strong>{{ web_user.display_name|default:web_user.username }}</strong>.</p>
+  {% if decision %}
+    <p class="rounded-xl border border-neutral-700 bg-neutral-900 p-4">{% if decision == 'approve' %}Approved. Return to Alfador. This session cannot change your records.{% else %}Cancelled. No research session was approved.{% endif %}</p>
+  {% else %}
+    <p>Game: {{ row.game }}. {% if row.mode == 'public' %}Public game data and non-saving calculations only. No private records.{% else %}Choose up to four exact records. Only those records may be read.{% endif %}</p>
+    <p>Ends after 15 minutes without tool activity, or 30 minutes at most. No saving, deleting, publishing, Tracker control or game-save changes.</p>
+    {% if kinds %}
+      <nav class="flex flex-wrap gap-3" aria-label="Record categories">{% for kind in kinds %}<a href="?kind={{ kind|urlencode }}" class="rounded-lg border px-4 py-2 {% if kind == selected_kind %}border-indigo-500 bg-indigo-950 text-white{% else %}border-neutral-700 text-gray-300 hover:text-white{% endif %}" {% if kind == selected_kind %}aria-current="page"{% endif %}>{{ kind|capfirst }}</a>{% endfor %}</nav>
+    {% endif %}
+    <form method="post" action="/alfador-ai/research/{{ session_id }}/" class="space-y-4" data-research-review data-review-mode="{{ row.mode }}" data-staged-records="{{ row.resources_json|default:'[]' }}">
+      {% csrf_token %}
+      {% if draft %}<div class="rounded-xl border border-indigo-800 bg-indigo-950 p-4"><p class="font-bold text-white">Already added to this review</p><ul class="mt-2 list-disc pl-5 text-sm text-gray-300">{% for item in draft %}<li>{{ item.kind|capfirst }} — {{ item.name }}</li>{% endfor %}</ul></div>{% endif %}
+      {% if row.mode == 'selected' %}<p data-selection-status role="status" aria-live="polite" class="text-sm text-indigo-300">Choose up to four records in total, including records already added.</p>{% endif %}
+      {% for choice in choices %}<label class="flex items-center gap-3 rounded-xl border border-neutral-700 bg-neutral-900 p-4"><input type="checkbox" name="selection" value="{{ choice.value }}" aria-describedby="research-selection-help"> <span>{{ choice.name }}</span><span data-already-added class="hidden text-xs text-indigo-300">Already added</span></label>{% endfor %}
+      {% if previous_url or next_url %}<nav class="flex flex-wrap gap-4 text-sm text-indigo-300" aria-label="Record pages">{% if previous_url %}<a href="{{ previous_url }}" class="rounded-lg border border-neutral-700 px-4 py-2">Previous page</a>{% endif %}{% if next_url %}<a href="{{ next_url }}" class="rounded-lg border border-neutral-700 px-4 py-2">Next page</a>{% endif %}</nav>{% endif %}
+      {% if kinds %}<button type="submit" name="decision" value="stage" disabled class="rounded-lg border border-indigo-500 bg-indigo-950 px-4 py-3 font-bold text-indigo-200 disabled:opacity-50">Add checked records to this review</button>{% endif %}
+      <p id="research-selection-help" class="text-sm leading-6 text-gray-400">You can approve checked records directly. Add them to this review first if you want to browse another page or category. Nothing is shared until you approve the session. Cancel and request a new review to change records already added.</p>
+      <label class="flex items-start gap-3 rounded-xl border border-neutral-700 bg-neutral-900 p-4"><input type="checkbox" name="confirm" value="yes" class="mt-1"> <span>I approve this read-only session and the exact records selected above.</span></label>
+      <p data-review-feedback role="status" aria-live="polite" class="text-sm text-gray-400">Loading review controls…</p>
+      <div class="flex flex-wrap gap-3">
+        <button type="submit" name="decision" value="deny" formnovalidate autofocus class="rounded-lg border border-neutral-600 bg-neutral-800 px-5 py-3 font-bold text-white hover:bg-neutral-700">Cancel</button>
+        <button type="submit" name="decision" value="approve" disabled class="rounded-lg bg-indigo-600 px-5 py-3 font-bold text-white hover:bg-indigo-500 disabled:opacity-50">Approve research session</button>
+      </div>
+      <noscript><p class="text-sm text-amber-300">Enable JavaScript to review the selection limit and approve this session. Cancel remains available.</p></noscript>
+    </form>
+  {% endif %}
+</main>
+{% if not decision %}<script nonce="{{ request.csp_nonce }}" defer src="{% static 'alfador_ai/research_review.20261117-1.js' %}"></script>{% endif %}
+{% endblock %}

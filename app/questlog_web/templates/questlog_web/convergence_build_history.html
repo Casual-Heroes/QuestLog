@@ -1,0 +1,9 @@
+{% extends "questlog_web/convergence_reference_base.html" %}
+{% block reference_content %}
+<ul class="space-y-3">
+{% for revision, url in links %}
+<li class="rounded-lg border border-slate-800 p-3"><a href="{{ url }}" class="font-bold text-sky-300">Revision {{ revision.revision_number }} · {{ revision.name }}</a></li>
+{% empty %}<li>No revisions have been saved for this build.</li>
+{% endfor %}
+</ul>
+{% endblock %}

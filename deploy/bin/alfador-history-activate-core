@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# Operator-run on Server B.
+(
+  set -euo pipefail
+  stage=/srv/alfador-core/artifacts/shared-history-20261124
+  baseline=20261124-r119-ffxiv-nearby-pilot-candidate06
+  release=20261124-r119-shared-history-candidate01
+  archive="$stage/alfador-core-code-$release.zip"
+  binding="$stage/.owner-history-binding"
+  conf=/etc/alfador-core/shared-history.env
+  dropin=/etc/systemd/system/alfador-core.service.d/91-shared-history.conf
+  state=/var/lib/alfador-core
+
+  test "$(readlink -f /srv/alfador-core/current)" = "/srv/alfador-core/releases/$baseline"
+  printf '%s  %s\n' a33d9031fe679b3b0d051bd0f0f57b239226f24c705375c7ccd8c78fb69d8fbd "$archive" |
+    sha256sum --strict -c -
+  test -f "$binding"
+  test ! -L "$binding"
+  test "$(stat -c '%u:%a' "$binding")" = "$(id -u):600"
+  python3 -c 'import pathlib,re,sys; sys.exit(not re.fullmatch(rb"ALFADOR_AI_HISTORY_SUBJECT=[A-Za-z0-9_-]{22,64}\n", pathlib.Path(sys.argv[1]).read_bytes()))' "$binding"
+  sudo -v
+  sudo test ! -e "$conf"
+  sudo test ! -L "$conf"
+  sudo test ! -e "$dropin"
+  sudo test ! -L "$dropin"
+  sudo -u alfador test -w "$state"
+  if sudo test -e "$state/conversation-history.sqlite3" || sudo test -L "$state/conversation-history.sqlite3"; then
+    sudo test ! -L "$state/conversation-history.sqlite3"
+    test "$(sudo stat -c '%U:%a' "$state/conversation-history.sqlite3")" = "alfador:600"
+    sudo -u alfador test -r "$state/conversation-history.sqlite3"
+    sudo -u alfador test -w "$state/conversation-history.sqlite3"
+  fi
+  sudo -u alfador /srv/alfador-core/venv/bin/python -I -B /srv/alfador-core/current/tools/preflight_ai_auth.py
+  test "$(readlink -f /srv/alfador-core/current)" = "/srv/alfador-core/releases/$baseline"
+
+  started_before=$(systemctl show alfador-core.service -p ExecMainStartTimestampMonotonic --value)
+  sudo /usr/local/sbin/alfador-promote-release "$archive" "$release"
+  sudo install -o root -g root -m 0600 "$binding" "$conf"
+  printf '[Service]\nEnvironmentFile=%s\n' "$conf" | sudo tee "$dropin" >/dev/null
+  sudo systemctl daemon-reload
+  sudo systemctl restart alfador-core.service
+  systemctl is-active --quiet alfador-core.service
+  test "$(readlink -f /srv/alfador-core/current)" = "/srv/alfador-core/releases/$release"
+  started_after=$(systemctl show alfador-core.service -p ExecMainStartTimestampMonotonic --value)
+  test "$started_after" -gt "$started_before"
+  healthy=false
+  for attempt in {1..15}; do
+    if health=$(curl -fsS --max-time 2 http://127.0.0.1:9780/health 2>/dev/null) &&
+       python3 -c 'import json,sys; sys.exit(json.load(sys.stdin).get("status") != "running")' <<< "$health"; then
+      healthy=true
+      break
+    fi
+    sleep 1
+  done
+  if [[ "$healthy" != true ]]; then
+    printf '%s\n' 'FAILED Core health did not reach running. Stop before QuestLog and inspect alfador-core.service.' >&2
+    exit 1
+  fi
+  rm -- "$binding"
+  printf '%s\n' 'PASS Core started on the pinned release. Continue with the authenticated check on Server A.'
+)

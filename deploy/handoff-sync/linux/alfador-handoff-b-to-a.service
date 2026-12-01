@@ -1,0 +1,19 @@
+[Unit]
+Description=Return immutable Core handoffs and receipts from Server B to Server A
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -B /srv/ch-webserver/scripts/pull_alfador_handoffs.py --destination /home/fulldata/ServerHandoffs/inbox --state /home/fulldata/.local/state/alfador-handoff-b-to-a
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/home/fulldata/ServerHandoffs/inbox /home/fulldata/.local/state/alfador-handoff-b-to-a
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+LockPersonality=true
+MemoryDenyWriteExecute=true
+MemoryMax=192M
+CPUQuota=15%
+TimeoutStartSec=4min

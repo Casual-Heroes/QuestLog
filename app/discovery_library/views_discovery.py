@@ -17,6 +17,25 @@ def _community_slug(name):
     return re.sub(r'[^a-z0-9]+', '-', name.lower()).strip('-')
 
 
+# This is the existing Casual Heroes group shared by its platform rows.
+# A similar name or a self-declared FFXIV guild does not claim this affiliation.
+CASUAL_HEROES_COMMUNITY_GROUP = 7
+
+
+def _community_guild_games(community):
+    raw = community.guild_game
+    games = json.loads(raw) if raw and raw.startswith('[') else ([raw] if raw else [])
+    return [game for game in games if str(game).lower() != 'eso']
+
+
+def _community_fc_page(community, guild_games):
+    if ((community.community_group_id or community.id) == CASUAL_HEROES_COMMUNITY_GROUP
+            and 'ffxiv' in guild_games):
+        from django.urls import reverse
+        return reverse('ffxiv_fc')
+    return None
+
+
 def _normalized_discovery_game_name(value):
     return re.sub(r'\s+', ' ', (value or '').strip()).casefold()
 
@@ -136,7 +155,11 @@ from app.questlog_web.models import (
     WebSteamAppTag,
 )
 from app.db import get_db_session
-from app.questlog_web.helpers import add_web_user_context, web_login_required, web_verified_required, safe_int, EXCLUDED_USER_IDS, generate_post_public_id, create_notification, community_creation_access, public_game_label
+from app.questlog_web.helpers import (
+    EXCLUDED_USER_IDS, add_web_user_context, community_creation_access,
+    create_notification, generate_post_public_id, invalidate_web_user_navigation,
+    public_game_label, safe_int, web_login_required, web_verified_required,
+)
 from app.questlog_web.fluxer_webhooks import build_lfg_embed_data as _build_lfg_embed_data
 from app.questlog_web.lfg_delivery import (
     deliver_community_lfg,
@@ -146,9 +169,11 @@ from app.questlog_web.lfg_delivery import (
     read_webhook_secret,
     store_webhook_secret,
     validate_community_webhook_url,
+    request_community_webhook,
 )
 from app.questlog_web.lfg_service import (
     LFGError,
+    can_create_community_group,
     create_group as create_canonical_lfg,
     build_group_post_payload_map,
     group_experience,
@@ -416,7 +441,7 @@ _VOICE_LINK_MAX = 500
 _INVITE_URL_DOMAINS = {
     'discord.gg', 'discord.com',
     'fluxer.gg',
-    'stoat.gg', 'stoat.chat',
+    'stt.gg', 'stoat.gg', 'stoat.chat',
     'root.gg', 'rootapp.gg',
     'revolt.chat',
     'teamspeak.com',
@@ -677,7 +702,7 @@ _VOICE_LINK_MAX = 500
 _INVITE_URL_DOMAINS = {
     'discord.gg', 'discord.com',
     'fluxer.gg',
-    'stoat.gg', 'stoat.chat',
+    'stt.gg', 'stoat.gg', 'stoat.chat',
     'root.gg', 'rootapp.gg',
     'revolt.chat',
     'teamspeak.com',
@@ -990,6 +1015,7 @@ def _community_add_platform(request, db, community, data):
     if not community.community_group_id:
         community.community_group_id = group_id
     from app.questlog_web.legacy_history import record_legacy_history
+
     record_legacy_history(
         db,
         user_id=new_row.owner_id,
@@ -1181,10 +1207,14 @@ def _lfg_personal_context(db, web_user):
 
 
 def _lfg_game_condition(game_names):
+    from app.lfg.lfg_schema import FFXIV_GAME_NAMES
+
     conditions = []
     normalized_group_name = func.lower(WebLFGGroup.game_name)
-    for game_name in game_names:
-        normalized = _normalized_discovery_game_name(game_name)
+    normalized_names = dict.fromkeys(_normalized_discovery_game_name(name) for name in game_names)
+    if any(name in normalized_names for name in FFXIV_GAME_NAMES):
+        normalized_names.update(dict.fromkeys(FFXIV_GAME_NAMES))
+    for normalized in normalized_names:
         if not normalized:
             continue
         escaped = normalized.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_')
@@ -2164,7 +2194,8 @@ def api_communities(request):
                     WebCommunity.owner_id == request.web_user.id,
                     WebCommunity.is_active == True,
                 ).first()
-                if row:
+                from app.communities_social.gamer_hubs import hub_for
+                if row and not hub_for(db, row):
                     existing_community = {
                         column.name: getattr(row, column.name)
                         for column in WebCommunity.__table__.columns
@@ -2569,6 +2600,10 @@ def api_communities(request):
             WebCommunity.is_primary.desc(),
             WebCommunity.member_count.desc(),
         ).all()
+        from app.communities_social.gamer_hubs import GamerHub, hub_table_available
+        if hub_table_available(db):
+            hub_ids = {row[0] for row in db.query(GamerHub.community_id)}
+            communities = [row for row in communities if row.id not in hub_ids]
         communities = dedupe_community_rows(communities)[:50]
 
         # Resolve live member counts from bot tables
@@ -2618,6 +2653,7 @@ def api_communities(request):
             # Keep stored count in sync so ordering stays accurate
             if live_count != c.member_count:
                 c.member_count = live_count
+            guild_games = _community_guild_games(c)
             data.append({
                 'id': c.id,
                 'slug': _community_slug(c.name),
@@ -2634,15 +2670,9 @@ def api_communities(request):
                 'invite_url': c.invite_url if c.allow_joins else None,
                 'tags': json.loads(c.tags or '[]'),
                 'owner_id': c.owner_id,
-                'guild_game': [
-                    game for game in (
-                        json.loads(c.guild_game)
-                        if c.guild_game and c.guild_game.startswith('[')
-                        else ([c.guild_game] if c.guild_game else [])
-                    )
-                    if str(game).lower() != 'eso'
-                ],
+                'guild_game': guild_games,
                 'guild_game_name': c.guild_game_name or None,
+                'fc_page': _community_fc_page(c, guild_games),
                 'games': json.loads(c.games or '[]'),
             })
         db.commit()
@@ -2774,6 +2804,30 @@ def api_community_detail(request, community_id):
             except (json.JSONDecodeError, ValueError):
                 return JsonResponse({'error': 'Invalid JSON'}, status=400)
 
+            if not isinstance(data, dict):
+                return JsonResponse({'error': 'Invalid JSON object'}, status=400)
+
+            from app.communities_social.gamer_hubs import hub_for
+            hub = hub_for(db, community)
+            if hub and data.get('action'):
+                return JsonResponse({'error': 'Manage platform connections from a Community.'}, status=400)
+            if hub and 'invite_url' in data:
+                from app.communities_social.views_gamer_hubs import _invite
+                value = data['invite_url']
+                if value is not None and not isinstance(value, str):
+                    return JsonResponse({'error': 'Invalid chat invite link.'}, status=400)
+                try:
+                    data['invite_url'] = _invite((value or '').strip())
+                except ValueError as exc:
+                    return JsonResponse({'error': str(exc)}, status=400)
+            if hub and 'hub_kind' in data:
+                from app.communities_social.gamer_hubs import KINDS
+                kind = data['hub_kind']
+                if not isinstance(kind, str) or kind not in KINDS:
+                    return JsonResponse({'error': 'Unknown hub type.'}, status=400)
+            if hub and data.get('allow_discovery') and community.network_status != 'approved':
+                return JsonResponse({'error': 'Discovery must be approved before listing a Player Hub.'}, status=400)
+
             # Dispatch action-based requests before name validation (these don't need name)
             if data.get('action') == 'add_platform':
                 return _community_add_platform(request, db, community, data)
@@ -2889,28 +2943,48 @@ def api_community_detail(request, community_id):
             if not name or len(name) > 200:
                 return JsonResponse({'error': 'Name is required (max 200 chars)'}, status=400)
 
-            raw_tags = data.get('tags') or []
+            games = None
+            if 'games' in data:
+                if hub:
+                    from app.communities_social.gamer_hubs import hub_games_for_save
+
+                    try:
+                        games = hub_games_for_save(community, data['games'])
+                    except ValueError as exc:
+                        return JsonResponse({'error': str(exc)}, status=400)
+                else:
+                    games = [game.strip() for game in (data['games'] or [])
+                             if isinstance(game, str) and game.strip()][:20]
+
+            if hub and 'hub_kind' in data:
+                hub.kind = data['hub_kind']
             community.name = name
             community.short_description = (data.get('short_description') or '')[:500] or None
             community.description = data.get('description') or None
-            community.invite_url = _validate_invite_url(data.get('invite_url'))
-            community.website_url = _validate_voice_link(data.get('website_url'))
-            community.twitch_url = _validate_social_url(data.get('twitch_url'))
-            community.youtube_url = _validate_social_url(data.get('youtube_url'))
-            community.twitter_url = _validate_social_url(data.get('twitter_url'))
-            community.tags = json.dumps([t for t in raw_tags if isinstance(t, str)][:8])
-            raw_games = data.get('games') or []
-            community.games = json.dumps([g.strip() for g in raw_games if isinstance(g, str) and g.strip()][:20])
+            for field, validate in (
+                ('invite_url', _validate_invite_url), ('website_url', _validate_voice_link),
+                ('twitch_url', _validate_social_url), ('youtube_url', _validate_social_url),
+                ('twitter_url', _validate_social_url),
+            ):
+                if field in data:
+                    setattr(community, field, data[field] if hub and field == 'invite_url' else validate(data[field]))
+            if 'tags' in data:
+                community.tags = json.dumps([tag for tag in (data['tags'] or []) if isinstance(tag, str)][:8])
+            if games is not None:
+                community.games = json.dumps(games)
             community.member_count = safe_int(data.get('member_count') or community.member_count, default=community.member_count, min_val=0)
             community.allow_discovery = bool(data.get('allow_discovery', community.allow_discovery))
             community.allow_joins = bool(data.get('allow_joins', community.allow_joins))
             # In-game guild fields
-            raw_guild_games = data.get('guild_game') or []
-            if isinstance(raw_guild_games, str):
-                raw_guild_games = [raw_guild_games] if raw_guild_games else []
-            guild_games_clean = [g.strip().lower() for g in raw_guild_games if isinstance(g, str) and g.strip().lower() in VALID_GUILD_GAMES]
-            community.guild_game = json.dumps(guild_games_clean) if guild_games_clean else None
-            community.guild_game_name = (data.get('guild_game_name') or '')[:200].strip() or None
+            if 'guild_game' in data:
+                raw_guild_games = data['guild_game'] or []
+                if isinstance(raw_guild_games, str):
+                    raw_guild_games = [raw_guild_games]
+                guild_games_clean = [g.strip().lower() for g in raw_guild_games
+                    if isinstance(g, str) and g.strip().lower() in VALID_GUILD_GAMES]
+                community.guild_game = json.dumps(guild_games_clean) if guild_games_clean else None
+            if 'guild_game_name' in data:
+                community.guild_game_name = (data['guild_game_name'] or '')[:200].strip() or None
             # Owner can disable unified XP but cannot enable it - that requires admin approval
             if 'site_xp_to_guild' in data and not data['site_xp_to_guild']:
                 community.site_xp_to_guild = False
@@ -2991,9 +3065,13 @@ def api_community_detail(request, community_id):
             except Exception:
                 pass
 
-        # Final member count - prefer live Fluxer count
+        from app.communities_social.gamer_hubs import hub_for, primary_hub_game
+        hub = hub_for(db, community)
+        # Native hubs use the QuestLog roster. Linked communities use platform counts.
         member_count = community.member_count
-        if community.platform == PlatformType.FLUXER and community.platform_id:
+        if hub:
+            member_count = db.query(WebCommunityMember).filter_by(community_id=community.id).count()
+        elif community.platform == PlatformType.FLUXER and community.platform_id:
             fluxer_settings = db.query(WebFluxerGuildSettings).filter_by(guild_id=community.platform_id).first()
             if fluxer_settings and fluxer_settings.member_count:
                 member_count = fluxer_settings.member_count
@@ -3040,7 +3118,7 @@ def api_community_detail(request, community_id):
 
         # Build list of owner's servers not yet linked - for one-click add
         available_platforms = []
-        if is_owner:
+        if is_owner and not hub:
             linked_pids = {(p['platform'], p['platform_id']) for p in platforms_data}
             fluxer_id_str = str(getattr(request.web_user, 'fluxer_id', '') or '')
             discord_id_str = str(getattr(request.web_user, 'discord_id', '') or '')
@@ -3085,6 +3163,7 @@ def api_community_detail(request, community_id):
             for platform in platforms_data
         )
 
+        guild_games = _community_guild_games(community)
         return JsonResponse({
             'id': community.id,
             'slug': _community_slug(community.name),
@@ -3107,15 +3186,10 @@ def api_community_detail(request, community_id):
             'allow_discovery': community.allow_discovery,
             'allow_joins': community.allow_joins,
             'site_xp_to_guild': bool(community.site_xp_to_guild),
-            'guild_game': [
-                game for game in (
-                    json.loads(community.guild_game)
-                    if community.guild_game and community.guild_game.startswith('[')
-                    else ([community.guild_game] if community.guild_game else [])
-                )
-                if str(game).lower() != 'eso'
-            ],
+            'guild_game': guild_games,
             'guild_game_name': community.guild_game_name or None,
+            'fc_page': _community_fc_page(community, guild_games),
+            **({'main_game': primary_hub_game(community)} if hub else {}),
             'games': _enrich_community_games(db, json.loads(community.games or '[]')),
             'is_owner': is_owner,
             # Legacy aliases remain event-announcement destinations.
@@ -3155,6 +3229,9 @@ def api_community_wall(request, community_id):
         is_site_admin = bool(user_id and request.web_user and
                              (getattr(request.web_user, 'is_admin', False) or
                               getattr(request.web_user, 'is_mod', False)))
+        from app.communities_social.group_access import officer
+
+        can_moderate = is_owner or officer(db, primary_community, _community_group_rows(db, community), request.web_user)
         can_post = is_owner or is_member or is_site_admin
 
         if request.method == 'POST':
@@ -3223,6 +3300,10 @@ def api_community_wall(request, community_id):
                 return JsonResponse({'error': 'Post must have content or media'}, status=400)
 
             game_tag_name = (data.get('game_tag_name') or '')[:200] or None
+            if not game_tag_name:
+                from app.communities_social.gamer_hubs import hub_for
+                if hub_for(db, community):
+                    game_tag_name = (json.loads(community.games or '[]') or [None])[0]
             game_tag_steam_id = safe_int(data.get('game_tag_steam_id'), None)
 
             now = int(time.time())
@@ -3420,8 +3501,8 @@ def api_community_wall(request, community_id):
                 'author_display_name': (a.display_name or a.username) if a else '',
                 'author_avatar': a.avatar_url or '' if a else '',
                 'is_mine': p.author_id == user_id,
-                'can_delete': p.author_id == user_id or is_owner or is_site_admin,
-                'can_pin': is_owner and not is_reply,
+                'can_delete': p.author_id == user_id or can_moderate or is_site_admin,
+                'can_pin': can_moderate and not is_reply,
                 'replies': [],
             }
 
@@ -3459,7 +3540,7 @@ def api_community_post_action(request, community_id, post_id):
         return JsonResponse({'error': 'Invalid action'}, status=400)
 
     with get_db_session() as db:
-        community = db.query(WebCommunity).filter_by(id=community_id).first()
+        community = db.query(WebCommunity).filter_by(id=community_id, is_active=True, is_banned=False).first()
         if not community:
             return JsonResponse({'error': 'Not found'}, status=404)
         community_ids = _community_group_ids(db, community)
@@ -3470,10 +3551,15 @@ def api_community_post_action(request, community_id, post_id):
         ).first()
         if not post:
             return JsonResponse({'error': 'Not found'}, status=404)
-        is_owner = _community_primary_row(db, community).owner_id == user_id
+        from app.communities_social.group_access import officer
+
+        group = _community_primary_row(db, community)
+        can_moderate = group.owner_id == user_id or officer(
+            db, group, _community_group_rows(db, community), request.web_user,
+        )
 
         if action == 'delete':
-            if post.author_id != user_id and not is_owner:
+            if post.author_id != user_id and not can_moderate:
                 return JsonResponse({'error': 'Forbidden'}, status=403)
             post.is_deleted = True
             # Decrement parent reply_count if this is a reply
@@ -3485,7 +3571,7 @@ def api_community_post_action(request, community_id, post_id):
             return JsonResponse({'ok': True, 'parent_id': post.parent_id})
 
         if action in ('pin', 'unpin'):
-            if not is_owner:
+            if not can_moderate:
                 return JsonResponse({'error': 'Forbidden'}, status=403)
             post.is_pinned = (action == 'pin')
             db.commit()
@@ -3771,7 +3857,7 @@ def api_community_members_list(request, community_id):
     Queries across all platform rows in the same community_group_id so members
     who joined via Discord OR Fluxer all appear. Deduplicated by user_id so
     someone who joined on both platforms is only counted once.
-    Role priority: owner > admin > moderator > member (best role wins on dedup).
+    Use the highest group role when platform memberships overlap.
     """
     with get_db_session() as db:
         community = db.query(WebCommunity).filter_by(id=community_id, is_active=True).first()
@@ -3786,10 +3872,20 @@ def api_community_members_list(request, community_id):
         offset = (page - 1) * limit
 
         member_map = {}
-        role_rank = {'member': 1, 'moderator': 2, 'admin': 3, 'owner': 4}
+        role_rank = {'member': 1, 'moderator': 2, 'admin': 3, 'recruiter': 4, 'officer': 5, 'owner': 6}
+        from app.communities_social import group_access as access
+
+        group_id = community.community_group_id or community.id
+        has_policy = access.schema_ready(db)
+        policy = db.get(access.GroupPolicy, group_id) if has_policy else None
+        removed = {user_id for (user_id,) in db.query(access.GroupUserPolicy.user_id).filter_by(
+            group_id=group_id, removed=True,
+        )} if has_policy else set()
+        labels = {role: getattr(policy, f'{role}_label', None) or default
+                  for role, default in access.ROLE_LABELS.items()}
 
         def add_member(user, role='member', joined_at=None):
-            if not user or user.is_banned or getattr(user, 'is_disabled', False):
+            if not user or user.id in removed or user.is_banned or user.is_disabled or user.is_hidden:
                 return
             current = member_map.get(user.id)
             rank = role_rank.get(role, 1)
@@ -3857,6 +3953,7 @@ def api_community_members_list(request, community_id):
             'display_name': item['user'].display_name or item['user'].username,
             'avatar_url': item['user'].avatar_url or '',
             'role': item['role'],
+            'role_label': labels.get(item['role'], item['role']),
             'linked': True,
         } for item in selected]
 
@@ -3876,7 +3973,20 @@ def api_community_membership(request, community_id):
         if not community:
             return JsonResponse({'error': 'Not found'}, status=404)
 
-        community_ids = _community_group_ids(db, community)
+        from app.communities_social import group_access as access
+
+        has_policy = access.schema_ready(db)
+        if has_policy:
+            try:
+                group_id, primary, rows = access.group_rows(db, community, lock=request.method == 'POST')
+            except access.AccessError as exc:
+                return JsonResponse({'error': str(exc)}, status=exc.status)
+            community_ids = [row.id for row in rows]
+            policy = db.get(access.GroupPolicy, group_id, with_for_update=request.method == 'POST')
+            restriction = access.user_policy(db, group_id, user_id, lock=request.method == 'POST')
+        else:
+            community_ids = _community_group_ids(db, community)
+            policy = restriction = None
         memberships = db.query(WebCommunityMember).filter(
             WebCommunityMember.community_id.in_(community_ids),
             WebCommunityMember.user_id == user_id,
@@ -3884,17 +3994,40 @@ def api_community_membership(request, community_id):
         existing = memberships[0] if memberships else None
 
         if request.method == 'GET':
-            return JsonResponse({'is_member': bool(existing), 'role': existing.role if existing else None})
+            role = access.group_role(db, primary, rows, user_id) if has_policy else (existing.role if existing else None)
+            return JsonResponse({'is_member': bool(role), 'role': role,
+                                 'can_create_group': can_create_community_group(db, request.web_user, community),
+                                 'can_invite': has_policy and access.eligible(request.web_user)
+                                     and access.can_invite(role, policy, restriction)})
 
         try:
             data = json.loads(request.body)
         except (json.JSONDecodeError, ValueError):
             return JsonResponse({'error': 'Invalid JSON'}, status=400)
 
-        action = data.get('action')
+        action = data.get('action') if isinstance(data, dict) else None
         if action == 'join':
-            # Membership is granted via Discord/Fluxer server sync only - not self-service
-            return JsonResponse({'error': 'Join via Discord or Fluxer - membership is synced from your server'}, status=403)
+            from app.communities_social.gamer_hubs import hub_for
+            from sqlalchemy.exc import IntegrityError
+
+            if hub_for(db, community) is None:
+                return JsonResponse({'error': 'Join via Discord or Fluxer - membership is synced from your server'}, status=403)
+            if not request.web_user.email_verified or not community.allow_joins:
+                return JsonResponse({'error': 'Verified account and open hub membership required'}, status=403)
+            if restriction and restriction.removed:
+                return JsonResponse({'error': 'Group membership is unavailable'}, status=403)
+            if policy and policy.approval_required and existing is None:
+                return JsonResponse({'error': 'This group requires an invitation and approval.'}, status=403)
+            if existing is None:
+                db.add(WebCommunityMember(community_id=community.id, user_id=user_id,
+                                          role='member', joined_at=int(time.time())))
+                try:
+                    db.commit()
+                except IntegrityError:
+                    db.rollback()
+                    if not db.query(WebCommunityMember).filter_by(community_id=community.id, user_id=user_id).first():
+                        raise
+            return JsonResponse({'ok': True, 'is_member': True})
 
         if action == 'leave':
             if _community_primary_row(db, community).owner_id == user_id:
@@ -3934,6 +4067,8 @@ def _event_activity_label(event):
 def _record_community_event_legacy(db, community, event):
     """Create or refresh the scheduled event's hidden-until-start receipt."""
     from app.questlog_web.legacy_history import record_legacy_history
+    from app.questlog_web.views_pages import _community_public_url
+
     record_legacy_history(
         db,
         user_id=event.created_by,
@@ -3945,7 +4080,7 @@ def _record_community_event_legacy(db, community, event):
         game_name=event.game_tag_name,
         image_url=event.game_cover_url,
         record_url=(
-            f'/communities/{_community_slug(community.name)}/#event-{event.id}'
+            f'{_community_public_url(db, community)}#event-{event.id}'
             if community.is_active else None
         ),
         occurred_at=event.starts_at,
@@ -4178,8 +4313,9 @@ def _fire_event_webhook(db, community, event):
         fields.append({'name': 'Game', 'value': event.game_tag_name, 'inline': False})
     if event.description:
         fields.append({'name': 'Details', 'value': event.description[:500], 'inline': False})
-    community_slug = _community_slug(community.name)
-    wall_url = f'https://questlog.casual-heroes.com/communities/{community_slug}/#wall'
+    from app.questlog_web.views_pages import _community_public_url
+
+    wall_url = f'https://questlog.casual-heroes.com{_community_public_url(db, community)}#wall'
     calendar_url = f'https://questlog.casual-heroes.com/lfg/calendar/#event-gn-{event.id}'
     fields.append({'name': 'RSVP & Sign Up', 'value': f'[View on Calendar]({calendar_url})', 'inline': False})
     embed = {
@@ -4207,11 +4343,11 @@ def _fire_event_webhook(db, community, event):
             seen.add(url)
     for webhook_url in destinations:
         try:
-            response = _req.post(webhook_url, json={'embeds': [embed]}, timeout=8)
+            response = request_community_webhook(_req.post, webhook_url, json={'embeds': [embed]}, timeout=8)
             if response.status_code < 400:
                 sent += 1
         except Exception:
-            logger.warning('Community event webhook delivery failed', exc_info=True)
+            logger.warning('Community event webhook delivery failed')
     return sent
 
 
@@ -4278,6 +4414,11 @@ def _spawn_recurrence(db, parent_event, community, now):
     return created
 
 
+
+def _external_group_event(event):
+    return bool(event.webhook_sent or event.create_discord_event or event.discord_scheduled_event_id)
+
+
 @add_web_user_context
 @require_http_methods(['GET', 'POST', 'PUT', 'DELETE'])
 def api_community_events(request, community_id, event_id=None):
@@ -4287,6 +4428,8 @@ def api_community_events(request, community_id, event_id=None):
     PUT  /api/communities/<id>/events/<eid>/    - edit event (owner only)
     DELETE /api/communities/<id>/events/<eid>/  - cancel event (owner only)
     """
+    from app.communities_social import group_access, group_alerts
+
     with get_db_session() as db:
         community = db.query(WebCommunity).filter_by(id=community_id, is_active=True, is_banned=False).first()
         if not community:
@@ -4297,6 +4440,7 @@ def api_community_events(request, community_id, event_id=None):
         source_ids = [row.id for row in source_rows]
         source_primary = _community_primary_row(db, community)
         is_owner = bool(user_id and source_primary.owner_id == user_id)
+        can_manage = is_owner or group_access.officer(db, source_primary, source_rows, request.web_user)
         now = int(time.time())
 
         if request.method == 'GET':
@@ -4338,7 +4482,7 @@ def api_community_events(request, community_id, event_id=None):
                     'rsvp_going': e.rsvp_going,
                     'rsvp_maybe': e.rsvp_maybe,
                     'my_rsvp': my_rsvps.get(e.id),
-                    'can_manage': is_owner,
+                    'can_manage': is_owner or (can_manage and not _external_group_event(e)),
                     'is_past': _community_event_has_ended(e, now),
                     'recurrence': e.recurrence or 'none',
                     'recurrence_parent_id': e.recurrence_parent_id,
@@ -4348,11 +4492,11 @@ def api_community_events(request, community_id, event_id=None):
                     'discord_scheduled_event_id': e.discord_scheduled_event_id or '',
                 }
 
-            return JsonResponse({'events': [serialize_event(e) for e in events]})
+            return JsonResponse({'events': [serialize_event(e) for e in events], 'can_manage': can_manage})
 
-        # Write methods - owner only
-        if not is_owner:
-            return JsonResponse({'error': 'Owner only'}, status=403)
+        if not can_manage:
+            return JsonResponse({'error': 'Group event permission required'}, status=403)
+        alerts_ready = group_access.schema_ready(db)
 
         if request.method == 'POST':
             try:
@@ -4364,7 +4508,7 @@ def api_community_events(request, community_id, event_id=None):
             if not title or len(title) > 200:
                 return JsonResponse({'error': 'Title required (max 200 chars)'}, status=400)
             starts_at = safe_int(data.get('starts_at'), 0, 1)
-            create_discord_event = bool(data.get('create_discord_event', False))
+            create_discord_event = is_owner and bool(data.get('create_discord_event', False))
             if not starts_at or starts_at < now:
                 return JsonResponse({'error': 'starts_at must be a future Unix timestamp'}, status=400)
             if create_discord_event and starts_at < now + 60:
@@ -4381,7 +4525,7 @@ def api_community_events(request, community_id, event_id=None):
             description = (data.get('description') or '')[:1000] or None
             game_tag_name = (data.get('game_tag_name') or '')[:200] or None
             game_tag_steam_id = safe_int(data.get('game_tag_steam_id'), None)
-            send_webhook = data.get('send_webhook', True)
+            send_webhook = is_owner and data.get('send_webhook', True)
             activity_type = (data.get('activity_type') or 'game_night').strip()
             if activity_type not in COMMUNITY_ACTIVITY_TYPES:
                 return JsonResponse({'error': 'Invalid activity type'}, status=400)
@@ -4409,6 +4553,8 @@ def api_community_events(request, community_id, event_id=None):
             db.add(event)
             db.flush()
             _record_community_event_legacy(db, community, event)
+            if alerts_ready:
+                group_alerts.schedule_notice(db, source_primary, source_rows, event, user_id, now)
             db.commit()
 
             # Auto-create a pinned wall post as the event's discussion thread
@@ -4473,12 +4619,14 @@ def api_community_events(request, community_id, event_id=None):
             event = db.query(WebCommunityEvent).filter_by(id=event_id, community_id=community_id).first()
             if not event:
                 return JsonResponse({'error': 'Not found'}, status=404)
+            if not is_owner and _external_group_event(event):
+                return JsonResponse({'error': 'Only the owner can change a linked event.'}, status=403)
             try:
                 data = json.loads(request.body)
             except (json.JSONDecodeError, ValueError):
                 return JsonResponse({'error': 'Invalid JSON'}, status=400)
 
-            retry_discord = bool(data.get('retry_discord', False))
+            retry_discord = is_owner and bool(data.get('retry_discord', False))
 
             new_title = data['title'].strip()[:200] if data.get('title') else None
             new_desc = (data['description'] or '')[:1000] or None if 'description' in data else None
@@ -4514,6 +4662,9 @@ def api_community_events(request, community_id, event_id=None):
                 except Exception:
                     pass
 
+            schedule_changed = bool(new_starts and new_starts != event.starts_at)
+            details_changed = bool(new_title and new_title != event.title or
+                                   new_location is not None and new_location != event.location)
             if new_title: event.title = new_title
             if new_desc is not None: event.description = new_desc
             if new_game is not None:
@@ -4538,6 +4689,8 @@ def api_community_events(request, community_id, event_id=None):
                     WebCommunityEvent.starts_at > now,
                     WebCommunityEvent.is_cancelled == False,
                 ).all()
+                if not is_owner:
+                    siblings = [sibling for sibling in siblings if not _external_group_event(sibling)]
                 for s in siblings:
                     if new_title: s.title = new_title
                     if new_desc is not None: s.description = new_desc
@@ -4554,9 +4707,12 @@ def api_community_events(request, community_id, event_id=None):
             for legacy_event in legacy_sync_rows:
                 _record_community_event_legacy(db, community, legacy_event)
 
+            if alerts_ready and (schedule_changed or details_changed):
+                for changed in legacy_sync_rows:
+                    group_alerts.rsvp_notice(db, changed, user_id, now)
             native_results = []
             native_sync_rows = [event]
-            if series_root:
+            if is_owner and series_root:
                 native_sync_rows.extend(db.query(WebCommunityEvent).filter(
                     WebCommunityEvent.recurrence_parent_id == series_root,
                     WebCommunityEvent.discord_scheduled_event_id.isnot(None),
@@ -4579,6 +4735,8 @@ def api_community_events(request, community_id, event_id=None):
             event = db.query(WebCommunityEvent).filter_by(id=event_id, community_id=community_id).first()
             if not event:
                 return JsonResponse({'error': 'Not found'}, status=404)
+            if not is_owner and _external_group_event(event):
+                return JsonResponse({'error': 'Only the owner can change a linked event.'}, status=403)
 
             try:
                 body = json.loads(request.body) if request.body else {}
@@ -4600,6 +4758,8 @@ def api_community_events(request, community_id, event_id=None):
                     WebCommunityEvent.create_discord_event == True,
                     WebCommunityEvent.is_cancelled == False,
                 ).all()
+                if not is_owner and any(_external_group_event(item) for item in series_rows):
+                    return JsonResponse({'error': 'Only the owner can cancel a linked event series.'}, status=403)
                 native_failures = []
                 for native_event in native_rows:
                     result = _sync_native_discord_event(db, community, native_event, action='delete')
@@ -4613,6 +4773,8 @@ def api_community_events(request, community_id, event_id=None):
                     }, status=502)
                 from app.questlog_web.legacy_history import remove_legacy_history_source
                 for series_event in series_rows:
+                    if alerts_ready and series_event.starts_at >= now:
+                        group_alerts.rsvp_notice(db, series_event, user_id, now, cancelled=True)
                     remove_legacy_history_source(
                         db,
                         user_id=series_event.created_by,
@@ -4649,6 +4811,8 @@ def api_community_events(request, community_id, event_id=None):
                 source_type='community_event',
                 source_id=str(event.id),
             )
+            if alerts_ready:
+                group_alerts.rsvp_notice(db, event, user_id, now, cancelled=True)
             event.is_cancelled = True
             event.updated_at = now
             db.commit()
@@ -4677,7 +4841,7 @@ def api_community_event_rsvp(request, community_id, event_id):
     with get_db_session() as db:
         event = db.query(WebCommunityEvent).filter_by(
             id=event_id, community_id=community_id, is_cancelled=False
-        ).first()
+        ).with_for_update().first()
         if not event:
             return JsonResponse({'error': 'Not found'}, status=404)
 
@@ -4733,7 +4897,7 @@ def api_community_integrations(request, community_id):
                 return JsonResponse({'error': 'Invalid webhook URL'}, status=400)
             import requests as _req
             try:
-                resp = _req.post(url, json={
+                resp = request_community_webhook(_req.post, url, json={
                     'embeds': [{
                         'title': 'QuestLog Webhook Test',
                         'description': f'Webhook from **{community.name}** is working correctly.',
@@ -5955,6 +6119,8 @@ def api_games(request):
         # the same unified group as one community so Discord and Fluxer do not
         # produce duplicate chips. Older ungrouped rows are deduplicated by
         # normalized display name.
+        from app.communities_social.gamer_hubs import community_discovery_games
+
         communities_by_name = {}
         community_rows = db.query(WebCommunity).filter(
             WebCommunity.allow_discovery == True,
@@ -5966,12 +6132,7 @@ def api_games(request):
             community = representative_community(community_group)
             community_games = []
             for connection in community_group:
-                try:
-                    connection_games = json.loads(connection.games or '[]')
-                except (TypeError, ValueError):
-                    connection_games = []
-                if isinstance(connection_games, list):
-                    community_games.extend(connection_games)
+                community_games.extend(community_discovery_games(db, connection))
             for community_game in community_games:
                 if isinstance(community_game, dict):
                     community_game = (
@@ -6047,7 +6208,7 @@ def api_games(request):
                     'name': community.name,
                     'member_count': community.member_count or 0,
                     'icon_url': community.icon_url or '',
-                    'url': f'/communities/{_community_slug(community.name)}/',
+                    'url': reverse('questlog_web_community_detail', args=[community.id]),
                 } for community in game_communities[:2]],
                 'hosted_server_count': len(hosted_games),
                 'hosted_server_url': '/hosted-games/' if hosted_games else None,
@@ -6339,6 +6500,7 @@ def api_igdb_search(request):
     """
     from app.utils.igdb import normalize_igdb_search_query
 
+    hub_picker = request.GET.get('purpose') == 'gamer-hub'
     q = normalize_igdb_search_query(request.GET.get('q', ''))
     if len(q) < 2:
         return JsonResponse({'games': []})
@@ -6348,6 +6510,8 @@ def api_igdb_search(request):
     # Staging and offline development deliberately run without production IGDB
     # credentials. Use QuestLog's own catalogs directly in that environment.
     if not os.getenv('IGDB_CLIENT_ID') or not os.getenv('IGDB_CLIENT_SECRET'):
+        if hub_picker:
+            return JsonResponse({'error': 'IGDB search is temporarily unavailable.'}, status=503)
         return JsonResponse({'games': _local_game_search(q, limit)})
 
     try:
@@ -6360,6 +6524,10 @@ def api_igdb_search(request):
             loop.close()
             asyncio.set_event_loop(None)
 
+        if hub_picker:
+            from app.communities_social.gamer_hubs import igdb_choice
+
+            return JsonResponse({'games': [choice for game in games if (choice := igdb_choice(game))]})
         if not games:
             return JsonResponse({'games': _local_game_search(q, limit)})
 
@@ -6442,6 +6610,8 @@ def api_igdb_search(request):
 
     except Exception as e:
         logger.error("IGDB search error: %s", safe_exception_summary(e))
+        if hub_picker:
+            return JsonResponse({'error': 'IGDB search is temporarily unavailable.'}, status=503)
         return JsonResponse({'games': _local_game_search(q, limit)})
 
 
@@ -7186,6 +7356,7 @@ def api_community_set_primary(request, community_id):
         community.is_primary = True
         community.updated_at = int(time.time())
         db.commit()
+    invalidate_web_user_navigation(request.web_user.id)
     return JsonResponse({'success': True})
 
 
@@ -7473,8 +7644,8 @@ def api_calendar_event_detail(request):
                     for rsvp, u in rsvps
                 ]
 
-                from app.questlog_web.views_pages import _community_slug
-                slug = _community_slug(community.name)
+                from app.questlog_web.views_pages import _community_public_url, _community_route_key
+                slug = _community_route_key(db, community)
                 # Find the wall post linked to this event
                 event_post = db.query(WebCommunityPost).filter_by(
                     event_id=event.id, is_deleted=False, parent_id=None
@@ -7499,6 +7670,7 @@ def api_calendar_event_detail(request):
                     'community_id': community.id,
                     'community_name': community.name,
                     'community_slug': slug,
+                    'community_url': _community_public_url(db, community),
                     'attendees': attendees,
                     'is_past': _community_event_has_ended(event, now),
                     'event_post_id': event_post.id if event_post else None,

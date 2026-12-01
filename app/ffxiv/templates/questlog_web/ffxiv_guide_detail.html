@@ -75,10 +75,10 @@ const INITIAL_COMMENTS = {{ comments|safe }};
           <span id="likeBtnLabel">{% if guide.liked %}Liked{% else %}Like{% endif %}</span>
         </button>
         {% endif %}
-        <a href="{{ discord_channel }}" target="_blank" rel="noopener"
+        <a href="{{ fluxer_channel }}" target="_blank" rel="noopener"
            class="flex items-center gap-2 px-3 py-2 bg-indigo-600/20 border border-indigo-500/40 text-indigo-300 rounded-lg text-sm hover:bg-indigo-600/30 transition">
-          <i class="fab fa-discord" aria-hidden="true"></i>
-          Discuss in Discord
+          <img src="{% static 'img/siteassets/fluxer-favicon.png' %}" width="16" height="16" class="inline-block rounded-sm" alt="">
+          Discuss in Fluxer
         </a>
         {% if is_author or is_admin %}
         <a href="/ffxiv/tools/job-guides/guide/{{ guide.slug }}/edit/"
@@ -204,16 +204,16 @@ const INITIAL_COMMENTS = {{ comments|safe }};
     <div id="noComments" class="hidden text-center text-gray-500 py-6 text-sm">No comments yet - be the first to contribute.</div>
   </div>
 
-  <!-- Discord CTA -->
+  <!-- Fluxer CTA -->
   <div class="bg-indigo-950/30 border border-indigo-800/30 rounded-xl p-5 flex items-center justify-between gap-4 flex-wrap">
     <div>
       <p class="text-white font-semibold text-sm">Want to theory craft in real time?</p>
-      <p class="text-gray-400 text-xs mt-0.5">Take the conversation to Discord, where the community can help work through the details.</p>
+      <p class="text-gray-400 text-xs mt-0.5">Take the conversation to Fluxer, where the community can help work through the details.</p>
     </div>
-    <a href="{{ discord_channel }}" target="_blank" rel="noopener"
+    <a href="{{ fluxer_channel }}" target="_blank" rel="noopener"
        class="flex-shrink-0 flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-semibold transition">
-      <i class="fab fa-discord" aria-hidden="true"></i>
-      Open Discord
+      <img src="{% static 'img/siteassets/fluxer-favicon.png' %}" width="16" height="16" class="inline-block rounded-sm" alt="">
+      Discuss in Fluxer
     </a>
   </div>
 

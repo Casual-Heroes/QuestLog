@@ -25,7 +25,7 @@ _LANDING_GAME_CAPABILITIES = {
     'elden_ring': {
         'name': 'Elden Ring', 'aliases': ['elden ring'],
         'hub_href': '/soulslike/elden-ring/',
-        'cover_url': 'https://shared.steamstatic.com/store_item_assets/steam/apps/1245620/library_600x900.jpg',
+        'cover_url': '/static/questlog_web/hub-covers/elden-ring.3ad82b55c246.webp',
         'badge': 'Live Tracking',
         'capabilities': ['Journeys', 'Builds', 'Live Tracking', 'Bosses'],
         'destination': 'soulslike', 'label': 'Elden Ring Journey tools',
@@ -38,7 +38,7 @@ _LANDING_GAME_CAPABILITIES = {
     'elden_ring_reforged': {
         'name': 'Elden Ring Reforged', 'aliases': ['elden ring reforged'],
         'hub_href': '/soulslike/err/',
-        'cover_url': '/api/library/cover-fallback/?name=Elden%20Ring%20Reforged',
+        'cover_url': '/static/questlog_web/hub-covers/elden-ring-reforged.625ba6992461.webp',
         'badge': 'Live Tracking',
         'capabilities': ['Journeys', 'Reforged Builds', 'Live Tracking', 'Overlays'],
         'destination': 'soulslike', 'label': 'Elden Ring Reforged Journey tools',
@@ -48,10 +48,38 @@ _LANDING_GAME_CAPABILITIES = {
             {'href': '/soulslike/builder/?game=err', 'icon': 'shield-halved', 'title': 'Plan a Reforged Build', 'copy': 'Use the Reforged builder', 'color': 'violet', 'intent': 'build'},
         ],
     },
+    'elden_ring_vins': {
+        'name': 'Elden Ring Vins', 'aliases': ['elden ring vins', 'vins'],
+        'hub_href': '/soulslike/elden-ring-vins/',
+        'cover_url': '/static/questlog_web/vins.0366f4e9a9d9.webp',
+        'art_fit': 'contain',
+        'badge': 'Journey + Build',
+        'capabilities': ['Journey + Build', 'Equipment', 'Boss phases', 'Acquisition'],
+        'destination': 'soulslike', 'label': 'Elden Ring Vins tools',
+        'copy': 'Plan Vins equipment and compare weapon scaling. Live tracking coming soon.',
+        'actions': [{'href': '/soulslike/elden-ring-vins/builder/', 'icon': 'shield-halved',
+                     'title': 'Plan a Vins Build', 'copy': 'Create a browser draft with Vins equipment',
+                     'color': 'teal', 'intent': 'build'},
+                    {'href': '/soulslike/database/elden-ring-vins/', 'icon': 'book',
+                     'title': 'Explore Vins', 'copy': 'Browse the isolated Vins release',
+                     'color': 'violet', 'intent': 'reference'}],
+    },
+    'elden_ring_convergence': {
+        'name': 'Elden Ring The Convergence', 'aliases': ['elden ring convergence', 'the convergence'],
+        'hub_href': '/soulslike/elden-ring-convergence/',
+        'cover_url': '/static/questlog_web/convergence.0c6caa4848a6.jpg',
+        'art_fit': 'contain', 'art_backdrop': True,
+        'badge': 'Journey + Build', 'capabilities': ['Weapons', 'Spells', 'Armor', 'Talismans', 'Shops'],
+        'destination': 'soulslike', 'label': 'The Convergence reference',
+        'copy': 'Explore Convergence equipment and spells. Live tracking coming soon.',
+        'actions': [{'href': '/soulslike/database/elden-ring-convergence/', 'icon': 'book',
+                     'title': 'Browse database', 'copy': 'Find a Convergence regulation row',
+                     'color': 'violet', 'intent': 'reference'}],
+    },
     'mortal_shell_2': {
         'name': 'Mortal Shell II', 'aliases': ['mortal shell ii', 'mortal shell 2'],
         'hub_href': '/soulslike/mortal-shell-2/',
-        'cover_url': '/api/library/cover-fallback/?name=Mortal%20Shell%20II',
+        'cover_url': '/static/questlog_web/hub-covers/mortal-shell-ii.875a3702a2e8.webp',
         'badge': 'Journey + Build',
         'capabilities': ['Journeys', 'Builds', 'Bosses', 'Reference'],
         'destination': 'soulslike', 'label': 'Mortal Shell II Journey tools',
@@ -64,7 +92,7 @@ _LANDING_GAME_CAPABILITIES = {
     'remnant_2': {
         'name': 'Remnant II', 'aliases': ['remnant ii', 'remnant 2'],
         'hub_href': '/soulslike/r2/',
-        'cover_url': 'https://shared.steamstatic.com/store_item_assets/steam/apps/1282100/library_600x900.jpg',
+        'cover_url': '/static/questlog_web/hub-covers/remnant-ii.e66a95c54efe.webp',
         'badge': 'Journey + Build',
         'capabilities': ['Builds', 'Archetypes', 'Equipment', 'Shared Journeys'],
         'destination': 'soulslike', 'label': 'Remnant II Journey tools',
@@ -79,7 +107,7 @@ _LANDING_GAME_CAPABILITIES = {
         'name': 'No Rest for the Wicked',
         'aliases': ['no rest for the wicked', 'nrftw'],
         'hub_href': '/soulslike/nrftw/',
-        'cover_url': 'https://shared.steamstatic.com/store_item_assets/steam/apps/1371980/library_600x900.jpg',
+        'cover_url': '/static/questlog_web/hub-covers/no-rest-for-the-wicked.6c7fdb3cab60.webp',
         'badge': 'Journey + Build',
         'capabilities': ['Journeys', 'Builds', 'Items', 'World Reference'],
         'destination': 'soulslike', 'label': 'No Rest for the Wicked tools',
@@ -92,8 +120,8 @@ _LANDING_GAME_CAPABILITIES = {
     'enshrouded': {
         'name': 'Enshrouded', 'aliases': ['enshrouded'],
         'hub_href': '/survival/enshrouded/',
-        'cover_url': 'https://shared.steamstatic.com/store_item_assets/steam/apps/1203620/library_600x900.jpg',
-        'badge': 'Shared Realm',
+        'cover_url': '/static/questlog_web/hub-covers/enshrouded.bc4a047d52e7.webp',
+        'badge': 'Journey + Build',
         'capabilities': ['Realm Status', 'World Rules', 'Expeditions', 'Realm Chronicle'],
         'destination': 'survival', 'label': 'Enshrouded server and community tools',
         'copy': 'Follow ShroudQuest, form expeditions, and share what the realm discovers and builds.',
@@ -106,9 +134,9 @@ _LANDING_GAME_CAPABILITIES = {
         'name': 'Final Fantasy XIV',
         'aliases': ['final fantasy xiv', 'final fantasy 14', 'ffxiv'],
         'hub_href': '/ffxiv/tools/',
-        'cover_url': 'https://shared.steamstatic.com/store_item_assets/steam/apps/39210/library_600x900.jpg',
+        'cover_url': '/static/questlog_web/hub-covers/final-fantasy-xiv.e1a81e2676eb.webp',
         'badge': 'Utility Suite',
-        'capabilities': ['Character Tools', 'Planning', 'Collections', 'Free Company'],
+        'capabilities': ['Character Tools', 'Planning', 'Collections', 'Free Company', 'Alfador-FFXIV'],
         'destination': 'ffxiv', 'label': 'Final Fantasy XIV utility suite',
         'copy': 'Use character, collection, reset, hunt, market, planning, and Free Company tools.',
         'actions': [
@@ -116,14 +144,27 @@ _LANDING_GAME_CAPABILITIES = {
             {'href': '/gamers/?game=Final%20Fantasy%20XIV#by-game', 'icon': 'users', 'title': 'Find Players', 'copy': 'See who else plays FFXIV', 'color': 'emerald', 'intent': 'players'},
         ],
     },
+    'wow_forever': {
+        'name': 'WoW Forever', 'aliases': ['wow forever', 'world of warcraft forever'],
+        'hub_href': '/mmo/wow-forever/',
+        'cover_url': '/static/questlog_web/hub-covers/wow-forever.2cf400ce5136.webp',
+        'badge': 'Utility Suite',
+        'capabilities': ['Alfador-WoW', 'Quest Database', 'My Character'],
+        'destination': 'mmo', 'label': 'WoW Forever utility suite',
+        'copy': 'Find quests, view your character, and meet the Alfador-WoW add-on.',
+        'actions': [
+            {'href': '/mmo/wow-forever/quests/', 'icon': 'book', 'title': 'Browse Quests', 'copy': 'Search by quest name or ID', 'color': 'violet'},
+            {'href': '/mmo/wow-forever/alfador-wow/', 'icon': 'puzzle-piece', 'title': 'Open Alfador-WoW', 'copy': 'See how the add-on works', 'color': 'indigo'},
+        ],
+    },
     'crimson_desert': {
         'name': 'Crimson Desert', 'aliases': ['crimson desert'],
         'hub_href': '/soulslike/crimson-desert/',
-        'cover_url': '/api/library/cover-fallback/?name=Crimson%20Desert',
-        'badge': 'Preview',
+        'cover_url': '/static/questlog_web/hub-covers/crimson-desert.e810f30e4f63.webp',
+        'badge': 'Journey + Build',
         'capabilities': ['Builds', 'Database', 'Manual Journeys', 'Objectives'],
         'destination': 'crimson_desert', 'label': 'Crimson Desert planning tools',
-        'copy': 'Explore the current preview hub, equipment database, and build planner.',
+        'copy': 'Track your Journey, look up equipment, and plan a build.',
         'actions': [
             {'href': '/soulslike/runs/?game=crimson_desert', 'icon': 'route', 'title': 'Start a Journey', 'copy': 'Create a private Crimson Desert Journey', 'color': 'amber', 'intent': 'tracker'},
             {'href': '/soulslike/crimson-desert/builder/', 'icon': 'shield-halved', 'title': 'Plan a Build', 'copy': 'Use the current equipment planner', 'color': 'rose', 'intent': 'build'},
@@ -134,7 +175,7 @@ _LANDING_GAME_CAPABILITIES = {
         'name': "Dragon's Dogma 2",
         'aliases': ["dragon's dogma 2", 'dragons dogma 2', 'dd2'],
         'hub_href': '/soulslike/database/dragons-dogma-2/',
-        'cover_url': 'https://shared.steamstatic.com/store_item_assets/steam/apps/2054970/library_600x900.jpg',
+        'cover_url': '/static/questlog_web/hub-covers/dragons-dogma-2.7f4e294529b4.webp',
         'badge': 'Journey + Build',
         'capabilities': [
             'Journeys', 'Arisen Builds', 'Pawn Builds', 'Game Database',
@@ -175,10 +216,7 @@ _LANDING_GAME_CAPABILITIES = {
     'helldivers_2': {
         'name': 'Helldivers 2', 'aliases': ['helldivers 2', 'helldivers ii'],
         'hub_href': '/helldivers-2/',
-        'cover_url': (
-            '/api/library/cover-fallback/'
-            '?name=Helldivers%202&sid=553850'
-        ),
+        'cover_url': '/static/questlog_web/hub-covers/helldivers-2.e21293659a7a.webp',
         'badge': 'Operations Hub',
         'hub_cta': 'Open Operations Hub',
         'capabilities': [
@@ -199,7 +237,7 @@ _LANDING_PLANNED_GAMES = ({
     'name': 'Soulframe',
     'badge': 'Planned',
     'copy': 'A dedicated Game Hub is planned. Live tools will appear only when they are ready to use.',
-    'cover_url': '/api/library/cover-fallback/?name=Soulframe',
+    'cover_url': '/static/questlog_web/hub-covers/soulframe.2b5350b20e5d.webp',
 },)
 
 _LANDING_JOURNEY_EXAMPLES = {

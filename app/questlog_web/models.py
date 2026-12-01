@@ -57,6 +57,9 @@ class WebUser(Base):
     steam_avatar = Column(String(500), nullable=True)
     steam_profile_url = Column(String(500), nullable=True)
 
+    # Original registration provider, independent of linked accounts.
+    signup_method = Column(String(16), nullable=True)
+
     # Optional linked accounts
     discord_id = Column(String(50), unique=True, nullable=True, index=True)
     discord_username = Column(String(100), nullable=True)

@@ -1,0 +1,72 @@
+{
+  "schema": "questlog.er-err.boss-handoff-receipt.v1",
+  "handoff_archive": {
+    "name": "questlog_er_err_boss_handoff_final.zip",
+    "sha256": "6946037da80ae4f02e98138959bfa2d29adbd9be2bf761b06fdc12c252a872d8"
+  },
+  "extractor": "WitchyBND 3.0.1.0",
+  "versions": {
+    "elden_ring": "1.17.3",
+    "err": "2.3.7.1"
+  },
+  "sources": {
+    "elden_ring_npc_param": {
+      "sha256": "04bd8d406fe0de9969b33a492587893ba8960706e80b756d10f6f460733860ef"
+    },
+    "err_npc_param": {
+      "sha256": "bb4564bd7e4fbb0a80326c3b198bab006bab6ef111543b625c4efc036a2fd69a"
+    }
+  },
+  "boss_diffs": {
+    "elden_ring": {
+      "baseline_version": "1.17.1",
+      "current_version": "1.17.3",
+      "referenced_npc_rows": 743,
+      "changed_rows": [],
+      "missing_rows": [],
+      "safe_to_carry_forward": true
+    },
+    "err": {
+      "baseline_version": "2.3.6.3",
+      "current_version": "2.3.7.1",
+      "referenced_npc_rows": 720,
+      "changed_rows": [
+        {
+          "table": "NpcParam",
+          "row_id": 46200062,
+          "field": "hp",
+          "before": 5988,
+          "after": 6766
+        }
+      ],
+      "missing_rows": [],
+      "safe_to_carry_forward": false
+    }
+  },
+  "current_err_rows": {
+    "46200062": {
+      "hp": 6766
+    }
+  },
+  "verified_player_style_chara_init": {
+    "Patches (Murkwater Cave)": 23090,
+    "Necromancer Garris (Hidden Path to the Haligtree)": 23760,
+    "Esgar, Priest of Blood (Leyndell, Royal Capital)": 23860,
+    "Roundtable Knight Vyke (Mountaintops of the Giants)": 23040,
+    "Blackgaol Knight (Gravesite Plain)": 2024240,
+    "Ancient Dragon-Man (Gravesite Plain)": 2024071,
+    "Dancer of Ranah (Cerulean Coast)": 2024220,
+    "Red Bear (Scadu Altus)": 2024210,
+    "Rakshasa (Scadu Altus)": 2024230,
+    "Count Ymir, Mother of Fingers (Scadu Altus)": 2024201,
+    "Ancient Dragon-Man (Jagged Peak)": 2024070,
+    "Lamenter (Charo's Hidden Grave)": 2024270,
+    "Flamelost Knight (Serpentine Depths)": 23830
+  },
+  "limitations": [
+    "The handoff proves semantic equality only for referenced NpcParam rows where a version-matched baseline was supplied.",
+    "Current MSB files were decoded, but whole-bank current-version EMEVD decompilation did not complete.",
+    "Final encounter HP, unresolved dynamic-copy behavior, and incomplete player-style scaling remain unpublished.",
+    "Ambiguous phase and component records without a game identifier were not promoted."
+  ]
+}

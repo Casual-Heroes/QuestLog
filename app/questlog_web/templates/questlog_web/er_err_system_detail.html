@@ -1,0 +1,157 @@
+{% extends "questlog_web/base_web.html" %}
+{% block title %}{{ item.name }} · {{ entity_label }} · QuestLog{% endblock %}
+{% block extra_css %}
+<style nonce="{{ request.csp_nonce }}">
+.esd-page{--esd:#a78bfa;position:relative;isolation:isolate}.esd-page:before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(circle at 78% 5%,rgba(124,58,237,.18),transparent 31%),radial-gradient(circle at 8% 55%,rgba(30,64,175,.10),transparent 26%)}
+.esd-hero{position:relative;overflow:hidden;background:linear-gradient(135deg,rgba(23,18,38,.98),rgba(5,5,7,.98) 62%)}.esd-hero:after{content:"";position:absolute;right:-70px;top:-90px;width:310px;height:310px;border:1px solid rgba(167,139,250,.13);border-radius:50%;box-shadow:0 0 0 36px rgba(139,92,246,.035),0 0 0 72px rgba(139,92,246,.025)}
+.esd-icon{display:flex;width:104px;height:104px;flex:none;align-items:center;justify-content:center;overflow:hidden;border:1px solid rgba(167,139,250,.45);border-radius:22px;background:radial-gradient(circle at 35% 30%,rgba(139,92,246,.3),rgba(0,0,0,.72));box-shadow:0 16px 45px rgba(0,0,0,.38)}.esd-icon img{width:88px;height:88px;object-fit:contain;filter:drop-shadow(0 8px 14px rgba(0,0,0,.55))}.esd-icon i{font-size:38px;color:#c4b5fd}
+.esd-panel{background:linear-gradient(145deg,rgba(15,15,18,.97),rgba(5,5,7,.98));box-shadow:0 18px 45px rgba(0,0,0,.18)}.esd-page h2{display:flex;align-items:center;gap:.65rem;letter-spacing:-.02em}.esd-page h2:not(.esd-no-mark):before{content:"";width:8px;height:24px;flex:none;border-radius:999px;background:linear-gradient(#c4b5fd,#6d28d9);box-shadow:0 0 18px rgba(139,92,246,.5)}.esd-page h2>i{color:#a78bfa;font-size:.85em;filter:drop-shadow(0 0 10px rgba(139,92,246,.4))}.esd-tier{background:linear-gradient(145deg,rgba(76,29,149,.2),rgba(5,5,7,.9))}
+.esd-page .bg-neutral-950{background:linear-gradient(145deg,rgba(16,16,21,.98),rgba(5,5,8,.98))}.esd-page .border-neutral-800{border-color:rgba(82,82,102,.62)}.esd-page section>.rounded-2xl{box-shadow:0 16px 40px rgba(0,0,0,.16)}.esd-page article{transition:border-color .18s ease,transform .18s ease}.esd-page article:hover{border-color:rgba(139,92,246,.48)}
+.esd-loadout-icon{display:flex;width:64px;height:64px;flex:none;align-items:center;justify-content:center;overflow:hidden;border-radius:14px;border:1px solid rgba(139,92,246,.35);background:radial-gradient(circle at 35% 30%,rgba(124,58,237,.22),rgba(0,0,0,.65))}.esd-loadout-icon img{width:56px;height:56px;object-fit:contain;filter:drop-shadow(0 6px 10px rgba(0,0,0,.6))}.esd-loadout-icon i{color:#a78bfa;font-size:22px}
+@media(max-width:640px){.esd-icon{width:78px;height:78px;border-radius:17px}.esd-icon img{width:66px;height:66px}.esd-icon i{font-size:29px}}
+</style>
+{% endblock %}
+{% block content %}
+<main class="esd-page mx-auto min-h-screen max-w-6xl px-4 py-8 sm:px-6">
+  <a href="{{ back_url }}" class="text-sm font-bold text-violet-300 hover:text-violet-200">← Back to {{ entity_type|title }}</a>
+  <header class="esd-hero mt-5 rounded-3xl border border-violet-800/60 p-6 sm:p-8">
+    <div class="relative z-10 flex flex-col gap-6 sm:flex-row sm:items-center">
+      <div class="esd-icon">{% if hero_icon_url %}<img src="{{ hero_icon_url }}" alt="" loading="eager">{% else %}<i class="fas {{ entity_icon }}" aria-hidden="true"></i>{% endif %}</div>
+      <div class="min-w-0"><p class="text-[10px] font-black uppercase tracking-[.2em] text-violet-300">{{ game_name }} · {{ entity_label }}</p><h1 class="mt-3 text-4xl font-black text-white sm:text-5xl">{{ item.name }}</h1>{% if item.description and entity_type != 'spirits' %}<p class="mt-4 max-w-4xl whitespace-pre-line text-sm leading-7 text-neutral-200">{{ item.description }}</p>{% endif %}{% if entity_type != 'spirits' %}<span class="mt-5 inline-flex rounded-full border border-emerald-800 bg-emerald-950/40 px-3 py-1 text-[10px] font-black uppercase tracking-wider text-emerald-300">Regulation-backed</span>{% endif %}</div>
+    </div>
+  </header>
+
+  {% if database_slug == 'elden-ring-reforged' and entity_type == 'tears' %}
+  {% include 'questlog_web/partials/equipment_acquisitions.html' with panel_class="esd-panel" acquisition_heading="How to get this Crystal Tear" acquisition_rows=item.system_acquisition_rows acquisition_map_url=item.acquisition_map_url only %}
+  {% elif entity_type == 'fortunes' %}
+  {% include 'questlog_web/partials/equipment_acquisitions.html' with panel_class="esd-panel" acquisition_heading="How to unlock this Fortune" acquisition_rows=item.system_acquisition_rows acquisition_map_url=item.acquisition_map_url only %}
+  {% elif item.acquisitions and entity_type != 'spirits' %}
+  <section class="esd-panel mt-6 rounded-2xl border border-neutral-800 p-6">
+    <h2 class="text-2xl font-black text-white">How to get it</h2>
+    <ul class="mt-4 space-y-3">
+      {% for acquisition in item.acquisitions %}
+      <li>
+        <strong class="text-white">{{ acquisition.label }}</strong>
+        {% if acquisition.description %}<p class="mt-1 text-sm text-neutral-200">{{ acquisition.description }}</p>{% endif %}
+        {% if acquisition.price > 0 %}<p class="mt-1 text-sm text-neutral-300">{{ acquisition.price }} {{ acquisition.currency|default:"runes" }}</p>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% if item.acquisition_item_url %}<a class="mt-4 inline-block font-bold text-violet-200 hover:text-white" href="{{ item.acquisition_item_url }}">Open item and map details →</a>{% endif %}
+  </section>
+  {% endif %}
+
+  {% if entity_type == 'affinities' %}
+  <section class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <article class="rounded-xl border border-neutral-800 bg-neutral-950 p-4"><i class="fas fa-khanda text-violet-300" aria-hidden="true"></i><span class="ml-2 text-xs text-neutral-500">Compatible weapons</span><strong class="mt-3 block text-2xl text-white">{{ item.weapon_count }}</strong></article>
+    <article class="rounded-xl border border-neutral-800 bg-neutral-950 p-4"><i class="fas fa-hammer text-violet-300" aria-hidden="true"></i><span class="ml-2 text-xs text-neutral-500">Whetblade</span><strong class="mt-3 block text-white">{{ item.whetblade|default:'Weapon-specific' }}</strong></article>
+    <article class="rounded-xl border border-neutral-800 bg-neutral-950 p-4"><i class="fas fa-burst text-violet-300" aria-hidden="true"></i><span class="ml-2 text-xs text-neutral-500">Damage channels</span><strong class="mt-3 block text-white">{{ item.damage_types|join:', '|default:item.damage_type_change }}</strong></article>
+    <article class="rounded-xl border border-neutral-800 bg-neutral-950 p-4"><i class="fas fa-chart-line text-violet-300" aria-hidden="true"></i><span class="ml-2 text-xs text-neutral-500">Scaling attributes</span><strong class="mt-3 block text-white">{{ item.scaling_stats|join:', '|default:item.scaling_stat }}</strong></article>
+  </section>
+  {% elif entity_type == 'enkindling' %}
+  <section class="mt-6 rounded-2xl border border-neutral-800 bg-neutral-950 p-6"><h2 class="text-2xl font-black text-white">Rarity effects</h2><p class="mt-2 text-sm text-neutral-400">Eligible affinity: {{ item.affinity|default:'Any affinity' }}</p><div class="mt-5 grid gap-3 md:grid-cols-3">{% for tier in item.tiers %}<article class="rounded-xl border border-neutral-700 bg-black p-4"><strong class="text-amber-200">{{ tier.rarity|default:tier.star }}{% if tier.star %} · {{ tier.star }}★{% endif %}</strong><p class="mt-3 text-sm leading-6 text-neutral-200">{{ tier.text }}</p>{% if tier.static_effect_rows %}<dl class="mt-3 text-xs text-neutral-400">{% for row in tier.static_effect_rows %}<div class="flex justify-between gap-3"><dt>{{ row.label }}</dt><dd class="text-neutral-200">{{ row.value }}</dd></div>{% endfor %}</dl>{% endif %}</article>{% endfor %}</div></section>
+  {% elif entity_type == 'fortunes' %}
+  <section class="mt-6 grid gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(300px,.65fr)]">
+    <article class="esd-panel rounded-2xl border border-neutral-800 p-6">
+      <div class="flex items-center gap-3"><span class="flex h-10 w-10 items-center justify-center rounded-xl border border-violet-700/60 bg-violet-950/40 text-violet-200"><i class="fas fa-crown" aria-hidden="true"></i></span><h2 class="esd-no-mark text-2xl font-black text-white">Major Fortune</h2></div>
+      <div class="mt-5 grid gap-4 sm:grid-cols-2">
+        {% if item.buffs %}<div class="rounded-xl border border-emerald-900/70 bg-emerald-950/20 p-4"><h3 class="text-xs font-black uppercase tracking-wider text-emerald-300">Benefits</h3><ul class="mt-3 space-y-2 text-sm leading-6 text-neutral-200">{% for value in item.buffs %}<li class="flex gap-2"><span class="text-emerald-300">+</span><span>{{ value }}</span></li>{% endfor %}</ul></div>{% endif %}
+        {% if item.drawbacks %}<div class="rounded-xl border border-red-900/70 bg-red-950/20 p-4"><h3 class="text-xs font-black uppercase tracking-wider text-red-300">Tradeoffs</h3><ul class="mt-3 space-y-2 text-sm leading-6 text-neutral-200">{% for value in item.drawbacks %}<li class="flex gap-2"><span class="text-red-300">−</span><span>{{ value }}</span></li>{% endfor %}</ul></div>{% endif %}
+      </div>
+      {% if item.mechanic %}<section class="mt-5 rounded-2xl border border-violet-800/60 bg-violet-950/15 p-5"><p class="text-[10px] font-black uppercase tracking-[.18em] text-violet-300">Unique mechanic</p><h3 class="mt-2 text-xl font-black text-white">{{ item.mechanic.title }}</h3>{% if item.mechanic.points %}<ul class="mt-4 space-y-3 text-sm leading-6 text-neutral-200">{% for point in item.mechanic.points %}<li class="flex gap-3"><i class="fas fa-diamond mt-1.5 text-[8px] text-violet-300" aria-hidden="true"></i><span>{{ point }}</span></li>{% endfor %}</ul>{% endif %}{% if item.mechanic.tiers %}<div class="mt-5 grid gap-3 sm:grid-cols-3">{% for tier in item.mechanic.tiers %}<article class="esd-tier rounded-xl border border-violet-800/50 p-4"><strong class="text-violet-200">{{ tier.label }}</strong><p class="mt-2 text-xs leading-5 text-neutral-200">{{ tier.effect }}</p></article>{% endfor %}</div>{% endif %}{% if item.mechanic.warnings %}<div class="mt-4 rounded-xl border border-amber-800/70 bg-amber-950/20 p-4"><strong class="text-xs font-black uppercase tracking-wider text-amber-300">At maximum Zeal</strong><ul class="mt-2 space-y-2 text-sm leading-6 text-amber-50">{% for warning in item.mechanic.warnings %}<li>{{ warning }}</li>{% endfor %}</ul></div>{% endif %}</section>{% endif %}
+    </article>
+    <article class="esd-panel rounded-2xl border border-neutral-800 p-6">
+      <div class="flex items-center gap-3"><span class="flex h-10 w-10 items-center justify-center rounded-xl border border-sky-800/60 bg-sky-950/30 text-sky-200"><i class="fas fa-star-half-stroke" aria-hidden="true"></i></span><h2 class="esd-no-mark text-2xl font-black text-white">Minor Fortune</h2></div>
+      <p class="mt-5 text-sm leading-7 text-neutral-200">{{ item.minor_effects|default:item.mechanic.minor_note|default:'This Fortune is not available in the Minor slot.' }}</p>
+    </article>
+  </section>
+  {% elif entity_type == 'curios' %}
+  <section class="mt-6 grid gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(320px,.65fr)]">
+    <article class="esd-panel rounded-2xl border border-neutral-800 p-6">
+      <h2 class="text-2xl font-black text-white">Choose one Curio effect</h2>
+      <div class="mt-4 rounded-xl border border-violet-800/60 bg-violet-950/20 p-4"><span class="text-[10px] font-black uppercase tracking-wider text-violet-300">Activation trigger</span><strong class="mt-2 block text-white">{{ item.trigger|default:'Not documented' }}</strong></div>
+      <div class="mt-5 grid gap-3">{% for choice in item.choices %}<article class="esd-tier rounded-xl border border-violet-800/50 p-5"><div class="flex items-start gap-3"><span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-violet-700 bg-violet-950 text-xs font-black text-violet-200">{{ forloop.counter }}</span><div><strong class="text-white">{{ choice.name }}</strong><p class="mt-2 text-sm leading-7 text-neutral-200">{{ choice.description }}</p></div></div></article>{% endfor %}</div>
+    </article>
+    <article class="esd-panel rounded-2xl border border-neutral-800 p-6">
+      <h2 class="text-2xl font-black text-white">Where to find it</h2>
+      <p class="mt-4 whitespace-pre-line text-sm leading-7 text-neutral-200">{{ item.acquisition|default:'No acquisition method is documented in the current catalog.' }}</p>
+      {% if item.map_locations %}<div class="mt-5 space-y-3">{% for location in item.map_locations %}<div class="rounded-xl border {% if location.location_accuracy == 'exact' %}border-emerald-900/60 bg-emerald-950/20{% else %}border-sky-900/60 bg-sky-950/20{% endif %} p-5"><span class="text-[10px] font-black uppercase tracking-wider {% if location.location_accuracy == 'exact' %}text-emerald-300{% else %}text-sky-300{% endif %}">{% if location.location_accuracy == 'exact' %}Verified Curio pickup{% else %}Navigation anchor{% endif %}</span><strong class="mt-2 block text-white">{{ location.display_label }}</strong>{% if location.description %}<p class="mt-2 text-xs leading-6 text-neutral-300">{{ location.description }}</p>{% endif %}<a href="{{ location.map_url }}" class="mt-4 inline-flex items-center gap-2 rounded-lg border border-neutral-700 px-3 py-2 text-sm font-bold text-white hover:border-violet-400"><i class="fas fa-map-location-dot" aria-hidden="true"></i>Show on map</a></div>{% endfor %}</div>{% endif %}
+      <div class="mt-5 flex flex-wrap gap-3 border-t border-neutral-800 pt-5">{% if item.goods_url %}<a href="{{ item.goods_url }}" class="text-sm font-bold text-violet-300 hover:text-violet-200">Base item record →</a>{% endif %}{% if item.sealed_goods_url %}<a href="{{ item.sealed_goods_url }}" class="text-sm font-bold text-neutral-300 hover:text-white">Sealed item record →</a>{% endif %}</div>
+    </article>
+  </section>
+  {% if item.lore %}<section class="esd-panel mt-6 rounded-2xl border border-neutral-800 p-6"><h2 class="text-2xl font-black text-white">Curio lore</h2><p class="mt-4 whitespace-pre-line text-sm leading-7 text-neutral-200">{{ item.lore }}</p></section>{% endif %}
+  {% elif entity_type == 'runeforging' %}
+  <section class="mt-6 grid gap-4 lg:grid-cols-2"><article class="rounded-2xl border border-neutral-800 bg-neutral-950 p-6"><h2 class="text-xl font-black text-white">Binding Rune effect</h2><p class="mt-4 text-sm leading-7 text-neutral-200">{{ item.effect }}</p>{% if item.modifier_rows %}<dl class="mt-5 space-y-2 text-sm">{% for row in item.modifier_rows %}<div class="flex justify-between gap-4 border-b border-neutral-800 pb-2"><dt class="text-neutral-400">{{ row.label }}</dt><dd class="font-bold text-white">{{ row.value }}</dd></div>{% endfor %}</dl>{% endif %}</article><article class="rounded-2xl border border-neutral-800 bg-neutral-950 p-6"><h2 class="text-xl font-black text-white">Forge rules</h2><dl class="mt-4 space-y-3 text-sm"><div><dt class="text-neutral-500">Category</dt><dd class="mt-1 font-bold text-white">{{ item.rune_category }}</dd></div><div><dt class="text-neutral-500">Great Rune</dt><dd class="mt-1 font-bold text-white">{{ item.great_rune|default:'Unassigned' }}</dd></div><div><dt class="text-neutral-500">Maximum forge level</dt><dd class="mt-1 font-bold text-white">{{ item.max_forge_level|default:item.max_forges }}</dd></div><div><dt class="text-neutral-500">Cost</dt><dd class="mt-1 font-bold text-white">{{ item.cost_pieces|default:'-' }} Rune Pieces</dd></div></dl>{% if item.category_note %}<p class="mt-5 text-sm leading-6 text-neutral-300">{{ item.category_note }}</p>{% endif %}</article></section>
+  {% elif entity_type == 'ashes' %}
+  <section class="mt-6 grid gap-4 lg:grid-cols-2"><article class="rounded-2xl border border-neutral-800 bg-neutral-950 p-6"><h2 class="text-xl font-black text-white">Skill facts</h2><dl class="mt-4 space-y-3 text-sm"><div><dt class="text-neutral-500">Native affinity</dt><dd class="mt-1 font-bold text-white">{{ item.affinity|default:'Standard' }}</dd></div><div><dt class="text-neutral-500">FP cost</dt><dd class="mt-1 font-bold text-white">{{ item.fp_cost|default:'-' }}</dd></div><div><dt class="text-neutral-500">Skill family</dt><dd class="mt-1 font-bold text-white">{{ item.skill_family|default:'No family tag exposed' }}</dd></div></dl></article><article class="rounded-2xl border border-neutral-800 bg-neutral-950 p-6"><h2 class="text-xl font-black text-white">Weapon compatibility</h2><p class="mt-4 text-sm leading-7 text-neutral-200">{{ item.compatibility_label|default:item.compatible|default:'No compatibility text is exposed.' }}</p>{% if item.allowed_affinities %}<h3 class="mt-5 text-xs font-black uppercase text-violet-300">Allowed affinities</h3><p class="mt-2 text-sm text-neutral-200">{{ item.allowed_affinities|join:', ' }}</p>{% endif %}</article></section>
+  {% if item.map_locations %}
+  <section class="esd-panel mt-6 rounded-2xl border border-neutral-800 p-6">
+    <h2 class="text-2xl font-black text-white">Where to find it</h2>
+    <ul class="mt-4 space-y-3">
+      {% for location in item.map_locations %}
+      <li><a class="font-bold text-violet-200 hover:text-white" href="{{ location.map_url }}">{{ location.area|default:location.nearby_site_of_grace }} →</a>{% if location.area and location.nearby_site_of_grace %}<span class="ml-2 text-sm text-neutral-300">Near {{ location.nearby_site_of_grace }} Site of Grace</span>{% endif %}</li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+  {% elif entity_type == 'classes' %}
+  <section class="mt-6 grid gap-4 lg:grid-cols-[minmax(0,1fr)_260px]">
+    <article class="esd-panel rounded-2xl border border-neutral-800 p-6"><h2 class="text-2xl font-black text-white">Starting attributes</h2><dl class="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{% for stat in item.attribute_rows %}<div class="rounded-xl border border-neutral-800 bg-black/30 p-4"><dt class="flex items-center gap-2 text-[10px] font-black uppercase tracking-wider text-neutral-400"><i class="fas {{ stat.icon }} text-violet-300" aria-hidden="true"></i>{{ stat.label }}</dt><dd class="mt-3 text-3xl font-black text-white">{{ stat.value }}</dd></div>{% endfor %}</dl></article>
+    <aside class="esd-panel flex flex-col justify-center rounded-2xl border border-violet-800/50 p-6"><p class="text-[10px] font-black uppercase tracking-[.18em] text-violet-300">Class baseline</p><div class="mt-5"><span class="text-sm text-neutral-400">Starting level</span><strong class="mt-1 block text-5xl font-black text-white">{{ item.level }}</strong></div></aside>
+  </section>
+  <section class="esd-panel mt-6 rounded-2xl border border-neutral-800 p-6"><div class="flex flex-wrap items-end justify-between gap-3"><div><h2 class="text-2xl font-black text-white">Starting loadout</h2><p class="mt-2 text-sm text-neutral-400">Equipment, spells, ammunition, and carried items decoded from this class's regulation row.</p></div><span class="rounded-full border border-violet-800 bg-violet-950/30 px-3 py-1 text-xs font-bold text-violet-200">{{ item.starting_loadout|length }} slots</span></div>{% if item.starting_loadout %}<div class="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{% for gear in item.starting_loadout %}<article class="flex min-w-0 gap-4 rounded-xl border border-neutral-800 bg-black/30 p-4"><div class="esd-loadout-icon">{% if gear.image_url %}<img src="{{ gear.image_url }}" alt="" loading="lazy">{% else %}<i class="fas {% if gear.kind == 'weapon' %}fa-khanda{% elif gear.kind == 'armor' %}fa-shirt{% elif gear.kind == 'talisman' %}fa-gem{% elif gear.kind == 'spell' %}fa-wand-sparkles{% else %}fa-flask{% endif %}" aria-hidden="true"></i>{% endif %}</div><div class="min-w-0"><p class="text-[10px] font-black uppercase tracking-wider text-violet-300">{{ gear.kind_label }} · {{ gear.slot_label }}</p>{% if gear.url %}<a class="mt-1 block truncate font-black text-white hover:text-violet-200" href="{{ gear.url }}">{{ gear.name }}</a>{% else %}<strong class="mt-1 block truncate text-white">{{ gear.name }}</strong>{% endif %}{% if gear.quantity > 1 %}<span class="mt-2 inline-flex rounded-full bg-neutral-800 px-2 py-0.5 text-xs font-bold text-neutral-200">×{{ gear.quantity }}</span>{% endif %}</div></article>{% endfor %}</div>{% else %}<div class="mt-5 rounded-xl border border-amber-900/60 bg-amber-950/20 p-5 text-sm text-amber-100">No starting loadout is exposed for this class in the active regulation release.</div>{% endif %}</section>
+  {% elif entity_type == 'spirits' %}
+  <section class="mt-6 grid gap-4 {% if item.spirit_description or item.passive_behavior or item.enraged_behavior %}lg:grid-cols-[minmax(0,2fr)_minmax(240px,1fr)]{% endif %}">
+    {% if item.spirit_description or item.passive_behavior or item.enraged_behavior %}
+    <article class="esd-panel rounded-2xl border border-neutral-800 p-6">
+      <h2 class="text-xl font-black text-white">Summon behavior</h2>
+      {% if item.spirit_description %}<p class="mt-4 whitespace-pre-line text-sm leading-7 text-neutral-200">{{ item.spirit_description }}</p>{% endif %}
+      {% if item.passive_behavior and item.passive_behavior != item.spirit_description %}<p class="mt-4 whitespace-pre-line text-sm leading-7 text-neutral-200">{{ item.passive_behavior }}</p>{% endif %}
+      {% if item.enraged_behavior %}
+      <h3 class="mt-5 font-black text-white">When enraged</h3>
+      <p class="mt-2 whitespace-pre-line text-sm leading-7 text-neutral-200">{{ item.enraged_behavior }}</p>
+      {% endif %}
+    </article>
+    {% endif %}
+    <article class="esd-panel rounded-2xl border border-neutral-800 p-6">
+      <h2 class="text-xl font-black text-white">Summon facts</h2>
+      <dl class="mt-4 space-y-3 text-sm">
+        {% if item.summon_type %}<div class="flex justify-between gap-3"><dt class="text-neutral-400">Type</dt><dd class="font-bold text-white">{{ item.summon_type|capfirst }} spirit</dd></div>{% endif %}
+        {% if item.fp_cost or item.hp_cost %}
+        <div class="flex justify-between gap-3">
+          <dt class="text-neutral-400">Summon cost</dt>
+          <dd class="font-bold text-white">{% if item.fp_cost %}{{ item.fp_cost|floatformat:"-2" }} FP{% endif %}{% if item.fp_cost and item.hp_cost %} + {% endif %}{% if item.hp_cost %}{{ item.hp_cost|floatformat:"-2" }} HP{% endif %}</dd>
+        </div>
+        {% endif %}
+        {% if item.enrage_fp_cost %}<div class="flex justify-between gap-3"><dt class="text-neutral-400">Enrage cost</dt><dd class="font-bold text-white">{{ item.enrage_fp_cost|floatformat:"-2" }} FP</dd></div>{% endif %}
+        {% if item.base_spirit_hp %}<div class="flex justify-between gap-3"><dt class="text-neutral-400">Base spirit HP</dt><dd class="font-bold text-white">{{ item.base_spirit_hp|floatformat:"-2" }}</dd></div>{% endif %}
+        {% if item.availability %}<div class="flex justify-between gap-3"><dt class="text-neutral-400">Availability</dt><dd class="font-bold text-white">{{ item.availability }}</dd></div>{% endif %}
+      </dl>
+    </article>
+  </section>
+  {% include 'questlog_web/partials/equipment_acquisitions.html' with panel_class="esd-panel" acquisition_heading="How to get this Spirit Ash" acquisition_rows=item.system_acquisition_rows acquisition_map_url=item.acquisition_map_url only %}
+  {% elif entity_type == 'tears' %}
+  <section class="mt-6 grid gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(320px,.85fr)]">
+    <article class="esd-panel rounded-2xl border border-neutral-800 p-6">
+      <h2 class="text-2xl font-black text-white">Physick effect</h2>
+      <div class="mt-5 rounded-2xl border border-violet-800/50 bg-violet-950/20 p-5"><p class="text-[10px] font-black uppercase tracking-[.16em] text-violet-300">While the mixture is active</p><p class="mt-2 text-base leading-7 text-white">{{ item.effect }}</p></div>
+      <div class="mt-4 grid gap-3 sm:grid-cols-2">
+        <div class="rounded-xl border border-sky-900/60 bg-sky-950/20 p-4"><span class="flex items-center gap-2 text-[10px] font-black uppercase tracking-wider text-sky-300"><i class="fas fa-clock" aria-hidden="true"></i>Duration</span><strong class="mt-2 block text-lg text-white">{{ item.duration_label|default:'Instant effect' }}</strong></div>
+        <div class="rounded-xl border border-emerald-900/60 bg-emerald-950/20 p-4"><span class="flex items-center gap-2 text-[10px] font-black uppercase tracking-wider text-emerald-300"><i class="fas fa-flask" aria-hidden="true"></i>Mixing</span><strong class="mt-2 block text-lg text-white">Wondrous Physick</strong></div>
+      </div>
+      {% if item.modifier_rows %}<dl class="mt-5 grid gap-3 sm:grid-cols-2">{% for row in item.modifier_rows %}<div class="rounded-xl border border-neutral-800 bg-black/30 p-4"><dt class="text-xs text-neutral-400">{{ row.label }}</dt><dd class="mt-1 text-lg font-black text-white">{{ row.value }}</dd></div>{% endfor %}</dl>{% endif %}
+    </article>
+    {% if database_slug != 'elden-ring-reforged' or item.regulation_effects %}
+    <article class="esd-panel rounded-2xl border border-neutral-800 p-6">
+      {% if database_slug != 'elden-ring-reforged' %}
+      <h2 class="text-2xl font-black text-white">Where to find it</h2>
+      {% if item.location %}<div class="mt-5 rounded-xl border border-emerald-900/60 bg-emerald-950/20 p-5"><span class="text-emerald-300"><i class="fas fa-location-dot mr-2" aria-hidden="true"></i>Acquisition</span><p class="mt-3 text-sm leading-7 text-neutral-100">{{ item.location }}</p></div>{% endif %}
+      {% if item.map_locations %}<div class="mt-5 space-y-3">{% for location in item.map_locations %}<div class="rounded-xl border border-emerald-900/60 bg-emerald-950/20 p-5"><span class="text-xs font-black uppercase tracking-wider text-emerald-300"><i class="fas fa-map-location-dot mr-2" aria-hidden="true"></i>Verified map placement</span><p class="mt-3 font-bold text-white">{{ location.display_label }}</p>{% if location.description %}<p class="mt-2 text-sm leading-6 text-neutral-200">{{ location.description }}</p>{% endif %}<a class="mt-4 inline-flex items-center gap-2 rounded-lg border border-emerald-700 px-3 py-2 text-sm font-bold text-emerald-200 hover:border-emerald-400 hover:text-white" href="{{ location.map_url }}"><i class="fas fa-map" aria-hidden="true"></i>Show on map</a></div>{% endfor %}</div>{% elif not item.location and not item.acquisitions %}<div class="mt-5 rounded-xl border border-amber-900/60 bg-amber-950/20 p-5"><span class="text-xs font-black uppercase tracking-wider text-amber-300"><i class="fas fa-map-location-dot mr-2" aria-hidden="true"></i>Location not verified</span><p class="mt-3 text-sm leading-6 text-neutral-200">The current source catalog does not document a trustworthy acquisition location for this tear.</p></div>{% endif %}
+      {% endif %}
+      {% if item.regulation_effects %}<h3 class="text-lg font-black text-white">Additional effects</h3><ul class="mt-3 space-y-2 text-sm text-neutral-200">{% for effect in item.regulation_effects %}<li class="flex gap-3 rounded-lg border border-neutral-800 bg-black/20 p-3"><i class="fas fa-diamond mt-1 text-violet-300" aria-hidden="true"></i><span>{{ effect }}</span></li>{% endfor %}</ul>{% endif %}
+    </article>
+    {% endif %}
+  </section>
+  {% endif %}
+</main>
+{% endblock %}

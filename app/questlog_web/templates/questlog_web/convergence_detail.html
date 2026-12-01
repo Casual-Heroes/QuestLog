@@ -1,0 +1,67 @@
+{% extends "questlog_web/convergence_reference_base.html" %}
+{% block reference_title %}{% if record_name %}{{ record_name }}{% else %}{{ label }} · #{{ row_id }}{% endif %}{% endblock %}
+{% block reference_content %}
+{% if description %}<p class="mb-4 max-w-2xl text-slate-200">{{ description }}</p>{% endif %}
+<dl class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+  {% for label, value in stats %}
+  <div class="rounded-xl border border-slate-800 bg-slate-900 p-4">
+    <dt class="text-sm text-slate-300">{{ label }}</dt>
+    <dd class="mt-2 text-xl font-bold">{{ value }}</dd>
+  </div>
+  {% endfor %}
+</dl>
+{% if shop_item %}
+<a class="mt-5 block text-sm font-bold text-sky-300" href="{% url 'questlog_web_convergence_detail' shop_item.0 shop_item.1 %}">View item #{{ shop_item.1 }}</a>
+{% endif %}
+{% if shop_listings %}
+<section class="mt-5 rounded-xl border border-slate-800 bg-slate-900 p-4">
+  <h2 class="text-lg font-bold">Shop listings</h2>
+  <ul class="mt-3 grid gap-2">
+    {% for id, price in shop_listings %}
+    <li><a class="text-sky-300 hover:underline" href="{% url 'questlog_web_convergence_detail' 'shops' id %}">Listing #{{ id }}</a>{% if price >= 0 %} · {{ price }}{% endif %}</li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% if pickups or local_pickups or event_rewards %}
+<section class="mt-5 rounded-xl border border-slate-800 bg-slate-900 p-4">
+  <h2 class="text-lg font-bold">Where to find it</h2>
+  <ul class="mt-3 grid gap-2">
+    {% for map_id, url in local_pickups %}<li><a class="text-sky-300 hover:underline" href="{{ url }}">Show pickup in {{ map_id }}</a></li>{% endfor %}
+    {% for label, url in pickups %}<li><a class="text-sky-300 hover:underline" href="{{ url }}">Show {{ label|lower }} on map</a></li>{% endfor %}
+    {% for reward in event_rewards %}<li>{{ reward.description }}</li>{% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% if spell_contacts %}
+<section class="mt-5 rounded-xl border border-slate-800 bg-slate-900 p-4">
+  <h2 class="text-lg font-bold">Spell contacts</h2>
+  <p class="mt-2 text-sm text-slate-300">Contact values by spell reference. Repeatable projectiles can connect more than once.</p>
+  <div class="mt-3 overflow-x-auto">
+    <table class="w-full text-left text-sm"><thead><tr>
+      <th scope="col" class="p-2">Reference</th><th scope="col" class="p-2">Flat stance</th>
+      <th scope="col" class="p-2">Weapon stance multiplier</th><th scope="col" class="p-2">Repeatable</th>
+    </tr></thead><tbody>
+    {% for ref in spell_contacts %}{% for hit in ref.contacts %}
+      <tr class="border-t border-slate-800"><th scope="row" class="p-2">{{ ref.type }} {{ ref.slot }}</th>
+        <td class="p-2">{{ hit.flat_stance }}</td><td class="p-2">{{ hit.weapon_multiplier }}×</td>
+        <td class="p-2">{% if hit.repeatable %}Yes{% else %}–{% endif %}</td></tr>
+    {% endfor %}{% endfor %}
+    </tbody></table>
+  </div>
+</section>
+{% endif %}
+{% if builder_slot %}<a class="mt-5 block text-sm font-bold text-sky-300" href="{% url 'questlog_web_convergence_calculator' %}?slot={{ builder_slot }}&amp;item={{ row_id }}">Use in build calculator</a>{% endif %}
+{% if affinities %}
+<details class="mt-5 rounded-lg border border-slate-800 p-3">
+  <summary class="cursor-pointer font-bold">Weapon affinities</summary>
+  <ul class="mt-3 flex flex-wrap gap-3">
+  {% for id, name in affinities %}
+    <li><a class="text-sky-300" href="{% url 'questlog_web_convergence_calculator' %}?weapon={{ id }}">{{ name }}</a></li>
+  {% endfor %}
+  </ul>
+</details>
+{% endif %}
+{% if has_calculator %}<a class="mt-5 block text-sm font-bold text-sky-300" href="{% url 'questlog_web_convergence_calculator' %}?weapon={{ row_id }}">Calculate attack rating</a>{% endif %}
+<a class="mt-5 inline-block text-sm font-bold text-sky-300" href="{% url 'questlog_web_convergence_compare' %}?category={{ category }}&amp;left={{ row_id }}">Compare this record</a>
+{% endblock %}

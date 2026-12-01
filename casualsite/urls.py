@@ -17,12 +17,16 @@ Including another URLconf
 from django.contrib import admin
 from django.urls import path, include
 from app import views
+from questlog_ffxiv_journeys.urls import tracker_urlpatterns
 
 
 urlpatterns = [
+    path('', include('questlog_handoff_reviews.views')),
+    path('', include('questlog_dispatcher.views')),
     path('admin_tools/', include('admin_tools.urls')),
     path('admin/analytics', views.analytics_view, name='admin-analytics'),
     # Django admin disabled - not in use and causes template errors
     # path('admin/', admin.site.urls),
     path('', include('app.urls')),
+    path('', include(tracker_urlpatterns)),
 ]

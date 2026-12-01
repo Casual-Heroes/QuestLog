@@ -1,0 +1,20 @@
+{% extends "questlog_web/base_web.html" %}
+{% block title %}AI connections | QuestLog{% endblock %}
+{% block web_content %}
+<main class="mx-auto max-w-xl px-6 py-12 text-neutral-100 space-y-6">
+  <h1 class="text-3xl font-bold">Your AI connections</h1>
+  <p>Revoking an AI connection does not disconnect Tracker.</p>
+  {% for connection in connections %}
+  <section class="rounded border border-neutral-700 p-4">
+    <p>Installation: {{ connection.device_id }}</p>
+    <p>Permissions: {{ connection.scopes }}</p>
+    {% if connection.revoked_at %}<p>Revoked</p>{% else %}
+    <form method="post" action="/alfador-ai/connections/">{% csrf_token %}
+      <input type="hidden" name="grant_id" value="{{ connection.id }}">
+      <button type="submit" class="rounded border p-3">Revoke AI connection</button>
+    </form>{% endif %}
+  </section>
+  {% empty %}<p>No AI connections.</p>{% endfor %}
+  <p>Showing up to 100 most recent connections.</p>
+</main>
+{% endblock %}

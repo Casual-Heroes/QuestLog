@@ -940,12 +940,14 @@ def load_dashboard(db, user_id, *, journey_token=None, session_public_id=None,
         SELECT i.id AS inbox_id, i.state, i.suggested_format, m.*,
                m.id AS marker_id,
                cs.title AS stream_title, s.build_name AS journey_name
-        FROM creator_inbox_items i JOIN creator_markers m ON m.id=i.marker_id
+        FROM creator_inbox_items i JOIN creator_markers m ON m.id=i.marker_id AND m.user_id=i.user_id
         LEFT JOIN creator_streams cs ON cs.id=m.stream_id AND cs.user_id=i.user_id
         LEFT JOIN sl_collection_sessions s ON s.id=m.run_id AND s.user_id=i.user_id
         WHERE i.user_id=:uid AND i.state IN ('new','reviewed')
         ORDER BY m.occurred_at_ms DESC LIMIT 100
     """), {"uid": user_id}).mappings().all()]
+    from .recording_inbox import enrich_recording_inbox
+    enrich_recording_inbox(db, user_id, inbox)
     projects = [_decorate_labels(dict(row)) for row in db.execute(text("""
         SELECT p.*,ar.ladder_stage,ar.viewer_next_step,ar.destination_url,
                COUNT(ps.id) AS source_count FROM creator_projects p
@@ -1966,6 +1968,10 @@ def delete_marker(db, user_id, marker_id):
     ), {"id": int(marker_id), "uid": user_id}).scalar()
     if not marker:
         raise PermissionError("That moment is not available to this creator.")
+    from .recording_context_store import table_available
+    if table_available(db):
+        db.execute(text('DELETE FROM creator_recording_moment_contexts WHERE marker_id=:id AND user_id=:uid'),
+                   {'id': marker, 'uid': user_id})
     db.execute(text("DELETE FROM creator_project_sources WHERE source_type='marker' AND source_id=:id AND user_id=:uid"), {"id": marker, "uid": user_id})
     db.execute(text("DELETE FROM creator_inbox_items WHERE marker_id=:id AND user_id=:uid"), {"id": marker, "uid": user_id})
     db.execute(text("DELETE FROM creator_markers WHERE id=:id AND user_id=:uid"), {"id": marker, "uid": user_id})
@@ -2073,6 +2079,9 @@ def export_creator_data(db, user_id):
     )
     if clip_reel_schema_available(db):
         tables += ("creator_clip_reel_settings", "creator_clip_reel_items")
+    from .recording_context_store import table_available
+    if table_available(db):
+        tables += ('creator_recording_moment_contexts',)
     if cycle_schema_available(db, "creator"):
         tables += (
             "creator_focus_cycles", "creator_focus_checkins", "creator_focus_reviews",

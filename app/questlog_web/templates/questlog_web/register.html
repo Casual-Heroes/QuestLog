@@ -1,4 +1,5 @@
 {% extends "questlog_web/base_web.html" %}
+{% load static %}
 {% block title %}Create Your Free QuestLog{% endblock %}
 {% block og_title %}Create Your Free QuestLog{% endblock %}
 {% block og_description %}Keep your builds, runs, progress, and gaming connections together in one free QuestLog.{% endblock %}
@@ -42,19 +43,25 @@
       {% endif %}
 
       <div class="auth-sso">
+        {% if fluxer_sso_available and not registrations_disabled and not early_access_mode %}
+        <a id="registration-fluxer-link" class="auth-fluxer" data-registration-method="fluxer"
+           href="{% url 'questlog_web_fluxer_sso' %}?flow=register{% if next %}&amp;next={{ next|urlencode }}{% endif %}">
+          <img src="{% static 'img/siteassets/fluxer-favicon.png' %}" width="20" height="20" alt="">Create My QuestLog with Fluxer
+        </a>
+        {% endif %}
         <a id="registration-discord-link" class="auth-discord" data-registration-method="discord"
            href="{% url 'questlog_web_discord_sso' %}?flow=register{% if next %}&amp;next={{ next|urlencode }}{% endif %}">
           <i class="fab fa-discord" aria-hidden="true"></i>
           {{ registration_intent.discord_cta|default:"Create My QuestLog with Discord" }}
         </a>
       </div>
-      <p class="auth-oauth-note"><i class="fas fa-lock" aria-hidden="true"></i>Discord is only used to create and sign in to your account. QuestLog cannot post as you or join servers for you.</p>
+      <p class="auth-oauth-note"><i class="fas fa-lock" aria-hidden="true"></i>These connections let you create an account and sign in to QuestLog.</p>
 
-      <details class="auth-email-option"{% if registrations_disabled or early_access_mode or messages or username or email %} open{% endif %}>
-        <summary>
-          <span><i class="fas fa-envelope" aria-hidden="true"></i>{% if registrations_disabled %}Use an invite code{% else %}Use email instead{% endif %}</span>
-          <small>{% if registrations_disabled %}Early access{% else %}About a minute{% endif %}</small>
-        </summary>
+      <section class="auth-email-option" aria-labelledby="email-signup-heading">
+        <h3 id="email-signup-heading" class="auth-email-heading">
+          <i class="fas fa-envelope" aria-hidden="true"></i>
+          {% if registrations_disabled %}Use an invite code{% else %}Create an account with email{% endif %}
+        </h3>
         <div class="auth-email-body">
 
       {% if messages %}
@@ -204,7 +211,7 @@
       </form>
       {% endif %}
         </div>
-      </details>
+      </section>
 
       <div class="auth-secondary-action">
         <p>Already have a QuestLog?</p>
@@ -229,9 +236,7 @@
 <script nonce="{{ request.csp_nonce }}">
 window.registrationTurnstileReady = function () {
   var widget = document.getElementById('registration-turnstile');
-  var emailOption = document.querySelector('.auth-email-option');
   if (!widget || widget.dataset.rendered === 'true' || !window.turnstile) return;
-  if (emailOption && !emailOption.open) return;
   window.turnstile.render('#registration-turnstile', {
     sitekey: widget.dataset.sitekey,
     theme: 'dark',
@@ -408,7 +413,7 @@ document.addEventListener('DOMContentLoaded', function () {
     });
     var gateSubmit = document.getElementById('gate-submit');
     if (gateSubmit) gateSubmit.dataset.next = next;
-    ['registration-discord-link', 'registration-sign-in-link'].forEach(function (id) {
+    ['registration-fluxer-link', 'registration-discord-link', 'registration-sign-in-link'].forEach(function (id) {
       var link = document.getElementById(id);
       if (!link) return;
       var linkUrl = new URL(link.href, window.location.origin);
@@ -631,12 +636,11 @@ document.addEventListener('DOMContentLoaded', function () {
     );
   }
 
-  var discordRegistrationLink = document.getElementById('registration-discord-link');
-  if (discordRegistrationLink) {
-    discordRegistrationLink.addEventListener('click', function (event) {
+  document.querySelectorAll('.auth-sso [data-registration-method]').forEach(function (oauthLink) {
+    oauthLink.addEventListener('click', function (event) {
       if (!selectedRegistrationGame) return;
       event.preventDefault();
-      var destination = discordRegistrationLink.href;
+      var destination = oauthLink.href;
       saveRegistrationOnboarding('onboarding_action_started', {
         game: selectedRegistrationGame.name,
         intent: funnelIntent,
@@ -644,15 +648,15 @@ document.addEventListener('DOMContentLoaded', function () {
         next: authShell ? authShell.dataset.registrationNext : ''
       });
       var moved = false;
-      function continueToDiscord() {
+      function continueToProvider() {
         if (moved) return;
         moved = true;
         window.location.href = destination;
       }
-      onboardingSave.finally(continueToDiscord);
-      window.setTimeout(continueToDiscord, 650);
+      onboardingSave.finally(continueToProvider);
+      window.setTimeout(continueToProvider, 650);
     });
-  }
+  });
 
   document.querySelectorAll('[data-registration-method]').forEach(function (link) {
     link.addEventListener('click', function () {
@@ -714,16 +718,7 @@ document.addEventListener('DOMContentLoaded', function () {
     var submitButton = document.getElementById('reg-submit-btn');
     if (submitButton) submitButton.addEventListener('click', recordSubmitAttempt);
 
-    var emailOption = document.querySelector('.auth-email-option');
-    if (emailOption) {
-      emailOption.addEventListener('toggle', function () {
-        if (!emailOption.open) return;
-        recordEmailSelection();
-        window.registrationTurnstileReady();
-        var usernameField = document.getElementById('id_username');
-        if (usernameField && !usernameField.value) usernameField.focus({preventScroll: true});
-      });
-    }
+    registrationForm.addEventListener('focusin', recordEmailSelection, {once: true});
 
     var passwordInput = document.getElementById('id_password');
     var confirmationInput = document.getElementById('id_password2');

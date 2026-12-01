@@ -1,0 +1,75 @@
+{% extends "questlog_web/base_web.html" %}
+{% load humanize %}
+{% block title %}{{ quest.name|default:"Quest details" }} | FFXIV | QuestLog{% endblock %}
+{% block web_content %}
+{% include "questlog_web/partials/ffxiv_hub_style.html" %}
+<main class="xiv-shell xiv-tools-layout">
+  {% include "questlog_web/partials/ffxiv_navigation.html" %}
+  <a class="mb-3 inline-block text-sm text-blue-200 underline" href="{% url 'ffxiv_items' %}">Item Database</a>
+  {% if unavailable %}
+  <h1 class="xiv-tool-title">Quest details</h1>
+  <p class="xiv-profile-panel">The quest catalog is temporarily unavailable.</p>
+  {% else %}
+  <header class="xiv-banner xiv-tool-header">
+    <div>
+      <p class="text-sm">{% if quest.level %}Level {{ quest.level }}{% if quest.genre %} · {% endif %}{% endif %}{{ quest.genre|default:"" }}</p>
+      <h1>{{ quest.name }}</h1>
+      {% if quest.summary %}<p class="mt-2 whitespace-pre-line">{{ quest.summary }}</p>{% endif %}
+    </div>
+  </header>
+  {% if quest.issuer or quest.location or quest.class_requirement or quest.prerequisites %}
+  <section class="xiv-character-panel xiv-progress" aria-labelledby="quest-start">
+    <h2 id="quest-start">How to start</h2>
+    {% if quest.issuer or quest.location %}
+    <p>{% if quest.issuer %}<strong class="capitalize">{{ quest.issuer }}</strong>{% endif %}{% if quest.location %}{% if quest.issuer %} · {% endif %}{{ quest.location.area }} (X: {{ quest.location.x|floatformat:1 }}, Y: {{ quest.location.y|floatformat:1 }}){% endif %}</p>
+    {% endif %}
+    {% if quest.class_requirement %}<p class="mt-2 text-sm">{{ quest.class_requirement }}{% if quest.level %} · Level {{ quest.level }}{% endif %}</p>{% endif %}
+    {% if quest.prerequisites %}
+    <p class="mt-3 font-semibold">Prerequisite quests</p>
+    <ul class="mt-1 space-y-1">{% for previous in quest.prerequisites %}
+      <li><a class="xiv-sheet-link" href="{% url 'ffxiv_quest' previous.id %}">{{ previous.name }}</a></li>
+    {% endfor %}</ul>
+    {% endif %}
+  </section>
+  {% endif %}
+  <section class="xiv-character-panel xiv-plan" aria-labelledby="quest-objectives">
+    <h2 id="quest-objectives">Quest steps</h2>
+    {% if quest.steps %}
+    <ol class="list-decimal space-y-3 pl-6">
+      {% for step in quest.steps %}
+      <li class="rounded-lg border border-blue-300/20 bg-neutral-900/60 p-3">
+        <p class="whitespace-pre-line">{{ step.text }}</p>
+        {% for location in step.locations %}
+        <p class="mt-1 text-sm text-blue-200">{{ location.area }} (X: {{ location.x|floatformat:1 }}, Y: {{ location.y|floatformat:1 }})</p>
+        {% endfor %}
+      </li>
+      {% endfor %}
+    </ol>
+    {% else %}
+    <p class="text-sm text-gray-300">The game-data snapshot has no listed objectives for this quest.</p>
+    {% endif %}
+  </section>
+  {% if quest.rewards or quest.experience or quest.gil %}
+  <section class="xiv-character-panel xiv-progress" aria-labelledby="quest-rewards">
+    <h2 id="quest-rewards">Rewards</h2>
+    <ul class="space-y-2">
+      {% if quest.experience %}<li>{{ quest.experience|intcomma }} base XP</li>{% endif %}
+      {% if quest.gil %}<li>{{ quest.gil|intcomma }} gil</li>{% endif %}
+      {% for reward in quest.rewards %}
+      <li><a class="xiv-sheet-link" href="{% url 'ffxiv_item' reward.id %}">{{ reward.name }}</a> × {{ reward.amount|intcomma }}{% if reward.optional %} · Choice reward{% endif %}</li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+  {% if quest.next_quests %}
+  <section class="xiv-character-panel xiv-community" aria-labelledby="quest-next">
+    <h2 id="quest-next">Follow-up quests</h2>
+    <ul class="space-y-2">{% for next in quest.next_quests %}
+      <li><a class="xiv-sheet-link" href="{% url 'ffxiv_quest' next.id %}">{{ next.name }}</a></li>
+    {% endfor %}</ul>
+  </section>
+  {% endif %}
+  <p class="mt-4 text-sm text-gray-300">Game data from <a class="xiv-sheet-link" href="https://github.com/xivapi/ffxiv-datamining">XIVAPI’s English quest sheets</a>. © SQUARE ENIX.</p>
+  {% endif %}
+</main>
+{% endblock %}

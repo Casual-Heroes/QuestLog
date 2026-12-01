@@ -1,0 +1,44 @@
+{% load static %}
+<link rel="stylesheet" href="{% static 'questlog_web/work-approvals.20261121-v1.css' %}">
+<section id="dispatcher-console" class="bg-neutral-900 border border-amber-800 rounded-xl p-5 mb-6">
+  <h3 class="text-lg font-semibold text-amber-300">Work approvals and progress</h3>
+    <p class="handoff-info">Approve only the displayed action. Reject with feedback to request a revised proposal. Every replacement and installation needs a fresh approval. A connected worker is not proof that its development or installation runner is installed.</p>
+    <p id="dispatcher-status" role="status">Open to load the central queue.</p>
+    <button id="dispatcher-refresh" type="button">Refresh task queue</button>
+    <div class="work-approval-tabs" role="tablist" aria-label="Work request status">
+      <button id="work-tab-pending" type="button" role="tab" aria-controls="dispatcher-tasks" aria-selected="true" data-work-view="pending">Pending</button>
+      <button id="work-tab-approved" type="button" role="tab" aria-controls="dispatcher-tasks" aria-selected="false" data-work-view="approved">Approved</button>
+      <button id="work-tab-active" type="button" role="tab" aria-controls="dispatcher-tasks" aria-selected="false" data-work-view="active">Active</button>
+      <button id="work-tab-completed" type="button" role="tab" aria-controls="dispatcher-tasks" aria-selected="false" data-work-view="completed">Completed</button>
+      <button id="work-tab-rejected" type="button" role="tab" aria-controls="dispatcher-tasks" aria-selected="false" data-work-view="rejected">Rejected / revoked / cancelled</button>
+      <button id="work-tab-attention" type="button" role="tab" aria-controls="dispatcher-tasks" aria-selected="false" data-work-view="attention">Needs attention</button>
+      <button id="work-tab-reviewed" type="button" role="tab" aria-controls="dispatcher-tasks" aria-selected="false" data-work-view="reviewed">Reviewed failures</button>
+      <button id="work-tab-all" type="button" role="tab" aria-controls="dispatcher-tasks" aria-selected="false" data-work-view="all">All</button>
+    </div>
+    <p id="dispatcher-view-help" class="handoff-info"></p>
+    <div id="dispatcher-tasks" role="tabpanel" aria-labelledby="work-tab-pending"></div>
+    <details id="dispatcher-worker-details"><summary>Workers and developer setup</summary>
+    <div id="dispatcher-workers"></div>
+    <details><summary>Developer setup: connect a worker</summary>
+      <p>Each device developer supplies its public worker profile. This connects that device's dedicated workspace and chat to QuestLog. You do not need to create or paste this for each handoff. Register only the owner-approved profile; never paste a private key, password or token.</p>
+      <form id="dispatcher-register">
+        <label>Validated public registration JSON<textarea id="dispatcher-registration" required maxlength="10000"></textarea></label>
+        <label>Expected registration revision <input id="dispatcher-worker-revision" type="number" min="0" value="0" required></label>
+        <button type="submit">Register exact worker profile</button>
+      </form>
+    </details>
+    <details><summary>Advanced: manually assign development work</summary>
+    <p>This creates a new coding task for a registered worker. It is not an approval form for an incoming package. The source hash identifies the exact code or file the worker should use; this form never permits installation.</p>
+    <form id="dispatcher-assign">
+      <h4>New development task — no installation permission</h4>
+      <label>Worker <select id="dispatcher-target" required><option value="">Select registered worker</option></select></label>
+      <label>Action <select id="dispatcher-action"><option value="review">Read-only review</option><option value="implement">Implement</option><option value="test">Test</option><option value="package">Package candidate</option></select></label>
+      <label>Exact source/artifact SHA-256 <input id="dispatcher-artifact" required pattern="[a-f0-9]{64}" maxlength="64"></label>
+      <label>Instructions<textarea id="dispatcher-instructions" required maxlength="4000"></textarea></label>
+      <label>Required check names — one per line<textarea id="dispatcher-checks" required maxlength="2400"></textarea></label>
+      <button type="submit">Assign to automatic development queue</button>
+    </form>
+    </details>
+    </details>
+</section>
+<script src="{% static 'questlog_web/questlog-dispatcher.20261122-reviewed02.js' %}" defer></script>

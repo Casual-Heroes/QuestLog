@@ -1,0 +1,53 @@
+<section id="battle-net" class="sl-world-panel scroll-mt-20 rounded-2xl border border-neutral-800 p-5 sm:p-6" aria-labelledby="wow-battle-net-title">
+  <h2 id="wow-battle-net-title" class="text-xl font-black text-white">Battle.net</h2>
+  {% for notice in messages %}
+    {% if notice.extra_tags == 'battlenet' %}<p class="mt-2 text-sm text-amber-300" role="status">{{ notice }}</p>{% endif %}
+  {% endfor %}
+  {% if selected_character %}
+    {% if not connection_entry %}{% include "questlog_web/partials/wow_selected_character.html" %}{% endif %}
+  {% else %}
+    <p class="mt-2 text-sm text-neutral-300">Connect Battle.net to choose a WoW Forever character for this QuestLog session.</p>
+  {% endif %}
+  {% if web_user %}
+  {% if battlenet_enabled %}
+  {% if choices.characters %}
+  <form class="mt-4 flex flex-wrap items-end gap-3" method="post" action="{% url 'questlog_wow_character_select' %}">
+    {% csrf_token %}
+    {% if connection_entry %}<input type="hidden" name="entry" value="{{ connection_entry }}">{% endif %}
+    <label class="text-sm font-bold text-white">WoW Forever character
+      <select class="mt-1 block rounded-lg border border-neutral-700 bg-neutral-950 p-2 text-white" name="character" required>
+        <option value="">Choose a character</option>
+        {% for key, character in choices.characters.items %}
+        <option value="{{ key }}">{{ character.name }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <button class="rounded-lg bg-amber-500 px-4 py-2 text-sm font-black text-neutral-950 hover:bg-amber-400" type="submit">Use this character</button>
+  </form>
+  {% elif choices %}
+  <p class="mt-4 text-sm text-neutral-300">Battle.net returned no WoW Forever characters for the selected region.</p>
+  {% endif %}
+  <form class="mt-4 flex flex-wrap items-end gap-3" method="post" action="{% url 'questlog_wow_character_connect' %}">
+    {% csrf_token %}
+    {% if connection_entry %}<input type="hidden" name="entry" value="{{ connection_entry }}">{% endif %}
+    <label class="text-sm font-bold text-white">Battle.net region
+      <select class="mt-1 block rounded-lg border border-neutral-700 bg-neutral-950 p-2 text-white" name="region" required>
+        {% for key, label in regions %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
+      </select>
+    </label>
+    <button class="rounded-lg bg-amber-500 px-4 py-2 text-sm font-black text-neutral-950 hover:bg-amber-400" type="submit">{% if selected_character or choices %}Refresh Battle.net{% else %}Connect Battle.net{% endif %}</button>
+  </form>
+  {% else %}
+  <p class="mt-4 text-sm text-neutral-300">Battle.net connection is currently unavailable.</p>
+  {% endif %}
+  {% if selected_character %}
+  <form class="mt-4" method="post" action="{% url 'questlog_wow_character_disconnect' %}">
+    {% csrf_token %}
+    {% if connection_entry %}<input type="hidden" name="entry" value="{{ connection_entry }}">{% endif %}
+    <button class="rounded-lg border border-neutral-600 px-4 py-2 text-sm font-bold text-white" type="submit">Disconnect Battle.net</button>
+  </form>
+  {% endif %}
+  {% else %}
+  <a class="mt-4 inline-block text-sm font-bold text-amber-300" href="{% url 'questlog_web_login' %}?next={{ request.path|urlencode }}">Sign in to QuestLog to connect</a>
+  {% endif %}
+</section>

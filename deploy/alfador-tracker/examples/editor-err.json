@@ -1,0 +1,447 @@
+{
+  "schema": "questlog.alfador-tracker.build-editor.v1",
+  "id": "example_err_build_0000000000000001",
+  "game": "err",
+  "game_data_version": "2.3.8.1",
+  "revision": "230f5cc0978c5e0f43dd4ddab51f55028da50a5704c1ed793ece164208ac9bbc",
+  "build": {
+    "name": "Desktop integration example - err",
+    "description": "Synthetic contract fixture, not a saved player build or gameplay recommendation.",
+    "class_id": 11,
+    "total_level": 10,
+    "level_override_enabled": false,
+    "playstyle_tag": "pve",
+    "spells": [
+      1
+    ],
+    "spirit_ash_name": "Albinauric Ashes",
+    "spirit_ash_upgrade": 0,
+    "tear_1_name": "Arcane-knot Crystal Tear",
+    "tear_2_name": "Bloodsucking Cracked Tear",
+    "scadutree_level": 0,
+    "weapon_upgrade_levels": {
+      "rh1": 0
+    },
+    "vigor": 15,
+    "mind": 10,
+    "endurance": 11,
+    "strength": 14,
+    "dexterity": 13,
+    "intelligence": 9,
+    "faith": 9,
+    "arcane": 8,
+    "rh1_weapon_id": 480,
+    "rh1_aow_name": null,
+    "rh1_affinity": "Standard",
+    "rh1_enkindle_affix": null,
+    "rh1_enkindle_rarity": null,
+    "rh2_weapon_id": null,
+    "rh2_aow_name": null,
+    "rh2_affinity": null,
+    "rh2_enkindle_affix": null,
+    "rh2_enkindle_rarity": null,
+    "rh3_weapon_id": null,
+    "rh3_aow_name": null,
+    "rh3_affinity": null,
+    "rh3_enkindle_affix": null,
+    "rh3_enkindle_rarity": null,
+    "lh1_weapon_id": null,
+    "lh1_aow_name": null,
+    "lh1_affinity": null,
+    "lh1_enkindle_affix": null,
+    "lh1_enkindle_rarity": null,
+    "lh2_weapon_id": null,
+    "lh2_aow_name": null,
+    "lh2_affinity": null,
+    "lh2_enkindle_affix": null,
+    "lh2_enkindle_rarity": null,
+    "lh3_weapon_id": null,
+    "lh3_aow_name": null,
+    "lh3_affinity": null,
+    "lh3_enkindle_affix": null,
+    "lh3_enkindle_rarity": null,
+    "helm_id": 120000,
+    "chest_id": 120100,
+    "gauntlet_id": 120200,
+    "leg_id": 120300,
+    "talisman_1_id": 8060,
+    "talisman_2_id": null,
+    "talisman_3_id": null,
+    "talisman_4_id": null,
+    "fortune_name": "Adherent",
+    "minor_fortune_name": "Apothecary",
+    "curio_selections": {
+      "Academy": {
+        "effectIndex": 0,
+        "active": false
+      }
+    },
+    "rune_inventory": [
+      {
+        "name": "Ascended Negation",
+        "copies": 0
+      }
+    ]
+  },
+  "items": [
+    {
+      "field": "rh1_weapon_id",
+      "resolution": "resolved",
+      "item": {
+        "id": "err:weapon:1000000",
+        "selection_value": 480,
+        "name": "Dagger",
+        "category": "weapons",
+        "slot": null,
+        "icon_url": "/api/soulslike/site-media/err/icons/weapon/03944b523ca84c93dc90.webp/",
+        "details": {
+          "description": "",
+          "caption": "A standard dagger with a straight blade.\n\nThough modest in reach and capacity for harm, this weapon is light enough to jab in rapid succession and delivers devastating critical hits.",
+          "weight": 2.0,
+          "requirements": {
+            "strength": 5,
+            "dexterity": 9,
+            "intelligence": 0,
+            "faith": 0,
+            "arcane": 0
+          },
+          "weapon_type": 1,
+          "affinities": {
+            "Bestial": {
+              "max_upgrade": 25
+            },
+            "Blessed": {
+              "max_upgrade": 25
+            },
+            "Blood": {
+              "max_upgrade": 25
+            },
+            "Bolt": {
+              "max_upgrade": 25
+            },
+            "Cold": {
+              "max_upgrade": 25
+            },
+            "Cursed": {
+              "max_upgrade": 25
+            },
+            "Fated": {
+              "max_upgrade": 25
+            },
+            "Fell": {
+              "max_upgrade": 25
+            },
+            "Fire": {
+              "max_upgrade": 25
+            },
+            "Frenzied": {
+              "max_upgrade": 25
+            },
+            "Gravitational": {
+              "max_upgrade": 25
+            },
+            "Heavy": {
+              "max_upgrade": 25
+            },
+            "Keen": {
+              "max_upgrade": 25
+            },
+            "Lightning": {
+              "max_upgrade": 25
+            },
+            "Magic": {
+              "max_upgrade": 25
+            },
+            "Magma": {
+              "max_upgrade": 25
+            },
+            "Night": {
+              "max_upgrade": 25
+            },
+            "Occult": {
+              "max_upgrade": 25
+            },
+            "Poison": {
+              "max_upgrade": 25
+            },
+            "Quality": {
+              "max_upgrade": 25
+            },
+            "Rotten": {
+              "max_upgrade": 25
+            },
+            "Sacred": {
+              "max_upgrade": 25
+            },
+            "Soporific": {
+              "max_upgrade": 25
+            },
+            "Standard": {
+              "max_upgrade": 25
+            }
+          }
+        }
+      }
+    },
+    {
+      "field": "helm_id",
+      "resolution": "resolved",
+      "item": {
+        "id": "err:armor:120000",
+        "selection_value": 120000,
+        "name": "Alberich's Pointed Hat",
+        "category": "armor",
+        "slot": "helm",
+        "icon_url": "/api/soulslike/site-media/err/icons/armor/97b83de783761ec21cb5.webp/",
+        "details": {
+          "description": "Hat of a defected glintstone sorcerer",
+          "caption": "Mad Tongue Alberich's pointed hat, a sign of a heretical practitioner.\nSet with red glintstones, said to be formed by the blood of sacrifices.\n\nSlightly strengthens aberrant sorceries.\n\nAlberich was an aloof yet disturbed heretical sorcerer said to have been driven mad by jeering tongues during his service to the Roundtable Hold long ago.",
+          "weight": 3.0
+        }
+      }
+    },
+    {
+      "field": "chest_id",
+      "resolution": "resolved",
+      "item": {
+        "id": "err:armor:120100",
+        "selection_value": 120100,
+        "name": "Alberich's Robe",
+        "category": "armor",
+        "slot": "chest",
+        "icon_url": "/api/soulslike/site-media/err/icons/armor/84cb24903f39aa555124.webp/",
+        "details": {
+          "description": "Robe of a defected glintstone sorcerer",
+          "caption": "Mad Tongue Alberich's robe.\nSet with red glintstones, said to be formed by the blood of sacrifices.\n\nSlightly strengthens aberrant sorceries.\n\nAlberich was an aloof yet disturbed heretical sorcerer said to have been driven mad by jeering tongues during his service to the Roundtable Hold long ago.",
+          "weight": 7.2
+        }
+      }
+    },
+    {
+      "field": "gauntlet_id",
+      "resolution": "resolved",
+      "item": {
+        "id": "err:armor:120200",
+        "selection_value": 120200,
+        "name": "Alberich's Bracers",
+        "category": "armor",
+        "slot": "gauntlet",
+        "icon_url": "/api/soulslike/site-media/err/icons/armor/2a126b83a2f93b3edb54.webp/",
+        "details": {
+          "description": "Gloves of a defected glintstone sorcerer",
+          "caption": "Mad Tongue Alberich's bracers.\nSet with red glintstones, said to be formed by the blood of sacrifices.\n\nSlightly strengthens aberrant sorceries.\n\nAlberich was an aloof yet disturbed heretical sorcerer said to have been driven mad by jeering tongues during his service to the Roundtable Hold long ago.",
+          "weight": 2.4
+        }
+      }
+    },
+    {
+      "field": "leg_id",
+      "resolution": "resolved",
+      "item": {
+        "id": "err:armor:120300",
+        "selection_value": 120300,
+        "name": "Alberich's Trousers",
+        "category": "armor",
+        "slot": "leg",
+        "icon_url": "/api/soulslike/site-media/err/icons/armor/3cefa5030d619d536ae1.webp/",
+        "details": {
+          "description": "Boots of a defected glintstone sorcerer",
+          "caption": "Mad Tongue Alberich's trousers.\n\nSlightly strengthens aberrant sorceries.\n\nAlberich was an aloof yet disturbed heretical sorcerer said to have been driven mad by jeering tongues during his service to the Roundtable Hold long ago.",
+          "weight": 4.4
+        }
+      }
+    },
+    {
+      "field": "talisman_1_id",
+      "resolution": "resolved",
+      "item": {
+        "id": "err:talisman:8060",
+        "selection_value": 8060,
+        "name": "Aged One's Exultation",
+        "category": "talismans",
+        "slot": null,
+        "icon_url": "/api/soulslike/site-media/err/icons/talisman/42b806207ca09e8f76a9.webp/",
+        "details": {
+          "description": "After Madness occurs nearby, restore 30% + 60 stamina immediately and 2% + 4 stamina every 2 seconds for 20 seconds.",
+          "caption": "A talisman depicting the exultation of the aging untouchable, whose head resembles a sprig of ripe grapes.\n\nRestores stamina and raises stamina regeneration when madness is triggered in the vicinity.\n\n\"Gift your madness to our Lord.\nBless our brethren with grapes.\nTake care that they fully ripen.\"",
+          "effect": "After Madness occurs nearby, restore 30% + 60 stamina immediately and 2% + 4 stamina every 2 seconds for 20 seconds.",
+          "weight": 0.0
+        }
+      }
+    },
+    {
+      "field": "class_id",
+      "resolution": "resolved",
+      "item": {
+        "id": "825d0bc9dc65b9fdf92f9fdc79a5ed46a397457961cf9f942ce3d62d9f853610",
+        "selection_value": 11,
+        "name": "Vagabond",
+        "category": "classes",
+        "slot": null,
+        "icon_url": null,
+        "details": {
+          "starting_level": 10,
+          "vigor": 15,
+          "mind": 10,
+          "endurance": 11,
+          "strength": 14,
+          "dexterity": 13,
+          "intelligence": 9,
+          "faith": 9,
+          "arcane": 8
+        }
+      }
+    },
+    {
+      "field": "spirit_ash_name",
+      "resolution": "resolved",
+      "item": {
+        "id": "9953615eadd38685ceef883a4096f3973e1b7d8b16558916e7b6821bb3574a6f",
+        "selection_value": "Albinauric Ashes",
+        "name": "Albinauric Ashes",
+        "category": "spirits",
+        "slot": null,
+        "icon_url": "/api/soulslike/site-media/err/icons/item/4fbeab19c6dd279040ca.webp/",
+        "details": {
+          "description": "",
+          "fp_cost": 270.0
+        }
+      }
+    },
+    {
+      "field": "tear_1_name",
+      "resolution": "resolved",
+      "item": {
+        "id": "8afaf7931d7bbd282c98c4b75433ea0a95b69909fb29420413e09628ab5348ab",
+        "selection_value": "Arcane-knot Crystal Tear",
+        "name": "Arcane-knot Crystal Tear",
+        "category": "tears",
+        "slot": null,
+        "icon_url": "/api/soulslike/site-media/err/icons/item/bd35d68431f6646f04fc.webp/",
+        "details": {
+          "description": "+8 Arcane",
+          "effect": "+8 Arcane"
+        }
+      }
+    },
+    {
+      "field": "tear_2_name",
+      "resolution": "resolved",
+      "item": {
+        "id": "2f39a30ee20b12c56d32971c108faeb666b9845b6f93b926d1f525a70c974042",
+        "selection_value": "Bloodsucking Cracked Tear",
+        "name": "Bloodsucking Cracked Tear",
+        "category": "tears",
+        "slot": null,
+        "icon_url": "/api/soulslike/site-media/err/icons/item/01114e23f8b09671ddc6.webp/",
+        "details": {
+          "description": "x1.2 Damage dealt. 0.35%+35 HP drained per second.",
+          "effect": "x1.2 Damage dealt. 0.35%+35 HP drained per second."
+        }
+      }
+    },
+    {
+      "field": "fortune_name",
+      "resolution": "resolved",
+      "item": {
+        "id": "5b2230dcfa2778eb3ed9cc2f3add2082c2153ec3558e8e6340bbfe61bf9b7978",
+        "selection_value": "Adherent",
+        "name": "Adherent",
+        "category": "fortunes",
+        "slot": null,
+        "icon_url": null,
+        "details": {
+          "description": "The aspect of a pious supplicant who commits to routing unbelievers with one incantation school at a time."
+        }
+      }
+    },
+    {
+      "field": "minor_fortune_name",
+      "resolution": "resolved",
+      "item": {
+        "id": "b1ed1de424ef53795823866f00f800897f358b7454082baea1cac94b9c441205",
+        "selection_value": "Apothecary",
+        "name": "Apothecary",
+        "category": "fortunes",
+        "slot": null,
+        "icon_url": null,
+        "details": {
+          "description": "The aspect of a proficient craftsman who pelts their foes with consumables and crossbow bolts."
+        }
+      }
+    },
+    {
+      "field": "spells",
+      "resolution": "resolved",
+      "item": {
+        "id": "1316695036267089ff30ba532f26523050cc58d3a9e44fe3345775c8131f7031",
+        "selection_value": 1,
+        "name": "Furious Blade of Ansbach",
+        "category": "spells",
+        "slot": null,
+        "icon_url": "/api/soulslike/site-media/err/icons/spell/19db82a5bcd70e1b26a0.webp/",
+        "details": {
+          "fp_cost": 18,
+          "memory_slots": 1,
+          "int_requirement": 0,
+          "fai_requirement": 19,
+          "arc_requirement": 27
+        }
+      }
+    },
+    {
+      "field": "curios",
+      "resolution": "resolved",
+      "item": {
+        "id": "078fd0faa06d31e0c3550db71ba2cb8c01c0d7e7fbfb0a78866ca356bf413638",
+        "selection_value": "Academy",
+        "name": "Academy",
+        "category": "curios",
+        "slot": null,
+        "icon_url": "/api/soulslike/site-media/err/icons/item/b74a291b7d624f1d115b.webp/",
+        "details": {
+          "description": "Triggers upon casting a spell",
+          "choices": [
+            {
+              "name": "Studied Academy Curio",
+              "description": "Slightly increases maximum FP for a duration. Increases Max FP based on the cast spell's Memory Slot; every buff applies separately and stacks. Base (6s): x1.0067/x1.02/x1.03/x1.04 for 0/1/2/3-slot spells. +1 (7s): x1.008375/x1.025/x1.0375/x1.05. +2 (8s): x1.01/x1.03/x1.045/x1.06."
+            },
+            {
+              "name": "Sellian Academy Curio",
+              "description": "Increases the effectiveness of dodging for a brief duration. Base: +1 I-Frame for 4 seconds. +1: +1 I-Frame for 5 seconds. +2: +1 I-Frame for 6 seconds."
+            },
+            {
+              "name": "Lazuli Academy Curio",
+              "description": "Reduces the FP consumption of skills for a duration. Base: x0.8 FP Cost of skills for 8 seconds. +1: x0.8 FP Cost of skills for 12 seconds. +2: x0.7 FP Cost of skills for 12 seconds."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "field": "runeforging",
+      "resolution": "resolved",
+      "item": {
+        "id": "50f10e432686f86354ecb635e228b0f7e6d3ac7b2145c7302a0e31bb554885a1",
+        "selection_value": "Ascended Negation",
+        "name": "Ascended Negation",
+        "category": "runeforging",
+        "slot": null,
+        "icon_url": null,
+        "details": {
+          "description": "x0.999 (x0.9) Damage Taken",
+          "effect": "x0.999 (x0.9) Damage Taken",
+          "max_forge_level": 100,
+          "rune_category": "Ascended Binding Runes"
+        }
+      }
+    }
+  ],
+  "warnings": [
+    "great_rune_not_stored_in_saved_build"
+  ],
+  "read_only": {
+    "is_public": false
+  },
+  "updated_at": "2026-11-04T00:00:00Z"
+}

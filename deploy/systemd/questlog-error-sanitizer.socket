@@ -1,0 +1,14 @@
+[Unit]
+Description=Private nginx error-log sanitization ingress
+
+[Socket]
+ListenDatagram=/run/questlog-error-sanitizer/nginx.sock
+SocketUser=root
+SocketGroup=www-data
+SocketMode=0660
+DirectoryMode=0755
+RemoveOnStop=true
+Service=questlog-error-sanitizer.service
+
+[Install]
+WantedBy=sockets.target

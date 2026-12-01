@@ -6096,7 +6096,7 @@ def dd2_builder(request):
             raise
         except (SQLAlchemyError, json.JSONDecodeError, ValueError):
             raise Http404("Shared build is unavailable")
-    from .views_soulslike import builder_journey_context
+    from app.questlog_web.views_soulslike import builder_journey_context
 
     return render(request, "questlog_web/dd2_builder_shared.html", {
         "web_user": request.web_user,

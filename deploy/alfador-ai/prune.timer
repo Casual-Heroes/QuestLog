@@ -1,0 +1,11 @@
+[Unit]
+Description=Hourly bounded QuestLog AI security metadata retention
+
+[Timer]
+OnBootSec=10min
+OnUnitActiveSec=1h
+RandomizedDelaySec=120
+Unit=questlog-ai-prune.service
+
+[Install]
+WantedBy=timers.target

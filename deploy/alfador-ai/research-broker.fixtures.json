@@ -1,0 +1,95 @@
+{
+  "schema": "questlog.ai-research-fixtures.v1",
+  "synthetic_only": true,
+  "credentials_included": false,
+  "live_acceptance": false,
+  "active_session": {
+    "schema": "questlog.ai-research-session.v1",
+    "session_id": "sssssssssssssssssssssssssssssssssssssssssss",
+    "grant_id": "ggggggggggggggggggggggggggggggggggggggggggg",
+    "subject_id": "uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu",
+    "device_id": "synthetic-device-1",
+    "game": "err",
+    "release": {
+      "game": "err",
+      "version": "synthetic-only",
+      "data_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "calculator_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "binding_digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    },
+    "status": "active",
+    "mode": "selected",
+    "review_url": "/alfador-ai/research/sssssssssssssssssssssssssssssssssssssssssss/",
+    "absolute_expires_at": 1800001800,
+    "idle_expires_at": 1800000900,
+    "resources": [
+      {
+        "handle": "hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh",
+        "kind": "builds",
+        "read_revision": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+      }
+    ],
+    "calls_remaining": 50,
+    "bytes_remaining": 8388608
+  },
+  "pending_session": {
+    "schema": "questlog.ai-research-session.v1",
+    "session_id": "sssssssssssssssssssssssssssssssssssssssssss",
+    "grant_id": "ggggggggggggggggggggggggggggggggggggggggggg",
+    "subject_id": "uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu",
+    "device_id": "synthetic-device-1",
+    "game": "err",
+    "release": {
+      "game": "err",
+      "version": "synthetic-only",
+      "data_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "calculator_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "binding_digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    },
+    "status": "pending",
+    "mode": "selected",
+    "review_url": "/alfador-ai/research/sssssssssssssssssssssssssssssssssssssssssss/",
+    "absolute_expires_at": 1800000300,
+    "idle_expires_at": 1800000300,
+    "resources": [],
+    "calls_remaining": 50,
+    "bytes_remaining": 8388608
+  },
+  "execute_request": {
+    "session_id": "sssssssssssssssssssssssssssssssssssssssssss",
+    "call_key": "00000000-0000-4000-8000-000000000001",
+    "operation": "selected-record",
+    "arguments": {
+      "handle": "hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh"
+    }
+  },
+  "scope_breach": {
+    "error": "selected_context_required",
+    "request_id": "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+  },
+  "revocation": {
+    "error": "invalid_token",
+    "request_id": "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+  },
+  "stale_revision": {
+    "error": "selected_revision_changed",
+    "request_id": "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+  },
+  "required_vectors": [
+    "other_owner_denied",
+    "other_grant_denied",
+    "stage_is_not_approval",
+    "idle_and_absolute_expiry",
+    "child_revision_change_denied",
+    "r2_attachments_rehashed",
+    "no_private_enumeration",
+    "no_arbitrary_tool",
+    "same_call_key_same_reply",
+    "changed_request_key_conflict",
+    "revoke_during_work_discards_reply",
+    "spawn_deadline_kills_worker",
+    "partial_frame_deadline_kills_worker",
+    "unconfirmed_termination_quarantines_even_if_revoked",
+    "native_intelligence_unselected_history_not_advertised"
+  ]
+}

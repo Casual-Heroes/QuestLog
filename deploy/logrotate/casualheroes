@@ -1,0 +1,14 @@
+# Installation prerequisite: logrotate drops supplementary groups when it
+# switches to www-data. Preserve the same read/traverse access the running
+# service already receives through its fulldata group membership:
+#   setfacl -m u:www-data:r-x /srv/ch-webserver
+/srv/ch-webserver/logs/gunicorn_access.log /srv/ch-webserver/logs/stream_arena_access.log {
+    daily
+    maxsize 100M
+    rotate 14
+    compress
+    missingok
+    notifempty
+    copytruncate
+    su www-data www-data
+}

@@ -1,9 +1,15 @@
 import logging
+from math import isfinite
+
 import requests
+from django.core.cache import cache
 from django.shortcuts import render
 from django.http import JsonResponse
 from django.views.decorators.http import require_GET
-from app.questlog_web.helpers import add_web_user_context, get_web_user
+from app.db import get_db_session
+from app.ffxiv import item_catalog
+from app.ffxiv.models import WebFfxivCharacter
+from app.questlog_web.helpers import add_web_user_context
 
 logger = logging.getLogger(__name__)
 
@@ -32,11 +38,14 @@ DATA_CENTERS = [
 # Flat world list for validation
 ALL_WORLDS = {w for dc in DATA_CENTERS for w in dc['worlds']}
 ALL_DCS    = {dc['name'] for dc in DATA_CENTERS}
+WORLD_NAMES = {world.casefold(): world for world in ALL_WORLDS}
 
 XIVAPI_BASE        = 'https://xivapi.com'
 TEAMCRAFT_API_BASE = 'https://api.ffxivteamcraft.com'
 UNIVERSALIS_BASE   = 'https://universalis.app/api/v2'
 REQUEST_TIMEOUT    = 8
+ACTIVITY_SAMPLE_SIZE = 50
+ACTIVITY_LIST_SIZE = 6
 
 # ---------------------------------------------------------------------------
 # Page view
@@ -44,14 +53,103 @@ REQUEST_TIMEOUT    = 8
 
 @add_web_user_context
 def ffxiv_market_board(request):
-    web_user = get_web_user(request)
+    web_user = request.web_user
+    home_world = ''
+    if web_user:
+        with get_db_session() as db:
+            character = db.query(WebFfxivCharacter.world).filter_by(
+                user_id=web_user.id, is_primary=True,
+            ).order_by(WebFfxivCharacter.id.asc()).first()
+        if character and character.world:
+            home_world = WORLD_NAMES.get(character.world.strip().casefold(), '')
     return render(request, 'questlog_web/ffxiv_market_board.html', {
         'active_page':  'ffxiv_market_board',
         'data_centers': DATA_CENTERS,
+        'home_world':   home_world,
         'is_logged_in': bool(web_user),
         'is_admin':     bool(web_user and web_user.is_admin),
         'web_user':     web_user,
     })
+
+
+def _market_activity(world):
+    scope = 'world' if world in ALL_WORLDS else 'dc'
+    headers = {'User-Agent': 'QuestLog-CH/1.0'}
+    response = requests.get(
+        f'{UNIVERSALIS_BASE}/extra/stats/most-recently-updated',
+        params={('world' if scope == 'world' else 'dcName'): world, 'entries': ACTIVITY_SAMPLE_SIZE},
+        timeout=REQUEST_TIMEOUT, headers=headers,
+    )
+    response.raise_for_status()
+    uploads = {}
+    for row in response.json()['items'][:ACTIVITY_SAMPLE_SIZE]:
+        item_id, uploaded = row.get('itemID'), row.get('lastUploadTime')
+        if type(item_id) is int and item_id > 0 and type(uploaded) is int and uploaded > 0:
+            uploads[item_id] = max(uploads.get(item_id, 0), uploaded)
+
+    items = {}
+    if uploads:
+        placeholders = ','.join('?' for _ in uploads)
+        with item_catalog.open_catalog() as db:
+            version = item_catalog.catalog_source(db)['version']
+            rows = db.execute(
+                f'SELECT id, name, icon, category, item_level FROM items WHERE id IN ({placeholders})',
+                tuple(uploads),
+            )
+            for row in rows:
+                item = dict(row)
+                item['icon'] = item_catalog.icon_url(item['icon'], version)
+                item['uploaded'] = uploads[item['id']]
+                items[item['id']] = item
+
+    fast_sellers, recent_sales = [], []
+    if items:
+        ids = ','.join(str(item_id) for item_id in items)
+        response = requests.get(f'{UNIVERSALIS_BASE}/aggregated/{world}/{ids}', timeout=REQUEST_TIMEOUT, headers=headers)
+        response.raise_for_status()
+        for row in response.json()['results']:
+            item = items.get(row.get('itemId'))
+            if not item:
+                continue
+            velocity = 0
+            sales = []
+            for quality in ('nq', 'hq'):
+                stats = row.get(quality) or {}
+                quantity = stats.get('dailySaleVelocity', {}).get(scope, {}).get('quantity')
+                if type(quantity) in (float, int) and isfinite(quantity) and quantity > 0:
+                    velocity += quantity
+                sale = stats.get('recentPurchase', {}).get(scope) or {}
+                price, timestamp = sale.get('price'), sale.get('timestamp')
+                if type(price) is int and price > 0 and type(timestamp) is int and timestamp > 0:
+                    sales.append({'price': price, 'timestamp': timestamp, 'quality': quality.upper()})
+            if velocity:
+                fast_sellers.append({**item, 'units_per_day': round(velocity, 2)})
+            if sales:
+                recent_sales.append({**item, **max(sales, key=lambda sale: sale['timestamp'])})
+
+    return {
+        'sample_size': len(uploads),
+        'fast_sellers': sorted(fast_sellers, key=lambda item: -item['units_per_day'])[:ACTIVITY_LIST_SIZE],
+        'recent_sales': sorted(recent_sales, key=lambda item: -item['timestamp'])[:ACTIVITY_LIST_SIZE],
+        'recent_uploads': sorted(items.values(), key=lambda item: -item['uploaded'])[:ACTIVITY_LIST_SIZE],
+    }
+
+
+@require_GET
+def api_mb_activity(request):
+    world = request.GET.get('world', '').strip()
+    if world not in ALL_WORLDS and world not in ALL_DCS:
+        return JsonResponse({'error': 'Invalid world or data center'}, status=400)
+    key = f'ffxiv:market-activity:v1:{world}'
+    result = cache.get(key)
+    if result is None:
+        try:
+            result = _market_activity(world)
+        except (requests.RequestException, item_catalog.CatalogUnavailable, KeyError, AttributeError, TypeError, ValueError) as exc:
+            logger.warning('Market activity unavailable for %s: %s', world, type(exc).__name__)
+            result = {'error': 'Market activity is temporarily unavailable.'}
+        cache.set(key, result, timeout=30 if 'error' in result else 180)
+    return JsonResponse(result, status=503 if 'error' in result else 200)
 
 # ---------------------------------------------------------------------------
 # API: item search (proxies XIVAPI)

@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta http-equiv="refresh" content="15"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{{ journey.build_name }} · Convergence Journey</title></head>
+<body>
+<main>
+  <h1>{{ journey.build_name }}</h1>
+  <p>{% if journey.ended_at %}Finished{% elif journey.is_paused %}Paused{% else %}In progress{% endif %}</p>
+  <p>{{ journey.cleared }} boss clears</p>
+</main>
+</body>
+</html>

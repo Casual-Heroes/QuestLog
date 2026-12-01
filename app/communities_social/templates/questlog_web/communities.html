@@ -1,65 +1,48 @@
 {% extends "questlog_web/base_web.html" %}
-{% load static %}
+{% load static l10n %}
 
-{% block title %}Communities | QuestLog{% endblock %}
+{% block title %}{% if community_settings_id %}Community settings{% else %}Communities{% endif %} | QuestLog{% endblock %}
 {% block og_title %}Gaming Communities | QuestLog{% endblock %}
 {% block og_description %}A community for working adults, parents, and gamers who grew up but never quite left Neverland.{% endblock %}
 
 {% block web_content %}
 {% include 'questlog/partials/custom_select.html' %}
 
-<!-- Hero -->
-<div class="relative overflow-hidden bg-neutral-950 border-b border-neutral-800">
-  <div class="absolute inset-0 pointer-events-none">
-    <div class="absolute top-0 left-1/3 w-96 h-64 bg-purple-900/15 rounded-full blur-3xl -translate-y-1/2"></div>
-    <div class="absolute top-0 right-1/4 w-80 h-64 bg-indigo-900/10 rounded-full blur-3xl -translate-y-1/3"></div>
-  </div>
-  <div class="relative max-w-7xl mx-auto px-6 py-10">
-    <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
-      <div>
-        <p class="text-xs font-bold text-purple-400 uppercase tracking-widest mb-2">Community Directory</p>
-        <h1 class="text-3xl sm:text-4xl font-extrabold text-white mb-3">
-          Your community stays yours.<br class="hidden sm:block"><span class="text-purple-400">We connect it.</span>
-        </h1>
-        <p class="text-gray-400 text-sm max-w-xl leading-relaxed">
-          Disboard lists your server. We connect it. List your Discord, Fluxer, Stoat, or Root community here and give your members access to LFG, social posts, game discovery, and cross-community events - all in one place.
-        </p>
-        <div class="flex items-center gap-4 mt-5">
-          <a href="{% if web_user %}{% url 'questlog_web_community_register' %}{% else %}{% url 'questlog_web_register' %}?next={{ request.path|urlencode }}{% endif %}"
-             class="inline-flex items-center gap-2 bg-purple-600 hover:bg-purple-500 text-white font-semibold px-5 py-2.5 rounded-xl text-sm transition">
-            {% if web_user and not community_creation_access.allowed %}
-            <i class="fas fa-lock"></i> Unlock Community Creation
-            {% elif web_user %}
-            <i class="fas fa-plus"></i> List Your Community
-            {% else %}
-            <i class="fas fa-plus"></i> Join to List a Community
-            {% endif %}
-          </a>
-          <span class="text-xs text-gray-600" id="dir-total-count"></span>
-        </div>
-      </div>
-      <!-- Stats -->
-      <div class="flex gap-6 lg:flex-col lg:gap-3 lg:text-right flex-shrink-0">
-        <div>
-          <p class="text-2xl font-extrabold text-white" id="dir-stat-communities">-</p>
-          <p class="text-xs text-gray-500">Communities Listed</p>
-        </div>
-        <div>
-          <p class="text-2xl font-extrabold text-purple-400" id="dir-stat-members">-</p>
-          <p class="text-xs text-gray-500">Combined Members</p>
-        </div>
-      </div>
+{% include "questlog_web/partials/community_hub_style.html" %}
+{% if not community_settings_id %}
+<div class="ql-community-hub community-workspace community-directory">
+  <header class="community-hero text-center">
+    <div>
+      <h1 class="community-title">Communities</h1>
+      {% url 'gamer_hubs' as gamer_hubs_url %}{% if gamer_hubs_url %}
+      <a href="{{ gamer_hubs_url }}" class="community-action mt-4">Browse Player Hubs</a>
+      {% endif %}
+      <a href="{% if web_user %}{% url 'questlog_web_community_register' %}{% else %}{% url 'questlog_web_register' %}?next={{ request.path|urlencode }}{% endif %}"
+         class="community-action mt-4">
+        {% if web_user and not community_creation_access.allowed %}
+        <i class="fas fa-lock" aria-hidden="true"></i> Unlock community creation
+        {% elif web_user %}
+        <i class="fas fa-plus" aria-hidden="true"></i> Create a community
+        {% else %}
+        Sign up to create a community
+        {% endif %}
+      </a>
+      {% url 'gamer_hub_create' as create_gamer_hub_url %}
+      {% if create_gamer_hub_url %}
+      <a href="{{ create_gamer_hub_url }}" class="community-action mt-4"><i class="fas fa-gamepad" aria-hidden="true"></i> Create a Player Hub</a>
+      {% endif %}
+      {% if web_user and not community_creation_access.allowed %}
+      <p class="community-muted text-sm mt-2">Community creation unlocks at {{ community_creation_access.required }} Legacy. You need {{ community_creation_access.needed }} more.</p>
+      {% endif %}
     </div>
-  </div>
-</div>
+  </header>
 
-<!-- Filters -->
-<div class="max-w-7xl mx-auto px-4 py-5">
+  <h2 class="community-heading community-section-title">Discover</h2>
   <div class="bg-neutral-900/50 rounded-xl border border-neutral-800 p-4 mb-6">
     <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
       <div>
-        <label class="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2 block">Search</label>
-        <input type="text" id="searchFilter" placeholder="Search by name..."
+        <label for="searchFilter" class="text-xs font-semibold text-gray-300 mb-2 block">Search communities</label>
+        <input type="text" id="searchFilter" placeholder="Search by game or name"
           class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-4 py-2 text-white text-sm focus:border-purple-500 focus:outline-none hover:bg-neutral-700/50 transition-colors">
       </div>
       <div>
@@ -67,7 +50,7 @@
         <div id="platformFilterContainer"></div>
       </div>
       <div>
-        <label class="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2 block">In-Game Guild/Clan</label>
+        <label class="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2 block">Game</label>
         <div id="gameFilterContainer"></div>
       </div>
       <div>
@@ -78,36 +61,18 @@
   </div>
 
   <!-- Communities Grid -->
-  <div id="communitiesList" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 mb-8">
+  <div id="communitiesList" class="grid gap-3 mb-8" aria-live="polite">
     <div class="col-span-full text-center text-gray-600 py-16">
       <i class="fas fa-circle-notch fa-spin text-3xl mb-3 block"></i>
       <p class="text-sm">Loading communities...</p>
     </div>
   </div>
 
-  <!-- List Your Community CTA (bottom) -->
-  <div class="border border-dashed border-neutral-700 rounded-2xl p-8 text-center mb-10 hover:border-purple-500/40 transition">
-    <i class="fas fa-plus-circle text-purple-400 text-2xl mb-3 block"></i>
-    <p class="text-white font-semibold mb-1">List your community here</p>
-    {% if web_user and not community_creation_access.allowed %}
-    <p class="text-gray-500 text-sm mb-4">Community creation unlocks at {{ community_creation_access.required }} Legacy. You need {{ community_creation_access.needed }} more.</p>
-    {% else %}
-    <p class="text-gray-500 text-sm mb-4">Bring your people together and give them more ways to play.</p>
-    {% endif %}
-    <a href="{% if web_user %}{% url 'questlog_web_community_register' %}{% else %}{% url 'questlog_web_register' %}?next={{ request.path|urlencode }}{% endif %}"
-       class="inline-flex items-center gap-2 bg-purple-600 hover:bg-purple-500 text-white font-semibold px-5 py-2.5 rounded-xl text-sm transition">
-      {% if web_user and not community_creation_access.allowed %}
-      <i class="fas fa-lock"></i> Unlock Community Creation
-      {% elif web_user %}
-      <i class="fas fa-plus"></i> List Your Community
-      {% else %}
-      <i class="fas fa-plus"></i> Join to List a Community
-      {% endif %}
-    </a>
-  </div>
 </div>
+{% endif %}
 
 <script nonce="{{ request.csp_nonce }}">
+const communitySettingsId = Number('{{ community_settings_id|default:0|unlocalize }}');
 let allCommunities = [];
 let platformFilterSelect, gameFilterSelect, sortFilterSelect;
 
@@ -140,6 +105,7 @@ const GUILD_GAME_ITEMS = [
 ];
 let _editGuildGameSel = null;
 let _editGames = [];
+let _editMainGame = null;
 let _editGamesTimer = null;
 
 function _renderEditGamesTags() {
@@ -152,7 +118,9 @@ function _renderEditGamesTags() {
       <button data-remove-game="${escapeHtml(name)}" class="edit-game-remove text-indigo-400 hover:text-white transition ml-0.5"><i class="fas fa-times text-[10px]"></i></button>
     </span>`
   ).join('');
-  if (countEl) countEl.textContent = `${_editGames.length} / 20 games tagged`;
+  if (countEl) countEl.textContent = _editMainGame
+    ? `${_editGames.length} / 19 additional games`
+    : `${_editGames.length} / 20 games tagged`;
   container.querySelectorAll('.edit-game-remove').forEach(btn => {
     btn.addEventListener('click', function() {
       _editGames = _editGames.filter(g => g !== this.dataset.removeGame);
@@ -161,7 +129,11 @@ function _renderEditGamesTags() {
   });
 }
 function _addEditGame(name) {
-  if (!name || _editGames.includes(name) || _editGames.length >= 20) return;
+  if (!name) return;
+  const duplicate = _editMainGame
+    ? [_editMainGame, ..._editGames].some(game => game.toLowerCase() === name.toLowerCase())
+    : _editGames.includes(name);
+  if (duplicate || _editGames.length >= (_editMainGame ? 19 : 20)) return;
   _editGames.push(name);
   _renderEditGamesTags();
 }
@@ -208,6 +180,7 @@ document.addEventListener('DOMContentLoaded', function() {
   });
 });
 
+if (!communitySettingsId) {
 platformFilterSelect = createCustomSelect({
   container: '#platformFilterContainer',
   name: 'platformFilter',
@@ -221,7 +194,8 @@ platformFilterSelect = createCustomSelect({
     { value: 'root', label: 'Root' },
     { value: 'discord', label: 'Discord' },
     { value: 'mumble', label: 'Mumble' },
-    { value: 'other', label: 'Other' }
+    { value: 'other', label: 'Other' },
+    { value: 'questlog-only', label: 'QuestLog only' }
   ],
   selected: '',
   color: 'purple',
@@ -275,6 +249,16 @@ document.addEventListener('DOMContentLoaded', () => {
   loadCommunities();
   document.getElementById('searchFilter').addEventListener('input', filterCommunities);
 });
+} else {
+  document.addEventListener('DOMContentLoaded', () => {
+    const requested = location.hash.slice(1);
+    const available = Array.from(document.querySelectorAll('[data-community-settings-tab]'), button => button.dataset.communitySettingsTab);
+    selectCommunitySettings(available.includes(requested) ? requested : 'profile');
+    loadCommunitySettings(communitySettingsId).catch(() => {
+      document.getElementById('communitySettingsStatus').textContent = 'Could not load community settings. Refresh to try again.';
+    });
+  });
+}
 
 async function loadCommunities() {
   try {
@@ -294,7 +278,7 @@ async function loadCommunities() {
 }
 
 function filterCommunities() {
-  const search = document.getElementById('searchFilter').value.toLowerCase();
+  const search = document.getElementById('searchFilter').value.trim().toLowerCase();
   const platform = platformFilterSelect ? platformFilterSelect.getValue() : '';
   const game = gameFilterSelect ? gameFilterSelect.getValue() : '';
   const sort = sortFilterSelect ? sortFilterSelect.getValue() : 'members';
@@ -306,17 +290,21 @@ function filterCommunities() {
       c.name.toLowerCase().includes(search) ||
       (c.short_description && c.short_description.toLowerCase().includes(search)) ||
       (c.guild_game_name && c.guild_game_name.toLowerCase().includes(search)) ||
-      (Array.isArray(c.guild_game) && c.guild_game.some(g => (GUILD_GAME_LABELS[g] || g).toLowerCase().includes(search)))
+      (c.games || []).some(name => typeof name === 'string' && name.toLowerCase().includes(search)) ||
+      communityGameNames(c).some(name => name.toLowerCase().includes(search))
     );
   }
   if (platform) {
-    filtered = filtered.filter(c =>
-      c.platform === platform ||
-      (Array.isArray(c.platforms) && c.platforms.some(p => p.platform === platform))
-    );
+    filtered = filtered.filter(c => {
+      const connections = communityConnections(c);
+      return platform === 'questlog-only' ? !connections.length : connections.some(p => p.platform === platform);
+    });
   }
   if (game) {
-    filtered = filtered.filter(c => Array.isArray(c.guild_game) && c.guild_game.includes(game));
+    const option = GUILD_GAME_ITEMS.find(item => item.value === game);
+    const names = [game, GUILD_GAME_LABELS[game], option?.label].filter(Boolean).map(name => name.toLowerCase());
+    filtered = filtered.filter(c => (c.guild_game || []).includes(game) ||
+      communityGameNames(c).some(name => names.includes(name.toLowerCase())));
   }
 
   if (sort === 'members') filtered.sort((a, b) => b.member_count - a.member_count);
@@ -337,128 +325,75 @@ function activityTier(level) {
   return ACTIVITY_TIERS[level] || { label: 'Unknown', icon: 'fas fa-question', color: 'text-gray-500' };
 }
 
+function communityGameNames(community) {
+  const guilds = (community.guild_game || []).filter(game => typeof game === 'string').map(game =>
+    GUILD_GAME_ITEMS.find(item => item.value === game)?.label || game
+  );
+  const games = (community.games || []).filter(name => typeof name === 'string' && name);
+  const displayNames = new Map();
+  for (const name of [...guilds, ...games]) {
+    const key = name.trim().toLowerCase();
+    if (['ffxiv', 'final fantasy xiv', 'final fantasy xiv online'].includes(key)) {
+      displayNames.set('final fantasy xiv', 'Final Fantasy XIV');
+    } else if (key && !displayNames.has(key)) {
+      displayNames.set(key, name);
+    }
+  }
+  return [...displayNames.values()];
+}
+
 function renderCommunities(communities) {
   const container = document.getElementById('communitiesList');
-
   if (!communities.length) {
-    container.innerHTML = `
-      <div class="col-span-full text-center text-gray-500 py-12">
-        <i class="fas fa-server text-6xl mb-4 opacity-50"></i>
-        <p class="text-xl mb-2">No communities found</p>
-        <p class="text-sm">Be the first to register your community!</p>
-      </div>
-    `;
+    container.innerHTML = '<p class="community-muted py-10 text-center">No communities match these filters.</p>';
     return;
   }
 
-  const platformIcons = {
-    discord: 'fab fa-discord text-indigo-400',
-    fluxer: 'fluxer-icon',
-    kloak: 'fas fa-user-shield text-slate-400',
-    stoat: 'fas fa-network-wired text-teal-400',
-    teamspeak: 'fas fa-headset text-blue-400',
-    guilded: 'fas fa-shield-alt text-yellow-400',
-    root: 'fas fa-tree text-emerald-400',
-    mumble: 'fas fa-microphone text-purple-400',
-    other: 'fas fa-globe text-gray-400'
-  };
-  const _pIcon = (p, cls) => platformIconHtml(p, cls);
-
   const currentUserId = {{ web_user.id|default:'null' }};
-
-  // Update stats
-  const total = communities.length;
-  const totalMembers = communities.reduce((s, c) => s + (c.member_count || 0), 0);
-  const statComm = document.getElementById('dir-stat-communities');
-  const statMem = document.getElementById('dir-stat-members');
-  const statCount = document.getElementById('dir-total-count');
-  if (statComm) statComm.textContent = total.toLocaleString();
-  if (statMem) statMem.textContent = totalMembers.toLocaleString();
-  if (statCount) statCount.textContent = total + ' communities listed';
-
   container.innerHTML = communities.map(comm => {
     const isOwner = currentUserId && comm.owner_id === currentUserId;
-    const tier = activityTier(comm.activity_level);
+    const page = '/communities/' + encodeURIComponent(comm.slug || comm.id) + '/';
+    const tags = comm.tags || [];
+    const multiGame = tags.includes('Multi-game community');
+    const extraTags = tags.filter(tag => tag !== 'Multi-game community');
+    const games = communityGameNames(comm);
+    const connections = communityConnections(comm);
+    const primary = connections.find(connection => connection.platform === comm.platform);
+    const description = comm.short_description || comm.description;
+    const activity = activityTier(comm.activity_level);
     return `
-    <div class="group bg-neutral-900 border border-neutral-800 rounded-2xl overflow-hidden hover:border-purple-500/40 transition cursor-pointer flex flex-col"
-         data-community-url="/communities/${comm.slug || comm.id}/">
-      <!-- Banner -->
-      <div class="relative h-24 bg-neutral-800 flex-shrink-0 overflow-hidden rounded-t-2xl">
-        ${comm.banner_url
-          ? `<img src="${escapeHtml(comm.banner_url)}" class="w-full h-full object-cover object-center group-hover:scale-105 transition duration-500">`
-          : `<div class="w-full h-full bg-gradient-to-br from-purple-900/40 to-neutral-800"></div>`}
-        <div class="absolute inset-0 bg-gradient-to-t from-neutral-900/80 via-neutral-900/20 to-transparent"></div>
-        ${isOwner ? `<button type="button" data-community-edit="${comm.id}"
-          class="absolute top-2 right-2 bg-black/60 hover:bg-black/80 text-white rounded-full w-7 h-7 flex items-center justify-center transition z-10" title="Edit">
-          <i class="fas fa-pen text-xs"></i>
-        </button>` : ''}
-      </div>
-      <!-- Icon + Name -->
-      <div class="px-4 pt-0 relative z-10 flex items-center gap-3 mb-2">
-        <div class="-mt-6 flex-shrink-0">
-          ${comm.icon_url
-            ? `<img src="${escapeHtml(comm.icon_url)}" class="w-11 h-11 rounded-xl object-cover ring-2 ring-neutral-900 shadow-lg">`
-            : `<div class="w-11 h-11 rounded-xl bg-neutral-700 ring-2 ring-neutral-900 shadow-lg flex items-center justify-center">${_pIcon(comm.platform, 'text-base')}</div>`}
-        </div>
-        <div class="min-w-0 pt-2">
-          <h3 class="text-white font-bold text-sm truncate leading-tight">${escapeHtml(comm.name)}</h3>
-          <div class="flex items-center gap-1.5 text-xs text-gray-500">
-            ${_pIcon(comm.platform, 'text-[10px]')}
-            <span class="capitalize">${escapeHtml(comm.platform)}</span>
+      <article class="community-row${comm.banner_url ? '' : ' community-row-no-art'}">
+        ${comm.banner_url ? `<div class="community-row-art"><img class="community-art-backdrop" src="${escapeHtml(comm.banner_url)}" alt="" loading="lazy"><img src="${escapeHtml(comm.banner_url)}" alt="" loading="lazy"></div>` : ''}
+        <div class="community-row-content">
+          <div class="flex items-center gap-3">
+            ${comm.icon_url ? `<img class="w-10 h-10 rounded-lg object-contain flex-shrink-0" src="${escapeHtml(comm.icon_url)}" alt="" loading="lazy">` : ''}
+            <h3 class="community-heading"><a href="${page}">${escapeHtml(comm.name)}</a></h3>
+          </div>
+          ${multiGame ? '<span class="community-badge mt-2">Multi-game community</span>' : ''}
+          ${activity.label !== 'Unknown' ? `<span class="text-xs community-muted inline-block mt-2 mr-1">${activity.label}</span>` : ''}
+          ${games.length ? `<p class="community-muted text-sm mt-2">${games.slice(0,3).map(escapeHtml).join(' · ')}${games.length > 3 ? ` · +${games.length - 3} more` : ''}</p>` : ''}
+          ${description ? `<p class="community-muted text-sm mt-2 line-clamp-2">${escapeHtml(description)}</p>` : ''}
+          ${extraTags.length ? `<ul class="flex flex-wrap gap-2 mt-2">${extraTags.slice(0,4).map(tag => `<li class="text-xs community-muted">${escapeHtml(tag)}</li>`).join('')}</ul>` : ''}
+          ${comm.fc_page ? `<div class="community-footer community-accent text-sm">
+            <a href="${escapeHtml(comm.fc_page)}"><i class="fas fa-shield-alt mr-1" aria-hidden="true"></i> FFXIV · Casual Heroes FC · Halicarnassus</a>
+          </div>` : (comm.guild_game_name ? `<p class="community-accent text-sm mt-2"><i class="fas fa-shield-alt mr-1" aria-hidden="true"></i> ${escapeHtml(comm.guild_game_name)}</p>` : '')}
+          <div class="community-footer">
+            <div class="flex flex-wrap gap-x-3 gap-y-1 text-sm community-accent">
+              ${connections.length ? connections.map(connection => {
+                const label = platformLabel(connection.platform);
+                const count = primary === connection && Number(comm.member_count) > 0 ? ` · ${Number(comm.member_count).toLocaleString()} on ${escapeHtml(label)}` : '';
+                const name = `${platformIconHtml(connection.platform, 'mr-1')} ${escapeHtml(label)}`;
+                return `<span>${connection.invite_url ? `<a class="underline" href="${escapeHtml(connection.invite_url)}" target="_blank" rel="noopener noreferrer" aria-label="Open ${escapeHtml(label)} invite">${name}</a>` : name}${count}</span>`;
+              }).join('') : '<span><i class="fas fa-users mr-1" aria-hidden="true"></i> QuestLog only</span>'}
+              ${connections.length && !connections.some(connection => connection.invite_url) ? '<span class="community-muted">Invite only</span>' : ''}
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <a href="${page}" class="community-action">Open community</a>
+              ${isOwner ? `<button type="button" data-community-edit="${Number(comm.id)}" class="community-action">Manage</button>` : ''}
+            </div>
           </div>
         </div>
-      </div>
-      <!-- Body -->
-      <div class="px-4 pb-4 flex flex-col flex-1">
-        ${comm.short_description
-          ? `<p class="text-gray-500 text-xs leading-relaxed mb-3 line-clamp-2">${escapeHtml(comm.short_description)}</p>`
-          : (comm.description ? `<p class="text-gray-500 text-xs leading-relaxed mb-3 line-clamp-2">${escapeHtml(comm.description)}</p>` : '<div class="mb-3"></div>')
-        }
-        ${comm.tags && comm.tags.length ? `<div class="flex flex-wrap gap-1 mb-2">
-          ${comm.tags.slice(0,4).map(t => `<span class="text-[10px] bg-neutral-800 border border-neutral-700 text-gray-400 px-2 py-0.5 rounded-full">${escapeHtml(t)}</span>`).join('')}
-          ${comm.tags.length > 4 ? `<span class="text-[10px] text-gray-600 self-center">+${comm.tags.length - 4}</span>` : ''}
-        </div>` : ''}
-        ${comm.guild_game && comm.guild_game.length ? (() => {
-          const GUILD_ICONS = { ffxiv: '/static/img/games/guilds/ffxiv.png', wow: '/static/img/games/guilds/WoWlogo.png' };
-          const GUILD_URLS  = { ffxiv: '/ffxiv/' };
-          return `<div class="flex items-center gap-1.5 mb-2">
-            <i class="fas fa-shield-alt text-amber-400 text-[9px]"></i>
-            <span class="text-[10px] text-gray-500">Guilds</span>
-            ${comm.guild_game.map(g => {
-              const icon = GUILD_ICONS[g];
-              const url  = GUILD_URLS[g];
-              const label = GUILD_GAME_LABELS[g] || g;
-              const img = icon
-                ? `<img src="${icon}" alt="${escapeHtml(label)}" title="${escapeHtml(label)}" class="w-5 h-5 rounded object-cover">`
-                : `<i class="fas fa-shield-alt text-amber-400 text-xs" title="${escapeHtml(label)}"></i>`;
-              return url
-                ? `<a href="${url}" title="${escapeHtml(label)}">${img}</a>`
-                : `<span title="${escapeHtml(label)}">${img}</span>`;
-            }).join('')}
-          </div>`;
-        })() : ''}
-        ${comm.games && comm.games.length ? `<div class="flex flex-wrap gap-1 mb-2">
-          ${comm.games.slice(0,3).map(g => `<span class="text-[10px] bg-neutral-800 border border-neutral-700 text-gray-400 px-2 py-0.5 rounded-full">${escapeHtml(g)}</span>`).join('')}
-          ${comm.games.length > 3 ? `<span class="text-[10px] text-gray-600 self-center">+${comm.games.length - 3}</span>` : ''}
-        </div>` : ''}
-        <!-- Footer -->
-        <div class="mt-auto flex items-center justify-between pt-2 border-t border-neutral-800">
-          <span class="text-xs text-gray-500"><i class="fas fa-users mr-1 text-[10px]"></i>${(comm.member_count || 0).toLocaleString()} members</span>
-          ${isOwner
-            ? `<button type="button" data-community-edit="${comm.id}"
-                class="inline-flex items-center gap-1 text-xs bg-purple-600/20 hover:bg-purple-600/40 text-purple-300 border border-purple-600/30 px-2.5 py-1 rounded-lg transition font-medium">
-                <i class="fas fa-cog text-[10px]"></i> Manage
-              </button>`
-            : comm.allow_joins && comm.invite_url
-            ? `<a href="${escapeHtml(comm.invite_url)}" target="_blank" rel="noopener"
-                class="inline-flex items-center gap-1 text-xs bg-green-600/20 hover:bg-green-600/40 text-green-400 border border-green-600/30 px-2.5 py-1 rounded-lg transition font-medium">
-                <i class="fas fa-door-open text-[10px]"></i> Join
-              </a>`
-            : `<span class="text-xs text-gray-600"><i class="fas fa-lock mr-1 text-[10px]"></i>Invite Only</span>`
-          }
-        </div>
-      </div>
-    </div>`;
+      </article>`;
   }).join('');
 }
 
@@ -466,6 +401,7 @@ function renderCommunities(communities) {
 // SHARED TAG DEFINITIONS
 // ============================================================
 const TAGS = [
+  { label: 'Multi-game community', icon: 'fas fa-layer-group' },
   { label: 'Casual',            icon: 'fas fa-couch' },
   { label: 'Competitive',       icon: 'fas fa-trophy' },
   { label: 'PvE',               icon: 'fas fa-shield-alt' },
@@ -485,12 +421,13 @@ const TAGS = [
 // ============================================================
 // EDIT MODAL
 // ============================================================
-async function openEditModal(communityId) {
+async function loadCommunitySettings(communityId) {
   const r = await fetch(`/api/communities/${communityId}/`);
-  if (!r.ok) { alert('Failed to load community data'); return; }
+  if (!r.ok) throw new Error('Failed to load community data');
   const c = await r.json();
 
-  document.getElementById('editModalOverlay').classList.remove('hidden');
+  document.getElementById('communitySettingsStatus').textContent = '';
+  document.getElementById('communitySettingsEditor').classList.remove('hidden');
   document.getElementById('editCommunityId').value = communityId;
   document.getElementById('editName').value = c.name || '';
   document.getElementById('editShortDesc').value = c.short_description || '';
@@ -500,10 +437,10 @@ async function openEditModal(communityId) {
   document.getElementById('editTwitchUrl').value = c.twitch_url || '';
   document.getElementById('editYoutubeUrl').value = c.youtube_url || '';
   document.getElementById('editTwitterUrl').value = c.twitter_url || '';
-  document.getElementById('editLfgDeliveryDiscordWebhook').value = c.lfg_discord_webhook_url || '';
-  document.getElementById('editLfgDeliveryFluxerWebhook').value = c.lfg_fluxer_webhook_url || '';
-  document.getElementById('editEventDeliveryDiscordWebhook').value = c.event_discord_webhook_url || c.discord_webhook_url || '';
-  document.getElementById('editEventDeliveryFluxerWebhook').value = c.event_fluxer_webhook_url || c.fluxer_webhook_url || '';
+  document.getElementById('editLfgDeliveryDiscordWebhook').value = '';
+  document.getElementById('editLfgDeliveryFluxerWebhook').value = '';
+  document.getElementById('editEventDeliveryDiscordWebhook').value = '';
+  document.getElementById('editEventDeliveryFluxerWebhook').value = '';
   document.getElementById('editLfgDeliveryDiscordWebhook').placeholder = c.lfg_discord_webhook_configured ? 'Configured - enter a new URL to replace' : '';
   document.getElementById('editLfgDeliveryFluxerWebhook').placeholder = c.lfg_fluxer_webhook_configured ? 'Configured - enter a new URL to replace' : '';
   document.getElementById('editEventDeliveryDiscordWebhook').placeholder = c.event_discord_webhook_configured ? 'Configured - enter a new URL to replace' : '';
@@ -519,7 +456,7 @@ async function openEditModal(communityId) {
   deliveryStatus.textContent = '';
   deliveryStatus.className = 'text-xs text-gray-500';
   document.getElementById('editMemberCount').value = c.member_count || 0;
-  document.getElementById('editAllowDiscovery').checked = !!c.allow_discovery;
+  document.getElementById('editAllowDiscovery').value = c.allow_discovery ? 'public' : 'unlisted';
   document.getElementById('editAllowJoins').checked = !!c.allow_joins;
   document.getElementById('editPlatform').value = c.platform || 'discord';
   document.getElementById('removeCommunityName').textContent = c.name || 'this community';
@@ -610,7 +547,11 @@ async function openEditModal(communityId) {
   });
 
   // Populate games list
-  _editGames = Array.isArray(c.games) ? c.games.map(g => typeof g === 'string' ? g : g.name) : [];
+  const games = Array.isArray(c.games) ? c.games.map(g => typeof g === 'string' ? g : g.name) : [];
+  const pinnedGame = document.getElementById('editMainGame');
+  _editMainGame = pinnedGame ? (c.main_game || games[0] || null) : null;
+  if (pinnedGame) pinnedGame.textContent = _editMainGame || 'Unavailable';
+  _editGames = _editMainGame ? games.filter(name => name.toLowerCase() !== _editMainGame.toLowerCase()) : games;
   _renderEditGamesTags();
   const egSearch = document.getElementById('editGamesSearch');
   if (egSearch) egSearch.value = '';
@@ -658,8 +599,17 @@ function toggleEditTag(btn) {
   document.getElementById('editTagCount').textContent = `${editSelectedTags.size}/8 selected`;
 }
 
-function closeEditModal() {
-  document.getElementById('editModalOverlay').classList.add('hidden');
+function selectCommunitySettings(section) {
+  document.querySelectorAll('[data-community-settings-tab]').forEach(button => {
+    button.setAttribute('aria-pressed', String(button.dataset.communitySettingsTab === section));
+  });
+  document.querySelectorAll('[data-community-settings-panel]').forEach(panel => {
+    panel.classList.toggle('hidden', panel.dataset.communitySettingsPanel !== section);
+  });
+}
+
+function platformStatus(message) {
+  document.getElementById('communitySettingsPlatformStatus').textContent = message;
 }
 
 async function quickAddPlatform(platform, platform_id) {
@@ -672,8 +622,8 @@ async function quickAddPlatform(platform, platform_id) {
     });
     const d = await r.json();
     if (!r.ok || !d.success) throw new Error(d.error || 'Failed');
-    await openEditModal(communityId);
-  } catch(e) { alert('Error: ' + e.message); }
+    await loadCommunitySettings(communityId);
+  } catch(e) { platformStatus(e.message || 'Could not update the platform.'); }
 }
 
 async function setPrimaryPlatform(communityId) {
@@ -687,8 +637,8 @@ async function setPrimaryPlatform(communityId) {
     const d = await r.json();
     if (!r.ok || !d.success) throw new Error(d.error || 'Failed');
     // Reload using the new primary's ID so all fields survive the swap
-    await openEditModal(d.new_primary_id || rootId);
-  } catch(e) { alert('Error: ' + e.message); }
+    await loadCommunitySettings(d.new_primary_id || rootId);
+  } catch(e) { platformStatus(e.message || 'Could not update the platform.'); }
 }
 
 async function removePlatform(communityId) {
@@ -702,8 +652,8 @@ async function removePlatform(communityId) {
     });
     const d = await r.json();
     if (!r.ok || !d.success) throw new Error(d.error || 'Failed');
-    await openEditModal(rootId);
-  } catch(e) { alert('Error: ' + e.message); }
+    await loadCommunitySettings(rootId);
+  } catch(e) { platformStatus(e.message || 'Could not update the platform.'); }
 }
 
 async function togglePlatformXp(communityId, enable) {
@@ -714,14 +664,11 @@ async function togglePlatformXp(communityId, enable) {
       body: JSON.stringify({ action: 'toggle_xp', community_id: communityId, enable }),
     });
     const d = await r.json();
-    if (!r.ok || !d.success) {
-      alert('Error: ' + (d.error || 'Failed to update XP setting'));
-      // Reload modal to reset checkbox state
-      openEditModal(document.getElementById('editCommunityId').value);
-    }
+    if (!r.ok || !d.success) throw new Error(d.error || 'Could not update XP.');
+    platformStatus('XP settings saved.');
   } catch(e) {
-    alert('Error: ' + e.message);
-    openEditModal(document.getElementById('editCommunityId').value);
+    await loadCommunitySettings(document.getElementById('editCommunityId').value).catch(() => {});
+    platformStatus(e.message || 'Could not update XP.');
   }
 }
 
@@ -730,7 +677,7 @@ async function submitAddPlatform() {
   const platform = document.getElementById('addPlatformType').value;
   const platform_id = document.getElementById('addPlatformId').value.trim();
   const invite_url = document.getElementById('addPlatformInviteUrl').value.trim();
-  if (!platform_id) { alert('Server / Guild ID is required'); return; }
+  if (!platform_id) { platformStatus('Enter the server or guild ID.'); return; }
   try {
     const r = await csrfFetch(`/api/communities/${communityId}/`, {
       method: 'PUT',
@@ -740,9 +687,9 @@ async function submitAddPlatform() {
     const d = await r.json();
     if (!r.ok || !d.success) throw new Error(d.error || 'Failed');
     // Reload modal to show new platform
-    await openEditModal(communityId);
+    await loadCommunitySettings(communityId);
   } catch(e) {
-    alert('Error: ' + e.message);
+    platformStatus(e.message || 'Could not update the platform.');
   }
 }
 
@@ -784,12 +731,13 @@ async function saveEditCommunity() {
       youtube_url: document.getElementById('editYoutubeUrl').value.trim(),
       twitter_url: document.getElementById('editTwitterUrl').value.trim(),
       member_count: parseInt(document.getElementById('editMemberCount').value) || 0,
-      allow_discovery: document.getElementById('editAllowDiscovery').checked,
+      allow_discovery: document.getElementById('editAllowDiscovery').value === 'public',
       allow_joins: document.getElementById('editAllowJoins').checked,
       tags: [...editSelectedTags],
       guild_game: _editGuildGameSel ? (Array.isArray(_editGuildGameSel.getValue()) ? _editGuildGameSel.getValue() : (_editGuildGameSel.getValue() ? [_editGuildGameSel.getValue()] : [])) : [],
       guild_game_name: document.getElementById('editGuildGameName').value.trim() || null,
-      games: [..._editGames],
+      games: _editMainGame ? [_editMainGame, ..._editGames] : [..._editGames],
+      ...(document.getElementById('editHubKind') ? {hub_kind: document.getElementById('editHubKind').value} : {}),
     };
     const r = await csrfFetch(`/api/communities/${communityId}/`, {
       method: 'PUT',
@@ -798,13 +746,12 @@ async function saveEditCommunity() {
     });
     const d = await r.json();
     if (!r.ok || !d.success) throw new Error(d.error || 'Save failed');
-    closeEditModal();
-    loadCommunities();
+    document.getElementById('communitySettingsStatus').textContent = 'Profile saved.';
   } catch(e) {
-    alert('Error: ' + e.message);
+    document.getElementById('communitySettingsStatus').textContent = e.message || 'Could not save profile.';
   } finally {
     saveBtn.disabled = false;
-    saveBtn.innerHTML = '<i class="fas fa-save mr-2"></i>Save Changes';
+    saveBtn.textContent = 'Save profile';
   }
 }
 
@@ -841,7 +788,7 @@ async function saveEditCommunityDelivery() {
   const saveButton = document.getElementById('editDeliverySaveBtn');
   const status = document.getElementById('editDeliveryStatus');
   saveButton.disabled = true;
-  status.textContent = 'Saving LFG delivery...';
+  status.textContent = 'Saving delivery settings…';
   status.className = 'text-xs text-gray-400';
   try {
     const communityId = document.getElementById('editCommunityId').value;
@@ -858,7 +805,7 @@ async function saveEditCommunityDelivery() {
     });
     const data = await response.json();
     if (!response.ok || !data.ok) throw new Error(data.error || 'Save failed');
-    status.textContent = 'LFG delivery saved.';
+    status.textContent = 'Delivery settings saved.';
     status.className = 'text-xs text-green-400';
   } catch (error) {
     status.textContent = error.message || 'Save failed.';
@@ -881,9 +828,7 @@ async function removeCommunityFromQuestLog() {
     if (!response.ok || !data.success) {
       throw new Error(data.error || 'Could not remove the community');
     }
-    closeEditModal();
-    await loadCommunities();
-    alert('Community removed from QuestLog. Your Discord, Fluxer, and other platform connections are still connected.');
+    location.assign('{% url "questlog_web_communities" %}');
   } catch (error) {
     alert('Error: ' + error.message);
   } finally {
@@ -984,14 +929,14 @@ document.addEventListener('click', (event) => {
   if (editButton) {
     event.preventDefault();
     event.stopPropagation();
-    openEditModal(Number(editButton.dataset.communityEdit));
+    location.assign('/communities/' + Number(editButton.dataset.communityEdit) + '/settings/');
     return;
   }
 
-  const interactive = event.target.closest('a, button, input, select, textarea, label');
-  const communityCard = event.target.closest('[data-community-url]');
-  if (communityCard && !interactive) {
-    window.location.assign(communityCard.dataset.communityUrl);
+  const settingsTab = event.target.closest('[data-community-settings-tab]');
+  if (settingsTab) {
+    selectCommunitySettings(settingsTab.dataset.communitySettingsTab);
+    history.replaceState(null, '', '#' + settingsTab.dataset.communitySettingsTab);
     return;
   }
 
@@ -1035,11 +980,6 @@ document.addEventListener('click', (event) => {
 
   if (event.target.matches('[data-close-detail-overlay]') || event.target.closest('[data-close-detail]')) {
     closeDetailModal();
-    return;
-  }
-
-  if (event.target.matches('[data-close-edit-overlay]') || event.target.closest('[data-close-edit]')) {
-    closeEditModal();
     return;
   }
 
@@ -1153,21 +1093,67 @@ document.addEventListener('change', (event) => {
   </div>
 </div>
 
-<!-- ===== EDIT COMMUNITY MODAL ===== -->
-<div id="editModalOverlay" class="hidden fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4" data-close-edit-overlay>
-  <div class="bg-neutral-900 border border-neutral-700 rounded-xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
-    <div class="flex items-center justify-between p-5 border-b border-neutral-800">
-      <h2 class="text-white font-bold text-lg">Edit Community</h2>
-      <button type="button" data-close-edit class="text-gray-400 hover:text-white"><i class="fas fa-times"></i></button>
-    </div>
+{% if community_settings_id %}
+<div class="ql-community-hub community-workspace community-settings">
+  <nav aria-label="Breadcrumb" class="community-settings-breadcrumb">
+    <a href="{% url 'questlog_web_communities' %}">Communities</a>
+    <span aria-hidden="true">/</span>
+    <a href="{% url 'questlog_web_community_detail' community_settings_id %}">{{ community_settings_name }}</a>
+  </nav>
+  <header class="community-hero">
+    <h1 class="community-title">{% if community_hub_kind %}Player Hub settings{% else %}Community settings{% endif %}</h1>
+  </header>
+  <p id="communitySettingsStatus" class="community-settings-status" role="status">Loading community settings…</p>
+  <div id="communitySettingsEditor" class="hidden">
+    <nav class="community-settings-nav" aria-label="Settings sections">
+      <button type="button" aria-pressed="true" data-community-settings-tab="profile">Profile</button>
+      {% if not community_hub_kind %}<button type="button" aria-pressed="false" data-community-settings-tab="platforms">Platforms &amp; XP</button>{% endif %}
+      {% if not community_hub_kind %}<button type="button" aria-pressed="false" data-community-settings-tab="delivery">Event Delivery &amp; LFG</button>{% endif %}
+    </nav>
     <input type="hidden" id="editCommunityId">
-    <div class="p-5 space-y-4">
-
+    <section data-community-settings-panel="profile" class="community-settings-panel space-y-5" aria-label="Profile">
+      <div>
+        <p class="community-field-label">Banner preview</p>
+        <div class="community-settings-banner-row">
+          <div class="community-settings-banner-frame">
+            <img id="editBannerPreview" alt="Community banner preview" class="community-settings-banner hidden">
+          </div>
+          <label class="community-action community-file-button">
+            <i class="fas fa-image" aria-hidden="true"></i> Replace banner
+            <input type="file" id="editBannerFile" accept="image/jpeg,image/png,image/webp" class="sr-only" data-preview-target="editBannerPreview" aria-label="Replace banner">
+          </label>
+        </div>
+      </div>
+      <div>
+        <label for="editName" class="community-field-label">Community name</label>
+        <input type="text" id="editName" maxlength="200" class="community-profile-input">
+      </div>
+      {% if community_hub_kind %}
+      <label class="grid gap-1">
+        Player Hub type
+        <select id="editHubKind" class="bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2">
+          {% for key,label in community_hub_kinds.items %}<option value="{{ key }}"{% if key == community_hub_kind %} selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+      </label>
+      {% endif %}
+      <div>
+        <label for="editShortDesc" class="community-field-label">Directory description</label>
+        <textarea id="editShortDesc" rows="3" maxlength="500" class="community-profile-input"></textarea>
+      </div>
+      <label for="editAllowDiscovery" class="grid gap-1">
+        <span class="community-field-label">Visibility</span>
+        <select id="editAllowDiscovery" class="community-profile-input">
+          <option value="unlisted">Unlisted (anyone with the link)</option>
+          <option value="public">Public (listed in Discover)</option>
+        </select>
+      </label>
+      <details class="community-profile-options space-y-5">
+        <summary class="community-accent">More profile settings</summary>
       <!-- Icon upload -->
       <div>
         <label class="block text-sm font-medium text-gray-300 mb-2">Community Icon <span class="text-gray-500">(max 2MB)</span></label>
         <div class="flex items-center gap-3">
-          <img id="editIconPreview" src="" class="hidden w-16 h-16 rounded-lg object-cover border border-neutral-700">
+          <img id="editIconPreview" alt="Community icon preview" class="hidden w-16 h-16 rounded-lg object-cover border border-neutral-700">
           <label class="cursor-pointer bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 rounded-lg px-4 py-2 text-sm text-gray-300 transition">
             <i class="fas fa-upload mr-2"></i>Choose Icon
             <input type="file" id="editIconFile" accept="image/jpeg,image/png,image/webp" class="hidden" data-preview-target="editIconPreview">
@@ -1175,94 +1161,33 @@ document.addEventListener('change', (event) => {
         </div>
       </div>
 
-      <!-- Banner upload -->
       <div>
-        <label class="block text-sm font-medium text-gray-300 mb-2">Banner Image <span class="text-gray-500">(max 5MB, wide format recommended)</span></label>
-        <img id="editBannerPreview" src="" class="hidden w-full h-24 object-cover rounded-lg border border-neutral-700 mb-2">
-        <label class="cursor-pointer bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 rounded-lg px-4 py-2 text-sm text-gray-300 transition inline-block">
-          <i class="fas fa-image mr-2"></i>Choose Banner
-          <input type="file" id="editBannerFile" accept="image/jpeg,image/png,image/webp" class="hidden" data-preview-target="editBannerPreview">
-        </label>
-      </div>
-
-      <div>
-        <label class="block text-sm font-medium text-gray-300 mb-1">Name</label>
-        <input type="text" id="editName" maxlength="200" class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-purple-500 focus:outline-none">
-      </div>
-      <!-- Connected Platforms -->
-      <div>
-        <label class="block text-sm font-medium text-gray-300 mb-2">Connected Platforms</label>
-        <div id="editPlatformsList" class="space-y-2 mb-3"></div>
-        <!-- Add Platform -->
-        <div id="editAddPlatformSection" class="hidden border border-dashed border-neutral-700 rounded-lg p-3 space-y-2">
-          <p class="text-xs text-gray-400 font-medium">Add a platform</p>
-          <div class="grid grid-cols-2 gap-2">
-            <div>
-              <label class="block text-xs text-gray-500 mb-1">Platform</label>
-              <select id="addPlatformType" class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-xs focus:border-purple-500 focus:outline-none">
-                <option value="fluxer">Fluxer</option>
-                <option value="discord">Discord</option>
-                <option value="stoat">Stoat</option>
-                <option value="root">Root</option>
-                <option value="teamspeak">TeamSpeak</option>
-                <option value="mumble">Mumble</option>
-                <option value="kloak">Kloak</option>
-                <option value="other">Other</option>
-              </select>
-            </div>
-            <div>
-              <label class="block text-xs text-gray-500 mb-1">Server / Guild ID</label>
-              <input type="text" id="addPlatformId" placeholder="e.g. 123456789" class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-xs focus:border-purple-500 focus:outline-none">
-            </div>
-          </div>
-          <div>
-            <label class="block text-xs text-gray-500 mb-1">Invite URL (optional)</label>
-            <input type="url" id="addPlatformInviteUrl" placeholder="https://..." class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-xs focus:border-purple-500 focus:outline-none">
-          </div>
-          <div class="flex gap-2">
-            <button type="button" data-submit-platform class="px-3 py-1.5 bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold rounded-lg transition">Add Platform</button>
-            <button type="button" data-cancel-platform class="px-3 py-1.5 bg-neutral-700 hover:bg-neutral-600 text-gray-300 text-xs rounded-lg transition">Cancel</button>
-          </div>
-        </div>
-        <!-- Available owned servers not yet linked -->
-        <div id="editAvailablePlatforms" class="hidden mt-2 space-y-1.5"></div>
-        <button type="button" id="showAddPlatformBtn" data-show-platform
-          class="text-xs text-purple-400 hover:text-purple-300 transition flex items-center gap-1 mt-2">
-          <i class="fas fa-plus text-[10px]"></i> Link by ID manually
-        </button>
-        <input type="hidden" id="editPlatform" value="">
-      </div>
-      <div>
-        <label class="block text-sm font-medium text-gray-300 mb-1">Short Description <span class="text-gray-500">(shown in directory)</span></label>
-        <input type="text" id="editShortDesc" maxlength="500" class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-purple-500 focus:outline-none">
-      </div>
-      <div>
-        <label class="block text-sm font-medium text-gray-300 mb-1">Full Description</label>
+        <label for="editDescription" class="block text-sm font-medium text-gray-300 mb-1">Full Description</label>
         <textarea id="editDescription" rows="3" class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-purple-500 focus:outline-none resize-none"></textarea>
       </div>
       <div class="grid grid-cols-2 gap-3">
         <div>
-          <label class="block text-sm font-medium text-gray-300 mb-1">Invite URL</label>
+          <label for="editInviteUrl" class="block text-sm font-medium text-gray-300 mb-1">Invite URL</label>
           <input type="url" id="editInviteUrl" class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-purple-500 focus:outline-none">
         </div>
         <div>
-          <label class="block text-sm font-medium text-gray-300 mb-1">Website URL</label>
+          <label for="editWebsiteUrl" class="block text-sm font-medium text-gray-300 mb-1">Website URL</label>
           <input type="url" id="editWebsiteUrl" class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-purple-500 focus:outline-none">
         </div>
         <div>
-          <label class="block text-sm font-medium text-gray-300 mb-1">Twitch</label>
+          <label for="editTwitchUrl" class="block text-sm font-medium text-gray-300 mb-1">Twitch</label>
           <input type="url" id="editTwitchUrl" placeholder="https://twitch.tv/..." class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-purple-500 focus:outline-none">
         </div>
         <div>
-          <label class="block text-sm font-medium text-gray-300 mb-1">YouTube</label>
+          <label for="editYoutubeUrl" class="block text-sm font-medium text-gray-300 mb-1">YouTube</label>
           <input type="url" id="editYoutubeUrl" placeholder="https://youtube.com/..." class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-purple-500 focus:outline-none">
         </div>
         <div>
-          <label class="block text-sm font-medium text-gray-300 mb-1">Twitter/X</label>
+          <label for="editTwitterUrl" class="block text-sm font-medium text-gray-300 mb-1">Twitter/X</label>
           <input type="url" id="editTwitterUrl" placeholder="https://twitter.com/..." class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-purple-500 focus:outline-none">
         </div>
         <div>
-          <label class="block text-sm font-medium text-gray-300 mb-1">Member Count</label>
+          <label for="editMemberCount" class="block text-sm font-medium text-gray-300 mb-1">Member Count</label>
           <input type="number" id="editMemberCount" min="0" class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-purple-500 focus:outline-none">
         </div>
       </div>
@@ -1274,7 +1199,7 @@ document.addEventListener('change', (event) => {
           <div id="editGuildGameContainer"></div>
         </div>
         <div>
-          <label class="block text-sm font-medium text-gray-300 mb-1">Guild / FC Name</label>
+          <label for="editGuildGameName" class="block text-sm font-medium text-gray-300 mb-1">Guild / FC Name</label>
           <input type="text" id="editGuildGameName" maxlength="200" placeholder="As it appears in-game"
                  class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-purple-500 focus:outline-none">
         </div>
@@ -1282,7 +1207,11 @@ document.addEventListener('change', (event) => {
 
       <!-- Games We Play -->
       <div>
-        <label class="block text-sm font-medium text-gray-300 mb-1">Games We Play <span class="text-gray-500">(up to 20)</span></label>
+        {% if community_hub_kind %}
+        <p class="mb-1 text-sm text-gray-300">Main game <strong id="editMainGame" class="ml-2 text-white"></strong></p>
+        <p class="mb-3 text-xs text-gray-400">The main game stays selected for discovery and group listings.</p>
+        {% endif %}
+        <label for="editGamesSearch" class="block text-sm font-medium text-gray-300 mb-1">Games We Play <span class="text-gray-500">{% if community_hub_kind %}(up to 19 additional games){% else %}(up to 20){% endif %}</span></label>
         <div class="relative mb-2">
           <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 text-xs"></i>
           <input type="text" id="editGamesSearch" placeholder="Search a game to add..."
@@ -1302,84 +1231,14 @@ document.addEventListener('change', (event) => {
 
       <div class="flex gap-6 flex-wrap">
         <label class="flex items-center gap-2 cursor-pointer">
-          <input type="checkbox" id="editAllowDiscovery" class="rounded bg-neutral-700 border-neutral-600 text-purple-500">
-          <span class="text-sm text-gray-300">Show in directory</span>
-        </label>
-        <label class="flex items-center gap-2 cursor-pointer">
           <input type="checkbox" id="editAllowJoins" class="rounded bg-neutral-700 border-neutral-600 text-purple-500">
-          <span class="text-sm text-gray-300">Show invite link publicly</span>
+          <span class="text-sm text-gray-300">{% if community_hub_kind %}Allow players to join this Player Hub{% else %}Show invite link publicly{% endif %}</span>
         </label>
         <label class="hidden flex items-center gap-2 cursor-pointer" id="editUnifiedXpRow">
           <input type="checkbox" id="editSiteXpToGuild" class="rounded bg-neutral-700 border-neutral-600 text-blue-500">
           <span class="text-sm text-gray-300">Unified XP <span class="text-blue-400 text-xs">(admin-enabled)</span></span>
         </label>
       </div>
-
-      <section class="border-t border-neutral-800 pt-4">
-        <div class="mb-3">
-          <p class="text-xs font-bold uppercase tracking-wider text-purple-400">Community Delivery</p>
-          <h3 class="mt-1 text-sm font-semibold text-white">Choose separate destinations for LFG and events</h3>
-          <p class="mt-1 text-xs leading-relaxed text-gray-500">LFG posts find players for a game. Scheduled events organize something happening at a set time.</p>
-        </div>
-        <div class="space-y-3 rounded-xl border border-neutral-800 bg-neutral-950/40 p-4">
-          <div>
-            <p class="text-xs font-bold uppercase tracking-wider text-amber-400">LFG posts</p>
-            <p class="mt-1 text-[11px] text-gray-600">Example: Space Marine 2 chill co-op.</p>
-          </div>
-          <div>
-            <label class="mb-1 block text-xs font-medium text-gray-400">Discord LFG webhook</label>
-            <div class="flex gap-2">
-              <input type="url" id="editLfgDeliveryDiscordWebhook" placeholder="https://discord.com/api/webhooks/..."
-                     class="min-w-0 flex-1 rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-sm text-white focus:border-purple-500 focus:outline-none">
-              <button type="button" data-test-community-webhook="discord" data-webhook-purpose="lfg"
-                      class="rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-xs font-semibold text-gray-300 hover:bg-neutral-700 transition">Test</button>
-            </div>
-          </div>
-          <div>
-            <label class="mb-1 block text-xs font-medium text-gray-400">Fluxer LFG webhook</label>
-            <div class="flex gap-2">
-              <input type="url" id="editLfgDeliveryFluxerWebhook" placeholder="https://fluxer.app/api/webhooks/..."
-                     class="min-w-0 flex-1 rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-sm text-white focus:border-purple-500 focus:outline-none">
-              <button type="button" data-test-community-webhook="fluxer" data-webhook-purpose="lfg"
-                      class="rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-xs font-semibold text-gray-300 hover:bg-neutral-700 transition">Test</button>
-            </div>
-          </div>
-          <p class="text-[11px] leading-relaxed text-gray-600">A Discord Forum or Media webhook can create a new post and thread by itself. A normal text-channel webhook posts the embed without starting a thread; use the bot if you want a new thread there.</p>
-        </div>
-
-        <div class="mt-3 space-y-3 rounded-xl border border-neutral-800 bg-neutral-950/40 p-4">
-          <div>
-            <p class="text-xs font-bold uppercase tracking-wider text-indigo-400">Scheduled event announcements</p>
-            <p class="mt-1 text-[11px] text-gray-600">Movie nights, game nights, watch parties, meetups, and other planned activities.</p>
-          </div>
-          <div>
-            <label class="mb-1 block text-xs font-medium text-gray-400">Discord Event webhook</label>
-            <div class="flex gap-2">
-              <input type="url" id="editEventDeliveryDiscordWebhook" placeholder="https://discord.com/api/webhooks/..."
-                     class="min-w-0 flex-1 rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-sm text-white focus:border-purple-500 focus:outline-none">
-              <button type="button" data-test-community-webhook="discord" data-webhook-purpose="event"
-                      class="rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-xs font-semibold text-gray-300 hover:bg-neutral-700 transition">Test</button>
-            </div>
-          </div>
-          <div>
-            <label class="mb-1 block text-xs font-medium text-gray-400">Fluxer Event webhook</label>
-            <div class="flex gap-2">
-              <input type="url" id="editEventDeliveryFluxerWebhook" placeholder="https://fluxer.app/api/webhooks/..."
-                     class="min-w-0 flex-1 rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-sm text-white focus:border-purple-500 focus:outline-none">
-              <button type="button" data-test-community-webhook="fluxer" data-webhook-purpose="event"
-                      class="rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-xs font-semibold text-gray-300 hover:bg-neutral-700 transition">Test</button>
-            </div>
-          </div>
-          <p id="editNativeDiscordEventNote" class="text-[11px] leading-relaxed text-gray-600"></p>
-          <div class="flex flex-wrap items-center gap-3">
-            <button type="button" id="editDeliverySaveBtn" data-save-community-delivery
-                    class="rounded-lg bg-purple-600 px-4 py-2 text-xs font-semibold text-white hover:bg-purple-500 disabled:opacity-50 transition">
-              Save Delivery Settings
-            </button>
-            <span id="editDeliveryStatus" class="text-xs text-gray-500"></span>
-          </div>
-        </div>
-      </section>
 
       <section class="border-t border-neutral-800 pt-4">
         <div class="flex items-start justify-between gap-4">
@@ -1404,13 +1263,125 @@ document.addEventListener('change', (event) => {
           </div>
         </div>
       </section>
-    </div>
-    <div class="flex justify-end gap-3 p-5 border-t border-neutral-800">
-      <button type="button" data-close-edit class="px-4 py-2 text-sm text-gray-400 hover:text-white transition">Cancel</button>
-      <button type="button" id="editSaveBtn" data-save-community class="px-5 py-2 bg-purple-600 hover:bg-purple-500 text-white text-sm font-semibold rounded-lg transition">
-        <i class="fas fa-save mr-2"></i>Save Changes
-      </button>
-    </div>
+      </details>
+      <div class="flex justify-end">
+        <button type="button" id="editSaveBtn" data-save-community class="community-action">
+          <i class="fas fa-save" aria-hidden="true"></i> Save profile
+        </button>
+      </div>
+    </section>
+    <section data-community-settings-panel="platforms" class="community-settings-panel hidden" aria-label="Platforms and XP">
+      <p id="communitySettingsPlatformStatus" role="status" class="community-settings-status"></p>
+      <div>
+        <label class="block text-sm font-medium text-gray-300 mb-2">Connected Platforms</label>
+        <div id="editPlatformsList" class="space-y-2 mb-3"></div>
+        <!-- Add Platform -->
+        <div id="editAddPlatformSection" class="hidden border border-dashed border-neutral-700 rounded-lg p-3 space-y-2">
+          <p class="text-xs text-gray-400 font-medium">Add a platform</p>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label for="addPlatformType" class="block text-xs text-gray-500 mb-1">Platform</label>
+              <select id="addPlatformType" class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-xs focus:border-purple-500 focus:outline-none">
+                <option value="fluxer">Fluxer</option>
+                <option value="discord">Discord</option>
+                <option value="stoat">Stoat</option>
+                <option value="root">Root</option>
+                <option value="teamspeak">TeamSpeak</option>
+                <option value="mumble">Mumble</option>
+                <option value="kloak">Kloak</option>
+                <option value="other">Other</option>
+              </select>
+            </div>
+            <div>
+              <label for="addPlatformId" class="block text-xs text-gray-500 mb-1">Server / Guild ID</label>
+              <input type="text" id="addPlatformId" placeholder="e.g. 123456789" class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-xs focus:border-purple-500 focus:outline-none">
+            </div>
+          </div>
+          <div>
+            <label for="addPlatformInviteUrl" class="block text-xs text-gray-500 mb-1">Invite URL (optional)</label>
+            <input type="url" id="addPlatformInviteUrl" placeholder="https://..." class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-xs focus:border-purple-500 focus:outline-none">
+          </div>
+          <div class="flex gap-2">
+            <button type="button" data-submit-platform class="px-3 py-1.5 bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold rounded-lg transition">Add Platform</button>
+            <button type="button" data-cancel-platform class="px-3 py-1.5 bg-neutral-700 hover:bg-neutral-600 text-gray-300 text-xs rounded-lg transition">Cancel</button>
+          </div>
+        </div>
+        <!-- Available owned servers not yet linked -->
+        <div id="editAvailablePlatforms" class="hidden mt-2 space-y-1.5"></div>
+        <button type="button" id="showAddPlatformBtn" data-show-platform
+          class="text-xs text-purple-400 hover:text-purple-300 transition flex items-center gap-1 mt-2">
+          <i class="fas fa-plus text-[10px]"></i> Link by ID manually
+        </button>
+        <input type="hidden" id="editPlatform" value="">
+      </div>
+    </section>
+    <section data-community-settings-panel="delivery" class="community-settings-panel hidden" aria-label="Event delivery and LFG">
+        <div class="mb-3">
+          <p class="text-xs font-bold uppercase tracking-wider text-purple-400">Community Delivery</p>
+          <h3 class="mt-1 text-sm font-semibold text-white">Choose separate destinations for LFG and events</h3>
+          <p class="mt-1 text-xs leading-relaxed text-gray-500">LFG posts find players for a game. Scheduled events organize something happening at a set time.</p>
+        </div>
+        <div class="space-y-3 rounded-xl border border-neutral-800 bg-neutral-950/40 p-4">
+          <div>
+            <p class="text-xs font-bold uppercase tracking-wider text-amber-400">LFG posts</p>
+            <p class="mt-1 text-[11px] text-gray-600">Example: Space Marine 2 chill co-op.</p>
+          </div>
+          <div>
+            <label for="editLfgDeliveryDiscordWebhook" class="mb-1 block text-xs font-medium text-gray-400">Discord LFG webhook</label>
+            <div class="flex gap-2">
+              <input type="password" autocomplete="off" id="editLfgDeliveryDiscordWebhook" placeholder="https://discord.com/api/webhooks/..."
+                     class="min-w-0 flex-1 rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-sm text-white focus:border-purple-500 focus:outline-none">
+              <button type="button" data-test-community-webhook="discord" data-webhook-purpose="lfg"
+                      class="rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-xs font-semibold text-gray-300 hover:bg-neutral-700 transition">Test</button>
+            </div>
+          </div>
+          <div>
+            <label for="editLfgDeliveryFluxerWebhook" class="mb-1 block text-xs font-medium text-gray-400">Fluxer LFG webhook</label>
+            <div class="flex gap-2">
+              <input type="password" autocomplete="off" id="editLfgDeliveryFluxerWebhook" placeholder="https://fluxer.app/api/webhooks/..."
+                     class="min-w-0 flex-1 rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-sm text-white focus:border-purple-500 focus:outline-none">
+              <button type="button" data-test-community-webhook="fluxer" data-webhook-purpose="lfg"
+                      class="rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-xs font-semibold text-gray-300 hover:bg-neutral-700 transition">Test</button>
+            </div>
+          </div>
+          <p class="text-[11px] leading-relaxed text-gray-600">A Discord Forum or Media webhook can create a new post and thread by itself. A normal text-channel webhook posts the embed without starting a thread; use the bot if you want a new thread there.</p>
+        </div>
+
+        <div class="mt-3 space-y-3 rounded-xl border border-neutral-800 bg-neutral-950/40 p-4">
+          <div>
+            <p class="text-xs font-bold uppercase tracking-wider text-indigo-400">Scheduled event announcements</p>
+            <p class="mt-1 text-[11px] text-gray-600">Movie nights, game nights, watch parties, meetups, and other planned activities.</p>
+          </div>
+          <div>
+            <label for="editEventDeliveryDiscordWebhook" class="mb-1 block text-xs font-medium text-gray-400">Discord Event webhook</label>
+            <div class="flex gap-2">
+              <input type="password" autocomplete="off" id="editEventDeliveryDiscordWebhook" placeholder="https://discord.com/api/webhooks/..."
+                     class="min-w-0 flex-1 rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-sm text-white focus:border-purple-500 focus:outline-none">
+              <button type="button" data-test-community-webhook="discord" data-webhook-purpose="event"
+                      class="rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-xs font-semibold text-gray-300 hover:bg-neutral-700 transition">Test</button>
+            </div>
+          </div>
+          <div>
+            <label for="editEventDeliveryFluxerWebhook" class="mb-1 block text-xs font-medium text-gray-400">Fluxer Event webhook</label>
+            <div class="flex gap-2">
+              <input type="password" autocomplete="off" id="editEventDeliveryFluxerWebhook" placeholder="https://fluxer.app/api/webhooks/..."
+                     class="min-w-0 flex-1 rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-sm text-white focus:border-purple-500 focus:outline-none">
+              <button type="button" data-test-community-webhook="fluxer" data-webhook-purpose="event"
+                      class="rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-xs font-semibold text-gray-300 hover:bg-neutral-700 transition">Test</button>
+            </div>
+          </div>
+          <p id="editNativeDiscordEventNote" class="text-[11px] leading-relaxed text-gray-600"></p>
+          <div class="flex flex-wrap items-center gap-3">
+            <button type="button" id="editDeliverySaveBtn" data-save-community-delivery
+                    class="rounded-lg bg-purple-600 px-4 py-2 text-xs font-semibold text-white hover:bg-purple-500 disabled:opacity-50 transition">
+              Save Delivery Settings
+            </button>
+            <span id="editDeliveryStatus" role="status" class="text-xs text-gray-500"></span>
+          </div>
+        </div>
+      </section>
+
   </div>
 </div>
+{% endif %}
 {% endblock %}

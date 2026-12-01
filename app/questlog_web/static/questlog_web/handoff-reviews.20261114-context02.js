@@ -1,0 +1,161 @@
+/* Text-only handoff explanations. No Markdown HTML, packet evaluation or execution. */
+(() => {
+  'use strict';
+  function start() {
+    const el = id => document.getElementById(id);
+    if (!el('handoff-review-panel')) return;
+    let rows = [], selected = null, config = null, offset = 0, timer = null, busy = false, settingsLoaded = false;
+    const status = text => { el('handoff-status').textContent = text; };
+    const labels = {server_a: 'Server A — QuestLog', server_b: 'Server B — Core', desktop: 'Windows Desktop', addon: 'FFXIV add-on', none: 'No installation target'};
+    const request = async (url, options = {}) => {
+      const response = await csrfFetch(url, {cache: 'no-store', ...options, headers: {Accept: 'application/json', ...(options.headers || {})}});
+      const value = await response.json(); if (!response.ok) throw Error(value.error || 'Request failed'); return value;
+    };
+    const node = (tag, text, className = '') => { const value = document.createElement(tag); value.textContent = text; value.className = className; return value; };
+    const button = (title, fn) => { const value = node('button', title); value.type = 'button'; value.addEventListener('click', fn); return value; };
+    const details = (title, text) => { const value = document.createElement('details'); value.appendChild(node('summary', title)); value.appendChild(node('pre', text)); return value; };
+    const field = (grid, label, value) => { const box = node('div', '', 'handoff-field'); box.appendChild(node('strong', label)); box.appendChild(node('span', value || 'Not supplied')); grid.appendChild(box); };
+    const decide = async (row, action) => {
+      const info = row.context?.description;
+      const prompt = action === 'approve' ? `Approve only this action?\n${info?.title || row.path}\n${labels[info?.target] || 'Unknown target'}\n${info?.install_location || 'Location not supplied'}\n${row.plan?.command || ''}\nNo command executes from this page.` : `${action.replaceAll('_', ' ')}: ${info?.title || row.context?.document_title || row.path}?`;
+      if (!confirm(prompt)) return;
+      try { await request(`/api/admin/handoff-reviews/${row.id}/`, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({
+        action, expected_revision: row.revision, sha256: row.sha256, plan_digest: row.plan_digest})}); await load(); }
+      catch (error) { status(`${error.message}. Reload the review; no automatic retry was made.`); }
+    };
+    const openPlan = row => {
+      selected = row; const info = row.context?.description;
+      el('handoff-plan-form').classList.remove('hidden');
+      el('handoff-selected').textContent = `${info?.title || row.path}\n${labels[info?.target] || 'Unknown target'} — ${info?.install_location || 'No location supplied'}`;
+      el('handoff-summary').value = row.plan?.summary || info?.summary || '';
+      el('handoff-command').value = row.plan?.command || info?.proposed_command || '';
+      el('handoff-action').value = row.plan?.action || info?.requested_action || '';
+      el('handoff-target').value = row.plan?.target || info?.target || '';
+    };
+    function renderCard(row) {
+      const ctx = row.context, info = ctx?.description;
+      const kind = ctx?.kind || 'unknown';
+      const card = node('article', '', 'handoff-card');
+      card.appendChild(node('h4', info?.title || ctx?.document_title || 'Handoff details not yet supplied'));
+      card.appendChild(node('p', info?.summary || (kind === 'receipt' ? 'Installation or verification evidence. This is not another request to install.' : 'Read the handoff below. A publisher description is required before approving an action.'), 'handoff-summary'));
+      const grid = node('div', '', 'handoff-grid');
+      field(grid, 'From (declared)', info?.publisher || ctx?.declared_publisher);
+      field(grid, 'For', (info?.recipients || ctx?.declared_recipients || []).join(', '));
+      field(grid, 'Purpose', {action_request: 'Action requested', receipt: 'Receipt / evidence — no installation requested', report: 'Report — no installation requested', documentation: 'Supporting instructions', unknown: 'Purpose not supplied'}[kind]);
+      field(grid, 'Required action', kind === 'receipt' ? 'Read / acknowledge evidence' : info?.requested_action?.replaceAll('_', ' ') || 'Request publisher details');
+      field(grid, 'Target machine / application', info ? labels[info.target] : 'Not supplied — do not guess');
+      field(grid, 'Install location / working directory', info?.install_location || (kind === 'receipt' ? 'Not applicable to this receipt; it is not an installer' : 'Not supplied'));
+      field(grid, 'Reported state', ctx?.reported_status || 'No installation state supplied');
+      field(grid, 'Review decision', row.status.replaceAll('_', ' '));
+      if (info) {
+        field(grid, 'What changes', info.changes.join('\n') || 'Explicitly no changes');
+        field(grid, 'Prerequisites', info.prerequisites.join('\n') || 'Publisher declares none');
+        field(grid, 'Restart / disruption', info.restart_impact);
+        field(grid, 'Rollback', info.rollback);
+      }
+      card.appendChild(grid);
+      if (!ctx) card.appendChild(node('p', 'Waiting for readable context. No installation approval is available.', 'handoff-warning'));
+      else if (kind === 'action_request' && !ctx.approval_ready) card.appendChild(node('p', 'Approval blocked — missing: ' + ctx.missing_fields.join(', '), 'handoff-warning'));
+      else if (kind === 'unknown') card.appendChild(node('p', 'Publisher has not explained who should act or where. Read the document or request details; do not invent an installation plan.', 'handoff-warning'));
+      if (ctx?.errors?.length) card.appendChild(node('p', ctx.errors.join(' '), 'handoff-info'));
+      if (ctx?.reported_status) card.appendChild(node('p', 'Reported state is publisher evidence, not an independently verified runtime check.', 'handoff-info'));
+      if (ctx?.document_text) card.appendChild(details('Read handoff document (literal text; file hash verified)', ctx.document_text));
+      else card.appendChild(node('p', ctx?.document_state === 'not_text' ? 'Archive not extracted. Installation details must come from its publisher description and linked documents.' : 'Document preview is unavailable or withheld. Request a bounded, credential-free handoff.', 'handoff-info'));
+      if (info?.related?.length) {
+        const related = info.related.map(item => `${item.label}\nSHA-256: ${item.artifact_sha256}`).join('\n\n');
+        card.appendChild(details('Related supporting files (explicit publisher references)', related));
+      }
+      if (row.plan) card.appendChild(details('Exact reviewed plan', `${row.plan.summary}\n${row.plan.command}`));
+      card.appendChild(details('Technical details', `File: ${row.path}\nSHA-256: ${row.sha256}\nDelivery: ${ctx?.delivery_source || 'Server B watcher over SSH'}\nPublisher identity is declared, not authenticated by a filename.\nRevision: ${row.revision}`));
+      const actions = node('div', '', 'handoff-actions');
+      const terminal = ['superseded', 'rejected'].includes(row.status);
+      if (!terminal && row.approval_context_ready) actions.appendChild(button('Review proposed action', () => openPlan(row)));
+      if (!terminal && row.status === 'ready' && row.approval_context_ready) {
+        const approve = button('Approve exact action', () => decide(row, 'approve')); approve.className = 'handoff-approve'; actions.appendChild(approve);
+      }
+      if (!terminal && kind !== 'action_request' && ctx && (kind === 'receipt' || kind === 'report' || kind === 'documentation' || ctx.document_text) && row.status !== 'acknowledged') actions.appendChild(button('Acknowledge — no installation', () => decide(row, 'acknowledge')));
+      if (!terminal && !row.approval_context_ready && kind !== 'receipt') actions.appendChild(button('Request missing details', () => decide(row, 'request_info')));
+      if (!terminal) actions.appendChild(button('Refresh document / description', () => decide(row, 'refresh_context')));
+      if (row.status === 'approved') actions.appendChild(button('Revoke approval', () => decide(row, 'revoke')));
+      if (['pending_review', 'ready', 'needs_info'].includes(row.status)) actions.appendChild(button('Reject', () => decide(row, 'reject')));
+      actions.appendChild(button('History', async () => {
+        try { const value = await request(`/api/admin/handoff-reviews/${row.id}/history/`);
+          const text = value.events.map(item => `${new Date(item.created_at * 1000).toLocaleString()} — ${item.action.replaceAll('_', ' ')} — revision ${item.revision}\n${item.plan ? item.plan.summary + '\n' + item.plan.command : item.context ? 'Handoff context updated; no execution authorized.' : ''}`).join('\n\n');
+          card.appendChild(details(value.truncated ? 'Latest 100 history entries' : 'History', text));
+        } catch (error) { status(error.message); }
+      }));
+      card.appendChild(actions); return card;
+    }
+    function render() {
+      el('handoff-rows').replaceChildren(); const groups = new Map();
+      for (const row of rows) {
+        const info = row.context?.description;
+        const key = info?.handoff_id ? `${info.publisher}\n${info.handoff_id}` : row.id;
+        if (!groups.has(key)) groups.set(key, []); groups.get(key).push(row);
+      }
+      for (const group of groups.values()) {
+        const section = node('section', '', 'handoff-group');
+        if (group.length > 1) section.appendChild(node('h3', `${group[0].context.description.handoff_id} — ${group.length} related files, separate decisions`));
+        for (const row of group) section.appendChild(renderCard(row));
+        el('handoff-rows').appendChild(section);
+      }
+    }
+    const visible = () => !document.hidden && !el('panel-broadcasts').classList.contains('hidden');
+    const schedule = () => { clearTimeout(timer); timer = setTimeout(() => { if (visible()) load(); else schedule(); }, 30000); };
+    async function load() {
+      if (busy) return; busy = true; clearTimeout(timer);
+      try {
+        const focus = new URLSearchParams(window.location.search).get('handoff');
+        const suffix = '?offset=' + offset + (/^[a-f0-9-]{36}$/.test(focus || '') ? '&selected=' + encodeURIComponent(focus) : '');
+        const result = await request('/api/admin/handoff-reviews/' + suffix); rows = result.reviews;
+        el('handoff-pending-count').textContent = `(${result.pending_count} awaiting review or acknowledgement)`;
+        el('handoff-prev').disabled = offset === 0; el('handoff-next').disabled = !result.has_more;
+        render();
+        const last = result.last_poll_at ? new Date(result.last_poll_at * 1000).toLocaleString() : 'not checked yet';
+        status(`Monitor ${result.monitor_enabled ? 'enabled' : 'paused'}; last intake ${last}; document context ${result.context_enabled ? 'enabled' : 'awaiting deployment activation'}. Approvals never execute commands.`);
+      } catch (error) { status(error.message); } finally { busy = false; schedule(); }
+    }
+    const fill = (id, values, chosen) => {
+      el(id).replaceChildren();
+      for (const value of [{id: '', name: 'Not configured'}, ...values]) {
+        const option = node('option', value.name || value.channel_name || value.id || 'Not configured');
+        option.value = value.id ?? value.channel_id ?? ''; option.selected = String(option.value) === String(chosen || ''); el(id).appendChild(option);
+      }
+    };
+    const channels = async chosen => {
+      fill('handoff-channel', [], ''); if (!el('handoff-guild').value) return;
+      const result = await request(`/api/admin/fluxer-guild/${encodeURIComponent(el('handoff-guild').value)}/channels/`); fill('handoff-channel', result.channels || [], chosen);
+    };
+    async function settings() {
+      try {
+        const [configs, guilds] = await Promise.all([request('/api/admin/fluxer-webhooks/'), request('/api/admin/fluxer-guilds/')]);
+        config = configs.configs.find(item => item.event_type === 'handoff_review');
+        fill('handoff-guild', guilds.guilds || [], config?.guild_id); await channels(config?.channel_id);
+        el('handoff-enabled').checked = Boolean(config?.is_enabled);
+        if (config?.discord_webhook_configured) el('handoff-discord').placeholder = 'Configured — leave blank to preserve';
+      } catch (error) { status(error.message); }
+    }
+    el('handoff-guild').addEventListener('change', () => channels('').catch(error => status(error.message)));
+    el('handoff-prev').addEventListener('click', () => { offset = Math.max(0, offset - 50); load(); });
+    el('handoff-next').addEventListener('click', () => { offset += 50; load(); });
+    el('handoff-save-alerts').addEventListener('click', async () => {
+      if (!config) { status('Run the handoff review setup first.'); return; }
+      const option = el('handoff-channel').selectedOptions[0];
+      const value = {guild_id: el('handoff-guild').value, channel_id: el('handoff-channel').value, channel_name: option?.value ? option.textContent : '', is_enabled: el('handoff-enabled').checked};
+      if (el('handoff-discord').value) value.discord_webhook_url = el('handoff-discord').value;
+      try { await request(`/api/admin/fluxer-webhooks/${config.id}/`, {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(value)}); el('handoff-discord').value = ''; status('Alert destinations saved.'); }
+      catch (error) { status(error.message); }
+    });
+    el('handoff-plan-form').addEventListener('submit', async event => {
+      event.preventDefault(); if (!selected) return;
+      try { await request(`/api/admin/handoff-reviews/${selected.id}/`, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({action: 'prepare', expected_revision: selected.revision, sha256: selected.sha256,
+        plan: {summary: el('handoff-summary').value, target: el('handoff-target').value, action: el('handoff-action').value, command: el('handoff-command').value}})});
+        selected = null; el('handoff-plan-form').classList.add('hidden'); await load();
+      } catch (error) { status(error.message); }
+    });
+    const onVisible = () => { if (visible()) { if (!settingsLoaded) { settingsLoaded = true; settings(); } load(); } };
+    new MutationObserver(onVisible).observe(el('panel-broadcasts'), {attributes: true, attributeFilter: ['class']});
+    document.addEventListener('visibilitychange', onVisible); onVisible();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();

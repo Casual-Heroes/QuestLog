@@ -6,4 +6,14 @@
 
 {% block web_content %}
   {% include "questlog_web/partials/member_home.html" %}
+  {% if joined_gamer_hubs %}
+  {% include "questlog_web/partials/community_hub_style.html" %}
+  <section class="ql-community-hub" aria-labelledby="joined-gamer-hubs">
+    <div class="flex items-center justify-between gap-3 community-section-title">
+      <h2 class="community-heading" id="joined-gamer-hubs">My Player Hubs</h2>
+      <a class="community-accent" href="{% url 'gamer_hubs' %}">Browse Player Hubs</a>
+    </div>
+    {% include "questlog_web/partials/gamer_hub_cards.html" with cards=joined_gamer_hubs only %}
+  </section>
+  {% endif %}
 {% endblock %}

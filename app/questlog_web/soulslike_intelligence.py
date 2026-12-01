@@ -2191,19 +2191,21 @@ def owned_run_trends(
     """Compute owner-only metrics over ended runs and a live checkpoint."""
     game = (
         "nrftw" if game == "nrftw"
+        else "crimson_desert" if game == "crimson_desert"
         else MORTAL_SHELL_2_GAME_KEY
         if game == MORTAL_SHELL_2_GAME_KEY
         else "elden_ring"
     )
     game_mode = (
         "early_access" if game == "nrftw"
+        else "retail" if game == "crimson_desert"
         else "retail" if game == MORTAL_SHELL_2_GAME_KEY
         else "err" if game_mode == "err" else "vanilla"
     )
     window = max(2, min(20, _integer(window, 10)))
     if game == "nrftw":
         mode_filter = "COALESCE(game_mode, 'early_access')='early_access'"
-    elif game == MORTAL_SHELL_2_GAME_KEY:
+    elif game in {MORTAL_SHELL_2_GAME_KEY, "crimson_desert"}:
         mode_filter = "COALESCE(game_mode, 'retail')='retail'"
     else:
         mode_filter = (

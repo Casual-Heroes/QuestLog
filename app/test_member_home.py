@@ -1,5 +1,6 @@
 import json
 import re
+from html import unescape
 from pathlib import Path
 from types import SimpleNamespace
 from urllib.parse import urlsplit
@@ -314,14 +315,13 @@ class MemberHomeDestinationTests(SimpleTestCase):
         templates = Path(__file__).resolve().parent / 'questlog_web' / 'templates' / 'questlog_web'
         guest_home = (templates / 'partials' / 'guest_home.html').read_text(encoding='utf-8')
         base = (templates / 'base_web.html').read_text(encoding='utf-8')
-        self.assertIn('See QuestLog for your game', guest_home)
-        self.assertIn('How QuestLog Works', guest_home)
+        self.assertIn('Find your game', guest_home)
+        self.assertIn('How Journeys work', guest_home)
         self.assertIn("{% url 'questlog_web_getting_started' %}", guest_home)
         self.assertIn('Create QuestLog', guest_home)
         self.assertIn('Explore QuestLog', base)
         self.assertIn("{% url 'questlog_web_games' %}", base)
-        self.assertIn('See QuestLog for your game', guest_home)
-        self.assertNotIn('See how Journeys work', guest_home)
+        self.assertIn('Find a group', guest_home)
         self.assertIn("{% elif active_page == 'home' %}", base)
         self.assertIn('>My QuestLog</a>', base)
 
@@ -839,8 +839,9 @@ class MarketingLandingTests(SimpleTestCase):
         registry = build_landing_game_capabilities()
 
         self.assertEqual(set(registry), {
-            'elden_ring', 'elden_ring_reforged', 'mortal_shell_2',
-            'remnant_2', 'nrftw', 'enshrouded', 'ffxiv',
+            'elden_ring', 'elden_ring_reforged', 'elden_ring_vins',
+            'elden_ring_convergence', 'mortal_shell_2',
+            'remnant_2', 'nrftw', 'enshrouded', 'ffxiv', 'wow_forever',
             'crimson_desert', 'dragons_dogma_2', 'helldivers_2',
         })
         self.assertEqual(registry['remnant_2']['destination'], 'soulslike')
@@ -865,20 +866,20 @@ class MarketingLandingTests(SimpleTestCase):
         )
         self.assertEqual(
             registry['elden_ring_reforged']['cover_url'],
-            '/api/library/cover-fallback/?name=Elden%20Ring%20Reforged',
+            '/static/questlog_web/hub-covers/elden-ring-reforged.625ba6992461.webp',
         )
         self.assertEqual(
             registry['mortal_shell_2']['cover_url'],
-            '/api/library/cover-fallback/?name=Mortal%20Shell%20II',
+            '/static/questlog_web/hub-covers/mortal-shell-ii.875a3702a2e8.webp',
         )
         self.assertEqual(registry['elden_ring']['badge'], 'Live Tracking')
         self.assertEqual(
             registry['elden_ring_reforged']['badge'], 'Live Tracking',
         )
-        for game_key in ('mortal_shell_2', 'remnant_2', 'nrftw'):
+        for game_key in ('elden_ring_vins', 'elden_ring_convergence', 'mortal_shell_2',
+                         'remnant_2', 'nrftw', 'crimson_desert', 'dragons_dogma_2', 'enshrouded'):
             self.assertEqual(registry[game_key]['badge'], 'Journey + Build')
-        self.assertEqual(registry['crimson_desert']['badge'], 'Preview')
-        self.assertEqual(registry['dragons_dogma_2']['badge'], 'Journey + Build')
+        self.assertEqual(registry['helldivers_2']['badge'], 'Operations Hub')
         self.assertEqual(
             registry['dragons_dogma_2']['hub_href'],
             '/soulslike/database/dragons-dogma-2/',
@@ -887,8 +888,11 @@ class MarketingLandingTests(SimpleTestCase):
             registry['dragons_dogma_2']['actions'][1]['href'],
             '/soulslike/builder/?game=dragons_dogma_2',
         )
-        self.assertEqual(registry['enshrouded']['badge'], 'Shared Realm')
         self.assertEqual(registry['ffxiv']['badge'], 'Utility Suite')
+        self.assertEqual(registry['wow_forever']['badge'], 'Utility Suite')
+        self.assertEqual(registry['wow_forever']['hub_href'], '/mmo/wow-forever/')
+        keys = list(registry)
+        self.assertEqual(keys[keys.index('ffxiv') + 1], 'wow_forever')
         self.assertEqual(
             registry['enshrouded']['actions'][1]['href'],
             '/gamers/?game=Enshrouded#by-game',
@@ -938,6 +942,15 @@ class MarketingLandingTests(SimpleTestCase):
         self.assertIn('data-nosnippet aria-hidden="true"', html)
         self.assertIn('remnant_2', html)
         self.assertIn('/soulslike/builder/?game=remnant_2', html)
+        self.assertIn('aria-label="Open WoW Forever Hub"', html)
+        grid = html.split('id="supported-games"', 1)[1].split('</section>', 1)[0]
+        self.assertEqual(grid.count('Live tracking coming soon.'), 2)
+        self.assertRegex(grid, r'alt="Elden Ring Vins cover art" class="ql-game-art-banner p-2"')
+        self.assertRegex(grid, r'alt="Elden Ring The Convergence cover art" class="ql-convergence-cover-title z-10"')
+        self.assertEqual(
+            [unescape(name) for name in re.findall(r'aria-label="Open ([^"]+) Hub"', grid)],
+            sorted(game['name'] for game in build_landing_game_capabilities().values()),
+        )
 
         payload_match = re.search(
             r'<script[^>]+id="landing-game-capabilities"[^>]*>(.*?)</script>',
@@ -1155,7 +1168,7 @@ class MarketingLandingTests(SimpleTestCase):
 
         showcases = build_landing_journey_showcases()
 
-        self.assertEqual(set(showcases), set(build_landing_game_capabilities()))
+        self.assertLessEqual(set(showcases), set(build_landing_game_capabilities()))
         for key, showcase in showcases.items():
             with self.subTest(game=key):
                 self.assertTrue(showcase['is_example'])

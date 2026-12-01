@@ -1,0 +1,60 @@
+{
+  "schema": "questlog.alfador-ai.activity-acceptance.v1",
+  "date": "2026-11-11",
+  "contract_version": "1.0.1",
+  "authorization_openapi_version": "1.1.0",
+  "source_implemented": true,
+  "schema_installed": true,
+  "new_tables": [
+    "web_alfador_ai_activity_policy",
+    "web_steam_activity_links",
+    "web_steam_activity_budgets"
+  ],
+  "private_backup_directory": "/srv/ch-webserver/backups/alfador-tracker/20261111T141925596004Z",
+  "backup_gzip_crc_verified": true,
+  "backup_permissions": "directory 0700; backup and receipt 0600",
+  "restore_rehearsal_performed": false,
+  "effective_existing_ai_enabled": true,
+  "effective_owner_allowlist": [1],
+  "activity_enabled": false,
+  "v2_issuance_enabled": false,
+  "existing_grants_elevated": false,
+  "credentials_issued": false,
+  "activity_transport_installed": false,
+  "services_restarted_or_reloaded": false,
+  "committed": false,
+  "pushed": false,
+  "focused_tests": {
+    "passed": 356,
+    "failed": 0,
+    "skipped": 0,
+    "command": "QUESTLOG_TEST_NGINX_LOGGING=1 PYTHONPYCACHEPREFIX=/tmp/questlog-pycache chwebsiteprj/bin/python manage.py test app.alfador_ai app.alfador_tracker app.corvus_gateway.test_steam_activity app.test_steam_link_security --noinput --verbosity 0",
+    "isolated_actual_nginx_mtls_boundary": "passed",
+    "all_fifteen_poll_phase_offsets_with_delayed_refresh": "passed",
+    "cache_eviction_preserves_durable_budgets_and_failure_cooldown": "passed",
+    "notes": "Existing admin_tools template-loader warning remains unrelated. systemd unit verification also reported an unrelated existing amptasks.service KillMode warning."
+  },
+  "innodb_acceptance": {
+    "synthetic_negative_owner_only": true,
+    "concurrent_code_exchange": "exactly_one_success",
+    "concurrent_refresh": "one_success_then_family_revoked",
+    "concurrent_revoke_refresh": "no_surviving_active_family",
+    "v2_revoke_during_activity_io": "no_evidence_returned_no_account_lock_across_io",
+    "durable_http_and_upstream_limits": "verified_innodb_rows",
+    "legacy_keys_unchanged": true,
+    "fixture_rows_removed": true,
+    "fixture_tokens_emitted": false,
+    "registration_changed": false
+  },
+  "systemd_candidate_unit_verified": true,
+  "production_load_test_performed": false,
+  "live_activity_acceptance_claimed": false,
+  "core_or_desktop_compatibility_verified": false,
+  "required_remaining_steps": [
+    "Owner installs the fixed activity transport and runs its explicit service commands.",
+    "Verify effective logging, drained old workers, public smoke and disabled activity discovery.",
+    "Core and Desktop supply verified v1/v2 compatibility builds; r53 is not compatible.",
+    "Operator explicitly registers activity for the existing owner pilot without elevating old grants.",
+    "Fresh explicit v2 consent and real owner end-to-end activity/lifecycle acceptance."
+  ]
+}

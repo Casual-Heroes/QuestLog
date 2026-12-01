@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# Operator-run on Server A. Record the first live Core gate without transcript data.
+set -euo pipefail
+cd /srv/ch-webserver
+ssh -p 2222 -o BatchMode=yes -o StrictHostKeyChecking=yes ryven@192.168.2.154 '
+    set -eu
+    expected=/srv/alfador-core/releases/20261124-r119-shared-history-candidate01
+    active=$(readlink -f /srv/alfador-core/current)
+    if [ "$active" != "$expected" ]; then
+        printf "FAILED Core is on %s; expected %s\n" "$active" "$expected" >&2
+        exit 1
+    fi
+    systemctl is-active --quiet alfador-core.service
+    cd /srv/alfador-core/current
+    sha256sum --strict --quiet -c deploy/release-content.sha256
+'
+sudo /srv/ch-webserver/chwebsiteprj/bin/python -I -B /srv/ch-webserver/deploy/bin/alfador-history-owner-check.py verify-core
+
+review=runtime_data/reviews/20261124-alfador-history-release01
+receipt="$review/CORE-SHARED-HISTORY-20261124-ACTIVATION01.json"
+tmp=$(mktemp "$review/.core-history-receipt.XXXXXXXX")
+trap 'rm -f -- "$tmp"' EXIT
+cat > "$tmp" <<'JSON'
+{
+  "schema": "alfador.shared-history.activation.v1",
+  "service": "alfador-core.service",
+  "active_release": "20261124-r119-shared-history-candidate01",
+  "rollback_release": "20261124-r119-ffxiv-nearby-pilot-candidate06",
+  "release_content_verified": true,
+  "authorized_owner_history_read": true,
+  "mismatched_device_denied": true,
+  "retired_test_access_denied": true,
+  "transcript_included": false
+}
+JSON
+if [[ -e "$receipt" ]]; then
+    cmp -s "$tmp" "$receipt"
+else
+    ln "$tmp" "$receipt"
+fi
+(
+    cd "$review"
+    sha256sum CORE-SHARED-HISTORY-20261124-ACTIVATION01.json
+)

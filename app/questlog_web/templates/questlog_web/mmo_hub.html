@@ -1,0 +1,25 @@
+{% extends "questlog_web/soulslike_game_home.html" %}
+
+{% block game_home_breadcrumb %}
+<a href="{% url 'questlog_web_game_hubs' %}" class="mb-5 inline-flex items-center gap-2 text-xs font-bold text-gray-500 transition hover:text-white">
+  <i class="fas fa-arrow-left" aria-hidden="true"></i> Game Hubs
+</a>
+{% endblock %}
+
+{% block game_home_actions %}
+<a href="#mmo-games" class="sl-world-primary rounded-lg px-5 py-3 text-sm font-black transition">Browse MMO games</a>
+<a href="{% url 'questlog_wow_character' %}" class="sl-world-secondary rounded-lg px-5 py-3 text-sm font-bold transition">WoW Forever My Character</a>
+{% endblock %}
+
+{% block game_home_features %}
+<section id="mmo-games" class="scroll-mt-20" aria-labelledby="mmo-games-title">
+  <h2 id="mmo-games-title" class="mb-6 text-3xl font-black text-white">Game hubs</h2>
+  <div class="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
+    {% for hub in mmo_games %}
+    {% include "questlog_web/partials/game_hub_card.html" %}
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}
+
+{% block game_home_community %}{% endblock %}

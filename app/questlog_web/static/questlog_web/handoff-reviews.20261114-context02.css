@@ -1,0 +1,19 @@
+#handoff-review-panel .handoff-group{margin:18px 0;border:1px solid #475569;border-radius:10px;padding:14px;background:#111827}
+#handoff-review-panel .handoff-card{margin:12px 0;border:1px solid #374151;border-radius:8px;padding:16px;background:#15191f}
+#handoff-review-panel .handoff-card h4{font-size:17px;color:#f8fafc;margin:0 0 8px}
+#handoff-review-panel .handoff-summary{color:#d1d5db;margin:8px 0;line-height:1.5}
+#handoff-review-panel .handoff-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin:14px 0}
+#handoff-review-panel .handoff-field{min-width:0;overflow-wrap:anywhere}
+#handoff-review-panel .handoff-field strong{display:block;color:#94a3b8;font-size:12px;text-transform:uppercase;margin-bottom:4px}
+#handoff-review-panel .handoff-field span{white-space:pre-wrap;color:#e2e8f0}
+#handoff-review-panel .handoff-warning{padding:10px;border-left:3px solid #f59e0b;background:#322510;color:#fde68a;margin:10px 0}
+#handoff-review-panel .handoff-info{color:#93c5fd;font-size:13px;margin:8px 0}
+#handoff-review-panel .handoff-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+#handoff-review-panel button{padding:8px 12px;border-radius:6px;border:1px solid #475569;background:#253044;color:#f8fafc;cursor:pointer}
+#handoff-review-panel button:disabled{opacity:.45;cursor:not-allowed}
+#handoff-review-panel .handoff-approve{background:#065f46}
+#handoff-review-panel details{margin:10px 0}
+#handoff-review-panel summary{cursor:pointer;color:#cbd5e1}
+#handoff-review-panel pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:500px;overflow:auto;background:#0b1019;padding:12px;border-radius:6px;color:#dbeafe;font-size:12px}
+#handoff-review-panel textarea,#handoff-review-panel select,#handoff-review-panel input{background:#111827;color:#f8fafc;border:1px solid #475569;padding:8px;border-radius:5px}
+#handoff-review-panel textarea{width:100%;box-sizing:border-box;margin:6px 0 12px}

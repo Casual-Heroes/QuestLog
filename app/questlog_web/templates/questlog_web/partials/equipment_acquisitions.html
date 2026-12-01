@@ -1,0 +1,22 @@
+<section class="{{ panel_class }} mt-5 rounded-2xl border border-neutral-800 p-5">
+  <div class="flex flex-wrap items-end justify-between gap-3"><h2 class="text-2xl font-black text-white">{{ acquisition_heading }}</h2>{% if acquisition_map_url %}<a href="{{ acquisition_map_url }}" class="rounded-lg border border-emerald-700 px-3 py-2 text-xs font-black text-emerald-200">Show on map</a>{% endif %}</div>
+  {% if weapon_remembrance %}
+  <div class="mt-4 grid gap-3 sm:grid-cols-2">
+    {% if weapon_remembrance.boss %}<a href="{{ weapon_remembrance.boss.url }}" class="rounded-xl border border-red-900/70 bg-red-950/20 p-4 hover:border-red-600"><span class="text-[9px] font-black uppercase tracking-wider text-red-300">Required boss</span><strong class="mt-2 block text-lg text-white">{{ weapon_remembrance.boss.name }}</strong>{% if weapon_remembrance.boss.location %}<span class="mt-1 block text-sm text-neutral-300">{{ weapon_remembrance.boss.location }}{% if weapon_remembrance.boss.region and weapon_remembrance.boss.region != weapon_remembrance.boss.location %} · {{ weapon_remembrance.boss.region }}{% endif %}</span>{% endif %}<span class="mt-3 block text-xs font-black text-red-200">Open boss guide →</span></a>{% endif %}
+    <a {% if weapon_remembrance.url %}href="{{ weapon_remembrance.url }}"{% endif %} class="rounded-xl border border-amber-900/70 bg-amber-950/20 p-4 {% if weapon_remembrance.url %}hover:border-amber-600{% endif %}"><span class="text-[9px] font-black uppercase tracking-wider text-amber-300">Required remembrance</span><strong class="mt-2 block text-lg text-white">{{ weapon_remembrance.name }}</strong><span class="mt-1 block text-sm text-neutral-300">Exchange with Finger Reader Enia at Roundtable Hold.</span>{% if weapon_remembrance.url %}<span class="mt-3 block text-xs font-black text-amber-200">Open remembrance details →</span>{% endif %}</a>
+  </div>
+  {% endif %}
+  {% if acquisition_rows %}<div class="mt-4 grid gap-3 sm:grid-cols-2">
+    {% for source in acquisition_rows %}
+    <article class="rounded-xl border border-neutral-800 bg-black/30 p-4">
+      <span class="rounded-full border border-emerald-900 bg-emerald-950/30 px-2 py-0.5 text-[9px] font-black uppercase tracking-wider text-emerald-300">{{ source.source_label }}</span>
+      <h3 class="mt-3 text-base font-black text-white">{{ source.label }}</h3>
+      {% if source.description %}<p class="mt-2 text-xs leading-5 text-neutral-300">{{ source.description }}</p>{% endif %}
+      {% if source.price > 0 %}<p class="mt-2 text-xs text-neutral-300">{{ source.price }} {{ source.currency|default:"runes" }}</p>{% endif %}
+      {% if source.placements %}<div class="mt-3 flex flex-wrap gap-2">{% for place in source.placements %}{% if place.url %}<a href="{{ place.url }}" class="rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2 text-[10px] font-black text-emerald-200 hover:border-emerald-600">{{ place.label }} →</a>{% else %}<span class="rounded-lg border border-neutral-800 bg-neutral-950 px-3 py-2 text-[10px] font-bold text-neutral-300">{{ place.label }}</span>{% endif %}{% endfor %}</div>{% endif %}
+      {% if source.quantity and source.quantity != 1 or source.stock and source.stock > 0 %}<p class="mt-2 text-[10px] text-neutral-500">{% if source.quantity and source.quantity != 1 %}Quantity {{ source.quantity }}{% endif %}{% if source.quantity and source.quantity != 1 and source.stock and source.stock > 0 %} · {% endif %}{% if source.stock and source.stock > 0 %}Stock {{ source.stock }}{% endif %}</p>{% endif %}
+    </article>
+    {% endfor %}
+  </div>{% else %}<p class="mt-3 text-sm text-neutral-300">No acquisition method is confirmed for this item.</p>{% endif %}
+  {% if loadout_evidence_count %}<p class="mt-4 text-xs leading-5 text-neutral-500">{{ loadout_evidence_count }} character-loadout reference{{ loadout_evidence_count|pluralize }} also use this armor.</p>{% endif %}
+</section>

@@ -1,0 +1,514 @@
+# QuestLog game-agent session contract
+
+Status: accepted Phase 1 design contract. It is not implemented or enabled in
+production.
+
+Created: October 23, 2026.
+
+Companion documents:
+
+- `app/docs/game_agent_enforcement_design.md`
+- `app/docs/game_agent_access_matrix.md`
+- `app/docs/game_agent_security_contract.txt`
+- `app/docs/warden_agent_control_plane_decision.txt`
+
+## Purpose
+
+An agent session is a temporary authorization envelope connecting one
+authenticated QuestLog player, one approved game agent, one game and data
+release, exact selected resources, a chosen authority level, and bounded time
+and usage limits. A session does not make the model an authenticated user and
+does not grant direct database, filesystem, network, or product-write access.
+
+Session creation, validation, expiry, revocation, and auditing must work without
+an AI model. The model receives only a separate internal grant assembled after
+the session is authorized.
+
+## Accepted session decisions
+
+1. A person must have an authenticated, active QuestLog account to use any AI
+   service. Anonymous builds, Journeys, and sessions are ineligible.
+2. The master `AI Build Agent` setting is off by default and must be enabled
+   before either manual or adaptive sessions can begin.
+3. Adaptive Build Help is a separate opt-in. It cannot enable the master AI
+   setting or create a session by itself.
+4. Phase 1 permits one active Build Agent session per QuestLog account.
+   Starting another requires the player to end the existing session.
+5. Follow-up conversation remains in the same session and inherits the same
+   game, resources, authority, release, and limits.
+6. Changing the game, build, Journey, encounter, agent, workflow, or authority
+   requires a new session and fresh consent.
+7. A session has a 15-minute idle timeout and a 30-minute maximum lifetime.
+   Activity cannot extend the maximum lifetime.
+8. Only successful authorized activity resets the idle deadline. Status polls,
+   denials, malformed requests, retries, and model reasoning do not.
+9. The public session ID is not a bearer credential. The browser and desktop
+   never receive the internal worker grant.
+10. The player can end access immediately. The system can revoke, quarantine,
+    expire, fail, or terminate the session through an independent kill switch.
+
+## Account and feature prerequisites
+
+Before creating a session, the server verifies:
+
+- an authenticated QuestLog account;
+- an account that is not banned or disabled;
+- an enabled master `AI Build Agent` setting;
+- an approved agent for the requested canonical game;
+- an approved game-data release;
+- at least one exact owned build or Journey;
+- explicit player confirmation of context and authority;
+- no applicable user, agent, game, or system kill switch.
+
+Anonymous builders may remain available without AI. A player who wants AI help
+must sign in and save or import the build into the account before selecting it.
+The server derives the requesting user from authentication and rejects any
+client-supplied user identity.
+
+If the master setting is off, `Ask Build Agent` opens the consent screen. It
+does not create a session or bypass the setting. The player must select
+`Enable AI Build Agent and continue` before session creation can proceed.
+
+## Session creation endpoint
+
+```http
+POST /api/v1/build-agent/sessions/
+Content-Type: application/json
+Idempotency-Key: 01JB...
+X-CSRFToken: ...
+```
+
+The website uses the authenticated QuestLog session and CSRF protection. The
+desktop application uses a registered device and a signed request. The agent
+runtime cannot call the session-creation endpoint.
+
+## Client request
+
+```json
+{
+  "agent_id": "err-build-advisor",
+  "game": "elden-ring-reforged",
+  "workflow": "boss-matchup",
+  "authority_mode": "analyze-and-propose",
+  "resources": {
+    "build_id": "build_OqGgwrpBLk99gcNZHfzvOw",
+    "journey_id": "journey_01JB...",
+    "encounter_id": "boss_morgott_leyndell"
+  },
+  "invocation": {
+    "mode": "manual",
+    "source": "website"
+  },
+  "constraints": {
+    "preserve_build_theme": true,
+    "allow_respec": false,
+    "obtainable_now": true
+  },
+  "question": "How can I improve this build against Morgott?"
+}
+```
+
+The client may request context but cannot assert ownership, identity, approved
+versions, tool authority, or expiration. The server rejects requests containing
+server-owned fields such as `requesting_user_id`, `allowed_tools`,
+`agent_definition_digest`, `data_release_digest`, or expiration timestamps.
+
+The question and constraints can narrow the task. They cannot widen the game,
+resource, tool, authority, lifetime, or data-classification boundaries.
+
+## Server-derived session fields
+
+```yaml
+session_id: opaque random identifier
+requesting_user_id: authenticated server-derived user
+authentication_session_id: internal reference
+desktop_device_id: optional registered device
+agent_id: registered game agent
+agent_definition_digest: immutable definition version
+policy_version: immutable enforcement policy
+game_namespace: canonical game namespace
+data_release_digest: approved immutable release
+build_id: exact owned build reference
+build_revision: authoritative current revision
+journey_id: exact owned Journey reference
+encounter_id: approved same-game encounter
+authority_mode: analyze-only or analyze-and-propose
+idle_timeout_seconds: 900
+maximum_session_lifetime_seconds: 1800
+maximum_tool_calls: 50
+maximum_candidates_per_search: 25
+```
+
+The tool and candidate numbers are initial policy ceilings for Phase 1 testing,
+not guaranteed allowances for every workflow.
+
+## Session creation validation
+
+The server performs these steps without calling a model:
+
+1. Authenticate the QuestLog account.
+2. Confirm the account is active.
+3. Confirm the master AI setting is enabled.
+4. Check account, agent, game, and system kill switches.
+5. Validate and reserve the idempotency key.
+6. Confirm that the account has no active Build Agent session.
+7. Resolve the registered agent and immutable definition.
+8. Resolve the canonical game namespace.
+9. Confirm that the agent is approved for that game.
+10. Resolve exact build and Journey references under the authenticated owner.
+11. Confirm that all selected private resources belong to the same game.
+12. Load the authoritative build revision.
+13. Resolve the encounter from the approved game release.
+14. Validate the workflow and authority mode.
+15. Calculate the effective permission intersection.
+16. Apply time, tool, candidate, byte, model, and cost limits.
+17. Store the consent receipt and session state.
+18. Record append-only `created` and `active` transitions.
+19. Issue an internal worker grant.
+20. Return the player-facing session summary.
+
+If validation fails, no active session or internal grant is created. The
+attempt and denial reason are recorded in the enforcement audit without
+revealing another user's resource.
+
+## Resource binding
+
+At least one owned build or Journey is required. If both are supplied, the same
+QuestLog account must own both, both must belong to the selected game, and their
+relationship must be valid. Progression comes from the selected Journey;
+equipment and attributes come from the selected build revision.
+
+Private resources are resolved with ownership inside the database query:
+
+```python
+build = Build.objects.filter(
+    public_id=requested_build_id,
+    owner_user_id=authenticated_user.id,
+    game_key=canonical_game,
+    deleted_at__isnull=True,
+).first()
+
+if build is None:
+    raise ResourceNotAvailable()
+```
+
+The same `resource_not_available` result covers an unknown, unowned, deleted,
+or wrong-game resource. The API does not reveal which condition occurred.
+
+The encounter may be public, but it must exist in the pinned release for the
+session's game. An ERR session cannot bind an ER encounter or calculator.
+
+## Effective authorization
+
+```text
+effective permission =
+    authenticated user grant
+  intersection immutable agent manifest
+  intersection exact resource grant
+  intersection game-adapter capability
+  intersection approved data-release binding
+  intersection current platform policy
+```
+
+A denial from any layer stops creation before private data or a model is
+accessed. Natural-language instructions cannot alter this calculation.
+
+## Successful response
+
+```json
+{
+  "session": {
+    "id": "as_01JB...",
+    "status": "active",
+    "agent": {
+      "id": "err-build-advisor",
+      "display_name": "Elden Ring Reforged Build Advisor"
+    },
+    "game": {
+      "namespace": "game:elden-ring-reforged",
+      "release": "ERR 2.3.7.1"
+    },
+    "authority": {
+      "mode": "analyze-and-propose",
+      "can_analyze": true,
+      "can_create_proposal": true,
+      "can_approve": false,
+      "can_apply": false
+    },
+    "resources": {
+      "build": {
+        "id": "build_OqGgwrpBLk99gcNZHfzvOw",
+        "name": "Frenzied Duelist",
+        "revision": 17
+      },
+      "journey": {
+        "id": "journey_01JB...",
+        "name": "ERR Journey"
+      },
+      "encounter": {
+        "id": "boss_morgott_leyndell",
+        "name": "Morgott, the Omen King"
+      }
+    },
+    "limits": {
+      "idle_timeout_seconds": 900,
+      "maximum_session_lifetime_seconds": 1800,
+      "maximum_tool_calls": 50,
+      "maximum_candidates_per_search": 25
+    },
+    "expires": {
+      "idle_at": "2026-10-23T16:15:00Z",
+      "maximum_lifetime_at": "2026-10-23T16:30:00Z"
+    }
+  },
+  "consent_receipt": {
+    "id": "consent_01JB...",
+    "digest": "sha256:..."
+  }
+}
+```
+
+The response contains no bearer credential, signing key, internal capability
+token, hidden tool scope, or private resource belonging to another user.
+
+## Internal worker grant
+
+After authorization, the enforcement service issues a separate internal grant
+to the isolated worker:
+
+```yaml
+grant_id: internal opaque identifier
+session_id: as_01JB...
+agent_id: err-build-advisor
+agent_definition_digest: sha256:...
+policy_version: sha256:...
+game_namespace: game:elden-ring-reforged
+data_release_digest: sha256:...
+resources:
+  build_id: internal build reference
+  build_revision: 17
+  journey_id: internal Journey reference
+  encounter_id: canonical encounter reference
+tools:
+  - err.build.read-selected
+  - err.journey.read-selected
+  - err.boss.evaluate
+  - err.equipment.search
+  - err.requirements.validate
+  - err.build.calculate
+  - err.loadout.compare
+  - err.build.propose-patch
+  - err.links.resolve
+expires_at: session maximum-lifetime deadline
+```
+
+The browser and desktop never receive this grant. The worker cannot change,
+renew, expand, or transfer it. The tool broker independently rechecks the
+session and current policy on every invocation rather than trusting the grant
+alone.
+
+## Session status endpoint
+
+```http
+GET /api/v1/build-agent/sessions/{session_id}/
+```
+
+The endpoint returns only a session owned by the authenticated account. Status
+polling does not reset the idle timer. The response shows the agent, game,
+resources, authority, consumption, expiry, and current state in player-facing
+language.
+
+## End-access endpoint
+
+```http
+POST /api/v1/build-agent/sessions/{session_id}/end/
+Content-Type: application/json
+Idempotency-Key: 01JB...
+
+{
+  "reason": "player_ended_access"
+}
+```
+
+Ending access verifies ownership, changes an active session to `cancelled`,
+invalidates its internal grant, prevents new model and tool calls, cancels
+pending work where possible, and writes an append-only transition. Proposals
+remain separate records governed by their own status and expiration policy.
+
+## Session state
+
+The mutable current-state record includes:
+
+```yaml
+status: active
+created_at: timestamp
+activated_at: timestamp
+last_authorized_activity_at: timestamp
+idle_expires_at: timestamp
+maximum_lifetime_expires_at: timestamp
+ended_at: null
+end_reason: null
+revoked_at: null
+revoked_by: null
+revocation_reason: null
+tool_calls_allowed: 0
+tool_calls_denied: 0
+input_bytes: 0
+output_bytes: 0
+state_version: 1
+correlation_id: opaque trace identifier
+```
+
+`state_version` provides optimistic concurrency protection when multiple
+workers attempt to update or terminate a session.
+
+## State transitions
+
+```text
+created
+   +--> active
+   +--> failed
+   +--> revoked
+
+active
+   +--> completed
+   +--> cancelled
+   +--> idle_expired
+   +--> maximum_lifetime_expired
+   +--> revoked
+   +--> quarantined
+   +--> failed
+   +--> terminated_by_kill_switch
+```
+
+All states except `created` and `active` are terminal. A terminal session cannot
+be renewed, reopened, or returned to `active`. Continuing work requires a new
+session and fresh consent.
+
+## Activity and expiration
+
+Only a successful permitted tool call, valid player follow-up, or authorized
+session action updates `last_authorized_activity_at` and the idle deadline.
+
+These activities do not extend idle time:
+
+- status polling;
+- denied or malformed tool calls;
+- model-generated reasoning without an authorized call;
+- retries and reconnects;
+- audit writes;
+- background interface refreshes.
+
+No activity changes `maximum_lifetime_expires_at`. At either deadline, new tool
+calls are denied, pending work is cancelled where possible, and the terminal
+transition is audited. The player may start a new session after fresh consent.
+
+## Follow-up conversation
+
+Follow-up questions use the same immutable session boundary. They may narrow or
+clarify the goal but cannot change:
+
+- authenticated account;
+- game or data release;
+- agent or definition version;
+- build, Journey, or encounter;
+- build base revision;
+- authority mode;
+- allowed tools;
+- time or usage limits.
+
+If any of those fields must change, the current session ends and the player
+creates a new one. This prevents a conversation from gradually expanding its
+scope without a new consent decision.
+
+## Append-only transition audit
+
+Every lifecycle transition is stored separately from the mutable current-state
+record:
+
+```json
+{
+  "session_id": "as_01JB...",
+  "from_status": "active",
+  "to_status": "revoked",
+  "occurred_at": "2026-10-23T15:42:00Z",
+  "actor_type": "user",
+  "actor_id": "user_456",
+  "reason_code": "player_ended_access",
+  "policy_version": "sha256:...",
+  "correlation_id": "corr_789"
+}
+```
+
+The audit includes creation, consent, activation, permitted and denied tool
+decisions, proposal creation, expiry, cancellation, revocation, quarantine,
+kill-switch termination, and rejected state transitions. Game agents cannot
+read or modify enforcement audit records.
+
+Audit metadata records identifiers, digests, authorization decisions, resource
+types and internal references, rows and bytes, timing, limits, and reason codes.
+It does not automatically retain full build snapshots, raw saves, prompts,
+conversations, regulation datasets, access tokens, or signing material.
+
+## Error contract
+
+| HTTP status | Code | Meaning |
+| --- | --- | --- |
+| 400 | `invalid_request` | The contract is malformed or contains a forbidden client-owned field |
+| 401 | `authentication_required` | No valid QuestLog account session or registered desktop device exists |
+| 403 | `ai_disabled` | The player has not enabled the master AI setting |
+| 403 | `account_restricted` | The account is banned or disabled |
+| 403 | `agent_unavailable` | The agent is disabled, quarantined, or stopped |
+| 404 | `resource_not_available` | A resource is absent, unowned, deleted, or outside the selected game |
+| 409 | `active_session_exists` | The account already has an active Build Agent session |
+| 409 | `resource_conflict` | The selected build and Journey are incompatible |
+| 409 | `revision_conflict` | The requested context no longer matches the current build revision |
+| 422 | `unsupported_workflow` | The selected agent cannot perform the workflow |
+| 429 | `rate_limit_reached` | The account, device, or platform request limit was reached |
+| 503 | `agent_system_unavailable` | The enforcement platform cannot safely create the session |
+
+Errors do not expose another user's resource existence, hidden policy details,
+credentials, internal grants, or model-provider information.
+
+## Phase 1 contract tests
+
+The session contract is not complete until model-independent tests prove:
+
+- no anonymous or unauthenticated session can be created;
+- a banned or disabled account is rejected;
+- the master AI setting is required;
+- adaptive opt-in cannot substitute for master consent;
+- a second active session is rejected;
+- user A cannot bind user B's build or Journey;
+- an ERR session cannot bind ER resources or releases;
+- client-supplied user, version, scope, tool, and expiry fields are rejected;
+- status polling and denied calls do not extend idle time;
+- no activity extends the maximum lifetime;
+- terminal sessions cannot be reopened;
+- ending access invalidates the internal grant;
+- follow-ups cannot change resources, authority, agent, game, or release;
+- idempotent retries do not create duplicate sessions;
+- kill switches prevent creation and terminate active access;
+- audits record allowed, denied, and terminal decisions without storing secrets.
+
+## Next Phase 1 contracts
+
+1. **Tool-call enforcement contract:** define the internal invocation envelope,
+   per-call authorization sequence, result filtering, counters, and failures.
+2. **Proposal contract:** define the canonical build patch, evidence, base
+   revision, digest, expiration, and immutable review presentation.
+3. **Approval and permit contract:** define player authentication, exact
+   approval binding, single-use permit creation, replay prevention, and
+   deterministic execution.
+4. **Audit and monitoring contract:** define event schemas, retention,
+   operational access, scope-breach detection, quarantine, and kill switches.
+5. **Model-independent test harness:** prove all enforcement behavior with a
+   deterministic fake worker before connecting an AI model.
+6. **ER and ERR readiness inventory:** bind the first two agents to verified
+   releases, resource resolvers, calculators, links, and negative tests.
+
+The adversarial-input security scope, neutral approval surface, risk-based
+proposal acknowledgements, and 180-day security-event retention are accepted.
+Risk-based reauthentication and operating thresholds remain open. The
+tool-call enforcement contract follows with the accepted controls as mandatory
+invariants and policy-driven thresholds that can be tuned from shadow evidence.

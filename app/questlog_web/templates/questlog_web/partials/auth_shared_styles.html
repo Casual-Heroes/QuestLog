@@ -1,8 +1,5 @@
 <style nonce="{{ request.csp_nonce }}">
-#web-sidebar, #sidebar-expand-tab, #sidebar-overlay { display: none !important; }
-#ql-desktop-header { margin-left: 0 !important; }
-#ql-main-content { margin-left: 0 !important; width: 100% !important; }
-.auth-shell { position: relative; min-height: calc(100vh - 3.5rem); overflow: hidden; background: #0a0a0a; }
+.auth-shell { container-type: inline-size; position: relative; min-height: calc(100vh - 3.5rem); overflow: hidden; background: #0a0a0a; }
 .auth-shell::before, .auth-shell::after { content: ""; position: absolute; width: 34rem; height: 34rem; border-radius: 9999px; filter: blur(90px); pointer-events: none; }
 .auth-shell::before { left: -18rem; top: -18rem; background: rgba(79,70,229,.13); }
 .auth-shell::after { right: -20rem; bottom: -20rem; background: rgba(5,150,105,.08); }
@@ -117,12 +114,10 @@
 .auth-field input::placeholder, .auth-field textarea::placeholder { color: #4b5563; }
 .auth-field-hint { margin-top: .3rem; color: #4b5563; font-size: .67rem; line-height: 1.45; }
 .auth-email-option { margin-top: 1rem; border: 1px solid #2a2a33; border-radius: .85rem; background: rgba(10,10,10,.35); }
-.auth-email-option > summary { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .85rem .95rem; color: #d1d5db; cursor: pointer; font-size: .78rem; font-weight: 800; list-style: none; }
-.auth-email-option > summary::-webkit-details-marker { display: none; }
-.auth-email-option > summary span { display: inline-flex; align-items: center; gap: .5rem; }
-.auth-email-option > summary i { color: #818cf8; }
-.auth-email-option > summary small { color: #6b7280; font-size: .62rem; font-weight: 700; }
-.auth-email-option[open] > summary { border-bottom: 1px solid #27272a; }
+.auth-email-heading { padding: .85rem .95rem; border-bottom: 1px solid #27272a; color: #e5e7eb; font-size: .9rem; font-weight: 800; }
+.auth-email-heading i { color: #a5b4fc; margin-right: .35rem; }
+.auth-fluxer { background: #4a3882; }
+.auth-card :focus-visible { outline: 2px solid #c4b5fd; outline-offset: 2px; }
 .auth-email-body { padding: 1rem .95rem .95rem; }
 .auth-password-rules { display: grid; gap: .3rem; margin: .55rem 0 0; padding: 0; color: #6b7280; font-size: .65rem; list-style: none; }
 .auth-password-rules li { display: flex; align-items: center; gap: .4rem; }
@@ -166,7 +161,7 @@
 .auth-dev-panel.is-active { display: block; }
 .auth-turnstile { margin: 1rem 0 .5rem; }
 .auth-field-invalid { border-color: rgba(220,38,38,.6) !important; }
-@media (max-width: 920px) {
+@container (max-width: 920px) {
   .auth-layout { grid-template-columns: 1fr; gap: 2.5rem; width: min(680px,calc(100% - 2rem)); padding: 2.5rem 0; }
   .auth-register-layout .auth-promise { position: static; }
   .auth-register-layout .auth-card { order: -1; }
@@ -178,7 +173,7 @@
   .auth-benefits > div { align-items: flex-start; }
   .auth-benefits small { display: none; }
 }
-@media (max-width: 600px) {
+@container (max-width: 600px) {
   .auth-layout { gap: 2rem; width: min(100% - 1.25rem,540px); padding: 1.5rem 0 2rem; }
   .auth-back-link { margin-bottom: 1.5rem; }
   .auth-lead { font-size: .93rem; }

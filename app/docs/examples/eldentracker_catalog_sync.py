@@ -21,8 +21,10 @@ from urllib.request import Request, urlopen
 
 SUPPORTED_API_VERSION = 1
 SUPPORTED_SCHEMA_VERSIONS = {1}
+SUPPORTED_DATASET_SCHEMAS = {"err_maps": {1, 2}}
 SUPPORTED_CALCULATION_CONTRACTS = {1}
 MAX_DATASET_BYTES = 32 * 1024 * 1024
+DATASET_BYTE_LIMITS = {"err_maps": 48 * 1024 * 1024}
 DEFAULT_TIMEOUT_SECONDS = 5
 
 
@@ -93,7 +95,9 @@ class CatalogStore:
         self.manifest_path = self.cache_dir / "manifest.json"
         self.state_path = self.cache_dir / "state.json"
 
-    def _request(self, url: str, etag: str | None = None) -> tuple[int, bytes, str | None]:
+    def _request(
+        self, url: str, etag: str | None = None, *, max_bytes: int = MAX_DATASET_BYTES
+    ) -> tuple[int, bytes, str | None]:
         headers = {
             "Accept": "application/json",
             "User-Agent": f"QuestLog-EldenTracker/{self.app_version}",
@@ -104,11 +108,11 @@ class CatalogStore:
         try:
             with urlopen(request, timeout=self.timeout) as response:
                 content_length = response.headers.get("Content-Length")
-                if content_length and int(content_length) > MAX_DATASET_BYTES:
-                    raise CatalogSyncError("download exceeds the 32 MiB safety limit")
-                body = response.read(MAX_DATASET_BYTES + 1)
-                if len(body) > MAX_DATASET_BYTES:
-                    raise CatalogSyncError("download exceeds the 32 MiB safety limit")
+                if content_length and int(content_length) > max_bytes:
+                    raise CatalogSyncError("download exceeds its byte limit")
+                body = response.read(max_bytes + 1)
+                if len(body) > max_bytes:
+                    raise CatalogSyncError("download exceeds its byte limit")
                 return response.status, body, response.headers.get("ETag")
         except HTTPError as error:
             if error.code == 304:
@@ -149,12 +153,13 @@ class CatalogStore:
             raise CatalogSyncError(f"{name}: incomplete manifest entry")
         if revision != expected_hash or len(expected_hash) != 64:
             raise CatalogSyncError(f"{name}: invalid content revision")
-        if not isinstance(expected_size, int) or not 0 < expected_size <= MAX_DATASET_BYTES:
+        size_limit = DATASET_BYTE_LIMITS.get(name, MAX_DATASET_BYTES)
+        if type(expected_size) is not int or not 0 < expected_size <= size_limit:
             raise CatalogSyncError(f"{name}: invalid declared byte length")
         if not url.startswith(f"{self.base_url}/api/soulslike/data/"):
             raise CatalogSyncError(f"{name}: rejected download origin")
 
-        status, body, _ = self._request(url)
+        status, body, _ = self._request(url, max_bytes=expected_size)
         if status != 200:
             raise CatalogSyncError(f"{name}: unexpected HTTP {status}")
         if len(body) != expected_size:
@@ -165,8 +170,18 @@ class CatalogStore:
         payload = self._decode_json(body, name)
         if payload.get("dataset") != name:
             raise CatalogSyncError(f"{name}: dataset identity mismatch")
-        if payload.get("schema_version") not in SUPPORTED_SCHEMA_VERSIONS:
+        schema = payload.get("schema_version")
+        if (schema not in SUPPORTED_DATASET_SCHEMAS.get(name, SUPPORTED_SCHEMA_VERSIONS)
+                or schema != metadata.get("schema_version")):
             raise CatalogSyncError(f"{name}: unsupported schema version")
+        if name == "err_maps" and schema == 2:
+            if (payload.get("game") != "err"
+                    or payload.get("map_contract") != "questlog.err.normalized-atlas.v2"
+                    or not isinstance(payload.get("markers"), list)
+                    or not isinstance(payload.get("layers"), list)
+                    or not isinstance(payload.get("records"), dict)
+                    or payload.get("regulation_version") != metadata.get("regulation_version")):
+                raise CatalogSyncError("err_maps: invalid normalized atlas contract")
         return body
 
     def refresh(self) -> SyncResult:

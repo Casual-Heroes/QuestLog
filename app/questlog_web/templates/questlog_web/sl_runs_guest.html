@@ -2,25 +2,28 @@
 {% load static %}
 {% block device_vault_assets %}
 <script nonce="{{ request.csp_nonce }}" src="{% static 'questlog_web/device_build_vault.js' %}?v=20260914-2"></script>
-<script nonce="{{ request.csp_nonce }}" src="{% static 'questlog_web/device_journey_vault.js' %}?v=20261002-1"></script>
+<script nonce="{{ request.csp_nonce }}" src="{% static 'questlog_web/device_journey_vault.js' %}?v=20261114-1"></script>
 {% endblock %}
 {% block title %}Start a Journey | QuestLog{% endblock %}
 
 {% block web_content %}
-<div class="mx-auto max-w-6xl px-4 py-7 sm:px-6 sm:py-10">
+{% if ffxiv_guest_journey %}<link rel="stylesheet" href="{% static 'ffxiv_journeys/workspace.20261113-1.css' %}">{% endif %}
+<div class="{% if ffxiv_guest_journey %}xiv-journey {% endif %}mx-auto max-w-6xl px-4 py-7 sm:px-6 sm:py-10">
   <div class="mb-4 flex items-center gap-2 text-xs text-neutral-400">
-    <a href="{% url 'questlog_web_my_questlog' %}" class="transition hover:text-white">My QuestLog</a>
+    {% if ffxiv_guest_journey %}<a href="/ffxiv/tools/" class="transition hover:text-white">FFXIV Tools</a>{% else %}<a href="{% url 'questlog_web_my_questlog' %}" class="transition hover:text-white">My QuestLog</a>{% endif %}
     <span aria-hidden="true">/</span>
     <span class="text-white">Journeys</span>
   </div>
 
-  <header class="mb-8 border-b border-neutral-800 pb-7">
+  <header class="{% if ffxiv_guest_journey %}xiv-hero {% endif %}mb-8 border-b border-neutral-800 pb-7">
+    <div>
     <p class="text-[11px] font-black uppercase tracking-[0.18em] text-emerald-400">Private on this device</p>
-    <h1 class="mt-2 text-3xl font-black text-white sm:text-5xl">Start a Journey.</h1>
-    <p class="mt-3 max-w-3xl text-sm leading-6 text-neutral-300">Name the playthrough, set your Current Objective and Up Next, and connect a build now or later. This Journey stays private in this browser.</p>
+    <h1 class="mt-2 text-3xl font-black text-white sm:text-5xl">{% if ffxiv_guest_journey %}Your FFXIV Journey.{% else %}Start a Journey.{% endif %}</h1>
+    <p class="mt-3 max-w-3xl text-sm leading-6 text-neutral-300">{% if ffxiv_guest_journey %}Plan your adventure, save your current objective and decide what's next. This Journey stays private in this browser—no account required. Account sync and live Tracker connections stay separate.{% else %}Name the playthrough, set your Current Objective and Up Next, and connect a build now or later. This Journey stays private in this browser.{% endif %}</p>
     <div class="mt-4 flex flex-wrap gap-2 text-[11px] font-bold text-neutral-400">
       <span class="rounded-full border border-neutral-700 bg-neutral-900 px-3 py-1.5"><i class="fas fa-lock mr-1.5 text-emerald-400" aria-hidden="true"></i>Not public</span>
       <span class="rounded-full border border-neutral-700 bg-neutral-900 px-3 py-1.5"><i class="fas fa-laptop mr-1.5 text-indigo-300" aria-hidden="true"></i>Saved in this browser</span>
+    </div>
     </div>
   </header>
 
@@ -46,7 +49,7 @@
         </div>
         <div>
           <label for="guest-journey-name" class="mb-2 block text-xs font-black text-neutral-200">Journey name</label>
-          <input id="guest-journey-name" type="text" maxlength="200" required placeholder="My first playthrough" class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-3 text-sm text-white placeholder-neutral-600 focus:border-indigo-500 focus:outline-none">
+          <input id="guest-journey-name" type="text" maxlength="200" required placeholder="{% if ffxiv_guest_journey %}My adventure in Eorzea{% else %}My first playthrough{% endif %}" class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-3 text-sm text-white placeholder-neutral-600 focus:border-indigo-500 focus:outline-none">
         </div>
         <fieldset class="rounded-xl border border-neutral-800 bg-neutral-950/55 p-4">
           <legend class="px-1 text-xs font-black text-white">Current Objective <span class="font-normal text-neutral-500">optional</span></legend>
@@ -56,7 +59,7 @@
               <option value="long_term_goal">Long-term Goal</option>
               <option value="challenge">Challenge</option>
             </select>
-            <input id="guest-current-text" type="text" maxlength="500" placeholder="Defeat the next boss, find an item…" class="rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2.5 text-xs text-white placeholder-neutral-600 focus:border-indigo-500 focus:outline-none">
+            <input id="guest-current-text" type="text" maxlength="500" placeholder="{% if ffxiv_guest_journey %}Level a job, finish a quest, explore a new area…{% else %}Defeat the next boss, find an item…{% endif %}" class="rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2.5 text-xs text-white placeholder-neutral-600 focus:border-indigo-500 focus:outline-none">
           </div>
         </fieldset>
         <fieldset class="rounded-xl border border-neutral-800 bg-neutral-950/55 p-4">
@@ -105,17 +108,19 @@
   <aside class="mt-8 rounded-2xl border border-amber-500/20 bg-amber-950/10 p-5">
     <h2 class="text-sm font-black text-white"><i class="fas fa-triangle-exclamation mr-2 text-amber-400" aria-hidden="true"></i>Keep a backup of Journeys you care about.</h2>
     <p class="mt-2 text-xs leading-5 text-neutral-300">Clearing site data, private browsing, browser storage eviction, or changing browser, profile, device, or QuestLog hostname can make these drafts unavailable. Downloading a backup is the only recovery option in this guest phase.</p>
-    <p class="mt-3 text-xs leading-5 text-neutral-400"><a href="{% url 'questlog_web_login' %}?next={% url 'questlog_web_sl_runs' %}" class="font-black text-indigo-300 hover:text-white">Sign in</a> for your existing account Journeys and protected sharing features. Local drafts stay on this browser and are not uploaded automatically.</p>
+    <p class="mt-3 text-xs leading-5 text-neutral-400"><a href="{% url 'questlog_web_login' %}?next={% if ffxiv_guest_journey %}/ffxiv/tools/journeys/{% else %}{% url 'questlog_web_sl_runs' %}{% endif %}" class="font-black text-indigo-300 hover:text-white">Sign in</a> for your existing account Journeys and protected sharing features. Local drafts stay on this browser and are not uploaded automatically.</p>
   </aside>
 </div>
 
 {{ guest_journey_games|json_script:"guest-journey-games" }}
+{{ guest_journey_scope|default:''|json_script:"guest-journey-scope" }}
 <script nonce="{{ request.csp_nonce }}">
 (function () {
   'use strict';
   const vault = window.QuestLogDeviceJourneyVault;
   const buildVault = window.QuestLogDeviceBuildVault;
   const labels = Object.fromEntries(JSON.parse(document.getElementById('guest-journey-games').textContent));
+  const scope = JSON.parse(document.getElementById('guest-journey-scope').textContent);
   const form = document.getElementById('guest-journey-form');
   const idField = document.getElementById('guest-journey-id');
   const gameField = document.getElementById('guest-journey-game');
@@ -195,7 +200,7 @@
 
   function render() {
     const list = document.getElementById('guest-journey-list');
-    const journeys = vault ? vault.list() : [];
+    const journeys = vault ? vault.list().filter(journey => !scope || journey.game === scope) : [];
     list.replaceChildren();
     document.getElementById('guest-journey-empty').classList.toggle('hidden', journeys.length > 0);
     journeys.forEach(journey => {

@@ -22,28 +22,6 @@
 </script>
 {% endblock %}
 
-{% block extra_css %}
-<style nonce="{{ request.csp_nonce }}">
-#web-sidebar,
-#sidebar-expand-tab,
-#sidebar-overlay {
-  display: none !important;
-}
-#ql-desktop-header {
-  padding-left: 0 !important;
-}
-#ql-main-content {
-  flex: 0 0 100% !important;
-  margin-left: 0 !important;
-  padding: 0 !important;
-  width: 100% !important;
-}
-#ql-email-banner {
-  margin-left: 0 !important;
-}
-</style>
-{% endblock %}
-
 {% block web_content %}
 {% include "questlog_web/partials/guest_home.html" with landing_mode=True %}
 {% endblock %}

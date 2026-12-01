@@ -1,0 +1,32 @@
+[Unit]
+Description=QuestLog private Alfador AI introspection
+After=network.target mariadb.service mysql.service
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=/srv/ch-webserver
+Environment="PATH=/srv/ch-webserver/chwebsiteprj/bin"
+Environment="PYTHONDONTWRITEBYTECODE=1"
+ExecStart=/srv/ch-webserver/chwebsiteprj/bin/gunicorn --config /srv/ch-webserver/deploy/alfador-ai/introspection.gunicorn.py --no-control-socket --access-logfile - --error-logfile - --log-level warning app.alfador_ai.introspection_wsgi:application
+Restart=on-failure
+RestartSec=3
+RuntimeDirectory=questlog-ai
+RuntimeDirectoryMode=0750
+UMask=0007
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+ReadWritePaths=/srv/ch-webserver/cache /srv/ch-webserver/logs /run/questlog-ai
+MemoryMax=256M
+TasksMax=32
+
+[Install]
+WantedBy=multi-user.target

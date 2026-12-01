@@ -1,0 +1,29 @@
+{% load static %}
+{% static "questlog_web/img/game-cover-placeholder.svg" as cover_fallback %}
+<article class="group flex h-full flex-col overflow-hidden rounded-2xl border border-neutral-800 bg-neutral-900/75 transition hover:-translate-y-0.5 hover:border-indigo-500/35">
+  <a href="{{ hub.hub_href }}" class="ql-game-art relative block aspect-[3/4] bg-neutral-900"{% if hub.is_locked %} aria-label="{{ hub.name }} - VIP or staff access required"{% endif %}>
+    {% if hub.key == 'elden_ring_convergence' %}
+      <img src="{{ hub.cover_url }}" alt="" class="ql-game-art-cover ql-convergence-cover-fill">
+      <img src="{{ hub.cover_url }}" alt="{{ hub.name }} cover" data-hub-cover data-image-fallback="{{ cover_fallback }}" width="1920" height="1080" class="ql-convergence-cover-title z-10">
+    {% else %}
+      <img src="{{ hub.cover_url }}" alt="{{ hub.name }} cover" data-hub-cover data-image-fallback="{{ cover_fallback }}" class="{% if hub.art_fit == 'contain' %}ql-game-art-banner{% else %}ql-game-art-cover{% endif %} z-10">
+    {% endif %}
+    <span class="absolute inset-0 z-20 bg-gradient-to-t from-neutral-950 via-neutral-950/10 to-transparent"></span>
+  </a>
+  <div class="flex flex-1 flex-col items-start gap-3 p-4">
+    <h2 class="text-base font-bold text-white"><a href="{{ hub.hub_href }}" class="hover:text-indigo-300">{{ hub.name }}</a></h2>
+    {% if hub.capabilities %}
+    <ul class="flex flex-wrap gap-1.5" aria-label="Available tools">
+      {% for capability in hub.capabilities %}<li class="rounded-full border border-neutral-700 bg-neutral-950 px-2 py-1 text-[11px] font-semibold text-gray-300">{{ capability }}</li>{% endfor %}
+    </ul>
+    {% endif %}
+    <a href="{{ hub.hub_href }}" class="mt-auto inline-flex items-center gap-2 pt-1 text-xs font-bold {% if hub.is_locked %}text-amber-300 hover:text-amber-200{% else %}text-indigo-300 hover:text-indigo-200{% endif %}">
+      {% if hub.is_locked %}<i class="fas fa-lock" aria-hidden="true"></i> VIP or Staff Access{% else %}{{ hub.hub_cta|default:"Open Game Hub" }} <i class="fas fa-arrow-right" aria-hidden="true"></i>{% endif %}
+    </a>
+    {% if hub.key and not hub.is_locked %}
+    {% url 'gamer_hubs' as gamer_hubs_url %}{% if gamer_hubs_url %}
+    <a href="{{ gamer_hubs_url }}?game={{ hub.key|urlencode }}" class="text-xs font-semibold text-gray-300 hover:text-white">Find Player Hubs</a>
+    {% endif %}
+    {% endif %}
+  </div>
+</article>

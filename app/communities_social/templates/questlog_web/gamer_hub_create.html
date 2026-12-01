@@ -1,0 +1,295 @@
+{% extends "questlog_web/base_web.html" %}
+{% block title %}Create a Player Hub | QuestLog{% endblock %}
+{% block web_content %}
+{% include "questlog_web/partials/community_hub_style.html" %}
+<div class="ql-community-hub community-workspace">
+  <p class="mb-3"><a class="community-accent" href="{% url 'gamer_hubs' %}">Player Hubs</a> / Create</p>
+  <header class="community-hero mb-4">
+    <div>
+      <h1 class="community-title">Create a Player Hub</h1>
+      {% if parent_name %}<p class="community-muted mt-2">Part of {{ parent_name }}</p>
+      {% else %}<p class="community-muted mt-2">Create a standalone hub for a game you play.</p>{% endif %}
+    </div>
+  </header>
+  <form class="community-settings-panel space-y-4" method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+    {% if parent_id %}<input type="hidden" name="parent" value="{{ parent_id }}">{% endif %}
+    {% if error %}<p role="alert" class="text-red-300">{{ error }}</p>{% endif %}
+    <label class="grid gap-1">Hub name
+      <input class="bg-neutral-800 rounded-lg border border-neutral-600 px-3 py-2" required name="name" maxlength="100" value="{{ values.name }}">
+    </label>
+    <div class="game-picker" data-igdb-picker data-search-url="{% url 'questlog_web_api_igdb_search' %}">
+      <label class="grid gap-1" for="hub-game-search">Main game
+        <input class="bg-neutral-800 rounded-lg border border-neutral-600 px-3 py-2" id="hub-game-search"
+          type="search" placeholder="Search IGDB by game name" autocomplete="off"
+          maxlength="100" value="{{ selected_game.name|default:'' }}" aria-describedby="hub-game-status">
+      </label>
+      <input id="hub-igdb-choice" type="hidden" name="igdb_game" value="{% if selected_game %}{{ values.igdb_game }}{% endif %}">
+      <div id="hub-game-status" role="status" class="community-muted">{% if selected_game %}Selected: {{ selected_game.name }}{% endif %}</div>
+      <div id="hub-game-results" class="game-picker-results" aria-label="Game search results" hidden></div>
+      <details{% if values.game %} open{% endif %}>
+        <summary class="community-accent">Choose a QuestLog game or mod</summary>
+        <label class="grid gap-1">QuestLog game or mod
+          <select class="bg-neutral-800 rounded-lg border border-neutral-600 px-3 py-2" name="game">
+            <option value="">Choose a game</option>
+            {% for key,label in games.items %}<option value="{{ key }}"{% if key == values.game %} selected{% endif %}>{{ label }}</option>{% endfor %}
+          </select>
+        </label>
+      </details>
+    </div>
+    <div class="game-picker" id="hub-additional-picker" data-max-games="{{ max_hub_games }}">
+      <label class="grid gap-1">Games we play
+        <input class="community-profile-input" id="hub-additional-search" type="search" autocomplete="off" maxlength="100"
+          placeholder="Search IGDB to add another game" aria-describedby="hub-game-count">
+      </label>
+      <p class="community-muted">Your main game counts toward the {{ max_hub_games }}-game limit.</p>
+      <p class="community-muted" id="hub-game-count" role="status"></p>
+      <p class="community-muted" id="hub-additional-status" role="status"></p>
+      <div class="game-picker-results" id="hub-additional-results" hidden></div>
+      <div class="flex flex-wrap gap-2" id="hub-additional-list">
+        {% for selection, title in additional_games %}
+        <button class="community-action" type="button" data-game-name="{{ title }}">{{ title }} ×
+          <input type="hidden" name="additional_game" value="{{ selection }}">
+        </button>
+        {% endfor %}
+      </div>
+    </div>
+    <label class="grid gap-1">Hub type
+      <select class="bg-neutral-800 rounded-lg border border-neutral-600 px-3 py-2" name="kind">
+        {% for key,label in kinds.items %}<option value="{{ key }}"{% if key == values.kind %} selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+    </label>
+    <label class="grid gap-1">About (optional)
+      <textarea class="bg-neutral-800 rounded-lg border border-neutral-600 px-3 py-2" name="about" maxlength="500" rows="3">{{ values.about }}</textarea>
+    </label>
+    <label class="grid gap-1">Chat invite link (optional)
+      <input class="bg-neutral-800 rounded-lg border border-neutral-600 px-3 py-2" type="url" name="invite_url" maxlength="500" value="{{ values.invite_url }}" placeholder="Discord, Fluxer, Stoat, or Root">
+    </label>
+    <details class="community-profile-options space-y-4" open>
+      <summary class="community-accent">Profile settings</summary>
+      <label class="grid gap-1">Hub icon (up to 2 MB)
+        <input type="file" name="icon" accept="image/jpeg,image/png,image/webp">
+      </label>
+      <label class="grid gap-1">Full description
+        <textarea class="community-profile-input" name="description" maxlength="10000" rows="4">{{ values.description }}</textarea>
+      </label>
+      <div class="grid gap-3 sm:grid-cols-2">
+        {% for field, label, value in profile_links %}
+        <label class="grid gap-1">{{ label }}
+          <input class="community-profile-input" type="url" name="{{ field }}" maxlength="500" value="{{ value }}">
+        </label>
+        {% endfor %}
+        <label class="grid gap-1">Member count
+          <input class="community-profile-input" type="number" name="member_count" min="0" max="2147483647" value="{{ values.member_count }}">
+        </label>
+        <label class="grid gap-1">Guild / FC name
+          <input class="community-profile-input" name="guild_game_name" maxlength="200" value="{{ values.guild_game_name }}">
+        </label>
+      </div>
+      <label class="grid gap-1">In-game guild or clan games
+        <select class="community-profile-input" name="guild_game" multiple size="4">
+          {% for key, label in guild_choices.items %}
+          <option value="{{ key }}"{% if key in choices.guild_game %} selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <fieldset>
+        <legend>Tags (up to 8)</legend>
+        <div class="grid gap-2 mt-2 sm:grid-cols-2">
+          {% for tag in hub_tags %}
+          <label class="flex gap-2 items-center">
+            <input type="checkbox" name="tags" value="{{ tag }}"{% if tag in choices.tags %} checked{% endif %}> {{ tag }}
+          </label>
+          {% endfor %}
+        </div>
+      </fieldset>
+      <input type="hidden" name="allow_joins" value="no">
+      <label class="flex gap-2 items-center">
+        <input type="checkbox" name="allow_joins" value="yes"{% if values.allow_joins != 'no' %} checked{% endif %}>
+        Allow players to join this Player Hub
+      </label>
+    </details>
+    <p class="community-muted">Anyone with the link can view the hub. Listing it in Discover requires review.</p>
+    <button type="submit" class="community-action">Create hub</button>
+  </form>
+</div>
+<script nonce="{{ request.csp_nonce }}">
+(() => {
+  const picker = document.querySelector('[data-igdb-picker]');
+  const search = picker.querySelector('#hub-game-search');
+  const status = picker.querySelector('#hub-game-status');
+  const results = picker.querySelector('#hub-game-results');
+  const choice = picker.querySelector('#hub-igdb-choice');
+  const local = picker.querySelector('select[name="game"]');
+  let timer, activeRequest;
+
+  async function gameResults(query, signal) {
+    const qs = new URLSearchParams({q: query, purpose: 'gamer-hub'});
+    const response = await fetch(picker.dataset.searchUrl + '?' + qs, {signal});
+    if (!response.ok) throw new Error();
+    return (await response.json()).games;
+  }
+
+  search.addEventListener('input', () => {
+    activeRequest?.abort();
+    clearTimeout(timer);
+    choice.value = '';
+    updateGameCount();
+    results.replaceChildren();
+    results.hidden = true;
+    status.textContent = '';
+    const query = search.value.trim();
+    if (query.length < 2) return;
+    status.textContent = 'Searching IGDB…';
+    timer = setTimeout(async () => {
+      const controller = new AbortController();
+      activeRequest = controller;
+      try {
+        const games = await gameResults(query, controller.signal);
+        if (controller.signal.aborted) return;
+        for (const game of games) {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'game-picker-result';
+          if (game.cover_url) {
+            const img = document.createElement('img');
+            img.src = game.cover_url;
+            img.alt = '';
+            button.append(img);
+          }
+          button.append(game.release_year ? game.name + ' (' + game.release_year + ')' : game.name);
+          button.addEventListener('click', () => {
+            choice.value = game.selection;
+            local.value = '';
+            search.value = game.name;
+            status.textContent = 'Selected: ' + game.name;
+            results.hidden = true;
+            updateGameCount();
+            search.focus();
+          });
+          results.append(button);
+        }
+        results.hidden = games.length === 0;
+        status.textContent = games.length ? 'Choose a game below.' : 'No games found in IGDB.';
+      } catch (error) {
+        if (!controller.signal.aborted) status.textContent = 'IGDB search is temporarily unavailable.';
+      }
+    }, 300);
+  });
+  local.addEventListener('change', () => {
+    if (!local.value) {
+      status.textContent = '';
+      updateGameCount();
+      return;
+    }
+    activeRequest?.abort();
+    clearTimeout(timer);
+    choice.value = '';
+    search.value = '';
+    results.hidden = true;
+    status.textContent = 'Selected: ' + local.selectedOptions[0].textContent;
+    updateGameCount();
+  });
+  search.addEventListener('keydown', event => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      if (!results.hidden) results.querySelector('button')?.focus();
+    }
+  });
+
+  const extraSearch = document.getElementById('hub-additional-search');
+  const extraStatus = document.getElementById('hub-additional-status');
+  const extraResults = document.getElementById('hub-additional-results');
+  const extraList = document.getElementById('hub-additional-list');
+  const gameCount = document.getElementById('hub-game-count');
+  const maxGames = Number(document.getElementById('hub-additional-picker').dataset.maxGames);
+  let extraTimer, extraRequest;
+
+  function mainGame() {
+    return local.value ? local.selectedOptions[0].textContent.trim() : choice.value ? search.value.trim() : '';
+  }
+
+  function updateGameCount() {
+    const main = mainGame().toLowerCase();
+    for (const tag of Array.from(extraList.children)) {
+      if (tag.dataset.gameName.toLowerCase() === main) tag.remove();
+    }
+    const count = Number(Boolean(main)) + extraList.children.length;
+    gameCount.textContent = count + ' / ' + maxGames + ' games selected';
+  }
+
+  updateGameCount();
+
+  extraList.addEventListener('click', event => {
+    const tag = event.target.closest('button[data-game-name]');
+    if (tag) {
+      tag.remove();
+      updateGameCount();
+      extraSearch.focus();
+    }
+  });
+  extraSearch.addEventListener('keydown', event => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      if (!extraResults.hidden) extraResults.querySelector('button')?.focus();
+    }
+  });
+  extraSearch.addEventListener('input', () => {
+    clearTimeout(extraTimer);
+    extraRequest?.abort();
+    extraResults.hidden = true;
+    extraResults.replaceChildren();
+    extraStatus.textContent = '';
+    const query = extraSearch.value.trim();
+    if (query.length < 2) return;
+    extraTimer = setTimeout(async () => {
+      const controller = new AbortController();
+      extraRequest = controller;
+      try {
+        const games = await gameResults(query, controller.signal);
+        if (controller.signal.aborted) return;
+        for (const game of games) {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'game-picker-result';
+          button.textContent = game.name;
+          button.addEventListener('click', () => {
+            const main = mainGame();
+            const names = [main, ...Array.from(extraList.children, tag => tag.dataset.gameName)];
+            if (names.some(name => name.toLowerCase() === game.name.toLowerCase())) {
+              extraStatus.textContent = 'This game is already selected.';
+              return;
+            }
+            if (extraList.children.length >= maxGames - 1) {
+              extraStatus.textContent = 'Choose up to ' + maxGames + ' games including the main game.';
+              return;
+            }
+            const tag = document.createElement('button');
+            tag.type = 'button';
+            tag.className = 'community-action';
+            tag.dataset.gameName = game.name;
+            tag.textContent = game.name + ' ×';
+            const input = document.createElement('input');
+            input.type = 'hidden';
+            input.name = 'additional_game';
+            input.value = game.selection;
+            tag.append(input);
+            extraList.append(tag);
+            updateGameCount();
+            extraSearch.value = '';
+            extraResults.hidden = true;
+            extraStatus.textContent = game.name + ' added.';
+            extraSearch.focus();
+          });
+          extraResults.append(button);
+        }
+        extraResults.hidden = !games.length;
+        if (!games.length) extraStatus.textContent = 'No games found in IGDB.';
+      } catch (_) {
+        if (!controller.signal.aborted) extraStatus.textContent = 'IGDB search is temporarily unavailable.';
+      }
+    }, 300);
+  });
+})();
+</script>
+{% endblock %}

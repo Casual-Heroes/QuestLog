@@ -1,11 +1,26 @@
+import json
 from pathlib import Path
 
 from django.test import SimpleTestCase
+
+from app.questlog_web.views_pages import (
+    _ERR_ENKINDLING_CONTEXT_EFFECTS,
+    _aow_regulation_entries,
+    _er_err_icon,
+    _err_aow_skill_families,
+    _normalize_aow_name,
+    _spirit_ash_icon,
+)
+from app.questlog_web.er_err_regulation_release import category_payload
 
 
 TEMPLATE = (
     Path(__file__).parent
     / "questlog_web/templates/questlog_web/soulslike_builder.html"
+)
+ENKINDLING_CONTRACT = (
+    Path(__file__).parent
+    / "elden_ring_reforged/data/err_enkindling_deterministic_v2_3_6_3.json"
 )
 
 
@@ -67,6 +82,184 @@ class SoulslikeBuilderAffinityUiTests(SimpleTestCase):
         self.assertIn("function getSpellScalingLabel(variant, result)", self.source)
         self.assertIn("variant.sorcery_tool", self.source)
         self.assertIn("variant.incantation_tool", self.source)
+
+    def test_aow_picker_shows_regulation_skill_families(self):
+        self.assertIn("skill_families: s.skill_families || []", self.source)
+        self.assertIn("function aowSkillFamilyBadges(aow)", self.source)
+        self.assertIn("${escapeHtml(name)} skill", self.source)
+        self.assertIn("family?.source", self.source)
+        self.assertIn("name === 'General' ? ' generic'", self.source)
+        self.assertIn("function aowDisplayLabel(aowOrName)", self.source)
+
+    def test_equipped_items_show_catalog_images_with_icon_fallbacks(self):
+        self.assertEqual(self.source.count('id="slot-{{ wslot }}-image"'), 2)
+        self.assertEqual(
+            self.source.count('id="slot-{{ wslot }}-fallback-icon"'), 2
+        )
+        self.assertIn('id="slot-{{ slot }}-image"', self.source)
+        self.assertIn('id="slot-talisman{{ i }}-image"', self.source)
+        self.assertIn('id="slot-spirit-ash-image"', self.source)
+        self.assertIn("function hydrateEquippedItemImage(image, fallback, item)", self.source)
+        self.assertIn("function renderEquipmentSlotIcon(slot, item)", self.source)
+        self.assertIn("item?.image_url", self.source)
+        self.assertIn("image.onload = showImage", self.source)
+        self.assertIn("image.onerror = showFallback", self.source)
+        self.assertIn("const container = image.closest('.sl-equipped-item-icon')", self.source)
+        self.assertIn("container?.classList.add('has-image')", self.source)
+        self.assertIn("container?.classList.remove('has-image')", self.source)
+        self.assertIn(".sl-equipped-item-icon.has-image .sl-equipped-item-fallback", self.source)
+        self.assertIn("object-fit: contain", self.source)
+        self.assertIn("overflow: hidden", self.source)
+        self.assertIn("renderEquipmentSlotIcon(slot, weapon);", self.source)
+        self.assertIn("renderEquipmentSlotIcon(slot, data.selected);", self.source)
+        self.assertIn('data-equipped-spell-image="${index}"', self.source)
+        self.assertIn('data-equipped-spell-fallback="${index}"', self.source)
+        self.assertIn("BUILD.spells = BUILD.spells.map(equipped =>", self.source)
+        self.assertIn("return catalog ? {...equipped, ...catalog} : equipped", self.source)
+
+    def test_spirit_ashes_use_the_validated_item_icon_catalog(self):
+        self.assertTrue(_er_err_icon('err', 'item', 'Lone Wolf Ashes'))
+        for name in (
+            'Ancient Dragon Knight Kristoff Ashes',
+            'Blaidd',
+            'Lazuli Sorcerer',
+        ):
+            self.assertTrue(_spirit_ash_icon('err', name), name)
+
+    def test_selection_rows_show_current_stat_combat_previews(self):
+        self.assertIn("function weaponPickerPower(weapon)", self.source)
+        self.assertIn("weapon?.ar_preview_variant", self.source)
+        self.assertIn("computeAR(variant, getEffectiveStats()", self.source)
+        self.assertIn("getSpellScalingLabel(variant, result)", self.source)
+        self.assertIn("function spellPickerPower(spell)", self.source)
+        self.assertIn("const setup = bestSpellCastingSetup(spell)", self.source)
+        self.assertIn("Spell requirements not met:", self.source)
+        self.assertIn("const effectiveStats = getEffectiveStats()", self.source)
+        self.assertIn("function gearPickerPower(slot, item)", self.source)
+        self.assertIn("function refreshOpenPickerPowerPreviews()", self.source)
+        self.assertIn("refreshOpenPickerPowerPreviews();", self.source)
+        self.assertIn("Spirit Ashes scale with summon upgrades", self.source)
+        self.assertGreaterEqual(
+            self.source.count("const power = weaponPickerPower("), 2
+        )
+        self.assertGreaterEqual(
+            self.source.count("const power = spellPickerPower("), 1
+        )
+
+    def test_selected_enkindling_rarity_shows_cumulative_tiers(self):
+        self.assertEqual(
+            self.source.count('id="enkindle-effects-{{ wslot }}"'), 2
+        )
+        self.assertIn("function renderEnkindleEffects(weaponSlot)", self.source)
+        self.assertIn("tier.star <= maxTier && tier.text", self.source)
+        self.assertIn("All listed tiers are active", self.source)
+        self.assertIn("renderEnkindleEffects(weaponSlot);", self.source)
+        self.assertIn("label: 'Calculated'", self.source)
+        self.assertIn("label: 'Combat preview'", self.source)
+        self.assertIn("Separate proc · +${proc.raw_attack_power}", self.source)
+        self.assertIn("label: 'Separate proc · value unresolved'", self.source)
+        self.assertIn("Verified separate damage proc", self.source)
+        self.assertIn("This proc is never included in weapon sheet AR", self.source)
+        self.assertIn(
+            "enkindling: BUILD.game === 'err'", self.source
+        )
+        self.assertIn("row.enkindling_damage_procs || []", self.source)
+        self.assertIn("separate proc · ${proc.raw}", self.source)
+        self.assertIn("${proc.after} HP", self.source)
+
+    def test_every_deterministic_enkindling_shape_has_a_calculator_branch(self):
+        contract = json.loads(ENKINDLING_CONTRACT.read_text(encoding="utf-8"))
+        effect_types = {
+            effect["type"]
+            for tiers in contract["affixes"].values()
+            for effect in tiers.values()
+        }
+        calculator = self.source.split(
+            "function calcEnkindleModifiers()", 1
+        )[1].split("function calcEnkindleSlotAttack(slot)", 1)[0]
+        for effect_type in effect_types:
+            self.assertIn(f"case '{effect_type}':", calculator)
+
+    def test_conditional_exact_enkindling_damage_uses_opt_in_combat_preview(self):
+        self.assertIn("function equippedEnkindlingCombatEffects()", self.source)
+        self.assertIn("'skill_family_damage_mult'", self.source)
+        self.assertIn("'damage_mult_vs_enemy_type'", self.source)
+        self.assertIn("sheetEffect.damage_type === 'slash'", self.source)
+        self.assertIn("effects.push(...equippedEnkindlingCombatEffects());", self.source)
+        self.assertIn(
+            "It is never included in ordinary weapon sheet AR.", self.source
+        )
+
+    def test_redmane_family_is_derived_for_named_and_unnamed_attack_rows(self):
+        families = _err_aow_skill_families()
+        for skill in (
+            "Flame of the Redmanes",
+            "Giant Hunt",
+            "Lion's Claw",
+            "Savage Lion's Claw",
+            'Spinning Gravity Thrust',
+        ):
+            redmane = [
+                family for family in families[_normalize_aow_name(skill)]
+                if family['category_id'] == 134
+            ]
+            self.assertEqual([family['name'] for family in redmane], ['Redmane'])
+
+    def test_every_current_err_aow_has_a_skill_family_classification(self):
+        families = _err_aow_skill_families()
+        ashes = _aow_regulation_entries('err')
+        self.assertEqual(set(ashes), set(families) & set(ashes))
+        for key in ashes:
+            self.assertTrue(families[key])
+            self.assertTrue(all(family.get('source') for family in families[key]))
+
+    def test_specialist_skill_families_cover_each_regulation_category(self):
+        families = _err_aow_skill_families()
+        expected = {
+            'Barrage': 'Archery',
+            "Beast's Roar": 'Roar',
+            'Blood Tax': 'Blood Oath',
+            'Carian Greatsword': 'Carian',
+            'Chilling Mist': 'Mist',
+            'Eruption': 'Magma',
+            'Golden Slam': 'Ground Slam',
+            'Kick': 'Kick',
+            'Lightning Slash': 'Dragon Cult',
+            "Lion's Claw": 'Redmane',
+            'Spectral Lance': 'Weapon Throw',
+            'Square Off': 'Stance',
+            'Storm Blade': 'Storm',
+            'Thunderbolt': 'Dragon Cult',
+        }
+        for skill, family_name in expected.items():
+            self.assertIn(
+                family_name,
+                [
+                    family['name']
+                    for family in families[_normalize_aow_name(skill)]
+                ],
+            )
+
+    def test_current_sovereign_values_match_calculation_contract(self):
+        rows = {
+            int(row["id"]): row["fields"]
+            for row in category_payload("err", "sp_effect")["rows"]
+            if int(row["id"]) in {2010010, 2010070}
+        }
+        self.assertAlmostEqual(rows[2010010]["equipWeightChangeRate"], 1.01)
+        self.assertEqual(rows[2010010]["cycleOccurrenceSpEffectId"], 2001211)
+        self.assertAlmostEqual(rows[2010070]["physicsAttackRate"], 1.05)
+        self.assertEqual(rows[2010070]["magicSubCategoryChange1"], 134)
+        self.assertEqual(
+            _ERR_ENKINDLING_CONTEXT_EFFECTS["Sovereign"]["3"],
+            {
+                "type": "skill_family_damage_mult",
+                "skill_family": "Redmane",
+                "damage_type": "all",
+                "value": 1.05,
+                "source_sp_effect_id": 2010070,
+            },
+        )
 
     def test_actual_level_override_is_separate_from_minimum_level(self):
         self.assertIn('id="level-override"', self.source)

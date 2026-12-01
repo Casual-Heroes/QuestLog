@@ -34,6 +34,7 @@ class WebFfxivCharacter(Base):
     minions_json      = Column(Text, nullable=True)
     jobs_json         = Column(Text, nullable=True)
     achievements_json = Column(Text, nullable=True)
+    lodestone_profile_json = Column(Text, nullable=True)
     # Sync state
     last_synced_at = Column(BigInteger, nullable=True)
     sync_status    = Column(String(20), default='pending')  # pending, syncing, ok, error, private
@@ -48,6 +49,7 @@ class WebFfxivCharacter(Base):
 
     def __repr__(self):
         return f"<WebFfxivCharacter {self.character_name}@{self.world}>"
+
 
 class WebFfxivAchievementReward(Base):
     """Tracks which FFXIV achievements have already granted XP/Legacy to prevent double-award."""
@@ -68,6 +70,17 @@ class WebFfxivAchievementReward(Base):
 
     def __repr__(self):
         return f"<WebFfxivAchievementReward user={self.user_id} ach={self.achievement_key}>"
+
+
+class WebFfxivRelicProgress(Base):
+    """Player-confirmed milestones for a linked character's specific relic."""
+    __tablename__ = 'web_ffxiv_relic_progress'
+
+    character_id = Column(Integer, ForeignKey('web_ffxiv_characters.id', ondelete='CASCADE'), primary_key=True)
+    series = Column(String(32), primary_key=True)
+    job = Column(String(4), primary_key=True)
+    completed_stages = Column(Integer, nullable=False)
+
 
 class WebFfxivItemName(Base):
     """Cache table for Lodestone mount/minion tooltip_hash -> name resolution."""

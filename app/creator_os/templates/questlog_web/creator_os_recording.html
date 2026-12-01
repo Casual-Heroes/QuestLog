@@ -1,0 +1,43 @@
+{% extends "questlog_web/base_web.html" %}
+{% load static %}
+{% block title %}Session Marker · CreatorOS{% endblock %}
+{% block extra_css %}{{ block.super }}<link rel="stylesheet" href="{% static 'creator_os/recording.css' %}">{% endblock %}
+{% block web_content %}
+<main id="recording-app" class="recording-app">
+  <header class="recording-header"><div><p class="eyebrow">CreatorOS / private production</p><h1>Session Marker</h1><p>Capture the moment. Find the story later.</p></div><a href="{% url 'questlog_web_creator_os' %}">Back to CreatorOS</a></header>
+  <p id="recording-message" role="status" aria-live="polite">Loading your sessions…</p>
+  <p id="recording-sync-status" class="rec-help" role="status"></p>
+  <section class="rec-panel"><h2>Recording setup</h2><form id="recording-setup" method="post" action="{% url 'creatoros_recording' %}">{% csrf_token %}
+    <div class="rec-fields"><label>Session name<input name="name" required maxlength="200" placeholder="Tonight's recording"></label><label>Game<input name="game" maxlength="64" placeholder="Crimson Desert"></label><label>Frame rate<select name="fps">{% for fps in frame_rates %}<option {% if fps == 60 %}selected{% endif %}>{{ fps }}</option>{% endfor %}</select></label><label>Resolve timeline start<input name="resolve_start" value="01:00:00:00" pattern="[0-9]{2}:[0-9]{2}:[0-9]{2}:[0-9]{2}" required></label></div>
+    <label>Session notes<textarea name="notes" rows="2" maxlength="4000"></textarea></label>
+    <label class="rec-check"><input name="arm_controls" type="checkbox" aria-describedby="capture-consent-help">Allow Alfador voice and Stream Deck marks for this recording</label>
+    <p class="rec-help" id="capture-consent-help">For a new recording, check this before Start. For a selected session, this shows its current server-confirmed access; use Arm controls or Disarm controls below to change it. Save selected session details does not grant access.</p>
+    <div class="rec-fields"><label>Alfador control window<select name="capture_mode"><option value="until_end">Until recording ends (24-hour maximum)</option><option value="timed">Timed window</option></select></label><label id="capture-hours-label">Time limit (hours)<input name="capture_hours" type="number" min="0.016666666666666666" max="24" step="any" value="6" aria-describedby="capture-hours-help"><small id="capture-hours-help">For example: 1.5 = 1 hour 30 minutes. Maximum 24 hours.</small></label></div>
+    <p class="rec-help" id="capture-window-help">Off until you opt in. Applies to streamed and offline recordings. End, manual Pause, and Disarm revoke access. Manual Resume does not re-arm it. All grants expire within 24 hours. Changing the window requires explicit re-arming.</p>
+    <label class="rec-check"><input name="meld_sync" type="checkbox" aria-describedby="meld-setup-help">Let Meld start/pause this session automatically (Alfador Desktop must be connected)</label>
+    <p class="rec-help" id="meld-setup-help">Check this and Allow Alfador marks, then Save setup &amp; wait for Meld. This saves a waiting session without starting its clock. For an existing session, Save selected session details saves this Meld setting; it does not arm controls. Meld stopping pauses the clock; End session finishes it. A new recording session still needs a saved setup and explicit permission.</p>
+    <p class="rec-help">The Resolve timecode must match your editing timeline. Starting this clock does not start recording in Meld.</p>
+    <label id="recording-source">Recording / VOD source (selected session)<select name="recording_media_id" disabled><option value="">No recording attached</option></select></label>
+    <p class="rec-help">Choose from your 100 most recent recording/VOD sources, then Save selected session details. <a href="/creatoros/?view=library">Add a source in Library</a> if it is not listed. Linking a source does not upload or record video.</p>
+    <button type="submit" id="recording-start" class="rec-primary" disabled>Start recording session</button>
+    <button type="button" id="save-recording-details">Save selected session details</button>
+  </form></section>
+  <section class="rec-panel rec-clock-panel"><div><p id="recording-status" class="eyebrow">No active session</p><h2 id="recording-name">Ready when you are</h2></div><output id="recording-clock" aria-label="Elapsed recording time">00:00:00</output><p id="recording-details" class="rec-help"></p><div class="rec-actions"><button data-transport="pause">Pause</button><button data-transport="resume">Resume</button><button data-transport="arm">Arm controls</button><button data-transport="disarm">Disarm controls</button><button data-transport="end" class="rec-danger">End session</button><button id="recording-refresh">Save / refresh</button></div></section>
+  <section class="rec-panel"><div class="section-heading"><div><h2>Quick Mark</h2><p>Instant timestamp · one click or key · Boss starts/ends a segment</p></div><button id="custom-marker">Custom marker</button></div><div class="quick-marks">{% for category in marker_categories %}<button class="quick-mark mark-{{ category }}" data-mark="{{ category }}"><span>{{ category|title }}</span></button>{% endfor %}</div></section>
+  <section class="rec-panel"><div class="section-heading"><div><h2>Duration segments</h2><p>One active segment at a time. Stop it before changing category.</p></div><button id="stop-segment">Stop segment</button></div><p id="active-segment" class="active-segment">No segment active</p><div class="segment-buttons">{% for key,label in segment_categories.items %}<button data-segment="{{ key }}">{{ label }}</button>{% endfor %}</div></section>
+  <section class="rec-panel"><div class="section-heading"><h2>Marker history</h2><div class="rec-actions"><button id="undo-recording">Undo last entry action</button><button id="export-guide">Resolve import help</button></div></div><div class="rec-fields"><label>Search<input id="history-search" type="search" placeholder="Names and notes"></label><label>Category<select id="history-category"><option value="">All categories</option>{% for category in marker_categories %}<option value="{{ category }}">{{ category|title }}</option>{% endfor %}{% for key,label in segment_categories.items %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select></label></div><div class="rec-table-wrap"><table><thead><tr><th>Elapsed / Resolve</th><th>Category</th><th>Moment / notes</th><th>Duration</th><th>Actions</th></tr></thead><tbody id="recording-history"></tbody></table></div><button id="history-more" type="button" hidden>Show more moments</button><p id="history-empty">Your moments will appear here.</p><div class="rec-actions export-actions"><button data-export="edl">Download Resolve EDL</button><button data-export="csv">CSV</button><button data-export="json">JSON archive</button><button data-export="txt">Text</button><button id="preview-edl">Preview EDL</button></div></section>
+  <section class="rec-panel"><h2>Previous sessions</h2><div id="recording-sessions" class="session-list"></div><button id="recording-more" type="button" hidden>Load more sessions</button><p class="rec-help">Voice and Stream Deck use the armed active recording. An open history view never changes that target.</p></section>
+  <dialog id="recording-dialog"><h2 id="dialog-title">Preview</h2><pre id="dialog-content"></pre><button id="close-dialog">Close</button></dialog>
+</main>
+<noscript><p class="rec-help">Session Marker needs JavaScript. The form is disabled to protect your entries.</p></noscript>
+<script nonce="{{ request.csp_nonce }}">
+setTimeout(function () {
+  var app = document.getElementById('recording-app');
+  if (app && app.dataset.recordingScriptLoaded !== 'true') {
+    document.getElementById('recording-message').textContent = 'Session Marker could not initialize. Reload the page; your form has not been submitted.';
+    document.getElementById('recording-message').dataset.error = 'true';
+  }
+}, 10000);
+</script>
+<script nonce="{{ request.csp_nonce }}" src="{% static 'creator_os/recording.20261103-durable-notes.js' %}" defer></script>
+{% endblock %}

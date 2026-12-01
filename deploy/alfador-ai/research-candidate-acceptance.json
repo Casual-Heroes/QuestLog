@@ -1,0 +1,65 @@
+{
+  "schema": "questlog.ai-research.candidate-acceptance.v1",
+  "date": "2026-11-11",
+  "status": "source_verified_schema_and_pins_installed_disabled_operator_transport_pending",
+  "baseline": "candidate02",
+  "combined_ai_tracker_game_adapter_regression": {
+    "tests": 544,
+    "passed": 544,
+    "skipped": 0
+  },
+  "isolated_nginx_gate": "QUESTLOG_TEST_NGINX_LOGGING=1",
+  "separate_full_corvus_gateway_regression": {"tests": 176, "passed": 176, "skipped": 0},
+  "actual_loopback_http_two_busy_workers_cancellation": true,
+  "actual_ephemeral_nginx_mtls_header_stripping": true,
+  "actual_spawned_process_timeout_and_partial_frame_checks": true,
+  "actual_native_public_workers": [
+    "elden_ring:search",
+    "err:search",
+    "ffxiv:ffxiv-gathering"
+  ],
+  "native_worker_identity": "operator_process_not_installed_www_data_service",
+  "native_worker_cache_acl_warnings": true,
+  "native_reference_repeatability_cases": 8,
+  "desktop_calculator_parity_claimed": false,
+  "real_mysql_broker_concurrency_verified": true,
+  "mysql_fixture_auth_and_native_adapters": "synthetic_process_local_only",
+  "mysql_fixture_tables_cleaned": true,
+  "research_schema_installed_by_candidate": true,
+  "verified_private_sql_backup_before_install": true,
+  "latest_backup_directory": "/srv/ch-webserver/backups/alfador-tracker/20261111T235245007032Z",
+  "native_release_registry_provisioned": [
+    "elden_ring",
+    "err",
+    "ffxiv"
+  ],
+  "ffxiv_pin_basis": "local_catalog_snapshot_not_verified_game_patch",
+  "research_transport_installed_by_candidate": false,
+  "root_transport_installation_blocked_by": "interactive_sudo_required",
+  "effective_research_origin_transport_verified": false,
+  "public_discovery_checked": true,
+  "public_discovery_still_previous_nine_operation_candidate": true,
+  "research_registration_enabled": false,
+  "private_selection_contract_agreed": false,
+  "core_desktop_v3_compatibility_verified": false,
+  "authenticated_owner_live_acceptance": false,
+  "credentials_issued": false,
+  "existing_grants_elevated": false,
+  "production_services_restarted": false,
+  "retention_cleanup_implemented": true,
+  "audit_retention_days": 180,
+  "commit_and_snapshot_identity": "See final packet SOURCE-IDENTITY.json",
+  "remaining_dependency_owners": {
+    "server_a_operator": "root transport installation, service reload, effective verifier receipt",
+    "core": "agree exact private-review/session contract and verify compatible v3 implementation",
+    "desktop": "v3 compatibility, exact error/revision reconciliation and owner gameplay acceptance",
+    "ffxiv_data_provider_developer": "missing reference/patch/instance/feed coverage explicitly listed in capability matrix"
+  },
+  "known_exclusions": [
+    "Selected-only native intelligence adapter required before history-joining boss-wall/trend tools",
+    "No generic IGDB/URL/tool dispatcher",
+    "Worldwide FATE, authoritative hunt occurrence/retractions and account reset checklist unverified",
+    "Other games have no approved research dependency pins yet",
+    "Public probes and synthetic fixtures are not authenticated owner acceptance"
+  ]
+}

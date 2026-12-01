@@ -1,0 +1,36 @@
+{% extends "questlog_web/base_web.html" %}
+{% block title %}Recover Tracker link | QuestLog{% endblock %}
+{% block head_extra %}
+  {% if not decision %}
+    {# Preserve the first-party Origin on recovery form submissions. #}
+    <meta name="referrer" content="same-origin">
+  {% endif %}
+{% endblock %}
+{% block web_content %}
+<main class="mx-auto max-w-2xl px-6 py-12 text-neutral-100">
+  <h1 class="text-3xl font-bold">Recover your existing Tracker link</h1>
+  <p>Signed in as <strong>{{ web_user.display_name|default:web_user.username }}</strong>.</p>
+  {% if decision %}
+    <p>{% if decision == 'approve' %}Recovery approved. Return to the requesting Desktop to finish. Tracking will stay disarmed.{% else %}Recovery cancelled. Your link has not changed.{% endif %}</p>
+  {% else %}
+    <dl class="my-6 grid grid-cols-2 gap-3">
+      <dt>Journey</dt><dd>{{ journey_name }}</dd>
+      <dt>Previous device</dt><dd>{{ old_device_name }}</dd>
+      <dt>Requesting device</dt><dd>{{ new_device_name }}</dd>
+      <dt>Game / release</dt><dd>{{ game }} / {{ release.version }}</dd>
+      <dt>Character reported by Desktop</dt><dd>{{ claim.character_label }}</dd>
+      <dt>Save slot (zero-based)</dt><dd>{{ claim.save_slot }}</dd>
+    </dl>
+    <p>This moves your existing independent link to the requesting device grant. It does not verify legacy history or the contents of a game save.</p>
+    <p>Your original save, character, slot and lock commitments stay unchanged. Progress and history are preserved. The previous device loses access to this link when recovery finishes; tracking is disarmed, not started.</p>
+    <form method="post" action="/alfador-tracker/recovery/{{ request_id }}/" class="mt-6">
+      {% csrf_token %}
+      <label class="block rounded border border-amber-600 p-4"><input type="checkbox" name="confirm_recovery" value="yes"> I approve transferring this existing link and disarming the previous device. Preserve all local locks. This is not proof of legacy history.</label>
+      <div class="mt-5 flex gap-4">
+        <button type="submit" name="decision" value="deny" autofocus>Cancel</button>
+        <button type="submit" name="decision" value="approve">Approve recovery</button>
+      </div>
+    </form>
+  {% endif %}
+</main>
+{% endblock %}

@@ -3,9 +3,12 @@
 {% block og_title %}{{ item.name }} | {{ database_game_label }} Database{% endblock %}
 {% block og_description %}{{ item.description|default:item.caption|truncatechars:180 }}{% endblock %}
 {% block extra_css %}
+{% if database_game == 'erv' %}{% include 'questlog_web/partials/vins_shared_responsive.html' %}{% endif %}
 <style nonce="{{ request.csp_nonce }}">
 .erc-shell{--accent:#f59e0b;min-height:calc(100vh - 64px);background:radial-gradient(circle at 80% 0,rgba(245,158,11,.08),transparent 28%),#0c0c0c;color:#f5f5f5}.erc-shell[data-game="err"]{--accent:#a78bfa;background:radial-gradient(circle at 80% 0,rgba(139,92,246,.10),transparent 28%),#0c0c0c}.erc-panel{background:linear-gradient(145deg,rgba(23,23,23,.98),rgba(7,7,7,.98))}.erc-accent{color:var(--accent)}.erc-icon{width:clamp(96px,14vw,160px);height:clamp(96px,14vw,160px);object-fit:contain;background:#080808}
 .erc-step{position:relative;padding-left:4.25rem}.erc-step-number{position:absolute;left:1.25rem;top:1.25rem;display:grid;width:2rem;height:2rem;place-items:center;border:1px solid var(--accent);border-radius:999px;color:var(--accent);font-size:.75rem;font-weight:900}
+.erc-shell[data-game="elden_ring_convergence"]{--accent:#7dd3fc;background:radial-gradient(circle at 80% 0,rgba(56,189,248,.10),transparent 28%),#0c0c0c}
+.erc-shell[data-game="erv"]{--accent:#5eead4;background:radial-gradient(circle at 80% 0,rgba(45,212,191,.10),transparent 28%),#0c0c0c}
 </style>
 {% include "questlog_web/partials/wiki_quest_spoiler_styles.html" %}
 {% endblock %}
@@ -14,19 +17,77 @@
   <div class="mx-auto max-w-6xl px-4 py-10 sm:px-6">
     <nav class="text-xs font-bold text-neutral-400" aria-label="Breadcrumb">
       <a href="/soulslike/database/{{ database_slug }}/" class="hover:text-white">{{ database_game_label }} Database</a>
-      <span class="mx-2">/</span><a href="/soulslike/database/{{ database_slug }}/?category={{ entity_type }}" class="hover:text-white">{{ entity_label }}</a>
+      <span class="mx-2">/</span><a href="{% if entity_category_url %}{{ entity_category_url }}{% else %}/soulslike/database/{{ database_slug }}/?category={{ entity_type }}{% endif %}" class="hover:text-white">{{ entity_label }}</a>
     </nav>
     <header class="erc-panel mt-6 flex flex-col gap-6 rounded-2xl border border-neutral-800 p-6 sm:flex-row sm:items-start">
       {% if item.image_url %}<img src="{{ item.image_url }}" alt="" class="erc-icon rounded-xl border border-neutral-700">{% endif %}
+      {% if entity_type == 'npcs' and not item.image_url %}<div class="erc-icon grid shrink-0 place-items-center rounded-xl border border-neutral-700" aria-hidden="true"><i class="fa-solid {{ item.npc_icon }} text-5xl erc-accent"></i></div>{% endif %}
       <div class="min-w-0 flex-1">
-        <p class="erc-accent text-[11px] font-black uppercase tracking-[.18em]">{{ item.kind }}</p>
+        <p class="erc-accent text-[11px] font-black uppercase tracking-[.18em]">{% if entity_type == 'npcs' %}{{ item.npc_role }}{% else %}{{ item.kind }}{% endif %}</p>
         <h1 class="mt-2 break-words text-3xl font-black text-white sm:text-5xl">{{ item.name }}</h1>
         {% if entity_type == 'quests' %}<p class="mt-4 max-w-3xl text-base leading-7 text-neutral-200">Quest details are protected from spoilers until you choose to reveal them.</p>{% elif item.description %}<p class="mt-4 max-w-3xl text-base leading-7 text-neutral-200">{{ item.description }}</p>{% endif %}
+        {% if item.spirit_guide_url %}<a href="{{ item.spirit_guide_url }}" class="mt-5 inline-flex rounded-lg border border-neutral-600 px-4 py-2.5 text-sm font-black hover:border-white">Open Spirit Ash guide →</a>{% endif %}
         {% if item.related_url %}<a href="{{ item.related_url }}" class="mt-5 inline-flex rounded-lg border border-neutral-600 px-4 py-2.5 text-sm font-black hover:border-white">{{ item.related_label }}</a>{% endif %}
       </div>
     </header>
 
+    {% if item.detail_facts %}
+      <section class="erc-panel mt-6 rounded-2xl border border-neutral-800 p-6">
+        <h2 class="text-xl font-black text-white">Details</h2>
+        <dl class="mt-4 grid gap-3 sm:grid-cols-3">
+          {% for label, value in item.detail_facts %}<div class="rounded-xl border border-neutral-800 bg-neutral-950 p-4"><dt class="text-sm text-neutral-400">{{ label }}</dt><dd class="mt-2 font-black text-white">{{ value }}</dd></div>{% endfor %}
+        </dl>
+      </section>
+    {% endif %}
+    {% if item.convergence_acquisitions %}
+      {% include 'questlog_web/partials/equipment_acquisitions.html' with panel_class="erc-panel" acquisition_heading="Where to get it" acquisition_rows=item.convergence_acquisitions acquisition_map_url=item.acquisition_map_url only %}
+    {% endif %}
+    {% if item.spirit_upgrade_steps %}
+    <section class="erc-panel mt-6 rounded-2xl border border-neutral-800 p-5 sm:p-6">
+      <h2 class="text-xl font-black text-white">Spirit Ash upgrades</h2>
+      <div class="mt-4 overflow-x-auto">
+        <table class="w-full text-left text-sm">
+          <thead><tr><th scope="col" class="p-2">Upgrade</th><th scope="col" class="p-2">Runes</th><th scope="col" class="p-2">Materials</th></tr></thead>
+          <tbody>{% for step in item.spirit_upgrade_steps %}
+            <tr class="border-t border-neutral-800">
+              <th scope="row" class="p-2">+{{ step.level }}</th>
+              <td class="p-2">{{ step.rune_cost }}</td>
+              <td class="p-2">{% for material in step.materials %}<a class="text-sky-300 hover:underline" href="{{ material.url }}">{{ material.name }}</a> ×{{ material.quantity }}{% if not forloop.last %}<br>{% endif %}{% endfor %}</td>
+            </tr>
+          {% endfor %}</tbody>
+        </table>
+      </div>
+    </section>
+    {% endif %}
+    {% if item.learned_spells %}
+    <section class="erc-panel mt-6 rounded-2xl border border-neutral-800 p-5 sm:p-6">
+      <h2 class="text-xl font-black text-white">Spells learned</h2>
+      <ul class="mt-3 grid list-disc gap-2 pl-5 sm:grid-cols-2">
+        {% for spell in item.learned_spells %}<li><a class="text-sky-300 hover:underline" href="{{ spell.url }}">{{ spell.name }}</a></li>{% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+    {% if item.spell_contacts %}
+      <section class="erc-panel mt-6 rounded-2xl border border-neutral-800 p-6">
+        <h2 class="text-xl font-black text-white">Spell contacts</h2>
+        <div class="mt-4 overflow-x-auto"><table class="w-full text-left text-sm"><thead><tr><th scope="col" class="p-2">Reference</th><th scope="col" class="p-2">Flat stance</th><th scope="col" class="p-2">Weapon stance multiplier</th><th scope="col" class="p-2">Repeatable</th></tr></thead><tbody>
+          {% for ref in item.spell_contacts %}{% for hit in ref.contacts %}<tr class="border-t border-neutral-800"><th scope="row" class="p-2">{{ ref.type }} {{ ref.slot }}</th><td class="p-2">{{ hit.flat_stance }}</td><td class="p-2">{{ hit.weapon_multiplier }}×</td><td class="p-2">{{ hit.repeatable|yesno:"Yes,No" }}</td></tr>{% endfor %}{% endfor %}
+        </tbody></table></div>
+      </section>
+    {% endif %}
+    {% if database_game == 'erv' %}
+      {% include 'questlog_web/partials/vins_catalog_evidence.html' %}
+    {% endif %}
+
     {% if entity_type == 'quests' %}<details class="ql-wiki-quest-spoiler erc-panel mt-6 rounded-2xl border border-amber-500/40" data-quest-spoilers>{% include "questlog_web/partials/wiki_quest_spoiler_summary.html" %}<div class="border-t border-neutral-800 px-5 pb-6 sm:px-6"><p class="mt-5 text-sm leading-6 text-neutral-300">Quest steps, locations, choices, rewards, and connected characters are hidden until you choose to reveal them.</p>{% endif %}
+
+    {% if entity_type == 'npcs' %}
+    <section class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4" aria-label="NPC overview">
+      <div class="erc-panel rounded-xl border border-neutral-800 p-4"><span class="text-[10px] font-black uppercase tracking-wider text-neutral-500">Role</span><strong class="mt-2 block text-white"><i class="fa-solid {{ item.npc_icon }} mr-2 erc-accent" aria-hidden="true"></i>{{ item.npc_role }}</strong></div>
+      <div class="erc-panel rounded-xl border border-neutral-800 p-4 sm:col-span-2"><span class="text-[10px] font-black uppercase tracking-wider text-neutral-500">Area</span><strong class="mt-2 block text-white">{% if item.area_names %}{{ item.area_names|join:', ' }}{% else %}See exact map pin{% endif %}</strong></div>
+      <div class="erc-panel rounded-xl border border-neutral-800 p-4"><span class="text-[10px] font-black uppercase tracking-wider text-neutral-500">Mapped appearances</span><strong class="mt-2 block text-white">{{ item.map_locations|length }}</strong></div>
+    </section>
+    {% endif %}
 
     {% if item.quest_links %}
     <section class="erc-panel mt-6 rounded-2xl border border-neutral-800 p-6">
@@ -149,12 +210,26 @@
     <section class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4" aria-label="Item facts">
       <div class="erc-panel rounded-xl border border-neutral-800 p-4"><span class="text-[10px] font-black uppercase tracking-wider text-neutral-500">Type</span><strong class="mt-2 block text-white">{{ item.kind }}</strong></div>
       <div class="erc-panel rounded-xl border border-neutral-800 p-4"><span class="text-[10px] font-black uppercase tracking-wider text-neutral-500">Maximum held</span><strong class="mt-2 block text-white">{{ item.max_quantity|default:'-' }}</strong></div>
+      {% if not item.spirit_guide_url %}
       {% if item.fp_cost or item.hp_cost %}<div class="erc-panel rounded-xl border border-neutral-800 p-4"><span class="text-[10px] font-black uppercase tracking-wider text-neutral-500">Summon cost</span><strong class="mt-2 block text-white">{% if item.hp_cost %}{{ item.hp_cost }} HP{% else %}{{ item.fp_cost }} FP{% endif %}</strong></div>{% endif %}
       {% if item.base_spirit_hp %}<div class="erc-panel rounded-xl border border-neutral-800 p-4"><span class="text-[10px] font-black uppercase tracking-wider text-neutral-500">Base spirit HP</span><strong class="mt-2 block text-white">{{ item.base_spirit_hp }}</strong><span class="mt-1 block text-xs text-neutral-400">Before upgrade and other scaling</span></div>{% endif %}
+      {% endif %}
       {% if item.price > 0 %}<div class="erc-panel rounded-xl border border-neutral-800 p-4"><span class="text-[10px] font-black uppercase tracking-wider text-neutral-500">Base value</span><strong class="mt-2 block text-white">{{ item.price }}</strong></div>{% endif %}
       {% if item.sell_value > 0 %}<div class="erc-panel rounded-xl border border-neutral-800 p-4"><span class="text-[10px] font-black uppercase tracking-wider text-neutral-500">Sell value</span><strong class="mt-2 block text-white">{{ item.sell_value }}</strong></div>{% endif %}
     </section>
-    {% if item.caption %}<section class="erc-panel mt-6 rounded-2xl border border-neutral-800 p-6"><p class="erc-accent text-[10px] font-black uppercase tracking-[.18em]">Item description</p><div class="mt-3 max-w-3xl whitespace-pre-line text-sm leading-7 text-neutral-200">{{ item.caption }}</div></section>{% endif %}
+    {% if item.behavior %}
+    <section class="erc-panel mt-6 rounded-2xl border border-neutral-800 p-6">
+      <p class="erc-accent text-[10px] font-black uppercase tracking-[.18em]">How it works</p>
+      <h2 class="mt-2 text-2xl font-black text-white">What this item does</h2>
+      {% if item.summary %}<p class="mt-3 max-w-3xl text-sm leading-7 text-neutral-200">{{ item.summary }}</p>{% endif %}
+      <dl class="mt-5 grid gap-3 text-sm sm:grid-cols-2">
+        {% if item.behavior.works_against %}<div class="rounded-xl border border-neutral-800 bg-neutral-950 p-4"><dt class="font-black text-white">Works against</dt><dd class="mt-1 leading-6 text-neutral-300">{{ item.behavior.works_against|join:", " }}</dd></div>{% endif %}
+        {% if item.behavior.maximum_successful_uses_per_encounter %}<div class="rounded-xl border border-neutral-800 bg-neutral-950 p-4"><dt class="font-black text-white">Uses per fight</dt><dd class="mt-1 leading-6 text-neutral-300">{{ item.behavior.maximum_successful_uses_per_encounter }} successful uses. Reusable and not consumed.</dd></div>{% endif %}
+        {% if item.behavior.recommended_timing %}<div class="rounded-xl border border-neutral-800 bg-neutral-950 p-4 sm:col-span-2"><dt class="font-black text-white">Lord of Blood restriction</dt><dd class="mt-1 leading-6 text-neutral-300">{{ item.behavior.recommended_timing }} {{ item.behavior.limitations }}</dd></div>{% endif %}
+      </dl>
+    </section>
+    {% endif %}
+    {% if item.caption and not item.spirit_guide_url %}<section class="erc-panel mt-6 rounded-2xl border border-neutral-800 p-6"><p class="erc-accent text-[10px] font-black uppercase tracking-[.18em]">Item description</p><div class="mt-3 max-w-3xl whitespace-pre-line text-sm leading-7 text-neutral-200">{{ item.caption }}</div></section>{% endif %}
     {% if item.remembrance_exchanges %}
     <section class="erc-panel mt-6 rounded-2xl border border-neutral-800 p-6">
       <p class="erc-accent text-[10px] font-black uppercase tracking-[.18em]">Finger Reader exchange</p>
@@ -171,6 +246,27 @@
       {% if item.sell_value > 0 %}<p class="mt-5 rounded-xl border border-neutral-800 bg-neutral-950 p-4 text-sm text-neutral-200"><strong class="text-white">Use instead:</strong> Consume the remembrance for {{ item.sell_value_display }} runes.</p>{% endif %}
     </section>
     {% endif %}
+    {% if database_game == 'err' %}
+    {% if item.acquisitions and not item.spirit_guide_url %}
+    <section class="erc-panel mt-6 rounded-2xl border border-neutral-800 p-6">
+      {% if item.availability_only %}
+      <h2 class="text-2xl font-black text-white">Availability</h2>
+      {% else %}
+      <p class="erc-accent text-[10px] font-black uppercase tracking-[.18em]">How to obtain it</p>
+      <h2 class="mt-2 text-2xl font-black text-white">Acquisition methods</h2>
+      {% endif %}
+      <div class="mt-5 grid gap-3 md:grid-cols-2">
+        {% for acquisition in item.acquisitions %}
+        <article class="rounded-xl border border-neutral-700 bg-neutral-950 p-4">
+          {% if acquisition.url %}<a class="erc-accent font-bold" href="{{ acquisition.url }}">{{ acquisition.label }} →</a>{% else %}<strong class="text-white">{{ acquisition.label }}</strong>{% endif %}
+          {% if acquisition.description %}<p class="mt-2 text-sm leading-6 text-neutral-300">{{ acquisition.description }}</p>{% endif %}
+          {% if acquisition.price > 0 or acquisition.quantity > 1 %}<p class="mt-2 text-sm text-neutral-300">{% if acquisition.price > 0 %}{{ acquisition.price }} {{ acquisition.currency|default:"runes" }}{% endif %}{% if acquisition.quantity > 1 %}{% if acquisition.price > 0 %} · {% endif %}{{ acquisition.quantity }} received{% endif %}</p>{% endif %}
+        </article>
+        {% endfor %}
+      </div>
+    </section>
+    {% endif %}
+    {% else %}
     {% if item.acquisitions %}
     <section class="erc-panel mt-6 rounded-2xl border border-neutral-800 p-6">
       <p class="erc-accent text-[10px] font-black uppercase tracking-[.18em]">How to obtain it</p>
@@ -184,6 +280,88 @@
         {% endfor %}
       </div>
     </section>
+    {% endif %}
+    {% endif %}
+    {% endif %}
+
+    {% if database_game != 'erv' %}
+    {% if item.base_combat_phases %}<section class="erc-panel mt-6 rounded-2xl border border-neutral-800 p-6"><p class="erc-accent text-[10px] font-black uppercase tracking-widest">Encounter phases</p><h2 class="mt-2 text-2xl font-black text-white">Base combat profiles</h2><p class="mt-3 text-sm text-neutral-400">Base NPC values before resident and event effects. These are not final boss damage or HP calculations.</p><div class="mt-5 grid gap-4 md:grid-cols-2">{% for phase in item.base_combat_phases %}<article class="rounded-xl border border-neutral-800 bg-neutral-950 p-4"><h3 class="font-black text-white">Phase {{ phase.ordinal }} · {{ phase.name }}</h3><p class="mt-2 text-sm">Base HP {{ phase.hp }}</p>{% for value in phase.defenses %}<p class="mt-1 text-xs text-neutral-300">{{ value.name }} defense: {{ value.value }}</p>{% endfor %}{% for value in phase.negation %}<p class="mt-1 text-xs text-neutral-300">{{ value.name }} negation: {{ value.value }}%</p>{% endfor %}</article>{% endfor %}</div></section>{% endif %}
+    {% endif %}
+    {% if item.dialogue %}<section class="erc-panel mt-6 rounded-2xl border border-neutral-800 p-6"><h2 class="text-2xl font-black text-white">Dialogue</h2>{% for line in item.dialogue %}<p class="mt-3 text-sm leading-6 text-neutral-300">{{ line.text }}</p>{% endfor %}</section>{% endif %}
+    {% if entity_type == 'armor' %}
+    <section class="mt-6 grid gap-4 sm:grid-cols-3" aria-label="Armor facts">
+      <div class="erc-panel rounded-xl border border-neutral-800 p-4"><span class="text-[10px] font-black uppercase tracking-wider text-neutral-500">Slot</span><strong class="mt-2 block text-white">{{ item.kind }}</strong></div>
+      <div class="erc-panel rounded-xl border border-neutral-800 p-4"><span class="text-[10px] font-black uppercase tracking-wider text-neutral-500">Poise</span><strong class="mt-2 block text-white">{{ item.poise }}</strong></div>
+      <div class="erc-panel rounded-xl border border-neutral-800 p-4"><span class="text-[10px] font-black uppercase tracking-wider text-neutral-500">Weight</span><strong class="mt-2 block text-white">{{ item.weight }}</strong></div>
+    </section>
+    <section class="erc-panel mt-6 rounded-2xl border border-neutral-800 p-6">
+      <p class="erc-accent text-[10px] font-black uppercase tracking-[.18em]">Regulation values</p>
+      <h2 class="mt-2 text-2xl font-black text-white">Defense and resistance</h2>
+      <div class="mt-5 grid gap-4 md:grid-cols-2">
+        <div class="rounded-xl border border-neutral-800 bg-neutral-950 p-4"><h3 class="font-black text-white">Defense</h3><dl class="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-sm">{% for key, value in item.defense.items %}<div class="flex justify-between gap-3"><dt class="capitalize text-neutral-400">{{ key }}</dt><dd class="font-bold text-neutral-100">{{ value }}</dd></div>{% endfor %}</dl></div>
+        <div class="rounded-xl border border-neutral-800 bg-neutral-950 p-4"><h3 class="font-black text-white">Status resistance</h3><dl class="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-sm">{% for key, value in item.resistances.items %}<div class="flex justify-between gap-3"><dt class="capitalize text-neutral-400">{{ key }}</dt><dd class="font-bold text-neutral-100">{{ value }}</dd></div>{% endfor %}</dl></div>
+      </div>
+    </section>
+    <section class="erc-panel mt-6 rounded-2xl border border-neutral-800 p-6">
+      <p class="erc-accent text-[10px] font-black uppercase tracking-[.18em]">Armor effect</p>
+      <h2 class="mt-2 text-2xl font-black text-white">What this armor does</h2>
+      {% if item.passive_effects %}<ul class="mt-4 space-y-2 text-sm leading-6 text-neutral-200">{% for effect in item.passive_effects %}<li>◆ {{ effect }}</li>{% endfor %}</ul>{% else %}<p class="mt-3 text-sm text-neutral-400">No passive effect is exposed by the checked-in regulation data.</p>{% endif %}
+    </section>
+    {% if item.caption %}<section class="erc-panel mt-6 rounded-2xl border border-neutral-800 p-6"><p class="erc-accent text-[10px] font-black uppercase tracking-[.18em]">Armor description</p><div class="mt-3 max-w-3xl whitespace-pre-line text-sm leading-7 text-neutral-200">{{ item.caption }}</div></section>{% endif %}
+    {% if database_game == 'erv' %}
+    <section class="erc-panel mt-6 rounded-2xl border border-neutral-800 p-6">
+      <p class="erc-accent text-[10px] font-black uppercase tracking-[.18em]">How to obtain it</p>
+      <h2 class="mt-2 text-2xl font-black text-white">Acquisition methods</h2>
+      {% include 'questlog_web/partials/vins_acquisitions.html' %}
+    </section>
+    {% else %}
+    {% include 'questlog_web/partials/equipment_acquisitions.html' with panel_class="erc-panel" acquisition_heading="How to get this armor" acquisition_rows=item.armor_acquisition_rows acquisition_map_url=item.acquisition_map_url loadout_evidence_count=item.loadout_evidence_count only %}
+    {% endif %}
+    {% endif %}
+
+    {% if entity_type == 'talismans' %}
+    <section class="mt-6 grid gap-4 sm:grid-cols-3" aria-label="Talisman facts">
+      <div class="erc-panel rounded-xl border border-neutral-800 p-4"><span class="text-[10px] font-black uppercase tracking-wider text-neutral-500">Type</span><strong class="mt-2 block text-white">Talisman</strong></div>
+      <div class="erc-panel rounded-xl border border-neutral-800 p-4"><span class="text-[10px] font-black uppercase tracking-wider text-neutral-500">Weight</span><strong class="mt-2 block text-white">{{ item.weight }}</strong></div>
+      <div class="erc-panel rounded-xl border border-neutral-800 p-4"><span class="text-[10px] font-black uppercase tracking-wider text-neutral-500">Calculation data</span><strong class="mt-2 block text-white">{% if item.regulation_verified %}Regulation matched{% else %}Effect text only{% endif %}</strong></div>
+    </section>
+    <section class="erc-panel mt-6 rounded-2xl border border-neutral-800 p-6">
+      <p class="erc-accent text-[10px] font-black uppercase tracking-[.18em]">Talisman effect</p>
+      <h2 class="mt-2 text-2xl font-black text-white">What this talisman does</h2>
+      <p class="mt-3 max-w-3xl text-sm leading-7 text-neutral-200">{{ item.effect|default:item.description }}</p>
+      {% if item.modifier_rows %}<dl class="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{% for row in item.modifier_rows %}<div class="rounded-xl border border-neutral-800 bg-neutral-950 p-4"><dt class="text-xs font-bold uppercase tracking-wider text-neutral-500">{{ row.label }}</dt><dd class="mt-2 font-black text-white">{{ row.value }}</dd></div>{% endfor %}</dl>{% endif %}
+    </section>
+    {% if item.caption %}<section class="erc-panel mt-6 rounded-2xl border border-neutral-800 p-6"><p class="erc-accent text-[10px] font-black uppercase tracking-[.18em]">Talisman description</p><div class="mt-3 max-w-3xl whitespace-pre-line text-sm leading-7 text-neutral-200">{{ item.caption }}</div></section>{% endif %}
+    {% if database_game == 'erv' %}
+    <section class="erc-panel mt-6 rounded-2xl border border-neutral-800 p-6">
+      <p class="erc-accent text-[10px] font-black uppercase tracking-[.18em]">How to obtain it</p>
+      <h2 class="mt-2 text-2xl font-black text-white">Acquisition methods</h2>
+      {% include 'questlog_web/partials/vins_acquisitions.html' %}
+    </section>
+    {% else %}
+    {% include 'questlog_web/partials/equipment_acquisitions.html' with panel_class="erc-panel" acquisition_heading="How to get this talisman" acquisition_rows=item.talisman_acquisition_rows acquisition_map_url=item.acquisition_map_url only %}
+    {% endif %}
+    {% endif %}
+
+    {% if entity_type == 'weapons' %}
+    <section class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4" aria-label="Weapon facts">
+      <div class="erc-panel rounded-xl border border-neutral-800 p-4"><span class="text-[10px] font-black uppercase tracking-wider text-neutral-500">Category</span><strong class="mt-2 block text-white">{{ item.kind }}</strong></div>
+      <div class="erc-panel rounded-xl border border-neutral-800 p-4"><span class="text-[10px] font-black uppercase tracking-wider text-neutral-500">Weight</span><strong class="mt-2 block text-white">{{ item.weight }}</strong></div>
+      {% if item.skill.name %}
+      <div class="erc-panel rounded-xl border border-neutral-800 p-4"><span class="text-[10px] font-black uppercase tracking-wider text-neutral-500">Skill</span><strong class="mt-2 block text-white">{{ item.skill.name }}</strong></div>
+      {% endif %}
+      <div class="erc-panel rounded-xl border border-neutral-800 p-4"><span class="text-[10px] font-black uppercase tracking-wider text-neutral-500">Regulation</span><strong class="mt-2 block text-white">Verified</strong></div>
+    </section>
+    {% if item.requirements %}<section class="erc-panel mt-6 rounded-2xl border border-neutral-800 p-6"><p class="erc-accent text-[10px] font-black uppercase tracking-[.18em]">Requirements</p><dl class="mt-4 grid gap-3 sm:grid-cols-3 lg:grid-cols-5">{% for key, value in item.requirements.items %}<div class="rounded-xl border border-neutral-800 bg-neutral-950 p-4"><dt class="text-xs font-bold uppercase tracking-wider text-neutral-500">{{ key }}</dt><dd class="mt-2 font-black text-white">{{ value }}</dd></div>{% endfor %}</dl></section>{% endif %}
+    {% if item.caption %}<section class="erc-panel mt-6 rounded-2xl border border-neutral-800 p-6"><p class="erc-accent text-[10px] font-black uppercase tracking-[.18em]">Weapon description</p><div class="mt-3 max-w-3xl whitespace-pre-line text-sm leading-7 text-neutral-200">{{ item.caption }}</div></section>{% endif %}
+    {% if database_game == 'erv' %}
+    <section class="erc-panel mt-6 rounded-2xl border border-neutral-800 p-6">
+      <p class="erc-accent text-[10px] font-black uppercase tracking-[.18em]">How to obtain it</p>
+      <h2 class="mt-2 text-2xl font-black text-white">Acquisition methods</h2>
+      {% include 'questlog_web/partials/vins_acquisitions.html' %}
+    </section>
+    {% else %}
+    {% include 'questlog_web/partials/equipment_acquisitions.html' with panel_class="erc-panel" acquisition_heading="How to get this weapon" acquisition_rows=item.weapon_acquisition_rows acquisition_map_url=item.acquisition_map_url only %}
     {% endif %}
     {% endif %}
 
@@ -202,14 +380,16 @@
     {% if item.items %}<section class="erc-panel mt-6 rounded-2xl border border-neutral-800 p-6"><p class="erc-accent text-[10px] font-black uppercase tracking-[.18em]">Items inside</p><h2 class="mt-2 text-2xl font-black text-white">Fixed pickups and chests</h2><p class="mt-2 text-sm text-neutral-400">These are items tied to fixed treasure placements in this interior.</p><div class="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{% for linked_item in item.items %}<article class="flex gap-3 rounded-xl border border-neutral-700 bg-neutral-950 p-4">{% if linked_item.image_url %}<img src="{{ linked_item.image_url }}" alt="" class="h-14 w-14 shrink-0 rounded-lg border border-neutral-800 bg-black object-contain" loading="lazy">{% endif %}<div class="min-w-0">{% if linked_item.url %}<a href="{{ linked_item.url }}" class="font-black text-white hover:underline">{{ linked_item.name }}</a>{% else %}<strong class="text-white">{{ linked_item.name }}</strong>{% endif %}<span class="mt-1 block text-xs text-neutral-400">{% if linked_item.in_chest %}Chest or fixed pickup{% else %}Fixed pickup{% endif %}{% if linked_item.quantity > 1 %} · {{ linked_item.quantity }} total{% endif %}</span>{% if linked_item.description %}<p class="mt-2 text-xs leading-5 text-neutral-400">{{ linked_item.description }}</p>{% endif %}</div></article>{% endfor %}</div></section>{% endif %}
     {% endif %}
 
-    <section class="erc-panel mt-6 rounded-2xl border border-neutral-800 p-6">
-      <p class="erc-accent text-[10px] font-black uppercase tracking-[.18em]">{% if entity_type == 'goods' %}Where to find it{% elif entity_type == 'quests' %}Mapped quest steps{% elif entity_type == 'locations' %}World map{% else %}Map appearances{% endif %}</p>
-      <h2 class="mt-2 text-2xl font-black text-white">{% if item.map_locations %}{% if entity_type == 'quests' %}Steps available on the interactive map{% else %}Known locations{% endif %}{% elif entity_type == 'quests' %}Written locations are included in the route above{% else %}No map location is available for this record{% endif %}</h2>
+    {% if entity_type != 'armor' and entity_type != 'talismans' and entity_type != 'weapons' and not item.class_overview and not item.hide_map_panel %}<section class="erc-panel mt-6 rounded-2xl border border-neutral-800 p-6">
+      <p class="erc-accent text-[10px] font-black uppercase tracking-[.18em]">{% if entity_type == 'goods' or entity_type == 'armor' or entity_type == 'npcs' %}Where to find it{% elif entity_type == 'quests' %}Mapped quest steps{% elif entity_type == 'locations' %}World map{% else %}Map appearances{% endif %}</p>
+      <h2 class="mt-2 text-2xl font-black text-white">{% if item.map_locations %}{% if entity_type == 'quests' %}Steps available on the interactive map{% elif entity_type == 'npcs' %}Where to find {{ item.name }}{% else %}Known locations{% endif %}{% elif entity_type == 'quests' %}Written locations are included in the route above{% else %}No map location is available for this record{% endif %}</h2>
       {% if entity_type == 'quests' and not item.map_locations %}<p class="mt-3 max-w-3xl text-sm leading-6 text-neutral-300">This quest does not have a safe interactive-map position yet. Its location instructions are still shown on every step.</p>{% endif %}
+      {% if entity_type == 'armor' and not item.map_locations %}<p class="mt-3 max-w-3xl text-sm leading-6 text-neutral-300">No safe overworld map pin is available for this record. Regulation-backed enemy, shop, map-lot, and interior evidence is shown in the acquisition section above.</p>{% endif %}
+      {% if entity_type == 'talismans' and not item.map_locations %}<p class="mt-3 max-w-3xl text-sm leading-6 text-neutral-300">No safe overworld map pin is available for this record. Regulation-backed encounter, shop, enemy-lot, map-lot, and interior evidence is shown in the acquisition section above.</p>{% endif %}
       {% if item.map_locations %}<div class="mt-5 grid gap-3 md:grid-cols-2">
         {% for location in item.map_locations %}<a href="{{ location.map_url }}" class="rounded-xl border border-neutral-700 bg-neutral-950 p-4 hover:border-neutral-500"><strong class="text-white">{{ location.display_label }}</strong>{% if location.description %}<span class="mt-1 block text-xs leading-5 text-neutral-400">{{ location.description }}</span>{% endif %}<span class="erc-accent mt-2 block text-xs font-bold">Show on map →</span></a>{% endfor %}
       </div>{% endif %}
-    </section>
+    </section>{% endif %}
     {% if entity_type == 'quests' %}</div></details>{% endif %}
   </div>
 </main>

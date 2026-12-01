@@ -1,0 +1,133 @@
+{% extends "questlog_web/convergence_reference_base.html" %}
+{% block reference_title %}Combat calculations{% endblock %}
+{% block reference_content %}
+<a class="mb-4 inline-block font-bold text-sky-300" href="{% url 'questlog_web_convergence_calculator' %}?{{ request.GET.urlencode }}">Back to Build Planner</a>
+<p class="mb-5 max-w-2xl text-sm text-slate-300">Estimate the weapon’s sheet values and your base resources before buffs or enemy defenses. Load a <a class="text-sky-300 hover:underline" href="{% url 'questlog_web_convergence_classes' %}">starting class</a> or pick a weapon ID from the <a class="text-sky-300 hover:underline" href="{% url 'questlog_web_convergence_category' 'weapons' %}">weapon catalog</a>.</p>
+<form method="get" class="rounded-xl border border-slate-800 bg-slate-900 p-4">
+  <input type="hidden" name="calculate" value="1">
+  {% if editing %}<input type="hidden" name="edit" value="{{ editing.token }}"><input type="hidden" name="revision" value="{{ editing.revision }}">{% endif %}
+  <div class="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+    {% for field in form %}{% if field.is_hidden %}{{ field }}{% elif field.name not in loadout_slots %}
+    <div>
+      <label for="{{ field.id_for_label }}" class="block text-sm font-bold">{{ field.label }}</label>
+      {% if field.name == 'boss' or field.name == 'boss_cycle' or field.name == 'origin' %}{{ field }}{% else %}
+      <input type="number" id="{{ field.id_for_label }}" name="{{ field.name }}" value="{{ field.value|default_if_none:'' }}" min="{{ field.field.min_value }}" max="{{ field.field.max_value }}" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2"{% if field.field.required %} required{% endif %}{% if field.errors %} aria-invalid="true" aria-describedby="{{ field.id_for_label }}_errors"{% endif %}>
+      {% endif %}
+      {% if field.errors %}<div id="{{ field.id_for_label }}_errors" class="mt-1 text-xs text-red-300">{{ field.errors }}</div>{% endif %}
+    </div>
+    {% endif %}{% endfor %}
+  </div>
+  <details class="mt-4 rounded-lg border border-slate-700 p-3" {% if form.errors %}open{% endif %}>
+    <summary class="cursor-pointer font-bold">Equipment and spells</summary>
+    <p class="my-2 text-sm text-slate-300">Use IDs from <a class="text-sky-300" href="{% url 'questlog_web_convergence_category' 'armor' %}">equipment</a> and <a class="text-sky-300" href="{% url 'questlog_web_convergence_category' 'spells' %}">spells</a>.</p>
+    <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      {% for field in loadout_fields %}
+      <div>
+        <label for="{{ field.id_for_label }}" class="block text-sm">{{ field.label }}</label>
+        <input type="number" id="{{ field.id_for_label }}" name="{{ field.name }}" value="{{ field.value|default_if_none:'' }}" min="1" max="2147483647" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 p-2">
+        {% if field.errors %}<div class="text-sm text-red-300">{{ field.errors }}</div>{% endif %}
+      </div>
+      {% endfor %}
+    </div>
+  </details>
+  <button class="mt-5 rounded-lg bg-sky-800 px-5 py-2.5 font-bold text-white">Calculate</button>
+</form>
+{% if web_user %}
+<a class="mt-4 inline-block text-sm font-bold text-sky-300" href="{% url 'questlog_web_convergence_saved_builds' %}">My Convergence builds</a>
+{% endif %}
+{% if result %}
+<section class="mt-6 rounded-xl border border-slate-800 bg-slate-900 p-5">
+  <h2 class="text-xl font-bold">{% if profile %}{{ profile.name|default:profile.regulation_id }} +{{ form.upgrade.value }}{% else %}Loadout{% endif %}</h2>
+  {% if result.unmet %}
+  <p class="mt-3 text-sm text-amber-300">Requirements: {% for stat, minimum in result.unmet %}{{ stat }} {{ minimum }}{% if not forloop.last %}, {% endif %}{% endfor %}.</p>
+  {% else %}
+  <dl class="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
+    {% if result.channels %}<div><dt class="text-sm text-sky-300">Attack rating</dt><dd class="text-3xl font-bold">{{ result.ar }}</dd></div>{% endif %}
+    {% for label, value in result.channels %}<div><dt class="text-sm text-slate-300">{{ label }}</dt><dd class="text-xl font-bold">{{ value }}</dd></div>{% endfor %}
+    {% if result.sorcery is not None %}<div><dt class="text-sm text-slate-300">Sorcery scaling</dt><dd class="text-xl font-bold">{{ result.sorcery }}</dd></div>{% endif %}
+    {% if result.incantation is not None %}<div><dt class="text-sm text-slate-300">Incantation scaling</dt><dd class="text-xl font-bold">{{ result.incantation }}</dd></div>{% endif %}
+  </dl>
+  {% if result.boss_scaling %}
+  <p class="mt-4 text-sm text-slate-300">{{ result.boss.name }} · {{ result.boss_cycle }} · Estimated maximum HP {{ result.boss_scaling.hp }}.{% if result.boss.phase_entry %} Estimated phase-entry HP {{ result.boss_scaling.phase_entry_hp }} assuming the actor is at full health before the scripted effects.{% endif %}</p>
+  {% endif %}
+  {% if result.moves %}
+  <h3 class="mt-5 font-bold">Attack and stance estimates</h3>
+  <p class="mt-2 text-sm text-slate-300">Estimates assume one contact per move.{% if result.boss %} Damage uses the selected boss’s defenses. Hits to break assume no recovery between hits.{% endif %}
+    {% if result.boss.stance_recovery %}Recovery speed is ×{{ result.boss.stance_recovery.rate_multiplier }} the base rate. The boss profile lists the recovery time correction.{% endif %}</p>
+  <div class="mt-3 overflow-x-auto"><table class="w-full text-left text-sm">
+    <thead><tr><th scope="col" class="p-3">Move</th><th scope="col" class="p-3">Physical motion</th><th scope="col" class="p-3">Attack power</th><th scope="col" class="p-3">Stance damage</th>{% if result.boss %}<th scope="col" class="p-3">Estimated damage</th><th scope="col" class="p-3">Hits to break {{ result.boss.name }}</th>{% endif %}</tr></thead>
+    <tbody>{% for move in result.moves %}<tr class="border-t border-slate-800">
+        <th scope="row" class="p-3">{{ move.label }}{% if move.physical_type %}<span class="block text-xs font-normal text-slate-400">{{ move.physical_type|capfirst }}</span>{% endif %}</th><td class="p-3">{{ move.physical_motion|default_if_none:"—" }}</td><td class="p-3">{{ move.attack_power|default_if_none:"—" }}</td><td class="p-3">{{ move.stance }}</td>
+        {% if result.boss %}<td class="p-3">{{ move.damage|default_if_none:"—" }}</td><td class="p-3">{{ move.hits|default_if_none:"—" }}</td>{% endif %}
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% endif %}
+  {% if result.shield_crash %}
+  <section class="mt-6">
+    <h3 class="font-bold">Shield Crash</h3>
+    <p class="mt-2 text-sm text-slate-300">With Shield Crash equipped on a standard Brass Shield, each total assumes one hit per attack window. Early-release rows show the finisher alone. {% if result.boss %}Damage uses {{ result.boss.name }}’s {% if result.boss_scaling %}{{ result.boss_cycle }} defense estimate{% else %}base defenses{% endif %}.{% else %}Choose a boss for a damage estimate.{% endif %}</p>
+    {% for group in result.shield_crash.groups %}
+    <details class="mt-3 rounded-lg border border-slate-800 p-3"{% if forloop.first %} open{% endif %}>
+      <summary class="cursor-pointer font-bold">{{ group.label }}</summary>
+    <div class="mt-3 grid gap-3 lg:grid-cols-2">
+      {% for branch in group.branches %}
+      <div class="rounded-lg border border-slate-800 p-3">
+        <h4 class="font-bold">{% if branch.enough_fp %}{{ result.shield_crash.fp_cost }} FP or more{% else %}Below {{ result.shield_crash.fp_cost }} FP{% endif %}</h4>
+        <div class="overflow-x-auto"><table class="mt-2 w-full text-left text-sm">
+          <thead><tr><th scope="col" class="p-2">Time</th><th scope="col" class="p-2">Attack power</th><th scope="col" class="p-2">Stance</th>{% if result.boss %}<th scope="col" class="p-2">Damage</th>{% endif %}</tr></thead>
+          <tbody>
+            {% for window in branch.windows %}<tr class="border-t border-slate-800">
+              <th scope="row" class="p-2">{{ window.start }} s</th><td class="p-2">{{ window.attack_power }}</td><td class="p-2">{{ window.stance }}</td>{% if result.boss %}<td class="p-2">{{ window.damage|default_if_none:"—" }}</td>{% endif %}
+            </tr>{% endfor %}
+          </tbody>
+          <tfoot><tr class="border-t border-slate-800 font-bold"><th scope="row" class="p-2">Total</th><td class="p-2">{{ branch.attack_power }}</td><td class="p-2">{{ branch.stance }}</td>{% if result.boss %}<td class="p-2">{{ branch.damage|default_if_none:"—" }}</td>{% endif %}</tr></tfoot>
+        </table></div>
+      </div>
+      {% endfor %}
+    </div>
+    </details>
+    {% endfor %}
+  </section>
+  {% endif %}
+  {% if result.innate %}
+  <h3 class="mt-5 font-bold">Base status buildup</h3>
+  <dl class="mt-2 flex flex-wrap gap-5">{% for status, value in result.innate.items %}<div><dt class="capitalize text-slate-300">{{ status }}</dt><dd class="font-bold">{{ value }}</dd></div>{% endfor %}</dl>
+  {% endif %}
+  {% endif %}
+  {% if loadout %}
+  <h3 class="mt-5 font-bold">Armor negation</h3>
+  <dl class="mt-2 flex flex-wrap gap-5">{% for label, value in loadout.armor_negation %}<div><dt class="text-slate-300">{{ label }}</dt><dd class="font-bold">{{ value }}%</dd></div>{% endfor %}</dl>
+  {% if loadout.adjusted_resources %}
+  <h3 class="mt-5 font-bold">With equipped talismans</h3>
+  <dl class="mt-2 flex flex-wrap gap-5">{% for label, value in loadout.adjusted_resources %}<div><dt>{{ label }}</dt><dd class="font-bold">{{ value }}</dd></div>{% endfor %}</dl>
+  {% endif %}
+  {% if loadout.spell_requirements %}
+  <h3 class="mt-5 font-bold">Unmet spell requirements</h3>
+  <ul class="mt-2 text-sm text-amber-300">{% for name, required in loadout.spell_requirements %}<li>{{ name }} · {% for attr, value in required %}{{ attr|capfirst }} {{ value }}{% if not forloop.last %}, {% endif %}{% endfor %}</li>{% endfor %}</ul>
+  {% endif %}
+
+  <h3 class="mt-5 font-bold">Equipped loadout</h3>
+  <p class="mt-2 text-sm text-slate-300">Equip load {{ loadout.weight }} / {{ loadout.capacity }} ({{ loadout.percent }}%). Spell slots used {{ loadout.memory }}.{% if loadout.rune_level %} Rune level {{ loadout.rune_level }}.{% endif %}</p>
+  <ul class="mt-2 grid gap-1 sm:grid-cols-2">
+    {% for slot, item in loadout.entries %}
+    <li>{{ slot }} · {% if item.url %}<a class="text-sky-300" href="{{ item.url }}">{{ item.name }}</a>{% else %}{{ item.name }}{% endif %}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  <h3 class="mt-5 font-bold">Base resources</h3>
+  <dl class="mt-2 flex flex-wrap gap-5">{% for label, value in resources.items %}<div><dt class="text-slate-300">{{ label }}</dt><dd class="font-bold">{{ value }}</dd></div>{% endfor %}</dl>
+  {% if web_user.email_verified %}
+  <form method="post" action="{% url 'questlog_web_convergence_save_build' %}" class="mt-5 flex flex-wrap items-end gap-3">
+    {% csrf_token %}
+    {% if editing %}<input type="hidden" name="edit_token" value="{{ editing.token }}"><input type="hidden" name="expected_revision" value="{{ editing.revision }}">{% endif %}
+    {% for key, value in save_params %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+    <label class="text-sm font-bold" for="convergence-build-name">Build name
+      <input class="mt-1 block rounded-lg border border-slate-700 bg-slate-950 px-3 py-2" id="convergence-build-name" name="name" maxlength="200" value="{{ editing.name }}" required>
+    </label>
+    <label class="text-sm"><input type="checkbox" name="is_public" {% if editing.is_public %}checked{% endif %}> Public share link</label>
+    <button class="rounded-lg bg-sky-800 px-5 py-2 font-bold text-white">{% if editing %}Save changes{% else %}Save build{% endif %}</button>
+  </form>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

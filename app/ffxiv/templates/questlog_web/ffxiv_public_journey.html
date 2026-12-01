@@ -1,0 +1,108 @@
+{% extends "questlog_web/base_web.html" %}
+{% load static ffxiv_artwork %}
+{% block title %}{{ journey_name }} · FFXIV Journey | QuestLog{% endblock %}
+{% block web_content %}
+<link rel="stylesheet" href="{% static 'ffxiv_journeys/workspace.20261113-1.css' %}?v=4">
+{% include "questlog_web/partials/ffxiv_hub_style.html" %}
+<main class="xiv-journey xiv-shell">
+  <nav class="xiv-breadcrumb" aria-label="Breadcrumb"><a href="{% url 'ffxiv' %}">Final Fantasy XIV</a><span>/</span><span>Shared Journey</span></nav>
+  <header class="xiv-hero xiv-journey-art">
+    <img src="{% ffxiv_banner_art 'grove' %}" alt="" class="xiv-tools-art">
+    <div class="xiv-hero-copy">
+      <p class="xiv-eyebrow">FINAL FANTASY XIV · SHARED JOURNEY</p>
+      <h1>{{ journey_name }}</h1>
+      <span class="xiv-chip">View only</span>
+    </div>
+    {% if show_watchlist %}<div class="xiv-hero-actions"><a class="xiv-button secondary" href="#watchlist">View watchlist</a></div>{% endif %}
+  </header>
+
+  <nav class="xiv-tabs" aria-label="Journey sections">
+    <a href="#overview">Overview</a><a href="#objectives">Objectives</a>
+    <a href="#achievements">Goals &amp; watchlist</a><a href="#history">Recent moments</a>
+    {% if journey_progress.character or journey_progress.estate %}<a href="#character">Character</a>{% endif %}
+    {% if duty_groups or journey_progress.activity.clears %}<a href="#duties">Duties</a>{% endif %}
+    {% if journey_progress.collection_tabs or journey_progress.activity %}<a href="#progress">Progress</a>{% endif %}
+  </nav>
+  <div class="xiv-workspace-grid" id="overview">
+    <div class="xiv-main-column">
+      <section class="xiv-panel" aria-labelledby="shared-overview-heading">
+        <div class="xiv-section-heading"><h2 id="shared-overview-heading">Journey overview</h2>
+          <span class="xiv-chip">{% if ended %}Completed{% else %}In progress{% endif %}</span>
+        </div>
+        <div class="xiv-metrics">
+          <div><span class="xiv-caption">Recorded playtime</span><strong>{% if playtime_hours %}{{ playtime_hours }}h {% endif %}{{ playtime_minutes }}m</strong></div>
+          <div><span class="xiv-caption">Personal deaths</span><strong>{{ deaths }}</strong></div>
+        </div>
+      </section>
+      <section class="xiv-panel" id="objectives" aria-labelledby="shared-objectives-heading">
+        <h2 id="shared-objectives-heading">Objectives</h2>
+        {% if current_goal %}<h3>Current objective</h3><p class="xiv-help">{{ current_goal }}</p>{% endif %}
+        {% if next_action %}<h3>Up next</h3><p class="xiv-help">{{ next_action }}</p>{% endif %}
+        {% if queued_objectives %}<h3>Queued objectives</h3><ul class="xiv-watch-rows">{% for title in queued_objectives %}<li>{{ title }}</li>{% endfor %}</ul>{% endif %}
+        {% if completed_objectives %}<h3>Completed objectives</h3><ul class="xiv-watch-rows">{% for title in completed_objectives %}<li>{{ title }}</li>{% endfor %}</ul>{% endif %}
+        {% if not current_goal and not next_action and not queued_objectives and not completed_objectives %}<p class="xiv-help">No objectives have been shared yet.</p>{% endif %}
+      </section>
+      <section class="xiv-panel" id="history" aria-labelledby="shared-history-heading">
+        <h2 id="shared-history-heading">Recent moments</h2>
+        <ol class="xiv-timeline">{% for moment in moments %}<li><span class="xiv-timeline-dot" aria-hidden="true"></span><strong>{{ moment.title }}</strong><time datetime="{{ moment.date|date:'Y-m-d' }}">{{ moment.date|date:'M j, Y' }}</time></li>{% empty %}<li class="xiv-empty-line">No verified moments to show yet.</li>{% endfor %}</ol>
+      </section>
+    </div>
+    <aside class="xiv-side-column">
+      <section class="xiv-panel" aria-labelledby="shared-duties-heading">
+        <h2 id="shared-duties-heading">Recent duty completions</h2>
+        <ul class="xiv-watch-rows">{% for duty in completed_duties %}<li class="xiv-watch-row"><strong>{{ duty.title }}</strong><time datetime="{{ duty.date|date:'Y-m-d' }}">{{ duty.date|date:'M j, Y' }}</time></li>{% empty %}<li class="xiv-help">No verified duty completions to show yet.</li>{% endfor %}</ul>
+      </section>
+      <section class="xiv-panel" id="achievements" aria-labelledby="shared-goals-heading">
+        <div class="xiv-section-heading"><h2 id="shared-goals-heading">Pinned achievements</h2></div>
+        <div class="xiv-watch-rows">
+          {% for goal in goals %}
+            <article class="xiv-watch-row">
+              <div><h3>{{ goal.name|default:"Achievement name unavailable" }}</h3>
+                <p class="xiv-help">{% if goal.current != None and goal.target != None %}{{ goal.current }} / {{ goal.target }}{% else %}Progress unavailable{% endif %}</p>
+              </div>
+              <span class="xiv-chip">{% if goal.status == 'current' %}Current import{% elif goal.status == 'saved' %}Last saved{% else %}Unavailable{% endif %}{% if goal.completed %} · Complete{% endif %}</span>
+            </article>
+          {% empty %}
+            <p class="xiv-help">No shared achievement progress is available.</p>
+          {% endfor %}
+        </div>
+      </section>
+    </aside>
+  </div>
+
+  {% if show_watchlist %}
+    <section class="xiv-panel" id="watchlist" aria-labelledby="shared-watchlist-heading">
+      <div class="xiv-section-heading"><h2 id="shared-watchlist-heading">Achievement watchlist</h2>
+        <span class="xiv-chip">{% if watch_status == 'current' %}Current import{% elif watch_status == 'saved' %}Last saved{% else %}Unavailable{% endif %}</span>
+      </div>
+      {% if watch_status != 'unavailable' %}
+        <form method="get" action="#watchlist" class="xiv-inline-form" role="search">
+          <label class="sr-only" for="shared-watchlist-search">Search achievements</label>
+          <input id="shared-watchlist-search" type="search" name="q" maxlength="80" value="{{ search_query }}" placeholder="Search achievements">
+          <button class="xiv-button secondary" type="submit">Search</button>
+        </form>
+        <div class="xiv-watch-rows">
+          {% for goal in watch_rows %}
+            <article class="xiv-watch-row">
+              <div><h3>{{ goal.name|default:"Achievement name unavailable" }}</h3>
+                <p class="xiv-help">{% if goal.current != None and goal.target != None %}{{ goal.current }} / {{ goal.target }}{% else %}Progress unavailable{% endif %}</p>
+              </div>
+              {% if goal.completed %}<span class="xiv-chip">Complete</span>{% endif %}
+            </article>
+          {% empty %}
+            <p class="xiv-help">{% if search_query %}No matching achievements.{% else %}No achievements on this page.{% endif %}</p>
+          {% endfor %}
+        </div>
+        <nav class="xiv-pagination" aria-label="Watchlist pages">
+          {% if page_number %}<a href="{{ previous_url }}#watchlist">← Previous</a>{% endif %}
+          {% if has_next %}<a href="{{ next_url }}#watchlist">Next page →</a>{% endif %}
+        </nav>
+      {% else %}
+        <p class="xiv-help">No complete watchlist is available to display.</p>
+      {% endif %}
+    </section>
+  {% endif %}
+  {% include "questlog_web/partials/ffxiv_journey_progress.html" %}
+  {% include "questlog_web/partials/ffxiv_journey_collection_refresh.html" %}
+</main>
+{% endblock %}

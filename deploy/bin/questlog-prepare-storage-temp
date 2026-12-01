@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+mount=/mnt/gamestoreage2
+root="$mount/questlog-tmp"
+deploy=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
+if (( EUID != 0 )) || [[ "$(findmnt -n -o TARGET -T "$mount")" != "$mount" ||
+                       "$(findmnt -n -o FSTYPE -T "$mount")" != ext4 ]]; then
+    printf 'Run as root with /mnt/gamestoreage2 mounted.\n' >&2
+    exit 1
+fi
+if [[ $(systemctl show casualheroes.service -p User --value) != www-data ]]; then
+    printf 'Unexpected QuestLog service account.\n' >&2
+    exit 1
+fi
+/usr/sbin/nginx -t -q
+
+sources=(
+    "$deploy/systemd/casualheroes-storage-temp.conf"
+    "$deploy/systemd/nginx-storage-temp.conf"
+    "$deploy/nginx/questlog-storage-temp.conf"
+)
+targets=(
+    /etc/systemd/system/casualheroes.service.d/95-storage-temp.conf
+    /etc/systemd/system/nginx.service.d/95-storage-temp.conf
+    /etc/nginx/conf.d/questlog-storage-temp.conf
+)
+nginx_directories=("$root/nginx/"{body,proxy,fastcgi,uwsgi,scgi})
+for directory in "$root" "$root/web" "$root/nginx" "${nginx_directories[@]}"; do
+    if [[ -L "$directory" || ( -e "$directory" && ! -d "$directory" ) ]]; then
+        printf 'Unsafe storage temporary directory: %s\n' "$directory" >&2
+        exit 1
+    fi
+done
+install -d -o root -g root -m 0711 -- "$root" "$root/nginx"
+install -d -o www-data -g www-data -m 0700 -- "$root/web"
+install -d -o www-data -g root -m 0700 -- "${nginx_directories[@]}"
+created=()
+for i in "${!sources[@]}"; do
+    target=${targets[i]}
+    if [[ -L "$target" ]] || { [[ -e "$target" ]] && ! cmp -s -- "${sources[i]}" "$target"; }; then
+        printf 'Existing installer target differs: %s\n' "$target" >&2
+        exit 1
+    fi
+done
+rollback() {
+    local result=$?
+    if (( result != 0 && ${#created[@]} != 0 )); then
+        rm -f -- "${created[@]}"
+    fi
+}
+trap rollback EXIT
+
+for i in "${!sources[@]}"; do
+    target=${targets[i]}
+    if [[ ! -e "$target" ]]; then
+        install -D -o root -g root -m 0644 "${sources[i]}" "$target"
+        created+=("$target")
+    fi
+done
+/usr/sbin/runuser -u www-data -- /usr/bin/python3 -B - "$root" <<'PY'
+from pathlib import Path
+import sys
+import tempfile
+
+root = Path(sys.argv[1])
+for relative in ('web', 'nginx/body', 'nginx/proxy', 'nginx/fastcgi', 'nginx/uwsgi', 'nginx/scgi'):
+    directory = root / relative
+    with tempfile.TemporaryFile(dir=directory) as probe:
+        probe.write(b'questlog-temp-validation')
+PY
+/usr/sbin/nginx -t -q
+systemctl daemon-reload
+printf 'Storage temp paths prepared and validated. Production services were not restarted or reloaded.\n'

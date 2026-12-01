@@ -9,6 +9,7 @@ from bs4 import BeautifulSoup
 from django.http import JsonResponse
 from django.shortcuts import render
 
+from app.ffxiv.community_preview import build_community_preview
 from app.discord_cache import get_cache
 from app.questlog_web.helpers import get_web_user
 
@@ -73,6 +74,7 @@ _WORLD_TO_DC = {
 
 def ffxiv_page(request):
     from app.views import get_fluxer_activity
+    from app.communities_social.views_gamer_hubs import read_hubs
 
     web_user = get_web_user(request)
     ffxiv_data = {"total": "-", "online": "-", "active": "-"}
@@ -84,7 +86,13 @@ def ffxiv_page(request):
         ffxiv_data["active"] = int(raw["active"]) if str(raw.get("active", "")).isdigit() else "-"
     except Exception:
         pass
-    return render(request, "ffxiv.html", {"ffxiv_activity": ffxiv_data, "web_user": web_user, "active_page": "ffxiv"})
+    return render(request, "ffxiv.html", {
+        "ffxiv_activity": ffxiv_data,
+        "web_user": web_user,
+        "active_page": "ffxiv",
+        "community_preview": build_community_preview(web_user, limit=3),
+        "ffxiv_gamer_hubs": read_hubs(game="ffxiv", limit=6),
+    })
 
 def api_ffxiv_world_status(request):
     """GET /api/ffxiv/world-status/ - cached Lodestone world status."""

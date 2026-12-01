@@ -178,10 +178,14 @@
         <i class="fas fa-pen mr-1" aria-hidden="true"></i>Rename
       </button>
     {% endif %}
+    {% if is_owner and tracker_unlink_url %}<a href="{{ tracker_unlink_url }}" class="inline-flex h-8 items-center rounded border border-neutral-700 px-3 text-xs">Unlink Tracker</a>{% endif %}
     {% if is_owner and is_active %}
       <button data-csp-click="endRun()" class="inline-flex h-8 shrink-0 items-center justify-center whitespace-nowrap rounded border border-red-800 px-3 text-xs text-red-500 transition hover:bg-red-900/30">
         <i class="fas fa-stop mr-1"></i>End Run
       </button>
+    {% endif %}
+    {% if is_owner and not is_active and not is_hardcore %}
+    <button type="button" data-csp-click="reopenJourney(this)" class="inline-flex h-8 items-center rounded border border-emerald-700 px-3 text-xs text-emerald-300">Reopen Journey</button>
     {% endif %}
     {% if owner_is_live and stream_url and is_owner %}
     <a href="{{ stream_url }}" target="_blank" rel="noopener"
@@ -1959,6 +1963,17 @@ function stopSession(){
     _manualStopInFlight = false;
     if (stopBtn) stopBtn.disabled = false;
   });
+}
+function reopenJourney(button) {
+  if (!confirm('Reopen this Journey? Your progress and build links will be kept. Tracking resumes when you next start a session. Finalized competition records cannot be reopened.')) return;
+  button.disabled = true;
+  csrfFetch('/api/soulslike/session/' + encodeURIComponent(TOKEN) + '/reopen/', {method: 'POST'})
+    .then(function(response) { return response.json().then(function(data) {
+      if (!response.ok || !data.ok) throw new Error(data.error || 'Could not reopen Journey.');
+      window.location.reload();
+    }); })
+    .catch(function(error) { window.alert(error.message || 'Could not reopen Journey.'); })
+    .finally(function() { button.disabled = false; });
 }
 function endRun(){
   if(!confirm('End this run?')) return;

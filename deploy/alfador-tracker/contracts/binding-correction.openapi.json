@@ -1,0 +1,1060 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Owner-confirmed Tracker binding correction",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/api/v1/alfador-tracker/binding-corrections/": {
+      "post": {
+        "operationId": "bindingCorrectionCorrectionBegin",
+        "security": [
+          {
+            "TrackerBearer": []
+          }
+        ],
+        "x-required-scopes": [
+          "tracker:journeys:read",
+          "tracker:recover"
+        ],
+        "parameters": [
+          {
+            "name": "X-App-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+            }
+          },
+          {
+            "name": "X-QuestLog-Protocol",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "1"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Private no-store; past receipt is not current authority.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CorrectionState"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Safe rejection; unchanged binding.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CorrectionError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Safe rejection; unchanged binding.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CorrectionError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Safe rejection; unchanged binding.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CorrectionError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Safe rejection; unchanged binding.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CorrectionError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Safe rejection; unchanged binding.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CorrectionError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Safe rejection; unchanged binding.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CorrectionError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Safe rejection; unchanged binding.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CorrectionError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Safe rejection; unchanged binding.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CorrectionError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Safe rejection; unchanged binding.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CorrectionError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CorrectionBegin"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/alfador-tracker/binding-corrections/{request_id}/": {
+      "get": {
+        "operationId": "bindingCorrectionState",
+        "security": [
+          {
+            "TrackerBearer": []
+          }
+        ],
+        "x-required-scopes": [
+          "tracker:journeys:read",
+          "tracker:recover"
+        ],
+        "parameters": [
+          {
+            "name": "X-App-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+            }
+          },
+          {
+            "name": "X-QuestLog-Protocol",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "1"
+            }
+          },
+          {
+            "name": "request_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{22,80}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Private no-store; past receipt is not current authority.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CorrectionState"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Safe rejection; unchanged binding.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CorrectionError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Safe rejection; unchanged binding.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CorrectionError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Safe rejection; unchanged binding.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CorrectionError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Safe rejection; unchanged binding.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CorrectionError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Safe rejection; unchanged binding.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CorrectionError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Safe rejection; unchanged binding.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CorrectionError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Safe rejection; unchanged binding.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CorrectionError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Safe rejection; unchanged binding.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CorrectionError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Safe rejection; unchanged binding.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CorrectionError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/alfador-tracker/binding-corrections/{request_id}/evidence/": {
+      "post": {
+        "operationId": "bindingCorrectionCorrectionEvidence",
+        "security": [
+          {
+            "TrackerBearer": []
+          }
+        ],
+        "x-required-scopes": [
+          "tracker:journeys:read",
+          "tracker:recover"
+        ],
+        "parameters": [
+          {
+            "name": "X-App-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+            }
+          },
+          {
+            "name": "X-QuestLog-Protocol",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "1"
+            }
+          },
+          {
+            "name": "request_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{22,80}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Private no-store; past receipt is not current authority.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CorrectionState"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Safe rejection; unchanged binding.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CorrectionError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Safe rejection; unchanged binding.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CorrectionError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Safe rejection; unchanged binding.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CorrectionError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Safe rejection; unchanged binding.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CorrectionError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Safe rejection; unchanged binding.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CorrectionError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Safe rejection; unchanged binding.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CorrectionError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Safe rejection; unchanged binding.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CorrectionError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Safe rejection; unchanged binding.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CorrectionError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Safe rejection; unchanged binding.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CorrectionError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CorrectionEvidence"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/alfador-tracker/binding-corrections/{request_id}/consume/": {
+      "post": {
+        "operationId": "bindingCorrectionCorrectionConsume",
+        "security": [
+          {
+            "TrackerBearer": []
+          }
+        ],
+        "x-required-scopes": [
+          "tracker:journeys:read",
+          "tracker:recover"
+        ],
+        "parameters": [
+          {
+            "name": "X-App-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+            }
+          },
+          {
+            "name": "X-QuestLog-Protocol",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "1"
+            }
+          },
+          {
+            "name": "request_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{22,80}$"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Private no-store; past receipt is not current authority.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CorrectionReceipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Safe rejection; unchanged binding.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CorrectionError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Safe rejection; unchanged binding.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CorrectionError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Safe rejection; unchanged binding.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CorrectionError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Safe rejection; unchanged binding.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CorrectionError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Safe rejection; unchanged binding.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CorrectionError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Safe rejection; unchanged binding.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CorrectionError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Safe rejection; unchanged binding.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CorrectionError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Safe rejection; unchanged binding.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CorrectionError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Safe rejection; unchanged binding.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CorrectionError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CorrectionConsume"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "CorrectionClaim": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "journey_id",
+          "game",
+          "release",
+          "save_identity",
+          "character_identity",
+          "save_slot",
+          "existing_lock_commitment",
+          "character_label",
+          "preserve_existing_locks"
+        ],
+        "properties": {
+          "journey_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{22,80}$"
+          },
+          "game": {
+            "enum": [
+              "elden_ring",
+              "err"
+            ]
+          },
+          "release": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "game",
+              "version",
+              "sha256"
+            ],
+            "properties": {
+              "game": {
+                "enum": [
+                  "elden_ring",
+                  "err"
+                ]
+              },
+              "version": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              }
+            }
+          },
+          "save_identity": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "character_identity": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{32}$"
+          },
+          "save_slot": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9
+          },
+          "existing_lock_commitment": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "character_label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "preserve_existing_locks": {
+            "const": true
+          }
+        }
+      },
+      "CorrectionReceipt": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema",
+          "request_id",
+          "journey_id",
+          "binding_id",
+          "binding_revision",
+          "previous_binding_revision",
+          "game",
+          "release",
+          "claim",
+          "previous_claim_digest",
+          "corrected_at",
+          "state",
+          "tracking_activated",
+          "proof",
+          "save_content_attested",
+          "existing_locks_must_be_preserved",
+          "legacy_migration_verified"
+        ],
+        "properties": {
+          "schema": {
+            "const": "questlog.tracker-binding-correction-receipt.v1"
+          },
+          "request_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{22,80}$"
+          },
+          "journey_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{22,80}$"
+          },
+          "binding_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{22,80}$"
+          },
+          "binding_revision": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "previous_binding_revision": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "game": {
+            "enum": [
+              "elden_ring",
+              "err"
+            ]
+          },
+          "release": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "game",
+              "version",
+              "sha256"
+            ],
+            "properties": {
+              "game": {
+                "enum": [
+                  "elden_ring",
+                  "err"
+                ]
+              },
+              "version": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              }
+            }
+          },
+          "claim": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "journey_id",
+              "game",
+              "release",
+              "save_identity",
+              "character_identity",
+              "save_slot",
+              "existing_lock_commitment",
+              "character_label",
+              "preserve_existing_locks"
+            ],
+            "properties": {
+              "journey_id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{22,80}$"
+              },
+              "game": {
+                "enum": [
+                  "elden_ring",
+                  "err"
+                ]
+              },
+              "release": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "game",
+                  "version",
+                  "sha256"
+                ],
+                "properties": {
+                  "game": {
+                    "enum": [
+                      "elden_ring",
+                      "err"
+                    ]
+                  },
+                  "version": {
+                    "type": "string"
+                  },
+                  "sha256": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  }
+                }
+              },
+              "save_identity": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "character_identity": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{32}$"
+              },
+              "save_slot": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9
+              },
+              "existing_lock_commitment": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "character_label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "preserve_existing_locks": {
+                "const": true
+              }
+            }
+          },
+          "previous_claim_digest": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "corrected_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "state": {
+            "const": "disarmed"
+          },
+          "tracking_activated": {
+            "const": false
+          },
+          "proof": {
+            "const": "client_reported_owner_confirmed"
+          },
+          "save_content_attested": {
+            "const": false
+          },
+          "existing_locks_must_be_preserved": {
+            "const": true
+          },
+          "legacy_migration_verified": {
+            "const": false
+          }
+        }
+      },
+      "CorrectionBegin": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "journey_id",
+          "binding_id",
+          "expected_binding_revision"
+        ],
+        "properties": {
+          "journey_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{22,80}$"
+          },
+          "binding_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{22,80}$"
+          },
+          "expected_binding_revision": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        }
+      },
+      "CorrectionEvidence": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "challenge",
+          "observed_at",
+          "previous_lock_commitment",
+          "claim"
+        ],
+        "properties": {
+          "challenge": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{22,80}$"
+          },
+          "observed_at": {
+            "type": "integer"
+          },
+          "previous_lock_commitment": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "claim": {
+            "$ref": "#/components/schemas/CorrectionClaim"
+          }
+        }
+      },
+      "CorrectionConsume": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "approval_permit",
+          "preserved_existing_locks"
+        ],
+        "properties": {
+          "approval_permit": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "preserved_existing_locks": {
+            "const": true
+          }
+        }
+      },
+      "CorrectionState": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema",
+          "id",
+          "journey_id",
+          "binding_id",
+          "status",
+          "expires_at",
+          "challenge",
+          "review_url",
+          "approval_permit",
+          "receipt"
+        ],
+        "properties": {
+          "schema": {
+            "const": "questlog.tracker-binding-correction-request.v1"
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{22,80}$"
+          },
+          "journey_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{22,80}$"
+          },
+          "binding_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{22,80}$"
+          },
+          "status": {
+            "enum": [
+              "challenged",
+              "pending",
+              "approved",
+              "denied",
+              "expired",
+              "consumed"
+            ]
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "challenge": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{22,80}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "review_url": {
+            "type": "string",
+            "pattern": "^/alfador-tracker/binding-corrections/[A-Za-z0-9_-]+/$"
+          },
+          "approval_permit": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "receipt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CorrectionReceipt"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "CorrectionError": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "error",
+          "error_description",
+          "request_id"
+        ],
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "error_description": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{22,80}$"
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "TrackerBearer": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    }
+  }
+}

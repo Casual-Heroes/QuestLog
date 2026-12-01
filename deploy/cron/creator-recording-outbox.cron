@@ -1,0 +1,3 @@
+# User crontab entry for fulldata on Server A. No API token is embedded.
+# Deliver at most 25 pending updates; skip overlaps; bound execution time.
+* * * * * cd /srv/ch-webserver && /usr/bin/flock -n /srv/ch-webserver/logs/creator-recording-outbox.lock /usr/bin/timeout --kill-after=5s 50s /srv/ch-webserver/chwebsiteprj/bin/python /srv/ch-webserver/manage.py process_creator_recording_outbox 2>&1 | /usr/bin/logger --tag questlog-recording-outbox

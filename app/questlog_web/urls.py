@@ -4,6 +4,10 @@
 from django.urls import include, path
 from django.shortcuts import redirect
 from django.views.generic import RedirectView
+from app.communities_social import views_gamer_hubs, views_group_access
+from app.alfador_tracker.urls import urlpatterns as alfador_tracker_urlpatterns
+from app.alfador_ai.urls import urlpatterns as alfador_ai_urlpatterns
+from app.elden_ring_convergence.urls import urlpatterns as convergence_urlpatterns
 
 from app.elden_ring.urls import database_urlpatterns as elden_ring_database_urlpatterns
 from app.elden_ring.urls import landing_urlpatterns as elden_ring_landing_urlpatterns
@@ -95,6 +99,7 @@ from app.creator_os.views import (
     api_creator_os_clip_reel_next,
     api_v1_creator_os_marker_create, api_v1_creator_os_media_create,
 )
+from app.creator_os.recording_urls import urlpatterns as creator_recording_urlpatterns
 from app.highlight_hunter.views import (
     api_highlight_cleanup_authorize, api_highlight_clip_create, api_highlight_clip_transition,
     api_highlight_delivery_queue, api_highlight_delivery_update,
@@ -246,6 +251,7 @@ from app.communities_social.views_pages import (
     community_detail_slug,
     community_guidelines,
     community_register,
+    community_settings,
     creator_profile,
     creator_register,
     creator_studio,
@@ -364,7 +370,7 @@ from app.stream_arena.views_site import (
 )
 from app.admin_operations.views_admin import (
     admin_verify_pin, admin_panel,
-    api_admin_stats, api_admin_hub_access,
+    api_admin_stats, api_admin_member_activity, api_admin_hub_access,
     api_admin_lfg_games, api_admin_lfg_game_detail,
     api_admin_communities, api_admin_community_action,
     api_admin_creators, api_admin_creator_action,
@@ -522,7 +528,7 @@ from app.communities_social.views_profile import (
 )
 from .views_soulslike import (
     api_sl_session_create, api_sl_collect, api_sl_uncollect, api_sl_remove_item,
-    api_sl_death, api_sl_session_status, api_sl_session_end, api_sl_reset_deaths, api_sl_heartbeat,
+    api_sl_death, api_sl_session_status, api_sl_session_end, api_sl_session_reopen, api_sl_reset_deaths, api_sl_heartbeat,
     api_sl_stop_session, api_sl_pause_session, api_sl_resume_session,
     api_sl_set_deaths, api_sl_set_session_deaths, api_sl_test_hollow,
     api_sl_boss_mark, api_sl_boss_unmark, api_sl_boss_clear_deaths,
@@ -641,7 +647,19 @@ from app.lfg.views_pages import (
 )
 
 
-urlpatterns = [
+from app.elden_ring_vins import views as vins_views
+from app.elden_ring_vins import planner as vins_planner
+from app.elden_ring_vins.catalog import catalog_api as vins_catalog_api
+
+urlpatterns = alfador_ai_urlpatterns + alfador_tracker_urlpatterns + [
+    path('api/soulslike/vins/build-analysis/', vins_planner.build_analysis, name='questlog_web_erv_public_build_analysis'),
+    path('api/soulslike/vins/catalog/<slug:category>/', vins_catalog_api, name='questlog_web_erv_catalog_api'),
+    path('soulslike/elden-ring-vins/builder/', vins_planner.builder, name='questlog_web_erv_builder'),
+    path('soulslike/elden-ring-vins/', vins_views.hub, name='questlog_web_soulslike_erv'),
+    path('soulslike/database/elden-ring-vins/', vins_views.hub, name='questlog_web_database_erv'),
+    path('soulslike/database/elden-ring-vins/<slug:category>/', vins_views.hub, name='questlog_web_erv_category'),
+    path('soulslike/database/elden-ring-vins/<slug:category>/<slug:route_id>/', vins_views.hub, name='questlog_web_erv_record'),
+    path('api/soulslike/vins/icons/<int:icon_id>/', vins_views.icon, name='questlog_web_erv_icon'),
     path('admin/platform-monitoring/', platform_monitoring, name='questlog_web_platform_monitoring'),
     path('admin/operations/', operations_center, name='questlog_web_operations_center'),
     path('admin/route-studio/', route_studio, name='questlog_web_route_studio'),
@@ -657,6 +675,7 @@ urlpatterns = [
     path('api/admin/operations/proposals/approval/finish/', api_proposal_approval_finish, name='questlog_web_api_proposal_approval_finish'),
     # Private CreatorOS workspace. Each page/API enforces the server-side
     # production admin gate; /creatoros/ is the canonical route.
+    *creator_recording_urlpatterns,
     path('creatoros/', creator_os_dashboard, name='questlog_web_creator_os'),
     path('api/creatoros/dashboard/', api_creator_os_dashboard, name='questlog_web_api_creator_os_dashboard'),
     path('api/creatoros/agent/ask/', api_creator_agent_ask, name='questlog_web_api_creator_agent_ask'),
@@ -962,8 +981,17 @@ urlpatterns = [
     path('api/spotlight/pool/',         api_spotlight_pool_list,     name='questlog_web_api_spotlight_pool'),
 
     # Communities
+    path('gamer-hubs/', views_gamer_hubs.directory, name='gamer_hubs'),
+    path('gamer-hubs/create/', views_gamer_hubs.create, name='gamer_hub_create'),
+    path('gamer-hubs/<int:hub_id>/', views_gamer_hubs.detail, name='gamer_hub_detail'),
+    path('gamer-hubs/<int:hub_id>/submit-discovery/', views_gamer_hubs.submit_discovery, name='gamer_hub_submit_discovery'),
+    path('gamer-hubs/<slug:slug>/', views_gamer_hubs.detail, name='gamer_hub_named_detail'),
     path('communities/', communities, name='questlog_web_communities'),
+    path('communities/invite/', views_group_access.redeem, name='group_invite_redeem'),
+    path('communities/<int:community_id>/access/', views_group_access.group_access, name='group_access'),
+    path('admin/communities/<int:community_id>/access/', views_group_access.admin_group_access, name='admin_group_access'),
     path('communities/register/', community_register, name='questlog_web_community_register'),
+    path('communities/<int:community_id>/settings/', community_settings, name='questlog_web_community_settings'),
     path('communities/<int:community_id>/', community_detail, name='questlog_web_community_detail'),
     path('communities/<slug:slug>/', community_detail_slug, name='questlog_web_community_detail_slug'),
     path('community-guidelines/', community_guidelines, name='questlog_web_community_guidelines'),
@@ -990,6 +1018,7 @@ urlpatterns = [
     *crimson_desert_landing_urlpatterns,
     *elden_ring_landing_urlpatterns,
     *err_landing_urlpatterns,
+    *convergence_urlpatterns,
     *dd2_landing_urlpatterns,
     *ms2_landing_urlpatterns,
     *ms2_api_urlpatterns,
@@ -1067,6 +1096,7 @@ urlpatterns = [
     path('api/soulslike/session/<str:token>/death/',    api_sl_death,           name='api_sl_death'),
     path('api/soulslike/session/<str:token>/status/',   api_sl_session_status,  name='api_sl_session_status'),
     path('api/soulslike/session/<str:token>/end/',          api_sl_session_end,    name='api_sl_session_end'),
+    path('api/soulslike/session/<str:token>/reopen/', api_sl_session_reopen, name='api_sl_session_reopen'),
     path('api/soulslike/session/<str:token>/reset-deaths/', api_sl_reset_deaths,   name='api_sl_reset_deaths'),
     path('api/soulslike/session/<str:token>/stop-session/', api_sl_stop_session,   name='api_sl_stop_session'),
     path('api/soulslike/session/<str:token>/pause/',        api_sl_pause_session,  name='api_sl_pause_session'),
@@ -1294,6 +1324,7 @@ urlpatterns = [
 
     # Admin API endpoints
     path('api/admin/stats/', api_admin_stats, name='questlog_web_api_admin_stats'),
+    path('api/admin/member-activity/', api_admin_member_activity, name='questlog_web_api_admin_member_activity'),
     path('api/admin/hub-access/', api_admin_hub_access, name='questlog_web_api_admin_hub_access'),
     path('api/admin/bot-stats/', api_admin_bot_stats, name='questlog_web_api_admin_bot_stats'),
 

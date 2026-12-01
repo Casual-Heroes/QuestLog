@@ -35,7 +35,7 @@
     'overflowY', 'position', 'top', 'transform', 'transition', 'webkitMaskImage',
     'width', '--ql-profile-accent', '--ql-profile-secondary', '--ql-profile-bg',
     '--ql-profile-surface', '--ql-profile-text', '--ql-profile-muted', '--ql-profile-radius',
-    '--scale', '--ql-duration', '--x', '--y', '--delay', '--travel', '--size', '--drift'
+    '--ql-mobile-nav-height', '--scale', '--ql-duration', '--x', '--y', '--delay', '--travel', '--size', '--drift'
   ]);
   const runtimeStyleState = new WeakMap();
   const runtimeStyleRules = new Map();
@@ -355,11 +355,14 @@
     return result;
   }
 
+  const BLOCKED_PROPERTY_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
   function resolvePath(root, path) {
-    return path.split('.').reduce((value, key) => {
-      if (value == null) return undefined;
-      return value[key];
-    }, root);
+    const keys = path.split('.');
+    if (keys.some(key => BLOCKED_PROPERTY_KEYS.has(key))) {
+      throw new Error('Unsupported CSP action property');
+    }
+    return keys.reduce((value, key) => value?.[key], root);
   }
 
   function parseArgument(token, target, event) {

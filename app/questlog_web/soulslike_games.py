@@ -32,6 +32,7 @@ class SoulslikeGameProfile:
     discovery_aliases: tuple[str, ...]
     tools: tuple[SoulslikeTool, ...]
     is_available: bool = True
+    cover_url: str = ''
 
 
 SOULSLIKE_GAMES = (
@@ -72,6 +73,29 @@ SOULSLIKE_GAMES = (
             SoulslikeTool('Reforged builder', 'questlog_web_soulslike_builder', '?game=err', 'fa-hammer'),
             SoulslikeTool('Run tracker', 'questlog_web_soulslike_tracker', '?game=err', 'fa-stopwatch'),
         ),
+    ),
+    SoulslikeGameProfile(
+        key='erv', name='Elden Ring Vins', short_name='Vins',
+        cover_url='/static/questlog_web/vins.0366f4e9a9d9.webp',
+        route_name='questlog_web_soulslike_erv', status='Private preview',
+        status_tone='preview', accent='teal',
+        summary='Explore the isolated Vins 1.9.1 equipment, bosses, NPC dialogue and verified placements.',
+        capabilities=('Journey + Build', 'Weapons', 'Boss phases', 'Acquisition'),
+        steam_app_id=None, discovery_aliases=('elden ring vins', 'vins'),
+        tools=(SoulslikeTool('Vins hub', 'questlog_web_soulslike_erv'),
+               SoulslikeTool('Game database', 'questlog_web_database_erv', icon='fa-table-list'),
+               SoulslikeTool('Build planner', 'questlog_web_erv_builder', icon='fa-shield-halved')),
+    ),
+    SoulslikeGameProfile(
+        key='convergence', name='Elden Ring The Convergence', short_name='The Convergence',
+        route_name='questlog_web_soulslike_convergence', status='Reference preview',
+        status_tone='preview', accent='violet',
+        summary='Browse weapon, spell, armor, talisman, and shop rows from The Convergence regulation.',
+        capabilities=('Equipment reference', 'Spells', 'Shops'),
+        steam_app_id=None, discovery_aliases=('elden ring convergence', 'elden ring the convergence', 'the convergence'),
+        tools=(SoulslikeTool('Convergence hub', 'questlog_web_soulslike_convergence'),
+               SoulslikeTool('Game database', 'questlog_web_database_convergence', icon='fa-table-list')),
+        cover_url='/static/questlog_web/convergence.a7dc85ccbe02.webp',
     ),
     SoulslikeGameProfile(
         key='no_rest_for_the_wicked',
@@ -136,7 +160,7 @@ SOULSLIKE_GAMES = (
         summary='Plan and save verified build 1.0.0.2976 loadouts, then track them as QuestLog journeys.',
         accent='brass',
         capabilities=('Equipment', 'Saved builds', 'Journeys', 'Build 1.0.0.2976'),
-        steam_app_id=None,
+        steam_app_id=3321460,
         discovery_aliases=('crimson desert',),
         tools=(
             SoulslikeTool('Game home', 'questlog_web_soulslike_crimson_desert', icon='fa-compass'),

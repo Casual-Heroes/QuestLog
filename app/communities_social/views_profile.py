@@ -26,7 +26,7 @@ from app.questlog_web.helpers import (
     check_banned, is_blocked,
     sanitize_text, parse_embed_url,
     serialize_post, award_hero_points, _sanitize_url, get_client_ip,
-    public_game_label,
+    public_game_label, invalidate_web_user_navigation,
 )
 from app.questlog_web.content_moderation import reject_executable_markup
 
@@ -359,6 +359,8 @@ def api_profile_update(request):
 
         user.updated_at = int(time.time())
         db.commit()
+        if 'primary_community_id' in data:
+            invalidate_web_user_navigation(user.id)
 
         user_data = {
             'id': user.id,
@@ -659,6 +661,7 @@ def social_feed(request):
         if len(game_filters) >= 30:
             break
     game_filter = game_filters[0] if len(game_filters) == 1 else ''
+    from app.communities_social.views_gamer_hubs import read_hubs
     return render(request, 'questlog_web/feed.html', {
         'web_user': web_user,
         'active_page': 'feed',
@@ -669,6 +672,7 @@ def social_feed(request):
             else ('Selected games' if game_filters else '')
         ),
         'feed_preferences': feed_preferences,
+        'posting_hubs': read_hubs(user_id=web_user.id, include_public=False) if web_user else [],
     })
 
 

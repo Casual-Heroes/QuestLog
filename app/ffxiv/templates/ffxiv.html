@@ -1,22 +1,45 @@
 {% extends "questlog_web/base_web.html" %}
-{% load static %}
+{% load static ffxiv_artwork %}
 {% block title %}Final Fantasy XIV | Casual Heroes{% endblock %}
 {% block og_title %}Join Our FFXIV Free Company | Casual Heroes{% endblock %}
 {% block og_description %}Gearing up for 8.0 with treasure maps, dungeons, raids, mount farming, ocean fishing, and more. A community for working adults, parents, and gamers who grew up but never quite left Neverland.{% endblock %}
 {% block og_url %}https://casual-heroes.com/ffxiv{% endblock %}
 {% block web_content %}
 
-<section class="p-6 max-w-6xl mx-auto">
+{% include "questlog_web/partials/ffxiv_hub_style.html" %}
+<section class="xiv-shell p-4 sm:p-6 max-w-6xl mx-auto">
 
-  <!-- Header -->
-  <div class="text-center mb-6">
-    <h1 class="text-4xl font-extrabold text-white mb-1">Final Fantasy XIV</h1>
-    <p class="text-indigo-300 font-semibold text-lg">Casual Heroes - Aging, But Still Looting</p>
-    <p class="text-gray-400 italic text-sm mt-1">We see content at our own pace - without the hardcore mentality.</p>
+  {% include "questlog_web/partials/ffxiv_navigation.html" %}
+  <div class="xiv-banner xiv-tools-banner">
+    <img src="{% ffxiv_banner_art %}" alt="" class="xiv-tools-art">
+    <div>
+      <h1>Final Fantasy XIV</h1>
+      <p class="mt-2 text-gray-300">See your mounts, minions, and achievements.</p>
+      <a href="{% url 'ffxiv_collection' %}" class="xiv-cta mt-5 inline-flex rounded-xl px-5 py-3 font-semibold">
+        My Character <span aria-hidden="true" class="ml-2">→</span>
+      </a>
+    </div>
   </div>
 
+  {% include "questlog_web/partials/ffxiv_community_preview.html" with preview=community_preview only %}
+  <section class="xiv-card mt-4 mb-5 p-4" aria-labelledby="ffxiv-gamer-hubs">
+    <div class="flex flex-wrap justify-between items-center gap-2">
+      <h2 id="ffxiv-gamer-hubs" class="font-semibold text-white">FFXIV Player Hubs</h2>
+      {% url 'gamer_hubs' as gamer_hubs_url %}{% if gamer_hubs_url %}
+      <a class="xiv-cta px-3 py-2 rounded-lg" href="{{ gamer_hubs_url }}?game=ffxiv">Browse hubs</a>
+      {% endif %}
+    </div>
+    {% if ffxiv_gamer_hubs %}
+    <ul class="mt-3 grid gap-2 sm:grid-cols-2">
+      {% for hub in ffxiv_gamer_hubs %}
+      <li><a class="underline" href="{% if hub.url %}{{ hub.url }}{% else %}{% url 'gamer_hub_detail' hub.id %}{% endif %}">{{ hub.name }}</a> · {{ hub.kind }}</li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+  </section>
+
   <!-- Live Status Bar -->
-  <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-8">
+  <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-8">
 
     <!-- Weekly Reset -->
     <div class="bg-neutral-900 border border-neutral-800 rounded-xl p-4 flex items-center gap-3">
@@ -54,6 +77,12 @@
 
   </div>
 
+  <div class="mb-4 flex flex-wrap items-center gap-3">
+    <h2 class="text-xl font-bold text-white">Casual Heroes Free Company</h2>
+    <a href="#free-company" class="px-3 py-2 text-indigo-300 underline">About the group</a>
+    <a href="/ffxiv/apply/" class="rounded-lg bg-rose-700 px-4 py-2 font-semibold text-white hover:bg-rose-600">Apply to join</a>
+  </div>
+
   <!-- Main Grid -->
   <div class="grid md:grid-cols-2 gap-8 items-start mb-12">
 
@@ -69,7 +98,11 @@
     </div>
 
     <!-- FC Info -->
-    <div class="bg-neutral-900 border border-neutral-800 rounded-xl p-6 shadow-xl">
+    <div id="free-company" class="bg-neutral-900 border border-neutral-800 rounded-xl p-6 shadow-xl">
+      <p class="mb-2 text-sm text-indigo-300">
+        FFXIV · Casual Heroes FC · Part of the
+        <a href="{% url 'questlog_web_community_detail_slug' slug='casual-heroes' %}" class="underline">Casual Heroes community</a>
+      </p>
       <h2 class="text-2xl font-bold text-white mb-1">Aging, But Still Looting.</h2>
       <p class="text-gray-400 text-sm mb-4">A community for working adults, parents, and gamers who grew up but never quite left Neverland. We see content at our own pace and enjoy the game the way we want - without the hardcore mentality. No parse culture, no drama. If that sounds like your kind of FC, we'd love to have you.</p>
 
@@ -165,30 +198,6 @@
         <span>We raid when we can, not when we must. Real life always comes first.</span>
       </li>
     </ul>
-  </div>
-
-  <!-- QuestLog CTA -->
-  <div class="mb-12 rounded-2xl border border-indigo-700/40 bg-gradient-to-r from-indigo-900/30 to-purple-900/20 p-8 text-center">
-    <div class="w-14 h-14 rounded-2xl bg-indigo-600/20 border border-indigo-600/40 flex items-center justify-center mx-auto mb-4">
-      <i class="fas fa-book-open text-indigo-400 text-2xl"></i>
-    </div>
-    <h2 class="text-2xl font-bold text-white mb-2">FFXIV Tools on QuestLog</h2>
-    <p class="text-gray-300 mb-2 max-w-xl mx-auto">Job guides, rotation references, gear sets, and character tools - built for the Casual Heroes community.</p>
-    <p class="text-indigo-300 text-sm mb-6">Link your character. Save your gear sets. Share with your FC.</p>
-    <div class="flex flex-col sm:flex-row gap-3 justify-center">
-      <a href="/ffxiv/tools/"
-         class="inline-flex items-center gap-2 bg-indigo-700 hover:bg-indigo-600 text-white font-semibold px-6 py-3 rounded-xl transition">
-        <i class="fas fa-tools mr-1"></i>FFXIV Tools
-      </a>
-      <a href="/ffxiv/apply/"
-         class="inline-flex items-center gap-2 bg-rose-700 hover:bg-rose-600 text-white font-semibold px-6 py-3 rounded-xl transition">
-        <i class="fas fa-scroll mr-1"></i>Apply to FC
-      </a>
-      <a href="https://discord.gg/eVRDkkPpNq" target="_blank"
-         class="flex items-center justify-center gap-2 bg-neutral-800 hover:bg-neutral-700 text-white font-semibold px-6 py-3 rounded-xl transition">
-         <i class="fab fa-discord text-lg"></i>Join our FC on Discord
-      </a>
-    </div>
   </div>
 
 </section>

@@ -10,8 +10,10 @@ from app.questlog_web.views_pages import (
     _soulslike_aow_regulation,
     api_sl_aow,
     api_sl_err_aow_skills,
+    api_sl_err_enkindling,
     api_sl_err_enkindling_eligible,
 )
+from app.questlog_web.er_err_regulation_release import VERSIONS, category_payload
 
 
 class _Result:
@@ -46,6 +48,60 @@ class SoulslikeAowRegulationTests(SimpleTestCase):
     def setUp(self):
         self.factory = RequestFactory()
 
+    def test_enkindling_damage_proc_contract_matches_regulation_chains(self):
+        path = (
+            Path(__file__).parent
+            / 'elden_ring_reforged/data/'
+            / 'err_enkindling_damage_procs_v2_3_7_1.json'
+        )
+        contract = json.loads(path.read_text(encoding='utf-8'))
+        self.assertEqual(contract['regulation_version'], '2.3.7.1')
+        self.assertEqual(len(contract['resolved_bonus_damage_procs']), 9)
+        self.assertFalse(
+            contract['calculation_contract']['raw_attack_power_is_sheet_ar']
+        )
+        categories = {
+            name: {
+                int(row['id']): row['fields']
+                for row in category_payload('err', name)['rows']
+            }
+            for name in ('sp_effect', 'behavior_pc', 'bullet', 'atk_pc')
+        }
+        for proc in contract['resolved_bonus_damage_procs']:
+            evidence = proc['evidence']
+            self.assertEqual(
+                categories['sp_effect'][
+                    evidence['sp_effect_param_id']
+                ]['behaviorId'],
+                evidence['behavior_param_pc_id'],
+            )
+            self.assertEqual(
+                categories['behavior_pc'][
+                    evidence['behavior_param_pc_id']
+                ]['refId'],
+                evidence['bullet_param_id'],
+            )
+            self.assertEqual(
+                categories['bullet'][evidence['bullet_param_id']][
+                    'atkId_Bullet'
+                ],
+                evidence['atk_param_pc_id'],
+            )
+            self.assertEqual(
+                categories['atk_pc'][evidence['atk_param_pc_id']][
+                    evidence['atk_param_field']
+                ],
+                proc['raw_attack_power'],
+            )
+            self.assertFalse(proc['sheet_ar_inclusion'])
+
+        unresolved = contract['unresolved_bonus_damage_procs']
+        self.assertEqual(
+            {(row['affix'], row['star']) for row in unresolved},
+            {('Twinbird', 3), ('Decaying', 3)},
+        )
+        self.assertTrue(all(not row['sheet_ar_inclusion'] for row in unresolved))
+
     def test_cragblade_exactly_excludes_whips_in_both_games(self):
         catalog = _soulslike_aow_regulation()['games']
         for game in ('elden_ring', 'err'):
@@ -76,7 +132,7 @@ class SoulslikeAowRegulationTests(SimpleTestCase):
 
     def test_err_2322_decodes_dlc_weapon_category_bitfields(self):
         err = _soulslike_aow_regulation()['games']['err']
-        self.assertEqual(err['regulation_version'], '2.3.6.3')
+        self.assertEqual(err['regulation_version'], VERSIONS['err'])
         ashes = err['ashes']
         self.assertEqual(
             ashes['Piercing Throw']['compatible_weapon_types'],
@@ -185,6 +241,70 @@ class SoulslikeAowRegulationTests(SimpleTestCase):
             variant['compatible_weapon_types'] for variant in variants
         ))
 
+    def test_enkindling_api_uses_current_sheet_and_context_contracts(self):
+        class EnkindlingDb:
+            def execute(self, statement, params=None):
+                sql = str(statement)
+                if "sl_err_enkindling_system" in sql:
+                    return _Result([])
+                return _Result([
+                    (
+                        'Sovereign', 'Heavy',
+                        '+4 Poise, x1.025 Equip Load',
+                        'Successful skill hits grant faster recovery',
+                        'x1.05 Attack Power of Redmane skills',
+                        '{"type":"poise_and_equip_load","poise":4,"equip_load_mult":1.025}',
+                        None, None,
+                    ),
+                    (
+                        'Sanguine', 'Blood',
+                        '+1 Faith, +1 Arcane',
+                        'Weapon hits deal bonus Fire Damage',
+                        'Status Bleed from skills deals x1.15 damage',
+                        None, None, None,
+                    ),
+                ])
+
+        @contextmanager
+        def fake_session():
+            yield EnkindlingDb()
+
+        request = self.factory.get('/api/soulslike/err/enkindling/')
+        with patch(
+            'app.questlog_web.views_pages.get_db_session',
+            side_effect=fake_session,
+        ):
+            payload = json.loads(api_sl_err_enkindling(request).content)
+
+        sovereign = payload['affixes'][0]
+        self.assertEqual(sovereign['tiers'][0]['text'], '+4 Poise, x1.01 Equip Load')
+        self.assertEqual(
+            sovereign['tiers'][0]['static_effect']['equip_load_mult'], 1.01
+        )
+        self.assertEqual(
+            sovereign['tiers'][2]['context_effect'],
+            {
+                'type': 'skill_family_damage_mult',
+                'skill_family': 'Redmane',
+                'damage_type': 'all',
+                'value': 1.05,
+                'source_sp_effect_id': 2010070,
+            },
+        )
+        sanguine = next(
+            affix for affix in payload['affixes']
+            if affix['name'] == 'Sanguine'
+        )
+        self.assertEqual(
+            sanguine['tiers'][1]['damage_proc']['raw_attack_power'], 18
+        )
+        self.assertEqual(
+            sanguine['tiers'][1]['damage_proc']['evidence'][
+                'sp_effect_param_id'
+            ],
+            2001140,
+        )
+
     def test_eligible_endpoint_returns_exact_variant_rows(self):
         class EnkindlingDb:
             def execute(self, statement, params=None):
@@ -260,7 +380,7 @@ class SoulslikeAowRegulationTests(SimpleTestCase):
             side_effect=fake_session,
         ):
             payload = json.loads(api_sl_err_aow_skills(request).content)
-        self.assertEqual(payload['regulation_version'], '2.3.6.3')
+        self.assertEqual(payload['regulation_version'], VERSIONS['err'])
 
         cragblade = payload['skills'][0]
         self.assertEqual(cragblade['editorial_armaments'], 'Melee Armaments - No Whips')

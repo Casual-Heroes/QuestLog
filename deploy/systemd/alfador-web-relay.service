@@ -1,0 +1,25 @@
+[Unit]
+Description=QuestLog private Alfador web voice relay
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=/srv/ch-webserver/deploy/alfador-ai/core-assistant
+EnvironmentFile=/etc/casual-heroes/alfador-web.env
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/srv/ch-webserver/chwebsiteprj/bin/python -m alphador_core.assistant_modules.web_body
+Restart=on-failure
+RestartSec=3
+UMask=0077
+StateDirectory=alfador-web-relay
+StateDirectoryMode=0700
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

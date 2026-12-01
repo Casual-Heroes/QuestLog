@@ -1,0 +1,20 @@
+{% extends "questlog_web/base_web.html" %}
+{% block title %}Alfador Tracker connections | QuestLog{% endblock %}
+{% block web_content %}
+<main class="mx-auto max-w-3xl px-6 py-12 text-neutral-100">
+  <h1 class="text-3xl font-bold">Alfador Tracker connections</h1>
+  <p class="mt-4">Revoke one connection without changing other devices or your legacy Tracker key. Device labels are supplied by the app; they are not proof of hardware identity.</p>
+  {% for device in tracker_devices %}
+  <section class="my-5 rounded border border-neutral-700 p-5">
+    <h2 class="text-xl font-semibold">{{ device.device_name }}</h2>
+    <p>Approved {{ device.created_at }} · Expires {{ device.expires_at }}</p>
+    <p class="break-words">{{ device.scopes }}</p>
+    <form method="post" class="mt-4">{% csrf_token %}
+      <input type="hidden" name="grant_id" value="{{ device.id }}">
+      <button type="submit" name="decision" value="revoke" class="rounded border border-red-400 px-4 py-2">Revoke this connection</button>
+    </form>
+  </section>
+  {% empty %}<p class="mt-6">No active Alfador Tracker connections.</p>{% endfor %}
+  <p>Local tracking remains available when disconnected. This page does not control Alfador Core, Corvus, or other QuestLog clients.</p>
+</main>
+{% endblock %}

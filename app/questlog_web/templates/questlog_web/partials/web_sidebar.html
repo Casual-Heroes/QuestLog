@@ -3,7 +3,7 @@
 <!-- Web QuestLog Sidebar Navigation (No Discord dependency) -->
 <div id="web-sidebar" class="fixed inset-y-0 left-0 z-50 w-56 bg-neutral-900 border-r border-neutral-800 transform -translate-x-full lg:translate-x-0 transition-transform duration-300 ease-in-out flex flex-col overflow-hidden">
   <!-- Collapse button -->
-  <button type="button" data-sidebar-action="collapse" title="Hide sidebar"
+  <button type="button" data-sidebar-action="close" aria-label="Close menu" title="Close menu"
           class="absolute top-3 right-2 z-10 text-gray-600 hover:text-gray-300 transition p-1 rounded hover:bg-neutral-800">
     <i class="fas fa-chevron-left text-xs"></i>
   </button>
@@ -365,6 +365,11 @@
           <i class="fas fa-shield-alt text-gray-400 group-hover:text-purple-400"></i>
           <span>Communities</span>
         </a>
+        {% url 'gamer_hubs' as gamer_hubs_url %}{% if gamer_hubs_url %}
+        <a href="{{ gamer_hubs_url }}" class="nav-item {% if active_page == 'gamer_hubs' %}active{% endif %} flex items-center gap-3 px-3 py-1.5 rounded-lg text-sm transition group">
+          <i class="fas fa-gamepad text-gray-400" aria-hidden="true"></i><span>Player Hubs</span>
+        </a>
+        {% endif %}
         <a href="{% url 'questlog_web_creators' %}"
            class="nav-item {% if active_page == 'creators' %}active{% endif %} flex items-center gap-3 px-3 py-1.5 rounded-lg text-sm transition group">
           <i class="fas fa-star text-gray-400 group-hover:text-yellow-400"></i>
@@ -416,51 +421,7 @@
             <i data-ql-disclosure-chevron class="fas fa-chevron-down text-[10px] text-gray-600 transition-transform duration-200 {% if active_page == 'ffxiv' or active_page == 'ffxiv_apply' or active_page|slice:':5' == 'ffxiv' %}rotate-180{% endif %}"></i>
           </button>
           <div data-ql-disclosure-panel class="{% if not active_page == 'ffxiv' and not active_page == 'ffxiv_apply' and not active_page|slice:':5' == 'ffxiv' %}hidden {% endif %}ml-4 mt-0.5 space-y-0.5 border-l border-neutral-800 pl-3">
-            <a href="/ffxiv/" class="flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs text-gray-400 hover:text-white hover:bg-neutral-800 transition {% if active_page == 'ffxiv' %}text-white bg-neutral-800{% endif %}">
-              <i class="fas fa-users text-[10px] text-indigo-400 flex-shrink-0"></i> Guild Page
-            </a>
-            <a href="/ffxiv/apply/" class="flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs text-gray-400 hover:text-white hover:bg-neutral-800 transition {% if active_page == 'ffxiv_apply' %}text-white bg-neutral-800{% endif %}">
-              <i class="fas fa-scroll text-[10px] text-rose-400 flex-shrink-0"></i> Apply to FC
-            </a>
-            <a href="/ffxiv/tools/" class="flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs text-gray-400 hover:text-white hover:bg-neutral-800 transition {% if active_page == 'ffxiv_tools' %}text-white bg-neutral-800{% endif %}">
-              <i class="fas fa-tools text-[10px] text-blue-400 flex-shrink-0"></i> Tools Hub
-            </a>
-            <a href="/ffxiv/tools/collection/" class="flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs text-gray-400 hover:text-white hover:bg-neutral-800 transition {% if active_page == 'ffxiv_collection' %}text-white bg-neutral-800{% endif %}">
-              <i class="fas fa-dragon text-[10px] text-yellow-400 flex-shrink-0"></i> Collection
-            </a>
-            <a href="/ffxiv/tools/deep-dungeon/" class="flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs text-gray-400 hover:text-white hover:bg-neutral-800 transition {% if active_page == 'ffxiv_deep_dungeon' %}text-white bg-neutral-800{% endif %}">
-              <i class="fas fa-dungeon text-[10px] text-purple-400 flex-shrink-0"></i> Deep Dungeons
-            </a>
-            <a href="/ffxiv/tools/fc/" class="flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs text-gray-400 hover:text-white hover:bg-neutral-800 transition {% if active_page == 'ffxiv_fc' %}text-white bg-neutral-800{% endif %}">
-              <i class="fas fa-users text-[10px] text-rose-400 flex-shrink-0"></i> FC Progression
-            </a>
-            <a href="/ffxiv/tools/field-ops/" class="flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs text-gray-400 hover:text-white hover:bg-neutral-800 transition {% if active_page == 'ffxiv_field_ops' %}text-white bg-neutral-800{% endif %}">
-              <i class="fas fa-map-marked-alt text-[10px] text-emerald-400 flex-shrink-0"></i> Field Ops
-            </a>
-            <a href="/ffxiv/tools/gathering/" class="flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs text-gray-400 hover:text-white hover:bg-neutral-800 transition {% if active_page == 'ffxiv_gathering' %}text-white bg-neutral-800{% endif %}">
-              <i class="fas fa-leaf text-[10px] text-green-400 flex-shrink-0"></i> Gathering Timers
-            </a>
-            <a href="/ffxiv/tools/housing/" class="flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs text-gray-400 hover:text-white hover:bg-neutral-800 transition {% if active_page == 'ffxiv_housing' %}text-white bg-neutral-800{% endif %}">
-              <i class="fas fa-home text-[10px] text-teal-400 flex-shrink-0"></i> Housing
-            </a>
-            <a href="/ffxiv/tools/hunt-board/" class="flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs text-gray-400 hover:text-white hover:bg-neutral-800 transition {% if active_page == 'ffxiv_hunt_board' %}text-white bg-neutral-800{% endif %}">
-              <i class="fas fa-crosshairs text-[10px] text-orange-400 flex-shrink-0"></i> Hunt Board
-            </a>
-            <a href="/ffxiv/tools/job-guides/" class="flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs text-gray-400 hover:text-white hover:bg-neutral-800 transition {% if active_page == 'ffxiv_job_guides' or active_page == 'ffxiv_job_hub' or active_page == 'ffxiv_guide_detail' or active_page == 'ffxiv_guide_editor' %}text-white bg-neutral-800{% endif %}">
-              <i class="fas fa-book-open text-[10px] text-sky-400 flex-shrink-0"></i> Job Guides
-            </a>
-            <a href="/ffxiv/tools/market-board/" class="flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs text-gray-400 hover:text-white hover:bg-neutral-800 transition {% if active_page == 'ffxiv_market_board' %}text-white bg-neutral-800{% endif %}">
-              <i class="fas fa-coins text-[10px] text-amber-400 flex-shrink-0"></i> Market Board
-            </a>
-            <a href="/ffxiv/tools/ocean-fishing/" class="flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs text-gray-400 hover:text-white hover:bg-neutral-800 transition {% if active_page == 'ffxiv_ocean_fishing' %}text-white bg-neutral-800{% endif %}">
-              <i class="fas fa-fish text-[10px] text-cyan-400 flex-shrink-0"></i> Ocean Fishing
-            </a>
-            <a href="/ffxiv/tools/resets/" class="flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs text-gray-400 hover:text-white hover:bg-neutral-800 transition {% if active_page == 'ffxiv_resets' %}text-white bg-neutral-800{% endif %}">
-              <i class="fas fa-redo text-[10px] text-purple-400 flex-shrink-0"></i> Reset Checklist
-            </a>
-            <a href="/ffxiv/tools/triple-triad/" class="flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs text-gray-400 hover:text-white hover:bg-neutral-800 transition {% if active_page == 'ffxiv_triple_triad' %}text-white bg-neutral-800{% endif %}">
-              <i class="fas fa-clone text-[10px] text-teal-400 flex-shrink-0"></i> Triple Triad
-            </a>
+            {% include "questlog_web/partials/ffxiv_navigation.html" with sidebar_mode=True %}
           </div>
         </div>
         <a href="{% url 'questlog_web_gameservers' %}"
@@ -788,10 +749,10 @@
     <div class="flex items-center justify-between px-1 text-[10px] text-gray-600">
       <span>QuestLog <span class="ml-1 rounded-full border border-indigo-500/30 bg-indigo-500/20 px-1 py-px text-[8px] font-semibold text-indigo-300">BETA</span></span>
       <div class="flex items-center gap-2">
-        {% if DISCORD_INVITE_URL %}<a href="{{ DISCORD_INVITE_URL }}" target="_blank" class="hover:text-indigo-400 transition">
+        {% if DISCORD_INVITE_URL %}<a href="{{ DISCORD_INVITE_URL }}" target="_blank" rel="noopener" class="hover:text-indigo-400 transition">
           <i class="fab fa-discord"></i>
         </a>{% endif %}
-        <a href="https://github.com/Casual-Heroes/QuestLog" target="_blank" class="hover:text-white transition">
+        <a href="https://github.com/Casual-Heroes/QuestLog" target="_blank" rel="noopener" class="hover:text-white transition">
           <i class="fab fa-github"></i>
         </a>
       </div>
@@ -803,7 +764,7 @@
 <div id="sidebar-overlay" class="fixed inset-0 bg-black/60 z-40 lg:hidden hidden" data-sidebar-action="toggle"></div>
 
 <!-- Mobile Menu Button (desktop-tablet only - mobile uses header hamburger) -->
-<button data-sidebar-action="toggle" type="button"
+<button id="sidebar-tablet-toggle" data-sidebar-action="toggle" type="button" aria-label="Menu" aria-controls="web-sidebar" aria-expanded="false"
         class="fixed top-4 left-4 z-40 hidden md:block lg:hidden bg-neutral-900 border border-neutral-800 text-white p-2 rounded-lg shadow-lg hover:bg-neutral-800 transition">
   <i class="fas fa-bars"></i>
 </button>
@@ -870,13 +831,6 @@
 }
 .ql-progress-tier-5::-moz-progress-bar {
   background: linear-gradient(to right, #eab308, #fde047);
-}
-.ql-sidebar-collapsed {
-  transform: translateX(-100%) !important;
-}
-.ql-main-sidebar-collapsed,
-.ql-banner-sidebar-collapsed {
-  margin-left: 0 !important;
 }
 .ql-sidebar-menu-label {
   writing-mode: vertical-rl;
@@ -977,20 +931,65 @@
 </div>
 
 <script nonce="{{ request.csp_nonce }}">
-function toggleSidebar() {
-  const sidebar = document.getElementById('web-sidebar');
-  const overlay = document.getElementById('sidebar-overlay');
+const questlogDesktopMenu = window.matchMedia('(min-width: 1024px)');
+const questlogSidebar = document.getElementById('web-sidebar');
+const questlogSidebarOverlay = document.getElementById('sidebar-overlay');
+const questlogMenuButtons = document.querySelectorAll('button[data-sidebar-action="toggle"]');
 
-  sidebar.classList.toggle('-translate-x-full');
-  overlay.classList.toggle('hidden');
+function sidebarIsOpen() {
+  return questlogDesktopMenu.matches
+    ? !document.documentElement.classList.contains('ql-sidebar-is-collapsed')
+    : !questlogSidebar.classList.contains('-translate-x-full');
 }
+
+function updateSidebarAccessibility() {
+  const open = sidebarIsOpen();
+  questlogSidebar.inert = !open;
+  questlogMenuButtons.forEach(button => button.setAttribute('aria-expanded', String(open)));
+}
+
+function closeSidebar() {
+  if (questlogDesktopMenu.matches) collapseSidebar();
+  else {
+    questlogSidebar.classList.add('-translate-x-full');
+    questlogSidebarOverlay.classList.add('hidden');
+    updateSidebarAccessibility();
+  }
+  const trigger = [...questlogMenuButtons].find(button => button.offsetWidth)
+    || document.getElementById('sidebar-expand-tab');
+  trigger?.focus();
+}
+
+function toggleSidebar() {
+  if (sidebarIsOpen()) {
+    closeSidebar();
+    return;
+  }
+  if (questlogDesktopMenu.matches) expandSidebar();
+  else {
+    questlogSidebar.classList.remove('-translate-x-full');
+    questlogSidebarOverlay.classList.remove('hidden');
+    updateSidebarAccessibility();
+    questlogSidebar.querySelector('[data-sidebar-action="close"]').focus();
+  }
+}
+
+questlogDesktopMenu.addEventListener('change', () => {
+  questlogSidebar.classList.add('-translate-x-full');
+  questlogSidebarOverlay.classList.add('hidden');
+  updateSidebarAccessibility();
+});
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && !questlogDesktopMenu.matches && sidebarIsOpen()) closeSidebar();
+});
+updateSidebarAccessibility();
 
 document.querySelectorAll('[data-sidebar-action]').forEach(element => {
   element.addEventListener('click', event => {
     event.preventDefault();
     const actions = {
       toggle: toggleSidebar,
-      collapse: collapseSidebar,
+      close: closeSidebar,
       expand: expandSidebar,
       'my-servers': toggleMyServers,
       'server-admin': toggleServerAdmin,
@@ -1097,10 +1096,25 @@ const NOTIF_ICONS = {
   account_security: 'fas fa-user-shield text-amber-400',
 };
 
+function trustedNotificationUrl(value) {
+  if (typeof value !== 'string' || !value.trim() || value === '#') return null;
+  try {
+    const destination = new URL(value, window.location.origin);
+    if (destination.origin !== window.location.origin ||
+        !['http:', 'https:'].includes(destination.protocol) ||
+        destination.username || destination.password) return null;
+    // Support older workers that still emit the /ql/ prefix.
+    if (destination.pathname.startsWith('/ql/')) {
+      destination.pathname = destination.pathname.slice(3);
+    }
+    return destination.href;
+  } catch {
+    return null;
+  }
+}
+
 function notificationDestination(notification, actor) {
-  let href = notification.target_url || '';
-  // Normalize links emitted by workers from before QuestLog moved to root URLs.
-  if (href.startsWith('/ql/')) href = href.slice(3);
+  const href = trustedNotificationUrl(notification.target_url);
   if (href) return href;
 
   const targetId = Number(notification.target_id);
@@ -1129,8 +1143,8 @@ async function loadNotifications() {
       list.innerHTML = '<p class="text-gray-500 text-sm text-center py-8">No notifications</p>';
       return;
     }
-    const esc = s => { if (!s) return ''; const d = document.createElement('div'); d.textContent = s; return d.innerHTML; };
-    list.innerHTML = data.notifications.map(n => {
+    const esc = s => { if (!s) return ''; const d = document.createElement('div'); d.textContent = s; return d.innerHTML.replaceAll('"', '&quot;'); };
+    list.innerHTML = data.notifications.filter(n => /^\d+$/.test(String(n.id))).map(n => {
       const actor = n.actor || {};
       const unread = !n.is_read ? 'bg-indigo-500/10 border-indigo-500/20' : 'bg-neutral-800/30 border-transparent';
       const icon = NOTIF_ICONS[n.type] || 'fas fa-bell text-gray-400';
@@ -1169,15 +1183,15 @@ function timeAgoNotif(ts) {
 }
 
 async function markReadAndGo(id, href) {
-  const shouldNavigate = href && href !== '#';
+  const destination = trustedNotificationUrl(href);
   try {
     await csrfFetch(`/api/notifications/${id}/read/`, { method: 'POST' });
     pollNotifCount();
   } catch(e) {
     // Navigation should still work if marking the alert read fails.
   }
-  if (shouldNavigate) {
-    window.location.href = href;
+  if (destination) {
+    window.location.assign(destination);
   } else {
     loadNotifications();
   }
@@ -1244,38 +1258,23 @@ async function checkWhatsNewBadge() {
 document.addEventListener('DOMContentLoaded', checkWhatsNewBadge);
 
 function collapseSidebar() {
-  var sidebar = document.getElementById('web-sidebar');
-  var tab = document.getElementById('sidebar-expand-tab');
-  var main = document.getElementById('ql-main-content');
-  var banner = document.getElementById('ql-email-banner');
   document.documentElement.classList.add('ql-sidebar-is-collapsed');
-  if (sidebar) sidebar.classList.add('ql-sidebar-collapsed');
-  if (tab) { tab.classList.remove('hidden'); tab.classList.add('flex'); }
-  if (main) main.classList.add('ql-main-sidebar-collapsed');
-  if (banner) banner.classList.add('ql-banner-sidebar-collapsed');
   try { localStorage.setItem('ql_sidebar_collapsed', '1'); } catch(e) {}
+  updateSidebarAccessibility();
 }
 
 function expandSidebar() {
-  var sidebar = document.getElementById('web-sidebar');
-  var tab = document.getElementById('sidebar-expand-tab');
-  var main = document.getElementById('ql-main-content');
-  var banner = document.getElementById('ql-email-banner');
   document.documentElement.classList.remove('ql-sidebar-is-collapsed');
-  if (sidebar) sidebar.classList.remove('ql-sidebar-collapsed');
-  if (tab) { tab.classList.add('hidden'); tab.classList.remove('flex'); }
-  if (main) main.classList.remove('ql-main-sidebar-collapsed');
-  if (banner) banner.classList.remove('ql-banner-sidebar-collapsed');
   try { localStorage.setItem('ql_sidebar_collapsed', '0'); } catch(e) {}
+  updateSidebarAccessibility();
+  if (!document.querySelector('.ql-topbar-menu')) {
+    questlogSidebar.querySelector('[data-sidebar-action="close"]').focus();
+  }
 }
 
-// Restore collapsed states on page load
+// Restore independently saved navigation sections.
 (function() {
   try {
-    if (window.matchMedia('(min-width: 1024px)').matches &&
-        localStorage.getItem('ql_sidebar_collapsed') !== '0') {
-      setTimeout(collapseSidebar, 0);
-    }
     if (localStorage.getItem('ql_my_servers_collapsed') === '1') {
       setTimeout(function() {
         var p = document.getElementById('my-servers-panel');

@@ -1,0 +1,34 @@
+{
+  "schema": "questlog.ai-research.native-worker-probes.v1",
+  "date": "2026-11-11",
+  "status": "passed",
+  "identity": "operator_process_not_installed_www_data_service",
+  "shared_cache_acl_warnings": true,
+  "permissions_changed": false,
+  "private_records_requested": false,
+  "grants_issued": false,
+  "authenticated_broker_owner_acceptance": false,
+  "probes": [
+    {
+      "game": "elden_ring",
+      "operation": "search",
+      "pin_verify_seconds": 1.084,
+      "worker_seconds": 4.437
+    },
+    {
+      "game": "err",
+      "operation": "search",
+      "pin_verify_seconds": 1.075,
+      "worker_seconds": 8.639
+    },
+    {
+      "game": "ffxiv",
+      "operation": "ffxiv-gathering",
+      "pin_verify_seconds": 0.068,
+      "worker_seconds": 2.431
+    }
+  ],
+  "eight_native_reference_cases_repeatable": true,
+  "desktop_calculator_parity_claimed": false,
+  "production_latency_acceptance": false
+}

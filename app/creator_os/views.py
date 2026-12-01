@@ -10,6 +10,7 @@ from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import render
 from django.views.decorators.http import require_GET, require_POST
 from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.cache import never_cache
 from django_ratelimit.decorators import ratelimit
 
 from app.db import get_db_session
@@ -129,6 +130,7 @@ def _paginate_clip_reel(reel, params, page_size=24):
     return reel
 
 
+@never_cache
 @creator_os_required
 @require_GET
 def creator_os_dashboard(request):
@@ -164,6 +166,7 @@ def creator_os_dashboard(request):
     return render(request, "questlog_web/creator_os_app.html", {
         "web_user": request.web_user, "active_page": "creator_os", "creator_os": data,
         "creator_os_view": active_view,
+        "creator_recording_enabled": getattr(settings, 'CREATOR_RECORDING_ENABLED', False),
         "marker_types": [{"value": key, "label": value} for key, value in MARKER_TYPE_LABELS.items()],
         "project_formats": [{"value": key, "label": value} for key, value in PROJECT_FORMAT_LABELS.items()],
         "project_statuses": [{"value": key, "label": value} for key, value in PROJECT_STATUS_LABELS.items()],
@@ -174,6 +177,7 @@ def creator_os_dashboard(request):
     })
 
 
+@never_cache
 @creator_os_required
 @require_GET
 def api_creator_os_dashboard(request):

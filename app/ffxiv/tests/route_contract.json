@@ -1,5 +1,13 @@
 [
   {
+    "name": null,
+    "route": "alfador-tracker/ffxiv/links/<str:link_id>/"
+  },
+  {
+    "name": "alfador_web_ffxiv_handoff",
+    "route": "alfador/handoffs/ffxiv/"
+  },
+  {
     "name": "api_admin_ffxiv_applications",
     "route": "api/admin/ffxiv/applications/"
   },
@@ -128,6 +136,22 @@
     "route": "api/ffxiv/hunt/subs/save/"
   },
   {
+    "name": "api_ffxiv_items",
+    "route": "api/ffxiv/items/"
+  },
+  {
+    "name": "api_ffxiv_item",
+    "route": "api/ffxiv/items/<int:item_id>/"
+  },
+  {
+    "name": "ffxiv_journey_state",
+    "route": "api/ffxiv/journeys/<str:token>/state/"
+  },
+  {
+    "name": "api_mb_activity",
+    "route": "api/ffxiv/mb/activity/"
+  },
+  {
     "name": "api_mb_prices",
     "route": "api/ffxiv/mb/prices/"
   },
@@ -176,6 +200,126 @@
     "route": "api/ffxiv/world-status/"
   },
   {
+    "name": "alfador_core_ffxiv_handoff",
+    "route": "api/v1/alfador-ai/ffxiv-handoff/"
+  },
+  {
+    "name": "alfador_core_ffxiv_collection",
+    "route": "api/v1/alfador-ai/ffxiv/collections/lookup/"
+  },
+  {
+    "name": "alfador_core_ffxiv_collection_selection",
+    "route": "api/v1/alfador-ai/ffxiv/collections/selection/"
+  },
+  {
+    "name": null,
+    "route": "api/v1/alfador-tracker/ffxiv/companion/collections/openapi/"
+  },
+  {
+    "name": null,
+    "route": "api/v1/alfador-tracker/ffxiv/companion/journeys/<str:journey_id>/automatic-relics/"
+  },
+  {
+    "name": null,
+    "route": "api/v1/alfador-tracker/ffxiv/companion/journeys/<str:journey_id>/observations/"
+  },
+  {
+    "name": null,
+    "route": "api/v1/alfador-tracker/ffxiv/companion/journeys/<str:journey_id>/presentation/"
+  },
+  {
+    "name": null,
+    "route": "api/v1/alfador-tracker/ffxiv/companion/journeys/<str:journey_id>/state/"
+  },
+  {
+    "name": null,
+    "route": "api/v1/alfador-tracker/ffxiv/journeys/"
+  },
+  {
+    "name": null,
+    "route": "api/v1/alfador-tracker/ffxiv/journeys/<str:journey_id>/"
+  },
+  {
+    "name": null,
+    "route": "api/v1/alfador-tracker/ffxiv/journeys/<str:journey_id>/collection-milestones/"
+  },
+  {
+    "name": null,
+    "route": "api/v1/alfador-tracker/ffxiv/journeys/<str:journey_id>/collection-milestones/manifest/"
+  },
+  {
+    "name": null,
+    "route": "api/v1/alfador-tracker/ffxiv/journeys/<str:journey_id>/collections/<str:category>/"
+  },
+  {
+    "name": null,
+    "route": "api/v1/alfador-tracker/ffxiv/journeys/<str:journey_id>/control/"
+  },
+  {
+    "name": null,
+    "route": "api/v1/alfador-tracker/ffxiv/journeys/<str:journey_id>/events/"
+  },
+  {
+    "name": null,
+    "route": "api/v1/alfador-tracker/ffxiv/journeys/<str:journey_id>/goals/"
+  },
+  {
+    "name": null,
+    "route": "api/v1/alfador-tracker/ffxiv/journeys/<str:journey_id>/moments/"
+  },
+  {
+    "name": null,
+    "route": "api/v1/alfador-tracker/ffxiv/journeys/<str:journey_id>/operations/<str:operation_id>/"
+  },
+  {
+    "name": null,
+    "route": "api/v1/alfador-tracker/ffxiv/journeys/<str:journey_id>/plan/"
+  },
+  {
+    "name": null,
+    "route": "api/v1/alfador-tracker/ffxiv/journeys/<str:journey_id>/quest-journal/"
+  },
+  {
+    "name": null,
+    "route": "api/v1/alfador-tracker/ffxiv/journeys/<str:journey_id>/relic-milestones/"
+  },
+  {
+    "name": null,
+    "route": "api/v1/alfador-tracker/ffxiv/journeys/<str:journey_id>/relic-milestones/manifest/"
+  },
+  {
+    "name": null,
+    "route": "api/v1/alfador-tracker/ffxiv/journeys/<str:journey_id>/select-goals/"
+  },
+  {
+    "name": null,
+    "route": "api/v1/alfador-tracker/ffxiv/journeys/<str:journey_id>/watchlist-snapshots/"
+  },
+  {
+    "name": null,
+    "route": "api/v1/alfador-tracker/ffxiv/journeys/<str:journey_id>/watchlist/"
+  },
+  {
+    "name": null,
+    "route": "api/v1/alfador-tracker/ffxiv/links/"
+  },
+  {
+    "name": null,
+    "route": "api/v1/alfador-tracker/ffxiv/links/<str:link_id>/"
+  },
+  {
+    "name": null,
+    "route": "api/v1/alfador-tracker/ffxiv/manifest/"
+  },
+  {
+    "name": null,
+    "route": "api/v1/alfador-tracker/ffxiv/openapi/"
+  },
+  {
+    "name": null,
+    "route": "api/v1/alfador-tracker/setup/<str:operation_id>/ffxiv-binding/"
+  },
+  {
     "name": null,
     "route": "ffxiv"
   },
@@ -192,12 +336,60 @@
     "route": "ffxiv/builds/"
   },
   {
+    "name": "ffxiv_characters",
+    "route": "ffxiv/characters/"
+  },
+  {
+    "name": "ffxiv_public_character",
+    "route": "ffxiv/characters/<str:lodestone_id>/"
+  },
+  {
+    "name": "ffxiv_collection_catalog",
+    "route": "ffxiv/collections/"
+  },
+  {
+    "name": "ffxiv_collection_category",
+    "route": "ffxiv/collections/<slug:category>/"
+  },
+  {
+    "name": "ffxiv_collection_entry",
+    "route": "ffxiv/collections/<slug:category>/<int:entry_id>/"
+  },
+  {
+    "name": "ffxiv_companion_presentation_asset",
+    "route": "ffxiv/companion/assets/<str:kind>/<int:identity>/"
+  },
+  {
+    "name": "ffxiv_items",
+    "route": "ffxiv/items/"
+  },
+  {
+    "name": "ffxiv_item",
+    "route": "ffxiv/items/<int:item_id>/"
+  },
+  {
+    "name": "ffxiv_journey_invite",
+    "route": "ffxiv/journey-share/<str:share_id>/"
+  },
+  {
+    "name": null,
+    "route": "ffxiv/journeys/"
+  },
+  {
+    "name": "ffxiv_quest",
+    "route": "ffxiv/quests/<int:quest_id>/"
+  },
+  {
     "name": "ffxiv_tools",
     "route": "ffxiv/tools/"
   },
   {
     "name": "ffxiv_collection",
     "route": "ffxiv/tools/collection/"
+  },
+  {
+    "name": "ffxiv_equipped_item",
+    "route": "ffxiv/tools/collection/gear/item/"
   },
   {
     "name": "ffxiv_deep_dungeon",
@@ -244,12 +436,24 @@
     "route": "ffxiv/tools/job-guides/guide/<slug:slug>/edit/"
   },
   {
+    "name": "ffxiv_journeys",
+    "route": "ffxiv/tools/journeys/"
+  },
+  {
+    "name": "ffxiv_journey",
+    "route": "ffxiv/tools/journeys/<str:token>/"
+  },
+  {
     "name": "ffxiv_market_board",
     "route": "ffxiv/tools/market-board/"
   },
   {
     "name": "ffxiv_ocean_fishing",
     "route": "ffxiv/tools/ocean-fishing/"
+  },
+  {
+    "name": "ffxiv_relics",
+    "route": "ffxiv/tools/relics/"
   },
   {
     "name": "ffxiv_resets",

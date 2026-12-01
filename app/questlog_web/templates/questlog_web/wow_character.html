@@ -1,0 +1,170 @@
+{% extends "questlog_web/wow_reference_page.html" %}
+
+{% block wow_reference_character %}{% endblock %}
+{% block wow_reference_header %}{% endblock %}
+{% block extra_css %}
+{{ block.super }}
+<style nonce="{{ request.csp_nonce }}">
+  .ql-armory{--ac:#f2bc62;--label:#bcb3c5;--line:#34303b;display:grid;gap:1.25rem;color:#f6eff9;color-scheme:dark}
+  .ql-armory :is(h1,h2,h3,p,dl,ul){margin:0}
+  .ql-armory a{color:var(--ac);text-decoration:none}
+  .ql-armory a:hover{text-decoration:underline}
+  .ql-armory :is(a,summary):focus-visible{outline:2px solid var(--ac);outline-offset:4px}
+  .ql-armory .armory-hero{position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);align-items:center;min-height:25rem;overflow:hidden;border:1px solid #59452f;border-radius:1.35rem;background:radial-gradient(ellipse at 78% 60%,#795b3766,transparent 52%),linear-gradient(125deg,#241923,#17141e 52%,#252234)}
+  .ql-armory .armory-hero::before{content:"";position:absolute;inset:0;z-index:-1;background:repeating-linear-gradient(132deg,transparent 0 23px,#f2bc6209 24px 25px);pointer-events:none}
+  .ql-armory .armory-title{padding:clamp(1.35rem,4vw,3.2rem);min-width:0}
+  .ql-armory .eyebrow{font-size:.75rem;font-weight:750;letter-spacing:.12em;text-transform:uppercase;color:#f1bc69}
+  .ql-armory h1{margin:.4rem 0 .5rem;font-size:clamp(2.3rem,6vw,4.6rem);font-weight:850;line-height:1.03;letter-spacing:-.05em;overflow-wrap:anywhere}
+  .ql-armory h2{font-size:1.3rem;font-weight:800}
+  .ql-armory h3{font-size:.97rem;font-weight:750}
+  .ql-armory .muted{color:var(--label);font-size:.87rem}
+  .ql-armory .armory-role{font-size:clamp(.95rem,2vw,1.15rem);color:#e1d9e8}
+  .ql-armory .armory-portrait{width:100%;height:25rem;object-fit:contain;filter:drop-shadow(0 1.1rem 1.1rem #07060aaa)}
+  .ql-armory .armory-example-art{width:100%;height:25rem;object-fit:cover;object-position:center;opacity:.86}
+  .ql-armory .armory-signup{display:inline-flex;align-items:center;padding:.55rem .9rem;border-radius:.5rem;background:var(--ac);color:#251514}
+  .ql-armory .armory-manage{color:var(--ac);font-weight:700}
+  .ql-armory .armory-metrics,.ql-armory .armory-nav,.ql-armory .armory-links{display:flex;flex-wrap:wrap;gap:.65rem}
+  .ql-armory .armory-metrics{margin-top:1.3rem}
+  .ql-armory .armory-metrics div{min-width:4.75rem;padding:.55rem .75rem;border:1px solid #b9a2ce43;border-radius:.65rem;background:#17131de6}
+  .ql-armory .armory-metrics dd{margin:0;font-size:1.3rem;font-weight:800;font-variant-numeric:tabular-nums}
+  .ql-armory .armory-metrics dt{color:#d7c5dd;font-size:.7rem}
+  .ql-armory .armory-links{margin-top:1rem;gap:.6rem 1rem;font-size:.84rem;font-weight:650}
+  .ql-armory .armory-nav a{padding:.43rem .78rem;border-radius:1rem;border:1px solid var(--line);background:#19161e;font-size:.84rem}
+  .ql-armory .armory-panel{scroll-margin-top:6rem;padding:clamp(1rem,2.6vw,1.6rem);border:1px solid var(--line);border-radius:1rem;background:linear-gradient(150deg,#1c1822,#141218)}
+  .ql-armory .armory-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:.8rem;margin-top:1rem}
+  .ql-armory .armory-tile{min-width:0;padding:.75rem;border:1px solid var(--line);border-radius:.7rem;background:#17141c}
+  .ql-armory details[open]{border-color:#746048}
+  .ql-armory summary{cursor:pointer}
+  .ql-armory .armory-gear summary{display:flex;align-items:center;gap:.6rem;list-style:none}
+  .ql-armory .armory-gear summary::-webkit-details-marker{display:none}
+  .ql-armory .slot-icon{display:grid;place-items:center;flex:0 0 2.15rem;height:2.15rem;border:1px solid #66533a;border-radius:.45rem;background:#392c28;color:var(--ac)}
+  .ql-armory .armory-gear-name{display:block;color:#f4eef8;font-weight:750;overflow-wrap:anywhere}
+  .ql-armory [data-quality="poor"] .armory-gear-name{color:#b5abb9}
+  .ql-armory [data-quality="uncommon"] .armory-gear-name{color:#8bd984}
+  .ql-armory [data-quality="rare"] .armory-gear-name{color:#8ab9ff}
+  .ql-armory [data-quality="epic"] .armory-gear-name{color:#d4a0ff}
+  .ql-armory [data-quality="legendary"] .armory-gear-name{color:#ffb56d}
+  .ql-armory .armory-expand{margin-left:auto;color:var(--ac)}
+  .ql-armory details[open] .armory-expand{transform:rotate(180deg)}
+  .ql-armory .armory-lines{display:grid;gap:.3rem;margin-top:.65rem;color:#dfd5e4;font-size:.87rem}
+  .ql-armory .armory-lines li{overflow-wrap:anywhere}
+  .ql-armory .armory-stat{display:flex;justify-content:space-between;gap:.6rem;padding:.36rem 0;border-bottom:1px solid #302a39;font-size:.89rem}
+  .ql-armory .armory-stat dd{margin:0;text-align:right;font-weight:750;font-variant-numeric:tabular-nums}
+  .ql-armory .armory-meter{display:block;width:100%;height:.6rem;margin:.45rem 0;accent-color:#dba450}
+  .ql-armory .armory-tier+.armory-tier{margin-top:.9rem}
+  .ql-armory .armory-talent+.armory-talent{margin-top:.75rem}
+  .ql-armory .armory-caption{justify-self:end;line-height:1.5}
+  @media(max-width:650px){
+    .ql-armory .armory-hero{grid-template-columns:1fr;min-height:0}
+    .ql-armory :is(.armory-portrait,.armory-example-art){height:18rem}
+  }
+</style>
+{% endblock %}
+
+{% block wow_reference_content %}
+<div class="ql-armory">
+  <header class="armory-hero">
+    <div class="armory-title">
+      <p class="eyebrow">WoW Forever</p>
+      {% if selected_character %}
+      <h1>{{ selected_character.name }}</h1>
+      {% else %}
+      <h1>My Character</h1>
+      <p class="armory-role">Connect Battle.net to see your WoW Forever gear, stats, and talents in QuestLog.</p>
+      <div class="armory-links">
+        {% url 'questlog_wow_character' as character_url %}
+        {% if web_user %}
+        <a class="armory-signup" href="#battle-net">Connect Battle.net</a>
+        {% else %}
+        <a class="armory-signup" href="{% url 'questlog_web_register' %}?next={{ character_url|urlencode }}">Create a QuestLog account</a>
+        <a href="{% url 'questlog_web_login' %}?next={{ character_url|urlencode }}">Sign in</a>
+        {% endif %}
+      </div>
+      {% endif %}
+      {% if selected_character %}
+      <p class="armory-role">{% if character_details.level %}Level {{ character_details.level }} {% endif %}{{ character_details.race }} {{ character_details.class_name }}</p>
+      <p class="muted">{{ character_details.faction }}{% if armory_profile.ruleset %} · {{ armory_profile.ruleset }}{% endif %} · {{ character_details.region|upper }}{% if armory_profile.guild %} · {{ armory_profile.guild }}{% endif %}</p>
+      {% if armory_profile %}
+      <dl class="armory-metrics">
+        {% if armory_profile.equipped_item_level != None %}<div><dt>Equipped item level</dt><dd>{{ armory_profile.equipped_item_level }}</dd></div>{% endif %}
+        {% if armory_profile.health != None %}<div><dt>Health</dt><dd>{{ armory_profile.health }}</dd></div>{% endif %}
+        {% if armory_profile.power_name and armory_profile.power != None %}<div><dt>{{ armory_profile.power_name }}</dt><dd>{{ armory_profile.power }}</dd></div>{% endif %}
+      </dl>
+      {% else %}
+      <p class="muted">Blizzard’s Armory profile is currently unavailable.</p>
+      {% endif %}
+      {% if armory_url %}
+      <div class="armory-links"><a href="{{ armory_url }}">View on Blizzard Armory <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></a></div>
+      {% endif %}
+      {% endif %}
+    </div>
+    {% if armory_profile.portrait %}<img class="armory-portrait" src="{{ armory_profile.portrait }}" alt="{{ selected_character.name }}’s in-game appearance" referrerpolicy="no-referrer" fetchpriority="high">
+    {% elif example_art %}<img class="armory-example-art" src="{{ example_art }}" alt="" fetchpriority="high">{% endif %}
+  </header>
+  {% if web_user %}
+  {% if selected_character and not choices %}
+  <details class="armory-panel">
+    <summary class="armory-manage">Manage Battle.net connection</summary>
+    {% include "questlog_web/partials/wow_battlenet_connection.html" %}
+  </details>
+  {% else %}
+    {% include "questlog_web/partials/wow_battlenet_connection.html" %}
+  {% endif %}
+  {% endif %}
+  {% if not selected_character %}
+  <section class="armory-panel" aria-labelledby="example-character">
+    <p class="eyebrow">Example profile</p>
+    <h2 id="example-character">{{ character_details.name }}</h2>
+    <p class="muted">Level {{ character_details.level }} {{ character_details.race }} {{ character_details.class_name }} · Illustrative character data</p>
+    <dl class="armory-metrics">
+      <div><dt>Equipped item level</dt><dd>{{ armory_profile.equipped_item_level }}</dd></div>
+      <div><dt>Health</dt><dd>{{ armory_profile.health }}</dd></div>
+      <div><dt>{{ armory_profile.power_name }}</dt><dd>{{ armory_profile.power }}</dd></div>
+    </dl>
+  </section>
+  {% endif %}
+  {% if armory_profile %}
+  <nav class="armory-nav" aria-label="Character sections">
+    {% if armory_profile.gear %}<a href="#equipment">Equipment</a>{% endif %}
+    {% if armory_profile.statistics %}<a href="#stats">Stats</a>{% endif %}
+    {% if armory_profile.specializations %}<a href="#talents">Talents</a>{% endif %}
+    {% if armory_profile.professions %}<a href="#professions">Professions</a>{% endif %}
+    {% if armory_profile.reputation %}<a href="#reputation">Reputation</a>{% endif %}
+    {% if armory_profile.collections_available or armory_profile.mounts or armory_profile.pets %}<a href="#collections">Collections</a>{% endif %}
+    {% if armory_profile.pvp.kills != None or armory_profile.pvp.rank != None %}<a href="#pvp">PvP</a>{% endif %}
+  </nav>
+  {% endif %}
+  {% if armory_profile.gear %}
+  <section id="equipment" class="armory-panel" aria-labelledby="equipment-heading">
+    <h2 id="equipment-heading">Equipment</h2>
+    <div class="armory-grid">
+      {% for item in armory_profile.gear %}
+      <details class="armory-tile armory-gear" data-quality="{{ item.quality_type }}">
+        <summary>
+          <span class="slot-icon" aria-hidden="true">
+            {% if item.slot_type == 'MAIN_HAND' or item.slot_type == 'RANGED' %}<i class="fa-solid fa-crosshairs"></i>
+            {% elif item.slot_type == 'OFF_HAND' %}<i class="fa-solid fa-shield-halved"></i>
+            {% elif item.slot_type == 'FINGER_1' or item.slot_type == 'FINGER_2' %}<i class="fa-solid fa-ring"></i>
+            {% elif item.slot_type == 'NECK' or item.slot_type == 'TRINKET_1' or item.slot_type == 'TRINKET_2' %}<i class="fa-solid fa-gem"></i>
+            {% else %}<i class="fa-solid fa-shirt"></i>{% endif %}
+          </span>
+          <span><span class="muted">{{ item.slot }}</span><span class="armory-gear-name">{{ item.name }}</span></span>
+          <i class="fa-solid fa-chevron-down armory-expand" aria-hidden="true"></i>
+        </summary>
+        <ul class="armory-lines">
+          {% if item.quality or item.kind %}<li>{{ item.quality }} {{ item.kind }}</li>{% endif %}
+          {% if item.level != None %}<li>Item level {{ item.level }}</li>{% endif %}
+          {% for detail in item.details %}<li>{{ detail }}</li>{% empty %}
+          {% if item.level == None and not item.quality and not item.kind %}<li>No additional item details from Blizzard.</li>{% endif %}
+          {% endfor %}
+        </ul>
+      </details>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+  {% include "questlog_web/partials/wow_character_progress.html" %}
+  {% if armory_profile.updated_at %}<p class="muted armory-caption">Data from Blizzard Armory · Retrieved <time datetime="{{ armory_profile.updated_at|date:'c' }}">{{ armory_profile.updated_at|date:"M j, Y · H:i T" }}</time></p>{% endif %}
+
+</div>
+{% endblock %}

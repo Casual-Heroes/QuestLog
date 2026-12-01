@@ -81,9 +81,14 @@ def canonical_snapshot(snapshot):
     )
 
 
-def _item_name(db, table, item_id):
-    if not item_id:
+def _item_name(db, table, item_id, game=None):
+    if item_id is None:
         return 'Empty'
+    if game in SUPPORTED_GAMES and table in ('sl_armor', 'sl_talismans'):
+        from .soulslike_saved_equipment import saved_equipment
+        category = 'armor' if table == 'sl_armor' else 'talismans'
+        record = saved_equipment(db, game, category, item_id)
+        return record['name'] if record else f'Item #{item_id}'
     row = db.execute(
         text(f'SELECT name FROM {table} WHERE id=:id LIMIT 1'),
         {'id': item_id},
@@ -120,6 +125,21 @@ def _friendly_snapshot_values(value):
     return list(dict.fromkeys(values))
 
 
+def _curio_label(value):
+    if not isinstance(value, dict):
+        return 'Empty' if value is None else str(value)
+    index = value.get('effectIndex')
+    effect = f'Effect {index + 1}' if type(index) is int else 'Effect not recorded'
+    return effect + (' · Active' if value.get('active') else ' · Inactive')
+
+
+def _rune_labels(value):
+    return [
+        str(entry['name']) + (f" ×{entry['copies']}" if 'copies' in entry else '')
+        for entry in value or [] if isinstance(entry, dict) and entry.get('name')
+    ] or _friendly_snapshot_values(value)
+
+
 def snapshot_detail(db, snapshot, game='elden_ring'):
     """Resolve a complete player-facing setup from one immutable snapshot."""
     summary = snapshot_summary(db, snapshot)
@@ -150,12 +170,12 @@ def snapshot_detail(db, snapshot, game='elden_ring'):
     ):
         armor.append({
             'slot': label,
-            'name': _item_name(db, 'sl_armor', snapshot.get(field)),
+            'name': _item_name(db, 'sl_armor', snapshot.get(field), game),
         })
     talismans = [{
         'slot': f'Slot {index}',
         'name': _item_name(
-            db, 'sl_talismans', snapshot.get(f'talisman_{index}_id'),
+            db, 'sl_talismans', snapshot.get(f'talisman_{index}_id'), game,
         ),
     } for index in range(1, 5)]
     spell_names = _spell_names(db, snapshot.get('spells'))
@@ -184,8 +204,9 @@ def snapshot_detail(db, snapshot, game='elden_ring'):
         'talismans': talismans,
         'spells': spell_names,
         'support': support,
-        'curios': _friendly_snapshot_values(snapshot.get('curio_selections')),
-        'runes': _friendly_snapshot_values(snapshot.get('rune_inventory')),
+        'curios': [f'{name}: {_curio_label(value)}' for name, value in
+                   (snapshot.get('curio_selections') or {}).items()],
+        'runes': _rune_labels(snapshot.get('rune_inventory')),
     }
 
 
@@ -252,14 +273,14 @@ def compare_snapshots(db, game, before, after):
     for field, label in armor_labels.items():
         if before.get(field) != after.get(field):
             add('Armor', label,
-                _item_name(db, 'sl_armor', before.get(field)),
-                _item_name(db, 'sl_armor', after.get(field)))
+                _item_name(db, 'sl_armor', before.get(field), game),
+                _item_name(db, 'sl_armor', after.get(field), game))
     for index in range(1, 5):
         field = f'talisman_{index}_id'
         if before.get(field) != after.get(field):
             add('Talismans', f'Talisman {index}',
-                _item_name(db, 'sl_talismans', before.get(field)),
-                _item_name(db, 'sl_talismans', after.get(field)))
+                _item_name(db, 'sl_talismans', before.get(field), game),
+                _item_name(db, 'sl_talismans', after.get(field), game))
 
     if before.get('spells') != after.get('spells'):
         add('Spells', 'Equipped spells',
@@ -278,11 +299,44 @@ def compare_snapshots(db, game, before, after):
             after.get('fortune_name'))
         add('Fortunes', 'Minor Fortune', before.get('minor_fortune_name'),
             after.get('minor_fortune_name'))
-        if before.get('curio_selections') != after.get('curio_selections'):
-            add('Curios', 'Curio setup', 'Previous setup', 'Updated setup')
+        old_curios = before.get('curio_selections') or {}
+        new_curios = after.get('curio_selections') or {}
+        for name in sorted(set(old_curios) | set(new_curios)):
+            add('Curios', name, _curio_label(old_curios.get(name)), _curio_label(new_curios.get(name)))
         if before.get('rune_inventory') != after.get('rune_inventory'):
-            add('Runes', 'Rune inventory', 'Previous inventory', 'Updated inventory')
+            def rune_label(value):
+                return ', '.join(_rune_labels(value)) or 'Empty'
+            add('Runes', 'Rune inventory', rune_label(before.get('rune_inventory')),
+                rune_label(after.get('rune_inventory')))
     return changes
+
+
+def refresh_history_changes(db, game, rows, entries):
+    """Render old ledgers with current identity resolution; never rewrite them.
+
+    Recompute only consecutive versions. Retention/deletion gaps must not be
+    presented as though the remaining neighbor was the original predecessor.
+    """
+    for index, entry in enumerate(entries):
+        needs_refresh = any(
+            isinstance(change, dict) and (
+                (change.get('category') in ('Armor', 'Talismans') and any(
+                    str(change.get(side) or '').startswith('Item #') for side in ('before', 'after')))
+                or (change.get('category') in ('Curios', 'Runes') and
+                    str(change.get('before') or '').startswith('Previous '))
+            ) for change in entry.get('changes', [])
+        )
+        if not needs_refresh:
+            continue
+        if index + 1 >= len(rows):
+            continue
+        older = rows[index + 1]
+        if int(rows[index]['version_number']) != int(older['version_number']) + 1:
+            continue
+        current = _json_value(rows[index].get('payload_json'), {})
+        previous = _json_value(older.get('payload_json'), {})
+        if current and previous:
+            entry['changes'] = compare_snapshots(db, game, previous, current)
 
 
 def snapshot_summary(db, snapshot):

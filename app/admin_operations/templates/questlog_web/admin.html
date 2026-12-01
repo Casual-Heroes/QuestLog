@@ -76,6 +76,10 @@
 
   <!-- Quick Stats -->
   <div class="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-9 gap-3 mb-6">
+    <div class="bg-neutral-900/50 rounded-lg border border-emerald-800 p-3 text-center" title="Signed-in members who loaded a site page in the last five minutes, not a live connection count.">
+      <p class="text-2xl font-bold text-emerald-400" id="statActiveMembers" aria-live="polite">—</p>
+      <p class="text-xs text-gray-400">Active members · last 5 min</p>
+    </div>
     <div class="bg-neutral-900/50 rounded-lg border border-neutral-800 p-3 text-center">
       <p class="text-2xl font-bold text-white" id="statUsers">-</p>
       <p class="text-xs text-gray-400">Members</p>
@@ -117,6 +121,12 @@
 
 
   <!-- Tab Navigation - dropdown on mobile, pill bar on desktop -->
+  <details class="mb-6 rounded-lg border border-neutral-800 bg-neutral-900/50 p-4">
+    <summary class="cursor-pointer text-sm text-emerald-300">Who’s active on QuestLog?</summary>
+    <p class="text-xs text-gray-400 mt-2">Staff only. Recent signed-in page visits, not live connections. Guests, detected bots, admin pages and Desktop/API traffic are not included. Refreshes every 30 seconds.</p>
+    <p id="activeMembersStatus" class="text-xs text-gray-400 mt-2" role="status">Checking recent activity…</p>
+    <ul id="activeMembersList" class="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3 text-sm text-gray-200"></ul>
+  </details>
   <div class="mb-6">
     <!-- Mobile dropdown -->
     <div class="sm:hidden">
@@ -128,6 +138,8 @@
         {% if not is_mod_only %}<option value="platform-monitoring" data-url="/admin/platform-monitoring/">Platform Monitoring</option>{% endif %}
         {% if not is_mod_only %}<option value="route-studio" data-url="{% url 'questlog_web_route_studio' %}">ER + ERR Route Studio</option>{% endif %}
         {% if not is_mod_only %}<option value="broadcasts">Broadcasts</option>{% endif %}
+        {% if not is_mod_only %}<option value="handoff-reviews">Handoff reviews</option>{% endif %}
+        {% if not is_mod_only %}<option value="work-approvals">Work approvals</option>{% endif %}
         <option value="communities">Communities</option>
         <option value="posts">Content Mod</option>
         <option value="creators">Creators</option>
@@ -251,6 +263,12 @@
           <button data-csp-click="switchTab('broadcasts')" id="tab-broadcasts" class="admin-tab px-3 py-1.5 rounded-md text-sm font-medium transition">
             <i class="fas fa-broadcast-tower mr-1"></i>Broadcasts
           </button>
+          <button data-csp-click="switchTab('handoff-reviews')" id="tab-handoff-reviews" class="admin-tab px-3 py-1.5 rounded-md text-sm font-medium transition">
+            <i class="fas fa-inbox mr-1"></i>Handoff reviews
+          </button>
+          <button data-csp-click="switchTab('work-approvals')" id="tab-work-approvals" class="admin-tab px-3 py-1.5 rounded-md text-sm font-medium transition">
+            <i class="fas fa-tasks mr-1"></i>Work approvals
+          </button>
           <button data-csp-click="switchTab('bot-network')" id="tab-bot-network" class="admin-tab px-3 py-1.5 rounded-md text-sm font-medium transition">
             <i class="fas fa-network-wired mr-1"></i>Bot Network
           </button>
@@ -322,7 +340,7 @@
     </div>
 
     <!-- All Communities -->
-    <h3 class="text-sm font-semibold text-gray-400 mb-3 flex items-center gap-2"><i class="fas fa-list"></i>All Communities</h3>
+    <h3 class="text-sm font-semibold text-gray-400 mb-3 flex items-center gap-2"><i class="fas fa-list"></i>Communities &amp; Player Hubs</h3>
     <div id="adminCommunitiesList" class="space-y-3">
       <div class="text-center text-gray-500 py-8"><i class="fas fa-spinner fa-spin text-2xl"></i></div>
     </div>
@@ -1388,6 +1406,49 @@ async function toggleLoginLock() {
 // ============================================================
 // STATS
 // ============================================================
+let memberActivityTimer = null;
+let memberActivityLoading = false;
+async function loadMemberActivity() {
+  if (document.hidden || memberActivityLoading) return;
+  memberActivityLoading = true;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 10000);
+  const list = document.getElementById('activeMembersList');
+  const label = document.getElementById('activeMembersStatus');
+  try {
+    const response = await fetch('{% url "questlog_web_api_admin_member_activity" %}', {
+      credentials: 'same-origin', cache: 'no-store', redirect: 'error', signal: controller.signal,
+      headers: {Accept: 'application/json'}
+    });
+    if (!response.ok) throw new Error('Activity unavailable');
+    const data = await response.json();
+    if (!data.available || !Number.isInteger(data.active_members) || !Array.isArray(data.members)) throw new Error('Invalid activity response');
+    document.getElementById('statActiveMembers').textContent = data.active_members;
+    list.replaceChildren();
+    for (const member of data.members) {
+      const item = document.createElement('li');
+      const seconds = Math.max(0, data.observed_at - member.last_seen);
+      item.textContent = `${member.display_name} (@${member.username}) · ${seconds < 60 ? 'just now' : Math.floor(seconds / 60) + ' min ago'}`;
+      list.appendChild(item);
+    }
+    label.textContent = (data.active_members ? (data.truncated ? `Showing the ${data.list_limit} most recently active members.` : 'Members active in the last five minutes.') : 'No signed-in page visits in the last five minutes.') +
+      ' Updated ' + new Date(data.observed_at * 1000).toLocaleTimeString() + '.';
+  } catch (error) {
+    document.getElementById('statActiveMembers').textContent = '—';
+    list.replaceChildren();
+    label.textContent = 'Recent activity is unavailable. Retrying automatically.';
+  } finally {
+    clearTimeout(timeout);
+    memberActivityLoading = false;
+    clearTimeout(memberActivityTimer);
+    memberActivityTimer = setTimeout(loadMemberActivity, 30000);
+  }
+}
+document.addEventListener('visibilitychange', () => {
+  clearTimeout(memberActivityTimer);
+  if (!document.hidden) loadMemberActivity();
+});
+
 async function loadStats() {
   try {
     const r = await fetch('{% url "questlog_web_api_admin_stats" %}');
@@ -1604,6 +1665,7 @@ function renderAdminCommunities() {
           <div class="text-xs text-gray-500 mt-1">${comm.member_count} members | ${comm.connection_count || 1} platform connection${(comm.connection_count || 1) === 1 ? '' : 's'} | Discovery: ${comm.allow_discovery ? 'On' : 'Off'} | Unified XP: ${comm.site_xp_to_guild ? '<span class="text-blue-400">On</span>' : 'Off'}${comm.site_xp_to_guild === false && comm.network_status === 'pending' ? ' <span class="text-yellow-400">(requested)</span>' : ''} | ${formatTimestamp(comm.created_at)}</div>
         </div>
         <div class="flex gap-1 flex-shrink-0">
+          {% if web_user.is_admin %}<a class="text-xs bg-neutral-700 px-2 py-1 rounded" href="/admin/communities/${Number(comm.id)}/access/">Members &amp; invites</a>{% endif %}
           ${comm.network_status === 'pending' ? `<button data-csp-click="communityAction(${comm.id}, 'approve')" class="text-xs bg-green-600/20 text-green-400 hover:bg-green-600/30 px-2 py-1 rounded transition">Approve</button><button data-csp-click="communityAction(${comm.id}, 'deny')" class="text-xs bg-red-600/20 text-red-400 hover:bg-red-600/30 px-2 py-1 rounded transition">Deny</button>` : ''}
           ${comm.network_status === 'denied' ? `<button data-csp-click="communityAction(${comm.id}, 'approve')" class="text-xs bg-green-600/20 text-green-400 hover:bg-green-600/30 px-2 py-1 rounded transition">Re-approve</button>` : ''}
           ${!comm.is_banned ? `<button data-csp-click="communityAction(${comm.id}, 'ban')" class="text-xs bg-red-600/20 text-red-400 hover:bg-red-600/30 px-2 py-1 rounded transition">Ban</button>` : `<button data-csp-click="communityAction(${comm.id}, 'unban')" class="text-xs bg-green-600/20 text-green-400 hover:bg-green-600/30 px-2 py-1 rounded transition">Unban</button>`}
@@ -3421,8 +3483,12 @@ document.addEventListener('DOMContentLoaded', () => {
   loadMaintenanceStatus();
   loadLoginLockStatus();
   loadStats();
-  const urlTab = new URLSearchParams(window.location.search).get('tab');
-  switchTab(urlTab || 'audit');
+  loadMemberActivity();
+  const adminParams = new URLSearchParams(window.location.search);
+  // Keep existing handoff alert links working after moving reviews out of Broadcasts.
+  const taskOnlyLink = adminParams.has('dispatcher_task') && !adminParams.has('handoff');
+  const urlTab = taskOnlyLink ? 'work-approvals' : adminParams.has('handoff') && adminParams.get('tab') === 'broadcasts' ? 'handoff-reviews' : adminParams.get('tab');
+  switchTab(urlTab && document.getElementById('panel-' + urlTab) ? urlTab : 'audit');
   createCustomSelect({
     container: document.getElementById('eacGenPlatformContainer'),
     name: 'eacGenPlatform',
@@ -3932,8 +3998,8 @@ function renderBridgeConfigs() {
       : '<span class="text-xs bg-neutral-700 text-gray-500 border border-neutral-600 px-2 py-0.5 rounded-full">Disabled</span>';
     const label = b.name ? esc(b.name) : ('Bridge #' + b.id);
     const rows = [];
-    if (b.discord_channel_id) rows.push('<div><span class="text-gray-600">Discord:</span> <span class="text-indigo-300 font-mono text-xs">' + esc(b.discord_guild_id) + ' / ' + esc(b.discord_channel_id) + '</span></div>');
-    if (b.fluxer_channel_id && b.fluxer_channel_id !== '0') rows.push('<div><span class="text-gray-600">Fluxer:</span> <span class="text-purple-300 font-mono text-xs">' + esc(b.fluxer_guild_id) + ' / ' + esc(b.fluxer_channel_id) + '</span></div>');
+    if (b.discord_channel_id) rows.push('<div><span class="text-gray-600">Discord:</span> <span class="text-indigo-300 break-words text-xs">' + esc(b.discord_guild_name || 'Server name unavailable') + ' / ' + esc(b.discord_channel_name ? '#' + b.discord_channel_name : 'Channel name unavailable') + '</span></div>');
+    if (b.fluxer_channel_id && b.fluxer_channel_id !== '0') rows.push('<div><span class="text-gray-600">Fluxer:</span> <span class="text-purple-300 break-words text-xs">' + esc(b.fluxer_guild_name || 'Server name unavailable') + ' / ' + esc(b.fluxer_channel_name ? '#' + b.fluxer_channel_name : 'Channel name unavailable') + '</span></div>');
     const dirs = [];
     if (b.relay_discord_to_fluxer) dirs.push('<span class="text-indigo-400"><i class="fas fa-arrow-right mr-1"></i>Discord-&gt;Fluxer</span>');
     if (b.relay_fluxer_to_discord) dirs.push('<span class="text-purple-400"><i class="fas fa-arrow-left mr-1"></i>Fluxer-&gt;Discord</span>');
@@ -4984,6 +5050,14 @@ function renderBotStats(d) {
   </div>
 </div>
 
+{% if not is_mod_only %}
+<div id="panel-handoff-reviews" class="admin-panel hidden">
+  {% include 'questlog_web/partials/handoff_reviews.html' %}
+</div>
+<div id="panel-work-approvals" class="admin-panel hidden">
+  {% include 'questlog_web/partials/work_approvals.html' %}
+</div>
+{% endif %}
 <div id="panel-broadcasts" class="admin-panel hidden">
   <h2 class="text-lg font-semibold text-white mb-6"><i class="fas fa-broadcast-tower text-yellow-400 mr-2"></i>Post Broadcasts</h2>
   <p id="bc-load-error" class="hidden mb-4 rounded-lg border border-red-800 bg-red-950/30 px-4 py-3 text-sm text-red-300"></p>
@@ -7789,8 +7863,10 @@ async function loadTrackerStats() {
       : '<p class="text-gray-600 text-sm sm:col-span-2 lg:col-span-3">No registration funnel data yet</p>';
 
     const accountMethods = funnel.accounts_by_method || {};
-    const accountBreakdown = Object.entries(accountMethods)
-      .map(([method, count]) => `${Number(count || 0).toLocaleString()} ${method}`)
+    const signupMethodLabels = {email: 'Email', discord: 'Discord', fluxer: 'Fluxer', unknown: 'Unknown method'};
+    const accountBreakdown = Object.entries(signupMethodLabels)
+      .filter(([method]) => Number(accountMethods[method]) > 0)
+      .map(([method, label]) => `${Number(accountMethods[method]).toLocaleString()} ${label}`)
       .join(' · ');
     document.getElementById('ts-registration-accounts-note').textContent =
       `${Number(funnel.accounts_created || 0).toLocaleString()} usable account${Number(funnel.accounts_created || 0) === 1 ? '' : 's'} actually created in this period${accountBreakdown ? ` (${accountBreakdown})` : ''}. This authoritative total comes from account records; funnel steps include only sessions that opened registration.`;

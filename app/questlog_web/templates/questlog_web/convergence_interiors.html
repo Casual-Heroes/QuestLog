@@ -1,0 +1,139 @@
+{% extends "questlog_web/convergence_reference_base.html" %}
+
+{% block reference_content %}
+<style nonce="{{ request.csp_nonce }}">
+  .convergence-interior-filters {color-scheme:dark}
+  .convergence-interior-filters label:first-child {width:min(100%,25rem)}
+  .convergence-interior-filters :is(select,input) {color:#dcebf6;background-color:#101923;border-color:#385069}
+  .convergence-interior-filters option {color:#dcebf6;background:#101923}
+  .convergence-interior-filters :is(select,input,button):focus-visible {outline:2px solid #7dd3fc;outline-offset:2px}
+</style>
+<form method="get" class="convergence-interior-filters mb-6 flex flex-wrap items-end gap-3">
+  <label class="grid min-w-0 gap-1 text-sm">Area
+    <select name="map" class="max-w-full rounded border border-slate-700 bg-slate-900 p-2">
+      {% for id, name, count in maps %}<option value="{{ id }}"{% if id == map_id %} selected{% endif %}>{{ name }}</option>{% endfor %}
+    </select>
+  </label>
+  <label class="grid gap-1 text-sm">Placements
+    <select name="kind" class="rounded border border-slate-700 bg-slate-900 p-2">
+      {% for key, title in filters %}<option value="{{ key }}"{% if key == kind %} selected{% endif %}>{{ title }}</option>{% endfor %}
+    </select>
+  </label>
+  <label class="grid gap-1 text-sm">Item category
+    <select name="category" class="rounded border border-slate-700 bg-slate-900 p-2">
+      <option value="">All categories</option>
+      {% for key, title in category_choices %}<option value="{{ key }}"{% if key == selected_category %} selected{% endif %}>{{ title }}</option>{% endfor %}
+    </select>
+  </label>
+  <label class="grid gap-1 text-sm">Search placements
+    <input type="search" name="q" value="{{ query }}" maxlength="100" class="rounded border border-slate-700 bg-slate-900 p-2">
+  </label>
+  <button class="rounded border border-sky-700 bg-sky-950 p-2 text-sky-100">Show placements</button>
+</form>
+<h2 class="text-xl font-bold">{{ map_label }}</h2>
+{% if markers %}
+<p class="mb-4 mt-1 text-sm text-slate-300">{{ markers|length }} placement{{ markers|length|pluralize }}. {% if terrain %}Base-game atlas terrain with Convergence placements.{% else %}Positions from the mod’s map data.{% endif %}</p>
+<style nonce="{{ request.csp_nonce }}">
+  .convergence-interior-layout {display:grid;align-items:start;grid-template-columns:minmax(0,1fr);gap:1rem}
+  @media (min-width: 1024px) {.convergence-interior-layout {grid-template-columns:minmax(0,1.65fr) minmax(19rem,1fr)}}
+  .convergence-interior-grid {
+    position:relative;aspect-ratio:1;width:100%;max-width:48rem;justify-self:center;isolation:isolate;overflow:hidden;
+    background-color:#101925;
+    background-image:linear-gradient(to right,#233248 1px,transparent 1px),linear-gradient(to bottom,#233248 1px,transparent 1px);
+    background-size:10% 10%;
+  }
+  .convergence-interior-grid[data-terrain] {background:#161a21}
+  .convergence-interior-terrain {position:absolute;inset:0;pointer-events:none;z-index:-1}
+  .convergence-interior-terrain img {position:absolute;max-width:none;filter:brightness(.8) saturate(.8)}
+  .convergence-interior-grace {
+    position:absolute;translate:-50% -50%;width:.6rem;height:.6rem;background:#ffe1a2;border:1px solid #3f320e;
+    box-shadow:0 0 0 .14rem #181614,0 0 .5rem #d7a443;transform:rotate(45deg);
+  }
+  {% for tile in terrain.tiles %}
+  .convergence-interior-terrain img:nth-child({{ forloop.counter }}) {
+    left:{{ tile.left|floatformat:'6u' }}%;top:{{ tile.top|floatformat:'6u' }}%;
+    width:{{ terrain.size|floatformat:'6u' }}%;height:{{ terrain.size|floatformat:'6u' }}%;
+  }
+  {% endfor %}
+  {% for grace in terrain.graces %}
+  #interior-grace-{{ forloop.counter }} {left:{{ grace.left|floatformat:'3u' }}%;top:{{ grace.top|floatformat:'3u' }}%}
+  {% endfor %}
+  .convergence-interior-pin {
+    position:absolute;display:grid;place-items:center;width:1.5rem;height:1.5rem;
+    translate:-50% -50%;border:1px solid #0f172a;border-radius:50%;font-size:.7rem;font-weight:700;color:#020617;
+    background-color:#7dd3fc;box-shadow:0 1px 5px #000b;scroll-margin-top:min(70vh,34rem);
+  }
+  .convergence-interior-pin[data-kind="boss"] {background-color:#fcd34d}
+  .convergence-interior-pin[data-art] {background-color:#101925;border-color:#7dd3fc}
+  .convergence-interior-pin img {width:100%;height:100%;object-fit:contain;border-radius:50%}
+  .convergence-interior-pin[data-collapsed]:not(:target) {display:none}
+  .convergence-interior-pin:is(:hover,:focus-visible,:target,[aria-current="true"]) {
+    z-index:2;outline:2px solid white;outline-offset:2px;
+  }
+  .convergence-interior-list {max-height:36rem;overflow:auto}
+  .convergence-interior-list thead {position:sticky;top:0;z-index:1;background:#111827}
+  .convergence-interior-list tr[data-selected] {background:#082f49}
+  {% for marker in markers %}
+  #{{ marker.anchor }} {left:{{ marker.left|floatformat:'3u' }}%;top:{{ marker.top|floatformat:'3u' }}%}
+  {% endfor %}
+</style>
+{% if selected_marker %}
+<section aria-label="Selected placement" class="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-sky-800 bg-sky-950/40 px-4 py-3">
+  {% if selected_marker.image_url %}<img src="{{ selected_marker.image_url }}" class="h-8 w-8 object-contain" alt="">{% endif %}
+  <div class="min-w-0">
+    <p class="font-bold">{{ selected_marker.name }}</p>
+    <p class="text-sm text-slate-300">{{ selected_marker.category_label }} · {{ selected_marker.source }}{% if selected_marker.quantity > 1 %} ×{{ selected_marker.quantity }}{% endif %} · Height {{ selected_marker.xyz.1|floatformat:1 }}</p>
+    {% if selected_marker.requirement %}<p class="mt-2 text-sm">{{ selected_marker.requirement }}</p>{% endif %}
+    {% if selected_marker.additional_loot %}
+      <ul class="mt-2 space-y-1 text-sm">
+        {% for item in selected_marker.additional_loot %}<li><a class="text-sky-300 hover:underline" href="{{ item.url }}">{{ item.name }}</a>{% if item.quantity > 1 %} ×{{ item.quantity }}{% endif %}</li>{% endfor %}
+      </ul>
+    {% endif %}
+  </div>
+  {% if selected_marker.record_url %}<a href="{{ selected_marker.record_url }}" class="text-sm font-bold text-sky-300 hover:underline">Open details</a>{% endif %}
+</section>
+{% endif %}
+<div class="convergence-interior-layout">
+  <section aria-label="{% if terrain %}Dungeon terrain map{% else %}Interior coordinate grid{% endif %}" class="convergence-interior-grid rounded-xl border border-slate-700"{% if terrain %} data-terrain{% endif %}>
+    {% if terrain %}
+    <div class="convergence-interior-terrain" aria-hidden="true">
+      {% for tile in terrain.tiles %}<img src="{{ tile.url }}" alt="" decoding="async">{% endfor %}
+    </div>
+    {% for grace in terrain.graces %}
+    <span id="interior-grace-{{ forloop.counter }}" class="convergence-interior-grace" role="img" aria-label="{{ grace.name }}, Site of Grace" title="{{ grace.name }}"></span>
+    {% endfor %}
+    {% endif %}
+    {% for marker in markers %}
+    <a id="{{ marker.anchor }}" class="convergence-interior-pin" data-kind="{{ marker.kind }}" href="{{ marker.placement_url }}"{% if not marker.count %} data-collapsed{% endif %}{% if marker.selected %} aria-current="true"{% endif %}{% if marker.image_url and marker.count == 1 or marker.image_url and marker.selected %} data-art{% endif %} aria-label="{{ marker.name }}{% if marker.count > 1 %} and {{ marker.count|add:"-1" }} nearby{% endif %}" title="{{ marker.name }}">
+      {% if marker.image_url and marker.count == 1 or marker.image_url and marker.selected %}<img src="{{ marker.image_url }}" alt="" loading="lazy">{% elif marker.count > 1 and not marker.selected %}{{ marker.count }}{% elif marker.kind == 'boss' %}B{% else %}P{% endif %}
+    </a>
+    {% endfor %}
+  </section>
+  <div class="convergence-interior-list rounded-xl border border-slate-700" tabindex="0" aria-label="Placement list">
+    <table class="w-full text-left text-sm">
+      <thead><tr class="border-b border-slate-700"><th scope="col" class="p-2">Placement</th><th scope="col" class="p-2">Height</th><th scope="col" class="p-2">Grid</th></tr></thead>
+      <tbody>
+      {% for marker in markers %}
+      <tr class="border-b border-slate-800"{% if marker.selected %} data-selected{% endif %}>
+        <td class="p-2">
+          <div class="flex items-center gap-2">
+            {% if marker.image_url %}<img src="{{ marker.image_url }}" class="h-8 w-8 shrink-0 object-contain" alt="" loading="lazy">{% endif %}
+            <div class="min-w-0">
+              {% if marker.record_url %}<a class="text-sky-300 hover:underline" href="{{ marker.record_url }}">{{ marker.name }}</a>{% else %}{{ marker.name }}{% endif %}
+              <div class="text-xs text-slate-400">{{ marker.category_label }} · {{ marker.source }}{% if marker.quantity > 1 %} ×{{ marker.quantity }}{% endif %}</div>
+            </div>
+          </div>
+        </td>
+        <td class="p-2">{{ marker.xyz.1|floatformat:1 }}</td>
+        <td class="p-2"><a class="text-sky-300 hover:underline" href="{{ marker.placement_url }}" aria-label="Locate {{ marker.name }} on the map">Locate</a></td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+<p class="mt-3 text-xs text-slate-400">{% if terrain %}Gold diamond = Site of Grace · {% endif %}B = boss · P = pickup · Numbers show nearby placements.</p>
+{% else %}
+<p class="mt-4 text-slate-300">No verified placements match these filters.</p>
+{% endif %}
+{% endblock %}

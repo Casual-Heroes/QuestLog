@@ -1,0 +1,31 @@
+{% load static %}
+<link rel="stylesheet" href="{% static 'questlog_web/handoff-reviews.20261116-workflow01.css' %}">
+<section id="handoff-review-panel" class="bg-neutral-900 border border-amber-800 rounded-xl p-5 mb-6">
+  <h3 class="text-lg font-semibold text-amber-300">Handoff reviews <span id="handoff-pending-count"></span></h3>
+  <p class="text-gray-400 text-sm my-2">New files are never executed. Review the exact file and proposed action, then approve in QuestLog. Alerts only link here.</p>
+  <p id="handoff-status" role="status" class="text-sm text-gray-400"></p>
+  <div class="handoff-tabs" role="tablist" aria-label="Handoff review status">
+    <button id="handoff-tab-pending" type="button" role="tab" aria-selected="true" aria-controls="handoff-results" data-handoff-view="pending">Pending</button>
+    <button id="handoff-tab-approved" type="button" role="tab" aria-selected="false" aria-controls="handoff-results" data-handoff-view="approved">Approved</button>
+    <button id="handoff-tab-completed" type="button" role="tab" aria-selected="false" aria-controls="handoff-results" data-handoff-view="completed">Completed</button>
+    <button id="handoff-tab-acked" type="button" role="tab" aria-selected="false" aria-controls="handoff-results" data-handoff-view="acked">Acked</button>
+    <button id="handoff-tab-rejected" type="button" role="tab" aria-selected="false" aria-controls="handoff-results" data-handoff-view="rejected">Rejected</button>
+    <button id="handoff-tab-bridge" type="button" role="tab" aria-selected="false" aria-controls="handoff-results" data-handoff-view="bridge">Bridge</button>
+    <button id="handoff-tab-stalled" type="button" role="tab" aria-selected="false" aria-controls="handoff-results" data-handoff-view="stalled">Stalled</button>
+  </div>
+  <p id="handoff-view-help" class="handoff-info"></p>
+  <div id="handoff-results" role="tabpanel" aria-labelledby="handoff-tab-pending">
+    <div id="handoff-rows" class="space-y-3"></div>
+    <div class="flex gap-3 my-3"><button id="handoff-prev" type="button">Previous</button><button id="handoff-next" type="button">Next</button></div>
+  </div>
+  <details class="my-3"><summary>Fluxer / Discord review alerts</summary>
+    <p class="text-sm text-gray-400 my-2">Use a private operator channel. Webhook values are never returned. No approval buttons are sent to chat.</p>
+    <label class="block">Fluxer server <select id="handoff-guild" class="bg-neutral-800 text-white p-2 m-2"></select></label>
+    <label class="block">Fluxer channel <select id="handoff-channel" class="bg-neutral-800 text-white p-2 m-2"></select></label>
+    <label class="block">Discord webhook <input id="handoff-discord" type="password" autocomplete="off" placeholder="Leave blank to preserve existing webhook" class="bg-neutral-800 text-white p-2 m-2 w-full"></label>
+    <label class="block"><input id="handoff-enabled" type="checkbox"> Send handoff review alerts</label>
+    <button id="handoff-save-alerts" type="button" class="bg-amber-700 text-white px-3 py-2 my-2 rounded">Save review alerts</button>
+  </details>
+  <p class="handoff-info">The sender supplies the action, exact destination, checks and rollback. Review the read-only request above, then approve or reject. You do not need to select a worker or configure an installation.</p>
+</section>
+<script src="{% static 'questlog_web/handoff-reviews.20261122-continuation01.js' %}" defer></script>

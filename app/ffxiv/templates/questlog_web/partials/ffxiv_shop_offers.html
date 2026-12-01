@@ -1,0 +1,17 @@
+{% load humanize %}
+<ul class="mb-4 grid gap-2 sm:grid-cols-2">
+  {% for offer in offers %}
+  <li class="rounded-lg border border-blue-300/20 bg-neutral-900/60 p-3">
+    <p class="text-sm font-semibold text-white">{{ offer.shop }}</p>
+    {% if offer.historical %}<p class="text-xs text-gray-300">Historical exchange · currency retired</p>{% endif %}
+    <p class="text-sm text-blue-200">
+      {% for cost in offer.costs %}
+      {% if cost.item_id and cost.item_id != 1 %}<a class="xiv-sheet-link" href="{% url 'ffxiv_item' cost.item_id %}">{{ cost.amount|intcomma }} {{ cost.name }}</a>{% else %}{{ cost.amount|intcomma }} {{ cost.name }}{% endif %}{% if cost.minimum_collectability %} (minimum collectability {{ cost.minimum_collectability }}){% endif %}{% if not forloop.last %} + {% endif %}
+      {% endfor %}
+    </p>
+    {% if offer.quantity > 1 or offer.high_quality %}
+    <p class="text-xs text-gray-300">Receives {{ offer.quantity }}{% if offer.high_quality %} (HQ){% endif %}</p>
+    {% endif %}
+  </li>
+  {% endfor %}
+</ul>

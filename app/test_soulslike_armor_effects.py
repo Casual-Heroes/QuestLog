@@ -29,7 +29,7 @@ def build_with_armor(**armor):
 class SoulslikeArmorCombatTests(SimpleTestCase):
     def test_err_current_patch_values_and_stance_policy_are_active(self):
         regulation = _err_builder_regulation()
-        self.assertEqual(regulation['regulation_version'], '2.3.6.3')
+        self.assertEqual(regulation['regulation_version'], '2.3.7.1')
         self.assertEqual(
             regulation['weapons']['Inseparable Sword']['Standard'][
                 'calc_correct_graph_ids'

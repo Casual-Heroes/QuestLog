@@ -1,0 +1,26 @@
+{% if catalog.series %}
+<details class="xiv-more" data-collection-disclosure="relic-series">
+  <summary>Browse relic catalog</summary>
+  <ul class="flex flex-wrap gap-2 mt-3" aria-label="Relic series">
+    {% for series in catalog.series %}
+    <li><a class="xiv-button {% if not series.selected %}secondary{% endif %}" href="{{ series.href }}" data-collection-nav{% if series.selected %} aria-current="page"{% endif %}>{{ series.label }}</a></li>
+    {% endfor %}
+  </ul>
+<div class="mt-3">
+{% endif %}
+<h4 class="mt-3">{{ catalog.title }}{% if catalog.available %} · {{ catalog.total }}{% endif %}</h4>
+<p class="xiv-help">{{ catalog.note }}</p>
+{% if catalog.rows %}
+  {% include "questlog_web/partials/ffxiv_journey_collectible_tiles.html" with entries=catalog.rows only %}
+{% elif catalog.available %}
+  <p class="xiv-help">No entries on this page.</p>
+{% else %}
+  <p class="xiv-help">The collection catalog is temporarily unavailable.</p>
+{% endif %}
+{% if catalog.previous or catalog.next %}
+<nav class="xiv-pagination" aria-label="Collection pages">
+  {% if catalog.previous %}<a href="{{ catalog.previous }}" data-collection-nav>← Previous</a>{% endif %}
+  {% if catalog.next %}<a href="{{ catalog.next }}" data-collection-nav>Next →</a>{% endif %}
+</nav>
+{% endif %}
+{% if catalog.series %}</div></details>{% endif %}

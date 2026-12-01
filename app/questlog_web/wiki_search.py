@@ -252,7 +252,9 @@ def _build_er_index(game_id):
     cached. Search keeps its own small, immutable name index instead.
     """
     from .er_err_site_release import item_icon_url
-    from .views_er_err_catalog import catalog_detail_url, catalog_rows
+    from .views_er_err_catalog import (
+        catalog_detail_url, catalog_rows, catalog_url_for_name,
+    )
     from .soulslike_database_release import (
         _err_builder_regulation,
         _vanilla_builder_regulation,
@@ -279,7 +281,10 @@ def _build_er_index(game_id):
                     label=name,
                     kind=kind,
                     summary=row.get("type"),
-                    url=f"/soulslike/database/{database_slug}/?" + urlencode({
+                    url=(
+                        catalog_url_for_name(game_id, category, name)
+                        if category in {"armor", "talismans"} else ""
+                    ) or f"/soulslike/database/{database_slug}/?" + urlencode({
                         "category": category, "q": name,
                     }),
                     icon_url=(

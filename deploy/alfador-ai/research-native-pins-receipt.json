@@ -1,0 +1,41 @@
+{
+  "ffxiv_actual_game_patch_verified": false,
+  "pin_games": [
+    {
+      "binding_digest": "a92f73d8ecfa23acbd1c299b8f4b91725771b48cf47880a5e7f1ca8988f5753e",
+      "calculator_digest": "da71667e07c03f201a1bcd421d7c6606c733ddaa9bcc442e741149955d864cec",
+      "data_digest": "086a19b12b6881111abc60c9ed1fcdabf1841269cc33c2a479d57ed9e14b1be3",
+      "dependency_bytes": 1759283306,
+      "dependency_files": 1418,
+      "game": "elden_ring",
+      "manifest_sha256": "38b0644a7e3fc1f02b31d2e2035dabe9b38c544c3803efbd4665c81ad5edf4ec",
+      "verify_seconds": 1.051,
+      "version": "1.17.3"
+    },
+    {
+      "binding_digest": "b18dfd4e20cd7220b3beecb804babadcfa62684e21489e622cfa79ed738a9d13",
+      "calculator_digest": "da71667e07c03f201a1bcd421d7c6606c733ddaa9bcc442e741149955d864cec",
+      "data_digest": "086a19b12b6881111abc60c9ed1fcdabf1841269cc33c2a479d57ed9e14b1be3",
+      "dependency_bytes": 1759283306,
+      "dependency_files": 1418,
+      "game": "err",
+      "manifest_sha256": "8893c397312693848c99f3b4c90ea3747400e195eb49fbe027563038d9b3e7f3",
+      "verify_seconds": 1.046,
+      "version": "2.3.8.1"
+    },
+    {
+      "binding_digest": "7f3c781ca82aa48110a79a083873cd1a97e61df9b418d27853e916659e31434c",
+      "calculator_digest": "da71667e07c03f201a1bcd421d7c6606c733ddaa9bcc442e741149955d864cec",
+      "data_digest": "14b34684d3e4ad461d05c2ec4dfeb2de5c6f23712fcd0a102eab80d3ae1f0dfd",
+      "dependency_bytes": 14975039,
+      "dependency_files": 1133,
+      "game": "ffxiv",
+      "manifest_sha256": "adee9b57c005936851e9b1f3c64c93a55f159b425855b8af08841ffc0b6da649",
+      "verify_seconds": 0.07,
+      "version": "questlog-ffxiv-local-catalog-v1"
+    }
+  ],
+  "registration_changed": false,
+  "schema": "questlog.ai-research.native-pins.v1",
+  "status": "provisioned_and_verified_disabled"
+}

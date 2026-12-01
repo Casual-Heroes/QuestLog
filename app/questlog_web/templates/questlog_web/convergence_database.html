@@ -1,0 +1,41 @@
+{% extends "questlog_web/convergence_reference_base.html" %}
+{% block reference_content %}
+<form method="get" class="mb-5 flex flex-wrap items-end gap-3">
+  {% if has_names %}
+  <label class="text-sm font-bold">{{ label }} name
+    <input name="q" type="search" value="{{ query }}" maxlength="100" class="mt-1 block rounded-lg border border-slate-700 bg-slate-950 px-3 py-2">
+  </label>
+  {% endif %}
+  <label class="text-sm font-bold">Record ID
+    <input name="id" value="{{ identifier }}" inputmode="numeric" maxlength="20" class="mt-1 block rounded-lg border border-slate-700 bg-slate-950 px-3 py-2">
+  </label>
+  <button class="rounded-lg bg-sky-800 px-4 py-2 font-bold text-white">Find record</button>
+</form>
+{% if page.object_list %}
+<div class="overflow-x-auto rounded-xl border border-slate-800">
+  <table class="w-full whitespace-nowrap text-left text-sm">
+    <thead class="bg-slate-900"><tr>
+      <th scope="col" class="px-4 py-3">ID</th>
+      {% if has_names %}<th scope="col" class="px-4 py-3">Name</th>{% endif %}
+      {% for column in columns %}<th scope="col" class="px-4 py-3">{{ column }}</th>{% endfor %}
+    </tr></thead>
+    <tbody>
+    {% for row, name in display_rows %}
+      <tr class="border-t border-slate-800">
+        <th scope="row" class="px-4 py-3"><a class="text-sky-300 hover:underline" href="{% url 'questlog_web_convergence_detail' category row.0 %}">{{ row.0 }}</a></th>
+        {% if has_names %}<td class="px-4 py-3">{{ name|default:"—" }}</td>{% endif %}
+        {% for value in row|slice:"1:" %}<td class="px-4 py-3">{{ value }}</td>{% endfor %}
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}<p>No matching record.</p>{% endif %}
+{% if page.has_other_pages %}
+<nav aria-label="Reference results" class="my-5 flex flex-wrap items-center gap-4 text-sm">
+  {% if page.has_previous %}<a class="text-sky-300" href="?q={{ query|urlencode }}&amp;id={{ identifier|urlencode }}&amp;page={{ page.previous_page_number }}">Previous</a>{% endif %}
+  <span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+  {% if page.has_next %}<a class="text-sky-300" href="?q={{ query|urlencode }}&amp;id={{ identifier|urlencode }}&amp;page={{ page.next_page_number }}">Next</a>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}

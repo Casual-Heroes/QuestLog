@@ -1,0 +1,133 @@
+{
+  "schema": "questlog.err.enkindling-calculations.v1",
+  "game": "elden_ring_reforged",
+  "regulation_version": "2.3.7.1",
+  "affix_count": 39,
+  "tier_count": 117,
+  "calculation_contract": {
+    "raw_attack_power_is_sheet_ar": false,
+    "final_damage_note": "Proc attack power is a separate hit. Actual HP loss depends on the target defense/negation pipeline and must not be added to weapon AR."
+  },
+  "resolved_bonus_damage_procs": [
+    {
+      "affix": "Hearty", "star": 2,
+      "catalog_text": "Weapon hits deal bonus Strike Damage",
+      "classification": "separate_on_hit_damage", "trigger": "weapon_hit",
+      "condition": null, "damage_type": "strike", "raw_attack_power": 18,
+      "sheet_ar_inclusion": false,
+      "display_formula": "+18 Strike attack power per qualifying hit; final HP damage is resolved separately against the target's Strike defense and negation",
+      "evidence": {"sp_effect_param_id": 2000840, "behavior_param_pc_id": 310003, "bullet_param_id": 310003, "atk_param_pc_id": 31003, "atk_param_field": "atkPhys", "atk_param_value": 18},
+      "verification": "verified_from_ERR_2.3.7.1_regulation"
+    },
+    {
+      "affix": "Lively", "star": 2,
+      "catalog_text": "Weapon hits deal bonus Slash Damage",
+      "classification": "separate_on_hit_damage", "trigger": "weapon_hit",
+      "condition": null, "damage_type": "slash", "raw_attack_power": 18,
+      "sheet_ar_inclusion": false,
+      "display_formula": "+18 Slash attack power per qualifying hit; final HP damage is resolved separately against the target's Slash defense and negation",
+      "evidence": {"sp_effect_param_id": 2000640, "behavior_param_pc_id": 311003, "bullet_param_id": 311003, "atk_param_pc_id": 31103, "atk_param_field": "atkPhys", "atk_param_value": 18},
+      "verification": "verified_from_ERR_2.3.7.1_regulation"
+    },
+    {
+      "affix": "Clever", "star": 2,
+      "catalog_text": "Weapon hits deal bonus Pierce Damage",
+      "classification": "separate_on_hit_damage", "trigger": "weapon_hit",
+      "condition": null, "damage_type": "pierce", "raw_attack_power": 18,
+      "sheet_ar_inclusion": false,
+      "display_formula": "+18 Pierce attack power per qualifying hit; final HP damage is resolved separately against the target's Pierce defense and negation",
+      "evidence": {"sp_effect_param_id": 2000740, "behavior_param_pc_id": 312003, "bullet_param_id": 312003, "atk_param_pc_id": 31203, "atk_param_field": "atkPhys", "atk_param_value": 18},
+      "verification": "verified_from_ERR_2.3.7.1_regulation"
+    },
+    {
+      "affix": "Sanguine", "star": 2,
+      "catalog_text": "Weapon hits deal bonus Fire Damage",
+      "classification": "separate_on_hit_damage", "trigger": "weapon_hit",
+      "condition": null, "damage_type": "fire", "raw_attack_power": 18,
+      "sheet_ar_inclusion": false,
+      "display_formula": "+18 Fire attack power per qualifying hit; final HP damage is resolved separately against the target's Fire defense and negation",
+      "evidence": {"sp_effect_param_id": 2001140, "behavior_param_pc_id": 325003, "bullet_param_id": 325003, "atk_param_pc_id": 32503, "atk_param_field": "atkFire", "atk_param_value": 18},
+      "verification": "verified_from_ERR_2.3.7.1_regulation"
+    },
+    {
+      "affix": "Magnetic", "star": 2,
+      "catalog_text": "Weapon hits deal bonus Lightning Damage",
+      "classification": "separate_on_hit_damage", "trigger": "weapon_hit",
+      "condition": null, "damage_type": "lightning", "raw_attack_power": 18,
+      "sheet_ar_inclusion": false,
+      "display_formula": "+18 Lightning attack power per qualifying hit; final HP damage is resolved separately against the target's Lightning defense and negation",
+      "evidence": {"sp_effect_param_id": 2001840, "behavior_param_pc_id": 326003, "bullet_param_id": 326003, "atk_param_pc_id": 32603, "atk_param_field": "atkThun", "atk_param_value": 18},
+      "verification": "verified_from_ERR_2.3.7.1_regulation"
+    },
+    {
+      "affix": "Smiting", "star": 2,
+      "catalog_text": "Weapon hits deal bonus Holy Damage",
+      "classification": "separate_on_hit_damage", "trigger": "weapon_hit",
+      "condition": null, "damage_type": "holy", "raw_attack_power": 18,
+      "sheet_ar_inclusion": false,
+      "display_formula": "+18 Holy attack power per qualifying hit; final HP damage is resolved separately against the target's Holy defense and negation",
+      "evidence": {"sp_effect_param_id": 2001940, "behavior_param_pc_id": 317003, "bullet_param_id": 317003, "atk_param_pc_id": 31703, "atk_param_field": "atkDark", "atk_param_value": 18},
+      "verification": "verified_from_ERR_2.3.7.1_regulation"
+    },
+    {
+      "affix": "Gentle", "star": 2,
+      "catalog_text": "Weapon hits deal bonus Magic Damage to drowsy targets",
+      "classification": "separate_on_hit_damage", "trigger": "weapon_hit",
+      "condition": "target_drowsy", "damage_type": "magic", "raw_attack_power": 30,
+      "sheet_ar_inclusion": false,
+      "display_formula": "+30 Magic attack power per qualifying hit; final HP damage is resolved separately against the target's Magic defense and negation",
+      "evidence": {"sp_effect_param_id": 2002040, "behavior_param_pc_id": 314005, "bullet_param_id": 314005, "atk_param_pc_id": 31405, "atk_param_field": "atkMag", "atk_param_value": 30},
+      "verification": "verified_from_ERR_2.3.7.1_regulation"
+    },
+    {
+      "affix": "Barbaric", "star": 3,
+      "catalog_text": "Skills deal bonus Slash Damage to stance-broken targets",
+      "classification": "separate_on_hit_damage", "trigger": "skill_hit",
+      "condition": "target_stance_broken", "damage_type": "slash", "raw_attack_power": 54,
+      "sheet_ar_inclusion": false,
+      "display_formula": "+54 Slash attack power per qualifying hit; final HP damage is resolved separately against the target's Slash defense and negation",
+      "evidence": {"sp_effect_param_id": 2001671, "behavior_param_pc_id": 313009, "bullet_param_id": 313009, "atk_param_pc_id": 31309, "atk_param_field": "atkPhys", "atk_param_value": 54},
+      "verification": "verified_from_ERR_2.3.7.1_regulation"
+    },
+    {
+      "affix": "Smoldering", "star": 3,
+      "catalog_text": "Skills deal bonus Fire Damage to burning targets",
+      "classification": "separate_on_hit_damage", "trigger": "skill_hit",
+      "condition": "target_burning", "damage_type": "fire", "raw_attack_power": 48,
+      "sheet_ar_inclusion": false,
+      "display_formula": "+48 Fire attack power per qualifying hit; final HP damage is resolved separately against the target's Fire defense and negation",
+      "evidence": {"sp_effect_param_id": 2003271, "behavior_param_pc_id": 315008, "bullet_param_id": 315008, "atk_param_pc_id": 31508, "atk_param_field": "atkFire", "atk_param_value": 48},
+      "verification": "verified_from_ERR_2.3.7.1_regulation"
+    }
+  ],
+  "unresolved_bonus_damage_procs": [
+    {
+      "affix": "Twinbird", "star": 3,
+      "catalog_text": "Skills deal bonus Magic Damage to full-health targets",
+      "classification": "conditional_proc_value_unresolved", "trigger": "skill_hit",
+      "condition": "target_full_health", "described_damage_type": "magic",
+      "sheet_ar_inclusion": false,
+      "reason": "The reachable AtkParam row does not contain a matching publishable damage lane/magnitude; do not infer one from the description.",
+      "observed_attack_lanes": {"atkPhys": 1, "atkMag": 0, "atkFire": 0, "atkThun": 0, "atkDark": 0},
+      "evidence": {"sp_effect_param_id": 2001071, "behavior_param_pc_id": 318007, "bullet_param_id": 318007, "atk_param_pc_id": 31807},
+      "verification": "chain_verified_value_unresolved"
+    },
+    {
+      "affix": "Decaying", "star": 3,
+      "catalog_text": "Skills deal bonus True Damage to rotted targets",
+      "classification": "conditional_proc_value_unresolved", "trigger": "skill_hit",
+      "condition": "target_rotted", "described_damage_type": "true",
+      "sheet_ar_inclusion": false,
+      "reason": "The reachable AtkParam row does not contain a matching publishable damage lane/magnitude; do not infer one from the description.",
+      "observed_attack_lanes": {"atkPhys": 1, "atkMag": 0, "atkFire": 0, "atkThun": 0, "atkDark": 0},
+      "evidence": {"sp_effect_param_id": 2003340, "behavior_param_pc_id": 318001, "bullet_param_id": 318001, "atk_param_pc_id": 31801},
+      "verification": "chain_verified_value_unresolved"
+    }
+  ],
+  "source_param_sha256": {
+    "SpEffectParam.param": "e22675055ea545ddeb971677d6dad943bb8622f1d4d731c94a506ae0decad23f",
+    "BehaviorParam_PC.param": "ff9e80bfe42fa7dd8b00f62c20aa29f79ceceb1da564a456ec36a2fb33f4a7f8",
+    "Bullet.param": "a69a51e37810f0adeda476e5bfe0bc42496ac461c702664d31d7602a42bf243c",
+    "AtkParam_Pc.param": "fe5619ede9236580ef8acce1f8c441e99ccda66024d106fdaf8104e2f869cb02"
+  }
+}

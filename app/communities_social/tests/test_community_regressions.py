@@ -4,18 +4,55 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 from django.test import RequestFactory, SimpleTestCase, override_settings
+from django.http import Http404, HttpResponse
+from django.urls import resolve, reverse
+from sqlalchemy import create_engine, text
 
 from app.questlog_web.models import WebCommunity, WebUser
-from app.questlog_web.helpers import community_creation_access
+from app.questlog_web.helpers import _sidebar_primary_community, community_creation_access
 from app.questlog_web.views_discovery import (
     _discord_invite_code,
     _resolve_discord_invite,
     api_communities,
     api_community_detail,
 )
+from app.discovery_library.views_discovery import _community_fc_page
 
 
 class CommunityRegressionTests(SimpleTestCase):
+    def test_settings_route_is_owner_scoped_and_not_cacheable(self):
+        from app.communities_social import views_pages
+
+        path = reverse('questlog_web_community_settings', args=[12])
+        self.assertIs(resolve(path).func, views_pages.community_settings)
+        request = RequestFactory().get(path)
+        request.web_user = SimpleNamespace(id=34)
+        query = MagicMock()
+        with patch.object(views_pages, 'get_db_session') as session, \
+                patch.object(views_pages, 'render', return_value=HttpResponse()) as render:
+            session.return_value.__enter__.return_value.query.return_value.filter_by.return_value = query
+            view = views_pages.community_settings.__wrapped__.__wrapped__
+            query.first.return_value = None
+            with self.assertRaises(Http404):
+                view(request, 12)
+            render.assert_not_called()
+            query.first.return_value = SimpleNamespace(id=12, name='Example')
+            response = view(request, 12)
+            session.return_value.__enter__.return_value.query.return_value.filter_by.assert_called_with(
+                id=12, owner_id=34, is_active=True, is_banned=False,
+            )
+            self.assertEqual(response.headers['Cache-Control'], 'private, no-store')
+            self.assertEqual(render.call_args.args[2]['community_settings_id'], 12)
+
+    def test_existing_ffxiv_fc_affiliation_follows_platform_group(self):
+        original = SimpleNamespace(id=7, community_group_id=7)
+        linked_platform = SimpleNamespace(id=8, community_group_id=7)
+        unrelated = SimpleNamespace(id=17, community_group_id=17, name='Casual Heroes')
+        self.assertEqual(_community_fc_page(original, ['ffxiv']), '/ffxiv/tools/fc/')
+        self.assertEqual(_community_fc_page(linked_platform, ['ffxiv']), '/ffxiv/tools/fc/')
+        self.assertIsNone(_community_fc_page(unrelated, ['ffxiv']))
+        self.assertIsNone(_community_fc_page(original, ['wow']))
+
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
@@ -45,7 +82,6 @@ class CommunityRegressionTests(SimpleTestCase):
         cls.schema_command = (
             social_root / 'management' / 'commands' / 'ensure_community_wall_media.py'
         ).read_text(encoding='utf-8')
-        cls.helpers = (app_root / 'helpers.py').read_text(encoding='utf-8')
 
     def test_direct_lfg_prefill_has_catalog_and_steam_artwork_fallbacks(self):
         self.assertIn('resolvePrefilledGame(name)', self.lfg_template)
@@ -105,7 +141,9 @@ class CommunityRegressionTests(SimpleTestCase):
         self.assertIn('lfg_group_map = build_group_post_payload_map(', self.views)
 
     def test_community_lfg_creation_keeps_its_wall_origin(self):
-        self.assertIn('/lfg/create/?community_id={{ community_id }}', self.community_template)
+        self.assertIn("{% url 'questlog_web_lfg_create' %}?community_id={{ community_id }}", self.community_template)
+        self.assertEqual(self.community_template.count('data-community-lfg-create'), 3)
+        self.assertIn("control.classList.toggle('hidden', d.can_create_group !== true)", self.community_template)
         self.assertIn('Groups created here live on this community', self.community_template)
         self.assertIn('const lockedCommunityId =', self.lfg_template)
         self.assertIn(
@@ -204,12 +242,31 @@ class CommunityRegressionTests(SimpleTestCase):
             self.communities_template,
         )
 
-    def test_sidebar_honors_the_exact_primary_community_platform(self):
-        resolver_start = self.helpers.index('if _pc_id:')
-        resolver_end = self.helpers.index('if _pc_row:', resolver_start)
-        resolver = self.helpers[resolver_start:resolver_end]
-        self.assertIn('WHERE id = :id AND is_active = 1', resolver)
-        self.assertNotIn('JOIN web_communities c2', resolver)
+    def test_sidebar_displays_the_primary_platform_of_the_selected_community(self):
+        engine = create_engine('sqlite://')
+        self.addCleanup(engine.dispose)
+        with engine.begin() as db:
+            db.execute(text("""
+                CREATE TABLE web_communities (
+                    id INTEGER PRIMARY KEY, name TEXT, icon_url TEXT, platform TEXT,
+                    community_group_id INTEGER, is_primary INTEGER, is_active INTEGER,
+                    network_status TEXT
+                )
+            """))
+            db.execute(text("""
+                INSERT INTO web_communities VALUES
+                    (1, 'Casual Heroes', 'discord.png', 'discord', 7, 0, 1, 'approved'),
+                    (2, 'Casual Heroes', 'fluxer.png', 'fluxer', 7, 1, 1, 'approved'),
+                    (3, 'Other Community', NULL, 'discord', 9, 1, 1, 'approved'),
+                    (4, 'Standalone Community', NULL, 'discord', NULL, 0, 1, 'approved')
+            """))
+            self.assertEqual(tuple(_sidebar_primary_community(db, 1)),
+                             ('Casual Heroes', 'fluxer.png', 'fluxer'))
+            self.assertEqual(_sidebar_primary_community(db, 4).name, 'Standalone Community')
+            db.execute(text("UPDATE web_communities SET network_status = 'pending' WHERE id = 2"))
+            self.assertEqual(_sidebar_primary_community(db, 1).platform, 'discord')
+            db.execute(text("UPDATE web_communities SET is_active = 0, network_status = 'approved' WHERE id = 2"))
+            self.assertEqual(_sidebar_primary_community(db, 1).platform, 'discord')
 
     def test_legacy_page_explains_the_community_creation_unlock(self):
         self.assertIn('Create a Community', self.legacy_template)

@@ -245,14 +245,10 @@ async function loadBridges() {
       return;
     }
 
-    const fluxerChMap = {};
-    (CHANNELS || []).forEach(c => { fluxerChMap[c.value] = c.label; });
-
     listEl.innerHTML = bridges.map(b => {
-      const fluxerLabel = fluxerChMap[b.fluxer_channel_id] || b.fluxer_channel_id || '-';
       const rows = [];
-      if (b.fluxer_channel_id) rows.push(`<div><span class="text-gray-600">Fluxer:</span> <span class="text-purple-300 font-mono ml-1">#${escapeHtml(fluxerLabel)}</span></div>`);
-      if (b.discord_channel_id) rows.push(`<div><span class="text-gray-600">Discord:</span> <span class="text-indigo-300 font-mono ml-1">${escapeHtml(b.discord_channel_id)}</span></div>`);
+      if (b.discord_channel_id) rows.push(`<div><span class="text-gray-600">Discord:</span> <span class="text-indigo-300 break-words ml-1">${escapeHtml(b.discord_guild_name || 'Server name unavailable')} / ${escapeHtml(b.discord_channel_name ? '#' + b.discord_channel_name : 'Channel name unavailable')}</span></div>`);
+      if (b.fluxer_channel_id && b.fluxer_channel_id !== '0') rows.push(`<div><span class="text-gray-600">Fluxer:</span> <span class="text-purple-300 break-words ml-1">${escapeHtml(b.fluxer_guild_name || 'Server name unavailable')} / ${escapeHtml(b.fluxer_channel_name ? '#' + b.fluxer_channel_name : 'Channel name unavailable')}</span></div>`);
       const dirs = [];
       if (b.relay_fluxer_to_discord) dirs.push('<span class="text-purple-400"><i class="fas fa-arrow-right mr-1"></i>Fluxer to Discord</span>');
       if (b.relay_discord_to_fluxer) dirs.push('<span class="text-indigo-400"><i class="fas fa-arrow-left mr-1"></i>Discord to Fluxer</span>');

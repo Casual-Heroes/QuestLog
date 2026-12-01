@@ -1,0 +1,35 @@
+<section aria-label="Verified collection records">
+  <h4>{% if category == 'cards' %}Gold Saucer · Triple Triad{% elif category == 'orchestrions' %}Orchestrion{% else %}Earned relic steps{% endif %} · {{ verified.total_verified }}</h4>
+  <form method="get" class="xiv-inline-form">
+    <input type="hidden" name="collection" value="{{ category }}">
+    <label>Search verified records <input type="search" name="collection_search" value="{{ verified.search }}" maxlength="80"></label>
+    <button class="xiv-button secondary">Search</button>
+  </form>
+  <ul class="xiv-verified-grid">
+  {% for entry in verified.rows %}
+    <li class="xiv-item-card">
+      {% if category == 'relics' %}
+        <strong>{{ entry.job }} · Step {{ entry.step }} · Earned</strong>
+        {% for item in entry.items %}
+          {% if item.detail_href %}<a class="xiv-item-card-link" href="{{ item.detail_href }}">{% else %}<span class="xiv-item-card-link">{% endif %}
+          {% if item.icon_href %}<img src="{{ item.icon_href }}" alt="" loading="lazy" width="36" height="36">{% endif %}
+          {{ item.name|default:"Item name unavailable" }}{% if item.detail_href %}</a>{% else %}</span>{% endif %}
+        {% endfor %}
+      {% else %}
+        <a class="xiv-item-card-link" href="{{ entry.detail_href }}">
+          {% if entry.icon_href %}<img src="{{ entry.icon_href }}" alt="" loading="lazy" width="36" height="36">{% endif %}
+          {{ entry.name }}
+        </a>
+      {% endif %}
+    </li>
+  {% empty %}
+    <li>No verified records to show.</li>
+  {% endfor %}
+  </ul>
+  {% if verified.previous or verified.next %}
+  <nav class="xiv-pagination" aria-label="Verified collection pages">
+    {% if verified.previous %}<a href="{{ verified.previous }}" data-collection-nav>← Previous</a>{% endif %}
+    {% if verified.next %}<a href="{{ verified.next }}" data-collection-nav>Next →</a>{% endif %}
+  </nav>
+  {% endif %}
+</section>

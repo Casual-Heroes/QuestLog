@@ -3,6 +3,10 @@
 from __future__ import annotations
 
 import ipaddress
+import json
+from pathlib import Path
+import subprocess
+import sys
 from urllib.parse import urlsplit
 
 import requests
@@ -66,7 +70,7 @@ def steam_api_get(url: str, api_key: str, *, params=None, timeout=10):
     )
 
 
-def steam_owned_games_get(api_key: str, *, params=None, timeout=15):
+def steam_owned_games_get(api_key: str, *, params=None, timeout=15, max_response_bytes=None):
     """Call Steam's GET-only owned-games endpoint with its user-key format.
 
     This is the sole, deliberately narrow exception to QuestLog's header-only
@@ -97,6 +101,29 @@ def steam_owned_games_get(api_key: str, *, params=None, timeout=15):
         if str(name).lower() != "key"
     }
     request_params["key"] = api_key
+    if max_response_bytes is not None:
+        if type(max_response_bytes) is not int or not 1<=max_response_bytes<=8*1024*1024:
+            raise ValueError('Invalid Steam response budget')
+        try:
+            payload=json.dumps({'params':request_params,'maximum':max_response_bytes}).encode()
+            if len(payload)>32768:raise ValueError('Invalid Steam request')
+            result=subprocess.run([sys.executable,'-I',str(Path(__file__).with_name('steam_library_worker.py'))],
+                input=payload,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=8,
+                env={'PATH':'/usr/bin:/bin','LANG':'C.UTF-8'},check=False)
+            if result.returncode or len(result.stdout)>max_response_bytes*6+256:raise ValueError('Steam response budget exceeded')
+            value=json.loads(result.stdout)
+            if not isinstance(value,dict) or value.get('error') or type(value.get('status')) is not int or not isinstance(value.get('body'),str):
+                raise ValueError('Invalid Steam response')
+            body=value['body'].encode('utf-8')
+            if len(body)>max_response_bytes:raise ValueError('Steam response budget exceeded')
+            response=requests.Response()
+            response.status_code=value['status']
+            response._content=body
+            response._content_consumed=True
+            # No credential-bearing request/URL is attached to this response.
+            return response
+        except (OSError,subprocess.TimeoutExpired,ValueError):
+            raise requests.RequestException('Steam library transport unavailable') from None
     return requests.get(
         url,
         params=request_params,

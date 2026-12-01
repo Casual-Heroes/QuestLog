@@ -2,7 +2,13 @@
 
 from django.urls import path
 from django.views.generic import RedirectView
+from questlog_ffxiv_journeys import sharing, workspace as journeys
 
+from app.ffxiv.views_characters import character_page, characters_page
+from app.ffxiv.views_item_catalog import item_detail_api, item_list_api, item_page, items_page
+from app.ffxiv.views_collection_catalog import collection_entry, collections_page
+from app.ffxiv.views_quest_catalog import quest_page
+from app.ffxiv.views_relics import ffxiv_relics
 from app.ffxiv.views_landing import (
     api_ffxiv_news,
     api_ffxiv_world_status,
@@ -17,6 +23,7 @@ from app.ffxiv.views_ffxiv import (
     api_ffxiv_sync_character,
     api_ffxiv_toggle_clear,
     ffxiv_collection,
+    ffxiv_equipped_item,
     ffxiv_fc,
     ffxiv_gathering,
     ffxiv_ocean_fishing,
@@ -73,6 +80,7 @@ from app.ffxiv.views_ffxiv_hunts import (
     ffxiv_hunt_board,
 )
 from app.ffxiv.views_ffxiv_marketboard import (
+    api_mb_activity,
     api_mb_prices,
     api_mb_search,
     ffxiv_market_board,
@@ -89,10 +97,23 @@ from app.ffxiv.views_ffxiv_triad import (
 
 
 urlpatterns = [
+    path('ffxiv/journey-share/<str:share_id>/', sharing.private_invite, name='ffxiv_journey_invite'),
+    path('ffxiv/tools/journeys/', journeys.page, name='ffxiv_journeys'),
+    path('ffxiv/tools/journeys/<str:token>/', journeys.page, name='ffxiv_journey'),
+    path('api/ffxiv/journeys/<str:token>/state/', journeys.snapshot, name='ffxiv_journey_state'),
+    path('ffxiv/journeys/', RedirectView.as_view(url='/ffxiv/tools/journeys/',permanent=False)),
     path("api/ffxiv/world-status/", api_ffxiv_world_status, name="api_ffxiv_world_status"),
     path("api/ffxiv/news/", api_ffxiv_news, name="api_ffxiv_news"),
     path("ffxiv/", ffxiv_page, name="ffxiv"),
     path("ffxiv", ffxiv_page),
+    path("ffxiv/items/", items_page, name="ffxiv_items"),
+    path("ffxiv/items/<int:item_id>/", item_page, name="ffxiv_item"),
+    path("ffxiv/quests/<int:quest_id>/", quest_page, name="ffxiv_quest"),
+    path("ffxiv/collections/", collections_page, name="ffxiv_collection_catalog"),
+    path("ffxiv/collections/<slug:category>/", collections_page, name="ffxiv_collection_category"),
+    path("ffxiv/collections/<slug:category>/<int:entry_id>/", collection_entry, name="ffxiv_collection_entry"),
+    path("api/ffxiv/items/", item_list_api, name="api_ffxiv_items"),
+    path("api/ffxiv/items/<int:item_id>/", item_detail_api, name="api_ffxiv_item"),
     path("ffxiv/tools/", ffxiv_tools_hub, name="ffxiv_tools"),
     path("ffxiv/tools/ocean-fishing/", ffxiv_ocean_fishing, name="ffxiv_ocean_fishing"),
     path("ffxiv/apply/", ffxiv_apply, name="ffxiv_apply"),
@@ -100,7 +121,10 @@ urlpatterns = [
     path("api/admin/ffxiv/applications/", api_admin_ffxiv_applications, name="api_admin_ffxiv_applications"),
     path("api/admin/ffxiv/applications/<int:app_id>/review/", api_admin_ffxiv_application_review, name="api_admin_ffxiv_application_review"),
     path("ffxiv/builds/", RedirectView.as_view(url="/ffxiv/tools/job-guides/", permanent=True)),
+    path("ffxiv/characters/", characters_page, name="ffxiv_characters"),
+    path("ffxiv/characters/<str:lodestone_id>/", character_page, name="ffxiv_public_character"),
     path("ffxiv/tools/collection/", ffxiv_collection, name="ffxiv_collection"),
+    path("ffxiv/tools/collection/gear/item/", ffxiv_equipped_item, name="ffxiv_equipped_item"),
     path("ffxiv/tools/gathering/", ffxiv_gathering, name="ffxiv_gathering"),
     path("ffxiv/tools/resets/", ffxiv_resets, name="ffxiv_resets"),
     path("ffxiv/tools/fc/", ffxiv_fc, name="ffxiv_fc"),
@@ -128,8 +152,10 @@ urlpatterns = [
     path("api/ffxiv/field-ops/delete/", api_ffxiv_fo_delete, name="api_ffxiv_fo_delete"),
     path("api/ffxiv/field-ops/admin-delete/", api_ffxiv_fo_admin_delete, name="api_ffxiv_fo_admin_delete"),
     path("ffxiv/tools/market-board/", ffxiv_market_board, name="ffxiv_market_board"),
+    path("ffxiv/tools/relics/", ffxiv_relics, name="ffxiv_relics"),
     path("api/ffxiv/mb/search/", api_mb_search, name="api_mb_search"),
     path("api/ffxiv/mb/prices/", api_mb_prices, name="api_mb_prices"),
+    path("api/ffxiv/mb/activity/", api_mb_activity, name="api_mb_activity"),
     path("ffxiv/tools/job-guides/", ffxiv_job_guides, name="ffxiv_job_guides"),
     path("ffxiv/tools/job-guides/<str:job_key>/", ffxiv_job_hub, name="ffxiv_job_hub"),
     path("ffxiv/tools/job-guides/<str:job_key>/create/", ffxiv_guide_create, name="ffxiv_guide_create"),

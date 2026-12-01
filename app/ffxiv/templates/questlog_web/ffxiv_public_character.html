@@ -1,0 +1,156 @@
+{% extends "questlog_web/base_web.html" %}
+{% block title %}{% if character %}{{ character.character_name }}{% else %}Character unavailable{% endif %} | QuestLog{% endblock %}
+{% block web_content %}
+{% include "questlog_web/partials/ffxiv_hub_style.html" %}
+<div class="xiv-shell p-4 sm:p-6 max-w-6xl mx-auto">
+  {% include "questlog_web/partials/ffxiv_navigation.html" %}
+  <a class="inline-block mb-4 text-sm text-blue-200 underline" href="{% url 'ffxiv_characters' %}">← Find or browse characters</a>
+  {% if character %}
+    <section class="xiv-profile">
+      <div class="xiv-profile-body">
+        {% if character.title %}<p>{{ character.title }}</p>{% endif %}
+        <h1>{{ character.character_name }}</h1>
+        {% if character.active_job or character.public_profile.job_level %}
+        <p class="flex items-center flex-wrap gap-2 mt-2">
+          {% if character.public_profile.job_icon %}<img src="{{ character.public_profile.job_icon }}" width="24" height="24" alt="">{% endif %}
+          {% if character.active_job %}<span>{{ character.active_job }}</span>{% endif %}
+          {% if character.public_profile.job_level %}<span>Level {{ character.public_profile.job_level }}</span>{% endif %}
+        </p>
+        {% endif %}
+        <p>{{ character.world }}{% if character.datacenter %} · {{ character.datacenter }}{% endif %}</p>
+        {% if character.free_company %}<p>{{ character.free_company }}</p>{% endif %}
+        {% if character.public_profile.resources %}
+        <dl class="xiv-sheet-resources" aria-label="Character resources">
+          {% for resource in character.public_profile.resources %}
+          <div><dt>{{ resource.label }}</dt><dd>{{ resource.value }}</dd></div>
+          {% endfor %}
+        </dl>
+        {% endif %}
+        <a class="inline-block mt-4 text-blue-200 underline" href="{{ lodestone_url }}{{ lodestone_section }}">View on Lodestone</a>
+      </div>
+      <div class="xiv-character-stage">
+        {% if character.portrait_url %}
+          <img class="xiv-portrait" src="{{ character.portrait_url }}" alt="{{ character.character_name }}’s Lodestone portrait">
+        {% elif character.avatar_url %}
+          <img class="xiv-portrait-avatar" src="{{ character.avatar_url }}" alt="{{ character.character_name }}’s Lodestone avatar">
+        {% endif %}
+      </div>
+    </section>
+    <nav class="xiv-jump mt-4" aria-label="Public character sections">
+      {% for key, label in tabs %}
+      <a href="?section={{ key }}"{% if section == key %} aria-current="page"{% endif %}>{{ label }}</a>
+      {% endfor %}
+    </nav>
+    {% if section == 'profile' %}
+    <section class="xiv-character-panel xiv-attribute-sheet" aria-labelledby="xiv-attributes-title">
+      <h2 id="xiv-attributes-title"><i class="fas fa-chart-bar" aria-hidden="true"></i> Character attributes</h2>
+      <div class="xiv-attribute-columns">
+        {% if character.attribute_groups %}
+        <div class="xiv-attribute-groups">
+          {% for group in character.attribute_groups %}
+          <section class="xiv-stat-group" data-stat-group="{{ group.key }}" aria-labelledby="xiv-stat-{{ group.key }}">
+            <h3 id="xiv-stat-{{ group.key }}"><i class="fas {{ group.icon }}" aria-hidden="true"></i> {% if group.key == 'role' %}Tank and healer stats{% else %}{{ group.title }}{% endif %}</h3>
+            <dl>
+              {% for attribute in group.rows %}
+              <div><dt>{{ attribute.label }}</dt><dd>{{ attribute.value }}</dd></div>
+              {% endfor %}
+            </dl>
+          </section>
+          {% endfor %}
+        </div>
+        {% else %}
+        <p class="xiv-sheet-note">Lodestone did not return public attributes for this character.</p>
+        {% endif %}
+        {% if character.public_profile.details %}
+        <section aria-labelledby="xiv-background-title">
+          <h3 id="xiv-background-title" class="xiv-attribute-title">Character background</h3>
+          <dl class="xiv-profile-badges">
+            {% for detail in character.public_profile.details %}
+            <div>
+              <dt>{% if detail.icon_url %}<img class="xiv-background-icon" src="{{ detail.icon_url }}" width="28" height="28" alt="">{% else %}<i class="fas fa-scroll xiv-background-icon" aria-hidden="true"></i>{% endif %} {{ detail.label }}</dt>
+              <dd>{{ detail.value }}</dd>
+            </div>
+            {% endfor %}
+          </dl>
+        </section>
+        {% endif %}
+      </div>
+    </section>
+    <section class="xiv-character-panel xiv-progress" aria-labelledby="xiv-equipped-title">
+      <h2 id="xiv-equipped-title"><i class="fas fa-shield-alt" aria-hidden="true"></i> Equipped gear</h2>
+      {% if character.gear %}
+        <ul class="xiv-character-results">
+          {% for item in character.gear %}
+            <li>
+              {% if item.catalog_id %}<a href="{% url 'ffxiv_item' item.catalog_id %}" target="_blank" rel="noopener noreferrer">{% else %}<div>{% endif %}
+                <img src="{{ item.icon_url }}" alt="" width="44" height="44" loading="lazy">
+                <span><strong>{{ item.name|default:item.slot }}</strong><small>{% if item.name %}{{ item.slot }}{% else %}Item details unavailable{% endif %}{% if item.item_level %} · iLv {{ item.item_level }}{% endif %}</small></span>
+              {% if item.catalog_id %}</a>{% else %}</div>{% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="text-gray-300">No public gear details are available.</p>
+      {% endif %}
+    </section>
+    <nav aria-label="Lodestone social links" class="xiv-jump">
+      <a href="{{ lodestone_url }}friend/">Friends on Lodestone</a>
+      <a href="{{ lodestone_url }}following/">Follow on Lodestone</a>
+    </nav>
+    {% elif section == 'jobs' %}
+    <section class="xiv-character-panel xiv-plan" aria-labelledby="xiv-jobs-title">
+      <h2 id="xiv-jobs-title"><i class="fas fa-compass" aria-hidden="true"></i> Jobs</h2>
+      {% if character.jobs %}
+        <ul class="xiv-character-results">
+          {% for job in character.jobs %}
+            <li><div>
+              {% if job.icon_url %}<img src="{{ job.icon_url }}" alt="" width="44" height="44" loading="lazy">{% endif %}
+              <span><strong>{{ job.name }}</strong><small>{% if job.level %}Level {{ job.level }}{% else %}Unleveled{% endif %}</small>{% if job.xp_max %}<small>{{ job.xp_current }} / {{ job.xp_max }} XP</small>{% endif %}</span>
+            </div></li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="text-gray-300">No public job levels are available.</p>
+      {% endif %}
+    </section>
+    {% else %}
+    <section class="xiv-character-panel xiv-community" aria-labelledby="xiv-collections-title">
+      <h2 id="xiv-collections-title"><i class="fas fa-trophy" aria-hidden="true"></i> {{ section_title }}</h2>
+      {% if collection %}
+        {% if collection.points %}
+          <p>{{ collection.points }} achievement points</p>
+        {% elif collection.count %}
+          <p>{{ collection.count }} collected</p>
+        {% endif %}
+        <ul class="xiv-character-results">
+          {% for item in collection.items %}
+          <li>
+            {% if item.url %}<a href="{{ item.url }}">{% else %}<div>{% endif %}
+              {% if item.icon_url %}<img src="{{ item.icon_url }}" width="44" height="44" loading="lazy" alt="">{% endif %}
+              <strong>{{ item.name|default:"Name unavailable" }}</strong>
+            {% if item.url %}</a>{% else %}</div>{% endif %}
+          </li>
+          {% empty %}
+          <li><div>No entries on this Lodestone page.</div></li>
+          {% endfor %}
+        </ul>
+        {% if previous_page or next_page %}
+        <nav class="xiv-jump mt-4" aria-label="{{ section_title }} pages">
+          {% if previous_page %}<a href="?section={{ section }}&amp;page={{ previous_page }}">Previous</a>{% endif %}
+          <span>Page {{ collection.page }}</span>
+          {% if next_page %}<a href="?section={{ section }}&amp;page={{ next_page }}">Next</a>{% endif %}
+        </nav>
+        {% endif %}
+      {% else %}
+        <p class="text-gray-300">This Lodestone section is private or temporarily unavailable.</p>
+      {% endif %}
+    </section>
+    {% endif %}
+  {% else %}
+    <section class="xiv-character-panel xiv-progress">
+      <h1 class="text-xl font-semibold">Character unavailable</h1>
+      <p class="mt-2 text-gray-300">This Lodestone profile may be private, missing, or temporarily unavailable.</p>
+    </section>
+  {% endif %}
+</div>
+{% endblock web_content %}

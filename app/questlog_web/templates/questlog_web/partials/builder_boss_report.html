@@ -1,0 +1,51 @@
+<script nonce="{{ request.csp_nonce }}">
+const builderBossReport = (() => {
+  function escape(value) {
+    const span = document.createElement('span');
+    span.textContent = value ?? '';
+    return span.innerHTML;
+  }
+
+  function context(model) {
+    const panel = document.getElementById('weapon-rank-boss-context');
+    const detail = document.getElementById('weapon-rank-boss-detail');
+    if (!panel || !detail) return;
+    panel.classList.toggle('hidden', !model);
+    detail.classList.toggle('hidden', !model?.href);
+    if (!model) {
+      panel.replaceChildren();
+      detail.removeAttribute('href');
+      return;
+    }
+    panel.innerHTML = `<strong class="text-white">Against ${escape(model.name)}</strong><span class="mt-1 block">${model.reads.map(escape).join(' · ')}</span>`;
+    if (model.href) {
+      detail.href = model.href;
+      detail.textContent = `Open full ${model.name} breakdown`;
+    } else {
+      detail.removeAttribute('href');
+    }
+  }
+
+  function report(model, markup = '') {
+    const panel = document.getElementById('build-boss-report');
+    const body = document.getElementById('build-boss-report-body');
+    const version = document.getElementById('build-boss-report-version');
+    if (!panel || !body) return;
+    panel.classList.toggle('hidden', !model);
+    if (!model) {
+      body.replaceChildren();
+      if (version) version.textContent = '';
+      return;
+    }
+    if (version) version.textContent = `Game version ${model.version || ''}`;
+    body.innerHTML = `
+      <div class="grid grid-cols-2 gap-2">
+        ${model.cards.map(([label, value]) => `<div class="rounded border border-neutral-800 bg-neutral-950/45 p-2.5"><p class="text-[9px] font-bold text-gray-500">${escape(label)}</p><p class="mt-1 font-bold text-gray-200">${escape(value)}</p></div>`).join('')}
+      </div>
+      <div class="mt-3 space-y-2" data-builder-boss-breakdown>${markup}</div>
+      ${model.footnote ? `<p class="mt-3 text-[9px] leading-4 text-gray-500">${escape(model.footnote)}</p>` : ''}`;
+  }
+
+  return {context, report, escape};
+})();
+</script>

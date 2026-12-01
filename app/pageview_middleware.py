@@ -47,6 +47,7 @@ SECTION_MAP = [
 ]
 
 SKIP_PREFIXES = (
+    '/alfador-tracker/',
     '/api/', '/static/', '/media/', '/admin/', '/ql/api/',
     '/internal/', '/favicon', '/__debug__', '/ws/',
 )

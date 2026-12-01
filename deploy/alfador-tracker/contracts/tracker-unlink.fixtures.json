@@ -1,0 +1,55 @@
+{
+  "schema": "questlog.tracker-unlink.synthetic-fixtures.v1",
+  "synthetic_only": true,
+  "live_unlink_performed": false,
+  "linked": {
+    "schema": "questlog.tracker-link.v1",
+    "journey_id": "synthetic_journey_xxxxxxxxxxxxxxxx",
+    "linked": true,
+    "unlink_url": "/alfador-tracker/unlink/999999999/",
+    "new_sign_in_required_to_unlink": false,
+    "journey_history_preserved": true,
+    "binding_id": "synthetic_binding_yyyyyyyyyyyyyyyy",
+    "binding_revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "unlink_receipt": null
+  },
+  "unlinked": {
+    "schema": "questlog.tracker-link.v1",
+    "journey_id": "synthetic_journey_xxxxxxxxxxxxxxxx",
+    "linked": false,
+    "unlink_url": "/alfador-tracker/unlink/999999999/",
+    "new_sign_in_required_to_unlink": false,
+    "journey_history_preserved": true,
+    "binding_id": "synthetic_binding_yyyyyyyyyyyyyyyy",
+    "binding_revision": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "unlink_receipt": {
+      "event_id": "synthetic_event_zzzzzzzzzzzzzzzz",
+      "binding_id": "synthetic_binding_yyyyyyyyyyyyyyyy",
+      "previous_binding_revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "unlinked_revision": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "unlinked_at": "2027-01-15T08:00:00Z",
+      "proof": "owner_browser_unlink"
+    }
+  },
+  "never_enrolled": {
+    "schema": "questlog.tracker-link.v1",
+    "journey_id": "synthetic_journey_xxxxxxxxxxxxxxxx",
+    "linked": false,
+    "unlink_url": "/alfador-tracker/unlink/999999999/",
+    "new_sign_in_required_to_unlink": false,
+    "journey_history_preserved": true,
+    "binding_id": null,
+    "binding_revision": null,
+    "unlink_receipt": null
+  },
+  "stale_revision": {
+    "error": "revision_conflict",
+    "error_description": "The Tracker request was rejected.",
+    "request_id": "synthetic_request_rrrrrrrrrrrrrrrr"
+  },
+  "foreign_or_missing": {
+    "error": "not_found",
+    "error_description": "The Tracker request was rejected.",
+    "request_id": "synthetic_request_rrrrrrrrrrrrrrrr"
+  }
+}

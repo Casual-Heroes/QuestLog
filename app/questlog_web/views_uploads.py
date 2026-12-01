@@ -13,7 +13,7 @@ from .models import WebUser, WebCommunity
 from app.db import get_db_session
 from .helpers import (
     web_login_required, web_verified_required, add_web_user_context,
-    check_banned, process_uploaded_image,
+    check_banned, process_uploaded_image, _is_valid_giphy_url,
 )
 
 logger = logging.getLogger(__name__)
@@ -176,57 +176,94 @@ def api_upload_community_banner(request, community_id):
 
 
 # =============================================================================
-# GIF SEARCH API (Tenor proxy)
+# GIF SEARCH API (GIPHY proxy)
 # =============================================================================
+
+_GIPHY_PAGE_SIZE = 20
+_GIPHY_MAX_OFFSETS = {'trending': 499, 'search': 4999}
+
+
+def _giphy_page(request, endpoint, **filters):
+    import urllib.parse
+    import urllib.request
+
+    raw_offset = request.GET.get('offset')
+    paged = raw_offset is not None
+    max_offset = _GIPHY_MAX_OFFSETS[endpoint]
+    if paged and (
+        not raw_offset.isascii() or not raw_offset.isdecimal()
+        or len(raw_offset) > 4 or int(raw_offset) > max_offset
+    ):
+        return JsonResponse({'results': [], 'error': 'Invalid GIF page'}, status=400)
+    offset = int(raw_offset) if paged else 0
+    api_key = os.getenv('GIPHY_API_KEY', '')
+    if not api_key:
+        if paged or endpoint == 'search':
+            return JsonResponse({'results': [], 'error': 'GIF search not configured'}, status=503)
+        return JsonResponse({'results': []})
+
+    try:
+        params = urllib.parse.urlencode({
+            'api_key': api_key,
+            'limit': _GIPHY_PAGE_SIZE,
+            'offset': offset,
+            'rating': 'pg-13',
+            **filters,
+        })
+        req = urllib.request.Request(
+            f'https://api.giphy.com/v1/gifs/{endpoint}?{params}',
+            headers={'User-Agent': 'QuestLog/1.0'},
+        )
+        with urllib.request.urlopen(req, timeout=5) as response:
+            payload = json.loads(response.read())
+
+        entries = payload.get('data', [])
+        results = []
+        for entry in entries:
+            images = entry.get('images', {})
+            original = images.get('original', {})
+            url = original.get('url')
+            if not _is_valid_giphy_url(url):
+                continue
+            preview = (images.get('fixed_width_small') or {}).get('url')
+            if not _is_valid_giphy_url(preview):
+                preview = (images.get('preview_gif') or {}).get('url')
+            results.append({
+                'id': entry.get('id'),
+                'url': url,
+                'preview': preview if _is_valid_giphy_url(preview) else url,
+                'width': int(original.get('width', 0)),
+                'height': int(original.get('height', 0)),
+                'title': entry.get('title', ''),
+            })
+
+        data = {'results': results}
+        if paged:
+            next_offset = offset + len(entries)
+            total = payload.get('pagination', {}).get('total_count')
+            has_more = next_offset > offset and next_offset <= max_offset and (
+                next_offset < total if isinstance(total, int) else len(entries) == _GIPHY_PAGE_SIZE
+            )
+            data['next_offset'] = next_offset if has_more else None
+        return JsonResponse(data)
+    except (OSError, ValueError, TypeError, AttributeError) as exc:
+        # Exception strings can include the provider URL and API key.
+        logger.warning('GIPHY %s request failed (%s)', endpoint, type(exc).__name__)
+        if paged:
+            return JsonResponse({'results': [], 'error': 'GIFs unavailable'}, status=502)
+        return JsonResponse({'results': [], **({'error': 'Search failed'} if endpoint == 'search' else {})})
+
 
 @web_login_required
 @add_web_user_context
 @require_http_methods(["GET"])
 @ratelimit(key='ip', rate='60/m', method='GET', block=True)
 def api_gif_search(request):
-    """GET: Search GIPHY for GIFs. Proxied to keep API key server-side."""
-    import urllib.request
-    import urllib.parse
-
+    """GET: Search GIPHY without exposing the API key."""
     query = request.GET.get('q', '').strip()
-    if not query or len(query) < 2:
+    if len(query) < 2:
         return JsonResponse({'results': []})
-
-    api_key = os.getenv('GIPHY_API_KEY', '')
-    if not api_key:
-        return JsonResponse({'error': 'GIF search not configured'}, status=503)
-
-    try:
-        params = urllib.parse.urlencode({
-            'q': query,
-            'api_key': api_key,
-            'limit': 20,
-            'rating': 'pg-13',
-            'lang': 'en',
-        })
-        url = f'https://api.giphy.com/v1/gifs/search?{params}'
-        req = urllib.request.Request(url, headers={'User-Agent': 'QuestLog/1.0'})
-        with urllib.request.urlopen(req, timeout=5) as resp:
-            giphy_data = json.loads(resp.read().decode())
-
-        results = []
-        for item in giphy_data.get('data', []):
-            images = item.get('images', {})
-            original = images.get('original', {})
-            preview = images.get('fixed_width_small', {}) or images.get('preview_gif', {})
-            if original.get('url'):
-                results.append({
-                    'id': item.get('id'),
-                    'url': original['url'],
-                    'preview': preview.get('url', original['url']),
-                    'width': int(original.get('width', 0)),
-                    'height': int(original.get('height', 0)),
-                    'title': item.get('title', ''),
-                })
-        return JsonResponse({'results': results})
-    except Exception as e:
-        logger.error(f"GIPHY search error: {e}")
-        return JsonResponse({'results': [], 'error': 'Search failed'})
+    return _giphy_page(request, 'search', q=query, lang='en')
 
 
 @web_login_required
@@ -235,42 +272,7 @@ def api_gif_search(request):
 @ratelimit(key='ip', rate='60/m', method='GET', block=True)
 def api_gif_trending(request):
     """GET: Trending GIFs from GIPHY."""
-    import urllib.request
-    import urllib.parse
-
-    api_key = os.getenv('GIPHY_API_KEY', '')
-    if not api_key:
-        return JsonResponse({'results': []})
-
-    try:
-        params = urllib.parse.urlencode({
-            'api_key': api_key,
-            'limit': 20,
-            'rating': 'pg-13',
-        })
-        url = f'https://api.giphy.com/v1/gifs/trending?{params}'
-        req = urllib.request.Request(url, headers={'User-Agent': 'QuestLog/1.0'})
-        with urllib.request.urlopen(req, timeout=5) as resp:
-            giphy_data = json.loads(resp.read().decode())
-
-        results = []
-        for item in giphy_data.get('data', []):
-            images = item.get('images', {})
-            original = images.get('original', {})
-            preview = images.get('fixed_width_small', {}) or images.get('preview_gif', {})
-            if original.get('url'):
-                results.append({
-                    'id': item.get('id'),
-                    'url': original['url'],
-                    'preview': preview.get('url', original['url']),
-                    'width': int(original.get('width', 0)),
-                    'height': int(original.get('height', 0)),
-                    'title': item.get('title', ''),
-                })
-        return JsonResponse({'results': results})
-    except Exception as e:
-        logger.error(f"GIPHY trending error: {e}")
-        return JsonResponse({'results': []})
+    return _giphy_page(request, 'trending')
 
 
 @require_http_methods(["GET"])

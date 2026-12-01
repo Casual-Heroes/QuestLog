@@ -1,0 +1,97 @@
+{% if armory_profile.statistics %}
+<section id="stats" class="armory-panel" aria-labelledby="stats-heading">
+  <h2 id="stats-heading">Character stats</h2>
+  <div class="armory-grid">
+    {% for group in armory_profile.statistics %}
+    <section class="armory-tile">
+      <h3>{{ group.title }}</h3>
+      <dl>{% for stat in group.values %}<div class="armory-stat"><dt>{{ stat.label }}</dt><dd>{{ stat.value }}</dd></div>{% endfor %}</dl>
+    </section>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+{% if armory_profile.specializations %}
+<section id="talents" class="armory-panel" aria-labelledby="talents-heading">
+  <h2 id="talents-heading">Talents</h2>
+  <div class="armory-grid">
+    {% for spec in armory_profile.specializations %}
+    <section class="armory-tile">
+      <h3>{{ spec.name }}</h3>
+      {% if spec.points != None %}<p class="muted">{{ spec.points }} talent point{{ spec.points|pluralize }} spent</p>{% endif %}
+      {% if spec.talents %}
+      <ul class="armory-lines">
+        {% for talent in spec.talents %}
+        <li class="armory-talent"><strong>{{ talent.name }}</strong>{% if talent.rank != None %} · Rank {{ talent.rank }}{% endif %}
+          {% if talent.description %}<p class="muted">{{ talent.description }}</p>{% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+    </section>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+{% if armory_profile.professions %}
+<section id="professions" class="armory-panel" aria-labelledby="professions-heading">
+  <h2 id="professions-heading">Professions</h2>
+  <div class="armory-grid">
+    {% for profession in armory_profile.professions %}
+    <section class="armory-tile">
+      <h3>{{ profession.name }}</h3>
+      <p class="muted">{{ profession.category }}</p>
+      {% for tier in profession.tiers %}
+      <div class="armory-tier">
+        {% if tier.skill != None %}
+        <div class="armory-stat"><span>{{ tier.name|default:profession.name }}</span><strong>{{ tier.skill }}{% if tier.maximum %} / {{ tier.maximum }}{% endif %}</strong></div>
+        {% if tier.maximum > 0 %}<progress class="armory-meter" value="{{ tier.skill }}" max="{{ tier.maximum }}" aria-label="{{ tier.name|default:profession.name }} skill"></progress>{% endif %}
+        {% endif %}
+        {% if tier.recipes %}
+        <details class="armory-lines"><summary>Known recipes</summary><ul class="armory-lines">{% for recipe in tier.recipes %}<li>{{ recipe }}</li>{% endfor %}</ul></details>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </section>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+{% if armory_profile.reputation %}
+<section id="reputation" class="armory-panel" aria-labelledby="reputation-heading">
+  <h2 id="reputation-heading">Reputation</h2>
+  <div class="armory-grid">
+    {% for faction in armory_profile.reputation %}
+    <section class="armory-tile">
+      <h3>{{ faction.name }}</h3>
+      <div class="armory-stat"><span>{{ faction.standing }}</span>{% if faction.progress != None and faction.maximum > 0 %}<strong>{{ faction.progress }} / {{ faction.maximum }}</strong>{% endif %}</div>
+      {% if faction.progress != None and faction.maximum > 0 %}<progress class="armory-meter" value="{{ faction.progress }}" max="{{ faction.maximum }}" aria-label="{{ faction.name }} reputation"></progress>{% endif %}
+    </section>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+{% if armory_profile.collections_available or armory_profile.mounts or armory_profile.pets %}
+<section id="collections" class="armory-panel" aria-labelledby="collections-heading">
+  <h2 id="collections-heading">Collections</h2>
+  <div class="armory-grid">
+    <section class="armory-tile">
+      <h3>Mounts</h3>
+      {% if armory_profile.mounts %}<ul class="armory-lines">{% for name in armory_profile.mounts %}<li>{{ name }}</li>{% endfor %}</ul>{% elif armory_profile.mounts_available %}<p class="muted">No mount entries in Blizzard’s snapshot.</p>{% else %}<p class="muted">Blizzard’s mount collection is currently unavailable.</p>{% endif %}
+    </section>
+    <section class="armory-tile">
+      <h3>Pets</h3>
+      {% if armory_profile.pets %}<ul class="armory-lines">{% for name in armory_profile.pets %}<li>{{ name }}</li>{% endfor %}</ul>{% elif armory_profile.pets_available %}<p class="muted">No pet entries in Blizzard’s snapshot.</p>{% else %}<p class="muted">Blizzard’s pet collection is currently unavailable.</p>{% endif %}
+    </section>
+  </div>
+</section>
+{% endif %}
+{% if armory_profile.pvp.kills != None or armory_profile.pvp.rank != None %}
+<section id="pvp" class="armory-panel" aria-labelledby="pvp-heading">
+  <h2 id="pvp-heading">PvP</h2>
+  <dl class="armory-grid">
+    {% if armory_profile.pvp.kills != None %}<div class="armory-tile armory-stat"><dt>Honorable kills</dt><dd>{{ armory_profile.pvp.kills }}</dd></div>{% endif %}
+    {% if armory_profile.pvp.rank != None %}<div class="armory-tile armory-stat"><dt>Rank</dt><dd>{{ armory_profile.pvp.rank }}</dd></div>{% endif %}
+  </dl>
+</section>
+{% endif %}

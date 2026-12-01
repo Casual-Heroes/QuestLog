@@ -1,0 +1,132 @@
+{
+  "schema": "alfador.ai-core-desktop-trust-contract.v1",
+  "version": "1.0.0",
+  "date": "2026-11-10",
+  "status": "core_side_implementation_contract_server_a_acknowledgement_pending",
+  "not_a_live_activation_receipt": true,
+  "supersedes_for_core_side_requirements": "alfador-core-r51-ai-registration-proposal-20261110.json",
+  "implementation_evidence": {
+    "core_baseline": "a75cf9b44333f10867846d6fe46f4e910e4e128f",
+    "core_candidate": "alfador-ai-acceptance-core-candidate-20261110.zip",
+    "core_candidate_sha256": "0a36b2eab911faa53a0d337605237639bde797e2887996f1e02ff1f0c6d7b97b",
+    "core_verifier_and_receipt_implemented_in_candidate": true,
+    "desktop_ai_browser_flow_implemented": false,
+    "server_a_registration_or_implementation_verified": false,
+    "server_b_candidate_promoted_or_enabled": false
+  },
+  "native_client": {
+    "client_id": "alfador-ai-windows",
+    "type": "public_native",
+    "client_secret": false,
+    "authorization": "independent_browser_authorization_code_with_pkce_s256",
+    "issuer": "https://questlog.casual-heroes.com",
+    "callback_policy": {
+      "scheme": "http",
+      "literal_host": "127.0.0.1",
+      "path": "/alfador-ai/callback",
+      "port": "OS-assigned available loopback port in 1024..65535; Desktop binds before opening the authorization browser",
+      "registered_match": "Only the numeric port varies; all other URI components match exactly",
+      "request_redirect_query_allowed": false,
+      "fragment_allowed": false,
+      "userinfo_allowed": false,
+      "reject": ["localhost", "IPv6", "non-loopback hosts", "alternate paths", "encoded path aliases", "HTTPS-to-HTTP redirects", "wildcard host matching"],
+      "transaction_binding": "Store the exact requested redirect URI, client ID, PKCE S256 challenge, installation device ID and random state with the authorization transaction. Require the identical redirect URI and verifier at code exchange. The registered port exception does not permit changing ports during a transaction.",
+      "response": "Server A appends only authorization code and state, or a bounded authorization error and state, to the callback query. Never place access tokens, refresh tokens, user records or service credentials in the callback URL.",
+      "desktop_checks": "Verify exact callback path, pending transaction and constant-time state match; consume once, exchange through the fixed HTTPS issuer, then close the listener. Reject unsolicited/duplicate callbacks. Do not log callback query strings."
+    },
+    "device_binding": "The device ID is an installation identifier bound into the authorization transaction and grant. It is not hardware attestation or a substitute for the bearer credential. The browser derives the user; Desktop cannot choose an owner.",
+    "consent_version": "alfador-ai-connect-v1",
+    "capabilities": {
+      "ai:conversation": "Explicit independent AI connection; no Tracker access, private QuestLog reads or device actions",
+      "ai:observations": "Separate unchecked consent for bounded validated local game observations; requires ai:conversation and an additional Desktop sharing opt-in"
+    },
+    "tracker_registration_or_grants_reused": false,
+    "private_research_and_mutation_scopes_supported": false
+  },
+  "core_service": {
+    "workload_identity": "alfador-core-server-b",
+    "token_audience": "alfador.core.ai.v1",
+    "verification_method": "authenticated_server_side_introspection_over_mutual_tls",
+    "jwt_signature_validation_or_jwks_fallback": false,
+    "introspection_url": "https://questlog.casual-heroes.com/api/v1/alfador-ai/introspect/",
+    "service_authentication_policy": {
+      "required_certificate_san_uri": "urn:alfador:workload:alfador-core-server-b",
+      "server_a_enforcement": "Validate the dedicated operator-provisioned client certificate chain, validity and revocation policy, require clientAuth usage and this exact URI SAN, and map it to the allowlisted workload. No CN-only, public-user-certificate or caller-header fallback. Only that workload may introspect this client/audience. Certificate issuance and trust-store provisioning are operator gates, not accomplished by this file.",
+      "tls_termination": "Authenticate at Server A or a trusted private terminator. Strip caller-supplied identity headers. If a terminator forwards verified identity, the application listener must be reachable only by that terminator over an authenticated channel; do not trust public headers.",
+      "server_b_enforcement": "Use the configured service certificate/key, normal HTTPS hostname/chain validation and fixed URL. No cookies, environment proxy, redirects, arbitrary issuer URLs or Tracker/legacy/shared-owner credentials.",
+      "secret_storage": "Outside release archives and source control; service-only key access, POSIX 0600; provision out of band. No certificate/key is included here."
+    },
+    "request": {
+      "method": "POST",
+      "content_type": "application/json",
+      "body_fields_only": ["token", "device_id", "audience"],
+      "audience": "alfador.core.ai.v1",
+      "token_format": "Opaque base64url, 43..512 characters; secret, never logged",
+      "device_id_pattern": "^[A-Za-z0-9._:-]{1,128}$",
+      "query_parameters_allowed": false
+    },
+    "active_response": {
+      "http_status": 200,
+      "content_type": "application/json",
+      "maximum_bytes": 16384,
+      "additional_fields_allowed": false,
+      "required_fields": ["schema", "active", "iss", "aud", "client_id", "subject_id", "grant_id", "device_id", "consent_version", "issued_at", "expires_at", "scopes", "resources"],
+      "fixed_values": {
+        "schema": "questlog.alfador-ai.introspection.v1",
+        "active": true,
+        "iss": "https://questlog.casual-heroes.com",
+        "aud": "alfador.core.ai.v1",
+        "client_id": "alfador-ai-windows",
+        "consent_version": "alfador-ai-connect-v1",
+        "resources": []
+      },
+      "subject_id_and_grant_id_pattern": "^[A-Za-z0-9_-]{22,128}$",
+      "device_id": "Exact installation identity stored on the verified grant, compared to the request; never echo an unverified request value as evidence",
+      "scopes": "Unique array drawn only from ai:conversation and ai:observations; ai:conversation required. Return only currently approved scopes.",
+      "timestamps": "issued_at and expires_at are strict integer UTC epoch seconds of the access token, not polling times. Boolean/nonfinite values and duplicate JSON keys are rejected."
+    },
+    "inactive_response": {"http_status": 200, "body": {"active": false}},
+    "authority_rules": "Server A rechecks account health, user consent, client/device binding, audience, scope dependency, expiry and revocation for every introspection. A claimed user/device/scopes payload from Desktop is never acceptance proof. Inactive, malformed, foreign or unauthorized requests must not disclose user records.",
+    "transport_timeout_seconds": 4,
+    "core_verification_wrapper_timeout_seconds": 5
+  },
+  "core_desktop_transport": {
+    "websocket_path": "/v1/ai/ws",
+    "headers": ["Authorization: Bearer <independent AI access token>", "X-Alfador-Device: <grant-bound installation ID>"],
+    "http_connection_header": "X-Alfador-AI-Connection: <connection_id from core.hello receipt>",
+    "http_paths": ["/v1/ai/connection", "/v1/ai/stt", "/v1/ai/audio/{filename}", "/v1/ai/disconnect"],
+    "credentials_in_query_or_cookies": false,
+    "receipt_location": "core.hello.payload.ai_connection; also freshly verified GET /v1/ai/connection",
+    "receipt_exact_shape": {
+      "schema": "alfador.ai-connection-receipt.v1",
+      "connection_id": "32 lowercase hexadecimal characters",
+      "authorization": "server_a_verified",
+      "expires_at": "integer UTC epoch seconds copied from verified access-token expiry",
+      "capabilities": {"conversation": true, "local_observations": "boolean, true only if separately granted", "selected_questlog_research": false},
+      "tracker_credentials_used": false
+    },
+    "receipt_security": "No additional fields, token, owner document, upstream certificate or service secret. Authenticated connection state, not a transferable signed credential. Desktop cannot authorize by replaying or editing a receipt; Core independently verifies every protected operation. Clear the receipt on disconnect/account change/expiry."
+  },
+  "expiry_and_revocation": {
+    "access_token_maximum_lifetime_seconds": 600,
+    "issued_at_maximum_age_seconds": 600,
+    "issued_at_future_tolerance_seconds": 5,
+    "expiry_checks": "expires_at must be strictly future, at most 600 seconds from current time, and strictly after issued_at with lifetime <=600 seconds. Server A must never extend the same access token by changing introspection timestamps.",
+    "refresh": "Refresh tokens never reach Core. This candidate has no refresh endpoint. Server A must publish its separate AI authorization/token/renewal/revoke endpoint schemas and lifetimes before Desktop browser integration is enabled. A renewed access token uses a new connection and receipt; no Tracker renewal or silent scope elevation.",
+    "core_rechecks": ["handshake", "each protected client event", "protected HTTP", "before output delivery", "two-second connection watcher"],
+    "revocation_or_authority_failure": "Fail closed; invalidate that connection, cancel pending async work/STT/audio delivery, stop speech, clear affected volatile context and private audio. Other users and Tracker are unaffected. No receipt replay after authorization failure.",
+    "identity_or_capability_change": "Changed subject, grant or scope set closes the existing actor; use fresh independent authorization and a new connection rather than mutating its authority.",
+    "latency_statement": "Two-second watcher interval plus bounded verification timeout and scheduling; not an instantaneous or live-measured revocation SLA. An operation or output attempts its own fresh check. Already delivered bytes cannot be recalled; upstream provider work may continue after local cancellation.",
+    "local_disconnect": "Stops exactly this Core actor using its bound token/device/connection even if Server A is offline. Returns disconnected:true and remote_revocation_confirmed:false. Desktop must stop local input/playback immediately, independently attempt Server A revocation, and never claim unconfirmed remote success."
+  },
+  "activation_gates": [
+    "Server A acknowledges this Core-side contract or returns a versioned counter-contract before implementation",
+    "Server A publishes exact browser authorization, code exchange, independent renewal and revocation endpoints; no invented or caller-selected URLs",
+    "Operators provision and verify mTLS workload trust out of band, including revocation and sanitized proxy/application logs",
+    "Server B completes Linux tests, builds a full release and promotes through the installed alfador-promote-release wrapper; this source overlay is not directly promotable",
+    "Desktop implements and tests separate AI PKCE transport/credential storage after the Server A wire contract is available",
+    "Explicit operator activation followed by owner-operated end-to-end consent, voice, expiry, revocation and Tracker-independence acceptance"
+  ],
+  "secrets_included": false,
+  "production_changes_made_by_this_contract": false
+}

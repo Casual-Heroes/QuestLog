@@ -59,6 +59,22 @@ HUB_ACCESS_CATALOG = {
             "home": {"name": "Hub home", "prefixes": ("/soulslike/",), "exact": True, "landing": True},
             "elden_ring": {"name": "Elden Ring", "prefixes": ("/soulslike/elden-ring/", "/soulslike/database/elden-ring/", "/api/soulslike/reference/elden-ring/", "/api/soulslike/site-map/elden-ring/", "/api/soulslike/site-media/elden-ring/")},
             "elden_ring_reforged": {"name": "Elden Ring Reforged", "prefixes": ("/soulslike/err/", "/soulslike/database/elden-ring-reforged/", "/api/soulslike/reference/elden-ring-reforged/", "/api/soulslike/site-map/elden-ring-reforged/", "/api/soulslike/site-media/elden-ring-reforged/")},
+            "elden_ring_convergence": {
+                "name": "Elden Ring The Convergence",
+                "prefixes": (
+                    "/soulslike/elden-ring-convergence/",
+                    "/soulslike/database/elden-ring-convergence/",
+                ),
+            },
+            "elden_ring_vins": {
+                "name": "Elden Ring Vins",
+                "default_mode": ACCESS_VIP_STAFF,
+                "prefixes": (
+                    "/soulslike/elden-ring-vins/",
+                    "/soulslike/database/elden-ring-vins/",
+                    "/api/soulslike/vins/",
+                ),
+            },
             "dragons_dogma_2": {"name": "Dragon's Dogma 2", "prefixes": ("/soulslike/dragons-dogma-2/", "/soulslike/database/dragons-dogma-2/", "/api/soulslike/dragons-dogma-2/", "/api/soulslike/wiki/dragons_dogma_2/")},
             "mortal_shell_2": {"name": "Mortal Shell II", "prefixes": ("/soulslike/mortal-shell-2/", "/soulslike/database/mortal-shell-2/", "/api/soulslike/mortal-shell-2/")},
             "no_rest_for_the_wicked": {"name": "No Rest for the Wicked", "prefixes": ("/soulslike/nrftw/", "/soulslike/database/no-rest-for-the-wicked/", "/api/soulslike/nrftw/", "/api/soulslike/data/nrftw-media/", "/api/soulslike/data/nrftw-entity-media/", "/api/soulslike/data/nrftw-world-media/")},
@@ -77,6 +93,31 @@ HUB_ACCESS_CATALOG = {
             "overlays": {"name": "Stream overlays", "prefixes": ("/soulslike/overlay/",)},
         },
     },
+    "mmo": {
+        "name": "MMO Hub",
+        "default_mode": ACCESS_PUBLIC,
+        "prefixes": ("/mmo/",),
+        "pages": {
+            "home": {"name": "Hub home", "prefixes": ("/mmo/",), "exact": True, "landing": True},
+            "wow_forever": {
+                "name": "WoW Forever",
+                "default_mode": ACCESS_VIP_STAFF,
+                "prefixes": ("/mmo/wow-forever/",),
+            },
+            "wow_forever_character": {
+                "name": "WoW Forever My Character",
+                "default_mode": ACCESS_PUBLIC,
+                "exact": True,
+                "prefixes": (
+                    "/mmo/wow-forever/my-character/",
+                    "/mmo/wow-forever/my-character/connect/",
+                    "/mmo/wow-forever/my-character/callback/",
+                    "/mmo/wow-forever/my-character/select/",
+                    "/mmo/wow-forever/my-character/disconnect/",
+                ),
+            },
+        },
+    },
     "ffxiv": {
         "name": "Final Fantasy XIV",
         "default_mode": ACCESS_PUBLIC,
@@ -84,8 +125,18 @@ HUB_ACCESS_CATALOG = {
         "pages": {
             "landing": {"name": "FFXIV landing", "prefixes": ("/ffxiv/",), "exact": True, "landing": True},
             "home": {"name": "Tools home", "prefixes": ("/ffxiv/tools/",), "exact": True},
+            "journeys": {
+                "name": "Journeys",
+                "default_mode": ACCESS_VIP_STAFF,
+                "prefixes": (
+                    "/ffxiv/tools/journeys/", "/ffxiv/journeys/",
+                    "/api/ffxiv/journeys/", "/api/v1/alfador-tracker/ffxiv/",
+                    "/alfador-tracker/ffxiv/",
+                ),
+            },
             "application": {"name": "Free Company application", "prefixes": ("/ffxiv/apply/", "/api/ffxiv/apply/")},
             "ocean_fishing": {"name": "Ocean Fishing", "prefixes": ("/ffxiv/tools/ocean-fishing/", "/api/ffxiv/ocean-fishing/")},
+            "characters": {"name": "Characters", "prefixes": ("/ffxiv/characters/",)},
             "collection": {"name": "Collection", "prefixes": ("/ffxiv/tools/collection/", "/api/ffxiv/characters/", "/api/ffxiv/clears/")},
             "gathering": {"name": "Gathering", "prefixes": ("/ffxiv/tools/gathering/",)},
             "resets": {"name": "Resets", "prefixes": ("/ffxiv/tools/resets/",)},
@@ -222,7 +273,9 @@ def load_hub_access_policy(*, use_cache=True):
             logger.warning("Game Hub access cache read failed", exc_info=True)
             cached = None
         if isinstance(cached, dict):
-            return deepcopy(cached)
+            # A recently registered page must receive its own secure default,
+            # even while a policy cached by older workers is still present.
+            return _normalized_policy(cached)
     policy = None
     try:
         with get_db_session() as db:
@@ -396,6 +449,11 @@ _SOULSLIKE_GAME_PAGE_ALIASES = {
     "elden_ring_reforged": "elden_ring_reforged",
     "reforged": "elden_ring_reforged",
     "err": "elden_ring_reforged",
+    "erv": "elden_ring_vins",
+    "elden_ring_vins": "elden_ring_vins",
+    "vins": "elden_ring_vins",
+    "convergence": "elden_ring_convergence",
+    "elden_ring_convergence": "elden_ring_convergence",
     "dragons_dogma_2": "dragons_dogma_2",
     "dragonsdogma2": "dragons_dogma_2",
     "dd2": "dragons_dogma_2",
@@ -456,6 +514,8 @@ def resolve_request_hub_access_targets(request):
         page for page in (_normalized_game_page(value) for value in selectors)
         if page
     }
+    if any(str(value or '').strip().casefold() in {'ffxiv', 'final_fantasy_xiv'} for value in selectors):
+        targets.append(('ffxiv', 'journeys'))
     if any(str(value or "").strip().casefold() == "err" for value in game_modes):
         selected_pages.discard("elden_ring")
         selected_pages.add("elden_ring_reforged")
@@ -478,7 +538,43 @@ class HubAccessMiddleware:
         return self.get_response(request)
 
     def process_view(self, request, view_func, view_args, view_kwargs):
-        targets = resolve_request_hub_access_targets(request)
+        targets = list(resolve_request_hub_access_targets(request))
+        # The canonical FFXIV detail view enforces owner access for editing
+        # and independently resolves explicitly published read-only Journeys.
+        match = request.resolver_match
+        if (request.method == 'GET' and match and match.url_name == 'ffxiv_journey'
+                and targets == [('ffxiv', 'journeys')]):
+            return None
+        # Shared Journey URLs have no game selector. Classify the stored record,
+        # never a caller-supplied name, so they cannot bypass a game-page lock.
+        token = view_kwargs.get('token')
+        if isinstance(token,str) and 16 <= len(token) <= 100 and request.path_info.startswith(('/soulslike/runs/', '/api/soulslike/session/')):
+            from sqlalchemy import text
+
+            cache_key = 'questlog:journey-game:v1:' + hashlib.sha256(str(token).encode()).hexdigest()
+            try:
+                game = cache.get(cache_key)
+                if game is None:
+                    with get_db_session() as db:
+                        game = db.execute(text('SELECT game FROM sl_collection_sessions WHERE session_token=:token LIMIT 1'),
+                                          {'token': token}).scalar() or ''
+                    cache.set(cache_key, game, 30)
+                if game == 'ffxiv':
+                    if request.method in ('GET', 'HEAD'):
+                        from .helpers import get_web_user
+                        viewer = get_web_user(request)
+                        with get_db_session() as db:
+                            is_owner = viewer is not None and db.execute(text(
+                                'SELECT 1 FROM sl_collection_sessions WHERE session_token=:token AND user_id=:uid'
+                            ), {'token': token, 'uid': viewer.id}).scalar()
+                        if not is_owner:
+                            return JsonResponse({'error':'not_found'}, status=404,
+                                                headers={'Cache-Control':'private, no-store'})
+                    targets.append(('ffxiv', 'journeys'))
+            except Exception:
+                # No access decision from an unavailable record classification.
+                return JsonResponse({'error':'journey_access_unavailable'},status=503,
+                                    headers={'Cache-Control':'private, no-store'})
         if not targets:
             return None
         hub_key, page_key = targets[0]
@@ -547,9 +643,11 @@ class HubAccessMiddleware:
             }, status=403 if user else 401)
         if not user:
             login_url = reverse("questlog_web_login")
-            return redirect(
-                f"{login_url}?next={quote(request.get_full_path(), safe='')}"
-            )
+            if getattr(view_func, "hub_access_omit_login_query", False):
+                response = redirect(login_url)
+                response["Referrer-Policy"] = "no-referrer"
+                return response
+            return redirect(f"{login_url}?next={quote(request.get_full_path(), safe='')}")
         request.web_user = user
         messages.info(
             request,

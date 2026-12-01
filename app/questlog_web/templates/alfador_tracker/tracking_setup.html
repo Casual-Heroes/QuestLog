@@ -1,0 +1,31 @@
+{% extends "questlog_web/base_web.html" %}
+{% block title %}Set up tracking | QuestLog{% endblock %}
+{% block web_content %}
+<main class="mx-auto max-w-2xl px-6 py-12 text-neutral-100">
+  <h1 class="text-3xl font-bold">Set up tracking</h1>
+  {% if state == 'active' or state == 'native_confirmation' %}
+    <p class="mt-5">Tracking setup approved. Return to Alfador Desktop to continue.</p>
+  {% elif state == 'denied' %}
+    <p class="mt-5">Tracking setup cancelled.</p>
+  {% else %}
+    <dl class="my-6 grid grid-cols-2 gap-3">
+      <dt>Game</dt><dd>{% if game == 'ffxiv' %}Final Fantasy XIV{% elif game == 'err' %}Elden Ring Reforged{% else %}Elden Ring{% endif %}</dd>
+      <dt>Character</dt><dd>{{ character_label }}</dd>
+      <dt>Journey</dt><dd>{{ journey_name }}</dd>
+      <dt>Desktop installation</dt><dd>{{ device_name }}</dd>
+    </dl>
+    <h2 class="text-xl font-semibold">Tracking on this Journey</h2>
+    <ul class="my-3 list-disc pl-5">
+      {% for category, availability in categories.items %}
+        <li>{% if category == 'session_time' %}Session time{% elif category == 'boss_progress' %}Boss progress{% else %}{{ category|capfirst }}{% endif %}{% if availability == 'unavailable' %} · unavailable{% endif %}</li>
+      {% endfor %}
+    </ul>
+    <p>Tracking saves your progress privately in QuestLog. Alfador AI access is managed separately.</p>
+    <form method="post" class="mt-6 flex gap-4">
+      {% csrf_token %}
+      <button type="submit" name="decision" value="deny" class="rounded border px-5 py-3">Cancel</button>
+      <button type="submit" name="decision" value="approve" class="rounded border border-violet-400 px-5 py-3">Enable tracking</button>
+    </form>
+  {% endif %}
+</main>
+{% endblock %}

@@ -2,7 +2,18 @@
 
 Status: working design, not approved for production activation.
 
+Alfador service supplement (2026-11-05):
+[Step 1 permission and message contract](alfador_service_step1.md). This defines
+the agreed service/owner separation and no-deletion rule; it does not activate
+the service or replace existing client authentication.
+
 Created: October 22, 2026. Updated: October 23, 2026.
+
+Companion contracts:
+
+- `app/docs/game_agent_access_matrix.md`
+- `app/docs/game_agent_session_contract.txt`
+- `app/docs/game_agent_security_contract.txt`
 
 Owner direction: build a reusable enforcement layer first, then place separate
 game agents inside it. The first planned agents cover Elden Ring, Elden Ring
@@ -59,6 +70,24 @@ The owner has accepted these design directions for Phase 1:
   isolated namespaces, releases, adapters, calculators, and caches.
 - All desktop assistance is event driven and server analyzed. It must pass a
   measured FPS and resource-usage gate before release.
+- Phase 1 permits one active Build Agent session per QuestLog account.
+- The master AI setting must be enabled before either a manual or adaptive
+  session can begin.
+- Follow-up conversation remains inside the original session boundary. A
+  change to game, resources, encounter, agent, workflow, or authority requires
+  a new session and fresh consent.
+- Object, property, and function authorization; replay and stale-state safety;
+  resource and cost containment; provenance; tool isolation; exfiltration
+  resistance; supply-chain integrity; and audit integrity are mandatory Phase 1
+  release gates.
+- Phase 1 prohibits direct agent-to-agent communication and persistent
+  cross-session AI memory.
+- Proposal approval occurs only on a separate neutral review surface, never
+  inside agent conversation.
+- Respecs, unavailable items, broad rewrites, unresolved calculations, and
+  theme-breaking changes require proposal-specific risk acknowledgement.
+- Enforcement audit metadata and security events are retained for 180 days;
+  full conversations and private game records are governed separately.
 
 These are design decisions, not production activation or proof that the
 corresponding controls have been implemented.
@@ -76,6 +105,14 @@ corresponding controls have been implemented.
 | October 23, 2026 | Keep adaptive struggle detection local and require another player action before sharing context or starting analysis | Accepted design direction |
 | October 23, 2026 | Keep expensive regulation analysis, calculations, and model execution off the gaming desktop | Accepted design direction |
 | October 23, 2026 | Require an ER and ERR FPS and resource-usage gate before desktop adaptive assistance is released | Accepted design direction |
+| October 23, 2026 | Permit one active Build Agent session per QuestLog account during Phase 1 | Accepted design direction |
+| October 23, 2026 | Require the master AI setting before manual or adaptive session creation | Accepted design direction |
+| October 23, 2026 | Keep follow-ups inside the original session scope and require a new session for scope changes | Accepted design direction |
+| October 24, 2026 | Make the eight security groups in the adversarial-input contract mandatory Phase 1 release gates | Accepted design direction |
+| October 24, 2026 | Prohibit direct inter-agent communication and persistent cross-session AI memory in Phase 1 | Accepted design direction |
+| October 26, 2026 | Permit proposal approval only on a separate neutral review surface outside agent chat | Accepted design direction |
+| October 26, 2026 | Require proposal-specific acknowledgement for respecs, unavailable items, broad rewrites, unresolved calculations, and theme-breaking changes | Accepted design direction |
+| October 26, 2026 | Retain enforcement audit metadata and security events for 180 days, separate from conversation retention | Accepted design direction |
 
 ## Enforcement invariants
 
@@ -280,6 +317,9 @@ implemented.
 
 ## Session lifecycle and limits
 
+The normative creation, response, lifecycle, transition, audit, error, and test
+requirements are defined in `app/docs/game_agent_session_contract.txt`.
+
 An agent session begins only after the player starts manual help or accepts an
 adaptive-help invitation and confirms the context. The initial policy baseline
 is a 15-minute idle timeout and a 30-minute absolute timeout. Expiry cannot be
@@ -396,6 +436,10 @@ rejected before delivery.
 
 ## Behaviour monitoring and response
 
+The normative prompt-injection, untrusted-input, XSS, SQL-injection, SSRF,
+CSRF, informed-approval, and adversarial-test requirements are defined in
+`app/docs/game_agent_security_contract.txt`.
+
 The enforcement layer records every permitted and denied tool decision. It
 detects:
 
@@ -417,6 +461,9 @@ The agent cannot suppress or adjudicate its own incident.
 | Step | Deliverable | Current status |
 | --- | --- | --- |
 | 1 | Enforcement design and Agent Access Matrix | Core design documented; remaining decisions listed in matrix |
+| 1a | Agent session creation and lifecycle contract | Accepted design documented; implementation not started |
+| 1b | Adversarial input and informed approval contract | Security scope accepted; implementation parameters remain |
+| 1c | Tool-call enforcement contract | Next design step after security decisions |
 | 2 | Reconcile generic Game Intelligence with per-game logical identities | Not started |
 | 3 | Inventory and approve each game's data/tool readiness | Not started |
 | 4 | Register namespaced read tools and negative authorization tests | Not started |
@@ -443,6 +490,13 @@ Phase 1 is complete only when:
 - approved game-release binding fails closed;
 - expiration, revocation, enumeration, prompt-injection, cross-game, and
   cross-user negative tests pass;
+- XSS, SQL injection, SSRF, CSRF, malformed-input, and approval-integrity tests
+  pass without relying on model compliance;
+- authorization substitution, replay, stale-state, resource-exhaustion,
+  poisoning, confused-deputy, exfiltration, unsafe-file, supply-chain,
+  audit-integrity, Unicode-spoofing, and failure-containment tests pass;
+- no direct inter-agent communication or persistent cross-session AI memory is
+  reachable;
 - audit, quarantine, and emergency-stop evidence is produced;
 - no enabled agent, model call, background detector, or mutation is required to
   prove the controls.

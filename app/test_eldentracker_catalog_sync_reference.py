@@ -42,6 +42,29 @@ class _FakeStore(sync.CatalogStore):
 
 
 class EldenTrackerCatalogSyncReferenceTests(TestCase):
+    def test_only_err_map_schema_two_is_accepted_with_exact_identity(self):
+        payload={'schema_version':2,'dataset':'err_maps','game':'err',
+                 'regulation_version':'2.3.8.1','map_contract':'questlog.err.normalized-atlas.v2',
+                 'markers':[],'layers':[],'records':{}}
+        body=_canonical(payload)
+        manifest=self._fixtures(body)
+        metadata=manifest['datasets'].pop('bosses_err')
+        metadata.update(schema_version=2,regulation_version='2.3.8.1')
+        manifest['datasets']['err_maps']=metadata
+        with tempfile.TemporaryDirectory() as cache,tempfile.TemporaryDirectory() as bundled:
+            store=_FakeStore(cache,bundled,manifest,body)
+            self.assertEqual(store.refresh().updated,['err_maps'])
+            self.assertEqual(store.load('err_maps')['map_contract'],'questlog.err.normalized-atlas.v2')
+        # A schema/identity collision cannot be approved just because its hash matches.
+        for updates in ({'game':'elden_ring'},{'map_contract':'raw-map-graph'},{'schema_version':1}):
+            altered=_canonical({**payload,**updates})
+            digest=hashlib.sha256(altered).hexdigest()
+            with tempfile.TemporaryDirectory() as cache,tempfile.TemporaryDirectory() as bundled:
+                bad={**metadata,'sha256':digest,'revision':digest,'bytes':len(altered)}
+                store=_FakeStore(cache,bundled,{'api_version':1,'schema_version':1,
+                    'calculation_contract_version':1,'datasets':{'err_maps':bad}},altered)
+                self.assertEqual(store.refresh().updated,[])
+
     def _fixtures(self, body):
         digest = hashlib.sha256(body).hexdigest()
         manifest = {

@@ -8340,12 +8340,21 @@ def api_discord_guild_bridges(request, guild_id):
     if request.method == 'GET':
         with get_db_session() as db:
             from .questlog_web.models import WebBridgeConfig
+            from .questlog_web.bridge_authorization import (
+                authenticated_discord_id, authenticated_fluxer_id, bridge_endpoint_names,
+            )
             bridges = db.query(WebBridgeConfig).filter_by(
                 discord_guild_id=str(guild_id)
             ).order_by(WebBridgeConfig.id).all()
             return JsonResponse({
                 'success': True,
-                'bridges': [_discord_bridge_dict(b) for b in bridges],
+                'bridges': [
+                    {**_discord_bridge_dict(bridge), **bridge_endpoint_names(
+                        db, bridge, discord_id=authenticated_discord_id(request),
+                        fluxer_id=authenticated_fluxer_id(request),
+                    )}
+                    for bridge in bridges
+                ],
             })
 
     # POST - create

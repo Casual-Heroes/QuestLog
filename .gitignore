@@ -125,6 +125,8 @@ QUESTLOG_TESTING_CHECKLIST.md
 *.gif
 *.css
 *.js
+!app/remnant_2/calculate.js
+!app/remnant_2/static/questlog_web/r2_matchup.js
 *.download
 *.webp
 *.ipynb
@@ -145,12 +147,19 @@ teststats.py
 *.md
 !SECURITY.md
 !AGENTS.md
+!/DECISION-DOCUMENTS.md
+!deploy/questlog-steam-activity.md
+!deploy/creatoros-r32-inline-notes-and-annotation-proposal.md
 !app/elden_ring/README.md
 !app/elden_ring_reforged/README.md
 !enshrouded-mods/README.md
 !enshrouded-mods/audit-*.md
 !enshrouded-mods/research/*.md
 !app/docs/anti_scraping.md
+!app/docs/corvus_weapon_profiles.md
+!app/docs/er_err_combo_contact_handoff.md
+!app/docs/vins_1_9_1_integration.md
+!app/questlog_web/static/questlog_web/vins.0366f4e9a9d9.webp
 !app/docs/anonymous_soulslike_builds.md
 !app/docs/anonymous_device_journeys.md
 !app/docs/guide_discord.md
@@ -263,7 +272,6 @@ scripts/build_*_release_from_handoff.py
 scripts/build_err_builder_regulation.py
 scripts/build_err_map_catalog.py
 scripts/build_soulslike_aow_regulation.py
-scripts/build_soulslike_stance_release.py
 scripts/enrich_er_err_weapon_status.py
 scripts/enrich_soulslike_armor_passives.py
 scripts/enrich_soulslike_boss_hp_scaling.py
@@ -323,6 +331,14 @@ cache/
 /enshrouded-mods/diagnostics/
 
 # QuestLog first-party browser assets are runtime source, not generated output.
+!app/creator_os/static/creator_os/recording.js
+!app/creator_os/static/creator_os/recording.20261102-ready.js
+!app/creator_os/static/creator_os/recording.20261102-named-exports.js
+!app/creator_os/static/creator_os/recording.css
+!app/creator_os/tests/test_recording_browser.js
+!deploy/creatoros-recording.md
+!services/alfador_recording/README.md
+!services/alfador_recording/cc_controller_service.recording.patch
 !app/questlog_web/static/questlog_web/**
 !app/refactor_contracts/route_contract.json
 !app/refactor_contracts/template_contract.json
@@ -340,6 +356,7 @@ cache/
 !app/ffxiv/static/img/games/guilds/ffxiv.png
 !app/ffxiv/static/img/games/guilds/ffxiv_logo.png
 !app/ffxiv/static/img/games/guilds/ffxivguild.png
+!app/ffxiv/static/ffxiv/art/*.webp
 
 # Superseded NRFTW browser bundles remain local until archived privately. The
 # template loads only the current, cache-busted build below.
@@ -377,3 +394,117 @@ app/questlog_web/static/questlog_web/crimson_desert/*/
 !/app/static/vendor/dompurify/purify.min.js
 !/app/static/vendor/dompurify/LICENSE
 !/app/static/vendor/dompurify/LICENSE-MPL
+# Restricted database snapshots. Never stage or publish these files.
+/backups/alfador-tracker/
+
+# Reviewed machine contracts and deployment handoffs, not runtime data.
+!/app/alfador_tracker/openapi.json
+!/deploy/alfador-tracker/server-a-handoff.md
+!/deploy/alfador-tracker/build-editor-handoff.md
+!/deploy/alfador-tracker/logging-redaction-operator.md
+!/deploy/alfador-tracker/error-log-sanitizer.md
+!/deploy/alfador-tracker/desktop-1.0.23-acceptance.md
+!/deploy/alfador-tracker/remaining-independent-contracts.md
+!/deploy/alfador-tracker/contracts/remaining-independent-tracker.openapi.json
+!/deploy/alfador-tracker/contracts/remaining-independent-tracker-fixtures.json
+!/deploy/alfador-tracker/examples/
+!/deploy/alfador-tracker/examples/editor-er.json
+!/deploy/alfador-tracker/examples/editor-err.json
+!/deploy/crimson-desert-r10/installation.md
+!/deploy/crimson-desert-r11/installation.md
+!/deploy/crimson-desert-r11/acquisition-additions-r1.md
+!/deploy/crimson-desert-r11/player-quests-r1.md
+!/deploy/crimson-desert-r11/player-quests-r2.md
+!/deploy/crimson-desert-r11/player-skills-r1.md
+# Reviewed Alfador Step 1 design artifacts, not credentials or runtime state.
+!/app/docs/alfador_service_step1.md
+!/app/docs/alfador_service_step1.schema.json
+!/deploy/game-data-api/server-a-handoff.md
+!/deploy/game-data-api/FFXIV_INTEGRATION_EXECUTION_DIRECTIVE.md
+!/deploy/game-data-api/server-a-ffxiv-read-requirements.v0.json
+!/deploy/game-data-api/FFXIV_DESKTOP_INTAKE_20261111_V1.md
+!/deploy/game-data-api/server-a-ffxiv-capability-matrix.v1.json
+!/deploy/game-data-api/FFXIV_ADDON_INTAKE_20261111.md
+!/deploy/game-data-api/SERVER-A-FFXIV-STATUS-20261111-transfer01.md
+!/deploy/handoff-sync/README.md
+app/questlog_web/static/questlog_web/vins.0366f4e9a9d9.webp
+# Public Vins coverage receipts and Desktop handoff, never player/runtime data.
+!/deploy/elden-ring-vins/
+!/deploy/elden-ring-vins/coverage-1.9.1.json
+!/deploy/elden-ring-vins/coverage-repair-1.9.1.md
+!/deploy/alfador-tracker/desktop-full-release-evidence-20261107.md
+!/deploy/alfador-tracker/binding-correction-handoff-20261111.md
+!/deploy/alfador-tracker/unlink-handoff.md
+!/deploy/alfador-tracker/contracts/binding-correction.openapi.json
+!/deploy/alfador-ai/activity-acceptance.json
+!/deploy/alfador-ai/RESEARCH_AUTHORIZATION_V3.md
+!/deploy/alfador-ai/research-authorization.openapi.json
+!/deploy/alfador-ai/research-authorization.fixtures.json
+!/deploy/alfador-ai/RESEARCH_BROKER_SERVER_A_HANDOFF.md
+!/deploy/alfador-ai/research-broker.openapi.json
+!/deploy/alfador-ai/research-broker.fixtures.json
+!/deploy/alfador-ai/research-operation-matrix.json
+!/deploy/alfador-ai/research-candidate-acceptance.json
+!/deploy/alfador-ai/SERVER_A_EXECUTION_PACKET.md
+!/deploy/alfador-ai/core-v3-receipt.fixtures.json
+!/deploy/alfador-ai/research-*-receipt.json
+!/deploy/game-data-api/server-a-ffxiv-research-arguments.v1.json
+!/deploy/game-data-api/server-a-ffxiv-research-fixtures.v1.json
+!/deploy/game-data-api/server-a-ffxiv-source-evidence.v1.json
+!/deploy/game-data-api/server-a-ffxiv-extension-handoff.v1.md
+!/deploy/game-data-api/server-a-ffxiv-extension-artifacts.v1.json
+!/app/ffxiv/static/ffxiv_journeys/workspace.20261113-1.css
+!/deploy/ffxiv-journeys/WORKSPACE-INTEGRATION.md
+
+# Local operational evidence, extracted review candidates, and worker state.
+# Keep source and reusable deployment procedures in their own directories.
+/runtime_data/
+
+# Immutable handoff bundles are distributed through the shared exchange.
+/deploy/alfador-tracker/packages/*.zip
+
+# Explicit non-secret operator contracts and dated review provenance.
+!/deploy/alfador-ai/ACTIVITY_SERVER_A_HANDOFF.md
+!/deploy/alfador-ai/CORE_DESKTOP_NEXT_STEPS.md
+!/deploy/alfador-ai/SERVER_A_HANDOFF.md
+!/deploy/alfador-ai/public-game-info/public-game-info.disabled.json
+!/deploy/alfador-ai/research-pilot-activation-20261111.md
+!/deploy/alfador-ai/research-pilot-verification-20261111.json
+!/deploy/alfador-tracker/tracker-live-tracking-gaps-20261108.md
+!/deploy/alfador-tracker/tracker-status-read-handoff-20261108.md
+!/deploy/ffxiv-journeys/SERVER-A-FFXIV-JOURNEYS.md
+!/deploy/ffxiv-journeys/WORLD-REFERENCE-BROKER-20261114.md
+!/deploy/game-data-api/20261111-server-a-reconciliation.md
+!/deploy/game-data-api/AI_RESEARCH_CONTRACT_PROPOSAL.md
+!/deploy/handoff-sync/ADMIN-CONTEXT-20261114.md
+!/deploy/handoff-sync/APPROVED-WORKFLOW-20261116.md
+!/deploy/handoff-sync/EXECUTION-RUNNERS-20261116.md
+!/deploy/handoff-sync/OPERATOR-WAIT-20261116.md
+!/deploy/REPOSITORY-STATE-20261118.md
+
+# Runtime source and pinned public contracts required by current loaders.
+!/questlog_public_research/wsgi.py
+!/questlog_public_game_info/public_game_info.openapi.json
+!/questlog_public_game_info/public_game_awards.json
+!/questlog_ffxiv_journeys/data/en-v1.json
+!/app/ffxiv/static/ffxiv_journeys/workspace.20261113-1.js
+!/app/questlog_web/data/er_err_item_record_patches_v1.json
+!/app/wowf/data/forever-quest-pilot-20261118.json
+!/app/wowf/DESIGN.md
+
+# Shared guest Journey persistence used by the Journeys and FFXIV pages.
+!/app/journeys/static/questlog_web/device_journey_vault.js
+
+# Alfador browser renderer and Android launcher assets.
+!/app/questlog_web/static/alfador_ai/web-body.css
+!/app/questlog_web/static/alfador_ai/web-body.js
+!/app/questlog_web/static/alfador_ai/web-voice-input.js
+!/app/questlog_web/static/alfador_ai/web-voice-turn.js
+!/app/questlog_web/static/alfador_ai/web-launcher.css
+!/app/questlog_web/static/alfador_ai/web-launcher.js
+!/app/questlog_web/static/alfador_ai/web-character.css
+!/app/questlog_web/static/alfador_ai/web-character.js
+!/app/questlog_web/static/alfador_ai/web-icon.svg
+!/app/questlog_web/static/alfador_ai/web-icon-192.png
+!/app/questlog_web/static/alfador_ai/web-icon-512.png
+!/deploy/alfador-ai/WEB_BODY_HANDOFF.md

@@ -1,0 +1,364 @@
+{
+  "games": {
+    "crimson_desert": {
+      "calculations": [
+        "snapshot",
+        "compare",
+        "item"
+      ],
+      "intelligence": {
+        "reason": "native_intelligence_reads_unselected_build_history_requires_narrow_adapter",
+        "supported": false
+      },
+      "prohibited": [
+        "private-list",
+        "trends",
+        "save",
+        "delete",
+        "publish",
+        "arbitrary-url",
+        "arbitrary-tool"
+      ],
+      "public": [
+        "search",
+        "record",
+        "record-data",
+        "contract"
+      ],
+      "selected": [
+        "selected-record",
+        "selected-progress",
+        "selected-calculate",
+        "selected-compare"
+      ]
+    },
+    "dragons_dogma_2": {
+      "calculations": [
+        "snapshot",
+        "compare",
+        "boss-matchup",
+        "boss-compare"
+      ],
+      "intelligence": {
+        "reason": "native_intelligence_reads_unselected_build_history_requires_narrow_adapter",
+        "supported": false
+      },
+      "prohibited": [
+        "private-list",
+        "trends",
+        "save",
+        "delete",
+        "publish",
+        "arbitrary-url",
+        "arbitrary-tool"
+      ],
+      "public": [
+        "search",
+        "record",
+        "record-data",
+        "contract"
+      ],
+      "selected": [
+        "selected-record",
+        "selected-progress",
+        "selected-calculate",
+        "selected-compare"
+      ]
+    },
+    "elden_ring": {
+      "calculations": [
+        "snapshot",
+        "compare",
+        "weapon-compare",
+        "boss-matchup",
+        "boss-compare"
+      ],
+      "intelligence": {
+        "reason": "native_intelligence_reads_unselected_build_history_requires_narrow_adapter",
+        "supported": false
+      },
+      "prohibited": [
+        "private-list",
+        "trends",
+        "save",
+        "delete",
+        "publish",
+        "arbitrary-url",
+        "arbitrary-tool"
+      ],
+      "public": [
+        "search",
+        "record",
+        "record-data",
+        "contract"
+      ],
+      "selected": [
+        "selected-record",
+        "selected-progress",
+        "selected-calculate",
+        "selected-compare"
+      ]
+    },
+    "enshrouded": {
+      "calculations": [
+        "snapshot",
+        "compare",
+        "item",
+        "validate-loadout"
+      ],
+      "intelligence": {
+        "reason": "native_intelligence_reads_unselected_build_history_requires_narrow_adapter",
+        "supported": false
+      },
+      "prohibited": [
+        "private-list",
+        "trends",
+        "save",
+        "delete",
+        "publish",
+        "arbitrary-url",
+        "arbitrary-tool"
+      ],
+      "public": [
+        "search",
+        "record",
+        "record-data",
+        "contract"
+      ],
+      "selected": [
+        "selected-record",
+        "selected-progress",
+        "selected-calculate",
+        "selected-compare"
+      ]
+    },
+    "err": {
+      "calculations": [
+        "snapshot",
+        "compare",
+        "weapon-compare",
+        "weapon-rankings",
+        "catalyst-rankings",
+        "spell-compare",
+        "boss-matchup",
+        "boss-compare",
+        "build-audit",
+        "audit-compare"
+      ],
+      "intelligence": {
+        "reason": "native_intelligence_reads_unselected_build_history_requires_narrow_adapter",
+        "supported": false
+      },
+      "prohibited": [
+        "private-list",
+        "trends",
+        "save",
+        "delete",
+        "publish",
+        "arbitrary-url",
+        "arbitrary-tool"
+      ],
+      "public": [
+        "search",
+        "record",
+        "record-data",
+        "contract"
+      ],
+      "selected": [
+        "selected-record",
+        "selected-progress",
+        "selected-calculate",
+        "selected-compare"
+      ]
+    },
+    "erv": {
+      "calculations": [
+        "weapon"
+      ],
+      "intelligence": {
+        "reason": "native_intelligence_reads_unselected_build_history_requires_narrow_adapter",
+        "supported": false
+      },
+      "prohibited": [
+        "private-list",
+        "trends",
+        "save",
+        "delete",
+        "publish",
+        "arbitrary-url",
+        "arbitrary-tool"
+      ],
+      "public": [
+        "search",
+        "record",
+        "record-data",
+        "contract"
+      ],
+      "selected": []
+    },
+    "ffxiv": {
+      "calculations": [
+        "ocean-fishing"
+      ],
+      "intelligence": {
+        "reason": "native_intelligence_reads_unselected_build_history_requires_narrow_adapter",
+        "supported": false
+      },
+      "prohibited": [
+        "private-list",
+        "trends",
+        "save",
+        "delete",
+        "publish",
+        "arbitrary-url",
+        "arbitrary-tool"
+      ],
+      "public": [
+        "search",
+        "record",
+        "record-data",
+        "contract",
+        "ffxiv-market",
+        "ffxiv-housing",
+        "ffxiv-hunts",
+        "ffxiv-guides",
+        "ffxiv-gathering",
+        "ffxiv-ocean-fishing",
+        "ffxiv-resets",
+        "ffxiv-lfg"
+      ],
+      "selected": [
+        "selected-record",
+        "ffxiv-selected-record"
+      ]
+    },
+    "helldivers_2": {
+      "calculations": [],
+      "intelligence": {
+        "reason": "native_intelligence_reads_unselected_build_history_requires_narrow_adapter",
+        "supported": false
+      },
+      "prohibited": [
+        "private-list",
+        "trends",
+        "save",
+        "delete",
+        "publish",
+        "arbitrary-url",
+        "arbitrary-tool"
+      ],
+      "public": [
+        "search",
+        "record",
+        "record-data",
+        "contract"
+      ],
+      "selected": [
+        "selected-record"
+      ]
+    },
+    "mortal_shell_2": {
+      "calculations": [
+        "snapshot",
+        "compare",
+        "boss-matchup",
+        "boss-compare",
+        "weapon"
+      ],
+      "intelligence": {
+        "reason": "native_intelligence_reads_unselected_build_history_requires_narrow_adapter",
+        "supported": false
+      },
+      "prohibited": [
+        "private-list",
+        "trends",
+        "save",
+        "delete",
+        "publish",
+        "arbitrary-url",
+        "arbitrary-tool"
+      ],
+      "public": [
+        "search",
+        "record",
+        "record-data",
+        "contract"
+      ],
+      "selected": [
+        "selected-record",
+        "selected-progress",
+        "selected-calculate",
+        "selected-compare"
+      ]
+    },
+    "nrftw": {
+      "calculations": [
+        "snapshot",
+        "compare"
+      ],
+      "intelligence": {
+        "reason": "native_intelligence_reads_unselected_build_history_requires_narrow_adapter",
+        "supported": false
+      },
+      "prohibited": [
+        "private-list",
+        "trends",
+        "save",
+        "delete",
+        "publish",
+        "arbitrary-url",
+        "arbitrary-tool"
+      ],
+      "public": [
+        "search",
+        "record",
+        "record-data",
+        "contract"
+      ],
+      "selected": [
+        "selected-record",
+        "selected-progress",
+        "selected-calculate",
+        "selected-compare"
+      ]
+    },
+    "remnant_2": {
+      "calculations": [
+        "snapshot",
+        "compare",
+        "boss-matchup",
+        "boss-compare",
+        "validate-loadout",
+        "weapon"
+      ],
+      "intelligence": {
+        "reason": "native_intelligence_reads_unselected_build_history_requires_narrow_adapter",
+        "supported": false
+      },
+      "prohibited": [
+        "private-list",
+        "trends",
+        "save",
+        "delete",
+        "publish",
+        "arbitrary-url",
+        "arbitrary-tool"
+      ],
+      "public": [
+        "search",
+        "record",
+        "record-data",
+        "contract"
+      ],
+      "selected": [
+        "selected-record",
+        "selected-progress",
+        "selected-calculate",
+        "selected-compare"
+      ]
+    }
+  },
+  "registration_enabled": false,
+  "schema": "questlog.ai-research-operation-matrix.v1",
+  "source_only": true
+}

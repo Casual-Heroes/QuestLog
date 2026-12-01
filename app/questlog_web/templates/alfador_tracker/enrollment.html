@@ -1,0 +1,30 @@
+{% extends "questlog_web/base_web.html" %}
+{% block title %}Link Alfador Tracker | QuestLog{% endblock %}
+{% block web_content %}
+<main class="mx-auto max-w-2xl px-6 py-12 text-neutral-100">
+  <h1 class="text-3xl font-bold">Link this Tracker to your Journey</h1>
+  <p class="mt-4">Signed in as <strong>{{ web_user.display_name|default:web_user.username }}</strong>.</p>
+  {% if decision %}
+    <p class="mt-5">{% if decision == 'approve' %}You approved this new link. Return to the originating Desktop installation to finish. This does not start live tracking.{% else %}Link request cancelled. Nothing was linked.{% endif %}</p>
+  {% else %}
+    <dl class="my-6 grid grid-cols-2 gap-3">
+      <dt>Journey</dt><dd>{{ journey_name }}</dd>
+      <dt>Tracker installation</dt><dd>{{ device_name }}</dd>
+      <dt>Game</dt><dd>{{ game }}</dd>
+      <dt>Data release</dt><dd>{{ release.version }}</dd>
+      <dt>Character reported by Desktop</dt><dd>{{ claim.character_label }}</dd>
+      <dt>Save slot (zero-based)</dt><dd>{{ claim.save_slot }}</dd>
+    </dl>
+    <p>This is a <strong>new link you are choosing now</strong>, not verification of an old Tracker binding. The character and save details are reported by Desktop; QuestLog cannot inspect your save.</p>
+    <p class="mt-4">Your existing local save locks and history must remain intact. This link does not replace them, move progress, edit a save, enable AI, start a Journey, or authorize deaths, boss progress, collections or live telemetry to be written.</p>
+    <form method="post" action="/alfador-tracker/enrollments/{{ request_id }}/" class="mt-6">
+      {% csrf_token %}
+      <label class="block rounded border border-amber-600 p-4"><input type="checkbox" name="confirm_new_enrollment" value="yes"> I choose this new device/save/character link to this Journey. Keep my existing Tracker locks. This is not verified legacy migration.</label>
+      <div class="mt-5 flex gap-4">
+        <button type="submit" name="decision" value="deny" autofocus class="rounded border px-5 py-3">Cancel</button>
+        <button type="submit" name="decision" value="approve" class="rounded border border-violet-400 px-5 py-3">Approve new link</button>
+      </div>
+    </form>
+  {% endif %}
+</main>
+{% endblock %}

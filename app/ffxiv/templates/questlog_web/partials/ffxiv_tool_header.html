@@ -1,0 +1,11 @@
+{% load ffxiv_artwork %}
+{% if not skip_navigation %}
+  {% include "questlog_web/partials/ffxiv_navigation.html" with active_page="ffxiv_tools" %}
+{% endif %}
+<header class="xiv-banner xiv-tools-banner xiv-tool-header">
+  <img src="{% ffxiv_banner_art scene %}" alt="" class="xiv-tools-art">
+  <div>
+    <h1>{{ heading }}</h1>
+    {% if description %}<p>{{ description }}</p>{% endif %}
+  </div>
+</header>

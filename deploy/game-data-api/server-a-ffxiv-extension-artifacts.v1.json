@@ -1,0 +1,47 @@
+{
+  "schema": "questlog.ffxiv-extension-artifacts.v1",
+  "source_revision": "bcdd8acbcc723a188d88c5c5c24ba1cbf24e5e46+dirty-worktree",
+  "test_result": "16 passed; SQLite/LocMemCache/mocks; command in handoff and test docstring",
+  "source_tested": true,
+  "shared_integration": true,
+  "installed": false,
+  "reloaded": false,
+  "registered": false,
+  "consented": false,
+  "live_accepted": false,
+  "committed": false,
+  "pushed": false,
+  "hash_semantics": "SHA256 content hashes; this manifest excludes its own recursive digest; concurrent edits invalidate exact candidate acceptance",
+  "files": [
+    {
+      "path": "app/alfador_ai/ffxiv_research.py",
+      "sha256": "4260cc74868a1a1368c402691560e2c822eb51fb14ed23da7180c5f17ee48501"
+    },
+    {
+      "path": "app/alfador_ai/test_ffxiv_research.py",
+      "sha256": "6fe052955c0d788458b5e4d0aa299477abc127c31051692ad0b6f69fc701009e"
+    },
+    {
+      "path": "deploy/game-data-api/server-a-ffxiv-capability-matrix.v1.json",
+      "sha256": "63546839647a53fccb13a2be79b9cdba1842498e64b593363895e28ad0346cb7"
+    },
+    {
+      "path": "deploy/game-data-api/server-a-ffxiv-research-arguments.v1.json",
+      "sha256": "2adcadf02609c8f145de1774e72294f660adf410c601d744c973bdf8f9689f50"
+    },
+    {
+      "path": "deploy/game-data-api/server-a-ffxiv-research-fixtures.v1.json",
+      "sha256": "3bd7e56562c1597a20beb942453406e7f6d1dca714af25070473069fe63cb990"
+    },
+    {
+      "path": "deploy/game-data-api/server-a-ffxiv-source-evidence.v1.json",
+      "sha256": "0a5b7f7030c17c3c1259010510184a3e833467190214fb982140d9c282c5d9ad"
+    },
+    {
+      "path": "deploy/game-data-api/server-a-ffxiv-extension-handoff.v1.md",
+      "sha256": "00a89e0dc6afb1010a8f261d4ce6a5e15dd1792312951a45abf0faac1b2c9a91"
+    }
+  ],
+  "phase": "post_integration_source_snapshot",
+  "main_acceptance_receipt": "deploy/alfador-ai/research-candidate-acceptance.json"
+}

@@ -1,0 +1,97 @@
+{% load static %}
+{% if journey_progress.character or journey_progress.estate or progress_owner %}
+<section class="xiv-panel mt-6" id="character" aria-labelledby="journey-character-heading">
+  <h2 id="journey-character-heading">Character</h2>
+  {% with character=journey_progress.character %}
+  {% if character %}
+  <div class="flex flex-wrap items-start gap-4">
+    {% if character.portrait %}<img class="w-24 rounded-lg" src="{{ character.portrait }}" alt="" loading="lazy">{% endif %}
+    <div>
+      <h3>{% if character.url %}<a href="{{ character.url }}">{{ character.name }}</a>{% else %}{{ character.name }}{% endif %}</h3>
+      <p class="xiv-help">{{ character.world }}{% if character.datacenter %} · {{ character.datacenter }}{% endif %}</p>
+      {% if character.company %}<p>Free Company · {% if character.company_url %}<a href="{{ character.company_url }}">{{ character.company }}</a>{% else %}{{ character.company }}{% endif %}</p>{% endif %}
+      {% if character.synced_at %}<p class="xiv-help">{% if character.stale %}Last saved snapshot{% else %}Lodestone snapshot{% endif %} · {{ character.synced_at|date:"M j, Y" }}</p>{% endif %}
+    </div>
+  </div>
+  <div class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+    {% for role, jobs in character.jobs.items %}
+    <div class="xiv-watch-row">
+      <div><h3>{{ role }}</h3>
+        <ul>{% for job in jobs %}<li class="flex items-center gap-2">
+          {% if job.icon %}<img class="h-5 w-5" src="{{ job.icon }}" alt="" loading="lazy">{% endif %}
+          <span>{{ job.name }}</span><span class="xiv-help">{% if job.level %}Lv {{ job.level }}{% elif job.level == 0 %}Unleveled{% else %}Level unavailable{% endif %}</span>
+        </li>{% endfor %}</ul>
+      </div>
+    </div>
+    {% empty %}<p class="xiv-help">Job levels are unavailable.</p>{% endfor %}
+  </div>
+  {% elif progress_owner %}
+    <p class="xiv-help">{% if journey_progress.choices %}Choose a synced character in the Journey settings below.{% else %}Link a character in My Character to bring its Lodestone progress here.{% endif %}</p>
+  {% endif %}
+  {% endwith %}
+  {% if journey_progress.estate %}
+  <div class="mt-4">
+    <h3>Personal estate</h3>
+    <p>{{ journey_progress.estate.world }} · {{ journey_progress.estate.district }} · Ward {{ journey_progress.estate.ward }} · Plot {{ journey_progress.estate.plot }}</p>
+    <p class="xiv-help">Recorded by the Journey owner</p>
+  </div>
+  {% endif %}
+  {% if progress_owner %}<a class="xiv-button secondary mt-4" href="{% url 'ffxiv_collection' %}">My Character</a>{% endif %}
+</section>
+{% endif %}
+
+{% if duty_groups or journey_progress.activity.clears or progress_owner %}
+<section class="xiv-panel mt-6" id="duties" aria-labelledby="journey-duties-heading">
+  <h2 id="journey-duties-heading">Duty completions</h2>
+  {% for category, duties in duty_groups.items %}
+    <details class="xiv-more mt-3" open>
+      <summary>{{ category }} · {{ duties|length }}</summary>
+      <ul class="xiv-watch-rows">{% for duty in duties %}<li class="xiv-watch-row"><strong>{{ duty.name }}</strong><span class="xiv-help">{{ duty.count }} clear{{ duty.count|pluralize }} · {{ duty.date|date:"M j, Y" }}</span></li>{% endfor %}</ul>
+    </details>
+  {% empty %}<p class="xiv-help">No verified duty clears have been recorded for this Journey.</p>{% endfor %}
+  {% if journey_progress.activity.clears %}
+    <details class="xiv-more mt-3"><summary>Manually logged clears · {{ journey_progress.activity.clears|length }}</summary>
+      <ul>{% for clear in journey_progress.activity.clears %}<li>{{ clear }}</li>{% endfor %}</ul>
+      <a class="xiv-button secondary mt-3" href="{% url 'ffxiv_fc' %}">Free Company Progress</a>
+    </details>
+  {% endif %}
+</section>
+{% endif %}
+
+{% if progress_owner or journey_progress.collection_tabs or journey_progress.activity %}
+{# Card art: XIVAPI catalog icons and field record, Lodestone Palace of the Dead, and FFXIV Collect's Dodo card. #}
+<section class="xiv-panel mt-6" id="progress" aria-labelledby="journey-progress-heading">
+  <h2 id="journey-progress-heading">Progress</h2>
+  {% include "questlog_web/partials/ffxiv_journey_collections.html" %}
+  <div class="xiv-progress-grid">
+    {% if journey_progress.activity or progress_owner %}
+    {% with activity=journey_progress.activity %}
+    <article class="xiv-progress-card xiv-progress-card--deep-dungeons">
+      <header class="xiv-progress-card-heading">
+        <h3>Deep Dungeons</h3>
+        <img src="{% static 'ffxiv/art/journey-deep-dungeons.webp' %}" alt="" width="84" height="67" loading="lazy">
+      </header>
+      <p class="xiv-caption">QuestLog account activity</p>
+      {% for record in activity.bests %}<p><i class="fas {{ record.icon }} xiv-progress-symbol" aria-hidden="true"></i> {{ record.name }} · Best floor {{ record.floor }}{% if record.cleared %} · Cleared{% endif %}</p>
+      {% empty %}<p class="xiv-help">{% if activity.bests == None %}Personal bests unavailable.{% else %}No personal bests recorded.{% endif %}</p>{% endfor %}
+      {% if activity.runs %}<details class="xiv-more"><summary>Recent runs</summary>
+        <ul>{% for run in activity.runs %}<li><i class="fas {{ run.icon }} xiv-progress-symbol" aria-hidden="true"></i> {{ run.name }} · Floor {{ run.floor }} · {{ run.kos }} KOs · {{ run.party_size }} player{{ run.party_size|pluralize }}{% if run.job %} · {{ run.job }}{% endif %}{% if run.cleared %} · Cleared{% endif %}</li>{% endfor %}</ul>
+      </details>{% endif %}
+      <a class="xiv-button secondary mt-3" href="{% url 'ffxiv_deep_dungeon' %}">Deep Dungeon Tracker</a>
+    </article>
+    <article class="xiv-progress-card xiv-progress-card--field-operations">
+      <header class="xiv-progress-card-heading">
+        <h3>Field Operations</h3>
+        <img src="{% static 'ffxiv/art/journey-field-operations.webp' %}" alt="" width="84" height="67" loading="lazy">
+      </header>
+      <p class="xiv-caption">QuestLog account activity</p>
+      {% for zone in activity.field %}<details class="xiv-more mt-2"><summary><i class="fas {{ zone.icon }} xiv-progress-symbol" aria-hidden="true"></i> {{ zone.name }}</summary>
+        <dl>{% for label, value in zone.values %}<div><dt class="inline">{{ label }}</dt> · <dd class="inline">{{ value }}</dd></div>{% endfor %}</dl>
+      </details>{% empty %}<p class="xiv-help">{% if activity.field == None %}Field Operations progress unavailable.{% else %}No Field Operations progress recorded.{% endif %}</p>{% endfor %}
+      <a class="xiv-button secondary mt-3" href="{% url 'ffxiv_field_ops' %}">Field Operations Tracker</a>
+    </article>
+    {% endwith %}
+    {% endif %}
+  </div>
+</section>
+{% endif %}

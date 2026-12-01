@@ -1,0 +1,8 @@
+{% extends "questlog_web/soulslike_database.html" %}
+{% block title %}{{ label }} · The Convergence | QuestLog{% endblock %}
+{% block database_heading %}{% block reference_title %}{{ label }}{% endblock %}{% endblock %}
+{% block database_content %}
+<section class="gdb-panel mt-6 rounded-2xl border border-neutral-800 p-4 sm:p-6">
+  {% block reference_content %}{% endblock %}
+</section>
+{% endblock %}

@@ -5,6 +5,7 @@
 {% block og_description %}Search and compare {{ database_game_label }} equipment, items, systems, and bosses.{% endblock %}
 
 {% block extra_css %}
+{% if database_game == 'erv' %}{% include 'questlog_web/partials/vins_shared_responsive.html' %}{% endif %}
 <style nonce="{{ request.csp_nonce }}">
 .gdb-shell {
   --gdb-accent-rgb:34,211,238;
@@ -19,7 +20,9 @@
   font-weight:400;
 }
 .gdb-shell[data-game="elden_ring"] { --gdb-accent-rgb:245,158,11; --gdb-accent:#f59e0b; --gdb-accent-text:#fbbf24; --gdb-button-text:#171208; }
+.gdb-shell[data-game="elden_ring_convergence"] { --gdb-accent-rgb:56,189,248; --gdb-accent:#38bdf8; --gdb-accent-text:#bae6fd; --gdb-button-text:#071b27; }
 .gdb-shell[data-game="err"] { --gdb-accent-rgb:139,92,246; --gdb-accent:#8b5cf6; --gdb-accent-text:#c4b5fd; --gdb-button-text:#f3f0fa; }
+.gdb-shell[data-game="erv"] { --gdb-accent-rgb:45,212,191; --gdb-accent:#2dd4bf; --gdb-accent-text:#99f6e4; --gdb-button-text:#062b28; }
 .gdb-shell[data-game="nrftw"] { --gdb-accent-rgb:244,63,94; --gdb-accent:#f43f5e; --gdb-accent-text:#fda4af; --gdb-button-text:#fff1f2; }
 .gdb-shell[data-game="mortal_shell_2"] { --gdb-accent-rgb:239,68,68; --gdb-accent:#ef4444; --gdb-accent-text:#fca5a5; --gdb-button-text:#fff1f2; }
 .gdb-shell[data-game="remnant_2"] { --gdb-accent-rgb:185,28,28; --gdb-accent:#b91c1c; --gdb-accent-text:#fecaca; --gdb-button-text:#fff7f7; }
@@ -60,6 +63,10 @@
 .gdb-table td { color:var(--ql-text-primary); font-size:15px; line-height:1.5rem; font-weight:400; padding-top:16px; padding-bottom:16px; }
 .gdb-table td strong,.gdb-table td a { font-weight:500; }
 .gdb-table tr:hover td { background:rgba(255,255,255,.025); }
+/* ER/ERR weapon profiles need room for casting and per-contact columns. */
+.gdb-shell:is([data-game="elden_ring"],[data-game="err"])[data-category="weapons"] .gdb-content-width { width:100%; max-width:100rem; min-width:0; }
+.gdb-shell:is([data-game="elden_ring"],[data-game="err"])[data-category="weapons"] .gdb-desktop-table { width:100%; max-width:100%; overflow-x:auto; overscroll-behavior-x:contain; }
+.gdb-shell:is([data-game="elden_ring"],[data-game="err"])[data-category="weapons"] .gdb-desktop-table .gdb-table { min-width:92rem; table-layout:auto; }
 .gdb-simple .gdb-full-only { display:none; }
 .gdb-full .gdb-simple-only { display:none; }
 .gdb-controls-grid { display:grid; gap:12px; }
@@ -72,6 +79,8 @@
 .gdb-mobile-cards .gdb-stat > span:last-child { font-size:14px; line-height:1.4rem; }
 .gdb-compare-table th:first-child,.gdb-compare-table td:first-child{position:sticky;left:0;z-index:1;background:#101010}
 .gdb-compare-choice[aria-pressed="true"]{border-color:var(--gdb-accent)!important;background:rgba(var(--gdb-accent-rgb),.16)!important;color:var(--gdb-accent-text)!important}
+.gdb-status-table{width:100%;border-collapse:collapse}
+.gdb-shell .gdb-status-table tr :is(th,td){position:static;left:auto;z-index:auto;background:transparent;padding:4px 6px;font-size:11px;line-height:1.2rem;text-transform:none;letter-spacing:normal;text-align:left}
 @media (max-width:767px) {
   .gdb-shell{overflow-x:hidden}
   .gdb-shell h1{font-size:2rem;line-height:2.35rem;overflow-wrap:anywhere}
@@ -87,6 +96,7 @@
 @media (min-width:768px) { .gdb-mobile-cards { display:none; } }
 @media (min-width:640px) { .gdb-build-compare { grid-template-columns:minmax(0,1fr) minmax(18rem,24rem); align-items:center; } }
 @media (min-width:900px) { .gdb-controls-grid { grid-template-columns:minmax(280px,1fr) 210px 190px 190px; align-items:center; } }
+@media (min-width:1280px) { .gdb-shell:is([data-game="err"],[data-game="elden_ring"])[data-category="weapons"] .gdb-controls-grid {grid-template-columns:minmax(230px,1fr) 180px 110px 160px 190px;} }
 @media (min-width:1200px) { .gdb-controls-grid-ms2-weapons { grid-template-columns:minmax(260px,1fr) 170px 200px 170px 190px; } }
 @media (min-width:640px) and (max-width:1279px){.gdb-affinity-controls{grid-template-columns:repeat(3,minmax(0,1fr))}.gdb-affinity-controls>label:first-child,.gdb-affinity-controls>button{grid-column:1/-1}}
 @media (min-width:1280px){.gdb-affinity-controls{grid-template-columns:minmax(190px,1fr) repeat(5,72px) auto;align-items:end}.gdb-affinity-controls>label:first-child,.gdb-affinity-controls>button{grid-column:auto}}
@@ -94,9 +104,9 @@
 {% endblock %}
 
 {% block web_content %}
-<div id="game-database" class="gdb-shell" data-game="{{ database_game }}" data-game-label="{{ database_game_label }}" data-category="{{ database_category }}" data-build-token="{{ database_build_token }}">
+<div id="game-database" class="gdb-shell" data-game="{{ database_game }}" data-game-label="{{ database_game_label }}" data-category="{{ database_category }}" data-build-token="{{ database_build_token }}"{% if database_catalog_url %} data-catalog-url="{{ database_catalog_url }}"{% endif %}>
   <header class="gdb-hero border-b border-neutral-800">
-    <div class="mx-auto max-w-7xl px-4 py-9 sm:px-6">
+    <div class="gdb-content-width mx-auto max-w-7xl px-4 py-9 sm:px-6">
       <div class="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
         <div>
           <nav class="flex flex-wrap items-center gap-2 text-xs font-bold text-neutral-400" aria-label="Breadcrumb">
@@ -113,7 +123,7 @@
             {% endif %}
           </nav>
           <p class="gdb-game-accent mt-6 text-[11px] font-black uppercase tracking-[.2em]">{{ database_game_label }} database</p>
-          <h1 class="mt-2 text-4xl font-black text-white sm:text-5xl">{{ database_game_label }} {% if database_category == 'overview' %}Database{% else %}{% for row in database_categories %}{% if row.key == database_category %}{{ row.label }}{% endif %}{% endfor %}{% endif %}</h1>
+          <h1 class="mt-2 text-4xl font-black text-white sm:text-5xl">{% block database_heading %}{{ database_game_label }} {% if database_category == 'overview' %}Database{% else %}{% for row in database_categories %}{% if row.key == database_category %}{{ row.label }}{% endif %}{% endfor %}{% endif %}{% endblock %}</h1>
           <p class="mt-4 max-w-3xl text-base leading-7 text-neutral-200">{{ database_summary }}</p>
         </div>
         <div class="gdb-header-actions flex flex-wrap gap-2">
@@ -122,14 +132,15 @@
         </div>
       </div>
       <div class="mt-6 flex flex-wrap items-center gap-2 text-[10px] font-black uppercase tracking-wider">
-        <span class="rounded-full border {% if database_snapshot_ready %}border-emerald-800 bg-emerald-950/50 text-emerald-200{% else %}border-amber-800 bg-amber-950/40 text-amber-200{% endif %} px-3 py-1.5"><i class="fas {% if database_snapshot_ready %}fa-circle-check{% else %}fa-triangle-exclamation{% endif %} mr-1" aria-hidden="true"></i>{{ database_version_label|default:'Game version' }} {{ regulation_version }}</span>
-        <span class="rounded-full border border-neutral-700 bg-neutral-900 px-3 py-1.5 text-neutral-300">Quick + detailed views</span>
+        {% if not database_catalog_url and database_game != "elden_ring_convergence" %}<span class="rounded-full border {% if database_snapshot_ready %}border-emerald-800 bg-emerald-950/50 text-emerald-200{% else %}border-amber-800 bg-amber-950/40 text-amber-200{% endif %} px-3 py-1.5"><i class="fas {% if database_snapshot_ready %}fa-circle-check{% else %}fa-triangle-exclamation{% endif %} mr-1" aria-hidden="true"></i>{{ database_version_label|default:'Game version' }} {{ regulation_version }}</span>
+        <span class="rounded-full border border-neutral-700 bg-neutral-900 px-3 py-1.5 text-neutral-300">Quick + detailed views</span>{% endif %}
       </div>
     </div>
   </header>
 
-  <main class="mx-auto max-w-7xl px-4 py-8 sm:px-6">
+  <main class="gdb-content-width mx-auto max-w-7xl px-4 py-8 sm:px-6">
     {% include "questlog_web/partials/grouped_database_navigation.html" %}
+    {% block database_content %}
 
     {% if database_category == 'overview' %}
     <section class="mt-5" aria-labelledby="database-explore-title">
@@ -145,7 +156,7 @@
           <div class="min-w-0 flex-1">
             <div class="flex items-start justify-between gap-3">
               <h3 class="gdb-game-accent-hover text-base font-black text-white">{{ section.label }}</h3>
-              {% if section.count != None %}<span class="shrink-0 text-[10px] font-bold text-emerald-300">{{ section.count }}</span>{% else %}<span class="shrink-0 text-[10px] text-neutral-400">Catalog</span>{% endif %}
+              {% if section.count != None %}<span class="shrink-0 text-[10px] font-bold text-emerald-300">{{ section.count }}</span>{% elif database_game != 'elden_ring_convergence' %}<span class="shrink-0 text-[10px] text-neutral-400">Catalog</span>{% endif %}
             </div>
             <p class="mt-1 text-xs leading-5 text-neutral-300">{{ section.description }}</p>
             <span class="gdb-game-accent mt-2 inline-flex items-center text-[10px] font-bold">Open {{ section.label }} <i class="fas fa-arrow-right ml-2" aria-hidden="true"></i></span>
@@ -155,7 +166,7 @@
       </div>
     </section>
     {% include "questlog_web/partials/contextual_activity.html" with activity_game_names=database_activity_game_names activity_title="Players in this world" activity_copy="Questions, discoveries, builds, and regular posts about this game." activity_primary_game=database_game_label activity_share_url=request.get_full_path %}
-    {% if database_game == 'elden_ring' or database_game == 'err' %}
+    {% if database_game == 'elden_ring' or database_game == 'err' or database_weapon_catalog_url %}
     <section id="database-weapon-types-section" class="mt-12 hidden border-t border-neutral-800 pt-9" aria-labelledby="database-weapon-types-title">
       <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
@@ -399,7 +410,7 @@
         <div class="max-w-2xl">
           <p class="gdb-game-accent text-[10px] font-black uppercase tracking-[.18em]">Affinity calculator</p>
           <h2 id="weapon-calculator-title" class="mt-1 text-xl font-black text-white">Compare upgrade paths at your attributes.</h2>
-          <p class="mt-2 text-sm leading-6 text-neutral-300">Combined AR is the total sheet attack rating. Damage profile shows the contributing damage types; genuinely split weapons show each portion separately. Choose one affinity to compare that playstyle across every compatible weapon.</p>
+          <p class="mt-2 text-sm leading-6 text-neutral-300">Weapon AR is not spell damage. Compare Sorcery and Incantation scaling separately. Status shows weapon buildup and decoded application per connected attack row; hits to proc require a target. Manual mode uses the reference stats shown below, not a hidden build.</p>
         </div>
         <div class="gdb-affinity-controls">
           <label class="text-[10px] font-bold uppercase tracking-wider text-neutral-400">Affinity<select id="database-affinity" class="gdb-game-focus mt-1 block w-full rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2.5 text-sm normal-case tracking-normal text-neutral-200"><option value="best">Best at these stats</option></select></label>
@@ -420,6 +431,7 @@
         <label><span class="sr-only">Search database</span><span class="relative block"><i class="fas fa-search absolute left-3 top-3.5 text-xs text-neutral-500" aria-hidden="true"></i><input id="database-search" type="search" maxlength="100" placeholder="Search names, effects, types, locations..." class="gdb-game-focus w-full rounded-lg border border-neutral-700 bg-neutral-950 py-3 pl-9 pr-3 text-sm text-white placeholder:text-neutral-500"></span></label>
         {% if database_game == 'mortal_shell_2' and database_category == 'weapons' %}<label><span class="sr-only">Filter weapon slot</span><select id="database-arm-filter" class="gdb-game-focus w-full rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-3 text-sm text-white"><option value="">All weapon slots</option><option value="primary">Primary weapons</option><option value="sidearm">Sidearms</option></select></label>{% endif %}
         <label><span class="sr-only">{% if database_game == 'mortal_shell_2' and database_category == 'weapons' %}Filter weapon{% else %}Filter type{% endif %}</span><select id="database-filter" class="gdb-game-focus w-full rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-3 text-sm text-white"><option value="">{% if database_game == 'mortal_shell_2' and database_category == 'weapons' %}All weapons{% else %}All types{% endif %}</option></select></label>
+        {% if database_category == 'weapons' %}{% if database_game == 'err' or database_game == 'elden_ring' %}{% include 'questlog_web/partials/weapon_filters.html' with filter_id='database-weapon-filters' %}{% endif %}{% endif %}
         <label><span class="sr-only">Sort results</span><select id="database-sort" class="gdb-game-focus w-full rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-3 text-sm text-white"><option value="name">Name</option><option value="damage">Base damage</option><option value="ar">Build AR</option><option value="weight">Weight</option><option value="poise">Poise</option><option value="hp">HP</option><option value="stance">Stance</option><option value="requirement">Requirements</option></select></label>
         <div>
           <div class="flex rounded-lg border border-neutral-700 bg-neutral-950 p-1" role="group" aria-label="Database detail level">
@@ -429,6 +441,7 @@
           <p id="database-view-description" class="mt-2 text-[11px] leading-4 text-neutral-500">Core values for fast comparison.</p>
         </div>
       </div>
+      <div id="database-weapon-filters-chips" aria-live="polite"></div>
       <div class="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-neutral-800 pt-4 text-xs">
         <p id="database-count" class="font-bold text-neutral-300">Loading game data…</p>
         <p id="database-scope" class="text-neutral-400"></p>
@@ -478,7 +491,7 @@
     {% endif %}
 
     <section id="database-results" class="gdb-simple mt-5 hidden">
-      <div class="gdb-desktop-table overflow-auto rounded-2xl border border-neutral-800 bg-neutral-950">
+      <div class="gdb-desktop-table overflow-auto rounded-2xl border border-neutral-800 bg-neutral-950" tabindex="0" role="region" aria-label="{{ database_game_label }} comparison table; scroll horizontally for additional columns">
         <table class="gdb-table w-full text-left text-xs"><caption id="database-caption" class="sr-only">{{ database_game_label }} {{ database_category }} quick comparison results</caption><thead id="database-head" class="uppercase tracking-wider text-neutral-400"></thead><tbody id="database-body"></tbody></table>
       </div>
       <div id="database-cards" class="gdb-mobile-cards space-y-3"></div>
@@ -495,13 +508,14 @@
       </nav>
     </section>
     {% endif %}
-    <section class="mx-auto mt-10 max-w-7xl border-t border-neutral-800 px-4 py-7 text-xs leading-6 text-neutral-400 sm:px-6" aria-label="Legal notice">
+    {% endblock %}
+    <section class="gdb-content-width mx-auto mt-10 max-w-7xl border-t border-neutral-800 px-4 py-7 text-xs leading-6 text-neutral-400 sm:px-6" aria-label="Legal notice">
       <p>QuestLog is not affiliated with any game publisher or developer. Game names and trademarks belong to their respective owners.</p>
     </section>
   </main>
 </div>
 
-{% if database_category == 'overview' and database_game == 'elden_ring' or database_category == 'overview' and database_game == 'err' %}
+{% if database_category == 'overview' and database_game == 'elden_ring' or database_category == 'overview' and database_game == 'err' or database_weapon_catalog_url %}
 <script nonce="{{ request.csp_nonce }}">
 (() => {
   const game = document.getElementById('game-database').dataset.game;
@@ -512,7 +526,8 @@
   const escapeHtml = value => String(value ?? '').replace(/[&<>'"]/g, character => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[character]));
   const title = value => String(value || 'Other').replaceAll('_',' ').replace(/\b\w/g, letter => letter.toUpperCase());
   async function weaponRows() {
-    const response = await fetch(`/api/soulslike/weapons/?game=${encodeURIComponent(game)}&limit=1000`, {headers:{Accept:'application/json'}});
+    const catalog = '{{ database_weapon_catalog_url|escapejs }}';
+    const response = await fetch(catalog || `/api/soulslike/weapons/?game=${encodeURIComponent(game)}&limit=1000`, {headers:{Accept:'application/json'}});
     if (!response.ok) throw new Error('catalog unavailable');
     return (await response.json()).weapons || [];
   }
@@ -543,7 +558,7 @@
 </script>
 {% endif %}
 
-{% if database_category != 'overview' and database_category != 'patches' and database_category != 'difficulty' %}
+{% if database_category != 'overview' and database_category != 'patches' and database_category != 'difficulty' and not database_has_custom_content %}
 {% if ms2_weapon_catalog_payload %}{{ ms2_weapon_catalog_payload|json_script:"ms2-weapon-catalog-data" }}{% endif %}
 <script nonce="{{ request.csp_nonce }}">
 (() => {
@@ -558,6 +573,7 @@
   const affinity = document.getElementById('database-affinity');
   const results = document.getElementById('database-results');
   let items = [];
+  let weaponFilters = null;
   let affinityAshes = [];
   let affinityWeapons = [];
   let selectedAffinity = null;
@@ -565,10 +581,14 @@
   let build = null;
   let referenceWeapon = null;
   let referenceRanking = null;
-  const comparableWeaponGames = new Set(['elden_ring','err','dragons_dogma_2','nrftw','mortal_shell_2','remnant_2']);
+  const comparableWeaponGames = new Set(['elden_ring','err','elden_ring_convergence','erv','dragons_dogma_2','nrftw','mortal_shell_2','remnant_2']);
   const comparisonEnabled = category === 'weapons' && comparableWeaponGames.has(game);
   const comparedWeaponNames = new Set();
   const comparisonRankingCache = new Map();
+  let weaponRankingsRequestId = 0;
+  let comparisonRenderRequestId = 0;
+  let weaponRankingsPending = false;
+  let weaponRankingsController = null;
   let comparisonAffinityChoices = [];
   let selectedComparisonAffinities = [];
   let weaponStats = {
@@ -584,12 +604,16 @@
   search.value = String(initialQuery.get('q') || '').slice(0,100);
 
   const escapeHtml = value => String(value ?? '').replace(/[&<>'"]/g, character => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[character]));
+  const slug = value => String(value || '').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');
+  const erSystemDetailUrl = (type,name) => `/soulslike/database/${game === 'err' ? 'elden-ring-reforged' : 'elden-ring'}/${type}/${encodeURIComponent(slug(name))}/`;
+  const ms2CatalogDetailUrl = (type,item) => `/soulslike/database/mortal-shell-2/${type}/${encodeURIComponent(item.source_id)}/`;
   const itemIdentity = (item, content) => `<span class="gdb-item-name">${item.image_url ? `<img class="gdb-item-icon" src="${escapeHtml(item.image_url)}" alt="" loading="lazy" decoding="async">` : ''}<span class="min-w-0">${content}${item.map_url ? `<a href="${escapeHtml(item.map_url)}" class="gdb-game-accent mt-1 block text-[11px] font-bold">Show on map →</a>` : ''}</span></span>`;
   const number = value => Number(value || 0).toLocaleString(undefined, {maximumFractionDigits:1});
   const ms2Number = value => Number(value || 0).toLocaleString(undefined, {maximumFractionDigits:4});
   const sum = object => Object.values(object || {}).reduce((total, value) => total + Number(value || 0), 0);
   const compareColumns = values => comparisonEnabled ? [...values,'Compare'] : values;
-  const compareAction = item => `<button type="button" data-compare-weapon="${encodeURIComponent(item.name)}" class="gdb-compare-choice gdb-game-outline whitespace-nowrap rounded border px-2.5 py-1.5 text-[9px] font-black" aria-pressed="${comparedWeaponNames.has(item.name)}">${comparedWeaponNames.has(item.name) ? 'Selected' : 'Compare'}</button>`;
+  const comparisonKey = item => root.dataset.catalogUrl ? String(item.id) : item.name;
+  const compareAction = item => `<button type="button" data-compare-weapon="${encodeURIComponent(comparisonKey(item))}" class="gdb-compare-choice gdb-game-outline whitespace-nowrap rounded border px-2.5 py-1.5 text-[9px] font-black" aria-pressed="${comparedWeaponNames.has(comparisonKey(item))}">${comparedWeaponNames.has(item.name) ? 'Selected' : 'Compare'}</button>`;
   const compareCells = (values,item) => comparisonEnabled ? [...values,compareAction(item)] : values;
   const weaponSlots = ['rh1','lh1','rh2','lh2','rh3','lh3'];
   const weaponSlotLabels = {rh1:'Right hand 1',rh2:'Right hand 2',rh3:'Right hand 3',lh1:'Left hand 1',lh2:'Left hand 2',lh3:'Left hand 3'};
@@ -647,6 +671,14 @@
     context.classList.remove('hidden');
   }
   const weaponDetailUrl = item => {
+    if (root.dataset.catalogUrl) return item.detail_url;
+    if (game === 'erv') {
+      const ranked = rankings.get(String(item.name).toLocaleLowerCase());
+      const query = new URLSearchParams(ranked?.stats || item.reference_calculation?.stats || {});
+      query.set('upgrade',ranked?.upgrade_level ?? 0);
+      query.set('affinity',ranked?.affinity || 'Standard');
+      return `${item.detail_url}?${query.toString()}`;
+    }
     const name = typeof item === 'object' ? item.name : item;
     const query = new URLSearchParams({game});
     if (buildToken) query.set('build', buildToken);
@@ -658,10 +690,12 @@
     return `/soulslike/database/weapons/${encodeURIComponent(name)}/?${query.toString()}`;
   };
   const spellDetailUrl = item => {
+    if (game === 'erv' || root.dataset.catalogUrl) return item.detail_url;
     const gameSlug = game === 'err' ? 'elden-ring-reforged' : 'elden-ring';
     return `/soulslike/database/${gameSlug}/spells/${encodeURIComponent(item.id)}/`;
   };
   const bossDetailUrl = item => {
+    if (game === 'erv' || root.dataset.catalogUrl) return item.detail_url;
     const query = new URLSearchParams({game});
     if (buildToken) query.set('build', buildToken);
     if (game === 'mortal_shell_2') {
@@ -702,7 +736,35 @@
     const result = scalar(value);
     return result === null ? 'Unknown' : number(result);
   };
-  const bossStatuses = item => Object.entries(item.combat?.status_resistance || item.combat?.status_resistances || item.combat?.statuses || {});
+  const combatStatuses = combat => Object.entries(combat?.status_resistance || combat?.status_resistances || combat?.statuses || {});
+  const bossStatuses = item => combatStatuses(item.combat);
+  const statusPriority = ['bleed','death_blight','frost','poison','scarlet_rot','madness','sleep'];
+  const sortBossStatuses = entries => [...entries].sort((a,b) => {
+    const left = scalar(a[1]); const right = scalar(b[1]);
+    if (left === null && right !== null) return 1;
+    if (right === null && left !== null) return -1;
+    if (left !== right) return left - right;
+    const leftRank = statusPriority.indexOf(a[0]);
+    const rightRank = statusPriority.indexOf(b[0]);
+    return (leftRank < 0 ? 99 : leftRank) - (rightRank < 0 ? 99 : rightRank);
+  });
+  const statusSummary = entries => {
+    const sorted = sortBossStatuses(entries);
+    const available = sorted.filter(([_key,value]) => scalar(value) !== null && String(statusValueText(value)).toLocaleLowerCase() !== 'immune');
+    if (available.length) {
+      const threshold = scalar(available[0][1]);
+      const easiest = available.filter(([_key,value]) => scalar(value) === threshold);
+      return {
+        lead: `${humanList(easiest.map(([key]) => label(key)))} · ${statusValueText(easiest[0][1])} buildup`,
+        detail: sorted.map(([key,value]) => `${label(key)}: ${statusValueText(value)}${String(statusValueText(value)).toLocaleLowerCase() === 'immune' ? '' : ' buildup'}`).join(' · '),
+      };
+    }
+    const immune = sorted.filter(([_key,value]) => String(statusValueText(value)).toLocaleLowerCase() === 'immune').map(([key]) => label(key));
+    return {
+      lead: immune.length ? `Immune to ${humanList(immune)}` : 'Status data unavailable',
+      detail: '',
+    };
+  };
   const humanList = values => values.length < 2 ? (values[0] || '') : values.length === 2 ? `${values[0]} and ${values[1]}` : `${values.slice(0,-1).join(', ')}, and ${values.at(-1)}`;
   const bossBaseProfileIncomplete = item => {
     if (item.combat_profile_scope === 'base_only' || item.combat_profile_complete === false && item.combat_verified) return true;
@@ -712,6 +774,10 @@
     return negations.length > 0 && negations.every(([_key,value]) => value === 0) && statuses.length > 0 && statuses.every(value => value === 0) && stance >= 999;
   };
   const bossDamageText = item => {
+    if (game==='erv') {
+      const values=bossNegations(item).map(([key,value])=>`${bossDamageLabel(key)} ${number(value)}%`).join(' · ');
+      return `<strong class="text-teal-200">Base damage negation</strong><span class="mt-1 block text-xs text-neutral-300">${escapeHtml(values || 'Unresolved')}</span><span class="mt-1 block text-xs text-neutral-500">Before resident/event effects; not a final weakness ranking.</span>`;
+    }
     if (game === 'mortal_shell_2' && item.weakness_summary) {
       const mitigations = (item.explicit_mitigations || []).map(row => `Mitigates ${row.label}: ${row.display}`).join(' · ');
       return `<strong class="text-cyan-300">${escapeHtml(item.weakness_summary)}</strong>${mitigations ? `<span class="gdb-full-only mt-1 block text-[11px] text-neutral-300">${escapeHtml(mitigations)}</span>` : ''}`;
@@ -738,21 +804,27 @@
     return `<strong class="${summaryClass}">${escapeHtml(summary)}</strong><span class="gdb-full-only mt-1 block text-[11px] text-neutral-300">${escapeHtml(allDamage)}</span>`;
   };
   const bossStatusText = item => {
+    if (game==='erv') return (item.vins_base_phases || []).map(phase => {
+      const values=Object.entries(phase.status_resistance || {}).map(([key,value])=>`${label(key)} ${value}`).join(' · ');
+      return `<span class="mt-2 block text-xs text-neutral-300"><strong class="text-teal-200">Phase ${escapeHtml(phase.ordinal)} · base status resistance:</strong> ${escapeHtml(values || phase.unresolved_reason || 'Unresolved')}<span class="block text-neutral-500">Before resident/event effects; not final proc thresholds.</span></span>`;
+    }).join('') || '<span class="text-amber-200">Status resistance unresolved</span>';
     if (bossBaseProfileIncomplete(item)) return '<strong class="text-amber-200">Status data unavailable</strong><span class="gdb-full-only mt-1 block text-[11px] text-neutral-300">This encounter needs scaling before status buildup can be shown.</span>';
+    const phaseProfiles = Object.values(item.combat?.phase_profiles || {}).filter(phase => combatStatuses(phase).length);
+    if (phaseProfiles.length > 1) {
+      return phaseProfiles.map((phase,index) => {
+        const summary = statusSummary(combatStatuses(phase));
+        const phaseLabel = phase.label || `Phase ${index + 1}`;
+        return `<span class="${index ? 'mt-3 ' : ''}block"><strong class="gdb-game-accent">${escapeHtml(phaseLabel)}: ${escapeHtml(summary.lead)}</strong>${summary.detail ? `<span class="gdb-full-only mt-1 block text-[11px] text-neutral-300">${escapeHtml(summary.detail)}</span>` : ''}</span>`;
+      }).join('');
+    }
     const entries = bossStatuses(item);
     if (!entries.length) return '<span class="text-neutral-500">Detailed stats unavailable</span>';
-    const sorted = [...entries].sort((a,b) => {
-      const left = scalar(a[1]); const right = scalar(b[1]);
-      if (left === null) return 1; if (right === null) return -1; return left - right;
-    });
-    const easiest = sorted.find(([_key,value]) => scalar(value) !== null);
-    const immune = sorted.filter(([_key,value]) => String(statusValueText(value)).toLocaleLowerCase() === 'immune').map(([key]) => label(key));
-    const lead = easiest ? `Easiest to trigger: ${label(easiest[0])} · ${statusValueText(easiest[1])} buildup` : immune.length ? `Immune to ${humanList(immune)}` : 'Status data unavailable';
-    return `<strong class="gdb-game-accent">${escapeHtml(lead)}</strong><span class="gdb-full-only mt-1 block text-[11px] text-neutral-300">${sorted.map(([key,value]) => `${escapeHtml(label(key))}: ${escapeHtml(statusValueText(value))}${String(statusValueText(value)).toLocaleLowerCase() === 'immune' ? '' : ' buildup'}`).join(' · ')}</span>`;
+    const summary = statusSummary(entries);
+    return `<strong class="gdb-game-accent">Easiest to trigger: ${escapeHtml(summary.lead)}</strong><span class="gdb-full-only mt-1 block text-[11px] text-neutral-300">${escapeHtml(summary.detail)}</span>`;
   };
   const csrfToken = () => getCSRFToken();
   const endpoint = {
-    weapons: `/api/soulslike/weapons/?game=${encodeURIComponent(game)}`,
+    weapons: `/api/soulslike/weapons/?game=${encodeURIComponent(game)}&compact=1`,
     armor: `/api/soulslike/armor/?game=${encodeURIComponent(game)}`,
     talismans: `/api/soulslike/talismans/?game=${encodeURIComponent(game)}`,
     spells: `/api/soulslike/spells/?game=${encodeURIComponent(game)}`,
@@ -774,6 +846,28 @@
   }[category];
 
   async function loadPayload() {
+    if (root.dataset.catalogUrl) {
+      const response = await fetch(root.dataset.catalogUrl, {headers:{Accept:'application/json'}});
+      if (!response.ok) throw new Error('The current game catalog could not be loaded.');
+      return response.json();
+    }
+    if (game === 'erv') {
+      const response = await fetch(`/api/soulslike/vins/catalog/${encodeURIComponent(category)}/`,{headers:{Accept:'application/json'}});
+      if (!response.ok) throw new Error('The Vins catalog could not be loaded.');
+      const payload=await response.json();
+      if (category==='weapons') (payload.weapons || []).forEach(item=>{
+        const value=item.reference_calculation;
+        rankings.set(item.name.toLocaleLowerCase(),{
+          ar:value.total_sheet_ar,affinity:'Standard',upgrade_level:value.upgrade_level,
+          is_best_affinity:true,best_affinity:'Standard',standard_ar:value.total_sheet_ar,difference_from_standard:0,
+          sorcery_scaling:value.sorcery_scaling,incantation_scaling:value.incantation_scaling,
+          breakdown:Object.fromEntries(Object.values(value.elements).map((channel,index)=>[String(index),channel.displayed_attack])),
+          status_buildup:value.status_buildup || {},status_calculation_available:Boolean(value.status_calculation_available),requirements_met:value.requirements_met,unmet:[],stats:value.stats,
+          scaling:Object.fromEntries(Object.entries(value.upgraded_attribute_coefficients || {}).filter(([_key,value])=>value).map(([key,value])=>[({strength:'str',dexterity:'dex',intelligence:'int',faith:'fai',arcane:'arc'})[key] || key,`${Number(value.toPrecision(3))}×`])),
+        });
+      });
+      return payload;
+    }
     if (game === 'dragons_dogma_2') {
       const response = await fetch('/api/soulslike/dragons-dogma-2/builder/catalog/', {headers:{Accept:'application/json'}});
       if (!response.ok) throw new Error("The current Dragon's Dogma 2 dataset could not be loaded.");
@@ -823,7 +917,7 @@
   }
 
   function normalize(payload) {
-    const payloadKey = {ashes:'aow', spirits:'ashes', enkindling:'affixes', items:'goods'}[category] || category;
+    const payloadKey = game==='erv'?({ashes:'aow'}[category] || category):({ashes:'aow', spirits:'ashes', enkindling:'affixes', items:'goods'}[category] || category);
     let rows = payload[payloadKey] || [];
     if (category === 'runeforging') {
       rows = (payload.categories || []).flatMap(group => (group.binding_runes || []).map(item => ({...item, rune_category:group.category, great_rune:group.great_rune, cost_pieces:group.cost_pieces, max_forges:group.max_forges})));
@@ -885,17 +979,18 @@
         return {...item, choices, filterType:'Curio', searchText:[item.name,item.trigger,choices.map(choice => `${choice.name || ''} ${choice.description || ''}`).join(' '),item.acquisition].join(' '), verified:true};
       }
       if (category === 'runeforging') return {...item, filterType:item.rune_category || item.rune_type || 'Binding Rune', searchText:[item.name,item.effect,item.rune_category,item.great_rune].join(' '), verified:Boolean(Object.keys(item.modifiers || {}).length)};
+      if (category === 'shops') return {...item, filterType:item.kind, searchText:[item.name,item.kind].join(' '), verified:true};
       if (category === 'goods') return {...item, filterType:item.kind || 'Item', searchText:[item.name,item.kind,item.description].join(' '), verified:true};
       if (category === 'npcs' || category === 'quests' || category === 'locations') return {...item, filterType:item.kind || label(category), searchText:[item.name,item.description].join(' '), verified:true};
       if (category === 'items') return {...item, filterType:item.kind || 'Key item', searchText:[item.name,item.description,item.caption].join(' '), verified:true};
-      if (category === 'weapons') return {...item, filterType:item.type || '', searchText:[item.name,item.type,item.special,item.err_change_text].join(' '), metricDamage:sum(item.damage), metricWeight:Number(item.weight || 0), verified:item.regulation_verified};
-      if (category === 'armor') return {...item, filterType:item.type || '', searchText:[item.name,item.type,damageText(item.defense)].join(' '), metricWeight:Number(item.weight || 0), metricPoise:Number(item.poise || 0), verified:item.regulation_verified};
-      if (category === 'talismans') return {...item, filterType:'Talisman', searchText:[item.name,item.effect].join(' '), metricWeight:Number(item.weight || 0), verified:Object.keys(item.modifiers || {}).length > 0};
+      if (category === 'weapons') return {...item, filterType:item.type || '', searchText:[item.name,item.type,item.special,item.err_change_text,item.location_summary,item.lore_description,item.effect_description].join(' '), metricDamage:sum(item.damage), metricWeight:Number(item.weight || 0), verified:item.regulation_verified};
+      if (category === 'armor') return {...item, filterType:item.type || '', searchText:[item.name,item.type,item.location_summary,item.description,damageText(item.defense)].join(' '), metricWeight:Number(item.weight || 0), metricPoise:Number(item.poise || 0), verified:item.regulation_verified};
+      if (category === 'talismans') return {...item, filterType:'Talisman', searchText:[item.name,item.effect,item.location_summary].join(' '), metricWeight:Number(item.weight || 0), verified:Boolean(item.regulation_verified)};
       if (category === 'spells') return {...item, filterType:item.type || '', searchText:[item.name,item.type,item.school].join(' '), metricRequirement:sum(item.requirements), verified:item.regulation_verified};
-      if (category === 'ashes') return {...item, filterType:item.affinity || 'Standard', searchText:[item.name,item.affinity,item.description,item.compatibility_label].join(' '), verified:item.regulation_verified};
-      if (category === 'classes') return {...item, filterType:'Starting class', searchText:item.name, metricRequirement:sum({vigor:item.vigor,mind:item.mind,endurance:item.endurance,strength:item.strength,dexterity:item.dexterity,intelligence:item.intelligence,faith:item.faith,arcane:item.arcane}), verified:true};
-      if (category === 'spirits') return {...item, filterType:item.summon_type || 'Spirit Ash', searchText:[item.name,item.summon_type,item.passive_behavior,item.enraged_behavior,item.acquisition].join(' '), verified:false};
-      if (category === 'tears') return {...item, filterType:'Crystal Tear', searchText:[item.name,item.effect,item.location].join(' '), verified:Boolean(item.modifiers || item.source_speffect_id)};
+      if (category === 'ashes') return {...item, detail_url:game==='erv'||root.dataset.catalogUrl?item.detail_url:erSystemDetailUrl('ashes',item.name), filterType:item.affinity || 'Standard', searchText:[item.name,item.affinity,item.description,item.compatibility_label].join(' '), verified:item.regulation_verified};
+      if (category === 'classes') return {...item, detail_url:game==='erv'||root.dataset.catalogUrl?item.detail_url:erSystemDetailUrl('classes',item.name), filterType:'Starting class', searchText:item.name, metricRequirement:sum({vigor:item.vigor,mind:item.mind,endurance:item.endurance,strength:item.strength,dexterity:item.dexterity,intelligence:item.intelligence,faith:item.faith,arcane:item.arcane}), verified:true};
+      if (category === 'spirits') return {...item, detail_url:game==='erv'?item.detail_url:erSystemDetailUrl('spirits',item.name), filterType:item.summon_type || 'Spirit Ash', searchText:[item.name,item.description,item.summon_type,item.passive_behavior,item.enraged_behavior,item.acquisition,item.location_summary,item.availability].join(' '), verified:Boolean(item.location_verified)};
+      if (category === 'tears') return {...item, detail_url:game==='erv'?item.detail_url:erSystemDetailUrl('tears',item.name), filterType:'Crystal Tear', searchText:[item.name,item.effect,item.description,item.location].join(' '), verified:Boolean(item.modifiers || item.source_speffect_id)};
       const combat = item.combat || {};
       const baseHp = combatValue(combat,'hp','health');
       const scaledHp = scalar(combat.area_scaling?.area_scaled_hp);
@@ -986,20 +1081,24 @@
     if (category === 'fortunes') return detailed ? ['Fortune / type','Major setup','Minor setup','Unlock'] : ['Fortune','Type','Major effect','Minor effect'];
     if (category === 'curios') return detailed ? ['Curio / trigger','Choose one effect','Acquisition'] : ['Curio','Trigger','First choice'];
     if (category === 'runeforging') return detailed ? ['Binding Rune','Category','Great Rune','Effect','Forge rules'] : ['Binding Rune','Category','Effect'];
+    if (category === 'shops') return ['Item','Category','Price'];
     if (category === 'goods') return detailed ? ['Item','Type','Description','Use cost','Base spirit HP','Maximum held'] : ['Item','Type','Description'];
     if (category === 'npcs') return ['NPC','Known appearances','Details'];
     if (category === 'quests') return ['Quest route','Steps','Mapped steps','Details'];
     if (category === 'locations') return ['Location','Bosses','Enemies','Items','Details'];
     if (category === 'items') return detailed ? ['Quest or key item','Type','Description','Maximum held'] : ['Quest or key item','Type','Description'];
     if (category === 'weapons') {
+      if (root.dataset.catalogUrl) return compareColumns(detailed
+        ? ['Weapon','Type','Location','Base attack','Damage profile','Requirements','Weight']
+        : ['Weapon','Type','Location','Base attack','Requirements','Weight']);
       const comparisonLabel = referenceRanking ? 'Change vs Equipped' : 'Change vs Standard';
-      const values = detailed ? ['Weapon','Type','Affinity','Combined AR','Damage profile',comparisonLabel,'Requirements','Weight'] : ['Weapon','Type','Affinity','Combined AR','Requirements','Weight'];
+      const values = detailed ? ['Weapon','Type','Location','Affinity','Weapon AR','Casting scaling','Damage profile','Status buildup',comparisonLabel,'Requirements','Weight'] : ['Weapon','Type','Location','Affinity','Weapon AR','Casting scaling','Status buildup','Requirements','Weight'];
       if (buildToken) values.push('Journey');
       return compareColumns(values);
     }
-    if (category === 'armor') return detailed ? ['Armor','Slot','All defenses','Status resistance','Passive effects','Poise','Weight'] : ['Armor','Slot','Total defense','Poise','Weight'];
-    if (category === 'talismans') return ['Talisman','Effect','Weight'];
-    if (category === 'spells') return detailed ? ['Magic','Type / school','FP / stamina / slots','Requirements'] : ['Magic','Type','FP / slots','Requirements'];
+    if (category === 'armor') return detailed ? ['Armor','Slot','Location','All defenses','Status resistance','Passive effects','Poise','Weight'] : ['Armor','Slot','Location','Total defense','Poise','Weight'];
+    if (category === 'talismans') return ['Talisman','Effect','Location','Weight'];
+    if (category === 'spells') return detailed ? ['Magic','Type / school','FP / stamina / slots','Requirements',...(game === 'err' ? ['Acquisition'] : [])] : ['Magic','Type','FP / slots','Requirements'];
     if (category === 'ashes') return detailed ? ['Ash of War','Affinity','FP cost','Compatibility','Description'] : ['Ash of War','Affinity','FP cost','Compatibility'];
     if (category === 'classes') return detailed ? ['Class','Level','Core attributes','Damage attributes','Total attributes'] : ['Class','Level','Starting focus'];
     if (category === 'spirits') return detailed ? ['Spirit Ash','Type','Summon cost','Description','Acquisition'] : ['Spirit Ash','Type','Summon cost'];
@@ -1063,6 +1162,36 @@
     const slotTone = {combat:'border-cyan-700 text-cyan-300',ability:'border-violet-700 text-violet-300',infusion:'border-red-800 text-red-300'};
     return `<div><div class="flex flex-wrap items-baseline gap-x-3 gap-y-1"><strong class="text-[10px] font-black uppercase tracking-wider text-cyan-300">Compatible Tarstones</strong><span class="text-[10px] text-neutral-500">Choose one Combat, one Ability, and one Infusion option.</span></div><div class="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">${upgrades.map(({stone,group}) => { const levels=stone.levels || []; const effect=levels.at(-1)?.effect || stone.description || 'Effect details unavailable'; return `<a href="${ms2TarstoneUrl(stone)}" class="group flex min-w-0 gap-3 rounded-lg border border-neutral-800 bg-neutral-950/80 p-3 hover:border-cyan-700"><span class="inline-flex h-8 min-w-8 shrink-0 items-center justify-center rounded-full border text-[9px] font-black uppercase ${slotTone[group.systemClass]}">${escapeHtml(group.systemClass.slice(0,1))}</span><span class="min-w-0"><strong class="block text-xs text-white group-hover:text-cyan-200">${escapeHtml(stone.name)}</strong><small class="mt-1 block text-[10px] leading-4 text-neutral-400">${escapeHtml(effect)}</small></span></a>`; }).join('')}</div></div>`;
   };
+  function weaponCastingProfile(row) {
+    if (!row) return `<span class="text-neutral-500">${weaponRankingsPending ? 'Calculating…' : 'No calculation for this affinity'}</span>`;
+    const values = [['Sorcery',row.sorcery_scaling],['Incantation',row.incantation_scaling]]
+      .filter(([_name,value]) => value !== null && value !== undefined);
+    if (!values.length) return '<span class="text-neutral-500">Not a casting tool</span>';
+    const channels = Object.entries(row.spell_scaling || {}).map(([key,value]) => `${attackLabels[key] || key} ${number(value)}`).join(' · ');
+    return values.map(([name,value]) => `<strong class="block text-cyan-200">${name} ${number(value)}</strong>`).join('') +
+      `<span class="mt-1 block text-[10px] text-neutral-400">Scaling, not damage per cast</span>${channels ? `<details class="mt-1 text-[10px] text-neutral-400"><summary class="cursor-pointer">Damage-type scaling</summary>${escapeHtml(channels)}</details>` : ''}`;
+  }
+
+  function weaponStatusProfile(row) {
+    if(row?.status_calculation_available === false) return '<span class="text-neutral-400">Status calculation unavailable</span>';
+    if (!row) return `<span class="text-neutral-500">${weaponRankingsPending ? 'Calculating…' : 'No calculation for this affinity'}</span>`;
+    const text = values => Object.entries(values || {}).map(([key,value]) => `${label(key)} ${number(value)}`).join(' · ');
+    const buildup = text(row.status_buildup);
+    if (!buildup) return '<span class="text-neutral-500">No inherent status buildup</span>';
+    const application = row.status_application;
+    const attacks = application?.attacks || [];
+    const attackTable = `<table class="gdb-status-table mt-2"><thead><tr><th scope="col">Attack</th><th scope="col">Buildup per hit</th></tr></thead><tbody>${attacks.map(move => `<tr><td>${escapeHtml(move.label)}</td><td class="text-violet-200">${escapeHtml(text(move.buildup_per_contact))}</td></tr>`).join('')}</tbody></table>`;
+    const calculationDetails = `<details class="mt-2 text-[10px] text-neutral-500"><summary class="cursor-pointer">Calculation details</summary><span class="block">Weapon buildup × attack modifier = buildup applied per hit.</span>${attacks.map(move => `<span class="mt-1 block">${escapeHtml(move.label)}: ${number(move.weapon_status_multiplier * 100)}% · Attack ID ${escapeHtml(move.attack_param_id ?? 'not supplied')}</span>`).join('')}<span class="mt-2 block">Attack data: ${escapeHtml(application?.source_release || 'not supplied')} · Move data: ${escapeHtml(application?.move_mapping_source_release || 'not supplied')}</span><span class="block">Weapon status component only; excludes attack-specific extra effects and unselected buffs.</span></details>`;
+    return `<strong class="block text-violet-200">${escapeHtml(buildup)}</strong><small class="block text-neutral-500">Weapon buildup</small>` +
+      (attacks.length ? `${attackTable}<p class="mt-2 text-[10px] leading-4 text-neutral-400">Hits needed depend on the enemy’s resistance or immunity. Combo and dual-wield totals aren’t available yet.</p>${calculationDetails}` : '<small class="mt-1 block text-amber-300">Buildup per hit is not available yet.</small>');
+  }
+
+  function attributeDamageProfile(row) {
+    const entries = Object.entries(row?.attribute_damage_contributions || {});
+    if (!entries.length) return '';
+    return `<details class="mt-2 text-[10px] leading-5 text-neutral-400"><summary class="cursor-pointer">Base + attribute contributions</summary>${entries.map(([key,value]) => `<span class="block">${escapeHtml(attackLabels[key] || key)} base ${number(value.upgraded_base)}${Object.entries(value.attributes || {}).map(([stat,amount]) => ` · ${escapeHtml(label(stat))} +${number(amount)}`).join('')}${value.requirement_penalty_applied ? ' · Requirement penalty applied' : ''}</span>`).join('')}<span class="block text-neutral-500">Before conditional damage multipliers; displayed totals may round.</span></details>`;
+  }
+
   function affinityCalculation(item) {
     const ranked = rankings.get(String(item.name).toLocaleLowerCase());
     if (!ranked) {
@@ -1094,7 +1223,7 @@
     return {
       affinity:`<strong class="gdb-game-accent">${escapeHtml(ranked.affinity)} +${ranked.upgrade_level}</strong>${ranked.is_best_affinity ? '<span class="mt-1 block text-[10px] text-neutral-400">Best at these stats</span>' : `<span class="mt-1 block text-[10px] text-neutral-400">Best here: ${escapeHtml(ranked.best_affinity)}</span>`}`,
       combined:`<strong class="text-lg text-emerald-300">${number(ranked.ar)}</strong><span class="mt-1 block text-[10px] text-neutral-400">total sheet AR</span>`,
-      split:`<span class="flex max-w-sm flex-wrap gap-y-1">${profile || 'No attack channels'}</span><span class="mt-1 block text-[10px] text-neutral-500">${profileKind}</span>`,
+      split:`<span class="flex max-w-sm flex-wrap gap-y-1">${profile || 'No attack channels'}</span><span class="mt-1 block text-[10px] text-neutral-500">${profileKind}</span>${attributeDamageProfile(ranked)}`,
       delta:`<strong class="${deltaTone}">${escapeHtml(deltaLabel)}</strong><span class="mt-1 block text-[10px] text-neutral-400">${escapeHtml(comparisonDetail)}</span>`,
     };
   }
@@ -1163,7 +1292,9 @@
       if (category === 'shells') {
         const strongest = item.strongest_resistance ? `${item.strongest_resistance.label} ${item.strongest_resistance.display}` : 'Not yet decoded';
         const ability = (item.combat_stats || [])[0];
-        const base = [`<strong class="text-white">${escapeHtml(item.name)}</strong>`,number(item.shell_health),escapeHtml(strongest),escapeHtml(ability ? `${ability.label} ${ability.display}` : 'Ability values not yet decoded')];
+        const detailUrl = ms2CatalogDetailUrl('shells',item);
+        const identity = `<a href="${detailUrl}" class="gdb-game-accent-hover font-black text-white">${escapeHtml(item.name)}</a><a href="${detailUrl}" class="gdb-game-accent mt-1 block text-[11px] font-bold">Open Shell details →</a>`;
+        const base = [identity,number(item.shell_health),escapeHtml(strongest),escapeHtml(ability ? `${ability.label} ${ability.display}` : 'Ability values not yet decoded')];
         return detailed ? [base[0],base[1],escapeHtml((item.resistances || []).map(row => `${row.label} ${row.display}`).join(' · ') || 'N/A'),escapeHtml((item.combat_stats || []).map(row => `${row.label} ${row.display}`).join(' · ') || 'N/A'),`${number(item.upgrade_count)} upgrades · ${number(item.shell_point_capacity)} Shell Points`] : base;
       }
       if (category === 'tarstones') {
@@ -1183,7 +1314,13 @@
       return compareCells(base,item);
     }
     if (category === 'affinities') {
-      const detailButton = `<button type="button" data-affinity-detail="${encodeURIComponent(item.name)}" class="gdb-game-accent-hover text-left font-black text-white underline decoration-neutral-700 underline-offset-4">${escapeHtml(item.name)}</button>`;
+      const detailUrl = game==='erv'?item.detail_url:erSystemDetailUrl('affinities',item.name);
+      if (game==='erv') return [
+        `<a href="${escapeHtml(detailUrl)}" class="gdb-game-accent-hover font-black text-white">${escapeHtml(item.name)}</a>`,
+        number(item.weapon_count),escapeHtml((item.damage_types || []).join(' · ') || 'Unresolved; see source evidence'),
+        escapeHtml((item.scaling_stats || []).join(' · ') || 'Weapon-specific'),
+      ];
+      const detailButton = `<a href="${detailUrl}" class="gdb-game-accent-hover text-left font-black text-white underline decoration-neutral-700 underline-offset-4">${escapeHtml(item.name)}</a><button type="button" data-affinity-detail="${encodeURIComponent(item.name)}" class="gdb-game-accent mt-1 block text-[11px] font-bold">Show compatible gear →</button>`;
       const base = [
         `${detailButton}${item.is_new ? '<span class="ml-2 rounded-full border border-violet-800 px-2 py-0.5 text-[9px] uppercase text-violet-300">Reforged</span>' : ''}<span class="gdb-game-accent mt-1 block text-[11px] font-bold">View ${number(item.ash_count)} compatible Ash${Number(item.ash_count) === 1 ? '' : 'es'} of War →</span>`,
         `<strong class="text-neutral-200">${number(item.weapon_count)}</strong><span class="ml-1 text-neutral-400"> weapons</span>`,
@@ -1194,7 +1331,8 @@
     }
     if (category === 'enkindling') {
       const tiers = Object.fromEntries((item.tiers || []).map(tier => [tier.star,tier]));
-      const base = [`<strong class="text-white">${escapeHtml(item.name)}</strong>`,escapeHtml(item.affinity || 'Any'),escapeHtml(tiers[3]?.text || tiers[2]?.text || tiers[1]?.text || 'Effect not yet documented')];
+      const detailUrl = `/soulslike/database/elden-ring-reforged/enkindling/${encodeURIComponent(slug(item.name))}/`;
+      const base = [`<a href="${detailUrl}" class="gdb-game-accent-hover font-black text-white">${escapeHtml(item.name)}</a>`,escapeHtml(item.affinity || 'Any'),escapeHtml(tiers[3]?.text || tiers[2]?.text || tiers[1]?.text || 'Effect not yet documented')];
       return detailed ? [base[0],base[1],escapeHtml(tiers[1]?.text || 'N/A'),escapeHtml(tiers[2]?.text || 'N/A'),escapeHtml(tiers[3]?.text || 'N/A')] : base;
     }
     if (category === 'fortunes') {
@@ -1207,27 +1345,34 @@
       const minor = item.available_as_minor
         ? `<span class="block leading-5 text-neutral-200">${escapeHtml(item.minor_effects || 'N/A')}</span><span class="mt-2 block text-[10px] font-bold uppercase tracking-wider text-emerald-400">No drawbacks</span>`
         : '<span class="text-neutral-500">Basic Fortunes cannot be equipped as Minor.</span>';
-      const base = [`<strong class="text-neutral-100">${escapeHtml(item.name)}</strong>${equippedBadges}${fullDetails([['Description',item.description]])}`,escapeHtml(label(item.fortune_type)),major,minor];
+      const detailUrl = `/soulslike/database/elden-ring-reforged/fortunes/${encodeURIComponent(slug(item.name))}/`;
+      const base = [`<a href="${detailUrl}" class="gdb-game-accent-hover font-black text-neutral-100">${escapeHtml(item.name)}</a>${equippedBadges}${fullDetails([['Description',item.description]])}`,escapeHtml(label(item.fortune_type)),major,minor];
       if (!detailed) return base;
-      const identity = `<strong class="text-neutral-100">${escapeHtml(item.name)}</strong>${equippedBadges}<span class="mt-1 block text-xs text-neutral-400">${escapeHtml(label(item.fortune_type))}</span>${item.description ? `<details class="mt-2 text-xs text-neutral-400"><summary class="cursor-pointer gdb-game-accent">Description</summary><p class="mt-2 max-w-sm leading-5">${escapeHtml(item.description)}</p></details>` : ''}`;
-      const unlock = `<span class="block leading-5 text-neutral-200">${escapeHtml(item.how_to_unlock || 'N/A')}</span>`;
+      const identity = `<a href="${detailUrl}" class="gdb-game-accent-hover font-black text-neutral-100">${escapeHtml(item.name)}</a>${equippedBadges}<span class="mt-1 block text-xs text-neutral-400">${escapeHtml(label(item.fortune_type))}</span>${item.description ? `<details class="mt-2 text-xs text-neutral-400"><summary class="cursor-pointer gdb-game-accent">Description</summary><p class="mt-2 max-w-sm leading-5">${escapeHtml(item.description)}</p></details>` : ''}`;
+      const unlock = `<span class="block leading-5 text-neutral-200">${escapeHtml(item.how_to_unlock || 'N/A')}</span>${item.map_url ? `<a href="${escapeHtml(item.map_url)}" class="mt-1 inline-block gdb-game-accent-hover font-bold">${escapeHtml(item.map_link_label)} →</a>` : ''}`;
       return [identity,major,minor,unlock];
     }
     if (category === 'curios') {
       const choices = item.choices || [];
       const firstChoice = choices[0] || {};
-      const base = [`<strong class="text-white">${escapeHtml(item.name)}</strong>`,escapeHtml(item.trigger || 'N/A'),`<span class="max-w-xl leading-5 text-neutral-200">${escapeHtml(firstChoice.name ? `${firstChoice.name}: ${firstChoice.description || ''}` : 'N/A')}</span>`];
+      const detailUrl = `/soulslike/database/elden-ring-reforged/curios/${encodeURIComponent(slug(item.name))}/`;
+      const base = [`<a href="${detailUrl}" class="gdb-game-accent-hover font-black text-white">${escapeHtml(item.name)}</a>`,escapeHtml(item.trigger || 'N/A'),`<span class="max-w-xl leading-5 text-neutral-200">${escapeHtml(firstChoice.name ? `${firstChoice.name}: ${firstChoice.description || ''}` : 'N/A')}</span>`];
       if (!detailed) return base;
-      const identity = `${base[0]}<span class="mt-1 block text-xs text-neutral-400">${base[1]}</span>`;
+      const identity = `<span class="gdb-item-name">${item.image_url ? `<img src="${escapeHtml(item.image_url)}" alt="" class="gdb-item-icon" loading="lazy">` : ''}<span>${base[0]}<span class="mt-1 block text-xs text-neutral-400">${base[1]}</span></span></span>`;
       const effects = choices.length ? `<div class="min-w-0 space-y-2">${choices.map((choice,index) => `<details${index === 0 ? ' open' : ''} class="rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-2"><summary class="cursor-pointer text-xs font-bold text-white">Choice ${index + 1}: ${escapeHtml(choice.name || 'Effect')}</summary><p class="mt-2 max-w-xl text-xs leading-5 text-neutral-300">${escapeHtml(choice.description || 'N/A')}</p></details>`).join('')}</div>` : '<span class="text-neutral-500">N/A</span>';
       return [identity,effects,escapeHtml(item.acquisition || 'N/A')];
     }
     if (category === 'runeforging') {
       const effect = `<span class="max-w-xl leading-5 text-neutral-200">${escapeHtml(item.effect || 'N/A')}</span>`;
-      const base = [`<strong class="text-white">${escapeHtml(item.name)}</strong>`,escapeHtml(item.rune_category || item.rune_type || 'Binding Rune'),effect];
+      const detailUrl = `/soulslike/database/elden-ring-reforged/runeforging/${encodeURIComponent(slug(item.name))}/`;
+      const base = [`<a href="${detailUrl}" class="gdb-game-accent-hover font-black text-white">${escapeHtml(item.name)}</a>`,escapeHtml(item.rune_category || item.rune_type || 'Binding Rune'),effect];
       const forgeRules = `${number(item.max_forge_level || item.max_forges)} maximum${item.cost_pieces ? ` · ${number(item.cost_pieces)} pieces` : ''}${item.ng_plus_only ? ' · New Game Plus only' : ''}`;
       return detailed ? [base[0],base[1],escapeHtml(item.great_rune || 'Unassigned'),base[2],escapeHtml(forgeRules)] : base;
     }
+    if (category === 'shops') return [
+      `<a href="${escapeHtml(item.detail_url)}" class="gdb-game-accent-hover font-black text-white">${escapeHtml(item.name)}</a>`,
+      escapeHtml(item.kind), item.price >= 0 ? `${number(item.price)} runes` : 'Price unavailable',
+    ];
     if (category === 'goods') {
       const identity = `<span class="gdb-item-name">${item.image_url ? `<img src="${escapeHtml(item.image_url)}" alt="" class="gdb-item-icon" loading="lazy">` : ''}<a href="${escapeHtml(item.detail_url)}" class="gdb-game-accent-hover font-black text-white">${escapeHtml(item.name)}</a></span>`;
       const base = [identity,escapeHtml(item.kind || 'Item'),`<span class="max-w-xl leading-5 text-neutral-200">${escapeHtml(item.description || 'No short description listed.')}</span>`];
@@ -1269,46 +1414,92 @@
       const weaponName = itemIdentity(item, `<a href="${weaponDetailUrl(item)}" class="gdb-game-accent-hover text-white">${escapeHtml(item.name)}</a>${fullDetails([
         ['Skill',item.special || 'No listed skill'],
         ['Critical',number(item.critical)],
-        ['Scaling',scalingText(item)],
-        ['Upgrade path',`${item.is_somber ? 'Somber' : 'Standard'} · maximum +${item.max_upgrade || ranked?.max_upgrade || 0}`],
+        ['Scaling',scalingText(ranked || item)],
+        ['Upgrade path',root.dataset.catalogUrl ? (item.max_upgrade == null ? '' : `Maximum +${item.max_upgrade}`) : `${item.is_somber ? 'Somber' : 'Standard'} · maximum +${item.max_upgrade || ranked?.max_upgrade || 0}`],
         ['Valid affinities',(item.available_affinities || []).join(', ') || 'Fixed weapon path'],
         ['Reforged change',item.err_change_text || ''],
       ])}`);
       const requirementCell = `${escapeHtml(requirementText(item))}${detailed && ranked ? `<span class="mt-1 block text-[11px] ${ranked.requirements_met ? 'text-emerald-300' : 'text-red-300'}">${ranked.requirements_met ? 'This character meets the requirements' : `Missing ${escapeHtml((ranked.unmet || []).map(label).join(', '))}`}</span>` : ''}`;
+      const location = item.location_verified && item.map_url
+        ? `<a href="${item.map_url}" class="gdb-game-accent-hover font-bold text-white">${escapeHtml(item.location_summary || 'Verified acquisition location')}</a><span class="mt-1 block text-[11px] text-neutral-400">Show on map →</span>`
+        : item.has_player_acquisition && item.detail_url
+          ? `<a href="${game==='erv' ? weaponDetailUrl(item) : item.detail_url}" class="font-bold text-neutral-200 hover:text-white">${escapeHtml(item.location_summary || 'Verified acquisition')}</a><span class="mt-1 block text-[11px] text-neutral-500">Where to get it →</span>`
+          : `<span class="text-neutral-500">${game==='erv' || root.dataset.catalogUrl ? 'Location not confirmed' : 'No fixed player pickup'}</span>`;
+      if (root.dataset.catalogUrl) {
+        const base = [weaponName,escapeHtml(item.type),location,number(sum(item.damage))];
+        return compareCells([...base,...(detailed ? [escapeHtml(damageText(item.damage))] : []),
+                             requirementCell,number(item.weight)],item);
+      }
       const values = detailed
-        ? [weaponName,escapeHtml(item.type),calculated.affinity,calculated.combined,calculated.split,calculated.delta,requirementCell,number(item.weight)]
-        : [weaponName,escapeHtml(item.type),calculated.affinity,calculated.combined,requirementCell,number(item.weight)];
+        ? [weaponName,escapeHtml(item.type),location,calculated.affinity,calculated.combined,weaponCastingProfile(ranked),calculated.split,weaponStatusProfile(ranked),calculated.delta,requirementCell,number(item.weight)]
+        : [weaponName,escapeHtml(item.type),location,calculated.affinity,calculated.combined,weaponCastingProfile(ranked),weaponStatusProfile(ranked),requirementCell,number(item.weight)];
       if (buildToken) values.push(journeyAction(item));
       return compareCells(values,item);
     }
     if (category === 'armor') {
-      const base = [itemIdentity(item, `<strong class="text-white">${escapeHtml(item.name)}</strong>`),escapeHtml(item.type),number(sum(item.defense)),number(item.poise),number(item.weight)];
+      const detailUrl = item.detail_url || '#';
+      const armorName = detailUrl === '#'
+        ? `<strong class="text-white">${escapeHtml(item.name)}</strong>`
+        : `<a href="${detailUrl}" class="gdb-game-accent-hover font-black text-white">${escapeHtml(item.name)}</a><a href="${detailUrl}" class="gdb-game-accent mt-1 block text-[11px] font-bold">Open armor details →</a>`;
+      const location = item.location_verified && item.map_url
+        ? `<a href="${item.map_url}" class="gdb-game-accent-hover font-bold text-white">${escapeHtml(item.location_summary || 'Verified location')}</a><span class="mt-1 block text-[11px] text-neutral-400">Show on map →</span>`
+        : item.has_player_acquisition
+          ? `<a href="${detailUrl}" class="font-bold text-neutral-200 hover:text-white">${escapeHtml(item.location_summary || 'Verified acquisition')}</a><span class="mt-1 block text-[11px] text-neutral-500">Open details for the verified source</span>`
+          : `<span class="text-neutral-500">${game==='erv' ? 'Location not confirmed' : 'Acquisition not yet resolved'}</span>`;
+      const base = [itemIdentity(item, armorName),escapeHtml(item.type),location,number(sum(item.defense)),number(item.poise),number(item.weight)];
       const passives = Array.isArray(item.passive_effects) ? item.passive_effects.join(' · ') : item.passive_effects;
-      return detailed ? [base[0],base[1],escapeHtml(damageText(item.defense)),escapeHtml(readableModifiers(item.resistances) || 'N/A'),escapeHtml(passives || 'N/A'),base[3],base[4]] : base;
+      return detailed ? [base[0],base[1],base[2],escapeHtml(damageText(item.defense)),escapeHtml(readableModifiers(item.resistances) || 'N/A'),escapeHtml(passives || 'N/A'),base[4],base[5]] : base;
     }
     if (category === 'talismans') {
-      const base = [itemIdentity(item, `<strong class="text-white">${escapeHtml(item.name)}</strong>`),`<span class="leading-5 text-neutral-200">${escapeHtml(item.effect || 'N/A')}</span>`,number(item.weight)];
+      const detailUrl = item.detail_url || '#';
+      const talismanName = detailUrl === '#'
+        ? `<strong class="text-white">${escapeHtml(item.name)}</strong>`
+        : `<a href="${detailUrl}" class="gdb-game-accent-hover font-black text-white">${escapeHtml(item.name)}</a><a href="${detailUrl}" class="gdb-game-accent mt-1 block text-[11px] font-bold">Open talisman details →</a>`;
+      const location = item.location_verified && item.map_url
+        ? `<a href="${item.map_url}" class="gdb-game-accent-hover font-bold text-white">${escapeHtml(item.location_summary || 'Verified location')}</a><span class="mt-1 block text-[11px] text-neutral-400">Show on map →</span>`
+        : item.has_player_acquisition
+          ? `<a href="${detailUrl}" class="font-bold text-neutral-200 hover:text-white">${escapeHtml(item.location_summary || 'Verified acquisition')}</a><span class="mt-1 block text-[11px] text-neutral-500">Open details for the verified source</span>`
+          : `<span class="text-neutral-500">${game==='erv' ? 'Location not confirmed' : 'Acquisition not yet resolved'}</span>`;
+      const base = [itemIdentity(item, talismanName),`<span class="leading-5 text-neutral-200">${escapeHtml(item.effect || 'N/A')}</span>`,location,number(item.weight)];
       return base;
     }
     if (category === 'spells') {
       const resource = `FP ${number(item.fp_cost)}${detailed && valueIsPresent(item.stamina_cost) ? ` · Stamina ${number(item.stamina_cost)}` : ''} · ${number(item.slots)} slot${Number(item.slots) === 1 ? '' : 's'}`;
       const detailUrl = spellDetailUrl(item);
       const base = [itemIdentity(item, `<a href="${detailUrl}" class="gdb-game-accent-hover font-black text-white">${escapeHtml(item.name)}</a><a href="${detailUrl}" class="gdb-game-accent mt-1 block text-[11px] font-bold">Open spell details →</a>`),escapeHtml(item.type),resource,escapeHtml(requirementText(item))];
-      return detailed ? [base[0],`${base[1]}<span class="mt-1 block text-[11px] text-neutral-400">${escapeHtml(item.school || 'School not classified')}</span>`,base[2],base[3]] : base;
+      if (!detailed) return base;
+      const cells = [base[0],`${base[1]}${(game==='erv' || root.dataset.catalogUrl) && !item.school ? '' : `<span class="mt-1 block text-[11px] text-neutral-400">${escapeHtml(item.school || 'School not classified')}</span>`}`,base[2],base[3]];
+      if (game !== 'err') return cells;
+      const routes = item.acquisition_routes || [];
+      const first = routes[0];
+      const links = new Map(routes.flatMap(route => (route.placements || []).map(place => [place.url, place])));
+      const destinations = [...links.values()].map(place => `<a class="gdb-game-accent-hover block text-xs font-bold" href="${escapeHtml(place.url)}">${escapeHtml(place.label)} →</a>`).join('');
+      return [...cells, first ? `<div class="space-y-2"><p class="leading-5 text-neutral-200">${escapeHtml(first.description || first.label)}</p>${destinations}</div>` : 'Acquisition unavailable'];
     }
     if (category === 'ashes') {
-      const base = [itemIdentity(item, `<strong class="text-white">${escapeHtml(item.name)}</strong>`),escapeHtml(item.affinity),number(item.fp_cost),escapeHtml(item.compatibility_label || 'Weapon-specific')];
+      const identity = item.detail_url ? `<a href="${item.detail_url}" class="gdb-game-accent-hover font-black text-white">${escapeHtml(item.name)}</a>` : `<strong class="text-white">${escapeHtml(item.name)}</strong>`;
+      const fpCost = game==='erv' || root.dataset.catalogUrl ? (item.fp_costs || []).map(cost => `${escapeHtml(cost.input)}: ${number(cost.cost)} FP`).join('<br>') || (['no_active_skill','no_configured_fp_input'].includes(item.fp_cost_status) ? 'No active FP input' : 'Not available') : number(item.fp_cost);
+      const base = [itemIdentity(item, identity),escapeHtml(item.affinity),fpCost,escapeHtml(item.compatibility_label || 'Weapon-specific')];
       return detailed ? [...base,`<span class="max-w-lg leading-5 text-neutral-200">${escapeHtml(item.description || 'N/A')}</span>`] : base;
     }
     if (category === 'classes') {
-      const base = [`<strong class="text-white">${escapeHtml(item.name)}</strong>`,number(item.level),classFocusText(item)];
+      const identity = item.detail_url ? `<a href="${item.detail_url}" class="gdb-game-accent-hover font-black text-white">${escapeHtml(item.name)}</a>` : `<strong class="text-white">${escapeHtml(item.name)}</strong>`;
+      const base = [identity,number(item.level),classFocusText(item)];
       const totalAttributes = sum({vigor:item.vigor,mind:item.mind,endurance:item.endurance,strength:item.strength,dexterity:item.dexterity,intelligence:item.intelligence,faith:item.faith,arcane:item.arcane});
       return detailed ? [base[0],base[1],`VIG ${number(item.vigor)} · MND ${number(item.mind)} · END ${number(item.endurance)}`,`STR ${number(item.strength)} · DEX ${number(item.dexterity)} · INT ${number(item.intelligence)} · FAI ${number(item.faith)} · ARC ${number(item.arcane)}`,number(totalAttributes)] : base;
     }
     if (category === 'spirits') {
-      const base = [itemIdentity(item, `<strong class="text-white">${escapeHtml(item.name)}</strong>`),escapeHtml(item.summon_type || 'Spirit Ash'),item.hp_cost ? `${number(item.hp_cost)} HP` : `${number(item.fp_cost)} FP`];
+      const identity = item.detail_url ? `<a href="${item.detail_url}" class="gdb-game-accent-hover font-black text-white">${escapeHtml(item.name)}</a>` : `<strong class="text-white">${escapeHtml(item.name)}</strong>`;
+      const summonCost = game==='erv' && !item.hp_cost && !valueIsPresent(item.fp_cost) ? 'Not available' : item.hp_cost ? `${number(item.hp_cost)} HP` : `${number(item.fp_cost)} FP`;
+      const base = [itemIdentity(item, identity),escapeHtml(item.summon_type || 'Spirit Ash'),summonCost];
       const behavior = [item.passive_behavior,item.enraged_behavior || (item.enrage_fp_cost ? `Separate mode cost: ${number(item.enrage_fp_cost)} FP` : '')].filter(Boolean).join(' · ');
-      return detailed ? [...base,escapeHtml(behavior || 'N/A'),escapeHtml(item.acquisition || 'N/A')] : base;
+      const acquisition = item.location_verified && item.map_url
+        ? `<a href="${escapeHtml(item.map_url)}" class="gdb-game-accent-hover font-bold text-white">${escapeHtml(item.location_summary || 'Verified map placement')}</a><span class="mt-1 block text-[11px] text-neutral-400">Open exact marker →</span>`
+        : item.acquisition
+          ? escapeHtml(item.acquisition)
+          : '<span class="text-neutral-500">No verified route linked</span>';
+      if (item.availability) base[0] += `<span class="mt-1 block text-[10px] font-bold uppercase tracking-wider text-sky-300">${escapeHtml(item.availability)}</span>`;
+      return detailed ? [...base,escapeHtml(behavior || 'N/A'),acquisition] : base;
     }
     if (category === 'tears') {
       const durationRaw = String(item.duration ?? '').trim();
@@ -1320,8 +1511,12 @@
           : durationRaw && Number.isFinite(durationValue)
             ? `${number(durationValue)} sec`
             : 'N/A';
-      const base = [itemIdentity(item, `<strong class="text-white">${escapeHtml(item.name)}</strong>`),`<span class="leading-5 text-neutral-200">${escapeHtml(item.effect || 'N/A')}</span>`,duration];
-      return detailed ? [...base,escapeHtml(item.location || 'N/A')] : base;
+      const identity = item.detail_url ? `<a href="${item.detail_url}" class="gdb-game-accent-hover font-black text-white">${escapeHtml(item.name)}</a>` : `<strong class="text-white">${escapeHtml(item.name)}</strong>`;
+      const base = [itemIdentity(item, identity),`<span class="leading-5 text-neutral-200">${escapeHtml(item.effect || 'N/A')}</span>`,duration];
+      const location = game === 'err' && item.map_url
+        ? `<a href="${escapeHtml(item.map_url)}" class="gdb-game-accent-hover font-bold">${escapeHtml(item.location_summary || item.location || 'Show on map')}</a>${item.map_link_label && item.map_link_label !== item.location_summary && item.map_link_label !== 'Show this location on the map' ? `<span class="block text-[11px] text-neutral-400">${escapeHtml(item.map_link_label)}</span>` : ''}`
+        : escapeHtml(item.location || 'N/A');
+      return detailed ? [...base,location] : base;
     }
     const hp = item.metricBaseHp === null || item.metricBaseHp === undefined ? (item.metricHp === null ? 'Unknown' : number(item.metricHp)) : number(item.metricBaseHp);
     const areaScaledHp = scalar(item.combat?.area_scaling?.area_scaled_hp);
@@ -1330,8 +1525,8 @@
     const defense = combatValue(item.combat,'defense','base_defense');
     const phases = scalar(item.combat?.phases);
     const bossBase = [
-      item.verified && ['elden_ring','err','mortal_shell_2'].includes(game)
-        ? `<a href="${bossDetailUrl(item)}" class="gdb-game-accent-hover font-black text-white">${escapeHtml(item.name)}</a><span class="mt-1 block text-[11px] text-neutral-400">${escapeHtml(item.tier === 'enemy' ? 'Boss encounter' : (item.tier_label || label(item.tier) || 'Boss'))} · Open build matchup</span>`
+      item.verified && ['elden_ring','err','erv','mortal_shell_2'].includes(game)
+        ? `<a href="${bossDetailUrl(item)}" class="gdb-game-accent-hover font-black text-white">${escapeHtml(item.name)}</a><span class="mt-1 block text-[11px] text-neutral-400">${escapeHtml(item.tier === 'enemy' ? 'Boss encounter' : (item.tier_label || label(item.tier) || 'Boss'))} · ${game==='erv'?'Open encounter profiles':'Open build matchup'}</span>`
         : `<strong class="text-white">${escapeHtml(item.name)}</strong><span class="mt-1 block text-[11px] text-neutral-400">${escapeHtml(item.tier === 'enemy' ? 'Boss encounter' : (item.tier_label || label(item.tier) || 'Boss'))}</span>`,
       item.verified ? `<strong class="text-white">${hp} base HP</strong>${areaScaledHp !== null ? `<span class="mt-1 block text-[11px] text-emerald-300">${number(areaScaledHp)} after area scaling · ×${number(item.combat.area_scaling.hp_multiplier)}</span>` : ''}<span class="mt-1 block text-[11px] text-neutral-300">${incompleteProfile || item.combat?.stance_verified === false ? 'Stance N/A' : `Stance ${stance}`}${detailed && !incompleteProfile && defense !== null ? ` · Defense ${number(defense)}` : ''}${detailed && phases !== null ? ` · ${number(phases)} phases` : ''}</span>` : '<span class="text-amber-200">Combat stats N/A</span>',
       bossDamageText(item),
@@ -1341,11 +1536,22 @@
     return bossBase;
   }
 
-  const comparisonItem = name => items.find(item => item.name === name);
+  const comparisonItem = key => items.find(item => comparisonKey(item) === key);
   const comparisonItems = () => [...comparedWeaponNames].map(comparisonItem).filter(Boolean);
   const displayValue = value => value === null || value === undefined || value === '' ? '—' : String(value);
 
   function comparisonFacts(item) {
+    if (root.dataset.catalogUrl) return [['Type',item.type],['Base attack',number(sum(item.damage))],
+      ['Damage channels',damageText(item.damage)],['Requirements',requirementText(item)],['Weight',number(item.weight)]];
+    if (game === 'erv') {
+      const value=item.reference_calculation;
+      return [['Type',item.type],['Upgrade',`+${value.upgrade_level}`],['Sheet AR',value.total_sheet_ar],
+        ['Physical',value.elements.physical.displayed_attack],['Magic',value.elements.magic.displayed_attack],
+        ['Fire',value.elements.fire.displayed_attack],['Lightning',value.elements.lightning.displayed_attack],
+        ['Holy',value.elements.holy.displayed_attack],['Sorcery scaling',value.sorcery_scaling ?? 'Not a catalyst'],
+        ['Incantation scaling',value.incantation_scaling ?? 'Not a catalyst'],['Requirements',requirementText(item)],
+        ['Weight',item.weight],['Reference attributes','10 STR / DEX / INT / FAI / ARC']];
+    }
     if (game === 'dragons_dogma_2') return [
       ['Vocations',item.requirement_label || 'Any vocation'],
       ['Physical attack',number(item.combat?.physical_attack)],
@@ -1390,7 +1596,7 @@
   function comparisonTable(selected) {
     const facts = selected.map(comparisonFacts);
     const labels = [...new Set(facts.flatMap(rows => rows.map(row => row[0])))];
-    return `<table class="gdb-compare-table w-full min-w-[720px] text-left text-sm"><thead><tr><th class="border-b border-neutral-800 px-4 py-3 text-neutral-500">Stat</th>${selected.map(item => `<th class="border-b border-neutral-800 px-4 py-3 text-white"><span class="block">${escapeHtml(item.name)}</span><button type="button" data-remove-comparison="${encodeURIComponent(item.name)}" class="mt-2 rounded border border-red-900/70 px-2 py-1 text-[9px] font-black text-red-200 hover:bg-red-950/40">Remove</button></th>`).join('')}</tr></thead><tbody>${labels.map(stat => `<tr><th class="border-b border-neutral-900 px-4 py-3 text-xs font-black uppercase tracking-wider text-neutral-500">${escapeHtml(stat)}</th>${facts.map(rows => `<td class="border-b border-neutral-900 px-4 py-3 text-neutral-200">${escapeHtml(displayValue(rows.find(row => row[0] === stat)?.[1]))}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+    return `<table class="gdb-compare-table w-full min-w-[720px] text-left text-sm"><thead><tr><th class="border-b border-neutral-800 px-4 py-3 text-neutral-500">Stat</th>${selected.map(item => `<th class="border-b border-neutral-800 px-4 py-3 text-white"><span class="block">${escapeHtml(item.name)}</span><button type="button" data-remove-comparison="${encodeURIComponent(comparisonKey(item))}" class="mt-2 rounded border border-red-900/70 px-2 py-1 text-[9px] font-black text-red-200 hover:bg-red-950/40">Remove</button></th>`).join('')}</tr></thead><tbody>${labels.map(stat => `<tr><th class="border-b border-neutral-900 px-4 py-3 text-xs font-black uppercase tracking-wider text-neutral-500">${escapeHtml(stat)}</th>${facts.map(rows => `<td class="border-b border-neutral-900 px-4 py-3 text-neutral-200">${escapeHtml(displayValue(rows.find(row => row[0] === stat)?.[1]))}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
   }
 
   function renderMortalShell2Comparison(selected,content) {
@@ -1409,26 +1615,36 @@
     content.innerHTML = `<div class="overflow-x-auto rounded-xl border border-neutral-800"><table class="gdb-compare-table w-full min-w-[840px] text-left text-sm"><thead><tr><th class="border-b border-neutral-800 px-4 py-3 text-neutral-500">Stat</th>${selected.map(item => `<th class="border-b border-neutral-800 px-4 py-3"><a href="${weaponDetailUrl(item)}" class="font-black text-white hover:text-cyan-300">${escapeHtml(item.name)}</a><span class="mt-1 block text-[10px] font-normal text-neutral-500">${escapeHtml(item.type)} · 0–${number(item.max_level)}</span><button type="button" data-remove-comparison="${encodeURIComponent(item.name)}" class="mt-2 rounded border border-red-900/70 px-2 py-1 text-[9px] font-black text-red-200 hover:bg-red-950/40">Remove</button></th>`).join('')}</tr></thead><tbody>${row('Type',item => escapeHtml(item.type))}${progressionRows}${row('Combat · blue',item => slotCell(item,'combat'))}${row('Ability · purple',item => slotCell(item,'ability'))}${row('Infusion · red',item => slotCell(item,'infusion'))}${row('Tarstone options',item => `<strong class="text-cyan-200">${number((item.compatible_upgrades || []).length)}</strong> verified`)}</tbody></table></div>`;
   }
 
-  async function comparisonAffinityRankings(affinityName) {
-    const key = [game,affinityName,...Object.values(weaponStats)].join('|');
+  async function comparisonAffinityRankings(affinityName,selected) {
+    const names = selected.map(item => item.name).sort();
+    const key = JSON.stringify([game,affinityName,weaponStats,names]);
     if (comparisonRankingCache.has(key)) return comparisonRankingCache.get(key);
     const query = new URLSearchParams({game,affinity:affinityName,upgrade_scope:'maximum',...weaponStats});
-    const response = await fetch(`/api/soulslike/weapons/rankings/?${query}`, {headers:{Accept:'application/json'}});
-    if (!response.ok) throw new Error(`Could not calculate ${affinityName}.`);
-    const payload = await response.json();
-    const mapped = new Map((payload.rankings || []).map(row => [String(row.name).toLocaleLowerCase(),row]));
-    comparisonRankingCache.set(key,mapped);
-    return mapped;
+    names.forEach(name => query.append('weapon',name));
+    const pending = (async () => {
+      const response = await fetch(`/api/soulslike/weapons/rankings/?${query}`, {headers:{Accept:'application/json'}});
+      if (!response.ok) throw new Error(`Could not calculate ${affinityName}.`);
+      const payload = await response.json();
+      return new Map((payload.rankings || []).map(row => [String(row.name).toLocaleLowerCase(),row]));
+    })();
+    comparisonRankingCache.set(key,pending);
+    if (comparisonRankingCache.size > 16) comparisonRankingCache.delete(comparisonRankingCache.keys().next().value);
+    try { return await pending; }
+    catch (error) { if (comparisonRankingCache.get(key) === pending) comparisonRankingCache.delete(key); throw error; }
   }
 
   async function renderEldenRingComparison(selected,content) {
+    const requestId = ++comparisonRenderRequestId;
     const affinityHost = document.getElementById('database-comparison-affinities');
     affinityHost.classList.remove('hidden');
     affinityHost.innerHTML = `<p class="text-[10px] font-black uppercase tracking-wider text-neutral-500">Compare up to four maximum-upgrade affinities</p><div class="mt-2 flex flex-wrap gap-2">${comparisonAffinityChoices.map(name => `<button type="button" data-compare-affinity="${encodeURIComponent(name)}" class="gdb-compare-choice rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2 text-xs font-bold text-neutral-300" aria-pressed="${selectedComparisonAffinities.includes(name)}">${escapeHtml(name)}</button>`).join('')}</div>`;
     if (!selected.length) return;
     content.innerHTML = '<p class="p-5 text-sm text-neutral-400">Calculating selected affinities…</p>';
-    const matrices = await Promise.all(selectedComparisonAffinities.map(comparisonAffinityRankings));
-    const rowDetail = (row,bestAr) => {
+    let matrices;
+    try { matrices = await Promise.all(selectedComparisonAffinities.map(name => comparisonAffinityRankings(name,selected))); }
+    catch (error) { if (requestId !== comparisonRenderRequestId) return; throw error; }
+    if (requestId !== comparisonRenderRequestId) return;
+    const baseRowDetail = (row,bestAr) => {
       if (!row) return '<span class="text-neutral-500">Not compatible</span>';
       const breakdown = Object.entries(row.breakdown || {}).filter(entry => Number(entry[1]) > 0).map(([key,value]) => `${attackLabels[key] || key} ${number(value)}`).join(' · ');
       const scaling = Object.entries(row.scaling || {}).filter(([_key,value]) => value && value !== '-').map(([key,value]) => `${key.toUpperCase()} ${value}`).join(' · ') || 'No attribute scaling';
@@ -1440,7 +1656,8 @@
       const requirementState = row.requirements_met ? '<span class="text-emerald-300">Requirements met</span>' : `<span class="text-red-300">Missing ${escapeHtml((row.unmet || []).map(value => String(value).toUpperCase()).join(' · '))}</span>`;
       return `<div class="min-w-[210px]"><div class="flex flex-wrap items-center gap-2"><strong class="text-xl text-emerald-300">${number(row.ar)}</strong>${bestBadge}</div><span class="mt-1 block text-[10px] text-neutral-300">${escapeHtml(breakdown || 'No attack channels')}</span><dl class="mt-3 space-y-2 border-t border-neutral-800 pt-3 text-[10px] leading-4"><div><dt class="font-black uppercase tracking-wider text-neutral-500">Scaling</dt><dd class="text-cyan-200">${escapeHtml(scaling)}</dd></div><div><dt class="font-black uppercase tracking-wider text-neutral-500">Status buildup</dt><dd class="text-violet-200">${escapeHtml(statuses)}</dd></div><div><dt class="font-black uppercase tracking-wider text-neutral-500">Casting</dt><dd class="text-neutral-300">${escapeHtml(casting)}</dd></div><div><dt class="font-black uppercase tracking-wider text-neutral-500">Requirements</dt><dd class="text-neutral-300">${escapeHtml(requirements)} · ${requirementState}</dd></div></dl></div>`;
     };
-    content.innerHTML = `<table class="gdb-compare-table w-full min-w-[960px] text-left text-sm"><thead><tr><th class="border-b border-neutral-800 px-4 py-3 text-neutral-500">Weapon</th>${selectedComparisonAffinities.map(name => `<th class="border-b border-neutral-800 px-4 py-3 text-white">${escapeHtml(name)}<span class="mt-1 block text-[10px] font-normal text-neutral-500">Maximum upgrade AR and full profile</span></th>`).join('')}</tr></thead><tbody>${selected.map(item => { const key=String(item.name).toLocaleLowerCase(); const affinityRows=matrices.map(rows => rows.get(key)); const bestAr=Math.max(...affinityRows.filter(Boolean).map(row => Number(row.ar))); return `<tr><th class="border-b border-neutral-900 px-4 py-3 align-top"><a href="${weaponDetailUrl(item)}" class="font-black text-white hover:text-emerald-300">${escapeHtml(item.name)}</a><span class="mt-1 block text-[10px] font-normal text-neutral-400">${escapeHtml(item.type || 'Weapon')} · ${number(item.weight)} weight</span><button type="button" data-remove-comparison="${encodeURIComponent(item.name)}" class="mt-3 rounded border border-red-900/70 px-2.5 py-1.5 text-[9px] font-black text-red-200 hover:bg-red-950/40">Remove from comparison</button></th>${affinityRows.map(row => `<td class="border-b border-neutral-900 px-4 py-3 align-top">${rowDetail(row,bestAr)}</td>`).join('')}</tr>`; }).join('')}</tbody></table>`;
+    const rowDetail = (row,bestAr) => baseRowDetail(row,bestAr) + (row ? `<div class="mt-3 border-t border-neutral-800 pt-2">${attributeDamageProfile(row)}${weaponStatusProfile(row)}</div>` : '');
+    content.innerHTML = `<table class="gdb-compare-table w-full min-w-[960px] text-left text-sm"><thead><tr><th class="border-b border-neutral-800 px-4 py-3 text-neutral-500">Weapon</th>${selectedComparisonAffinities.map(name => `<th class="border-b border-neutral-800 px-4 py-3 text-white">${escapeHtml(name)}<span class="mt-1 block text-[10px] font-normal text-neutral-500">Maximum upgrade AR, casting and status profile</span></th>`).join('')}</tr></thead><tbody>${selected.map(item => { const key=String(item.name).toLocaleLowerCase(); const affinityRows=matrices.map(rows => rows.get(key)); const bestAr=Math.max(...affinityRows.filter(Boolean).map(row => Number(row.ar))); return `<tr><th class="border-b border-neutral-900 px-4 py-3 align-top"><a href="${weaponDetailUrl(item)}" class="font-black text-white hover:text-emerald-300">${escapeHtml(item.name)}</a><span class="mt-1 block text-[10px] font-normal text-neutral-400">${escapeHtml(item.type || 'Weapon')} · ${number(item.weight)} weight</span><button type="button" data-remove-comparison="${encodeURIComponent(item.name)}" class="mt-3 rounded border border-red-900/70 px-2.5 py-1.5 text-[9px] font-black text-red-200 hover:bg-red-950/40">Remove from comparison</button></th>${affinityRows.map(row => `<td class="border-b border-neutral-900 px-4 py-3 align-top">${rowDetail(row,bestAr)}</td>`).join('')}</tr>`; }).join('')}</tbody></table>`;
   }
 
   async function renderComparison() {
@@ -1464,10 +1681,14 @@
   }
 
   function filteredItems() {
-    const query = search.value.trim().toLocaleLowerCase();
+    const normalizeSearchText = window.QuestLogWeaponFilters?.normalizeText
+      || (value => String(value ?? '').trim().toLocaleLowerCase());
+    const query = normalizeSearchText(search.value);
     const arm = armFilter?.value || '';
     const type = filter.value;
-    const rows = items.filter(item => (!query || String(item.searchText).toLocaleLowerCase().includes(query)) && (!arm || item.armType === arm) && (!type || item.filterType === type));
+    const sharedFilterState = weaponFilters?.getState();
+    const sharedFilterContext = {stats:weaponStats,affinity:affinity?.value || 'best'};
+    const rows = items.filter(item => (!query || normalizeSearchText(item.searchText).includes(query)) && (!arm || item.armType === arm) && (!type || item.filterType === type) && (!sharedFilterState || window.QuestLogWeaponFilters.matches(item,sharedFilterState,sharedFilterContext)));
     const sorters = {
       name:(a,b) => String(a.name).localeCompare(String(b.name)),
       damage:(a,b) => Number(b.metricDamage || 0) - Number(a.metricDamage || 0),
@@ -1588,7 +1809,10 @@
       if (matching) filter.value = matching.value;
     }
     const validSorts = {weapons:['name','damage','ar','weight','requirement'],armor:['name','weight','poise'],talismans:['name','weight'],spells:['name','requirement'],ashes:['name'],classes:['name','requirement'],spirits:['name'],tears:['name'],bosses:['name','hp','stance'],affinities:['name'],enkindling:['name'],fortunes:['name'],curios:['name'],runeforging:['name'],goods:['name'],npcs:['name'],quests:['name'],locations:['name'],rings:['name'],runes:['name'],gems:['name'],shells:['name'],tarstones:['name']};
-    [...sort.options].forEach(option => { option.hidden = !(validSorts[category] || ['name']).includes(option.value); });
+    const validOptions = validSorts[category] || ['name'];
+    [...sort.options].forEach(option => {
+      option.hidden = !validOptions.includes(option.value) || Boolean(root.dataset.catalogUrl && option.value === 'ar');
+    });
     const requestedSort = initialQuery.get('sort');
     const requestedOption = [...sort.options].find(option => option.value === requestedSort && !option.hidden);
     if (requestedOption) sort.value = requestedOption.value;
@@ -1744,6 +1968,16 @@
 
   async function loadWeaponRankings() {
     if (category !== 'weapons' || !['elden_ring','err'].includes(game)) return;
+    const requestId = ++weaponRankingsRequestId;
+    weaponRankingsController?.abort();
+    const controller = new AbortController();
+    weaponRankingsController = controller;
+    weaponRankingsPending = true;
+    document.getElementById('database-error').classList.add('hidden');
+    rankings = new Map();
+    referenceRanking = null;
+    if (items.length) render();
+    try {
     const reference = referenceLoadout();
     const slotContext = reference ? (build?.matchup_context?.per_slot?.[reference.slot] || {}) : {};
     const baseQuery = {
@@ -1762,15 +1996,21 @@
       });
     }
     const fetchRankings = async parameters => {
-      const response = await fetch(`/api/soulslike/weapons/rankings/?${new URLSearchParams({...baseQuery,...parameters})}`, {headers:{Accept:'application/json'}});
+      const response = await fetch(`/api/soulslike/weapons/rankings/?${new URLSearchParams({...baseQuery,...parameters})}`, {headers:{Accept:'application/json'},signal:controller.signal});
       if (!response.ok) throw new Error('Build weapon rankings are temporarily unavailable.');
       return response.json();
     };
     let comparison = {upgrade_scope:'maximum'};
     let referenceMaximum = null;
     if (reference) {
-      const maximumData = await fetchRankings({affinity:'best',upgrade_scope:'maximum'});
-      referenceMaximum = (maximumData.rankings || []).find(item => String(item.name).toLocaleLowerCase() === String(reference.name).toLocaleLowerCase()) || null;
+      const catalogReference = items.find(item => String(item.name).toLocaleLowerCase() === String(reference.name).toLocaleLowerCase());
+      if (catalogReference && Number.isInteger(catalogReference.max_upgrade)) {
+        referenceMaximum = {max_upgrade:catalogReference.max_upgrade,
+          affinity:catalogReference.available_affinities?.includes(reference.affinity) ? reference.affinity : (catalogReference.available_affinities?.[0] || 'Standard')};
+      } else {
+        const maximumData = await fetchRankings({weapon:reference.name,affinity:'best',upgrade_scope:'maximum'});
+        referenceMaximum = (maximumData.rankings || []).find(item => String(item.name).toLocaleLowerCase() === String(reference.name).toLocaleLowerCase()) || null;
+      }
       if (referenceMaximum) comparison = {
         upgrade_scope:'equal',
         reference_upgrade:Math.max(0, Math.min(Number(referenceMaximum.max_upgrade || 0), reference.upgrade)),
@@ -1780,9 +2020,10 @@
     const selectedAffinity = affinity?.value || 'best';
     const requests = [fetchRankings({affinity:selectedAffinity,...comparison})];
     if (reference && referenceMaximum) {
-      requests.push(fetchRankings({affinity:reference.affinity || referenceMaximum.affinity || 'Standard',...comparison}));
+      requests.push(fetchRankings({weapon:reference.name,affinity:reference.affinity || referenceMaximum.affinity || 'Standard',...comparison}));
     }
     const [data,initialBaselineData] = await Promise.all(requests);
+    if (requestId !== weaponRankingsRequestId) return;
     comparisonAffinityChoices = data.affinity_choices || [];
     if (!selectedComparisonAffinities.length) {
       selectedComparisonAffinities = ['Standard','Heavy'].filter(name => comparisonAffinityChoices.includes(name));
@@ -1790,8 +2031,9 @@
     }
     let baselineData = initialBaselineData;
     if (reference && referenceMaximum && !(baselineData?.rankings || []).some(item => String(item.name).toLocaleLowerCase() === String(reference.name).toLocaleLowerCase()) && reference.affinity !== referenceMaximum.affinity) {
-      baselineData = await fetchRankings({affinity:referenceMaximum.affinity,...comparison});
+      baselineData = await fetchRankings({weapon:reference.name,affinity:referenceMaximum.affinity,...comparison});
     }
+    if (requestId !== weaponRankingsRequestId) return;
     rankings = new Map((data.rankings || []).map(item => [String(item.name).toLocaleLowerCase(), item]));
     if (affinity && affinity.options.length === 1) {
       affinity.insertAdjacentHTML('beforeend', (data.affinity_choices || []).map(name => `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`).join(''));
@@ -1812,20 +2054,28 @@
     if (note) note.textContent = `${build ? `Using deterministic full-build inputs from ${build.name}` : 'Using the entered attributes'} · ${upgradeLabel} · ${selectedLabel}. Sheet AR excludes motion values, enemy defenses, status buildup, and inactive or conditional effects.`;
     renderBuildContext();
     renderComparison();
+    } catch (error) {
+      if (requestId !== weaponRankingsRequestId) return;
+      throw error;
+    } finally {
+      if (requestId === weaponRankingsRequestId) weaponRankingsPending = false;
+    }
   }
 
   async function initialize() {
     try {
-      const [payload] = await Promise.all([
-        loadPayload(),
-        loadBuild().catch(error => {
+      weaponRankingsPending = category === 'weapons' && ['elden_ring','err'].includes(game);
+      const buildReady = loadBuild().catch(error => {
           const context = document.getElementById('build-context');
           document.getElementById('build-context-name').textContent = 'Build comparison unavailable';
           document.getElementById('build-context-stats').textContent = error.message;
           context.classList.remove('hidden');
-        }),
-      ]);
-      await loadWeaponRankings();
+        });
+      // Start calculations concurrently; render the public catalog as soon as
+      // it arrives instead of holding every row behind build/comparison work.
+      const calculationReady = buildReady.then(() => loadWeaponRankings())
+        .then(() => ({ok:true}),error => ({ok:false,error}));
+      const payload = await loadPayload();
       items = normalize(payload);
       if (category === 'affinities') {
         affinityAshes = payload.aow || [];
@@ -1842,6 +2092,9 @@
       renderAffinityDetail();
       document.getElementById('database-loading').classList.add('hidden');
       results.classList.remove('hidden');
+      const calculation = await calculationReady;
+      if (!calculation.ok) showCalculationError(calculation.error);
+      render();
     } catch (error) {
       document.getElementById('database-loading').classList.add('hidden');
       const alert = document.getElementById('database-error');
@@ -1850,6 +2103,13 @@
     }
   }
 
+  function showCalculationError(error) {
+    const alert = document.getElementById('database-error');
+    alert.textContent = error.message || 'Calculations are temporarily unavailable. The catalog is still available.';
+    alert.classList.remove('hidden');
+  }
+
+  weaponFilters = window.QuestLogWeaponFilters?.bind(document.getElementById('database-weapon-filters'),()=>{currentPage=1;if(items.length)render();});
   search.addEventListener('input', () => { currentPage = 1; render(); });
   armFilter?.addEventListener('change', () => { currentPage = 1; populateFilters(); render(); });
   filter.addEventListener('change', () => { currentPage = 1; render(); });
@@ -1879,13 +2139,17 @@
     try {
       await loadWeaponRankings();
       render();
+    } catch (error) {
+      showCalculationError(error);
+      render();
     } finally {
       button.disabled = false;
       button.textContent = 'Recalculate';
     }
   });
   affinity?.addEventListener('change', async () => {
-    await loadWeaponRankings();
+    try { await loadWeaponRankings(); }
+    catch (error) { showCalculationError(error); }
     currentPage = 1;
     render();
   });

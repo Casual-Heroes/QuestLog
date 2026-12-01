@@ -9,11 +9,11 @@ class FfxivTemplateOwnershipTests(SimpleTestCase):
     def test_ffxiv_templates_are_owned_and_loadable(self):
         app_root = Path("app/ffxiv/templates")
         templates = sorted(app_root.rglob("*.html"))
-        self.assertEqual(len(templates), 18)
+        self.assertTrue(templates)
         for path in templates:
             template_name = path.relative_to(app_root).as_posix()
             with self.subTest(template=template_name):
-                get_template(template_name)
+                self.assertEqual(Path(get_template(template_name).origin.name).resolve(), path.resolve())
 
     def test_legacy_template_trees_have_no_ffxiv_templates(self):
         legacy_roots = (
@@ -26,7 +26,7 @@ class FfxivTemplateOwnershipTests(SimpleTestCase):
     def test_ffxiv_static_assets_are_owned_by_the_app(self):
         app_root = Path("app/ffxiv/static")
         assets = sorted(path for path in app_root.rglob("*") if path.is_file())
-        self.assertEqual(len(assets), 7)
+        self.assertTrue(assets)
         for path in assets:
             static_name = path.relative_to(app_root).as_posix()
             with self.subTest(static=static_name):

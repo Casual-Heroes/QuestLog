@@ -2,31 +2,34 @@
 {% load static %}
 {% block title %}Triple Triad Tracker | FFXIV Tools | QuestLog{% endblock %}
 {% block web_content %}
+{% include "questlog_web/partials/ffxiv_hub_style.html" %}
 
 {{ my_owned_data|json_script:"my-owned-data" }}
+{{ registered_data|json_script:"registered-card-data" }}
+{{ registered_catalog|json_script:"registered-catalog-data" }}
 {{ my_decks_data|json_script:"my-decks-data" }}
 {{ fc_counts_data|json_script:"fc-counts-data" }}
 {{ is_logged_in|json_script:"is-logged-in-data" }}
 
-<div class="p-4 sm:p-6 max-w-7xl mx-auto">
+<div class="xiv-shell p-4 sm:p-6 max-w-7xl mx-auto">
 
-  <!-- Header -->
-  <div class="flex flex-col sm:flex-row sm:items-end gap-4 mb-6">
-    <div class="flex items-center gap-4">
-      <div class="w-14 h-14 rounded-2xl bg-teal-900/40 border border-teal-800/40 flex items-center justify-center flex-shrink-0">
-        <i class="fas fa-clone text-teal-400 text-2xl"></i>
-      </div>
-      <div>
-        <h1 class="text-2xl font-extrabold text-white leading-tight">Triple Triad Tracker</h1>
-        <p class="text-teal-300 text-sm font-medium">Track your card collection and decks</p>
-      </div>
-    </div>
-    <div class="sm:ml-auto flex items-center gap-3">
-      <a href="/ffxiv/tools/" class="text-xs text-gray-500 hover:text-gray-300 transition flex items-center gap-1">
-        <i class="fas fa-arrow-left text-[10px]"></i> FFXIV Tools
-      </a>
-    </div>
-  </div>
+  {% include "questlog_web/partials/ffxiv_tool_header.html" with heading="Triple Triad Tracker" description="Track your cards and build decks." scene="coast" %}
+
+  {% if linked_characters|length > 1 %}
+  <form method="get" class="flex items-end flex-wrap gap-2 mb-4">
+    <label class="flex flex-col gap-1 text-sm" for="triad-character">Linked character
+      <select name="journey" id="triad-character" class="bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2">
+        <option value="">Choose a character</option>
+        {% for character in linked_characters %}
+        <option value="{{ character.id }}"{% if character.id == selected_source %} selected{% endif %}>{{ character.label }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <button type="submit" class="px-3 py-2 rounded-lg text-sm bg-neutral-800 border border-neutral-700">Show cards</button>
+  </form>
+  {% elif selected_source %}
+    <p class="text-sm mb-4">In-game registrations for {{ linked_characters.0.label }}</p>
+  {% endif %}
 
   <!-- Stats bar -->
   <div id="stats-bar" class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6"></div>
@@ -67,7 +70,7 @@
         <select id="filter-owned" data-tt-input="filter-cards"
                 class="bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-sm text-gray-300 focus:outline-none focus:border-teal-600">
           <option value="">All Cards</option>
-          <option value="owned">Owned</option>
+          <option value="owned">Collected</option>
           <option value="missing">Missing</option>
         </select>
         {% if is_logged_in %}
@@ -77,8 +80,8 @@
         </button>
         <button type="button" data-tt-action="clear-all" id="clear-all-btn"
                 class="px-3 py-2 bg-red-900/50 hover:bg-red-800/70 text-red-400 hover:text-red-300 rounded-lg text-sm font-medium transition"
-                title="Clear all owned cards">
-          <i class="fas fa-trash-alt mr-1"></i>Clear All
+                title="Clear manually marked cards">
+          <i class="fas fa-trash-alt mr-1"></i>Clear Manual Marks
         </button>
         {% endif %}
       </div>
@@ -90,6 +93,7 @@
     <div id="card-loading" class="text-gray-500 text-sm text-center py-12">
       <i class="fas fa-spinner fa-spin mr-2"></i>Loading cards...
     </div>
+    <p class="mt-4 text-xs text-gray-400">{% if registered_catalog is not None %}Card data from the QuestLog FFXIV catalog.{% else %}Card data and images from <a href="https://ffxivcollect.com/triad/cards" class="text-teal-300 underline">FFXIV Collect</a>.{% endif %}</p>
   </div>
 
   <!-- Decks tab -->
@@ -152,7 +156,8 @@
 // Globals
 // ---------------------------------------------------------------------------
 var _ttCards       = [];
-var _ttOwned       = new Set();
+var _ttManual      = new Set();
+var _ttRegistered  = new Set();
 var _ttDecks       = [];
 var _ttFcCounts    = [];
 var _ttIsLoggedIn  = false;
@@ -165,12 +170,15 @@ var _ttCardsLoaded = false;
 // Init
 // ---------------------------------------------------------------------------
 document.addEventListener('DOMContentLoaded', function() {
-    _ttOwned     = new Set(JSON.parse(document.getElementById('my-owned-data').textContent));
+    _ttManual     = new Set(JSON.parse(document.getElementById('my-owned-data').textContent));
+    _ttRegistered = new Set(JSON.parse(document.getElementById('registered-card-data').textContent));
     _ttDecks     = JSON.parse(document.getElementById('my-decks-data').textContent);
     _ttFcCounts  = JSON.parse(document.getElementById('fc-counts-data').textContent);
     _ttIsLoggedIn = JSON.parse(document.getElementById('is-logged-in-data').textContent);
 
-    ttLoadCards();
+    var localCards = JSON.parse(document.getElementById('registered-catalog-data').textContent);
+    if (Array.isArray(localCards) && localCards.length) ttAcceptCards(localCards);
+    else ttLoadCards();
     ttRenderDecks();
     ttRenderLeaderboard();
     ttUpdateStats();
@@ -194,14 +202,11 @@ function ttSwitchTab(tab) {
 // ---------------------------------------------------------------------------
 function ttLoadCards() {
     fetch('/api/ffxiv/triad/cards/')
-        .then(function(r) { return r.json(); })
-        .then(function(data) {
-            _ttCards = data.cards || [];
-            _ttCardsLoaded = true;
-            document.getElementById('card-loading').classList.add('hidden');
-            ttFilterCards();
-            ttUpdateStats();
+        .then(function(r) {
+            if (!r.ok) throw new Error('Card catalog unavailable');
+            return r.json();
         })
+        .then(function(data) { ttAcceptCards(data.cards); })
         .catch(function(e) {
             document.getElementById('card-loading').textContent = 'Failed to load cards. Please refresh.';
         });
@@ -210,16 +215,29 @@ function ttLoadCards() {
 // ---------------------------------------------------------------------------
 // Stats bar
 // ---------------------------------------------------------------------------
+function ttAcceptCards(cards) {
+    _ttCards = cards;
+    ttRenderDecks();
+    _ttCardsLoaded = true;
+    document.getElementById('card-loading').classList.add('hidden');
+    ttFilterCards();
+    ttUpdateStats();
+}
+
+function ttIsCollected(id) {
+    return _ttManual.has(id) || _ttRegistered.has(id);
+}
+
 function ttUpdateStats() {
     var total   = _ttCards.length;
     // Only count owned cards that are in the loaded card list
-    var knownIds = new Set(_ttCards.map(function(c) { return c.id; }));
-    var owned   = _ttCardsLoaded ? Array.from(_ttOwned).filter(function(id) { return knownIds.has(id); }).length : _ttOwned.size;
+    var owned = _ttCardsLoaded ? _ttCards.filter(function(card) { return ttIsCollected(card.id); }).length
+        : new Set([..._ttManual, ..._ttRegistered]).size;
     var pct     = total > 0 ? Math.round((owned / total) * 100) : 0;
     var missing = Math.max(0, total - owned);
     document.getElementById('stats-bar').innerHTML =
         ttStatCard('fas fa-clone', 'text-teal-400', 'Total Cards', total) +
-        ttStatCard('fas fa-check-circle', 'text-green-400', 'Owned', owned) +
+        ttStatCard('fas fa-check-circle', 'text-green-400', 'Collected', owned) +
         ttStatCard('fas fa-times-circle', 'text-red-400', 'Missing', missing) +
         ttStatCard('fas fa-percent', 'text-sky-400', 'Completion', pct + '%');
 }
@@ -242,8 +260,8 @@ function ttFilterCards() {
     var visible = _ttCards.filter(function(c) {
         if (q && !c.name.toLowerCase().includes(q)) return false;
         if (stars && String(c.stars) !== stars) return false;
-        if (owned === 'owned'   && !_ttOwned.has(c.id)) return false;
-        if (owned === 'missing' &&  _ttOwned.has(c.id)) return false;
+        if (owned === 'owned'   && !ttIsCollected(c.id)) return false;
+        if (owned === 'missing' &&  ttIsCollected(c.id)) return false;
         return true;
     });
 
@@ -272,25 +290,36 @@ function ttFilterCards() {
 }
 
 function ttCardTile(card) {
-    var isOwned = _ttOwned.has(card.id);
+    var isOwned = ttIsCollected(card.id);
+    var registered = _ttRegistered.has(card.id);
+    var manual = _ttManual.has(card.id);
+    var source = registered ? (manual ? 'Registered in game · Marked manually' : 'Registered in game') : 'Marked manually';
     var stars   = '★'.repeat(card.stars) || '';
-    var cardAction = _ttIsLoggedIn ? 'data-tt-action="toggle-card" data-tt-card="' + card.id + '"' : '';
+    var cardAction = _ttIsLoggedIn && (!registered || manual) ? 'data-tt-action="toggle-card" data-tt-card="' + card.id + '"' : '';
     return '<div ' + cardAction + ' class="card-tile bg-neutral-900 border rounded-xl overflow-hidden ' +
         (isOwned ? 'border-teal-700/60 ring-1 ring-teal-700/40' : 'border-neutral-800 opacity-50') + '">' +
         (card.icon ? '<img src="' + escapeHtml(card.icon) + '" class="js-hide-on-error w-full object-contain bg-neutral-800" alt="' + escapeHtml(card.name) + '" loading="lazy">' :
             '<div class="aspect-square w-full bg-neutral-800 flex items-center justify-center"><i class="fas fa-clone text-gray-600 text-2xl"></i></div>') +
         '<div class="p-1.5">' +
         '<p class="text-white text-[10px] font-semibold leading-tight truncate" title="' + escapeHtml(card.name) + '">' + escapeHtml(card.name) + '</p>' +
+        '<a data-tt-detail href="{% url "ffxiv_collection_category" "cards" %}' + Number(card.id) + '/" class="text-blue-200 underline text-[10px]">Details</a>' +
         (stars ? '<p class="text-yellow-400 text-[9px] leading-none">' + stars + '</p>' : '') +
-        (isOwned ? '<p class="text-teal-400 text-[9px] font-medium mt-0.5"><i class="fas fa-check mr-0.5"></i>Owned</p>' : '') +
+        (isOwned ? '<p class="text-teal-400 text-[9px] font-medium mt-0.5"><i class="fas fa-check mr-0.5"></i>' + source + '</p>' : '') +
         '</div></div>';
 }
 
 // ---------------------------------------------------------------------------
 // Toggle ownership
 // ---------------------------------------------------------------------------
+function ttNotifyCollectionChanged() {
+    if (typeof BroadcastChannel !== 'function') return;
+    const updates = new BroadcastChannel('questlog-ffxiv-triad');
+    updates.postMessage('changed');
+    updates.close();
+}
+
 function ttToggleCard(cardId) {
-    if (!_ttIsLoggedIn) return;
+    if (!_ttIsLoggedIn || (_ttRegistered.has(cardId) && !_ttManual.has(cardId))) return;
     (window.csrfFetch || csrfFetch)('/api/ffxiv/triad/toggle/', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
@@ -298,13 +327,15 @@ function ttToggleCard(cardId) {
     })
     .then(function(r) { return r.json(); })
     .then(function(data) {
+        if (data.card_id !== cardId || typeof data.owned !== 'boolean') return;
         if (data.owned) {
-            _ttOwned.add(cardId);
+            _ttManual.add(cardId);
         } else {
-            _ttOwned.delete(cardId);
+            _ttManual.delete(cardId);
         }
         ttFilterCards();
         ttUpdateStats();
+        ttNotifyCollectionChanged();
     });
 }
 
@@ -312,7 +343,7 @@ function ttToggleCard(cardId) {
 // Clear all owned cards
 // ---------------------------------------------------------------------------
 function ttClearAll() {
-    if (!confirm('Clear ALL owned cards? This cannot be undone.')) return;
+    if (!confirm('Clear all manually marked cards?')) return;
     (window.csrfFetch || csrfFetch)('/api/ffxiv/triad/clear-all/', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
@@ -320,9 +351,11 @@ function ttClearAll() {
     })
     .then(function(r) { return r.json(); })
     .then(function(data) {
-        _ttOwned = new Set();
+        if (data.ok !== true) return;
+        _ttManual = new Set();
         ttFilterCards();
         ttUpdateStats();
+        ttNotifyCollectionChanged();
     });
 }
 
@@ -335,7 +368,7 @@ function ttBulkMark() {
     var stars  = document.getElementById('filter-stars').value;
 
     var ids = _ttCards.filter(function(c) {
-        if (owned === 'missing' && _ttOwned.has(c.id)) return false;
+        if (owned === 'missing' && ttIsCollected(c.id)) return false;
         if (q && !c.name.toLowerCase().includes(q)) return false;
         if (stars && String(c.stars) !== stars) return false;
         return true;
@@ -350,9 +383,11 @@ function ttBulkMark() {
     })
     .then(function(r) { return r.json(); })
     .then(function(data) {
-        ids.forEach(function(id) { _ttOwned.add(id); });
+        if (typeof data.added !== 'number') return;
+        ids.forEach(function(id) { _ttManual.add(id); });
         ttFilterCards();
         ttUpdateStats();
+        if (data.added) ttNotifyCollectionChanged();
     });
 }
 
@@ -570,6 +605,7 @@ function ttRenderLeaderboard() {
 }
 
 document.addEventListener('click', function(event) {
+    if (event.target.closest('[data-tt-detail]')) return;
     var target = event.target.closest('[data-tt-action]');
     if (!target) return;
     var action = target.dataset.ttAction;

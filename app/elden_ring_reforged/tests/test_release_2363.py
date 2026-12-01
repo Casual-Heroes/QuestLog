@@ -69,8 +69,11 @@ class Err2363ReleaseTests(SimpleTestCase):
         self.assertEqual(release_manifest()["maps"]["err"]["marker_count"], 3903)
         payload = map_payload("err")
         self.assertEqual(payload["regulation_version"], "2.3.6.3")
-        self.assertEqual(len(payload["markers"]), 8530)
-        self.assertEqual(
+        # The pinned base map remains 3,903 markers; current regulation-backed
+        # armor, talisman, weapon, Curio, and item overlays expand the public
+        # payload without mutating that source release.
+        self.assertGreater(len(payload["markers"]), 8530)
+        self.assertGreater(
             sum(not row.get("search_only") for row in payload["markers"]),
             4361,
         )
@@ -120,11 +123,12 @@ class Err2363ReleaseTests(SimpleTestCase):
         duelist = next(
             row for row in markers
             if row.get("id")
-            == "err:enemy-drop:m60_47_42_00:c3400_9000:4991.014:5793.683"
+            == "err:weapon:23040000:exact:340000000:0"
         )
-        self.assertEqual((duelist["x"], duelist["y"]), (4991.014, 5793.683))
+        self.assertEqual((duelist["x"], duelist["y"]), (4991.01, 5793.68))
         self.assertEqual(duelist["kind"], "weapon")
-        self.assertTrue(duelist["search_only"])
+        self.assertEqual(duelist["confidence"], "exact")
+        self.assertEqual(duelist["source"], "weapon_exact_location_handoff")
         self.assertEqual(duelist["acquisition_source_type"], "enemy_drop")
         self.assertTrue(any(
             item.get("name") == "Duelist Greataxe"

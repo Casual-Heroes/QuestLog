@@ -16,7 +16,7 @@
           <span class="bg-gradient-to-r from-indigo-300 via-violet-300 to-emerald-300 bg-clip-text text-transparent">and what comes next.</span>
         </h1>
         <p class="mt-6 max-w-2xl text-lg leading-relaxed text-gray-300">
-          Stop reopening a game and trying to remember where you left off. QuestLog by Casual Heroes keeps your objective, progress, and build together. It also helps you find a group when you need one.
+          Stop reopening a game and trying to remember where you left off. QuestLog by Casual Heroes keeps your objective, progress, and build together. It also helps you find a group when you need one. You can browse before creating an account.
         </p>
         {% else %}
         <h1 class="text-4xl font-black leading-[1.02] tracking-tight text-white sm:text-5xl lg:text-6xl">
@@ -31,36 +31,19 @@
         </p>
         {% endif %}
 
-        <div class="mt-8 flex flex-col gap-3 sm:flex-row">
-          {% if landing_mode %}
-          <a href="#supported-games"
-             class="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-6 py-3.5 text-sm font-bold text-white shadow-lg shadow-indigo-950/40 transition hover:bg-indigo-500">
-            <i class="fas fa-gamepad" aria-hidden="true"></i>
-            See QuestLog for your game
-          </a>
-          <a href="{% url 'questlog_web_getting_started' %}"
-             class="inline-flex items-center justify-center gap-2 rounded-xl border border-neutral-700 bg-neutral-900 px-6 py-3.5 text-sm font-bold text-gray-200 transition hover:border-indigo-500/50 hover:text-white">
-            <i class="fas fa-circle-play text-indigo-300" aria-hidden="true"></i>
-            How QuestLog Works
-          </a>
-          {% else %}
-          <a href="{% url 'questlog_web_register' %}"
-             class="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-6 py-3.5 text-sm font-bold text-white shadow-lg shadow-indigo-950/40 transition hover:bg-indigo-500">
-            <i class="fas fa-user-plus"></i>
-            Create QuestLog
+        <div class="mt-8 flex flex-wrap gap-3">
+          <a href="{% if landing_mode %}#supported-games{% else %}#landing-game-search{% endif %}"
+             class="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-bold text-white transition hover:bg-indigo-500">
+            <i class="fas fa-gamepad" aria-hidden="true"></i> Find your game
           </a>
           <a href="{% url 'questlog_web_lfg_browse' %}"
-             class="inline-flex items-center justify-center gap-2 rounded-xl border border-neutral-700 bg-neutral-900 px-6 py-3.5 text-sm font-bold text-gray-200 transition hover:border-emerald-500/40 hover:text-white">
-            <i class="fas fa-users text-emerald-400"></i>
-            See Groups Forming
+             class="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-neutral-700 bg-neutral-900 px-5 py-3 text-sm font-bold text-gray-200 transition hover:border-emerald-500/40">
+            <i class="fas fa-users text-emerald-400" aria-hidden="true"></i> Find a group
           </a>
-          {% endif %}
-          {% if not web_user %}
-          <a href="{% url 'questlog_web_login' %}"
-             class="inline-flex items-center justify-center px-4 py-3.5 text-sm font-semibold text-gray-500 transition hover:text-white">
-            Sign In
+          <a href="{% url 'questlog_web_getting_started' %}"
+             class="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-neutral-700 bg-neutral-900 px-5 py-3 text-sm font-bold text-gray-200 transition hover:border-indigo-500/50">
+            How Journeys work
           </a>
-          {% endif %}
         </div>
 
         <div class="mt-8 grid max-w-2xl grid-cols-1 gap-3 text-xs text-gray-400 sm:grid-cols-3">
@@ -140,12 +123,21 @@
       </div>
 
       <div class="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
-        {% for game_key,game in landing_game_capabilities.items %}
+        {% for game in landing_game_capabilities.values|dictsort:"name" %}
         <article class="group overflow-hidden rounded-2xl border border-neutral-800 bg-neutral-900/75 transition hover:-translate-y-1 hover:border-indigo-500/40 hover:shadow-xl hover:shadow-black/30">
-          <a href="{{ game.hub_href }}" class="relative block aspect-[3/4] overflow-hidden bg-gradient-to-br from-indigo-950 via-neutral-900 to-emerald-950" aria-label="Open {{ game.name }} Hub">
-            <img src="{{ game.cover_url }}" alt="{{ game.name }} cover art" class="h-full w-full object-cover transition duration-500 group-hover:scale-105" loading="lazy" data-hide-on-error>
+          <a href="{{ game.hub_href }}" class="relative block aspect-[3/4] overflow-hidden {% if game.art_fit == 'contain' %}ql-game-art{% else %}bg-gradient-to-br from-indigo-950 via-neutral-900 to-emerald-950{% endif %}" aria-label="Open {{ game.name }} Hub">
+            {% if game.art_fit == 'contain' %}
+              {% if game.art_backdrop %}
+                <img src="{{ game.cover_url }}" alt="" class="ql-game-art-cover ql-convergence-cover-fill" loading="lazy" data-hide-on-error>
+                <img src="{{ game.cover_url }}" alt="{{ game.name }} cover art" class="ql-convergence-cover-title z-10" loading="lazy" data-hide-on-error>
+              {% else %}
+                <img src="{{ game.cover_url }}" alt="{{ game.name }} cover art" class="ql-game-art-banner p-2" loading="lazy" data-hide-on-error>
+              {% endif %}
+            {% else %}
+              <img src="{{ game.cover_url }}" alt="{{ game.name }} cover art" class="h-full w-full object-cover transition duration-500 group-hover:scale-105" loading="lazy" data-hide-on-error>
+            {% endif %}
             <span class="absolute inset-0 bg-gradient-to-t from-neutral-950 via-transparent to-transparent"></span>
-            <span class="absolute left-3 top-3 rounded-full border border-white/10 bg-black/75 px-2.5 py-1 text-[9px] font-black uppercase tracking-wider text-emerald-300 backdrop-blur">{{ game.badge }}</span>
+            <span class="absolute left-3 top-3 z-20 rounded-full border border-white/10 bg-black/75 px-2.5 py-1 text-[9px] font-black uppercase tracking-wider text-emerald-300 backdrop-blur">{{ game.badge }}</span>
           </a>
           <div class="p-3">
             <a href="{{ game.hub_href }}" class="text-sm font-black text-white hover:text-indigo-300">{{ game.name }}</a>

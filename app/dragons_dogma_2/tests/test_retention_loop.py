@@ -1967,7 +1967,9 @@ class DD2RetentionContractTests(SimpleTestCase):
         self.assertIn("Weapon skills", detail)
         self.assertIn("Passive bonuses", detail)
         self.assertIn("if not vocation_page", detail)
-        self.assertIn("Database categories", search)
+        self.assertIn(
+            'partials/grouped_database_navigation.html', search,
+        )
         for source in (index, search):
             self.assertIn("Reveal and open", source)
             self.assertIn('name="action" value="reveal_one"', source)

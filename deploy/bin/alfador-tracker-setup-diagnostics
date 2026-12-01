@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+since='2026-11-25 23:28:09'
+until='2026-11-25 23:36:00'
+sudo -v
+
+printf 'Tracker setup incident after the Server A restart (Eastern time)\n'
+sudo journalctl -u casualheroes.service --since "$since" --until "$until" --no-pager -o cat |
+    awk '
+        /Tracker service unavailable request_id=/ { unavailable++ }
+        /Tracker request rejected reason=/ { rejected++ }
+        /CSRF validation failed for \/alfador-tracker\/recovery\// { csrf++ }
+        END {
+            printf "Web journal: Tracker unavailable=%d, early rejection=%d, recovery CSRF rejection=%d\n",
+                unavailable, rejected, csrf
+        }
+    '
+
+sudo cat /var/log/nginx/access.log |
+    python3 -c '
+import re
+import sys
+
+routes = (
+    (re.compile(r"/alfador-tracker/recovery/[^/]+/"), "browser review"),
+    (re.compile(r"/api/v1/alfador-tracker/gameplay/recovery-info/[^/]+/"), "recovery info"),
+    (re.compile(r"/api/v1/alfador-tracker/gameplay/recovery/"), "begin recovery"),
+    (re.compile(r"/api/v1/alfador-tracker/gameplay/recovery/[^/]+/"), "recovery state"),
+    (re.compile(r"/api/v1/alfador-tracker/gameplay/recovery/[^/]+/consume/"), "consume recovery"),
+    (re.compile(r"/api/v1/alfador-tracker/gameplay/journeys/[^/]+/(state|control|heartbeat)/"), "tracking session"),
+    (re.compile(r"/api/v1/alfador-tracker/enrollments/(?:[^/]+/)*"), "enrollment"),
+)
+entry = re.compile(r"\[25/Nov/2026:(23:[0-9:]{5}) -0500\] \"(GET|POST) ([^ ]+) HTTP/[0-9.]+\" (\d{3}) ")
+count = 0
+for line in sys.stdin:
+    if "25/Nov/2026:23:" not in line:
+        continue
+    match = entry.search(line)
+    if not match:
+        continue
+    at, method, path, status = match.groups()
+    if not "23:28:09" <= at < "23:36:00":
+        continue
+    for route, label in routes:
+        detail = route.fullmatch(path)
+        if detail:
+            action = detail.group(1) if detail.groups() else ""
+            print(at, method, label, action, status)
+            count += 1
+            break
+print(f"Matched Tracker setup requests: {count}")
+'

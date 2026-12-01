@@ -362,6 +362,9 @@ def delete_workspace(db, user_id):
         "DELETE FROM creator_streams WHERE user_id=:uid",
         "DELETE FROM creator_workspaces WHERE user_id=:uid",
     )
+    from .recording_context_store import table_available
+    if table_available(db):
+        statements = ('DELETE FROM creator_recording_moment_contexts WHERE user_id=:uid',) + statements
     if clip_reel_schema_available(db):
         statements = (
             "DELETE FROM creator_clip_reel_items WHERE user_id=:uid",

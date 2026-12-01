@@ -90,6 +90,11 @@ class SoulslikeWeaponApiTests(SimpleTestCase):
         self.assertEqual(payload['weapons'][0]['affinities'], ['Blood'])
         self.assertEqual(payload['weapons'][1]['affinity'], 'Gravitational')
         self.assertEqual(payload['weapons'][1]['affinities'], ['Gravitational'])
+        self.assertTrue(payload['weapons'][0]['ar_preview_variant'])
+        self.assertEqual(payload['weapons'][0]['ar_preview_affinity'], 'Blood')
+        self.assertEqual(
+            payload['weapons'][0]['ar_preview_variant']['max_upgrade'], 10
+        )
         self.assertIn('sl_err_aow_skills', fake_db.weapon_sql)
         self.assertIn('a.affinity', fake_db.weapon_sql)
         self.assertIn('sl_err_vanilla_weapon_changes', fake_db.weapon_sql)
@@ -98,6 +103,8 @@ class SoulslikeWeaponApiTests(SimpleTestCase):
         self.assertEqual(ruins['requirements'], {'str': 50, 'dex': 5, 'int': 25, 'fai': 0, 'arc': 0})
         self.assertEqual(ruins['weight'], 15.5)
         self.assertTrue(ruins['is_somber'])
+        self.assertTrue(ruins['ar_preview_variant'])
+        self.assertEqual(ruins['ar_preview_affinity'], 'Gravitational')
 
     def test_err_starting_weapons_have_full_regulation_variants(self):
         regulation = _err_builder_regulation()

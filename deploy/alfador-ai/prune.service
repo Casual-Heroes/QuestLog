@@ -1,0 +1,17 @@
+[Unit]
+Description=Prune bounded QuestLog AI security metadata
+After=mariadb.service mysql.service
+
+[Service]
+Type=oneshot
+User=www-data
+Group=www-data
+WorkingDirectory=/srv/ch-webserver
+ExecStart=/srv/ch-webserver/chwebsiteprj/bin/python manage.py manage_alfador_ai prune
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/ch-webserver/cache /srv/ch-webserver/logs
+MemoryMax=256M
+TimeoutStartSec=30

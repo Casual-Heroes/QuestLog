@@ -1,0 +1,200 @@
+{% extends "questlog_web/base_web.html" %}
+{% load static ffxiv_artwork %}
+{% block title %}{% if journey %}{{ journey.name }}{% else %}Journeys{% endif %} · FFXIV | QuestLog{% endblock %}
+{% block web_content %}
+<link rel="stylesheet" href="{% static 'ffxiv_journeys/workspace.20261113-1.css' %}?v=a94c6802ece4a4f2">
+{% include "questlog_web/partials/ffxiv_hub_style.html" %}
+<style nonce="{{ request.csp_nonce }}">
+  .xiv-journey-settings { display: grid; gap: .85rem; }
+  .xiv-journey-picker { max-width: 32rem; }
+  .xiv-journey-picker select, .xiv-journey-picker .xiv-combobox { margin-top: .4rem; }
+  .xiv-journey-picker select {
+    width: 100%; min-height: 2.75rem; border: 1px solid #596985;
+    border-radius: .55rem; padding: .55rem .75rem; color: inherit;
+    background: #10192d; color-scheme: dark;
+  }
+  .xiv-journey-checks { display: flex; flex-wrap: wrap; gap: .55rem; margin-top: .75rem; }
+  .xiv-journey .xiv-journey-check {
+    display: inline-flex; align-items: center; gap: .65rem;
+    min-height: 2.75rem; padding: .45rem .75rem; cursor: pointer;
+    border: 1px solid #4d4960; border-radius: .55rem; background: #211d30;
+    font-size: .875rem; font-weight: 600;
+  }
+  .xiv-journey .xiv-journey-check input[type="checkbox"] {
+    appearance: auto; display: inline-block; flex: 0 0 auto;
+    width: 1.1rem; height: 1.1rem; margin: 0; padding: 0;
+    accent-color: var(--xiv-gold);
+  }
+  .xiv-journey-picker select:focus-visible, .xiv-journey-check input:focus-visible {
+    outline: 2px solid var(--xiv-gold); outline-offset: 2px;
+  }
+  .xiv-journey-estate {
+    max-width: 38rem; margin-top: 1rem; border: 1px solid #4d4960;
+    border-radius: .65rem; padding: .65rem .85rem .85rem;
+  }
+  .xiv-journey-estate legend { padding-inline: .3rem; }
+  .xiv-journey-estate .xiv-field { margin: 0; }
+  .xiv-journey-estate input:focus-visible { outline: 2px solid var(--xiv-gold); outline-offset: 2px; }
+  @media (max-width: 520px) {
+    .xiv-journey-checks .xiv-journey-check { width: 100%; }
+  }
+</style>
+<main class="xiv-journey xiv-shell" {% if journey %}data-xiv-workspace data-source-id="{{ journey.source_id }}" data-snapshot-url="{{ snapshot_url }}"{% endif %}>
+  <nav class="xiv-breadcrumb" aria-label="Breadcrumb"><a href="/ffxiv/">Final Fantasy XIV</a><span>/</span><a href="/ffxiv/tools/">Tools</a><span>/</span><a href="{{ root }}">Journeys</a>{% if journey %}<span>/</span><span>{{ journey.name }}</span>{% endif %}</nav>
+  <header class="xiv-hero xiv-journey-art">
+    <img src="{% ffxiv_banner_art 'grove' %}" alt="" class="xiv-tools-art">
+    <div class="xiv-hero-copy"><p class="xiv-eyebrow">FINAL FANTASY XIV · YOUR JOURNEY</p>
+      <h1>{% if journey %}{{ journey.name }}{% else %}Every adventure needs a direction.{% endif %}</h1>
+      <p class="xiv-subtitle">{% if journey %}Your session, your next objective, your long-term goals.{% else %}Pick up where you left off. Keep the goals that matter in view.{% endif %}</p>
+      <div class="xiv-chips"><span class="xiv-chip"><span aria-hidden="true">◇</span> {% if share.is_public %}Public Journey{% else %}Private Journey{% endif %}</span><span class="xiv-chip subdued">No game controls · No XP or rank awards</span></div>
+    </div>
+    <div class="xiv-hero-actions"><a class="xiv-button secondary" href="/soulslike/runs/">All Journeys</a>{% if journey %}<a class="xiv-button" href="{{ root }}{{ token }}/#plan">Plan your next step <span aria-hidden="true">↗</span></a><a class="xiv-button secondary" href="?tab=settings#share">Journey settings</a>{% else %}<a class="xiv-button" href="#start-journey">Start a Journey <span aria-hidden="true">＋</span></a>{% endif %}</div>
+  </header>
+  {% if form_error %}<div class="xiv-notice warning" role="alert">{{ form_error }}</div>{% endif %}
+  {% if journey %}
+  {{ journey|json_script:"xiv-journey-data" }}
+  <div id="xiv-sync-message" class="xiv-notice warning" role="status" aria-live="polite" hidden></div>
+  <nav class="xiv-tabs" aria-label="Journey sections">
+    <a href="{{ root }}{{ token }}/#overview"{% if not settings_tab %} class="is-current"{% endif %}>Overview</a>
+    <a href="{{ root }}{{ token }}/#plan">Objectives &amp; notes</a>
+    <a href="{{ root }}{{ token }}/#goals">Goals &amp; watchlist</a>
+    <a href="{{ root }}{{ token }}/#history">Recent moments</a>
+    {% if journey_progress %}<a href="{{ root }}{{ token }}/#character">Character</a><a href="{{ root }}{{ token }}/#duties">Duties</a><a href="{{ root }}{{ token }}/#progress">Progress</a>{% endif %}
+    <a href="?tab=settings#journey-settings"{% if settings_tab %} class="is-current" aria-current="page"{% endif %}>Settings</a>
+  </nav>
+  <div class="xiv-tab-content"{% if settings_tab %} hidden{% endif %}>
+  <div class="xiv-workspace-grid" id="overview">
+    <section class="xiv-main-column">
+      <section class="xiv-panel xiv-session" aria-labelledby="session-heading">
+        <div class="xiv-section-heading"><div><p class="xiv-eyebrow">RIGHT NOW</p><h2 id="session-heading">Your current session</h2></div><span class="xiv-status" id="xiv-source-status">{% if journey.source_connected %}Receiving game data{% elif journey.source_enrolled %}Waiting for game data{% else %}Desktop not linked{% endif %}</span></div>
+        <div class="xiv-clock-row"><div><span class="xiv-caption" id="xiv-clock-mode">{% if journey.clock.mode == 'manual' %}Manual session timer{% else %}Tracked session time{% endif %}</span><strong class="xiv-clock" id="xiv-clock">—:—:—</strong></div>
+          <div class="xiv-session-controls"><form method="post" data-control-form>{% csrf_token %}<input type="hidden" name="control_revision" value="{{ journey.control_revision }}">
+            {% if journey.ended %}<button class="xiv-button" name="action" value="reopen">Reopen Journey</button>
+            {% elif journey.clock.running %}<button class="xiv-button secondary" name="action" value="pause">Pause session</button>
+            {% elif not journey.source_enrolled %}<button class="xiv-button" name="action" value="start">Start manual session</button>
+            {% else %}<p class="xiv-help">Resume your linked Tracker in Desktop.</p>{% endif %}
+          </form></div></div>
+        <div class="xiv-metrics"><div><span class="xiv-caption">Personal deaths · session</span><strong id="xiv-session-deaths">{{ journey.session_deaths }}</strong></div><div><span class="xiv-caption">Recorded Journey deaths</span><strong id="xiv-deaths">{{ journey.deaths }}</strong></div><div><span class="xiv-caption">Tracked time · Journey</span><strong id="xiv-lifetime">—</strong></div></div>
+        <p class="xiv-help">The manual timer measures time you choose to record—not detected gameplay. Missing game data stays unknown.</p>
+      </section>
+      <section class="xiv-panel" aria-labelledby="character-heading"><div class="xiv-section-heading"><div><p class="xiv-eyebrow">IN EORZEA</p><h2 id="character-heading">Character &amp; surroundings</h2></div><span class="xiv-mini-label">Read-only observations</span></div>
+        <div class="xiv-context"><div class="xiv-job-emblem" aria-hidden="true">✧</div><div><h3 id="xiv-job">{{ journey.context.job|default:"Waiting for character data" }}</h3><p id="xiv-level">{% if journey.context.level %}Level {{ journey.context.level }}{% if journey.context.synced_level %} · Synced {{ journey.context.synced_level }}{% endif %}{% else %}Connect the FFXIV add-on through Desktop.{% endif %}</p></div><span class="xiv-area" id="xiv-area">{{ journey.context.area|default:"Location unknown" }}</span></div>
+        <div id="xiv-companion-gear" data-presentation-url="?companion_presentation=1" hidden>
+          <h3>Jobs &amp; Gear</h3>
+          <p id="xiv-companion-character">{{ companion_character_label|default_if_none:"" }}</p>
+          <p class="xiv-help" id="xiv-companion-gear-status" aria-live="polite">Waiting for verified gear.</p>
+          <ul class="xiv-loadout-grid" id="xiv-companion-gear-list"></ul>
+        </div>
+        <div class="xiv-context-details"><div class="xiv-quest-journal">{% if 'quest_journal' in journey %}<h3 id="xiv-quest-journal-heading">Active quest journal</h3>
+          <p class="xiv-help" id="xiv-quest-journal-status">{% if journey.quest_journal.status == 'partial' %}{{ journey.quest_journal.normal|length }} reported · Partial snapshot{% else %}Quest journal unavailable{% endif %}</p>
+          <ul id="xiv-quest-journal-rows" class="xiv-quest-list grid gap-2" aria-labelledby="xiv-quest-journal-heading">
+            {% for quest in journey.quest_journal.normal %}
+            <li class="xiv-quest-row flex items-center justify-between gap-2" data-work-id="{{ quest.work_id }}">
+              {% if quest.url %}<a class="xiv-quest-title underline" href="{{ quest.url }}">{{ quest.title }}</a>{% else %}<span class="xiv-quest-title">{{ quest.title|default:"Quest title unavailable" }}</span>{% endif %}
+              {% if quest.step > 0 and quest.step < 255 %}<span class="xiv-chip">Step {{ quest.step }}</span>{% endif %}
+            </li>
+            {% endfor %}
+          </ul>
+        {% else %}<span class="xiv-caption">Active quest</span><p>Journal not connected yet</p>{% endif %}
+        </div><div><span class="xiv-caption">Targeted NPC</span><p>Target information unavailable</p></div></div>
+        <p class="xiv-help">Quest titles, objectives and nearby context appear only when the matched add-on integration supplies them. No story progress is guessed.</p>
+      </section>
+      <section class="xiv-panel xiv-duty" aria-labelledby="duty-heading"><div class="xiv-section-heading"><div><p class="xiv-eyebrow">DUTY TRACKER</p><h2 id="duty-heading">Current / last duty</h2></div><span id="xiv-duty-status" class="xiv-mini-label">{% if journey.duty %}{% if journey.duty.completed %}Completion reported{% else %}Last observation{% endif %}{% else %}No duty received{% endif %}</span></div>
+        <h3 id="xiv-duty-name">{% if journey.duty %}{{ journey.duty.name|default:"Duty name unavailable" }}{% else %}Ready when you enter a duty.{% endif %}</h3>
+        <div class="xiv-metrics"><div><span class="xiv-caption">Personal deaths</span><strong id="xiv-duty-deaths">{% if journey.duty %}{{ journey.duty.personal_deaths }}{% else %}—{% endif %}</strong></div><div><span class="xiv-caption">Reported wipes</span><strong id="xiv-duty-wipes">{% if journey.duty %}{{ journey.duty.reported_wipes }}{% else %}—{% endif %}</strong></div><div><span class="xiv-caption">Recorded duty time</span><strong id="xiv-duty-time">—</strong></div></div>
+        <p class="xiv-help">A personal death is not a party wipe. A duty completion does not automatically complete an achievement.</p>
+      </section>
+      <section class="xiv-panel" id="plan" aria-labelledby="plan-heading"><div class="xiv-section-heading"><div><p class="xiv-eyebrow">THE NEXT CHAPTER</p><h2 id="plan-heading">What are you working toward?</h2></div><span class="xiv-mini-label">Your QuestLog plan</span></div>
+        {% if journey.planning.available %}
+        <form id="xiv-plan-form" method="post" data-plan-form>{% csrf_token %}<input type="hidden" name="planning_revision" value="{{ journey.planning_revision }}">
+          <label class="xiv-field">Current objective<input name="current_goal" maxlength="300" value="{% if draft %}{{ draft.current_goal }}{% else %}{{ journey.planning.current_goal|default:'' }}{% endif %}" placeholder="What would make this session a good one?"></label>
+          <label class="xiv-field">Up next<input name="next_action" maxlength="300" value="{% if draft %}{{ draft.next_action }}{% else %}{{ journey.planning.next_action|default:'' }}{% endif %}" placeholder="Choose the next step, not the whole adventure."></label>
+          <label class="xiv-field">Private notes<textarea name="private_notes" maxlength="4000" rows="4" placeholder="Keep your own reminders here.">{% if draft %}{{ draft.private_notes }}{% else %}{{ journey.planning.private_notes|default:'' }}{% endif %}</textarea></label>
+          <button class="xiv-button" name="action" value="save_plan">Save plan</button>
+        </form>
+        {% if journey.planning.current_goal %}
+        <form method="post" class="xiv-inline-form">{% csrf_token %}<input type="hidden" name="planning_revision" value="{{ journey.planning_revision }}"><button class="xiv-button secondary" name="action" value="complete_current">Complete saved objective</button></form>
+        {% endif %}
+        <div class="xiv-queue"><h3>Queued objectives</h3>
+          {% for objective in journey.planning.quest_queue %}<div class="xiv-queue-item"><span>{{ objective.title }}</span><form method="post" data-objective-visibility>{% csrf_token %}<input type="hidden" name="planning_revision" value="{{ journey.planning_revision }}"><input type="hidden" name="objective_id" value="{{ objective.id }}"><input type="hidden" name="is_public" value="{% if objective.is_public %}no{% else %}yes{% endif %}"><button class="xiv-text-button" name="action" value="make_next">Make next</button> <button class="xiv-text-button" name="action" value="set_visibility">{% if objective.is_public %}Hide from viewers{% else %}Share with viewers{% endif %}</button></form></div>{% empty %}<p class="xiv-help">Nothing queued. Keep a few ideas for another session.</p>{% endfor %}
+          <form method="post" class="xiv-inline-form">{% csrf_token %}<input type="hidden" name="planning_revision" value="{{ journey.planning_revision }}"><label class="sr-only" for="xiv-new-objective">New objective</label><input id="xiv-new-objective" name="new_objective_title" maxlength="300" required placeholder="Add an objective to your queue"><label class="xiv-journey-check"><input type="checkbox" name="share_new_objective" value="yes"> Share with viewers</label><button class="xiv-button secondary" name="action" value="add">Add objective</button></form>
+        </div>
+        {% if journey.planning.completed_objectives %}
+        <div class="xiv-queue"><h3>Completed objectives</h3>
+          {% for objective in journey.planning.completed_objectives %}<div class="xiv-queue-item"><span>{{ objective.title }}</span><form method="post" data-objective-visibility>{% csrf_token %}<input type="hidden" name="planning_revision" value="{{ journey.planning_revision }}"><input type="hidden" name="objective_id" value="{{ objective.id }}"><input type="hidden" name="is_public" value="{% if objective.is_public %}no{% else %}yes{% endif %}"><button class="xiv-text-button" name="action" value="set_visibility">{% if objective.is_public %}Hide from viewers{% else %}Share with viewers{% endif %}</button></form></div>{% endfor %}
+        </div>
+        {% endif %}
+        {% else %}<p class="xiv-help">Saved planning is temporarily unavailable. Your Journey is kept.</p>{% endif %}
+      </section>
+      <section class="xiv-panel" id="history"><p class="xiv-eyebrow">ALONG THE WAY</p><h2>Recent moments</h2><ol id="xiv-timeline" class="xiv-timeline">{% for moment in journey.timeline %}<li><span class="xiv-timeline-dot" aria-hidden="true"></span><strong>{{ moment.title }}</strong><time data-epoch="{{ moment.recorded_at }}">Saved moment</time></li>{% empty %}<li class="xiv-empty-line">No game moments received yet. Deaths and duty events will appear here once tracking is connected.</li>{% endfor %}</ol></section>
+    </section>
+    <aside class="xiv-side-column" id="goals">
+      <section class="xiv-panel xiv-goals-panel"><div class="xiv-section-heading"><div><p class="xiv-eyebrow">THE BIGGER PICTURE</p><h2>Your selected achievements</h2></div><span class="xiv-goal-count">{{ journey.goals|length }} / 3</span></div><p class="xiv-help">Stay focused across jobs and sessions. Choose from your full in-game watchlist.</p>
+        <div id="xiv-goal-cards">{% for goal in journey.goals %}<article class="xiv-goal-card"><p class="xiv-mini-label">{% if goal.requires_attention %}Needs attention{% elif goal.completed %}Completion reported{% elif not goal.fresh %}Last saved progress{% else %}From your watchlist{% endif %}</p><h3>{{ goal.name|default:"Achievement name unavailable" }}</h3>
+          {% if goal.current != None and goal.target != None %}<p class="xiv-goal-value">{{ goal.current }} <small>/ {{ goal.target }}</small></p><progress max="{{ goal.target|default:1 }}" value="{{ goal.current }}" aria-label="Achievement progress"></progress><p class="xiv-help">{{ goal.remaining }} remaining{% if goal.session_progress != None %} · {{ goal.session_progress }} this session{% endif %}</p>{% else %}<p class="xiv-help">Progress unavailable—not zero.</p>{% endif %}
+          {% if goal.requires_attention %}<p class="xiv-help warning-text">No longer on the in-game watchlist. Last saved values are retained.</p>{% endif %}{% if goal.reward %}<p class="xiv-help">Reward: {{ goal.reward }}</p>{% endif %}
+          <form method="post">{% csrf_token %}<input type="hidden" name="expected_revision" value="{{ source_revision }}"><input type="hidden" name="achievement_id" value="{{ goal.achievement_id }}"><button class="xiv-text-button" name="action" value="remove_goal">Remove from tracker</button></form></article>{% empty %}<div class="xiv-goal-empty"><span aria-hidden="true">◇</span><h3>Make room for a long-term goal.</h3><p>Import your in-game watchlist through Desktop, then choose 1–3 achievements here.</p></div>{% endfor %}</div>
+        <a href="#watchlist" class="xiv-button secondary full-width">Manage watchlist</a>
+      </section>
+      <section class="xiv-panel xiv-connect-panel"><p class="xiv-eyebrow">YOUR CONNECTION</p><h2>Alfador Desktop</h2><p class="xiv-help" id="xiv-connection-description">{% if journey.source_enrolled %}A Tracker is linked. Received game facts remain separate from your written plans.{% else %}No character is linked to this Journey yet. Your objectives and notes still work without AI.{% endif %}</p>
+        <p class="xiv-help">Start tracking from Desktop after confirming the exact character. This page does not edit game files.</p>
+
+      </section>
+
+    </aside>
+  </div>
+  <section class="xiv-panel" id="watchlist"><div class="xiv-section-heading"><div><p class="xiv-eyebrow">CHOOSE WHAT STAYS IN VIEW</p><h2>In-game achievement watchlist</h2></div><span id="xiv-watchlist-count" class="xiv-mini-label">{% if journey.watchlist_count != None %}{{ journey.watchlist_count }} imported{% else %}Not imported{% endif %}</span></div>
+    <p class="xiv-help">The three-card limit applies to the pinned achievements. You can choose whether to share the full list. Nothing here changes the game's watchlist.</p>
+    <form method="get" class="xiv-inline-form"><label class="sr-only" for="xiv-watch-search">Search the full imported watchlist</label><input id="xiv-watch-search" type="search" name="q" maxlength="80" value="{{ search_query }}" placeholder="Search your full watchlist"><button class="xiv-button secondary">Search watchlist</button></form>
+    <div class="xiv-watch-rows">{% for entry in watch_rows %}<div class="xiv-watch-row"><div><h3>{{ entry.name|default:"Achievement name unavailable" }}</h3><p class="xiv-help">{% if entry.current != None and entry.target != None %}{{ entry.current }} / {{ entry.target }}{% else %}Progress unavailable{% endif %}</p></div>{% if entry.achievement_id in selected_ids %}<span class="xiv-chip">Shown on tracker</span>{% else %}<form method="post">{% csrf_token %}<input type="hidden" name="expected_revision" value="{{ source_revision }}"><input type="hidden" name="achievement_id" value="{{ entry.achievement_id }}"><button class="xiv-button secondary" name="action" value="add_goal" {% if journey.goals|length >= 3 %}disabled title="Remove one selected achievement before adding another."{% endif %}>Show on tracker</button></form>{% endif %}</div>{% empty %}<div class="xiv-empty"><h3>{% if journey.watchlist_available %}No matching achievements.{% else %}Your watchlist has not arrived yet.{% endif %}</h3><p class="xiv-help">{% if journey.watchlist_available %}Try another search. Your selected goals have not been changed.{% else %}Connect the matched add-on and Desktop integration to import it. Missing data is not an empty game watchlist.{% endif %}</p></div>{% endfor %}</div>
+    <div class="xiv-pagination">{% if page_number %}<a href="{{ watch_previous_url }}#watchlist">← Previous</a>{% endif %}{% if watch_has_next %}<a href="{{ watch_next_url }}#watchlist">Next page →</a>{% endif %}</div>
+  </section>
+  {% if journey_progress %}
+    {% include "questlog_web/partials/ffxiv_journey_progress.html" with progress_owner=True %}
+  {% elif duty_groups %}
+    {% include "questlog_web/partials/ffxiv_journey_progress.html" %}
+  {% endif %}
+  {% include "questlog_web/partials/ffxiv_journey_collection_refresh.html" %}
+  </div>
+  <section id="journey-settings" class="xiv-settings-page xiv-tab-content" aria-labelledby="journey-settings-heading"{% if not settings_tab %} hidden{% endif %}>
+    <h2 id="journey-settings-heading">Journey Settings</h2>
+    {% include "questlog_web/partials/ffxiv_journey_settings.html" %}
+  </section>
+  {% if journey_progress %}{% include "questlog_web/partials/ffxiv_combobox.html" %}{% endif %}
+  <script nonce="{{ request.csp_nonce }}">
+    (() => {
+      const share = document.getElementById('share');
+      const openShareFromLink = () => {
+        const settings = document.getElementById('journey-settings');
+        if (settings?.hidden && ['#share', '#xiv-companion-collections', '#xiv-native-collections'].includes(location.hash)) {
+          location.replace('?tab=settings' + location.hash);
+        } else if (share && location.hash === '#share') {
+          share.open = true;
+        }
+      };
+      openShareFromLink();
+      window.addEventListener('hashchange', openShareFromLink);
+      const copy = document.getElementById('xiv-copy-link');
+      if (!copy) return;
+      copy.addEventListener('click', async () => {
+        const link = document.getElementById('xiv-public-link');
+        const status = document.getElementById('xiv-copy-link-status');
+        try {
+          await navigator.clipboard.writeText(link.value);
+          status.textContent = 'Journey link copied.';
+        } catch (_) {
+          link.focus();
+          link.select();
+          status.textContent = 'Link selected. Use your device’s copy command.';
+        }
+      });
+    })();
+  </script>
+  {% else %}
+  <section class="xiv-index-grid"><section class="xiv-panel" id="start-journey"><p class="xiv-eyebrow">A NEW CHAPTER</p><h2>Start your FFXIV Journey</h2><p class="xiv-help">The same QuestLog Journey flow, shaped for FFXIV. Add your own objectives now; link game observations separately.</p>
+    <form method="post">{% csrf_token %}<label class="xiv-field">Journey name<input name="build_name" maxlength="100" required placeholder="A name for your adventure" value="{{ draft.build_name }}"></label><label class="xiv-field">Current objective <small>optional</small><input name="current_goal" maxlength="300" placeholder="An achievement, a job, a place you want to explore…" value="{{ draft.current_goal }}"></label><label class="xiv-field">Up next <small>optional</small><input name="next_action" maxlength="300" placeholder="What comes after that?" value="{{ draft.next_action }}"></label><button class="xiv-button" type="submit">Start Journey <span aria-hidden="true">→</span></button><p class="xiv-help">Private by default. No Elden Ring builds, boss lists or save bindings are copied.</p></form>
+  </section><section class="xiv-journey-list"><div class="xiv-section-heading"><div><p class="xiv-eyebrow">PICK UP WHERE YOU LEFT OFF</p><h2>Your Journeys</h2></div></div>{% for record in journeys %}<a class="xiv-saved-journey" href="{{ root }}{{ record.session_token }}/"><div><span class="xiv-mini-label">{% if record.ended_at %}Completed{% else %}Open Journey{% endif %} · {% if record.is_public %}Public{% else %}Private{% endif %}</span><h3>{{ record.build_name }}</h3><p class="xiv-help">{{ record.death_count|default:0 }} recorded personal deaths</p></div><span aria-hidden="true">↗</span></a>{% empty %}<div class="xiv-panel xiv-empty"><span class="xiv-empty-symbol" aria-hidden="true">✧</span><h3>Your story starts here.</h3><p class="xiv-help">Create your first Journey. Objectives, notes and selected goals stay with it across sessions.</p></div>{% endfor %}</section></section>
+  {% endif %}
+</main>
+<script src="{% static 'ffxiv_journeys/workspace.20261113-1.js' %}?plan-visibility=1{% if 'quest_journal' in journey %}&amp;quest-journal=4{% endif %}&amp;companion=bcddd259c42f445d" defer></script>
+{% endblock %}

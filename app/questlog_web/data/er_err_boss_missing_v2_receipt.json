@@ -1,0 +1,33 @@
+{
+  "schema": "questlog.er-err.boss-missing-receipt.v2",
+  "archive": {
+    "name": "questlog_er_err_boss_missing_v2.zip",
+    "sha256": "4b1528bee7d61ee5d315618f1e0ab449927961626e477b3d01c0722ba42dbb37"
+  },
+  "versions": {
+    "elden_ring": "1.17.3",
+    "err": "2.3.7.1"
+  },
+  "complete": true,
+  "active_final_hp_records": 485,
+  "catalog_tombstones": 3,
+  "player_style_scaling_records": 13,
+  "identity_resolutions": 3,
+  "dynamic_copy_contracts": 2,
+  "multi_component_profiles": 6,
+  "phase_game_boss_pairs": 14,
+  "boss_key_aliases": 3,
+  "unresolved": 0,
+  "validation": {
+    "success": true,
+    "all_final_hp_verified": true,
+    "event_hp_not_multiplied_into_baseline": true,
+    "identity_profile_chara_matches": true,
+    "mimic_stance_values_not_ids": true,
+    "independent_contradiction_errors": 0
+  },
+  "limitations": [
+    "Conditional event-applied HP effects remain scenario evidence and are not part of the default baseline.",
+    "Raw event, entity, map, animation, and filesystem evidence is retained inside the checksum-pinned archive and is not exposed as public page data."
+  ]
+}

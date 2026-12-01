@@ -1,0 +1,10 @@
+{% extends "questlog_web/convergence_reference_base.html" %}
+{% block reference_content %}
+<p class="mb-4">Equip load {{ loadout.weight }} / {{ loadout.capacity }} · Spell slots used {{ loadout.memory }}</p>
+<ul class="mb-4 grid gap-2 sm:grid-cols-2">
+{% for slot, item in loadout.entries %}
+<li>{{ slot }} · {% if item.url %}<a href="{{ item.url }}" class="text-sky-300">{{ item.name }}</a>{% else %}{{ item.name }}{% endif %}</li>
+{% endfor %}
+</ul>
+<a href="{{ calculator_url }}" class="font-bold text-sky-300">Open in calculator</a>
+{% endblock %}

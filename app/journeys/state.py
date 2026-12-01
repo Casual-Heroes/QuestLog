@@ -237,7 +237,7 @@ def _empty_state(*, available=True):
 
 
 def load_journey_state(
-    db, *, source_type, source_id, owner_user_id, is_owner=False,
+    db, *, source_type, source_id, owner_user_id, is_owner=False, lock=False,
 ):
     """Load state with field-level privacy for an already-authorized source."""
     if not journey_state_table_available(db):
@@ -247,6 +247,7 @@ def load_journey_state(
                    , current_objective_type, next_objective_type,
                    objective_queue_json, completed_objectives_json
     """ if has_plan else ""
+    lock_clause = " FOR UPDATE" if lock and db.bind.dialect.name != "sqlite" else ""
     try:
         row = db.execute(text(f"""
             SELECT current_goal, next_action, private_notes,
@@ -255,14 +256,16 @@ def load_journey_state(
             FROM {TABLE_NAME}
             WHERE source_type=:source_type AND source_id=:source_id
               AND user_id=:owner_user_id
-            LIMIT 1
+            LIMIT 1{lock_clause}
         """), {
             "source_type": source_type,
             "source_id": source_id,
             "owner_user_id": owner_user_id,
         }).mappings().first()
-    except SQLAlchemyError:
-        logger.warning("Journey-state schema is unavailable", exc_info=True)
+    except SQLAlchemyError as exc:
+        # This query binds an internal run capability. Never log driver SQL,
+        # parameters or exception values when surfacing an unavailable read.
+        logger.warning("Journey-state read unavailable type=%s", type(exc).__name__)
         return _empty_state(available=False)
 
     if not row:
@@ -386,12 +389,12 @@ def save_owned_soulslike_state(db, *, user_id, token, payload):
     return {"available": True, "updated_at": now, **state}
 
 
-def mutate_owned_soulslike_plan(db, *, user_id, token, payload):
+def mutate_owned_soulslike_plan(db, *, user_id, token, payload, allow_visibility_edit=False):
     """Apply one bounded objective transition to an owned Journey."""
     if not isinstance(payload, dict):
         raise ValueError("A JSON object is required.")
     action = str(payload.get("action") or "").strip().lower()
-    if action not in OBJECTIVE_ACTIONS:
+    if action not in OBJECTIVE_ACTIONS and not (allow_visibility_edit and action == "set_visibility"):
         raise ValueError("Unknown Journey objective action.")
 
     source = db.execute(text("""
@@ -557,6 +560,12 @@ def mutate_owned_soulslike_plan(db, *, user_id, token, payload):
         completed = completed[:OBJECTIVE_COMPLETED_MAX_ITEMS]
         if not current_goal:
             current_type, share_current = "goal", False
+    elif action == "set_visibility":
+        objective_id = payload.get("objective_id")
+        item = next((entry for entry in (*queue, *completed) if entry["id"] == objective_id), None)
+        if item is None:
+            raise ValueError("Objective was not found.")
+        item["is_public"] = _strict_boolean(payload, "is_public")
     else:
         objective_id = str(payload.get("objective_id") or "")
         if not objective_id or not objective_id.isascii() or not objective_id.isalnum():

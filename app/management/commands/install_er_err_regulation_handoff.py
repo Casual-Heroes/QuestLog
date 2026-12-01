@@ -12,7 +12,7 @@ import zipfile
 from django.core.management.base import BaseCommand, CommandError
 
 from app.questlog_web.er_err_regulation_release import (
-    ARCHIVE_SHA256, CATEGORIES, RELEASE_ID, VERSIONS, clear_release_cache,
+    ARCHIVE_SHA256, CATEGORIES, RELEASE_ID, BASELINE_VERSIONS as VERSIONS, clear_release_cache,
     release_root,
 )
 

@@ -1,0 +1,18 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ google_title|default:'Connect Gmail' }} · Alfador</title>
+  <link rel="stylesheet" href="{% static 'alfador_ai/web-body.css' %}">
+</head>
+<body>
+  <main>
+    <h1>{{ google_title|default:'Connect Gmail' }}</h1>
+    <p>{{ gmail_label }}</p>
+    <p><a href="{{ google_consent_url }}" rel="noreferrer">Continue to Google</a></p>
+    <p><a href="{% url 'alfador_web_settings' %}">Back to Settings</a></p>
+  </main>
+</body>
+</html>

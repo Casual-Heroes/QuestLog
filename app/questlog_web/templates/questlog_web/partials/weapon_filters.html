@@ -1,0 +1,16 @@
+{% load static %}
+<style nonce="{{ request.csp_nonce }}">
+.qlwf{position:relative;min-width:0}.qlwf summary{cursor:pointer;list-style:none;border:1px solid #404040;border-radius:8px;padding:12px;background:#090909;color:#eee;font-size:13px}.qlwf-panel{position:absolute;right:0;z-index:50;width:min(24rem,calc(100vw - 2rem));padding:16px;border:1px solid #525252;border-radius:12px;background:#141414;box-shadow:0 12px 30px #0009;color:#ddd}.qlwf-panel label{display:block;margin-bottom:12px;font-size:12px}.qlwf-panel select,.qlwf-panel input[type=number]{display:block;width:100%;margin-top:5px;padding:8px;border:1px solid #525252;border-radius:6px;background:#090909;color:#fff}.qlwf-panel input[type=checkbox]{margin-right:6px}.qlwf-chip{margin:6px 6px 0 0;border:1px solid #525252;border-radius:20px;background:#171717;padding:5px 10px;font-size:11px;color:#ddd}.qlwf-panel p{font-size:11px;line-height:1.5;color:#aaa}
+</style>
+<details id="{{ filter_id }}" class="qlwf" data-weapon-filters data-chips="{{ filter_id }}-chips">
+  <summary>Filters<span data-filter-count></span></summary>
+  <div class="qlwf-panel">
+    <label>Innate status<select data-filter="innate_status"><option value="">All weapons</option><option value="any">Has innate status</option><option value="none">No innate status</option><option value="bleed">Bleed</option><option value="frost">Frost</option><option value="poison">Poison</option><option value="scarlet_rot">Scarlet Rot</option><option value="sleep">Sleep</option><option value="madness">Madness</option><option value="death_blight">Death Blight</option></select></label>
+    <label><input type="checkbox" data-filter="usable_only"{% if filter_default_usable %} checked{% endif %}>Meets my attribute requirements</label>
+    <label><input type="checkbox" data-filter="compatible_only">Supports selected affinity</label>
+    <label>Upgrade path<select data-filter="upgrade_path"><option value="">Any upgrade path</option><option value="standard">Standard (+25)</option><option value="somber">Somber (+10)</option></select></label>
+    <label>Maximum weapon weight<input type="number" data-filter="max_weight" min="0" max="1000" step="0.1" placeholder="No limit"></label>
+    <p>Innate status is built into the native weapon. Added affinities, buffs and Enkindlings do not change this filter. Calculated buildup still uses your selected affinity and stats.</p>
+  </div>
+</details>
+<script nonce="{{ request.csp_nonce }}" src="{% static 'questlog_web/weapon_filters.20261104.js' %}"></script>

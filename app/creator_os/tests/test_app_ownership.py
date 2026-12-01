@@ -51,7 +51,8 @@ class CreatorOSAppOwnershipTests(SimpleTestCase):
     def test_templates_are_owned_and_loadable(self):
         root = Path('app/creator_os/templates')
         templates = sorted(root.rglob('*.html'))
-        self.assertEqual(len(templates), 6)
+        self.assertEqual(len(templates), 8)
+        self.assertIn(root / 'questlog_web/partials/creator_recording_inbox_card.html', templates)
         for path in templates:
             with self.subTest(template=path.name):
                 get_template(path.relative_to(root).as_posix())

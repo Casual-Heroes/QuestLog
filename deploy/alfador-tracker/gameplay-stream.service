@@ -1,0 +1,35 @@
+# Candidate. Operator installation/reload is separate from source deployment.
+# Uses the same verified account/config boundary as casualheroes.service.
+[Unit]
+Description=QuestLog independent Tracker SSE sidecar (candidate)
+After=network.target
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=/srv/ch-webserver
+Environment=DJANGO_SETTINGS_MODULE=casualsite.settings
+# Add only the site's approved environment boundary after operator review.
+ExecStart=/srv/ch-webserver/chwebsiteprj/bin/python -m app.alfador_tracker.gameplay_stream
+RuntimeDirectory=questlog-tracker
+RuntimeDirectoryMode=0750
+UMask=0007
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/run/questlog-tracker /srv/ch-webserver/logs /srv/ch-webserver/cache
+# Check the fixed provider's existing database/cache requirements before deploy.
+LimitNOFILE=256
+TasksMax=64
+MemoryMax=512M
+CPUQuota=100%
+StandardOutput=null
+StandardError=null
+
+[Install]
+WantedBy=multi-user.target

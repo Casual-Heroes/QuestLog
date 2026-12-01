@@ -90,6 +90,13 @@ CREATOR_OS_ALLOWLIST = tuple(
     if value.strip()
 )
 
+# Recording is staged independently of CreatorOS. Both gates default off.
+CREATOR_RECORDING_ENABLED = os.getenv('CREATOR_RECORDING_ENABLED', '').lower() in {'1', 'true', 'yes', 'on'}
+CREATOR_RECORDING_CAPTURE_ENABLED = os.getenv('CREATOR_RECORDING_CAPTURE_ENABLED', '').lower() in {'1', 'true', 'yes', 'on'}
+CREATOR_RECORDING_CAPTURE_CLIENT_KEYS = tuple(
+    value.strip() for value in os.getenv('CREATOR_RECORDING_CAPTURE_CLIENT_KEYS', '').split(',') if value.strip()
+)
+
 # LearningOS follows the same private-incubation boundary as CreatorOS while
 # keeping an independent feature switch and non-production allowlist.
 _learning_os_default = '1' if not IS_NON_PRODUCTION else ''
@@ -265,14 +272,16 @@ MIDDLEWARE = [
     'app.middleware.DashboardDomainMiddleware',
     'django.middleware.common.CommonMiddleware',
     'app.csrf_cookie_middleware.HostOnlyCsrfCookieMigrationMiddleware',
+    'app.alfador_tracker.middleware.TrackerBoundaryMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'app.alfador_ai.launcher.AlfadorLauncherMiddleware',
     'app.account_ban_middleware.AccountBanMiddleware',
     'app.warden_observability_middleware.WardenObservabilityMiddleware',
     'app.discord_protection_middleware.DiscordProtectionMiddleware',
     'app.security_middleware.ScrapingProtectionMiddleware',
     'app.security_middleware.MaintenanceMiddleware',
-    'app.questlog_web.hub_access.HubAccessMiddleware',
+    'questlog_ffxiv_journeys.middleware.FFXIVJourneyHubAccessMiddleware',
     'app.pageview_middleware.PageViewMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
@@ -406,6 +415,8 @@ STATICFILES_DIRS = [
     # is already discovered by Django's AppDirectoriesFinder because ``app``
     # is installed, so listing it here would collect the same files twice.
     os.path.join(BASE_DIR, 'app', 'questlog_web', 'static'),
+    ('questlog_web/crimson_desert/1_0_0_3479_r11',
+     '/mnt/gamestoreage1/modding/crimsondesertmods/questlog-releases/3479-r11/media/webp'),
 ]
 
 STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles')
@@ -465,9 +476,10 @@ RATELIMIT_IP_META_KEY = lambda r: (
 LOGGING = {
     'version': 1,
     'disable_existing_loggers': False,
+    'root': {'handlers': ['console'], 'level': 'WARNING'},
     'formatters': {
         'verbose': {
-            '()': 'app.security_logging.RedactingFormatter',
+            '()': 'app.security_logging.RequestRedactingFormatter',
             'format': '{levelname} {asctime} {module} {message}',
             'style': '{',
         },
@@ -475,7 +487,7 @@ LOGGING = {
     'handlers': {
         'console': {
             'level': 'DEBUG',
-            'class': 'logging.StreamHandler',
+            'class': 'app.security_logging.RequestStreamHandler',
             'formatter': 'verbose',
         },
     },
@@ -488,6 +500,11 @@ LOGGING = {
         'django.request': {
             'handlers': ['console'],
             'level': 'ERROR',
+            'propagate': False,
+        },
+        'django.server': {
+            'handlers': ['console'],
+            'level': 'INFO',
             'propagate': False,
         },
         'app': {
