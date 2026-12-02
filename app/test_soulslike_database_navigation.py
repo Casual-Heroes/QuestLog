@@ -58,7 +58,7 @@ class SoulslikeDatabaseNavigationTests(SimpleTestCase):
         self.assertIn('id="database-category-select"', navigation_source)
         self.assertIn('class="ql-wiki-nav-group', navigation_source)
         self.assertIn(
-            "window.location.assign(event.target.value)", navigation_source
+            "if (target) window.location.assign(target.href)", navigation_source
         )
         self.assertNotIn(
             'gdb-category-nav flex flex-wrap gap-2 pb-2', database_source

@@ -44,7 +44,7 @@
 <script nonce="{{ request.csp_nonce }}">
 (() => {
   const select = document.getElementById('database-category-select');
-  select?.addEventListener('change', event => { if (event.target.value) window.location.assign(event.target.value); });
+  select?.addEventListener('change', event => { const target = window.questlogLocalUrl(event.target.value); if (target) window.location.assign(target.href); });
   const groups = [...document.querySelectorAll('.ql-wiki-nav-group')];
   groups.forEach(group => group.addEventListener('toggle', () => {
     if (group.open) groups.forEach(other => { if (other !== group) other.open = false; });

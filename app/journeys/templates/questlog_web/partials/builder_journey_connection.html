@@ -30,7 +30,7 @@
     {% for journey in builder_linked_journeys %}<option value="{{ journey.url }}">{{ journey.name }}</option>{% endfor %}
   </select>
   <p class="mt-2 text-[11px] leading-5 text-gray-500">Selecting a Journey opens the build already connected to it.</p>
-  <script nonce="{{ request.csp_nonce }}">document.getElementById('builder-linked-journey-select')?.addEventListener('change',event=>{if(event.target.value)window.location.assign(event.target.value)});</script>
+  <script nonce="{{ request.csp_nonce }}">document.getElementById('builder-linked-journey-select')?.addEventListener('change',event=>{const target=window.questlogLocalUrl(event.target.value);if(target)window.location.assign(target.href)});</script>
   {% endif %}
   <div class="mt-3 flex flex-wrap items-center gap-3">
     <a href="/soulslike/runs/?game={{ builder_game|urlencode }}#start-journey" class="text-xs font-black text-violet-300 hover:text-violet-200">Start a Journey</a>
