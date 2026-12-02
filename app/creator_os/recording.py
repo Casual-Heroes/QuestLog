@@ -98,6 +98,7 @@ for _table in metadata.tables.values():
 class RecordingError(ValueError):
     def __init__(self, message, status=400):
         super().__init__(message)
+        self.public_message = message
         self.status = status
 
 

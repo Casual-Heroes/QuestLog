@@ -40,6 +40,10 @@ _ACTION = re.compile(r"^[a-z][a-z0-9_.-]{2,127}$")
 class WardenContractError(ValueError):
     """Raised when an object attempts to cross a Warden trust boundary."""
 
+    def __init__(self, public_message):
+        super().__init__(public_message)
+        self.public_message = public_message
+
 
 class HumanDecision(str, Enum):
     APPROVE = "approve"

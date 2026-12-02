@@ -104,8 +104,8 @@ def _game_rate_limit(user_id: int) -> bool:
         return False
 
 
-def _error(error: Exception, *, status: int = 400):
-    return JsonResponse({"ok": False, "error": str(error)}, status=status)
+def _error(error: WardenContractError, *, status: int = 400):
+    return JsonResponse({"ok": False, "error": error.public_message}, status=status)
 
 
 @creator_os_required

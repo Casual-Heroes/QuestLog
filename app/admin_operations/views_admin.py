@@ -1725,16 +1725,16 @@ def api_quest_control_server_action(request):
     if action not in ('start', 'stop', 'restart'):
         return JsonResponse({'ok': False, 'error': 'Invalid action'})
 
+    from .quest_control_mods import ModManagerError, perform_server_action
+
     try:
-        from .quest_control_mods import perform_server_action
         result = perform_server_action(instance_name, action)
         return JsonResponse({'ok': True, **result})
-
-    except Exception as e:
-        logger.error('api_quest_control_server_action: %s', e)
-        from .quest_control_mods import ModManagerError
-        if isinstance(e, ModManagerError):
-            return JsonResponse({'ok': False, 'error': str(e)}, status=403)
+    except ModManagerError as error:
+        logger.warning('Quest Control server action rejected: %s', error.public_message)
+        return JsonResponse({'ok': False, 'error': error.public_message}, status=403)
+    except Exception as error:
+        logger.error('Quest Control server action failed: %s', type(error).__name__)
         return JsonResponse({'ok': False, 'error': 'Server action failed'}, status=502)
 
 
