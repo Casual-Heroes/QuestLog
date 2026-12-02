@@ -70,6 +70,10 @@ QUESTLOG_QL_SHA256 = "7946adbfd6322674627db1c0510b11a99d3e99f94324636282e6faac64
 class ModManagerError(RuntimeError):
     """A safe, user-displayable mod-manager failure."""
 
+    def __init__(self, public_message):
+        super().__init__(public_message)
+        self.public_message = public_message
+
 
 class ModManagerBusy(ModManagerError):
     """Another mutation is already running for this instance."""
@@ -628,13 +632,10 @@ def _require_amp_success(result, action):
         raise ModManagerError(f"AMP could not {action}.")
     if isinstance(result, dict):
         status = result.get("status", result.get("Status"))
-        reason = str(result.get("reason", result.get("Reason")) or "").strip()
     else:
         status = getattr(result, "status", None)
-        reason = str(getattr(result, "reason", "") or "").strip()
     if status is False:
-        suffix = f" {reason[:200]}" if reason else ""
-        raise ModManagerError(f"AMP could not {action}.{suffix}")
+        raise ModManagerError(f"AMP could not {action}.")
     return result
 
 

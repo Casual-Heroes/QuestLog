@@ -124,6 +124,10 @@ DEFAULT_CONFIG = {
 class BloodyBossError(RuntimeError):
     """A safe error that may be displayed in Quest Control."""
 
+    def __init__(self, public_message):
+        super().__init__(public_message)
+        self.public_message = public_message
+
 
 class BloodyBossConflict(BloodyBossError):
     """The server file changed after the browser loaded it."""
@@ -646,8 +650,6 @@ def load_bepinex_log(instance_name):
         return asyncio.run(asyncio.wait_for(_load_bepinex_log(instance_name), timeout=45))
     except BloodyBossError:
         raise
-    except ModManagerError as exc:
-        raise BloodyBossError(str(exc)) from exc
     except Exception as exc:
         raise BloodyBossError("AMP could not load the BepInEx log.") from exc
 
@@ -742,8 +744,6 @@ def load_location_catalog(instance_name):
         return asyncio.run(asyncio.wait_for(_load_location_catalog(instance_name), timeout=45))
     except BloodyBossError:
         raise
-    except ModManagerError as exc:
-        raise BloodyBossError(str(exc)) from exc
     except Exception as exc:
         raise BloodyBossError("AMP could not load the encounter-location catalog.") from exc
 
@@ -753,8 +753,6 @@ def load_workspace(instance_name):
         return asyncio.run(asyncio.wait_for(_load_workspace(instance_name), timeout=45))
     except BloodyBossError:
         raise
-    except ModManagerError as exc:
-        raise BloodyBossError(str(exc)) from exc
     except Exception as exc:
         raise BloodyBossError("AMP could not load the BloodyBoss workspace.") from exc
 
@@ -788,8 +786,6 @@ def save_encounters(instance_name, raw_bosses, expected_revision=""):
         ))
     except (BloodyBossError, BloodyBossConflict):
         raise
-    except ModManagerError as exc:
-        raise BloodyBossError(str(exc)) from exc
     except Exception as exc:
         raise BloodyBossError("AMP could not deploy the BloodyBoss encounters.") from exc
 
@@ -821,7 +817,5 @@ def save_config(instance_name, raw_values, expected_revision=""):
         ))
     except (BloodyBossError, BloodyBossConflict):
         raise
-    except ModManagerError as exc:
-        raise BloodyBossError(str(exc)) from exc
     except Exception as exc:
         raise BloodyBossError("AMP could not deploy BloodyBoss.cfg.") from exc

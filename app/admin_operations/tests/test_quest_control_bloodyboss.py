@@ -400,3 +400,20 @@ class BloodyBossViewTests(SimpleTestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertTrue(json.loads(response.content)["restart_required"])
+
+class QuestControlProviderErrorTests(SimpleTestCase):
+    def test_amp_read_uses_operation_message(self):
+        from app.admin_operations.quest_control_mods import ModManagerError
+        with mock.patch.object(bb, '_load_bepinex_log', side_effect=ModManagerError('Private upstream details')):
+            with self.assertRaises(bb.BloodyBossError) as failure:
+                bb.load_bepinex_log('fixture')
+        self.assertEqual(failure.exception.public_message, 'AMP could not load the BepInEx log.')
+
+    def test_rcon_failure_keeps_upstream_diagnostics_private(self):
+        from app.admin_operations import quest_control_rcon as rcon
+        with mock.patch.object(rcon, '_execute_ql_via_amp', return_value={
+            'ok': False, 'error': 'Private upstream details',
+        }):
+            with self.assertRaises(rcon.RconError) as failure:
+                rcon.execute_ql('fixture', 'ql.bb.reload')
+        self.assertEqual(failure.exception.public_message, 'The ql command failed.')
