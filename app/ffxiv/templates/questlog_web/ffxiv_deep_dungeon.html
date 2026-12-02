@@ -262,6 +262,7 @@
 .dd-progress.bg-emerald-500::-moz-progress-bar { background: rgb(16 185 129); }
 </style>
 
+{% include "questlog_web/partials/ffxiv_safe_render.html" %}
 <script nonce="{{ request.csp_nonce }}">
 const DUNGEONS_META = JSON.parse(document.getElementById('dungeons-data').textContent);
 const IS_LOGGED_IN  = {{ is_logged_in|yesno:"true,false" }};
@@ -312,24 +313,24 @@ function renderPBCard(dkey) {
   if (!el) return;
 
   if (!IS_LOGGED_IN) {
-    el.innerHTML = `<div class="bg-neutral-900 border border-neutral-800 rounded-xl p-4 flex items-center justify-between">
+    renderFfxivMarkup(el, `<div class="bg-neutral-900 border border-neutral-800 rounded-xl p-4 flex items-center justify-between">
       <p class="text-gray-500 text-sm">Log in to track your personal best.</p>
       <a href="/ql/login/?next=/ffxiv/tools/deep-dungeon/" class="text-xs text-purple-400 hover:text-purple-300 transition">Log in</a>
-    </div>`;
+    </div>`);
     return;
   }
 
   if (!pb) {
-    el.innerHTML = `<div class="bg-neutral-900 border border-neutral-800 rounded-xl p-4 flex items-center justify-between gap-4">
+    renderFfxivMarkup(el, `<div class="bg-neutral-900 border border-neutral-800 rounded-xl p-4 flex items-center justify-between gap-4">
       <div>
         <p class="text-white font-semibold text-sm">No runs logged yet</p>
         <p class="text-gray-500 text-xs mt-0.5">Log your first ${escapeHtml(meta.short)} run to set your personal best.</p>
       </div>
-      <button type="button" data-dd-action="open-log" data-dd-key="${dkey}"
+      <button type="button" data-dd-action="open-log" data-dd-key="${escapeHtml(dkey)}"
         class="flex-shrink-0 px-4 py-2 bg-purple-700 hover:bg-purple-600 text-white text-xs font-semibold rounded-lg transition">
         <i class="fas fa-plus mr-1"></i>Log Run
       </button>
-    </div>`;
+    </div>`);
     return;
   }
 
@@ -337,19 +338,19 @@ function renderPBCard(dkey) {
   const isClear = pb.is_clear;
   const isClean = pb.kos === 0;
 
-  el.innerHTML = `<div class="bg-neutral-900 border ${isClear ? 'border-yellow-600/50' : 'border-neutral-800'} rounded-xl p-4">
+  renderFfxivMarkup(el, `<div class="bg-neutral-900 border ${isClear ? 'border-yellow-600/50' : 'border-neutral-800'} rounded-xl p-4">
     <div class="flex items-start justify-between gap-4 mb-3">
       <div>
         <div class="flex items-center gap-2 mb-1">
-          <p class="text-white font-bold text-lg">Floor ${pb.floor_end}</p>
+          <p class="text-white font-bold text-lg">Floor ${escapeHtml(pb.floor_end)}</p>
           ${isClear ? `<span class="text-[10px] px-2 py-0.5 rounded-full bg-yellow-900/40 border border-yellow-600/40 text-yellow-300 font-semibold"><i class="fas fa-trophy mr-1"></i>CLEAR</span>` : ''}
-          ${isClean ? `<span class="text-[10px] px-2 py-0.5 rounded-full bg-green-900/40 border border-green-700/40 text-green-300">0 KOs</span>` : `<span class="text-[10px] px-2 py-0.5 rounded-full bg-neutral-800 text-gray-400">${pb.kos} KO${pb.kos !== 1 ? 's':''}</span>`}
+          ${isClean ? `<span class="text-[10px] px-2 py-0.5 rounded-full bg-green-900/40 border border-green-700/40 text-green-300">0 KOs</span>` : `<span class="text-[10px] px-2 py-0.5 rounded-full bg-neutral-800 text-gray-400">${escapeHtml(pb.kos)} KO${pb.kos !== 1 ? 's':''}</span>`}
         </div>
         <p class="text-gray-500 text-xs">Personal Best - ${escapeHtml(meta.name)}</p>
       </div>
       <div class="text-right text-xs text-gray-500">
         ${pb.job ? `<p class="text-gray-300">${escapeHtml(pb.job)}</p>` : ''}
-        <p>${pb.party_size === 1 ? 'Solo' : pb.party_size + ' Players'}</p>
+        <p>${escapeHtml(pb.party_size === 1 ? 'Solo' : pb.party_size + ' Players')}</p>
         <p class="mt-1">${formatDate(pb.run_at)}</p>
       </div>
     </div>
@@ -362,16 +363,16 @@ function renderPBCard(dkey) {
         <progress class="dd-progress ${col.bar}" max="100" value="${pct}">${pct}%</progress>
       </div>
       <div class="flex justify-between text-[10px] text-gray-700">
-        ${meta.milestones.map(m => `<span>${m}</span>`).join('')}
+        ${meta.milestones.map(m => `<span>${escapeHtml(m)}</span>`).join('')}
       </div>
     </div>
     <div class="mt-3 flex justify-end">
-      <button type="button" data-dd-action="open-log" data-dd-key="${dkey}"
+      <button type="button" data-dd-action="open-log" data-dd-key="${escapeHtml(dkey)}"
         class="px-3 py-1.5 text-xs border border-neutral-700 hover:border-purple-600 hover:text-purple-300 text-gray-400 rounded-lg transition">
         <i class="fas fa-plus mr-1"></i>Log New Run
       </button>
     </div>
-  </div>`;
+  </div>`);
 }
 
 // ── FC Leaderboard ────────────────────────────────────────────────────────────
@@ -386,7 +387,7 @@ function renderLeaderboard(dkey) {
     return;
   }
 
-  el.innerHTML = `<table class="w-full text-sm">
+  renderFfxivMarkup(el, `<table class="w-full text-sm">
     <thead>
       <tr class="text-[10px] text-gray-600 uppercase tracking-wide border-b border-neutral-800">
         <th class="px-4 py-2 text-left w-8">#</th>
@@ -414,16 +415,16 @@ function renderLeaderboard(dkey) {
               ${r.is_clear ? `<span class="text-[9px] px-1.5 py-0.5 rounded bg-yellow-900/40 text-yellow-300 border border-yellow-700/30">CLEAR</span>` : ''}
             </div>
           </td>
-          <td class="px-4 py-2.5 text-center font-bold text-white">${r.floor_end}</td>
-          <td class="px-4 py-2.5 text-center ${r.kos === 0 ? 'text-green-400 font-semibold' : 'text-gray-400'}">${r.kos}</td>
+          <td class="px-4 py-2.5 text-center font-bold text-white">${escapeHtml(r.floor_end)}</td>
+          <td class="px-4 py-2.5 text-center ${r.kos === 0 ? 'text-green-400 font-semibold' : 'text-gray-400'}">${escapeHtml(r.kos)}</td>
           <td class="px-4 py-2.5 text-center text-gray-400 text-xs hidden sm:table-cell">${r.job ? escapeHtml(r.job) : '-'}</td>
-          <td class="px-4 py-2.5 text-center text-gray-400 text-xs hidden sm:table-cell">${r.party_size === 1 ? 'Solo' : r.party_size + 'P'}</td>
+          <td class="px-4 py-2.5 text-center text-gray-400 text-xs hidden sm:table-cell">${escapeHtml(r.party_size === 1 ? 'Solo' : r.party_size + 'P')}</td>
           <td class="px-4 py-2.5 text-right text-gray-600 text-xs hidden md:table-cell">${formatDate(r.run_at)}</td>
-          ${IS_ADMIN ? `<td class="px-4 py-2.5 text-right"><button type="button" data-dd-action="admin-delete-runs" data-dd-key="${dkey}" data-dd-name="${escapeHtml(r.display_name)}" class="text-gray-700 hover:text-red-400 transition text-xs" title="Admin: wipe all runs for this user/dungeon"><i class="fas fa-ban"></i></button></td>` : ''}
+          ${IS_ADMIN ? `<td class="px-4 py-2.5 text-right"><button type="button" data-dd-action="admin-delete-runs" data-dd-key="${escapeHtml(dkey)}" data-dd-name="${escapeHtml(r.display_name)}" class="text-gray-700 hover:text-red-400 transition text-xs" title="Admin: wipe all runs for this user/dungeon"><i class="fas fa-ban"></i></button></td>` : ''}
         </tr>`;
       }).join('')}
     </tbody>
-  </table>`;
+  </table>`);
 }
 
 // ── Run History ───────────────────────────────────────────────────────────────
@@ -437,7 +438,7 @@ function renderRunHistory(dkey) {
     return;
   }
 
-  el.innerHTML = `<div class="overflow-x-auto"><table class="w-full text-sm">
+  renderFfxivMarkup(el, `<div class="overflow-x-auto"><table class="w-full text-sm">
     <thead>
       <tr class="text-[10px] text-gray-600 uppercase tracking-wide border-b border-neutral-800">
         <th class="px-4 py-2 text-left">Floor</th>
@@ -451,30 +452,30 @@ function renderRunHistory(dkey) {
       </tr>
     </thead>
     <tbody>
-      ${runs.map(r => `<tr class="border-b border-neutral-800/50 hover:bg-white/3 transition" data-run-id="${r.id}">
+      ${runs.map(r => `<tr class="border-b border-neutral-800/50 hover:bg-white/3 transition" data-run-id="${escapeHtml(r.id)}">
         <td class="px-4 py-2.5">
-          <span class="font-bold text-white">${r.floor_end}</span>
+          <span class="font-bold text-white">${escapeHtml(r.floor_end)}</span>
           ${r.is_clear ? `<span class="ml-1.5 text-[9px] px-1.5 py-0.5 rounded bg-yellow-900/40 text-yellow-300 border border-yellow-700/30">CLEAR</span>` : ''}
         </td>
-        <td class="px-4 py-2.5 text-center ${r.kos === 0 ? 'text-green-400 font-semibold' : 'text-gray-400'}">${r.kos}</td>
-        <td class="px-4 py-2.5 text-center text-gray-500 text-xs hidden sm:table-cell">F${r.floor_start}</td>
+        <td class="px-4 py-2.5 text-center ${r.kos === 0 ? 'text-green-400 font-semibold' : 'text-gray-400'}">${escapeHtml(r.kos)}</td>
+        <td class="px-4 py-2.5 text-center text-gray-500 text-xs hidden sm:table-cell">F${escapeHtml(r.floor_start)}</td>
         <td class="px-4 py-2.5 text-center text-gray-400 text-xs hidden sm:table-cell">${r.job ? escapeHtml(r.job) : '-'}</td>
-        <td class="px-4 py-2.5 text-center text-gray-400 text-xs hidden sm:table-cell">${r.party_size === 1 ? 'Solo' : r.party_size + 'P'}</td>
+        <td class="px-4 py-2.5 text-center text-gray-400 text-xs hidden sm:table-cell">${escapeHtml(r.party_size === 1 ? 'Solo' : r.party_size + 'P')}</td>
         <td class="px-4 py-2.5 text-gray-500 text-xs max-w-[180px] truncate">${r.notes ? escapeHtml(r.notes) : ''}</td>
         <td class="px-4 py-2.5 text-right text-gray-600 text-xs hidden md:table-cell">${formatDate(r.run_at)}</td>
         <td class="px-4 py-2.5 text-right">
           <div class="flex items-center justify-end gap-2">
-            <button type="button" data-dd-action="open-edit" data-dd-run-id="${r.id}" class="text-gray-600 hover:text-blue-400 transition text-xs" title="Edit run">
+            <button type="button" data-dd-action="open-edit" data-dd-run-id="${escapeHtml(r.id)}" class="text-gray-600 hover:text-blue-400 transition text-xs" title="Edit run">
               <i class="fas fa-pencil-alt"></i>
             </button>
-            <button type="button" data-dd-action="delete-run" data-dd-run-id="${r.id}" class="text-gray-600 hover:text-red-400 transition text-xs" title="Delete run">
+            <button type="button" data-dd-action="delete-run" data-dd-run-id="${escapeHtml(r.id)}" class="text-gray-600 hover:text-red-400 transition text-xs" title="Delete run">
               <i class="fas fa-trash"></i>
             </button>
           </div>
         </td>
       </tr>`).join('')}
     </tbody>
-  </table></div>`;
+  </table></div>`);
 }
 
 // ── Modal ─────────────────────────────────────────────────────────────────────
@@ -705,7 +706,7 @@ function formatDate(ts) {
 }
 
 function escapeHtml(s) {
-  if (!s) return '';
+  if (s == null) return '';
   return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 }
 

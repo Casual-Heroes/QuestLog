@@ -151,6 +151,7 @@
 .card-owned { ring: 2px; }
 </style>
 
+{% include "questlog_web/partials/ffxiv_safe_render.html" %}
 <script nonce="{{ request.csp_nonce }}">
 // ---------------------------------------------------------------------------
 // Globals
@@ -276,7 +277,7 @@ function ttFilterCards() {
         empty.classList.remove('hidden');
     } else {
         empty.classList.add('hidden');
-        grid.innerHTML = visible.map(ttCardTile).join('');
+        renderFfxivMarkup(grid, visible.map(ttCardTile).join(''));
     }
 
     if (bulkBtn) {
@@ -295,7 +296,7 @@ function ttCardTile(card) {
     var manual = _ttManual.has(card.id);
     var source = registered ? (manual ? 'Registered in game · Marked manually' : 'Registered in game') : 'Marked manually';
     var stars   = '★'.repeat(card.stars) || '';
-    var cardAction = _ttIsLoggedIn && (!registered || manual) ? 'data-tt-action="toggle-card" data-tt-card="' + card.id + '"' : '';
+    var cardAction = _ttIsLoggedIn && (!registered || manual) ? 'data-tt-action="toggle-card" data-tt-card="' + escapeHtml(card.id) + '"' : '';
     return '<div ' + cardAction + ' class="card-tile bg-neutral-900 border rounded-xl overflow-hidden ' +
         (isOwned ? 'border-teal-700/60 ring-1 ring-teal-700/40' : 'border-neutral-800 opacity-50') + '">' +
         (card.icon ? '<img src="' + escapeHtml(card.icon) + '" class="js-hide-on-error w-full object-contain bg-neutral-800" alt="' + escapeHtml(card.name) + '" loading="lazy">' :
@@ -406,7 +407,7 @@ function ttRenderDecks() {
     }
     if (empty) empty.classList.add('hidden');
 
-    list.innerHTML = _ttDecks.map(function(deck) {
+    renderFfxivMarkup(list, _ttDecks.map(function(deck) {
         var cardPips = deck.card_ids.slice(0, 5).map(function(cid) {
             var c = _ttCards.find(function(x) { return x.id === cid; }) || null;
             if (c && c.icon) {
@@ -419,12 +420,12 @@ function ttRenderDecks() {
             '<div class="flex items-center justify-between mb-3">' +
             '<h3 class="text-white font-bold text-sm">' + escapeHtml(deck.name) + '</h3>' +
             '<div class="flex gap-1.5">' +
-            '<button type="button" data-tt-action="open-deck" data-tt-deck="' + deck.id + '" class="text-gray-500 hover:text-teal-400 transition text-xs"><i class="fas fa-edit"></i></button>' +
-            '<button type="button" data-tt-action="delete-deck" data-tt-deck="' + deck.id + '" class="text-gray-500 hover:text-red-400 transition text-xs"><i class="fas fa-trash"></i></button>' +
+            '<button type="button" data-tt-action="open-deck" data-tt-deck="' + escapeHtml(deck.id) + '" class="text-gray-500 hover:text-teal-400 transition text-xs"><i class="fas fa-edit"></i></button>' +
+            '<button type="button" data-tt-action="delete-deck" data-tt-deck="' + escapeHtml(deck.id) + '" class="text-gray-500 hover:text-red-400 transition text-xs"><i class="fas fa-trash"></i></button>' +
             '</div></div>' +
             '<div class="flex gap-1.5">' + cardPips + '</div>' +
             '</div>';
-    }).join('');
+    }).join(''));
 }
 
 // ---------------------------------------------------------------------------
@@ -477,7 +478,7 @@ function ttRenderDeckSlots() {
                 '</div>';
         }
     }
-    document.getElementById('deck-card-slots').innerHTML = html;
+    renderFfxivMarkup(document.getElementById('deck-card-slots'), html);
 }
 
 function ttRemoveDeckSlot(i) {
@@ -494,15 +495,15 @@ function ttDeckCardSearch() {
         return c.name.toLowerCase().includes(q);
     }).slice(0, 10);
 
-    results.innerHTML = matches.map(function(c) {
+    renderFfxivMarkup(results, matches.map(function(c) {
         var already = _ttDeckCards.some(function(dc) { return dc && dc.id === c.id; });
-        return '<button type="button" data-tt-action="add-card" data-tt-card="' + c.id + '" ' + (already ? 'disabled' : '') + ' ' +
+        return '<button type="button" data-tt-action="add-card" data-tt-card="' + escapeHtml(c.id) + '" ' + (already ? 'disabled' : '') + ' ' +
             'class="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs hover:bg-neutral-700 transition text-left ' + (already ? 'opacity-40 cursor-not-allowed' : '') + '">' +
             (c.icon ? '<img src="' + escapeHtml(c.icon) + '" class="js-hide-on-error w-5 h-5 rounded object-cover flex-shrink-0">' : '<div class="w-5 h-5 rounded bg-neutral-700 flex-shrink-0"></div>') +
             '<span class="text-white flex-1">' + escapeHtml(c.name) + '</span>' +
             (already ? '<span class="text-gray-500">In deck</span>' : '') +
             '</button>';
-    }).join('');
+    }).join(''));
 }
 
 function ttAddDeckCard(cardId) {
@@ -582,7 +583,7 @@ function ttRenderLeaderboard() {
     }
     if (empty) empty.classList.add('hidden');
 
-    list.innerHTML = '<div class="bg-neutral-900 border border-neutral-800 rounded-2xl overflow-hidden">' +
+    renderFfxivMarkup(list, '<div class="bg-neutral-900 border border-neutral-800 rounded-2xl overflow-hidden">' +
         '<table class="w-full">' +
         '<thead><tr class="border-b border-neutral-800">' +
         '<th class="text-left text-xs text-gray-500 font-semibold px-4 py-3 w-8">#</th>' +
@@ -598,10 +599,10 @@ function ttRenderLeaderboard() {
                 (row.avatar_url ? '<img src="' + escapeHtml(row.avatar_url) + '" class="w-7 h-7 rounded-lg object-cover flex-shrink-0">' : '<div class="w-7 h-7 rounded-lg bg-neutral-700 flex-shrink-0"></div>') +
                 '<span class="text-white text-sm font-medium">' + escapeHtml(row.display_name || 'Unknown') + '</span>' +
                 '</div></td>' +
-                '<td class="px-4 py-3 text-right"><span class="text-teal-400 font-bold text-sm">' + row.count + '</span><span class="text-gray-600 text-xs ml-1">cards</span></td>' +
+                '<td class="px-4 py-3 text-right"><span class="text-teal-400 font-bold text-sm">' + escapeHtml(row.count) + '</span><span class="text-gray-600 text-xs ml-1">cards</span></td>' +
                 '</tr>';
         }).join('') +
-        '</tbody></table></div>';
+        '</tbody></table></div>');
 }
 
 document.addEventListener('click', function(event) {

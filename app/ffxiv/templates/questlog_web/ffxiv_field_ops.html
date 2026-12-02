@@ -86,6 +86,7 @@
   </div>
 </div>
 
+{% include "questlog_web/partials/ffxiv_safe_render.html" %}
 <script nonce="{{ request.csp_nonce }}">
 // Global state - must be accessible from inline onclick attributes
 let _foZones = null, _foBozjaRanks = null, _foProgress = null, _foFcLb = null, _foIsLoggedIn = false, _foIsAdmin = false;
@@ -158,14 +159,14 @@ function openModal(zoneKey) {
     </div>`;
   }
 
-  fields.innerHTML = html;
+  renderFfxivMarkup(fields, html);
   document.getElementById('save-modal').classList.remove('hidden');
 }
 
 function _foFieldNum(id, label, val, min, max) {
   return `<div>
     <label class="block text-xs text-gray-400 mb-1">${escapeHtml(label)}</label>
-    <input id="field-${id}" type="number" min="${min}" max="${max}" value="${val != null ? val : ''}"
+    <input id="field-${id}" type="number" min="${min}" max="${max}" value="${escapeHtml(val != null ? val : '')}"
       class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm font-mono focus:outline-none focus:border-neutral-500"
       placeholder="${min}-${max}">
   </div>`;
@@ -326,17 +327,17 @@ function renderEurekaCard(z) {
       <div class="flex items-center justify-between mb-3">
         <div class="flex items-center gap-3">
           <div class="w-9 h-9 rounded-xl ${c.bg} flex items-center justify-center flex-shrink-0">
-            <i class="fas ${z.icon} ${c.icon}"></i>
+            <i class="fas ${escapeHtml(z.icon)} ${c.icon}"></i>
           </div>
           <div>
             <h3 class="font-bold text-white text-sm">${escapeHtml(z.name)}</h3>
-            <p class="text-gray-500 text-xs">${escapeHtml(z.expansion)} - EL ${lo}-${hi}</p>
+            <p class="text-gray-500 text-xs">${escapeHtml(z.expansion)} - EL ${escapeHtml(lo)}-${escapeHtml(hi)}</p>
           </div>
         </div>
         <div class="flex gap-1.5">
           ${isLoggedIn ? `
-            <button type="button" data-fo-action="open-modal" data-fo-zone="${z.key}" class="px-3 py-1.5 ${c.btn} text-white text-xs font-medium rounded-lg transition"><i class="fas fa-edit mr-1"></i>Update</button>
-            ${myProgress[z.key] ? `<button type="button" data-fo-action="delete-zone" data-fo-zone="${z.key}" class="px-2.5 py-1.5 bg-red-900/50 hover:bg-red-800 text-red-400 hover:text-red-300 text-xs font-medium rounded-lg transition" title="Delete my progress"><i class="fas fa-trash"></i></button>` : ''}
+            <button type="button" data-fo-action="open-modal" data-fo-zone="${escapeHtml(z.key)}" class="px-3 py-1.5 ${c.btn} text-white text-xs font-medium rounded-lg transition"><i class="fas fa-edit mr-1"></i>Update</button>
+            ${myProgress[z.key] ? `<button type="button" data-fo-action="delete-zone" data-fo-zone="${escapeHtml(z.key)}" class="px-2.5 py-1.5 bg-red-900/50 hover:bg-red-800 text-red-400 hover:text-red-300 text-xs font-medium rounded-lg transition" title="Delete my progress"><i class="fas fa-trash"></i></button>` : ''}
           ` : `<a href="/ql/login/?next=/ffxiv/tools/field-ops/" class="px-3 py-1.5 bg-neutral-700 hover:bg-neutral-600 text-gray-300 text-xs font-medium rounded-lg transition">Log In</a>`}
         </div>
       </div>
@@ -347,7 +348,7 @@ function renderEurekaCard(z) {
         <div>
           <div class="flex justify-between text-xs mb-1">
             <span class="text-gray-400">Elemental Level</span>
-            <span class="${c.text} font-mono">${el != null ? el : '-'} / ${hi}</span>
+            <span class="${c.text} font-mono">${escapeHtml(el != null ? el : '-')} / ${escapeHtml(hi)}</span>
           </div>
           <div class="h-1.5 bg-neutral-800 rounded-full overflow-hidden">
             <progress class="fo-progress" max="100" value="${pct}">${pct}%</progress>
@@ -356,7 +357,7 @@ function renderEurekaCard(z) {
         ${z.has_logos ? `
         <div class="flex justify-between text-xs">
           <span class="text-gray-400">Logos Actions</span>
-          <span class="${c.text} font-mono">${logos != null ? logos : '-'} / 56</span>
+          <span class="${c.text} font-mono">${escapeHtml(logos != null ? logos : '-')} / 56</span>
         </div>` : ''}
         <div>
           <div class="flex justify-between text-xs mb-1">
@@ -419,7 +420,7 @@ function renderBozjaCard(z) {
       <div class="flex items-center justify-between mb-3">
         <div class="flex items-center gap-3">
           <div class="w-9 h-9 rounded-xl ${c.bg} flex items-center justify-center flex-shrink-0">
-            <i class="fas ${z.icon} ${c.icon}"></i>
+            <i class="fas ${escapeHtml(z.icon)} ${c.icon}"></i>
           </div>
           <div>
             <h3 class="font-bold text-white text-sm">${escapeHtml(z.name)}</h3>
@@ -428,8 +429,8 @@ function renderBozjaCard(z) {
         </div>
         <div class="flex gap-1.5">
           ${isLoggedIn ? `
-            <button type="button" data-fo-action="open-modal" data-fo-zone="${z.key}" class="px-3 py-1.5 ${c.btn} text-white text-xs font-medium rounded-lg transition"><i class="fas fa-edit mr-1"></i>Update</button>
-            ${myProgress[z.key] ? `<button type="button" data-fo-action="delete-zone" data-fo-zone="${z.key}" class="px-2.5 py-1.5 bg-red-900/50 hover:bg-red-800 text-red-400 hover:text-red-300 text-xs font-medium rounded-lg transition" title="Delete my progress"><i class="fas fa-trash"></i></button>` : ''}
+            <button type="button" data-fo-action="open-modal" data-fo-zone="${escapeHtml(z.key)}" class="px-3 py-1.5 ${c.btn} text-white text-xs font-medium rounded-lg transition"><i class="fas fa-edit mr-1"></i>Update</button>
+            ${myProgress[z.key] ? `<button type="button" data-fo-action="delete-zone" data-fo-zone="${escapeHtml(z.key)}" class="px-2.5 py-1.5 bg-red-900/50 hover:bg-red-800 text-red-400 hover:text-red-300 text-xs font-medium rounded-lg transition" title="Delete my progress"><i class="fas fa-trash"></i></button>` : ''}
           ` : `<a href="/ql/login/?next=/ffxiv/tools/field-ops/" class="px-3 py-1.5 bg-neutral-700 hover:bg-neutral-600 text-gray-300 text-xs font-medium rounded-lg transition">Log In</a>`}
         </div>
       </div>
@@ -439,14 +440,14 @@ function renderBozjaCard(z) {
       <div class="space-y-2">
         <div class="flex justify-between text-xs">
           <span class="text-gray-400">Resistance Rank</span>
-          <span class="${c.text} font-mono font-bold">${rank != null ? 'Rank ' + rank : '-'} / 25</span>
+          <span class="${c.text} font-mono font-bold">${escapeHtml(rank != null ? 'Rank ' + rank : '-')} / 25</span>
         </div>
         <div class="relative h-2 bg-neutral-800 rounded-full overflow-visible mb-1">
-          <progress class="fo-progress" max="100" value="${rank != null ? Math.round((rank/25)*100) : 0}">${rank || 0}</progress>
+          <progress class="fo-progress" max="100" value="${rank != null ? Math.round((rank/25)*100) : 0}">${escapeHtml(rank || 0)}</progress>
         </div>
         <div class="flex justify-between text-xs">
           <span class="text-gray-400">Mettle</span>
-          <span class="${c.text} font-mono">${fmtMettle(mettle)}</span>
+          <span class="${c.text} font-mono">${escapeHtml(fmtMettle(mettle))}</span>
         </div>
         ${mettle != null && mettleForNext != null ? `
         <div>
@@ -460,7 +461,7 @@ function renderBozjaCard(z) {
         </div>` : ''}
         <div class="flex justify-between text-xs">
           <span class="text-gray-400">Critical Engagements</span>
-          <span class="${c.text} font-mono">${ces != null ? ces : '-'}</span>
+          <span class="${c.text} font-mono">${escapeHtml(ces != null ? ces : '-')}</span>
         </div>
         <div>
           <div class="flex justify-between text-xs mb-1">
@@ -500,7 +501,7 @@ function renderOccultCard(z) {
       <div class="flex items-center justify-between mb-3">
         <div class="flex items-center gap-3">
           <div class="w-9 h-9 rounded-xl ${c.bg} flex items-center justify-center flex-shrink-0">
-            <i class="fas ${z.icon} ${c.icon}"></i>
+            <i class="fas ${escapeHtml(z.icon)} ${c.icon}"></i>
           </div>
           <div>
             <h3 class="font-bold text-white text-sm">${escapeHtml(z.name)}</h3>
@@ -509,8 +510,8 @@ function renderOccultCard(z) {
         </div>
         <div class="flex gap-1.5">
           ${isLoggedIn ? `
-            <button type="button" data-fo-action="open-modal" data-fo-zone="${z.key}" class="px-3 py-1.5 ${c.btn} text-white text-xs font-medium rounded-lg transition"><i class="fas fa-edit mr-1"></i>Update</button>
-            ${myProgress[z.key] ? `<button type="button" data-fo-action="delete-zone" data-fo-zone="${z.key}" class="px-2.5 py-1.5 bg-red-900/50 hover:bg-red-800 text-red-400 hover:text-red-300 text-xs font-medium rounded-lg transition" title="Delete my progress"><i class="fas fa-trash"></i></button>` : ''}
+            <button type="button" data-fo-action="open-modal" data-fo-zone="${escapeHtml(z.key)}" class="px-3 py-1.5 ${c.btn} text-white text-xs font-medium rounded-lg transition"><i class="fas fa-edit mr-1"></i>Update</button>
+            ${myProgress[z.key] ? `<button type="button" data-fo-action="delete-zone" data-fo-zone="${escapeHtml(z.key)}" class="px-2.5 py-1.5 bg-red-900/50 hover:bg-red-800 text-red-400 hover:text-red-300 text-xs font-medium rounded-lg transition" title="Delete my progress"><i class="fas fa-trash"></i></button>` : ''}
           ` : `<a href="/ql/login/?next=/ffxiv/tools/field-ops/" class="px-3 py-1.5 bg-neutral-700 hover:bg-neutral-600 text-gray-300 text-xs font-medium rounded-lg transition">Log In</a>`}
         </div>
       </div>
@@ -521,25 +522,25 @@ function renderOccultCard(z) {
         <div>
           <div class="flex justify-between text-xs mb-1">
             <span class="text-gray-400">Knowledge Level</span>
-            <span class="${c.text} font-mono">${kl != null ? kl : '-'} / 40</span>
+            <span class="${c.text} font-mono">${escapeHtml(kl != null ? kl : '-')} / 40</span>
           </div>
           <div class="h-1.5 bg-neutral-800 rounded-full overflow-hidden">
-            <progress class="fo-progress" max="100" value="${kl != null ? Math.round((kl/40)*100) : 0}">${kl || 0}</progress>
+            <progress class="fo-progress" max="100" value="${kl != null ? Math.round((kl/40)*100) : 0}">${escapeHtml(kl || 0)}</progress>
           </div>
         </div>
         <div class="grid grid-cols-2 gap-2 text-xs">
           <div class="bg-neutral-800 rounded-lg p-2">
             <div class="text-gray-500 mb-0.5">Phantom Jobs Unlocked</div>
-            <div class="${c.text} font-mono font-bold text-sm">${unlocked != null ? unlocked : '-'} / 16</div>
+            <div class="${c.text} font-mono font-bold text-sm">${escapeHtml(unlocked != null ? unlocked : '-')} / 16</div>
           </div>
           <div class="bg-neutral-800 rounded-lg p-2">
             <div class="text-gray-500 mb-0.5">Jobs Mastered</div>
-            <div class="${c.text} font-mono font-bold text-sm">${mastered != null ? mastered : '-'} / 16</div>
+            <div class="${c.text} font-mono font-bold text-sm">${escapeHtml(mastered != null ? mastered : '-')} / 16</div>
           </div>
         </div>
         <div class="flex justify-between text-xs">
           <span class="text-gray-400">Forked Tower Clears</span>
-          <span class="${c.text} font-mono">${forked != null ? forked : '-'}</span>
+          <span class="${c.text} font-mono">${escapeHtml(forked != null ? forked : '-')}</span>
         </div>
         <div>
           <div class="flex justify-between text-xs mb-1">
@@ -574,17 +575,17 @@ function renderLeaderboard(zoneKey, zoneName, color, entries) {
   const rows = entries.map((e, i) => {
     let statCell = '';
     if (tab === 'eureka') {
-      statCell = `<td class="px-3 py-2 text-center"><span class="${c.text} font-mono font-bold">${e.elemental_level != null ? 'EL '+e.elemental_level : '-'}</span></td>`;
+      statCell = `<td class="px-3 py-2 text-center"><span class="${c.text} font-mono font-bold">${escapeHtml(e.elemental_level != null ? 'EL '+e.elemental_level : '-')}</span></td>`;
     } else if (tab === 'bozja') {
-      statCell = `<td class="px-3 py-2 text-center"><span class="${c.text} font-mono font-bold">${e.resistance_rank != null ? 'Rank '+e.resistance_rank : '-'}</span></td>`;
+      statCell = `<td class="px-3 py-2 text-center"><span class="${c.text} font-mono font-bold">${escapeHtml(e.resistance_rank != null ? 'Rank '+e.resistance_rank : '-')}</span></td>`;
     } else {
-      statCell = `<td class="px-3 py-2 text-center"><span class="${c.text} font-mono font-bold">${e.knowledge_level != null ? 'KL '+e.knowledge_level : '-'}</span></td>`;
+      statCell = `<td class="px-3 py-2 text-center"><span class="${c.text} font-mono font-bold">${escapeHtml(e.knowledge_level != null ? 'KL '+e.knowledge_level : '-')}</span></td>`;
     }
 
     const relicCell = `<td class="px-3 py-2 text-center text-gray-400 text-xs">${escapeHtml(e.relic_stage || 'None')}</td>`;
     const updatedCell = `<td class="px-3 py-2 text-center text-gray-600 text-xs">${fmtTimestamp(e.updated_at)}</td>`;
     const adminCell = _foIsAdmin
-      ? `<td class="px-2 py-2 text-center"><button type="button" data-fo-action="admin-delete-zone" data-fo-zone="${zoneKey}" data-fo-user="${e.user_id}" data-fo-name="${escapeHtml(e.display_name)}" class="p-1.5 rounded bg-red-900/40 hover:bg-red-800 text-red-400 hover:text-red-300 transition" title="Admin: delete entry"><i class="fas fa-trash text-[10px]"></i></button></td>`
+      ? `<td class="px-2 py-2 text-center"><button type="button" data-fo-action="admin-delete-zone" data-fo-zone="${escapeHtml(zoneKey)}" data-fo-user="${escapeHtml(e.user_id)}" data-fo-name="${escapeHtml(e.display_name)}" class="p-1.5 rounded bg-red-900/40 hover:bg-red-800 text-red-400 hover:text-red-300 transition" title="Admin: delete entry"><i class="fas fa-trash text-[10px]"></i></button></td>`
       : '';
 
     const medal = i === 0 ? 'text-yellow-400' : i === 1 ? 'text-gray-400' : i === 2 ? 'text-amber-600' : 'text-gray-600';
@@ -631,16 +632,16 @@ function _foRenderAll() {
   const fcLb    = _foFcLb;
 
   const eurekaZones = zones.filter(z => z.tab === 'eureka');
-  document.getElementById('eureka-zones').innerHTML = eurekaZones.map(z => renderEurekaCard(z)).join('');
-  document.getElementById('eureka-lb').innerHTML = eurekaZones.map(z => renderLeaderboard(z.key, z.name, z.color, fcLb[z.key] || [])).join('');
+  renderFfxivMarkup(document.getElementById('eureka-zones'), eurekaZones.map(z => renderEurekaCard(z)).join(''));
+  renderFfxivMarkup(document.getElementById('eureka-lb'), eurekaZones.map(z => renderLeaderboard(z.key, z.name, z.color, fcLb[z.key] || [])).join(''));
 
   const bozjaZones = zones.filter(z => z.tab === 'bozja');
-  document.getElementById('bozja-zones').innerHTML = bozjaZones.map(z => renderBozjaCard(z)).join('');
-  document.getElementById('bozja-lb').innerHTML = bozjaZones.map(z => renderLeaderboard(z.key, z.name, z.color, fcLb[z.key] || [])).join('');
+  renderFfxivMarkup(document.getElementById('bozja-zones'), bozjaZones.map(z => renderBozjaCard(z)).join(''));
+  renderFfxivMarkup(document.getElementById('bozja-lb'), bozjaZones.map(z => renderLeaderboard(z.key, z.name, z.color, fcLb[z.key] || [])).join(''));
 
   const occultZones = zones.filter(z => z.tab === 'occult');
-  document.getElementById('occult-zones').innerHTML = occultZones.map(z => renderOccultCard(z)).join('');
-  document.getElementById('occult-lb').innerHTML = occultZones.map(z => renderLeaderboard(z.key, z.name, z.color, fcLb[z.key] || [])).join('');
+  renderFfxivMarkup(document.getElementById('occult-zones'), occultZones.map(z => renderOccultCard(z)).join(''));
+  renderFfxivMarkup(document.getElementById('occult-lb'), occultZones.map(z => renderLeaderboard(z.key, z.name, z.color, fcLb[z.key] || [])).join(''));
 }
 
 document.addEventListener('DOMContentLoaded', function() {
