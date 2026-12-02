@@ -202,7 +202,7 @@ def read(actor, api_key, *, ai=False, grant_id=None):
                     except requests.Timeout:
                         failure = 'steam_timeout'
                     except legacy.ActivityUnavailable as exc:
-                        failure = str(exc)
+                        failure = exc.reason
                     except (requests.RequestException, ValueError, TypeError, AttributeError):
                         failure = 'steam_upstream_error'
                     upstream_failure(actor.id, time.time(), failure)
@@ -213,7 +213,7 @@ def read(actor, api_key, *, ai=False, grant_id=None):
                     value['permission'] = 'unknown'
                 return finalize(value, status, original)
         except legacy.ActivityUnavailable as exc:
-            if str(exc) != 'activity_busy':
+            if exc.reason != 'activity_busy':
                 raise
             # The HTTP read was already charged, even when refresh is busy.
             while True:
@@ -226,7 +226,7 @@ def read(actor, api_key, *, ai=False, grant_id=None):
                     return unknown('activity_busy')
                 time.sleep(0.05)
     except legacy.ActivityUnavailable as exc:
-        return unknown(str(exc))
+        return unknown(exc.reason)
     except Exception:
         legacy.logger.warning('Shared Steam activity unavailable')
         return unknown('activity_storage_unavailable')

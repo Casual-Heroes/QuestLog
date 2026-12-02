@@ -54,7 +54,7 @@ def _owner_gate(request):
 
 def _failure(error, status=400):
     if isinstance(error, WardenContractError):
-        return JsonResponse({"ok": False, "error": str(error)}, status=status)
+        return JsonResponse({"ok": False, "error": error.public_message}, status=status)
     return JsonResponse({
         "ok": False,
         "code": "approval_storage_unavailable",

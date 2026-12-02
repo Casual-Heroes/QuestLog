@@ -37,6 +37,10 @@ logger = logging.getLogger(__name__)
 class ActivityUnavailable(Exception):
     """Fixed, non-sensitive reason codes only; never wrap upstream exceptions."""
 
+    def __init__(self, reason):
+        super().__init__(reason)
+        self.reason = reason
+
 
 def discovery():
     return {'method': 'GET', 'url': ROUTE, 'schema': SCHEMA,

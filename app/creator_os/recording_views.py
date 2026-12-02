@@ -139,7 +139,7 @@ def _guard(*, token=False, write=False):
                     'recording_owner_id': getattr(request, 'recording_owner_id', None),
                     'recording_source': getattr(request, 'recording_source', 'unauthenticated'),
                     'recording_external': token})
-                return _response({"error": str(exc)}, exc.status)
+                return _response({"error": exc.public_message}, exc.status)
             except APIAuthError as exc:
                 return _deny(request, exc.code, 'Capture authentication failed.', exc.status)
             except IntegrityError:
