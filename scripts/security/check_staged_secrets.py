@@ -56,12 +56,22 @@ _TOKEN_KEY_SUFFIX = re.compile(
     r"(?:auth[_-]?|access[_-]?|refresh[_-]?|bearer[_-]?)?token\Z",
     re.IGNORECASE,
 )
-_ASSIGNMENT_PREFIX = re.compile(r"(?:[A-Za-z0-9]+[_-])*\Z", re.IGNORECASE)
 _SCHEME_CHARS = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789+.-")
 _SCHEME_LETTERS = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ")
 _URL_SCHEME_SEPARATOR = re.compile(r"://")
-_URL_USERINFO = re.compile(r"([^\s/:]+):([^\s/@]+)@")
 _CONFIG_COMMENT = re.compile(r"(?<=\s)#")
+
+
+def _valid_assignment_prefix(value: str) -> bool:
+    in_component = False
+    for character in value:
+        if character in _ASSIGNMENT_ALNUM:
+            in_component = True
+        elif not in_component:
+            return False
+        else:
+            in_component = False
+    return not in_component
 
 
 def _assignment_value_offset(line: str) -> int | None:
@@ -85,14 +95,14 @@ def _assignment_value_offset(line: str) -> int | None:
                 return separator.end()
             if _SECRET_KEY_SUFFIX.fullmatch(key, offset):
                 prefix = key[:offset]
-                if _ASSIGNMENT_PREFIX.fullmatch(prefix) or (
-                    "-" in prefix and _ASSIGNMENT_PREFIX.fullmatch(prefix.rsplit("-", 1)[1])
+                if _valid_assignment_prefix(prefix) or (
+                    "-" in prefix and _valid_assignment_prefix(prefix.rsplit("-", 1)[1])
                 ):
                     return separator.end()
     return None
 
 
-def _credential_url_match(line: str):
+def _credential_url_match(line: str) -> tuple[str, str] | None:
     """Inspect URL user info from a scheme delimiter without rescanning long prefixes."""
     for separator in _URL_SCHEME_SEPARATOR.finditer(line):
         left = separator.start()
@@ -102,9 +112,17 @@ def _credential_url_match(line: str):
             has_letter |= line[left] in _SCHEME_LETTERS
         if not has_letter:
             continue
-        match = _URL_USERINFO.match(line, separator.end())
-        if match:
-            return match
+        start = separator.end()
+        colon = start
+        while colon < len(line) and not line[colon].isspace() and line[colon] not in '/:':
+            colon += 1
+        if colon == start or colon == len(line) or line[colon] != ':':
+            continue
+        end = colon + 1
+        while end < len(line) and not line[end].isspace() and line[end] not in '/@':
+            end += 1
+        if end > colon + 1 and end < len(line) and line[end] == '@':
+            return line[start:colon], line[colon + 1:end]
     return None
 
 
@@ -190,8 +208,8 @@ def scan_lines(items, *, include_assignments=True):
                 findings.append(Finding(path, line_number, rule))
         match = _credential_url_match(line)
         if match and not (
-            match.group(1).lower() in {"user", "admin", "username"}
-            and match.group(2).lower() in {"pass", "password"}
+            match[0].lower() in {"user", "admin", "username"}
+            and match[1].lower() in {"pass", "password"}
         ):
             findings.append(Finding(path, line_number, "credential-in-url"))
         if include_assignments and not _assignment_is_safe(path, line):
