@@ -1361,12 +1361,21 @@ function toggleLuChannel() {
 function updateLuPreview() {
   const tmpl = document.getElementById('lu-message').value.trim() ||
     'GG {user}, you just reached **Level {level}**! Keep chatting to level up further.';
-  const preview = tmpl
-    .replace('{user}', '<strong>@YourName</strong>')
-    .replace('{username}', 'YourName')
-    .replace('{level}', '5')
-    .replace('{server}', '{{ guild_name }}');
-  document.getElementById('lu-preview').innerHTML = preview;
+  const values = new Map([
+    ['{username}', 'YourName'],
+    ['{level}', '5'],
+    ['{server}', '{{ guild_name|escapejs }}'],
+  ]);
+  const used = new Set();
+  const preview = tmpl.split(/(\{(?:user|username|level|server)\})/).map((part, index) => {
+    if (index % 2 === 0 || used.has(part)) return part;
+    used.add(part);
+    if (part !== '{user}') return values.get(part);
+    const user = document.createElement('strong');
+    user.textContent = '@YourName';
+    return user;
+  });
+  document.getElementById('lu-preview').replaceChildren(...preview);
 }
 document.addEventListener('DOMContentLoaded', () => {
   const msgEl = document.getElementById('lu-message');

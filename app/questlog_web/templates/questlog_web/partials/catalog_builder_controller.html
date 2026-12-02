@@ -447,7 +447,10 @@
     else if(action==='mobile-column')mobileColumn(control.dataset.column);
     else if(action==='save-build'&&ready&&!config.saveUrl)save();
     else if(ready&&(action==='save-private-build'||action==='publish-build'))save(action==='publish-build');
-    else if(action==='open-history')location.assign(seed.editing.historyUrl);
+    else if(action==='open-history'){
+      const target=window.questlogLocalUrl(seed.editing.historyUrl);
+      if(target)location.assign(target.href);
+    }
     else if(action==='reset-build'){slots.forEach(slot=>state.slots[slot]='');state.stats={...seed.stats};state.class=seed.class||'';state.affinities={...seed.affinities};state.boss=seed.boss||'';state.cycle=seed.cycle||'base';paint();paintClasses();schedule();}
     else if(action==='open-weapon-analysis'||action==='open-boss-analysis'){
       if(convergence){

@@ -79,7 +79,7 @@ function message(label, text, className = "", id = null, inputId = null) {
     parts.forEach((part, index) => {
       if (index % 2 && !/%(?:2e|2f|5c|25)/i.test(part)) {
         const link = document.createElement("a");
-        link.href = part;
+        link.href = 'https://questlog.casual-heroes.com' + new URL(part).pathname;
         link.textContent = part;
         line.append(link);
       } else line.append(part);
