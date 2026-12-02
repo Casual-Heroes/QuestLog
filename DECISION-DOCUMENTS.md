@@ -1,5 +1,17 @@
 # QuestLog and Alfador Decisions
 
+## 2026-12-02 — CreatorOS media and Discord role provider errors
+
+**Status.** Owner approved these response messages.
+
+Keep the Twitch reconnect instruction for missing or expired account links.
+Other playback failures use “Twitch clip playback is temporarily unavailable.”
+YouTube provider failures use “YouTube sync is temporarily unavailable. Try
+again.” Unexpected Discord role creation failures use “Discord request failed.
+Try again.” inside the existing flair partial-success message. Success
+payloads, the saved flair, permissions, and status codes retain their
+existing behavior.
+
 ## 2026-12-02 — Quest Control provider failures
 
 **Status.** Owner approved these response messages.
