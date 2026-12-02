@@ -38,3 +38,29 @@ class CreatorPublicErrorTests(SimpleTestCase):
             response = view(request, "fixture")
         self.assertEqual(response.status_code, 400)
         self.assertJSONEqual(response.content, {"error": "Invalid Highlight Hunter limit or cursor."})
+
+    def test_clip_reel_preserves_its_authored_selection_error(self):
+        from app.creator_os.clip_reel import save_clip_reel_settings
+
+        with self.assertRaises(PublicInputError) as failure:
+            save_clip_reel_settings(None, 1, {"source_mode": "unsupported"})
+        response = creator._error(failure.exception)
+        self.assertJSONEqual(response.content, {"ok": False, "error": "Choose Twitch, YouTube Shorts, or both."})
+
+    def test_host_apps_preserve_the_active_focus_cycle_error(self):
+        from unittest.mock import MagicMock
+        from app.questlog_web.focus_cycles import create_focus_cycle
+
+        db = MagicMock()
+        db.execute.return_value.scalar.return_value = 1
+        with patch("app.questlog_web.focus_cycles.cycle_schema_available", return_value=True):
+            for view, domain in ((creator, "creator"), (learning, "learning")):
+                with self.subTest(domain=domain):
+                    with self.assertRaises(PublicInputError) as failure:
+                        create_focus_cycle(db, 1, {}, domain=domain)
+                    response = view._error(failure.exception)
+                    self.assertEqual(response.status_code, 400)
+                    self.assertJSONEqual(response.content, {
+                        "ok": False,
+                        "error": "Finish or stop the active focus cycle before starting another.",
+                    })

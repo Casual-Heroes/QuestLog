@@ -9,6 +9,8 @@ import time
 
 from sqlalchemy import text
 
+from app.public_errors import PublicInputError, PublicPermissionError
+
 
 CLIP_REEL_DDL = (
     """
@@ -119,13 +121,13 @@ def save_clip_reel_settings(db, user_id, payload):
     mode = str(payload.get("source_mode") or "twitch").strip().lower()
     fit_mode = str(payload.get("fit_mode") or "contain").strip().lower()
     if mode not in SOURCE_MODES:
-        raise ValueError("Choose Twitch, YouTube Shorts, or both.")
+        raise PublicInputError("Choose Twitch, YouTube Shorts, or both.")
     if fit_mode not in FIT_MODES:
-        raise ValueError("Choose fit to screen or fill screen.")
+        raise PublicInputError("Choose fit to screen or fill screen.")
     try:
         gap = max(0, min(10, int(payload.get("intermission_seconds") or 0)))
     except (TypeError, ValueError) as exc:
-        raise ValueError("The pause between clips must be 0 to 10 seconds.") from exc
+        raise PublicInputError("The pause between clips must be 0 to 10 seconds.") from exc
     current = db.execute(text("""
         SELECT token FROM creator_clip_reel_settings WHERE user_id=:uid LIMIT 1
     """), {"uid": user_id}).scalar()
@@ -171,7 +173,7 @@ def set_clip_reel_item(db, user_id, media_id, included):
           AND ((provider='twitch' AND asset_type='clip') OR provider='youtube')
     """), {"id": int(media_id), "uid": user_id}).mappings().first()
     if not media:
-        raise PermissionError("That media item is not available to this creator.")
+        raise PublicPermissionError("That media item is not available to this creator.")
     now = int(time.time())
     db.execute(text("""
         INSERT INTO creator_clip_reel_items
@@ -186,7 +188,7 @@ def set_clip_reel_item(db, user_id, media_id, included):
 def set_clip_reel_collection(db, user_id, provider, included):
     provider = str(provider or "all").strip().lower()
     if provider not in {"all", "twitch", "youtube"}:
-        raise ValueError("Choose Twitch, YouTube, or the whole collection.")
+        raise PublicInputError("Choose Twitch, YouTube, or the whole collection.")
     provider_sql = ""
     values = {
         "uid": user_id, "included": int(_bool(included)),

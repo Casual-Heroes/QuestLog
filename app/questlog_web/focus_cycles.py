@@ -14,6 +14,8 @@ from datetime import date, datetime, timedelta
 
 from sqlalchemy import text
 
+from app.public_errors import PublicInputError, PublicPermissionError
+
 
 DOMAIN_CONFIG = {
     "creator": {
@@ -73,7 +75,7 @@ def _config(domain):
     try:
         return DOMAIN_CONFIG[domain]
     except KeyError as exc:
-        raise ValueError("Choose a valid QuestLog operating system.") from exc
+        raise PublicInputError("Choose a valid QuestLog operating system.") from exc
 
 
 def cycle_ddl(domain):
@@ -157,7 +159,7 @@ def _date_epoch(value):
     try:
         parsed = date.fromisoformat(raw) if raw else date.today()
     except ValueError as exc:
-        raise ValueError("Choose a valid cycle start date.") from exc
+        raise PublicInputError("Choose a valid cycle start date.") from exc
     return int(datetime.combine(parsed, datetime.min.time()).astimezone().timestamp())
 
 
@@ -186,23 +188,23 @@ def create_focus_cycle(db, user_id, payload, *, domain):
     config = _config(domain)
     prefix = config["prefix"]
     if not cycle_schema_available(db, domain):
-        raise ValueError(f"Install the {config['name']} Focus Cycle schema first.")
+        raise PublicInputError(f"Install the {config['name']} Focus Cycle schema first.")
     active = db.execute(text(
         f"SELECT id FROM {prefix}_focus_cycles WHERE user_id=:uid AND status='active' LIMIT 1"
     ), {"uid": user_id}).scalar()
     if active:
-        raise ValueError("Finish or stop the active focus cycle before starting another.")
+        raise PublicInputError("Finish or stop the active focus cycle before starting another.")
     title = _clean(payload.get("title"), 200) or config["cycle_name"]
     outcome = _clean(payload.get("outcome"), 1000)
     proof = _clean(payload.get("proof"), 1000)
     if not outcome or not proof:
-        raise ValueError("Describe the outcome and the proof that will show it is real.")
+        raise PublicInputError("Describe the outcome and the proof that will show it is real.")
     try:
         duration_weeks = int(payload.get("duration_weeks") or 12)
     except (TypeError, ValueError) as exc:
-        raise ValueError("Choose a 4, 8, or 12 week cycle.") from exc
+        raise PublicInputError("Choose a 4, 8, or 12 week cycle.") from exc
     if duration_weeks not in {4, 8, 12}:
-        raise ValueError("Choose a 4, 8, or 12 week cycle.")
+        raise PublicInputError("Choose a 4, 8, or 12 week cycle.")
     starts_at = _date_epoch(payload.get("start_on"))
     ends_at = starts_at + ((duration_weeks * 7) - 1) * 86400
     now = int(time.time())
@@ -228,23 +230,23 @@ def toggle_focus_checkin(db, user_id, cycle_id, payload, *, domain):
     practice_key = _clean(payload.get("practice_key"), 40)
     practice = _practice_lookup(domain).get(practice_key)
     if not practice:
-        raise ValueError("Choose a valid focus-cycle practice.")
+        raise PublicInputError("Choose a valid focus-cycle practice.")
     cycle = db.execute(text(f"""
         SELECT id,starts_at,ends_at,status FROM {prefix}_focus_cycles
         WHERE id=:id AND user_id=:uid
     """), {"id": int(cycle_id), "uid": user_id}).mappings().first()
     if not cycle:
-        raise PermissionError("That focus cycle is not available to this account.")
+        raise PublicPermissionError("That focus cycle is not available to this account.")
     if cycle["status"] != "active":
-        raise ValueError("Only an active focus cycle can receive check-ins.")
+        raise PublicInputError("Only an active focus cycle can receive check-ins.")
     today = date.today()
     start_date = _local_date(cycle["starts_at"])
     end_date = _local_date(cycle["ends_at"])
     if today < start_date or today > end_date:
-        raise ValueError("Today is outside this focus cycle.")
+        raise PublicInputError("Today is outside this focus cycle.")
     day_in_block = ((today - start_date).days % 28) + 1
     if practice["cadence"] == "checkpoint" and day_in_block < 22:
-        raise ValueError("The four-week checkpoint opens during the final week of this block.")
+        raise PublicInputError("The four-week checkpoint opens during the final week of this block.")
     period = _period_key(practice["cadence"], today, start_date)
     values = {
         "uid": user_id, "cycle": int(cycle_id), "practice": practice_key,
@@ -279,15 +281,15 @@ def save_focus_review(db, user_id, cycle_id, payload, *, domain):
         WHERE id=:id AND user_id=:uid
     """), {"id": int(cycle_id), "uid": user_id}).mappings().first()
     if not cycle:
-        raise PermissionError("That focus cycle is not available to this account.")
+        raise PublicPermissionError("That focus cycle is not available to this account.")
     today = date.today()
     start_date = _local_date(cycle["starts_at"])
     if today < start_date:
-        raise ValueError("This focus cycle has not started yet.")
+        raise PublicInputError("This focus cycle has not started yet.")
     day_in_block = ((today - start_date).days % 28) + 1
     cycle_end = start_date + timedelta(days=(int(cycle["duration_weeks"]) * 7) - 1)
     if today <= cycle_end and day_in_block < 22:
-        raise ValueError("The block review opens during the final week of this block.")
+        raise PublicInputError("The block review opens during the final week of this block.")
     current_block = max(1, min(
         int(cycle["duration_weeks"]) // 4,
         ((today - start_date).days // 28) + 1,
@@ -296,11 +298,11 @@ def save_focus_review(db, user_id, cycle_id, payload, *, domain):
         block = int(payload.get("block_number") or current_block)
         energy = int(payload.get("energy_score") or 0) or None
     except (TypeError, ValueError) as exc:
-        raise ValueError("Use valid review values.") from exc
+        raise PublicInputError("Use valid review values.") from exc
     if not 1 <= block <= int(cycle["duration_weeks"]) // 4:
-        raise ValueError("Choose a valid four-week review block.")
+        raise PublicInputError("Choose a valid four-week review block.")
     if energy is not None and not 1 <= energy <= 5:
-        raise ValueError("Energy must be between 1 and 5.")
+        raise PublicInputError("Energy must be between 1 and 5.")
     now = int(time.time())
     values = {
         "uid": user_id, "cycle": int(cycle_id), "block": block,
@@ -312,7 +314,7 @@ def save_focus_review(db, user_id, cycle_id, payload, *, domain):
     }
     if not any((values["evidence"], values["friction"], values["insight"],
                 values["adjustment"])):
-        raise ValueError("Add at least one evidence-based review note.")
+        raise PublicInputError("Add at least one evidence-based review note.")
     db.execute(text(f"""
         INSERT INTO {prefix}_focus_reviews
           (user_id,cycle_id,block_number,evidence,friction,insight,
@@ -330,7 +332,7 @@ def update_focus_cycle(db, user_id, cycle_id, payload, *, domain):
     prefix = _config(domain)["prefix"]
     status = _clean(payload.get("status"), 20)
     if status not in {"completed", "stopped"}:
-        raise ValueError("Choose completed or stopped for this focus cycle.")
+        raise PublicInputError("Choose completed or stopped for this focus cycle.")
     result = db.execute(text(f"""
         UPDATE {prefix}_focus_cycles SET status=:status,updated_at=:now
         WHERE id=:id AND user_id=:uid AND status='active'
@@ -339,7 +341,7 @@ def update_focus_cycle(db, user_id, cycle_id, payload, *, domain):
         "uid": user_id,
     })
     if not result.rowcount:
-        raise PermissionError("That active focus cycle is not available to this account.")
+        raise PublicPermissionError("That active focus cycle is not available to this account.")
     return str(cycle_id)
 
 
