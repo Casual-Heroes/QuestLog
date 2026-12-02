@@ -22,6 +22,7 @@ from django.views.decorators.http import require_http_methods
 from django.views.decorators.csrf import csrf_exempt, csrf_protect
 from django.views.decorators.cache import never_cache
 
+from app.public_errors import public_validation_message
 from app.db import get_db_session
 from app.trusted_client_ip import trusted_client_ip
 from sqlalchemy import bindparam, text
@@ -845,7 +846,7 @@ def api_sl_session_create(request):
         try:
             validate_state_payload(initial_state_payload)
         except ValueError as exc:
-            return JsonResponse({'ok': False, 'error': str(exc)}, status=400)
+            return JsonResponse({'ok': False, 'error': public_validation_message(exc, 'Invalid Journey request.')}, status=400)
 
     with get_db_session() as db:
         cycle_column_available = _journey_cycle_column_available(db)
@@ -2405,7 +2406,7 @@ def api_sl_journey_state(request, token):
             )
         except ValueError as exc:
             db.rollback()
-            return JsonResponse({'ok': False, 'error': str(exc)}, status=400)
+            return JsonResponse({'ok': False, 'error': public_validation_message(exc, 'Invalid Journey request.')}, status=400)
         except JourneyStateUnavailable:
             db.rollback()
             logger.exception('Journey-state write unavailable')
@@ -2446,7 +2447,7 @@ def api_sl_journey_plan(request, token):
             )
         except ValueError as exc:
             db.rollback()
-            return JsonResponse({'ok': False, 'error': str(exc)}, status=400)
+            return JsonResponse({'ok': False, 'error': public_validation_message(exc, 'Invalid Journey request.')}, status=400)
         except JourneyStateUnavailable:
             db.rollback()
             logger.exception('Journey objective write unavailable')

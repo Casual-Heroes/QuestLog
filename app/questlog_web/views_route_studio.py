@@ -11,6 +11,7 @@ from django.views.decorators.http import require_POST
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
+from app.public_errors import PublicInputError, public_validation_message
 from app.db import get_engine
 
 from .helpers import web_admin_required
@@ -41,9 +42,9 @@ def _json_body(request):
     try:
         value = json.loads(request.body or b"{}")
     except (TypeError, ValueError):
-        raise ValueError("Invalid JSON request.")
+        raise PublicInputError("Invalid JSON request.")
     if not isinstance(value, dict):
-        raise ValueError("Request body must be an object.")
+        raise PublicInputError("Request body must be an object.")
     return value
 
 
@@ -123,7 +124,7 @@ def api_route_source_create(request):
                 allowed_games=body.get("allowed_games"),
             )
     except ValueError as error:
-        return JsonResponse({"ok": False, "error": str(error)}, status=400)
+        return JsonResponse({"ok": False, "error": public_validation_message(error, 'Invalid Route Studio request.')}, status=400)
     except IntegrityError:
         return JsonResponse({
             "ok": False,
@@ -161,7 +162,7 @@ def api_route_research_job_create(request):
                 maximum_output_tokens=body.get("maximum_output_tokens", 3000),
             )
     except (TypeError, ValueError) as error:
-        return JsonResponse({"ok": False, "error": str(error)}, status=400)
+        return JsonResponse({"ok": False, "error": public_validation_message(error, 'Invalid Route Studio request.')}, status=400)
     except Exception:
         logger.exception("Route Studio research assignment creation failed")
         return JsonResponse({

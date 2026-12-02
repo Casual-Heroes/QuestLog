@@ -19,6 +19,7 @@ from sqlalchemy import and_, asc, desc, func, or_, text as sa_text
 
 from django.contrib.auth.models import User as DjangoUser
 
+from app.public_errors import PublicInputError, PublicPermissionError, public_validation_message
 from app.questlog_web.models import (
     WebUser, WebCommunity, WebCommunityMember,
     WebLFGGroup, WebLFGGameConfig, WebCreatorProfile,
@@ -6686,10 +6687,10 @@ def _staff_board_clean_config(db, data, authorized_guild=None):
     config['footer'] = str(data.get('footer', '') or '').strip()[:256]
     color = str(data.get('color', '#5865F2') or '').strip().upper()
     if not re.fullmatch(r'#[0-9A-F]{6}', color):
-        raise ValueError('Embed color must use #RRGGBB format')
+        raise PublicInputError('Embed color must use #RRGGBB format')
     config['color'] = color
     if not config['title']:
-        raise ValueError('Enter a board title')
+        raise PublicInputError('Enter a board title')
 
     custom_emoji_pattern = re.compile(r'^<(?:a)?:[A-Za-z0-9_]+:\d+>$')
     for platform in _STAFF_BOARD_PLATFORMS:
@@ -6698,18 +6699,18 @@ def _staff_board_clean_config(db, data, authorized_guild=None):
         channel_id = str(incoming.get('channel_id', '') or '').strip()
         enabled = bool(incoming.get('enabled', False))
         if guild_id and not guild_id.isdigit():
-            raise ValueError(f'Invalid {platform.title()} server')
+            raise PublicInputError(f'Invalid {platform.title()} server')
         if channel_id and not channel_id.isdigit():
-            raise ValueError(f'Invalid {platform.title()} channel')
+            raise PublicInputError(f'Invalid {platform.title()} channel')
         if enabled and (not guild_id or not channel_id):
-            raise ValueError(
+            raise PublicInputError(
                 f'Select a {platform.title()} server and channel before enabling it'
             )
         if guild_id and (
             authorized_guild is None
             or not authorized_guild(platform, guild_id)
         ):
-            raise PermissionError(
+            raise PublicPermissionError(
                 f'The selected {platform.title()} server is not available '
                 'to your linked account'
             )
@@ -6719,13 +6720,13 @@ def _staff_board_clean_config(db, data, authorized_guild=None):
             if guild_id else None
         )
         if guild_id and cache is None:
-            raise ValueError(
+            raise PublicInputError(
                 f'The selected {platform.title()} server is not available'
             )
         if channel_id and not any(
             channel['id'] == channel_id for channel in cache['channels']
         ):
-            raise ValueError(
+            raise PublicInputError(
                 f'The selected {platform.title()} channel is not available'
             )
 
@@ -6767,7 +6768,7 @@ def _staff_board_clean_config(db, data, authorized_guild=None):
             if not role_id and not role_name:
                 continue
             if not selected_role:
-                raise ValueError(
+                raise PublicInputError(
                     f'A selected {platform.title()} role is no longer available'
                 )
             if selected_role['id'] in seen_role_ids:
@@ -6780,7 +6781,7 @@ def _staff_board_clean_config(db, data, authorized_guild=None):
                     or emoji not in cached_emoji
                 )
             ):
-                raise ValueError(
+                raise PublicInputError(
                     f'A selected {platform.title()} emoji is not available'
                 )
             role_members = [
@@ -6892,9 +6893,9 @@ def api_admin_staff_board(request):
         except (json.JSONDecodeError, AttributeError):
             return JsonResponse({'error': 'Invalid JSON'}, status=400)
         except ValueError as error:
-            return JsonResponse({'error': str(error)}, status=400)
+            return JsonResponse({'error': public_validation_message(error, 'Invalid Staff Board settings.')}, status=400)
         except PermissionError as error:
-            return JsonResponse({'error': str(error)}, status=403)
+            return JsonResponse({'error': public_validation_message(error, 'Invalid Staff Board settings.')}, status=403)
 
         row = db.query(WebSiteConfig).filter_by(
             key=_STAFF_BOARD_CONFIG_KEY
@@ -6967,9 +6968,9 @@ def api_admin_staff_board_publish(request):
                 authorized_guild=authorized_guild,
             )
         except ValueError as error:
-            return JsonResponse({'error': str(error)}, status=400)
+            return JsonResponse({'error': public_validation_message(error, 'Invalid Staff Board settings.')}, status=400)
         except PermissionError as error:
-            return JsonResponse({'error': str(error)}, status=403)
+            return JsonResponse({'error': public_validation_message(error, 'Invalid Staff Board settings.')}, status=403)
         targets = [
             platform for platform in _STAFF_BOARD_PLATFORMS
             if config[platform]['enabled']

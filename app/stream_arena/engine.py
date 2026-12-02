@@ -10,6 +10,7 @@ import uuid
 
 from sqlalchemy import text
 
+from app.public_errors import PublicInputError
 from .catalog import (
     ARENA_EVENT_CATALOG,
     ENCOUNTER_CATALOG,
@@ -133,11 +134,11 @@ def configure_stream_automation(db, session_id, enabled, interval_seconds,
     )
     kind = str(encounter_type or "mixed").strip().lower()
     if kind not in AUTOMATION_ENCOUNTER_TYPES:
-        raise ValueError("Unknown automated encounter type")
+        raise PublicInputError("Unknown automated encounter type")
     game = str(game_filter or "").strip()
     known_games = {definition["game"] for definition in ENCOUNTER_CATALOG.values()}
     if game and game not in known_games:
-        raise ValueError("Unknown automated encounter game")
+        raise PublicInputError("Unknown automated encounter game")
     next_spawn_at = current + interval if enabled else None
     db.execute(text(
         "INSERT INTO web_stream_automation "
@@ -174,20 +175,20 @@ def save_stream_automation_rule(db, session_id, *, rule_id=None, rule_name="",
     current = int(now if now is not None else time.time())
     interval = int(interval_seconds)
     if not AUTOMATION_INTERVAL_MIN <= interval <= AUTOMATION_INTERVAL_MAX:
-        raise ValueError("Timers must be between 5 and 120 minutes apart")
+        raise PublicInputError("Timers must be between 5 and 120 minutes apart")
     target = str(target_type or "encounter").strip().lower()
     if target not in AUTOMATION_TARGET_TYPES:
-        raise ValueError("Unknown timer activity type")
+        raise PublicInputError("Unknown timer activity type")
     event = str(event_key or "").strip().lower()
     if target == "event" and event not in ARENA_EVENT_CATALOG:
-        raise ValueError("Choose a valid multi-round event")
+        raise PublicInputError("Choose a valid multi-round event")
     kind = str(encounter_type or "mixed").strip().lower()
     if kind not in AUTOMATION_ENCOUNTER_TYPES:
-        raise ValueError("Unknown automated encounter type")
+        raise PublicInputError("Unknown automated encounter type")
     game = str(game_filter or "").strip()
     known_games = {definition["game"] for definition in ENCOUNTER_CATALOG.values()}
     if game and game not in known_games:
-        raise ValueError("Unknown automated encounter game")
+        raise PublicInputError("Unknown automated encounter game")
     default_name = (
         ARENA_EVENT_CATALOG[event]["short_name"]
         if target == "event" else "Random encounters"
@@ -201,7 +202,7 @@ def save_stream_automation_rule(db, session_id, *, rule_id=None, rule_name="",
             "AND session_id=:session_id FOR UPDATE"
         ), {"rule_id": int(rule_id), "session_id": session_id}).first()
         if not existing:
-            raise ValueError("Timer was not found")
+            raise PublicInputError("Timer was not found")
         db.execute(text(
             "UPDATE web_stream_automation_rules SET rule_name=:rule_name, "
             "enabled=:enabled, target_type=:target_type, event_key=:event_key, "
@@ -222,7 +223,7 @@ def save_stream_automation_rule(db, session_id, *, rule_id=None, rule_name="",
             "WHERE session_id=:session_id"
         ), {"session_id": session_id}).scalar() or 0)
         if count >= MAX_AUTOMATION_RULES:
-            raise ValueError(f"A session can have at most {MAX_AUTOMATION_RULES} timers")
+            raise PublicInputError(f"A session can have at most {MAX_AUTOMATION_RULES} timers")
         inserted = db.execute(text(
             "INSERT INTO web_stream_automation_rules "
             "(session_id, rule_name, enabled, target_type, event_key, "

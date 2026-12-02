@@ -11,6 +11,7 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST, require_safe
 from django_ratelimit.decorators import ratelimit
 
+from app.public_errors import PublicInputError, public_validation_message
 from app.db import get_db_session
 from app.lfg.lfg_api_auth import (
     APIAuthError, api_error, remember_idempotent_response,
@@ -37,9 +38,9 @@ def _payload(request):
     try:
         value = json.loads(request.body.decode("utf-8") or "{}")
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-        raise ValueError("Send a valid JSON object.") from exc
+        raise PublicInputError("Send a valid JSON object.") from exc
     if not isinstance(value, dict):
-        raise ValueError("Send a valid JSON object.")
+        raise PublicInputError("Send a valid JSON object.")
     return value
 
 
@@ -62,7 +63,7 @@ def _service_write(request, operation):
     except APIAuthError as exc:
         return api_error(exc.code, exc.message, exc.status)
     except (TypeError, ValueError, PermissionError) as exc:
-        return api_error("invalid_highlight_update", str(exc), 400)
+        return api_error("invalid_highlight_update", public_validation_message(exc, "Invalid Highlight Hunter request."), 400)
 
 
 @csrf_exempt
@@ -135,7 +136,7 @@ def api_highlight_service_state(request):
     except APIAuthError as exc:
         return api_error(exc.code, exc.message, exc.status)
     except ValueError as exc:
-        return api_error("invalid_cursor", str(exc), 400)
+        return api_error("invalid_cursor", public_validation_message(exc, "Invalid Highlight Hunter limit or cursor."), 400)
 
 
 @csrf_exempt
@@ -199,7 +200,7 @@ def api_highlight_pin(request, clip_id):
             set_pin(db, request.web_user.id, clip_id, value)
         return JsonResponse({"ok": True, "pinned": value})
     except ValueError as exc:
-        return JsonResponse({"ok": False, "error": str(exc)}, status=400)
+        return JsonResponse({"ok": False, "error": public_validation_message(exc, "Invalid Highlight Hunter request.")}, status=400)
 
 
 @web_verified_required
@@ -213,7 +214,7 @@ def api_highlight_remove(request, clip_id):
             remove_from_feed(db, clip_id, user_id=request.web_user.id)
         return JsonResponse({"ok": True, "removed": True})
     except ValueError as exc:
-        return JsonResponse({"ok": False, "error": str(exc)}, status=400)
+        return JsonResponse({"ok": False, "error": public_validation_message(exc, "Invalid Highlight Hunter request.")}, status=400)
 
 
 @web_verified_required
@@ -242,7 +243,7 @@ def api_admin_highlight_remove(request, clip_id):
             )
         return JsonResponse({"ok": True, "removed": True})
     except ValueError as exc:
-        return JsonResponse({"ok": False, "error": str(exc)}, status=400)
+        return JsonResponse({"ok": False, "error": public_validation_message(exc, "Invalid Highlight Hunter request.")}, status=400)
 
 
 @add_web_user_context
@@ -283,7 +284,7 @@ def api_public_creator_highlights(request, username):
     try:
         limit = _bounded_int(request.GET.get("limit") or 5, "limit", 1, 5)
     except ValueError as exc:
-        return JsonResponse({"error": str(exc)}, status=400)
+        return JsonResponse({"error": public_validation_message(exc, "Invalid Highlight Hunter limit or cursor.")}, status=400)
     with get_db_session() as db:
         if not schema_available(db):
             return JsonResponse({

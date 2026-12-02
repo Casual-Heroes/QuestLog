@@ -11,6 +11,7 @@ from urllib.parse import urlparse
 
 from sqlalchemy import text
 
+from app.public_errors import PublicInputError, PublicPermissionError
 from .clip_reel import clip_reel_schema_available
 
 from app.questlog_web.focus_cycles import cycle_schema_available
@@ -171,7 +172,7 @@ def _url(value):
         return ""
     parsed = urlparse(cleaned)
     if parsed.scheme not in {"http", "https"} or not parsed.netloc:
-        raise ValueError("Use a valid web link beginning with http or https.")
+        raise PublicInputError("Use a valid web link beginning with http or https.")
     return cleaned
 
 
@@ -386,7 +387,7 @@ def toggle_routine(db, user_id, routine_id, payload):
         SELECT id,cadence FROM creator_routines WHERE id=:id AND user_id=:uid AND is_active=1
     """), {"id": int(routine_id), "uid": user_id}).mappings().first()
     if not routine:
-        raise PermissionError("That routine is not available to this creator.")
+        raise PublicPermissionError("That routine is not available to this creator.")
     period = payload.get("period_key") or _period_key(routine["cadence"])
     now = int(time.time())
     existing = db.execute(text("""
@@ -408,10 +409,10 @@ def toggle_routine(db, user_id, routine_id, payload):
 def create_capture(db, user_id, payload):
     title = _clean(payload.get("title"), 200)
     if not title:
-        raise ValueError("Capture the thought before saving it.")
+        raise PublicInputError("Capture the thought before saving it.")
     item_type = payload.get("item_type") or "idea"
     if item_type not in {"idea", "community", "story", "question", "reference", "follow_up"}:
-        raise ValueError("Choose a valid capture type.")
+        raise PublicInputError("Choose a valid capture type.")
     source_stream_id = (
         payload.get("source_plan_id") or payload.get("source_stream_id") or None
     )
@@ -421,7 +422,7 @@ def create_capture(db, user_id, payload):
             SELECT id,run_id FROM creator_streams WHERE id=:id AND user_id=:uid
         """), {"id": int(source_stream_id), "uid": user_id}).mappings().first()
         if not source_stream:
-            raise PermissionError("That calendar plan is not available to this creator.")
+            raise PublicPermissionError("That calendar plan is not available to this creator.")
         existing = db.execute(text("""
             SELECT public_id FROM creator_capture_items
             WHERE user_id=:uid AND source_type='stream' AND source_id=:source
@@ -450,7 +451,7 @@ def create_capture(db, user_id, payload):
 def update_capture(db, user_id, capture_id, payload):
     state = payload.get("state") or "saved"
     if state not in {"new", "saved", "converted", "discarded"}:
-        raise ValueError("Choose a valid inbox action.")
+        raise PublicInputError("Choose a valid inbox action.")
     now = int(time.time())
     result = db.execute(text("""
         UPDATE creator_capture_items SET state=:state,reviewed_at=:reviewed,updated_at=:now
@@ -458,7 +459,7 @@ def update_capture(db, user_id, capture_id, payload):
     """), {"state": state, "reviewed": now if state != "new" else None,
              "now": now, "id": int(capture_id), "uid": user_id})
     if not result.rowcount:
-        raise PermissionError("That inbox item is not available to this creator.")
+        raise PublicPermissionError("That inbox item is not available to this creator.")
     return str(capture_id)
 
 
@@ -469,7 +470,7 @@ def convert_capture(db, user_id, capture_id, payload):
         WHERE id=:id AND user_id=:uid AND state IN ('new','saved')
     """), {"id": int(capture_id), "uid": user_id}).mappings().first()
     if not capture:
-        raise PermissionError("That inbox item is not available to this creator.")
+        raise PublicPermissionError("That inbox item is not available to this creator.")
     project_payload = dict(payload)
     project_payload["title"] = _clean(payload.get("title") or capture["title"], 200)
     project_payload["notes"] = payload.get("notes") or capture.get("body")
@@ -507,10 +508,10 @@ def convert_capture(db, user_id, capture_id, payload):
 def create_task(db, user_id, project_id, payload):
     title = _clean(payload.get("title"), 300)
     if not title:
-        raise ValueError("Describe the next concrete action.")
+        raise PublicInputError("Describe the next concrete action.")
     project = db.execute(text("SELECT id FROM creator_projects WHERE id=:id AND user_id=:uid"), {"id": int(project_id), "uid": user_id}).scalar()
     if not project:
-        raise PermissionError("That project is not available to this creator.")
+        raise PublicPermissionError("That project is not available to this creator.")
     now = int(time.time())
     db.execute(text("""
         INSERT INTO creator_project_tasks (user_id,project_id,title,stage,created_at,updated_at)
@@ -526,7 +527,7 @@ def complete_task(db, user_id, task_id):
         WHERE id=:id AND user_id=:uid
     """), {"now": now, "id": int(task_id), "uid": user_id})
     if not result.rowcount:
-        raise PermissionError("That project action is not available to this creator.")
+        raise PublicPermissionError("That project action is not available to this creator.")
     return str(task_id)
 
 
@@ -535,10 +536,10 @@ def save_project_audience_route(db, user_id, project_id, payload):
         "SELECT id FROM creator_projects WHERE id=:id AND user_id=:uid"
     ), {"id": int(project_id), "uid": user_id}).scalar()
     if not project:
-        raise PermissionError("That project is not available to this creator.")
+        raise PublicPermissionError("That project is not available to this creator.")
     stage = _clean(payload.get("ladder_stage"), 24)
     if stage not in AUDIENCE_LADDER_KEYS:
-        raise ValueError("Choose a valid audience path stage.")
+        raise PublicInputError("Choose a valid audience path stage.")
     now = int(time.time())
     db.execute(text("""
         INSERT INTO creator_project_audience_routes
@@ -560,7 +561,7 @@ def save_weekly_review(db, user_id, payload):
     now = int(time.time())
     energy = int(payload.get("energy_score") or 0) or None
     if energy is not None and not 1 <= energy <= 5:
-        raise ValueError("Energy must be between 1 and 5.")
+        raise PublicInputError("Energy must be between 1 and 5.")
     db.execute(text("""
         INSERT INTO creator_weekly_reviews
           (user_id,week_key,wins,friction,learned,next_focus,energy_score,created_at,updated_at)
@@ -580,7 +581,7 @@ def create_experiment(db, user_id, payload):
     title = _clean(payload.get("title"), 200)
     hypothesis = _clean(payload.get("hypothesis"), 1000)
     if not title or not hypothesis:
-        raise ValueError("Add an experiment and what you expect to learn.")
+        raise PublicInputError("Add an experiment and what you expect to learn.")
     now = int(time.time())
     public_id = _public_id()
     db.execute(text("""
@@ -596,14 +597,14 @@ def create_experiment(db, user_id, payload):
 def update_experiment(db, user_id, experiment_id, payload):
     status = payload.get("status") or "active"
     if status not in {"planned", "active", "completed", "archived"}:
-        raise ValueError("Choose a valid experiment status.")
+        raise PublicInputError("Choose a valid experiment status.")
     result = db.execute(text("""
         UPDATE creator_experiments SET status=:status,result=:result,updated_at=:now
         WHERE id=:id AND user_id=:uid
     """), {"status": status, "result": _clean(payload.get("result"), 8000) or None,
              "now": int(time.time()), "id": int(experiment_id), "uid": user_id})
     if not result.rowcount:
-        raise PermissionError("That experiment is not available to this creator.")
+        raise PublicPermissionError("That experiment is not available to this creator.")
     return str(experiment_id)
 
 
@@ -611,7 +612,7 @@ def create_routine(db, user_id, payload):
     title = _clean(payload.get("title"), 200)
     cadence = payload.get("cadence") or "weekly"
     if not title or cadence not in {"daily", "prep", "post_stream", "weekly", "monthly"}:
-        raise ValueError("Add a routine and choose a valid cadence.")
+        raise PublicInputError("Add a routine and choose a valid cadence.")
     now = int(time.time())
     public_id = _public_id()
     db.execute(text("""
@@ -630,7 +631,7 @@ def delete_routine(db, user_id, routine_id):
         "SELECT id FROM creator_routines WHERE id=:id AND user_id=:uid"
     ), {"id": int(routine_id), "uid": user_id}).scalar()
     if not routine:
-        raise PermissionError("That routine is not available to this creator.")
+        raise PublicPermissionError("That routine is not available to this creator.")
     db.execute(text("DELETE FROM creator_routine_checks WHERE routine_id=:id AND user_id=:uid"), {"id": routine, "uid": user_id})
     db.execute(text("DELETE FROM creator_routines WHERE id=:id AND user_id=:uid"), {"id": routine, "uid": user_id})
     return str(routine)
@@ -640,11 +641,11 @@ def import_media_asset(db, user_id, payload):
     title = _clean(payload.get("title"), 300)
     url = _url(payload.get("public_url"))
     if not title:
-        raise ValueError("Add the source title.")
+        raise PublicInputError("Add the source title.")
     provider = _clean(payload.get("provider"), 32) or "manual"
     external_id = _clean(payload.get("external_id"), 200) or None
     if not url and provider == "manual":
-        raise ValueError("Add the source link.")
+        raise PublicInputError("Add the source link.")
     play_session_id = payload.get("play_session_id") or None
     run_id = payload.get("run_id") or None
     if play_session_id:
@@ -654,7 +655,7 @@ def import_media_asset(db, user_id, payload):
             WHERE ps.id=:id AND ps.user_id=:uid AND COALESCE(s.is_archived,0) != 2
         """), {"id": int(play_session_id), "uid": user_id}).mappings().first()
         if not session:
-            raise PermissionError("That gameplay session is not available to this creator.")
+            raise PublicPermissionError("That gameplay session is not available to this creator.")
         run_id = session["run_id"]
     now = int(time.time())
     public_id = _public_id()
@@ -686,7 +687,7 @@ def delete_media_asset(db, user_id, media_id):
         "SELECT id FROM creator_media_assets WHERE id=:id AND user_id=:uid"
     ), {"id": int(media_id), "uid": user_id}).scalar()
     if not media:
-        raise PermissionError("That source is not available to this creator.")
+        raise PublicPermissionError("That source is not available to this creator.")
     db.execute(text("""
         DELETE FROM creator_project_sources
         WHERE user_id=:uid AND source_type='media' AND source_id=:id

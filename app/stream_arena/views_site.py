@@ -15,6 +15,7 @@ from django.urls import reverse
 from django.views.decorators.http import require_GET, require_POST
 from sqlalchemy import text
 
+from app.public_errors import public_validation_message
 from app.db import get_db_session
 from app.questlog_web.helpers import (
     add_web_user_context,
@@ -1131,7 +1132,7 @@ def api_stream_arena_control(request):
                     "details": exc.details,
                 }, status=exc.status)
             except (TypeError, ValueError) as exc:
-                return JsonResponse({"ok": False, "error": str(exc)}, status=400)
+                return JsonResponse({"ok": False, "error": public_validation_message(exc, 'Invalid Stream Arena settings.')}, status=400)
             db.commit()
             return JsonResponse({"ok": True, "result": result})
         if action == "set_active_mode":
@@ -1326,7 +1327,7 @@ def api_stream_arena_control(request):
                     game_filter=payload.get("game_filter") or "", now=now,
                 )
             except ValueError as exc:
-                return JsonResponse({"ok": False, "error": str(exc)}, status=400)
+                return JsonResponse({"ok": False, "error": public_validation_message(exc, 'Invalid Stream Arena settings.')}, status=400)
             db.commit()
             return JsonResponse({"ok": True, "result": result})
         if action == "configure_automation":
@@ -1352,7 +1353,7 @@ def api_stream_arena_control(request):
                     now=now,
                 )
             except ValueError as exc:
-                return JsonResponse({"ok": False, "error": str(exc)}, status=400)
+                return JsonResponse({"ok": False, "error": public_validation_message(exc, 'Invalid Stream Arena settings.')}, status=400)
             db.commit()
             return JsonResponse({"ok": True, "result": result})
         if action == "cancel_event":

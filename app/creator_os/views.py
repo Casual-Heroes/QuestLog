@@ -13,6 +13,7 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.cache import never_cache
 from django_ratelimit.decorators import ratelimit
 
+from app.public_errors import PublicInputError, public_validation_message
 from app.db import get_db_session
 from .core import (
     MARKER_TYPE_LABELS, PROJECT_FORMAT_LABELS, PROJECT_STATUS_LABELS,
@@ -58,7 +59,7 @@ def creator_os_required(view):
 
 def _error(exc):
     status = 403 if isinstance(exc, PermissionError) else 400
-    return JsonResponse({"ok": False, "error": str(exc)}, status=status)
+    return JsonResponse({"ok": False, "error": public_validation_message(exc, "Invalid CreatorOS request.")}, status=status)
 
 
 def _creator_youtube_videos(service, access_token, channel_id, *, max_results=50):
@@ -636,17 +637,17 @@ def api_creator_os_twitch_sync(request):
                 started = datetime.strptime(str(payload.get("started_at") or ""), "%Y-%m-%d").replace(tzinfo=timezone.utc)
                 ended = datetime.strptime(str(payload.get("ended_at") or ""), "%Y-%m-%d").replace(tzinfo=timezone.utc) + timedelta(days=1)
             except ValueError as exc:
-                raise ValueError("Choose valid start and end dates for the Twitch window.") from exc
+                raise PublicInputError("Choose valid start and end dates for the Twitch window.") from exc
             if ended <= started:
-                raise ValueError("The Twitch window end date must be on or after the start date.")
+                raise PublicInputError("The Twitch window end date must be on or after the start date.")
             started_at = started.isoformat().replace("+00:00", "Z")
             ended_at = ended.isoformat().replace("+00:00", "Z")
         elif window != "all":
-            raise ValueError("Choose all time, 30 days, 90 days, one year, or custom dates.")
+            raise PublicInputError("Choose all time, 30 days, 90 days, one year, or custom dates.")
         with get_db_session() as db:
             profile = db.query(WebCreatorProfile).filter_by(user_id=request.web_user.id).first()
             if not profile or not profile.twitch_user_id:
-                raise ValueError("Connect Twitch on your creator profile before synchronizing clips.")
+                raise PublicInputError("Connect Twitch on your creator profile before synchronizing clips.")
             service = TwitchService()
             token = service.get_app_access_token()
             clips = service.get_clips(
@@ -673,6 +674,10 @@ def api_creator_os_twitch_sync(request):
                 "error_code": type(exc).__name__.lower(),
             },
         )
+        if isinstance(exc, TwitchAPIError):
+            return JsonResponse({
+                "ok": False, "error": "Twitch sync is temporarily unavailable. Try again.",
+            }, status=400)
         return _error(exc)
 
 
@@ -686,13 +691,13 @@ def api_creator_os_youtube_sync(request):
         with get_db_session() as db:
             profile = db.query(WebCreatorProfile).filter_by(user_id=request.web_user.id).first()
             if not profile or not profile.youtube_channel_id or not profile.youtube_access_token:
-                raise ValueError("Connect YouTube on your creator profile before synchronizing videos.")
+                raise PublicInputError("Connect YouTube on your creator profile before synchronizing videos.")
             service = YouTubeService()
             access_token = decrypt_token(profile.youtube_access_token)
             now = int(time.time())
             if profile.youtube_token_expires and profile.youtube_token_expires <= now + 60:
                 if not profile.youtube_refresh_token:
-                    raise ValueError("Reconnect YouTube so CreatorOS can refresh access.")
+                    raise PublicInputError("Reconnect YouTube so CreatorOS can refresh access.")
                 refreshed = service.refresh_access_token(decrypt_token(profile.youtube_refresh_token))
                 access_token = refreshed["access_token"]
                 profile.youtube_access_token = encrypt_token(access_token)
