@@ -2411,8 +2411,9 @@ the original cover URL after a rejected redirect.
 
 ## Proposed 2026-12-01 — Safe provider failure messages
 
-**Status:** Pending owner approval. PR #130 contains the candidate implementation.
-Keep the PR open until the owner approves these exact response changes.
+**Status:** Approved by the owner on 2026-12-01 for the exact Discord,
+FF Logs, and Steam response changes described below. PR #130 contains the
+implementation. Production release and activation are separate.
 
 **Current behavior:** Discord event failure responses and stored event errors
 can include provider response fields or arbitrary exception text. FF Logs sync
