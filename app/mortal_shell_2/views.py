@@ -3,10 +3,11 @@
 import json
 import logging
 import time
-from urllib.parse import quote, urlencode
+from urllib.parse import urlencode
 
 from django.http import Http404, JsonResponse
 from django.shortcuts import redirect, render
+from django.urls import reverse
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_http_methods
 from sqlalchemy import text
@@ -991,14 +992,13 @@ def mortal_shell_2_builder(request):
 
     if request.method == 'POST':
         if not request.web_user:
-            return redirect(
-                f'/ql/login/?next={quote(request.get_full_path())}'
-            )
+            return redirect(reverse(
+                'questlog_web_login', query={'next': request.get_full_path()},
+            ))
         if not request.web_user.email_verified:
-            separator = '&' if '?' in request.get_full_path() else '?'
-            return redirect(
-                request.get_full_path() + separator + 'verify_required=1'
-            )
+            query = request.GET.copy()
+            query.appendlist('verify_required', '1')
+            return redirect(reverse('questlog_web_soulslike_builder', query=query))
 
     viewer_id = request.web_user.id if request.web_user else 0
 
@@ -1200,10 +1200,11 @@ def mortal_shell_2_builder(request):
             if request.POST.get('builder_action') == 'save_and_test':
                 boss_id = str(request.POST.get('matchup_boss') or '')[:160]
                 if boss_id in valid_boss_ids:
-                    return redirect(
-                        '/soulslike/mortal-shell-2/bosses/'
-                        f'{quote(boss_id, safe="")}/?build={quote(token, safe="")}'
-                    )
+                    return redirect(reverse(
+                        'questlog_web_ms2_boss_detail',
+                        kwargs={'source_id': boss_id},
+                        query={'build': token},
+                    ))
             save_status = 'saved' if saved else 'unchanged'
             if request.POST.get('builder_action') == 'start_run':
                 return redirect(

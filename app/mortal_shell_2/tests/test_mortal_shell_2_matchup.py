@@ -184,6 +184,27 @@ class MortalShell2AnonymousAccessTests(SimpleTestCase):
         self.assertEqual(response.status_code, 302)
         self.assertIn('/login/', response['Location'])
 
+    def test_unverified_cloud_save_returns_to_builder_with_same_query_values(self):
+        from inspect import unwrap
+        from types import SimpleNamespace
+        from urllib.parse import parse_qs, urlsplit
+        from app.mortal_shell_2.views import mortal_shell_2_builder
+
+        request = self.factory.post(
+            '/soulslike/builder/?game=mortal_shell_2&tag=one&tag=two',
+            {'game': 'mortal_shell_2'},
+        )
+        request.session = {}
+        request.web_user = SimpleNamespace(email_verified=False)
+        response = unwrap(mortal_shell_2_builder)(request)
+
+        self.assertEqual(response.status_code, 302)
+        destination = urlsplit(response['Location'])
+        self.assertEqual(destination.path, '/soulslike/builder/')
+        self.assertEqual(parse_qs(destination.query), {
+            'game': ['mortal_shell_2'], 'tag': ['one', 'two'], 'verify_required': ['1'],
+        })
+
     @patch('app.questlog_web.helpers.get_web_user', return_value=None)
     def test_anonymous_player_can_calculate_matchup(self, _get_web_user):
         from app.mortal_shell_2.views import mortal_shell_2_matchup_preview
