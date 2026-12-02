@@ -101,6 +101,15 @@ class AuthRedirectSecurityTests(SimpleTestCase):
     def setUp(self):
         self.factory = RequestFactory()
 
+    def test_registration_email_shape(self):
+        for email in ('player@example.com', 'first.last+tag@sub.example.com'):
+            with self.subTest(email=email):
+                self.assertTrue(views_auth._valid_registration_email(email))
+        for email in ('', '@example.com', 'player@example', 'player@.com',
+                      'player@example.', 'player@@example.com', 'player @example.com'):
+            with self.subTest(email=email):
+                self.assertFalse(views_auth._valid_registration_email(email))
+
     def test_safe_redirect_allows_only_local_absolute_paths(self):
         self.assertEqual(
             safe_redirect_url('/soulslike/runs/?active=1'),

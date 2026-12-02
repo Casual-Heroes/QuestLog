@@ -25,27 +25,37 @@ from .content_moderation import reject_executable_markup
 logger = logging.getLogger(__name__)
 
 _INDIE_COVER_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), 'media', 'uploads', 'indie')
-_ALLOWED_COVER_HOSTS = ('images.igdb.com', 'cdn.cloudflare.steamstatic.com', 'steamcdn-a.akamaihd.net', 'shared.cloudflare.steamstatic.com')
+_COVER_ORIGINS = {
+    'images.igdb.com': 'https://images.igdb.com',
+    'cdn.cloudflare.steamstatic.com': 'https://cdn.cloudflare.steamstatic.com',
+    'steamcdn-a.akamaihd.net': 'https://steamcdn-a.akamaihd.net',
+    'shared.cloudflare.steamstatic.com': 'https://shared.cloudflare.steamstatic.com',
+}
 _COVER_REDIRECT_STATUSES = {301, 302, 303, 307, 308}
 _MAX_COVER_REDIRECTS = 5
 _MAX_COVER_BYTES = 2 * 1024 * 1024
 
 
-def _approved_cover_target(url):
+def _approved_cover_target(url: str) -> str | None:
     parsed = urlsplit(url)
-    return parsed.scheme == 'https' and parsed.netloc in _ALLOWED_COVER_HOSTS
+    origin = _COVER_ORIGINS.get(parsed.netloc)
+    if parsed.scheme != 'https' or origin is None:
+        return None
+    # Build the request from a fixed origin and the parsed path and query.
+    return origin + (parsed.path or '/') + ('?' + parsed.query if parsed.query else '')
 
 
 def _download_cover(url):
     for hop in range(_MAX_COVER_REDIRECTS + 1):
-        if not _approved_cover_target(url):
+        target = _approved_cover_target(url)
+        if target is None:
             return None
-        with requests.get(url, timeout=8, stream=True, allow_redirects=False) as response:
+        with requests.get(target, timeout=8, stream=True, allow_redirects=False) as response:
             if response.status_code in _COVER_REDIRECT_STATUSES:
                 location = response.headers.get('Location')
                 if not location or hop == _MAX_COVER_REDIRECTS:
                     return None
-                url = urljoin(url, location)
+                url = urljoin(target, location)
                 continue
             response.raise_for_status()
             if not 200 <= response.status_code < 300:

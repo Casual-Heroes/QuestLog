@@ -39,10 +39,10 @@ class IndieCoverSecurityTests(SimpleTestCase):
         )
 
     def test_relative_and_approved_cdn_redirects(self):
-        approved_cdn = 'https://shared.cloudflare.steamstatic.com/cover.png'
+        approved_cdn = 'https://shared.cloudflare.steamstatic.com/cover.png?variant=large'
         responses = [
             self.response(302, location='/image.png'),
-            self.response(307, location=approved_cdn),
+            self.response(307, location=approved_cdn + '#preview'),
             self.response(200),
         ]
         self.fetch.side_effect = responses
@@ -61,6 +61,7 @@ class IndieCoverSecurityTests(SimpleTestCase):
             'https://other.example/image.png',
             'https://images.igdb.com.other.example/image.png',
             'https://images.igdb.com:444/image.png',
+            'https://name@images.igdb.com/image.png',
         ):
             with self.subTest(target=target):
                 self.fetch.reset_mock()

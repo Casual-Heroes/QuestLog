@@ -1103,6 +1103,12 @@ def api_onboarding_interaction(request):
     return JsonResponse({'success': True})
 
 
+def _valid_registration_email(email: str) -> bool:
+    local, _, domain = email.partition('@')
+    return bool(local and '.' in domain[1:-1] and '@' not in domain
+                and not any(character.isspace() for character in email))
+
+
 @ratelimit(key='ip', rate='5/h', method='POST', block=True)
 @ratelimit(key='ip', rate='60/h', method='GET', block=True)
 def ql_register(request):
@@ -1272,10 +1278,7 @@ def ql_register(request):
         if not email:
             errors.append("Email is required.")
             failure_details.append('email')
-        elif not (
-            re.fullmatch(r'[^@\s]+@[^@\s]+', email)
-            and '.' in email.partition('@')[2][1:-1]
-        ):
+        elif not _valid_registration_email(email):
             errors.append("Please enter a valid email address.")
             failure_details.append('email')
         elif email.split('@')[-1].lower() in _DISPOSABLE_EMAIL_DOMAINS:
