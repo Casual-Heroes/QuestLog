@@ -10,6 +10,7 @@ import uuid
 
 from sqlalchemy import text
 
+from app.public_errors import PublicInputError
 from .catalog import StreamArenaValidationError, normalize_arena_mode
 
 
@@ -85,26 +86,26 @@ def calculate_chaos_points(base_points, multiplier=HERO_ACTION_MULTIPLIER):
         base = int(base_points)
         factor = Decimal(str(multiplier))
     except (TypeError, ValueError, InvalidOperation) as exc:
-        raise ValueError("Chaos points and multiplier must be numeric") from exc
+        raise PublicInputError("Chaos points and multiplier must be numeric") from exc
     if not 0 <= base <= 100000:
-        raise ValueError("Chaos base points must be between 0 and 100000")
+        raise PublicInputError("Chaos base points must be between 0 and 100000")
     if not Decimal("0.00") <= factor <= Decimal("10.00"):
-        raise ValueError("Chaos multiplier must be between 0 and 10")
+        raise PublicInputError("Chaos multiplier must be between 0 and 10")
     return int((Decimal(base) * factor).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
 
 
 def normalize_chaos_threshold(value):
     """Accept any positive whole-number goal supported by meter storage."""
     if isinstance(value, bool):
-        raise ValueError("Chaos goal must be a positive whole number")
+        raise PublicInputError("Chaos goal must be a positive whole number")
     raw = str(value if value is not None else "").strip()
     if not raw.isdigit():
-        raise ValueError("Chaos goal must be a positive whole number")
+        raise PublicInputError("Chaos goal must be a positive whole number")
     threshold = int(raw)
     if threshold < 1:
-        raise ValueError("Chaos goal must be at least 1 point")
+        raise PublicInputError("Chaos goal must be at least 1 point")
     if threshold > MYSQL_UNSIGNED_BIGINT_MAX:
-        raise ValueError("Chaos goal is too large to store safely")
+        raise PublicInputError("Chaos goal is too large to store safely")
     return threshold
 
 
@@ -211,7 +212,7 @@ def record_chaos_event(db, session_id, *, mode, source_type, source_ref,
     reference = str(source_ref or "").strip()[:220]
     action = str(action_key or "").strip().lower()[:80]
     if not source or not reference or not action:
-        raise ValueError("Chaos source type, source reference, and action are required")
+        raise PublicInputError("Chaos source type, source reference, and action are required")
     applied = calculate_chaos_points(base_points, multiplier)
     public_id = uuid.uuid4().hex
     inserted = db.execute(text(
@@ -354,7 +355,7 @@ def configure_chaos_meter(db, session_id, mode, threshold_points, now=None):
         "AND mode=:mode FOR UPDATE"
     ), {"session_id": session_id, "mode": event_mode}).mappings().first()
     if meter["status"] == "triggered":
-        raise ValueError("Reset the triggered Chaos meter before changing its threshold")
+        raise PublicInputError("Reset the triggered Chaos meter before changing its threshold")
     points = min(threshold, max(0, int(meter["current_points"] or 0)))
     status = "triggered" if points >= threshold else "building"
     db.execute(text(

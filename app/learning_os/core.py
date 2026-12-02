@@ -18,6 +18,7 @@ from django.core.exceptions import ValidationError
 from django.core.validators import URLValidator
 from sqlalchemy import text
 
+from app.public_errors import PublicInputError, PublicPermissionError
 from app.questlog_web.focus_cycles import LEARNING_CYCLE_DDL, cycle_schema_available, load_focus_cycles
 
 SCHEMA_VERSION = "learning-os.focus-cycles.v3"
@@ -203,7 +204,7 @@ def parse_payload(request):
         try:
             return json.loads(request.body.decode("utf-8") or "{}")
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-            raise ValueError("Send a valid JSON request.") from exc
+            raise PublicInputError("Send a valid JSON request.") from exc
     return request.POST.dict()
 
 
@@ -218,7 +219,7 @@ def _public_id():
 def _clean(value, limit, *, required=False, label="Value"):
     result = " ".join(str(value or "").strip().split())[:limit]
     if required and not result:
-        raise ValueError(f"{label} is required.")
+        raise PublicInputError(f"{label} is required.")
     return result
 
 
@@ -230,9 +231,9 @@ def _integer(value, minimum, maximum, *, label):
     try:
         result = int(value)
     except (TypeError, ValueError) as exc:
-        raise ValueError(f"{label} must be a whole number.") from exc
+        raise PublicInputError(f"{label} must be a whole number.") from exc
     if result < minimum or result > maximum:
-        raise ValueError(f"{label} must be between {minimum} and {maximum}.")
+        raise PublicInputError(f"{label} must be between {minimum} and {maximum}.")
     return result
 
 
@@ -242,12 +243,12 @@ def _optional_id(db, user_id, table_name, value, label):
     identifier = _integer(value, 1, 2**63 - 1, label=label)
     allowed = {"learning_subjects", "learning_goals"}
     if table_name not in allowed:
-        raise ValueError("Invalid relationship target.")
+        raise PublicInputError("Invalid relationship target.")
     owned = db.execute(text(
         f"SELECT id FROM {table_name} WHERE id=:id AND user_id=:uid"
     ), {"id": identifier, "uid": user_id}).scalar()
     if not owned:
-        raise PermissionError(f"That {label.lower()} is not available.")
+        raise PublicPermissionError(f"That {label.lower()} is not available.")
     return identifier
 
 
@@ -257,17 +258,17 @@ def _date_epoch(value):
     try:
         return int(time.mktime(time.strptime(str(value)[:10], "%Y-%m-%d")))
     except (TypeError, ValueError) as exc:
-        raise ValueError("Use a valid date.") from exc
+        raise PublicInputError("Use a valid date.") from exc
 
 
 def _datetime_epoch(value):
     if value in (None, ""):
-        raise ValueError("Choose a study date and time.")
+        raise PublicInputError("Choose a study date and time.")
     try:
         parsed = datetime.fromisoformat(str(value)[:16])
         return int(time.mktime(parsed.timetuple()))
     except (TypeError, ValueError) as exc:
-        raise ValueError("Use a valid study date and time.") from exc
+        raise PublicInputError("Use a valid study date and time.") from exc
 
 
 def _advance_epoch(epoch, frequency, interval, position):
@@ -291,7 +292,7 @@ def _source_url(value):
     try:
         URLValidator(schemes=("http", "https"))(result)
     except ValidationError as exc:
-        raise ValueError("Source URL must be a valid http or https address.") from exc
+        raise PublicInputError("Source URL must be a valid http or https address.") from exc
     return result
 
 
@@ -321,7 +322,7 @@ def create_subject(db, user_id, payload):
     if db.execute(text("""
         SELECT id FROM learning_subjects WHERE user_id=:uid AND title=:title LIMIT 1
     """), {"uid": user_id, "title": title}).scalar():
-        raise ValueError("That subject already exists.")
+        raise PublicInputError("That subject already exists.")
     db.execute(text("""
         INSERT INTO learning_subjects
           (public_id,user_id,title,description,status,target_date,created_at,updated_at)
@@ -374,7 +375,7 @@ def create_goal(db, user_id, payload):
 def update_goal(db, user_id, goal_id, payload):
     status = _clean(payload.get("status", "active"), 20)
     if status not in GOAL_STATUSES:
-        raise ValueError("Choose a valid goal status.")
+        raise PublicInputError("Choose a valid goal status.")
     progress = _integer(payload.get("progress_percent", 0), 0, 100, label="Progress")
     if status == "completed":
         progress = 100
@@ -382,7 +383,7 @@ def update_goal(db, user_id, goal_id, payload):
         "SELECT id FROM learning_goals WHERE id=:id AND user_id=:uid"
     ), {"id": goal_id, "uid": user_id}).scalar()
     if not owned:
-        raise PermissionError("That goal is not available.")
+        raise PublicPermissionError("That goal is not available.")
     db.execute(text("""
         UPDATE learning_goals SET status=:status,progress_percent=:progress,updated_at=:now
         WHERE id=:id AND user_id=:uid
@@ -395,11 +396,11 @@ def create_note(db, user_id, payload):
     public_id = _public_id()
     note_type = _clean(payload.get("note_type", "note"), 20)
     if note_type not in NOTE_TYPES:
-        raise ValueError("Choose a valid note type.")
+        raise PublicInputError("Choose a valid note type.")
     subject_id = _optional_id(db, user_id, "learning_subjects", payload.get("subject_id"), "Subject")
     body = _text(payload.get("body"), 30000)
     if not body:
-        raise ValueError("Note text is required.")
+        raise PublicInputError("Note text is required.")
     db.execute(text("""
         INSERT INTO learning_notes
           (public_id,user_id,subject_id,title,body,note_type,source_url,created_at,updated_at)
@@ -416,7 +417,7 @@ def create_study_session(db, user_id, payload):
     public_id = _public_id()
     method = _clean(payload.get("method", "other"), 20)
     if method not in STUDY_METHODS:
-        raise ValueError("Choose a valid study method.")
+        raise PublicInputError("Choose a valid study method.")
     subject_id = _optional_id(db, user_id, "learning_subjects", payload.get("subject_id"), "Subject")
     goal_id = _optional_id(db, user_id, "learning_goals", payload.get("goal_id"), "Goal")
     before = payload.get("confidence_before")
@@ -444,7 +445,7 @@ def create_flashcard(db, user_id, payload):
     front = _text(payload.get("front"), 10000)
     back = _text(payload.get("back"), 10000)
     if not front or not back:
-        raise ValueError("Both sides of the flashcard are required.")
+        raise PublicInputError("Both sides of the flashcard are required.")
     db.execute(text("""
         INSERT INTO learning_flashcards
           (public_id,user_id,subject_id,front,back,hint,due_at,created_at,updated_at)
@@ -458,12 +459,12 @@ def create_flashcard(db, user_id, payload):
 def review_flashcard(db, user_id, flashcard_id, payload):
     rating = _clean(payload.get("rating"), 12)
     if rating not in REVIEW_RATINGS:
-        raise ValueError("Choose Again, Hard, Good, or Easy.")
+        raise PublicInputError("Choose Again, Hard, Good, or Easy.")
     card = db.execute(text("""
         SELECT id,interval_days FROM learning_flashcards WHERE id=:id AND user_id=:uid
     """), {"id": flashcard_id, "uid": user_id}).mappings().first()
     if not card:
-        raise PermissionError("That flashcard is not available.")
+        raise PublicPermissionError("That flashcard is not available.")
     current = int(card["interval_days"] or 0)
     intervals = {
         "again": 0,
@@ -497,7 +498,7 @@ def create_question(db, user_id, payload):
     prompt = _text(payload.get("prompt"), 10000)
     answer = _text(payload.get("expected_answer"), 10000)
     if not prompt or not answer:
-        raise ValueError("A question and expected answer are required.")
+        raise PublicInputError("A question and expected answer are required.")
     db.execute(text("""
         INSERT INTO learning_questions
           (public_id,user_id,subject_id,prompt,expected_answer,explanation,created_at,updated_at)
@@ -513,7 +514,7 @@ def record_test_attempt(db, user_id, question_id, payload):
         "SELECT id FROM learning_questions WHERE id=:id AND user_id=:uid"
     ), {"id": question_id, "uid": user_id}).scalar()
     if not owned:
-        raise PermissionError("That test question is not available.")
+        raise PublicPermissionError("That test question is not available.")
     score = _integer(payload.get("self_score"), 0, 1, label="Score")
     confidence = payload.get("confidence")
     db.execute(text("""
@@ -532,11 +533,11 @@ def create_reflection(db, user_id, payload):
     public_id = _public_id()
     kind = _clean(payload.get("reflection_type", "reflection"), 20)
     if kind not in REFLECTION_TYPES:
-        raise ValueError("Choose a valid reflection type.")
+        raise PublicInputError("Choose a valid reflection type.")
     subject_id = _optional_id(db, user_id, "learning_subjects", payload.get("subject_id"), "Subject")
     statement = _text(payload.get("statement"), 20000)
     if not statement:
-        raise ValueError("Write the thought you want to remember.")
+        raise PublicInputError("Write the thought you want to remember.")
     db.execute(text("""
         INSERT INTO learning_reflections
           (public_id,user_id,subject_id,reflection_type,statement,evidence,next_step,created_at,updated_at)
@@ -564,10 +565,10 @@ def create_study_plan(db, user_id, payload):
     now = _now()
     method = _clean(payload.get("method", "other"), 20)
     if method not in STUDY_METHODS:
-        raise ValueError("Choose a valid study method.")
+        raise PublicInputError("Choose a valid study method.")
     frequency = _clean(payload.get("recurrence_frequency"), 16)
     if frequency and frequency not in RECURRENCE_FREQUENCIES:
-        raise ValueError("Choose a valid repeat schedule.")
+        raise PublicInputError("Choose a valid repeat schedule.")
     if frequency:
         total = _integer(payload.get("recurrence_total", 1), 1, 52, label="Occurrences")
         interval = _integer(payload.get("recurrence_interval", 1), 1, 12, label="Repeat interval")
@@ -602,15 +603,15 @@ def update_study_plan(db, user_id, plan_id, payload):
         "SELECT * FROM learning_study_plans WHERE id=:id AND user_id=:uid"
     ), {"id": plan_id, "uid": user_id}).mappings().first()
     if not plan:
-        raise PermissionError("That study plan is not available.")
+        raise PublicPermissionError("That study plan is not available.")
     status = _clean(payload.get("status", plan["status"]), 20)
     method = _clean(payload.get("method", plan["method"]), 20)
     if status not in PLAN_STATUSES:
-        raise ValueError("Choose a valid plan status.")
+        raise PublicInputError("Choose a valid plan status.")
     if status == "completed" and plan["status"] != "completed":
-        raise ValueError("Use Complete & log so this study appears in your learning history.")
+        raise PublicInputError("Use Complete & log so this study appears in your learning history.")
     if method not in STUDY_METHODS:
-        raise ValueError("Choose a valid study method.")
+        raise PublicInputError("Choose a valid study method.")
     scheduled = plan["scheduled_at"] if payload.get("scheduled_at") in (None, "") else _datetime_epoch(payload.get("scheduled_at"))
     duration = plan["duration_minutes"] if payload.get("duration_minutes") in (None, "") else _integer(payload.get("duration_minutes"), 1, 1440, label="Duration")
     db.execute(text("""
@@ -634,10 +635,10 @@ def repeat_study_plan(db, user_id, plan_id, payload):
         "SELECT * FROM learning_study_plans WHERE id=:id AND user_id=:uid"
     ), {"id": plan_id, "uid": user_id}).mappings().first()
     if not plan:
-        raise PermissionError("That study plan is not available.")
+        raise PublicPermissionError("That study plan is not available.")
     frequency = _clean(payload.get("recurrence_frequency"), 16)
     if frequency not in RECURRENCE_FREQUENCIES:
-        raise ValueError("Choose daily, weekly, or monthly repetition.")
+        raise PublicInputError("Choose daily, weekly, or monthly repetition.")
     interval = _integer(
         payload.get("recurrence_interval", 1), 1, 12,
         label="Repeat interval",
@@ -706,7 +707,7 @@ def complete_study_plan(db, user_id, plan_id, payload):
         "SELECT * FROM learning_study_plans WHERE id=:id AND user_id=:uid FOR UPDATE"
     ), {"id": plan_id, "uid": user_id}).mappings().first()
     if not plan:
-        raise PermissionError("That study plan is not available.")
+        raise PublicPermissionError("That study plan is not available.")
     if plan.get("completed_session_id"):
         return str(plan_id)
     duration = _integer(
@@ -740,7 +741,7 @@ def delete_study_plan(db, user_id, plan_id):
         "SELECT id FROM learning_study_plans WHERE id=:id AND user_id=:uid"
     ), {"id": plan_id, "uid": user_id}).scalar()
     if not owned:
-        raise PermissionError("That study plan is not available.")
+        raise PublicPermissionError("That study plan is not available.")
     db.execute(text(
         "DELETE FROM learning_study_plans WHERE id=:id AND user_id=:uid"
     ), {"id": plan_id, "uid": user_id})

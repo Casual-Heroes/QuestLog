@@ -8,6 +8,7 @@ from django.utils.text import slugify
 from sqlalchemy import Column, ForeignKey, Integer, String, case, func, inspect, or_
 from sqlalchemy.exc import IntegrityError
 
+from app.public_errors import PublicInputError
 from app.questlog_web.models import Base, WebCommunity, WebCommunityMember
 
 
@@ -56,9 +57,9 @@ def hub_game_name(row, key):
 def hub_games_for_save(community, submitted):
     primary = primary_hub_game(community)
     if not primary:
-        raise ValueError('This Player Hub has no saved main game.')
+        raise PublicInputError('This Player Hub has no saved main game.')
     if not isinstance(submitted, list):
-        raise ValueError('Choose games from the game picker.')
+        raise PublicInputError('Choose games from the game picker.')
     games = [primary]
     seen = {primary.casefold()}
     for value in submitted:

@@ -70,8 +70,10 @@ def api_access_requests(request):
             persist_access_request(
                 connection, access_request, normalized_reason, master_key=load_master_key(),
             )
-    except (json.JSONDecodeError, WardenContractError) as error:
-        return JsonResponse({"ok": False, "error": str(error)}, status=400)
+    except json.JSONDecodeError:
+        return JsonResponse({"ok": False, "error": "Invalid JSON."}, status=400)
+    except WardenContractError as error:
+        return JsonResponse({"ok": False, "error": error.public_message}, status=400)
     except Exception:
         return JsonResponse({
             "ok": False,

@@ -1,5 +1,19 @@
 # QuestLog and Alfador Decisions
 
+## 2026-12-02 — Validation and provider messages
+
+**Status.** Owner approved these fallback messages.
+
+Preserve deliberate validation text, response codes, and authorization.
+Unexpected failures use “Invalid request details.” for discovery and LFG,
+“Invalid Staff Board settings.”, “Invalid Route Studio request.”,
+“Invalid Stream Arena settings.”, “Invalid Journey request.”, “Invalid
+JSON.” for Access Governance, and “Invalid image source” for build comments.
+The remaining approved messages are “Invalid Highlight Hunter request.”,
+“Invalid Highlight Hunter limit or cursor.”, “Invalid LearningOS request.”,
+“Invalid CreatorOS request.”, and “Twitch sync is temporarily unavailable.
+Try again.” These messages exclude native parser and provider diagnostics.
+
 ## 2026-12-02 — Game API input error responses
 
 **Status.** Owner approved these fallback messages.

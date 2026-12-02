@@ -10,6 +10,7 @@ import time
 from urllib.parse import quote, urlsplit
 
 from sqlalchemy import text
+from app.public_errors import PublicInputError
 
 
 CLIP_STATES = {
@@ -42,26 +43,26 @@ def _clean(value, limit):
 def _identifier(value, label):
     result = str(value or "").strip()
     if not _IDENTIFIER.fullmatch(result):
-        raise ValueError(f"{label} is invalid.")
+        raise PublicInputError(f"{label} is invalid.")
     return result
 
 
 def _bounded_int(value, label, minimum, maximum):
     if isinstance(value, bool):
-        raise ValueError(f"{label} is invalid.")
+        raise PublicInputError(f"{label} is invalid.")
     try:
         result = int(value)
     except (TypeError, ValueError) as exc:
-        raise ValueError(f"{label} is invalid.") from exc
+        raise PublicInputError(f"{label} is invalid.") from exc
     if result < minimum or result > maximum:
-        raise ValueError(f"{label} is outside the supported range.")
+        raise PublicInputError(f"{label} is outside the supported range.")
     return result
 
 
 def _drive_urls(file_id):
     file_id = str(file_id or "").strip()
     if not re.fullmatch(r"[A-Za-z0-9_-]{10,200}", file_id):
-        raise ValueError("Drive file ID is invalid.")
+        raise PublicInputError("Drive file ID is invalid.")
     encoded = quote(file_id, safe="")
     return (
         f"https://drive.google.com/file/d/{encoded}/view",
@@ -108,7 +109,7 @@ def start_session(db, user_id, payload):
         WHERE user_id=:uid AND status='active' FOR UPDATE
     """), {"uid": user_id}).scalar()
     if active:
-        raise ValueError("Complete the active highlight session before starting another.")
+        raise PublicInputError("Complete the active highlight session before starting another.")
     now = int(time.time())
     public_id = _public_id()
     db.execute(text("""
@@ -133,11 +134,11 @@ def complete_session(db, user_id, service_session_id, ended_at_ms=None):
         WHERE user_id=:uid AND service_session_id=:service FOR UPDATE
     """), {"uid": user_id, "service": service_id}).mappings().first()
     if not row:
-        raise ValueError("Highlight session was not found.")
+        raise PublicInputError("Highlight session was not found.")
     if row["status"] == "completed":
         return
     if ended < int(row["started_at_ms"]):
-        raise ValueError("Session end cannot be before its start.")
+        raise PublicInputError("Session end cannot be before its start.")
     db.execute(text("""
         UPDATE creator_highlight_sessions SET status='completed',active_slot=NULL,ended_at_ms=:ended,
           updated_at=:now WHERE id=:id AND user_id=:uid
@@ -152,7 +153,7 @@ def _session_row(db, user_id, service_session_id):
     """), {"uid": user_id,
              "service": _identifier(service_session_id, "Session ID")}).mappings().first()
     if not row:
-        raise ValueError("Highlight session was not found.")
+        raise PublicInputError("Highlight session was not found.")
     return row
 
 
@@ -164,26 +165,26 @@ def record_clip(db, user_id, payload):
     duration = _bounded_int(payload.get("duration_seconds"), "Duration", 1, 600)
     state = str(payload.get("state") or "captured").strip().lower()
     if state not in {"captured", "approved", "rejected"}:
-        raise ValueError("A new clip must be captured, approved, or rejected.")
+        raise PublicInputError("A new clip must be captured, approved, or rejected.")
     actor = _clean(payload.get("approval_actor"), 120) or None
     decided = None
     if state in {"approved", "rejected"}:
         if not actor:
-            raise ValueError("Approval and rejection require an actor.")
+            raise PublicInputError("Approval and rejection require an actor.")
         decided = _bounded_int(payload.get("decided_at") or int(time.time()),
                                "Decision time", 1, int(time.time()) + 300)
     score = payload.get("score")
     if score not in (None, ""):
         score = float(score)
         if not math.isfinite(score) or score < 0 or score > 100:
-            raise ValueError("Score must be between 0 and 100.")
+            raise PublicInputError("Score must be between 0 and 100.")
     existing = db.execute(text("""
         SELECT * FROM creator_highlight_clips
         WHERE user_id=:uid AND service_clip_id=:clip FOR UPDATE
     """), {"uid": user_id, "clip": service_clip_id}).mappings().first()
     if existing:
         if int(existing["session_id"]) != int(session["id"]):
-            raise ValueError("A clip cannot move between stream sessions.")
+            raise PublicInputError("A clip cannot move between stream sessions.")
         return transition_clip(db, user_id, service_clip_id, payload)
     now = int(time.time())
     public_id = _public_id()
@@ -212,23 +213,23 @@ def transition_clip(db, user_id, service_clip_id, payload):
         WHERE user_id=:uid AND service_clip_id=:clip FOR UPDATE
     """), {"uid": user_id, "clip": clip_id}).mappings().first()
     if not row:
-        raise ValueError("Highlight clip was not found.")
+        raise PublicInputError("Highlight clip was not found.")
     current = row["state"]
     target = str(payload.get("state") or current).strip().lower()
     if target not in CLIP_STATES:
-        raise ValueError("Clip state is invalid.")
+        raise PublicInputError("Clip state is invalid.")
     if target != current and target not in TRANSITIONS.get(current, set()):
-        raise ValueError(f"Clip state cannot move from {current} to {target}.")
+        raise PublicInputError(f"Clip state cannot move from {current} to {target}.")
     actor = row.get("approval_actor")
     decided_at = row.get("decided_at")
     if target in {"approved", "rejected"} and current == "captured":
         actor = _clean(payload.get("approval_actor"), 120)
         if not actor:
-            raise ValueError("Approval and rejection require an actor.")
+            raise PublicInputError("Approval and rejection require an actor.")
         decided_at = _bounded_int(payload.get("decided_at") or int(time.time()),
                                   "Decision time", 1, int(time.time()) + 300)
     if current == "rejected" and target != "rejected":
-        raise ValueError("Rejected clips cannot be revived.")
+        raise PublicInputError("Rejected clips cannot be revived.")
     drive_file_id = row.get("drive_file_id")
     playback_url = row.get("playback_url")
     embed_url = row.get("embed_url")
@@ -239,7 +240,7 @@ def transition_clip(db, user_id, service_clip_id, payload):
     unavailable_reason = row.get("unavailable_reason")
     if target in {"uploading", "processing", "available", "unavailable"}:
         if not actor or current == "captured":
-            raise ValueError("A clip must be explicitly approved before upload.")
+            raise PublicInputError("A clip must be explicitly approved before upload.")
     if target in {"processing", "available", "unavailable"}:
         drive_file_id = str(payload.get("drive_file_id") or drive_file_id or "").strip()
         playback_url, embed_url = _drive_urls(drive_file_id)
@@ -247,19 +248,19 @@ def transition_clip(db, user_id, service_clip_id, payload):
                                   100 * 1024 * 1024 * 1024)
         checksum = str(payload.get("drive_checksum") or checksum or "").strip()
         if not _CHECKSUM.fullmatch(checksum):
-            raise ValueError("Drive checksum must be MD5 or SHA-256 hex.")
+            raise PublicInputError("Drive checksum must be MD5 or SHA-256 hex.")
     if target in {"available", "unavailable"}:
         checked = _bounded_int(payload.get("availability_checked_at") or int(time.time()),
                                "Availability check time", 1, int(time.time()) + 300)
     if target == "available":
         if payload.get("playback_confirmed") is not True:
-            raise ValueError("Available requires an explicit playback confirmation.")
+            raise PublicInputError("Available requires an explicit playback confirmation.")
         available_at = available_at or int(time.time())
         unavailable_reason = None
     elif target == "unavailable":
         unavailable_reason = _clean(payload.get("unavailable_reason"), 500)
         if not unavailable_reason:
-            raise ValueError("Unavailable clips require a reason.")
+            raise PublicInputError("Unavailable clips require a reason.")
     title = _clean(payload.get("title"), 200) or row["title"]
     now = int(time.time())
     db.execute(text("""
@@ -296,14 +297,14 @@ def set_pin(db, user_id, public_id, pinned):
             WHERE user_id=:uid AND public_id=:public FOR UPDATE
         """), {"uid": user_id, "public": public_id}).scalar()
         if leased and int(leased) >= int(time.time()):
-            raise ValueError("This clip is completing storage cleanup. Try pinning it again shortly.")
+            raise PublicInputError("This clip is completing storage cleanup. Try pinning it again shortly.")
     result = db.execute(text("""
         UPDATE creator_highlight_clips SET pinned=:pinned,updated_at=:now
         WHERE user_id=:uid AND public_id=:public
     """), {"pinned": 1 if pinned else 0, "now": int(time.time()),
              "uid": user_id, "public": public_id})
     if result.rowcount != 1:
-        raise ValueError("Highlight clip was not found.")
+        raise PublicInputError("Highlight clip was not found.")
 
 
 def remove_from_feed(db, public_id, *, user_id=None):
@@ -322,7 +323,7 @@ def remove_from_feed(db, public_id, *, user_id=None):
         WHERE public_id=:public{owner_clause}
     """), values)
     if result.rowcount != 1:
-        raise ValueError("Highlight clip was not found.")
+        raise PublicInputError("Highlight clip was not found.")
     db.execute(text(f"""
         UPDATE creator_highlight_deliveries d
         JOIN creator_highlight_clips c ON c.id=d.clip_id AND c.user_id=d.user_id
@@ -458,16 +459,16 @@ def record_delivery(db, user_id, delivery_id, *, delivered, error=None):
              "delivered": 1 if delivered else 0, "now": int(time.time()),
              "id": int(delivery_id), "uid": user_id})
     if result.rowcount not in {0, 1}:
-        raise ValueError("Delivery update failed.")
+        raise PublicInputError("Delivery update failed.")
 
 
 def authorize_cleanup(db, user_id, payload):
     service_clip_id = _identifier(payload.get("clip_id"), "Clip ID")
     action = _clean(payload.get("action"), 24)
     if action not in {"trash", "permanent_delete"}:
-        raise ValueError("Cleanup authorization action is invalid.")
+        raise PublicInputError("Cleanup authorization action is invalid.")
     if payload.get("ownership_verified") is not True or payload.get("folder_verified") is not True:
-        raise ValueError("Cleanup requires verified ownership and application folder evidence.")
+        raise PublicInputError("Cleanup requires verified ownership and application folder evidence.")
     now = int(time.time())
     clip = db.execute(text("""
         SELECT c.id,c.pinned,c.state,c.storage_expired_at,c.cleanup_token,
@@ -477,12 +478,12 @@ def authorize_cleanup(db, user_id, payload):
         WHERE c.user_id=:uid AND c.service_clip_id=:clip FOR UPDATE
     """), {"uid": user_id, "clip": service_clip_id}).mappings().first()
     if not clip or clip["pinned"]:
-        raise ValueError("Clip is not eligible for storage cleanup.")
+        raise PublicInputError("Clip is not eligible for storage cleanup.")
     if action == "trash":
         if not clip.get("feed_removed_at") and (clip["state"] != "available" or clip["session_status"] == "active"):
-            raise ValueError("Active-feed and non-available clips cannot be removed.")
+            raise PublicInputError("Active-feed and non-available clips cannot be removed.")
     elif clip["state"] != "expired" or not clip["storage_expired_at"]:
-        raise ValueError("Only expired clips can be permanently deleted.")
+        raise PublicInputError("Only expired clips can be permanently deleted.")
     if (clip.get("cleanup_token") and clip.get("cleanup_action") == action
             and int(clip.get("cleanup_expires_at") or 0) >= now):
         return {"cleanup_token": clip["cleanup_token"], "expires_at": clip["cleanup_expires_at"]}
@@ -507,24 +508,24 @@ def record_retention_audit(db, user_id, payload):
     outcome = str(payload.get("outcome") or "denied").lower()
     action = _clean(payload.get("action"), 32)
     if action not in {"dry_run", "trash", "restore", "permanent_delete", "missing"}:
-        raise ValueError("Retention action is invalid.")
+        raise PublicInputError("Retention action is invalid.")
     if outcome not in {"allowed", "denied", "completed", "failed"}:
-        raise ValueError("Retention outcome is invalid.")
+        raise PublicInputError("Retention outcome is invalid.")
     if action in {"trash", "permanent_delete"}:
         if not clip or clip["pinned"] or (clip["state"] not in {"available", "expired"}
                                        and not clip.get("feed_removed_at")):
-            raise ValueError("Clip is not eligible for storage cleanup.")
+            raise PublicInputError("Clip is not eligible for storage cleanup.")
         if payload.get("ownership_verified") is not True or payload.get("folder_verified") is not True:
-            raise ValueError("Cleanup requires verified ownership and application folder evidence.")
+            raise PublicInputError("Cleanup requires verified ownership and application folder evidence.")
         if outcome in {"completed", "failed"}:
             token = str(payload.get("cleanup_token") or "")
             if (not secrets.compare_digest(token, str(clip.get("cleanup_token") or ""))
                     or clip.get("cleanup_action") != action
                     or int(clip.get("cleanup_expires_at") or 0) < int(time.time())):
-                raise ValueError("Cleanup authorization is missing or expired.")
+                raise PublicInputError("Cleanup authorization is missing or expired.")
     evidence = payload.get("evidence") or {}
     if not isinstance(evidence, dict):
-        raise ValueError("Retention evidence must be an object.")
+        raise PublicInputError("Retention evidence must be an object.")
     if action == "missing":
         # Server commit may succeed while the local acknowledgment is lost.
         # Recognize retries after capabilities have already been erased.
@@ -542,7 +543,7 @@ def record_retention_audit(db, user_id, payload):
                 or outcome != "completed" or evidence.get("drive_file_missing") is not True
                 or not clip.get("drive_file_id")
                 or payload.get("drive_file_id") != clip["drive_file_id"]):
-            raise ValueError("Missing-file reconciliation requires a matching removed clip and Drive file.")
+            raise PublicInputError("Missing-file reconciliation requires a matching removed clip and Drive file.")
     allowed_evidence = {
         "server_record_found", "pinned", "state", "ownership_verified",
         "association_verified", "folder_verified", "trashed",

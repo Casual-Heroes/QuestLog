@@ -15,6 +15,7 @@ import time
 from urllib.parse import urlparse
 
 from sqlalchemy import text
+from app.public_errors import PublicInputError
 
 
 SCHEMA_VERSION = "soulslike.route-studio.v1"
@@ -231,7 +232,7 @@ def _public_id(prefix: str) -> str:
 def _clean(value, limit: int, *, required: bool = False) -> str:
     cleaned = " ".join(str(value or "").strip().split())[:limit]
     if required and not cleaned:
-        raise ValueError("A required value is missing.")
+        raise PublicInputError("A required value is missing.")
     return cleaned
 
 
@@ -240,9 +241,9 @@ def validate_game_release(game_key, game_release):
     release = _clean(game_release, 64, required=True)
     expected = GAME_RELEASES.get(game)
     if not expected:
-        raise ValueError("Only Elden Ring and Elden Ring Reforged are available.")
+        raise PublicInputError("Only Elden Ring and Elden Ring Reforged are available.")
     if release != expected:
-        raise ValueError(f"{GAME_LABELS[game]} research must use release {expected}.")
+        raise PublicInputError(f"{GAME_LABELS[game]} research must use release {expected}.")
     return game, release
 
 
@@ -250,16 +251,16 @@ def normalize_source_domain(value):
     raw = _clean(value, 1000, required=True)
     parsed = urlparse(raw if "://" in raw else f"https://{raw}")
     if parsed.scheme not in {"http", "https"} or not parsed.hostname:
-        raise ValueError("Enter a valid HTTP or HTTPS domain.")
+        raise PublicInputError("Enter a valid HTTP or HTTPS domain.")
     host = parsed.hostname.rstrip(".").lower()
     if host == "localhost" or host.endswith(".local"):
-        raise ValueError("Private and local sources are not permitted.")
+        raise PublicInputError("Private and local sources are not permitted.")
     try:
         address = ipaddress.ip_address(host)
     except ValueError:
         address = None
     if address and not address.is_global:
-        raise ValueError("Private and local sources are not permitted.")
+        raise PublicInputError("Private and local sources are not permitted.")
     return host
 
 
@@ -362,10 +363,10 @@ def create_source(db, *, owner_id, domain, display_name, acquisition_mode,
     host = normalize_source_domain(domain)
     mode = _clean(acquisition_mode, 32, required=True)
     if mode not in ACQUISITION_MODES:
-        raise ValueError("Unsupported acquisition method.")
+        raise PublicInputError("Unsupported acquisition method.")
     games = sorted(set(allowed_games or ()))
     if not games or any(game not in GAME_RELEASES for game in games):
-        raise ValueError("Choose at least one supported game lane.")
+        raise PublicInputError("Choose at least one supported game lane.")
     now = int(time.time())
     public_id = _public_id("rrs")
     db.execute(text("""

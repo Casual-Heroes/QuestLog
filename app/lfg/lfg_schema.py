@@ -24,6 +24,7 @@ from urllib.parse import urlparse
 
 from sqlalchemy import bindparam, inspect, text
 from sqlalchemy.exc import SQLAlchemyError
+from app.public_errors import PublicInputError
 
 
 SCHEMA_VERSION = 1
@@ -31,7 +32,7 @@ FIELD_INPUTS = {"select", "multi_select", "text", "number", "ffxiv_job"}
 FIELD_SCOPES = {"member", "group"}
 
 
-class LFGSchemaError(ValueError):
+class LFGSchemaError(PublicInputError):
     pass
 
 

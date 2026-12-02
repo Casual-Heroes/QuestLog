@@ -17,6 +17,7 @@ from django.conf import settings
 from dateutil.relativedelta import relativedelta
 from sqlalchemy import text
 
+from app.public_errors import PublicInputError, PublicPermissionError
 from .operating import AUDIENCE_LADDER, OPERATING_DDL, load_operating_system
 from .clip_reel import (
     CLIP_REEL_DDL, clip_reel_schema_available, empty_clip_reel, load_clip_reel,
@@ -273,9 +274,9 @@ def _duration_minutes(value, current=None):
     try:
         hours = float(value)
     except (TypeError, ValueError) as exc:
-        raise ValueError("Enter the number of hours you plan to spend.") from exc
+        raise PublicInputError("Enter the number of hours you plan to spend.") from exc
     if hours < 0.25 or hours > 24:
-        raise ValueError("Planned time must be between 0.25 and 24 hours.")
+        raise PublicInputError("Planned time must be between 0.25 and 24 hours.")
     return int(round(hours * 60))
 
 
@@ -546,7 +547,7 @@ def _safe_url(value):
         return None
     parsed = urlparse(cleaned)
     if parsed.scheme not in {"http", "https"} or not parsed.netloc:
-        raise ValueError("Use a valid web link beginning with http or https.")
+        raise PublicInputError("Use a valid web link beginning with http or https.")
     return cleaned
 
 
@@ -581,7 +582,7 @@ def _epoch(value):
             parsed = parsed.astimezone()
         return int(parsed.timestamp())
     except (TypeError, ValueError, OverflowError):
-        raise ValueError("Choose a valid date and time.")
+        raise PublicInputError("Choose a valid date and time.")
 
 
 def _decorate_labels(item):
@@ -1423,16 +1424,16 @@ def _recurrence_request(payload):
     if frequency in {"", "none"}:
         return None, 1, 0
     if frequency not in RECURRENCE_FREQUENCIES:
-        raise ValueError("Choose daily, weekly, or monthly recurrence.")
+        raise PublicInputError("Choose daily, weekly, or monthly recurrence.")
     try:
         interval = int(payload.get("recurrence_interval") or 1)
         repeat_count = int(payload.get("repeat_count") or 0)
     except (TypeError, ValueError) as exc:
-        raise ValueError("Use whole numbers for recurrence.") from exc
+        raise PublicInputError("Use whole numbers for recurrence.") from exc
     if interval < 1 or interval > 12:
-        raise ValueError("Repeat interval must be between 1 and 12.")
+        raise PublicInputError("Repeat interval must be between 1 and 12.")
     if repeat_count < 1 or repeat_count > 52:
-        raise ValueError("Choose between 1 and 52 additional occurrences.")
+        raise PublicInputError("Choose between 1 and 52 additional occurrences.")
     return frequency, interval, repeat_count
 
 
@@ -1450,9 +1451,9 @@ def _recurrence_timestamp(start_epoch, frequency, interval, position):
 
 def _repeat_stream_record(db, user_id, stream, frequency, interval, repeat_count):
     if not stream.get("scheduled_at"):
-        raise ValueError("Choose a start date before making this plan repeat.")
+        raise PublicInputError("Choose a start date before making this plan repeat.")
     if stream.get("recurrence_group_id"):
-        raise ValueError("This plan is already part of a recurring series.")
+        raise PublicInputError("This plan is already part of a recurring series.")
     now = int(time.time())
     group_id = _public_id()
     total = repeat_count + 1
@@ -1492,11 +1493,11 @@ def _repeat_stream_record(db, user_id, stream, frequency, interval, repeat_count
 def create_stream(db, user_id, payload):
     title = _clean(payload.get("title"), 200)
     if not title:
-        raise ValueError("Give this stream or recording a title.")
+        raise PublicInputError("Give this stream or recording a title.")
     run_id = payload.get("run_id") or None
     journey = owned_journey(db, user_id, run_id) if run_id else None
     if run_id and not journey:
-        raise PermissionError("That journey is not available to this creator.")
+        raise PublicPermissionError("That journey is not available to this creator.")
     play_session_id = payload.get("play_session_id") or None
     if play_session_id:
         play_session = db.execute(text("""
@@ -1504,7 +1505,7 @@ def create_stream(db, user_id, payload):
             WHERE id=:id AND user_id=:uid LIMIT 1
         """), {"id": int(play_session_id), "uid": user_id}).mappings().first()
         if not play_session or (run_id and int(play_session["run_id"]) != int(run_id)):
-            raise PermissionError("That gameplay session does not belong to the selected journey.")
+            raise PublicPermissionError("That gameplay session does not belong to the selected journey.")
         run_id = play_session["run_id"]
         journey = owned_journey(db, user_id, run_id)
     now = int(time.time())
@@ -1542,10 +1543,10 @@ def repeat_stream(db, user_id, stream_id, payload):
         "SELECT * FROM creator_streams WHERE id=:id AND user_id=:uid"
     ), {"id": int(stream_id), "uid": user_id}).mappings().first()
     if not stream:
-        raise PermissionError("That calendar plan is not available to this creator.")
+        raise PublicPermissionError("That calendar plan is not available to this creator.")
     frequency, interval, repeat_count = _recurrence_request(payload)
     if not frequency:
-        raise ValueError("Choose how often this plan should repeat.")
+        raise PublicInputError("Choose how often this plan should repeat.")
     return _repeat_stream_record(
         db, user_id, stream, frequency, interval, repeat_count
     )
@@ -1554,17 +1555,17 @@ def repeat_stream(db, user_id, stream_id, payload):
 def create_marker(db, user_id, payload, *, source="web", external_event_id=None):
     marker_type = payload.get("marker_type") or "note"
     if marker_type not in MARKER_TYPES:
-        raise ValueError("Choose a valid moment type.")
+        raise PublicInputError("Choose a valid moment type.")
     stream_id = payload.get("stream_id") or None
     stream = None
     if stream_id:
         stream = db.execute(text("SELECT id,run_id,play_session_id,started_at FROM creator_streams WHERE id=:id AND user_id=:uid"), {"id": int(stream_id), "uid": user_id}).mappings().first()
         if not stream:
-            raise PermissionError("That stream is not available to this creator.")
+            raise PublicPermissionError("That stream is not available to this creator.")
     now_ms = int(time.time() * 1000)
     occurred = int(payload.get("occurred_at_ms") or now_ms)
     if occurred < now_ms - 366 * 86400000 or occurred > now_ms + 86400000:
-        raise ValueError("The moment timestamp is outside the allowed range.")
+        raise PublicInputError("The moment timestamp is outside the allowed range.")
     offset = payload.get("stream_offset_ms")
     if offset is None and stream and stream.get("started_at"):
         offset = max(0, occurred - int(stream["started_at"]) * 1000)
@@ -1594,11 +1595,11 @@ def create_marker(db, user_id, payload, *, source="web", external_event_id=None)
 def create_project(db, user_id, payload, marker_id=None):
     title = _clean(payload.get("title"), 200)
     if not title:
-        raise ValueError("Give the project a working title.")
+        raise PublicInputError("Give the project a working title.")
     project_format = payload.get("format") or "video"
     status = payload.get("status") or "idea"
     if project_format not in PROJECT_FORMATS or status not in PROJECT_STATUSES:
-        raise ValueError("Choose a valid project format and status.")
+        raise PublicInputError("Choose a valid project format and status.")
     now = int(time.time())
     public_id = _public_id()
     db.execute(text("""
@@ -1616,7 +1617,7 @@ def create_project(db, user_id, payload, marker_id=None):
     if marker_id:
         marker = db.execute(text("SELECT id FROM creator_markers WHERE id=:mid AND user_id=:uid"), {"mid": int(marker_id), "uid": user_id}).scalar()
         if not marker:
-            raise PermissionError("That moment is not available to this creator.")
+            raise PublicPermissionError("That moment is not available to this creator.")
         db.execute(text("INSERT INTO creator_project_sources (user_id,project_id,source_type,source_id,created_at) VALUES (:uid,:pid,'marker',:mid,:now)"), {"uid": user_id, "pid": project_id, "mid": marker, "now": now})
         db.execute(text("UPDATE creator_inbox_items SET state='converted',reviewed_at=:now,updated_at=:now WHERE marker_id=:mid AND user_id=:uid"), {"now": now, "mid": marker, "uid": user_id})
         db.execute(text("UPDATE creator_markers SET inbox_status='converted',updated_at=:now WHERE id=:mid AND user_id=:uid"), {"now": now, "mid": marker, "uid": user_id})
@@ -1631,7 +1632,7 @@ def create_project(db, user_id, payload, marker_id=None):
             LIMIT 1
         """), {"sid": int(play_session_id), "uid": user_id}).mappings().first()
         if not play_session:
-            raise PermissionError("That gameplay session is not available to this creator.")
+            raise PublicPermissionError("That gameplay session is not available to this creator.")
         db.execute(text("""
             INSERT INTO creator_project_sources
               (user_id,project_id,source_type,source_id,created_at)
@@ -1653,12 +1654,12 @@ def create_project(db, user_id, payload, marker_id=None):
             """), {"id": int(source_marker_id), "uid": user_id,
                      "sid": play_session["id"]}).scalar()
             if not source_marker_id:
-                raise PermissionError("That marked moment is not available to this creator.")
+                raise PublicPermissionError("That marked moment is not available to this creator.")
         elif source_moment_at:
             moment_at = int(source_moment_at)
             session_end = int(play_session.get("ended_at") or time.time())
             if moment_at < int(play_session["started_at"]) or moment_at > session_end + 60:
-                raise ValueError("That moment is outside the selected gameplay chapter.")
+                raise PublicInputError("That moment is outside the selected gameplay chapter.")
             moment_kind = _clean(payload.get("source_moment_kind"), 32) or "highlight"
             moment_title = _clean(payload.get("source_moment_title"), 1000) or title
             external_event_id = f"{play_session['id']}:{moment_kind}:{moment_at}"
@@ -1696,7 +1697,7 @@ def create_project(db, user_id, payload, marker_id=None):
                 WHERE id=:id AND user_id=:uid AND state!='deleted'
             """), {"id": int(source_media_id), "uid": user_id}).scalar()
             if not source_media_id:
-                raise PermissionError("That media source is not available to this creator.")
+                raise PublicPermissionError("That media source is not available to this creator.")
             db.execute(text("""
                 INSERT IGNORE INTO creator_project_sources
                   (user_id,project_id,source_type,source_id,created_at)
@@ -1709,7 +1710,7 @@ def create_project(db, user_id, payload, marker_id=None):
             WHERE id=:id AND user_id=:uid AND state!='deleted'
         """), {"id": int(payload["source_media_id"]), "uid": user_id}).scalar()
         if not source_media_id:
-            raise PermissionError("That media source is not available to this creator.")
+            raise PublicPermissionError("That media source is not available to this creator.")
         db.execute(text("""
             INSERT IGNORE INTO creator_project_sources
               (user_id,project_id,source_type,source_id,created_at)
@@ -1722,7 +1723,7 @@ def create_project(db, user_id, payload, marker_id=None):
             WHERE id=:id AND user_id=:uid
         """), {"id": int(payload["source_stream_id"]), "uid": user_id}).scalar()
         if not source_stream_id:
-            raise PermissionError("That calendar plan is not available to this creator.")
+            raise PublicPermissionError("That calendar plan is not available to this creator.")
         db.execute(text("""
             INSERT IGNORE INTO creator_project_sources
               (user_id,project_id,source_type,source_id,created_at)
@@ -1740,7 +1741,7 @@ def create_project(db, user_id, payload, marker_id=None):
 
 def review_session(db, user_id, play_session_id, state):
     if state not in {"reviewed", "dismissed"}:
-        raise ValueError("Choose a valid session review action.")
+        raise PublicInputError("Choose a valid session review action.")
     session_id = db.execute(text("""
         SELECT ps.id FROM sl_run_play_sessions ps
         JOIN sl_collection_sessions s
@@ -1750,7 +1751,7 @@ def review_session(db, user_id, play_session_id, state):
         LIMIT 1
     """), {"sid": int(play_session_id), "uid": user_id}).scalar()
     if not session_id:
-        raise PermissionError("That gameplay session is not available to this creator.")
+        raise PublicPermissionError("That gameplay session is not available to this creator.")
     now = int(time.time())
     db.execute(text("""
         INSERT INTO creator_session_reviews
@@ -1763,14 +1764,14 @@ def review_session(db, user_id, play_session_id, state):
 
 def review_inbox_item(db, user_id, marker_id, state):
     if state not in {"reviewed", "discarded"}:
-        raise ValueError("Choose a valid inbox action.")
+        raise PublicInputError("Choose a valid inbox action.")
     marker = db.execute(text("""
         SELECT m.id FROM creator_markers m
         JOIN creator_inbox_items i ON i.marker_id=m.id AND i.user_id=m.user_id
         WHERE m.id=:mid AND m.user_id=:uid LIMIT 1
     """), {"mid": int(marker_id), "uid": user_id}).scalar()
     if not marker:
-        raise PermissionError("That inbox item is not available to this creator.")
+        raise PublicPermissionError("That inbox item is not available to this creator.")
     now = int(time.time())
     db.execute(text("""
         UPDATE creator_inbox_items
@@ -1789,9 +1790,9 @@ def update_project(db, user_id, project_id, payload):
     status = payload.get("status") or "idea"
     title = _clean(payload.get("title"), 200)
     if not title:
-        raise ValueError("Give the project a working title.")
+        raise PublicInputError("Give the project a working title.")
     if project_format not in PROJECT_FORMATS or status not in PROJECT_STATUSES:
-        raise ValueError("Choose a valid project format and status.")
+        raise PublicInputError("Choose a valid project format and status.")
     now = int(time.time())
     result = db.execute(text("""
         UPDATE creator_projects SET title=:title,format=:format,status=:status,
@@ -1806,7 +1807,7 @@ def update_project(db, user_id, project_id, payload):
         "notes": _clean(payload.get("notes"), 8000) or None,
         "due": _epoch(payload.get("due_at")), "now": now})
     if not result.rowcount:
-        raise PermissionError("That project is not available to this creator.")
+        raise PublicPermissionError("That project is not available to this creator.")
     if payload.get("ladder_stage"):
         from .operating import save_project_audience_route
         save_project_audience_route(db, user_id, project_id, payload)
@@ -1818,7 +1819,7 @@ def delete_project(db, user_id, project_id):
         "SELECT id FROM creator_projects WHERE id=:id AND user_id=:uid"
     ), {"id": int(project_id), "uid": user_id}).scalar()
     if not project:
-        raise PermissionError("That project is not available to this creator.")
+        raise PublicPermissionError("That project is not available to this creator.")
     db.execute(text("DELETE FROM creator_project_audience_routes WHERE project_id=:id AND user_id=:uid"), {"id": project, "uid": user_id})
     db.execute(text("DELETE FROM creator_project_tasks WHERE project_id=:id AND user_id=:uid"), {"id": project, "uid": user_id})
     db.execute(text("UPDATE creator_capture_items SET project_id=NULL,state='saved',updated_at=:now WHERE project_id=:id AND user_id=:uid"), {"id": project, "uid": user_id, "now": int(time.time())})
@@ -1847,7 +1848,7 @@ def _journey_update_target(current, stream_id, scope):
 def _stream_delete_target(current, stream_id, scope):
     scope = _clean(scope or "one", 16).lower()
     if scope not in {"one", "future", "all"}:
-        raise ValueError("Choose this event, this and future events, or the entire series.")
+        raise PublicInputError("Choose this event, this and future events, or the entire series.")
     return _journey_update_target(current, stream_id, scope)
 
 
@@ -1859,13 +1860,13 @@ def update_stream(db, user_id, stream_id, payload):
         FROM creator_streams WHERE id=:id AND user_id=:uid
     """), {"id": int(stream_id), "uid": user_id}).mappings().first()
     if not current:
-        raise PermissionError("That stream is not available to this creator.")
+        raise PublicPermissionError("That stream is not available to this creator.")
     status = payload.get("status") or current["status"]
     if status not in {"planned", "ready", "live", "completed", "cancelled"}:
-        raise ValueError("Choose a valid stream status.")
+        raise PublicInputError("Choose a valid stream status.")
     title = _clean(payload.get("title") or current["title"], 200)
     if not title:
-        raise ValueError("Give this stream or recording a title.")
+        raise PublicInputError("Give this stream or recording a title.")
     now = int(time.time())
     result = db.execute(text("""
         UPDATE creator_streams SET title=:title,status=:status,platform=:platform,
@@ -1884,15 +1885,15 @@ def update_stream(db, user_id, stream_id, payload):
         "vod": _safe_url(payload.get("vod_url") if "vod_url" in payload else current["vod_url"]),
         "notes": _clean(payload.get("notes") if "notes" in payload else current["notes"], 4000) or None, "now": now})
     if not result.rowcount:
-        raise PermissionError("That stream is not available to this creator.")
+        raise PublicPermissionError("That stream is not available to this creator.")
     if "run_id" in payload:
         journey_scope = _clean(payload.get("journey_scope") or "one", 16).lower()
         if journey_scope not in {"one", "future", "all"}:
-            raise ValueError("Choose this event, this and future events, or all events.")
+            raise PublicInputError("Choose this event, this and future events, or all events.")
         run_id = payload.get("run_id") or None
         journey = owned_journey(db, user_id, run_id) if run_id else None
         if run_id and not journey:
-            raise PermissionError("That journey is not available to this creator.")
+            raise PublicPermissionError("That journey is not available to this creator.")
         target_where, target_params = _journey_update_target(
             current, stream_id, journey_scope
         )
@@ -1911,12 +1912,12 @@ def update_stream(db, user_id, stream_id, payload):
 def save_stream_segment_note(db, user_id, stream_id, payload):
     segment_key = _clean(payload.get("segment_key"), 32)
     if segment_key not in STREAM_SEGMENT_KEYS:
-        raise ValueError("Choose a valid stream segment.")
+        raise PublicInputError("Choose a valid stream segment.")
     stream = db.execute(text(
         "SELECT id FROM creator_streams WHERE id=:id AND user_id=:uid"
     ), {"id": int(stream_id), "uid": user_id}).scalar()
     if not stream:
-        raise PermissionError("That calendar plan is not available to this creator.")
+        raise PublicPermissionError("That calendar plan is not available to this creator.")
     now = int(time.time())
     db.execute(text("""
         INSERT INTO creator_stream_segment_notes
@@ -1936,7 +1937,7 @@ def delete_stream(db, user_id, stream_id, scope="one"):
         FROM creator_streams WHERE id=:id AND user_id=:uid
     """), {"id": int(stream_id), "uid": user_id}).mappings().first()
     if not current:
-        raise PermissionError("That stream is not available to this creator.")
+        raise PublicPermissionError("That stream is not available to this creator.")
     target_where, target_params = _stream_delete_target(current, stream_id, scope)
     streams = [int(row[0]) for row in db.execute(text(f"""
         SELECT id FROM creator_streams
@@ -1967,7 +1968,7 @@ def delete_marker(db, user_id, marker_id):
         "SELECT id FROM creator_markers WHERE id=:id AND user_id=:uid"
     ), {"id": int(marker_id), "uid": user_id}).scalar()
     if not marker:
-        raise PermissionError("That moment is not available to this creator.")
+        raise PublicPermissionError("That moment is not available to this creator.")
     from .recording_context_store import table_available
     if table_available(db):
         db.execute(text('DELETE FROM creator_recording_moment_contexts WHERE marker_id=:id AND user_id=:uid'),
@@ -1983,11 +1984,11 @@ def create_publication(db, user_id, project_id, payload):
         "SELECT id FROM creator_projects WHERE id=:id AND user_id=:uid"
     ), {"id": int(project_id), "uid": user_id}).scalar()
     if not project:
-        raise PermissionError("That project is not available to this creator.")
+        raise PublicPermissionError("That project is not available to this creator.")
     url = _safe_url(payload.get("public_url"))
     platform = _clean(payload.get("platform"), 32)
     if not url or not platform:
-        raise ValueError("Add the platform and published link.")
+        raise PublicInputError("Add the platform and published link.")
     now = int(time.time())
     db.execute(text("""
         INSERT INTO creator_publications
@@ -2007,18 +2008,18 @@ def delete_publication(db, user_id, publication_id):
         "DELETE FROM creator_publications WHERE id=:id AND user_id=:uid"
     ), {"id": int(publication_id), "uid": user_id})
     if not result.rowcount:
-        raise PermissionError("That publication is not available to this creator.")
+        raise PublicPermissionError("That publication is not available to this creator.")
     return str(publication_id)
 
 
 def attach_project_source(db, user_id, project_id, source_type, source_id):
     if source_type not in {"play_session", "marker", "media", "capture", "stream"}:
-        raise ValueError("Choose a valid source.")
+        raise PublicInputError("Choose a valid source.")
     project = db.execute(text(
         "SELECT id FROM creator_projects WHERE id=:id AND user_id=:uid"
     ), {"id": int(project_id), "uid": user_id}).scalar()
     if not project:
-        raise PermissionError("That project is not available to this creator.")
+        raise PublicPermissionError("That project is not available to this creator.")
     if source_type == "play_session":
         source = db.execute(text("""
             SELECT ps.id FROM sl_run_play_sessions ps
@@ -2042,7 +2043,7 @@ def attach_project_source(db, user_id, project_id, source_type, source_id):
             "SELECT id FROM creator_streams WHERE id=:id AND user_id=:uid"
         ), {"id": int(source_id), "uid": user_id}).scalar()
     if not source:
-        raise PermissionError("That source is not available to this creator.")
+        raise PublicPermissionError("That source is not available to this creator.")
     now = int(time.time())
     db.execute(text("""
         INSERT IGNORE INTO creator_project_sources
@@ -2191,5 +2192,5 @@ def parse_payload(request):
         try:
             return json.loads(request.body.decode("utf-8") or "{}")
         except (UnicodeDecodeError, json.JSONDecodeError):
-            raise ValueError("Send a valid JSON request.")
+            raise PublicInputError("Send a valid JSON request.")
     return request.POST.dict()

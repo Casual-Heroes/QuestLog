@@ -16,6 +16,7 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 from django_ratelimit.core import is_ratelimited
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.public_errors import PublicInputError
 from app.communities_social.gamer_hubs import (
     GamerHub, GamerHubSlug, KINDS, MAX_HUB_GAMES, assign_hub_slug, for_parent, hub_cards, hub_game_name,
     hub_games_for_save, hub_table_available, hub_url_for, selected_igdb_game,
@@ -58,18 +59,18 @@ def _invite(value):
     if not value:
         return None
     if len(value) > 500 or '\\' in value or any(c.isspace() or ord(c) < 33 for c in value):
-        raise ValueError('Enter a valid HTTPS invite link.')
+        raise PublicInputError('Enter a valid HTTPS invite link.')
     try:
         url = urlsplit(value)
         host = (url.hostname or '').lower().removeprefix('www.')
         port = url.port
     except ValueError:
-        raise ValueError('Enter a valid HTTPS invite link.') from None
+        raise PublicInputError('Enter a valid HTTPS invite link.') from None
     short_link = host in SHORT_INVITE_HOSTS and re.fullmatch(r'/' + INVITE_CODE + r'/?', url.path)
     invite_path = host in INVITE_PATH_HOSTS and re.fullmatch(r'/invite/' + INVITE_CODE + r'/?', url.path)
     if (url.scheme != 'https' or url.username is not None or url.password is not None
             or port not in (None, 443) or url.query or url.fragment or not (short_link or invite_path)):
-        raise ValueError('Enter a Discord, Fluxer, Stoat, or Root HTTPS invite link.')
+        raise PublicInputError('Enter a Discord, Fluxer, Stoat, or Root HTTPS invite link.')
     return value
 
 

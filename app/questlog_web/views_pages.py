@@ -22,6 +22,7 @@ from django_ratelimit.decorators import ratelimit
 from sqlalchemy import or_, and_, text, bindparam, func
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.public_errors import PublicInputError
 from .models import (
     WebCreatorProfile, PlatformType, WebUser, WebLFGGroup, WebLFGMember,
     WebServerPoll, WebServerPollOption, WebServerPollVote,
@@ -14922,13 +14923,16 @@ def _sl_build_comment_media(payload, current_image='', current_gif=''):
     raw_image = str(payload.get('image_url', current_image) or '').strip()[:500]
     raw_gif = str(payload.get('gif_url', current_gif) or '').strip()[:500]
     if raw_image and raw_gif:
-        raise ValueError('Choose either an image or a GIF')
+        raise PublicInputError('Choose either an image or a GIF')
     if raw_gif and not _is_valid_giphy_url(raw_gif):
-        raise ValueError('Invalid GIF source')
+        raise PublicInputError('Invalid GIF source')
     if raw_image:
-        parsed = urlparse(raw_image)
+        try:
+            parsed = urlparse(raw_image)
+        except ValueError:
+            raise PublicInputError('Invalid image source') from None
         if parsed.scheme or parsed.netloc or not parsed.path.startswith('/media/uploads/'):
-            raise ValueError('Invalid image source')
+            raise PublicInputError('Invalid image source')
     return raw_image, raw_gif
 
 
@@ -15085,8 +15089,8 @@ def api_sl_build_comment(request, share_token):
     body = sanitize_text(str(payload.get('body', '')).strip())[:2000]
     try:
         image_url, gif_url = _sl_build_comment_media(payload)
-    except ValueError as error:
-        return JsonResponse({'error': str(error)}, status=400)
+    except PublicInputError as error:
+        return JsonResponse({'error': error.public_message}, status=400)
     if not body and not image_url and not gif_url:
         return JsonResponse({'error': 'Comment cannot be empty'}, status=400)
 
@@ -15157,8 +15161,8 @@ def api_sl_build_comment_delete(request, comment_id):
                     current_image=comment['image_url'] or '',
                     current_gif=comment['gif_url'] or '',
                 )
-            except ValueError as error:
-                return JsonResponse({'error': str(error)}, status=400)
+            except PublicInputError as error:
+                return JsonResponse({'error': error.public_message}, status=400)
             if not body and not image_url and not gif_url:
                 return JsonResponse({'error': 'Comment cannot be empty'}, status=400)
             now = int(time.time())

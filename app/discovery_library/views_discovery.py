@@ -9,6 +9,7 @@ import asyncio
 import logging
 from urllib.parse import urlsplit
 
+from app.public_errors import PublicInputError, public_validation_message
 from app.security_logging import safe_exception_summary
 from app.questlog_web.content_moderation import reject_executable_markup
 
@@ -1081,7 +1082,7 @@ def _resolve_discord_invite(url, *, http_get=None):
     """
     code = _discord_invite_code(url)
     if not code:
-        raise ValueError('Enter a valid Discord invite URL.')
+        raise PublicInputError('Enter a valid Discord invite URL.')
 
     if http_get is None:
         import requests as _requests
@@ -1093,13 +1094,13 @@ def _resolve_discord_invite(url, *, http_get=None):
         timeout=8,
     )
     if response.status_code in (404, 410):
-        raise ValueError('That Discord invite is invalid or expired.')
+        raise PublicInputError('That Discord invite is invalid or expired.')
     response.raise_for_status()
     payload = response.json()
     guild = payload.get('guild') or {}
     guild_id = str(guild.get('id') or payload.get('guild_id') or '')
     if not re.fullmatch(r'\d{15,22}', guild_id):
-        raise ValueError('Discord did not return a valid server for that invite.')
+        raise PublicInputError('Discord did not return a valid server for that invite.')
 
     return {
         'guild_id': guild_id,
@@ -2355,7 +2356,7 @@ def api_communities(request):
                     try:
                         invite = _resolve_discord_invite(pid)
                     except ValueError as exc:
-                        return JsonResponse({'error': str(exc)}, status=400)
+                        return JsonResponse({'error': public_validation_message(exc, 'Invalid request details.')}, status=400)
                     except Exception as exc:
                         logger.warning(
                             'community_register: Discord invite resolution failed: %s',
@@ -2819,7 +2820,7 @@ def api_community_detail(request, community_id):
                 try:
                     data['invite_url'] = _invite((value or '').strip())
                 except ValueError as exc:
-                    return JsonResponse({'error': str(exc)}, status=400)
+                    return JsonResponse({'error': public_validation_message(exc, 'Invalid request details.')}, status=400)
             if hub and 'hub_kind' in data:
                 from app.communities_social.gamer_hubs import KINDS
                 kind = data['hub_kind']
@@ -2951,7 +2952,7 @@ def api_community_detail(request, community_id):
                     try:
                         games = hub_games_for_save(community, data['games'])
                     except ValueError as exc:
-                        return JsonResponse({'error': str(exc)}, status=400)
+                        return JsonResponse({'error': public_validation_message(exc, 'Invalid request details.')}, status=400)
                 else:
                     games = [game.strip() for game in (data['games'] or [])
                              if isinstance(game, str) and game.strip()][:20]
@@ -5139,7 +5140,7 @@ def api_community_lfg_schemas(request, community_id):
         try:
             schema = validate_lfg_schema(payload.get('schema') or {})
         except (LFGSchemaError, TypeError, ValueError) as error:
-            return JsonResponse({'error': str(error)}, status=400)
+            return JsonResponse({'error': public_validation_message(error, 'Invalid request details.')}, status=400)
         version = int(existing[1] + 1) if existing else 1
         schema['version'] = version
         schema_json = canonical_lfg_schema_json(schema)

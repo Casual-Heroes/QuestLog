@@ -18,6 +18,7 @@ from django_ratelimit.decorators import ratelimit
 from sqlalchemy import text, inspect, select, update, insert
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.public_errors import PublicInputError, public_validation_message
 from app.db import get_db_session
 from app.questlog_web.helpers import web_login_required, api_login_required
 from app.questlog_web.hub_access import effective_access_mode, hub_user_allowed
@@ -60,10 +61,10 @@ def browser_private(response):
 
 def validate_text(value, maximum, *, required=False):
     if value is not None and not isinstance(value, str):
-        raise ValueError('Use text for this field.')
+        raise PublicInputError('Use text for this field.')
     result = planning.normalize_plain_text(value, maximum)
     if required and not result:
-        raise ValueError('Give your Journey a name.')
+        raise PublicInputError('Give your Journey a name.')
     return result
 
 
@@ -97,7 +98,7 @@ def create_canonical(db, owner, data, *, now=None):
     current = validate_text(data.get('current_goal'), 300)
     next_action = validate_text(data.get('next_action'), 300)
     if data.get('build_id') or data.get('is_hardcore') or data.get('is_public') or data.get('items'):
-        raise ValueError('FFXIV Journeys start private, without Elden Ring builds, competition settings or equipment imports.')
+        raise PublicInputError('FFXIV Journeys start private, without Elden Ring builds, competition settings or equipment imports.')
     token = secrets.token_urlsafe(16)
     result = db.execute(text('INSERT INTO sl_collection_sessions '
         '(user_id,session_token,build_name,game,game_mode,started_at,session_type,timing_mode,'
@@ -153,7 +154,7 @@ def check_creation_allowed(db, user):
         count = db.execute(text('SELECT COUNT(*) FROM sl_collection_sessions WHERE user_id=:owner '
             'AND COALESCE(is_archived,0)!=2'), {'owner':user.id}).scalar()
         if count:
-            raise ValueError('Verify your email before creating another Journey.')
+            raise PublicInputError('Verify your email before creating another Journey.')
 
 
 def create_from_shared_flow(request, data):
@@ -166,7 +167,7 @@ def create_from_shared_flow(request, data):
             prepare_extension(db,request.web_user.id,owned(db,request.web_user.id,result['token']))
         return private(JsonResponse(result))
     except ValueError as error:
-        return private(JsonResponse({'ok':False,'error':str(error)},status=400))
+        return private(JsonResponse({'ok':False,'error':public_validation_message(error, 'Invalid Journey request.')},status=400))
     except (SQLAlchemyError, planning.JourneyStateUnavailable):
         return private(JsonResponse({'ok':False,'error':'Journey planning is unavailable. Nothing was saved.'},status=503))
 

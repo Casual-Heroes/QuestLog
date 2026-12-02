@@ -7,6 +7,7 @@ from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import render
 from django.views.decorators.http import require_GET, require_POST
 
+from app.public_errors import public_validation_message
 from app.db import get_db_session
 from app.questlog_web.helpers import web_login_required
 from app.questlog_web.models import WebUser
@@ -37,7 +38,7 @@ def learning_os_required(view):
 
 def _error(exc):
     status = 403 if isinstance(exc, PermissionError) else 400
-    return JsonResponse({"ok": False, "error": str(exc)}, status=status)
+    return JsonResponse({"ok": False, "error": public_validation_message(exc, "Invalid LearningOS request.")}, status=status)
 
 
 def _dashboard(user_id, *, calendar_mode="month", calendar_date=None):
