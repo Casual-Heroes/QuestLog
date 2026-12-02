@@ -2408,3 +2408,27 @@ The Indie Heroes, RSS, and community suites passed all 45 tests. The cover
 tests exercised direct downloads, cache hits, permitted and rejected redirects,
 redirect loops, oversized responses, failed requests, and saving a game with
 the original cover URL after a rejected redirect.
+
+## Proposed 2026-12-01 — Safe provider failure messages
+
+**Status:** Pending owner approval. PR #130 contains the candidate implementation.
+Keep the PR open until the owner approves these exact response changes.
+
+**Current behavior:** Discord event failure responses and stored event errors
+can include provider response fields or arbitrary exception text. FF Logs sync
+and Steam search can also return internal exception text to their callers.
+
+**Proposed behavior:** Discord event failures use fixed descriptions for
+invalid details, missing permissions, missing resources, rate limits, and a
+general sync failure. FF Logs and Steam search return retry messages. Existing
+success payloads, failure status codes, and missing Discord event recovery
+are preserved.
+
+**Affected clients:** QuestLog community events, the FF Logs sync UI, and
+the site admin Steam search UI. Bot installation and event permissions are
+unchanged.
+
+**Reason and verification:** Keep provider internals out of browser responses,
+stored event errors, and routine logs. Run the targeted Discord cancellation,
+permission, and error-body tests, the focused Django suite, and CodeQL on the
+approved revision and on main after merge.
