@@ -21,11 +21,13 @@ class HighlightDriveCleanupRequired(ValueError):
     def __init__(self, files):
         self.files = list(files)
         self.count = len(self.files)
-        super().__init__(
-            "QuestLog cannot delete these files from your Google Drive. Run "
-            "Highlight Hunter cleanup, delete them in Drive, or confirm that "
-            "you want to delete your QuestLog account while leaving them there."
-        )
+        super().__init__(self.public_message)
+
+    public_message = (
+        "QuestLog cannot delete these files from your Google Drive. Run "
+        "Highlight Hunter cleanup, delete them in Drive, or confirm that "
+        "you want to delete your QuestLog account while leaving them there."
+    )
 
 
 def _available_tables(db):

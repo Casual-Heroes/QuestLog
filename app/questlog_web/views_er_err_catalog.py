@@ -57,6 +57,12 @@ _ENTITY_FILES = {
     "curios": None, "runeforging": None,
     "ashes": None, "classes": None, "spirits": None, "tears": None,
 }
+_CATALOG_FILES = {
+    (game, entity): (game, f"{game}_{filename}.json")
+    for game in _GAME_SLUGS.values()
+    for entity, filename in _ENTITY_FILES.items()
+    if filename
+}
 _ENTITY_LABELS = {
     "goods": "Items & Goods", "npcs": "NPCs", "quests": "Quests",
     "locations": "Locations & Dungeons", "armor": "Armor", "talismans": "Talismans",
@@ -400,14 +406,13 @@ def _phrase_key(value):
 
 @lru_cache(maxsize=6)
 def _raw_catalog_rows(game, entity_type):
-    if game not in _GAME_SLUGS.values() or entity_type not in _ENTITY_FILES:
+    catalog_file = _CATALOG_FILES.get((game, entity_type))
+    if catalog_file is None:
         return ()
-    filename = _ENTITY_FILES[entity_type]
-    if not filename:
-        return ()
+    catalog_game, filename = catalog_file
     try:
         payload = json.loads(
-            (catalog_root(game) / f"{game}_{filename}.json").read_text(encoding="utf-8")
+            (catalog_root(catalog_game) / filename).read_text(encoding="utf-8")
         )
     except (OSError, UnicodeDecodeError, json.JSONDecodeError):
         return ()
