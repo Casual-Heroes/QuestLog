@@ -58,7 +58,7 @@ class SoulslikeDatabaseNavigationTests(SimpleTestCase):
         self.assertIn('id="database-category-select"', navigation_source)
         self.assertIn('class="ql-wiki-nav-group', navigation_source)
         self.assertIn(
-            "window.location.assign(event.target.value)", navigation_source
+            "if (target) window.location.assign(target.href)", navigation_source
         )
         self.assertNotIn(
             'gdb-category-nav flex flex-wrap gap-2 pb-2', database_source
@@ -103,3 +103,10 @@ class SoulslikeDatabaseNavigationTests(SimpleTestCase):
 
         self.assertIn('data-theme="enshrouded"', html)
         self.assertIn('href="/wiki/weapons/"', html)
+
+    def test_map_url_helper_exists_before_inline_page_scripts(self):
+        template = (Path(__file__).resolve().parent / "templates/base.html").read_text()
+        self.assertLess(
+            template.index("window.questlogLocalUrl ="),
+            template.index("{% block content %}"),
+        )

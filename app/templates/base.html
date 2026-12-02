@@ -54,6 +54,14 @@
   {% block alpine_js %}<script nonce="{{ request.csp_nonce }}" defer src="{% static 'vendor/alpine-csp/alpine-csp-3.14.1.min.js' %}"></script>{% endblock %}
   <script nonce="{{ request.csp_nonce }}" defer src="{% static 'vendor/dompurify/purify.min.js' %}?v=3.4.17"></script>
   <script nonce="{{ request.csp_nonce }}" defer src="{% static 'js/xss-protection.js' %}?v=20261003-1"></script>
+  <script nonce="{{ request.csp_nonce }}">
+  window.questlogLocalUrl = function(value) {
+    if (typeof value !== 'string' || !value.startsWith('/') ||
+        value.startsWith('//') || /[\\\u0000-\u0020\u007f]/.test(value)) return null;
+    const url = new URL(value, window.location.origin);
+    return url.origin === window.location.origin ? url : null;
+  };
+  </script>
   {% block extra_css %}{% endblock %}
   {% block head_extra %}{% endblock %}
 </head>
