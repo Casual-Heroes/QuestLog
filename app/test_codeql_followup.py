@@ -55,3 +55,31 @@ class CodeQLFollowupTests(SimpleTestCase):
             "Nox Swordstress & Nox Priest",
         )
         self.assertEqual(_boss_identifier("Boss > Phase <incomplete"), "Boss > Phase <incomplete")
+
+    def test_registration_referrer_classifies_the_host(self):
+        from app.questlog_web.views_auth import _registration_referrer_source
+
+        for referrer, source in (
+            ("", "direct"),
+            ("https://discord.com/channels/123", "discord"),
+            ("https://web.fluxer.app/", "fluxer"),
+            ("https://www.google.co.uk/search", "google"),
+            ("https://questlog.casual-heroes.com/", "internal"),
+            ("https://example.invalid/article/discord.com", "referral"),
+            ("https://discord.com.example.invalid/", "referral"),
+            ("https://example.invalid/?next=google.com", "referral"),
+        ):
+            with self.subTest(referrer=referrer):
+                self.assertEqual(_registration_referrer_source(referrer), source)
+
+    def test_blocked_request_log_omits_request_details(self):
+        from django.test import RequestFactory
+
+        from app.security_middleware import SecurityMiddleware
+
+        request = RequestFactory().get("/.env/fixture-label", REMOTE_ADDR="192.0.2.10")
+        middleware = SecurityMiddleware(lambda _: self.fail("Blocked request reached its view"))
+        with self.assertLogs("app.security_middleware", level="WARNING") as captured:
+            self.assertEqual(middleware(request).status_code, 404)
+        self.assertEqual(len(captured.records), 1)
+        self.assertEqual(captured.records[0].getMessage(), "Blocked suspicious request path")

@@ -54,7 +54,7 @@ class ReviewServer:
                 if not supplied or not secrets.compare_digest(str(supplied), owner.token):
                     return False
                 clean_params = {key: values for key, values in params.items() if key != "token"}
-                location = parsed.path or "/"
+                location = "/" + urllib.parse.quote(parsed.path.lstrip("/"), safe="/%")
                 clean_query = urllib.parse.urlencode(clean_params, doseq=True)
                 if clean_query:
                     location += "?" + clean_query
