@@ -590,3 +590,52 @@ class CreatorOSFoundationTests(SimpleTestCase):
         source = (APP_ROOT / 'core.py').read_text()
         self.assertGreaterEqual(source.count('is_archived,0) != 2'), 4)
         self.assertIn("cps.source_type='play_session'", source)
+
+class ProviderErrorResponseTests(SimpleTestCase):
+    def test_youtube_sync_does_not_return_provider_diagnostics(self):
+        from inspect import unwrap
+        from app.creator_os.views import api_creator_os_youtube_sync
+
+        request = RequestFactory().post('/api/creatoros/media/youtube/sync/')
+        request.web_user = SimpleNamespace(id=7)
+        with (
+            patch('app.creator_os.views.get_db_session') as session,
+            patch('app.services.youtube_service.YouTubeService',
+                  side_effect=YouTubeAPIError('Private upstream details')),
+            patch('app.questlog_web.observability.capture_request_event'),
+        ):
+            session.return_value.__enter__.return_value.query.return_value.filter_by.return_value.first.return_value = (
+                SimpleNamespace(youtube_channel_id='test-channel', youtube_access_token='fixture')
+            )
+            response = unwrap(api_creator_os_youtube_sync)(request)
+
+        self.assertEqual(response.status_code, 400)
+        self.assertJSONEqual(response.content, {
+            'ok': False, 'error': 'YouTube sync is temporarily unavailable. Try again.',
+        })
+
+    def test_flair_remains_saved_when_discord_role_creation_fails(self):
+        from django.contrib.auth.models import AnonymousUser
+        from app.views import api_flair_create
+
+        request = RequestFactory().post('/flairs/create/', {'flair_name': 'Keeper'}, content_type='application/json')
+        request.user = AnonymousUser()
+        request.session = {'discord_user': {'id': '7'}, 'discord_admin_guilds': [{'id': '42'}]}
+        with (
+            patch('app.discord_cache.get_cache') as permission_cache,
+            patch('app.db.get_db_session') as session,
+            patch('app.views.get_bot_session', side_effect=RuntimeError('Private upstream details')),
+        ):
+            permission_cache.return_value.get.return_value = None
+            db = session.return_value.__enter__.return_value
+            db.query.return_value.filter_by.return_value.first.return_value = None
+            response = api_flair_create(request, '42')
+
+        db.commit.assert_called_once()
+        self.assertEqual(response.status_code, 200)
+        import json
+        payload = json.loads(response.content)
+        self.assertTrue(payload['success'])
+        self.assertFalse(payload['role_created'])
+        self.assertEqual(payload['role_info'],
+                         'Flair created but Discord role creation failed: Discord request failed. Try again.')

@@ -4725,8 +4725,8 @@ def api_flair_create(request, guild_id):
                     role_error = "Bot session not available"
                     logger.warning(f"Could not create Discord role for flair '{flair_name}': Bot not connected to guild {guild_id}")
             except Exception as e:
-                role_error = str(e)
-                logger.error(f"Error creating Discord role for flair '{flair_name}' in guild {guild_id}: {e}", exc_info=True)
+                role_error = "Discord request failed. Try again."
+                logger.error("Discord flair role creation failed: %s", type(e).__name__)
 
             return JsonResponse({
                 'success': True,
