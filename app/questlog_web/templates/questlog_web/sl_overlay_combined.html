@@ -791,6 +791,7 @@ body.theme-relic #fighting-boss { font-size:13px !important; }
 <script nonce="{{ request.csp_nonce }}" src="{% static 'questlog_web/csp_event_bindings.js' %}"></script>
 <script nonce="{{ request.csp_nonce }}">
 var POLL_URL = '{{ poll_url|escapejs }}';
+var OVERLAY_KEY = /^#overlay-[1-9][0-9]{0,18}-[a-f0-9]{64}$/.test(location.hash) ? location.hash.slice(1) : '';
 var RELIC_THEME = '{{ overlay_theme|default:"relic"|escapejs }}' === 'relic';
 
 var RAGE_COLORS = RELIC_THEME ? {
@@ -990,7 +991,7 @@ function load() {
     pollTimer = null;
   }
   loadInFlight = true;
-  fetch(POLL_URL, {cache:'no-store'})
+  fetch(POLL_URL, {cache:'no-store', headers: OVERLAY_KEY ? {'X-QuestLog-Overlay-Key': OVERLAY_KEY} : {}})
     .then(function(r){
       if (!r.ok) throw new Error('Combined overlay status failed: HTTP ' + r.status);
       return r.json();
@@ -1105,7 +1106,7 @@ var TOKEN = POLL_URL.match(/session\/([^\/]+)\/status/)?.[1] || '';
 var activeEventSource = null;
 
 function connectSSE() {
-  if (!TOKEN || activeEventSource !== null) return;
+  if (!TOKEN || OVERLAY_KEY || activeEventSource !== null) return;
   var sse = new EventSource('/api/soulslike/session/' + TOKEN + '/stream/');
   activeEventSource = sse;
   sse.onmessage = function(e) {

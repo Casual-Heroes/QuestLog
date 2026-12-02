@@ -1,7 +1,4 @@
-"""
-QuestLog SoulsLike - Collection sessions, death tracking, overlays.
-All session endpoints use the session token as auth - no login required for POSTing.
-"""
+"""QuestLog Soulslike collection sessions, death tracking, and overlays."""
 import json
 import time
 import secrets
@@ -14,7 +11,7 @@ from functools import lru_cache
 from pathlib import Path
 from urllib.parse import urlparse
 
-from django.http import JsonResponse, HttpResponse, StreamingHttpResponse
+from django.http import Http404, JsonResponse, HttpResponse, StreamingHttpResponse
 from django.middleware.csrf import CsrfViewMiddleware
 from django.shortcuts import render, get_object_or_404, redirect
 from django.urls import reverse
@@ -31,6 +28,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from django_ratelimit.decorators import ratelimit
 from .helpers import (
     add_web_user_context,
+    build_admin_audit_log,
     api_login_required,
     web_login_required,
     web_admin_required,
@@ -38,6 +36,9 @@ from .helpers import (
     sanitize_text,
 )
 from .listener_credentials import hash_listener_secret
+from .soulslike_read_access import (
+    PUBLIC_REFERENCE, overlay_boss_list, overlay_reference, replace_overlay_credential, resolve_journey_read,
+)
 from app.alfador_tracker.gameplay_bridge import legacy_write_conflict as _native_tracker_conflict
 from .soulslike_boss_catalog import (
     boss_is_superseded,
@@ -1620,7 +1621,15 @@ def api_sl_session_status(request, token):
     """Return the authoritative run snapshot for pages, apps, and overlays."""
     now = int(time.time())
     compact = request.GET.get('compact') == '1'
+    uid = _owner_uid_from_request(request)
+    overlay_key = request.headers.get('X-QuestLog-Overlay-Key', '')
     with get_db_session() as db:
+        access = resolve_journey_read(db, token, uid, overlay_key=overlay_key)
+        if access is None:
+            return JsonResponse({'error': 'Session not found'}, status=404)
+        run, access_kind = access
+        if access_kind == 'overlay':
+            compact = True
         session = db.execute(text("""
             SELECT id, build_name, game, spoiler_mode, started_at,
                    death_count, last_death_boss, ended_at,
@@ -1636,8 +1645,8 @@ def api_sl_session_status(request, token):
                    is_hardcore, hc_score, hc_completed,
                    session_death_count, lifetime_playtime_sec,
                    is_paused, session_paused_at
-            FROM sl_collection_sessions WHERE session_token=:tok
-        """), {'tok': token}).fetchone()
+            FROM sl_collection_sessions WHERE id=:sid
+        """), {'sid': run['id']}).fetchone()
         if not session:
             return JsonResponse({'error': 'Session not found'}, status=404)
 
@@ -2008,6 +2017,16 @@ def api_sl_session_status(request, token):
         'deaths':        death_count or 0,          # total for this run
         'session_deaths': effective_session_deaths, # this sitting only
     }
+    if access_kind == 'overlay':
+        fields = (
+            'build_name', 'game', 'overlay_profile', 'ms2_overlay', 'is_active',
+            'deaths', 'last_death', 'last_attempted_boss', 'rage_pct', 'rage_name',
+            'is_hollow', 'hollow_streak', 'session_time_fmt', 'survival_time_fmt',
+            'longest_life_fmt', 'true_death_rate', 'bosses_defeated', 'bosses_total',
+            'recent_bosses', 'progress', 'collected', 'total', 'items', 'session_deaths',
+        )
+        payload = {key: payload[key] for key in fields}
+        payload['bosses'] = overlay_boss_list(bosses)
     response = JsonResponse(payload)
     response['Access-Control-Allow-Origin'] = '*'
     response['Access-Control-Allow-Methods'] = 'GET'
@@ -6878,8 +6897,13 @@ def api_sl_journey_link_build(request, token):
 @add_web_user_context
 def sl_run_detail(request, token):
     """Run detail - owner sees full controls; public runs visible to anyone; private = 404 for non-owners."""
-    from django.http import Http404
     with get_db_session() as db:
+        uid = request.web_user.id if request.web_user else None
+        access = resolve_journey_read(db, token, uid)
+        if access is None:
+            raise Http404
+        run, access_kind = access
+        token = run['session_token']
         session = db.execute(text("""
             SELECT s.id, s.build_name, s.game, s.spoiler_mode, s.started_at, s.ended_at,
                    s.death_count, s.last_death_boss, s.user_id, s.session_type, s.game_mode, s.timing_mode,
@@ -6897,7 +6921,6 @@ def sl_run_detail(request, token):
         if not session:
             raise Http404
 
-        uid = request.web_user.id if request.web_user else None
         is_owner = uid == session[8]
         is_public = bool(session[21])
         owner_banned = bool(session[28])
@@ -6911,6 +6934,7 @@ def sl_run_detail(request, token):
             return redirect('/ffxiv/tools/journeys/'+token+'/')
 
         sid       = session[0]
+        overlay_token = overlay_reference(db, sid) if is_owner else None
         is_active = session[5] is None
         summary   = None
         linked_build_action = _linked_run_build_action(
@@ -7046,10 +7070,12 @@ def sl_run_detail(request, token):
                 'hc_completed':  bool(hc_score_summary[1]) if hc_score_summary else False,
             }
 
-    return render(request, 'questlog_web/sl_run_detail.html', {
+    response = render(request, 'questlog_web/sl_run_detail.html', {
         'web_user':    request.web_user,
         'active_page': 'questlog_web_sl_runs',
-        'token':       token,
+        'token':       token if access_kind == 'owner' else f'public-{sid}',
+        'overlay_token': overlay_token,
+        'overlay_session_id': sid if is_owner else None,
         'build_name':  session[1],
         'tracker_unlink_url': '/alfador-tracker/unlink/'+str(session[0])+'/' if is_owner and session[2]=='elden_ring' else None,
         'game':        session[2],
@@ -7080,6 +7106,9 @@ def sl_run_detail(request, token):
         'linked_build_action': linked_build_action,
         'ms2_reference_ready': ms2_reference_ready,
     })
+    response['Cache-Control'] = 'private, no-store'
+    response['Referrer-Policy'] = 'no-referrer'
+    return response
 
 
 @web_login_required
@@ -7766,72 +7795,95 @@ def sl_intelligence(request):
 
 # ── OBS Overlays ─────────────────────────────────────────────────────────────
 
-def sl_overlay_collection(request, token):
-    """Collection overlay - OBS/Meld browser source."""
-    poll_url = request.build_absolute_uri(f'/api/soulslike/session/{token}/status/')
-    response = render(request, 'questlog_web/sl_overlay_collection.html', {
-        'token': token,
-        'poll_url': poll_url,
+def _render_run_overlay(request, reference, variant, *, compact=False, **context):
+    # Public-reference pages contain a shell only. Private credentials arrive
+    # in a URL fragment, which the browser does not send with the page request.
+    if not PUBLIC_REFERENCE.fullmatch(reference):
+        uid = _owner_uid_from_request(request)
+        with get_db_session() as db:
+            access = resolve_journey_read(db, reference, uid)
+        if access is None:
+            raise Http404
+        reference = f"public-{access[0]['id']}"
+    query = '?compact=1' if compact else ''
+    response = render(request, f'questlog_web/sl_overlay_{variant}.html', {
+        'token': reference,
+        'poll_url': f'/api/soulslike/session/{reference}/status/{query}',
+        **context,
     })
-    response['Access-Control-Allow-Origin'] = '*'
+    response['Cache-Control'] = 'private, no-store'
+    response['Referrer-Policy'] = 'no-referrer'
     return response
+
+
+def sl_overlay_collection(request, token):
+    return _render_run_overlay(request, token, 'collection')
 
 
 def sl_overlay_deaths(request, token):
-    """Death counter overlay - OBS/Meld browser source."""
-    poll_url = request.build_absolute_uri(f'/api/soulslike/session/{token}/status/')
-    response = render(request, 'questlog_web/sl_overlay_deaths.html', {
-        'token': token, 'poll_url': poll_url,
-    })
-    response['Access-Control-Allow-Origin'] = '*'
-    return response
+    return _render_run_overlay(request, token, 'deaths')
 
 
 def sl_overlay_mortality(request, token):
-    """Mortality Monitor overlay - full stats widget for OBS/Meld."""
-    poll_url = request.build_absolute_uri(f'/api/soulslike/session/{token}/status/')
-    response = render(request, 'questlog_web/sl_overlay_mortality.html', {
-        'token': token, 'poll_url': poll_url,
-    })
-    response['Access-Control-Allow-Origin'] = '*'
-    return response
+    return _render_run_overlay(request, token, 'mortality')
 
 
 def sl_overlay_hollow(request, token):
-    """GONE HOLLOW alert overlay - pops when hollow state triggered."""
-    poll_url = request.build_absolute_uri(f'/api/soulslike/session/{token}/status/')
-    response = render(request, 'questlog_web/sl_overlay_hollow.html', {
-        'token': token, 'poll_url': poll_url,
-    })
-    response['Access-Control-Allow-Origin'] = '*'
-    return response
+    return _render_run_overlay(request, token, 'hollow')
 
 
 def sl_overlay_combined(request, token):
-    """Combined overlay - Deaths + Rage + Boss Tracker + Items. Single OBS source."""
-    poll_url = request.build_absolute_uri(
-        f'/api/soulslike/session/{token}/status/?compact=1'
-    )
-    overlay_theme = (
-        'classic' if request.GET.get('theme') == 'classic' else 'relic'
-    )
-    response = render(request, 'questlog_web/sl_overlay_combined.html', {
-        'token': token,
-        'poll_url': poll_url,
-        'overlay_theme': overlay_theme,
-    })
-    response['Access-Control-Allow-Origin'] = '*'
-    return response
+    theme = 'classic' if request.GET.get('theme') == 'classic' else 'relic'
+    return _render_run_overlay(request, token, 'combined', compact=True, overlay_theme=theme)
 
 
-def sl_run_manifest(request, token):
-    """PWA manifest for a run page - allows "Add to Home Screen" on mobile."""
-    import json as _json
+@require_http_methods(['POST'])
+@web_login_required
+@csrf_protect
+def sl_manage_overlay_access(request, token):
+    action = request.POST.get('action')
+    uid = request.web_user.id
+    run = None
     with get_db_session() as db:
-        row = db.execute(text(
-            "SELECT build_name FROM sl_collection_sessions WHERE session_token=:tok"
-        ), {'tok': token}).fetchone()
-    name = row[0] if row else 'QuestLog Run'
+        if action not in {'rotate', 'revoke'}:
+            action = 'invalid'
+            outcome = 'rejected'
+        else:
+            access = resolve_journey_read(db, token, uid)
+            outcome = 'denied'
+            if access is not None and access[1] == 'owner':
+                run, _ = access
+                replace_overlay_credential(db, run['id'], revoke=action == 'revoke')
+                outcome = 'success'
+
+        db.add(build_admin_audit_log(
+            request,
+            'soulslike_overlay_access',
+            target_type='soulslike_journey',
+            target_id=run['id'] if run is not None else None,
+            details={'action': action, 'outcome': outcome},
+        ))
+
+    if action == 'invalid':
+        return JsonResponse({'error': 'Invalid overlay action'}, status=400)
+    if run is None:
+        raise Http404
+    return redirect('questlog_web_sl_run_detail', token=run['session_token'])
+
+
+@require_http_methods(['GET'])
+@never_cache
+def sl_run_manifest(request, token):
+    """PWA manifest for a run visible to the requesting viewer."""
+    uid = _owner_uid_from_request(request)
+    with get_db_session() as db:
+        access = resolve_journey_read(db, token, uid)
+        if access is None:
+            raise Http404
+        run, _ = access
+        name = db.execute(text(
+            "SELECT build_name FROM sl_collection_sessions WHERE id=:sid"
+        ), {'sid': run['id']}).scalar() or 'QuestLog Run'
     manifest = {
         'name': name,
         'short_name': 'QL Run',
@@ -8178,15 +8230,15 @@ def api_sl_stream(request, token):
     Server-Sent Events stream. Browser connects once, server pushes updates instantly.
     Public read-only feed for shared run pages and browser-source overlays.
     """
-    # Reject fabricated tokens before allocating queues or registry keys. The
-    # token itself remains the capability so cookie-less OBS overlays work.
+    reference = token
+    uid = _owner_uid_from_request(request)
+    overlay_key = request.headers.get('X-QuestLog-Overlay-Key', '')
     with get_db_session() as db:
-        exists = db.execute(text(
-            "SELECT 1 FROM sl_collection_sessions "
-            "WHERE session_token=:token LIMIT 1"
-        ), {'token': token}).scalar()
-    if not exists:
+        granted = resolve_journey_read(db, reference, uid, overlay_key=overlay_key)
+    if granted is None:
         return JsonResponse({'error': 'Session not found'}, status=404)
+    run, access_kind = granted
+    token = run['session_token']
 
     client_ip = trusted_client_ip(request, default='unknown') or 'unknown'
     q = _queue.Queue(maxsize=50)
@@ -8217,11 +8269,25 @@ def api_sl_stream(request, token):
             yield 'event: connected\ndata: {"ok":true}\n\n'
             while True:
                 try:
-                    data = q.get(timeout=25)  # 25s timeout = keep-alive ping
-                    yield f'data: {json.dumps(data)}\n\n'
+                    data = q.get(timeout=25)
                 except _queue.Empty:
-                    # Keep-alive ping to prevent proxy timeout
+                    data = None
+                with get_db_session() as db:
+                    current = resolve_journey_read(db, reference, uid, overlay_key=overlay_key)
+                if current is None or current[0]['id'] != run['id']:
+                    return
+                if data is None:
                     yield ': ping\n\n'
+                    continue
+                if access_kind != 'owner':
+                    fields = {
+                        'event', 'boss_key', 'boss_name', 'fighting', 'defeated',
+                        'session_deaths', 'deaths', 'rage_pct', 'rage_name',
+                        'is_hollow', 'hollow_streak', 'session_sec', 'streak_sec',
+                        'longest_sec',
+                    }
+                    data = {key: value for key, value in data.items() if key in fields}
+                yield f'data: {json.dumps(data)}\n\n'
         except GeneratorExit:
             pass
         finally:
@@ -8229,7 +8295,7 @@ def api_sl_stream(request, token):
                 _remove_sse_subscriber_locked(token, q)
 
     response = StreamingHttpResponse(event_stream(), content_type='text/event-stream')
-    response['Cache-Control']     = 'no-cache'
+    response['Cache-Control']     = 'no-store, no-cache'
     response['X-Accel-Buffering'] = 'no'   # disable nginx buffering
     response['Access-Control-Allow-Origin'] = '*'
     return response

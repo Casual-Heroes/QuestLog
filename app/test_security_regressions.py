@@ -81,8 +81,12 @@ class _StreamDb:
     def __init__(self, exists):
         self.exists = exists
 
-    def execute(self, _statement, _params):
-        return _ScalarResult(1 if self.exists else None)
+    def execute(self, _statement, params):
+        row = (
+            {'id': 1, 'session_token': params['reference'], 'user_id': 7, 'is_public': 1}
+            if self.exists else None
+        )
+        return SimpleNamespace(mappings=lambda: SimpleNamespace(first=lambda: row))
 
 
 class SsoTotpSecurityTests(SimpleTestCase):
@@ -383,7 +387,7 @@ class SoulslikeSseSecurityTests(SimpleTestCase):
 
         self.assertTrue(response.streaming)
         self.assertEqual(response['Content-Type'], 'text/event-stream')
-        self.assertEqual(response['Cache-Control'], 'no-cache')
+        self.assertEqual(response['Cache-Control'], 'no-store, no-cache')
         self.assertEqual(response['X-Accel-Buffering'], 'no')
         self.assertEqual(response['Access-Control-Allow-Origin'], '*')
         stream = iter(response.streaming_content)

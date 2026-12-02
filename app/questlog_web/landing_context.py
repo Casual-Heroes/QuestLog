@@ -18,7 +18,6 @@ from app.journeys.state import SOURCE_SOULSLIKE, load_journey_state
 logger = logging.getLogger(__name__)
 _landing_random = random.SystemRandom()
 _PUBLIC_JOURNEY_TOKEN_RE = re.compile(r'^[A-Za-z0-9_-]{8,128}$')
-_OWNER_APPROVED_PUBLIC_JOURNEY_TOKEN = 'OqGgwrpBLk99gcNZHfzvOw'
 
 
 _LANDING_GAME_CAPABILITIES = {
@@ -486,6 +485,13 @@ def _public_build_for_journey(db, row):
     }
 
 
+def _featured_public_journey_id():
+    value = os.getenv('QUESTLOG_LANDING_PUBLIC_JOURNEY_ID', '').strip()
+    if re.fullmatch(r'[1-9][0-9]{0,18}', value):
+        return int(value)
+    return None
+
+
 def build_landing_journey_showcases():
     """Return one privacy-safe real or explicitly illustrative card per game."""
     showcases = {
@@ -493,12 +499,7 @@ def build_landing_journey_showcases():
         for key, value in _LANDING_JOURNEY_EXAMPLES.items()
     }
     try:
-        featured_token = os.getenv(
-            'QUESTLOG_LANDING_JOURNEY_TOKEN',
-            _OWNER_APPROVED_PUBLIC_JOURNEY_TOKEN,
-        ).strip()
-        if not _PUBLIC_JOURNEY_TOKEN_RE.fullmatch(featured_token):
-            featured_token = ''
+        featured_id = _featured_public_journey_id()
         with get_db_session() as db:
             rows = db.execute(text("""
                 SELECT s.id, s.session_token, s.build_name, s.game,
@@ -525,10 +526,10 @@ def build_landing_journey_showcases():
                   AND s.game IN ('elden_ring', 'mortal_shell_2', 'nrftw')
                   AND u.is_banned=0 AND u.is_disabled=0 AND u.is_hidden=0
                   AND u.email_verified=1 AND u.allow_discovery=1
-                ORDER BY (s.session_token=:featured_token) DESC,
+                ORDER BY (s.id=:featured_id) DESC,
                          (s.ended_at IS NULL) DESC, s.started_at DESC
                 LIMIT 80
-            """), {'featured_token': featured_token}).mappings().all()
+            """), {'featured_id': featured_id}).mappings().all()
 
             selected = {}
             for row in rows:
@@ -561,10 +562,10 @@ def build_landing_journey_showcases():
                     'is_active': row.get('ended_at') is None,
                     'owner_username': row.get('username') or '',
                     'journey_url': (
-                        f"/soulslike/runs/{row['session_token']}/"
+                        f"/soulslike/runs/public-{row['id']}/"
                     ),
                     'action_url': (
-                        f"/soulslike/runs/{row['session_token']}/"
+                        f"/soulslike/runs/public-{row['id']}/"
                     ),
                     'items_collected': row.get('items_collected'),
                     'items_total': row.get('items_total'),
@@ -590,22 +591,19 @@ def build_public_journey_showcase():
     The configured token is only a selector. Database visibility remains the
     authority, and a missing/private/archived record fails closed.
     """
-    token = os.getenv(
-        'QUESTLOG_LANDING_JOURNEY_TOKEN',
-        _OWNER_APPROVED_PUBLIC_JOURNEY_TOKEN,
-    ).strip()
-    if not _PUBLIC_JOURNEY_TOKEN_RE.fullmatch(token):
+    featured_id = _featured_public_journey_id()
+    if featured_id is None:
         return None
 
     try:
         with get_db_session() as db:
             journey = db.execute(text("""
-                SELECT s.session_token, s.build_name, s.game, s.game_mode,
+                SELECT s.id, s.session_token, s.build_name, s.game, s.game_mode,
                        s.death_count, s.ended_at, s.build_id, s.user_id,
                        u.username
                 FROM sl_collection_sessions s
                 JOIN web_users u ON u.id=s.user_id
-                WHERE s.session_token=:token
+                WHERE s.id=:featured_id
                   AND s.is_public=1
                   AND COALESCE(s.is_archived, 0) != 2
                   AND u.is_banned=0
@@ -614,7 +612,7 @@ def build_public_journey_showcase():
                   AND u.email_verified=1
                   AND u.allow_discovery=1
                 LIMIT 1
-            """), {'token': token}).mappings().first()
+            """), {'featured_id': featured_id}).mappings().first()
             if not journey:
                 return None
 
@@ -654,7 +652,7 @@ def build_public_journey_showcase():
                 'deaths': int(journey['death_count'] or 0),
                 'is_active': journey['ended_at'] is None,
                 'owner_username': journey['username'] or '',
-                'journey_url': f"/soulslike/runs/{journey['session_token']}/",
+                'journey_url': f"/soulslike/runs/public-{journey['id']}/",
                 'current_goal': journey_state.get('current_goal'),
                 'next_action': journey_state.get('next_action'),
                 'build': None,

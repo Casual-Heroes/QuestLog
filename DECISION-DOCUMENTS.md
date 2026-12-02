@@ -2499,3 +2499,111 @@ checks the same `BOT_OWNER_ID` as its protected routes. Verify the intended
 sidebar owner and carry the existing hidden Discord account forward in the
 service environment before activation. No stored leaderboard data or account
 permissions are modified by this migration.
+
+## 2026-12-01 — Restore Python and JavaScript CodeQL scanning
+
+**Status:** Owner approved. Applied and verified on GitHub on 2026-12-01.
+
+Before this change, QuestLog’s GitHub CodeQL default setup listed GitHub
+Actions as its only language. The previous Python and JavaScript analyses
+on main were dated September 11 and pointed to the same August source revision as the
+165 open alerts being reconciled.
+
+Keep GitHub Actions analysis and the default query suite. Add Python and
+JavaScript/TypeScript to the existing default setup. This changes repository
+scanning only. It does not alter QuestLog application behavior or require a
+server restart. Verify the generated workflow, confirm Python and JavaScript
+analyses on current main, and compare the reported alert IDs after the
+security patch lands. Leave findings open until a scan or review resolves
+their status.
+
+GitHub run `46771730291` completed and published all three analyses on
+`main` at `ac2fd5d52f1b01962a13937bf654f35e50bc9ad8`. Readback confirmed the
+default query suite and all three language groups. The refreshed baseline
+has 307 open alerts, including 2 critical and 151 high. PR #124 was still
+open when this baseline was recorded.
+
+## 2026-12-01 — Separate Soulslike Journey links from overlay access
+
+**Status:** Owner approved. Source and isolated database checks passed.
+Production activation and live Desktop and OBS/Meld checks are pending.
+
+Use separate identifiers for public Journey links and private overlays.
+
+Remove the embedded featured Journey token. Configure featured Journeys
+through a public identifier that works only while the run is public.
+Require authenticated owner access or public visibility for page, manifest,
+and public status requests. Give private OBS and Meld overlays separate
+revocable credentials scoped to read-only overlay fields. Use an owner-
+approved migration to preserve the saved Journey and rotate the exposed
+credential without disturbing unrelated Desktop Tracker links. Prompt the
+owner to update affected overlay links where required.
+
+Validate a public viewer, a private viewer without permission, the signed-in
+owner, a private overlay with a valid credential, and denial after credential
+revocation. Confirm the featured selection only returns public data. Use
+mocked tokens for tests. Git-history changes require their own review.
+
+The original Journey identifier stays in storage to preserve saved plans,
+bookmarks, and Tracker bindings. It stops granting anonymous private reads
+after activation. Private overlay links carry the new scoped credential in
+the browser fragment and send it in a request header. Replacing or revoking
+the credential invalidates the previous links. The only schema change is
+the additive overlay credential table. The MariaDB fixture verified schema
+replay, credential issuance, rotation, revocation, and preservation of the
+Journey ID. Ninety-seven focused Django tests passed.
+
+## 2026-12-01 — Recover an existing FFXIV Journey after Tracker sign-in
+
+**Status:** Owner approved for implementation. Isolated source and MariaDB
+rehearsal passed. Production activation and matched Windows checks are pending.
+
+The existing Journey retained its saved character and previous Tracker grant. At
+7:12:25 p.m. Eastern, the same Desktop installation received a different
+Tracker grant with FFXIV play scopes. The setup contract rejects an existing
+binding owned by a different grant. The last saved Journey observation
+predates the December 1 Python cutover. The public manifests and the private
+world-reference broker were reachable during the verification. The broker
+accepted one read at 7:13:47 p.m. Eastern under a valid AI grant with
+observation scope. Core-side distance capability and frame delivery remain
+unverified.
+
+For QuestLog Tracker and the matched Desktop client, add browser-reviewed
+handover for the same existing FFXIV Journey. Require the authenticated
+Journey owner, the same registered installation, the exact saved character
+proof, a current new Tracker grant with the required scopes, and a valid
+owner browser approval. Recheck the old binding under lock at approval
+and atomically replace only that Journey's Tracker grant. Keep its saved
+progress and history. Keep the separate AI consent and world-distance
+authorization paths as they are.
+
+Verify the same Journey resumes, stale grant writes are denied, repeat
+requests cannot create a second Journey, and wrong owner, installation,
+character proof, missing scopes, expired approval and stale binding all
+fail closed. Verify unrelated Tracker grants and Reforged save locks.
+Stage against the production schema and require exact production approval.
+For rollback, disable the handover entry point and retain accepted bindings
+and history. Any restoration of a previous grant requires a separate
+owner-reviewed recovery with expiry and identity rechecked.
+
+The candidate uses the existing proof, setup, owner review, and binding
+readback routes. It uses the installed setup tables without a migration.
+Proof issuance pins the outgoing grant and Journey revision. The approval
+locks the existing Journey and rejects a stale revision before changing
+its grant and recording the approved link. The replaced grant stays valid
+for other authorized resources and cannot write to this Journey.
+
+Recorded as local commit `2605f339` on `main` baseline `ac2fd5d5` in
+`.worktrees/ffxiv-tracker-handover-20261201`. The reviewed diff SHA-256 is
+`c3c91784fde77bed12ad6f922ef0584650e402161ddbff04a8139f1bfdecbeb6`.
+The three affected files and the staged diff are byte-identical to the
+initial rehearsal on the Server A source baseline.
+All 133 focused Django tests passed with the required read-only game-data
+fixtures. Disposable MariaDB using the installed table definitions verified
+concurrent approval, one successful update, idempotent retry, binding
+readback, preserved canonical data, and denial of previous-grant writes.
+The staged secret scan, dependency consistency check, and pip-audit on
+the current main requirements passed. Bandit
+reported the same existing SQL-pattern warning on the baseline and the
+candidate. A production candidate still needs the exact-revision CI
+and Windows verification gates.

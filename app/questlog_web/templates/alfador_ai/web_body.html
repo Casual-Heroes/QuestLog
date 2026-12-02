@@ -12,7 +12,7 @@
   {% endif %}
   <link rel="stylesheet" href="{% static 'alfador_ai/web-body.css' %}?v=settings01">
   <script src="{% static 'alfador_ai/web-voice-turn.js' %}?v=2639b8ee" defer></script>
-  <script src="{% static 'alfador_ai/web-body.js' %}?v=reminder-completion01" defer></script>
+  <script src="{% static 'alfador_ai/web-body.js' %}?v=reminder-completion01&amp;rev=1181ae686e20" defer></script>
 </head>
 <body{% if alfador_dock %} class="alfador-dock"{% endif %}>
   <main id="alfador" data-session="{% url 'alfador_web_session' %}"

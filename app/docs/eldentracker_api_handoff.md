@@ -613,6 +613,13 @@ than maintained as independent counters.
 GET /api/soulslike/session/<session_token>/status/
 ```
 
+For a private Journey, Desktop sends its existing `X-Listener-Key` header.
+A web owner can use their signed-in QuestLog session. Public viewers can use
+the public Journey reference while the owner keeps the Journey public.
+Owners can create or replace read-only OBS and Meld links in Streaming
+Overlays on the Journey page. The overlay credential has its own lifetime
+and revocation control.
+
 Relevant fields:
 
 ```json

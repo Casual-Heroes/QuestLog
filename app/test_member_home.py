@@ -828,7 +828,9 @@ class GuestHomeTests(SimpleTestCase):
         ).read_text(encoding='utf-8')
 
         self.assertIn('/api/library/cover-fallback/?${coverParams.toString()}', template)
-        self.assertNotIn('shared.steamstatic.com/store_item_assets', template)
+        self.assertIn("if (destination.pathname === '/static/questlog_web/img/game-cover-placeholder.svg')", template)
+        self.assertIn('shared.steamstatic.com/store_item_assets', template)
+        self.assertIn("if (!image.isConnected || image.getAttribute('src') !== source) return;", template)
         self.assertIn("link.className = 'ql-game-art group relative aspect-[3/4]", template)
         self.assertIn("image.className = 'ql-game-art-cover", template)
         self.assertNotIn('ql-game-art-backdrop', template)
@@ -984,8 +986,8 @@ class MarketingLandingTests(SimpleTestCase):
         )
 
     @patch('app.questlog_web.landing_context.get_db_session')
-    @patch.dict('os.environ', {'QUESTLOG_LANDING_JOURNEY_TOKEN': '../private'})
-    def test_public_showcase_rejects_an_invalid_configured_token(
+    @patch.dict('os.environ', {'QUESTLOG_LANDING_PUBLIC_JOURNEY_ID': '../private'})
+    def test_public_showcase_rejects_an_invalid_configured_id(
         self, get_db_session,
     ):
         self.assertIsNone(build_public_journey_showcase())

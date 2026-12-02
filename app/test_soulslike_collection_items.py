@@ -111,12 +111,12 @@ class SoulslikeCollectionItemTests(SimpleTestCase):
             ) as render_mock:
                 sl_overlay_combined(
                     factory.get(f'/soulslike/overlay/test/combined/{query}'),
-                    'test-token',
+                    'public-42',
                 )
                 context = render_mock.call_args.args[2]
                 self.assertEqual(context['overlay_theme'], expected)
                 self.assertTrue(context['poll_url'].endswith(
-                    '/api/soulslike/session/test-token/status/?compact=1'
+                    '/api/soulslike/session/public-42/status/?compact=1'
                 ))
 
         source = (
@@ -191,7 +191,7 @@ class SoulslikeCollectionItemTests(SimpleTestCase):
         self.assertIn('scheduleLoad(nextPollDelay());', source)
         self.assertNotIn('setInterval(load,', source)
         self.assertNotIn('setInterval(load, 1000)', source)
-        self.assertIn('if (!TOKEN || activeEventSource !== null) return;', source)
+        self.assertIn('if (!TOKEN || OVERLAY_KEY || activeEventSource !== null) return;', source)
         self.assertNotIn('setTimeout(connectSSE', source)
 
     def test_standalone_overlays_load_dependencies_and_poll_safely(self):
