@@ -5504,6 +5504,10 @@
     "route": "soulslike/runs/<str:token>/manifest.json"
   },
   {
+    "name": "questlog_web_sl_overlay_access",
+    "route": "soulslike/runs/<str:token>/overlay-access/"
+  },
+  {
     "name": "questlog_web_sl_journey_planner",
     "route": "soulslike/runs/<str:token>/planner/"
   },

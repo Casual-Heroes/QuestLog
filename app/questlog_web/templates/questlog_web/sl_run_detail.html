@@ -762,38 +762,46 @@
       </div>
     </summary>
     <div class="p-3 space-y-1.5">
+      <form method="post" action="{% url 'questlog_web_sl_overlay_access' token %}" class="flex flex-wrap gap-2">
+        {% csrf_token %}
+        <button name="action" value="rotate" class="text-sm px-3 py-2 rounded border border-gray-700">{% if overlay_token %}Replace overlay links{% else %}Create overlay links{% endif %}</button>
+        {% if overlay_token %}<button name="action" value="revoke" class="text-sm px-3 py-2 rounded border border-red-800">Revoke overlay links</button>{% endif %}
+      </form>
+      {% if overlay_token %}
+      <p class="text-xs text-gray-500">Keep these links private. Replacing or revoking them stops any browser sources using the old links.</p>
       <p class="text-[10px] text-gray-600 mb-2">Copy URL - add as Browser Source in OBS or Meld. Base: <span class="text-gray-500">questlog.casual-heroes.com</span></p>
       <div class="flex items-center gap-2 bg-amber-900/10 border border-amber-700/20 rounded px-3 py-2">
         <i class="fas fa-star text-amber-500 text-[10px] flex-shrink-0"></i>
         <span class="text-[10px] text-amber-400 font-bold w-20 flex-shrink-0">Combined</span>
-        <code class="text-amber-300 text-[10px] flex-1 truncate">/soulslike/overlay/{{ token }}/combined/</code>
-        <button data-csp-click="copyUrl('/soulslike/overlay/{{ token }}/combined/')" class="text-gray-600 hover:text-white text-xs flex-shrink-0"><i class="fas fa-copy"></i></button>
+        <code class="text-amber-300 text-[10px] flex-1 truncate">/soulslike/overlay/public-{{ overlay_session_id }}/combined/#{{ overlay_token }}</code>
+        <button data-csp-click="copyUrl('/soulslike/overlay/public-{{ overlay_session_id }}/combined/#{{ overlay_token }}')" class="text-gray-600 hover:text-white text-xs flex-shrink-0"><i class="fas fa-copy"></i></button>
       </div>
       <div class="flex items-center gap-2 bg-neutral-900 rounded px-3 py-1.5">
         <span class="text-[10px] text-gray-500 w-20 flex-shrink-0">Classic fallback</span>
-        <code class="text-gray-400 text-[10px] flex-1 truncate">/soulslike/overlay/{{ token }}/combined/?theme=classic</code>
-        <button data-csp-click="copyUrl('/soulslike/overlay/{{ token }}/combined/?theme=classic')" class="text-gray-600 hover:text-white text-xs flex-shrink-0"><i class="fas fa-copy"></i></button>
+        <code class="text-gray-400 text-[10px] flex-1 truncate">/soulslike/overlay/public-{{ overlay_session_id }}/combined/?theme=classic#{{ overlay_token }}</code>
+        <button data-csp-click="copyUrl('/soulslike/overlay/public-{{ overlay_session_id }}/combined/?theme=classic#{{ overlay_token }}')" class="text-gray-600 hover:text-white text-xs flex-shrink-0"><i class="fas fa-copy"></i></button>
       </div>
       <div class="flex items-center gap-2 bg-neutral-900 rounded px-3 py-1.5">
         <span class="text-[10px] text-gray-500 w-20 flex-shrink-0">Hollow Alert</span>
-        <code class="text-red-300 text-[10px] flex-1 truncate">/soulslike/overlay/{{ token }}/hollow/</code>
-        <button data-csp-click="copyUrl('/soulslike/overlay/{{ token }}/hollow/')" class="text-gray-600 hover:text-white text-xs flex-shrink-0"><i class="fas fa-copy"></i></button>
+        <code class="text-red-300 text-[10px] flex-1 truncate">/soulslike/overlay/public-{{ overlay_session_id }}/hollow/#{{ overlay_token }}</code>
+        <button data-csp-click="copyUrl('/soulslike/overlay/public-{{ overlay_session_id }}/hollow/#{{ overlay_token }}')" class="text-gray-600 hover:text-white text-xs flex-shrink-0"><i class="fas fa-copy"></i></button>
       </div>
       <div class="flex items-center gap-2 bg-neutral-900 rounded px-3 py-1.5">
         <span class="text-[10px] text-gray-500 w-20 flex-shrink-0">Deaths Only</span>
-        <code class="text-red-300 text-[10px] flex-1 truncate">/soulslike/overlay/{{ token }}/deaths/</code>
-        <button data-csp-click="copyUrl('/soulslike/overlay/{{ token }}/deaths/')" class="text-gray-600 hover:text-white text-xs flex-shrink-0"><i class="fas fa-copy"></i></button>
+        <code class="text-red-300 text-[10px] flex-1 truncate">/soulslike/overlay/public-{{ overlay_session_id }}/deaths/#{{ overlay_token }}</code>
+        <button data-csp-click="copyUrl('/soulslike/overlay/public-{{ overlay_session_id }}/deaths/#{{ overlay_token }}')" class="text-gray-600 hover:text-white text-xs flex-shrink-0"><i class="fas fa-copy"></i></button>
       </div>
       <div class="flex items-center gap-2 bg-neutral-900 rounded px-3 py-1.5">
         <span class="text-[10px] text-gray-500 w-20 flex-shrink-0">Mortality</span>
-        <code class="text-amber-300 text-[10px] flex-1 truncate">/soulslike/overlay/{{ token }}/mortality/</code>
-        <button data-csp-click="copyUrl('/soulslike/overlay/{{ token }}/mortality/')" class="text-gray-600 hover:text-white text-xs flex-shrink-0"><i class="fas fa-copy"></i></button>
+        <code class="text-amber-300 text-[10px] flex-1 truncate">/soulslike/overlay/public-{{ overlay_session_id }}/mortality/#{{ overlay_token }}</code>
+        <button data-csp-click="copyUrl('/soulslike/overlay/public-{{ overlay_session_id }}/mortality/#{{ overlay_token }}')" class="text-gray-600 hover:text-white text-xs flex-shrink-0"><i class="fas fa-copy"></i></button>
       </div>
       <div class="flex items-center gap-2 bg-neutral-900 rounded px-3 py-1.5">
         <span class="text-[10px] text-gray-500 w-20 flex-shrink-0">Items</span>
-        <code class="text-green-300 text-[10px] flex-1 truncate">/soulslike/overlay/{{ token }}/collection/</code>
-        <button data-csp-click="copyUrl('/soulslike/overlay/{{ token }}/collection/')" class="text-gray-600 hover:text-white text-xs flex-shrink-0"><i class="fas fa-copy"></i></button>
+        <code class="text-green-300 text-[10px] flex-1 truncate">/soulslike/overlay/public-{{ overlay_session_id }}/collection/#{{ overlay_token }}</code>
+        <button data-csp-click="copyUrl('/soulslike/overlay/public-{{ overlay_session_id }}/collection/#{{ overlay_token }}')" class="text-gray-600 hover:text-white text-xs flex-shrink-0"><i class="fas fa-copy"></i></button>
       </div>
+      {% endif %}
       {% if is_owner and is_active %}
       <div class="border-t border-neutral-800 pt-2 mt-1">
         <p class="text-[10px] text-gray-600 mb-1.5">Test your overlays are working:</p>

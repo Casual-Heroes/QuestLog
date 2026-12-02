@@ -80,12 +80,13 @@ body {
 <script nonce="{{ request.csp_nonce }}">
 const TOKEN = '{{ token }}';
 const POLL_URL = '{{ poll_url|escapejs }}';
+var OVERLAY_KEY = /^#overlay-[1-9][0-9]{0,18}-[a-f0-9]{64}$/.test(location.hash) ? location.hash.slice(1) : '';
 let loadInFlight = false;
 
 function load() {
   if (loadInFlight) return;
   loadInFlight = true;
-  fetch(POLL_URL, {cache:'no-store'})
+  fetch(POLL_URL, {cache:'no-store', headers: OVERLAY_KEY ? {'X-QuestLog-Overlay-Key': OVERLAY_KEY} : {}})
     .then(r => {
       if (!r.ok) throw new Error('Deaths overlay status failed: HTTP ' + r.status);
       return r.json();
