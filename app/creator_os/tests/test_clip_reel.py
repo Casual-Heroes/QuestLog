@@ -339,6 +339,35 @@ class ClipReelWebTests(SimpleTestCase):
         self.assertNotIn("public_url", payload["item"])
         select.assert_called_once_with(db, 7, exclude=["a", "b"])
 
+    def test_next_endpoint_limits_playback_errors_to_approved_text(self):
+        from app.creator_os.views import _TwitchClipReconnectRequired
+        from app.services.twitch_service import TwitchAPIError
+
+        request = RequestFactory().get("/api/creatoros/clip-reel/token/next/")
+        user = SimpleNamespace(id=7, username="owner")
+        item = {
+            "public_id": "clip", "provider": "twitch", "external_id": "Clip_Id",
+            "title": "A clip", "duration_seconds": 30, "muted": True,
+            "show_attribution": True, "fit_mode": "contain", "intermission_seconds": 2,
+        }
+        with (
+            patch("app.creator_os.views.get_db_session", return_value=MagicMock()),
+            patch("app.creator_os.views.schema_available", return_value=True),
+            patch("app.creator_os.views.clip_reel_schema_available", return_value=True),
+            patch("app.creator_os.views._clip_reel_user", return_value=user),
+            patch("app.creator_os.views.select_clip_reel_item", return_value=item),
+            patch("app.creator_os.views._twitch_clip_media_url") as playback,
+        ):
+            for failure, message in (
+                (_TwitchClipReconnectRequired(), "Reconnect Twitch in CreatorOS for clean clip playback."),
+                (TwitchAPIError("Private upstream details"), "Twitch clip playback is temporarily unavailable."),
+            ):
+                with self.subTest(error=type(failure).__name__):
+                    playback.side_effect = failure
+                    response = api_creator_os_clip_reel_next(request, "token")
+                    self.assertEqual(response.status_code, 200)
+                    self.assertEqual(json.loads(response.content)["item"]["playback_error"], message)
+
     def test_disabled_token_returns_404(self):
         request = RequestFactory().get("/creatoros/clip-reel/disabled/")
         context = MagicMock()

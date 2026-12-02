@@ -523,25 +523,29 @@ def _clip_reel_user(db, token):
     return user if user and creator_os_user_allowed(user) else None
 
 
+class _TwitchClipReconnectRequired(Exception):
+    """The creator must relink Twitch before requesting clip playback."""
+
+
 def _twitch_clip_media_url(db, user_id, clip_id):
     """Resolve a short-lived Twitch media URL using the creator's OAuth grant."""
     import time
-    from app.services.twitch_service import TwitchAPIError, TwitchService
+    from app.services.twitch_service import TwitchService
     from app.utils.encryption import decrypt_token, encrypt_token
 
     profile = db.query(WebCreatorProfile).filter_by(user_id=user_id).first()
     if not profile or not profile.twitch_user_id or not profile.twitch_access_token:
-        raise TwitchAPIError("Reconnect Twitch in CreatorOS for clean clip playback.")
+        raise _TwitchClipReconnectRequired
     service = TwitchService()
     now = int(time.time())
     access_token = decrypt_token(profile.twitch_access_token)
     if int(profile.twitch_token_expires or 0) <= now + 60:
         if not profile.twitch_refresh_token:
-            raise TwitchAPIError("Reconnect Twitch in CreatorOS for clean clip playback.")
+            raise _TwitchClipReconnectRequired
         refreshed = service.refresh_access_token(decrypt_token(profile.twitch_refresh_token))
         access_token = refreshed.get("access_token")
         if not access_token:
-            raise TwitchAPIError("Reconnect Twitch in CreatorOS for clean clip playback.")
+            raise _TwitchClipReconnectRequired
         profile.twitch_access_token = encrypt_token(access_token)
         if refreshed.get("refresh_token"):
             profile.twitch_refresh_token = encrypt_token(refreshed["refresh_token"])
@@ -590,8 +594,10 @@ def api_creator_os_clip_reel_next(request, token):
                 media_url = _twitch_clip_media_url(
                     db, user.id, item["external_id"],
                 )
-            except (TwitchAPIError, EncryptionError, ValueError) as exc:
-                playback_error = str(exc)
+            except _TwitchClipReconnectRequired:
+                playback_error = "Reconnect Twitch in CreatorOS for clean clip playback."
+            except (TwitchAPIError, EncryptionError, ValueError):
+                playback_error = "Twitch clip playback is temporarily unavailable."
     payload = None
     if item:
         payload = {
@@ -735,8 +741,9 @@ def api_creator_os_youtube_sync(request):
                 "error_code": exc.reason or "youtube_api_error",
             },
         )
-        detail = f": {exc.details}" if exc.details else ""
-        return _error(ValueError(f"{exc}{detail}"))
+        return JsonResponse({
+            "ok": False, "error": "YouTube sync is temporarily unavailable. Try again.",
+        }, status=400)
 
 
 @csrf_exempt
