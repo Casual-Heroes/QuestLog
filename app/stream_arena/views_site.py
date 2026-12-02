@@ -1511,9 +1511,8 @@ def stream_arena_play(request, public_id):
 @labs_feature_required("stream_arena")
 def stream_arena_play_legacy(request, public_id):
     """Preserve previously shared /play/ links while using one canonical URL."""
-    target = reverse("questlog_web_stream_arena_play", args=[public_id])
-    query = request.GET.urlencode()
-    return redirect(f"{target}?{query}" if query else target, permanent=True)
+    target = reverse("questlog_web_stream_arena_play", args=[public_id], query=request.GET)
+    return redirect(target, permanent=True)
 
 
 @require_POST

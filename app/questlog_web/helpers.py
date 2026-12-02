@@ -11,7 +11,7 @@ import secrets
 from datetime import datetime, timezone
 from functools import wraps
 from pathlib import Path
-from urllib.parse import urlparse, quote
+from urllib.parse import urlparse
 
 from django.shortcuts import redirect
 from django.urls import reverse
@@ -186,8 +186,7 @@ def web_login_required(view_func):
     def wrapper(request, *args, **kwargs):
         web_user = get_web_user(request)
         if not web_user:
-            login_url = reverse('questlog_web_login')
-            return redirect(f'{login_url}?next={quote(request.get_full_path())}')
+            return redirect(reverse('questlog_web_login', query={'next': request.get_full_path()}))
         request.web_user = web_user
         return view_func(request, *args, **kwargs)
     return wrapper
@@ -279,10 +278,9 @@ def web_verified_required(view_func):
         from django.http import JsonResponse as _JsonResponse
         web_user = get_web_user(request)
         if not web_user:
-            login_url = reverse('questlog_web_login')
             if _request_expects_json(request):
                 return _JsonResponse({'error': 'Login required.'}, status=401)
-            return redirect(f'{login_url}?next={quote(request.get_full_path())}')
+            return redirect(reverse('questlog_web_login', query={'next': request.get_full_path()}))
         if not web_user.email_verified:
             if _request_expects_json(request):
                 return _JsonResponse({
@@ -437,8 +435,7 @@ def fluxer_login_required(view_func):
                 user_fluxer_id = str(lite_id)
 
         if not user_fluxer_id and not (request.user.is_authenticated and request.user.is_superuser):
-            login_url = reverse('questlog_web_fluxer_dashboard_login')
-            return redirect(f'{login_url}?next={quote(request.get_full_path())}')
+            return redirect(reverse('questlog_web_fluxer_dashboard_login', query={'next': request.get_full_path()}))
 
         request.web_user = web_user
         request.fluxer_id = user_fluxer_id or ''
@@ -471,8 +468,7 @@ def discord_login_required(view_func):
                 user_discord_id = str(lite_id)
 
         if not user_discord_id and not (request.user.is_authenticated and request.user.is_superuser):
-            login_url = reverse('questlog_web_discord_dashboard_login')
-            return redirect(f'{login_url}?next={quote(request.get_full_path())}')
+            return redirect(reverse('questlog_web_discord_dashboard_login', query={'next': request.get_full_path()}))
 
         request.web_user = web_user
         request.discord_id = user_discord_id or ''
@@ -551,8 +547,7 @@ def fluxer_guild_required(view_func):
             logger.warning(f"[fluxer_guild_required] No fluxer_id resolved, web_user={web_user}, path={request.path}")
             if is_json:
                 return JsonResponse({'error': 'Authentication required'}, status=401)
-            login_url = reverse('questlog_web_fluxer_dashboard_login')
-            return redirect(f'{login_url}?next={quote(request.get_full_path())}')
+            return redirect(reverse('questlog_web_fluxer_dashboard_login', query={'next': request.get_full_path()}))
 
         if not request.user.is_superuser:
             guild_id = kwargs.get('guild_id', '').strip() if kwargs.get('guild_id') else ''
@@ -650,8 +645,7 @@ def discord_guild_required(view_func):
         if not user_discord_id and not (request.user.is_authenticated and request.user.is_superuser):
             if is_json:
                 return JsonResponse({'error': 'Authentication required'}, status=401)
-            login_url = reverse('questlog_web_discord_dashboard_login')
-            return redirect(f'{login_url}?next={quote(request.get_full_path())}')
+            return redirect(reverse('questlog_web_discord_dashboard_login', query={'next': request.get_full_path()}))
 
         if not request.user.is_superuser:
             guild_id = kwargs.get('guild_id', '').strip() if kwargs.get('guild_id') else ''

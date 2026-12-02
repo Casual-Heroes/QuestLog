@@ -2390,9 +2390,7 @@ def gamesuggest(request):
     web_user = get_web_user(request)
     if not web_user:
         from django.urls import reverse
-        from urllib.parse import quote
-        login_url = reverse('questlog_web_login')
-        return redirect(f'{login_url}?next={quote(request.get_full_path())}')
+        return redirect(reverse('questlog_web_login', query={'next': request.get_full_path()}))
     return render(request, 'questlog_web/gamesuggest.html', {'web_user': web_user, 'active_page': 'gamesuggest'})
 
 

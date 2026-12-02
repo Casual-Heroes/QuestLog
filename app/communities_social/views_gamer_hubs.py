@@ -9,6 +9,7 @@ from urllib.parse import urlsplit
 from django.core.exceptions import ValidationError
 from django.core.validators import URLValidator
 from django.http import Http404, HttpResponse
+from django.urls import reverse
 from django.shortcuts import redirect, render
 from django.templatetags.static import static
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
@@ -17,7 +18,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.communities_social.gamer_hubs import (
     GamerHub, GamerHubSlug, KINDS, MAX_HUB_GAMES, assign_hub_slug, for_parent, hub_cards, hub_game_name,
-    hub_games_for_save, hub_public_url, hub_table_available, hub_url_for, selected_igdb_game,
+    hub_games_for_save, hub_table_available, hub_url_for, selected_igdb_game,
 )
 from app.db import get_db_session
 from app.questlog_web.helpers import add_web_user_context, process_uploaded_image, safe_int, web_verified_required
@@ -280,9 +281,8 @@ def detail(request, hub_id=None, slug=None):
         if row is None:
             raise Http404
         if slug is None and entry:
-            target = hub_public_url(hub_id, entry.slug)
-            query = request.GET.urlencode()
-            return redirect(f'{target}?{query}' if query else target, permanent=True)
+            target = reverse('gamer_hub_named_detail', kwargs={'slug': entry.slug}, query=request.GET)
+            return redirect(target, permanent=True)
         parent = None
         if hub.parent_id is not None:
             parent = db.query(WebCommunity).filter(
