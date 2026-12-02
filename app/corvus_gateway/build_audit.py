@@ -18,6 +18,7 @@ from urllib.parse import quote
 from app.questlog_web.soulslike_database_release import (
     _aow_regulation_entries,
     _err_builder_regulation,
+    _parse_rune_stat,
 )
 from app.questlog_web.er_err_regulation_release import category_payload
 
@@ -541,14 +542,11 @@ def _talisman_sections(regulation, objectives):
 
 
 def _rune_stat_delta(effect, copies):
-    match = re.search(
-        r"\+(\d+)\s+(?:\([^)]+\)\s+)?"
-        r"(vigor|mind|endurance|strength|dexterity|intelligence|faith|arcane)\s*$",
-        str(effect or ""), re.IGNORECASE,
-    )
-    if not match or copies <= 0:
+    rune_stat = _parse_rune_stat(effect)
+    if not rune_stat or copies <= 0:
         return {}
-    return {match.group(2).casefold(): int(match.group(1)) * copies}
+    stat, amount = rune_stat
+    return {stat: amount * copies}
 
 
 def _runeforging_metrics(effect):
