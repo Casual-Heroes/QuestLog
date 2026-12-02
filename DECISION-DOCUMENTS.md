@@ -1,5 +1,20 @@
 # QuestLog and Alfador Decisions
 
+## 2026-12-02 — Quest Control provider failures
+
+**Status.** Owner approved these response messages.
+
+AMP action failures use the existing operation message without the provider's
+diagnostics. Failed BloodyBoss AMP calls use the existing operation-specific
+fallback for the BepInEx log, encounter catalog, workspace, encounter
+deployment, or BloodyBoss.cfg deployment. Failed ScarletRCON command
+responses use “The ql command failed.” QuestLog validation and conflict
+messages, reload counts, status codes, permissions, and success payloads
+retain their existing behavior.
+
+Verification covers synthetic provider errors, validation and conflict
+responses, and partial reload reporting.
+
 ## 2026-12-01 — Custom link previews for FFXIV pages
 
 **Status** — Live crawler audit verified. Owner approved the exact

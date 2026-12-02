@@ -60,7 +60,7 @@ def api_quest_control_bloodyboss(request):
     try:
         workspace = load_workspace(instance_name)
     except BloodyBossError as exc:
-        return JsonResponse({"ok": False, "error": str(exc)}, status=502)
+        return JsonResponse({"ok": False, "error": exc.public_message}, status=502)
     return JsonResponse({"ok": True, **workspace})
 
 
@@ -76,7 +76,7 @@ def api_quest_control_bepinex_log(request):
     try:
         result = load_bepinex_log(instance_name)
     except BloodyBossError as exc:
-        return JsonResponse({"ok": False, "error": str(exc)}, status=502)
+        return JsonResponse({"ok": False, "error": exc.public_message}, status=502)
     return JsonResponse({"ok": True, **result})
 
 
@@ -152,7 +152,7 @@ def api_quest_control_bloodyboss_action(request):
                             _set_restart_required(instance_name, False)
                             result["restart_required"] = False
                     except RconError as exc:
-                        result["live_reload_error"] = str(exc)
+                        result["live_reload_error"] = exc.public_message
             else:
                 result = save_config(
                     instance_name,
@@ -160,18 +160,18 @@ def api_quest_control_bloodyboss_action(request):
                     str(body.get("config_revision") or ""),
                 )
     except ModManagerBusy as exc:
-        return JsonResponse({"ok": False, "error": str(exc)}, status=409)
+        return JsonResponse({"ok": False, "error": exc.public_message}, status=409)
     except BloodyBossConflict as exc:
-        return JsonResponse({"ok": False, "error": str(exc)}, status=409)
+        return JsonResponse({"ok": False, "error": exc.public_message}, status=409)
     except (BloodyBossError, RconError) as exc:
         log_admin_action(
             request,
             f"quest_control_bloodyboss_{action}_failed",
             "game_server",
             0,
-            {"instance_name": instance_name, "error": str(exc)[:500]},
+            {"instance_name": instance_name, "error": exc.public_message[:500]},
         )
-        return JsonResponse({"ok": False, "error": str(exc)}, status=400)
+        return JsonResponse({"ok": False, "error": exc.public_message}, status=400)
     except Exception:
         logger.exception("Quest Control BloodyBoss action failed")
         return JsonResponse({

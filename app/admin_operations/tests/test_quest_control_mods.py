@@ -657,11 +657,12 @@ class AmpMutationTests(SimpleTestCase):
                 "extract the package",
             )
 
-        with self.assertRaisesRegex(mods.ModManagerError, "Restart rejected"):
+        with self.assertRaises(mods.ModManagerError) as failure:
             mods._require_amp_success(
-                SimpleNamespace(status=False, reason="Restart rejected"),
+                SimpleNamespace(status=False, reason="Private upstream diagnostics"),
                 "restart the server",
             )
+        self.assertEqual(failure.exception.public_message, "AMP could not restart the server.")
 
     def test_raw_amp_file_call_connects_to_selected_instance(self):
         calls = []

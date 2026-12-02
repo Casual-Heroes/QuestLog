@@ -70,7 +70,7 @@ def api_quest_control_mod_catalog(request):
             page_size=24,
         )
     except ModManagerError as exc:
-        return JsonResponse({"ok": False, "error": str(exc)}, status=502)
+        return JsonResponse({"ok": False, "error": exc.public_message}, status=502)
     except Exception as exc:
         return _schema_error(exc)
     return JsonResponse({"ok": True, **result})
@@ -130,7 +130,7 @@ def api_quest_control_mod_action(request):
                     _artifact_url_builder(request),
                 )
     except ModManagerBusy as exc:
-        return JsonResponse({"ok": False, "error": str(exc)}, status=409)
+        return JsonResponse({"ok": False, "error": exc.public_message}, status=409)
     except ModManagerError as exc:
         log_admin_action(
             request,
@@ -140,10 +140,10 @@ def api_quest_control_mod_action(request):
             {
                 "instance_name": instance_name,
                 "package": f"{namespace}-{package_name}",
-                "error": str(exc)[:500],
+                "error": exc.public_message[:500],
             },
         )
-        return JsonResponse({"ok": False, "error": str(exc)}, status=400)
+        return JsonResponse({"ok": False, "error": exc.public_message}, status=400)
     except Exception as exc:
         return _schema_error(exc)
 
@@ -171,7 +171,7 @@ def api_quest_control_mod_artifact(request, artifact_id, filename):
             request.GET.get("signature") or "",
         )
     except ModManagerError as exc:
-        return JsonResponse({"error": str(exc)}, status=404)
+        return JsonResponse({"error": exc.public_message}, status=404)
     response = FileResponse(
         open(path, "rb"),
         content_type="application/zip",

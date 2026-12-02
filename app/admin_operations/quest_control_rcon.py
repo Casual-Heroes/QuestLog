@@ -30,6 +30,10 @@ QL_COMMAND_RE = re.compile(
 class RconError(RuntimeError):
     """A safe RCON failure suitable for the Quest Control UI."""
 
+    def __init__(self, public_message):
+        super().__init__(public_message)
+        self.public_message = public_message
+
 
 def vrising_rcon_configured():
     return bool(
@@ -118,5 +122,5 @@ def execute_ql(instance_name, command):
     except Exception as exc:
         raise RconError("Quest Control could not reach the AMP console.") from exc
     if not parsed.get("ok"):
-        raise RconError(str(parsed.get("error") or "The ql command failed."))
+        raise RconError("The ql command failed.")
     return parsed
