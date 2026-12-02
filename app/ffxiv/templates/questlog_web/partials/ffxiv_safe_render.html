@@ -1,0 +1,10 @@
+<script nonce="{{ request.csp_nonce }}">
+function renderFfxivMarkup(element, markup) {
+  if (!window.DOMPurify?.isSupported) return;
+  const fragment = window.DOMPurify.sanitize(markup, {
+    RETURN_DOM_FRAGMENT: true,
+    USE_PROFILES: {html: true},
+  });
+  element.replaceChildren(fragment);
+}
+</script>
