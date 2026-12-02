@@ -509,7 +509,7 @@
             <button data-csp-click="editRSSFeed(${feed.id})" class="px-3 py-1.5 text-sm bg-neutral-700 hover:bg-neutral-600 text-white rounded transition" title="Edit feed">
               <i class="fas fa-edit"></i>
             </button>
-            <button data-csp-click="showRSSDeleteModal(${feed.id}, '${escapeHtml(feed.name).replace(/'/g, "\\'")}')" class="px-3 py-1.5 text-sm bg-red-900 hover:bg-red-800 text-red-400 rounded transition" title="Delete feed">
+            <button type="button" data-guild-rss-delete="${escapeHtml(feed.id)}" data-feed-name="${escapeHtml(feed.name)}" class="px-3 py-1.5 text-sm bg-red-900 hover:bg-red-800 text-red-400 rounded transition" title="Delete feed">
               <i class="fas fa-trash"></i>
             </button>
           </div>
@@ -815,6 +815,13 @@
     document.getElementById('previewModal').classList.remove('flex');
   }
 
+  document.getElementById('feedGrid')?.addEventListener('click', event => {
+    const button = event.target.closest('BUTTON[data-guild-rss-delete]');
+    if (!button) return;
+    const feedId = Number(button.getAttribute('data-guild-rss-delete'));
+    if (Number.isSafeInteger(feedId) && feedId > 0) showRSSDeleteModal(feedId, button.dataset.feedName);
+  });
+
   function showRSSDeleteModal(feedId, feedName) {
     rssFeedToDelete = feedId;
     document.getElementById('deleteFeedName').textContent = feedName;
@@ -926,7 +933,7 @@
     listEl.innerHTML = sorted.map(cat => {
       return `<button type="button"
         class="px-3 py-1 text-sm rounded-full border transition bg-indigo-600 text-white border-indigo-500 hover:bg-indigo-700 flex items-center gap-1"
-        data-csp-click="removeCategory('${escapeHtml(cat).replace(/'/g, "\\'")}')">
+        data-rss-category-remove="${escapeHtml(cat)}">
         ${escapeHtml(cat)}
         <i class="fas fa-times text-xs"></i>
       </button>`;
@@ -960,17 +967,27 @@
     listEl.innerHTML = availableNotSelected.map(cat => {
       return `<button type="button"
         class="px-3 py-1 text-sm rounded-full border transition bg-neutral-700 text-gray-300 border-neutral-600 hover:bg-neutral-600"
-        data-csp-click="addCategoryFromDetected('${escapeHtml(cat).replace(/'/g, "\\'")}')">
+        data-rss-category-add="${escapeHtml(cat)}">
         ${escapeHtml(cat)}
       </button>`;
     }).join('');
   }
+
+  document.getElementById('rssCategoryList')?.addEventListener('click', event => {
+    const button = event.target.closest('button[data-rss-category-add]');
+    if (button) addCategoryFromDetected(button.getAttribute('data-rss-category-add'));
+  });
 
   function addCategoryFromDetected(category) {
     rssSelectedCategories.add(category);
     renderSelectedCategories();
     renderAvailableCategories();
   }
+
+  document.getElementById('rssSelectedCategoryList')?.addEventListener('click', event => {
+    const button = event.target.closest('button[data-rss-category-remove]');
+    if (button) removeCategory(button.getAttribute('data-rss-category-remove'));
+  });
 
   function removeCategory(category) {
     rssSelectedCategories.delete(category);

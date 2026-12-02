@@ -465,7 +465,7 @@ function renderMemberItem(m, groupId, showSpec) {
   else if (m.is_co_leader || m.role === 'co_leader') { icon = 'fa-star'; color = 'text-blue-300'; }
 
   const kickBtn = !m.is_creator
-    ? `<button data-csp-click="kickMember(${groupId},${m.id},'${escapeHtml(m.username).replace(/'/g, "\\'")}')" ` +
+    ? `<button type="button" data-lfg-remove-group="${escapeHtml(groupId)}" data-lfg-remove-member="${escapeHtml(m.id)}" data-lfg-member-name="${escapeHtml(m.username)}" ` +
       `class="text-red-400 hover:text-red-300 transition" title="Remove">` +
       `<i class="fas fa-times text-xs"></i></button>`
     : '';
@@ -1499,6 +1499,16 @@ async function submitEditClass() {
 // ----------------------------------------------------------------
 // KICK MEMBER
 // ----------------------------------------------------------------
+document.getElementById('groupsList')?.addEventListener('click', event => {
+  const button = event.target.closest('button[data-lfg-remove-member]');
+  if (!button) return;
+  const groupId = Number(button.dataset.lfgRemoveGroup);
+  if (!Number.isSafeInteger(groupId) || groupId <= 0) return;
+  const memberId = Number(button.dataset.lfgRemoveMember);
+  if (!Number.isSafeInteger(memberId) || memberId <= 0) return;
+  kickMember(groupId, memberId, button.dataset.lfgMemberName);
+});
+
 async function kickMember(groupId, memberId, username) {
   if (!confirm('Remove ' + username + ' from this group?')) return;
 

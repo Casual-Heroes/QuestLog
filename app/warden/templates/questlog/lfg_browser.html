@@ -812,7 +812,7 @@
     else if (m.is_co_leader) { icon = 'fa-star'; color = 'text-blue-300'; }
 
     const kickBtn = canManage && !m.is_creator
-      ? `<button data-csp-click="removeMember(${groupId},'${m.user_id}','${escapeHtml((m.display_name||'').replace(/'/g,"\\'"))}')" class="text-red-400 hover:text-red-300 transition" title="Remove"><i class="fas fa-times text-xs"></i></button>`
+      ? `<button type="button" data-lfg-remove-group="${escapeHtml(groupId)}" data-lfg-remove-member="${escapeHtml(m.user_id)}" data-lfg-member-name="${escapeHtml(m.display_name || '')}" class="text-red-400 hover:text-red-300 transition" title="Remove"><i class="fas fa-times text-xs"></i></button>`
       : '';
 
     const editBtn = (m.user_id === currentUserId || canManage)
@@ -1457,6 +1457,16 @@
       showToast('Failed to leave group', 'error');
     }
   }
+
+  document.getElementById('groupsList')?.addEventListener('click', event => {
+    const button = event.target.closest('button[data-lfg-remove-member]');
+    if (!button) return;
+    const groupId = Number(button.dataset.lfgRemoveGroup);
+    if (!Number.isSafeInteger(groupId) || groupId <= 0) return;
+    const memberId = button.dataset.lfgRemoveMember;
+    if (!/^[0-9]+$/.test(memberId)) return;
+    removeMember(groupId, memberId, button.dataset.lfgMemberName);
+  });
 
   async function removeMember(groupId, userId, displayName) {
     if (!confirm(`Remove ${displayName} from the group? They will also be removed from the Discord thread.`)) return;

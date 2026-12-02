@@ -563,7 +563,7 @@ function renderFeeds() {
           <button data-csp-click="editFeed(${feed.id})" class="px-3 py-1.5 text-sm bg-neutral-700 hover:bg-neutral-600 text-white rounded transition" title="Edit feed">
             <i class="fas fa-edit"></i>
           </button>
-          <button data-csp-click="showDeleteModal(${feed.id}, '${escapeHtml(feed.name).replace(/'/g, "\\'")}'')" class="px-3 py-1.5 text-sm bg-red-900 hover:bg-red-800 text-red-400 rounded transition" title="Delete feed">
+          <button type="button" data-warden-rss-delete="${escapeHtml(feed.id)}" data-feed-name="${escapeHtml(feed.name)}" class="px-3 py-1.5 text-sm bg-red-900 hover:bg-red-800 text-red-400 rounded transition" title="Delete feed">
             <i class="fas fa-trash"></i>
           </button>
         </div>
@@ -765,6 +765,13 @@ document.getElementById('feedForm')?.addEventListener('submit', async function(e
 });
 
 // Delete modal
+document.getElementById('feedGrid')?.addEventListener('click', event => {
+  const button = event.target.closest('BUTTON[data-warden-rss-delete]');
+  if (!button) return;
+  const feedId = Number(button.getAttribute('data-warden-rss-delete'));
+  if (Number.isSafeInteger(feedId) && feedId > 0) showDeleteModal(feedId, button.dataset.feedName);
+});
+
 function showDeleteModal(feedId, feedName) {
   feedToDelete = feedId;
   document.getElementById('deleteFeedName').textContent = feedName;
