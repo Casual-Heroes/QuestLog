@@ -93,3 +93,27 @@ class CodeQLFollowupTests(SimpleTestCase):
         response = ql_legacy_redirect(request, "discover/")
         self.assertEqual(response.status_code, 302)
         self.assertEqual(response["Location"], "/discover/?tag=one&tag=two")
+
+class CanonicalRouteTests(SimpleTestCase):
+    def test_legacy_stream_link_preserves_repeated_query_values(self):
+        from app.stream_arena.views_site import stream_arena_play_legacy
+        from django.test import RequestFactory
+        request = RequestFactory().get('/stream-arena/play/demo/?mode=one&mode=two')
+        from inspect import unwrap
+        response = unwrap(stream_arena_play_legacy)(request, 'demo')
+        self.assertEqual(response.status_code, 301)
+        self.assertEqual(response['Location'], '/stream-arena/demo/?mode=one&mode=two')
+
+    def test_convergence_download_uses_published_dataset_paths_and_digest(self):
+        from hashlib import sha256
+        from unittest.mock import patch
+        from django.http import Http404
+        from app.elden_ring_convergence import views
+        data = b'synthetic catalog'
+        with patch.object(views, '_DOWNLOAD_FILES', {
+            'reference': (views.DATA / 'reference.json.gz', sha256(data).hexdigest()),
+        }), patch('pathlib.Path.read_bytes', return_value=data) as read:
+            self.assertEqual(views.download_bytes('reference'), data)
+            with self.assertRaises(Http404):
+                views.download_bytes('missing')
+            read.assert_called_once()

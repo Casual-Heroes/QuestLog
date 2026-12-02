@@ -275,20 +275,22 @@ def combat_data():
     return checked_extension('combat.json.gz', COMBAT_SHA256)
 
 
-DOWNLOADS = {
-    'reference': REFERENCE_SHA256,
-    'calculations': CALCULATIONS_SHA256,
-    'combat': COMBAT_SHA256,
-    'world': WORLD_SHA256,
+_DOWNLOAD_FILES = {
+    'reference': (DATA / 'reference.json.gz', REFERENCE_SHA256),
+    'calculations': (DATA / 'calculations.json.gz', CALCULATIONS_SHA256),
+    'combat': (DATA / 'combat.json.gz', COMBAT_SHA256),
+    'world': (DATA / 'world.json.gz', WORLD_SHA256),
 }
+DOWNLOADS = {dataset: revision for dataset, (_, revision) in _DOWNLOAD_FILES.items()}
 
 
 def download_bytes(dataset):
-    revision = DOWNLOADS.get(dataset)
-    if revision is None:
+    download = _DOWNLOAD_FILES.get(dataset)
+    if download is None:
         raise Http404('Unknown Convergence dataset')
+    path, revision = download
     try:
-        raw = (DATA / f'{dataset}.json.gz').read_bytes()
+        raw = path.read_bytes()
     except OSError as error:
         raise Http404('Convergence dataset unavailable') from error
     if hashlib.sha256(raw).hexdigest() != revision:

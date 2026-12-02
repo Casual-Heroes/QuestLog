@@ -50,7 +50,7 @@ from .player import (
     apply_player_record_action, owned_game_journeys, player_record_rows,
 )
 from app.journeys.state import JourneyStateUnavailable, load_journey_state
-from app.questlog_web.helpers import add_web_user_context, web_verified_required
+from app.questlog_web.helpers import add_web_user_context, safe_redirect_url, web_verified_required
 from app.questlog_web.database_navigation import database_category_groups
 
 
@@ -5871,8 +5871,8 @@ def game_wiki_spoiler_preference(request, game_slug):
         request.session["soulslike_spoilers_revealed"] = reveal
         if not reveal:
             request.session["soulslike_spoiler_entries"] = []
-    target = str(request.POST.get("next") or "")
-    if not target.startswith("/soulslike/") or target.startswith("//"):
+    target = safe_redirect_url(request.POST.get("next"), default="")
+    if not target.startswith("/soulslike/"):
         target = reverse(
             "questlog_web_wiki_home", kwargs={"game_slug": game_slug},
         )
