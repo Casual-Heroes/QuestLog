@@ -25,7 +25,7 @@ from app.questlog_web.helpers import (
     web_login_required, web_verified_required, add_web_user_context,
     check_banned, is_blocked,
     sanitize_text, parse_embed_url,
-    serialize_post, award_hero_points, _sanitize_url, get_client_ip,
+    serialize_post, award_hero_points, _sanitize_url,
     public_game_label, invalidate_web_user_navigation,
 )
 from app.questlog_web.content_moderation import reject_executable_markup
@@ -924,8 +924,7 @@ def api_privacy_delete(request):
     user_id = request.web_user.id
     media_root = django_settings.MEDIA_ROOT
 
-    _ip = get_client_ip(request)
-    logger.warning("Account self-deletion initiated: user_id=%s ip=%s", user_id, _ip)
+    logger.warning("Account self-deletion initiated: user_id=%s", user_id)
 
     acknowledge_drive_files = False
     if request.content_type == 'application/json':
@@ -1040,7 +1039,7 @@ def api_privacy_delete(request):
         except OSError:
             logger.warning(f"Failed to delete file during account deletion: {file_path}")
 
-    logger.warning("Account self-deletion completed: user_id=%s ip=%s", user_id, _ip)
+    logger.warning("Account self-deletion completed: user_id=%s", user_id)
     request.session.flush()
 
     return JsonResponse({'success': True, 'message': 'Account and all data permanently deleted'})
