@@ -24,6 +24,7 @@ def fetch(path,*,origin=False,tls=True,referrer=None):
     headers = {'Connection': 'close', 'User-Agent': 'QuestLog-logging-acceptance/1'}
     if tls:
         context = ssl.create_default_context()
+        context.minimum_version = ssl.TLSVersion.TLSv1_2
         connection = http.client.HTTPSConnection(HOST, timeout=10, context=context)
         if origin:
             raw = socket.create_connection(('127.0.0.1', 443), timeout=10)
