@@ -43,24 +43,70 @@ RULES = (
             r"AKIA[0-9A-Z]{16}|sk_live_[A-Za-z0-9]{16,})"
         ),
     ),
-    (
-        "credential-in-url",
-        re.compile(r"[A-Za-z][A-Za-z0-9+.-]*://[^\s/:]+:[^\s/@]+@"),
-    ),
 )
 
-ASSIGNMENT_START = re.compile(
-    r"(?ix)(?<![A-Za-z0-9_])(?:[\"']?)(?:"
-    r"(?:[A-Za-z0-9]+[_-])*(?:pass(?:word)?|passwd|api[_-]?key|"
-    r"client[_-]?secret|secret[_-]?key|webhook[_-]?url)"
-    r"|(?:auth[_-]?|access[_-]?|refresh[_-]?|bearer[_-]?)?token"
-    r")(?:[\"']?)"
-    r"\s*[:=]\s*"
+_ASSIGNMENT_ALNUM = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789İıſK")
+_ASSIGNMENT_CHARS = _ASSIGNMENT_ALNUM | {"_", "-"}
+_ASSIGNMENT_SEPARATORS = re.compile(r"[:=]")
+_SECRET_KEY_SUFFIX = re.compile(
+    r"(?:pass(?:word)?|passwd|api[_-]?key|client[_-]?secret|secret[_-]?key|webhook[_-]?url)\Z",
+    re.IGNORECASE,
 )
+_TOKEN_KEY_SUFFIX = re.compile(
+    r"(?:auth[_-]?|access[_-]?|refresh[_-]?|bearer[_-]?)?token\Z",
+    re.IGNORECASE,
+)
+_ASSIGNMENT_PREFIX = re.compile(r"(?:[A-Za-z0-9]+[_-])*\Z", re.IGNORECASE)
+_SCHEME_CHARS = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789+.-")
+_SCHEME_LETTERS = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ")
+_URL_SCHEME_SEPARATOR = re.compile(r"://")
+_URL_USERINFO = re.compile(r"([^\s/:]+):([^\s/@]+)@")
+_CONFIG_COMMENT = re.compile(r"(?<=\s)#")
 
-CREDENTIAL_URL = re.compile(
-    r"[A-Za-z][A-Za-z0-9+.-]*://([^\s/:]+):([^\s/@]+)@"
-)
+
+def _assignment_value_offset(line: str) -> int | None:
+    """Find a credential assignment by scanning only the key before each delimiter."""
+    for separator in _ASSIGNMENT_SEPARATORS.finditer(line):
+        end = separator.start()
+        while end > 0 and line[end - 1].isspace():
+            end -= 1
+        if end > 0 and line[end - 1] in {"'", '"'}:
+            end -= 1
+
+        start = end
+        while start > 0 and line[start - 1] in _ASSIGNMENT_CHARS:
+            start -= 1
+        key = line[start:end]
+        # Recognized suffixes are short. A hyphen may delimit a new name,
+        # even if the text before it is not a valid credential-key prefix.
+        for offset in range(max(0, len(key) - 16), len(key)):
+            boundary = offset == 0 or key[offset - 1] == "-"
+            if boundary and _TOKEN_KEY_SUFFIX.fullmatch(key, offset):
+                return separator.end()
+            if _SECRET_KEY_SUFFIX.fullmatch(key, offset):
+                prefix = key[:offset]
+                if _ASSIGNMENT_PREFIX.fullmatch(prefix) or (
+                    "-" in prefix and _ASSIGNMENT_PREFIX.fullmatch(prefix.rsplit("-", 1)[1])
+                ):
+                    return separator.end()
+    return None
+
+
+def _credential_url_match(line: str):
+    """Inspect URL user info from a scheme delimiter without rescanning long prefixes."""
+    for separator in _URL_SCHEME_SEPARATOR.finditer(line):
+        left = separator.start()
+        has_letter = False
+        while left > 0 and line[left - 1] in _SCHEME_CHARS:
+            left -= 1
+            has_letter |= line[left] in _SCHEME_LETTERS
+        if not has_letter:
+            continue
+        match = _URL_USERINFO.match(line, separator.end())
+        if match:
+            return match
+    return None
+
 
 SAFE_VALUE_MARKERS = (
     "{{",
@@ -98,14 +144,14 @@ def _is_unquoted_config_path(path: str) -> bool:
 
 
 def _assignment_is_safe(path: str, line: str) -> bool:
-    match = ASSIGNMENT_START.search(line)
-    if not match:
+    value_offset = _assignment_value_offset(line)
+    if value_offset is None:
         return True
     # Test fixtures deliberately exercise password/token handling. Signature
     # rules above still detect realistic provider tokens, webhooks, and keys.
     if _is_test_path(path):
         return True
-    remainder = line[match.end():].strip()
+    remainder = line[value_offset:].strip()
     if not remainder:
         return True
     quoted = remainder[0] in {'"', "'"}
@@ -120,7 +166,8 @@ def _assignment_is_safe(path: str, line: str) -> bool:
     else:
         # In dotenv syntax an unquoted # begins a comment only when whitespace
         # separates it from the value. A leading # can itself be the secret.
-        value = re.split(r"\s+#", remainder, maxsplit=1)[0].strip().rstrip(',').lower()
+        comment = _CONFIG_COMMENT.search(remainder)
+        value = remainder[:comment.start() if comment else None].strip().rstrip(',').lower()
     if not value:
         return True
     if any(marker in value for marker in SAFE_VALUE_MARKERS):
@@ -140,14 +187,13 @@ def scan_lines(items, *, include_assignments=True):
     for path, line_number, line in items:
         for rule, pattern in RULES:
             if pattern.search(line):
-                if rule == "credential-in-url":
-                    match = CREDENTIAL_URL.search(line)
-                    if match and (
-                        match.group(1).lower() in {"user", "admin", "username"}
-                        and match.group(2).lower() in {"pass", "password"}
-                    ):
-                        continue
                 findings.append(Finding(path, line_number, rule))
+        match = _credential_url_match(line)
+        if match and not (
+            match.group(1).lower() in {"user", "admin", "username"}
+            and match.group(2).lower() in {"pass", "password"}
+        ):
+            findings.append(Finding(path, line_number, "credential-in-url"))
         if include_assignments and not _assignment_is_safe(path, line):
             findings.append(Finding(path, line_number, "hardcoded-credential"))
     return findings

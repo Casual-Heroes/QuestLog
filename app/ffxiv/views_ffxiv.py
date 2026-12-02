@@ -728,6 +728,24 @@ def _lodestone_search_page(name, world):
     return selected['value'], worlds, results
 
 
+def _lodestone_world_parts(world):
+    """Separate an optional data center suffix from a Home World name."""
+    if world.endswith(']'):
+        opening, closing = '[', ']'
+    elif world.endswith(')'):
+        opening, closing = '(', ')'
+    else:
+        return world, None
+
+    start = world.rfind(opening)
+    if start <= 0:
+        return world, None
+    name, center = world[:start], world[start + 1:-1]
+    if not center or closing in center or name.startswith('\n') or '\n' in name.rstrip():
+        return world, None
+    return name.strip(), center
+
+
 def _lodestone_search_characters(name, world=''):
     """Keep the validated Home World filter and distinguish upstream errors from no matches."""
     selected, worlds, results = _lodestone_search_page(name, world)
@@ -735,18 +753,17 @@ def _lodestone_search_characters(name, world=''):
         return results
     if not world:
         raise LodestoneSearchUnavailable('Lodestone did not apply the all-world filter')
-    suffix = re.fullmatch(r'(.+?)\s*(?:\[([^\[\]]+)\]|\(([^()]+)\))', world)
-    home_world = suffix[1].strip() if suffix else world
+    home_world, center_hint = _lodestone_world_parts(world)
     canonical = worlds.get(home_world.casefold())
     if not canonical:
         raise UnknownLodestoneWorld
     selected, _, results = _lodestone_search_page(name, canonical)
     if selected != canonical:
         raise LodestoneSearchUnavailable('Lodestone did not apply the Home World filter')
-    if suffix:
+    if center_hint is not None:
         from app.ffxiv.views_ffxiv_marketboard import DATA_CENTERS
 
-        center = (suffix[2] or suffix[3]).strip().casefold()
+        center = center_hint.strip().casefold()
         reported = {match[1].strip().casefold() for row in results
                     if (match := re.search(r'\[([^\[\]]+)\]$', row['world']))}
         if not reported:
