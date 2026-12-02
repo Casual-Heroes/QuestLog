@@ -61,7 +61,7 @@ urlpatterns = [
     path('vrising/', views.vrising, name='vrising'),
     path('mockup/game-library/', lambda r: redirect('/library/', permanent=False)),
     path('features/', lambda r: redirect('/blog/', permanent=True), name='features'),
-    path('features/<slug:slug>/', lambda r, slug: redirect(f'/blog/{slug}/', permanent=True), name='features_detail'),
+    path('features/<slug:slug>/', lambda r, slug: redirect('questlog_web_blog_detail', slug=slug, permanent=True), name='features_detail'),
     path('guides/', RedirectView.as_view(url='/getting-started/', permanent=True), name='guides'),
     path('content/', views.content, name='content'),
     path('aboutus/', views.aboutus, name='aboutus'),

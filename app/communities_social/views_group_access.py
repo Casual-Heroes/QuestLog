@@ -211,6 +211,7 @@ def group_context(db, group_id, primary, rows, viewer, role, policy, restriction
 @sensitive_variables('code', 'context')
 def manage(request, community_id, *, is_admin=False):
     viewer = request.web_user
+    redirect_view = 'admin_group_access' if is_admin else 'group_access'
     page_context = {'web_user': viewer, 'active_page': 'admin' if is_admin else 'communities'}
     now = int(time())
     try:
@@ -269,7 +270,7 @@ def manage(request, community_id, *, is_admin=False):
                     raise access.AccessError('Action unavailable.', 403)
                 if not code:
                     messages.success(request, notice)
-                    return redirect(request.path)
+                    return redirect(redirect_view, community_id=community_id)
 
             if not is_admin and hub_for(db, primary):
                 page_context['active_page'] = 'gamer_hubs'
@@ -283,7 +284,7 @@ def manage(request, community_id, *, is_admin=False):
         if exc.status == 404:
             raise Http404 from exc
         messages.error(request, str(exc))
-        return redirect(request.path)
+        return redirect(redirect_view, community_id=community_id)
 
 
 @require_http_methods(['GET', 'POST'])
