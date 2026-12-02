@@ -13,6 +13,7 @@ import time
 
 from sqlalchemy import text
 
+from app.public_errors import PublicInputError
 from app.db import get_db_session
 
 from .builder import MAX_SKILL_POINTS, builder_catalog
@@ -29,7 +30,7 @@ def _canonical(value):
 def normalize_build_state(value, *, trim_over_budget=False):
     """Return a bounded build state containing only current catalog IDs."""
     if not isinstance(value, dict):
-        raise ValueError("The build data is invalid.")
+        raise PublicInputError("The build data is invalid.")
     payload = builder_catalog()
     slot_by_key = {row["key"]: row for row in payload["slots"]}
     valid_slots = set(slot_by_key)
@@ -39,7 +40,7 @@ def normalize_build_state(value, *, trim_over_budget=False):
 
     raw_slots = value.get("slots") or {}
     if not isinstance(raw_slots, dict):
-        raise ValueError("The equipment selection is invalid.")
+        raise PublicInputError("The equipment selection is invalid.")
     slots = {}
     for key, item_id in raw_slots.items():
         key, item_id = str(key), str(item_id)
@@ -51,7 +52,7 @@ def normalize_build_state(value, *, trim_over_budget=False):
             slots[key] = item_id
     raw_options = value.get("slot_options") or {}
     if not isinstance(raw_options, dict):
-        raise ValueError("The equipment configuration is invalid.")
+        raise PublicInputError("The equipment configuration is invalid.")
     rarity_upgrades = {
         "Common": 1, "Uncommon": 2, "Rare": 3, "Epic": 4, "Legendary": 5,
     }
@@ -81,7 +82,7 @@ def normalize_build_state(value, *, trim_over_budget=False):
     if isinstance(raw_skills, list):
         raw_skills = {str(node_id): 1 for node_id in raw_skills}
     if not isinstance(raw_skills, dict):
-        raise ValueError("The skill selection is invalid.")
+        raise PublicInputError("The skill selection is invalid.")
     skills = {}
     for node_id, raw_rank in raw_skills.items():
         node = node_by_id.get(str(node_id))
@@ -118,7 +119,7 @@ def normalize_build_state(value, *, trim_over_budget=False):
                 del skills[node_id]
             points_used -= cost
     if points_used > MAX_SKILL_POINTS:
-        raise ValueError(
+        raise PublicInputError(
             f"An Enshrouded 1.0 build cannot use more than {MAX_SKILL_POINTS} skill points."
         )
     return {
@@ -166,6 +167,20 @@ def load_builder_context(*, user_id=None, build_id=0, share_token=""):
     return saved_builds, initial
 
 
+class BuildNotFound(LookupError):
+    public_message = "Build not found."
+
+    def __init__(self):
+        super().__init__(self.public_message)
+
+
+class BuildLimitReached(OverflowError):
+    public_message = "You have reached the 50-build limit."
+
+    def __init__(self):
+        super().__init__(self.public_message)
+
+
 def save_build(*, user_id, data):
     state = normalize_build_state(data.get("state") or {})
     try:
@@ -174,7 +189,7 @@ def save_build(*, user_id, data):
         build_id = 0
     name = " ".join(str(data.get("name") or "Enshrouded Build").split())[:200]
     if not name:
-        raise ValueError("Enter a build name.")
+        raise PublicInputError("Enter a build name.")
     description = str(data.get("description") or "").strip()[:2000]
     is_public = 1 if data.get("is_public") else 0
     state_json = _canonical(state)
@@ -190,7 +205,7 @@ def save_build(*, user_id, data):
                 "build_id": build_id, "user_id": user_id, "game_id": GAME_ID,
             }).mappings().first()
             if not existing:
-                raise LookupError("Build not found.")
+                raise BuildNotFound
             token = existing["share_token"]
             db.execute(text("""
                 UPDATE sl_wiki_builds SET name=:name, description=:description,
@@ -209,7 +224,7 @@ def save_build(*, user_id, data):
                 WHERE user_id=:user_id AND game_id=:game_id
             """), {"user_id": user_id, "game_id": GAME_ID}).scalar() or 0
             if int(count) >= MAX_BUILDS:
-                raise OverflowError("You have reached the 50-build limit.")
+                raise BuildLimitReached
             token = secrets.token_urlsafe(12)
             result = db.execute(text("""
                 INSERT INTO sl_wiki_builds
@@ -254,7 +269,7 @@ def delete_build(*, user_id, build_id):
             "build_id": build_id, "user_id": user_id, "game_id": GAME_ID,
         }).scalar()
         if not owned:
-            raise LookupError("Build not found.")
+            raise BuildNotFound
         db.execute(text("DELETE FROM sl_wiki_build_versions WHERE build_id=:build_id"), {"build_id": build_id})
         db.execute(text("""
             DELETE FROM sl_wiki_builds

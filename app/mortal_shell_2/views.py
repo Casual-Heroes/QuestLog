@@ -13,6 +13,7 @@ from django.views.decorators.http import require_http_methods
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.public_errors import PublicInputError
 from app.db import get_db_session
 from app.questlog_web.helpers import add_web_user_context, web_verified_required
 from app.questlog_web.views_pages import (
@@ -1365,8 +1366,10 @@ def mortal_shell_2_matchup_preview(request):
     raw_leech_stacks = payload.pop('temporary_leech_stacks', 0)
     try:
         snapshot = normalize_snapshot(payload, release)
-    except ValueError as exc:
-        return JsonResponse({'error': str(exc)}, status=400)
+    except PublicInputError as exc:
+        return JsonResponse({"error": exc.public_message}, status=400)
+    except (TypeError, ValueError):
+        return JsonResponse({"error": "Invalid build request."}, status=400)
     matchup = build_matchup_context(
         encounter, snapshot, release,
         temporary_state={'leech_stacks': raw_leech_stacks},

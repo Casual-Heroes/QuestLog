@@ -8,6 +8,7 @@ from django.views.decorators.http import require_GET, require_POST
 from django_ratelimit.decorators import ratelimit
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.public_errors import PublicInputError
 from app.questlog_web.helpers import add_web_user_context, web_verified_required
 from app.questlog_web.database_navigation import database_category_groups
 
@@ -16,7 +17,7 @@ from .catalog import (
     search, select_equipment_roll, select_weapon_roll,
 )
 from .builder import builder_catalog
-from .builds import delete_build, load_builder_context, save_build
+from .builds import BuildLimitReached, BuildNotFound, delete_build, load_builder_context, save_build
 
 
 def _record_facts(record):
@@ -179,12 +180,18 @@ def api_build_save(request):
     try:
         data = json.loads(request.body.decode("utf-8"))
         result = save_build(user_id=request.web_user.id, data=data)
-    except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
-        return JsonResponse({"error": str(exc) or "Invalid build request."}, status=400)
-    except LookupError as exc:
-        return JsonResponse({"error": str(exc)}, status=404)
-    except OverflowError as exc:
-        return JsonResponse({"error": str(exc)}, status=409)
+    except PublicInputError as exc:
+        return JsonResponse({"error": exc.public_message}, status=400)
+    except (TypeError, ValueError):
+        return JsonResponse({"error": "Invalid build request."}, status=400)
+    except BuildNotFound as exc:
+        return JsonResponse({"error": exc.public_message}, status=404)
+    except LookupError:
+        return JsonResponse({"error": "Invalid build request."}, status=404)
+    except BuildLimitReached as exc:
+        return JsonResponse({"error": exc.public_message}, status=409)
+    except OverflowError:
+        return JsonResponse({"error": "Invalid build request."}, status=409)
     result.update({
         "ok": True,
         "url": f"{reverse('enshrouded_builder')}?build={result['build_id']}",
@@ -202,8 +209,10 @@ def api_build_save(request):
 def api_build_delete(request, build_id):
     try:
         delete_build(user_id=request.web_user.id, build_id=build_id)
-    except LookupError as exc:
-        return JsonResponse({"error": str(exc)}, status=404)
+    except BuildNotFound as exc:
+        return JsonResponse({"error": exc.public_message}, status=404)
+    except LookupError:
+        return JsonResponse({"error": "Invalid build request."}, status=404)
     return JsonResponse({"ok": True})
 
 

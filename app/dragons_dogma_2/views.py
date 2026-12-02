@@ -28,6 +28,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from PIL import Image, ImageDraw, ImageFont
 
+from app.public_errors import PublicInputError
 from app.db import get_db_session
 from .catalog import (
     DD2_ADAPTER, GAME_ID, RELEASE_ID, THEME_TOKENS, _active_entity_rows,
@@ -2439,9 +2440,9 @@ def _map_float(request, key):
     try:
         value = float(request.GET.get(key, ""))
     except (TypeError, ValueError):
-        raise ValueError(f"{key} must be a number")
+        raise PublicInputError(f"{key} must be a number")
     if not math.isfinite(value) or not 0 <= value <= 8192:
-        raise ValueError(f"{key} must be between 0 and 8192")
+        raise PublicInputError(f"{key} must be between 0 and 8192")
     return value
 
 
@@ -2771,13 +2772,15 @@ def api_dd2_map_placements(request):
         x_max, y_max = _map_float(request, "x_max"), _map_float(request, "y_max")
         zoom = float(request.GET.get("zoom", ""))
         if not math.isfinite(zoom) or not .25 <= zoom <= 18:
-            raise ValueError("zoom must be between 0.25 and 18")
+            raise PublicInputError("zoom must be between 0.25 and 18")
         if x_min >= x_max or y_min >= y_max:
-            raise ValueError("viewport bounds must increase")
+            raise PublicInputError("viewport bounds must increase")
         if x_max - x_min > 4096 or y_max - y_min > 4096:
-            raise ValueError("viewport is too large; request bounded map areas")
-    except (TypeError, ValueError) as exc:
-        return JsonResponse({"error": str(exc)}, status=400)
+            raise PublicInputError("viewport is too large; request bounded map areas")
+    except PublicInputError as exc:
+        return JsonResponse({"error": exc.public_message}, status=400)
+    except (TypeError, ValueError):
+        return JsonResponse({"error": "Invalid map coordinates."}, status=400)
     scope = str(request.GET.get("content_scope") or "base")[:64]
     if scope not in {"base", "dlc_2593290", "all"}:
         return JsonResponse({"error": "Unknown map layer."}, status=400)
@@ -5830,9 +5833,10 @@ def game_wiki_player_action(request, game_slug, entity_type, route_key):
                 payload=payload,
             )
             db.commit()
-    except ValueError as exc:
+    except (TypeError, ValueError) as exc:
         if request.headers.get("Accept") == "application/json":
-            return JsonResponse({"ok": False, "error": str(exc)}, status=400)
+            error = exc.public_message if isinstance(exc, PublicInputError) else "Invalid progress request."
+            return JsonResponse({"ok": False, "error": error}, status=400)
         target = _entity_url(entity, adapter)
         return redirect(f"{target}?progress_error=1")
     except JourneyStateUnavailable:
@@ -5988,9 +5992,11 @@ def api_dd2_build_stats(request):
         if state.get("planning_scope"):
             state = (state.get("members") or {}).get(state.get("active_member"))
             if not state:
-                raise ValueError("Choose the party member whose build you want to calculate.")
-    except (UnicodeDecodeError, json.JSONDecodeError, ValueError, TypeError) as exc:
-        return JsonResponse({"error": str(exc) or "Invalid build request."}, status=400)
+                raise PublicInputError("Choose the party member whose build you want to calculate.")
+    except PublicInputError as exc:
+        return JsonResponse({"error": exc.public_message}, status=400)
+    except (TypeError, ValueError):
+        return JsonResponse({"error": "Invalid build request."}, status=400)
     release = active_release(GAME_ID)
     if not release:
         return JsonResponse({"error": "Dragon's Dogma 2 catalog unavailable."}, status=503)
@@ -6000,12 +6006,14 @@ def api_dd2_build_stats(request):
             progression = documents.get("player_stat_progression") or {}
             formula = documents.get("player_stat_formula") or {}
             if not progression:
-                raise ValueError("Verified player progression is unavailable.")
+                raise PublicInputError("Verified player progression is unavailable.")
             base = player_stats(state, progression, formula)
             total = build_attack_totals(db, release["id"], state, progression, formula)
             vocation_boost = active_vocation_status_boost(state, formula)
-    except (ValueError, TypeError) as exc:
-        return JsonResponse({"error": str(exc)}, status=400)
+    except PublicInputError as exc:
+        return JsonResponse({"error": exc.public_message}, status=400)
+    except (TypeError, ValueError):
+        return JsonResponse({"error": "Invalid build request."}, status=400)
     keys = (
         "Hitpoint", "Stamina", "Attack", "MagicAttack", "Defence",
         "MagicDefence", "Blow", "BlowResistance", "Weight",
@@ -6227,12 +6235,12 @@ def api_dd2_matchup(request):
                 if state.get("planning_scope"):
                     state = (state.get("members") or {}).get(state.get("active_member"))
                     if not state:
-                        raise ValueError("Choose the party member whose build you want to test.")
+                        raise PublicInputError("Choose the party member whose build you want to test.")
                 documents = calculation_documents(db, release["id"])
                 progression = documents.get("player_stat_progression") or {}
                 formula = documents.get("player_stat_formula") or {}
                 if not progression:
-                    raise ValueError("Verified player progression is unavailable.")
+                    raise PublicInputError("Verified player progression is unavailable.")
                 totals = build_attack_totals(
                     db, release["id"], state, progression, formula,
                 )
@@ -6247,8 +6255,10 @@ def api_dd2_matchup(request):
                 damage_rate=data.get("damage_rate", 1),
                 damage_rate_action=data.get("damage_rate_action", 1),
             )
-    except (ValueError, TypeError) as exc:
-        return JsonResponse({"error": str(exc)}, status=400)
+    except PublicInputError as exc:
+        return JsonResponse({"error": exc.public_message}, status=400)
+    except (TypeError, ValueError):
+        return JsonResponse({"error": "Invalid build request."}, status=400)
     response = JsonResponse({
         "schema_version": "questlog.dd2-matchup.v1",
         "release_id": release["release_id"],
@@ -6290,8 +6300,10 @@ def api_dd2_build_save(request):
         data = json.loads(request.body.decode("utf-8"))
         state = normalize_build_state(data.get("state") or data)
         build_id = _safe_int(data.get("build_id"), 0, 0, 2 ** 63 - 1)
-    except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
-        return JsonResponse({"error": str(exc) or "Invalid build request."}, status=400)
+    except PublicInputError as exc:
+        return JsonResponse({"error": exc.public_message}, status=400)
+    except (TypeError, ValueError):
+        return JsonResponse({"error": "Invalid build request."}, status=400)
     name = " ".join(str(data.get("name") or "Dragon's Dogma 2 Build").split())[:200]
     description = str(data.get("description") or "").strip()[:2000]
     is_public = 1 if data.get("is_public") else 0

@@ -16,6 +16,7 @@ from django.views.decorators.cache import never_cache
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.public_errors import PublicInputError
 from app.db import get_db_session
 from .player_entities import ENTITY_DOMAINS, entity_rows, entity_detail, projection
 from .quests import status as quest_status
@@ -336,8 +337,10 @@ def crimson_desert_build_save(request):
     try:
         snapshot = normalize_snapshot(data)
         build_id = max(0, int(data.get("build_id") or 0))
-    except (TypeError, ValueError) as exc:
-        return JsonResponse({"error": str(exc)}, status=400)
+    except PublicInputError as exc:
+        return JsonResponse({"error": exc.public_message}, status=400)
+    except (TypeError, ValueError):
+        return JsonResponse({"error": "Invalid build request."}, status=400)
     now = int(time.time())
     try:
         with get_db_session() as db:
