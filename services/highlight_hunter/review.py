@@ -59,7 +59,7 @@ class ReviewServer:
                 if clean_query:
                     location += "?" + clean_query
                 self.send_response(303)
-                self.send_header("Location", location)
+                self.send_header("Location", location.replace("\r", "").replace("\n", ""))
                 self.send_header(
                     "Set-Cookie",
                     f"hh_review={owner.token}; HttpOnly; SameSite=Strict; Path=/",

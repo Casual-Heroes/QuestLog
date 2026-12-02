@@ -223,7 +223,7 @@ class Engine:
             # this result; they can NEVER rerun the command above.
             active['step'].update(phase='result',result=result);self.journal.put('active',active)
         value={'schema':'questlog.executor.step-receipt.v1','task_id':task['id'],'dispatch_id':task['dispatch_id'],
-            'execution_id':active['execution_id'],'index':index,'exit_code':result['exitCode'],
+            'execution_id':active['execution_id'],'index':index,'exit_code':int(result['exitCode']),
             'stdout_sha256':hashlib.sha256(result['stdout'].encode()).hexdigest(),
             'stderr_sha256':hashlib.sha256(result['stderr'].encode()).hexdigest(),'procedure_pins':step['pins']}
         evidence=self.receipt('executor-step-'+active['execution_id']+'-'+str(index)+'.json',value)
@@ -418,7 +418,7 @@ class Engine:
                         result=known['result'];index=known['index']
                         evidence=self.receipt('executor-step-'+active['execution_id']+'-'+str(index)+'.json',{
                             'schema':'questlog.executor.step-receipt.v1','task_id':task['id'],'dispatch_id':task['dispatch_id'],
-                            'execution_id':active['execution_id'],'index':index,'exit_code':result['exitCode'],
+                            'execution_id':active['execution_id'],'index':index,'exit_code':int(result['exitCode']),
                             'stdout_sha256':hashlib.sha256(result['stdout'].encode()).hexdigest(),
                             'stderr_sha256':hashlib.sha256(result['stderr'].encode()).hexdigest(),'procedure_pins':known['pins']})
                         self.proc(task,active,'procedure_resolve',{'index':index,'phase':'verified' if result['exitCode']==0 else 'failed',
