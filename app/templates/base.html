@@ -62,6 +62,38 @@
     return url.origin === window.location.origin ? url : null;
   };
   </script>
+  <script nonce="{{ request.csp_nonce }}">
+  (() => {
+    const pending = new WeakMap();
+    const tableSections = new Set(['THEAD', 'TBODY']);
+    function renderMarkup(element, markup) {
+      if (!element) return;
+      if (!window.DOMPurify?.isSupported) {
+        if (document.readyState === 'loading') {
+          if (!pending.has(element)) {
+            document.addEventListener('DOMContentLoaded', () => {
+              const latest = pending.get(element);
+              pending.delete(element);
+              if (latest !== undefined) renderMarkup(element, latest);
+            }, {once: true});
+          }
+          pending.set(element, markup);
+        }
+        return;
+      }
+      pending.delete(element);
+      const section = tableSections.has(element.tagName) ? element.tagName.toLowerCase() : '';
+      const input = section ? '<table><' + section + '>' + markup + '</' + section + '></table>' : markup;
+      const fragment = window.DOMPurify.sanitize(input, {
+        RETURN_DOM_FRAGMENT: true,
+        USE_PROFILES: {html: true},
+      });
+      const nodes = section ? fragment.querySelector('table > ' + section)?.childNodes : fragment.childNodes;
+      element.replaceChildren(...(nodes || []));
+    }
+    window.renderQuestLogMarkup = renderMarkup;
+  })();
+  </script>
   {% block extra_css %}{% endblock %}
   {% block head_extra %}{% endblock %}
 </head>

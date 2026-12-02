@@ -446,7 +446,7 @@ function renderGroups() {
     return;
   }
 
-  list.innerHTML = filteredGroups.map(renderGroupCard).join('');
+  window.renderQuestLogMarkup(list, filteredGroups.map(renderGroupCard).join(''));
 }
 
 function _platformTagClass(val) {
@@ -470,7 +470,7 @@ function renderMemberItem(m, groupId, showSpec) {
       `<i class="fas fa-times text-xs"></i></button>`
     : '';
 
-  const editClassBtn = `<button data-csp-click="openEditClassModal(${groupId},${m.id})" ` +
+  const editClassBtn = `<button data-csp-click="openEditClassModal(${groupId},${Number(m.id)})" ` +
     `class="text-indigo-400 hover:text-indigo-300 transition" title="Edit class/role">` +
     `<i class="fas fa-pencil-alt text-xs"></i></button>`;
 
@@ -587,7 +587,7 @@ function renderGroupCard(g) {
 
   const coverHtml = coverUrl
     ? `<img src="${escapeHtml(coverUrl)}" alt="${escapeHtml(g.game_name)}" class="w-20 h-28 md:w-24 md:h-32 object-cover rounded-lg border border-neutral-700">`
-    : `<div class="w-20 h-28 md:w-24 md:h-32 bg-neutral-900 rounded-lg border border-neutral-700 flex items-center justify-center text-3xl md:text-4xl">${emoji}</div>`;
+    : `<div class="w-20 h-28 md:w-24 md:h-32 bg-neutral-900 rounded-lg border border-neutral-700 flex items-center justify-center text-3xl md:text-4xl">${escapeHtml(emoji)}</div>`;
 
   const isFull = g.status === 'full' || g.current_size >= g.max_size;
   const statusBadge = isFull
@@ -626,7 +626,7 @@ function renderGroupCard(g) {
       `</div></div>`;
   } else {
     compHtml = `<div class="text-sm"><span class="text-gray-400"><i class="fas fa-users mr-2"></i>Members:</span>` +
-      `<span class="text-white">${g.current_size} / ${g.max_size}</span></div>`;
+      `<span class="text-white">${escapeHtml(g.current_size)} / ${escapeHtml(g.max_size)}</span></div>`;
   }
 
   // Members / role roster section
@@ -733,7 +733,7 @@ function renderGroupCard(g) {
       `<div class="flex items-center gap-2 mb-2">` +
       `<i class="fas fa-users text-gray-400 text-sm"></i>` +
       `<span class="text-sm font-medium text-gray-300">Group Members</span>` +
-      `<span class="text-xs text-gray-500 ml-auto">${members.length}/${g.max_size}</span></div>` +
+      `<span class="text-xs text-gray-500 ml-auto">${members.length}/${escapeHtml(g.max_size)}</span></div>` +
       `<div class="flex flex-wrap gap-x-6 gap-y-1">` +
       members.map(function(m) { return renderMemberItem(m, g.id); }).join('') +
       `</div></div>`;
@@ -743,14 +743,14 @@ function renderGroupCard(g) {
     ? ` <span class="px-2 py-0.5 text-xs rounded bg-purple-600 text-white align-middle"><i class="fas fa-users-cog mr-1"></i>ROLES</span>`
     : '';
 
-  return `<div class="bg-neutral-800 border-y border-neutral-700 md:rounded-xl md:border p-4 hover:border-purple-700/60 hover:shadow-[0_0_18px_rgba(147,51,234,0.18)] transition-all duration-200" id="group-card-${g.id}">` +
+  return `<div class="bg-neutral-800 border-y border-neutral-700 md:rounded-xl md:border p-4 hover:border-purple-700/60 hover:shadow-[0_0_18px_rgba(147,51,234,0.18)] transition-all duration-200" id="group-card-${Number(g.id)}">` +
     `<div class="flex flex-col md:flex-row gap-4">` +
     `<div class="flex-shrink-0">${coverHtml}</div>` +
     `<div class="flex-1">` +
       `<div class="flex items-start justify-between mb-2">` +
         `<div>` +
           `<h3 class="text-2xl font-bold text-white mb-1">${escapeHtml(g.title || 'Untitled Group')}${rolesBadge}</h3>` +
-          `<p class="text-sm text-gray-400 flex items-center gap-1"><span class="text-base">${emoji}</span> ${escapeHtml(g.game_name)} <span class="text-gray-600 text-xs">#${g.id}</span></p>` +
+          `<p class="text-sm text-gray-400 flex items-center gap-1"><span class="text-base">${escapeHtml(emoji)}</span> ${escapeHtml(g.game_name)} <span class="text-gray-600 text-xs">#${Number(g.id)}</span></p>` +
           (members.length > 0 ? `<div class="flex flex-wrap gap-1 mt-1">${_creatorTagsHtml(members, groupHasRoles)}</div>` : '') +
         `</div>` +
         statusBadge +
@@ -765,9 +765,9 @@ function renderGroupCard(g) {
       `<div class="flex gap-2 flex-wrap">` +
         `<span class="px-4 py-2 bg-yellow-600/20 text-yellow-400 rounded-lg text-sm font-medium">` +
           `<i class="fas fa-crown mr-2"></i>Leader: ${escapeHtml(g.creator_name)}</span>` +
-        `<button data-csp-click="openEditModal(${g.id})" class="px-4 py-2 bg-blue-600/20 hover:bg-blue-600 text-blue-400 hover:text-white rounded-lg text-sm font-medium transition">` +
+        `<button data-csp-click="openEditModal(${Number(g.id)})" class="px-4 py-2 bg-blue-600/20 hover:bg-blue-600 text-blue-400 hover:text-white rounded-lg text-sm font-medium transition">` +
           `<i class="fas fa-edit mr-2"></i>Edit Group</button>` +
-        `<button data-csp-click="closeGroup(${g.id})" class="px-4 py-2 bg-red-600/20 hover:bg-red-600 text-red-400 hover:text-white rounded-lg text-sm font-medium">` +
+        `<button data-csp-click="closeGroup(${Number(g.id)})" class="px-4 py-2 bg-red-600/20 hover:bg-red-600 text-red-400 hover:text-white rounded-lg text-sm font-medium">` +
           `<i class="fas fa-trash mr-2"></i>Delete</button>` +
       `</div>` +
     `</div>` +
@@ -1167,12 +1167,12 @@ function openEditModal(groupId) {
   if (game) {
     const coverHtml = game.cover_url
       ? `<img src="${escapeHtml(game.cover_url)}" alt="" class="w-10 h-14 object-cover rounded flex-shrink-0">`
-      : `<span class="text-2xl">${game.emoji || '\uD83C\uDFAE'}</span>`;
-    headerEl.innerHTML = coverHtml +
+      : `<span class="text-2xl">${escapeHtml(game.emoji || '\uD83C\uDFAE')}</span>`;
+    window.renderQuestLogMarkup(headerEl, coverHtml +
       `<div><p class="text-xs text-gray-400 uppercase tracking-wide font-semibold">Game</p>` +
-      `<p class="text-white font-medium">${escapeHtml(game.name || g.game_name)}</p></div>`;
+      `<p class="text-white font-medium">${escapeHtml(game.name || g.game_name)}</p></div>`);
   } else {
-    headerEl.innerHTML = `<span class="text-lg">\uD83C\uDFAE</span><p class="text-white font-medium">${escapeHtml(g.game_name || 'Unknown Game')}</p>`;
+    window.renderQuestLogMarkup(headerEl, `<span class="text-lg">\uD83C\uDFAE</span><p class="text-white font-medium">${escapeHtml(g.game_name || 'Unknown Game')}</p>`);
   }
 
   // Recurrence custom select
@@ -1216,14 +1216,14 @@ function openEditModal(groupId) {
   const coLeaderSection = document.getElementById('editCoLeadersSection');
   coLeaderSection.classList.toggle('hidden', nonCreators.length === 0);
   const listEl = document.getElementById('editCoLeadersList');
-  listEl.innerHTML = nonCreators.length === 0 ? '' : nonCreators.map(function(m) {
+  window.renderQuestLogMarkup(listEl, nonCreators.length === 0 ? '' : nonCreators.map(function(m) {
     const isCo = m.is_co_leader || m.role === 'co_leader';
     return `<label class="flex items-center gap-2 px-2 py-1.5 rounded hover:bg-neutral-700/50 cursor-pointer">` +
-      `<input type="checkbox" class="edit-coleader-check accent-purple-500 w-4 h-4" data-member-id="${m.id}" ${isCo ? 'checked' : ''}>` +
+      `<input type="checkbox" class="edit-coleader-check accent-purple-500 w-4 h-4" data-member-id="${Number(m.id)}" ${isCo ? 'checked' : ''}>` +
       `<span class="text-sm text-white">${escapeHtml(m.username)}</span>` +
       (isCo ? `<span class="ml-auto text-xs text-purple-400 font-medium">Co-leader</span>` : '') +
       `</label>`;
-  }).join('');
+  }).join(''));
 
   const modal = document.getElementById('editModal');
   modal.classList.remove('hidden');

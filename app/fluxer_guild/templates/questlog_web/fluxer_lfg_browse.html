@@ -155,7 +155,7 @@
       return;
     }
 
-    list.innerHTML = filteredGroups.map(function (g) {
+    window.renderQuestLogMarkup(list, filteredGroups.map(function (g) {
       const slots = slotsAvailable(g);
       const isFull = slots === 0;
       const coverHtml = g.cover_url
@@ -169,14 +169,14 @@
             '<div class="flex items-start justify-between gap-2 mb-1">' +
               '<div>' +
                 '<h3 class="text-white font-bold text-xl leading-tight">' + escapeHtml(g.title || g.game_name) + '</h3>' +
-                '<p class="text-sm text-gray-400 mt-0.5">' + escapeHtml(g.game_name) + ' <span class="text-gray-600 text-xs">#' + g.id + '</span></p>' +
+                '<p class="text-sm text-gray-400 mt-0.5">' + escapeHtml(g.game_name) + ' <span class="text-gray-600 text-xs">#' + escapeHtml(g.id) + '</span></p>' +
               '</div>' +
               '<span class="flex-shrink-0 px-3 py-1 rounded-lg text-sm font-medium ' + (isFull ? 'bg-red-600/20 text-red-400' : 'bg-green-600/20 text-green-400') + '">' + (isFull ? 'Full' : 'Open') + '</span>' +
             '</div>' +
             (g.description ? '<p class="text-gray-300 text-sm mb-2 italic">&ldquo;' + escapeHtml(g.description) + '&rdquo;</p>' : '') +
             '<div class="grid grid-cols-2 gap-2 text-sm mb-3">' +
               '<div><span class="text-gray-400"><i class="far fa-clock mr-1"></i>Time:</span> <span class="text-white">' + (g.scheduled_time ? escapeHtml(formatScheduled(g.scheduled_time)) : 'Now / Flexible') + '</span></div>' +
-              '<div><span class="text-gray-400"><i class="fas fa-users mr-1"></i>Members:</span> <span class="text-white">' + g.current_size + ' / ' + g.max_size + '</span></div>' +
+              '<div><span class="text-gray-400"><i class="fas fa-users mr-1"></i>Members:</span> <span class="text-white">' + escapeHtml(g.current_size) + ' / ' + escapeHtml(g.max_size) + '</span></div>' +
             '</div>' +
             '<div class="flex items-center justify-between">' +
               '<div class="text-xs text-gray-500"><i class="fas fa-satellite-dish text-purple-400 mr-1"></i>Posted by <span class="text-gray-300">' + escapeHtml(g.creator_name) + '</span> via Fluxer &bull; ' + escapeHtml(timeAgo(g.created_at)) + '</div>' +
@@ -185,7 +185,7 @@
           '</div>' +
         '</div>' +
       '</div>';
-    }).join('');
+    }).join(''));
   }
 
   // Initial render

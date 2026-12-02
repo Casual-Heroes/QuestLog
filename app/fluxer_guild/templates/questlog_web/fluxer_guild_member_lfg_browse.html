@@ -680,7 +680,7 @@ function renderGroups(filtered) {
       '<p class="text-gray-600 text-sm mt-2">Click "Create Group" to start one</p></div>';
     return;
   }
-  list.innerHTML = filtered.map(renderGroupCard).join('');
+  window.renderQuestLogMarkup(list, filtered.map(renderGroupCard).join(''));
 }
 
 async function refreshGroups() {
