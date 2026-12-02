@@ -3,6 +3,7 @@ from contextlib import nullcontext
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
+from urllib.parse import parse_qs, urlsplit
 
 from django.http import Http404
 from django.test import Client, RequestFactory, SimpleTestCase, override_settings
@@ -742,10 +743,9 @@ class JourneyStateEndpointTests(SimpleTestCase):
     def test_planner_requires_login_and_preserves_return_path(self):
         response = self.client.get("/soulslike/runs/example/planner/")
         self.assertEqual(response.status_code, 302)
-        self.assertEqual(
-            response.url,
-            "/login/?next=/soulslike/runs/example/planner/",
-        )
+        destination = urlsplit(response.url)
+        self.assertEqual(destination.path, "/login/")
+        self.assertEqual(parse_qs(destination.query), {"next": ["/soulslike/runs/example/planner/"]})
 
     @patch("app.questlog_web.views_soulslike.render")
     @patch("app.questlog_web.views_soulslike.load_journey_state")

@@ -16,6 +16,8 @@ import unicodedata
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.public_errors import PublicInputError
+
 
 logger = logging.getLogger(__name__)
 
@@ -131,21 +133,21 @@ def normalize_plain_text(value, max_length):
     )
     value = value.strip()
     if len(value) > max_length:
-        raise ValueError(f"Text must be {max_length} characters or fewer.")
+        raise PublicInputError(f"Text must be {max_length} characters or fewer.")
     return value or None
 
 
 def _strict_boolean(payload, key):
     value = payload.get(key, False)
     if not isinstance(value, bool):
-        raise ValueError(f"{key} must be true or false.")
+        raise PublicInputError(f"{key} must be true or false.")
     return value
 
 
 def _objective_type(value):
     value = str(value or "goal").strip().lower()
     if value not in OBJECTIVE_TYPES:
-        raise ValueError("Objective type must be session, goal, or challenge.")
+        raise PublicInputError("Objective type must be session, goal, or challenge.")
     return value
 
 
@@ -192,13 +194,13 @@ def _load_objective_list(raw, *, completed=False):
 def _dump_objective_list(items):
     encoded = json.dumps(items, ensure_ascii=False, separators=(",", ":"))
     if len(encoded.encode("utf-8")) > OBJECTIVE_JSON_MAX_BYTES:
-        raise ValueError("Journey objective data is too large.")
+        raise PublicInputError("Journey objective data is too large.")
     return encoded
 
 
 def validate_state_payload(payload):
     if not isinstance(payload, dict):
-        raise ValueError("A JSON object is required.")
+        raise PublicInputError("A JSON object is required.")
     return {
         "current_goal": normalize_plain_text(
             payload.get("current_goal"), GOAL_MAX_LENGTH,
@@ -392,10 +394,10 @@ def save_owned_soulslike_state(db, *, user_id, token, payload):
 def mutate_owned_soulslike_plan(db, *, user_id, token, payload, allow_visibility_edit=False):
     """Apply one bounded objective transition to an owned Journey."""
     if not isinstance(payload, dict):
-        raise ValueError("A JSON object is required.")
+        raise PublicInputError("A JSON object is required.")
     action = str(payload.get("action") or "").strip().lower()
     if action not in OBJECTIVE_ACTIONS and not (allow_visibility_edit and action == "set_visibility"):
-        raise ValueError("Unknown Journey objective action.")
+        raise PublicInputError("Unknown Journey objective action.")
 
     source = db.execute(text("""
         SELECT id, game, session_token FROM sl_collection_sessions
@@ -458,7 +460,7 @@ def mutate_owned_soulslike_plan(db, *, user_id, token, payload, allow_visibility
             payload.get("title"), OBJECTIVE_TITLE_MAX_LENGTH,
         )
         if not title:
-            raise ValueError("Objective title is required.")
+            raise PublicInputError("Objective title is required.")
         objective_type = _objective_type(payload.get("objective_type"))
         is_public = _strict_boolean(payload, "is_public")
         if action == "queue":
@@ -467,7 +469,7 @@ def mutate_owned_soulslike_plan(db, *, user_id, token, payload, allow_visibility
                 or any(item["title"] == title for item in queue)
             )
             if not already_planned and len(queue) >= OBJECTIVE_QUEUE_MAX_ITEMS:
-                raise ValueError("Quest Queue can contain at most 50 objectives.")
+                raise PublicInputError("Quest Queue can contain at most 50 objectives.")
             if not already_planned:
                 queue.append({
                     "id": secrets.token_hex(8),
@@ -483,7 +485,7 @@ def mutate_owned_soulslike_plan(db, *, user_id, token, payload, allow_visibility
             next_action, next_type, share_next = title, objective_type, is_public
         else:
             if len(queue) >= OBJECTIVE_QUEUE_MAX_ITEMS:
-                raise ValueError("Quest Queue can contain at most 50 objectives.")
+                raise PublicInputError("Quest Queue can contain at most 50 objectives.")
             queue.append({
                 "id": secrets.token_hex(8),
                 "title": title,
@@ -492,7 +494,7 @@ def mutate_owned_soulslike_plan(db, *, user_id, token, payload, allow_visibility
             })
     elif action == "complete_current":
         if not current_goal:
-            raise ValueError("There is no Current Objective to complete.")
+            raise PublicInputError("There is no Current Objective to complete.")
         completed.insert(0, {
             "id": secrets.token_hex(8),
             "title": current_goal,
@@ -518,7 +520,7 @@ def mutate_owned_soulslike_plan(db, *, user_id, token, payload, allow_visibility
             payload.get("title"), OBJECTIVE_TITLE_MAX_LENGTH,
         )
         if not title:
-            raise ValueError("Objective title is required.")
+            raise PublicInputError("Objective title is required.")
         objective_type = _objective_type(payload.get("objective_type"))
         is_public = _strict_boolean(payload, "is_public")
         if current_goal == title:
@@ -564,18 +566,18 @@ def mutate_owned_soulslike_plan(db, *, user_id, token, payload, allow_visibility
         objective_id = payload.get("objective_id")
         item = next((entry for entry in (*queue, *completed) if entry["id"] == objective_id), None)
         if item is None:
-            raise ValueError("Objective was not found.")
+            raise PublicInputError("Objective was not found.")
         item["is_public"] = _strict_boolean(payload, "is_public")
     else:
         objective_id = str(payload.get("objective_id") or "")
         if not objective_id or not objective_id.isascii() or not objective_id.isalnum():
-            raise ValueError("A valid queued objective is required.")
+            raise PublicInputError("A valid queued objective is required.")
         index = next((
             idx for idx, item in enumerate(queue)
             if item["id"] == objective_id
         ), None)
         if index is None:
-            raise ValueError("Queued objective was not found.")
+            raise PublicInputError("Queued objective was not found.")
         selected = queue.pop(index)
         if action == "make_next":
             if next_action:

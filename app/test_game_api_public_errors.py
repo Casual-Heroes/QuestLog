@@ -51,3 +51,15 @@ class GameApiPublicErrorTests(SimpleTestCase):
                 response = save(request)
             self.assertEqual(response.status_code, status)
             self.assertJSONEqual(response.content, {"error": message})
+
+    def test_dd2_progress_keeps_journey_text_validation(self):
+        from app.dragons_dogma_2.player import apply_player_record_action
+
+        for field, maximum in (("purpose", 300), ("personal_note", 4000)):
+            with self.subTest(field=field):
+                with self.assertRaisesRegex(PublicInputError, f"Text must be {maximum} characters or fewer."):
+                    apply_player_record_action(
+                        None, user_id=1, game_id="dragons_dogma_2",
+                        stable_id="fixture", label="Fixture",
+                        payload={field: "a" * (maximum + 1)},
+                    )
