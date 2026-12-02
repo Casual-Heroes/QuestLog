@@ -306,11 +306,8 @@ def api_ffxiv_parses_sync(request):
                 'synced_at': now,
             })
 
-        except ValueError as e:
-            logger.error('FF Logs GraphQL error for user %s: %s', web_user.id, e)
-            return JsonResponse({'error': str(e)}, status=502)
-        except Exception as e:
-            logger.error('FF Logs sync error for user %s: %s', web_user.id, e)
+        except Exception as error:
+            logger.error('FF Logs sync failed (%s)', type(error).__name__)
             return JsonResponse({'error': 'Sync failed - please try again'}, status=502)
 
 

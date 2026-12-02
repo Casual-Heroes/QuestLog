@@ -372,8 +372,9 @@ def run_steam_search_config(config, db):
     # normal           → no filter (released + early access)
     try:
         app_ids = _resolve_and_search(include_tags, exclude_tags, coming_soon=bool(config.coming_soon_only))
-    except Exception as e:
-        err = f'Steam search error: {e}'
+    except Exception as error:
+        logger.warning('Steam search failed (%s)', type(error).__name__)
+        err = 'Steam search failed. Try again shortly.'
         config.last_error = err
         config.last_run_at = now
         db.commit()
