@@ -152,11 +152,14 @@
     list.replaceChildren(...sample.normal.map(quest => {
       const row = make('li', 'xiv-quest-row flex items-center justify-between gap-2');
       row.dataset.workId = quest.work_id;
-      const hasLink = typeof quest.url === 'string' && /^\/ffxiv\/quests\/[1-9]\d*\/$/.test(quest.url);
-      const title = make(hasLink ? 'a' : 'span', 'xiv-quest-title' + (hasLink ? ' underline' : ''),
-        quest.title || 'Quest title unavailable');
+      const questPath = typeof quest.url === 'string' && /^\/ffxiv\/quests\/([1-9]\d*)\/$/.exec(quest.url);
+      const questId = questPath ? Number(questPath[1]) : 0;
+      const hasLink = Number.isSafeInteger(questId) && questId > 0;
+      const title = document.createElement(hasLink ? 'a' : 'span');
+      title.className = 'xiv-quest-title' + (hasLink ? ' underline' : '');
+      title.textContent = quest.title || 'Quest title unavailable';
       if (hasLink) {
-        title.href = quest.url;
+        title.href = '/ffxiv/quests/' + questId + '/';
         if (row.dataset.workId === focusedWorkId) focusLink = title;
       }
       row.append(title);

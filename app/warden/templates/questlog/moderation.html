@@ -241,10 +241,12 @@ function refreshWarnings() {
 function applyFilters() {
   const user = document.getElementById('userFilter').value;
   const active = document.getElementById('activeOnly').checked;
-  let url = window.location.pathname + '?';
-  if (user) url += `user=${user}&`;
-  if (active) url += `active=true&`;
-  window.location.href = url;
+  const destination = new URL(window.location.href);
+  destination.search = '';
+  destination.hash = '';
+  if (user) destination.searchParams.set('user', user);
+  if (active) destination.searchParams.set('active', 'true');
+  window.location.assign(destination.href);
 }
 
 document.addEventListener('DOMContentLoaded', () => {

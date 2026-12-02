@@ -5621,10 +5621,10 @@ def api_creators(request):
             profile.root_url = _validate_creator_url(data.get('root_url'), ('rootapp.gg', 'root.gg'))
             # Extract kick slug from URL for live status checks
             kick_url = profile.kick_url or ''
-            if kick_url and 'kick.com/' in kick_url:
-                profile.kick_slug = kick_url.rstrip('/').split('/')[-1] or None
-            elif not kick_url:
-                profile.kick_slug = None
+            profile.kick_slug = (
+                urlsplit(kick_url).path.rstrip('/').rsplit('/', 1)[-1] or None
+                if kick_url else None
+            )
             profile.allow_discovery = bool(data.get('allow_discovery', True))
             profile.show_steam_on_profile = bool(data.get('show_steam_on_profile', False))
 

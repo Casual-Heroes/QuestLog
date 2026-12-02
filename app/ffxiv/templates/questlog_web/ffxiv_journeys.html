@@ -196,5 +196,5 @@
   </section><section class="xiv-journey-list"><div class="xiv-section-heading"><div><p class="xiv-eyebrow">PICK UP WHERE YOU LEFT OFF</p><h2>Your Journeys</h2></div></div>{% for record in journeys %}<a class="xiv-saved-journey" href="{{ root }}{{ record.session_token }}/"><div><span class="xiv-mini-label">{% if record.ended_at %}Completed{% else %}Open Journey{% endif %} · {% if record.is_public %}Public{% else %}Private{% endif %}</span><h3>{{ record.build_name }}</h3><p class="xiv-help">{{ record.death_count|default:0 }} recorded personal deaths</p></div><span aria-hidden="true">↗</span></a>{% empty %}<div class="xiv-panel xiv-empty"><span class="xiv-empty-symbol" aria-hidden="true">✧</span><h3>Your story starts here.</h3><p class="xiv-help">Create your first Journey. Objectives, notes and selected goals stay with it across sessions.</p></div>{% endfor %}</section></section>
   {% endif %}
 </main>
-<script src="{% static 'ffxiv_journeys/workspace.20261113-1.js' %}?plan-visibility=1{% if 'quest_journal' in journey %}&amp;quest-journal=4{% endif %}&amp;companion=bcddd259c42f445d" defer></script>
+<script src="{% static 'ffxiv_journeys/workspace.20261113-1.js' %}?plan-visibility=1{% if 'quest_journal' in journey %}&amp;quest-journal=5{% endif %}&amp;companion=bcddd259c42f445d" defer></script>
 {% endblock %}

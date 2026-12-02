@@ -93,7 +93,19 @@
     document.getElementById('ms2-lab-name').textContent=weapon.name;document.getElementById('ms2-lab-kind').textContent=weapon.kind;document.getElementById('ms2-lab-level-badge').textContent='+'+level;
     const target=document.getElementById('ms2-lab-results');target.replaceChildren();
     weapon.metrics.forEach(metric=>{if(!metric.levels.length)return;const current=metric.levels[Math.min(level,metric.levels.length-1)];const start=metric.levels[0];const change=start?((current/start-1)*100):null;const card=document.createElement('article');card.className='rounded-xl border border-neutral-800 bg-neutral-950/70 p-4';const label=document.createElement('p');label.className='text-[9px] font-black uppercase tracking-wider text-gray-600';label.textContent=metric.label;const value=document.createElement('p');value.className='mt-2 text-2xl font-black text-white';value.textContent=metric.mode==='percent_of_base'?Number(current).toFixed(0)+'%':Number(current).toFixed(3)+'×';const note=document.createElement('p');note.className='mt-1 text-[10px] '+(metric.mode==='percent_of_base'?'text-cyan-400':'text-emerald-400');note.textContent=metric.mode==='percent_of_base'?(100-Number(current)).toFixed(0)+'% less energy than +0':(change>=0?'+':'')+change.toFixed(1)+'% from +0';card.append(label,value,note);target.append(card);});
-    const compatibility=document.createElement('article');compatibility.className='rounded-xl border border-neutral-800 bg-neutral-950/70 p-4';compatibility.innerHTML='<p class="text-[9px] font-black uppercase tracking-wider text-gray-600">Build options</p><p class="mt-2 text-2xl font-black text-white">'+weapon.tarstoneCount+'</p><p class="mt-1 text-[10px] text-amber-400">compatible Tarstones</p>';target.append(compatibility);
+    const compatibility=document.createElement('article');
+    compatibility.className='rounded-xl border border-neutral-800 bg-neutral-950/70 p-4';
+    const compatibilityTitle=document.createElement('p');
+    compatibilityTitle.className='text-[9px] font-black uppercase tracking-wider text-gray-600';
+    compatibilityTitle.textContent='Build options';
+    const compatibilityCount=document.createElement('p');
+    compatibilityCount.className='mt-2 text-2xl font-black text-white';
+    compatibilityCount.textContent=weapon.tarstoneCount;
+    const compatibilityLabel=document.createElement('p');
+    compatibilityLabel.className='mt-1 text-[10px] text-amber-400';
+    compatibilityLabel.textContent='compatible Tarstones';
+    compatibility.append(compatibilityTitle,compatibilityCount,compatibilityLabel);
+    target.append(compatibility);
     document.getElementById('ms2-lab-builder-link').href='{% url "questlog_web_soulslike_builder" %}?game=mortal_shell_2&weapon='+encodeURIComponent(weapon.id);document.getElementById('ms2-lab-detail-link').href='{% url "questlog_web_ms2_weapons" %}'+encodeURIComponent(weapon.id)+'/';
   }
   weaponSelect?.addEventListener('change',renderLab);levelSelect?.addEventListener('change',renderLab);renderLab();
