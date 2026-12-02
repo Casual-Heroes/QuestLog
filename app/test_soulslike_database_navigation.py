@@ -103,3 +103,10 @@ class SoulslikeDatabaseNavigationTests(SimpleTestCase):
 
         self.assertIn('data-theme="enshrouded"', html)
         self.assertIn('href="/wiki/weapons/"', html)
+
+    def test_map_url_helper_exists_before_inline_page_scripts(self):
+        template = (Path(__file__).resolve().parent / "templates/base.html").read_text()
+        self.assertLess(
+            template.index("window.questlogLocalUrl ="),
+            template.index("{% block content %}"),
+        )
