@@ -7,6 +7,7 @@ import hashlib
 from urllib.parse import urljoin, urlsplit
 
 import requests
+from app.questlog_web.game_artwork import confined_artwork_path
 
 from django.http import JsonResponse
 from django.shortcuts import render
@@ -87,7 +88,9 @@ def _mirror_cover_url(remote_url):
         fname = hashlib.sha1(
             remote_url.encode(), usedforsecurity=False,
         ).hexdigest()[:16] + ext
-        local_path = os.path.join(_INDIE_COVER_DIR, fname)
+        local_path = confined_artwork_path(_INDIE_COVER_DIR, fname)
+        if local_path is None:
+            return remote_url
         if os.path.exists(local_path):
             return f'/media/uploads/indie/{fname}'
         content = _download_cover(remote_url)

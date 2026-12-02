@@ -1,5 +1,6 @@
 from io import BytesIO
 import tempfile
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
@@ -179,6 +180,17 @@ class GameArtworkTests(SimpleTestCase):
         self.assertEqual(second, first)
         fetch.assert_called_once()
         second_fetch.assert_not_called()
+
+    def test_igdb_cache_stays_inside_configured_media_root(self):
+        with tempfile.TemporaryDirectory() as media_root, tempfile.TemporaryDirectory() as elsewhere:
+            (Path(media_root) / 'game_artwork').symlink_to(elsewhere, target_is_directory=True)
+            with (
+                override_settings(MEDIA_ROOT=media_root, MEDIA_URL='/media/'),
+                patch('app.questlog_web.game_artwork.requests.get') as fetch,
+            ):
+                self.assertEqual(cache_igdb_artwork('t_cover_big', 'co1234', 'jpg'), '')
+            fetch.assert_not_called()
+            self.assertEqual(list(Path(elsewhere).iterdir()), [])
 
     def test_igdb_cache_route_redirects_to_local_media_immutably(self):
         view = api_igdb_artwork

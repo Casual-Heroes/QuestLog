@@ -74,6 +74,15 @@ def _safe_igdb_cache_parts(variant, image_id, extension):
     return variant, image_id, extension
 
 
+def confined_artwork_path(root, relative_path):
+    """Keep cache reads and writes below the configured artwork directory."""
+    base = os.path.realpath(root)
+    candidate = os.path.realpath(os.path.join(base, relative_path))
+    if not candidate.startswith(base.rstrip(os.sep) + os.sep):
+        return None
+    return candidate
+
+
 def cache_igdb_artwork(variant, image_id, extension):
     """Persist one validated IGDB image and return its QuestLog media URL.
 
@@ -87,7 +96,9 @@ def cache_igdb_artwork(variant, image_id, extension):
     relative_path = os.path.join(
         'game_artwork', 'igdb', variant, f'{image_id}.{extension}'
     )
-    local_path = os.path.join(settings.MEDIA_ROOT, relative_path)
+    local_path = confined_artwork_path(settings.MEDIA_ROOT, relative_path)
+    if local_path is None:
+        return ''
     media_url = f'{settings.MEDIA_URL.rstrip("/")}/{relative_path.replace(os.sep, "/")}'
     if os.path.isfile(local_path) and os.path.getsize(local_path) > 0:
         return media_url
