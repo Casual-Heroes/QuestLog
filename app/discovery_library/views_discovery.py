@@ -4117,31 +4117,23 @@ def _community_event_has_ended(event, now=None):
 
 
 def _discord_api_error(response):
-    """Return Discord's useful field errors without logging request secrets."""
-    try:
-        body = response.json()
-    except (ValueError, AttributeError):
-        return (getattr(response, 'text', '') or '')[:500]
-    message = str(body.get('message') or f'Discord returned {response.status_code}')
-    details = []
+    """Give actionable error categories without relaying upstream response bodies."""
+    status = response.status_code
+    if status == 400:
+        return 'Discord rejected the event details. Check its start time and required fields.'
+    if status in (401, 403):
+        return 'Missing Access: check that the QuestLog bot can manage Discord events.'
+    if status == 404:
+        return 'Discord could not find the server or event.'
+    if status == 429:
+        return 'Discord is rate limiting event updates. Try again shortly.'
+    return 'Discord could not complete the scheduled event request.'
 
-    def walk(value, path=''):
-        if isinstance(value, dict):
-            for error in value.get('_errors') or []:
-                detail = error.get('message') if isinstance(error, dict) else str(error)
-                if detail:
-                    details.append(f"{path or 'request'}: {detail}")
-            for key, child in value.items():
-                if key != '_errors':
-                    walk(child, f'{path}.{key}'.strip('.'))
-        elif isinstance(value, list):
-            for index, child in enumerate(value):
-                walk(child, f'{path}[{index}]')
 
-    walk(body.get('errors') or {})
-    if details:
-        message += '  -  ' + '; '.join(details[:4])
-    return message[:500]
+def _discord_event_failure(event, message):
+    event.discord_sync_status = 'failed'
+    event.discord_sync_error = message
+    return {'ok': False, 'status': 'failed', 'error': message}
 
 
 def _discord_event_payload(community, event):
@@ -4247,8 +4239,7 @@ def _sync_native_discord_event(db, community, event, action='upsert'):
                         lookup, event
                     )
                 else:
-                    detail = _discord_api_error(lookup)
-                    raise RuntimeError(detail or f'Discord returned {lookup.status_code}')
+                    return _discord_event_failure(event, _discord_api_error(lookup))
                 if not event.discord_scheduled_event_id:
                     event.discord_sync_status = 'cancelled'
                     event.discord_sync_error = None
@@ -4259,8 +4250,7 @@ def _sync_native_discord_event(db, community, event, action='upsert'):
                 timeout=10,
             )
             if response.status_code not in (204, 404):
-                detail = _discord_api_error(response)
-                raise RuntimeError(detail or f'Discord returned {response.status_code}')
+                return _discord_event_failure(event, _discord_api_error(response))
             event.discord_sync_status = 'cancelled'
             event.discord_sync_error = None
             return {'ok': True, 'status': 'cancelled'}
@@ -4281,8 +4271,7 @@ def _sync_native_discord_event(db, community, event, action='upsert'):
                 timeout=10,
             )
         if response.status_code not in (200, 201):
-            detail = _discord_api_error(response)
-            raise RuntimeError(detail or f'Discord returned {response.status_code}')
+            return _discord_event_failure(event, _discord_api_error(response))
         result = response.json()
         event.discord_scheduled_event_id = str(result.get('id') or event.discord_scheduled_event_id or '') or None
         event.discord_sync_status = 'synced'
@@ -4294,10 +4283,8 @@ def _sync_native_discord_event(db, community, event, action='upsert'):
             'event_id': event.discord_scheduled_event_id,
         }
     except Exception as error:
-        logger.warning('Discord scheduled event sync failed: %s', error)
-        event.discord_sync_status = 'failed'
-        event.discord_sync_error = str(error)[:500]
-        return {'ok': False, 'status': 'failed', 'error': event.discord_sync_error}
+        logger.warning('Discord scheduled event sync failed (%s)', type(error).__name__)
+        return _discord_event_failure(event, 'Discord event sync failed. Try again shortly.')
 
 
 def _fire_event_webhook(db, community, event):

@@ -289,7 +289,7 @@ class LFGPhase4ContractTests(SimpleTestCase):
         self.assertFalse(_community_event_has_ended(event, now=8_199))
         self.assertTrue(_community_event_has_ended(event, now=8_200))
 
-    def test_discord_field_errors_are_preserved_for_owner(self):
+    def test_discord_form_error_does_not_expose_upstream_body(self):
         response = MagicMock(status_code=400)
         response.json.return_value = {
             'message': 'Invalid Form Body',
@@ -300,9 +300,9 @@ class LFGPhase4ContractTests(SimpleTestCase):
             },
         }
         detail = _discord_api_error(response)
-        self.assertIn('Invalid Form Body', detail)
-        self.assertIn('scheduled_start_time', detail)
-        self.assertIn('cannot start in the past', detail)
+        self.assertIn('Check its start time', detail)
+        self.assertNotIn('Invalid Form Body', detail)
+        response.json.assert_not_called()
 
     @patch.dict('os.environ', {'DISCORD_BOT_TOKEN': 'test-token'})
     @patch('requests.delete')
