@@ -80,3 +80,13 @@ def resolve_journey_read(db, reference, uid, *, overlay_key=''):
     if row['is_public']:
         return row, 'public'
     return None
+
+
+
+def overlay_boss_list(bosses):
+    """Return the mortality overlay's display fields for each encounter."""
+    return [
+        {'name': boss['name'], 'region': boss['region'] or '',
+         'tier': boss['tier'] or '', 'defeated': boss['defeated']}
+        for boss in bosses
+    ]

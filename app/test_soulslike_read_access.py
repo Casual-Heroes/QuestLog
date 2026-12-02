@@ -63,3 +63,45 @@ class SoulslikeReadAccessTests(SimpleTestCase):
             self.db.execute(text('UPDATE sl_collection_sessions SET is_public=0 WHERE id=42'))
             views.sse_publish('public-fixture', {'event': 'death', 'deaths': 1})
             self.assertEqual(list(stream), [])
+
+    def test_overlay_boss_list_keeps_display_fields_only(self):
+        self.assertEqual(access.overlay_boss_list([{
+            'name': 'Fixture boss', 'region': 'Fixture region', 'tier': 'boss',
+            'defeated': True, 'key': 'internal-key', 'deaths': 2,
+        }]), [{
+            'name': 'Fixture boss', 'region': 'Fixture region',
+            'tier': 'boss', 'defeated': True,
+        }])
+
+    def test_credential_changes_audit_success_and_denials_without_the_credential(self):
+        from inspect import unwrap
+        from types import SimpleNamespace
+        from unittest.mock import MagicMock
+
+        handler = unwrap(views.sl_manage_overlay_access)
+        for actor, action, reference, expected, code in (
+            (7, 'rotate', 'private-fixture', 'success', 302),
+            (7, 'revoke', 'private-fixture', 'success', 302),
+            (8, 'revoke', 'private-fixture', 'denied', 404),
+            (7, 'private-fixture', 'private-fixture', 'rejected', 400),
+        ):
+            with self.subTest(actor=actor, action=action):
+                req = self.factory.post('/', {'action': action})
+                req.web_user = SimpleNamespace(id=actor, username='fixture')
+                db = MagicMock()
+                db.execute.side_effect = self.db.execute
+                with (
+                    patch.object(views, 'get_db_session', return_value=nullcontext(db)),
+                    patch.object(views, 'replace_overlay_credential') as change,
+                ):
+                    if code == 404:
+                        with self.assertRaises(Http404):
+                            handler(req, reference)
+                    else:
+                        self.assertEqual(handler(req, reference).status_code, code)
+                row = db.add.call_args.args[0]
+                self.assertEqual(row.admin_user_id, actor)
+                self.assertEqual(row.target_id, 41 if expected == 'success' else None)
+                self.assertIn(f'"outcome": "{expected}"', row.details)
+                self.assertNotIn('private-fixture', row.details)
+                self.assertEqual(change.call_count, int(expected == 'success'))

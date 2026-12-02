@@ -28,6 +28,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from django_ratelimit.decorators import ratelimit
 from .helpers import (
     add_web_user_context,
+    build_admin_audit_log,
     api_login_required,
     web_login_required,
     web_admin_required,
@@ -36,7 +37,7 @@ from .helpers import (
 )
 from .listener_credentials import hash_listener_secret
 from .soulslike_read_access import (
-    PUBLIC_REFERENCE, overlay_reference, replace_overlay_credential, resolve_journey_read,
+    PUBLIC_REFERENCE, overlay_boss_list, overlay_reference, replace_overlay_credential, resolve_journey_read,
 )
 from app.alfador_tracker.gameplay_bridge import legacy_write_conflict as _native_tracker_conflict
 from .soulslike_boss_catalog import (
@@ -2025,6 +2026,7 @@ def api_sl_session_status(request, token):
             'recent_bosses', 'progress', 'collected', 'total', 'items', 'session_deaths',
         )
         payload = {key: payload[key] for key in fields}
+        payload['bosses'] = overlay_boss_list(bosses)
     response = JsonResponse(payload)
     response['Access-Control-Allow-Origin'] = '*'
     response['Access-Control-Allow-Methods'] = 'GET'
@@ -7840,15 +7842,32 @@ def sl_overlay_combined(request, token):
 @csrf_protect
 def sl_manage_overlay_access(request, token):
     action = request.POST.get('action')
-    if action not in {'rotate', 'revoke'}:
-        return JsonResponse({'error': 'Invalid overlay action'}, status=400)
-    uid = _owner_uid_from_request(request)
+    uid = request.web_user.id
+    run = None
     with get_db_session() as db:
-        access = resolve_journey_read(db, token, uid)
-        if access is None or access[1] != 'owner':
-            raise Http404
-        run, _ = access
-        replace_overlay_credential(db, run['id'], revoke=action == 'revoke')
+        if action not in {'rotate', 'revoke'}:
+            action = 'invalid'
+            outcome = 'rejected'
+        else:
+            access = resolve_journey_read(db, token, uid)
+            outcome = 'denied'
+            if access is not None and access[1] == 'owner':
+                run, _ = access
+                replace_overlay_credential(db, run['id'], revoke=action == 'revoke')
+                outcome = 'success'
+
+        db.add(build_admin_audit_log(
+            request,
+            'soulslike_overlay_access',
+            target_type='soulslike_journey',
+            target_id=run['id'] if run is not None else None,
+            details={'action': action, 'outcome': outcome},
+        ))
+
+    if action == 'invalid':
+        return JsonResponse({'error': 'Invalid overlay action'}, status=400)
+    if run is None:
+        raise Http404
     return redirect('questlog_web_sl_run_detail', token=run['session_token'])
 
 
