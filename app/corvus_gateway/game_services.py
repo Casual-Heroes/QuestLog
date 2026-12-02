@@ -251,8 +251,10 @@ def field_parts(field):
         parts=field[1:].split('/')
         if len(parts)>16 or any(re.search(r'~(?![01])',part) for part in parts):fail('invalid_field')
         return [part.replace('~1','/').replace('~0','~') for part in parts]
-    if field and not re.fullmatch(r'[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+){0,15}',field):fail('invalid_field')
-    return field.split('.') if field else []
+    parts = field.split('.') if field else []
+    if len(parts) > 16 or any(not re.fullmatch(r'[A-Za-z0-9_-]+', part) for part in parts):
+        fail('invalid_field')
+    return parts
 
 
 def slice_data(value, *, field='', limit=25, offset=0):

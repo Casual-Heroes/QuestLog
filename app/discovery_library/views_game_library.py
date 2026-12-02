@@ -1280,14 +1280,16 @@ def api_igdb_artwork(request, variant, image_id, extension):
 def _cover_search_names(name):
     """Return useful IGDB queries for Steam test, demo, and beta titles."""
     names = [name]
-    cleaned = re.sub(
-        r'\s*[\(\[]\s*(?:public\s+test\s+realm|ptr|playtest|'
+    cleaned = name.strip()
+    start = max(cleaned.rfind('('), cleaned.rfind('['))
+    if start >= 0 and re.fullmatch(
+        r'[\(\[]\s*(?:public\s+test\s+realm|ptr|playtest|'
         r'public\s+test|technical\s+test|closed\s+beta|open\s+beta|'
-        r'beta|demo|test\s+server)\s*[\)\]]\s*$',
-        '',
-        name,
+        r'beta|demo|test\s+server)\s*[\)\]]',
+        cleaned[start:],
         flags=re.IGNORECASE,
-    ).strip()
+    ):
+        cleaned = cleaned[:start].rstrip()
     if cleaned and cleaned.casefold() != name.casefold():
         names.append(cleaned)
     return names
