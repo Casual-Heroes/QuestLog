@@ -626,7 +626,7 @@ function renderFeeds() {
             <button data-csp-click="editFeed(${feed.id})" class="text-gray-400 hover:text-white">
               <i class="fas fa-edit"></i>
             </button>
-            <button data-csp-click="deleteFeed(${feed.id}, '${escapeHtml(feed.name).replace(/'/g, "\\'")}')" class="text-red-400 hover:text-red-300">
+            <button type="button" data-discovery-rss-delete="${escapeHtml(feed.id)}" data-feed-name="${escapeHtml(feed.name)}" class="text-red-400 hover:text-red-300">
               <i class="fas fa-trash"></i>
             </button>
           </div>
@@ -948,6 +948,13 @@ function closePreviewModal() {
 }
 
 // Delete feed
+document.getElementById('feedGrid')?.addEventListener('click', event => {
+  const button = event.target.closest('BUTTON[data-discovery-rss-delete]');
+  if (!button) return;
+  const feedId = Number(button.getAttribute('data-discovery-rss-delete'));
+  if (Number.isSafeInteger(feedId) && feedId > 0) deleteFeed(feedId, button.dataset.feedName);
+});
+
 function deleteFeed(feedId, feedName) {
   feedToDelete = feedId;
   document.getElementById('deleteFeedName').textContent = feedName;
