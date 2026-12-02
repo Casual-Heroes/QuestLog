@@ -13,8 +13,9 @@ class SecurityDependencyBaselineTests(SimpleTestCase):
     def test_security_patched_dependencies_remain_pinned(self):
         requirements = (ROOT / 'requirements.txt').read_text(encoding='utf-8')
         for requirement in (
-            'Django==5.2.17',
-            'aiohttp==3.14.3',
+            'Django==5.2.19',
+            'aiohttp==3.14.5',
+            'Authlib==1.9.10',
             'cryptography==50.0.0',
             'h2==4.4.1',
             'hpack==4.2.0',

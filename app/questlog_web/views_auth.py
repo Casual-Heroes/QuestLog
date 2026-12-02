@@ -972,6 +972,30 @@ def _registration_funnel_identity(request):
     return hashlib.sha256(token.encode('utf-8')).hexdigest()
 
 
+def _registration_referrer_source(referrer):
+    if not referrer:
+        return 'direct'
+    try:
+        parsed = urllib.parse.urlsplit(referrer)
+        host = (parsed.hostname or '').rstrip('.').lower()
+    except ValueError:
+        return 'referral'
+    if parsed.scheme not in ('http', 'https') or not host:
+        return 'referral'
+
+    provider_domains = (
+        ('discord', ('discord.com', 'discord.gg', 'discordapp.com')),
+        ('fluxer', ('fluxer.app', 'fluxer.gg')),
+        ('internal', ('casual-heroes.com',)),
+    )
+    for source, domains in provider_domains:
+        if any(host == domain or host.endswith('.' + domain) for domain in domains):
+            return source
+    if re.search(r'(?:^|\.)google\.(?:com|[a-z]{2}|(?:co|com)\.[a-z]{2})\Z', host):
+        return 'google'
+    return 'referral'
+
+
 def _registration_funnel_source(request):
     """Keep a coarse acquisition source and campaign in session across OAuth."""
     has_campaign_params = bool(request.GET.get('utm_source') or request.GET.get('utm_campaign'))
@@ -981,17 +1005,7 @@ def _registration_funnel_source(request):
         source = request.GET.get('utm_source', '').strip().lower()
         campaign = request.GET.get('utm_campaign', '').strip().lower()
         if not source:
-            referrer = request.META.get('HTTP_REFERER', '').lower()
-            if 'discord.' in referrer or 'discord.com' in referrer:
-                source = 'discord'
-            elif 'fluxer.' in referrer:
-                source = 'fluxer'
-            elif 'google.' in referrer:
-                source = 'google'
-            elif 'questlog.casual-heroes.com' in referrer or 'casual-heroes.com' in referrer:
-                source = 'internal'
-            else:
-                source = 'referral' if referrer else 'direct'
+            source = _registration_referrer_source(request.META.get('HTTP_REFERER', ''))
         clean_source = re.sub(r'[^a-z0-9_.-]', '', source)[:10] or 'direct'
         clean_campaign = re.sub(r'[^a-z0-9_.-]', '', campaign)[:10] or 'none'
         request.session['registration_funnel_source'] = clean_source

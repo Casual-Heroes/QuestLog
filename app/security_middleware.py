@@ -127,21 +127,13 @@ class ScrapingProtectionMiddleware:
             )
 
             if not trusted_agent and self._is_automation(user_agent):
-                logger.warning(
-                    "Blocked scraper user-agent from %s on %s",
-                    self._client_ip(request),
-                    request.path,
-                )
+                logger.warning("Blocked scraper user-agent on protected route")
                 return self._blocked_response(path)
 
             if not trusted_agent and not self._is_authenticated(request):
                 retry_after = self._consume_anonymous_budget(request)
                 if retry_after is not None:
-                    logger.warning(
-                        "Rate-limited anonymous enumeration from %s on %s",
-                        self._client_ip(request),
-                        request.path,
-                    )
+                    logger.warning("Rate-limited anonymous enumeration on protected route")
                     return self._rate_limited_response(path, retry_after)
 
         response = self.get_response(request)
@@ -377,12 +369,12 @@ class SecurityMiddleware:
 
         for pattern in BLOCKED_PATTERNS:
             if pattern in path:
-                logger.warning(f"Blocked probe from {self._client_ip(request)}: {request.path}")
+                logger.warning("Blocked suspicious request path")
                 return HttpResponseNotFound()
 
         for pattern in BLOCKED_DIRS:
             if pattern in request.path or pattern in path:
-                logger.warning(f"Blocked traversal from {self._client_ip(request)}: {request.path}")
+                logger.warning("Blocked traversal request path")
                 return HttpResponseNotFound()
 
         response = self.get_response(request)
@@ -394,7 +386,3 @@ class SecurityMiddleware:
         if response.get('Referrer-Policy') not in ('no-referrer', 'same-origin'):
             response['Referrer-Policy'] = 'strict-origin-when-cross-origin'
         return response
-
-    @staticmethod
-    def _client_ip(request):
-        return trusted_client_ip(request, '?')

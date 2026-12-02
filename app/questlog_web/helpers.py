@@ -340,10 +340,7 @@ def web_admin_required(view_func):
                     "reason_code": "django-superuser-required",
                 },
             )
-            logger.warning(
-                f"ADMIN ACCESS DENIED: User {web_user.username} (id={web_user.id}) "
-                f"- not a superuser. IP: {get_client_ip(request)}"
-            )
+            logger.warning("Admin access denied: Django superuser required")
             if request.headers.get('Accept', '').find('application/json') >= 0:
                 return JsonResponse({'error': 'Access denied'}, status=403)
             messages.error(request, "Access denied.")
@@ -367,10 +364,7 @@ def web_admin_required(view_func):
                     "reason_code": "site-admin-required",
                 },
             )
-            logger.warning(
-                f"ADMIN ACCESS DENIED: User {web_user.username} (id={web_user.id}) "
-                f"- is_admin=False in DB. IP: {get_client_ip(request)}"
-            )
+            logger.warning("Admin access denied: site administrator required")
             if request.headers.get('Accept', '').find('application/json') >= 0:
                 return JsonResponse({'error': 'Access denied'}, status=403)
             messages.error(request, "Access denied.")
@@ -392,10 +386,7 @@ def web_admin_required(view_func):
                     "reason_code": "account-suspended",
                 },
             )
-            logger.warning(
-                f"BANNED ADMIN ATTEMPT: User {web_user.username} (id={web_user.id}) "
-                f"is banned but is a superuser. IP: {get_client_ip(request)}"
-            )
+            logger.warning("Admin access denied: account suspended")
             if request.headers.get('Accept', '').find('application/json') >= 0:
                 return JsonResponse({'error': 'Account suspended'}, status=403)
             messages.error(request, "Your account has been suspended.")
@@ -419,10 +410,7 @@ def web_mod_required(view_func):
             return redirect('questlog_web_login')
 
         if not (web_user.is_admin or web_user.is_mod):
-            logger.warning(
-                f"MOD ACCESS DENIED: User {web_user.username} (id={web_user.id}) "
-                f"- not admin or mod. IP: {get_client_ip(request)}"
-            )
+            logger.warning("Moderator access denied: administrator or moderator required")
             if request.headers.get('Accept', '').find('application/json') >= 0:
                 return JsonResponse({'error': 'Access denied'}, status=403)
             messages.error(request, "Access denied.")
