@@ -270,7 +270,8 @@ def save(db,owner,public,data):
     resource,row=_load(db,owner,public,lock=True);game=resource['game']
     if data['game']!=game:raise TrackerError('game_mismatch',status=409)
     if not hmac.compare_digest(data['expected_revision'],_revision(public,game,row)):raise TrackerError('revision_conflict','Reload the build before saving; newer edits were not overwritten.',409)
-    value=validate(db,game,data['build'],set(_snapshot(row,game)))
+    editable_fields = tuple(_snapshot(row, game))
+    value=validate(db,game,data['build'],set(editable_fields))
     from app.questlog_web.helpers import sanitize_text
     stored_text={field:sanitize_text(value[field],bound+1) for field,bound in (('name',200),('description',1000))}
     if any(len(stored_text[field])>bound for field,bound in (('name',200),('description',1000))):_invalid('Escaped build text exceeds storage limits.')
@@ -281,7 +282,7 @@ def save(db,owner,public,data):
     record_snapshot(db,game,row['id'],snapshot_from_row(row,game),int(row.get('updated_at') or now),reason='imported')
     params={key:json.dumps(val,separators=(',',':')) if key in JSON_FIELDS else val for key,val in value.items()}
     params.update(stored_text)
-    assignments=','.join('`'+key+'`=:'+key for key in value)  # keys exactly match the server snapshot allowlist
+    assignments=','.join('`'+key+'`=:'+key for key in editable_fields)
     result=db.execute(text(f'UPDATE {reads.TABLES[game]} SET '+assignments+',updated_at=:changed WHERE id=:source AND user_id=:owner AND (updated_at=:previous OR (updated_at IS NULL AND :previous IS NULL))'),
         {**params,'changed':now,'source':row['id'],'owner':owner,'previous':row['updated_at']})
     if result.rowcount!=1:raise TrackerError('revision_conflict',status=409)
