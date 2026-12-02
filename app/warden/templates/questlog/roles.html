@@ -1006,9 +1006,9 @@ function renderMembers(members) {
 
   list.innerHTML = members.map(member => `
     <div class="flex items-center gap-3 p-3 hover:bg-neutral-700 cursor-pointer border-b border-neutral-700 last:border-0 ${selectedMembers.has(member.user_id) ? 'bg-indigo-900/30' : ''}"
-         data-csp-click="toggleMember('${escapeHtml(member.user_id)}', '${escapeHtml((member.display_name || member.username)).replace(/'/g, "\\'")}')">
+         data-role-member="${escapeHtml(member.user_id)}">
       <input type="checkbox" ${selectedMembers.has(member.user_id) ? 'checked' : ''}
-             class="w-4 h-4 text-indigo-600 bg-neutral-800 border-neutral-600 rounded focus:ring-indigo-500" data-stop-propagation>
+             class="w-4 h-4 text-indigo-600 bg-neutral-800 border-neutral-600 rounded focus:ring-indigo-500">
       <div class="flex-1">
         <p class="text-white text-sm font-medium">${escapeHtml(member.display_name || member.username)}</p>
         <p class="text-gray-500 text-xs">${escapeHtml(member.user_id)}</p>
@@ -1026,9 +1026,9 @@ function renderRoles(roles) {
 
   list.innerHTML = roles.map(role => `
     <div class="flex items-center gap-3 p-3 hover:bg-neutral-700 cursor-pointer border-b border-neutral-700 last:border-0 ${selectedRoles.has(role.id) ? 'bg-purple-900/30' : ''}"
-         data-csp-click="toggleRole('${escapeHtml(role.id)}', '${escapeHtml(role.name).replace(/'/g, "\\'")}')">
+         data-role-id="${escapeHtml(role.id)}">
       <input type="checkbox" ${selectedRoles.has(role.id) ? 'checked' : ''}
-             class="w-4 h-4 text-purple-600 bg-neutral-800 border-neutral-600 rounded focus:ring-purple-500" data-stop-propagation>
+             class="w-4 h-4 text-purple-600 bg-neutral-800 border-neutral-600 rounded focus:ring-purple-500">
       <div class="flex-1 flex items-center gap-2">
         <div class="w-3 h-3 rounded-full bg-indigo-400"></div>
         <p class="text-white text-sm font-medium">${escapeHtml(role.name)}</p>
@@ -1036,6 +1036,13 @@ function renderRoles(roles) {
     </div>
   `).join('');
 }
+
+document.getElementById('members-list')?.addEventListener('click', event => {
+  const row = event.target.closest('[data-role-member]');
+  if (!row) return;
+  const id = row.getAttribute('data-role-member');
+  if (/^[0-9]+$/.test(id)) toggleMember(id);
+});
 
 function toggleMember(userId, displayName) {
   if (selectedMembers.has(userId)) {
@@ -1048,6 +1055,13 @@ function toggleMember(userId, displayName) {
     (m.display_name || m.username).toLowerCase().includes(document.getElementById('member-search').value.toLowerCase())
   ));
 }
+
+document.getElementById('roles-list')?.addEventListener('click', event => {
+  const row = event.target.closest('[data-role-id]');
+  if (!row) return;
+  const id = row.getAttribute('data-role-id');
+  if (/^[0-9]+$/.test(id)) toggleRole(id);
+});
 
 function toggleRole(roleId, roleName) {
   if (selectedRoles.has(roleId)) {

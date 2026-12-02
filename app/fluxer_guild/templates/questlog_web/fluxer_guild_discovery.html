@@ -2153,9 +2153,16 @@ function gsUpdateFiltersDisplay() {
   display.innerHTML = all.map(item => `
     <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-sm font-medium bg-${item.color}-600 text-white">
       ${escapeHtml(item.value)}
-      <button type="button" data-csp-click="gsRemoveFilter('${item.type}','${item.value.replace(/'/g, "\\'")}')" class="ml-1 hover:opacity-75 transition"><i class="fas fa-times text-xs"></i></button>
+      <button type="button" data-gs-remove-filter="${escapeHtml(item.type)}" data-gs-filter-value="${escapeHtml(item.value)}" class="ml-1 hover:opacity-75 transition"><i class="fas fa-times text-xs"></i></button>
     </span>`).join('');
 }
+
+document.getElementById('gs_selected_filters_display')?.addEventListener('click', event => {
+  const button = event.target.closest('button[data-gs-remove-filter]');
+  if (!button) return;
+  const {gsRemoveFilter: kind, gsFilterValue: value} = button.dataset;
+  if (['genre', 'theme', 'keyword', 'mode', 'platform'].includes(kind)) gsRemoveFilter(kind, value);
+});
 
 function gsRemoveFilter(type, value) {
   if (type === 'keyword') { gsRemoveKeyword(value); return; }
@@ -2217,7 +2224,7 @@ async function gsSearchKeywords(q) {
       dropdown.innerHTML = '<div class="px-4 py-3 text-gray-500 text-sm">No results or all already selected</div>';
     } else {
       dropdown.innerHTML = available.map(kw => `
-        <button type="button" data-csp-click="gsSelectKeyword('${kw.name.replace(/'/g, "\\'")}')"
+        <button type="button" data-gs-select-keyword="${escapeHtml(kw.name)}"
                 class="w-full px-4 py-2.5 text-left text-white hover:bg-neutral-700 transition flex items-center gap-2 border-b border-neutral-700/50 last:border-0">
           <i class="fas fa-tag text-green-500 text-xs"></i>${escapeHtml(kw.name)}
         </button>`).join('');
@@ -2230,6 +2237,12 @@ async function gsSearchKeywords(q) {
   }
 }
 
+document.getElementById('gs_keyword_dropdown')?.addEventListener('click', event => {
+  const button = event.target.closest('button[data-gs-select-keyword]');
+  if (!button) return;
+  gsSelectKeyword(button.dataset.gsSelectKeyword);
+});
+
 function gsSelectKeyword(name) {
   if (!gsSelectedFilters.keyword.includes(name)) {
     gsSelectedFilters.keyword.push(name);
@@ -2241,6 +2254,12 @@ function gsSelectKeyword(name) {
   if (inp) inp.value = '';
   if (dropdown) dropdown.classList.add('hidden');
 }
+
+document.getElementById('gs_selected_keywords')?.addEventListener('click', event => {
+  const button = event.target.closest('button[data-gs-remove-keyword]');
+  if (!button) return;
+  gsRemoveKeyword(button.dataset.gsRemoveKeyword);
+});
 
 function gsRemoveKeyword(name) {
   gsSelectedFilters.keyword = gsSelectedFilters.keyword.filter(k => k !== name);
@@ -2258,7 +2277,7 @@ function gsRenderSelectedKeywords() {
   container.innerHTML = gsSelectedFilters.keyword.map(name => `
     <span class="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-sm font-medium bg-green-600 text-white">
       ${escapeHtml(name)}
-      <button type="button" data-csp-click="gsRemoveKeyword('${name.replace(/'/g, "\\'")}')" class="ml-1 hover:text-green-200 transition"><i class="fas fa-times text-xs"></i></button>
+      <button type="button" data-gs-remove-keyword="${escapeHtml(name)}" class="ml-1 hover:text-green-200 transition"><i class="fas fa-times text-xs"></i></button>
     </span>`).join('');
 }
 
