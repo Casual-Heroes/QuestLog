@@ -35,7 +35,7 @@ def api_upload_image(request):
         result = process_uploaded_image(request.FILES['image'], dest_subdir='posts')
         return JsonResponse({'success': True, **result})
     except UploadValidationError as e:
-        return JsonResponse({'error': str(e)}, status=400)
+        return JsonResponse({'error': e.public_message}, status=400)
     except Exception as e:
         logger.error(f"Image upload error: {e}")
         return JsonResponse({'error': 'Upload failed'}, status=500)
@@ -69,7 +69,7 @@ def api_upload_avatar(request):
         request.session.modified = True
         return JsonResponse({'success': True, 'avatar_url': result['image_url']})
     except UploadValidationError as e:
-        return JsonResponse({'error': str(e)}, status=400)
+        return JsonResponse({'error': e.public_message}, status=400)
     except Exception as e:
         logger.error(f"Avatar upload error: {e}")
         return JsonResponse({'error': 'Upload failed'}, status=500)
@@ -101,7 +101,7 @@ def api_upload_banner(request):
                 db.commit()
         return JsonResponse({'success': True, 'banner_url': result['image_url']})
     except UploadValidationError as e:
-        return JsonResponse({'error': str(e)}, status=400)
+        return JsonResponse({'error': e.public_message}, status=400)
     except Exception as e:
         logger.error(f"Banner upload error: {e}")
         return JsonResponse({'error': 'Upload failed'}, status=500)
@@ -135,7 +135,7 @@ def api_upload_community_icon(request, community_id):
             community.updated_at = int(time.time())
             db.commit()
         except UploadValidationError as e:
-            return JsonResponse({'error': str(e)}, status=400)
+            return JsonResponse({'error': e.public_message}, status=400)
         except Exception as e:
             logger.error(f"Community icon upload error: {e}")
             return JsonResponse({'error': 'Upload failed'}, status=500)
@@ -167,7 +167,7 @@ def api_upload_community_banner(request, community_id):
             community.updated_at = int(time.time())
             db.commit()
         except UploadValidationError as e:
-            return JsonResponse({'error': str(e)}, status=400)
+            return JsonResponse({'error': e.public_message}, status=400)
         except Exception as e:
             logger.error(f"Community banner upload error: {e}")
             return JsonResponse({'error': 'Upload failed'}, status=500)

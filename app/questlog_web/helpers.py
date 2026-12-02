@@ -2411,7 +2411,31 @@ def create_notification(db, user_id, actor_id, notification_type,
 
 
 class UploadValidationError(ValueError):
-    """An upload rejection with a message prepared for the uploader."""
+    """An upload rejection with a public message selected by an internal code."""
+
+    def __init__(self, code: str, limit: int | float = 0):
+        self.code = code
+        self.limit = limit
+        super().__init__(self.public_message)
+
+    @property
+    def public_message(self) -> str:
+        if self.code == 'invalid_type':
+            return 'Invalid file type. Only JPEG, PNG, GIF, and WebP are allowed.'
+        if self.code == 'size':
+            return f'File too large. Maximum size is {float(self.limit):.0f}MB.'
+        if self.code == 'invalid_image':
+            return 'Invalid image file.'
+        if self.code == 'dimensions':
+            dimension = int(self.limit)
+            return f'Image too large. Maximum dimensions are {dimension}x{dimension} pixels.'
+        if self.code == 'gif_frames':
+            return f'Animated GIF has too many frames (maximum {int(self.limit)}).'
+        if self.code == 'gif_complexity':
+            return 'Animated GIF is too complex to process safely.'
+        if self.code == 'gif_duration':
+            return 'Animated GIF duration exceeds 10 minutes.'
+        return 'GIF processing failed - please try a different file.'
 
 
 def process_uploaded_image(uploaded_file, dest_subdir='posts',
@@ -2441,7 +2465,7 @@ def process_uploaded_image(uploaded_file, dest_subdir='posts',
     ALLOWED_TYPES = {'image/jpeg', 'image/png', 'image/gif', 'image/webp'}
     content_type = uploaded_file.content_type
     if content_type not in ALLOWED_TYPES:
-        raise UploadValidationError('Invalid file type. Only JPEG, PNG, GIF, and WebP are allowed.')
+        raise UploadValidationError('invalid_type')
 
     # 2. File size cap (checked before any decoding)
     file_size = uploaded_file.size
@@ -2449,7 +2473,7 @@ def process_uploaded_image(uploaded_file, dest_subdir='posts',
     size_limit = max_gif_size if is_gif else max_size_bytes
     if file_size > size_limit:
         limit_mb = size_limit / (1024 * 1024)
-        raise UploadValidationError(f'File too large. Maximum size is {limit_mb:.0f}MB.')
+        raise UploadValidationError('size', limit_mb)
 
     # 3. Pillow verify - confirms this is a real image, catches polyglot/malformed files
     try:
@@ -2460,12 +2484,12 @@ def process_uploaded_image(uploaded_file, dest_subdir='posts',
             uploaded_file.seek(0)
             img = Image.open(uploaded_file)
     except Exception:
-        raise UploadValidationError('Invalid image file.')
+        raise UploadValidationError('invalid_image')
 
     # 4. Dimension cap - prevents decompression bomb attacks (e.g. 1px PNG expanding to 4GB)
     width, height = img.size
     if width > max_dimension or height > max_dimension:
-        raise UploadValidationError(f'Image too large. Maximum dimensions are {max_dimension}x{max_dimension} pixels.')
+        raise UploadValidationError('dimensions', max_dimension)
 
     now = datetime.now(timezone.utc)
     file_uuid = uuid.uuid4().hex
@@ -2477,9 +2501,9 @@ def process_uploaded_image(uploaded_file, dest_subdir='posts',
         frame_count = int(getattr(img, 'n_frames', 1) or 1)
         estimated_decoded_bytes = width * height * 4 * frame_count
         if frame_count > max_gif_frames:
-            raise UploadValidationError(f'Animated GIF has too many frames (maximum {max_gif_frames}).')
+            raise UploadValidationError('gif_frames', max_gif_frames)
         if estimated_decoded_bytes > max_gif_decoded_bytes:
-            raise UploadValidationError('Animated GIF is too complex to process safely.')
+            raise UploadValidationError('gif_complexity')
         ext = '.gif'
         save_path = os.path.join(base_dir, f'{file_uuid}{ext}')
         # Re-encode through Pillow to strip embedded scripts/metadata rather than writing raw bytes
@@ -2491,7 +2515,7 @@ def process_uploaded_image(uploaded_file, dest_subdir='posts',
                 frames.append(img.copy().convert('RGBA'))
                 durations.append(img.info.get('duration', 100))
                 if sum(durations) > max_gif_duration_ms:
-                    raise UploadValidationError('Animated GIF duration exceeds 10 minutes.')
+                    raise UploadValidationError('gif_duration')
             frames[0].save(
                 save_path, format='GIF', save_all=True, append_images=frames[1:],
                 loop=0, duration=durations, optimize=False,
@@ -2500,7 +2524,7 @@ def process_uploaded_image(uploaded_file, dest_subdir='posts',
             raise
         except Exception as _gif_err:
             logger.error('GIF multi-frame save failed, rejecting upload: %s', _gif_err)
-            raise UploadValidationError('GIF processing failed - please try a different file.')
+            raise UploadValidationError('gif_processing')
         saved_size = os.path.getsize(save_path)
     else:
         ext = '.webp'

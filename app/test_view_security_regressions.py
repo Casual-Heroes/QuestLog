@@ -2,8 +2,10 @@ from inspect import unwrap
 from unittest.mock import patch
 
 from django.contrib.auth.models import AnonymousUser
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import RequestFactory, SimpleTestCase, override_settings
 
+from app.questlog_web import views_uploads
 from app.views import (
     _discord_login_url,
     _safe_csv_cell,
@@ -16,6 +18,33 @@ from app.views import (
 class ViewSecurityRegressionTests(SimpleTestCase):
     def setUp(self):
         self.factory = RequestFactory()
+
+    def test_upload_returns_the_curated_validation_message(self):
+        request = self.factory.post('/upload/', {
+            'image': SimpleUploadedFile('fixture.txt', b'fixture', content_type='text/plain'),
+        })
+        with patch.object(views_uploads, 'check_banned', return_value=None):
+            response = unwrap(views_uploads.api_upload_image)(request)
+
+        self.assertEqual(response.status_code, 400)
+        self.assertJSONEqual(response.content, {
+            'error': 'Invalid file type. Only JPEG, PNG, GIF, and WebP are allowed.',
+        })
+
+    def test_upload_never_returns_an_unexpected_exception_message(self):
+        request = self.factory.post('/upload/', {
+            'image': SimpleUploadedFile('fixture.png', b'fixture', content_type='image/png'),
+        })
+        with (
+            patch.object(views_uploads, 'check_banned', return_value=None),
+            patch.object(views_uploads, 'process_uploaded_image',
+                         side_effect=RuntimeError('unexpected storage detail')),
+            self.assertLogs(views_uploads.logger, level='ERROR'),
+        ):
+            response = unwrap(views_uploads.api_upload_image)(request)
+
+        self.assertEqual(response.status_code, 500)
+        self.assertJSONEqual(response.content, {'error': 'Upload failed'})
 
     def test_igdb_keyword_search_failure_keeps_exception_details_internal(self):
         request = self.factory.get('/keywords/', {'q': 'souls'})
