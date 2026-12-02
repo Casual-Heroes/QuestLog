@@ -473,7 +473,12 @@ def _boss_identifier(value, max_length=200):
     registry's punctuation.
     """
     normalized = html.unescape(str(value or ''))[:max_length]
-    normalized = re.sub(r'<[^>]*>', '', normalized)
+    # A complete tag starts at the first opening bracket before each closing one.
+    *closed, tail = normalized.split('>')
+    normalized = ''.join(
+        part.partition('<')[0] if '<' in part else part + '>'
+        for part in closed
+    ) + tail
     normalized = re.sub(r'[\x00-\x1f\x7f]', '', normalized)
     return normalized.strip()
 

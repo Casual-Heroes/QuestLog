@@ -1024,6 +1024,38 @@ def _faith_only_incantation_scaling(regulation, variant, stats, upgrade_level):
     return int(100 * (1 + correction_value * scaling) + 0.000000001)
 
 
+_RUNE_STAT = re.compile(
+    r"vigor|mind|endurance|strength|dexterity|intelligence|faith|arcane",
+    re.IGNORECASE,
+)
+_RUNE_AMOUNT = re.compile(r"\+(\d+)\Z")
+
+
+def _parse_rune_stat(effect: object) -> tuple[str, int] | None:
+    """Read a trailing +amount, optional annotation, and stat in linear time."""
+    parts = str(effect or "").rsplit(None, 1)
+    if len(parts) != 2 or not _RUNE_STAT.fullmatch(parts[1]):
+        return None
+    prefix, stat = parts
+    if not prefix.endswith(")"):
+        amount = _RUNE_AMOUNT.search(prefix)
+        return (stat.casefold(), int(amount[1])) if amount else None
+
+    # An annotation can contain opening parentheses, but must be nonempty and
+    # cannot contain a closing parenthesis. Try eligible openings left to right.
+    annotation = prefix[:-1].rsplit(")", 1)[-1]
+    sections = annotation.split("(")
+    for index, before_opening in enumerate(sections[:-1]):
+        if not before_opening or not before_opening[-1].isspace():
+            continue
+        if index == len(sections) - 2 and not sections[-1]:
+            continue
+        amount = _RUNE_AMOUNT.search(before_opening.rstrip())
+        if amount:
+            return stat.casefold(), int(amount[1])
+    return None
+
+
 def _saved_build_matchup_context(
     game, build, boss_key='', physick_active=False, active_effect_ids=(),
 ):
@@ -1257,16 +1289,13 @@ def _saved_build_matchup_context(
             .get('main_fortunes', {}).get(fortune_name) or {}
         )
         apply_modifiers(fortune_name, fortune, 'Fortune')
-        rune_pattern = re.compile(
-            r'\+(\d+)\s+(?:\([^)]+\)\s+)?(vigor|mind|endurance|strength|dexterity|intelligence|faith|arcane)\s*$',
-            re.IGNORECASE,
-        )
         for rune in build.get('rune_inventory') or []:
-            match = rune_pattern.search(str(rune.get('effect') or ''))
+            rune_stat = _parse_rune_stat(rune.get('effect'))
             copies = safe_int(rune.get('copies'), 0, 0, 99)
-            if match and copies:
-                stat = match.group(2).casefold()
-                stat_flat[stat] = stat_flat.get(stat, 0) + int(match.group(1)) * copies
+            if rune_stat and copies:
+                stat, amount = rune_stat
+                delta = amount * copies
+                stat_flat[stat] = stat_flat.get(stat, 0) + delta
                 label = str(rune.get('name') or 'Binding Rune')
                 if label not in applied:
                     applied.append(label)
@@ -1274,7 +1303,7 @@ def _saved_build_matchup_context(
                     'name': label,
                     'source': 'Binding Rune',
                     'details': [
-                        f'{stat.title()} +{int(match.group(1)) * copies:g}',
+                        f'{stat.title()} +{delta:g}',
                     ],
                     'affects_weapon_damage': stat in {
                         'strength', 'dexterity', 'intelligence', 'faith', 'arcane',

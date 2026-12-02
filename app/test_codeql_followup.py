@@ -31,3 +31,27 @@ class CodeQLFollowupTests(SimpleTestCase):
                          ["Example [Definitive Edition]"])
         self.assertEqual(_cover_search_names("Example" + " " * 320 + "(Edition)"),
                          ["Example" + " " * 320 + "(Edition)"])
+
+    def test_rune_effect_stat_and_annotation(self):
+        from app.corvus_gateway.build_audit import _rune_stat_delta
+        from app.questlog_web.soulslike_database_release import _parse_rune_stat
+
+        for effect, expected in (
+            ("Binding rune: +2 Vigor", ("vigor", 2)),
+            ("+12 (each copy) Strength  ", ("strength", 12)),
+            ("+3 (includes (+6 inside) Arcane", ("arcane", 3)),
+            ("+3 () Faith", None),
+            ("+3 Faith and Fire", None),
+        ):
+            with self.subTest(effect=effect):
+                self.assertEqual(_parse_rune_stat(effect), expected)
+        self.assertEqual(_rune_stat_delta("+12 (each copy) Strength", 2), {"strength": 24})
+
+    def test_boss_identifier_keeps_registry_punctuation(self):
+        from app.questlog_web.views_soulslike import _boss_identifier
+
+        self.assertEqual(
+            _boss_identifier(" <b>Nox Swordstress &amp; Nox Priest</b> "),
+            "Nox Swordstress & Nox Priest",
+        )
+        self.assertEqual(_boss_identifier("Boss > Phase <incomplete"), "Boss > Phase <incomplete")

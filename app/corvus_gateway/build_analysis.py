@@ -12,7 +12,6 @@ from copy import deepcopy
 import hashlib
 import json
 import math
-import re
 from urllib.parse import quote, urlencode
 
 from django.http import Http404
@@ -28,6 +27,7 @@ from app.questlog_web.soulslike_database_release import (
     _equipped_stance_moves,
     _err_builder_regulation,
     _err_low_equip_attack_multiplier,
+    _parse_rune_stat,
     _public_boss_key,
     _regulation_weapon_ar,
     _regulation_weapon_name_map,
@@ -275,18 +275,10 @@ def _rune_modifiers(regulation, snapshot):
         copies = _integer(selected.get("copies"), 0, 0, 10)
         if resource in result and levels:
             result[resource] *= _number(levels[min(copies, len(levels) - 1)], 1.0)
-        match = re.search(
-            r"\+(\d+)\s+(?:\([^)]+\)\s+)?"
-            r"(vigor|mind|endurance|strength|dexterity|intelligence|faith|arcane)\s*$",
-            str(selected.get("effect") or ""),
-            re.IGNORECASE,
-        )
-        if match and copies:
-            stat = match.group(2).casefold()
-            result["statFlat"][stat] = (
-                result["statFlat"].get(stat, 0)
-                + int(match.group(1)) * copies
-            )
+        rune_stat = _parse_rune_stat(selected.get("effect"))
+        if rune_stat and copies:
+            stat, amount = rune_stat
+            result["statFlat"][stat] = result["statFlat"].get(stat, 0) + amount * copies
     return result
 
 
