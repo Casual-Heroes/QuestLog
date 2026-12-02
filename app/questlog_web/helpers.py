@@ -79,35 +79,20 @@ def safe_int(value, default=1, min_val=None, max_val=None):
 
 
 def safe_redirect_url(next_url, default='/discover/'):
-    """
-    Validate a ?next= redirect parameter to prevent open redirect attacks.
-    Only allows relative paths on the same host - rejects:
-      - Absolute URLs (http://, https://)
-      - Protocol-relative URLs (//)
-      - Backslash bypasses (/\attacker.com)
-      - Null-byte injections
-    """
-    if not next_url or not isinstance(next_url, str):
+    """Keep post-login destinations on the local site."""
+    from django.utils.http import url_has_allowed_host_and_scheme
+
+    if (
+        not isinstance(next_url, str) or not next_url.startswith('/') or next_url.startswith('//')
+    ):
         return default
-    from urllib.parse import urlparse
-    try:
-        parsed = urlparse(next_url)
-        # Reject anything with a scheme or netloc (absolute/protocol-relative URLs)
-        if parsed.scheme or parsed.netloc:
-            return default
-        # Must start with a single /
-        if not next_url.startswith('/') or next_url.startswith('//'):
-            return default
-        # Reject backslash (browser-specific bypass: /\attacker.com)
-        if '\\' in next_url:
-            return default
-        # Reject null bytes
-        if '\x00' in next_url:
-            return default
-        return next_url
-    except Exception as e:
-        logger.debug("safe_redirect_url: rejected url %r: %s", next_url, e)
+    if any(ord(character) < 32 or ord(character) == 127 for character in next_url):
         return default
+    if '\\' in next_url or not url_has_allowed_host_and_scheme(
+        next_url, allowed_hosts=set(), require_https=True,
+    ):
+        return default
+    return next_url
 
 
 def get_client_ip(request):

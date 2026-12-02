@@ -880,7 +880,7 @@ urlpatterns = alfador_ai_urlpatterns + alfador_tracker_urlpatterns + [
     path('api/fluxer/<str:guild_id>/raffles/',                       api_fluxer_member_raffles,      name='questlog_web_api_fluxer_member_raffles'),
     path('api/fluxer/<str:guild_id>/raffles/<int:raffle_id>/enter/', api_fluxer_member_raffle_enter, name='questlog_web_api_fluxer_member_raffle_enter'),
     # Fluxer member LFG
-    path('fluxer/<str:guild_id>/lfg/',           lambda request, guild_id: redirect(f'/fluxer/{guild_id}/lfg/browse/')),
+    path('fluxer/<str:guild_id>/lfg/',           lambda request, guild_id: redirect('questlog_web_fluxer_member_lfg_browse', guild_id=guild_id)),
     path('fluxer/<str:guild_id>/lfg/browse/',    fluxer_guild_member_lfg_browse,    name='questlog_web_fluxer_member_lfg_browse'),
     path('fluxer/<str:guild_id>/lfg/calendar/',  fluxer_guild_member_lfg_calendar,  name='questlog_web_fluxer_member_lfg_calendar'),
     # Fluxer member aliases for dashboard pages accessible to all members

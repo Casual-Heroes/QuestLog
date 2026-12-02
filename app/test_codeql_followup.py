@@ -83,3 +83,13 @@ class CodeQLFollowupTests(SimpleTestCase):
             self.assertEqual(middleware(request).status_code, 404)
         self.assertEqual(len(captured.records), 1)
         self.assertEqual(captured.records[0].getMessage(), "Blocked suspicious request path")
+
+    def test_legacy_redirect_preserves_canonical_links_and_parameters(self):
+        from django.test import RequestFactory
+
+        from app.views import ql_legacy_redirect
+
+        request = RequestFactory().get("/ql/discover/?tag=one&tag=two")
+        response = ql_legacy_redirect(request, "discover/")
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response["Location"], "/discover/?tag=one&tag=two")

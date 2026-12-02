@@ -33,11 +33,13 @@ def home(request):
 
 def ql_legacy_redirect(request, rest):
     from django.shortcuts import redirect as _redirect
+    from app.questlog_web.helpers import safe_redirect_url
+
     target = f'/{rest.lstrip("/")}'
     query_string = request.GET.urlencode()
     if query_string:
         target = f'{target}?{query_string}'
-    return _redirect(target, permanent=False)
+    return _redirect(safe_redirect_url(target), permanent=False)
 
 from django.shortcuts import render
 import requests
