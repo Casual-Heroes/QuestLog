@@ -21,12 +21,18 @@ LOGS=(Path('/var/log/nginx/access.log'),Path('/srv/ch-webserver/logs/gunicorn_ac
 
 
 def fetch(path,*,origin=False,tls=True,referrer=None):
-    connection=(http.client.HTTPSConnection(HOST,timeout=10,context=ssl.create_default_context())
-                if tls else http.client.HTTPConnection(HOST,timeout=10))
-    if origin:
-        raw=socket.create_connection(('127.0.0.1',443 if tls else 80),timeout=10)
-        connection.sock=ssl.create_default_context().wrap_socket(raw,server_hostname=HOST) if tls else raw
-    headers={'Connection':'close','User-Agent':'QuestLog-logging-acceptance/1'}
+    headers = {'Connection': 'close', 'User-Agent': 'QuestLog-logging-acceptance/1'}
+    if tls:
+        context = ssl.create_default_context()
+        connection = http.client.HTTPSConnection(HOST, timeout=10, context=context)
+        if origin:
+            raw = socket.create_connection(('127.0.0.1', 443), timeout=10)
+            connection.sock = context.wrap_socket(raw, server_hostname=HOST)
+    elif origin:
+        connection = http.client.HTTPConnection('127.0.0.1', 80, timeout=10)
+        headers['Host'] = HOST
+    else:
+        raise ValueError('Only the loopback redirect probe may use plaintext HTTP')
     if referrer:headers['Referer']=referrer
     try:
         connection.request('GET',path,headers=headers)
