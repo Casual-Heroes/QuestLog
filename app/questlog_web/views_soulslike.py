@@ -7107,7 +7107,7 @@ def sl_run_detail(request, token):
         'ms2_reference_ready': ms2_reference_ready,
     })
     response['Cache-Control'] = 'private, no-store'
-    response['Referrer-Policy'] = 'no-referrer'
+    response['Referrer-Policy'] = 'same-origin' if is_owner else 'no-referrer'
     return response
 
 
