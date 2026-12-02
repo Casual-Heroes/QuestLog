@@ -341,7 +341,7 @@ def ql_login(request, early_access_bypass=False):
         # Turnstile check on early access login
         if early_access_bypass and turnstile_site_key:
             if not _verify_turnstile(request.POST.get('cf-turnstile-response', ''), _get_remote_ip(request)):
-                logger.warning("Turnstile failed on early access login from %s", _get_remote_ip(request))
+                logger.warning("Turnstile failed on early access login")
                 messages.error(request, "Security check failed. Please try again.")
                 return render(request, 'questlog_web/login.html', {
                     'fluxer_sso_available': bool(_FLUXER_CLIENT_ID and _FLUXER_CLIENT_SECRET),
@@ -353,7 +353,7 @@ def ql_login(request, early_access_bypass=False):
         # Turnstile check on early access login
         if early_access_bypass and turnstile_site_key:
             if not _verify_turnstile(request.POST.get('cf-turnstile-response', ''), _get_remote_ip(request)):
-                logger.warning("Turnstile failed on early access login from %s", _get_remote_ip(request))
+                logger.warning("Turnstile failed on early access login")
                 messages.error(request, "Security check failed. Please try again.")
                 return render(request, 'questlog_web/login.html', {
                     'fluxer_sso_available': bool(_FLUXER_CLIENT_ID and _FLUXER_CLIENT_SECRET),
@@ -377,7 +377,7 @@ def ql_login(request, early_access_bypass=False):
                     "failure_reason": "authentication-rejected",
                 },
             )
-            logger.warning("Failed login attempt from %s", _get_remote_ip(request))
+            logger.warning("Failed login attempt")
             # Check if this is an unverified account (inactive but correct password)
             try:
                 pending = DjangoUser.objects.get(username__iexact=username)
@@ -542,37 +542,37 @@ def ql_admin_login(request):
 
         # 1. Honeypot
         if request.POST.get('website', ''):
-            logger.warning(f"Admin login honeypot triggered from {_get_remote_ip(request)}")
+            logger.warning("Admin login honeypot triggered")
             messages.error(request, "Invalid credentials.")
             return render(request, 'questlog_web/admin_login.html', ctx)
 
         # 2. Timing - missing or malformed _ts is rejected (fail closed, not silently skipped)
         _ts_raw = request.POST.get('_ts', '').strip()
         if not _ts_raw:
-            logger.warning(f"Admin login missing _ts from {_get_remote_ip(request)}")
+            logger.warning("Admin login missing _ts")
             messages.error(request, "Invalid credentials.")
             return render(request, 'questlog_web/admin_login.html', ctx)
         try:
             elapsed = int(time.time()) - int(_ts_raw)
             if elapsed < 3 or elapsed > 3600:
-                logger.warning(f"Admin login timing check failed ({elapsed}s) from {_get_remote_ip(request)}")
+                logger.warning("Admin login timing check failed")
                 messages.error(request, "Invalid credentials.")
                 return render(request, 'questlog_web/admin_login.html', ctx)
         except (ValueError, TypeError):
-            logger.warning(f"Admin login malformed _ts '{_ts_raw}' from {_get_remote_ip(request)}")
+            logger.warning("Admin login malformed _ts")
             messages.error(request, "Invalid credentials.")
             return render(request, 'questlog_web/admin_login.html', ctx)
 
         # 3. Turnstile
         if not _verify_turnstile(request.POST.get('cf-turnstile-response', ''), _get_remote_ip(request)):
-            logger.warning(f"Admin login Turnstile failed from {_get_remote_ip(request)}")
+            logger.warning("Admin login Turnstile failed")
             messages.error(request, "Security check failed. Please try again.")
             return render(request, 'questlog_web/admin_login.html', ctx)
 
         # Authenticate
         django_user = authenticate(request, username=username, password=password)
         if django_user is None:
-            logger.warning(f"Admin login auth failed from {_get_remote_ip(request)}")
+            logger.warning("Admin login auth failed")
             messages.error(request, "Invalid credentials.")
             return render(request, 'questlog_web/admin_login.html', ctx)
 
@@ -580,7 +580,7 @@ def ql_admin_login(request):
         with get_db_session() as db:
             user = db.query(WebUser).filter_by(username=django_user.username).first()
             if not user or not user.is_admin or user.is_banned or user.is_disabled:
-                logger.warning(f"Non-admin/banned account blocked at admin login from {_get_remote_ip(request)}")
+                logger.warning("Non-admin/banned account blocked at admin login")
                 messages.error(request, "Invalid credentials.")
                 return render(request, 'questlog_web/admin_login.html', ctx)
 
@@ -608,7 +608,7 @@ def ql_admin_login(request):
             request.session['web_user_is_admin'] = True
             request.session.modified = True
 
-        logger.info(f"Admin login successful: '{username}' from {_get_remote_ip(request)}")
+        logger.info("Admin login successful")
         return redirect('admin/')
 
     return render(request, 'questlog_web/admin_login.html', ctx)
@@ -1103,6 +1103,12 @@ def api_onboarding_interaction(request):
     return JsonResponse({'success': True})
 
 
+def _valid_registration_email(email: str) -> bool:
+    local, _, domain = email.partition('@')
+    return bool(local and '.' in domain[1:-1] and '@' not in domain
+                and not any(character.isspace() for character in email))
+
+
 @ratelimit(key='ip', rate='5/h', method='POST', block=True)
 @ratelimit(key='ip', rate='60/h', method='GET', block=True)
 def ql_register(request):
@@ -1191,7 +1197,7 @@ def ql_register(request):
 
         # 1. Honeypot: legitimate browsers leave this blank; bots fill every field
         if request.POST.get('website', ''):
-            logger.warning(f"Honeypot triggered on registration from {_get_remote_ip(request)}")
+            logger.warning("Honeypot triggered on registration")
             messages.success(request, "Account created! Check your email for a verification link.")
             return redirect('questlog_web_login')
 
@@ -1199,7 +1205,7 @@ def ql_register(request):
         try:
             elapsed = int(time.time()) - int(request.POST.get('_ts', '0'))
             if 0 < elapsed < 3:
-                logger.warning(f"Registration timing check failed ({elapsed}s) from {_get_remote_ip(request)}")
+                logger.warning("Registration timing check failed")
                 errors.append("Form submitted too quickly. Please try again.")
                 failure_details.append('submitted_too_quickly')
         except (ValueError, TypeError):
@@ -1207,7 +1213,7 @@ def ql_register(request):
 
         # 3. Cloudflare Turnstile
         if not _verify_turnstile(request.POST.get('cf-turnstile-response', ''), _get_remote_ip(request)):
-            logger.warning(f"Turnstile failed on registration from {_get_remote_ip(request)}")
+            logger.warning("Turnstile failed on registration")
             errors.append("Security check failed. Please complete the challenge and try again.")
             failure_details.append('turnstile')
 
@@ -1272,7 +1278,7 @@ def ql_register(request):
         if not email:
             errors.append("Email is required.")
             failure_details.append('email')
-        elif not re.match(r'^[^@\s]+@[^@\s]+\.[^@\s]+$', email):
+        elif not _valid_registration_email(email):
             errors.append("Please enter a valid email address.")
             failure_details.append('email')
         elif email.split('@')[-1].lower() in _DISPOSABLE_EMAIL_DOMAINS:
@@ -1392,7 +1398,7 @@ def ql_register(request):
                         code_in_session.used_by_user_id = user.id
                         code_in_session.used_at = now
                         db.commit()
-                        logger.info(f"Early access code {code_in_session.code} used by user {user.id}")
+                        logger.info("Early access invite redeemed by user %s", user.id)
                 except Exception as e:
                     logger.error(f"Failed to mark invite code as used: {e}")
 
@@ -2800,10 +2806,9 @@ def fluxer_link(request):
 @web_login_required
 @ratelimit(key='ip', rate='10/h', block=True)
 def fluxer_link_callback(request):
-    logger.debug(f"fluxer_link_callback: hit by user={getattr(request, 'web_user', None) and request.web_user.id} GET_params={dict(request.GET)}")
     error = request.GET.get('error')
     if error:
-        logger.warning(f"fluxer_link_callback: Fluxer returned error={error} for user={getattr(request, 'web_user', None) and request.web_user.id}")
+        logger.warning("fluxer_link_callback: provider returned an authorization error")
         messages.error(request, f"Fluxer authorisation failed: {error}")
         return redirect('questlog_web_profile')
 
@@ -2814,7 +2819,7 @@ def fluxer_link_callback(request):
     stored_ts    = request.session.pop('ql_fluxer_link_ts', 0)
 
     if not state or not stored_state or not hmac.compare_digest(state, stored_state):
-        logger.warning(f"fluxer_link_callback: invalid OAuth state - state={repr(state)} stored={repr(stored_state)} user={getattr(request, 'web_user', None) and request.web_user.id} GET_params={dict(request.GET)}")
+        logger.warning("fluxer_link_callback: invalid OAuth state")
         messages.error(request, "Invalid OAuth state. Please try again.")
         return redirect('questlog_web_profile')
 
@@ -2844,7 +2849,7 @@ def fluxer_link_callback(request):
         expires_in     = int(token_data.get('expires_in', 0) or 0)
         token_expires_at = int(time.time()) + expires_in if expires_in else None
     except Exception as e:
-        logger.error(f"fluxer_link_callback: token exchange failed: {e}")
+        logger.error("fluxer_link_callback: token exchange failed (%s)", type(e).__name__)
         messages.error(request, "Failed to connect to Fluxer. Please try again.")
         return redirect('questlog_web_profile')
 
@@ -2858,7 +2863,7 @@ def fluxer_link_callback(request):
         user_resp.raise_for_status()
         fluxer_data = user_resp.json()
     except Exception as e:
-        logger.error(f"fluxer_link_callback: user info fetch failed: {e}")
+        logger.error("fluxer_link_callback: user info fetch failed (%s)", type(e).__name__)
         messages.error(request, "Failed to retrieve Fluxer profile. Please try again.")
         return redirect('questlog_web_profile')
 

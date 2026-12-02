@@ -899,7 +899,7 @@ def api_trackers_list(request, guild_id):
                 ]
             })
     except Exception as e:
-        return JsonResponse({'error': str(e)}, status=500)
+        return JsonResponse({'error': 'An internal error occurred. Please try again later.'}, status=500)
 
 
 @csrf_exempt
@@ -966,7 +966,7 @@ def api_tracker_create(request, guild_id):
             })
 
     except Exception as e:
-        return JsonResponse({'error': str(e)}, status=500)
+        return JsonResponse({'error': 'An internal error occurred. Please try again later.'}, status=500)
 
 
 @csrf_exempt
@@ -1023,7 +1023,7 @@ def api_tracker_update(request, guild_id, tracker_id):
             })
 
     except Exception as e:
-        return JsonResponse({'error': str(e)}, status=500)
+        return JsonResponse({'error': 'An internal error occurred. Please try again later.'}, status=500)
 
 
 @csrf_exempt
@@ -1049,7 +1049,7 @@ def api_tracker_delete(request, guild_id, tracker_id):
             return JsonResponse({'success': True})
 
     except Exception as e:
-        return JsonResponse({'error': str(e)}, status=500)
+        return JsonResponse({'error': 'An internal error occurred. Please try again later.'}, status=500)
 
 
 # =============================================================================
@@ -1202,7 +1202,7 @@ def api_xp_config(request, guild_id):
                 }
             })
     except Exception as e:
-        return JsonResponse({'error': str(e)}, status=500)
+        return JsonResponse({'error': 'An internal error occurred. Please try again later.'}, status=500)
 
 
 @csrf_exempt
@@ -1261,7 +1261,7 @@ def api_xp_config_update(request, guild_id):
             return JsonResponse({'success': True})
 
     except Exception as e:
-        return JsonResponse({'error': str(e)}, status=500)
+        return JsonResponse({'error': 'An internal error occurred. Please try again later.'}, status=500)
 
 
 @api_auth_required
@@ -1303,7 +1303,7 @@ def api_xp_leaderboard(request, guild_id):
                 'total_pages': (total + per_page - 1) // per_page,
             })
     except Exception as e:
-        return JsonResponse({'error': str(e)}, status=500)
+        return JsonResponse({'error': 'An internal error occurred. Please try again later.'}, status=500)
 
 
 @csrf_exempt
@@ -1362,7 +1362,7 @@ def api_xp_member_update(request, guild_id, user_id):
         })
 
     except Exception as e:
-        return JsonResponse({'error': str(e)}, status=500)
+        return JsonResponse({'error': 'An internal error occurred. Please try again later.'}, status=500)
 
 
 @api_auth_required
@@ -1391,7 +1391,7 @@ def api_xp_level_roles(request, guild_id):
                 ]
             })
     except Exception as e:
-        return JsonResponse({'error': str(e)}, status=500)
+        return JsonResponse({'error': 'An internal error occurred. Please try again later.'}, status=500)
 
 
 @csrf_exempt
@@ -1445,7 +1445,7 @@ def api_xp_level_role_create(request, guild_id):
             })
 
     except Exception as e:
-        return JsonResponse({'error': str(e)}, status=500)
+        return JsonResponse({'error': 'An internal error occurred. Please try again later.'}, status=500)
 
 
 @csrf_exempt
@@ -1470,7 +1470,7 @@ def api_xp_level_role_delete(request, guild_id, role_id):
             return JsonResponse({'success': True})
 
     except Exception as e:
-        return JsonResponse({'error': str(e)}, status=500)
+        return JsonResponse({'error': 'An internal error occurred. Please try again later.'}, status=500)
 
 
 # =============================================================================
@@ -1606,7 +1606,7 @@ def api_role_action(request, guild_id):
         })
 
     except Exception as e:
-        return JsonResponse({'error': str(e)}, status=500)
+        return JsonResponse({'error': 'An internal error occurred. Please try again later.'}, status=500)
 
 
 @csrf_exempt
@@ -1626,7 +1626,7 @@ def api_role_bulk_import(request, guild_id):
                     'error': 'Bulk import requires Premium or Pro subscription'
                 }, status=403)
     except Exception as e:
-        return JsonResponse({'error': str(e)}, status=500)
+        return JsonResponse({'error': 'An internal error occurred. Please try again later.'}, status=500)
 
     # Get uploaded file
     csv_file = request.FILES.get('file')
@@ -1714,7 +1714,7 @@ def api_role_bulk_import(request, guild_id):
         })
 
     except Exception as e:
-        return JsonResponse({'error': str(e)}, status=500)
+        return JsonResponse({'error': 'An internal error occurred. Please try again later.'}, status=500)
 
 
 @api_auth_required
@@ -1730,7 +1730,7 @@ def api_bulk_import_status(request, guild_id, job_id):
         return JsonResponse({'success': True, 'job': job})
 
     except Exception as e:
-        return JsonResponse({'error': str(e)}, status=500)
+        return JsonResponse({'error': 'An internal error occurred. Please try again later.'}, status=500)
 
 
 # =============================================================================
@@ -1951,7 +1951,7 @@ def api_audit_logs(request, guild_id):
             })
 
     except Exception as e:
-        return JsonResponse({'error': str(e)}, status=500)
+        return JsonResponse({'error': 'An internal error occurred. Please try again later.'}, status=500)
 
 
 @api_auth_required
@@ -2015,7 +2015,7 @@ def api_audit_stats(request, guild_id):
             })
 
     except Exception as e:
-        return JsonResponse({'error': str(e)}, status=500)
+        return JsonResponse({'error': 'An internal error occurred. Please try again later.'}, status=500)
 
 
 # =============================================================================
@@ -2166,7 +2166,7 @@ def api_welcome_config_update(request, guild_id):
             return JsonResponse({'success': True})
 
     except Exception as e:
-        return JsonResponse({'error': str(e)}, status=500)
+        return JsonResponse({'error': 'An internal error occurred. Please try again later.'}, status=500)
 
 
 @api_auth_required
@@ -2222,7 +2222,7 @@ def api_welcome_config(request, guild_id):
             })
 
     except Exception as e:
-        return JsonResponse({'error': str(e)}, status=500)
+        return JsonResponse({'error': 'An internal error occurred. Please try again later.'}, status=500)
 
 
 @api_auth_required
@@ -2256,7 +2256,7 @@ def api_welcome_test(request, guild_id):
         })
 
     except Exception as e:
-        return JsonResponse({'error': str(e)}, status=500)
+        return JsonResponse({'error': 'An internal error occurred. Please try again later.'}, status=500)
 
 
 # =============================================================================
@@ -2400,7 +2400,7 @@ def api_levelup_config_update(request, guild_id):
             return JsonResponse({'success': True})
 
     except Exception as e:
-        return JsonResponse({'error': str(e)}, status=500)
+        return JsonResponse({'error': 'An internal error occurred. Please try again later.'}, status=500)
 
 
 # =============================================================================
@@ -2497,7 +2497,7 @@ def api_settings_update(request, guild_id):
             return JsonResponse({'success': True})
 
     except Exception as e:
-        return JsonResponse({'error': str(e)}, status=500)
+        return JsonResponse({'error': 'An internal error occurred. Please try again later.'}, status=500)
 
 
 # =============================================================================
@@ -2637,7 +2637,7 @@ def api_verification_config_update(request, guild_id):
             return JsonResponse({'success': True})
 
     except Exception as e:
-        return JsonResponse({'error': str(e)}, status=500)
+        return JsonResponse({'error': 'An internal error occurred. Please try again later.'}, status=500)
 
 
 # =============================================================================
@@ -2741,7 +2741,7 @@ def api_warning_pardon(request, guild_id, warning_id):
             return JsonResponse({'success': True})
 
     except Exception as e:
-        return JsonResponse({'error': str(e)}, status=500)
+        return JsonResponse({'error': 'An internal error occurred. Please try again later.'}, status=500)
 
 
 @api_auth_required
@@ -2791,7 +2791,7 @@ def api_warnings_list(request, guild_id):
             })
 
     except Exception as e:
-        return JsonResponse({'error': str(e)}, status=500)
+        return JsonResponse({'error': 'An internal error occurred. Please try again later.'}, status=500)
 
 
 # =============================================================================
@@ -2898,7 +2898,7 @@ def api_channel_template_create(request, guild_id):
             return JsonResponse({'success': True, 'id': template.id})
 
     except Exception as e:
-        return JsonResponse({'error': str(e)}, status=500)
+        return JsonResponse({'error': 'An internal error occurred. Please try again later.'}, status=500)
 
 
 @csrf_exempt
@@ -2932,7 +2932,7 @@ def api_role_template_create(request, guild_id):
             return JsonResponse({'success': True, 'id': template.id})
 
     except Exception as e:
-        return JsonResponse({'error': str(e)}, status=500)
+        return JsonResponse({'error': 'An internal error occurred. Please try again later.'}, status=500)
 
 
 @csrf_exempt
@@ -2963,7 +2963,7 @@ def api_template_delete(request, guild_id, template_type, template_id):
             return JsonResponse({'success': True})
 
     except Exception as e:
-        return JsonResponse({'error': str(e)}, status=500)
+        return JsonResponse({'error': 'An internal error occurred. Please try again later.'}, status=500)
 
 
 @csrf_exempt
@@ -3017,7 +3017,7 @@ def api_template_apply(request, guild_id, template_type, template_id):
             return JsonResponse({'success': True, 'action_id': action_id})
 
     except Exception as e:
-        return JsonResponse({'error': str(e)}, status=500)
+        return JsonResponse({'error': 'An internal error occurred. Please try again later.'}, status=500)
 
 
 # Wrapper functions for specific template types
@@ -3176,7 +3176,7 @@ def api_discovery_config_update(request, guild_id):
             return JsonResponse({'success': True})
 
     except Exception as e:
-        return JsonResponse({'error': str(e)}, status=500)
+        return JsonResponse({'error': 'An internal error occurred. Please try again later.'}, status=500)
 
 
 @csrf_exempt
@@ -3213,7 +3213,7 @@ def api_discovery_pool(request, guild_id):
             return JsonResponse({'success': True, 'pool': pool_data, 'count': len(pool_data)})
 
     except Exception as e:
-        return JsonResponse({'error': str(e)}, status=500)
+        return JsonResponse({'error': 'An internal error occurred. Please try again later.'}, status=500)
 
 
 @csrf_exempt
@@ -3238,7 +3238,7 @@ def api_discovery_pool_remove(request, guild_id, entry_id):
             return JsonResponse({'success': True})
 
     except Exception as e:
-        return JsonResponse({'error': str(e)}, status=500)
+        return JsonResponse({'error': 'An internal error occurred. Please try again later.'}, status=500)
 
 
 @csrf_exempt
@@ -3288,7 +3288,7 @@ def api_discovery_force_feature(request, guild_id):
             return JsonResponse({'success': True, 'action_id': action_id, 'pool_count': entry_count})
 
     except Exception as e:
-        return JsonResponse({'error': str(e)}, status=500)
+        return JsonResponse({'error': 'An internal error occurred. Please try again later.'}, status=500)
 
 
 # =============================================================================
@@ -3390,7 +3390,7 @@ def api_lfg_search(request, guild_id):
         return JsonResponse({'success': True, 'games': games_data})
 
     except Exception as e:
-        return JsonResponse({'error': str(e), 'games': []})
+        return JsonResponse({'error': 'An internal error occurred. Please try again later.', 'games': []})
 
 
 @csrf_exempt
@@ -3441,7 +3441,7 @@ def api_lfg_add(request, guild_id):
             return JsonResponse({'success': True, 'game_id': game.id})
 
     except Exception as e:
-        return JsonResponse({'error': str(e)}, status=500)
+        return JsonResponse({'error': 'An internal error occurred. Please try again later.'}, status=500)
 
 
 @csrf_exempt
@@ -3466,7 +3466,7 @@ def api_lfg_remove(request, guild_id, game_id):
             return JsonResponse({'success': True})
 
     except Exception as e:
-        return JsonResponse({'error': str(e)}, status=500)
+        return JsonResponse({'error': 'An internal error occurred. Please try again later.'}, status=500)
 
 
 @csrf_exempt
@@ -3541,7 +3541,7 @@ def api_lfg_game_update(request, guild_id, game_id):
             return JsonResponse({'success': True})
 
     except Exception as e:
-        return JsonResponse({'error': str(e)}, status=500)
+        return JsonResponse({'error': 'An internal error occurred. Please try again later.'}, status=500)
 
 
 @csrf_exempt
@@ -3620,7 +3620,7 @@ def api_lfg_config(request, guild_id):
             return JsonResponse({'success': True})
 
     except Exception as e:
-        return JsonResponse({'error': str(e)}, status=500)
+        return JsonResponse({'error': 'An internal error occurred. Please try again later.'}, status=500)
 
 
 @csrf_exempt
@@ -3672,7 +3672,7 @@ def api_lfg_stats(request, guild_id):
             })
 
     except Exception as e:
-        return JsonResponse({'error': str(e)}, status=500)
+        return JsonResponse({'error': 'An internal error occurred. Please try again later.'}, status=500)
 
 
 @csrf_exempt
@@ -3706,7 +3706,7 @@ def api_lfg_blacklist(request, guild_id):
             })
 
     except Exception as e:
-        return JsonResponse({'error': str(e)}, status=500)
+        return JsonResponse({'error': 'An internal error occurred. Please try again later.'}, status=500)
 
 
 @csrf_exempt
@@ -3752,7 +3752,7 @@ def api_lfg_blacklist_update(request, guild_id, user_id):
             return JsonResponse({'success': True})
 
     except Exception as e:
-        return JsonResponse({'error': str(e)}, status=500)
+        return JsonResponse({'error': 'An internal error occurred. Please try again later.'}, status=500)
 
 
 @csrf_exempt
@@ -3790,4 +3790,4 @@ def api_lfg_groups(request, guild_id):
             })
 
     except Exception as e:
-        return JsonResponse({'error': str(e)}, status=500)
+        return JsonResponse({'error': 'An internal error occurred. Please try again later.'}, status=500)

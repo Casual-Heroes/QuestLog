@@ -1148,36 +1148,87 @@ function switchTab(tab) {
 }
 
 function loadTabData(tab) {
-  const loaders = {
-    lfg: loadLFGGames,
-    communities: () => { loadAdminCommunities(); loadSpotlightStatus(); },
-    creators: loadAdminCreators,
-    steam: loadSteamSearches,
-    games: loadFoundGames,
-    'hub-access': loadHubAccess,
-
-    rss: loadRSSFeeds,
-    users: loadUsers,
-    posts: loadAdminPosts,
-    audit: loadAuditLog,
-    flairs: loadFlairsTab,
-    polls: loadServerPolls,
-    giveaways: loadAdminGiveaways,
-    'early-access': loadInviteCodes,
-    'hero-subs': loadHeroSubs,
-    'bot-network': loadBotNetwork,
-    'emoji': loadEmoji,
-    'bot-stats': loadBotStats,
-    'testimonials': loadTestimonials,
-    'feedback': loadFeedbackTab,
-    'announcements': loadAnnouncementsTab,
-    'ffxiv-applications':   () => loadFfxivApplications('pending'),
-    'eso-applications':     () => loadEsoApplications('pending'),
-    'indie-submissions':    () => { loadIndieSubmissions(); },
-    'dev-applications':     () => { loadDevApplications(); },
-    'tracker-stats':        () => { loadTrackerStats(); },
-  };
-  if (loaders[tab]) loaders[tab]();
+  switch (tab) {
+    case 'lfg':
+      loadLFGGames();
+      return;
+    case 'communities':
+      loadAdminCommunities();
+      loadSpotlightStatus();
+      return;
+    case 'creators':
+      loadAdminCreators();
+      return;
+    case 'steam':
+      loadSteamSearches();
+      return;
+    case 'games':
+      loadFoundGames();
+      return;
+    case 'hub-access':
+      loadHubAccess();
+      return;
+    case 'rss':
+      loadRSSFeeds();
+      return;
+    case 'users':
+      loadUsers();
+      return;
+    case 'posts':
+      loadAdminPosts();
+      return;
+    case 'audit':
+      loadAuditLog();
+      return;
+    case 'flairs':
+      loadFlairsTab();
+      return;
+    case 'polls':
+      loadServerPolls();
+      return;
+    case 'giveaways':
+      loadAdminGiveaways();
+      return;
+    case 'early-access':
+      loadInviteCodes();
+      return;
+    case 'hero-subs':
+      loadHeroSubs();
+      return;
+    case 'bot-network':
+      loadBotNetwork();
+      return;
+    case 'emoji':
+      loadEmoji();
+      return;
+    case 'bot-stats':
+      loadBotStats();
+      return;
+    case 'testimonials':
+      loadTestimonials();
+      return;
+    case 'feedback':
+      loadFeedbackTab();
+      return;
+    case 'announcements':
+      loadAnnouncementsTab();
+      return;
+    case 'ffxiv-applications':
+      loadFfxivApplications('pending');
+      return;
+    case 'eso-applications':
+      loadEsoApplications('pending');
+      return;
+    case 'indie-submissions':
+      loadIndieSubmissions();
+      return;
+    case 'dev-applications':
+      loadDevApplications();
+      return;
+    case 'tracker-stats':
+      loadTrackerStats();
+      return;
+  }
 }
 
 let hubAccessRevision = '';

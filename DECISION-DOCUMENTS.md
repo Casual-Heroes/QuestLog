@@ -2383,3 +2383,28 @@ Verify the two name sources, a transient unknown game state, real game exit,
 a genuine alternate game, authorization loss, and multiple same-character
 job swaps. Test against the pinned Core package, the matching Desktop source,
 and the normal Windows clients before declaring the live blip fixed.
+
+## 2026-12-01 — Restrict redirects during Indie Heroes cover mirroring
+
+**Status:** Owner approved. Implemented and tested in source. GitHub scan
+verification is pending.
+
+Indie Heroes mirrors covers from an explicit CDN list. Its request currently
+follows redirects with the HTTP client’s default behavior. A redirected URL
+can leave the trusted CDN list after the initial URL has passed validation.
+GitHub CodeQL alert #57 tracks this path.
+
+Require HTTPS and a listed CDN host at every redirect hop. Keep the existing
+request timeout and cap redirect hops. Use the current remote-image fallback
+when a redirect is rejected or the download fails. Keep local cache hits,
+cover editing, and game saving available. This applies to QuestLog’s Indie
+Heroes cover mirroring and requires no changes to Alfador or its clients.
+
+Check direct images, permitted redirects, rejected redirects, cache hits,
+and failed downloads with mocked HTTP responses. Verify that a rejected
+destination is never requested and that the game can still be saved.
+
+The Indie Heroes, RSS, and community suites passed all 45 tests. The cover
+tests exercised direct downloads, cache hits, permitted and rejected redirects,
+redirect loops, oversized responses, failed requests, and saving a game with
+the original cover URL after a rejected redirect.

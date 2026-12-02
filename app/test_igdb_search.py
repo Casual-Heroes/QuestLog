@@ -13,6 +13,14 @@ from app.utils.igdb import (
 
 
 class IGDBSearchSafetyTests(SimpleTestCase):
+    def test_steam_id_comes_from_the_provider_hostname(self):
+        game = IGDBGame({'external_games': [
+            {'url': 'https://other.example/steampowered.com', 'uid': '1'},
+            {'url': 'https://not-steampowered.com/app/2', 'uid': '2'},
+            {'url': 'https://store.steampowered.com/app/123', 'uid': '123'},
+        ]})
+        self.assertEqual(game.steam_id, 123)
+
     def test_game_prefers_landscape_screenshot_for_banner(self):
         game = IGDBGame({
             'id': 417650,

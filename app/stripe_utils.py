@@ -119,15 +119,13 @@ def handle_checkout_completed(session):
     Update database to activate purchased modules.
     """
     try:
-        logger.info(f"Processing checkout completion webhook")
+        logger.info("Processing checkout completion webhook")
 
         guild_id = int(session.get('client_reference_id') or session.get('metadata', {}).get('guild_id'))
         subscription_id = session.get('subscription')
         customer_id = session.get('customer')
         is_lifetime = session.get('metadata', {}).get('is_lifetime') == 'true'
-        billing_cycle_meta = session.get('metadata', {}).get('billing_cycle')
-
-        logger.info(f"Checkout for guild {guild_id}: subscription={subscription_id}, lifetime={is_lifetime}, cycle={billing_cycle_meta}")
+        logger.info("Processing Stripe checkout with lifetime=%s", is_lifetime)
 
         if not guild_id:
             raise ValueError("No guild_id in session metadata")
@@ -179,7 +177,7 @@ def handle_checkout_completed(session):
             return True
 
         # Get subscription details to see what was purchased (recurring subscriptions)
-        logger.info(f"Retrieving subscription {subscription_id} from Stripe")
+        logger.info("Retrieving recurring subscription from Stripe")
         subscription = stripe.Subscription.retrieve(subscription_id)
 
         with get_db_session() as db:
@@ -301,11 +299,11 @@ def handle_checkout_completed(session):
 
             db.commit()
 
-        logger.info(f"Successfully processed checkout for guild")
+        logger.info("Successfully processed Stripe checkout")
         return True
 
     except Exception as e:
-        logger.error(f"Error handling checkout completion: {e}", exc_info=True)
+        logger.error("Stripe checkout processing failed (%s)", type(e).__name__)
         return False
 
 

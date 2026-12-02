@@ -1,4 +1,5 @@
 import base64
+import inspect
 import re
 from pathlib import Path
 from types import SimpleNamespace
@@ -100,6 +101,15 @@ class AuthRedirectSecurityTests(SimpleTestCase):
     def setUp(self):
         self.factory = RequestFactory()
 
+    def test_registration_email_shape(self):
+        for email in ('player@example.com', 'first.last+tag@sub.example.com'):
+            with self.subTest(email=email):
+                self.assertTrue(views_auth._valid_registration_email(email))
+        for email in ('', '@example.com', 'player@example', 'player@.com',
+                      'player@example.', 'player@@example.com', 'player @example.com'):
+            with self.subTest(email=email):
+                self.assertFalse(views_auth._valid_registration_email(email))
+
     def test_safe_redirect_allows_only_local_absolute_paths(self):
         self.assertEqual(
             safe_redirect_url('/soulslike/runs/?active=1'),
@@ -120,6 +130,28 @@ class AuthRedirectSecurityTests(SimpleTestCase):
     def test_oauth_callbacks_do_not_pass_request_as_redirect_target(self):
         source = AUTH_VIEW_SOURCE.read_text(encoding='utf-8')
         self.assertNotIn('safe_redirect_url(request, next_url)', source)
+
+    def test_fluxer_link_rejects_wrong_state_without_logging_callback_values(self):
+        request = self.factory.get('/auth/fluxer/link/callback/', {
+            'code': 'callback-code-fixture',
+            'state': 'received-state-fixture',
+        })
+        request.session = self._Session(ql_fluxer_link_state='expected-state-fixture')
+        request.web_user = SimpleNamespace(id=42)
+
+        with (
+            self.assertLogs(views_auth.logger, level='DEBUG') as events,
+            patch.object(views_auth.messages, 'error') as show_error,
+            patch.object(views_auth, '_requests') as provider,
+        ):
+            response = inspect.unwrap(views_auth.fluxer_link_callback)(request)
+
+        self.assertEqual(response.status_code, 302)
+        show_error.assert_called_once_with(request, 'Invalid OAuth state. Please try again.')
+        provider.post.assert_not_called()
+        self.assertEqual([event.getMessage() for event in events.records], [
+            'fluxer_link_callback: invalid OAuth state',
+        ])
 
     def test_discord_sso_does_not_store_external_next_url(self):
         request = self.factory.get(

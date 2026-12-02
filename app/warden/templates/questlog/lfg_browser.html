@@ -1220,13 +1220,13 @@
     if (game.require_rank && game.rank_label) {
       optionsHtml += `
         <div>
-          <label class="text-sm text-gray-300 mb-2 block">${game.rank_label} *</label>
+          <label class="text-sm text-gray-300 mb-2 block">${escapeHtml(game.rank_label)} *</label>
           <select id="joinRank" class="w-full bg-neutral-800 border border-neutral-700 rounded px-3 py-2 text-white">
-            <option value="">Select your ${game.rank_label.toLowerCase()}...</option>
+            <option value="">Select your ${escapeHtml(game.rank_label.toLowerCase())}...</option>
       `;
       // Add rank options from rank_min to rank_max
       if (game.rank_min !== null && game.rank_max !== null) {
-        for (let i = game.rank_min; i <= game.rank_max; i++) {
+        for (let i = Number(game.rank_min); i <= Number(game.rank_max); i++) {
           optionsHtml += `<option value="${i}">${i}</option>`;
         }
       }
@@ -1255,13 +1255,13 @@
         if (Array.isArray(option.choices)) {
           optionsHtml += `
             <div>
-              <label class="text-sm text-gray-300 mb-2 block">${option.name}</label>
-              <select id="joinOption${index}" class="w-full bg-neutral-800 border border-neutral-700 rounded px-3 py-2 text-white" data-name="${option.name}">
-                <option value="">Select ${option.name.toLowerCase()}...</option>
+              <label class="text-sm text-gray-300 mb-2 block">${escapeHtml(option.name)}</label>
+              <select id="joinOption${index}" class="w-full bg-neutral-800 border border-neutral-700 rounded px-3 py-2 text-white" data-name="${escapeHtml(option.name)}">
+                <option value="">Select ${escapeHtml(option.name.toLowerCase())}...</option>
                 ${option.choices.map(choice => {
                   // Handle both string and object {value, role} formats
                   const val = typeof choice === 'object' ? choice.value : choice;
-                  return `<option value="${val}">${val}</option>`;
+                  return `<option value="${escapeHtml(val)}">${escapeHtml(val)}</option>`;
                 }).join('')}
               </select>
             </div>
@@ -1307,16 +1307,16 @@
     if (!optionsHtml) {
       optionsHtml = `
         <div class="text-center py-4">
-          <p class="text-gray-300">Ready to join <strong class="text-white">${game.game_emoji || '🎮'} ${game.game_name}</strong>?</p>
+          <p class="text-gray-300">Ready to join <strong class="text-white">${escapeHtml(game.game_emoji || '🎮')} ${escapeHtml(game.game_name)}</strong>?</p>
         </div>
       `;
     } else {
       optionsHtml = `
         <div class="mb-4 p-3 bg-neutral-800 rounded-lg border border-neutral-700">
           <p class="text-sm text-gray-300">
-            <strong class="text-white">${group.game_emoji || '🎮'} ${group.game_name}</strong>
+            <strong class="text-white">${escapeHtml(group.game_emoji || '🎮')} ${escapeHtml(group.game_name)}</strong>
           </p>
-          <p class="text-xs text-gray-500 mt-1">${group.thread_name || 'Untitled Group'}</p>
+          <p class="text-xs text-gray-500 mt-1">${escapeHtml(group.thread_name || 'Untitled Group')}</p>
         </div>
         ${optionsHtml}
       `;
@@ -1325,7 +1325,7 @@
     // Add buttons
     optionsHtml += `
       <div class="flex gap-3 mt-4">
-        <button data-csp-click="submitJoinGroup(${groupId})" class="flex-1 bg-green-600 hover:bg-green-700 text-white rounded-lg py-2 font-semibold">
+        <button id="confirmJoinGroup" type="button" class="flex-1 bg-green-600 hover:bg-green-700 text-white rounded-lg py-2 font-semibold">
           <i class="fas fa-check mr-2"></i>Join Group
         </button>
         <button data-csp-click="closeJoinGroupModal()" class="px-6 bg-neutral-800 hover:bg-neutral-700 text-white rounded-lg py-2 font-semibold">
@@ -1335,7 +1335,9 @@
     `;
 
     // Populate modal and show it
-    document.getElementById('joinGroupContent').innerHTML = optionsHtml;
+    const joinContent = document.getElementById('joinGroupContent');
+    joinContent.innerHTML = optionsHtml;
+    joinContent.querySelector('#confirmJoinGroup').addEventListener('click', () => submitJoinGroup(groupId));
     document.getElementById('joinGroupModal').classList.remove('hidden');
 
     // Render builtin template fields after DOM is ready (createCustomSelect needs real DOM)
@@ -1707,7 +1709,7 @@
     document.getElementById('editGroupId').value = groupId;
 
     // Set game name (read-only)
-    document.getElementById('editGameName').innerHTML = `${game.game_emoji || '🎮'} ${game.game_name}`;
+    document.getElementById('editGameName').textContent = `${game.game_emoji || '🎮'} ${game.game_name}`;
 
     // Set scheduled time
     if (group.scheduled_time) {

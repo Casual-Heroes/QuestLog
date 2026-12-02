@@ -64,7 +64,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from casualsite.settings import get_client_ip
 from .decorators import validate_json_schema, require_subscription_tier, bot_owner_required, discovery_approvers_required, server_owner_required
 from app.security_logging import redact_text, safe_exception_summary
-from app.utils.secure_http import require_secure_transport
+from app.utils.secure_http import http_hostname, require_secure_transport
 from app.warden_api_client import warden_api_request
 
 # Configure logger for views
@@ -6513,7 +6513,8 @@ def api_xp_import_csv(request, guild_id):
                         created += 1
 
                 except Exception as e:
-                    errors.append(f"Row error: {str(e)}")
+                    logger.warning('Could not import XP row (%s)', type(e).__name__)
+                    errors.append('Could not import this row.')
                     continue
 
         # Record usage for daily tracking (only count successfully processed rows)
@@ -12208,37 +12209,37 @@ def guild_discovery(request, guild_id):
                         platform_name = None
                         icon = None
                         color = None
-                        url_lower = full_url.lower()
+                        host = http_hostname(full_url)
 
-                        if 'twitch.tv' in url_lower:
+                        if (host == 'twitch.tv' or host.endswith('.twitch.tv')):
                             platform_name = 'Twitch'
                             icon = 'fab fa-twitch'
                             color = 'purple'
-                        elif 'youtube.com' in url_lower or 'youtu.be' in url_lower:
+                        elif (host == 'youtube.com' or host.endswith('.youtube.com')) or (host == 'youtu.be' or host.endswith('.youtu.be')):
                             platform_name = 'YouTube'
                             icon = 'fab fa-youtube'
                             color = 'red'
-                        elif 'twitter.com' in url_lower or 'x.com' in url_lower:
+                        elif (host == 'twitter.com' or host.endswith('.twitter.com')) or (host == 'x.com' or host.endswith('.x.com')):
                             platform_name = 'Twitter'
                             icon = 'fab fa-twitter'
                             color = 'sky'
-                        elif 'tiktok.com' in url_lower:
+                        elif (host == 'tiktok.com' or host.endswith('.tiktok.com')):
                             platform_name = 'TikTok'
                             icon = 'fab fa-tiktok'
                             color = 'black'
-                        elif 'instagram.com' in url_lower:
+                        elif (host == 'instagram.com' or host.endswith('.instagram.com')):
                             platform_name = 'Instagram'
                             icon = 'fab fa-instagram'
                             color = 'pink'
-                        elif 'bsky.app' in url_lower:
+                        elif (host == 'bsky.app' or host.endswith('.bsky.app')):
                             platform_name = 'bsky'
                             icon = 'fab fa-bluesky'
                             color = 'teal'
-                        elif 'facebook.com' in url_lower or 'fb.com' in url_lower:
+                        elif (host == 'facebook.com' or host.endswith('.facebook.com')) or (host == 'fb.com' or host.endswith('.fb.com')):
                             platform_name = 'Facebook'
                             icon = 'fab fa-facebook'
                             color = 'blue'
-                        elif 'kick.com' in url_lower:
+                        elif (host == 'kick.com' or host.endswith('.kick.com')):
                             platform_name = 'Kick'
                             icon = 'fas fa-video'
                             color = 'green'
@@ -18006,9 +18007,9 @@ def api_igdb_keywords_search(request, guild_id):
 
             return JsonResponse({'keywords': keywords})
 
-    except Exception as e:
-        logger.error(f'Keyword search error: {e}', exc_info=True)
-        return JsonResponse({'keywords': [], 'error': str(e)})
+    except Exception as exc:
+        logger.error('IGDB keyword search failed (%s)', type(exc).__name__)
+        return JsonResponse({'keywords': [], 'error': 'Keyword search failed.'})
 
 
 @require_http_methods(["GET"])
@@ -24178,7 +24179,7 @@ def twitch_oauth_callback(request):
     """
     from app.db import get_db_session
     from app.models import CreatorProfile, ApprovedStreamer, Guild
-    from app.services.twitch_service import TwitchService, TwitchAPIError
+    from app.services.twitch_service import TwitchService
     from app.utils.encryption import encrypt_token
     import secrets
 
@@ -24407,23 +24408,8 @@ def twitch_oauth_callback(request):
             </html>
         """)
 
-    except TwitchAPIError as e:
-        logger.error(f"Twitch API error during OAuth: {e}")
-        return HttpResponse(f"""
-            <html><body>
-                <h1>Error</h1>
-                <p>Twitch API error: {e}</p>
-                <script>
-                    if (window.opener) {{
-                        window.opener.postMessage({{type: 'twitch_oauth_error', error: '{e}'}}, '*');
-                        window.close();
-                    }}
-                </script>
-            </body></html>
-        """, status=500)
-
-    except Exception as e:
-        logger.error(f"Error in Twitch OAuth callback: {e}")
+    except Exception as exc:
+        logger.error('Twitch OAuth callback failed (%s)', type(exc).__name__)
         return HttpResponse(f"""
             <html><body>
                 <h1>Error</h1>

@@ -14,13 +14,13 @@ RSS_MAX_REDIRECTS = 5
 RSS_MAX_ADDRESSES = 4
 
 
-def _resolve_rss_target(url):
+def _resolve_rss_target(url, *, max_url_length=500, blocked_address=None):
     """Validate an RSS URL and return public addresses used for the connection."""
     if not url:
         return None, 'URL is required'
     url = str(url).strip()
-    if len(url) > 500:
-        return None, 'URL too long (max 500 characters)'
+    if max_url_length is not None and len(url) > max_url_length:
+        return None, f'URL too long (max {max_url_length} characters)'
     try:
         parsed = urlsplit(url)
         scheme = parsed.scheme.lower()
@@ -63,7 +63,9 @@ def _resolve_rss_target(url):
         if isinstance(address, ipaddress.IPv6Address) and address.ipv4_mapped:
             address = address.ipv4_mapped
             family = socket.AF_INET
-        if not address.is_global:
+        if not address.is_global or address.is_multicast or (
+            blocked_address is not None and blocked_address(str(address))
+        ):
             return None, f'Non-public address not allowed: {address}'
         item = (family, str(address))
         if item not in public_addresses:
@@ -107,7 +109,7 @@ def validate_rss_url(url):
     return target is not None, error
 
 
-def _fetch_target_once(target, timeout, max_size, deadline=None):
+def _fetch_target_once(target, timeout, max_size, deadline=None, *, preview=False):
     """Connect only to addresses already returned by the validated lookup."""
     if deadline is None:
         deadline = time.monotonic() + timeout
@@ -136,21 +138,31 @@ def _fetch_target_once(target, timeout, max_size, deadline=None):
                     timeout=timeout_config,
                     retries=False,
                 )
+            headers = {
+                'Host': target['host_header'],
+                'User-Agent': 'QuestLog RSS Bot/1.0',
+                'Accept': 'application/rss+xml, application/xml, application/atom+xml, text/xml, */*',
+                'Accept-Encoding': 'identity',
+            }
+            if preview:
+                headers.update({
+                    'User-Agent': 'Mozilla/5.0 (compatible; QuestLogBot/1.0)',
+                    'Accept': 'text/html',
+                })
             response = pool.urlopen(
                 'GET',
                 target['request_target'],
                 redirect=False,
                 preload_content=False,
-                headers={
-                    'Host': target['host_header'],
-                    'User-Agent': 'QuestLog RSS Bot/1.0',
-                    'Accept': (
-                        'application/rss+xml, application/xml, '
-                        'application/atom+xml, text/xml, */*'
-                    ),
-                    'Accept-Encoding': 'identity',
-                },
+                headers=headers,
             )
+            if preview:
+                if (
+                    200 <= response.status < 300
+                    and 'html' in response.headers.get('Content-Type', '').lower()
+                ):
+                    return response.status, response.headers, response.read(max_size), None
+                return response.status, response.headers, b'', None
             content_length = response.headers.get('Content-Length')
             if content_length:
                 try:

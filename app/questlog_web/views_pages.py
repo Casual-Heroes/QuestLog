@@ -14634,7 +14634,7 @@ def api_sl_build_delete_desktop(request, build_id):
         db.commit()
 
     if result.rowcount:
-        logger.info("sl_build_delete_desktop uid=%s build_id=%s game=%s", uid, bid, game)
+        logger.info("Desktop build deleted for game=%s", game)
         return JsonResponse({'ok': True})
     return JsonResponse({'error': 'Build not found'}, status=404)
 

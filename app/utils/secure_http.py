@@ -16,6 +16,21 @@ class InsecureTransportError(ValueError):
     """Raised before a credential can be sent over an unsafe transport."""
 
 
+def http_hostname(url: str) -> str:
+    """Return the host of an HTTP(S) link without user information."""
+    if not isinstance(url, str) or '\\' in url:
+        return ''
+    if any(character.isspace() or ord(character) < 32 or ord(character) == 127 for character in url):
+        return ''
+    try:
+        parsed = urlsplit(url)
+        if parsed.scheme in ('http', 'https') and parsed.username is None and parsed.password is None:
+            return (parsed.hostname or '').rstrip('.')
+    except ValueError:
+        pass
+    return ''
+
+
 def _is_loopback(hostname: str) -> bool:
     if hostname.lower() == "localhost":
         return True
