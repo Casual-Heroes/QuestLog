@@ -7,6 +7,7 @@ from .soulslike_run_snapshots import RUN_SEGMENT_TABLE, _insert_segment
 class ReopenRejected(Exception):
     def __init__(self, message, status=409):
         super().__init__(message)
+        self.public_message = message
         self.status = status
 
 

@@ -4315,7 +4315,7 @@ def api_sl_session_reopen(request, token):
                 db, user_id=request.web_user.id, token=token, now=int(time.time()),
             )
         except ReopenRejected as exc:
-            return JsonResponse({'ok': False, 'error': str(exc)}, status=exc.status)
+            return JsonResponse({'ok': False, 'error': exc.public_message}, status=exc.status)
         db.commit()
     if not result['already_open']:
         logger.info('sl_session_reopen uid=%s sid=%s', request.web_user.id, sid)

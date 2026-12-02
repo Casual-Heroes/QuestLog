@@ -956,7 +956,7 @@ def api_privacy_delete(request):
             )
         except HighlightDriveCleanupRequired as exc:
             return JsonResponse({
-                'error': str(exc),
+                'error': exc.public_message,
                 'code': 'highlight_drive_cleanup_required',
                 'pending_drive_clips': exc.count,
                 'pending_drive_files': exc.files,

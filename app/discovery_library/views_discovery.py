@@ -3980,7 +3980,7 @@ def api_community_membership(request, community_id):
             try:
                 group_id, primary, rows = access.group_rows(db, community, lock=request.method == 'POST')
             except access.AccessError as exc:
-                return JsonResponse({'error': str(exc)}, status=exc.status)
+                return JsonResponse({'error': exc.public_message}, status=exc.status)
             community_ids = [row.id for row in rows]
             policy = db.get(access.GroupPolicy, group_id, with_for_update=request.method == 'POST')
             restriction = access.user_policy(db, group_id, user_id, lock=request.method == 'POST')
