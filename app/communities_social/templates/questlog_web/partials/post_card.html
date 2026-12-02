@@ -826,16 +826,47 @@ function searchEditGames(postId, query) {
     try {
       const res = await fetch(`/api/igdb/search/?q=${encodeURIComponent(query)}`);
       const data = await res.json();
-      const esc = s => { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; };
       if (data.games && data.games.length > 0) {
+        const rows = data.games.map(g => {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'w-full flex items-center gap-2 px-3 py-2 hover:bg-neutral-800 transition text-left';
+          button.addEventListener('click', () => selectEditGameTag(
+            postId, g.id, g.name, g.steam_id || null, g.cover_url || ''
+          ));
+
+          if (g.cover_url) {
+            const cover = document.createElement('img');
+            cover.src = g.cover_url;
+            cover.alt = '';
+            cover.className = 'w-8 h-8 rounded object-cover';
+            button.append(cover);
+          } else {
+            const placeholder = document.createElement('div');
+            placeholder.className = 'w-8 h-8 bg-neutral-800 rounded flex items-center justify-center';
+            const icon = document.createElement('i');
+            icon.className = 'fas fa-gamepad text-gray-600 text-xs';
+            placeholder.append(icon);
+            button.append(placeholder);
+          }
+
+          const label = document.createElement('div');
+          label.className = 'flex-1 min-w-0';
+          const name = document.createElement('p');
+          name.className = 'text-white text-sm truncate';
+          name.textContent = g.name;
+          label.append(name);
+          button.append(label);
+          if (g.release_year) {
+            const year = document.createElement('span');
+            year.className = 'text-gray-600 text-xs flex-shrink-0';
+            year.textContent = g.release_year;
+            button.append(year);
+          }
+          return button;
+        });
+        results.replaceChildren(...rows);
         results.classList.remove('hidden');
-        results.innerHTML = data.games.map(g => `
-          <button data-csp-click="selectEditGameTag(${postId},${g.id},'${esc(g.name).replace(/'/g,"\\'")}',${g.steam_id||'null'},'${esc(g.cover_url||'').replace(/'/g,"\\'")}')"
-            class="w-full flex items-center gap-2 px-3 py-2 hover:bg-neutral-800 transition text-left">
-            ${g.cover_url ? `<img src="${esc(g.cover_url)}" class="w-8 h-8 rounded object-cover">` : `<div class="w-8 h-8 bg-neutral-800 rounded flex items-center justify-center"><i class="fas fa-gamepad text-gray-600 text-xs"></i></div>`}
-            <div class="flex-1 min-w-0"><p class="text-white text-sm truncate">${esc(g.name)}</p></div>
-            ${g.release_year ? `<span class="text-gray-600 text-xs flex-shrink-0">${g.release_year}</span>` : ''}
-          </button>`).join('');
       } else {
         results.classList.remove('hidden');
         results.innerHTML = '<p class="text-gray-500 text-xs p-3">No games found</p>';

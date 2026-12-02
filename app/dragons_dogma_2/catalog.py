@@ -233,10 +233,27 @@ _INTERNAL_REF_RE = re.compile(r"<\s*REF\b[^>]*>", re.IGNORECASE)
 _DISPLAY_ICON_RE = re.compile(r"<\s*ICON\b[^>]*>", re.IGNORECASE)
 _DISPLAY_COLOR_RE = re.compile(r"</?\s*COLOR(?:\s+[^>]*)?>", re.IGNORECASE)
 _REJECTED_TEXT_RE = re.compile(r"#\s*Rejected\s*#", re.IGNORECASE)
-_INTERNAL_TEXT_KEY_RE = re.compile(
-    r"^(?:job\d+|mes_[a-z0-9]+|[a-z]+\d+_[a-z0-9_]+)(?:_[a-z0-9_]+)+$",
-    re.IGNORECASE,
-)
+_INTERNAL_JOB_KEY = re.compile(r"job\d+", re.IGNORECASE)
+_INTERNAL_NUMBERED_KEY = re.compile(r"[a-z]+\d+", re.IGNORECASE)
+_INTERNAL_KEY_PART = re.compile(r"[a-z0-9]+", re.IGNORECASE)
+_INTERNAL_KEY_SUFFIX = re.compile(r"[a-z0-9_]+", re.IGNORECASE)
+
+
+def _is_internal_text_key(value: str) -> bool:
+    head, _, suffix = value.partition("_")
+    if not _INTERNAL_KEY_SUFFIX.fullmatch(suffix):
+        return False
+    if _INTERNAL_JOB_KEY.fullmatch(head):
+        return True
+    if head.casefold() == "mes":
+        part, _, rest = suffix.partition("_")
+        if rest and _INTERNAL_KEY_PART.fullmatch(part):
+            return True
+    # A numbered prefix needs two nonempty suffix sections. The allowed
+    # characters in each section already include underscores.
+    return bool(_INTERNAL_NUMBERED_KEY.fullmatch(head) and "_" in suffix[1:-1])
+
+
 _INTERNAL_LABELS = {"area", "map_marker", "placement"}
 _UNRESOLVED_LABEL_RE = re.compile(
     r"^[?\uff1f]+(?:\s+schedule)?$", re.IGNORECASE,
@@ -256,7 +273,7 @@ def _public_text(value):
     text_value = " ".join(_DISPLAY_COLOR_RE.sub("", text_value).split())
     if _REJECTED_TEXT_RE.search(text_value):
         return ""
-    if _INTERNAL_TEXT_KEY_RE.fullmatch(text_value):
+    if _is_internal_text_key(text_value):
         return ""
     if text_value.casefold() in _INTERNAL_LABELS:
         return ""
