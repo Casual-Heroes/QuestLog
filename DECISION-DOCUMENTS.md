@@ -2472,3 +2472,16 @@ unchanged.
 stored event errors, and routine logs. Run the targeted Discord cancellation,
 permission, and error-body tests, the focused Django suite, and CodeQL on the
 approved revision and on main after merge.
+
+
+## 2026-12-02 — Legacy Discord account identifiers
+
+**Status.** Owner approved the configuration migration. Production activation is pending.
+
+The two legacy Discord leaderboard queries read hidden account IDs from
+`DISCORD_LEADERBOARD_HIDDEN_USER_IDS`. The website owner exclusion retains its
+existing website account rule. Legacy sidebar Site Management visibility
+checks the same `BOT_OWNER_ID` as its protected routes. Verify the intended
+sidebar owner and carry the existing hidden Discord account forward in the
+service environment before activation. No stored leaderboard data or account
+permissions are modified by this migration.

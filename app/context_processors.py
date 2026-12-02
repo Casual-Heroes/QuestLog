@@ -2,6 +2,7 @@
 Custom context processors for adding data to all templates
 """
 import json
+import os
 import time
 from django.conf import settings
 
@@ -42,8 +43,12 @@ def subscription_info(request):
         except (ValueError, IndexError):
             pass
 
+    owner_id = os.getenv('BOT_OWNER_ID')
+    discord_user = getattr(request, 'session', {}).get('discord_user') or {}
+
     # Default values
     context = {
+        'is_legacy_bot_owner': bool(owner_id and str(discord_user.get('id')) == owner_id),
         'is_vip': False,
         'subscription_tier': 'free',
         'user_network_status': None,
