@@ -7,6 +7,7 @@ from copy import deepcopy
 
 from sqlalchemy import text
 
+from app.public_errors import PublicInputError
 from .mortal_shell_2_reference import (
     TARSTONE_SUPPORT_SLOT_COUNT,
     TARSTONE_WEAPON_SLOT_COLORS,
@@ -180,17 +181,17 @@ def normalize_snapshot(payload, release=None):
         payload.get("passive_permanent_pickup_id") or ""
     ).strip()[:100]
     if active_pickup_id and active_pickup_id not in familiarity_pickups:
-        raise ValueError("That active permanent pickup is not available.")
+        raise PublicInputError("That active permanent pickup is not available.")
     if passive_pickup_id and passive_pickup_id not in familiarity_pickups:
-        raise ValueError("That passive permanent pickup is not available.")
+        raise PublicInputError("That passive permanent pickup is not available.")
     if active_pickup_id and active_pickup_id == passive_pickup_id:
-        raise ValueError(
+        raise PublicInputError(
             "Choose different permanent pickups for the Active and Passive slots."
         )
 
     seal_id = str(payload.get("seal_id") or "").strip()[:100]
     if seal_id and seal_id not in seals:
-        raise ValueError("That Seal is not available in the current game data.")
+        raise PublicInputError("That Seal is not available in the current game data.")
 
     shell_id = str(payload.get("shell_id") or "").strip()[:100]
     primary_id = str(payload.get("primary_weapon_id") or "").strip()[:100]
@@ -198,15 +199,15 @@ def normalize_snapshot(payload, release=None):
     primary_id = weapon_aliases.get(primary_id, primary_id)
     sidearm_id = weapon_aliases.get(sidearm_id, sidearm_id)
     if shell_id and shell_id not in shells:
-        raise ValueError("That shell is not available in the current game data.")
+        raise PublicInputError("That shell is not available in the current game data.")
     if primary_id and primary_id not in weapons:
-        raise ValueError("That primary weapon is not available in the current game data.")
+        raise PublicInputError("That primary weapon is not available in the current game data.")
     if sidearm_id and sidearm_id not in weapons:
-        raise ValueError("That second weapon is not available in the current game data.")
+        raise PublicInputError("That second weapon is not available in the current game data.")
     if primary_id and weapons[primary_id].get("kind") != "melee":
-        raise ValueError("Primary accepts main weapons only; equip that item as your second weapon.")
+        raise PublicInputError("Primary accepts main weapons only; equip that item as your second weapon.")
     if sidearm_id and weapons[sidearm_id].get("kind") not in {"sidearm", "support"}:
-        raise ValueError("Second weapon accepts sidearms and support weapons only.")
+        raise PublicInputError("Second weapon accepts sidearms and support weapons only.")
 
     def level(key):
         try:
@@ -219,18 +220,18 @@ def normalize_snapshot(payload, release=None):
         if not chosen:
             return []
         if len(chosen) > len(TARSTONE_WEAPON_SLOT_COLORS):
-            raise ValueError("A weapon can equip no more than three Tarstones.")
+            raise PublicInputError("A weapon can equip no more than three Tarstones.")
         if not weapon_id:
-            raise ValueError("Choose the weapon before adding its Tarstones.")
+            raise PublicInputError("Choose the weapon before adding its Tarstones.")
         valid = {
             row["source_id"]: row
             for row in weapons[weapon_id]["compatible_upgrades"]
         }
         if any(item not in valid for item in chosen):
-            raise ValueError("One of those Tarstones does not work with that weapon.")
+            raise PublicInputError("One of those Tarstones does not work with that weapon.")
         colors = [valid[item].get("color") or "blue" for item in chosen]
         if len(colors) != len(set(colors)):
-            raise ValueError(
+            raise PublicInputError(
                 "Each weapon has one blue, one purple, and one red Tarstone slot."
             )
         if any(
@@ -238,14 +239,14 @@ def normalize_snapshot(payload, release=None):
             and valid[item].get("category") not in {expected_category, "unknown"}
             for item in chosen
         ):
-            raise ValueError("That Tarstone belongs to a different weapon slot.")
+            raise PublicInputError("That Tarstone belongs to a different weapon slot.")
         return chosen
 
     support_ids = _clean_ids(payload.get("support_tarstone_ids"), limit=100)
     if len(support_ids) > TARSTONE_SUPPORT_SLOT_COUNT:
-        raise ValueError("A build can equip no more than four Support Tarstones.")
+        raise PublicInputError("A build can equip no more than four Support Tarstones.")
     if any(item not in support for item in support_ids):
-        raise ValueError("One of those support Tarstones is not available.")
+        raise PublicInputError("One of those support Tarstones is not available.")
 
     def selected_levels(raw, selected_ids, options):
         if isinstance(raw, dict):
@@ -311,7 +312,7 @@ def normalize_snapshot(payload, release=None):
             continue
         selected_shell_upgrades[upgrade_id[:160]] = upgrade_level
     if selected_shell_upgrades and not shell_id:
-        raise ValueError("Choose a shell before adding its upgrades.")
+        raise PublicInputError("Choose a shell before adding its upgrades.")
     valid_shell_upgrades = {
         row["source_id"]: int(row.get("max_level") or 0)
         for row in shells.get(shell_id, {}).get("upgrades", [])
@@ -319,9 +320,9 @@ def normalize_snapshot(payload, release=None):
     for upgrade_id, upgrade_level in selected_shell_upgrades.items():
         maximum = valid_shell_upgrades.get(upgrade_id)
         if not maximum:
-            raise ValueError("One of those upgrades does not belong to that shell.")
+            raise PublicInputError("One of those upgrades does not belong to that shell.")
         if upgrade_level > maximum:
-            raise ValueError("That shell upgrade level is not available.")
+            raise PublicInputError("That shell upgrade level is not available.")
 
     shell_point_capacity = int(
         shells.get(shell_id, {}).get("shell_point_capacity") or 0
@@ -358,12 +359,12 @@ def normalize_snapshot(payload, release=None):
                 character_contract, character_level,
             )
     if shell_point_capacity and shell_points_assigned > shell_point_capacity:
-        raise ValueError(
+        raise PublicInputError(
             f"{shells[shell_id]['name']} can assign no more than "
             f"{shell_point_capacity} Shell Points across its abilities."
         )
     if shell_points_assigned > character_progression["shell_points"]:
-        raise ValueError(
+        raise PublicInputError(
             f"Harbinger level {character_level} has earned "
             f"{character_progression['shell_points']} Shell Points, but this "
             f"build assigns {shell_points_assigned}. Raise the character level "
@@ -387,7 +388,7 @@ def normalize_snapshot(payload, release=None):
     if not shell_progression_supported:
         shell_bond_tier = 0
     if required_tier > shell_bond_tier:
-        raise ValueError(
+        raise PublicInputError(
             f"One selected ability requires Bond Tier {required_tier}. "
             "Raise this shell's Bond Tier or remove that ability."
         )

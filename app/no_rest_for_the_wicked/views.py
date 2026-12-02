@@ -23,6 +23,7 @@ from django.views.decorators.http import require_GET, require_http_methods
 from django_ratelimit.decorators import ratelimit
 from sqlalchemy import text
 
+from app.public_errors import PublicInputError
 from app.db import get_db_session
 from app.questlog_web.helpers import (
     add_web_user_context,
@@ -2462,8 +2463,10 @@ def api_nrftw_builder_calculate(request):
     try:
         raw = json.loads(request.body)
         build = _nrftw_build_payload(raw)
-    except (TypeError, ValueError, json.JSONDecodeError) as exc:
-        return JsonResponse({'error': str(exc) or 'Invalid build payload'}, status=400)
+    except PublicInputError as exc:
+        return JsonResponse({"error": exc.public_message}, status=400)
+    except (TypeError, ValueError):
+        return JsonResponse({"error": "Invalid build payload."}, status=400)
     config = load_dataset('nrftw_calculator_config') or {}
     calculations = load_dataset('nrftw_calculations') or {}
     if not config or not calculations:
@@ -2807,10 +2810,10 @@ def _compare_calculation_results(before, after):
 def _nrftw_build_payload(raw_payload):
     """Validate and normalize one version-pinned NRFTW builder payload."""
     if not isinstance(raw_payload, dict):
-        raise ValueError('Invalid build payload')
+        raise PublicInputError('Invalid build payload')
     summary = release_summary()
     if not summary:
-        raise ValueError('NRFTW data snapshot is unavailable')
+        raise PublicInputError('NRFTW data snapshot is unavailable')
 
     items = _catalog_items()
     weapon_ids = {
@@ -3027,7 +3030,7 @@ def _nrftw_build_payload(raw_payload):
     )
     available_points = (character_level - 1) * points_per_level
     if spent_points > available_points:
-        raise ValueError(
+        raise PublicInputError(
             f'Character attributes use {spent_points} points; '
             f'level {character_level} allows {available_points}'
         )
@@ -3124,8 +3127,10 @@ def api_nrftw_builds(request):
         tag = 'pve'
     try:
         payload = _nrftw_build_payload(data.get('payload'))
-    except ValueError as exc:
-        return JsonResponse({'error': str(exc)}, status=400)
+    except PublicInputError as exc:
+        return JsonResponse({"error": exc.public_message}, status=400)
+    except (TypeError, ValueError):
+        return JsonResponse({"error": "Invalid build payload."}, status=400)
     payload_json = json.dumps(payload, separators=(',', ':'), ensure_ascii=False)
     build_id = safe_int(data.get('build_id'), None, 1)
     device_local_import = data.get('device_local_import') is True

@@ -7,6 +7,7 @@ import json
 
 from sqlalchemy import text
 
+from app.public_errors import PublicInputError
 from app.db import get_db_session
 from .catalog import GAME_ID, select_enemy_family_variant
 from .game_wiki import stable_route_key
@@ -22,11 +23,11 @@ def _decimal(value):
     try:
         result = Decimal(str(value))
     except (InvalidOperation, TypeError, ValueError) as exc:
-        raise ValueError("A calculation input is not numeric.") from exc
+        raise PublicInputError("A calculation input is not numeric.") from exc
     if not result.is_finite():
-        raise ValueError("Calculation inputs must be finite.")
+        raise PublicInputError("Calculation inputs must be finite.")
     if abs(result) > Decimal("1000000000"):
-        raise ValueError("A calculation input is outside the supported range.")
+        raise PublicInputError("A calculation input is outside the supported range.")
     return result
 
 
@@ -85,14 +86,14 @@ def player_stats(state, progression, formula=None):
         path = [growth_job] * (level - 1)
     else:
         if not isinstance(raw_path, list) or len(raw_path) != level - 1:
-            raise ValueError("The leveling path must contain one vocation for each gained level.")
+            raise PublicInputError("The leveling path must contain one vocation for each gained level.")
         path = [int(value) for value in raw_path]
     accum = {key: Decimal("0") for key in STATS}
     for gained_level, job_id in enumerate(path, 2):
         growth = growth_by_job.get(job_id)
         increment = increments.get(gained_level)
         if not growth or not increment:
-            raise ValueError("The leveling path contains an unsupported level or vocation.")
+            raise PublicInputError("The leveling path contains an unsupported level or vocation.")
         for key in STATS:
             if key not in increment:
                 continue
@@ -106,7 +107,7 @@ def player_stats(state, progression, formula=None):
             accum[key] = min(cap, value)
     correction = correction_by_job.get(current_job)
     if not correction:
-        raise ValueError("The active vocation is not supported.")
+        raise PublicInputError("The active vocation is not supported.")
     boost = active_vocation_status_boost(state, formula)
     boost_keys = {"Hitpoint": "Hp", "Stamina": "Stamina"}
     return {
@@ -196,7 +197,7 @@ def ordinary_damage(*, attack_base, enemy_defense, action_rate,
     rate = _decimal(damage_rate)
     action_damage = _decimal(damage_rate_action)
     if action < 0 or action > 10 or rate < 0 or rate > 10 or action_damage < 0 or action_damage > 10:
-        raise ValueError("Damage multipliers are outside the supported range.")
+        raise PublicInputError("Damage multipliers are outside the supported range.")
     post_defense = attack - defense
     if post_defense <= 0:
         return {
@@ -227,7 +228,7 @@ def enemy_matchup_payload(
           AND entity_type IN ('enemy', 'boss') AND is_public=1 LIMIT 1
     """), {"release_id": release_row_id, "enemy_id": enemy_id}).mappings().first()
     if not row:
-        raise ValueError("Enemy or boss not found.")
+        raise PublicInputError("Enemy or boss not found.")
     payload = _json(row["payload_json"])
     payload = select_enemy_family_variant(payload, variant_id)
     combat_modes = payload.get("combat_modes") or payload.get("combat_profiles") or []
@@ -235,10 +236,10 @@ def enemy_matchup_payload(
         combat_modes = [payload.get("default_combat") or {}]
     combat = next((value for value in combat_modes if value.get("mode") == mode), None)
     if not combat:
-        raise ValueError("The selected combat mode is unavailable.")
+        raise PublicInputError("The selected combat mode is unavailable.")
     stats = combat.get("combat_stats") or combat.get("status")
     if not stats:
-        raise ValueError("The selected combat mode has no verified defenses.")
+        raise PublicInputError("The selected combat mode has no verified defenses.")
     vitality = combat.get("vitality") or combat.get("hit") or {}
     status_buildup = combat.get("status_buildup") or {}
     if status_buildup.get("availability") not in {"joined", "available"}:

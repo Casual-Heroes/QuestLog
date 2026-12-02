@@ -1,5 +1,17 @@
 # QuestLog and Alfador Decisions
 
+## 2026-12-02 — Game API input error responses
+
+**Status.** Owner approved these fallback messages.
+
+The DD2 map and progress routes use “Invalid map coordinates.” and
+“Invalid progress request.” when a raw parser or conversion error occurs.
+DD2, Enshrouded, Mortal Shell II, Remnant II, and Crimson Desert build
+routes use “Invalid build request.” No Rest for the Wicked uses
+“Invalid build payload.” Deliberate validation messages and status codes
+retain their current behavior, including Enshrouded's missing-build and
+build-limit responses.
+
 ## 2026-12-02 — CreatorOS media and Discord role provider errors
 
 **Status.** Owner approved these response messages.

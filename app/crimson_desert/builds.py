@@ -6,6 +6,7 @@ import json
 
 from sqlalchemy import text
 
+from app.public_errors import PublicInputError
 from .release import BUILD, BUILDER_SLOTS, equipment_by_id
 
 
@@ -27,7 +28,7 @@ def normalize_snapshot(payload):
     normalized_slots = {}
     raw_slots = payload.get("slots") or {}
     if not isinstance(raw_slots, dict):
-        raise ValueError("The saved loadout is not valid.")
+        raise PublicInputError("The saved loadout is not valid.")
     for slot, raw in raw_slots.items():
         slot = str(slot or "").strip().casefold()
         if slot not in SLOT_KEYS or not isinstance(raw, dict):
@@ -36,7 +37,7 @@ def normalize_snapshot(payload):
         item_id = str(raw.get("id") or nested.get("id") or "").strip()
         item = catalog.get(item_id)
         if not item or slot not in item.get("slots", ()):
-            raise ValueError("One selected item does not fit its loadout slot.")
+            raise PublicInputError("One selected item does not fit its loadout slot.")
         tiers = item.get("stats_by_tier") or ()
         try:
             tier = int(raw.get("tier") or 0)

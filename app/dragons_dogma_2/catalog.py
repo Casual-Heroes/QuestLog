@@ -7,6 +7,7 @@ import re
 
 from sqlalchemy import text
 
+from app.public_errors import PublicInputError
 from app.db import get_db_session
 from .game_wiki import (
     WikiGameAdapter, active_release, register_wiki_adapter, stable_route_key,
@@ -1171,7 +1172,7 @@ def _builder_unlock_rank(item):
 def normalize_build_state(payload):
     """Validate a complete DD2 state against the active build-pinned catalog."""
     if not isinstance(payload, dict):
-        raise ValueError("The saved build is not valid.")
+        raise PublicInputError("The saved build is not valid.")
     planning_scope = str(payload.get("planning_scope") or "").strip().casefold()
     if planning_scope:
         member_keys = {
@@ -1182,18 +1183,18 @@ def normalize_build_state(payload):
             ),
         }
         if planning_scope not in member_keys:
-            raise ValueError("Choose Arisen, Arisen + Pawn, or Full Party planning.")
+            raise PublicInputError("Choose Arisen, Arisen + Pawn, or Full Party planning.")
         raw_members = payload.get("members") or {}
         if not isinstance(raw_members, dict):
-            raise ValueError("Party members are not valid.")
+            raise PublicInputError("Party members are not valid.")
         unexpected = set(raw_members) - set(member_keys[planning_scope])
         if unexpected:
-            raise ValueError("One party member does not belong to this plan.")
+            raise PublicInputError("One party member does not belong to this plan.")
         members = {}
         for key in member_keys[planning_scope]:
             raw_member = raw_members.get(key) or {}
             if not isinstance(raw_member, dict):
-                raise ValueError("One party member is not valid.")
+                raise PublicInputError("One party member is not valid.")
             if not raw_member.get("vocation_id"):
                 continue
             member = {
@@ -1217,17 +1218,17 @@ def normalize_build_state(payload):
         }
     planner_role = str(payload.get("planner_role") or "arisen").strip().casefold()
     if planner_role not in {"arisen", "main_pawn", "party"}:
-        raise ValueError("Choose Arisen, Main Pawn, or Party planning.")
+        raise PublicInputError("Choose Arisen, Main Pawn, or Party planning.")
     catalog = builder_catalog(reveal=True)
     if not catalog:
-        raise ValueError("The Dragon's Dogma 2 catalog is not active.")
+        raise PublicInputError("The Dragon's Dogma 2 catalog is not active.")
     by_id = _catalog_index(catalog)
     vocation_id = str(payload.get("vocation_id") or "")
     vocation_group, vocation = by_id.get(vocation_id, (None, None))
     if vocation_group != "vocations":
-        raise ValueError("Choose a valid vocation.")
+        raise PublicInputError("Choose a valid vocation.")
     if planner_role == "main_pawn" and not vocation.get("pawn_eligible"):
-        raise ValueError("Choose a vocation available to Pawns.")
+        raise PublicInputError("Choose a vocation available to Pawns.")
     job_id = int((vocation.get("id") or "0").rsplit(":", 1)[-1])
     vocation_bit = 1 << job_id
 
@@ -1241,10 +1242,10 @@ def normalize_build_state(payload):
     if raw_vocation_ranks is None:
         raw_vocation_ranks = {}
     if not isinstance(raw_vocation_ranks, dict):
-        raise ValueError("Vocation ranks are not valid.")
+        raise PublicInputError("Vocation ranks are not valid.")
     unexpected_rank_ids = set(map(str, raw_vocation_ranks)) - set(vocation_ids)
     if unexpected_rank_ids:
-        raise ValueError("One vocation rank does not belong to this game.")
+        raise PublicInputError("One vocation rank does not belong to this game.")
     vocation_ranks = {}
     try:
         for stable_id, value in raw_vocation_ranks.items():
@@ -1256,19 +1257,19 @@ def normalize_build_state(payload):
                 and rank
                 and not vocation_ids[str(stable_id)].get("pawn_eligible")
             ):
-                raise ValueError("A Pawn cannot progress an Arisen-only vocation.")
+                raise PublicInputError("A Pawn cannot progress an Arisen-only vocation.")
             vocation_ranks[str(stable_id)] = rank
     except (TypeError, ValueError) as exc:
         if isinstance(exc, ValueError) and str(exc):
             raise
-        raise ValueError("Vocation ranks must be between 0 and 9.") from exc
+        raise PublicInputError("Vocation ranks must be between 0 and 9.") from exc
     vocation_ranks.setdefault(vocation_id, 1)
     if vocation_ranks[vocation_id] < 1:
-        raise ValueError("The active vocation must be at least rank 1.")
+        raise PublicInputError("The active vocation must be at least rank 1.")
 
     raw_slots = payload.get("slots") or {}
     if not isinstance(raw_slots, dict):
-        raise ValueError("Equipment slots are not valid.")
+        raise PublicInputError("Equipment slots are not valid.")
     slot_keys = {key for key, _label in BUILDER_SLOTS}
     armor_slot_ids = {"head": 2, "body": 3, "legs": 4, "cloak": 5, "face": 7}
     slots = {}
@@ -1278,31 +1279,31 @@ def normalize_build_state(payload):
         group, item = by_id.get(str(stable_id), (None, None))
         expected = "weapons" if "weapon" in slot else "rings" if slot.startswith("ring") else "armor"
         if group != expected:
-            raise ValueError("One selected item does not fit its equipment slot.")
+            raise PublicInputError("One selected item does not fit its equipment slot.")
         if slot in armor_slot_ids and int(item.get("equipment_slot_id") or 0) != armor_slot_ids[slot]:
-            raise ValueError("One selected armor item does not fit its equipment slot.")
+            raise PublicInputError("One selected armor item does not fit its equipment slot.")
         if slot.startswith("ring") and int(item.get("equipment_slot_id") or 0) != 6:
-            raise ValueError("One selected ring does not fit its equipment slot.")
+            raise PublicInputError("One selected ring does not fit its equipment slot.")
         mask = item.get("vocation_mask")
         if mask not in (None, 0) and int(mask) & vocation_bit == 0 and job_id != 10:
-            raise ValueError("One selected item is incompatible with the vocation.")
+            raise PublicInputError("One selected item is incompatible with the vocation.")
         slots[slot] = item["id"]
 
     def selections(key, expected_group, maximum):
         raw = payload.get(key) or []
         if not isinstance(raw, list) or len(raw) > maximum:
-            raise ValueError(f"The selected {key.replace('_', ' ')} are not valid.")
+            raise PublicInputError(f"The selected {key.replace('_', ' ')} are not valid.")
         result = []
         for stable_id in raw:
             group, item = by_id.get(str(stable_id), (None, None))
             if group != expected_group:
-                raise ValueError(f"One selected {key.replace('_', ' ')} entry is invalid.")
+                raise PublicInputError(f"One selected {key.replace('_', ' ')} entry is invalid.")
             if expected_group == "skills":
                 if not dd2_skill_is_compatible(item, job_id, item.get("name")):
-                    raise ValueError("One selected skill is incompatible with the vocation.")
+                    raise PublicInputError("One selected skill is incompatible with the vocation.")
                 required_rank = _builder_unlock_rank(item)
                 if required_rank is None:
-                    raise ValueError("One selected skill has no player vocation-rank unlock.")
+                    raise PublicInputError("One selected skill has no player vocation-rank unlock.")
                 source_ids = [
                     str(ref.get("entity_id") or "")
                     for ref in item.get("vocation_refs") or ()
@@ -1314,7 +1315,7 @@ def normalize_build_state(payload):
             else:
                 required_rank = _builder_unlock_rank(item)
                 if required_rank is None:
-                    raise ValueError("One selected augment has no player vocation-rank unlock.")
+                    raise PublicInputError("One selected augment has no player vocation-rank unlock.")
                 eligible_ids = [
                     str(ref.get("entity_id") or "")
                     for ref in item.get("vocation_refs") or ()
@@ -1332,7 +1333,7 @@ def normalize_build_state(payload):
                 for source_id in eligible_ids
             ):
                 noun = "skill" if expected_group == "skills" else "augment"
-                raise ValueError(
+                raise PublicInputError(
                     f"One selected {noun} is locked by its vocation rank."
                 )
             result.append(item["id"])
@@ -1340,19 +1341,19 @@ def normalize_build_state(payload):
 
     raw_paths = payload.get("enhancements") or {}
     if not isinstance(raw_paths, dict):
-        raise ValueError("Enhancement selections are not valid.")
+        raise PublicInputError("Enhancement selections are not valid.")
     enhancements = {}
     equipped = set(slots.values())
     for item_id, path in raw_paths.items():
         _alias_group, alias_item = by_id.get(str(item_id), (None, None))
         canonical_item_id = alias_item.get("id") if alias_item else str(item_id)
         if canonical_item_id not in equipped or not isinstance(path, list) or len(path) > 4:
-            raise ValueError("One enhancement path is not valid for this loadout.")
+            raise PublicInputError("One enhancement path is not valid for this loadout.")
         _group, item = by_id.get(canonical_item_id, (None, None))
         profile_id = item.get("enhancement_profile_id") if item else None
         profile_group, profile = by_id.get(str(profile_id), (None, None))
         if profile_group != "enhancements":
-            raise ValueError("An enhancement profile is unavailable.")
+            raise PublicInputError("An enhancement profile is unavailable.")
         valid_steps = {
             (str(step.get("style_id")), int(step.get("rank") or 0))
             for step in profile.get("steps") or []
@@ -1361,44 +1362,44 @@ def normalize_build_state(payload):
         for step in path:
             value = (str(step.get("style_id") or ""), int(step.get("rank") or 0))
             if value not in valid_steps:
-                raise ValueError("An enhancement rank is not valid.")
+                raise PublicInputError("An enhancement rank is not valid.")
             normalized_path.append({"style_id": value[0], "rank": value[1]})
         ranks = [row["rank"] for row in normalized_path]
         if ranks not in ([], [1], [1, 2], [1, 2, 3], [1, 2, 3, 4]):
-            raise ValueError("Enhancement ranks must follow their atomic order.")
+            raise PublicInputError("Enhancement ranks must follow their atomic order.")
         if ranks and ranks[-1] == 4 and normalized_path[-1]["style_id"] != "wyrmfire":
-            raise ValueError("Rank 4 must use the Wyrmfire step.")
+            raise PublicInputError("Rank 4 must use the Wyrmfire step.")
         enhancements[canonical_item_id] = normalized_path
 
     try:
         level = max(1, min(int(payload.get("level") or 1), 999))
         leveling_vocation_id = int(payload.get("leveling_vocation_id") or job_id)
     except (TypeError, ValueError) as exc:
-        raise ValueError("The level or growth vocation is invalid.") from exc
+        raise PublicInputError("The level or growth vocation is invalid.") from exc
     if leveling_vocation_id not in range(1, 11):
-        raise ValueError("The growth vocation is invalid.")
+        raise PublicInputError("The growth vocation is invalid.")
     pawn_growth_jobs = {
         int(str(row.get("id") or "0").rsplit(":", 1)[-1])
         for row in catalog.get("vocations") or []
         if row.get("pawn_eligible")
     }
     if planner_role == "main_pawn" and leveling_vocation_id not in pawn_growth_jobs:
-        raise ValueError("Choose a growth vocation available to Pawns.")
+        raise PublicInputError("Choose a growth vocation available to Pawns.")
     raw_leveling_path = payload.get("leveling_path")
     leveling_path = None
     if raw_leveling_path is not None:
         if not isinstance(raw_leveling_path, list) or len(raw_leveling_path) != level - 1:
-            raise ValueError("The leveling path must contain one vocation per gained level.")
+            raise PublicInputError("The leveling path must contain one vocation per gained level.")
         try:
             leveling_path = [int(value) for value in raw_leveling_path]
         except (TypeError, ValueError) as exc:
-            raise ValueError("The leveling path contains an invalid vocation.") from exc
+            raise PublicInputError("The leveling path contains an invalid vocation.") from exc
         if any(value not in range(1, 11) for value in leveling_path):
-            raise ValueError("The leveling path contains an invalid vocation.")
+            raise PublicInputError("The leveling path contains an invalid vocation.")
         if planner_role == "main_pawn" and any(
             value not in pawn_growth_jobs for value in leveling_path
         ):
-            raise ValueError("The leveling path contains a vocation unavailable to Pawns.")
+            raise PublicInputError("The leveling path contains a vocation unavailable to Pawns.")
 
     result = {
         "schema_version": 2,
@@ -1427,14 +1428,14 @@ def normalize_build_state(payload):
         inclination_id = str(payload.get("pawn_inclination_id") or "")
         inclination_group, inclination = by_id.get(inclination_id, (None, None))
         if inclination_group != "pawn_inclinations":
-            raise ValueError("Choose one Pawn inclination.")
+            raise PublicInputError("Choose one Pawn inclination.")
         specialization_id = str(payload.get("pawn_specialization_id") or "")
         if specialization_id:
             specialization_group, specialization = by_id.get(
                 specialization_id, (None, None),
             )
             if specialization_group != "pawn_specializations":
-                raise ValueError("Choose a valid Pawn specialization.")
+                raise PublicInputError("Choose a valid Pawn specialization.")
             result["pawn_specialization_id"] = specialization["id"]
         result["pawn_inclination_id"] = inclination["id"]
     if leveling_path is not None:

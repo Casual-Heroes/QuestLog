@@ -13,6 +13,7 @@ from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_http_methods
 from django_ratelimit.decorators import ratelimit
 
+from app.public_errors import PublicInputError
 from app.db import get_db_session
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
@@ -619,8 +620,10 @@ def api_r2_build_save(request):
 
     try:
         release_state = validate_build_state(data.get('state'))
-    except ValueError as exc:
-        return JsonResponse({'error': str(exc)}, status=400)
+    except PublicInputError as exc:
+        return JsonResponse({"error": exc.public_message}, status=400)
+    except (TypeError, ValueError):
+        return JsonResponse({"error": "Invalid build request."}, status=400)
     trait_json = json.dumps(release_state, separators=(',', ':'))
 
     build_id    = safe_int(data.get('build_id'), None)

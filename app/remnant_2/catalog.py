@@ -10,6 +10,7 @@ import re
 import zlib
 from functools import lru_cache
 from pathlib import Path
+from app.public_errors import PublicInputError
 
 
 BUILD_ID = "16320528"
@@ -1392,14 +1393,14 @@ def validate_build_state(value):
     another game's data) from being silently joined into build 16320528.
     """
     if not isinstance(value, dict):
-        raise ValueError("Build state must be an object")
+        raise PublicInputError("Build state must be an object")
 
     def one(category, source_id, *, kind=None):
         if source_id in (None, ""):
             return None
         row = find_by_source_id(category, source_id)
         if not row or (kind and row.get("kind") != kind):
-            raise ValueError(f"Unknown {category} selection for build {BUILD_ID}")
+            raise PublicInputError(f"Unknown {category} selection for build {BUILD_ID}")
         return row["source_id"]
 
     archetypes = value.get("archetypes") or {}
@@ -1408,7 +1409,7 @@ def validate_build_state(value):
     weapons = value.get("weapons") or {}
     raw_traits = value.get("traits") or {}
     if not all(isinstance(item, dict) for item in (archetypes, skills, armor, weapons, raw_traits)):
-        raise ValueError("Invalid build state")
+        raise PublicInputError("Invalid build state")
 
     clean = {
         "schema": "questlog.r2.build.v2",
@@ -1422,18 +1423,18 @@ def validate_build_state(value):
 
     raw_levels = value.get("archetype_levels") or {}
     if not isinstance(raw_levels, dict):
-        raise ValueError("Invalid Archetype levels")
+        raise PublicInputError("Invalid Archetype levels")
     clean["archetype_levels"] = {}
     for slot in ("primary", "secondary"):
         try:
             level = int(raw_levels.get(slot, 10))
         except (TypeError, ValueError):
-            raise ValueError("Archetype levels must be integers") from None
+            raise PublicInputError("Archetype levels must be integers") from None
         clean["archetype_levels"][slot] = max(0, min(10, level))
 
     raw_context = value.get("context") or {}
     if not isinstance(raw_context, dict):
-        raise ValueError("Invalid encounter context")
+        raise PublicInputError("Invalid encounter context")
     difficulty_ids = {row["id"] for row in system_dataset("difficulty_scaling").get("difficulties") or ()}
     party_values = {int(row["players"]) for row in system_dataset("world_and_player_scaling").get("party_rows") or ()}
     boss_rush = system_dataset("boss_rush")
@@ -1449,27 +1450,27 @@ def validate_build_state(value):
         power_level = int(raw_context.get("power_level", 0))
         rush_stage = int(raw_context.get("boss_rush_stage", 1))
     except (TypeError, ValueError):
-        raise ValueError("Encounter scaling inputs must be integers") from None
+        raise PublicInputError("Encounter scaling inputs must be integers") from None
     if mode not in {"campaign", "boss_rush"} or difficulty not in difficulty_ids:
-        raise ValueError("Unknown Remnant II encounter mode or difficulty")
+        raise PublicInputError("Unknown Remnant II encounter mode or difficulty")
     if players not in party_values or world_level < 1 or power_level < 0 or power_level > 20:
-        raise ValueError("Invalid Remnant II power level, world level, or party size")
+        raise PublicInputError("Invalid Remnant II power level, world level, or party size")
     if rush_mode not in rush_modes or rush_stage not in rush_stages:
-        raise ValueError("Invalid Boss Rush mode or stage")
+        raise PublicInputError("Invalid Boss Rush mode or stage")
     boss_source_id = str(raw_context.get("boss_source_id") or "") or None
     if boss_source_id and not find_by_source_id("bosses", boss_source_id):
-        raise ValueError(f"Unknown boss selection for build {BUILD_ID}")
+        raise PublicInputError(f"Unknown boss selection for build {BUILD_ID}")
     raw_upgrades = raw_context.get("boss_rush_upgrades") or {}
     if not isinstance(raw_upgrades, dict):
-        raise ValueError("Invalid Boss Rush upgrades")
+        raise PublicInputError("Invalid Boss Rush upgrades")
     clean_upgrades = {}
     for upgrade_id, level in raw_upgrades.items():
         if str(upgrade_id) not in rush_upgrade_ids:
-            raise ValueError("Unknown Boss Rush upgrade")
+            raise PublicInputError("Unknown Boss Rush upgrade")
         try:
             level = int(level)
         except (TypeError, ValueError):
-            raise ValueError("Boss Rush upgrade levels must be integers") from None
+            raise PublicInputError("Boss Rush upgrade levels must be integers") from None
         if level > 0:
             clean_upgrades[str(upgrade_id)] = level
     clean["context"] = {
@@ -1481,7 +1482,7 @@ def validate_build_state(value):
 
     raw_damage_effects = value.get("damage_effects") or {}
     if not isinstance(raw_damage_effects, dict):
-        raise ValueError("Invalid damage scenario")
+        raise PublicInputError("Invalid damage scenario")
     clean["damage_effects"] = {
         str(effect_id)[:300]: bool(enabled)
         for effect_id, enabled in list(raw_damage_effects.items())[:200]
@@ -1490,7 +1491,7 @@ def validate_build_state(value):
 
     raw_prism = value.get("prism") or {}
     if not isinstance(raw_prism, dict):
-        raise ValueError("Invalid Prism state")
+        raise PublicInputError("Invalid Prism state")
     prism_data = system_dataset("prism_planner")
     prism_ids = {str(row.get("id")) for row in prism_data.get("unique_prisms") or ()}
     segment_ids = {str(row.get("id")) for row in prism_data.get("standard_and_fusion_segments") or ()}
@@ -1498,31 +1499,31 @@ def validate_build_state(value):
     prism_id = str(raw_prism.get("prism_id") or "") or None
     legendary = str(raw_prism.get("legendary") or "") or None
     if prism_id and prism_id not in prism_ids:
-        raise ValueError("Unknown Prism selection")
+        raise PublicInputError("Unknown Prism selection")
     if legendary and legendary not in legendary_ids:
-        raise ValueError("Unknown legendary Prism selection")
+        raise PublicInputError("Unknown legendary Prism selection")
     try:
         prism_level = int(raw_prism.get("level", 0))
     except (TypeError, ValueError):
-        raise ValueError("Prism level must be an integer") from None
+        raise PublicInputError("Prism level must be an integer") from None
     raw_segments = raw_prism.get("segments") or []
     if not isinstance(raw_segments, list):
-        raise ValueError("Invalid Prism segments")
+        raise PublicInputError("Invalid Prism segments")
     segments = [str(item) for item in raw_segments[:5] if item]
     if any(item not in segment_ids for item in segments) or len(segments) != len(set(segments)):
-        raise ValueError("Unknown or duplicate Prism segment")
+        raise PublicInputError("Unknown or duplicate Prism segment")
     raw_segment_levels = raw_prism.get("segment_levels") or {}
     if not isinstance(raw_segment_levels, dict):
-        raise ValueError("Invalid Prism segment levels")
+        raise PublicInputError("Invalid Prism segment levels")
     segment_levels = {}
     for segment_id in segments:
         try:
             segment_level = int(raw_segment_levels.get(segment_id, 1))
         except (TypeError, ValueError):
-            raise ValueError("Prism segment levels must be integers") from None
+            raise PublicInputError("Prism segment levels must be integers") from None
         segment_levels[segment_id] = max(1, min(10, segment_level))
     if legendary and prism_level < 51:
-        raise ValueError("A legendary Prism bonus requires Prism level 51")
+        raise PublicInputError("A legendary Prism bonus requires Prism level 51")
     clean["prism"] = {
         "prism_id": prism_id,
         "level": max(0, min(51, prism_level)),
@@ -1533,7 +1534,7 @@ def validate_build_state(value):
 
     def sequence(category, raw, limit):
         if not isinstance(raw, list):
-            raise ValueError("Invalid build state")
+            raise PublicInputError("Invalid build state")
         return [one(category, item) for item in raw[:limit]]
 
     clean["rings"] = sequence("rings", value.get("rings") or [], 4)
@@ -1541,35 +1542,35 @@ def validate_build_state(value):
     for key in ("rings", "fragments"):
         equipped = [item for item in clean[key] if item]
         if len(equipped) != len(set(equipped)):
-            raise ValueError(f"Duplicate {key} are not allowed")
+            raise PublicInputError(f"Duplicate {key} are not allowed")
     equipped_archetypes = [item for item in clean["archetypes"].values() if item]
     if len(equipped_archetypes) != len(set(equipped_archetypes)):
-        raise ValueError("Primary and secondary Archetypes must be different")
+        raise PublicInputError("Primary and secondary Archetypes must be different")
 
     for slot, source_id in clean["armor"].items():
         row = find_by_source_id("armor", source_id) if source_id else None
         if row and row.get("slot") != slot:
-            raise ValueError(f"{row['name']} cannot be equipped in the {slot} slot")
+            raise PublicInputError(f"{row['name']} cannot be equipped in the {slot} slot")
 
     all_builder_data = builder_payloads()
     for slot in ("primary", "secondary"):
         skill_id = clean["skills"][slot]
         archetype_id = clean["archetypes"][slot]
         if skill_id and not archetype_id:
-            raise ValueError("A skill requires its Archetype")
+            raise PublicInputError("A skill requires its Archetype")
         archetype = next((row for row in all_builder_data["archetypes"] if row["source_id"] == archetype_id), None)
         selected_skill = next((row for row in archetype.get("skills", ()) if row["source_id"] == skill_id), None) if archetype else None
         if skill_id and not selected_skill:
-            raise ValueError("Selected skill does not belong to the equipped Archetype")
+            raise PublicInputError("Selected skill does not belong to the equipped Archetype")
         if selected_skill and int(selected_skill.get("unlock_level") or 0) > clean["archetype_levels"][slot]:
-            raise ValueError("Selected skill is not unlocked at the chosen Archetype level")
+            raise PublicInputError("Selected skill is not unlocked at the chosen Archetype level")
 
     clean["weapons"] = {}
     expected_weapon_type = {"main": "long gun", "secondary": "hand gun", "melee": "melee"}
     for slot in ("main", "secondary", "melee"):
         selected = weapons.get(slot) or {}
         if not isinstance(selected, dict):
-            raise ValueError("Invalid weapon state")
+            raise PublicInputError("Invalid weapon state")
         clean["weapons"][slot] = {
             "weapon": one("weapons", selected.get("weapon")),
             "mod": one("mods_mutators", selected.get("mod"), kind="mod"),
@@ -1580,7 +1581,7 @@ def validate_build_state(value):
             if row["source_id"] == clean["weapons"][slot]["weapon"]
         ), None)
         if weapon and weapon.get("type") != expected_weapon_type[slot]:
-            raise ValueError(f"{weapon['name']} cannot be equipped in the {slot} weapon slot")
+            raise PublicInputError(f"{weapon['name']} cannot be equipped in the {slot} weapon slot")
         selected_mod = next((
             row for row in all_builder_data["mods_mutators"]
             if row["source_id"] == clean["weapons"][slot]["mod"]
@@ -1591,34 +1592,34 @@ def validate_build_state(value):
             # mod state and restore the build-matched relationship.
             clean["weapons"][slot]["mod"] = fixed_mod_source_id
         elif selected_mod and selected_mod.get("is_fixed"):
-            raise ValueError(f"{selected_mod['name']} is fixed to its built-in weapon")
+            raise PublicInputError(f"{selected_mod['name']} is fixed to its built-in weapon")
         elif selected_mod and not weapon:
-            raise ValueError("A weapon mod requires an equipped weapon")
+            raise PublicInputError("A weapon mod requires an equipped weapon")
         elif selected_mod and slot == "melee":
-            raise ValueError("Melee weapons cannot equip a ranged weapon mod")
+            raise PublicInputError("Melee weapons cannot equip a ranged weapon mod")
         try:
             upgrade_level = int(selected.get("level", 0))
         except (TypeError, ValueError):
-            raise ValueError("Weapon upgrade levels must be integers") from None
+            raise PublicInputError("Weapon upgrade levels must be integers") from None
         max_upgrade = int((weapon or {}).get("max_upgrade_level") or 0)
         clean["weapons"][slot]["level"] = max(0, min(upgrade_level, max_upgrade))
         mutator = find_by_source_id("mods_mutators", clean["weapons"][slot]["mutator"])
         expected_mutator_type = "melee" if slot == "melee" else "ranged"
         if mutator and mutator.get("type") != expected_mutator_type:
-            raise ValueError(f"{mutator['name']} cannot be equipped in the {slot} weapon slot")
+            raise PublicInputError(f"{mutator['name']} cannot be equipped in the {slot} weapon slot")
 
     clean_traits = {}
     for source_id, points in raw_traits.items():
         row = find_by_source_id("traits", source_id)
         if not row:
-            raise ValueError(f"Unknown trait selection for build {BUILD_ID}")
+            raise PublicInputError(f"Unknown trait selection for build {BUILD_ID}")
         try:
             points = int(points)
         except (TypeError, ValueError):
-            raise ValueError("Trait points must be integers") from None
+            raise PublicInputError("Trait points must be integers") from None
         clean_traits[row["source_id"]] = max(0, min(points, int(row.get("max_points") or 10)))
     if sum(clean_traits.values()) > TRAIT_POINT_CAP:
-        raise ValueError(
+        raise PublicInputError(
             f"Remnant II builds can allocate at most {TRAIT_POINT_CAP} Trait Points"
         )
     clean["traits"] = clean_traits

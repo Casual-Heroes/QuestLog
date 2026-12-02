@@ -7,6 +7,7 @@ import time
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.public_errors import PublicInputError
 from app.journeys.state import (
     JourneyStateUnavailable,
     load_journey_state,
@@ -114,10 +115,10 @@ def apply_player_record_action(
 ):
     """Apply one bounded record action and synchronize Journey continuation."""
     if not isinstance(payload, dict):
-        raise ValueError("A record action is required.")
+        raise PublicInputError("A record action is required.")
     action = str(payload.get("action") or "save").strip().casefold()
     if action not in PLAYER_RECORD_ACTIONS:
-        raise ValueError("That record action is not supported.")
+        raise PublicInputError("That record action is not supported.")
     journey_token = str(payload.get("journey_token") or "").strip()[:100]
     purpose = normalize_plain_text(payload.get("purpose"), 300)
     personal_note = normalize_plain_text(payload.get("personal_note"), 4000)
@@ -128,7 +129,7 @@ def apply_player_record_action(
         try:
             connected_build_id = max(1, min(int(connected_build_id), 2 ** 63 - 1))
         except (TypeError, ValueError) as exc:
-            raise ValueError("Choose a valid build.") from exc
+            raise PublicInputError("Choose a valid build.") from exc
 
     needs_journey = action in {"current", "up_next", "checklist"}
     journey = None
@@ -144,9 +145,9 @@ def apply_player_record_action(
             "game_id": game_id,
         }).mappings().first()
         if not journey:
-            raise ValueError("Choose an active Journey you own.")
+            raise PublicInputError("Choose an active Journey you own.")
     elif needs_journey:
-        raise ValueError("Choose a Journey for that action.")
+        raise PublicInputError("Choose a Journey for that action.")
 
     if connected_build_id is not None:
         build_exists = db.execute(text("""
@@ -159,7 +160,7 @@ def apply_player_record_action(
             "game_id": game_id,
         }).scalar()
         if not build_exists:
-            raise ValueError("Choose a build you own.")
+            raise PublicInputError("Choose a build you own.")
 
     if action == "remove":
         db.execute(text("""
@@ -175,7 +176,7 @@ def apply_player_record_action(
     if action == "set_state":
         record_state = str(payload.get("record_state") or "").casefold()
         if record_state not in PLAYER_RECORD_STATES:
-            raise ValueError("Choose a valid progress state.")
+            raise PublicInputError("Choose a valid progress state.")
     else:
         record_state = {
             "save": "saved", "current": "active", "up_next": "planned",
@@ -252,7 +253,7 @@ def apply_player_record_action(
             db, user_id=user_id, token=journey_token, payload=state_payload,
         )
         if saved is None:
-            raise ValueError("Journey not found.")
+            raise PublicInputError("Journey not found.")
     elif journey and action == "checklist":
         mutate_owned_soulslike_plan(
             db, user_id=user_id, token=journey_token,
