@@ -489,7 +489,7 @@
     </div>
 
     <!-- Bot Owner Only Section -->
-    {% if request.session.discord_user.id == "141890558045061120" %}
+    {% if is_legacy_bot_owner %}
     <div>
       <div class="flex items-center justify-between px-3 mb-2">
         <h3 class="text-xs font-bold text-yellow-500 uppercase tracking-wider">

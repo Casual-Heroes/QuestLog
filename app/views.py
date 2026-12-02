@@ -3990,7 +3990,7 @@ def guild_leaderboards(request, guild_id):
             is_unified = bool(community and community[0])
 
             _HIDDEN_WEB_IDS = [1]           # site owners hidden from leaderboards
-            _HIDDEN_DISCORD_IDS = ['141890558045061120']
+            hidden_discord_ids = _leaderboard_hidden_discord_ids()
 
             if is_unified:
                 # Unified leaderboard: linked members from web_unified_leaderboard,
@@ -4005,7 +4005,7 @@ def guild_leaderboards(request, guild_id):
                     "AND wu.id NOT IN :hidden_uid"
                 ), {'g': str(guild_id), 'hidden_uid': tuple(_HIDDEN_WEB_IDS + [0])}).fetchall()
                 linked_discord_ids = {str(r[6]) for r in linked_rows}
-                linked_discord_ids.update(_HIDDEN_DISCORD_IDS)
+                linked_discord_ids.update(hidden_discord_ids)
 
                 # Unlinked members: in guild_members but not in web_unified_leaderboard
                 unlinked_rows = db.execute(text(
@@ -4034,7 +4034,7 @@ def guild_leaderboards(request, guild_id):
                     guild_id=int(guild_id),
                     is_bot=False
                 ).filter(
-                    ~GuildMember.user_id.in_([int(d) for d in _HIDDEN_DISCORD_IDS])
+                    ~GuildMember.user_id.in_([int(d) for d in hidden_discord_ids])
                 ).order_by(GuildMember.xp.desc()).limit(10).all()
 
             # Token and message leaderboards always from guild_members (not unified)
@@ -4042,14 +4042,14 @@ def guild_leaderboards(request, guild_id):
                 guild_id=int(guild_id),
                 is_bot=False
             ).filter(
-                ~GuildMember.user_id.in_([int(d) for d in _HIDDEN_DISCORD_IDS])
+                ~GuildMember.user_id.in_([int(d) for d in hidden_discord_ids])
             ).order_by(GuildMember.hero_tokens.desc()).limit(10).all()
 
             message_leaders = db.query(GuildMember).filter_by(
                 guild_id=int(guild_id),
                 is_bot=False
             ).filter(
-                ~GuildMember.user_id.in_([int(d) for d in _HIDDEN_DISCORD_IDS])
+                ~GuildMember.user_id.in_([int(d) for d in hidden_discord_ids])
             ).order_by(GuildMember.message_count.desc()).limit(10).all()
 
     except Exception as e:
@@ -5565,7 +5565,7 @@ def guild_xp(request, guild_id):
             is_unified = bool(community_row and community_row[0])
 
             _HIDDEN_WEB_IDS = [1]
-            _HIDDEN_DISCORD_IDS = ['141890558045061120']
+            hidden_discord_ids = _leaderboard_hidden_discord_ids()
 
             if is_unified:
                 # Linked members from web_unified_leaderboard
@@ -5578,7 +5578,7 @@ def guild_xp(request, guild_id):
                     "AND wu.id NOT IN :hidden_uid"
                 ), {'g': str(guild_id), 'hidden_uid': tuple(_HIDDEN_WEB_IDS + [0])}).fetchall()
                 linked_discord_ids = {str(r[6]) for r in linked_rows}
-                linked_discord_ids.update(_HIDDEN_DISCORD_IDS)
+                linked_discord_ids.update(hidden_discord_ids)
 
                 # Unlinked members still in guild_members
                 unlinked_rows = db.execute(sa_text(
@@ -5607,7 +5607,7 @@ def guild_xp(request, guild_id):
                 members = db.query(GuildMember).filter_by(
                     guild_id=int(guild_id)
                 ).filter(
-                    ~GuildMember.user_id.in_([int(d) for d in _HIDDEN_DISCORD_IDS])
+                    ~GuildMember.user_id.in_([int(d) for d in hidden_discord_ids])
                 ).order_by(GuildMember.xp.desc()).limit(50).all()
                 leaderboard = [
                     {
@@ -5927,6 +5927,18 @@ def api_xp_toggle(request, guild_id):
     except Exception as e:
         logger.error(f"Error toggling XP system: {e}")
         return JsonResponse({'error': 'An internal error occurred. Please try again later.'}, status=500)
+
+
+def _leaderboard_hidden_discord_ids() -> tuple[str, ...]:
+    """Read the configured Discord accounts excluded from guild leaderboards."""
+    hidden = {}
+    for value in os.getenv('DISCORD_LEADERBOARD_HIDDEN_USER_IDS', '').split(','):
+        account = value.strip()
+        if account.isascii() and account.isdecimal() and 1 <= len(account) <= 20:
+            account_id = int(account)
+            if 0 < account_id < 2**64:
+                hidden[str(account_id)] = None
+    return tuple(hidden)
 
 
 @api_auth_required
