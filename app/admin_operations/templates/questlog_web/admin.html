@@ -3187,7 +3187,7 @@ function renderPollsList() {
               </div>
             </div>
             ${!p.is_ended ? `<button data-csp-click="removePollOption(${p.id}, ${o.id})" class="text-red-500 hover:text-red-400 text-xs flex-shrink-0 ml-1" title="Remove option"><i class="fas fa-times"></i></button>` : ''}
-            ${!p.is_ended && !p.winner_option_id ? `<button data-csp-click="declareWinner(${p.id}, ${o.id}, '${escapeHtml(o.game_name).replace(/'/g,"\\'")}') " class="text-green-500 hover:text-green-400 text-xs flex-shrink-0" title="Declare winner"><i class="fas fa-trophy"></i></button>` : ''}
+            ${!p.is_ended && !p.winner_option_id ? `<button type="button" data-poll-winner="${escapeHtml(o.id)}" data-poll-id="${escapeHtml(p.id)}" data-poll-winner-name="${escapeHtml(o.game_name)}" class="text-green-500 hover:text-green-400 text-xs flex-shrink-0" title="Declare winner"><i class="fas fa-trophy"></i></button>` : ''}
           </div>`;
         }).join('')}
         ${!p.is_ended ? `<button data-csp-click="showAddOptionModal(${p.id})" class="mt-1 text-xs text-indigo-400 hover:text-indigo-300 transition">
@@ -3514,6 +3514,16 @@ async function removePollOption(pollId, optionId) {
     else alert(d.error || 'Failed');
   } catch (e) { alert('Request failed'); }
 }
+
+document.getElementById('adminPollsList')?.addEventListener('click', event => {
+  const button = event.target.closest('button[data-poll-winner]');
+  if (!button) return;
+  const pollId = Number(button.dataset.pollId);
+  const optionId = Number(button.dataset.pollWinner);
+  if (Number.isSafeInteger(pollId) && pollId > 0 && Number.isSafeInteger(optionId) && optionId > 0) {
+    declareWinner(pollId, optionId, button.dataset.pollWinnerName);
+  }
+});
 
 async function declareWinner(pollId, optionId, gameName) {
   if (!confirm(`Declare "${gameName}" as the winner and close this poll?`)) return;

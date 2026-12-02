@@ -1043,14 +1043,14 @@ function renderGlobalPardonMembers() {
 
   const listHtml = filtered.map(member => `
     <div class="p-3 hover:bg-neutral-700 cursor-pointer transition ${selectedGlobalPardonUserId === member.user_id ? 'bg-purple-900/30 border-l-4 border-purple-500' : ''}"
-         data-csp-click="selectGlobalPardonMember('${member.user_id}', '${member.display_name.replace(/'/g, "\\'")}')">
+         data-pardon-user="${escapeHtml(member.user_id)}" data-pardon-name="${escapeHtml(member.display_name)}">
       <div class="flex items-center justify-between mb-2">
-        <span class="text-white font-medium">${member.display_name}</span>
+        <span class="text-white font-medium">${escapeHtml(member.display_name)}</span>
         ${member.is_blacklisted ? '<span class="px-2 py-0.5 bg-red-600/30 text-red-300 text-xs rounded">BLACKLISTED</span>' : ''}
       </div>
       <div class="flex justify-between text-xs text-gray-400">
-        <span>${member.total_signups} events</span>
-        <span>✅ ${member.total_showed} | ❌ ${member.total_no_shows} | ⏰ ${member.total_late}</span>
+        <span>${escapeHtml(member.total_signups)} events</span>
+        <span>✅ ${escapeHtml(member.total_showed)} | ❌ ${escapeHtml(member.total_no_shows)} | ⏰ ${escapeHtml(member.total_late)}</span>
       </div>
       <div class="text-xs text-gray-500 mt-1">
         Reliability: <span class="${member.reliability_score >= 75 ? 'text-green-400' : member.reliability_score >= 50 ? 'text-yellow-400' : 'text-red-400'}">${member.reliability_score}%</span>
@@ -1064,6 +1064,13 @@ function renderGlobalPardonMembers() {
 function filterGlobalPardonMembers() {
   renderGlobalPardonMembers();
 }
+
+document.getElementById('globalPardonMemberList')?.addEventListener('click', event => {
+  const row = event.target.closest('[data-pardon-user]');
+  if (row && /^[0-9]+$/.test(row.dataset.pardonUser)) {
+    selectGlobalPardonMember(row.dataset.pardonUser, row.dataset.pardonName);
+  }
+});
 
 function selectGlobalPardonMember(userId, displayName) {
   selectedGlobalPardonUserId = userId;
