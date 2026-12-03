@@ -8,7 +8,7 @@ from django.urls import resolve, reverse
 
 from . import web_body
 from .dashboard_preview import (
-    dashboard_quotes, REFRESH_ASSETS,
+    dashboard_quotes, MOTION_ASSETS, REFRESH_ASSETS,
     ANIMATED_ASSETS, DASHBOARD_CHAT_ASSET, LEGACY_ASSETS, LIVE_BASELINE_ASSETS, PREVIOUS_ASSETS, dashboard_home, dashboard_preview,
     ffxiv_journey_summary, latest_youtube_upload,
 )
@@ -291,3 +291,27 @@ class AlfadorDashboardPreviewTests(SimpleTestCase):
             response = dashboard_home(self.request())
             self.assertContains(response, 'id="dashboard-energy"')
             self.assertNotContains(response, 'data-stock-quotes')
+
+    def test_live_motion_control_requires_complete_assets_and_keeps_quote_refresh(self):
+        all_assets = {*REFRESH_ASSETS, *MOTION_ASSETS, *ANIMATED_ASSETS, DASHBOARD_CHAT_ASSET}
+        self.publish_assets(all_assets)
+        self.path = reverse('alfador_web')
+        with (
+            patch('app.alfador_ai.dashboard_preview.browser_panel', return_value=None),
+            patch('app.alfador_ai.dashboard_preview.dashboard_youtube.dashboard', return_value=(None, {})),
+            patch('app.alfador_ai.dashboard_preview.latest_youtube_upload', return_value=None),
+            patch('app.alfador_ai.dashboard_preview.ffxiv_journey_summary', return_value=None),
+            patch('app.alfador_ai.dashboard_preview.dashboard_handoffs.mailbox', return_value=None),
+            patch('app.alfador_ai.dashboard_preview.dashboard_personal.panel',
+                  return_value={'tickers': ['MSFT']}),
+            patch('app.alfador_ai.dashboard_preview.market_quotes.panel',
+                  return_value={'status': 'ready', 'feed': 'IEX', 'rows': {}}),
+        ):
+            response = dashboard_home(self.request())
+            self.assertContains(response, 'id="dashboard-motion-toggle"')
+            self.assertContains(response, MOTION_ASSETS[1])
+            self.assertContains(response, REFRESH_ASSETS[2])
+            all_assets.remove(MOTION_ASSETS[2])
+            response = dashboard_home(self.request())
+            self.assertNotContains(response, 'id="dashboard-motion-toggle"')
+            self.assertContains(response, REFRESH_ASSETS[2])

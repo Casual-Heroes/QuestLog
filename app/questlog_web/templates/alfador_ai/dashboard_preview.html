@@ -27,7 +27,10 @@
         <span class="brand-mark" aria-hidden="true">✦</span>
         <div><strong>Alfador</strong><small>QuestLog</small></div>
       </div>
-      {% if live_home %}<a class="button subtle" href="{% url 'alfador_web_settings' %}">Settings</a>{% else %}
+      {% if live_home %}
+      {% if motion_control %}<button type="button" class="button subtle" id="dashboard-motion-toggle" hidden>Play motion</button>{% endif %}
+      <a class="button subtle" href="{% url 'alfador_web_settings' %}">Settings</a>
+      {% else %}
       <span class="preview-label">Owner preview · Demo data</span>
       <ul class="connections" aria-label="Simulated connections">
         <li><span>Server A</span><span id="server-a" class="connection" data-state="connected">Connected</span></li>

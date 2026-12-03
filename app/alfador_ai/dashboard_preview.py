@@ -48,6 +48,7 @@ SECURITY_SNAPSHOT = (
 )
 SECURITY_CATALOG_PATH = Path(__file__).with_name('dashboard_security_snapshot.json')
 REFRESH_ASSETS = ('alfador_ai/dashboard-refresh.785045191a94.css', 'alfador_ai/dashboard-refresh.d38b2a70b52e.js', 'alfador_ai/dashboard-quotes.b15d2816b419.js')
+MOTION_ASSETS = ('alfador_ai/dashboard-motion.4934983f4294.css', 'alfador_ai/dashboard-motion.0f263e01dccd.js', 'alfador_ai/dashboard-ribbons.039af38a1e0e.svg')
 DASHBOARD_CHAT_ASSET = 'alfador_ai/dashboard-chat.cf2bc6581f96.js'
 
 
@@ -127,7 +128,10 @@ def dashboard_home(request: HttpRequest) -> HttpResponse:
         response['Retry-After'] = '60'
         return protect_dashboard(response)
     refresh_enabled = all((static_root / name).is_file() for name in REFRESH_ASSETS)
-    if refresh_enabled:
+    motion_enabled = refresh_enabled and all((static_root / name).is_file() for name in MOTION_ASSETS)
+    if motion_enabled:
+        assets = MOTION_ASSETS[:2]
+    elif refresh_enabled:
         assets = REFRESH_ASSETS[:2]
     ensure_browser_session(request)
     owner_id = request.web_user.id
@@ -166,6 +170,7 @@ def dashboard_home(request: HttpRequest) -> HttpResponse:
         'weather_credit': dashboard_day.weather_credit(),
         'day_script': 'alfador_ai/dashboard-day.b60284d4eba6.js',
         'quote_refresh_script': REFRESH_ASSETS[2] if refresh_enabled else None,
+        'motion_control': motion_enabled,
         'personal_notice': dashboard_personal.MESSAGES.get(request.GET.get('personal')),
         'ffxiv_journey': ffxiv_journey_summary(request.web_user),
     })
