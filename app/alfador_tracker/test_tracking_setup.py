@@ -49,6 +49,95 @@ class FfxivSetupTests(SetupFixture, SimpleTestCase):
         self.evidence = {key: value for key, value in self.claim.items() if key != 'journey_id'}
         setup.metadata.create_all(self.engine)
 
+    def replacement_grant(self, *, same_installation=True, scope=None, owner=1):
+        with self.db() as db:
+            installation = db.execute(select(schema.grants.c.installation_id).where(
+                schema.grants.c.id == self.principal.grant)).scalar_one()
+            self.now += 1
+            issued, _ = self.issue(db, owner=owner, installation=installation if same_installation else None,
+                                   scope=scope or self.scopes)
+            return setup.service.authenticate(db, issued['access_token'], ENROLLMENT_SCOPE,
+                                              '1.0.15', '1', now=self.now)
+
+    def test_handover_preserves_journey_and_requires_owner_approval(self):
+        self.start()
+        self.mutate(ffxiv.control, {'action': 'pause', 'generation': None}, now=self.now + 1)
+        old_principal = self.principal
+        with self.db() as db:
+            saved = dict(ffxiv.owned(db, old_principal.owner, self.journey))
+            history_count = db.execute(select(func.count()).select_from(ffxiv_schema.receipts)).scalar_one()
+        self.principal = self.replacement_grant()
+        request = self.request('ffxiv', self.journey, self.evidence)
+        pending = self.invoke(setup.begin, request)
+        self.assertEqual(pending['state'], 'pending_review')
+        self.assertEqual(self.invoke(setup.begin, request), pending)
+        self.assertTrue(self.review_setup(pending, decision=None)['handover'])
+        with self.assertRaises(TrackerError) as foreign:
+            self.review_setup(pending, owner=2)
+        self.assertEqual(foreign.exception.status, 404)
+        with self.assertRaises(TrackerError) as unapproved:
+            self.invoke(setup.ffxiv_binding, request['operation_id'])
+        self.assertEqual(unapproved.exception.code, 'tracking_binding_not_ready')
+        with self.db() as db:
+            self.assertEqual(dict(ffxiv.owned(db, old_principal.owner, self.journey)), saved)
+        self.assertEqual(self.review_setup(pending)['state'], 'active')
+        with self.assertRaises(TrackerError):
+            self.review_setup(pending)
+        active = self.invoke(setup.status, request['operation_id'])
+        self.assertEqual(active, self.invoke(setup.begin, request))
+        self.assertEqual(active['journey_id'], self.journey)
+        binding = self.invoke(setup.ffxiv_binding, request['operation_id'])
+        self.assertEqual(binding['device_grant_id'], self.principal.grant)
+        self.assertEqual(binding['character_commitment'], saved['character_commitment'])
+        with self.db() as db:
+            self.assertEqual(dict(ffxiv.owned(db, old_principal.owner, self.journey)),
+                             {**saved, 'grant_id': self.principal.grant, 'revision': saved['revision'] + 1})
+            self.assertEqual(db.execute(select(func.count()).select_from(ffxiv_schema.journeys)).scalar_one(), 1)
+            self.assertEqual(db.execute(select(func.count()).select_from(ffxiv_schema.receipts)).scalar_one(),
+                             history_count)
+            self.assertIsNone(db.execute(select(schema.grants.c.revoked_at).where(
+                schema.grants.c.id == old_principal.grant)).scalar_one())
+            with self.assertRaises(TrackerError) as old_write:
+                ffxiv.control(db, old_principal, self.journey, {
+                    'expected_revision': saved['revision'] + 1, 'operation_id': str(uuid4()),
+                    'action': 'resume', 'generation': 'c' * 32,
+                }, now=self.now)
+            self.assertEqual(old_write.exception.code, 'ffxiv_browser_link_required')
+        self.revision = saved['revision'] + 1
+        self.mutate(ffxiv.control, {'action': 'resume', 'generation': 'd' * 32}, now=self.now + 1)
+
+    def test_handover_rejects_wrong_scope_installation_and_character(self):
+        self.linked()
+        original = self.principal
+        for options, evidence, expected in (
+            ({'same_installation': False}, self.evidence, 'tracking_recovery_required'),
+            ({'scope': SCOPES[2] + ' ' + ENROLLMENT_SCOPE}, self.evidence, 'insufficient_scope'),
+            ({}, {**self.evidence, 'character_commitment': 'c' * 64}, 'not_found'),
+            ({'owner': 2}, self.evidence, 'not_found'),
+        ):
+            with self.subTest(expected=expected):
+                self.principal = original
+                self.principal = self.replacement_grant(**options)
+                with self.assertRaises(TrackerError) as denied:
+                    self.request('ffxiv', self.journey, evidence)
+                self.assertEqual(denied.exception.code, expected)
+
+    def test_handover_rejects_expired_review_and_changed_binding(self):
+        self.linked()
+        self.principal = self.replacement_grant()
+        request = self.request('ffxiv', self.journey, self.evidence)
+        pending = self.invoke(setup.begin, request)
+        review_id = pending['review_path'].split('/')[-2]
+        with self.db() as db, self.assertRaises(TrackerError) as expired:
+            setup.review(db, self.principal.owner, review_id, 'approve', now=self.now + setup.TTL)
+        self.assertEqual(expired.exception.code, 'tracking_proof_expired')
+        with self.db() as db:
+            db.execute(update(ffxiv_schema.journeys).where(ffxiv_schema.journeys.c.id == self.journey)
+                       .values(revision=ffxiv_schema.journeys.c.revision + 1))
+        with self.assertRaises(TrackerError) as stale:
+            self.review_setup(pending)
+        self.assertEqual(stale.exception.code, 'tracking_binding_changed')
+
     def test_new_setup_commits_once_and_scoped_journal_and_duty_work_without_ai(self):
         self.narrow()
         data = self.request('ffxiv', None, self.evidence)
@@ -221,12 +310,20 @@ class FfxivSetupTests(SetupFixture, SimpleTestCase):
 
     @override_settings(CSRF_FAILURE_VIEW='questlog_ffxiv_journeys.tests.csrf_failure')
     def test_browser_review_requires_csrf_and_approves_only_exact_owner(self):
+        self.assert_browser_review(self.request('ffxiv', None, self.evidence), handover=False)
+
+    @override_settings(CSRF_FAILURE_VIEW='questlog_ffxiv_journeys.tests.csrf_failure')
+    def test_handover_browser_review_requires_csrf(self):
+        self.linked()
+        self.principal = self.replacement_grant()
+        self.assert_browser_review(self.request('ffxiv', self.journey, self.evidence), handover=True)
+
+    def assert_browser_review(self, data, *, handover):
         from types import SimpleNamespace
         from urllib.parse import urlencode
         from django.http import HttpResponse
         from django.middleware.csrf import get_token
 
-        data = self.request('ffxiv', None, self.evidence)
         pending = self.invoke(setup.begin, data)
         path = pending['review_path']
         review = path.split('/')[-2]
@@ -234,11 +331,12 @@ class FfxivSetupTests(SetupFixture, SimpleTestCase):
         token = get_token(request)
         with patch.object(views, 'session', self.db), \
                 patch.object(views, 'get_web_user', return_value=SimpleNamespace(id=self.principal.owner)), \
-                patch.object(views, 'render', return_value=HttpResponse()):
+                patch.object(views, 'render', return_value=HttpResponse()) as render:
             denied = self.factory.post(path, {'decision':'approve'})
             self.assertEqual(views.review(denied, review).status_code, 403)
             page = views.review(request, review)
             self.assertEqual(page['Referrer-Policy'], 'same-origin')
+            self.assertEqual(render.call_args.args[2]['handover'], handover)
             approved = self.factory.post(path, urlencode({'decision':'approve','csrfmiddlewaretoken':token}),
                                          content_type='application/x-www-form-urlencoded')
             approved.COOKIES['csrftoken'] = request.META['CSRF_COOKIE']

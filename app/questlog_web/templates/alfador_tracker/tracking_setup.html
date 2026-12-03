@@ -14,6 +14,7 @@
       <dt>Journey</dt><dd>{{ journey_name }}</dd>
       <dt>Desktop installation</dt><dd>{{ device_name }}</dd>
     </dl>
+    {% if handover %}<p>Resume this saved Journey with your current Desktop sign-in. Its recorded progress and history stay with the Journey.</p>{% endif %}
     <h2 class="text-xl font-semibold">Tracking on this Journey</h2>
     <ul class="my-3 list-disc pl-5">
       {% for category, availability in categories.items %}
@@ -24,7 +25,7 @@
     <form method="post" class="mt-6 flex gap-4">
       {% csrf_token %}
       <button type="submit" name="decision" value="deny" class="rounded border px-5 py-3">Cancel</button>
-      <button type="submit" name="decision" value="approve" class="rounded border border-violet-400 px-5 py-3">Enable tracking</button>
+      <button type="submit" name="decision" value="approve" class="rounded border border-violet-400 px-5 py-3">{% if handover %}Confirm connection{% else %}Enable tracking{% endif %}</button>
     </form>
   {% endif %}
 </main>
