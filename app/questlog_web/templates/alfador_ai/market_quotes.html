@@ -1,3 +1,22 @@
+{% if quote_refresh_script and personal.tickers %}
+<div class="stock-quotes" data-stock-quotes="{% url 'alfador_dashboard_quotes' %}" data-zone="{{ personal.day.zone|default:'' }}">
+  <p class="module-note" data-stock-feed{% if not market_quotes.feed %} hidden{% endif %}>Latest quotes · {{ market_quotes.feed }} · USD</p>
+  <div class="chart-data" data-stock-table{% if not watchlist_quotes %} hidden{% endif %}>
+    <table aria-label="Latest stock quotes">
+      <thead><tr><th scope="col">Ticker</th><th scope="col">Bid</th><th scope="col">Ask</th><th scope="col">As of</th></tr></thead>
+      <tbody>
+      {% for symbol, quote in watchlist_quotes %}
+        <tr><th scope="row">{{ symbol }}</th>
+          <td>{{ quote.bid|default:"—" }}</td><td>{{ quote.ask|default:"—" }}</td>
+          <td>{% if quote %}<time data-quote-time datetime="{{ quote.time }}">{{ quote.time|slice:":10" }} {{ quote.time|slice:"11:16" }} UTC</time>{% else %}—{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="module-note" data-stock-status role="status"{% if watchlist_quotes %} hidden{% endif %}>{% if market_quotes.status == 'disconnected' %}Alpaca Market Data is disconnected.{% elif market_quotes.status == 'unavailable' %}Quotes are temporarily unavailable.{% else %}Waiting for quotes…{% endif %}</p>
+</div>
+{% else %}
 {% if market_quotes.status == 'disconnected' %}
   <p class="module-note">Alpaca Market Data is disconnected.</p>
 {% elif market_quotes.status == 'unavailable' %}
@@ -23,4 +42,5 @@
   {% elif personal.tickers %}
     <p class="module-note">No quotes returned for these symbols.</p>
   {% endif %}
+{% endif %}
 {% endif %}

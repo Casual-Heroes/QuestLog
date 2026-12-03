@@ -8,8 +8,10 @@
   {% if weather_enabled %}
   {% csrf_token %}
   <p id="weather-summary" role="status">{% if personal.day.place %}Loading weather for {{ personal.day.place.label }}…{% else %}Choose a city or use your device location.{% endif %}</p>
+  <div class="weather-actions">
   <button class="button subtle" id="weather-device" type="button">Use device location</button>
   {% if personal.day.place %}<button class="button subtle" id="weather-city" type="button">Use saved city</button>{% endif %}
+  </div>
   <p class="module-note"><a href="{{ weather_credit.1 }}" rel="noreferrer">Weather by {{ weather_credit.0 }}</a></p>
   {% else %}<p id="weather-summary">Weather provider unavailable.</p>{% endif %}
   <p><a class="button subtle" href="?view=personal#day-settings" data-open-view="personal" data-open-focus="day-settings">Time &amp; weather settings</a></p>

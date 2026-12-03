@@ -7,10 +7,12 @@ from functools import lru_cache
 from pathlib import Path
 
 from django.conf import settings
-from django.http import HttpRequest, HttpResponse
+from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
+from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
+from django_ratelimit.core import is_ratelimited
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -20,7 +22,7 @@ from questlog_ffxiv_journeys import workspace as ffxiv
 from questlog_ffxiv_journeys.labels import label
 from . import dashboard_day, dashboard_handoffs, dashboard_personal, dashboard_youtube, market_quotes
 from .reminders import browser_panel
-from .web_body import ensure_browser_session, owner_only
+from .web_body import ensure_browser_session, owner_admin, owner_only
 
 ANIMATED_ASSETS = (
     'alfador_ai/dashboard-preview.aura-9613a677df58.css',
@@ -45,6 +47,7 @@ SECURITY_SNAPSHOT = (
     ('CVE-2026-129243', 'GeoServer', 'Nov 27'),
 )
 SECURITY_CATALOG_PATH = Path(__file__).with_name('dashboard_security_snapshot.json')
+REFRESH_ASSETS = ('alfador_ai/dashboard-refresh.785045191a94.css', 'alfador_ai/dashboard-refresh.d38b2a70b52e.js', 'alfador_ai/dashboard-quotes.b15d2816b419.js')
 DASHBOARD_CHAT_ASSET = 'alfador_ai/dashboard-chat.cf2bc6581f96.js'
 
 
@@ -123,6 +126,9 @@ def dashboard_home(request: HttpRequest) -> HttpResponse:
                                 status=503, content_type='text/plain; charset=utf-8')
         response['Retry-After'] = '60'
         return protect_dashboard(response)
+    refresh_enabled = all((static_root / name).is_file() for name in REFRESH_ASSETS)
+    if refresh_enabled:
+        assets = REFRESH_ASSETS[:2]
     ensure_browser_session(request)
     owner_id = request.web_user.id
     view = request.GET.get('view')
@@ -159,10 +165,35 @@ def dashboard_home(request: HttpRequest) -> HttpResponse:
         'weather_enabled': dashboard_day.weather_enabled(),
         'weather_credit': dashboard_day.weather_credit(),
         'day_script': 'alfador_ai/dashboard-day.b60284d4eba6.js',
+        'quote_refresh_script': REFRESH_ASSETS[2] if refresh_enabled else None,
         'personal_notice': dashboard_personal.MESSAGES.get(request.GET.get('personal')),
         'ffxiv_journey': ffxiv_journey_summary(request.web_user),
     })
     return protect_dashboard(response, live=True)
+
+
+@never_cache
+@require_GET
+def dashboard_quotes(request: HttpRequest) -> HttpResponse:
+    owner = owner_admin(request)
+    if owner is None:
+        return JsonResponse({'status': 'denied'}, status=404)
+    if is_ratelimited(request, group='alfador-dashboard-quotes', key=lambda _group, _request: str(owner.id),
+                      rate='8/m', method='GET', increment=True):
+        response = JsonResponse({'status': 'limited'}, status=429)
+        response['Retry-After'] = '60'
+        return response
+    personal = dashboard_personal.panel(owner.id)
+    if personal is None:
+        return JsonResponse({'status': 'unavailable'}, status=503)
+    tickers = personal['tickers']
+    quotes = market_quotes.panel(tickers)
+    if quotes['status'] != 'ready':
+        return JsonResponse({'status': quotes['status']}, status=503)
+    return JsonResponse({
+        'status': 'ready', 'feed': quotes['feed'],
+        'rows': [{'symbol': symbol, 'quote': quotes['rows'].get(symbol)} for symbol in tickers],
+    })
 
 
 @require_GET
