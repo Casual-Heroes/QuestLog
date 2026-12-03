@@ -31,8 +31,10 @@ class AlfadorWebBodyTests(SimpleTestCase):
         )
 
     def test_page_resolves_and_only_it_enables_microphone(self):
-        self.assertIs(resolve('/alfador/').func, web_body.page)
-        for path, value in (('/alfador/', 'self'), ('/alfador/dock/', 'self'),
+        chat = resolve('/alfador/chat/').func(self.request('get', '/alfador/chat/'))
+        self.assertEqual(chat.status_code, 302)
+        self.assertEqual(chat['Location'], '/alfador/')
+        for path, value in (('/alfador/dock/', 'self'),
                             ('/alfador/character/', '')):
             response = SecurityMiddleware(resolve(path).func)(self.request('get', path))
             self.assertEqual(response.status_code, 200)
@@ -42,14 +44,24 @@ class AlfadorWebBodyTests(SimpleTestCase):
                 self.assertEqual(response['X-Frame-Options'], 'SAMEORIGIN')
                 self.assertIn("frame-ancestors 'self'", response['Content-Security-Policy'])
                 self.assertNotIn(b'id="ffxiv-handoff"', response.content)
-            if path == '/alfador/':
-                self.assertContains(response, 'Alfador control panel')
-                self.assertIn("frame-ancestors 'none'", response['Content-Security-Policy'])
 
     def test_other_account_cannot_poll(self):
         self.owner.return_value = SimpleNamespace(id=8, is_admin=True)
         with self.assertRaises(Http404):
             web_body.events(self.request('get', '/alfador/events/'))
+        self.upstream.assert_not_called()
+
+    def test_character_uses_dashboard_art_with_same_origin_assets(self):
+        path = '/alfador/character/'
+        response = SecurityMiddleware(resolve(path).func)(self.request('get', path))
+        for asset in ('dashboard-alfador.webp', 'dashboard-janus-body.webp',
+                      'dashboard-janus-tail.webp', 'web-character.096f226d7849.css',
+                      'web-character.409e53b5169a.js'):
+            self.assertContains(response, asset)
+        self.assertNotContains(response, 'user-assets.meldstudio.co')
+        self.assertIn("img-src 'self'", response['Content-Security-Policy'])
+        self.assertIn("frame-ancestors 'self'", response['Content-Security-Policy'])
+        self.assertEqual(response['X-Frame-Options'], 'SAMEORIGIN')
         self.upstream.assert_not_called()
 
     def test_session_and_input_response_do_not_forward_core_credentials(self):
@@ -128,7 +140,7 @@ class AlfadorWebBodyTests(SimpleTestCase):
             web_body.history(self.request('get', route))
         self.assertEqual(self.upstream.call_count, 1)
 
-    def test_control_panel_shows_upcoming_reminders_and_uses_private_refresh(self):
+    def test_reminders_use_private_refresh(self):
         route = '/alfador/reminders/'
         self.assertIs(resolve(route).func, web_body.reminder_panel)
         panel = {'items': [
@@ -137,12 +149,6 @@ class AlfadorWebBodyTests(SimpleTestCase):
             {'label': 'Due task', 'status': 'due',
              'display_due': 'Sun, Nov 29 at 9:00 AM EST', 'local_due': '2026-11-29T09:00-05:00'}]}
         with patch('app.alfador_ai.reminders.browser_panel', return_value=panel) as query:
-            response = web_body.page(self.request('get', '/alfador/'))
-            self.assertContains(response, '&lt;work task&gt;')
-            self.assertContains(response, 'Mon, Nov 30 at 7:00 PM EST')
-            self.assertContains(response, 'Due · Sun, Nov 29 at 9:00 AM EST')
-            self.assertNotContains(response, 'id="ffxiv-handoff"')
-            self.assertContains(response, 'Older messages')
             api = web_body.reminder_panel(self.request('get', route))
             self.assertIn('no-store', api['Cache-Control'])
             self.assertEqual(json.loads(api.content), {'schema': web_body.SCHEMA, **panel})
@@ -153,22 +159,19 @@ class AlfadorWebBodyTests(SimpleTestCase):
                 web_body.reminder_panel(self.request('get', route))
             self.assertEqual(query.call_count, before)
 
-    def test_panel_renders_if_previous_worker_has_no_reminders_route(self):
+    def test_quick_chat_renders_if_previous_worker_has_no_reminders_route(self):
         from types import ModuleType
         from django.shortcuts import render
         from django.test import override_settings
-        from app.alfador_ai import reminders, urls
+        from app.alfador_ai import urls
 
         legacy = ModuleType('legacy_alfador_panel_urls')
         legacy.urlpatterns = [route for route in urls.urlpatterns if route.name != 'alfador_web_reminders']
-        request = self.request('get', '/alfador/')
-        upcoming = {'items': [{'label': 'Saved task', 'status': 'scheduled',
-                               'display_due': 'Monday at 7:00 PM', 'local_due': '2026-11-30T19:00-05:00'}]}
-        with (patch.object(reminders, 'browser_panel', return_value=upcoming),
-              override_settings(ROOT_URLCONF=legacy)):
-            # The old worker reads the new template before its next restart.
-            reply = render(request, 'alfador_ai/web_body.html', {'alfador_reminders': reminders.due_panel(7)})
-        self.assertContains(reply, 'Saved task')
+        request = self.request('get', '/alfador/dock/')
+        with override_settings(ROOT_URLCONF=legacy):
+            reply = render(request, 'alfador_ai/web_body.html')
+        self.assertContains(reply, 'Alfador quick chat')
+        self.assertContains(reply, 'Older messages')
         self.assertNotContains(reply, 'data-reminders=')
 
     def test_core_handoff_requires_dedicated_configured_https_credential(self):
@@ -232,6 +235,7 @@ class AlfadorWebBodyTests(SimpleTestCase):
             response = application(self.request('get', path))
             self.assertContains(response, 'id="alfador-launcher"')
             self.assertContains(response, 'data-dock="/alfador/dock/"')
+            self.assertContains(response, 'dashboard-alfador.webp')
             self.assertEqual(response.content.count(b'id="alfador-launcher"'), 1)
             self.assertIn('microphone=(self)', response['Permissions-Policy'])
             self.assertIn('private', response['Cache-Control'])

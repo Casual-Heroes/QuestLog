@@ -29,14 +29,19 @@ def access(client, db, owner, capability):
         gmail_views.key(gmail_views.grants, owner, capability))).mappings().first()
     if row is None:
         return None, None
-    refresh = gmail_views.cipher().decrypt(row['credential'].encode()).decode()
-    response = google_json(client, 'POST', GOOGLE_TOKEN_ENDPOINT, data={'grant_type': 'refresh_token',
+    return row, refresh_headers(client, config, capability, row['credential'])
+
+
+def refresh_headers(client, config, capability, credential, *, request_timeout=8):
+    refresh = gmail_views.cipher().decrypt(credential.encode()).decode()
+    response = google_json(client, 'POST', GOOGLE_TOKEN_ENDPOINT, request_timeout=request_timeout,
+                           data={'grant_type': 'refresh_token',
         'refresh_token': refresh, 'client_id': config.client_id,
         'client_secret': config.client_secret})
     # A refresh may omit scope and inherit it from the previously verified grant.
     if 'scope' in response:
         verify_scope(response['scope'], capability)
-    return row, {'Authorization': 'Bearer ' + bounded_token(response.get('access_token'))}
+    return {'Authorization': 'Bearer ' + bounded_token(response.get('access_token'))}
 
 
 def find(db, owner, args):

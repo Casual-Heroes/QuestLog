@@ -158,3 +158,43 @@ def approve_sender(db,identity,data,owner):
         'sha256':prepared['sha256'],'plan_digest':prepared['plan_digest']})
     require_approvable(db,result)
     return result
+
+
+def owner_action(row: dict) -> str | None:
+    """Return the exact owner action available from a reviewed sender packet."""
+    packet = row.get('context') or {}
+    readiness = row.get('execution') or {}
+    if (row['status'] not in ('pending_review', 'ready')
+            or packet.get('kind') != 'action_request'
+            or packet.get('approval_ready') is not True
+            or readiness.get('approval_available') is not True):
+        return None
+    if readiness.get('continuation'):
+        return 'start_work' if readiness.get('start_work_available') is True else None
+    return 'approve_sender'
+
+
+def pending_owner_reviews(db, *, owner: int | None = None, since: int | None = None) -> list[dict]:
+    """Start from the dispatcher queue so reports cannot bury actionable reviews."""
+    from sqlalchemy import select
+    from questlog_dispatcher import state, workflow
+    from . import supporting
+
+    policy = state.latest(db, 'dispatcher_policy', state.SEED, required=False)
+    if not policy or not policy['enabled']:
+        return []
+    owner = policy['owner_id'] if owner is None else owner
+    task_ids = {row['id'] for row in state.all_latest(db, 'dispatcher_task')
+                if row['state'] == 'pending_approval' and row['owner_id'] == owner}
+    if not task_ids:
+        return []
+    identities = {row['review_id'] for row in state.all_latest(db, workflow.FAMILY)
+                  if row['id'] in task_ids and row.get('review_id')}
+    table = h.reviews
+    query = select(table).where(table.c.id.in_(identities), supporting.visible(),
+                                table.c.status.in_(('pending_review', 'ready')))
+    if since is not None:
+        query = query.where(table.c.created_at >= since)
+    rows = db.execute(query.order_by(table.c.created_at.desc(), table.c.id)).mappings().all()
+    resolved = attach(db, context.attach(db, [h.public(row) for row in rows]), completions={})
+    return [row for row in resolved if owner_action(row)]

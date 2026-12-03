@@ -41,9 +41,10 @@ let historyReadFailed = false;
 
 function animate(nextState) {
   state = nextState;
-  character.contentWindow?.postMessage({ alfadorState: state }, location.origin);
+  if (character) character.contentWindow?.postMessage({ alfadorState: state }, location.origin);
+  else document.dispatchEvent(new CustomEvent("alfador-voice-state", { detail: state }));
 }
-character.addEventListener("load", () => animate(state));
+character?.addEventListener("load", () => animate(state));
 
 function controls() {
   byId("connect").hidden = connected;

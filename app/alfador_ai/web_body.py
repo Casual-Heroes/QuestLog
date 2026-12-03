@@ -67,7 +67,8 @@ def owner_only(view=None, *, sign_in=False):
             and not request.session.get('web_user_id')
         ):
             login = reverse('questlog_web_login')
-            return redirect(f"{login}?{urlencode({'next': reverse('alfador_web')})}")
+            destination = reverse(sign_in, kwargs=kwargs) if isinstance(sign_in, str) else reverse('alfador_web')
+            return redirect(f"{login}?{urlencode({'next': destination})}")
         if user is None:
             raise Http404
         request.web_user = user
@@ -75,49 +76,40 @@ def owner_only(view=None, *, sign_in=False):
     return wrapped
 
 
-def render_body(request, *, dock=False):
+def ensure_browser_session(request):
     if 'alfador_web_session' not in request.session:
         request.session['alfador_web_session'] = uuid4().hex
-    context = {'alfador_dock': dock}
-    if not dock:
-        from .reminders import browser_panel
-
-        context['alfador_reminders'] = browser_panel(request.web_user.id)
-        context['alfador_reminder_url'] = reverse('alfador_web_reminders')
-    response = render(request, 'alfador_ai/web_body.html', context)
-    response.alfador_web_microphone = True
-    response['Referrer-Policy'] = 'no-referrer'
-    frame_ancestors = "'self'" if dock else "'none'"
-    response['Content-Security-Policy'] = (
-        "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; "
-        "connect-src 'self'; frame-src 'self'; media-src 'self'; manifest-src 'self'; "
-        f"form-action 'self'; frame-ancestors {frame_ancestors}; base-uri 'none'"
-    )
-    return response
-
-
-@require_GET
-@owner_only(sign_in=True)
-def page(request):
-    return render_body(request)
 
 
 @require_GET
 @owner_only
 @xframe_options_sameorigin
 def dock(request):
-    return render_body(request, dock=True)
+    ensure_browser_session(request)
+    response = render(request, 'alfador_ai/web_body.html')
+    response.alfador_web_microphone = True
+    response['Referrer-Policy'] = 'no-referrer'
+    response['Content-Security-Policy'] = (
+        "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; "
+        "connect-src 'self'; frame-src 'self'; media-src 'self'; manifest-src 'self'; "
+        "form-action 'self'; frame-ancestors 'self'; base-uri 'none'"
+    )
+    return response
 
 
 @require_GET
 @owner_only
 @xframe_options_sameorigin
 def character(request):
-    response = render(request, 'alfador_ai/web_character.html')
+    from .dashboard_preview import ANIMATED_ASSETS
+
+    response = render(request, 'alfador_ai/web_character.html', {
+        'dashboard_style': ANIMATED_ASSETS[0],
+    })
     response['Referrer-Policy'] = 'no-referrer'
     response['Content-Security-Policy'] = (
-        "default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; "
-        "img-src https://user-assets.meldstudio.co; frame-ancestors 'self'; base-uri 'none'"
+        "default-src 'none'; style-src 'self'; script-src 'self'; "
+        "img-src 'self'; frame-ancestors 'self'; base-uri 'none'"
     )
     return response
 
@@ -419,8 +411,7 @@ def history(request):
 def settings_page(request):
     from .reminders import browser_panel
 
-    if 'alfador_web_session' not in request.session:
-        request.session['alfador_web_session'] = uuid4().hex
+    ensure_browser_session(request)
 
     context = {'alfador_reminders': browser_panel(request.web_user.id),
                'timing_saved': request.GET.get('saved') == 'timing'}
@@ -428,9 +419,46 @@ def settings_page(request):
 
     context['alfador_gmail'] = gmail_views.panel(request.web_user.id)
     context['alfador_gmail_notice'] = gmail_views.ERRORS.get(request.GET.get('gmail'))
-    from .calendar_sync import panel as calendar_panel
+    from . import calendar_sync
 
-    context['alfador_calendar'] = calendar_panel(request.web_user.id)
+    calendar = calendar_sync.panel(request.web_user.id)
+    context['alfador_calendar'] = calendar
+    if calendar and calendar['connected'] and request.GET.get('calendar') == 'choose':
+        context['calendar_picker_open'] = True
+        context['reminder_calendar_choices'] = calendar_sync.picker_choices(request.web_user.id)
+    context['alfador_calendar_configured'] = gmail_views.config('calendar') is not None
+    context['alfador_calendar_callback'] = gmail_views.CALENDAR_CALLBACK
+    from . import personal_agenda, personal_read
+
+    from . import market_quotes
+
+    context['market_configured'] = market_quotes.configured()
+    context['alfador_personal_access'] = personal_read.panel(request.web_user.id)
+    context['alfador_agenda'] = personal_agenda.panel(request.web_user.id, context['alfador_personal_access'])
+    context['alfador_agenda_callback'] = gmail_views.AGENDA_CALLBACK
+    context['alfador_agenda_notice'] = {
+        'saved': 'Agenda calendar saved.',
+        'expired': 'The agenda connection expired. Try again.',
+        'denied': 'Calendar read access was not granted.',
+        'failed': 'The agenda calendar could not be connected right now.',
+    }.get(request.GET.get('agenda'))
+    context['alfador_personal_notice'] = {
+        'saved': 'Personal access preference saved.',
+        'unavailable': 'Personal access could not be saved.',
+    }.get(request.GET.get('personal_access'))
+    from .dashboard_youtube import connection as youtube_connection
+
+    context['alfador_youtube'] = youtube_connection(request.web_user.id)
+    from .dashboard_preview import ANIMATED_ASSETS
+
+    context['dashboard_style'] = ANIMATED_ASSETS[0]
+    context['alfador_youtube_callback'] = gmail_views.YOUTUBE_CALLBACK
+    context['alfador_youtube_notice'] = {
+        'expired': 'The YouTube connection attempt expired. Try again.',
+        'denied': 'YouTube access was not granted.',
+        'failed': 'YouTube could not be connected right now.',
+    }.get(request.GET.get('youtube'))
+    context['calendar_selection_failed'] = request.GET.get('calendar') == 'failed'
     context['alfador_calendar_notice'] = {
         'saved': 'Reminder calendar saved.',
         'expired': 'This Calendar connection expired. Try again.',
@@ -441,7 +469,7 @@ def settings_page(request):
     # Chromium keeps a usable Origin for same-origin forms with this policy.
     response['Referrer-Policy'] = 'same-origin'
     response['Content-Security-Policy'] = (
-        "default-src 'none'; style-src 'self'; form-action 'self'; "
+        "default-src 'none'; style-src 'self'; font-src 'self'; form-action 'self'; "
         "frame-ancestors 'none'; base-uri 'none'"
     )
     response['X-Frame-Options'] = 'DENY'

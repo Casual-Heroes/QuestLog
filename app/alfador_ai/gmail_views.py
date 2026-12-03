@@ -6,6 +6,7 @@ import time
 
 import httpx
 from cryptography.fernet import InvalidToken
+from django.conf import settings as django_settings
 from django.http import Http404, HttpResponseBadRequest
 from django.shortcuts import redirect, render
 from django.views.decorators.csrf import csrf_protect
@@ -42,6 +43,8 @@ attempts = Table(
     **mysql,
 )
 LABELS = {'read': 'Read Gmail on request', 'reminders': 'Email my reminders'}
+YOUTUBE_CALLBACK = 'https://questlog.casual-heroes.com/alfador/youtube/callback/'
+AGENDA_CALLBACK = 'https://questlog.casual-heroes.com/alfador/agenda/callback/'
 CALENDAR_LABEL = 'Connect Google Calendar'
 CALENDAR_CALLBACK = 'https://questlog.casual-heroes.com/alfador/calendar/callback/'
 ERRORS = {
@@ -53,6 +56,22 @@ ERRORS = {
 
 
 def config(capability=None):
+    if capability == 'youtube':
+        try:
+            return ClientConfig(django_settings.YOUTUBE_CLIENT_ID,
+                                django_settings.YOUTUBE_CLIENT_SECRET, YOUTUBE_CALLBACK)
+        except ValueError:
+            return None
+    if capability == 'agenda':
+        client = os.environ.get('ALFADOR_AGENDA_CLIENT_ID', '')
+        if client in {os.environ.get('ALFADOR_CALENDAR_CLIENT_ID', ''),
+                      os.environ.get('ALFADOR_GMAIL_CLIENT_ID', ''),
+                      django_settings.YOUTUBE_CLIENT_ID}:
+            return None
+        try:
+            return ClientConfig(client, os.environ.get('ALFADOR_AGENDA_CLIENT_SECRET', ''), AGENDA_CALLBACK)
+        except ValueError:
+            return None
     calendar = capability == 'calendar'
     prefix = 'ALFADOR_CALENDAR' if calendar else 'ALFADOR_GMAIL'
     callback_url = CALENDAR_CALLBACK if calendar else CALLBACK
@@ -95,13 +114,13 @@ def panel(owner):
         return None
     connected = dict(rows)
     return [{'id': capability, 'label': label, 'mailbox': connected.get(capability)}
-            for capability, label in LABELS.items()]
+            for capability, label in LABELS.items() if capability == 'read']
 
 
-def returned(error=None, *, calendar=False):
+def returned(error=None, *, calendar=False, youtube=False, agenda=False):
     response = redirect('alfador_web_settings')
     if error:
-        response['Location'] += ('?calendar=' if calendar else '?gmail=') + error
+        response['Location'] += ('?agenda=' if agenda else '?youtube=' if youtube else '?calendar=' if calendar else '?gmail=') + error
     response['Referrer-Policy'] = 'no-referrer'
     return response
 
@@ -109,12 +128,14 @@ def returned(error=None, *, calendar=False):
 @require_POST
 @owner_only
 @csrf_protect
-def manage(request, calendar=False):
+def manage(request, calendar=False, youtube=False, agenda=False):
     scopes, actions = request.POST.getlist('capability'), request.POST.getlist('action')
-    allowed = {'calendar'} if calendar else LABELS
+    allowed = {'agenda'} if agenda else {'youtube'} if youtube else {'calendar'} if calendar else LABELS
     if len(scopes) != 1 or scopes[0] not in allowed or actions not in (['connect'], ['disconnect']):
         return HttpResponseBadRequest('Invalid connection capability or action.')
     owner, capability = request.web_user.id, scopes[0]
+    if capability == 'reminders' and actions == ['connect']:
+        return HttpResponseBadRequest('Use Google Calendar for reminder delivery.')
     settings = config(capability)
     if settings is None:
         raise Http404
@@ -126,6 +147,8 @@ def manage(request, calendar=False):
             db.execute(delete(attempts).where(key(attempts, owner, capability)))
             if consent is None:
                 db.execute(delete(grants).where(key(grants, owner, capability)))
+                if agenda:
+                    service.audit(db, 'agenda_access', 'revoke', owner=owner)
                 if calendar:
                     from .calendar_sync import targets
 
@@ -136,13 +159,13 @@ def manage(request, calendar=False):
                     browser=browser, state=hashed(consent.state), verifier=verifier,
                     expires_at=int(time.time()) + 600))
     except (Denied, SQLAlchemyError, ValueError):
-        return returned('failed', calendar=calendar)
+        return returned('failed', calendar=calendar, youtube=youtube, agenda=agenda)
     if consent is None:
-        return returned()
+        return returned(calendar=calendar, youtube=youtube, agenda=agenda)
     # A navigation link works with the panel's same-origin form CSP.
     response = render(request, 'alfador_ai/gmail_consent.html', {
-        'google_title': 'Connect Google Calendar' if calendar else 'Connect Gmail',
-        'gmail_label': CALENDAR_LABEL if calendar else LABELS[capability], 'google_consent_url': consent.url,
+        'google_title': 'Connect Calendar for reading' if agenda else 'Connect YouTube' if youtube else 'Connect Google Calendar' if calendar else 'Connect Gmail',
+        'gmail_label': 'Read events on one selected calendar' if agenda else 'Read uploads and channel analytics, including estimated earnings' if youtube else CALENDAR_LABEL if calendar else LABELS[capability], 'google_consent_url': consent.url,
     })
     response['Referrer-Policy'] = 'no-referrer'
     return response
@@ -150,12 +173,13 @@ def manage(request, calendar=False):
 
 @require_GET
 @owner_only
-def callback(request, calendar=False):
-    if config('calendar' if calendar else None) is None:
+def callback(request, calendar=False, youtube=False, agenda=False):
+    channel = 'agenda' if agenda else 'youtube' if youtube else 'calendar' if calendar else None
+    if config(channel) is None:
         raise Http404
     states, codes = request.GET.getlist('state'), request.GET.getlist('code')
     if len(states) != 1 or not 32 <= len(states[0]) <= 128:
-        return returned('expired', calendar=calendar)
+        return returned('expired', calendar=calendar, youtube=youtube, agenda=agenda)
     owner, proof = request.web_user.id, hashed(states[0])
     browser = browser_binding(request)
     try:
@@ -165,11 +189,12 @@ def callback(request, calendar=False):
             row = db.execute(select(attempts).where(match)).mappings().first()
             if (row is None or not compare_digest(browser, row['browser'])
                     or row['expires_at'] <= time.time() or not row['verifier']
-                    or (row['capability'] == 'calendar') != calendar):
-                return returned('expired', calendar=calendar)
+                    or (row['capability'] if row['capability'] not in LABELS else None) != channel
+                    or row['capability'] == 'reminders'):
+                return returned('expired', calendar=calendar, youtube=youtube, agenda=agenda)
             if 'error' in request.GET or len(codes) != 1:
                 db.execute(delete(attempts).where(match))
-                return returned('denied', calendar=calendar)
+                return returned('denied', calendar=calendar, youtube=youtube, agenda=agenda)
             capability = row['capability']
             verifier = cipher().decrypt(row['verifier'].encode()).decode()
             # Claim once before contacting Google. A newer connect or disconnect
@@ -181,18 +206,18 @@ def callback(request, calendar=False):
         except Unavailable:
             with session() as db:
                 db.execute(delete(attempts).where(match))
-            return returned('failed', calendar=calendar)
+            return returned('failed', calendar=calendar, youtube=youtube, agenda=agenda)
         with session() as db:
             service.account(db, owner)
             live = db.execute(select(attempts.c.expires_at).where(match)).scalar_one_or_none()
             if live is None or live <= time.time():
-                return returned('expired', calendar=calendar)
+                return returned('expired', calendar=calendar, youtube=youtube, agenda=agenda)
             db.execute(delete(attempts).where(match))
             if calendar:
                 from .calendar_sync import targets
 
                 db.execute(delete(targets).where(targets.c.owner_id == owner))
-            else:
+            elif not youtube and not agenda:
                 identities = db.execute(select(grants.c.subject).where(
                     grants.c.owner_id == owner, grants.c.capability.in_(tuple(LABELS)))).scalars().all()
                 if any(subject != grant.subject for subject in identities):
@@ -202,6 +227,8 @@ def callback(request, calendar=False):
                 subject=grant.subject, mailbox=grant.mailbox,
                 credential=cipher().encrypt(grant.refresh.encode()).decode(),
                 connected_at=int(time.time())))
+            if agenda:
+                service.audit(db, 'agenda_connection', owner=owner)
     except (Denied, InvalidToken, SQLAlchemyError, ValueError):
-        return returned('failed', calendar=calendar)
-    return returned()
+        return returned('failed', calendar=calendar, youtube=youtube, agenda=agenda)
+    return returned(calendar=calendar, youtube=youtube, agenda=agenda)

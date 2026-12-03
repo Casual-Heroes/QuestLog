@@ -1,0 +1,74 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ handoff.title }} · Alfador</title>
+  <link rel="stylesheet" href="{% static dashboard_style %}">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="button subtle" href="{% url 'alfador_web' %}{% if not handoff.action %}?mail=outbox{% endif %}#handoff-messages">Back to Alfador Messages</a>
+    </div>
+  </header>
+  <main class="dashboard">
+    <article class="panel handoff settings-card">
+      <p class="decision-status" data-state="{{ handoff.tone }}">{{ handoff.status }}</p>
+      <h1>{{ handoff.title }}</h1>
+      <p class="route"><strong>{{ handoff.publisher }}</strong>{% if handoff.target %} <span aria-hidden="true">→</span><span class="sr-only">to</span> <strong>{{ handoff.target }}</strong>{% endif %}</p>
+      {% with packet=record.context detail=record.context.description evidence=record.execution.verified_receipt continuation=record.execution.continuation %}
+      {% if handoff.summary %}<p>{{ handoff.summary }}</p>{% endif %}
+      <dl class="handoff-facts">
+        {% if detail.requested_action %}<div><dt>Requested action</dt><dd>{{ detail.requested_action|cut:"_" }}</dd></div>{% endif %}
+        {% if detail.install_location %}<div><dt>Target location</dt><dd>{{ detail.install_location }}</dd></div>{% endif %}
+        <div><dt>Artifact SHA-256</dt><dd><code>{{ record.sha256 }}</code></dd></div>
+        {% if detail.changes %}<div><dt>Changes</dt><dd>{% for change in detail.changes %}<p>{{ change }}</p>{% endfor %}</dd></div>{% endif %}
+        {% if detail.prerequisites %}<div><dt>Prerequisites</dt><dd>{% for requirement in detail.prerequisites %}<p>{{ requirement }}</p>{% endfor %}</dd></div>{% endif %}
+        {% if detail.restart_impact %}<div><dt>Restart impact</dt><dd>{{ detail.restart_impact }}</dd></div>{% endif %}
+        {% if detail.rollback %}<div><dt>Rollback</dt><dd>{{ detail.rollback }}</dd></div>{% endif %}
+        {% if detail.proposed_command %}<div><dt>Exact proposed instruction</dt><dd>{{ detail.proposed_command|linebreaksbr }}</dd></div>{% endif %}
+        {% if continuation %}
+        <div><dt>Follow-on task included in this decision</dt><dd>
+          {{ continuation.candidate.action }} · {{ continuation.worktree }}<br>
+          {{ continuation.candidate.instructions|linebreaksbr }}<br>
+          {% for check in continuation.candidate.checks %}{{ check }}{% if not forloop.last %}, {% endif %}{% endfor %}<br>
+          <code>{{ continuation.candidate_digest }}</code>
+        </dd></div>
+        {% endif %}
+        {% if evidence %}<div><dt>Verified result receipt</dt><dd>{{ evidence.receipt_name }}<br><code>{{ evidence.receipt_sha256 }}</code></dd></div>{% endif %}
+        {% if record.followup.message %}
+        <div><dt>Decision delivery</dt><dd>
+          {% if record.followup.message.published %}Published to the device exchange{% else %}Waiting for device exchange delivery{% endif %}
+          {% if record.followup.message.recipients %} · {{ record.followup.message.recipients|join:", " }}{% endif %}
+        </dd></div>
+        {% endif %}
+      </dl>
+      {% if packet.document_text %}<details class="chart-data"><summary>Handoff document</summary><p>{{ packet.document_text|linebreaksbr }}</p></details>{% endif %}
+      {% if record.followup.team_reports %}
+      <details class="chart-data"><summary>Device receipts and updates</summary>
+        {% for report in record.followup.team_reports|slice:":12" %}
+        <p><strong>{{ report.recipient }} · {{ report.status }}</strong> {{ report.summary }}</p>
+        {% endfor %}
+      </details>
+      {% endif %}
+      {% if handoff.action %}
+      <form method="post" class="handoff-actions">
+        {% csrf_token %}
+        <input type="hidden" name="revision" value="{{ record.revision }}">
+        <input type="hidden" name="sha256" value="{{ record.sha256 }}">
+        <input type="hidden" name="context_digest" value="{{ packet.context_digest }}">
+        <input type="hidden" name="plan_digest" value="{{ record.plan_digest|default_if_none:'' }}">
+        <input type="hidden" name="continuation_digest" value="{{ continuation.candidate_digest|default:'' }}">
+        <label for="reject-reason">Reason if rejecting</label>
+        <textarea id="reject-reason" name="reason" rows="2" maxlength="1200"></textarea>
+        <button class="button primary" name="decision" value="approve">Approve request</button>
+        <button class="button subtle" name="decision" value="reject">Reject request</button>
+      </form>
+      {% elif handoff.execution %}<p>{{ handoff.execution }}</p>{% endif %}
+      {% endwith %}
+    </article>
+  </main>
+</body>
+</html>

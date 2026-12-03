@@ -1,0 +1,15 @@
+<section class="panel settings-card" aria-labelledby="personal-access-title">
+  <h2 id="personal-access-title">Personal data access</h2>
+  <p>Alfador can read your saved watchlist, trips, day settings and workouts when you ask.</p>
+  {% if alfador_personal_notice %}<p role="status">{{ alfador_personal_notice }}</p>{% endif %}
+  {% if alfador_personal_access is not None %}
+  <form action="{% url 'alfador_personal_access' %}" method="post">
+    {% csrf_token %}
+    {% if alfador_personal_access.personal_enabled %}
+      <button class="button" name="enabled" value="no">Stop sharing Personal</button>
+    {% else %}
+      <button class="button" name="enabled" value="yes">Share Personal with Alfador</button>
+    {% endif %}
+  </form>
+  {% else %}<p>Personal access settings are temporarily unavailable.</p>{% endif %}
+</section>

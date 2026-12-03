@@ -1,4 +1,4 @@
-"""One bounded tick of the owner-opted-in Gmail reminder delivery."""
+"""One bounded tick of the owner's Google Calendar reminder delivery."""
 import os
 
 
@@ -8,7 +8,6 @@ def main():
 
     django.setup()
     from sqlalchemy.exc import SQLAlchemyError
-    from .gmail_delivery import send_due
     from .calendar_sync import sync_one
     from .protocol import Denied
     from .reminders import owner_setting
@@ -16,14 +15,12 @@ def main():
     owner = owner_setting()
     if owner is None:
         return 0
-    failed = False
-    for provider, tick in (('Gmail', send_due), ('Calendar', sync_one)):
-        try:
-            tick(owner)
-        except (SQLAlchemyError, Denied):
-            print(f'Alfador {provider} reminder check unavailable.')
-            failed = True
-    return int(failed)
+    try:
+        sync_one(owner)
+    except (SQLAlchemyError, Denied):
+        print('Alfador Calendar reminder check unavailable.')
+        return 1
+    return 0
 
 
 if __name__ == '__main__':

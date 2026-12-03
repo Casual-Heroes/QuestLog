@@ -1,0 +1,50 @@
+{% load static %}
+      <section class="panel security" aria-labelledby="security-title"{% if organized_preview %} data-panel-view="security"{% if dashboard_view != "security" %} hidden{% endif %}{% endif %}>
+        <div class="panel-heading"><span class="icon" aria-hidden="true">&#xf3ed;</span><h2 id="security-title">Security Watch</h2></div>
+        {% if targeted_preview %}
+        <fieldset id="security-configure" class="security-options" tabindex="-1">
+          <legend>Products to follow</legend>
+          <div id="security-topics" class="security-topics">
+            <label><input type="checkbox" value="python" checked> Python</label>
+            <label><input type="checkbox" value="django" checked> Django</label>
+            <label><input type="checkbox" value="linux" checked> Linux</label>
+            <label><input type="checkbox" value="windows" checked> Windows</label>
+            <label><input type="checkbox" value="mariadb" checked> MariaDB</label>
+            <label><input type="checkbox" value="postgresql"> PostgreSQL</label>
+            <label><input type="checkbox" value="mysql"> MySQL</label>
+            <label><input type="checkbox" value="sql server"> SQL Server</label>
+          </div>
+          <form id="security-product-form" class="inline-form">
+            <label for="security-product" class="sr-only">Additional security product</label>
+            <input id="security-product" maxlength="40" placeholder="Add a product, e.g. nginx" required autocomplete="off">
+            <button class="button">Follow product</button>
+          </form>
+          <ul id="security-custom" class="security-custom" aria-label="Additional followed products" hidden></ul>
+          <p id="security-custom-note" class="module-note" role="status">Watch settings apply in this browser tab.</p>
+        </fieldset>
+        <label class="task"><input id="security-exploited" type="checkbox"> CISA known exploited only</label>
+        <label for="security-search" class="security-search">Find in watched advisories
+          <input id="security-search" type="search" maxlength="64" placeholder="Product or CVE ID">
+        </label>
+        <p id="security-status" class="module-note" role="status"></p>
+        <ul id="security-records" class="simple-list security-records" aria-label="Watched security advisories"></ul>
+        <button id="security-more" class="button" type="button" hidden>Show more advisories</button>
+        <p class="module-note">CISA KEV snapshot · Nov 30, 2026, plus selected vendor bulletins. Matches are by product.</p>
+        {% else %}
+        <h3>Recent CISA KEV additions</h3>
+        <ul class="simple-list" aria-label="Known exploited vulnerabilities">
+          {% for identifier, product, added in security_snapshot %}
+          <li><a href="https://www.cve.org/CVERecord?id={{ identifier }}">{{ identifier }}</a><strong>{{ product }}</strong><span>Added {{ added }}</span></li>
+          {% endfor %}
+        </ul>
+        <p class="module-note">Catalog snapshot · Nov 30, 2026</p>
+        {% endif %}
+        <details class="chart-data"><summary>Advisory sources</summary>
+        <ul class="simple-list">
+          <li><a href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog">CISA Known Exploited Vulnerabilities</a><span>Confirmed exploitation</span></li>
+          <li><a href="https://www.cisa.gov/news-events/cybersecurity-advisories">CISA advisories</a><span>Threat activity and mitigations</span></li>
+          <li><a href="https://nvd.nist.gov/vuln/search">NIST NVD</a><span>CVE lookup and severity</span></li>
+          <li><a href="https://github.com/advisories">GitHub Advisory Database</a><span>Open-source dependency advisories</span></li>
+        </ul>
+        </details>
+      </section>

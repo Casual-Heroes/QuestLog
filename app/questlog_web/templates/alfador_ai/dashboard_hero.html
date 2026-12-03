@@ -1,0 +1,56 @@
+{% load static %}
+      <section class="panel hero{% if overview_preview %} hero-open{% endif %}" data-voice="idle" aria-labelledby="hero-title"{% if live_home and dashboard_view != "overview" %} hidden{% endif %}>
+        <div class="hero-heading">
+          <h2 id="hero-title">Alfador</h2>
+          {% if not live_home or dashboard_chat_asset %}<span id="voice-status" class="voice-status" role="status">Idle</span>{% endif %}
+        </div>
+        {% include "alfador_ai/character_art.html" %}
+        {% if live_home %}
+        {% if dashboard_chat_asset %}
+        <section id="alfador" class="companion-chat dashboard-chat" aria-label="Talk to Alfador"
+                 {% include "alfador_ai/web_chat_routes.html" %}>
+          {% include "alfador_ai/web_chat_status.html" with dashboard_inline=True %}
+          <p id="history-status" role="status" hidden></p>
+          <button id="history-older" class="button subtle" type="button" hidden>Older messages</button>
+          <div id="messages" class="companion-history" role="log" aria-label="Conversation" aria-relevant="additions"></div>
+          {% include "alfador_ai/web_chat_composer.html" with dashboard_inline=True %}
+        </section>
+        {% else %}
+        <div class="companion-actions">
+          <a class="button primary" href="{% url 'alfador_web_chat' %}">Talk to Alfador</a>
+        </div>
+        {% endif %}
+        {% else %}
+        <blockquote class="message"><span class="quote-mark" aria-hidden="true">“</span><p id="latest-message" aria-live="polite">Ry, the FFXIV contract is ready for review.</p></blockquote>
+        {% if extended_preview %}
+        <div class="companion-chat">
+          <ol id="companion-history" class="companion-history" aria-label="Demo conversation" role="log" hidden></ol>
+          <form id="companion-form" class="inline-form">
+            <label for="companion-input" class="sr-only">Message Alfador</label>
+            <input id="companion-input" maxlength="500" placeholder="Message Alfador…" required autocomplete="off">
+            <button class="button primary">Send</button>
+          </form>
+          <p id="companion-status" class="companion-status" role="status">Demo chat · Text only</p>
+        </div>
+        {% endif %}
+        <div class="voice-controls">
+          <div class="voice-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          <button id="mic" class="mic" type="button" aria-label="Play a simulated exchange with Alfador" aria-pressed="false"><span class="icon" aria-hidden="true">&#xf130;</span></button>
+          <div class="voice-wave mirror" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        </div>
+        {% if extended_preview %}
+        <div class="companion-actions">
+          <button id="dashboard-call" type="button" class="button" aria-pressed="false">Call Alfador</button>
+          <span id="overlay-game" class="voice-status overlay-game">Game: Final Fantasy XIV</span>
+          <button id="desktop-preview" type="button" class="button subtle" aria-pressed="false">Desktop overlay preview</button>
+        </div>
+        {% endif %}
+        <label class="select-label voice-select" for="voice">Voice preview
+          <select id="voice">
+            <option value="idle">Idle</option><option value="listening">Listening</option>
+            <option value="thinking">Thinking</option><option value="speaking">Speaking</option>
+            <option value="muted">Muted</option><option value="reconnecting">Reconnecting</option>
+          </select>
+        </label>
+        {% endif %}
+      </section>

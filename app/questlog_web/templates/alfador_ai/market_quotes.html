@@ -1,0 +1,26 @@
+{% if market_quotes.status == 'disconnected' %}
+  <p class="module-note">Alpaca Market Data is disconnected.</p>
+{% elif market_quotes.status == 'unavailable' %}
+  <p class="module-note">Quotes are temporarily unavailable.</p>
+{% elif market_quotes.status == 'ready' %}
+  <p class="module-note">Latest quotes · {{ market_quotes.feed }} · USD</p>
+  {% if watchlist_quotes %}
+  <div class="chart-data">
+    <table aria-label="Latest stock quotes">
+      <thead><tr><th scope="col">Ticker</th><th scope="col">Bid</th><th scope="col">Ask</th><th scope="col">As of</th></tr></thead>
+      <tbody>
+      {% for symbol, quote in watchlist_quotes %}
+        <tr>
+          <th scope="row">{{ symbol }}</th>
+          <td>{{ quote.bid|default:"—" }}</td>
+          <td>{{ quote.ask|default:"—" }}</td>
+          <td>{% if quote %}<time data-quote-time datetime="{{ quote.time }}">{{ quote.time|slice:":10" }} {{ quote.time|slice:"11:16" }} UTC</time>{% else %}—{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% elif personal.tickers %}
+    <p class="module-note">No quotes returned for these symbols.</p>
+  {% endif %}
+{% endif %}

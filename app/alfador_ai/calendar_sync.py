@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 import httpx
 from cryptography.fernet import InvalidToken
 from django.http import Http404, HttpResponseBadRequest
-from django.shortcuts import render
+from django.shortcuts import redirect
 from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.http import require_http_methods
 from sqlalchemy import BigInteger, Column, String, Table, delete, insert, inspect, select, update
@@ -68,22 +68,36 @@ def writable(client, headers):
     found = {}
     for _ in range(4):
         params = {'minAccessRole': 'writer', 'maxResults': 50,
-                  'fields': 'items(id,summary,summaryOverride,accessRole,deleted),nextPageToken'}
+                  'fields': 'items(id,summary,summaryOverride,accessRole,deleted,primary),nextPageToken'}
         if page:
             params['pageToken'] = page
         data = google_json(client, 'GET', API + '/users/me/calendarList',
                            headers=headers, params=params)
         for item in data.get('items', [])[:50]:
             key = item.get('id')
-            name = item.get('summaryOverride') or item.get('summary')
+            name = next((label.strip() for label in (item.get('summaryOverride'), item.get('summary'))
+                         if isinstance(label, str) and label.strip()), '')
+            if not name and item.get('primary') is True:
+                name = 'Primary calendar'
             if (not item.get('deleted') and item.get('accessRole') in ('owner', 'writer')
                     and isinstance(key, str) and 0 < len(key) <= 768
-                    and isinstance(name, str) and name.strip()):
+                    and name):
                 found[key] = name[:240]
         page = data.get('nextPageToken')
         if not isinstance(page, str) or not page or len(page) > 768:
             break
     return found
+
+
+def picker_choices(owner: int) -> list[tuple[str, str]] | None:
+    try:
+        with httpx.Client() as client, session() as db:
+            grant, headers = access(client, db, owner, 'calendar')
+            if grant is None:
+                return None
+            return list(writable(client, headers).items())
+    except (SQLAlchemyError, Denied, Unavailable, InvalidToken, TypeError, AttributeError):
+        return None
 
 
 @require_http_methods(['GET', 'POST'])
@@ -92,9 +106,13 @@ def writable(client, headers):
 def choose(request):
     if oauth.config('calendar') is None:
         raise Http404
+    if request.method == 'GET':
+        response = redirect('alfador_web_settings')
+        response['Location'] += '?calendar=choose#calendar-settings'
+        return response
     owner = request.web_user.id
     values = request.POST.getlist('calendar_id')
-    if request.method == 'POST' and (len(values) != 1 or not 0 < len(values[0]) <= 768):
+    if len(values) != 1 or not 0 < len(values[0]) <= 768:
         return HttpResponseBadRequest('Select a writable calendar.')
     try:
         with httpx.Client() as client, session() as db:
@@ -103,24 +121,21 @@ def choose(request):
                 return oauth.returned('failed', calendar=True)
             authorized = writable(client, headers)
             grant_key = oauth.hashed(grant['credential'])
-        if request.method == 'POST':
-            selected = values[0]
-            if selected not in authorized:
-                return HttpResponseBadRequest('Select a writable calendar from Google.')
-            with session() as db:
-                service.account(db, owner)
-                now = credential(db, owner)
-                if now is None or oauth.hashed(now) != grant_key:
-                    return oauth.returned('expired', calendar=True)
-                db.execute(delete(targets).where(targets.c.owner_id == owner))
-                db.execute(insert(targets).values(owner_id=owner, calendar_id=selected,
-                    calendar_name=authorized[selected], grant_key=grant_key))
-            return oauth.returned('saved', calendar=True)
+        selected = values[0]
+        if selected not in authorized:
+            return HttpResponseBadRequest('Select a writable calendar from Google.')
+        with session() as db:
+            service.account(db, owner)
+            now = credential(db, owner)
+            if now is None or oauth.hashed(now) != grant_key:
+                return oauth.returned('expired', calendar=True)
+            db.execute(delete(targets).where(targets.c.owner_id == owner))
+            db.execute(insert(targets).values(owner_id=owner, calendar_id=selected,
+                calendar_name=authorized[selected], grant_key=grant_key))
     except (SQLAlchemyError, Denied, Unavailable, InvalidToken, TypeError, AttributeError):
         return oauth.returned('failed', calendar=True)
-    response = render(request, 'alfador_ai/calendar_choose.html', {'calendars': authorized})
-    response['Referrer-Policy'] = 'same-origin'
-    response['Content-Security-Policy'] = "default-src 'none'; style-src 'self'; form-action 'self'; frame-ancestors 'none'"
+    response = oauth.returned('saved', calendar=True)
+    response['Location'] += '#calendar-settings'
     return response
 
 
@@ -142,7 +157,9 @@ def event_data(row):
     event = sha256(('alfador-reminder:' + row['id']).encode()).hexdigest()
     return {
         'id': event, 'summary': row['label'], 'visibility': 'private',
-        'transparency': 'transparent', 'reminders': {'useDefault': False},
+        'transparency': 'transparent', 'reminders': {
+            'useDefault': False, 'overrides': [{'method': 'popup', 'minutes': 0}],
+        },
         'start': {'dateTime': start.isoformat(), 'timeZone': row['time_zone']},
         'end': {'dateTime': datetime.fromtimestamp(row['due_at'] + 900, zone).isoformat(),
                 'timeZone': row['time_zone']},

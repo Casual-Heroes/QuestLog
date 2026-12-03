@@ -1,0 +1,60 @@
+{% url 'alfador_web_personal' as personal_save %}
+<section class="panel settings-card" id="day-settings" tabindex="-1" data-panel-view="personal" aria-labelledby="day-settings-title"{% if dashboard_view != 'personal' %} hidden{% endif %}>
+  <div class="panel-heading"><h2 id="day-settings-title">Time &amp; weather</h2></div>
+  {% if personal is not None %}
+  <form method="post" action="{{ personal_save }}" class="trip-form" id="day-form">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="save_day">
+    <label for="local-zone">Time zone</label>
+    <input id="local-zone" name="zone" maxlength="64" placeholder="Device time zone" value="{{ personal.day.zone|default:'' }}">
+    <label for="weather-units">Temperature</label>
+    <select id="weather-units" name="units">
+      <option value="fahrenheit"{% if personal.day.units != 'celsius' %} selected{% endif %}>Fahrenheit</option>
+      <option value="celsius"{% if personal.day.units == 'celsius' %} selected{% endif %}>Celsius</option>
+    </select>
+    {% if weather_enabled %}
+    <label for="city-search">Find a city</label>
+    <div id="city-picker" data-search="{% url 'alfador_weather_cities' %}">
+      <input id="city-search" maxlength="100" aria-label="City or postal code" placeholder="City or postal code">
+      <button type="button" class="button subtle" id="city-find">Search</button>
+      <label for="city-results" class="sr-only">City results</label>
+      <select id="city-results" name="place" hidden></select>
+      <p id="city-status" role="status"></p>
+    </div>
+    {% endif %}
+    {% if personal.day.place %}
+    <label for="clear-city">Remove saved city</label>
+    <label for="clear-city"><input type="checkbox" name="clear_city" id="clear-city"> {{ personal.day.place.label }}</label>
+    {% endif %}
+    <button class="button">Save settings</button>
+  </form>
+  <p class="module-note">Leave the time zone blank to follow this device. A saved city works without location access.</p>
+  {% else %}<p>Settings are temporarily unavailable.</p>{% endif %}
+</section>
+<section class="panel settings-card" id="workouts" data-panel-view="personal" aria-labelledby="workout-title"{% if dashboard_view != 'personal' %} hidden{% endif %}>
+  <div class="panel-heading"><h2 id="workout-title">Workout plan</h2></div>
+  {% if personal is not None %}
+  {% if personal_notice %}<p role="status">{{ personal_notice }}</p>{% endif %}
+  <ul class="simple-list" id="workout-week">
+    {% for session in personal.workouts %}
+    <li data-workout-day="{{ session.day }}"><strong>{{ session.day }} · {{ session.title }}</strong>
+      {% if session.plan %}<p>{{ session.plan|linebreaksbr }}</p>{% endif %}
+      <form action="{{ personal_save }}" method="post">
+        {% csrf_token %}
+        <input type="hidden" name="day" value="{{ session.day }}">
+        <button class="button subtle" name="action" value="remove_workout" aria-label="Remove {{ session.day }} workout">Remove</button>
+      </form>
+    </li>
+    {% empty %}<li>No workouts planned.</li>{% endfor %}
+  </ul>
+  <form method="post" action="{{ personal_save }}" class="trip-form">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="save_workout">
+    <label for="workout-day">Day</label>
+    <select id="workout-day" name="day">{% for day in workout_days %}<option>{{ day }}</option>{% endfor %}</select>
+    <label for="workout-name">Workout</label><input id="workout-name" name="title" maxlength="80" required>
+    <label for="workout-plan">Plan</label><textarea id="workout-plan" name="plan" maxlength="700" rows="4"></textarea>
+    <button class="button">Save day</button>
+  </form>
+  {% else %}<p>Workout plans are temporarily unavailable.</p>{% endif %}
+</section>

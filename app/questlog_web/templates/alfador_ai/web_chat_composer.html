@@ -1,0 +1,14 @@
+    <form id="composer"{% if dashboard_inline %} class="dashboard-composer"{% endif %}>
+      {% csrf_token %}
+      <label for="prompt">Message Alfador</label>
+      <div class="entry">
+        <textarea id="prompt" rows="2" maxlength="4000" enterkeyhint="send"{% if dashboard_inline %} placeholder="Message Alfador…"{% endif %}></textarea>
+        <button id="send"{% if dashboard_inline %} class="button primary"{% endif %} type="submit" disabled>Send</button>
+      </div>
+      <div class="controls">
+        <button id="voice-mode"{% if dashboard_inline %} class="button"{% endif %} type="button" aria-pressed="false" disabled>Voice</button>
+        <button id="mic"{% if dashboard_inline %} class="button"{% endif %} type="button" disabled>Talk</button>
+        <button id="stop"{% if dashboard_inline %} class="button"{% endif %} type="button" disabled>Stop reply</button>
+      </div>
+    </form>
+    <audio id="voice" preload="none"></audio>

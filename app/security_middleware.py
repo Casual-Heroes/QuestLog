@@ -379,8 +379,9 @@ class SecurityMiddleware:
 
         response = self.get_response(request)
         microphone = 'self' if getattr(response, 'alfador_web_microphone', False) else ''
+        geolocation = 'self' if getattr(response, 'alfador_web_geolocation', False) else ''
         response['Permissions-Policy'] = (
-            f'camera=(), microphone=({microphone}), geolocation=(), payment=(), usb=()'
+            f'camera=(), microphone=({microphone}), geolocation=({geolocation}), payment=(), usb=()'
         )
         response['X-Content-Type-Options'] = 'nosniff'
         if response.get('Referrer-Policy') not in ('no-referrer', 'same-origin'):

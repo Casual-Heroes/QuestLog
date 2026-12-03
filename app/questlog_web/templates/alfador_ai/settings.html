@@ -6,16 +6,24 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#15101e">
   <title>Settings · Alfador</title>
-  <link rel="stylesheet" href="{% static 'alfador_ai/web-body.css' %}?v=settings01">
+  {% if dashboard_style %}<link rel="stylesheet" href="{% static dashboard_style %}">
+  {% else %}<link rel="stylesheet" href="{% static 'alfador_ai/web-body.css' %}?v=settings01">{% endif %}
 </head>
 <body>
-  <main class="alfador-settings">
-    <header>
-      <a class="settings-link" href="{% url 'alfador_web' %}">Back to Alfador</a>
+  {% if dashboard_style %}
+  <header class="topbar"><div class="topbar-inner">
+    <a class="brand" href="{% url 'alfador_web' %}">
+      <span class="brand-mark" aria-hidden="true">✦</span><span><strong>Alfador</strong><small>QuestLog</small></span>
+    </a>
+  </div></header>
+  {% endif %}
+  <main class="dashboard alfador-settings">
+    <header class="dashboard-heading">
       <h1>Alfador settings</h1>
+      <a class="button subtle" href="{% url 'alfador_web' %}">Back to Alfador</a>
     </header>
     {% if alfador_reminders %}
-    <section class="settings-card" aria-labelledby="reminder-settings-title">
+    <section class="panel settings-card" aria-labelledby="reminder-settings-title">
       <h2 id="reminder-settings-title">Reminders</h2>
       {% if timing_saved %}<p role="status">Reminder timing saved.</p>{% endif %}
       {% if alfador_reminders.lead_minutes != None %}
@@ -25,7 +33,7 @@
         <div class="controls">
           <input type="number" id="reminder-lead" name="lead_minutes" min="0" max="120"
                  value="{{ alfador_reminders.lead_minutes }}" required aria-describedby="reminder-lead-note">
-          <button type="submit">Save</button>
+          <button class="button" type="submit">Save</button>
         </div>
         <small id="reminder-lead-note">Set to 0 to turn spoken reminders off.</small>
       </form>
@@ -34,10 +42,12 @@
       {% endif %}
     </section>
     {% endif %}
+    <h2 id="account-connections">Account connections</h2>
+    <div class="settings-grid">
     {% if alfador_gmail %}
     {% url 'alfador_gmail_manage' as gmail_manage_url %}
     {% if gmail_manage_url %}
-      <section class="settings-card" aria-labelledby="gmail-settings-title">
+      <section class="panel settings-card" aria-labelledby="gmail-settings-title">
         <h2 id="gmail-settings-title">Gmail</h2>
         {% if alfador_gmail_notice %}<p role="status">{{ alfador_gmail_notice }}</p>{% endif %}
         {% for capability in alfador_gmail %}
@@ -46,38 +56,99 @@
             <input type="hidden" name="capability" value="{{ capability.id }}">
             {% if capability.mailbox %}
               <p>{{ capability.label }} · {{ capability.mailbox }}</p>
-              <button name="action" value="disconnect" type="submit">Disconnect {{ capability.label }}</button>
+              <button class="button" name="action" value="disconnect" type="submit">Disconnect {{ capability.label }}</button>
             {% else %}
-              <button name="action" value="connect" type="submit">{{ capability.label }}</button>
+              <button class="button" name="action" value="connect" type="submit">{{ capability.label }}</button>
             {% endif %}
           </form>
         {% endfor %}
       </section>
     {% endif %}
     {% endif %}
-    {% if alfador_calendar %}
+
     {% url 'alfador_calendar_manage' as calendar_manage %}
     {% url 'alfador_calendar_choose' as calendar_choose %}
     {% if calendar_manage %}
-    <section class="settings-card" aria-labelledby="calendar-settings-title">
+    <section class="panel settings-card" id="calendar-settings" aria-labelledby="calendar-settings-title">
       <h2 id="calendar-settings-title">Google Calendar</h2>
-      {% if alfador_calendar_notice %}<p role="status">{{ alfador_calendar_notice }}</p>{% endif %}
+      <h3>Send reminders to Calendar</h3>
+      <p>Send new reminders to a selected calendar with an event notification.</p>
+      {% if alfador_calendar %}
+      {% if alfador_calendar_notice %}<p role="status">{% if alfador_calendar.connected and calendar_selection_failed %}Google Calendar is connected. QuestLog couldn’t finish choosing a reminder calendar.{% else %}{{ alfador_calendar_notice }}{% endif %}</p>{% endif %}
       {% if alfador_calendar.connected %}
         {% if alfador_calendar.calendar_name %}<p>New reminders sync to {{ alfador_calendar.calendar_name }}.</p>{% endif %}
-        <p><a class="settings-link" href="{{ calendar_choose }}">Choose reminder calendar</a></p>
+        {% if calendar_picker_open %}
+          {% if reminder_calendar_choices %}
+            <form action="{{ calendar_choose }}" method="post">
+              {% csrf_token %}
+              <label for="reminder-calendar">Sync new reminders to</label>
+              <select name="calendar_id" id="reminder-calendar" required>
+                <option value="">Choose a calendar</option>
+                {% for id, name in reminder_calendar_choices %}
+                <option value="{{ id }}" label="{{ name }}">{{ name }}</option>
+                {% endfor %}
+              </select>
+              <button class="button" type="submit">Save calendar</button>
+            </form>
+          {% elif reminder_calendar_choices is None %}
+            <p role="status">Couldn’t load calendars from Google. <a href="?calendar=choose#calendar-settings">Try again</a>.</p>
+          {% else %}
+            <p role="status">Google returned no calendars you can write to.</p>
+          {% endif %}
+        {% else %}
+          <p><a class="settings-link" href="?calendar=choose#calendar-settings">Choose reminder calendar</a></p>
+        {% endif %}
       {% endif %}
       <form action="{{ calendar_manage }}" method="post">
         {% csrf_token %}
         <input type="hidden" name="capability" value="calendar">
         {% if alfador_calendar.connected %}
-        <button type="submit" name="action" value="disconnect">Disconnect Google Calendar</button>
+        <button class="button" type="submit" name="action" value="disconnect">Disconnect Google Calendar</button>
         {% else %}
-        <button type="submit" name="action" value="connect">Connect Google Calendar</button>
+        <button class="button" type="submit" name="action" value="connect">Connect Google Calendar</button>
         {% endif %}
       </form>
+      {% elif alfador_calendar_configured %}
+      <p>Calendar credentials are configured. The reminder calendar store is unavailable.</p>
+      {% else %}
+      <p>Server A needs a Calendar OAuth client before you can connect.</p>
+      <details class="chart-data"><summary>Google Calendar OAuth callback</summary>
+        <p>Register this exact redirect URI on the Calendar web client.</p>
+        <code>{{ alfador_calendar_callback }}</code>
+      </details>
+      {% endif %}
+      {% include "alfador_ai/agenda_access.html" %}
     </section>
     {% endif %}
-    {% endif %}
+    {% include "alfador_ai/personal_access.html" %}
+    {% url 'alfador_youtube_manage' as youtube_manage %}
+    <section class="panel settings-card" aria-labelledby="youtube-settings-title">
+      <h2 id="youtube-settings-title">YouTube</h2>
+      {% if alfador_youtube_notice %}<p role="status">{{ alfador_youtube_notice }}</p>{% endif %}
+      {% if alfador_youtube.available and youtube_manage %}
+      <p>Read your latest uploads, channel analytics, and estimated earnings.</p>
+      <form action="{{ youtube_manage }}" method="post">
+        {% csrf_token %}
+        <input type="hidden" name="capability" value="youtube">
+        {% if alfador_youtube.connected %}
+          <p>Connected</p><button class="button" type="submit" name="action" value="disconnect">Disconnect YouTube</button>
+        {% else %}<button class="button" type="submit" name="action" value="connect">Connect YouTube</button>{% endif %}
+      </form>
+      {% if not alfador_youtube.connected %}
+      <details class="chart-data"><summary>Google OAuth callback</summary>
+        <p>Register this exact redirect URI on the YouTube OAuth client used by QuestLog.</p>
+        <code>{{ alfador_youtube_callback }}</code>
+      </details>
+      {% endif %}
+      {% else %}<p>The YouTube analytics connection is unavailable on this server.</p>{% endif %}
+    </section>
+    <section class="panel settings-card" aria-labelledby="market-settings-title">
+      <h2 id="market-settings-title">Stock quotes</h2>
+      {% if market_configured %}<p>Alpaca Market Data configured.</p>
+      {% else %}<p>Server A needs Alpaca Market Data credentials.</p>{% endif %}
+      <p><a class="settings-link" href="{% url 'alfador_web' %}?view=personal#personal-tools">Open stock watchlist</a></p>
+    </section>
+    </div>
   </main>
 </body>
 </html>

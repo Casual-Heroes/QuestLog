@@ -1,0 +1,45 @@
+{% url 'alfador_web_personal' as save_personal %}
+<section class="panel finance" id="personal-tools" data-panel-view="personal" aria-labelledby="finance-title"{% if dashboard_view != "personal" %} hidden{% endif %}>
+  <div class="panel-heading"><span class="icon" aria-hidden="true">&#xf201;</span><h2 id="finance-title">Stock watchlist</h2></div>
+  {% if personal_notice %}<p role="status">{{ personal_notice }}</p>{% endif %}
+  {% if personal is not None %}
+  <form method="post" action="{{ save_personal }}" class="inline-form">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="add_ticker">
+    <label for="watch-ticker" class="sr-only">Stock ticker</label>
+    <input id="watch-ticker" name="ticker" placeholder="Ticker, e.g. MSFT" maxlength="12" autocomplete="off" required>
+    <button class="button">Add</button>
+  </form>
+  <ul class="simple-list" aria-label="Stock watchlist">
+    {% for ticker in personal.tickers %}
+    <li><form method="post" action="{{ save_personal }}" class="inline-form">
+      {% csrf_token %}
+      <input type="hidden" name="ticker" value="{{ ticker }}">
+      <strong>{{ ticker }}</strong>
+      <button class="button subtle" name="action" value="remove_ticker" aria-label="Remove {{ ticker }}">Remove</button>
+    </form></li>
+    {% empty %}<li>Your watchlist is empty.</li>{% endfor %}
+  </ul>
+  {% else %}<p>Saved tickers are temporarily unavailable.</p>{% endif %}
+  {% include "alfador_ai/market_quotes.html" %}
+  {% if market_quotes.status != "disconnected" and personal.tickers %}
+    <p><a class="button subtle" href="?view=personal#personal-tools">Refresh quotes</a></p>
+  {% endif %}
+</section>
+<section class="panel trips goal" data-panel-view="personal" aria-labelledby="trips-title"{% if dashboard_view != "personal" %} hidden{% endif %}>
+  <div class="panel-heading"><span class="icon" aria-hidden="true">&#xf5b0;</span><h2 id="trips-title">Trip Goals</h2></div>
+  {% if personal is not None %}
+  <form method="post" action="{{ save_personal }}" class="trip-form">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="save_trip">
+    <label for="trip-name">Trip</label><input id="trip-name" name="name" value="{{ personal.trip.name }}" maxlength="60" required>
+    <label for="trip-target">Savings goal ($)</label><input id="trip-target" name="target" type="number" min="1" max="10000000" value="{{ personal.trip.target|default_if_none:'' }}" required>
+    <label for="trip-saved">Saved ($)</label><input id="trip-saved" name="saved" type="number" min="0" max="10000000" value="{{ personal.trip.saved|default_if_none:'' }}" required>
+    <button class="button">Update goal</button>
+  </form>
+  {% if personal.trip %}
+  <p>{{ personal.trip.name }} · ${{ personal.trip.saved }} / ${{ personal.trip.target }}</p>
+  <progress value="{{ personal.trip.saved }}" max="{{ personal.trip.target }}" aria-label="Trip savings progress"></progress>
+  {% else %}<p>No trip goal set.</p>{% endif %}
+  {% else %}<p>Saved goals are temporarily unavailable.</p>{% endif %}
+</section>

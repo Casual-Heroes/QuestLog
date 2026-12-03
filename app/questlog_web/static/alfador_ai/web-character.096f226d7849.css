@@ -1,0 +1,56 @@
+body.alfador-character-frame {
+  background: transparent;
+  overflow: hidden;
+}
+
+.alfador-character-frame .hero-art {
+  width: min(90vw, 116dvh);
+  height: 100dvh;
+  margin: 0 auto;
+}
+
+.alfador-character-frame .avatar {
+  height: 90%;
+  animation: companion-hover 7s ease-in-out infinite;
+}
+
+.alfador-character-frame .janus {
+  right: 4%;
+  width: 25%;
+  max-width: 105px;
+}
+
+.alfador-character-frame .janus-tail {
+  animation: companion-tail 6s ease-in-out infinite;
+}
+
+.alfador-character-frame .runes span {
+  width: clamp(3px, 2.5dvh, 9px);
+  height: clamp(5px, 4dvh, 14px);
+}
+
+.alfador-character-frame[data-voice="summoned"] .eye-light,
+.alfador-character-frame[data-voice="thinking"] .eye-light {
+  --voice-energy: .55;
+}
+
+.alfador-character-frame[data-voice="speaking"] .eye-light {
+  animation: companion-eyes 1.3s ease-in-out infinite;
+}
+
+@keyframes companion-hover {
+  0%, 100% { translate: 0 0; }
+  35% { translate: 1px -4px; }
+  70% { translate: -1px -2px; }
+}
+
+@keyframes companion-tail {
+  0%, 100% { rotate: -3deg; }
+  42% { rotate: 4deg; }
+}
+
+@keyframes companion-eyes {
+  0%, 100% { opacity: .45; }
+  38% { opacity: .9; }
+  62% { opacity: .65; }
+}

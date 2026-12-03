@@ -4,7 +4,8 @@ from . import views
 from . import research_views
 from . import web_body
 from . import reminders
-from . import gmail_views, calendar_sync
+from . import gmail_views, calendar_sync, dashboard_personal, dashboard_handoffs, dashboard_day, personal_read, personal_agenda
+from .dashboard_preview import chat_redirect, dashboard_home, dashboard_preview
 
 urlpatterns = [
     path('api/v1/alfador-ai/ffxiv/collections/selection/', collections_views.core_selection,
@@ -16,8 +17,20 @@ urlpatterns = [
     path('alfador/calendar/', gmail_views.manage, {'calendar': True}, name='alfador_calendar_manage'),
     path('alfador/calendar/callback/', gmail_views.callback, {'calendar': True}, name='alfador_calendar_callback'),
     path('alfador/calendar/choose/', calendar_sync.choose, name='alfador_calendar_choose'),
-    path('alfador/', web_body.page, name='alfador_web'),
+    path('alfador/settings/personal-access/', personal_read.manage, name='alfador_personal_access'),
+    path('alfador/agenda/', gmail_views.manage, {'agenda': True}, name='alfador_agenda_manage'),
+    path('alfador/agenda/callback/', gmail_views.callback, {'agenda': True}, name='alfador_agenda_callback'),
+    path('alfador/agenda/choose/', personal_agenda.choose, name='alfador_agenda_choose'),
+    path('api/v1/alfador-ai/personal/read/', personal_read.core_api, name='alfador_core_personal_read'),
+    path('alfador/youtube/', gmail_views.manage, {'youtube': True}, name='alfador_youtube_manage'),
+    path('alfador/youtube/callback/', gmail_views.callback, {'youtube': True}, name='alfador_youtube_callback'),
+    path('alfador/', dashboard_home, name='alfador_web'),
+    path('alfador/chat/', chat_redirect, name='alfador_web_chat'),
+    path('alfador/dashboard/preview/', dashboard_preview, name='alfador_dashboard_preview'),
     path('alfador/settings/', web_body.settings_page, name='alfador_web_settings'),
+    path('alfador/weather/cities/', dashboard_day.weather, {'action': 'cities'}, name='alfador_weather_cities'),
+    path('alfador/weather/forecast/', dashboard_day.weather, {'action': 'forecast'}, name='alfador_weather_forecast'),
+    path('alfador/personal/', dashboard_personal.save, name='alfador_web_personal'),
     path('alfador/dock/', web_body.dock, name='alfador_web_dock'),
     path('alfador/character/', web_body.character, name='alfador_web_character'),
     path('alfador/manifest.webmanifest', web_body.manifest, name='alfador_web_manifest'),
@@ -29,6 +42,7 @@ urlpatterns = [
     path('alfador/reminders/timing/', web_body.reminder_timing, name='alfador_reminder_timing'),
     path('api/v1/alfador-ai/reminders/', reminders.core_api, name='alfador_reminder_core'),
     path('alfador/handoffs/ffxiv/', web_body.ffxiv_handoff, name='alfador_web_ffxiv_handoff'),
+    path('alfador/handoffs/<uuid:identity>/', dashboard_handoffs.review, name='alfador_web_handoff_review'),
     path('api/v1/alfador-ai/ffxiv-handoff/', web_body.ffxiv_handoff_core,
          name='alfador_core_ffxiv_handoff'),
     path('alfador/input/', web_body.submit, name='alfador_web_input'),

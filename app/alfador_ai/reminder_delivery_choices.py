@@ -15,15 +15,12 @@ def available(db, owner):
     gmail = gmail_views.grants
     inspect_db = inspect(db.connection())
     has_grants = inspect_db.has_table(gmail.name)
-    email = (has_grants and gmail_views.config('reminders') is not None and
-        db.execute(select(gmail.c.owner_id).where(
-            gmail_views.key(gmail, owner, 'reminders'))).scalar_one_or_none() is not None)
     selected = (calendar_sync.selection(db, owner)
                 if has_grants and gmail_views.config('calendar') is not None
                 and inspect_db.has_table(calendar_sync.targets.name) else None)
     credential = calendar_sync.credential(db, owner) if selected else None
     calendar = bool(credential and gmail_views.hashed(credential) == selected['grant_key'])
-    return {'email': email, 'calendar': calendar}
+    return {'email': False, 'calendar': calendar}
 
 
 def active(db):
