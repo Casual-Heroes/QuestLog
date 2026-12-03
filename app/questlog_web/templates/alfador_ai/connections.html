@@ -8,6 +8,18 @@
   <section class="rounded border border-neutral-700 p-4">
     <p>Installation: {{ connection.device_id }}</p>
     <p>Permissions: {{ connection.scopes }}</p>
+    {% if connection.id in your_day_eligible %}
+    <form method="post" action="{% url 'alfador_desktop_your_day_access' %}" class="my-3">
+      {% csrf_token %}
+      <input type="hidden" name="grant_id" value="{{ connection.id }}">
+      <p>Your Day lets this installation read your saved-city weather and today's workout.</p>
+      {% if connection.id in your_day_allowed %}
+      <button name="decision" value="revoke" type="submit" class="rounded border p-3">Revoke Your Day access</button>
+      {% else %}
+      <button name="decision" value="allow" type="submit" class="rounded border p-3">Allow Your Day access</button>
+      {% endif %}
+    </form>
+    {% endif %}
     {% if connection.revoked_at %}<p>Revoked</p>{% else %}
     <form method="post" action="/alfador-ai/connections/">{% csrf_token %}
       <input type="hidden" name="grant_id" value="{{ connection.id }}">

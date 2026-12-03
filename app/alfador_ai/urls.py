@@ -4,10 +4,15 @@ from . import views
 from . import research_views
 from . import web_body
 from . import reminders
+from . import desktop_your_day
 from . import gmail_views, calendar_sync, dashboard_personal, dashboard_handoffs, dashboard_day, personal_read, personal_agenda
 from .dashboard_preview import chat_redirect, dashboard_home, dashboard_preview
 
 urlpatterns = [
+    path('api/v1/alfador-ai/desktop/your-day/manifest/', desktop_your_day.read, {'discovery': True},
+         name='alfador_desktop_your_day_manifest'),
+    path('api/v1/alfador-ai/desktop/your-day/', desktop_your_day.read, name='alfador_desktop_your_day'),
+    path('alfador-ai/connections/your-day/', desktop_your_day.manage, name='alfador_desktop_your_day_access'),
     path('api/v1/alfador-ai/ffxiv/collections/selection/', collections_views.core_selection,
          name='alfador_core_ffxiv_collection_selection'),
     path('api/v1/alfador-ai/ffxiv/collections/lookup/', collections_views.core_lookup,

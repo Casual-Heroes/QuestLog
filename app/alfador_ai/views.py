@@ -252,6 +252,8 @@ def authorize(request):
 @ensure_csrf_cookie
 @csrf_protect
 def connections(request):
+    from .desktop_your_day import browser_permissions
+
     owner = get_web_user(request)
     if not owner:
         return browser_response(HttpResponseRedirect('/login/?next=/alfador-ai/connections/'))
@@ -273,7 +275,14 @@ def connections(request):
                 response.status_code = 303
                 return browser_response(response)
             rows = db.execute(select(s.grants).where(s.grants.c.owner_id == owner.id).order_by(s.grants.c.created_at.desc()).limit(100)).mappings().all()
-            return browser_response(render(request, 'alfador_ai/connections.html', {'web_user': owner, 'connections': rows}))
+            eligible, allowed = browser_permissions(db, owner, rows)
+            response = browser_response(render(request, 'alfador_ai/connections.html', {
+                'web_user': owner, 'connections': rows,
+                'your_day_eligible': eligible, 'your_day_allowed': allowed,
+            }))
+            if eligible:
+                response['Referrer-Policy'] = 'same-origin'
+            return response
     except Denied as exc:
         return error(exc, opaque())
     except (SQLAlchemyError, ValueError, KeyError, TypeError):
