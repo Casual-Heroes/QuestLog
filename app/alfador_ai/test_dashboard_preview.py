@@ -8,6 +8,7 @@ from django.urls import resolve, reverse
 
 from . import web_body
 from .dashboard_preview import (
+    dashboard_quotes, REFRESH_ASSETS,
     ANIMATED_ASSETS, DASHBOARD_CHAT_ASSET, LEGACY_ASSETS, LIVE_BASELINE_ASSETS, PREVIOUS_ASSETS, dashboard_home, dashboard_preview,
     ffxiv_journey_summary, latest_youtube_upload,
 )
@@ -227,3 +228,66 @@ class AlfadorDashboardPreviewTests(SimpleTestCase):
             self.assertEqual(query.call_args.args[1], {'owner': 7})
             observed.return_value['state']['fresh'] = False
             self.assertNotIn('character', ffxiv_journey_summary(user))
+
+
+    def test_owner_reads_only_saved_symbols_with_no_store(self):
+        request = self.request()
+        request.GET = {'symbols': 'OTHER'}
+        with (
+            patch('app.alfador_ai.dashboard_preview.is_ratelimited', return_value=False),
+            patch('app.alfador_ai.dashboard_preview.dashboard_personal.panel',
+                  return_value={'tickers': ['MSFT', 'VTI']}) as personal,
+            patch('app.alfador_ai.dashboard_preview.market_quotes.panel', return_value={
+                'status': 'ready', 'feed': 'IEX', 'rows': {
+                    'MSFT': {'bid': '25.1', 'ask': None, 'time': '2026-12-03T20:00:00+00:00'},
+                },
+            }) as provider,
+        ):
+            response = dashboard_quotes(request)
+        personal.assert_called_once_with(7)
+        provider.assert_called_once_with(['MSFT', 'VTI'])
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('no-store', response['Cache-Control'])
+        self.assertJSONEqual(response.content, {
+            'status': 'ready', 'feed': 'IEX', 'rows': [
+                {'symbol': 'MSFT', 'quote': {'bid': '25.1', 'ask': None, 'time': '2026-12-03T20:00:00+00:00'}},
+                {'symbol': 'VTI', 'quote': None},
+            ],
+        })
+
+    def test_guests_other_users_and_rate_limited_owner_never_contact_provider(self):
+        with patch('app.alfador_ai.dashboard_preview.market_quotes.panel') as provider:
+            for owner in (None, 8):
+                response = dashboard_quotes(self.request(owner=owner))
+                self.assertEqual(response.status_code, 404)
+                self.assertIn('no-store', response['Cache-Control'])
+            with patch('app.alfador_ai.dashboard_preview.is_ratelimited', return_value=True):
+                response = dashboard_quotes(self.request())
+            self.assertEqual(response.status_code, 429)
+            self.assertEqual(response['Retry-After'], '60')
+            provider.assert_not_called()
+
+    def test_live_refresh_assets_render_only_when_complete(self):
+        all_assets = {*REFRESH_ASSETS, *ANIMATED_ASSETS, DASHBOARD_CHAT_ASSET}
+        self.publish_assets(all_assets)
+        self.path = reverse('alfador_web')
+        with (
+            patch('app.alfador_ai.dashboard_preview.browser_panel', return_value=None),
+            patch('app.alfador_ai.dashboard_preview.dashboard_youtube.dashboard', return_value=(None, {})),
+            patch('app.alfador_ai.dashboard_preview.latest_youtube_upload', return_value=None),
+            patch('app.alfador_ai.dashboard_preview.ffxiv_journey_summary', return_value=None),
+            patch('app.alfador_ai.dashboard_preview.dashboard_handoffs.mailbox', return_value=None),
+            patch('app.alfador_ai.dashboard_preview.dashboard_personal.panel',
+                  return_value={'tickers': ['MSFT']}),
+            patch('app.alfador_ai.dashboard_preview.market_quotes.panel',
+                  return_value={'status': 'ready', 'feed': 'IEX', 'rows': {}}),
+        ):
+            response = dashboard_home(self.request())
+            self.assertContains(response, 'data-stock-quotes="/alfador/dashboard/quotes/"', count=2)
+            self.assertContains(response, 'class="dashboard-ribbons"')
+            self.assertNotContains(response, 'id="dashboard-energy"')
+            self.assertContains(response, REFRESH_ASSETS[2])
+            all_assets.remove(REFRESH_ASSETS[2])
+            response = dashboard_home(self.request())
+            self.assertContains(response, 'id="dashboard-energy"')
+            self.assertNotContains(response, 'data-stock-quotes')

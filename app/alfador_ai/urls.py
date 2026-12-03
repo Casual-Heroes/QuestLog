@@ -6,7 +6,7 @@ from . import web_body
 from . import reminders
 from . import desktop_your_day
 from . import gmail_views, calendar_sync, dashboard_personal, dashboard_handoffs, dashboard_day, personal_read, personal_agenda
-from .dashboard_preview import chat_redirect, dashboard_home, dashboard_preview
+from .dashboard_preview import chat_redirect, dashboard_home, dashboard_preview, dashboard_quotes
 
 urlpatterns = [
     path('api/v1/alfador-ai/desktop/your-day/manifest/', desktop_your_day.read, {'discovery': True},
@@ -30,6 +30,7 @@ urlpatterns = [
     path('alfador/youtube/', gmail_views.manage, {'youtube': True}, name='alfador_youtube_manage'),
     path('alfador/youtube/callback/', gmail_views.callback, {'youtube': True}, name='alfador_youtube_callback'),
     path('alfador/', dashboard_home, name='alfador_web'),
+    path('alfador/dashboard/quotes/', dashboard_quotes, name='alfador_dashboard_quotes'),
     path('alfador/chat/', chat_redirect, name='alfador_web_chat'),
     path('alfador/dashboard/preview/', dashboard_preview, name='alfador_dashboard_preview'),
     path('alfador/settings/', web_body.settings_page, name='alfador_web_settings'),

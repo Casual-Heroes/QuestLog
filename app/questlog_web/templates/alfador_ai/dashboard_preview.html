@@ -14,9 +14,12 @@
   <script src="{% static dashboard_chat_asset %}" defer></script>
   {% endif %}
   {% if live_home and day_script %}<script src="{% static day_script %}" defer></script>{% endif %}
+  {% if quote_refresh_script %}<script src="{% static quote_refresh_script %}" defer></script>{% endif %}
 </head>
 <body{% if live_home %} data-live-home{% endif %}>
-  {% if energy_preview %}<canvas id="dashboard-energy" class="dashboard-energy" aria-hidden="true"></canvas>{% endif %}
+  {% if quote_refresh_script %}
+  <div class="dashboard-ribbons" aria-hidden="true"><span></span><span></span><span></span></div>
+  {% elif energy_preview %}<canvas id="dashboard-energy" class="dashboard-energy" aria-hidden="true"></canvas>{% endif %}
   <a class="skip-link" href="#main">Skip to dashboard</a>
   <header class="topbar">
     <div class="topbar-inner">
@@ -143,7 +146,7 @@
       <article class="panel overview-stocks">
         <div class="panel-heading"><span class="icon" aria-hidden="true">&#xf201;</span><h2>My Stocks</h2></div>
         {% if live_home %}
-        {% if watchlist_quotes %}{% elif personal.tickers %}<ul class="overview-tickers" aria-label="My stock tickers">{% for ticker in personal.tickers %}<li>{{ ticker }}</li>{% endfor %}</ul>
+        {% if watchlist_quotes or quote_refresh_script and personal.tickers %}{% elif personal.tickers %}<ul class="overview-tickers" aria-label="My stock tickers">{% for ticker in personal.tickers %}<li>{{ ticker }}</li>{% endfor %}</ul>
         {% elif personal is None %}<p>Saved tickers are temporarily unavailable.</p>
         {% else %}<p>Your watchlist is empty.</p>{% endif %}
         {% else %}

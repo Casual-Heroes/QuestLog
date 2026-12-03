@@ -22,7 +22,7 @@
   </ul>
   {% else %}<p>Saved tickers are temporarily unavailable.</p>{% endif %}
   {% include "alfador_ai/market_quotes.html" %}
-  {% if market_quotes.status != "disconnected" and personal.tickers %}
+  {% if not quote_refresh_script and market_quotes.status != "disconnected" and personal.tickers %}
     <p><a class="button subtle" href="?view=personal#personal-tools">Refresh quotes</a></p>
   {% endif %}
 </section>
