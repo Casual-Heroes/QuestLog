@@ -13,6 +13,19 @@ permissions:
   contents: read
 
 jobs:
+  ffxiv-tracker-continuity:
+    name: FFXIV Tracker Continuity
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+
+      - name: Verify the Tracker pin and replay Journey continuity
+        run: |
+          sha256sum --strict -c deploy/ffxiv-journeys/tracker-continuity.sha256
+          node questlog_ffxiv_journeys/test_workspace_refresh.cjs
+
   dependency-scan:
     name: Dependency Security Scan
     runs-on: ubuntu-latest

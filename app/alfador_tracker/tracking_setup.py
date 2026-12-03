@@ -157,10 +157,14 @@ def _ffxiv_handover_key(db, row, current_grant, claim):
         grants.c.created_at < current_grant['created_at'],
     )).scalar_one_or_none()
     require(same_installation is not None, 'tracking_recovery_required', 409)
-    return purpose_hash('tracker-ffxiv-handover', ffxiv.encode([
-        row['id'], row['source_id'], row['character_commitment'], row['grant_id'],
-        row['revision'], current_grant['id'],
-    ]))
+    identity = [row['id'], row['source_id'], row['character_commitment'], row['grant_id']]
+    previous = claim.get('previous_binding')
+    if previous and not previous.startswith('v2:'):
+        # Existing pending proofs retain their original revision check until expiry.
+        return purpose_hash('tracker-ffxiv-handover',
+                            ffxiv.encode([*identity, row['revision'], current_grant['id']]))
+    return 'v2:' + purpose_hash('tracker-ffxiv-handover',
+                                ffxiv.encode([row['owner_id'], *identity, current_grant['id']]))
 
 
 def _binding(db, owner, grant_id, game, journey, claim, *, current_grant=None):

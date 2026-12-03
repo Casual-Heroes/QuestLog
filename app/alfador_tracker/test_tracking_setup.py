@@ -122,8 +122,50 @@ class FfxivSetupTests(SetupFixture, SimpleTestCase):
                     self.request('ffxiv', self.journey, evidence)
                 self.assertEqual(denied.exception.code, expected)
 
+    def test_handover_survives_observations_before_cancel_and_approve(self):
+        self.start()
+        original = self.principal
+        replacement = self.replacement_grant()
+        context = {'job_id': 35, 'level': 92, 'synced_level': 90, 'territory_id': 1,
+                   'world_id': 1, 'duty_id': 10}
+        for decision, expected in (('deny', 'denied'), ('approve', 'active')):
+            with self.subTest(decision=decision):
+                self.principal = replacement
+                request = self.request('ffxiv', self.journey, self.evidence)
+                pending = self.invoke(setup.begin, request)
+                self.principal = original
+                self.now += 1
+                self.observe('context', context=context, life='alive')
+                if decision == 'approve':
+                    journal = self.call(ffxiv.observe_quest_journal, self.journey, self.quest_sample())
+                    self.revision = journal['revision']
+                self.principal = replacement
+                self.assertEqual(self.invoke(setup.status, request['operation_id'])['state'],
+                                 'pending_review')
+                self.assertEqual(self.review_setup(pending, decision)['state'], expected)
+        binding = self.invoke(setup.ffxiv_binding, request['operation_id'])
+        self.assertEqual(binding['journey_id'], self.journey)
+        self.assertEqual(binding['device_grant_id'], replacement.grant)
+
+    def test_handover_accepts_an_existing_legacy_proof_at_the_same_revision(self):
+        self.linked()
+        self.principal = self.replacement_grant()
+        request = self.request('ffxiv', self.journey, self.evidence)
+        with self.db() as db:
+            row = ffxiv.owned(db, self.principal.owner, self.journey)
+            old_key = setup.purpose_hash('tracker-ffxiv-handover', ffxiv.encode([
+                row['id'], row['source_id'], row['character_commitment'], row['grant_id'],
+                row['revision'], self.principal.grant,
+            ]))
+            db.execute(update(setup.proofs).where(
+                setup.proofs.c.id == request['proof_reference']).values(
+                    claim=ffxiv.encode({**self.evidence, 'previous_binding': old_key})))
+        pending = self.invoke(setup.begin, request)
+        self.assertEqual(self.review_setup(pending)['state'], 'active')
+
     def test_handover_rejects_expired_review_and_changed_binding(self):
         self.linked()
+        intermediate = self.replacement_grant()
         self.principal = self.replacement_grant()
         request = self.request('ffxiv', self.journey, self.evidence)
         pending = self.invoke(setup.begin, request)
@@ -133,7 +175,7 @@ class FfxivSetupTests(SetupFixture, SimpleTestCase):
         self.assertEqual(expired.exception.code, 'tracking_proof_expired')
         with self.db() as db:
             db.execute(update(ffxiv_schema.journeys).where(ffxiv_schema.journeys.c.id == self.journey)
-                       .values(revision=ffxiv_schema.journeys.c.revision + 1))
+                       .values(grant_id=intermediate.grant, revision=ffxiv_schema.journeys.c.revision + 1))
         with self.assertRaises(TrackerError) as stale:
             self.review_setup(pending)
         self.assertEqual(stale.exception.code, 'tracking_binding_changed')
