@@ -6,7 +6,7 @@ from uuid import uuid4
 
 from sqlalchemy import BigInteger, Boolean, Column, Index, MetaData, String, Table, Text, insert, inspect, select, text, update
 
-from . import enrollment, enrollment_schema, gameplay, reads, service
+from . import enrollment, enrollment_schema, gameplay, reads, schema, service
 from .protocol import (ENROLLMENT_SCOPE, PLAY_CONTROL_SCOPE, PLAY_DEATH_SCOPE, PLAY_PROGRESS_SCOPE,
                        TrackerError, exact_fields, identifier, opaque, purpose_hash)
 from questlog_ffxiv_journeys import collections_pilot, schema as ffxiv_schema, service as ffxiv
@@ -145,7 +145,25 @@ def _create_souls_journey(db, owner, game, claim, now):
     return reads.resource_id(db, owner, 'journey', game, source)
 
 
-def _binding(db, owner, grant_id, game, journey, claim):
+def _ffxiv_handover_key(db, row, current_grant, claim):
+    require(current_grant is not None and row['character_commitment'] == claim['character_commitment'],
+            'tracking_recovery_required', 409)
+    require(REQUIRED['ffxiv'] <= set(current_grant['scopes'].split()), 'insufficient_scope', 403)
+    grants = schema.grants
+    same_installation = db.execute(select(grants.c.id).where(
+        grants.c.id == row['grant_id'], grants.c.owner_id == row['owner_id'],
+        grants.c.client_id == current_grant['client_id'], grants.c.audience == current_grant['audience'],
+        grants.c.installation_id == current_grant['installation_id'],
+        grants.c.created_at < current_grant['created_at'],
+    )).scalar_one_or_none()
+    require(same_installation is not None, 'tracking_recovery_required', 409)
+    return purpose_hash('tracker-ffxiv-handover', ffxiv.encode([
+        row['id'], row['source_id'], row['character_commitment'], row['grant_id'],
+        row['revision'], current_grant['id'],
+    ]))
+
+
+def _binding(db, owner, grant_id, game, journey, claim, *, current_grant=None):
     if game == 'ffxiv':
         match = db.execute(select(ffxiv_schema.journeys.c.id).where(
             ffxiv_schema.journeys.c.owner_id == owner,
@@ -153,12 +171,13 @@ def _binding(db, owner, grant_id, game, journey, claim):
         ).limit(2)).scalars().all()
         if journey is None:
             require(not match, 'existing_character_journey', 409)
-            return None, claim['name']
+            return None, claim['name'], None
         row = ffxiv.owned(db, owner, journey, lock=True)
         _canonical_ffxiv(db, row)
         require(not any(identity != journey for identity in match), 'existing_character_journey', 409)
         require(row['character_commitment'] in (None, claim['character_commitment']), 'not_found', 404)
-        require(row['grant_id'] in (None, grant_id), 'tracking_recovery_required', 409)
+        if row['grant_id'] not in (None, grant_id):
+            return None, row['name'], _ffxiv_handover_key(db, row, current_grant, claim)
         require(row['grant_id'] is None or row['character_commitment'] == claim['character_commitment'],
                 'tracking_recovery_required', 409)
         key = [row['id'], row['source_id'], row['character_commitment']] if row['grant_id'] else None
@@ -171,7 +190,7 @@ def _binding(db, owner, grant_id, game, journey, claim):
                 enrollment_schema.bindings.c.save_digest == claim['save_identity'],
                 enrollment_schema.bindings.c.save_slot == claim['save_slot']).limit(1)).first()
             require(not match, 'existing_save_journey', 409)
-            return None, str(build['name'] or '')
+            return None, str(build['name'] or ''), None
         row = enrollment._owned(db, owner, journey)
         require(reads._journey_game(row) == game, 'not_found', 404)
         binding = db.execute(select(enrollment_schema.bindings).where(
@@ -191,7 +210,7 @@ def _binding(db, owner, grant_id, game, journey, claim):
                 require(binding_release_mode(db, binding) is not None, 'release_changed', 409)
                 key = [binding['id'], binding['source_id'], binding['save_digest'],
                        binding['character_digest'], binding['save_slot']]
-    return (binding_fingerprint(key) if key else None), str(name or '')
+    return (binding_fingerprint(key) if key else None), str(name or ''), None
 
 
 def issue_proof(db, principal, data, now=None):
@@ -203,7 +222,7 @@ def issue_proof(db, principal, data, now=None):
     game, journey = game_value(data['game']), data['journey_id']
     if journey is not None:
         opaque_reference(journey)
-    grant(db, principal.owner, principal.grant, game, now)
+    current_grant = grant(db, principal.owner, principal.grant, game, now)
     evidence = data['evidence']
     if game == 'ffxiv':
         fields = {'name', 'character_label', 'character_commitment'}
@@ -218,7 +237,10 @@ def issue_proof(db, principal, data, now=None):
         enrollment._payload(evidence, allow_new=True)
         if build_id is not None:
             evidence['build_id'] = opaque_reference(build_id)
-    _binding(db, principal.owner, principal.grant, game, journey, evidence)
+    _, _, handover = _binding(db, principal.owner, principal.grant, game, journey, evidence,
+                              current_grant=current_grant)
+    if handover:
+        evidence['previous_binding'] = handover
     proof = opaque()
     db.execute(insert(proofs).values(id=proof, owner_id=principal.owner, grant_id=principal.grant,
                                    game=game, journey_id=journey, claim=ffxiv.encode(evidence),
@@ -274,14 +296,17 @@ def _operation(db, principal, operation, *, lock=False):
 
 
 def _current(db, row, now):
-    grant(db, row['owner_id'], row['grant_id'], row['game'], now)
+    current_grant = grant(db, row['owner_id'], row['grant_id'], row['game'], now)
     require(row['state'] != 'denied', 'tracking_setup_denied', 409)
     if row['state'] != 'active':
         require(now < row['expires_at'], 'tracking_proof_expired', 409)
     claim = _proof(db, row, pending_at=now if row['state'] != 'active' else None)
-    key, name = _binding(db, row['owner_id'], row['grant_id'], row['game'], row['journey_id'], claim)
+    key, name, handover = _binding(db, row['owner_id'], row['grant_id'], row['game'], row['journey_id'], claim,
+                                   current_grant=current_grant)
     if row['state'] == 'active':
         require(key and key == row['binding_key'], 'tracking_binding_changed', 409)
+    else:
+        require(handover == claim.get('previous_binding'), 'tracking_binding_changed', 409)
     return claim, key, name
 
 
@@ -304,7 +329,9 @@ def begin(db, principal, data, now=None):
     require(proof is not None and proof['journey_id'] == journey, 'not_found', 404)
     require(now < proof['expires_at'], 'tracking_proof_expired', 409)
     claim = json.loads(proof['claim'])
-    binding, _ = _binding(db, principal.owner, principal.grant, game, journey, claim)
+    binding, _, handover = _binding(db, principal.owner, principal.grant, game, journey, claim,
+                                    current_grant=current_grant)
+    require(handover == claim.get('previous_binding'), 'tracking_binding_changed', 409)
     proof_key = purpose_hash('tracker-setup-proof', ffxiv.encode({
         'game': game, 'journey': journey, 'build': claim.get('build_id'),
         'identity': [claim['character_commitment']] if game == 'ffxiv' else [claim[k] for k in SOULS_PROOF_FIELDS],
@@ -376,6 +403,28 @@ def _update(db, row, **changes):
     return {**row, **changes}
 
 
+def _approve_ffxiv_handover(db, row, current_grant, claim, now):
+    journey = ffxiv.owned(db, row['owner_id'], row['journey_id'], lock=True)
+    require(_ffxiv_handover_key(db, journey, current_grant, claim) == claim['previous_binding'],
+            'tracking_binding_changed', 409)
+    journeys = ffxiv_schema.journeys
+    changed = db.execute(update(journeys).where(
+        journeys.c.id == journey['id'], journeys.c.owner_id == journey['owner_id'],
+        journeys.c.grant_id == journey['grant_id'], journeys.c.revision == journey['revision'],
+    ).values(grant_id=row['grant_id'], revision=journey['revision'] + 1))
+    require(changed.rowcount == 1, 'tracking_binding_changed', 409)
+    link_id = opaque()
+    db.execute(insert(ffxiv_schema.links).values(
+        id=link_id, owner_id=row['owner_id'], grant_id=row['grant_id'], journey_id=journey['id'],
+        claim=ffxiv.encode({key: journey[key] for key in ('name', 'character_label', 'character_commitment')}
+                           | {'journey_id': journey['id']}),
+        status='approved', created_at=now, expires_at=now + TTL,
+    ))
+    service.audit(db, 'ffxiv_link_review', 'allow', 'same_installation_handover',
+                  owner=row['owner_id'], grant=row['grant_id'], now=now)
+    return link_id
+
+
 def review(db, owner, review_id, decision=None, now=None):
     now = int(time.time()) if now is None else now
     check_ready(db)
@@ -392,11 +441,14 @@ def review(db, owner, review_id, decision=None, now=None):
     elif decision == 'approve':
         require(row['state'] == 'pending_review', 'tracking_setup_not_pending', 409)
         if row['game'] == 'ffxiv' and not binding:
-            principal = service.Principal(owner, row['grant_id'], frozenset(current_grant['scopes'].split()), '', '')
-            link = ffxiv.begin_link(db, principal, {**claim, 'journey_id': row['journey_id']}, now)
-            approved = ffxiv.review(db, owner, link['id'], 'approve', now)
-            row = {**row, 'journey_id': approved['journey_id'], 'enrollment_id': approved['id']}
-            binding, _ = _binding(db, owner, row['grant_id'], row['game'], row['journey_id'], claim)
+            if claim.get('previous_binding'):
+                row = {**row, 'enrollment_id': _approve_ffxiv_handover(db, row, current_grant, claim, now)}
+            else:
+                principal = service.Principal(owner, row['grant_id'], frozenset(current_grant['scopes'].split()), '', '')
+                link = ffxiv.begin_link(db, principal, {**claim, 'journey_id': row['journey_id']}, now)
+                approved = ffxiv.review(db, owner, link['id'], 'approve', now)
+                row = {**row, 'journey_id': approved['journey_id'], 'enrollment_id': approved['id']}
+            binding, _, _ = _binding(db, owner, row['grant_id'], row['game'], row['journey_id'], claim)
         if binding:
             row = _update(db, row, state='active', journey_id=row['journey_id'],
                           binding_key=binding, enrollment_id=row['enrollment_id'])
@@ -412,6 +464,7 @@ def review(db, owner, review_id, decision=None, now=None):
     elif decision is not None:
         raise TrackerError('invalid_request')
     return {'state': row['state'], 'game': row['game'], 'journey_name': name,
+            'handover': bool(claim.get('previous_binding')),
             'character_label': claim['character_label'], 'device_name': current_grant['device_name'],
             'categories': _categories(db, row)}
 
@@ -445,7 +498,7 @@ def complete(db, principal, operation, data, now=None):
         'approval_permit': native['approval_permit'], 'existing_lock_commitment': data['existing_lock_commitment'],
         'preserved_existing_locks': True,
     }, row['review_id'], now=now)
-    binding, _ = _binding(db, row['owner_id'], row['grant_id'], row['game'], row['journey_id'], claim)
+    binding, _, _ = _binding(db, row['owner_id'], row['grant_id'], row['game'], row['journey_id'], claim)
     require(binding, 'tracking_binding_changed', 409)
     return _receipt(db, _update(db, row, state='active', binding_key=binding,
                                 journey_id=row['journey_id'], enrollment_id=row['enrollment_id']))
@@ -488,7 +541,7 @@ def reconnect(db, principal, operation, data, now=None):
     proof = db.execute(select(proofs.c.journey_id).where(
         proofs.c.id == data['proof_reference'])).scalar_one()
     require(proof == row['journey_id'], 'not_found', 404)
-    binding, _ = _binding(db, row['owner_id'], row['grant_id'], row['game'], row['journey_id'], claim)
+    binding, _, _ = _binding(db, row['owner_id'], row['grant_id'], row['game'], row['journey_id'], claim)
     require(binding and binding == row['binding_key'], 'tracking_binding_changed', 409)
     journey = row['journey_id']
     if row['game'] == 'ffxiv':
