@@ -138,9 +138,42 @@ class TrackerTests(SimpleTestCase):
     def test_device_family_limit_cannot_be_bypassed_with_same_label(self):
         with self.db() as db:
             label=opaque()
-            for _ in range(10):self.issue(db,installation=label)
-            with self.assertRaises(TrackerError) as raised:self.issue(db,installation=label)
+            connections = [self.issue(db, installation=label)[0] for _ in range(50)]
+            with self.assertRaises(TrackerError) as raised:
+                self.issue(db, installation=label)
+            self.assertEqual(raised.exception.code, 'device_limit')
             self.assertEqual(raised.exception.status,409)
+            self.issue(db, owner=2)
+            service.revoke(db, {'client_id': CLIENT, 'token': connections[0]['refresh_token']}, now=self.now)
+            self.issue(db, installation=label)
+            db.execute(update(s.grants).where(s.grants.c.id == connections[1]['device_grant_id'])
+                .values(idle_expires_at=self.now))
+            self.issue(db, installation=label)
+
+    @override_settings(TEMPLATES=[{
+        'BACKEND': 'django.template.backends.django.DjangoTemplates',
+        'DIRS': ['app/questlog_web/templates'],
+        'OPTIONS': {'loaders': [
+            ('django.template.loaders.locmem.Loader', {
+                'questlog_web/base_web.html': '{% block web_content %}{% endblock %}',
+            }),
+            'django.template.loaders.filesystem.Loader',
+        ]},
+    }])
+    def test_device_page_shows_all_fifty_owned_connections(self):
+        with self.db() as db:
+            own = [self.issue(db)[0]['device_grant_id'] for _ in range(50)]
+            foreign = self.issue(db, owner=2)[0]['device_grant_id']
+        request = self.factory.get('/alfador-tracker/devices/')
+        with patch.object(views, 'session', self.db), patch.object(
+            views, 'get_web_user', return_value=SimpleNamespace(id=1)
+        ):
+            response = views.devices(request)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response['Cache-Control'], 'no-store')
+        for grant in own:
+            self.assertContains(response, grant)
+        self.assertNotContains(response, foreign)
 
     def test_refresh_rotation_and_replay_revoke_family(self):
         with self.db() as db:
@@ -383,6 +416,7 @@ class TrackerTests(SimpleTestCase):
             self.assertEqual(devices.status_code,200)
             self.assertContains(devices,'Signed in: Test1')
             self.assertEqual(devices['Cache-Control'],'no-store')
+            self.assertEqual(devices['Referrer-Policy'], 'same-origin')
             self.assertNotIn(data['redirect_uri'],devices['Content-Security-Policy'])
             response=client.post('/alfador-tracker/authorize/',{'authorization_request_id':transaction,'decision':'approve','scope':data['scope']})
             self.assertEqual(response.status_code,403)
@@ -410,3 +444,16 @@ class TrackerTests(SimpleTestCase):
                     'installation_id':opaque(),'device_name':'Synthetic browser test'},
                     app_version='1.0.15',protocol_version='1',now=self.now)
                 self.assertTrue(self.authenticated(db,tokens))
+            devices = client.get('/alfador-tracker/devices/', secure=True)
+            self.assertContains(devices, 'Revoke this connection')
+            form = urlencode({
+                'grant_id': tokens['device_grant_id'], 'decision': 'revoke',
+                'csrfmiddlewaretoken': client.cookies[settings.CSRF_COOKIE_NAME].value,
+            })
+            for origin, status in (('null', 403), ('https://testserver', 302)):
+                response = client.post('/alfador-tracker/devices/', form, secure=True, HTTP_ORIGIN=origin,
+                                       content_type='application/x-www-form-urlencoded')
+                self.assertEqual(response.status_code, status)
+            self.assertEqual(response['Location'], '/alfador-tracker/devices/')
+            with self.db() as db, self.assertRaises(TrackerError):
+                self.authenticated(db, tokens)

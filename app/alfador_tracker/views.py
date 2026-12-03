@@ -484,9 +484,14 @@ def devices(request):
             rows=db.execute(select(grants.c.id,grants.c.device_name,grants.c.created_at,grants.c.scopes,
                 grants.c.absolute_expires_at,grants.c.idle_expires_at).where(grants.c.owner_id==owner.id,
                 grants.c.client_id==CLIENT,grants.c.audience==AUDIENCE,grants.c.revoked_at.is_(None),
-                grants.c.absolute_expires_at>int(time.time()),grants.c.idle_expires_at>int(time.time())).order_by(grants.c.created_at.desc()).limit(10)).mappings()
+                grants.c.absolute_expires_at>int(time.time()),grants.c.idle_expires_at>int(time.time())
+                ).order_by(grants.c.created_at.desc(),grants.c.id).limit(service.MAX_ACTIVE_TRACKER_CONNECTIONS)).mappings()
             values=[{'id':r['id'],'device_name':r['device_name'],'created_at':reads.timestamp(r['created_at']),
                     'expires_at':reads.timestamp(min(r['absolute_expires_at'],r['idle_expires_at'])),'scopes':r['scopes']} for r in rows]
-            return private(render(request,'alfador_tracker/devices.html',{'web_user':owner,'tracker_devices':values}))
+            response = render(request, 'alfador_tracker/devices.html',
+                              {'web_user': owner, 'tracker_devices': values})
+            # HTTPS form submissions need a same-origin Origin or Referer for CSRF.
+            response['Referrer-Policy'] = 'same-origin'
+            return private(response)
     except TrackerError as exc:return failure(exc,request_id)
     except SQLAlchemyError:return failure(TrackerError('service_unavailable',status=503),request_id)
