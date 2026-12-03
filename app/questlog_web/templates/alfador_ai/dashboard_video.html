@@ -1,0 +1,11 @@
+{% if latest_video %}
+  <article class="latest-video" aria-label="Latest YouTube upload">
+    {% if latest_video.thumbnail %}<img src="{{ latest_video.thumbnail }}" width="480" height="360" alt="" referrerpolicy="no-referrer">{% endif %}
+    <div>
+      <h3><a href="{{ latest_video.url }}">{{ latest_video.title }}</a></h3>
+      {% if latest_video.date %}<p>{{ latest_video.date }}</p>{% else %}<p>Last saved by CreatorOS</p>{% endif %}
+    </div>
+  </article>
+{% else %}
+  <p>No YouTube upload available.</p>
+{% endif %}

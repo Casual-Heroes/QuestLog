@@ -1,0 +1,33 @@
+{
+  "discovery": {
+    "schema": "alfador.desktop-your-day.v1",
+    "snapshot_path": "/api/v1/alfador-ai/desktop/your-day/"
+  },
+  "ready": {
+    "schema": "alfador.desktop-your-day.v1",
+    "time_zone": "America/New_York",
+    "local_date": "2026-03-07",
+    "weather": {
+      "status": "ready",
+      "city": "Fixture city",
+      "units": "celsius",
+      "temperature": 14,
+      "observed_at": "2026-03-08T01:00:00+00:00"
+    },
+    "workout": {"status": "ready", "title": "Walk", "plan": "20 minutes"}
+  },
+  "no_saved_data": {
+    "schema": "alfador.desktop-your-day.v1",
+    "time_zone": "UTC",
+    "local_date": "2026-03-08",
+    "weather": {"status": "no_saved_city"},
+    "workout": {"status": "no_plan"}
+  },
+  "unavailable_weather": {
+    "schema": "alfador.desktop-your-day.v1",
+    "time_zone": "America/New_York",
+    "local_date": "2026-03-08",
+    "weather": {"status": "unavailable", "city": "Fixture city"},
+    "workout": {"status": "ready", "title": "Rest", "plan": ""}
+  }
+}

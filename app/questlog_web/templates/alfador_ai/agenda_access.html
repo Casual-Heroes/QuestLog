@@ -1,0 +1,27 @@
+<div aria-labelledby="agenda-access-title">
+  <h3 id="agenda-access-title">Read my agenda</h3>
+  <p>Share event titles and times from one calendar when you ask about your schedule.</p>
+  {% if alfador_agenda_notice %}<p role="status">{{ alfador_agenda_notice }}</p>{% endif %}
+  {% if alfador_agenda.configured %}
+    {% if alfador_agenda.unavailable %}
+      <p>Calendar access settings are temporarily unavailable.</p>
+    {% else %}
+      {% if alfador_agenda.connected %}
+        {% if alfador_agenda.calendar_name %}<p>Reading from {{ alfador_agenda.calendar_name }}.</p>{% endif %}
+        <p><a class="settings-link" href="{% url 'alfador_agenda_choose' %}">Choose agenda calendar</a></p>
+      {% endif %}
+      <form action="{% url 'alfador_agenda_manage' %}" method="post">
+        {% csrf_token %}
+        <input type="hidden" name="capability" value="agenda">
+        {% if alfador_agenda.connected %}
+          <button class="button" name="action" value="disconnect">Stop sharing Calendar</button>
+        {% else %}
+          <button class="button" name="action" value="connect">Connect Calendar for reading</button>
+        {% endif %}
+      </form>
+    {% endif %}
+  {% else %}
+    <p>Server A needs a read-only Calendar OAuth client.</p>
+    <details class="chart-data"><summary>Calendar read callback</summary><code>{{ alfador_agenda_callback }}</code></details>
+  {% endif %}
+</div>

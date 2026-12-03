@@ -1,0 +1,8 @@
+{% load static %}
+data-session="{% url 'alfador_web_session' %}"
+        data-consent="{% url 'alfador_web_consent' %}"
+        data-events="{% url 'alfador_web_events' %}" data-input="{% url 'alfador_web_input' %}"
+        data-history="{% url 'alfador_web_history' %}"
+        {% if alfador_reminders and alfador_reminder_url %}data-reminders="{{ alfador_reminder_url }}"{% endif %}
+        data-voice-worklet="{% static 'alfador_ai/web-voice-input.js' %}?v=d058de8b"
+        data-audio="{% url 'alfador_web_audio' 'RESPONSE_ID' %}"

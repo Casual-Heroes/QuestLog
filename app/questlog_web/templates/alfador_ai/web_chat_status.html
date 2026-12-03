@@ -1,0 +1,7 @@
+      <p id="status" role="status">Connecting to Core…</p>
+      <div id="voice-dots" aria-hidden="true" hidden><i></i><i></i><i></i><i></i><i></i></div>
+      <button id="connect"{% if dashboard_inline %} class="button"{% endif %} type="button" hidden>Reconnect</button>
+      <button id="consent"{% if dashboard_inline %} class="button"{% endif %} type="button" hidden>Allow chat and voice</button>
+      <button id="research-consent"{% if dashboard_inline %} class="button"{% endif %} type="button" hidden>Allow QuestLog game lookups</button>
+      <a id="research-review" target="_blank" rel="noopener noreferrer" hidden>Review QuestLog access</a>
+      <button id="play"{% if dashboard_inline %} class="button"{% endif %} type="button" hidden>Play voice reply</button>

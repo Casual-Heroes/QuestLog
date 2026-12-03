@@ -2,12 +2,12 @@
 <link rel="stylesheet" href="{% static 'alfador_ai/web-launcher.css' %}">
 <details id="alfador-launcher" data-dock="{% url 'alfador_web_dock' %}">
   <summary>
-    <img src="{% static 'alfador_ai/web-icon.svg' %}" alt="" width="30" height="30">
+    <img src="{% static 'alfador_ai/dashboard-alfador.webp' %}" alt="" width="20" height="30">
     Alfador
   </summary>
   <section class="alfador-launcher-panel" aria-label="Alfador quick chat">
     <header>
-      <a href="{% url 'alfador_web' %}">Control panel</a>
+      <a href="{% url 'alfador_web' %}">Alfador dashboard</a>
       <button type="button" data-alfador-close hidden>Close</button>
     </header>
     <div data-alfador-frame></div>

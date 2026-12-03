@@ -1,0 +1,477 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#100b17">
+  <title>Alfador{% if not live_home %} · Dashboard preview{% endif %}</title>
+  <link rel="icon" href="{% static 'alfador_ai/web-icon.svg' %}">
+  <link rel="stylesheet" href="{% static preview_assets.0 %}">
+  <script src="{% static preview_assets.1 %}" defer></script>
+  {% if dashboard_chat_asset %}
+  <script src="{% static 'alfador_ai/web-voice-turn.js' %}?v=2639b8ee" defer></script>
+  <script src="{% static dashboard_chat_asset %}" defer></script>
+  {% endif %}
+  {% if live_home and day_script %}<script src="{% static day_script %}" defer></script>{% endif %}
+</head>
+<body{% if live_home %} data-live-home{% endif %}>
+  {% if energy_preview %}<canvas id="dashboard-energy" class="dashboard-energy" aria-hidden="true"></canvas>{% endif %}
+  <a class="skip-link" href="#main">Skip to dashboard</a>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">✦</span>
+        <div><strong>Alfador</strong><small>QuestLog</small></div>
+      </div>
+      {% if live_home %}<a class="button subtle" href="{% url 'alfador_web_settings' %}">Settings</a>{% else %}
+      <span class="preview-label">Owner preview · Demo data</span>
+      <ul class="connections" aria-label="Simulated connections">
+        <li><span>Server A</span><span id="server-a" class="connection" data-state="connected">Connected</span></li>
+        <li><span>Server B</span><span id="server-b" class="connection" data-state="connected">Connected</span></li>
+        <li><span>Mythic</span><span id="mythic" class="connection" data-state="connected">Connected</span></li>
+      </ul>
+      {% endif %}
+    </div>
+  </header>
+
+  <main id="main" class="dashboard" tabindex="-1">
+    <header class="dashboard-heading">
+      <div><h1>Alfador{% if not live_home %} Dashboard{% endif %}</h1>{% if not live_home %}<p>Wednesday, December 2</p>{% endif %}</div>
+      {% if not live_home %}<div class="preview-controls">
+      <label class="select-label" for="scenario">Demo connection
+        <select id="scenario">
+          <option value="connected">All connected</option>
+          <option value="reconnecting">Core reconnecting</option>
+          <option value="unavailable">Mythic unavailable</option>
+          <option value="site-unavailable">Server A unavailable</option>
+        </select>
+      </label>
+      <label class="select-label" for="game">Demo detection
+        <select id="game"><option value="ffxiv">Final Fantasy XIV</option><option value="err">Elden Ring Reforged</option><option value="none">No active game</option></select>
+      </label>
+      </div>{% endif %}
+    </header>
+
+    {% if organized_preview %}
+    <nav class="dashboard-nav" aria-label="Dashboard views">
+      {% if live_home %}
+      <a id="view-overview" class="button" href="?view=overview" data-dashboard-view="overview"{% if dashboard_view == "overview" %} aria-current="page"{% endif %}>Overview</a>
+      <a id="view-personal" class="button" href="?view=personal" data-dashboard-view="personal"{% if dashboard_view == "personal" %} aria-current="page"{% endif %}>Personal</a>
+      <a id="view-creator" class="button" href="?view=creator" data-dashboard-view="creator"{% if dashboard_view == "creator" %} aria-current="page"{% endif %}>Creator</a>
+      <a id="view-security" class="button" href="?view=security" data-dashboard-view="security"{% if dashboard_view == "security" %} aria-current="page"{% endif %}>Security</a>
+      {% else %}
+      <button id="view-overview" class="button" type="button" data-dashboard-view="overview" aria-pressed="true" aria-controls="dashboard-panels">Overview</button>
+      <button id="view-personal" class="button" type="button" data-dashboard-view="personal" aria-pressed="false" aria-controls="dashboard-panels">Personal</button>
+      <button id="view-creator" class="button" type="button" data-dashboard-view="creator" aria-pressed="false" aria-controls="dashboard-panels">Creator</button>
+      <button id="view-security" class="button" type="button" data-dashboard-view="security" aria-pressed="false" aria-controls="dashboard-panels">Security</button>
+      {% endif %}
+    </nav>
+    <section id="attention" class="panel attention" aria-labelledby="attention-title">
+      <div class="panel-heading">
+        <span class="icon" aria-hidden="true">&#xf0a2;</span>
+        <h2 id="attention-title">Needs attention</h2>
+{% if live_home %}
+        </div>
+        {% if due_reminders or handoff_mailbox.inbox %}
+        <ul class="attention-list">
+          {% if handoff_mailbox.inbox %}
+          {% for handoff in handoff_mailbox.inbox|slice:":4" %}
+          <li><div><strong>{{ handoff.title }}</strong><p>{{ handoff.status }}</p></div>
+            <a class="button" href="{{ handoff.url }}">Review handoff</a></li>
+          {% endfor %}
+          {% endif %}
+          {% for reminder in due_reminders %}
+          <li><strong>{{ reminder.label }}</strong><time datetime="{{ reminder.local_due }}">{{ reminder.display_due }}</time></li>
+          {% endfor %}
+        </ul>
+        {% else %}<p>Nothing needs your attention.</p>{% endif %}
+{% else %}
+        <span id="attention-count" class="voice-status" aria-live="polite">1 item</span>
+      </div>
+      <ul class="attention-list">
+        <li id="attention-handoff">
+          <div><strong>FFXIV Companion read contract</strong><p id="attention-handoff-detail">QuestLog is waiting for your decision before sending it to Mythic.</p></div>
+          <button id="attention-review" type="button" class="button">Review handoff</button>
+        </li>
+        <li id="attention-connection" hidden>
+          <div><strong id="attention-device"></strong><p id="attention-device-detail"></p></div>
+          <button id="attention-status" type="button" class="button">Connection controls</button>
+        </li>
+      </ul>
+      <p id="attention-clear" hidden>Nothing needs your attention.</p>
+{% endif %}
+    </section>
+    {% endif %}
+    {% if overview_preview %}
+    <section id="overview-summary" class="overview-summary" aria-label="Overview highlights"{% if live_home and dashboard_view != "overview" %} hidden{% endif %}>
+      <article class="panel overview-video">
+        <div class="panel-heading"><span class="icon" aria-hidden="true">&#xf04b;</span><h2>YouTube latest video</h2></div>
+{% if live_home %}
+        {% include 'alfador_ai/dashboard_video.html' %}
+        <dl class="summary-metrics">
+          <div><dt>Views</dt><dd>{{ latest_video.view_count|default_if_none:"—" }}</dd></div>
+          <div><dt>Estimated earnings</dt><dd>{{ latest_video.earnings|default:"—" }}</dd></div>
+        </dl>
+{% else %}
+        <div class="latest-video">
+          <img src="{% static 'ffxiv/art/loading-13.webp' %}" width="1440" height="810" alt="">
+          <div><h3>{{ latest_video.title }}</h3><p>Demo · Since upload</p></div>
+        </div>
+        <dl class="summary-metrics">
+          <div><dt>Views</dt><dd>{{ latest_video.views }}</dd></div>
+          <div><dt>Estimated earnings</dt><dd>{{ latest_video.earnings }}</dd></div>
+        </dl>
+{% endif %}
+        {% if live_home %}<a class="button subtle" href="?view=creator" data-open-view="creator">Creator details</a>{% else %}<button type="button" class="button subtle" data-open-view="creator">Creator details</button>{% endif %}
+      </article>
+      <article class="panel overview-security">
+        <div class="panel-heading"><span class="icon" aria-hidden="true">&#xf3ed;</span><h2>Security CVEs</h2></div>
+        {% if targeted_preview %}
+        <ul id="security-overview-records" class="overview-cves" aria-label="Watched CVEs"></ul>
+        <p id="security-overview-status" class="module-note" role="status"></p>
+        {% if live_home %}<a class="button subtle" href="?view=security#security-configure" data-open-view="security" data-open-focus="security-configure">Customize watch</a>{% else %}<button type="button" class="button subtle" data-open-view="security" data-open-focus="security-configure">Customize watch</button>{% endif %}
+        {% else %}
+        <ul class="overview-cves" aria-label="Recent CISA KEV additions">
+          {% for identifier, product, added in security_snapshot %}
+          <li><a href="https://www.cve.org/CVERecord?id={{ identifier }}">{{ identifier }}</a><span>{{ product }}</span></li>
+          {% endfor %}
+        </ul>
+        {% if live_home %}<a class="button subtle" href="?view=security" data-open-view="security">Security details</a>{% else %}<button type="button" class="button subtle" data-open-view="security">Security details</button>{% endif %}
+        {% endif %}
+      </article>
+      <article class="panel overview-stocks">
+        <div class="panel-heading"><span class="icon" aria-hidden="true">&#xf201;</span><h2>My Stocks</h2></div>
+        {% if live_home %}
+        {% if watchlist_quotes %}{% elif personal.tickers %}<ul class="overview-tickers" aria-label="My stock tickers">{% for ticker in personal.tickers %}<li>{{ ticker }}</li>{% endfor %}</ul>
+        {% elif personal is None %}<p>Saved tickers are temporarily unavailable.</p>
+        {% else %}<p>Your watchlist is empty.</p>{% endif %}
+        {% else %}
+        <ul id="overview-tickers" class="overview-tickers" aria-label="My stock tickers" hidden></ul>
+        <p id="overview-no-tickers">Your watchlist is empty.</p>
+        {% endif %}
+        {% if live_home %}{% include "alfador_ai/market_quotes.html" %}{% else %}<p class="module-note">Sample watchlist</p>{% endif %}
+        {% if live_home %}<a class="button subtle" href="?view=personal#watch-ticker" data-open-view="personal" data-open-focus="watch-ticker">Manage tickers</a>{% else %}<button type="button" class="button subtle" data-open-view="personal" data-open-focus="watch-ticker">Manage tickers</button>{% endif %}
+      </article>
+    </section>
+    {% endif %}
+    <div id="dashboard-panels" class="dashboard-grid"{% if organized_preview %} data-view="{{ dashboard_view|default:'overview' }}"{% endif %}>
+      {% if organized_preview %}<div class="overview-right"{% if live_home and dashboard_view != "overview" %} hidden{% endif %}>{% endif %}
+      <section class="panel handoff" id="handoff-messages" aria-labelledby="handoff-title">
+        <div class="panel-heading"><span class="icon" aria-hidden="true">&#xf0e0;</span><h2 id="handoff-title">Messages</h2></div>
+{% if live_home %}
+        {% if handoff_mailbox %}
+          <form class="message-switch" method="get" action="{% url 'alfador_web' %}#handoff-messages" aria-label="Message folders">
+            <button class="button" name="mail" value="inbox" aria-pressed="{% if handoff_mailbox.folder == 'inbox' %}true{% else %}false{% endif %}">Inbox</button>
+            <button class="button" name="mail" value="outbox" aria-pressed="{% if handoff_mailbox.folder == 'outbox' %}true{% else %}false{% endif %}">Outbox</button>
+          </form>
+          {% if handoff_mailbox.folder == 'outbox' %}
+          {% include "alfador_ai/dashboard_handoff_cards.html" with cards=handoff_mailbox.outbox empty_message="No recent decisions." %}
+          {% else %}
+          {% include "alfador_ai/dashboard_handoff_cards.html" with cards=handoff_mailbox.inbox empty_message="No approvals waiting." %}
+          {% endif %}
+        {% else %}
+          <p>Handoff reviews are unavailable in this session.</p>
+        {% endif %}
+{% else %}
+        <div class="message-switch" aria-label="Message folders" role="group">
+          <button type="button" id="inbox" class="button" aria-pressed="true" aria-controls="inbox-panel">Inbox</button>
+          <button type="button" id="outbox" class="button" aria-pressed="false" aria-controls="outbox-panel">Outbox</button>
+        </div>
+        <div id="inbox-panel">
+        <p id="decision-status" class="decision-status" data-state="pending" role="status">Needs your review</p>
+        <h3>FFXIV Companion read contract</h3>
+        <p class="route"><span>Server A</span><span aria-hidden="true">→</span><span class="sr-only"> to </span><span>Mythic</span></p>
+        <p>Review a private QuestLog read for saved character profiles and job levels on the linked Journey.</p>
+        <dl class="handoff-facts">
+          <div><dt>Journey</dt><dd>Evercold Prep</dd></div>
+        </dl>
+        <div class="handoff-actions">
+          <button id="review" type="button" class="button">Review</button>
+          <button id="approve" type="button" class="button primary">Approve demo <span aria-hidden="true">→</span></button>
+        </div>
+        <div class="demo-actions" hidden id="demo-actions">
+          <button id="advance" type="button" class="button">Start demo work</button>
+          <button id="fail" type="button" class="button" hidden>Simulate failure</button>
+          <button id="reset" type="button" class="button subtle">Reset demo</button>
+        </div>
+        </div>
+        <div id="outbox-panel" hidden>
+          <h3>FFXIV Companion read contract</h3>
+          <dl class="message-flow" aria-live="polite">
+            <div><dt>Server A · QuestLog</dt><dd id="flow-questlog">Waiting for your decision</dd></div>
+            <div><dt>Server B · Core</dt><dd>Outside this handoff</dd></div>
+            <div><dt>Mythic · Desktop</dt><dd id="flow-mythic">Awaiting dispatch</dd></div>
+          </dl>
+        </div>
+{% endif %}
+      </section>
+
+      {% if live_home and handoff_mailbox.updates %}
+      <aside class="panel" aria-label="Device activity">
+          <details class="chart-data">
+            <summary>Device activity</summary>
+            {% include "alfador_ai/dashboard_handoff_cards.html" with cards=handoff_mailbox.updates %}
+          </details>
+      </aside>
+      {% endif %}
+
+      <section class="panel game" aria-labelledby="game-title">
+        <div class="panel-heading"><span class="icon" aria-hidden="true">&#xf11b;</span><h2 id="game-title">Detected Game</h2></div>
+{% if live_home %}
+        {% if ffxiv_journey %}
+        <p class="game-source">QuestLog Tracker</p>
+        <div class="game-banner" data-game="ffxiv"><span class="game-cover" aria-hidden="true"></span><strong>Final Fantasy XIV</strong></div>
+        {% if ffxiv_journey.character %}<h3>{{ ffxiv_journey.character }}</h3>
+        <p class="game-level">{{ ffxiv_journey.job }}{% if ffxiv_journey.level %} · Level {{ ffxiv_journey.level }}{% endif %}</p>
+        {% else %}<p>Waiting for fresh game data.</p>{% endif %}
+        <dl class="game-facts">
+          <div><dt>Location</dt><dd>{{ ffxiv_journey.area|default:"—" }}</dd></div>
+          <div><dt>Active Journey</dt><dd><a href="{{ ffxiv_journey.url }}">{{ ffxiv_journey.name }}</a></dd></div>
+        </dl>
+        {% else %}<p>No active FFXIV Journey available.</p><a class="button" href="{% url 'ffxiv_journeys' %}">Open FFXIV Journeys</a>{% endif %}
+{% else %}
+        <p class="game-source" id="game-source">Simulated Core report · Mythic</p>
+        <div class="game-banner" id="game-banner" data-game="ffxiv">
+          <span class="game-cover" aria-hidden="true"></span>
+          <strong id="detected-game-name">Final Fantasy XIV</strong>
+          <span id="game-emblem" hidden>✧</span>
+        </div>
+        <div id="game-details" aria-live="polite">
+          <h3 id="game-character">Aren Moonsong</h3>
+          <p class="game-level" id="game-level">Red Mage · Level 92</p>
+          <dl class="game-facts">
+            <div><dt>Location</dt><dd id="game-zone">Kozama’uka</dd></div>
+            <div><dt>Active Journey</dt><dd id="game-journey">Evercold Prep</dd></div>
+            <div><dt>Achievements</dt><dd id="game-achievements">2 of 3 pinned goals</dd></div>
+            {% if extended_preview %}
+            <div><dt>Build or loadout</dt><dd id="game-build">Red Mage · Casting gear</dd></div>
+            <div><dt>Game observations</dt><dd id="game-observations">Quest journal · 1 active quest</dd></div>
+            <div><dt>Active objective</dt><dd id="game-objective">Molting Season · Step 13</dd></div>
+            {% endif %}
+          </dl>
+          <div class="suggestion"><span class="icon" aria-hidden="true">&#xf005;</span><div><strong>Up next</strong><p id="game-next">Pick up an Aether Current quest to work toward flight.</p></div></div>
+        </div>
+        <p id="game-empty" class="empty" hidden>No active game in this scenario.</p>
+{% endif %}
+      </section>
+      {% if organized_preview %}</div>{% endif %}
+
+      {% include "alfador_ai/dashboard_hero.html" %}
+      {% if organized_preview %}<div class="overview-left"{% if live_home and dashboard_view != "overview" %} hidden{% endif %}>{% endif %}
+      <section class="panel day" aria-labelledby="day-title">
+        <div class="panel-heading"><span class="icon" aria-hidden="true">&#xf185;</span><h2 id="day-title">Your Day</h2></div>
+        {% if live_home %}{% include "alfador_ai/dashboard_day.html" %}{% endif %}
+        <section class="day-group">
+          <h3><span class="icon" aria-hidden="true">&#xf133;</span> Calendar</h3>
+          <ul class="day-items">
+{% if live_home %}
+            <li><a href="{% url 'alfador_web_settings' %}#account-connections">Calendar connection</a></li>
+{% else %}
+            <li><strong>QuestLog release review</strong><time datetime="2026-12-02T14:00:00-05:00">2:00 PM</time></li>
+            <li><strong>Community planning</strong><time datetime="2026-12-02T16:30:00-05:00">4:30 PM</time></li>
+{% endif %}
+          </ul>
+        </section>
+        <section class="day-group">
+          <h3><span class="icon" aria-hidden="true">&#xf0f3;</span> Reminders</h3>
+          <ul class="day-items"{% if dashboard_chat_asset %} id="reminder-list"{% endif %}>
+{% if live_home %}
+            {% for reminder in alfador_reminders.items %}
+            <li><strong>{{ reminder.label }}</strong><time datetime="{{ reminder.local_due }}">{{ reminder.display_due }}</time></li>
+            {% empty %}
+            <li>{% if alfador_reminders.unavailable or not alfador_reminders %}Reminders are unavailable.{% else %}No active reminders.{% endif %}</li>
+            {% endfor %}
+{% else %}
+            <li><strong>Check Evercold Prep</strong><time datetime="2026-12-02T17:15:00-05:00">5:15 PM</time></li>
+            <li><strong>Get ready for the gym</strong><time datetime="2026-12-02T18:00:00-05:00">6:00 PM</time></li>
+{% endif %}
+          </ul>
+        </section>
+        <section class="day-group">
+          <h3><span class="icon" aria-hidden="true">&#xf0ae;</span> Tasks</h3>
+{% if live_home %}
+          <p>No tasks available.</p>
+{% else %}
+          <label class="task"><input type="checkbox"> Review the Companion handoff</label>
+          <label class="task"><input type="checkbox"> Draft the release notes</label>
+{% endif %}
+        </section>
+        <section class="day-group goal">
+          <h3><span class="icon" aria-hidden="true">&#xf140;</span> Goals</h3>
+{% if live_home %}
+          {% if ffxiv_journey %}<p><a href="{{ ffxiv_journey.url }}">{{ ffxiv_journey.name }}</a></p>{% else %}<p>No Journey goal available.</p>{% endif %}
+{% else %}
+          <p><strong>Evercold preparation</strong><span>2 / 3</span></p>
+          <progress value="2" max="3" aria-label="Evercold preparation">2 of 3</progress>
+{% endif %}
+        </section>
+      </section>
+      {% if overview_preview %}
+      <section class="panel overview-personal" aria-labelledby="overview-personal-title">
+        <div class="panel-heading"><span class="icon" aria-hidden="true">&#xf140;</span><h2 id="overview-personal-title">Personal</h2></div>
+        <dl class="summary-personal">
+          <div><dt>Trip goal</dt><dd id="overview-trip">{% if live_home %}{% if personal.trip %}{{ personal.trip.name }} · ${{ personal.trip.saved }} / ${{ personal.trip.target }}{% else %}No trip goal set{% endif %}{% else %}Weekend getaway · $450 / $1,200{% endif %}</dd></div>
+          {% if not live_home %}<div><dt>Spotify playlist preview</dt><dd id="overview-playlist">Focus Mix</dd></div>{% endif %}
+        </dl>
+        {% if live_home %}<a class="button subtle" href="?view=personal" data-open-view="personal">Personal details</a>{% else %}<button type="button" class="button subtle" data-open-view="personal">Personal details</button>{% endif %}
+      </section>
+      {% endif %}
+      <section class="panel activity" aria-labelledby="activity-title">
+        <div class="panel-heading"><span class="icon" aria-hidden="true">&#xf017;</span><h2 id="activity-title">Recent Activity</h2></div>
+        <ol id="activity-list" class="activity-list" aria-live="polite">
+{% if live_home %}
+          {% if latest_video %}<li><span aria-hidden="true">▹</span><div><strong>{{ latest_video.title }}</strong><p>YouTube upload</p></div></li>{% endif %}
+          {% if ffxiv_journey.character %}<li><span aria-hidden="true">✧</span><div><strong>{{ ffxiv_journey.name }}</strong><p>Current FFXIV observations</p></div></li>{% endif %}
+          {% if not latest_video and not ffxiv_journey.character %}<li>No recent activity available.</li>{% endif %}
+{% else %}
+          <li><span aria-hidden="true">◇</span><div><strong>FFXIV handoff received</strong><p>Server A → Mythic</p></div><time datetime="2026-12-02T13:41:00-05:00">1:41 PM</time></li>
+          <li><span aria-hidden="true">✧</span><div><strong>Quest journal synced</strong><p>Evercold Prep</p></div><time datetime="2026-12-02T13:36:00-05:00">1:36 PM</time></li>
+          <li><span aria-hidden="true">▹</span><div><strong>YouTube report refreshed</strong><p>28-day summary</p></div><time datetime="2026-12-02T13:18:00-05:00">1:18 PM</time></li>
+{% endif %}
+        </ol>
+      </section>
+      {% if organized_preview %}</div>{% endif %}
+
+      <section class="panel youtube" aria-labelledby="youtube-title"{% if organized_preview %} data-panel-view="creator"{% if dashboard_view != "creator" %} hidden{% endif %}{% endif %}>
+        <div class="panel-heading">
+          <span class="icon" aria-hidden="true">&#xf04b;</span><h2 id="youtube-title">YouTube</h2>
+          {% if not live_home %}<label class="select-label period" for="period"><span class="sr-only">Reporting period</span>
+            <select id="period"><option value="7">Last 7 days</option><option value="28">Last 28 days</option></select>
+          </label>{% endif %}
+        </div>
+{% if live_home %}
+        {% include 'alfador_ai/dashboard_video.html' %}
+        {% if latest_video %}
+        <div class="youtube-video-metrics"><h3>Latest video metrics <small>Since upload</small></h3>
+          <dl class="metrics">
+            <div><dt>Views</dt><dd>{{ latest_video.view_count|default_if_none:"—" }}</dd></div>
+            <div><dt>Watch time</dt><dd>{{ latest_video.hours|default:"—" }}</dd></div>
+            <div><dt>Average view</dt><dd>{{ latest_video.average_view|default:"—" }}</dd></div>
+            <div><dt>Estimated earnings</dt><dd>{{ latest_video.earnings|default:"—" }}</dd></div>
+          </dl>
+        </div>
+        {% endif %}
+        <h3 class="account-heading">Channel metrics {% if youtube_report %}<small>{{ youtube_report.period }}</small>{% endif %}</h3>
+        <dl class="metrics">
+          <div><dt>Views</dt><dd>{{ youtube_report.views|default_if_none:"—" }}</dd></div>
+          <div><dt>Watch time</dt><dd>{{ youtube_report.hours|default:"—" }}</dd></div>
+          <div><dt>Estimated earnings</dt><dd>{{ youtube_report.earnings|default:"—" }}</dd></div>
+        </dl>
+        {% if youtube_report.days %}
+        <label class="select-label chart-metric" for="youtube-live-metric">Trend
+          <select id="youtube-live-metric"><option value="1">Views</option><option value="2">Watch time</option>{% if youtube_report.earnings %}<option value="3">Estimated earnings</option>{% endif %}</select>
+        </label>
+        <figure class="chart"><canvas id="youtube-live-chart" width="680" height="116" role="img" aria-label="Daily YouTube views"></canvas></figure>
+        <details class="chart-data"><summary>Daily channel metrics</summary>
+          <table><thead><tr><th scope="col">Date</th><th scope="col">Views</th><th scope="col">Watch time</th><th scope="col">Estimated earnings</th></tr></thead>
+          <tbody id="youtube-live-data">{% for day in youtube_report.days %}<tr><th scope="row">{{ day.date }}</th><td>{{ day.views }}</td><td>{{ day.hours }}</td><td>{{ day.earnings }}</td></tr>{% endfor %}</tbody></table>
+        </details>
+        {% else %}<p class="module-note">Channel analytics are unavailable. Check the YouTube connection in <a href="{% url 'alfador_web_settings' %}#account-connections">Settings</a>.</p>{% endif %}
+{% else %}
+        <article class="latest-video" aria-label="Latest video preview">
+          <img src="{% static 'ffxiv/art/loading-13.webp' %}" width="1440" height="810" alt="">
+          <div>
+            <p>Latest video · Demo</p>
+            <h3>{{ latest_video.title }}</h3>
+            <time datetime="2026-11-30">Nov 30, 2026</time>
+            {% if not extended_preview %}<p>2,480 views · 132.6 hours watched</p>{% endif %}
+          </div>
+        </article>
+        {% if extended_preview %}
+        <div class="youtube-video-metrics">
+          <h3>Latest video metrics <small>Since upload</small></h3>
+          <dl class="metrics">
+            <div><dt>Views</dt><dd>{{ latest_video.views }}</dd></div>
+            <div><dt>Watch time</dt><dd>132.6 <small>hrs</small></dd></div>
+            <div><dt>Average view</dt><dd>3:12</dd></div>
+            {% if overview_preview %}<div><dt>Estimated earnings</dt><dd>{{ latest_video.earnings }}</dd></div>{% endif %}
+          </dl>
+        </div>
+        <h3 class="account-heading">Account metrics <small id="account-period">Nov 26–Dec 2</small></h3>
+        {% endif %}
+        <dl class="metrics">
+          <div><dt>Views</dt><dd id="views">24,860</dd></div>
+          <div><dt>Watch time</dt><dd id="watch-time">612.4 <small>hrs</small></dd></div>
+          <div><dt>Estimated earnings</dt><dd id="earnings">$84.36</dd></div>
+        </dl>
+        <label class="select-label chart-metric" for="chart-metric">Trend
+          <select id="chart-metric">
+            <option value="views">Views</option>
+            <option value="hours">Watch time</option>
+            <option value="earnings">Estimated earnings</option>
+          </select>
+        </label>
+        <figure class="chart">
+          <canvas id="chart" width="680" height="116" role="img" aria-label="Demo views for the last 7 days"></canvas>
+          <figcaption id="chart-caption">Daily views · Nov 26–Dec 2</figcaption>
+        </figure>
+        <details class="chart-data">
+          <summary>View data points</summary>
+          <table>
+            <thead><tr><th scope="col">Period</th><th scope="col" id="chart-data-label">Views</th></tr></thead>
+            <tbody id="chart-data"></tbody>
+          </table>
+        </details>
+{% endif %}
+      </section>
+
+      {% if extended_preview %}
+      {% if live_home %}
+      {% include "alfador_ai/dashboard_personal.html" %}
+      {% include "alfador_ai/dashboard_day_settings.html" %}
+      {% else %}
+      <section class="panel finance" aria-labelledby="finance-title"{% if organized_preview %} data-panel-view="personal" hidden{% endif %}>
+        <div class="panel-heading"><span class="icon" aria-hidden="true">&#xf201;</span><h2 id="finance-title">Finance</h2></div>
+        <h3>Stock watchlist</h3>
+        <form id="watch-form" class="inline-form">
+          <label for="watch-ticker" class="sr-only">Stock ticker</label>
+          <input id="watch-ticker" placeholder="Ticker, e.g. MSFT" maxlength="12" autocomplete="off" required>
+          <button class="button">Add</button>
+        </form>
+        <ul id="watchlist" class="simple-list" aria-label="Stock watchlist"></ul>
+        <p class="module-note" id="watch-status" role="status">Sample watchlist.</p>
+      </section>
+      <section class="panel trips goal" aria-labelledby="trips-title"{% if organized_preview %} data-panel-view="personal" hidden{% endif %}>
+        <div class="panel-heading"><span class="icon" aria-hidden="true">&#xf5b0;</span><h2 id="trips-title">Trip Goals</h2></div>
+        <form id="trip-form" class="trip-form">
+          <label for="trip-name">Trip</label><input id="trip-name" value="{% if not live_home %}Weekend getaway{% endif %}" maxlength="60" required>
+          <label for="trip-target">Savings goal ($)</label><input id="trip-target" type="number" min="1" max="10000000" value="{% if not live_home %}1200{% endif %}" required>
+          <label for="trip-saved">Saved ($)</label><input id="trip-saved" type="number" min="0" max="10000000" value="{% if not live_home %}450{% endif %}" required>
+          <button class="button">Update goal</button>
+        </form>
+        <p id="trip-summary" role="status">{% if live_home %}No trip goal set.{% else %}Weekend getaway · $450 / $1,200{% endif %}</p>
+        <progress id="trip-progress" value="{% if live_home %}0{% else %}450{% endif %}" max="1200" aria-label="Trip savings progress"></progress>
+      </section>
+      <section class="panel music" aria-labelledby="music-title"{% if organized_preview %} data-panel-view="personal" hidden{% endif %}>
+        <div class="panel-heading"><span class="icon" aria-hidden="true">&#xf001;</span><h2 id="music-title">Spotify</h2></div>
+        <label class="select-label" for="playlist">Demo playlist
+          <select id="playlist"><option value="focus">Focus Mix</option><option value="play">Game Night</option></select>
+        </label>
+        <ol id="playlist-tracks" class="simple-list" aria-label="Demo tracks"></ol>
+        <p class="module-note">Spotify account disconnected</p>
+      </section>
+      {% endif %}
+      {% include "alfador_ai/dashboard_security.html" %}
+      {% endif %}
+
+    </div>
+  </main>
+
+  {% if not live_home %}<dialog id="handoff-dialog" aria-labelledby="detail-title" aria-describedby="detail-summary">
+    <div class="panel-heading"><span class="icon" aria-hidden="true">&#xf0a4;</span><h2 id="detail-title">FFXIV Companion read contract</h2></div>
+    <p id="detail-summary">Review a versioned, private read for saved character profiles and job levels.</p>
+    <dl class="review-details">
+      <div><dt>From</dt><dd>Server A · QuestLog</dd></div>
+      <div><dt>To</dt><dd>Mythic · Desktop</dd></div>
+      <div><dt>Target</dt><dd>Evercold Prep · linked FFXIV character</dd></div>
+      <div><dt>Requested decision</dt><dd>Approve the demo contract review.</dd></div>
+      <div><dt>Completion evidence</dt><dd>A simulated receipt will appear in Recent Activity.</dd></div>
+    </dl>
+    <p class="dialog-note">Preview only. Your choices reset when you reload.</p>
+    <div class="dialog-actions"><button id="close-review" type="button" class="button" autofocus>Close</button>
+      <button id="approve-review" type="button" class="button primary">Approve demo</button></div>
+  </dialog>{% endif %}
+  {% if targeted_preview %}{{ security_catalog|json_script:"dashboard-security-catalog" }}{% endif %}
+</body>
+</html>

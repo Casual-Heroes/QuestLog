@@ -1,0 +1,14 @@
+{% for handoff in cards %}
+  <article class="handoff-facts">
+    <header>
+      <p class="decision-status" data-state="{{ handoff.tone }}">{{ handoff.status }}</p>
+      <h3>{{ handoff.title }}</h3>
+      <p class="route"><strong>{{ handoff.publisher }}</strong>{% if handoff.target %} <span aria-hidden="true">→</span><span class="sr-only">to</span> <strong>{{ handoff.target }}</strong>{% endif %}</p>
+      {% if handoff.summary %}<p>{{ handoff.summary|truncatechars:180 }}</p>{% endif %}
+      {% if handoff.execution and not handoff.action %}<p>{{ handoff.execution }}</p>{% endif %}
+      <p class="handoff-actions"><a class="button{% if handoff.action %} primary{% endif %}" href="{{ handoff.url }}">{% if handoff.action %}Review request{% else %}View details{% endif %}</a></p>
+    </header>
+  </article>
+{% empty %}
+  <p>{{ empty_message }}</p>
+{% endfor %}

@@ -95,6 +95,11 @@ def change(db,request,identity):
     try:
         data=s.decode(request.body)
     except ValueError:raise s.Rejected('invalid_json') from None
+    return apply_decision(db, request.web_user.id, identity, data)
+
+
+def apply_decision(db, owner_id, identity, data):
+    """Apply the same review and dispatcher checks from either owner UI."""
     if isinstance(data,dict) and data.get('action')=='retry_delivery':
         s.require(set(data)=={'action','decision_id'},'invalid_delivery_retry')
         return bridge.retry_delivery(db,str(identity),data['decision_id'])
@@ -107,20 +112,20 @@ def change(db,request,identity):
         s.require(initialized and set(data)=={'action','expected_revision','sha256','worker_id','scope'},
                   'invalid_document_review_binding')
         task=workflow.prepare_document_review(db,str(identity),data['expected_revision'],data['sha256'],
-            data['worker_id'],data['scope'],request.web_user.id)
+            data['worker_id'],data['scope'],owner_id)
         return {'task_id':task['id'],'execution_supported':False}
     if isinstance(data,dict) and data.get('action')=='bind_continuation':
         s.require(initialized and isinstance(data.get('continuation'),dict) and set(data)=={
             'action','expected_revision','plan_digest','candidate','continuation'},'invalid_continuation_binding')
         task=workflow.bind_review(db,str(identity),data['expected_revision'],data['plan_digest'],
-            data['candidate'],request.web_user.id,continuation=data['continuation'])
+            data['candidate'],owner_id,continuation=data['continuation'])
         return {'task_id':task['id'],'execution_supported':False}
     sender_action=isinstance(data,dict) and data.get('action') in ('approve_sender','start_work')
-    result=execution.approve_sender(db,str(identity),data,request.web_user.id) if sender_action else s.decision(db,request.web_user.id,str(identity),data)
+    result=execution.approve_sender(db,str(identity),data,owner_id) if sender_action else s.decision(db,owner_id,str(identity),data)
     # Decision validation happens first; a readiness rejection rolls the whole
     # transaction back, including its attempted approval/audit event.
     if data.get('action')=='approve':execution.require_approvable(db,result)
-    if initialized:workflow.review_decision(db,result,'approve' if sender_action else data['action'],request.web_user.id,
+    if initialized:workflow.review_decision(db,result,'approve' if sender_action else data['action'],owner_id,
         data.get('reason',''),data.get('continuation_digest'))
     return {'review':result,'execution_supported':False}
 

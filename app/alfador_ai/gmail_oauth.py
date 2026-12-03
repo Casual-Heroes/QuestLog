@@ -11,6 +11,11 @@ import httpx
 SCOPES = {
     'read': 'https://www.googleapis.com/auth/gmail.readonly',
     'reminders': 'https://www.googleapis.com/auth/gmail.send',
+    'youtube': ('https://www.googleapis.com/auth/youtube.readonly '
+                'https://www.googleapis.com/auth/yt-analytics.readonly '
+                'https://www.googleapis.com/auth/yt-analytics-monetary.readonly'),
+    'agenda': ('https://www.googleapis.com/auth/calendar.calendarlist.readonly '
+               'https://www.googleapis.com/auth/calendar.events.readonly'),
     'calendar': ('https://www.googleapis.com/auth/calendar.calendarlist.readonly '
                  'https://www.googleapis.com/auth/calendar.events'),
 }
@@ -64,9 +69,9 @@ class Unavailable(Exception):
     pass
 
 
-def google_json(client, method, url, **kwargs):
+def google_json(client, method, url, *, request_timeout=8, **kwargs):
     try:
-        response = client.request(method, url, timeout=8, follow_redirects=False, **kwargs)
+        response = client.request(method, url, timeout=request_timeout, follow_redirects=False, **kwargs)
         if response.status_code != 200 or len(response.content) > 32768:
             raise Unavailable('Google authorization was unavailable')
         data = response.json()
@@ -87,12 +92,12 @@ def verify_scope(value, capability):
     if not isinstance(value, str):
         raise Unavailable('Google did not confirm Gmail scope')
     scopes = set(value.split())
-    if capability == 'calendar':
+    if capability in ('calendar', 'youtube', 'agenda'):
         api_scopes = scopes - {'openid', 'email', 'profile',
                                'https://www.googleapis.com/auth/userinfo.email',
                                'https://www.googleapis.com/auth/userinfo.profile'}
         if api_scopes != set(SCOPES[capability].split()):
-            raise Unavailable('Google granted different Calendar scopes')
+            raise Unavailable('Google granted different API scopes')
         return
     gmail = {item for item in scopes if item.startswith('https://www.googleapis.com/auth/gmail.')}
     if gmail != {SCOPES[capability]} or 'https://mail.google.com/' in scopes:
