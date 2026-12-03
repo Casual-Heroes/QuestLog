@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="400" viewBox="0 0 1440 400" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="light" x2="1440" y2="0" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#769bfa" stop-opacity=".7"/>
+      <stop offset=".24" stop-color="#5ddbf4"/>
+      <stop offset=".65" stop-color="#a782f1"/>
+      <stop offset="1" stop-color="#769bfa" stop-opacity=".7"/>
+    </linearGradient>
+    <path id="wave" d="M-720 200C-480 295-240 295 0 200S480 105 720 200 1200 295 1440 200 1920 105 2160 200"/>
+  </defs>
+  <g fill="none" stroke="url(#light)">
+    <use href="#wave" stroke-width="22" opacity=".15"/>
+    <use href="#wave" stroke-width="2" opacity=".82"/>
+    <use href="#wave" transform="translate(0 -9)" opacity=".48"/>
+    <use href="#wave" transform="translate(0 8)" opacity=".58"/>
+    <use href="#wave" transform="translate(0 16)" opacity=".34"/>
+    <use href="#wave" transform="translate(0 -17)" opacity=".30"/>
+  </g>
+</svg>

@@ -65,6 +65,40 @@ async function verifyMotion(page, moving) {
         await verifyMotion(page, true);
         const background = page.locator('.dashboard-ribbons span').first();
         assert.ok((await background.evaluate((node) => getComputedStyle(node).backgroundImage)).includes('dashboard-ribbons.'));
+        const travel = await background.evaluate(async (node) => {
+          const animation = node.getAnimations()[0];
+          const before = Number.parseFloat(getComputedStyle(node).translate);
+          await new Promise((resolve) => setTimeout(resolve, 500));
+          const after = Number.parseFloat(getComputedStyle(node).translate);
+          return {
+            distance: (after - before + 50) % 50,
+            frames: animation.effect.getKeyframes().map((frame) => frame.translate),
+            iterations: animation.effect.getTiming().iterations === Infinity,
+            direction: animation.effect.getTiming().direction,
+            tile: getComputedStyle(node).backgroundSize,
+          };
+        });
+        assert.ok(travel.distance > 0 && travel.distance < 5, 'Ribbons travel left to right');
+        assert.deepEqual(travel.frames.map(Number.parseFloat), [-50, 0]);
+        assert.equal(travel.direction, 'normal');
+        assert.equal(travel.iterations, true);
+        assert.equal(travel.tile, '50% 100%', 'One pass advances exactly one repeating tile');
+        if (viewport.width === 1920 && current) {
+          const range = await page.locator('.hero').evaluate((hero) => new Promise((resolve) => {
+            const started = performance.now();
+            let low = Infinity;
+            let high = -Infinity;
+            function sampleFloat(now) {
+              const lift = Number.parseFloat(hero.style.getPropertyValue('--wizard-lift'));
+              low = Math.min(low, lift);
+              high = Math.max(high, lift);
+              if (now - started >= 6000) resolve(high - low);
+              else requestAnimationFrame(sampleFloat);
+            }
+            requestAnimationFrame(sampleFloat);
+          }));
+          assert.ok(range > 23 && range < 25, 'Alfador floats through 24px while idle');
+        }
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
         await page.evaluate(() => {
           Object.defineProperty(document, 'hidden', { configurable: true, value: true });

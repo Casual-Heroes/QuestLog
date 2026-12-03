@@ -48,7 +48,7 @@ SECURITY_SNAPSHOT = (
 )
 SECURITY_CATALOG_PATH = Path(__file__).with_name('dashboard_security_snapshot.json')
 REFRESH_ASSETS = ('alfador_ai/dashboard-refresh.785045191a94.css', 'alfador_ai/dashboard-refresh.d38b2a70b52e.js', 'alfador_ai/dashboard-quotes.b15d2816b419.js')
-MOTION_ASSETS = ('alfador_ai/dashboard-motion.4934983f4294.css', 'alfador_ai/dashboard-motion.0f263e01dccd.js', 'alfador_ai/dashboard-ribbons.039af38a1e0e.svg')
+MOTION_ASSETS = ('alfador_ai/dashboard-motion.64a8b2cf0530.css', 'alfador_ai/dashboard-motion.2ac90f6e6ded.js', 'alfador_ai/dashboard-ribbons.254c5331bcdc.svg')
 DASHBOARD_CHAT_ASSET = 'alfador_ai/dashboard-chat.cf2bc6581f96.js'
 
 
