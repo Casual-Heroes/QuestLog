@@ -1,4 +1,4 @@
-<div aria-labelledby="agenda-access-title">
+<div id="agenda-settings" aria-labelledby="agenda-access-title">
   <h3 id="agenda-access-title">Read my agenda</h3>
   <p>Share event titles and times from one calendar when you ask about your schedule.</p>
   {% if alfador_agenda_notice %}<p role="status">{{ alfador_agenda_notice }}</p>{% endif %}
@@ -8,7 +8,28 @@
     {% else %}
       {% if alfador_agenda.connected %}
         {% if alfador_agenda.calendar_name %}<p>Reading from {{ alfador_agenda.calendar_name }}.</p>{% endif %}
-        <p><a class="settings-link" href="{% url 'alfador_agenda_choose' %}">Choose agenda calendar</a></p>
+        {% if agenda_picker_open %}
+          {% if agenda_calendar_choices %}
+            <form action="{% url 'alfador_agenda_choose' %}" method="post">
+              {% csrf_token %}
+              <label for="agenda-calendar">Read events from</label>
+              <select name="calendar_id" id="agenda-calendar" required>
+                <option value="">Choose a calendar</option>
+                {% for id, name in agenda_calendar_choices %}
+                <option value="{{ id }}" label="{{ name }}">{{ name }}</option>
+                {% endfor %}
+              </select>
+              <button class="button" type="submit">Save calendar</button>
+            </form>
+          {% elif agenda_calendar_choices is None %}
+            <p role="status">Couldn’t load calendars from Google. <a href="?agenda=choose#agenda-settings">Try again</a>.</p>
+          {% else %}
+            <p role="status">Google returned no readable calendars.</p>
+          {% endif %}
+        {% else %}
+          {% if not alfador_agenda.calendar_name %}<p>Choose a calendar to finish connecting your agenda.</p>{% endif %}
+          <p><a class="settings-link" href="?agenda=choose#agenda-settings">Choose agenda calendar</a></p>
+        {% endif %}
       {% endif %}
       <form action="{% url 'alfador_agenda_manage' %}" method="post">
         {% csrf_token %}

@@ -121,6 +121,8 @@ def returned(error=None, *, calendar=False, youtube=False, agenda=False):
     response = redirect('alfador_web_settings')
     if error:
         response['Location'] += ('?agenda=' if agenda else '?youtube=' if youtube else '?calendar=' if calendar else '?gmail=') + error
+    if agenda:
+        response['Location'] += '#agenda-settings'
     response['Referrer-Policy'] = 'no-referrer'
     return response
 
@@ -231,4 +233,4 @@ def callback(request, calendar=False, youtube=False, agenda=False):
                 service.audit(db, 'agenda_connection', owner=owner)
     except (Denied, InvalidToken, SQLAlchemyError, ValueError):
         return returned('failed', calendar=calendar, youtube=youtube, agenda=agenda)
-    return returned(calendar=calendar, youtube=youtube, agenda=agenda)
+    return returned('choose' if agenda else None, calendar=calendar, youtube=youtube, agenda=agenda)
