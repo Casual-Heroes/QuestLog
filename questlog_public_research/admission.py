@@ -122,6 +122,8 @@ def descriptor(db):
     games = set(research_policy.PILOT_GAMES) if research_policy.enabled(db) else set()
     if games and broker.ready(db) and broker.game_allowed(db, broker.CONVERGENCE, 'public'):
         games.add(broker.CONVERGENCE)
+    if games and broker.ready(db) and broker.ffxiv_public_available(db):
+        games.add('ffxiv')
     matrices={game:adapters.matrix(game) for game in sorted(games)}
     return {'schema':'questlog.ai-public-start-manifest.v1','version':VERSION,
         'implemented':True,'schema_installed':schema.ready(db),
@@ -134,7 +136,8 @@ def descriptor(db):
         'resources_always_empty':True,'browser_review_required':False,
         'selected_resources_browser_review_required':True,'legacy_session_request_unchanged':True,
         'games':sorted(games),
-        'operations':[op for op in broker.OPERATIONS if op not in broker.PRIVATE],
+        'operations':[op for op in broker.OPERATIONS if op not in broker.PRIVATE and (
+            not op.startswith('ffxiv-') or ('ffxiv' in games and op in research_policy.FFXIV_QUEST_OPERATIONS))],
         'public_operation_matrix':{game:{'operations':matrix['public']+(['calculate'] if matrix['calculations'] else []),
             'calculations':matrix['calculations']} for game,matrix in matrices.items()},
         'limits':{'starts_per_owner_per_minute':6,'starts_per_grant_per_minute':6,

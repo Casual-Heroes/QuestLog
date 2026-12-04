@@ -11,6 +11,7 @@ from sqlalchemy import select,update,func
 from app.alfador_ai.test_research_broker import ResearchBrokerTests
 from app.alfador_ai import research_broker as broker,research_sessions_schema as s,schema as auth
 from app.alfador_ai.protocol import Denied
+from app.alfador_ai.research_policy import FFXIV_QUEST_OPERATIONS, FFXIV_QUEST_RELEASE
 from . import admission,wire,schema
 
 
@@ -112,6 +113,65 @@ class PublicAdmissionTests(ResearchBrokerTests):
             with self.assertRaises(Denied) as caught:self.auto()
         self.assertEqual(caught.exception.code,'native_dependency_changed')
         with self.db() as db:self.assertEqual(db.execute(select(func.count()).select_from(s.sessions)).scalar(),0)
+
+    def register_ffxiv_fixture(self, version=FFXIV_QUEST_RELEASE):
+        with self.db() as db:
+            db.execute(s.releases.insert().values(game='ffxiv', document_json=json.dumps({'version': version})))
+
+    def test_ffxiv_legacy_pin_and_legacy_start_cannot_admit_quests(self):
+        self.register_ffxiv_fixture('questlog-ffxiv-local-catalog-v1')
+        with self.assertRaises(Denied) as old:
+            self.auto({'game': 'ffxiv', 'request_key': str(uuid4())})
+        self.assertEqual(old.exception.code, 'game_not_enabled_for_research_pilot')
+        with self.db() as db:
+            db.execute(update(s.releases).where(s.releases.c.game == 'ffxiv').values(
+                document_json=json.dumps({'version': FFXIV_QUEST_RELEASE}),
+            ))
+        for mode in ('public', 'selected'):
+            with self.subTest(mode=mode), self.assertRaises(Denied):
+                self.begin_session(data={'game': 'ffxiv', 'mode': mode, 'request_key': str(uuid4())})
+
+    def test_ffxiv_advertises_and_executes_only_quest_operations(self):
+        self.register_ffxiv_fixture()
+        self.release.update(game='ffxiv', version=FFXIV_QUEST_RELEASE)
+        with self.db() as db:
+            manifest = admission.descriptor(db)
+            self.assertEqual(manifest['public_operation_matrix']['ffxiv'], {
+                'operations': list(FFXIV_QUEST_OPERATIONS), 'calculations': [],
+            })
+            self.assertEqual(broker.descriptor(db)['games']['ffxiv']['selected'], [])
+        row = self.auto({'game': 'ffxiv', 'request_key': str(uuid4())})
+        with patch('app.alfador_ai.ffxiv_research.read_public', return_value={'fixture': True}) as reader:
+            for operation, args in (
+                ('ffxiv-quest-search', {'job': 'BST'}),
+                ('ffxiv-quest-record', {'quest_id': 71026}),
+            ):
+                reply = self.execute(row, operation, args)
+                self.assertEqual(reply['operation'], operation)
+                self.assertTrue(reply['data']['fixture'])
+            self.assertEqual(reader.call_count, 2)
+            for operation, args in (
+                ('ffxiv-gathering', {}),
+                ('search', {'query': 'Strangers in the Wood'}),
+            ):
+                with self.subTest(operation=operation), self.assertRaises(Denied) as blocked:
+                    self.execute(row, operation, args)
+                self.assertEqual(blocked.exception.code, 'unsupported_operation')
+            self.assertEqual(reader.call_count, 2)
+        self.assertEqual(self.row(row['session_id'])['call_count'], 2)
+        with patch.object(admission, 'configuration', return_value={'enabled': True, 'owner_ids': [2]}):
+            with self.assertRaises(Denied) as removed:
+                self.execute(row, 'ffxiv-quest-record', {'quest_id': 71026})
+        self.assertEqual(removed.exception.code, 'public_start_not_enabled')
+
+    def test_stale_ffxiv_quest_pin_is_not_advertised_or_admitted(self):
+        self.register_ffxiv_fixture()
+        with patch.object(admission.adapters, 'release', side_effect=Denied('native_dependency_changed', 409)):
+            with self.db() as db:
+                self.assertNotIn('ffxiv', admission.descriptor(db)['games'])
+            with self.assertRaises(Denied) as blocked:
+                self.auto({'game': 'ffxiv', 'request_key': str(uuid4())})
+        self.assertEqual(blocked.exception.code, 'native_dependency_changed')
 
     def test_call_budget_not_reset_by_start(self):
         row=self.auto()

@@ -6,6 +6,7 @@ from types import SimpleNamespace
 
 from sqlalchemy import select, text
 from .protocol import Denied
+from .research_policy import FFXIV_QUEST_OPERATIONS
 from . import research_sessions_schema as s
 
 ROOT = Path('/srv/ch-webserver').resolve()
@@ -145,6 +146,10 @@ def matrix(game):
     from app.corvus_gateway.game_services import CALCULATIONS
     from app.corvus_gateway.owned_games import SOURCES
     from .random_builds import GAMES
+    if game == 'ffxiv':
+        return {'public': list(FFXIV_QUEST_OPERATIONS), 'calculations': [], 'selected': [],
+                'intelligence': {'supported': False, 'reason': 'public_quest_catalog_only'},
+                'prohibited': ['private-list', 'trends', 'save', 'delete', 'publish', 'arbitrary-url', 'arbitrary-tool']}
     addition = ['random-build'] if game in GAMES else []
     if game == 'elden_ring_convergence':
         from app.elden_ring_convergence.research import CALCULATIONS, OPERATIONS
@@ -162,10 +167,6 @@ def matrix(game):
         if 'compare' in CALCULATIONS[game]:
             private.append('selected-compare')
     public = ['search', 'record', 'record-data', 'contract']
-    if game == 'ffxiv':
-        from .ffxiv_research import PUBLIC_OPERATIONS, SELECTED_OPERATIONS
-        public.extend(PUBLIC_OPERATIONS)
-        private.extend(SELECTED_OPERATIONS)
     return {'public': public,
         'calculations': [*CALCULATIONS[game], *addition],
         'selected': private,
@@ -177,6 +178,8 @@ def matrix(game):
 def execute(db, owner, row, operation, arguments):
     from app.corvus_gateway import game_services as native
     game = row['game']
+    if game == 'ffxiv' and row['mode'] == 'public' and operation not in FFXIV_QUEST_OPERATIONS:
+        raise Denied('unsupported_operation', 403)
     principal = user(db, owner, game)
     if operation in {'contract', 'calculate'} and arguments.get('calculation') == 'random-build':
         from .random_builds import GAMES, contract, roll
@@ -188,7 +191,14 @@ def execute(db, owner, row, operation, arguments):
     if game == 'elden_ring_convergence':
         from app.elden_ring_convergence.research import execute as convergence_execute
         return convergence_execute(principal, operation, arguments)
-    if operation not in matrix(game)['public']+matrix(game)['selected']+(['calculate'] if matrix(game)['calculations'] else []):
+    operations = matrix(game)
+    supported = operations['public'] + operations['selected']
+    if operations['calculations']:
+        supported.append('calculate')
+    # Preserve the internal owner-bound resolver without advertising it.
+    if game == 'ffxiv' and row['mode'] == 'selected':
+        supported.append('selected-record')
+    if operation not in supported:
         raise Denied('unsupported_operation', 403)
     native.bounded(arguments)
     if game == 'ffxiv' and operation.startswith('ffxiv-'):
