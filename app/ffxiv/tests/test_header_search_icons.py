@@ -7,6 +7,7 @@ from django.test import RequestFactory, SimpleTestCase, override_settings
 from sqlalchemy import Column, Integer, MetaData, String, Table, create_engine
 
 from app.ffxiv import item_catalog
+from app.ffxiv.job_icons import job_icon_url
 from app.questlog_web import wiki_search
 
 
@@ -39,15 +40,17 @@ class FfxivSearchIconTests(SimpleTestCase):
                      payload=json.dumps({'icon': self.mount_icon})),
                 dict(id=2, name='Example Minion', search_name='example minion', category='minions', payload='{'),
             ])
+        self.enterContext(patch("app.ffxiv.header_search.quest_directory.browse", return_value={"results": []}))
+        self.enterContext(patch("app.ffxiv.header_search.quest_directory.catalog",
+                                return_value=({}, {}, [], [], {}, {})))
         wiki_search.clear_search_caches()
         self.addCleanup(wiki_search.clear_search_caches)
 
     def search(self, query):
         request = RequestFactory().get('/api/wiki/search/', {'game': 'ffxiv', 'q': query})
         request.session = {}
-        with (patch('app.ffxiv.header_search._quest_results', return_value=[]),
-              patch('app.ffxiv.header_search._duty_and_zone_results', return_value=[]),
-              patch('app.ffxiv.header_search.community_results', return_value=[])):
+        with (patch("app.ffxiv.header_search._duty_and_zone_results", return_value=[]),
+              patch("app.ffxiv.header_search.community_results", return_value=[])):
             response = wiki_search.api_wiki_search(request)
         self.assertEqual(response.status_code, 200)
         return {row['label']: row['icon_url'] for row in json.loads(response.content)['results']}
@@ -64,11 +67,24 @@ class FfxivSearchIconTests(SimpleTestCase):
             'Example Minion': None,
         })
 
+    def test_beastmaster_unlock_and_quest_include_the_official_job_icon(self):
+        quest = dict(id=71026, name="Strangers in the Wood", genre="Beastmaster Quests",
+                     verified_job_unlock={"job": "BST"})
+        catalog = ({}, {71026: ({}, quest, "")}, [], [], {"BST": "Beastmaster"}, {})
+        with (patch("app.ffxiv.header_search.quest_directory.browse", return_value={"results": [quest]}),
+              patch("app.ffxiv.header_search.quest_directory.catalog", return_value=catalog)):
+            self.assertEqual(self.search("Beastmaster"), {
+                "Beastmaster": job_icon_url("bst"),
+                "Strangers in the Wood": job_icon_url("bst"),
+            })
+
     def test_external_artwork_is_limited_to_ffxiv_catalog_endpoints(self):
         ffxiv = wiki_search.WIKI_SOURCES['ffxiv']
         err = wiki_search.WIKI_SOURCES['err']
         for source, icon in (
             (err, self.mount_icon),
+            (err, job_icon_url("bst")),
+            (ffxiv, "https://lds-img.finalfantasyxiv.com/h/_/unlisted.png"),
             (ffxiv, 'https://unrelated.example/images/1.webp'),
             (ffxiv, 'https://ffxivcollect.com/images/../other.webp'),
             (ffxiv, 'https://v2.xivapi.com/another-endpoint'),

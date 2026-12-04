@@ -9,6 +9,7 @@ from django.views.decorators.http import require_POST, require_GET, require_http
 from django_ratelimit.decorators import ratelimit
 
 from app.db import get_db_session
+from app.ffxiv.job_icons import job_icon_id as _job_icon_id, job_icon_url as _job_icon_url
 from app.ffxiv.models import (
     WebFfxivGuide, WebFfxivGuideLike, WebFfxivGuideComment,
     WebFfxivGuideCommentLike,
@@ -835,34 +836,3 @@ def api_ffxiv_guide_hide(request, guide_id):
         hidden = guide.is_hidden
 
     return JsonResponse({'success': True, 'is_hidden': hidden})
-
-
-# ---------------------------------------------------------------------------
-# Utility
-# ---------------------------------------------------------------------------
-
-_JOB_ICON_MAP = {
-    'pld': '19', 'war': '21', 'drk': '32', 'gnb': '37',
-    'whm': '24', 'sch': '28', 'ast': '33', 'sge': '40',
-    'mnk': '20', 'drg': '22', 'nin': '30', 'sam': '34',
-    'rpr': '39', 'vpr': '41',
-    'brd': '23', 'mch': '31', 'dnc': '38',
-    'blm': '25', 'smn': '27', 'rdm': '35', 'pct': '42',
-    'blu': '36',
-}
-
-_JOB_ICON_URL_OVERRIDES = {
-    # The legacy XIVAPI 062043 asset is a companion/chocobo icon. Use the
-    # current official Lodestone Beastmaster job icon instead.
-    'bst': 'https://lds-img.finalfantasyxiv.com/h/_/OFfyg3oiCvw6DQmECas-wZv01A.png',
-}
-
-def _job_icon_id(job_key):
-    return _JOB_ICON_MAP.get(job_key, '00')
-
-
-def _job_icon_url(job_key):
-    override = _JOB_ICON_URL_OVERRIDES.get(job_key)
-    if override:
-        return override
-    return f'https://xivapi.com/i/062000/0620{_job_icon_id(job_key)}.png'
