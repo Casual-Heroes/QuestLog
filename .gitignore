@@ -451,6 +451,7 @@ app/questlog_web/static/questlog_web/vins.0366f4e9a9d9.webp
 !/deploy/alfador-ai/core-v3-receipt.fixtures.json
 !/deploy/alfador-ai/research-*-receipt.json
 !/deploy/game-data-api/server-a-ffxiv-research-arguments.v1.json
+!/deploy/game-data-api/server-a-ffxiv-quest-catalog.v1.json
 !/deploy/game-data-api/server-a-ffxiv-research-fixtures.v1.json
 !/deploy/game-data-api/server-a-ffxiv-source-evidence.v1.json
 !/deploy/game-data-api/server-a-ffxiv-extension-handoff.v1.md

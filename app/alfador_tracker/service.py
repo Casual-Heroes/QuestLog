@@ -12,6 +12,8 @@ from .protocol import (CLIENT, AUDIENCE, SCOPES, ACCESS_SECONDS, IDLE_SECONDS,
     ABSOLUTE_SECONDS, TrackerError, opaque, digest, purpose_hash, cipher,
     decrypt_state, challenge, scopes, redirect_uri, version, identifier, BUILD_WRITE_SCOPE, JOURNEY_LIFECYCLE_SCOPE, ENROLLMENT_SCOPE, GAMEPLAY_SCOPES, RECOVERY_SCOPE)
 
+MAX_ACTIVE_TRACKER_CONNECTIONS = 50
+
 
 def account(db, owner, *, lock=False):
     suffix = ' FOR UPDATE' if lock and db.bind.dialect.name != 'sqlite' else ''
@@ -212,7 +214,7 @@ def exchange(db, data, *, app_version, protocol_version, now=None):
     current = list(db.execute(select(s.grants).where(s.grants.c.owner_id == row['owner_id'],
         s.grants.c.client_id == CLIENT, s.grants.c.revoked_at.is_(None),
         s.grants.c.absolute_expires_at > now, s.grants.c.idle_expires_at > now).with_for_update()).mappings())
-    if len(current) >= 10:
+    if len(current) >= MAX_ACTIVE_TRACKER_CONNECTIONS:
         raise TrackerError('device_limit', 'Revoke an existing Tracker device before adding another.', 409)
     # Installation IDs are labels, not authority to take over another grant.
     # Each browser approval creates a new independent family. Rotation uses

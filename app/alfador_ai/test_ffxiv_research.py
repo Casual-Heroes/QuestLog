@@ -220,8 +220,14 @@ class FFXIVResearchTests(unittest.TestCase):
         schema = json.loads((root/'server-a-ffxiv-research-arguments.v1.json').read_text())
         Draft202012Validator.check_schema(schema)
         validator = Draft202012Validator(schema)
-        self.assertEqual({v['properties']['operation']['const']: v['properties']['arguments']
-            for v in schema['oneOf']}, f.argument_schemas())
+        quest_contract = json.loads((root/'server-a-ffxiv-quest-catalog.v1.json').read_text())
+        quest_schemas = quest_contract['argument_schemas']
+        published_schemas = {v['properties']['operation']['const']: v['properties']['arguments']
+                             for v in schema['oneOf']}
+        for arguments in quest_schemas.values():
+            Draft202012Validator.check_schema(arguments)
+        self.assertFalse(published_schemas.keys() & quest_schemas.keys())
+        self.assertEqual(published_schemas | quest_schemas, f.argument_schemas())
         fixtures = json.loads((root/'server-a-ffxiv-research-fixtures.v1.json').read_text())
         for case in fixtures['provider_cases']:
             op, args = case['operation'], case['arguments']

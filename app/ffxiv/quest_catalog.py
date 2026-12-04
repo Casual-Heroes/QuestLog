@@ -9,10 +9,13 @@ from django.conf import settings
 from app.ffxiv.item_catalog import CatalogUnavailable
 
 
-def _catalog_path():
-    path = Path(getattr(settings, 'FFXIV_QUEST_CATALOG_PATH',
+def catalog_file():
+    return Path(getattr(settings, 'FFXIV_QUEST_CATALOG_PATH',
                         Path(settings.BASE_DIR) / 'runtime_data/ffxiv/quest-catalog.sqlite3'))
-    return path.resolve().as_uri() + '?mode=ro'
+
+
+def _catalog_path():
+    return catalog_file().resolve().as_uri() + '?mode=ro'
 
 
 def get_quest(quest_id):

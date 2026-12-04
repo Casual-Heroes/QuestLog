@@ -22,7 +22,10 @@ DATA_ROOTS = {
     'ffxiv': ('app/ffxiv/static/data',),
     'elden_ring_convergence': ('app/elden_ring_convergence/data',),
 }
+FFXIV_QUEST_CATALOG = 'runtime_data/ffxiv/quest-catalog.sqlite3'
+FFXIV_QUEST_LINKS = 'app/ffxiv/data/quest_duties.tsv'
 EXTRA_DATA = {
+    'ffxiv': frozenset({FFXIV_QUEST_CATALOG, FFXIV_QUEST_LINKS, 'questlog_ffxiv_journeys/data/en-v1.json'}),
     'elden_ring_convergence': frozenset({
         'app/runtime_data/er_err_site/er-25080141-err-2.3.6.3-complete-site-v7/release.json',
     }),
@@ -40,6 +43,7 @@ def allowed(game, relative):
     path = Path(relative)
     return (isinstance(relative, str) and not path.is_absolute() and '..' not in path.parts
         and (relative.startswith('app/') and path.suffix == '.py'
+             or game == 'ffxiv' and relative in (FFXIV_QUEST_CATALOG, FFXIV_QUEST_LINKS)
              or (any(relative.startswith(root+'/') for root in DATA_ROOTS.get(game, ()))
                  or relative in EXTRA_DATA.get(game, ())) and relative.endswith(SUFFIXES)))
 
@@ -198,13 +202,19 @@ def install_worker_guard(db, game, lookup=False):
     paths.update(str(ROOT/item['path']) for item in manifest['files'])
 
     def opened(event, arguments):
+        if event == 'sqlite3.connect' and game == 'ffxiv':
+            expected = ROOT / FFXIV_QUEST_CATALOG
+            if arguments[0] != expected.as_uri() + '?mode=ro' or str(expected) not in paths:
+                raise Denied('unverified_native_dependency', 503)
+            return
         if event != 'open' or not isinstance(arguments[0], (str, bytes, os.PathLike)):
             return
         path = os.fsdecode(arguments[0])
         absolute = os.path.abspath(path)
         is_native = absolute.startswith(str(ROOT/'app')+'/')
         external_data = absolute.startswith(('/mnt/', '/srv/')) and not absolute.startswith(str(ROOT/'chwebsiteprj')+'/')
-        if not (is_native or external_data) or not absolute.endswith(('.py', *SUFFIXES)):
+        quest_links = game == 'ffxiv' and absolute == str(ROOT / FFXIV_QUEST_LINKS)
+        if not quest_links and (not (is_native or external_data) or not absolute.endswith(('.py', *SUFFIXES))):
             return
         if absolute not in paths:
             raise Denied('unverified_native_dependency', 503)

@@ -317,6 +317,10 @@
   },
   {
     "name": null,
+    "route": "api/v1/alfador-tracker/ffxiv/planning/v1/openapi/"
+  },
+  {
+    "name": null,
     "route": "api/v1/alfador-tracker/setup/<str:operation_id>/ffxiv-binding/"
   },
   {
@@ -374,6 +378,10 @@
   {
     "name": null,
     "route": "ffxiv/journeys/"
+  },
+  {
+    "name": "ffxiv_quests",
+    "route": "ffxiv/quests/"
   },
   {
     "name": "ffxiv_quest",

@@ -15,6 +15,7 @@ native_tracker_urlpatterns = [
     path('api/v1/alfador-tracker/ffxiv/journeys/<str:journey_id>/collections/<str:category>/', collections_views.collection),
     path('api/v1/alfador-tracker/ffxiv/manifest/', views.manifest),
     path('api/v1/alfador-tracker/ffxiv/openapi/', views.openapi),
+    path('api/v1/alfador-tracker/ffxiv/planning/v1/openapi/', views.planning_openapi_v1),
     path('api/v1/alfador-tracker/ffxiv/journeys/', views.journeys),
     path('api/v1/alfador-tracker/ffxiv/links/', views.begin_link),
     path('api/v1/alfador-tracker/ffxiv/links/<str:link_id>/', views.link_status),
