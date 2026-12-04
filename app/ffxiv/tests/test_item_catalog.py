@@ -10,6 +10,7 @@ from unittest.mock import patch
 from django.test import RequestFactory, SimpleTestCase, override_settings
 from django.urls import reverse
 
+from app.ffxiv.header_search import _item_results
 from app.ffxiv.item_catalog import link_equipped_items
 from app.ffxiv.management.commands.index_ffxiv_duty_sources import duty_rewards
 from app.ffxiv.management.commands.index_ffxiv_shop_prices import special_costs
@@ -53,6 +54,20 @@ class FfxivItemCatalogTests(SimpleTestCase):
         self.assertEqual(item_detail_api(self.request.get('/'), 999).status_code, 404)
         self.path.unlink()
         self.assertEqual(item_list_api(self.request.get('/')).status_code, 503)
+
+    def test_header_item_search_ranks_names_and_matches_punctuation_literally(self):
+        with sqlite3.connect(self.path) as db:
+            db.executemany('INSERT INTO items (id, name, search_name, category) VALUES (?, ?, ?, ?)', [
+                (10, 'A Lar Rapier', 'a lar rapier', 'Weapon'),
+                (11, 'Lar Rapier Replica', 'lar rapier replica', 'Weapon'),
+                (12, "Smith's 50%_Token", "smith's 50%_token", 'Token'),
+            ])
+        self.assertEqual([row['label'] for row in _item_results('Lar Rapier', 2)], [
+            'Lar Rapier', 'Lar Rapier Replica',
+        ])
+        self.assertEqual(_item_results('2', 5)[0]['url'], '/ffxiv/items/2/')
+        self.assertEqual([row['label'] for row in _item_results("Smith's 50%_", 5)], ["Smith's 50%_Token"])
+        self.assertEqual(_item_results('%_missing', 5), [])
 
     def test_equipped_links_require_one_exact_catalog_record(self):
         with sqlite3.connect(self.path) as db:

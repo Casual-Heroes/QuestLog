@@ -24,7 +24,7 @@ _ROLE_LABELS = (
 )
 
 
-def _blocked_ids(db, viewer):
+def blocked_player_ids(db, viewer):
     if not viewer:
         return set()
     return {
@@ -75,7 +75,7 @@ def build_community_preview(viewer, *, limit):
     }
     try:
         with get_db_session() as db:
-            blocked_ids = _blocked_ids(db, viewer)
+            blocked_ids = blocked_player_ids(db, viewer)
             groups = list_forming_groups(
                 db, game_names=FFXIV_GAME_NAMES, blocked_ids=blocked_ids, now=int(time.time()), limit=limit,
             )

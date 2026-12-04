@@ -8,7 +8,7 @@ from django.urls import resolve, reverse
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
-from app.ffxiv.character_directory import directory_page
+from app.ffxiv.character_directory import directory_page, search_directory
 from app.ffxiv.models import WebFfxivCharacter
 from app.ffxiv.views_characters import (
     character_page, characters_page, public_character_data,
@@ -78,6 +78,20 @@ class CharacterDirectoryTests(SimpleTestCase):
         self.assertEqual(render.call_args.args[2]['results'], hits)
         self.assertEqual(len(render.call_args.args[2]['entries']), 3)
         self.assertEqual(resolve('/ffxiv/characters/20020/').func, character_page)
+
+    def test_header_search_hides_private_and_blocked_profiles_and_companies(self):
+        with self.session() as db:
+            db.add(WebUserBlock(blocker_id=2, blocked_id=1, created_at=1))
+            db.get(WebUser, 3).allow_discovery = False
+            db.query(WebFfxivCharacter).filter_by(user_id=4).one().sync_status = 'private'
+        with self.session() as db:
+            people, _ = search_directory(db, self.viewer, 'Player', limit=10)
+            self.assertEqual(people, [('10010', 'Player 1', 'Halicarnassus')])
+            _, companies = search_directory(db, self.viewer, 'FC', limit=10)
+            self.assertEqual(companies, [])
+            _, companies = search_directory(db, self.viewer, 'Casual', limit=10)
+            self.assertEqual(companies, [('Casual Heroes', 'Halicarnassus')])
+            self.assertEqual(search_directory(db, self.viewer, '%%', limit=10), ([], []))
 
     def test_private_profile_cannot_use_previously_public_data(self):
         with patch(f'{MODULE}.views_ffxiv._lodestone_fetch_character', return_value={

@@ -3,6 +3,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from django.core.cache import cache
+from django.template.loader import render_to_string
 from django.test import RequestFactory, SimpleTestCase, override_settings
 
 from app.questlog_web import wiki_search
@@ -29,6 +30,47 @@ class GlobalWikiSearchTests(SimpleTestCase):
         )
 
         self.assertEqual(response.status_code, 400)
+
+    def test_ffxiv_suggestions_refresh_viewer_filtered_results_without_caching(self):
+        request_args = {"q": "Casual", "game": "ffxiv"}
+        character = {"label": "Casual Player", "kind": "Character", "url": "/ffxiv/characters/10010/"}
+        with (
+            patch("app.ffxiv.header_search.catalog_results", return_value=[]) as catalog,
+            patch("app.ffxiv.header_search.community_results", side_effect=[[character], []]) as community,
+            patch.object(wiki_search, "get_web_user", return_value=SimpleNamespace(id=7)),
+        ):
+            first = wiki_search.api_wiki_search(self.factory.get("/api/wiki/search/", request_args))
+            second = wiki_search.api_wiki_search(self.factory.get("/api/wiki/search/", request_args))
+
+        self.assertContains(first, "Casual Player")
+        self.assertNotContains(second, "Casual Player")
+        self.assertEqual(first["Cache-Control"], "no-store")
+        self.assertEqual(second["Cache-Control"], "no-store")
+        self.assertEqual(catalog.call_count, 1)
+        self.assertEqual(community.call_count, 2)
+
+    def test_ffxiv_tools_header_and_verified_job_unlock(self):
+        html = render_to_string("questlog_web/base_web.html", {"active_page": "ffxiv_tools"})
+        self.assertIn('name="game" value="ffxiv"', html)
+        self.assertIn("Search FFXIV…", html)
+        unlock = {
+            "id": 71026, "name": "Strangers in the Wood", "genre": "Beastmaster Quests",
+            "verified_job_unlock": {"job": "BST"},
+        }
+        with (
+            patch("app.ffxiv.header_search._item_results", return_value=[
+                {"label": "Beastmaster Display Crystal", "kind": "Item", "url": "/ffxiv/items/51273/"},
+            ]),
+            patch("app.ffxiv.header_search._collection_results", return_value=[]),
+            patch("app.ffxiv.quest_directory.browse", return_value={"results": [unlock]}),
+            patch("app.ffxiv.quest_directory.catalog", return_value=(
+                {}, {71026: ({}, unlock, "beastmaster")}, [], [], {"BST": "Beastmaster"}, {},
+            )),
+        ):
+            rows = wiki_search.search_wikis("Beastmaster", game_id="ffxiv")
+
+        self.assertEqual((rows[0]["type"], rows[0]["url"]), ("Job unlock", "/ffxiv/quests/71026/"))
+        self.assertEqual(rows[0]["summary"], "Strangers in the Wood")
 
     def test_scoped_search_never_falls_back_to_another_game(self):
         err_search = lambda game_id, query, limit: [{
