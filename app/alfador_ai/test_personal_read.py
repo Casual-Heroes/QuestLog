@@ -1,6 +1,7 @@
 """Synthetic integration cases for the new private read boundary."""
 from datetime import date, datetime, timedelta, timezone
 import json
+from types import SimpleNamespace
 from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
@@ -101,6 +102,29 @@ class PersonalReadsTests(SimpleTestCase):
             self.assertEqual(self.post('read_agenda', args)[1]['error'], 'disconnected')
             self.assertEqual(read.call_count, 2)
         self.assertEqual(self.post('read_workout')[0], 403)
+
+    def test_dashboard_requires_owner_and_discards_events_after_revocation(self):
+        request = self.factory.get('/alfador/dashboard/agenda/', secure=True)
+        request.session = {'web_user_id': 2}
+        with self.assertRaises(Http404):
+            personal_agenda.dashboard_agenda(request)
+        request.session['web_user_id'] = 1
+        owner = SimpleNamespace(id=1, is_admin=True)
+        with (patch('app.alfador_ai.web_body.get_web_user', return_value=owner),
+              patch.object(personal_agenda, 'session', self.db)):
+            disconnected = personal_agenda.dashboard_agenda(request)
+            self.assertEqual(disconnected.status_code, 409)
+            with (patch.object(personal_agenda, 'source', return_value=('fixture', 'grant', 'calendar')),
+                  patch.object(personal_agenda, 'events',
+                               return_value={'events': [{'title': 'Fixture event'}]}) as events,
+                  patch.object(personal_agenda, 'current', side_effect=[True, False])):
+                ready = personal_agenda.dashboard_agenda(request)
+                self.assertEqual(ready.status_code, 200)
+                self.assertIn('no-store', ready['Cache-Control'])
+                self.assertEqual(events.call_args.args[3], 7)
+                revoked = personal_agenda.dashboard_agenda(request)
+                self.assertEqual(revoked.status_code, 409)
+                self.assertNotIn('events', json.loads(revoked.content))
 
     def test_agenda_uses_only_the_selected_calendar_under_its_current_grant(self):
         from .protocol import Denied

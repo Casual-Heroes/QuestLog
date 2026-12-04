@@ -435,6 +435,9 @@ def settings_page(request):
     context['market_configured'] = market_quotes.configured()
     context['alfador_personal_access'] = personal_read.panel(request.web_user.id)
     context['alfador_agenda'] = personal_agenda.panel(request.web_user.id, context['alfador_personal_access'])
+    if context['alfador_agenda'].get('connected') and request.GET.get('agenda') == 'choose':
+        context['agenda_picker_open'] = True
+        context['agenda_calendar_choices'] = personal_agenda.picker_choices(request.web_user.id)
     context['alfador_agenda_callback'] = gmail_views.AGENDA_CALLBACK
     context['alfador_agenda_notice'] = {
         'saved': 'Agenda calendar saved.',

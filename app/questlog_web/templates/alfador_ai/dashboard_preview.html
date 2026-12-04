@@ -14,6 +14,7 @@
   <script src="{% static dashboard_chat_asset %}" defer></script>
   {% endif %}
   {% if live_home and day_script %}<script src="{% static day_script %}" defer></script>{% endif %}
+  {% if live_home %}<script src="{% static 'alfador_ai/dashboard-agenda.4e2696f5e750.js' %}" defer></script>{% endif %}
   {% if quote_refresh_script %}<script src="{% static quote_refresh_script %}" defer></script>{% endif %}
 </head>
 <body{% if live_home %} data-live-home{% endif %}>
@@ -265,16 +266,21 @@
       <section class="panel day" aria-labelledby="day-title">
         <div class="panel-heading"><span class="icon" aria-hidden="true">&#xf185;</span><h2 id="day-title">Your Day</h2></div>
         {% if live_home %}{% include "alfador_ai/dashboard_day.html" %}{% endif %}
-        <section class="day-group">
+        <section class="day-group"{% if live_home %} data-dashboard-agenda="{% url 'alfador_dashboard_agenda' %}"{% endif %}>
           <h3><span class="icon" aria-hidden="true">&#xf133;</span> Calendar</h3>
-          <ul class="day-items">
 {% if live_home %}
-            <li><a href="{% url 'alfador_web_settings' %}#account-connections">Calendar connection</a></li>
+          <p data-agenda-status role="status"></p>
+          <ul class="day-items" data-agenda-events></ul>
+          <div class="weather-actions">
+            <button type="button" class="button subtle" data-agenda-refresh>Refresh calendar</button>
+            <a class="button subtle" href="{% url 'alfador_web_settings' %}#account-connections">Calendar settings</a>
+          </div>
 {% else %}
+          <ul class="day-items">
             <li><strong>QuestLog release review</strong><time datetime="2026-12-02T14:00:00-05:00">2:00 PM</time></li>
             <li><strong>Community planning</strong><time datetime="2026-12-02T16:30:00-05:00">4:30 PM</time></li>
-{% endif %}
           </ul>
+{% endif %}
         </section>
         <section class="day-group">
           <h3><span class="icon" aria-hidden="true">&#xf0f3;</span> Reminders</h3>

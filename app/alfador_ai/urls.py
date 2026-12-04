@@ -26,6 +26,7 @@ urlpatterns = [
     path('alfador/agenda/', gmail_views.manage, {'agenda': True}, name='alfador_agenda_manage'),
     path('alfador/agenda/callback/', gmail_views.callback, {'agenda': True}, name='alfador_agenda_callback'),
     path('alfador/agenda/choose/', personal_agenda.choose, name='alfador_agenda_choose'),
+    path('alfador/dashboard/agenda/', personal_agenda.dashboard_agenda, name='alfador_dashboard_agenda'),
     path('api/v1/alfador-ai/personal/read/', personal_read.core_api, name='alfador_core_personal_read'),
     path('alfador/youtube/', gmail_views.manage, {'youtube': True}, name='alfador_youtube_manage'),
     path('alfador/youtube/callback/', gmail_views.callback, {'youtube': True}, name='alfador_youtube_callback'),
