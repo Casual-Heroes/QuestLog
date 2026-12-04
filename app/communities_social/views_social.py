@@ -2622,27 +2622,25 @@ def api_notifications(request):
         )
         post_public_ids = {}
         if post_target_ids:
-            rows = db.execute(text(
-                "SELECT id, public_id FROM web_posts WHERE id IN :ids"
-            ), {'ids': tuple(post_target_ids)}).fetchall()
-            post_public_ids = {r[0]: r[1] for r in rows}
+            post_public_ids = dict(db.query(WebPost.id, WebPost.public_id).filter(
+                WebPost.id.in_(post_target_ids),
+            ).all())
         comment_post_map = {}
         if comment_target_ids:
-            rows = db.execute(text(
-                "SELECT c.id, p.public_id FROM web_comments c "
-                "JOIN web_posts p ON p.id = c.post_id WHERE c.id IN :ids"
-            ), {'ids': tuple(comment_target_ids)}).fetchall()
-            comment_post_map = {r[0]: r[1] for r in rows}
+            comment_post_map = dict(db.query(WebComment.id, WebPost.public_id).join(
+                WebPost, WebPost.id == WebComment.post_id,
+            ).filter(WebComment.id.in_(comment_target_ids)).all())
         fluxer_target_ids = {
             n.target_id for n in notifs
             if n.target_type == 'fluxer_lfg_group' and n.target_id
         }
         fluxer_guild_map = {}
         if fluxer_target_ids:
-            rows = db.execute(text(
-                "SELECT id, guild_id FROM web_fluxer_lfg_groups WHERE id IN :ids"
-            ), {'ids': tuple(fluxer_target_ids)}).fetchall()
-            fluxer_guild_map = {r[0]: r[1] for r in rows}
+            from app.fluxer_guild.models import WebFluxerLfgGroup
+
+            fluxer_guild_map = dict(db.query(WebFluxerLfgGroup.id, WebFluxerLfgGroup.guild_id).filter(
+                WebFluxerLfgGroup.id.in_(fluxer_target_ids),
+            ).all())
         play_request_ids = {
             n.target_id for n in notifs
             if n.target_type == 'play_request' and n.target_id
