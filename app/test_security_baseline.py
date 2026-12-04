@@ -39,23 +39,23 @@ class SecurityDependencyBaselineTests(SimpleTestCase):
             ROOT / 'app/static/vendor/dompurify/purify.min.js'
         ).read_bytes()
 
-        self.assertEqual(package['dependencies']['dompurify'], '3.4.17')
+        self.assertEqual(package['dependencies']['dompurify'], '3.5.1')
         self.assertEqual(
             package_lock['packages']['']['dependencies']['dompurify'],
-            '3.4.17',
+            '3.5.1',
         )
         self.assertEqual(
             package_lock['packages']['node_modules/dompurify']['version'],
-            '3.4.17',
+            '3.5.1',
         )
         self.assertIn(
-            "vendor/dompurify/purify.min.js' %}?v=3.4.17",
+            "vendor/dompurify/purify.min.js' %}?v=3.5.1",
             template,
         )
-        self.assertIn(b'DOMPurify 3.4.17', vendored_asset[:300])
+        self.assertIn(b'DOMPurify 3.5.1', vendored_asset[:300])
         self.assertEqual(
             hashlib.sha256(vendored_asset).hexdigest(),
-            'cd37898f9782adf54820c413191b5691803f0f137c799d6edcfd38523b4c2c31',
+            'a13be6d8a4a810f42894a3112b219d642e403146100afee22d923a0ae9476d64',
         )
         self.assertNotIn('cdn.jsdelivr.net/npm/dompurify', template)
         self.assertNotIn('dompurify@3.0.6', template)

@@ -52,7 +52,7 @@
   <script src="{% static 'js/csrf.js' %}?v=20260912-1"></script>
   <style nonce="{{ request.csp_nonce }}">[x-cloak] { display: none !important; }</style>
   {% block alpine_js %}<script nonce="{{ request.csp_nonce }}" defer src="{% static 'vendor/alpine-csp/alpine-csp-3.14.1.min.js' %}"></script>{% endblock %}
-  <script nonce="{{ request.csp_nonce }}" defer src="{% static 'vendor/dompurify/purify.min.js' %}?v=3.4.17"></script>
+  <script nonce="{{ request.csp_nonce }}" defer src="{% static 'vendor/dompurify/purify.min.js' %}?v=3.5.1"></script>
   <script nonce="{{ request.csp_nonce }}" defer src="{% static 'js/xss-protection.js' %}?v=20261003-1"></script>
   <script nonce="{{ request.csp_nonce }}">
   window.questlogLocalUrl = function(value) {
