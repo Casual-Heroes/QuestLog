@@ -10,12 +10,13 @@ from django.urls import reverse
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
-from app.communities_social import group_access as access, group_alerts, views_group_access as views
+from app.communities_social import group_access as access, group_alerts, views_group_access as views, views_social
 from app.communities_social.gamer_hubs import GamerHub, GamerHubSlug
 from app.discovery_library import views_discovery
+from app.fluxer_guild.models import WebFluxerLfgGroup
 from app.questlog_web.models import (
     PlatformType, WebCommunity, WebCommunityEvent, WebCommunityEventRSVP,
-    WebCommunityMember, WebNotification, WebUser, WebUserBlock,
+    WebComment, WebCommunityMember, WebNotification, WebPost, WebUser, WebUserBlock,
 )
 
 
@@ -26,7 +27,8 @@ class GroupAccessTests(SimpleTestCase):
         self.engine = create_engine('sqlite://')
         self.addCleanup(self.engine.dispose)
         models = (WebUser, WebCommunity, WebCommunityMember, WebNotification, WebUserBlock,
-                  GamerHub, GamerHubSlug, WebCommunityEvent, WebCommunityEventRSVP, *access.SCHEMA)
+                  GamerHub, GamerHubSlug, WebCommunityEvent, WebCommunityEventRSVP,
+                  WebComment, WebPost, WebFluxerLfgGroup, *access.SCHEMA)
         WebUser.metadata.create_all(self.engine, tables=[model.__table__ for model in models])
         with self.db() as db:
             db.add_all([WebUser(id=id_, username=name, email_verified=True, created_at=1, updated_at=1)
@@ -75,6 +77,43 @@ class GroupAccessTests(SimpleTestCase):
             db.add(access.GroupPolicy(group_id=20, officer_invites=True))
             self.send(db, sender=4)
             self.assertEqual(db.query(WebCommunityMember).filter_by(user_id=5).one().role, 'moderator')
+
+    def test_notification_targets_resolve_to_existing_post_and_group_routes(self):
+        with self.db() as db:
+            db.add(WebPost(id=11, public_id='samplepost', author_id=2, created_at=self.now, updated_at=self.now))
+            db.add(WebComment(
+                id=12, post_id=11, author_id=2, content='Example', created_at=self.now, updated_at=self.now,
+            ))
+            db.add(WebFluxerLfgGroup(id=13, guild_id='77', game_name='Example', created_at=self.now))
+            db.add_all(WebNotification(
+                user_id=3, actor_id=2, notification_type='mention', target_type=target,
+                target_id=id_, created_at=self.now,
+            ) for target, id_ in [('post', 11), ('comment', 12), ('fluxer_lfg_group', 13)])
+        request = RequestFactory().get('/api/notifications/')
+        request.web_user = SimpleNamespace(id=3)
+        with patch.object(views_social, 'get_db_session', self.db):
+            data = json.loads(unwrap(views_social.api_notifications)(request).content)
+        post_url = reverse('questlog_web_post_detail', args=['samplepost'])
+        self.assertEqual({row['target_type']: row['target_url'] for row in data['notifications']}, {
+            'post': post_url,
+            'comment': post_url,
+            'fluxer_lfg_group': reverse('questlog_web_fluxer_member_lfg_browse', args=['77']) + '?group=13',
+        })
+
+    def test_mention_search_keeps_prefix_order_and_account_filters(self):
+        with self.db() as db:
+            db.get(WebUser, 1).display_name = "Captain O'Neil"
+            db.get(WebUser, 2).display_name = "Captain O'Neill"
+            db.get(WebUser, 2).is_banned = True
+            db.get(WebUser, 3).display_name = "Captain O'Neil III"
+            db.get(WebUser, 3).email_verified = False
+            db.get(WebUser, 4).display_name = "Captain O'Neil IV"
+            db.get(WebUser, 4).is_disabled = True
+        with patch.object(views_discovery, 'get_db_session', self.db):
+            request = RequestFactory().get('/api/mentions/', {'q': "Captain O'Neil"})
+            data = json.loads(unwrap(views_discovery.api_mention_search)(request).content)
+        self.assertEqual([row['username'] for row in data['users']], ['owner'])
+
 
     def test_members_list_applies_profile_visibility_after_each_change(self):
         with patch.object(views_discovery, 'get_db_session', self.db):

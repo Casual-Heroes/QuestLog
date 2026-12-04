@@ -381,60 +381,6 @@ def _local_game_search(query, limit):
     return results[:limit]
 
 
-def _calc_activity_level(db, community):
-    """
-    Auto-calculate activity tier from the community's own platform data.
-    Fluxer: fluxer_member_xp. Discord/other: web_unified_leaderboard.
-    Tiers: unknown < dormant < squire < champion < legendary < mythic
-    """
-    score = 0
-    pval = community.platform.value if hasattr(community.platform, 'value') else str(community.platform)
-
-    if community.platform_id:
-        if pval == 'fluxer':
-            row = db.execute(text("""
-                SELECT COALESCE(SUM(message_count),0), COALESCE(SUM(voice_minutes),0),
-                       COALESCE(SUM(reaction_count),0), COALESCE(SUM(media_count),0)
-                FROM fluxer_member_xp WHERE guild_id=CAST(:gid AS UNSIGNED)
-            """), {'gid': community.platform_id}).fetchone()
-        else:
-            row = db.execute(text("""
-                SELECT COALESCE(SUM(messages),0), COALESCE(SUM(voice_mins),0),
-                       COALESCE(SUM(reactions),0), COALESCE(SUM(media_count),0)
-                FROM web_unified_leaderboard WHERE guild_id=:gid
-            """), {'gid': community.platform_id}).fetchone()
-
-        if row:
-            score += (row[0] or 0) // 10   # messages: 1pt per 10
-            score += (row[1] or 0) // 30   # voice mins: 1pt per 30
-            score += (row[2] or 0) // 20   # reactions: 1pt per 20
-            score += (row[3] or 0) // 5    # media: 1pt per 5
-
-    # Wall posts last 30 days
-    cutoff = int(time.time()) - 30 * 86400
-    wall_posts = db.query(WebCommunityPost).filter(
-        WebCommunityPost.community_id == community.id,
-        WebCommunityPost.is_deleted == False,
-        WebCommunityPost.created_at >= cutoff,
-        WebCommunityPost.parent_id == None,
-    ).count()
-    score += wall_posts
-
-    if score >= 2000:
-        return 'mythic'
-    if score >= 800:
-        return 'legendary'
-    if score >= 250:
-        return 'champion'
-    if score >= 50:
-        return 'squire'
-    if score >= 5:
-        return 'dormant'
-    return 'unknown'
-
-
-
-
 _VOICE_LINK_SCHEMES = ('https://',)
 _VOICE_LINK_MAX = 500
 
@@ -640,60 +586,6 @@ def _validate_voice_link(url):
     if not url.startswith('https://'):
         return None
     return url or None
-
-
-def _calc_activity_level(db, community):
-    """
-    Auto-calculate activity tier from the community's own platform data.
-    Fluxer: fluxer_member_xp. Discord/other: web_unified_leaderboard.
-    Tiers: unknown < dormant < squire < champion < legendary < mythic
-    """
-    score = 0
-    pval = community.platform.value if hasattr(community.platform, 'value') else str(community.platform)
-
-    if community.platform_id:
-        if pval == 'fluxer':
-            row = db.execute(text("""
-                SELECT COALESCE(SUM(message_count),0), COALESCE(SUM(voice_minutes),0),
-                       COALESCE(SUM(reaction_count),0), COALESCE(SUM(media_count),0)
-                FROM fluxer_member_xp WHERE guild_id=CAST(:gid AS UNSIGNED)
-            """), {'gid': community.platform_id}).fetchone()
-        else:
-            row = db.execute(text("""
-                SELECT COALESCE(SUM(messages),0), COALESCE(SUM(voice_mins),0),
-                       COALESCE(SUM(reactions),0), COALESCE(SUM(media_count),0)
-                FROM web_unified_leaderboard WHERE guild_id=:gid
-            """), {'gid': community.platform_id}).fetchone()
-
-        if row:
-            score += (row[0] or 0) // 10   # messages: 1pt per 10
-            score += (row[1] or 0) // 30   # voice mins: 1pt per 30
-            score += (row[2] or 0) // 20   # reactions: 1pt per 20
-            score += (row[3] or 0) // 5    # media: 1pt per 5
-
-    # Wall posts last 30 days
-    cutoff = int(time.time()) - 30 * 86400
-    wall_posts = db.query(WebCommunityPost).filter(
-        WebCommunityPost.community_id == community.id,
-        WebCommunityPost.is_deleted == False,
-        WebCommunityPost.created_at >= cutoff,
-        WebCommunityPost.parent_id == None,
-    ).count()
-    score += wall_posts
-
-    if score >= 2000:
-        return 'mythic'
-    if score >= 800:
-        return 'legendary'
-    if score >= 250:
-        return 'champion'
-    if score >= 50:
-        return 'squire'
-    if score >= 5:
-        return 'dormant'
-    return 'unknown'
-
-
 
 
 _VOICE_LINK_SCHEMES = ('https://',)
@@ -3847,12 +3739,13 @@ def api_mention_search(request):
     if len(q) < 1:
         return JsonResponse({'users': []})
     with get_db_session() as db:
-        rows = db.execute(text(
-            "SELECT username, display_name, avatar_url FROM web_users "
-            "WHERE (username LIKE :q OR display_name LIKE :q) "
-            "AND is_banned = 0 AND is_disabled = 0 AND email_verified = 1 "
-            "ORDER BY username ASC LIMIT 8"
-        ), {'q': q + '%'}).fetchall()
+        pattern = q + '%'
+        rows = db.query(WebUser.username, WebUser.display_name, WebUser.avatar_url).filter(
+            or_(WebUser.username.like(pattern), WebUser.display_name.like(pattern)),
+            WebUser.is_banned.is_(False),
+            WebUser.is_disabled.is_(False),
+            WebUser.email_verified.is_(True),
+        ).order_by(WebUser.username.asc()).limit(8).all()
     return JsonResponse({'users': [
         {'username': r[0], 'display_name': r[1] or r[0], 'avatar_url': r[2] or ''}
         for r in rows
