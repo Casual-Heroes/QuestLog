@@ -8,7 +8,7 @@
     <p class="text-[10px] font-black uppercase tracking-[0.24em] text-amber-400">{{ search_scope_label }}</p>
     <h1 class="mt-2 text-2xl font-black text-white sm:text-3xl">{% if wiki_search_query %}Results for “{{ wiki_search_query }}”{% else %}Search QuestLog wikis{% endif %}</h1>
     {% if wiki_search_query|length >= 2 %}
-    <p class="mt-2 text-sm text-gray-400">{% if search_result_capped %}Showing the top {{ search_result_cap }} matching records. Refine your search to narrow the results.{% else %}{{ search_result_count }} matching record{{ search_result_count|pluralize }} found.{% endif %} Open a result for its complete wiki or database entry.</p>
+    <p class="mt-2 text-sm text-gray-400">{% if search_result_capped %}Showing the top {{ search_result_cap }} matching records. Refine your search to narrow the results.{% else %}{{ search_result_count }} matching record{{ search_result_count|pluralize }} found.{% endif %}{% if wiki_search_game != "ffxiv" %} Open a result for its complete wiki or database entry.{% endif %}</p>
     {% else %}
     <p class="mt-2 text-sm text-gray-400">Enter at least two characters in the search bar above.</p>
     {% endif %}
@@ -32,7 +32,7 @@
         <span class="block text-[10px] font-black uppercase tracking-wider text-amber-400">{{ item.game_label }} · {{ item.type }}</span>
         <span class="mt-1 block text-base font-black text-white transition group-hover:text-amber-200">{{ item.label }}</span>
         {% if item.summary %}<span class="mt-2 line-clamp-3 block text-xs leading-5 text-gray-400">{{ item.summary }}</span>{% endif %}
-        <span class="mt-3 inline-flex items-center gap-1 text-[11px] font-bold text-gray-300">Open full entry <i class="fas fa-arrow-right text-[9px]" aria-hidden="true"></i></span>
+        <span class="mt-3 inline-flex items-center gap-1 text-[11px] font-bold text-gray-300">{% if wiki_search_game == "ffxiv" %}Open result{% else %}Open full entry{% endif %} <i class="fas fa-arrow-right text-[9px]" aria-hidden="true"></i></span>
       </span>
     </a>
     {% endfor %}
@@ -48,7 +48,7 @@
   {% elif wiki_search_query|length >= 2 and not search_unavailable %}
   {# An empty page object is falsy, so this empty state must live on the #}
   {# outer if; a for/empty inside it can never render. #}
-  <div class="mt-6 rounded-2xl border border-dashed border-neutral-800 px-5 py-12 text-center text-sm text-gray-500">No wiki records matched “{{ wiki_search_query }}”.</div>
+  <div class="mt-6 rounded-2xl border border-dashed border-neutral-800 px-5 py-12 text-center text-sm text-gray-500">{% if wiki_search_game == "ffxiv" %}No results{% else %}No wiki records{% endif %} matched “{{ wiki_search_query }}”.</div>
   {% endif %}
 </section>
 <script nonce="{{ request.csp_nonce }}">

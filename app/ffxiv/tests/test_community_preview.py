@@ -9,6 +9,8 @@ from sqlalchemy.orm import Session
 
 from app.discovery_library.views_discovery import _lfg_game_condition
 from app.ffxiv.community_preview import build_community_preview
+from app.lfg.lfg_schema import FFXIV_GAME_NAMES
+from app.lfg.lfg_service import list_forming_groups
 from app.models import Base
 from app.questlog_web.models import (
     WebCommunity, WebCommunityPost, WebLFGGroup, WebLFGMember, WebPost, WebUser, WebUserBlock,
@@ -118,3 +120,19 @@ class FfxivCommunityPreviewTests(SimpleTestCase):
         self.assertIn('data-xiv-section="overview"', html.split('Groups forming', 1)[0])
         for overview_section in ('id="xiv-sheet-grid"', 'xiv-sheet-totals'):
             self.assertLess(html.index(overview_section), html.index('Groups forming'))
+
+    def test_party_finder_search_filters_by_title_game_and_visibility(self):
+        player = self.add(WebUser, username='public')
+        for title, game, public in (
+            ('Saturday raid', 'FFXIV', True),
+            ('Sunday trial', 'FFXIV', True),
+            ('Saturday private', 'FFXIV', False),
+            ('Saturday from another game', 'Elden Ring', True),
+        ):
+            self.add(WebLFGGroup, title=title, game_name=game, creator_id=player.id,
+                     allow_network_discovery=public)
+        groups = list_forming_groups(
+            self.db, game_names=FFXIV_GAME_NAMES, blocked_ids=set(),
+            now=self.now, limit=10, title_query='Saturday',
+        )
+        self.assertEqual([group.title for group in groups], ['Saturday raid'])

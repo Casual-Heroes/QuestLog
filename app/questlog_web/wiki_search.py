@@ -15,8 +15,9 @@ from django.shortcuts import render
 from django.urls import reverse
 from django.views.decorators.http import require_GET
 from django_ratelimit.decorators import ratelimit
+from sqlalchemy.exc import SQLAlchemyError
 
-from .helpers import add_web_user_context
+from .helpers import add_web_user_context, get_web_user
 
 
 logger = logging.getLogger(__name__)
@@ -617,7 +618,15 @@ def _search_ms2(game_id, query, limit):
     return _search_index(index, query, limit)
 
 
+def _search_ffxiv(game_id, query, limit):
+    from app.ffxiv.header_search import catalog_results
+
+    source = WIKI_SOURCES[game_id]
+    return _rank_results([_result(source, **row) for row in catalog_results(query, limit)], query, limit)
+
+
 WIKI_SOURCES = {
+    "ffxiv": WikiSource("ffxiv", "Final Fantasy XIV", _search_ffxiv),
     "elden_ring": WikiSource(
         "elden_ring", "Elden Ring", _search_er_catalog,
     ),
@@ -817,6 +826,25 @@ def _rate_limited_response(*, as_json):
     return response
 
 
+def _search_request(request, query, game_id, limit, *, source_limit=None):
+    outcome = search_wikis_with_status(query, game_id=game_id, limit=limit, source_limit=source_limit)
+    if game_id != "ffxiv":
+        return outcome
+
+    from app.ffxiv.header_search import community_results
+
+    try:
+        viewer = request.web_user if hasattr(request, "web_user") else get_web_user(request)
+        live_rows = community_results(query, viewer, limit=limit)
+    except SQLAlchemyError as error:
+        logger.warning("FFXIV community search unavailable (%s)", error.__class__.__name__)
+        return SearchOutcome(outcome.results, (*outcome.failed, "ffxiv_community"), outcome.skipped, 2)
+
+    source = WIKI_SOURCES[game_id]
+    rows = [*outcome.results, *(_result(source, **row) for row in live_rows)]
+    return SearchOutcome(_select_results(rows, query, game_id, limit), outcome.failed, outcome.skipped, 2)
+
+
 @ratelimit(key="ip", rate=PAGE_RATE, block=False)
 @require_GET
 def wiki_search_results(request):
@@ -834,8 +862,8 @@ def _render_wiki_search_results(request):
     if game_id and game_id not in WIKI_SOURCES:
         game_id = ""
     outcome = (
-        search_wikis_with_status(
-            query, game_id=game_id, limit=FULL_PAGE_LIMIT,
+        _search_request(
+            request, query, game_id, FULL_PAGE_LIMIT,
             source_limit=FULL_PAGE_SOURCE_LIMIT,
         )
         if len(query) >= 2 else SearchOutcome([])
@@ -843,7 +871,7 @@ def _render_wiki_search_results(request):
     rows = outcome.results
     page = Paginator(rows, RESULTS_PER_PAGE).get_page(request.GET.get("page"))
     scope_label = WIKI_SOURCES[game_id].label if game_id else "All QuestLog wikis"
-    return render(request, "questlog_web/wiki_search_results.html", {
+    response = render(request, "questlog_web/wiki_search_results.html", {
         "web_user": request.web_user,
         "active_page": "wiki_search",
         "wiki_search_query": query,
@@ -857,6 +885,9 @@ def _render_wiki_search_results(request):
         "search_unavailable": outcome.all_failed,
         "search_partial": outcome.degraded and not outcome.all_failed,
     })
+    if game_id == "ffxiv":
+        response["Cache-Control"] = "private, no-store"
+    return response
 
 
 @ratelimit(key="ip", rate=API_RATE, block=False)
@@ -877,7 +908,7 @@ def api_wiki_search(request):
     except (TypeError, ValueError):
         limit = DROPDOWN_LIMIT
     limit = max(1, min(limit, 20))
-    outcome = search_wikis_with_status(query, game_id=game_id, limit=limit)
+    outcome = _search_request(request, query, game_id, limit)
     response = JsonResponse({
         "query": query,
         "scope": game_id or "all",
@@ -890,7 +921,7 @@ def api_wiki_search(request):
     })
     # Never let the browser cache an answer that is missing sources.
     response["Cache-Control"] = (
-        "no-store" if outcome.degraded else "private, max-age=60"
+        "no-store" if outcome.degraded or game_id == "ffxiv" else "private, max-age=60"
     )
     response["X-Content-Type-Options"] = "nosniff"
     return response

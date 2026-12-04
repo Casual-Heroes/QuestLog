@@ -1085,7 +1085,7 @@ def _network_discovery_groups(query):
     return query.filter(WebLFGGroup.allow_network_discovery == True)
 
 
-def list_forming_groups(db, *, game_names, blocked_ids, now, limit):
+def list_forming_groups(db, *, game_names, blocked_ids, now, limit, title_query=''):
     """Like network discovery, restricted to open groups with upcoming slots."""
     query = _network_discovery_groups(db.query(WebLFGGroup)).join(
         WebUser, WebLFGGroup.creator_id == WebUser.id,
@@ -1106,6 +1106,8 @@ def list_forming_groups(db, *, game_names, blocked_ids, now, limit):
     )
     if blocked_ids:
         query = query.filter(~WebLFGGroup.creator_id.in_(blocked_ids))
+    if title_query:
+        query = query.filter(WebLFGGroup.title.icontains(title_query, autoescape=True))
     return query.order_by(
         case((WebLFGGroup.scheduled_time.is_(None), 1), else_=0),
         WebLFGGroup.scheduled_time.asc(),
