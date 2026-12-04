@@ -188,6 +188,39 @@ class GroupAccessTests(SimpleTestCase):
             self.assertEqual({i.group_id: i.state for i in db.query(access.GroupInvite)},
                              {10: 'pending', 20: 'revoked'})
 
+    def test_audit_renders_usernames_only_for_the_site_admin_and_current_group(self):
+        from django.template.loader import render_to_string
+
+        with self.db() as db:
+            access.audit(db, 20, 2, 'invite_sent', 3, now=self.now)
+            access.audit(db, 20, 1, 'owner_settings', now=self.now)
+            access.audit(db, 20, 91, 'member_removed', 92, now=self.now)
+            access.audit(db, 10, 5, 'group_paused', now=self.now)
+            db.get(WebUser, 2).username = 'Recruiter <North>'
+            group_id, primary, rows = self.group(db)
+            viewer = db.get(WebUser, 1)
+            for is_admin in (True, False):
+                with self.subTest(is_admin=is_admin):
+                    context = views.group_context(
+                        db, group_id, primary, rows, viewer, 'owner', None, None,
+                        True, is_admin, self.now,
+                    )
+                    if not is_admin:
+                        self.assertEqual(context['audit'], [])
+                        continue
+                    self.assertEqual(
+                        [(row['event'], row['actor'], row['target']) for row in context['audit']],
+                        [
+                            ('member_removed', 'Unavailable account (ID 91)', 'Unavailable account (ID 92)'),
+                            ('owner_settings', 'owner', None),
+                            ('invite_sent', 'Recruiter <North>', 'guest'),
+                        ],
+                    )
+                    html = render_to_string('questlog_web/group_access.html', context)
+                    self.assertIn('By <strong>Recruiter &lt;North&gt;</strong>', html)
+                    self.assertIn('Player <strong>guest</strong>', html)
+                    self.assertNotIn('Actor 2', html)
+
     def test_share_link_http_preview_is_read_only_and_acceptance_is_single_use(self):
         from django.http import HttpResponse
 

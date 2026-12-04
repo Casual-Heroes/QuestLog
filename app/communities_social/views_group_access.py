@@ -167,9 +167,14 @@ def group_context(db, group_id, primary, rows, viewer, role, policy, restriction
         access.GroupInvite.id.desc(),
     ).limit(50).all()
     requests = base.filter_by(state='requested').order_by(access.GroupInvite.id).limit(50).all() if manager else []
+    audit = db.query(access.GroupAudit).filter_by(group_id=group_id).order_by(
+        access.GroupAudit.id.desc(),
+    ).limit(100).all() if is_admin else []
     ids = {row.sender_id for row in incoming + outgoing + requests} | {
         row.recipient_id for row in outgoing + requests if row.recipient_id
     }
+    ids.update(entry.actor_id for entry in audit)
+    ids.update(entry.target_id for entry in audit if entry.target_id is not None)
     names = dict(db.query(WebUser.id, WebUser.username).filter(WebUser.id.in_(ids)).all()) if ids else {}
     def show(invite):
         state = 'expired' if invite.state == 'pending' and invite.expires_at <= now else invite.state
@@ -178,9 +183,17 @@ def group_context(db, group_id, primary, rows, viewer, role, policy, restriction
 
     labels = {role_id: getattr(policy, f'{role_id}_label', None) or default
               for role_id, default in access.ROLE_LABELS.items()}
-    audit = db.query(access.GroupAudit).filter_by(group_id=group_id).order_by(
-        access.GroupAudit.id.desc(),
-    ).limit(100).all() if is_admin else []
+    audit_entries = [
+        {
+            'event': entry.event,
+            'actor': names.get(entry.actor_id) or f'Unavailable account (ID {entry.actor_id})',
+            'target': (
+                names.get(entry.target_id) or f'Unavailable account (ID {entry.target_id})'
+            ) if entry.target_id is not None else None,
+            'timestamp': datetime.fromtimestamp(entry.created_at, timezone.utc),
+        }
+        for entry in audit
+    ]
     paused = db.query(WebUser.username).join(
         access.GroupUserPolicy, access.GroupUserPolicy.user_id == WebUser.id,
     ).filter(access.GroupUserPolicy.group_id == group_id,
@@ -193,8 +206,6 @@ def group_context(db, group_id, primary, rows, viewer, role, policy, restriction
             WebUser.username, WebCommunityMember.role,
         ).limit(100).all()
         roster = [{'name': name, 'label': labels.get(role_id, role_id)} for name, role_id in entries]
-    for entry in audit:
-        entry.timestamp = datetime.fromtimestamp(entry.created_at, timezone.utc)
     return {'web_user': viewer, 'group_name': primary.name, 'group_url': group_url(db, primary),
             'approval': access.requires_approval(db, primary, policy),
             'join_rule': 'default' if not policy or policy.approval_required is None
@@ -204,7 +215,7 @@ def group_context(db, group_id, primary, rows, viewer, role, policy, restriction
             'can_invite': access.can_invite(role, policy, restriction),
             'incoming': [show(invite) for invite in incoming],
             'outgoing': [show(invite) for invite in outgoing],
-            'requests': [show(invite) for invite in requests], 'audit': audit, 'roster': roster,
+            'requests': [show(invite) for invite in requests], 'audit': audit_entries, 'roster': roster,
             'paused_senders': [name for (name,) in paused]}
 
 

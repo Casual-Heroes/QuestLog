@@ -130,7 +130,17 @@
           <button class="community-action" name="action" value="resume_sender">Resume this sender</button>
         </form>
       {% endfor %}
-      <ul>{% for entry in audit %}<li>{{ entry.event }} · Actor {{ entry.actor_id }}{% if entry.target_id %} · Player {{ entry.target_id }}{% endif %} · <time datetime="{{ entry.timestamp|date:'c' }}">{{ entry.timestamp|date:'N j, Y H:i T' }}</time></li>{% empty %}<li>No actions recorded.</li>{% endfor %}</ul>
+      <ul>
+        {% for entry in audit %}
+          <li>
+            {{ entry.event }} · By <strong>{{ entry.actor }}</strong>
+            {% if entry.target %} · Player <strong>{{ entry.target }}</strong>{% endif %}
+            · <time datetime="{{ entry.timestamp|date:'c' }}">{{ entry.timestamp|date:'N j, Y H:i T' }}</time>
+          </li>
+        {% empty %}
+          <li>No actions recorded.</li>
+        {% endfor %}
+      </ul>
     </section>
   {% endif %}
 {% endif %}
