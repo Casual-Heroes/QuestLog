@@ -18,12 +18,15 @@ CATEGORIES = {
 }
 
 
+def catalog_path() -> Path:
+    return Path(getattr(settings, 'FFXIV_COLLECTION_CATALOG_PATH',
+                        Path(settings.BASE_DIR) / 'runtime_data/ffxiv/collection-catalog.sqlite3'))
+
+
 @contextmanager
 def open_catalog():
-    path = Path(getattr(settings, 'FFXIV_COLLECTION_CATALOG_PATH',
-                        Path(settings.BASE_DIR) / 'runtime_data/ffxiv/collection-catalog.sqlite3'))
     try:
-        connection = sqlite3.connect(path.resolve().as_uri() + '?mode=ro', uri=True)
+        connection = sqlite3.connect(catalog_path().resolve().as_uri() + '?mode=ro', uri=True)
         connection.row_factory = sqlite3.Row
         try:
             yield connection

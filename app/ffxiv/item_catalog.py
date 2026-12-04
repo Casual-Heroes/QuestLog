@@ -49,12 +49,15 @@ def normalize_name(value):
     return unicodedata.normalize('NFKC', value).casefold()
 
 
+def catalog_path() -> Path:
+    return Path(getattr(settings, 'FFXIV_ITEM_CATALOG_PATH',
+                        Path(settings.BASE_DIR) / 'runtime_data/ffxiv/item-catalog.sqlite3'))
+
+
 @contextmanager
 def open_catalog():
-    path = Path(getattr(settings, 'FFXIV_ITEM_CATALOG_PATH',
-                        Path(settings.BASE_DIR) / 'runtime_data/ffxiv/item-catalog.sqlite3'))
     try:
-        connection = sqlite3.connect(path.resolve().as_uri() + '?mode=ro', uri=True)
+        connection = sqlite3.connect(catalog_path().resolve().as_uri() + '?mode=ro', uri=True)
         connection.row_factory = sqlite3.Row
         try:
             yield connection
@@ -65,7 +68,10 @@ def open_catalog():
 
 
 def catalog_source(db):
-    source = dict(db.execute('SELECT key, value FROM metadata'))
+    return validate_catalog_source(dict(db.execute('SELECT key, value FROM metadata')))
+
+
+def validate_catalog_source(source: dict[str, str]) -> dict[str, str]:
     if source.get('format') != '1' or not all(source.get(key) for key in ('version', 'patch', 'items')):
         raise CatalogUnavailable
     return source

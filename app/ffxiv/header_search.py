@@ -1,9 +1,17 @@
 """Public FFXIV records for the QuestLog header search."""
 
 import logging
+import sqlite3
 import time
+from contextlib import contextmanager
+from pathlib import Path
+from typing import Iterator
 
 from django.urls import reverse
+from sqlalchemy import String, bindparam, case, cast, column, create_engine, func, or_, select, table
+from sqlalchemy.engine import Connection
+from sqlalchemy.exc import DBAPIError
+from sqlalchemy.pool import NullPool
 
 from app.db import get_db_session
 from app.ffxiv import collection_catalog, item_catalog, quest_directory
@@ -14,19 +22,39 @@ from app.lfg.lfg_service import list_forming_groups
 
 
 logger = logging.getLogger(__name__)
+_ITEMS = table('items', column('id'), column('name'), column('category'), column('search_name'))
+_COLLECTIBLES = table('collectibles', column('category'), column('id'), column('name'), column('search_name'))
+_METADATA = table('metadata', column('key'), column('value'))
+
+
+@contextmanager
+def _open_catalog(path: Path) -> Iterator[Connection]:
+    uri = path.resolve().as_uri() + '?mode=ro'
+    engine = create_engine('sqlite://', creator=lambda: sqlite3.connect(uri, uri=True), poolclass=NullPool)
+    try:
+        with engine.connect() as connection:
+            yield connection
+    except DBAPIError as exc:
+        raise item_catalog.CatalogUnavailable from exc
+    finally:
+        engine.dispose()
 
 
 def _item_results(query, limit):
     needle = item_catalog.normalize_name(query)
-    with item_catalog.open_catalog() as db:
-        item_catalog.catalog_source(db)
-        rows = db.execute(
-            'SELECT id, name, category FROM items '
-            'WHERE instr(search_name, ?) > 0 OR CAST(id AS TEXT) = ? '
-            'ORDER BY CASE WHEN search_name = ? OR CAST(id AS TEXT) = ? THEN 0 '
-            'WHEN instr(search_name, ?) = 1 THEN 1 ELSE 2 END, search_name, id LIMIT ?',
-            (needle, needle, needle, needle, needle, limit),
-        ).fetchall()
+    items = _ITEMS.c
+    term = bindparam('term')
+    position = func.instr(items.search_name, term)
+    id_matches = cast(items.id, String) == term
+    rank = case((or_(items.search_name == term, id_matches), 0), (position == 1, 1), else_=2)
+    statement = (select(items.id, items.name, items.category)
+                 .where(or_(position > 0, id_matches))
+                 .order_by(rank, items.search_name, items.id)
+                 .limit(limit))
+    with _open_catalog(item_catalog.catalog_path()) as db:
+        source = dict(db.execute(select(_METADATA.c.key, _METADATA.c.value)).tuples().all())
+        item_catalog.validate_catalog_source(source)
+        rows = db.execute(statement, {'term': needle}).mappings().all()
     return [
         dict(label=row['name'], kind='Item', summary=row['category'],
              url=reverse('ffxiv_item', args=[row['id']]))
@@ -79,12 +107,16 @@ def _duty_and_zone_results(query, limit):
 
 def _collection_results(query, limit):
     needle = item_catalog.normalize_name(query)
-    with collection_catalog.open_catalog() as db:
-        rows = db.execute(
-            'SELECT category, id, name FROM collectibles WHERE instr(search_name, ?) > 0 '
-            'ORDER BY CASE WHEN search_name = ? THEN 0 WHEN instr(search_name, ?) = 1 THEN 1 ELSE 2 END, '
-            'search_name, category, id LIMIT ?', (needle, needle, needle, limit),
-        ).fetchall()
+    entries = _COLLECTIBLES.c
+    term = bindparam('term')
+    position = func.instr(entries.search_name, term)
+    rank = case((entries.search_name == term, 0), (position == 1, 1), else_=2)
+    statement = (select(entries.category, entries.id, entries.name)
+                 .where(position > 0)
+                 .order_by(rank, entries.search_name, entries.category, entries.id)
+                 .limit(limit))
+    with _open_catalog(collection_catalog.catalog_path()) as db:
+        rows = db.execute(statement, {'term': needle}).mappings().all()
     return [
         dict(label=row['name'], kind=collection_catalog.CATEGORIES[row['category']],
              url=reverse('ffxiv_collection_entry', args=[row['category'], row['id']]))

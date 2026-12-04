@@ -7,6 +7,7 @@ from django.http import Http404
 from django.test import RequestFactory, SimpleTestCase, override_settings
 
 from app.ffxiv import collection_catalog
+from app.ffxiv.header_search import _collection_results
 from app.ffxiv.views_collection_catalog import collection_entry, collections_page
 
 
@@ -63,3 +64,15 @@ class CollectionCatalogTests(SimpleTestCase):
         collection_catalog.add_public_profile_links('minions', owned)
         self.assertEqual(owned[0]['url'], '/ffxiv/collections/minions/79/')
         self.assertNotIn('url', owned[1])
+
+    def test_header_collectible_search_uses_literal_terms_and_stable_rank(self):
+        with sqlite3.connect(self.path) as db:
+            db.executemany('INSERT INTO collectibles (category, id, name, search_name) VALUES (?, ?, ?, ?)', [
+                ('minions', 80, "Moogle's 50%_Token", "moogle's 50%_token"),
+                ('minions', 81, 'Moogle', 'moogle'),
+            ])
+        self.assertEqual([row['label'] for row in _collection_results('moogle', 2)], [
+            'Moogle', "Moogle's 50%_Token",
+        ])
+        self.assertEqual(_collection_results("Moogle's 50%_", 3)[0]['url'], '/ffxiv/collections/minions/80/')
+        self.assertEqual(_collection_results('%_missing', 3), [])
