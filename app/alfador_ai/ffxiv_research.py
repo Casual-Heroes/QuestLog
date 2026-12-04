@@ -329,6 +329,27 @@ def _quest_catalog(operation, arguments):
         observed_live=False, personal_progress=None)
 
 
+def _canonical_quest(operation, arguments):
+    if operation == "ffxiv-game-search":
+        result = _quest_catalog("ffxiv-quest-search", {"q": arguments["query"]})
+        data = result["data"]
+        data["kind"] = "quest"
+        data["results"] = [
+            {**row, "kind": "quest", "row_id": row["id"]}
+            for row in data["results"][:arguments.get("limit", 5)]
+        ]
+    else:
+        result = _quest_catalog("ffxiv-quest-record", {"quest_id": arguments["row_id"]})
+        data = result["data"]
+        fields = {"Name": data["name"], "JournalGenre": {"fields": {"Name": data["genre"]}}}
+        requested = arguments.get("fields")
+        if requested is not None:
+            fields = {key: value for key, value in fields.items()
+                      if key in requested or key == "JournalGenre" and "JournalGenre.Name" in requested}
+        data.update(kind="quest", row_id=data["id"], fields=fields, requested_fields=requested)
+    return {**result, "operation": operation}
+
+
 def read_public(db, operation, arguments, *, now=None):
     """Internal fixed read, not an authenticated entrypoint. No private inputs."""
     validate_arguments(operation, arguments)
@@ -337,6 +358,8 @@ def read_public(db, operation, arguments, *, now=None):
         raise Denied('unsupported_operation', 403)
     if operation in {'ffxiv-quest-search', 'ffxiv-quest-record'}:
         result = _quest_catalog(operation, arguments)
+    elif operation in {"ffxiv-game-search", "ffxiv-game-record"} and arguments["kind"] == "quest":
+        result = _canonical_quest(operation, arguments)
     elif operation in {'ffxiv-character-search','ffxiv-character','ffxiv-game-search','ffxiv-game-record'}:
         from .ffxiv_public_sources import character_search,character_profile,game_search,game_record
         if operation=='ffxiv-character-search':data=character_search(arguments['name'],arguments.get('world'))

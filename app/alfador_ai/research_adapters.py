@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 from sqlalchemy import select, text
 from .protocol import Denied
-from .research_policy import FFXIV_QUEST_OPERATIONS
+from .research_policy import FFXIV_QUEST_OPERATIONS, allows_ffxiv_quest
 from . import research_sessions_schema as s
 
 ROOT = Path('/srv/ch-webserver').resolve()
@@ -178,7 +178,7 @@ def matrix(game):
 def execute(db, owner, row, operation, arguments):
     from app.corvus_gateway import game_services as native
     game = row['game']
-    if game == 'ffxiv' and row['mode'] == 'public' and operation not in FFXIV_QUEST_OPERATIONS:
+    if game == 'ffxiv' and row['mode'] == 'public' and not allows_ffxiv_quest(operation, arguments):
         raise Denied('unsupported_operation', 403)
     principal = user(db, owner, game)
     if operation in {'contract', 'calculate'} and arguments.get('calculation') == 'random-build':
@@ -196,8 +196,11 @@ def execute(db, owner, row, operation, arguments):
     if operations['calculations']:
         supported.append('calculate')
     # Preserve the internal owner-bound resolver without advertising it.
-    if game == 'ffxiv' and row['mode'] == 'selected':
-        supported.append('selected-record')
+    if game == "ffxiv":
+        if row["mode"] == "public" and allows_ffxiv_quest(operation, arguments):
+            supported.append(operation)
+        if row["mode"] == "selected":
+            supported.append("selected-record")
     if operation not in supported:
         raise Denied('unsupported_operation', 403)
     native.bounded(arguments)
