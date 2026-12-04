@@ -72,12 +72,12 @@
         {% if hub_invite %}
           <a class="community-action" href="{{ hub_invite }}" target="_blank" rel="noopener noreferrer">Open chat invite</a>
         {% endif %}
-        {% if hub_owner and hub_status == 'none' %}
+        {% if hub_owner and hub_listing_blocked %}
+          <span class="community-muted">Hidden from Discover by a moderator</span>
+        {% elif hub_owner and not hub_listed %}
           <form method="post" action="{% url 'gamer_hub_submit_discovery' community_id %}">
-            {% csrf_token %}<button type="submit" class="community-action">Request directory listing</button>
+            {% csrf_token %}<button type="submit" class="community-action">List in Discover</button>
           </form>
-        {% elif hub_owner and hub_status == 'pending' %}
-          <span class="community-muted">Directory review pending</span>
         {% endif %}
       </div>
       {% endif %}
