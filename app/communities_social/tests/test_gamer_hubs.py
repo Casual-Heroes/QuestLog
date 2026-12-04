@@ -3,6 +3,7 @@ import json
 import os
 import time
 from contextlib import contextmanager
+from inspect import unwrap
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
@@ -14,6 +15,7 @@ from django.test import RequestFactory, SimpleTestCase
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
+from app.admin_operations import views_admin
 from app.admin_operations.views_admin import _community_review_groups
 from app.communities_social.gamer_hubs import (
     GamerHub, GamerHubSlug, community_discovery_games, community_game_match, for_parent, hub_cards, hub_url_for, igdb_choice,
@@ -80,6 +82,38 @@ class GamerHubTests(SimpleTestCase):
             self.assertEqual(for_parent(db, parent, viewer_id=1)[0]['id'], hub_id)
             with self.assertRaises(Http404):
                 _create(db, 2, {'name': 'Other', 'game': 'ffxiv', 'parent': '40'}, self.games)
+
+    def test_hub_owner_lists_without_approval_and_moderator_can_hide(self):
+        hub_id = self.create_hub()
+        owner = self.factory.post('/submit-discovery/')
+        owner.web_user = SimpleNamespace(id=1)
+        outsider = self.factory.post('/submit-discovery/')
+        outsider.web_user = SimpleNamespace(id=2)
+
+        def moderate(action, identity=hub_id):
+            request = self.factory.post('/moderate/', json.dumps({'action': action}),
+                                        content_type='application/json')
+            request.web_user = SimpleNamespace(id=5, is_admin=True)
+            return unwrap(views_admin.api_admin_community_action)(request, identity)
+
+        with (patch.object(views_gamer_hubs, 'get_db_session', self.db),
+              patch.object(views_admin, 'get_db_session', self.db),
+              patch.object(views_admin, 'log_admin_action')):
+            with self.assertRaises(Http404):
+                unwrap(views_gamer_hubs.submit_discovery)(outsider, hub_id)
+            self.assertEqual(unwrap(views_gamer_hubs.submit_discovery)(owner, hub_id).status_code, 302)
+            self.assertEqual(moderate('approve').status_code, 400)
+            with self.db() as db:
+                self.assertEqual([hub['id'] for hub in hub_cards(db)], [hub_id])
+            self.assertEqual(moderate('toggle_discovery').status_code, 200)
+            self.assertEqual(unwrap(views_gamer_hubs.submit_discovery)(owner, hub_id).status_code, 403)
+            with self.db() as db:
+                self.assertEqual(hub_cards(db), [])
+            self.assertEqual(moderate('toggle_discovery').status_code, 200)
+            self.assertEqual(moderate('approve', 40).status_code, 200)
+            with self.db() as db:
+                self.assertEqual([hub['id'] for hub in hub_cards(db)], [hub_id])
+                self.assertEqual(db.get(WebCommunity, 40).network_status, 'approved')
 
     def test_verified_members_join_and_leave_through_the_existing_api(self):
         hub_id = self.create_hub('40')
@@ -168,7 +202,8 @@ class GamerHubTests(SimpleTestCase):
             hub = db.get(GamerHub, hub_id)
             self.assertEqual(hub.parent_id, 40)
             self.assertIsNone(db.get(GamerHub, standalone_id).parent_id)
-            self.assertEqual(db.get(WebCommunity, hub_id).network_status, 'pending')
+            self.assertEqual(db.get(WebCommunity, hub_id).network_status, 'none')
+            self.assertTrue(db.get(WebCommunity, hub_id).allow_discovery)
             saved = db.get(WebCommunity, hub_id)
             for field in ('description', 'website_url', 'twitch_url', 'youtube_url', 'twitter_url',
                           'invite_url', 'guild_game_name'):
@@ -180,7 +215,7 @@ class GamerHubTests(SimpleTestCase):
             self.assertEqual(json.loads(saved.guild_game), ['ffxiv'])
             self.assertEqual(json.loads(saved.games), ['Final Fantasy XIV', 'Fixture Adventure'])
             self.assertIsNone(db.query(WebCommunity).filter_by(name='Invalid profile').first())
-            self.assertEqual(hub_cards(db), [])
+            self.assertEqual([card['id'] for card in hub_cards(db)], [hub_id])
 
     def test_parent_features_events_only_from_published_hubs(self):
         visible_id = self.create_hub('40')

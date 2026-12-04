@@ -1,4 +1,4 @@
-"""Gamer Hubs directory, creation, and discovery review."""
+"""Gamer Hubs directory, creation, and listings."""
 
 import json
 import re
@@ -8,7 +8,7 @@ from urllib.parse import urlsplit
 
 from django.core.exceptions import ValidationError
 from django.core.validators import URLValidator
-from django.http import Http404, HttpResponse
+from django.http import Http404, HttpResponse, HttpResponseForbidden
 from django.urls import reverse
 from django.shortcuts import redirect, render
 from django.templatetags.static import static
@@ -18,7 +18,8 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.public_errors import PublicInputError
 from app.communities_social.gamer_hubs import (
-    GamerHub, GamerHubSlug, KINDS, MAX_HUB_GAMES, assign_hub_slug, for_parent, hub_cards, hub_game_name,
+    GamerHub, GamerHubSlug, HUB_LISTING_BLOCKED, KINDS, MAX_HUB_GAMES, assign_hub_slug, for_parent,
+    hub_cards, hub_game_name,
     hub_games_for_save, hub_table_available, hub_url_for, selected_igdb_game,
 )
 from app.db import get_db_session
@@ -301,7 +302,9 @@ def detail(request, hub_id=None, slug=None):
             'hub_game': hub_game_name(row, hub.game) or _game_choices().get(hub.game, hub.game),
             'hub_game_key': hub.game, 'hub_kind': KINDS[hub.kind],
             'hub_owner': is_owner,
-            'hub_status': row.network_status, 'hub_banner': row.banner_url or _game_banner(hub.game, _game_catalog()),
+            'hub_listed': row.allow_discovery,
+            'hub_listing_blocked': row.network_status in HUB_LISTING_BLOCKED,
+            'hub_banner': row.banner_url or _game_banner(hub.game, _game_catalog()),
             'hub_invite': invite,
             'parent_id': parent.id if parent else None,
             'parent_name': parent.name if parent else None,
@@ -318,10 +321,12 @@ def submit_discovery(request, hub_id):
             is_active=True, is_banned=False).with_for_update().first() if hub else None
         if row is None:
             raise Http404
-        if row.network_status == 'none':
-            row.network_status = 'pending'
-            row.allow_discovery = False
-            row.updated_at = int(time.time())
+        if row.network_status in HUB_LISTING_BLOCKED:
+            return HttpResponseForbidden('A moderator has hidden this Player Hub.')
+        row.allow_discovery = True
+        if row.network_status == 'pending':
+            row.network_status = 'none'
+        row.updated_at = int(time.time())
         return redirect(hub_url_for(db, hub_id))
 
 

@@ -1711,14 +1711,14 @@ function renderAdminCommunities() {
           <div class="flex items-center gap-2 flex-wrap">
             <span class="text-white font-medium">${escapeHtml(comm.name)}</span>
             ${platformBadges(comm)}
-            ${statusBadge(comm.network_status)}
+            ${comm.is_player_hub && comm.network_status === 'denied' ? '<span class="text-xs text-amber-200">Hidden by moderator</span>' : comm.is_player_hub && !comm.is_banned ? '' : statusBadge(comm.network_status)}
           </div>
           <div class="text-xs text-gray-500 mt-1">${comm.member_count} members | ${comm.connection_count || 1} platform connection${(comm.connection_count || 1) === 1 ? '' : 's'} | Discovery: ${comm.allow_discovery ? 'On' : 'Off'} | Unified XP: ${comm.site_xp_to_guild ? '<span class="text-blue-400">On</span>' : 'Off'}${comm.site_xp_to_guild === false && comm.network_status === 'pending' ? ' <span class="text-yellow-400">(requested)</span>' : ''} | ${formatTimestamp(comm.created_at)}</div>
         </div>
         <div class="flex gap-1 flex-shrink-0">
           {% if web_user.is_admin %}<a class="text-xs bg-neutral-700 px-2 py-1 rounded" href="/admin/communities/${Number(comm.id)}/access/">Members &amp; invites</a>{% endif %}
           ${comm.network_status === 'pending' ? `<button data-csp-click="communityAction(${comm.id}, 'approve')" class="text-xs bg-green-600/20 text-green-400 hover:bg-green-600/30 px-2 py-1 rounded transition">Approve</button><button data-csp-click="communityAction(${comm.id}, 'deny')" class="text-xs bg-red-600/20 text-red-400 hover:bg-red-600/30 px-2 py-1 rounded transition">Deny</button>` : ''}
-          ${comm.network_status === 'denied' ? `<button data-csp-click="communityAction(${comm.id}, 'approve')" class="text-xs bg-green-600/20 text-green-400 hover:bg-green-600/30 px-2 py-1 rounded transition">Re-approve</button>` : ''}
+          ${!comm.is_player_hub && comm.network_status === 'denied' ? `<button data-csp-click="communityAction(${comm.id}, 'approve')" class="text-xs bg-green-600/20 text-green-400 hover:bg-green-600/30 px-2 py-1 rounded transition">Re-approve</button>` : ''}
           ${!comm.is_banned ? `<button data-csp-click="communityAction(${comm.id}, 'ban')" class="text-xs bg-red-600/20 text-red-400 hover:bg-red-600/30 px-2 py-1 rounded transition">Ban</button>` : `<button data-csp-click="communityAction(${comm.id}, 'unban')" class="text-xs bg-green-600/20 text-green-400 hover:bg-green-600/30 px-2 py-1 rounded transition">Unban</button>`}
           <button data-csp-click="communityAction(${comm.id}, 'toggle_discovery')" class="text-xs bg-neutral-700 text-gray-300 hover:bg-neutral-600 px-2 py-1 rounded transition">${comm.allow_discovery ? 'Hide' : 'Show'} Dir</button>
           <button data-csp-click="communityAction(${comm.id}, 'toggle_unified_xp')" class="text-xs ${comm.site_xp_to_guild ? 'bg-blue-600/20 text-blue-400 hover:bg-blue-600/30' : 'bg-neutral-700 text-gray-300 hover:bg-neutral-600'} px-2 py-1 rounded transition">${comm.site_xp_to_guild ? 'XP On' : 'XP Off'}</button>

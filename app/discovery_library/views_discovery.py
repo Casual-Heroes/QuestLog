@@ -2747,7 +2747,10 @@ _MULTIPLAYER_OVERRIDES = {
 def api_community_detail(request, community_id):
     """Get, update, or remove a QuestLog community listing."""
     with get_db_session() as db:
-        community = db.query(WebCommunity).filter_by(id=community_id).first()
+        query = db.query(WebCommunity).filter_by(id=community_id)
+        if request.method == 'PUT':
+            query = query.with_for_update()
+        community = query.first()
         if not community or not community.is_active:
             return JsonResponse({'error': 'Not found'}, status=404)
 
@@ -2808,7 +2811,7 @@ def api_community_detail(request, community_id):
             if not isinstance(data, dict):
                 return JsonResponse({'error': 'Invalid JSON object'}, status=400)
 
-            from app.communities_social.gamer_hubs import hub_for
+            from app.communities_social.gamer_hubs import HUB_LISTING_BLOCKED, hub_for
             hub = hub_for(db, community)
             if hub and data.get('action'):
                 return JsonResponse({'error': 'Manage platform connections from a Community.'}, status=400)
@@ -2826,8 +2829,10 @@ def api_community_detail(request, community_id):
                 kind = data['hub_kind']
                 if not isinstance(kind, str) or kind not in KINDS:
                     return JsonResponse({'error': 'Unknown hub type.'}, status=400)
-            if hub and data.get('allow_discovery') and community.network_status != 'approved':
-                return JsonResponse({'error': 'Discovery must be approved before listing a Player Hub.'}, status=400)
+            if hub and data.get('allow_discovery') and (
+                community.is_banned or community.network_status in HUB_LISTING_BLOCKED
+            ):
+                return JsonResponse({'error': 'A moderator has hidden this Player Hub.'}, status=403)
 
             # Dispatch action-based requests before name validation (these don't need name)
             if data.get('action') == 'add_platform':
@@ -2975,6 +2980,8 @@ def api_community_detail(request, community_id):
                 community.games = json.dumps(games)
             community.member_count = safe_int(data.get('member_count') or community.member_count, default=community.member_count, min_val=0)
             community.allow_discovery = bool(data.get('allow_discovery', community.allow_discovery))
+            if hub and community.allow_discovery and community.network_status == 'pending':
+                community.network_status = 'none'
             community.allow_joins = bool(data.get('allow_joins', community.allow_joins))
             # In-game guild fields
             if 'guild_game' in data:

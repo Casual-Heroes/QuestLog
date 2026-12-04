@@ -15,6 +15,7 @@ from app.questlog_web.models import Base, WebCommunity, WebCommunityMember
 IGDB_SELECTION_SALT = "questlog.gamer-hub.igdb"
 IGDB_SELECTION_MAX_AGE = 3600
 MAX_HUB_GAMES = 20
+HUB_LISTING_BLOCKED = ('denied', 'banned')
 
 
 def igdb_choice(game):
@@ -183,7 +184,8 @@ def hub_cards(db, *, user_id=None, game=None, name=None, parent_id=None, include
     ).outerjoin(GamerHubSlug, GamerHubSlug.community_id == GamerHub.community_id).filter(WebCommunity.is_active.is_(True), WebCommunity.is_banned.is_(False))
     access = []
     if include_public:
-        access.append(WebCommunity.allow_discovery.is_(True) & (WebCommunity.network_status == 'approved'))
+        access.append(WebCommunity.allow_discovery.is_(True)
+                      & WebCommunity.network_status.notin_(HUB_LISTING_BLOCKED))
     if user_id is not None:
         access.extend((
             WebCommunity.owner_id == user_id,

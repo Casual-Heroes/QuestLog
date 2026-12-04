@@ -2499,6 +2499,8 @@ def api_admin_lfg_game_detail(request, game_id):
 @web_mod_required
 def api_admin_communities(request):
     """API: List logical communities while retaining their platform records."""
+    from app.communities_social.gamer_hubs import hub_for
+
     with get_db_session() as db:
         rows = db.query(WebCommunity).order_by(
             WebCommunity.name,
@@ -2507,6 +2509,7 @@ def api_admin_communities(request):
         data = []
         for group in _community_review_groups(db, rows):
             c = representative_community(group)
+            is_hub = hub_for(db, c) is not None
             platforms = []
             connections = []
             for connection in sorted(group, key=lambda row: row.platform.value):
@@ -2522,17 +2525,18 @@ def api_admin_communities(request):
                     'site_xp_to_guild': bool(connection.site_xp_to_guild),
                 })
             statuses = {connection.network_status for connection in group}
-            if 'pending' in statuses:
+            if 'pending' in statuses and not is_hub:
                 network_status = 'pending'
                 action_row = next(
                     connection for connection in group
                     if connection.network_status == 'pending'
                 )
             else:
-                network_status = c.network_status
+                network_status = 'none' if is_hub and c.network_status == 'pending' else c.network_status
                 action_row = c
             data.append({
                 'id': action_row.id,
+                'is_player_hub': is_hub,
                 'name': c.name,
                 'platform': c.platform.value,
                 'platforms': platforms,
@@ -2584,14 +2588,16 @@ def api_admin_community_action(request, community_id):
         return JsonResponse({'error': 'Access denied - admin only action'}, status=403)
 
     with get_db_session() as db:
-        community = db.query(WebCommunity).filter_by(id=community_id).first()
+        community = db.query(WebCommunity).filter_by(id=community_id).with_for_update().first()
         if not community:
             return JsonResponse({'error': 'Not found'}, status=404)
 
-        from app.communities_social.gamer_hubs import hub_for
+        from app.communities_social.gamer_hubs import HUB_LISTING_BLOCKED, hub_for
         hub = hub_for(db, community)
-        if hub and action == 'toggle_discovery' and community.network_status != 'approved':
-            return JsonResponse({'error': 'Approve the Player Hub before listing it.'}, status=400)
+        if hub and action in ('approve', 'deny'):
+            return JsonResponse({'error': 'Use Player Hub listing moderation controls.'}, status=400)
+        if hub and action == 'toggle_discovery' and (community.is_banned or not community.is_active):
+            return JsonResponse({'error': 'This Player Hub is unavailable.'}, status=400)
         if hub and action == 'toggle_unified_xp':
             return JsonResponse({'error': 'Unified XP is available on linked communities.'}, status=400)
         if hub and action in {'deny', 'ban', 'unban', 'remove_from_network'}:
@@ -2617,6 +2623,11 @@ def api_admin_community_action(request, community_id):
             community.network_status = 'none'
         elif action == 'toggle_discovery':
             community.allow_discovery = not community.allow_discovery
+            if hub:
+                if not community.allow_discovery:
+                    community.network_status = 'denied'
+                elif community.network_status in (*HUB_LISTING_BLOCKED, 'pending'):
+                    community.network_status = 'none'
         elif action == 'toggle_unified_xp':
             was_enabled = bool(community.site_xp_to_guild)
             community.site_xp_to_guild = not was_enabled
