@@ -48,6 +48,12 @@ def openapi(request, db, principal):
     return document(include_planning=False)
 
 
+@endpoint(['GET'], native=False)
+def planning_openapi_v1(request, db, principal):
+    from .wire import document
+    return document(include_planning=True)
+
+
 @endpoint(['GET'], scope=SCOPES[2], query=('offset', 'limit'))
 def journeys(request, db, principal):
     core.authorize(db, principal, SCOPES[2], int(time.time()))

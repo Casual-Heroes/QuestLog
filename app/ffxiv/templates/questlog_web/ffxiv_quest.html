@@ -5,7 +5,7 @@
 {% include "questlog_web/partials/ffxiv_hub_style.html" %}
 <main class="xiv-shell xiv-tools-layout">
   {% include "questlog_web/partials/ffxiv_navigation.html" %}
-  <a class="mb-3 inline-block text-sm text-blue-200 underline" href="{% url 'ffxiv_items' %}">Item Database</a>
+  <a class="mb-3 inline-block text-sm text-blue-200 underline" href="{% url 'ffxiv_quests' %}">Back to Quests</a>
   {% if unavailable %}
   <h1 class="xiv-tool-title">Quest details</h1>
   <p class="xiv-profile-panel">The quest catalog is temporarily unavailable.</p>
@@ -17,13 +17,18 @@
       {% if quest.summary %}<p class="mt-2 whitespace-pre-line">{{ quest.summary }}</p>{% endif %}
     </div>
   </header>
-  {% if quest.issuer or quest.location or quest.class_requirement or quest.prerequisites %}
+  {% if issuer or start or quest.class_requirement or quest.prerequisites %}
   <section class="xiv-character-panel xiv-progress" aria-labelledby="quest-start">
     <h2 id="quest-start">How to start</h2>
-    {% if quest.issuer or quest.location %}
-    <p>{% if quest.issuer %}<strong class="capitalize">{{ quest.issuer }}</strong>{% endif %}{% if quest.location %}{% if quest.issuer %} · {% endif %}{{ quest.location.area }} (X: {{ quest.location.x|floatformat:1 }}, Y: {{ quest.location.y|floatformat:1 }}){% endif %}</p>
+    {% if issuer or start %}
+    <p>{% if issuer %}<strong class="capitalize">{{ issuer }}</strong>{% endif %}{% if start %}{% if issuer %} · {% endif %}{{ start.area }} (X: {{ start.x|floatformat:1 }}, Y: {{ start.y|floatformat:1 }}){% endif %}</p>
     {% endif %}
     {% if quest.class_requirement %}<p class="mt-2 text-sm">{{ quest.class_requirement }}{% if quest.level %} · Level {{ quest.level }}{% endif %}</p>{% endif %}
+    {% if verified_job_unlock %}
+    <p class="mt-2 text-sm">Requires {{ verified_job_unlock.expansion_required }}.
+      <a class="xiv-sheet-link" href="{{ verified_job_unlock.source_url }}">Official unlock requirements</a>
+    </p>
+    {% endif %}
     {% if quest.prerequisites %}
     <p class="mt-3 font-semibold">Prerequisite quests</p>
     <ul class="mt-1 space-y-1">{% for previous in quest.prerequisites %}

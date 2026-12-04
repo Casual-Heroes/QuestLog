@@ -7,7 +7,7 @@ from questlog_ffxiv_journeys import sharing, workspace as journeys
 from app.ffxiv.views_characters import character_page, characters_page
 from app.ffxiv.views_item_catalog import item_detail_api, item_list_api, item_page, items_page
 from app.ffxiv.views_collection_catalog import collection_entry, collections_page
-from app.ffxiv.views_quest_catalog import quest_page
+from app.ffxiv.views_quest_catalog import quest_page, quests_page
 from app.ffxiv.views_relics import ffxiv_relics
 from app.ffxiv.views_landing import (
     api_ffxiv_news,
@@ -108,6 +108,7 @@ urlpatterns = [
     path("ffxiv", ffxiv_page),
     path("ffxiv/items/", items_page, name="ffxiv_items"),
     path("ffxiv/items/<int:item_id>/", item_page, name="ffxiv_item"),
+    path("ffxiv/quests/", quests_page, name="ffxiv_quests"),
     path("ffxiv/quests/<int:quest_id>/", quest_page, name="ffxiv_quest"),
     path("ffxiv/collections/", collections_page, name="ffxiv_collection_catalog"),
     path("ffxiv/collections/<slug:category>/", collections_page, name="ffxiv_collection_category"),

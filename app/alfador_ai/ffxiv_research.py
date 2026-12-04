@@ -22,6 +22,7 @@ ORIGIN = 'https://questlog.casual-heroes.com'
 DATA_ROOT = Path(__file__).resolve().parents[1] / 'ffxiv/static/data'
 PUBLIC_OPERATIONS = (
     'ffxiv-character-search', 'ffxiv-character', 'ffxiv-game-search', 'ffxiv-game-record', 
+    'ffxiv-quest-search', 'ffxiv-quest-record',
     'ffxiv-market', 'ffxiv-housing', 'ffxiv-hunts', 'ffxiv-guides',
     'ffxiv-gathering', 'ffxiv-ocean-fishing', 'ffxiv-resets', 'ffxiv-lfg',
 )
@@ -46,11 +47,20 @@ def argument_schemas():
     integer = lambda low, high: {'type': 'integer', 'minimum': low, 'maximum': high}
     string = {'type': 'string', 'minLength': 1, 'maxLength': 100}
     public_kind={'type':'string','enum':['item','action','quest','job','recipe','npc','area','gathering']}
+    from app.ffxiv.quest_directory import CATEGORIES
+
     specs = {
         'ffxiv-character-search': ({'name':{'type':'string','minLength':2,'maxLength':64},'world':string},['name']),
         'ffxiv-character': ({'lodestone_id':{'type':'string','pattern':'^[1-9][0-9]{0,11}$'},'section':{'type':'string','enum':['profile','jobs']}},['lodestone_id']),
         'ffxiv-game-search': ({'kind':public_kind,'query':{'type':'string','minLength':2,'maxLength':80},'limit':integer(1,10)},['kind','query']),
         'ffxiv-game-record': ({'kind':public_kind,'row_id':integer(1,4294967295),'fields':{'type':'array','minItems':1,'maxItems':8,'items':{'type':'string','minLength':1,'maxLength':120}}},['kind','row_id']),
+        'ffxiv-quest-search': ({
+            'q': string, 'zone': {'type': 'string', 'minLength': 1, 'maxLength': 120},
+            'category': {'enum': list(CATEGORIES)}, 'job': {'type': 'string', 'pattern': '^[A-Z]{3}$'},
+            'genre': {'type': 'string', 'minLength': 1, 'maxLength': 120},
+            'page': integer(1, 10000), 'duty_id': integer(1, 2147483647),
+        }, []),
+        'ffxiv-quest-record': ({'quest_id': integer(1, 2147483647)}, ['quest_id']),
         'ffxiv-market': ({'world': string, 'item_id': integer(1, 10000000)}, ['world', 'item_id']),
         'ffxiv-housing': ({'world_id': integer(1, 1000000), 'limit': integer(1, 25), 'offset': integer(0, 1000000)}, ['world_id']),
         'ffxiv-hunts': ({'world': string, 'page': integer(1, 40000)}, []),
@@ -74,7 +84,7 @@ def validate_arguments(operation, arguments):
     if not isinstance(arguments, dict) or not Draft202012Validator(schema).is_valid(arguments):
         raise Denied('invalid_request')
     # JSON Schema accepts integral floats; native typed IDs explicitly do not.
-    for key in ('item_id', 'world_id', 'limit', 'offset', 'count', 'page', 'row_id'):
+    for key in ('item_id', 'world_id', 'limit', 'offset', 'count', 'page', 'row_id', 'quest_id', 'duty_id'):
         if key in arguments and type(arguments[key]) is not int:
             raise Denied('invalid_request')
 
@@ -285,13 +295,49 @@ def _lfg(db, args):
         omissions=['private/community-only groups', 'member identities', 'voice links', 'game-name aliases'])
 
 
+def _quest_catalog(operation, arguments):
+    from app.ffxiv import quest_directory
+    from app.ffxiv.item_catalog import CatalogUnavailable
+
+    def linked(row):
+        return {**row, 'url': f"{ORIGIN}/ffxiv/quests/{row['id']}/"}
+
+    try:
+        if operation == 'ffxiv-quest-search':
+            listing = quest_directory.browse(**arguments)
+            source = listing['source']
+            data = {name: listing[name] for name in ('page', 'pages', 'total', 'catalog_count')}
+            data['results'] = [linked(row) for row in listing['results']]
+            data['facets'] = {name: listing[name] for name in ('zones', 'genres', 'jobs', 'duties')}
+            data['facets']['categories'] = quest_directory.CATEGORIES
+            path = '/ffxiv/quests/'
+        else:
+            source, quest = quest_directory.record(arguments['quest_id'])
+            if quest is None:
+                raise Denied('public_record_not_found', 404)
+            data = linked(quest)
+            path = f"/ffxiv/quests/{quest['id']}/"
+    except CatalogUnavailable:
+        raise Denied('public_source_unavailable', 503) from None
+    next_page = None
+    if operation == 'ffxiv-quest-search' and data['page'] < data['pages']:
+        next_page = data['page'] + 1
+    return _envelope(operation, 'QuestLog English quest catalog',
+        'catalogued quest metadata and objectives; duty links have partial coverage',
+        path, data=data, patch_identity=source.get('patch'), source_revision=source.get('source_revision'),
+        catalog_schema='questlog.ffxiv-quest-catalog.v1', next_page=next_page,
+        observed_live=False, personal_progress=None)
+
+
 def read_public(db, operation, arguments, *, now=None):
     """Internal fixed read, not an authenticated entrypoint. No private inputs."""
     validate_arguments(operation, arguments)
     now = time.time() if now is None else now
     if operation not in PUBLIC_OPERATIONS:
         raise Denied('unsupported_operation', 403)
-    if operation in {'ffxiv-character-search','ffxiv-character','ffxiv-game-search','ffxiv-game-record'}:
+    if operation in {'ffxiv-quest-search', 'ffxiv-quest-record'}:
+        result = _quest_catalog(operation, arguments)
+    elif operation in {'ffxiv-character-search','ffxiv-character','ffxiv-game-search','ffxiv-game-record'}:
         from .ffxiv_public_sources import character_search,character_profile,game_search,game_record
         if operation=='ffxiv-character-search':data=character_search(arguments['name'],arguments.get('world'))
         elif operation=='ffxiv-character':data=character_profile(arguments['lodestone_id'],arguments.get('section','profile'))

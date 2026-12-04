@@ -19,6 +19,7 @@ CONVERGENCE = 'elden_ring_convergence'
 OPERATIONS = ('search', 'record', 'record-data', 'contract', 'calculate', 'selected-record',
     'selected-progress', 'selected-calculate', 'selected-compare',
     'ffxiv-character-search', 'ffxiv-character', 'ffxiv-game-search', 'ffxiv-game-record', 
+    'ffxiv-quest-search', 'ffxiv-quest-record',
     'ffxiv-market', 'ffxiv-housing', 'ffxiv-hunts', 'ffxiv-guides',
     'ffxiv-gathering', 'ffxiv-ocean-fishing', 'ffxiv-resets', 'ffxiv-lfg',
     'ffxiv-selected-record')

@@ -2,13 +2,35 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from . import research_pins as pins
 from .protocol import Denied
 
 
 class NativeDependencyPinsTests(TestCase):
+    def test_ffxiv_quest_worker_requires_pinned_read_only_catalog_and_duty_links(self):
+        db = Mock()
+        db.execute.return_value.scalar_one.return_value = '{"files":[]}'
+        catalog = pins.ROOT / pins.FFXIV_QUEST_CATALOG
+        links = pins.ROOT / pins.FFXIV_QUEST_LINKS
+        for dependencies in ([], [{'path': pins.FFXIV_QUEST_CATALOG}, {'path': pins.FFXIV_QUEST_LINKS}]):
+            with (patch.object(pins, 'scoped_manifest', return_value={'files': dependencies}),
+                  patch('sys.addaudithook') as hook):
+                pins.install_worker_guard(db, 'ffxiv')
+            check = hook.call_args.args[0]
+            reads = [('sqlite3.connect', (catalog.as_uri() + '?mode=ro',)), ('open', (str(links),))]
+            if dependencies:
+                for event, arguments in reads:
+                    check(event, arguments)
+            else:
+                for event, arguments in reads:
+                    with self.assertRaises(Denied):
+                        check(event, arguments)
+            for value in (catalog.as_uri(), catalog.as_uri() + '?mode=rw', ':memory:'):
+                with self.assertRaises(Denied):
+                    check('sqlite3.connect', (value,))
+
     def test_replacement_and_in_place_change_invalidate_cached_digest(self):
         with TemporaryDirectory() as directory, patch.object(pins, 'ROOT', Path(directory)):
             path = Path(directory)/'app/fixture.py'

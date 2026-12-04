@@ -72,8 +72,10 @@
     <div class="xiv-form-footer"><p class="xiv-help">Save your plan and objective sharing choices.</p><button form="xiv-plan-form" formaction="?tab=settings" class="xiv-button" type="submit" name="action" value="save_plan">Save objective sharing</button>{% if not share.is_public %}<button form="xiv-plan-form" formaction="?tab=settings" class="xiv-button secondary" type="submit" name="action" value="save_and_publish">Save &amp; Publish</button>{% endif %}</div>
     {% endif %}
     </section>
-  <details class="xiv-panel xiv-more" id="journey-management">
-    <summary>Journey management</summary>
+  <section class="xiv-panel" id="journey-management" aria-labelledby="journey-management-heading">
+    <h3 id="journey-management-heading">Journey management</h3>
+    <p class="xiv-help">Unlinking stops tracking on this Journey and keeps your history.</p>
+    <p><a class="xiv-button secondary" href="{% url 'alfador_tracker_devices' %}">Manage Tracker connections</a></p>
         <form id="xiv-unlink-form" method="post" {% if not journey.source_enrolled %}hidden{% endif %} data-confirm="Unlink this Tracker? Your Journey, goals and history will be kept.">{% csrf_token %}<input type="hidden" name="expected_revision" value="{{ source_revision }}"><button class="xiv-text-button danger" name="action" value="unlink">Unlink Tracker</button></form>
     <form id="xiv-end-form" method="post" {% if journey.ended %}hidden{% endif %} data-confirm="End this Journey? All saved history and goals will be kept.">{% csrf_token %}<input type="hidden" name="control_revision" value="{{ journey.control_revision }}"><button class="xiv-text-button danger" name="action" value="end">End Journey</button></form>
-  </details>
+  </section>

@@ -1,0 +1,112 @@
+{
+  "schema": "questlog.ffxiv-quest-catalog.v1",
+  "game": "ffxiv",
+  "transport": {
+    "method": "POST",
+    "path": "/api/v1/alfador-ai/research/execute/",
+    "listener": "Private QuestLog AI research workload listener",
+    "body_fields": ["authorization", "request"],
+    "request_fields": ["session_id", "call_key", "operation", "arguments"],
+    "prerequisite": "An admitted FFXIV research session and a registered dependency manifest for the active release. The existing broker admission policy continues to apply.",
+    "response_path": "data within the QuestLog research result envelope"
+  },
+  "argument_schemas": {
+    "ffxiv-quest-search": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "q": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "zone": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "category": {
+          "enum": [
+            "main-scenario",
+            "class",
+            "job",
+            "role",
+            "crafting",
+            "gathering",
+            "dungeon",
+            "raid",
+            "trial",
+            "alliance-raid"
+          ]
+        },
+        "job": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        },
+        "genre": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000
+        },
+        "duty_id": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        }
+      },
+      "required": []
+    },
+    "ffxiv-quest-record": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "quest_id": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        }
+      },
+      "required": [
+        "quest_id"
+      ]
+    }
+  },
+  "examples": [
+    {
+      "operation": "ffxiv-quest-search",
+      "arguments": {
+        "job": "BST",
+        "zone": "New Gridania"
+      }
+    },
+    {
+      "operation": "ffxiv-quest-search",
+      "arguments": {
+        "category": "alliance-raid"
+      }
+    },
+    {
+      "operation": "ffxiv-quest-record",
+      "arguments": {
+        "quest_id": 71026
+      }
+    }
+  ],
+  "response": {
+    "version": "catalog_schema identifies this contract. patch_identity and source_revision identify the catalog when supplied.",
+    "search": "data.results contains up to 25 quest summaries. Use next_page until null. data.facets provides available values; duties and jobs are keyed by ID and code.",
+    "record": "data contains the exact quest, issuer, start location, requirements, recorded steps and objectives, duty links, and canonical QuestLog URL.",
+    "precision": "verified_job_unlock, when present, supplies the verified NPC, coordinates, and expansion requirement. Prefer it over the stored snapshot start if they differ.",
+    "duty_links": "relationship=unlock means an explicit game-data unlock association; relationship=related means a duty reference. Missing links do not establish that a quest has no duty.",
+    "personal": "Static reference data only. observed_live is false and personal_progress is null.",
+    "errors": {
+      "public_record_not_found": 404,
+      "public_source_unavailable": 503
+    }
+  }
+}

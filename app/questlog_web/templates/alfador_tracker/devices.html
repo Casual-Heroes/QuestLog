@@ -3,13 +3,18 @@
 {% block web_content %}
 <main class="mx-auto max-w-3xl px-6 py-12 text-neutral-100">
   <h1 class="text-3xl font-bold">Alfador Tracker connections</h1>
-  <p class="mt-4">Revoke one connection without changing other devices or your legacy Tracker key. Device labels are supplied by the app; they are not proof of hardware identity.</p>
+  <p class="mt-4">Revoke a connection to stop that device’s QuestLog Tracker access. To unlink a single Journey and keep the device connected, use that Journey’s settings.</p>
+  <nav class="mt-4 flex flex-wrap gap-4" aria-label="Tracker management">
+    <a class="underline" href="{% url 'questlog_web_settings' %}">Account settings</a>
+    <a class="underline" href="{% url 'ffxiv_journeys' %}">FFXIV Journeys</a>
+    <a class="underline" href="{% url 'questlog_web_sl_runs' %}">Soulslike Journeys</a>
+  </nav>
   {% for device in tracker_devices %}
   <section class="my-5 rounded border border-neutral-700 p-5">
     <h2 class="text-xl font-semibold">{{ device.device_name }}</h2>
     <p>Approved {{ device.created_at }} · Expires {{ device.expires_at }}</p>
     <p class="break-words">{{ device.scopes }}</p>
-    <form method="post" class="mt-4">{% csrf_token %}
+    <form method="post" action="{% url 'alfador_tracker_devices' %}" class="mt-4">{% csrf_token %}
       <input type="hidden" name="grant_id" value="{{ device.id }}">
       <button type="submit" name="decision" value="revoke" class="rounded border border-red-400 px-4 py-2">Revoke this connection</button>
     </form>

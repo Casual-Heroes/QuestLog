@@ -1,0 +1,421 @@
+6565bb5868c0cedaa4470c01c3e0c47aac7df8d300da04acb999a0058cc0f4db
+quest_id	duty_id	kind	relationship	name
+65579	107	raid	unlock	the Final Coil of Bahamut - Turn 1
+65580	110	raid	related	the Final Coil of Bahamut - Turn 4
+65611	27	dungeon	related	Snowcloak
+65620	79	trial	related	the Akh Afah Amphitheatre (Hard)
+65626	80	trial	related	the Akh Afah Amphitheatre (Extreme)
+65630	28	dungeon	related	Sastasha (Hard)
+65632	9	dungeon	related	the Sunken Temple of Qarn
+65632	26	dungeon	related	the Sunken Temple of Qarn (Hard)
+65740	81	trial	related	the Dragon's Neck
+65781	4	dungeon	related	Sastasha
+65879	56	trial	related	the Bowl of Embers
+65893	13	dungeon	related	Dzemael Darkhold
+65893	20	dungeon	related	Brayflox's Longstop (Hard)
+65893	21	dungeon	related	Halatali (Hard)
+65893	27	dungeon	related	Snowcloak
+65894	5	dungeon	related	the Aurum Vale
+65894	19	dungeon	related	Haukke Manor (Hard)
+65894	22	dungeon	related	the Lost City of Amdapor
+65894	28	dungeon	related	Sastasha (Hard)
+65895	10	dungeon	related	the Wanderer's Palace
+65895	18	dungeon	related	Copperbell Mines (Hard)
+65895	23	dungeon	related	Hullbreaker Isle
+65895	26	dungeon	related	the Sunken Temple of Qarn (Hard)
+65896	14	dungeon	related	Amdapor Keep
+65896	17	dungeon	related	Pharos Sirius
+65896	24	dungeon	related	the Tam–Tara Deepcroft (Hard)
+65896	25	dungeon	related	the Stone Vigil (Hard)
+65899	59	trial	related	the Bowl of Embers (Hard)
+65899	60	trial	related	the Navel (Hard)
+65899	61	trial	related	the Howling Eye (Hard)
+65902	32	dungeon	related	the Keeper of the Lake
+65905	84	trial	related	the Chrysalis
+65966	14	dungeon	related	Amdapor Keep
+65966	29	dungeon	related	Amdapor Keep (Hard)
+65967	10	dungeon	related	the Wanderer's Palace
+65967	30	dungeon	related	the Wanderer's Palace (Hard)
+65969	82	trial	related	Urth's Fount
+66030	111	alliance-raid	related	the World of Darkness
+66034	92	alliance-raid	related	the Labyrinth of the Ancients
+66034	102	alliance-raid	related	Syrcus Tower
+66034	111	alliance-raid	related	the World of Darkness
+66038	85	trial	related	Battle in the Big Keep
+66050	1	dungeon	related	the Thousand Maws of Toto–Rak
+66055	58	trial	related	the Howling Eye
+66196	3	dungeon	related	Copperbell Mines
+66211	4	dungeon	related	Sastasha
+66213	2	dungeon	related	the Tam–Tara Deepcroft
+66233	7	dungeon	unlock	Halatali
+66300	9	dungeon	unlock	the Sunken Temple of Qarn
+66337	6	dungeon	related	Haukke Manor
+66368	8	dungeon	related	Brayflox's Longstop
+66393	57	trial	related	the Navel
+66406	10	dungeon	unlock	the Wanderer's Palace
+66457	12	dungeon	unlock	Cutter's Cry
+66488	11	dungeon	related	the Stone Vigil
+66515	13	dungeon	unlock	Dzemael Darkhold
+66550	5	dungeon	unlock	the Aurum Vale
+66584	59	trial	unlock	the Bowl of Embers (Hard)
+66627	56	trial	related	the Bowl of Embers
+66628	57	trial	related	the Navel
+66631	58	trial	related	the Howling Eye
+66655	14	dungeon	related	Amdapor Keep
+66655	59	trial	related	the Bowl of Embers (Hard)
+66655	60	trial	related	the Navel (Hard)
+66655	61	trial	related	the Howling Eye (Hard)
+66655	74	trial	related	A Relic Reborn: the Chimera
+66655	75	trial	related	A Relic Reborn: the Hydra
+66656	14	dungeon	related	Amdapor Keep
+66656	59	trial	related	the Bowl of Embers (Hard)
+66656	60	trial	related	the Navel (Hard)
+66656	61	trial	related	the Howling Eye (Hard)
+66656	74	trial	related	A Relic Reborn: the Chimera
+66656	75	trial	related	A Relic Reborn: the Hydra
+66657	14	dungeon	related	Amdapor Keep
+66657	59	trial	related	the Bowl of Embers (Hard)
+66657	60	trial	related	the Navel (Hard)
+66657	61	trial	related	the Howling Eye (Hard)
+66657	74	trial	related	A Relic Reborn: the Chimera
+66657	75	trial	related	A Relic Reborn: the Hydra
+66658	14	dungeon	related	Amdapor Keep
+66658	59	trial	related	the Bowl of Embers (Hard)
+66658	60	trial	related	the Navel (Hard)
+66658	61	trial	related	the Howling Eye (Hard)
+66658	74	trial	related	A Relic Reborn: the Chimera
+66658	75	trial	related	A Relic Reborn: the Hydra
+66659	14	dungeon	related	Amdapor Keep
+66659	59	trial	related	the Bowl of Embers (Hard)
+66659	60	trial	related	the Navel (Hard)
+66659	61	trial	related	the Howling Eye (Hard)
+66659	74	trial	related	A Relic Reborn: the Chimera
+66659	75	trial	related	A Relic Reborn: the Hydra
+66660	14	dungeon	related	Amdapor Keep
+66660	59	trial	related	the Bowl of Embers (Hard)
+66660	60	trial	related	the Navel (Hard)
+66660	61	trial	related	the Howling Eye (Hard)
+66660	74	trial	related	A Relic Reborn: the Chimera
+66660	75	trial	related	A Relic Reborn: the Hydra
+66661	14	dungeon	related	Amdapor Keep
+66661	59	trial	related	the Bowl of Embers (Hard)
+66661	60	trial	related	the Navel (Hard)
+66661	61	trial	related	the Howling Eye (Hard)
+66661	74	trial	related	A Relic Reborn: the Chimera
+66661	75	trial	related	A Relic Reborn: the Hydra
+66662	14	dungeon	related	Amdapor Keep
+66662	59	trial	related	the Bowl of Embers (Hard)
+66662	60	trial	related	the Navel (Hard)
+66662	61	trial	related	the Howling Eye (Hard)
+66662	74	trial	related	A Relic Reborn: the Chimera
+66662	75	trial	related	A Relic Reborn: the Hydra
+66663	14	dungeon	related	Amdapor Keep
+66663	59	trial	related	the Bowl of Embers (Hard)
+66663	60	trial	related	the Navel (Hard)
+66663	61	trial	related	the Howling Eye (Hard)
+66663	74	trial	related	A Relic Reborn: the Chimera
+66663	75	trial	related	A Relic Reborn: the Hydra
+66664	13	dungeon	related	Dzemael Darkhold
+66665	13	dungeon	related	Dzemael Darkhold
+66666	13	dungeon	related	Dzemael Darkhold
+66667	5	dungeon	related	the Aurum Vale
+66668	5	dungeon	related	the Aurum Vale
+66669	5	dungeon	related	the Aurum Vale
+66671	5	dungeon	related	the Aurum Vale
+66671	14	dungeon	unlock	Amdapor Keep
+66672	15	dungeon	related	Castrum Meridianum
+66677	22	dungeon	related	the Lost City of Amdapor
+66693	59	trial	related	the Bowl of Embers (Hard)
+66693	61	trial	unlock	the Howling Eye (Hard)
+66694	60	trial	unlock	the Navel (Hard)
+66694	61	trial	related	the Howling Eye (Hard)
+66695	60	trial	related	the Navel (Hard)
+66695	93	raid	unlock	the Binding Coil of Bahamut - Turn 1
+66696	97	raid	related	the Binding Coil of Bahamut - Turn 5
+66718	9	dungeon	related	the Sunken Temple of Qarn
+66726	66	trial	related	Thornmarch (Hard)
+66730	60	trial	related	the Navel (Hard)
+66731	65	trial	related	the Howling Eye (Extreme)
+66732	64	trial	related	the Navel (Extreme)
+66733	63	trial	related	the Bowl of Embers (Extreme)
+66738	92	alliance-raid	related	the Labyrinth of the Ancients
+66744	17	dungeon	unlock	Pharos Sirius
+66745	17	dungeon	related	Pharos Sirius
+66751	19	dungeon	unlock	Haukke Manor (Hard)
+66752	18	dungeon	unlock	Copperbell Mines (Hard)
+66844	68	trial	related	the Minstrel's Ballad: Ultima's Bane
+66845	63	trial	related	the Bowl of Embers (Extreme)
+66845	64	trial	related	the Navel (Extreme)
+66845	65	trial	related	the Howling Eye (Extreme)
+66849	98	raid	unlock	the Second Coil of Bahamut - Turn 1
+66850	101	raid	related	the Second Coil of Bahamut - Turn 4
+66854	76	trial	related	Battle on the Big Bridge
+66897	72	trial	related	the *Whorleater* (Hard)
+66925	22	dungeon	unlock	the Lost City of Amdapor
+66946	7	dungeon	related	Halatali
+66946	21	dungeon	unlock	Halatali (Hard)
+66947	20	dungeon	unlock	Brayflox's Longstop (Hard)
+66948	67	trial	unlock	Thornmarch (Extreme)
+66949	73	trial	unlock	the *Whorleater* (Extreme)
+66988	77	trial	related	the Striking Tree (Hard)
+67010	102	alliance-raid	related	Syrcus Tower
+67016	220	alliance-raid	related	Dun Scaith
+67060	24	dungeon	related	the Tam–Tara Deepcroft (Hard)
+67061	25	dungeon	related	the Stone Vigil (Hard)
+67062	23	dungeon	related	Hullbreaker Isle
+67066	78	trial	related	the Striking Tree (Extreme)
+67090	474	trial	related	the Great Hunt
+67091	475	trial	unlock	the Great Hunt (Extreme)
+67095	101	raid	related	the Second Coil of Bahamut - Turn 4
+67095	103	raid	unlock	the Second Coil of Bahamut (Savage) - Turn 1
+67115	14	dungeon	related	Amdapor Keep
+67115	59	trial	related	the Bowl of Embers (Hard)
+67115	60	trial	related	the Navel (Hard)
+67115	61	trial	related	the Howling Eye (Hard)
+67115	74	trial	related	A Relic Reborn: the Chimera
+67115	75	trial	related	A Relic Reborn: the Hydra
+67152	86	trial	related	Thok ast Thok (Hard)
+67153	37	dungeon	related	Sohm Al
+67170	39	dungeon	related	the Aery
+67176	34	dungeon	related	the Vault
+67183	88	trial	related	the Limitless Blue (Hard)
+67196	31	dungeon	related	the Great Gubal Library
+67205	38	dungeon	related	the Aetherochemical Research Facility
+67205	90	trial	related	the Singularity Reactor
+67206	63	trial	related	the Bowl of Embers (Extreme)
+67206	64	trial	related	the Navel (Extreme)
+67206	65	trial	related	the Howling Eye (Extreme)
+67626	112	raid	related	Alexander - The Fist of the Father
+67627	113	raid	related	Alexander - The Cuff of the Father
+67628	114	raid	related	Alexander - The Arm of the Father
+67629	115	raid	related	Alexander - The Burden of the Father
+67644	116	raid	unlock	Alexander - The Fist of the Father (Savage)
+67647	36	dungeon	related	the Dusk Vigil
+67648	33	dungeon	related	Neverreap
+67649	35	dungeon	related	the Fractal Continuum
+67651	89	trial	related	the Limitless Blue (Extreme)
+67652	87	trial	related	Thok ast Thok (Extreme)
+67737	40	dungeon	related	Pharos Sirius (Hard)
+67738	41	dungeon	related	Saint Mocianne's Arboretum
+67739	91	trial	unlock	the Minstrel's Ballad: Thordan's Reign
+67741	120	alliance-raid	related	the Void Ark
+67749	26	dungeon	related	the Sunken Temple of Qarn (Hard)
+67749	27	dungeon	related	Snowcloak
+67749	28	dungeon	related	Sastasha (Hard)
+67749	29	dungeon	related	Amdapor Keep (Hard)
+67749	30	dungeon	related	the Wanderer's Palace (Hard)
+67749	32	dungeon	related	the Keeper of the Lake
+67749	34	dungeon	related	the Vault
+67749	36	dungeon	related	the Dusk Vigil
+67749	37	dungeon	related	Sohm Al
+67749	39	dungeon	related	the Aery
+67766	134	trial	related	Containment Bay S1T7
+67768	141	dungeon	related	the Antitower
+67780	171	dungeon	related	Sohr Khai
+67781	169	trial	related	the Final Steps of Faith
+67784	18	dungeon	related	Copperbell Mines (Hard)
+67784	172	dungeon	related	Hullbreaker Isle (Hard)
+67785	136	raid	related	Alexander - The Fist of the Son
+67786	137	raid	related	Alexander - The Cuff of the Son
+67787	138	raid	related	Alexander - The Arm of the Son
+67788	139	raid	related	Alexander - The Burden of the Son
+67790	147	raid	unlock	Alexander - The Fist of the Son (Savage)
+67817	135	trial	unlock	Containment Bay S1T7 (Extreme)
+67818	140	dungeon	related	the Lost City of Amdapor (Hard)
+67821	168	alliance-raid	related	the Weeping City of Mhach
+67825	170	trial	unlock	the Minstrel's Ballad: Nidhogg's Rage
+67868	183	trial	related	Containment Bay P1T6
+67869	184	trial	unlock	Containment Bay P1T6 (Extreme)
+67871	186	raid	related	Alexander - The Eyes of the Creator
+67872	187	raid	related	Alexander - The Breath of the Creator
+67873	188	raid	related	Alexander - The Heart of the Creator
+67874	189	raid	related	Alexander - The Soul of the Creator
+67876	190	raid	unlock	Alexander - The Eyes of the Creator (Savage)
+67878	182	dungeon	related	Xelphatol
+67881	60	trial	related	the Navel (Hard)
+67890	219	dungeon	related	Baelsar's Wall
+67909	220	alliance-raid	related	Dun Scaith
+67916	7	dungeon	related	Halatali
+67916	12	dungeon	related	Cutter's Cry
+67916	171	dungeon	related	Sohr Khai
+67917	171	dungeon	related	Sohr Khai
+67922	196	dungeon	related	the Great Gubal Library (Hard)
+67930	183	trial	related	Containment Bay P1T6
+67930	223	trial	related	Containment Bay Z1T9
+67931	183	trial	related	Containment Bay P1T6
+67931	224	trial	unlock	Containment Bay Z1T9 (Extreme)
+67932	140	dungeon	related	the Lost City of Amdapor (Hard)
+67932	196	dungeon	related	the Great Gubal Library (Hard)
+67932	221	dungeon	related	Sohm Al (Hard)
+67938	221	dungeon	related	Sohm Al (Hard)
+67940	59	trial	related	the Bowl of Embers (Hard)
+67940	60	trial	related	the Navel (Hard)
+67940	61	trial	related	the Howling Eye (Hard)
+67940	66	trial	related	Thornmarch (Hard)
+67940	72	trial	related	the *Whorleater* (Hard)
+67940	77	trial	related	the Striking Tree (Hard)
+67940	79	trial	related	the Akh Afah Amphitheatre (Hard)
+67940	86	trial	related	Thok ast Thok (Hard)
+67940	88	trial	related	the Limitless Blue (Hard)
+67940	134	trial	related	Containment Bay S1T7
+67940	183	trial	related	Containment Bay P1T6
+67940	223	trial	related	Containment Bay Z1T9
+68005	238	dungeon	related	the Sirensong Sea
+68025	59	trial	related	the Bowl of Embers (Hard)
+68025	243	trial	related	the Pool of Tribute
+68043	240	dungeon	related	Bardam's Mettle
+68060	241	dungeon	related	Doma Castle
+68068	243	trial	related	the Pool of Tribute
+68068	263	trial	related	Emanation
+68080	242	dungeon	related	Castrum Abania
+68089	239	trial	related	the Royal Menagerie
+68089	242	dungeon	related	Castrum Abania
+68089	247	dungeon	related	Ala Mhigo
+68168	235	dungeon	related	Shisui of the Violet Tides
+68169	236	dungeon	related	the Temple of the Fist
+68170	262	dungeon	related	Kugane Castle
+68465	92	alliance-raid	related	the Labyrinth of the Ancients
+68465	252	raid	related	Deltascape V1.0
+68466	253	raid	related	Deltascape V2.0
+68467	254	raid	related	Deltascape V3.0
+68468	255	raid	related	Deltascape V4.0
+68500	279	dungeon	related	the Drowned City of Skalla
+68540	281	alliance-raid	related	the Royal City of Rabanastre
+68551	284	dungeon	related	Hells' Lid
+68551	290	trial	related	the Jade Stoa
+68552	536	dungeon	related	the Swallow's Compass
+68568	286	raid	related	Sigmascape V1.0
+68569	287	raid	related	Sigmascape V2.0
+68570	288	raid	related	Sigmascape V3.0
+68571	289	raid	related	Sigmascape V4.0
+68610	537	trial	related	Castrum Fluminis
+68613	35	dungeon	related	the Fractal Continuum
+68613	285	dungeon	related	the Fractal Continuum (Hard)
+68628	550	alliance-raid	related	the Ridorana Lighthouse
+68678	584	dungeon	related	Saint Mocianne's Arboretum (Hard)
+68680	585	dungeon	related	the Burn
+68688	596	trial	related	Hells' Kier
+68690	587	raid	related	Alphascape V1.0
+68691	588	raid	related	Alphascape V2.0
+68692	589	raid	related	Alphascape V3.0
+68692	590	raid	related	Alphascape V4.0
+68697	262	dungeon	related	Kugane Castle
+68701	637	trial	related	the Wreath of Snakes
+68703	595	trial	related	Kugane Ohashi
+68719	611	dungeon	related	the Ghimlyt Dark
+68725	636	alliance-raid	related	the Orbonne Monastery
+68792	653	raid	related	Eden's Gate: Resurrection
+68793	684	raid	related	Eden's Gate: Descent
+68794	682	raid	related	Eden's Gate: Inundation
+68795	689	raid	related	Eden's Gate: Sepulture
+68836	676	dungeon	related	Holminster Switch
+68848	649	dungeon	related	Dohn Mheg
+68856	657	trial	related	the Dancing Plague
+68876	651	dungeon	related	the Qitana Ravel
+69131	655	dungeon	related	the Twinning
+69132	661	dungeon	related	Akadaemia Anyder
+69157	656	dungeon	related	Malikah's Well
+69179	659	dungeon	related	Mt. Gulg
+69179	666	trial	related	the Crown of the Immaculate
+69190	652	dungeon	related	Amaurot
+69190	687	trial	related	the Dying Gasp
+69210	692	dungeon	related	the Grand Cosmos
+69254	700	alliance-raid	related	the Copied Factory
+69305	714	dungeon	related	Anamnesis Anyder
+69313	737	dungeon	related	the Heroes' Gauntlet
+69314	738	trial	related	the Seat of Sacrifice
+69319	717	trial	related	Cinder Drift
+69324	715	raid	related	Eden's Verse: Fulmination
+69325	719	raid	related	Eden's Verse: Furor
+69326	726	raid	related	Eden's Verse: Iconoclasm
+69327	728	raid	related	Eden's Verse: Refulgence
+69409	15	dungeon	related	Castrum Meridianum
+69421	77	trial	related	the Striking Tree (Hard)
+69489	736	alliance-raid	related	the Puppets' Bunker
+69512	749	raid	related	Eden's Promise: Umbra
+69513	747	raid	related	Eden's Promise: Litany
+69514	751	raid	related	Eden's Promise: Anamorphosis
+69514	758	raid	related	Eden's Promise: Eternity
+69516	762	trial	related	Castrum Marinum
+69547	746	dungeon	related	Matoya's Relict
+69562	30	dungeon	related	the Wanderer's Palace (Hard)
+69564	30	dungeon	related	the Wanderer's Palace (Hard)
+69567	781	trial	related	the Cloud Deck
+69571	779	alliance-raid	related	the Tower at Paradigm's Breach
+69598	777	dungeon	related	Paglth'an
+69631	27	dungeon	related	Snowcloak
+69631	33	dungeon	related	Neverreap
+69703	794	dungeon	related	Smileton
+69704	784	dungeon	related	the Stigma Dreamscape
+69913	783	dungeon	related	the Tower of Zot
+69931	785	dungeon	related	the Tower of Babil
+69934	802	trial	related	the Dark Inside
+69945	789	dungeon	related	Vanaspati
+69973	787	dungeon	related	Ktisis Hyperboreia
+69985	786	dungeon	related	the Aitiascope
+69985	790	trial	related	the Mothercrystal
+70000	792	dungeon	related	the Dead Ends
+70000	796	trial	related	the Final Day
+70012	808	raid	related	Asphodelos: The First Circle
+70013	810	raid	related	Asphodelos: The Second Circle
+70014	806	raid	related	Asphodelos: The Third Circle
+70015	800	raid	related	Asphodelos: The Fourth Circle
+70058	16	dungeon	related	the Praetorium
+70058	830	trial	related	the Porta Decumana
+70065	844	dungeon	related	Alzadaal's Legacy
+70073	866	alliance-raid	related	Aglaia
+70128	869	dungeon	related	the Fell Court of Troia
+70133	870	trial	related	Storm's Crown
+70172	872	raid	related	Abyssos: The Fifth Circle
+70173	880	raid	related	Abyssos: The Sixth Circle
+70174	876	raid	related	Abyssos: The Seventh Circle
+70175	883	raid	related	Abyssos: The Eighth Circle
+70202	911	alliance-raid	related	Euphrosyne
+70210	896	dungeon	related	Lapis Manalis
+70213	886	trial	related	Mount Ordeals
+70272	822	dungeon	related	the Aetherfont
+70278	949	trial	related	the Voidcast Dais
+70284	823	dungeon	related	the Lunar Subterrane
+70284	964	trial	related	the Abyssal Fracture
+70292	936	raid	related	Anabaseios: The Ninth Circle
+70293	938	raid	related	Anabaseios: The Tenth Circle
+70294	940	raid	related	Anabaseios: The Eleventh Circle
+70295	942	raid	related	Anabaseios: The Twelfth Circle
+70327	962	alliance-raid	related	Thaleia
+70336	944	trial	related	the Gilded Araya
+70415	826	dungeon	related	Ihuykatumu
+70427	824	dungeon	related	Worqor Zormor
+70430	832	trial	related	Worqor Lar Dor
+70445	829	dungeon	related	the Skydeep Cenote
+70462	831	dungeon	related	Vanguard
+70481	825	dungeon	related	Origenics
+70481	995	trial	related	Everkeep
+70495	827	dungeon	related	Alexandria
+70495	984	trial	related	the Interphos
+70497	985	raid	related	AAC Light-heavyweight M1
+70498	987	raid	related	AAC Light-heavyweight M2
+70500	989	raid	related	AAC Light-heavyweight M3
+70501	991	raid	related	AAC Light-heavyweight M4
+70549	834	dungeon	related	Tender Valley
+70550	981	dungeon	related	The Strayborough Deadwalk
+70769	1015	alliance-raid	related	Jeuno: The First Walk
+70782	1008	dungeon	related	Yuweyawata Field Station
+70826	1019	raid	related	AAC Cruiserweight M1
+70827	1021	raid	related	AAC Cruiserweight M2
+70828	1023	raid	related	AAC Cruiserweight M3
+70830	1025	raid	related	AAC Cruiserweight M4
+70840	1027	dungeon	related	the Underkeep
+70840	1030	trial	related	Recollection
+70862	1058	alliance-raid	related	San d'Oria: The Second Walk
+70907	1028	dungeon	related	the Meso Terminal
+70907	1061	trial	related	the Ageless Necropolis
+70910	1043	trial	related	the Windward Wilds
+70964	1064	dungeon	related	Mistwake
+70969	1076	trial	related	Hell on Rails
+70972	1068	raid	related	AAC Heavyweight M1
+70973	1070	raid	related	AAC Heavyweight M2
+70975	1072	raid	related	AAC Heavyweight M3
+70976	1074	raid	related	AAC Heavyweight M4
+71007	1011	dungeon	related	the Clyteum
+71008	1115	trial	related	the Unmaking
+71015	1117	alliance-raid	related	Windurst: The Third Walk
