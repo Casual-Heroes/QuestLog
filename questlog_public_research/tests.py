@@ -1,4 +1,5 @@
 """Synthetic grant/database fixtures; never real owner resources or providers."""
+import hashlib
 import io
 import json
 from uuid import uuid4
@@ -256,6 +257,22 @@ class PublicAdmissionTests(ResearchBrokerTests):
 
 
 class PublicTransportTests(SimpleTestCase):
+    def test_protected_openapi_matches_core_v1_pin(self):
+        from . import wsgi
+
+        env = {'PATH_INFO': broker.ROOT + 'public-openapi/', 'REQUEST_METHOD': 'GET'}
+        start = Mock()
+        with patch.object(wsgi.legacy, 'verify_workload') as verify:
+            body = b''.join(wsgi.control_application(env, start))
+        verify.assert_called_once_with(env)
+        self.assertEqual(start.call_args.args[0], '200 OK')
+        # Core compares the complete parsed document, not HTTP formatting.
+        pinned_encoding = (json.dumps(json.loads(body), indent=2) + '\n').encode()
+        self.assertEqual(
+            hashlib.sha256(pinned_encoding).hexdigest(),
+            '2a22fdb1875f60e7fc1b3ed06dc007602df04d86063aee501dcd21758f1deebb',
+        )
+
     def test_unknown_route_delegates_without_mutating_legacy(self):
         from . import wsgi
         env={'PATH_INFO':broker.ROOT+'session-request/'}
