@@ -6,6 +6,7 @@ import time
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Iterator
+from urllib.parse import urlsplit
 
 from django.urls import reverse
 from sqlalchemy import String, bindparam, case, cast, column, create_engine, func, or_, select, table
@@ -22,9 +23,28 @@ from app.lfg.lfg_service import list_forming_groups
 
 
 logger = logging.getLogger(__name__)
-_ITEMS = table('items', column('id'), column('name'), column('category'), column('search_name'))
-_COLLECTIBLES = table('collectibles', column('category'), column('id'), column('name'), column('search_name'))
+_ITEMS = table('items', column('id'), column('name'), column('category'), column('search_name'), column('icon'))
+_COLLECTIBLES = table('collectibles', column('category'), column('id'), column('name'), column('search_name'),
+                      column('payload'))
 _METADATA = table('metadata', column('key'), column('value'))
+
+
+def is_catalog_icon_url(value: str | None) -> bool:
+    """Only permit browser image loads from the two FFXIV catalog asset paths."""
+    if not value or '\\' in value or any(char.isspace() for char in value):
+        return False
+    try:
+        url = urlsplit(value)
+    except ValueError:
+        return False
+    if url.scheme != 'https' or url.fragment:
+        return False
+    return (
+        (url.netloc == 'v2.xivapi.com' and url.path == '/api/asset')
+        or (url.netloc == 'ffxivcollect.com' and not url.query
+            and url.path.startswith('/images/') and url.path.endswith('.webp')
+            and '%' not in url.path and not {'.', '..'}.intersection(url.path.split('/')))
+    )
 
 
 @contextmanager
@@ -47,7 +67,7 @@ def _item_results(query, limit):
     position = func.instr(items.search_name, term)
     id_matches = cast(items.id, String) == term
     rank = case((or_(items.search_name == term, id_matches), 0), (position == 1, 1), else_=2)
-    statement = (select(items.id, items.name, items.category)
+    statement = (select(items.id, items.name, items.category, items.icon)
                  .where(or_(position > 0, id_matches))
                  .order_by(rank, items.search_name, items.id)
                  .limit(limit))
@@ -57,6 +77,7 @@ def _item_results(query, limit):
         rows = db.execute(statement, {'term': needle}).mappings().all()
     return [
         dict(label=row['name'], kind='Item', summary=row['category'],
+             icon_url=item_catalog.icon_url(row['icon'], source['version']),
              url=reverse('ffxiv_item', args=[row['id']]))
         for row in rows
     ]
@@ -111,14 +132,15 @@ def _collection_results(query, limit):
     term = bindparam('term')
     position = func.instr(entries.search_name, term)
     rank = case((entries.search_name == term, 0), (position == 1, 1), else_=2)
-    statement = (select(entries.category, entries.id, entries.name)
+    icon = case((func.json_valid(entries.payload), func.json_extract(entries.payload, '$.icon'))).label('icon')
+    statement = (select(entries.category, entries.id, entries.name, icon)
                  .where(position > 0)
                  .order_by(rank, entries.search_name, entries.category, entries.id)
                  .limit(limit))
     with _open_catalog(collection_catalog.catalog_path()) as db:
         rows = db.execute(statement, {'term': needle}).mappings().all()
     return [
-        dict(label=row['name'], kind=collection_catalog.CATEGORIES[row['category']],
+        dict(label=row['name'], kind=collection_catalog.CATEGORIES[row['category']], icon_url=row['icon'],
              url=reverse('ffxiv_collection_entry', args=[row['category'], row['id']]))
         for row in rows if row['category'] in collection_catalog.CATEGORIES
     ]
