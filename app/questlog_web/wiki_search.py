@@ -192,16 +192,21 @@ def _search_index(index, query, limit):
 def _result(source, *, label, kind, url, summary="", icon_url=None):
     url = str(url or "")[:500]
     icon_url = str(icon_url)[:500] if icon_url else None
+    safe_icon = _is_same_origin_path(icon_url)
+    if icon_url and not safe_icon and source.game_id == "ffxiv":
+        from app.ffxiv.header_search import is_catalog_icon_url
+
+        safe_icon = is_catalog_icon_url(icon_url)
     return {
         "game_id": source.game_id,
         "game_label": source.label,
         "label": _display_text(label or "Unknown record", 200),
         "type": _kind_label(kind),
         "summary": _summary(summary),
-        # Only same-origin paths are ever emitted; anything else becomes an
-        # empty url (the row is dropped) or no icon.
+        # Result destinations stay on QuestLog. FFXIV catalog icons may also
+        # use their existing artwork endpoints.
         "url": url if _is_same_origin_path(url) else "",
-        "icon_url": icon_url if _is_same_origin_path(icon_url) else None,
+        "icon_url": icon_url if safe_icon else None,
     }
 
 
