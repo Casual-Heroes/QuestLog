@@ -4,8 +4,19 @@ from app.alfador_ai.research_broker_wire import document as legacy_document
 from .admission import ROOT,VERSION,MAX_PUBLIC_SESSIONS,MAX_START_REQUESTS,MAX_WORKLOAD_REQUESTS,broker
 
 
+# Dispatch still accepts these aliases, which were added after Core pinned v1.
+_FFXIV_QUEST_ALIASES = frozenset({'ffxiv-quest-search', 'ffxiv-quest-record'})
+
+
 def document():
     legacy=legacy_document();schemas=deepcopy(legacy['components']['schemas'])
+    operations = [op for op in broker.OPERATIONS if op not in _FFXIV_QUEST_ALIASES]
+    execute = schemas['ResearchExecute']
+    execute['oneOf'] = [
+        branch for branch in execute['oneOf']
+        if branch['properties']['operation']['const'] not in _FFXIV_QUEST_ALIASES
+    ]
+    schemas['ResearchResult']['properties']['operation']['enum'] = operations
     schemas['PublicStartRequest']={'type':'object','additionalProperties':False,'required':['game','request_key'],
         'properties':{'game':{'type':'string','minLength':1,'maxLength':40},
             'request_key':{'type':'string','format':'uuid'}}}
@@ -26,7 +37,7 @@ def document():
     props={key:{'const':value} for key,value in constants.items()}
     props.update({'enabled':{'type':'boolean'},'schema_installed':{'type':'boolean'},
         'games':{'type':'array','uniqueItems':True,'items':{'type':'string','maxLength':40}},
-        'operations':{'type':'array','uniqueItems':True,'items':{'enum':[op for op in broker.OPERATIONS if op not in broker.PRIVATE]}},
+        'operations':{'type':'array','uniqueItems':True,'items':{'enum':[op for op in operations if op not in broker.PRIVATE]}},
         'public_operation_matrix':{'type':'object','additionalProperties':{'type':'object','additionalProperties':False,
             'required':['operations','calculations'],'properties':{
                 'operations':{'type':'array','items':{'type':'string'}},'calculations':{'type':'array','items':{'type':'string'}}}}},
