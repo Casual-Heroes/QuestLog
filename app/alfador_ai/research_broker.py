@@ -71,6 +71,14 @@ def ready(db):
 def game_allowed(db, game, mode):
     if game in research_policy.PILOT_GAMES:
         return True
+    if game == 'ffxiv':
+        if mode != 'public':
+            return False
+        document = db.execute(select(s.releases.c.document_json).where(s.releases.c.game == game)).scalar_one_or_none()
+        try:
+            return isinstance(document, str) and json.loads(document).get('version') == research_policy.FFXIV_QUEST_RELEASE
+        except (AttributeError, ValueError):
+            return False
     # Convergence admission requires an explicit operator-installed registered
     # release. It can only use public data and the non-saving calculators.
     return (game == CONVERGENCE and mode == 'public'
@@ -83,13 +91,17 @@ def descriptor(db):
     enabled_games = set(research_policy.PILOT_GAMES) if research_policy.enabled(db) else set()
     if enabled_games and ready(db) and game_allowed(db, CONVERGENCE, 'public'):
         enabled_games.add(CONVERGENCE)
+    if enabled_games and ready(db) and ffxiv_public_available(db):
+        enabled_games.add('ffxiv')
     return {'schema': 'questlog.alfador-ai.research-manifest.v1', 'version': '1.0.0',
         'implemented': True, 'schema_installed': ready(db), 'enabled': research_policy.enabled(db) and ready(db),
         'authentication': 'dedicated_mtls_and_independent_v3_ai_grant',
         'required_scope': RESEARCH_SCOPE, 'transport_installed_by_this_candidate': False,
         'session_request_url': ROOT+'session-request/', 'session_status_url': ROOT+'session-status/',
         'execute_url': ROOT+'execute/', 'end_url': ROOT+'end/', 'openapi_url': ROOT+'openapi/',
-        'operations': list(OPERATIONS), 'games': {g: adapters.matrix(g) for g in (*CALCULATIONS, CONVERGENCE)},
+        'operations': [op for op in OPERATIONS if not op.startswith('ffxiv-')
+                       or ('ffxiv' in enabled_games and op in research_policy.FFXIV_QUEST_OPERATIONS)],
+        'games': {g: adapters.matrix(g) for g in (*CALCULATIONS, CONVERGENCE)},
         'limits': {'idle_seconds': IDLE, 'absolute_seconds': ABSOLUTE, 'tool_calls': MAX_CALLS,
             'candidates_per_search': 25, 'response_bytes': MAX_RESULT, 'session_response_bytes': MAX_BYTES,
             'concurrent_calls_per_session': 1, 'system_worker_slots': 4, 'work_seconds': WORK_SECONDS,
@@ -97,7 +109,7 @@ def descriptor(db):
         'audit_retention_days': 180, 'writes': False, 'private_enumeration': False,
         'private_selection_contract_agreed': research_policy.PRIVATE_SELECTION_AGREED,
         'enabled_games': sorted(enabled_games),
-        'ffxiv_research_enabled': False,
+        'ffxiv_research_enabled': 'ffxiv' in enabled_games,
         'reserved_control_listener': True,
         'private_context_requires_browser_review': True, 'live_owner_acceptance': False}
 
@@ -106,6 +118,18 @@ def authorize(db, envelope, now):
     if not ready(db):
         raise Denied('research_not_installed', 503)
     return research_policy.authorize(db, envelope, now)
+
+
+def ffxiv_public_available(db):
+    from questlog_public_research import admission
+
+    try:
+        if not admission.configuration()['enabled'] or not admission.schema.ready(db) or not game_allowed(db, 'ffxiv', 'public'):
+            return False
+        adapters.release(db, 'ffxiv')
+    except (Denied, OSError, ValueError):
+        return False
+    return True
 
 
 def row_for(db, owner, receipt, session_id):
@@ -127,6 +151,14 @@ def alive(row, now):
 def check_context(db, row, operation=None):
     if not game_allowed(db, row['game'], row['mode']):
         raise Denied('game_not_enabled_for_research_pilot', 403)
+    if row['game'] == 'ffxiv':
+        from questlog_public_research import admission
+
+        config = admission.configuration()
+        if not config['enabled'] or row['owner_id'] not in config['owner_ids']:
+            raise Denied('public_start_not_enabled', 403)
+        if operation is not None and operation not in research_policy.FFXIV_QUEST_OPERATIONS:
+            raise Denied('unsupported_operation', 403)
     if row['mode'] == 'selected' and not research_policy.PRIVATE_SELECTION_AGREED:
         raise Denied('private_selection_contract_not_agreed', 403)
     adapters.user(db, row['owner_id'], row['game'])
@@ -158,7 +190,7 @@ def begin(db, authorization, data, now=None):
     exact(data, {'game', 'mode', 'request_key'}); key(data['request_key'])
     if not isinstance(data['game'], str) or data['mode'] not in ('public', 'selected'):
         raise Denied('invalid_request')
-    if not game_allowed(db, data['game'], data['mode']):
+    if data['game'] == 'ffxiv' or not game_allowed(db, data['game'], data['mode']):
         raise Denied('game_not_enabled_for_research_pilot', 403)
     if data['mode'] == 'selected' and not research_policy.PRIVATE_SELECTION_AGREED:
         raise Denied('private_selection_contract_not_agreed', 403)

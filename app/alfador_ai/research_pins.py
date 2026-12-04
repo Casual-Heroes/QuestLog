@@ -24,6 +24,11 @@ DATA_ROOTS = {
 }
 FFXIV_QUEST_CATALOG = 'runtime_data/ffxiv/quest-catalog.sqlite3'
 FFXIV_QUEST_LINKS = 'app/ffxiv/data/quest_duties.tsv'
+FFXIV_QUEST_SOURCE = frozenset({
+    'questlog_ffxiv_journeys/labels.py',
+    'questlog_public_research/admission.py',
+    'questlog_public_research/wsgi.py',
+})
 EXTRA_DATA = {
     'ffxiv': frozenset({FFXIV_QUEST_CATALOG, FFXIV_QUEST_LINKS, 'questlog_ffxiv_journeys/data/en-v1.json'}),
     'elden_ring_convergence': frozenset({
@@ -43,7 +48,7 @@ def allowed(game, relative):
     path = Path(relative)
     return (isinstance(relative, str) and not path.is_absolute() and '..' not in path.parts
         and (relative.startswith('app/') and path.suffix == '.py'
-             or game == 'ffxiv' and relative in (FFXIV_QUEST_CATALOG, FFXIV_QUEST_LINKS)
+             or game == 'ffxiv' and (relative in (FFXIV_QUEST_CATALOG, FFXIV_QUEST_LINKS) or relative in FFXIV_QUEST_SOURCE)
              or (any(relative.startswith(root+'/') for root in DATA_ROOTS.get(game, ()))
                  or relative in EXTRA_DATA.get(game, ())) and relative.endswith(SUFFIXES)))
 
@@ -108,9 +113,13 @@ def build(game):
         calculation_data()
         version = CONVERGENCE_VERSION
     else:
-        # FFXIV provider responses have their own observation/patch semantics;
-        # this identifier pins QuestLog's local catalog, not a claimed FF patch.
-        version = 'questlog-ffxiv-local-catalog-v1'
+        from app.ffxiv.quest_directory import record
+        from .research_policy import FFXIV_QUEST_RELEASE
+
+        source, unlock = record(71026)
+        if source.get('patch') != '7.58' or not unlock or unlock.get('verified_job_unlock', {}).get('job') != 'BST':
+            raise Denied('ffxiv_quest_snapshot_mismatch', 409)
+        version = FFXIV_QUEST_RELEASE
     paths = {str(p.relative_to(ROOT)) for p in (ROOT/'app').rglob('*.py')
              if '__pycache__' not in p.parts and not p.is_symlink()}
     for relative in DATA_ROOTS[game]:
@@ -120,6 +129,8 @@ def build(game):
         paths.update(str(p.relative_to(ROOT)) for p in base.rglob('*')
                      if p.is_file() and str(p).endswith(SUFFIXES))
     paths.update(EXTRA_DATA.get(game, ()))
+    if game == 'ffxiv':
+        paths.update(FFXIV_QUEST_SOURCE)
     document = {'schema': SCHEMA, 'game': game, 'version': version,
         'files': [entry(game, path) for path in sorted(paths)]}
     verify(document)

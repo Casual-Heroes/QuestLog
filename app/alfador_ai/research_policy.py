@@ -12,6 +12,8 @@ BROKER_IMPLEMENTED = True
 RESEARCH_ROLLOUT_APPROVED = True
 PRIVATE_SELECTION_AGREED = True
 PILOT_GAMES = frozenset({'elden_ring', 'err'})
+FFXIV_QUEST_OPERATIONS = ('ffxiv-quest-search', 'ffxiv-quest-record')
+FFXIV_QUEST_RELEASE = 'questlog-ffxiv-quests-7.58-v1'
 
 
 def ready(db):
