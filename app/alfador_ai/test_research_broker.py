@@ -157,7 +157,8 @@ class ResearchBrokerTests(SimpleTestCase):
 
     def test_selection_mac_revision_owner_and_double_approval(self):
         request = self.begin_session(); row = self.row(request['session_id'])
-        forged = core.choice(row, 'builds', self.records[('builds', 11)])[:-1]+'0'
+        original = core.choice(row, "builds", self.records[("builds", 11)])
+        forged = ("B" if original[0] == "A" else "A") + original[1:]
         with self.db() as db, self.assertRaises(Denied):
             core.review(db, 1, row['id'], 'approve', [forged], self.now)
         with self.db() as db, self.assertRaises(Denied):
