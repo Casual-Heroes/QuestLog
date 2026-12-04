@@ -18,6 +18,7 @@ from app.db import get_db_session
 from app.ffxiv import collection_catalog, item_catalog, quest_directory
 from app.ffxiv.character_directory import search_directory
 from app.ffxiv.community_preview import blocked_player_ids
+from app.ffxiv.job_icons import is_job_icon_url, job_icon_url
 from app.lfg.lfg_schema import FFXIV_GAME_NAMES
 from app.lfg.lfg_service import list_forming_groups
 
@@ -30,7 +31,7 @@ _METADATA = table('metadata', column('key'), column('value'))
 
 
 def is_catalog_icon_url(value: str | None) -> bool:
-    """Only permit browser image loads from the two FFXIV catalog asset paths."""
+    """Only permit browser image loads from known FFXIV asset paths."""
     if not value or '\\' in value or any(char.isspace() for char in value):
         return False
     try:
@@ -40,7 +41,8 @@ def is_catalog_icon_url(value: str | None) -> bool:
     if url.scheme != 'https' or url.fragment:
         return False
     return (
-        (url.netloc == 'v2.xivapi.com' and url.path == '/api/asset')
+        is_job_icon_url(value)
+        or (url.netloc == 'v2.xivapi.com' and url.path == '/api/asset')
         or (url.netloc == 'ffxivcollect.com' and not url.query
             and url.path.startswith('/images/') and url.path.endswith('.webp')
             and '%' not in url.path and not {'.', '..'}.intersection(url.path.split('/')))
@@ -85,11 +87,12 @@ def _item_results(query, limit):
 
 def _quest_results(query, limit):
     catalog = quest_directory.browse(q=query)
-    results = [
-        dict(label=row['name'], kind='Quest', summary=row['genre'],
-             url=reverse('ffxiv_quest', args=[row['id']]))
-        for row in catalog['results'][:limit]
-    ]
+    results = []
+    for row in catalog["results"][:limit]:
+        job = row.get("verified_job_unlock", {}).get("job")
+        results.append(dict(label=row["name"], kind="Quest", summary=row["genre"],
+                            icon_url=job_icon_url(job.lower()) if job else None,
+                            url=reverse("ffxiv_quest", args=[row["id"]])))
     needle = quest_directory.key(query)
     _, records, _, _, jobs, _ = quest_directory.catalog()
     unlock_terms = {
@@ -102,6 +105,7 @@ def _quest_results(query, limit):
             code = row.get('verified_job_unlock', {}).get('job')
             if code in unlock_terms:
                 results.append(dict(label=unlock_terms[code], kind='Job unlock', summary=row['name'],
+                                    icon_url=job_icon_url(code.lower()),
                                     url=reverse('ffxiv_quest', args=[row['id']])))
     return results
 
