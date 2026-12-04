@@ -140,17 +140,22 @@ class PublicAdmissionTests(ResearchBrokerTests):
                 'operations': list(FFXIV_QUEST_OPERATIONS), 'calculations': [],
             })
             self.assertEqual(broker.descriptor(db)['games']['ffxiv']['selected'], [])
+            for descriptor in (manifest, broker.descriptor(db)):
+                self.assertEqual({op for op in descriptor["operations"] if op.startswith("ffxiv-")},
+                                 set(FFXIV_QUEST_OPERATIONS))
         row = self.auto({'game': 'ffxiv', 'request_key': str(uuid4())})
         with patch('app.alfador_ai.ffxiv_research.read_public', return_value={'fixture': True}) as reader:
             for operation, args in (
-                ('ffxiv-quest-search', {'job': 'BST'}),
-                ('ffxiv-quest-record', {'quest_id': 71026}),
+                ("ffxiv-game-search", {"kind": "quest", "query": "Beastmaster", "limit": 3}),
+                ("ffxiv-game-record", {"kind": "quest", "row_id": 71026}),
             ):
                 reply = self.execute(row, operation, args)
                 self.assertEqual(reply['operation'], operation)
                 self.assertTrue(reply['data']['fixture'])
             self.assertEqual(reader.call_count, 2)
             for operation, args in (
+                ("ffxiv-game-search", {"kind": "item", "query": "Beastmaster"}),
+                ("ffxiv-game-record", {"kind": "item", "row_id": 71026}),
                 ('ffxiv-gathering', {}),
                 ('search', {'query': 'Strangers in the Wood'}),
             ):
@@ -163,6 +168,33 @@ class PublicAdmissionTests(ResearchBrokerTests):
             with self.assertRaises(Denied) as removed:
                 self.execute(row, 'ffxiv-quest-record', {'quest_id': 71026})
         self.assertEqual(removed.exception.code, 'public_start_not_enabled')
+
+    def test_canonical_quest_calls_use_local_catalog_and_follow_up(self):
+        self.register_ffxiv_fixture()
+        self.release.update(game="ffxiv", version=FFXIV_QUEST_RELEASE)
+        row = self.auto({"game": "ffxiv", "request_key": str(uuid4())})
+        with patch("app.alfador_ai.ffxiv_public_sources._fetch") as external:
+            result = self.execute(row, "ffxiv-game-search", {
+                "kind": "quest", "query": "Beastmaster", "limit": 1,
+            })["data"]
+            self.assertEqual(result["operation"], "ffxiv-game-search")
+            found, = result["data"]["results"]
+            self.assertEqual((found["kind"], found["row_id"]), ("quest", 71026))
+            first = self.execute(row, "ffxiv-game-record", {
+                "kind": "quest", "row_id": found["row_id"], "fields": ["Name"],
+            })["data"]
+            self.assertEqual(first["operation"], "ffxiv-game-record")
+            self.assertEqual(first["data"]["fields"], {"Name": "Strangers in the Wood"})
+            self.assertEqual(first["data"]["prerequisites"][0]["id"], 70058)
+            follow_up = first["data"]["next_quests"][0]["id"]
+            next_record = self.execute(row, "ffxiv-game-record", {
+                "kind": "quest", "row_id": follow_up,
+            })["data"]
+            self.assertEqual((next_record["data"]["row_id"], next_record["data"]["name"]),
+                             (71027, "The Wilds Call"))
+            alias = self.execute(row, "ffxiv-quest-record", {"quest_id": 71026})["data"]
+            self.assertEqual(alias["data"]["name"], "Strangers in the Wood")
+            external.assert_not_called()
 
     def test_stale_ffxiv_quest_pin_is_not_advertised_or_admitted(self):
         self.register_ffxiv_fixture()

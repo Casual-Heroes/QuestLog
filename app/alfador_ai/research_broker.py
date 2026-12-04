@@ -148,7 +148,7 @@ def alive(row, now):
         and now-row['last_activity_at'] < (300 if row['status'] == 'pending' else IDLE))
 
 
-def check_context(db, row, operation=None):
+def check_context(db, row, operation=None, arguments=None):
     if not game_allowed(db, row['game'], row['mode']):
         raise Denied('game_not_enabled_for_research_pilot', 403)
     if row['game'] == 'ffxiv':
@@ -157,7 +157,7 @@ def check_context(db, row, operation=None):
         config = admission.configuration()
         if not config['enabled'] or row['owner_id'] not in config['owner_ids']:
             raise Denied('public_start_not_enabled', 403)
-        if operation is not None and operation not in research_policy.FFXIV_QUEST_OPERATIONS:
+        if operation is not None and not research_policy.allows_ffxiv_quest(operation, arguments):
             raise Denied('unsupported_operation', 403)
     if row['mode'] == 'selected' and not research_policy.PRIVATE_SELECTION_AGREED:
         raise Denied('private_selection_contract_not_agreed', 403)
@@ -358,7 +358,7 @@ def execute(authorization, data):
         row = row_for(db, owner, receipt, data['session_id'])
         if row['status'] != 'active' or not alive(row, now):
             raise Denied('session_expired_or_unapproved', 403)
-        check_context(db, row, data['operation'])
+        check_context(db, row, data['operation'], data['arguments'])
         if data['operation'] in PRIVATE and row['mode'] != 'selected':
             raise Denied('selected_context_required', 403)
         previous = db.execute(select(s.calls).where(s.calls.c.session_id == row['id'], s.calls.c.key == data['call_key'])).mappings().first()
@@ -405,7 +405,7 @@ def execute(authorization, data):
             if (owner != final_owner or receipt != final or current['status'] != 'active'
                     or not alive(current, int(time.time())) or current['inflight_key'] != data['call_key']):
                 raise Denied('authorization_changed', 401)
-            check_context(db, current, data['operation'])
+            check_context(db, current, data['operation'], data['arguments'])
             if error is None:
                 response = {'schema': 'questlog.ai-research-result.v1', 'session_id': row['id'],
                     'grant_id': final['grant_id'], 'subject_id': final['subject_id'], 'device_id': final['device_id'],
