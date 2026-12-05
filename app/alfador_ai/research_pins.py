@@ -25,6 +25,7 @@ DATA_ROOTS = {
 FFXIV_QUEST_CATALOG = 'runtime_data/ffxiv/quest-catalog.sqlite3'
 FFXIV_QUEST_LINKS = 'app/ffxiv/data/quest_duties.tsv'
 FFXIV_QUEST_SOURCE = frozenset({
+    'questlog_ffxiv_journeys/__init__.py',
     'questlog_ffxiv_journeys/labels.py',
     'questlog_public_research/admission.py',
     'questlog_public_research/wsgi.py',

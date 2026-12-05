@@ -9,6 +9,27 @@ from .protocol import Denied
 
 
 class NativeDependencyPinsTests(TestCase):
+    def test_cold_ffxiv_quest_import_requires_exact_package_initializer_pin(self):
+        initializer = 'questlog_ffxiv_journeys/__init__.py'
+        self.assertTrue(pins.allowed('ffxiv', initializer))
+        self.assertFalse(pins.allowed('err', initializer))
+        self.assertFalse(pins.allowed('ffxiv', 'questlog_ffxiv_journeys/views.py'))
+
+        db = Mock()
+        db.execute.return_value.scalar_one.return_value = '{"files":[]}'
+        for dependencies in ([], [{'path': initializer}]):
+            with (patch.object(pins, 'scoped_manifest', return_value={'files': dependencies}),
+                  patch('sys.addaudithook') as hook):
+                pins.install_worker_guard(db, 'ffxiv')
+            check = hook.call_args.args[0]
+            if dependencies:
+                check('open', (str(pins.ROOT / initializer),))
+            else:
+                with self.assertRaises(Denied):
+                    check('open', (str(pins.ROOT / initializer),))
+            with self.assertRaises(Denied):
+                check('open', (str(pins.ROOT / 'questlog_ffxiv_journeys/views.py'),))
+
     def test_ffxiv_quest_worker_requires_pinned_read_only_catalog_and_duty_links(self):
         db = Mock()
         db.execute.return_value.scalar_one.return_value = '{"files":[]}'
