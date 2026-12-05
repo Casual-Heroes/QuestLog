@@ -1,5 +1,6 @@
 """Killable per-call computation; caller chooses no executable/module/function."""
 import ctypes
+from importlib import import_module
 import json
 import multiprocessing
 import os
@@ -24,6 +25,9 @@ def _native_worker(pipe, parent_pid, owner, row, operation, arguments):
         from app.corvus_gateway.game_services import portable
         from app.corvus_gateway.build_analysis import BuildAnalysisError
         from . import research_adapters as adapters
+        # The deployed Python runtime can sit under /srv, which the game-data
+        # guard protects. Load the fixed standard-library module before the guard.
+        import_module('sqlite3')
         try:
             with session() as db:
                 from .research_pins import install_worker_guard, public_lookup
