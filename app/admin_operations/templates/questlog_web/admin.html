@@ -5505,6 +5505,24 @@ function renderBotStats(d) {
     </div>
   </div>
 
+  <section class="bg-neutral-900 border border-neutral-800 rounded-xl p-5 mb-6">
+    <h3 class="text-sm font-semibold text-gray-300 mb-2">FFXIV Maintenance</h3>
+    <p class="text-sm text-gray-400 mb-4">Post upcoming game server and Lodestone maintenance in Fluxer. Updates edit the existing notice.</p>
+    <form id="maintenance-config" class="grid gap-3 max-w-lg">
+      <label>Fluxer Guild
+        <select id="maintenance-guild" class="block w-full bg-neutral-800 text-white rounded p-2" required></select>
+      </label>
+      <label>Fluxer Channel
+        <select id="maintenance-channel" class="block w-full bg-neutral-800 text-white rounded p-2" required></select>
+      </label>
+      <label class="flex items-center gap-2">
+        <input type="checkbox" id="maintenance-enabled"> Enable maintenance broadcasts
+      </label>
+      <button type="submit" class="bg-purple-700 text-white px-4 py-2 rounded justify-self-start">Save Maintenance Config</button>
+    </form>
+    <p id="maintenance-result" role="status" class="text-sm text-gray-400 mt-2"></p>
+  </section>
+
   <!-- FFXIV Daily / Weekly Resets -->
   <div class="bg-neutral-900 border border-neutral-800 rounded-xl p-5 mb-6">
     <h3 class="text-sm font-semibold text-gray-300 uppercase tracking-wider mb-1 flex items-center gap-2">
@@ -6355,6 +6373,67 @@ function _oceanLoadChannels(guildId, selectedChannel) {
 }
 
 // --- Resets helpers ---
+function loadMaintenanceConfig(config, guilds) {
+  const form = document.getElementById('maintenance-config');
+  const guild = document.getElementById('maintenance-guild');
+  const channel = document.getElementById('maintenance-channel');
+  const enabled = document.getElementById('maintenance-enabled');
+  const result = document.getElementById('maintenance-result');
+  const save = form.querySelector('button[type="submit"]');
+  form.hidden = !config;
+  result.textContent = config ? '' : 'Maintenance settings are unavailable for this account.';
+  if (!config) return;
+
+  guild.replaceChildren(new Option('Select a Fluxer guild', ''), ...guilds.map(
+    item => new Option(item.name || item.id, String(item.id))
+  ));
+  guild.value = config.guild_id || '';
+  enabled.checked = config.is_enabled;
+
+  async function loadChannels(selection) {
+    const guildId = guild.value;
+    channel.replaceChildren(new Option('Select a Fluxer channel', ''));
+    save.disabled = true;
+    if (!guildId) return;
+    try {
+      const response = await csrfFetch('/api/admin/fluxer-guild/' + encodeURIComponent(guildId) + '/channels/');
+      if (!response.ok) throw new Error();
+      const data = await response.json();
+      if (guild.value !== guildId) return;
+      for (const item of data.channels || []) channel.add(new Option(item.name, String(item.id)));
+      channel.value = selection || '';
+      save.disabled = false;
+    } catch {
+      if (guild.value === guildId) result.textContent = 'Could not load Fluxer channels.';
+    }
+  }
+
+  guild.onchange = () => loadChannels('');
+  form.onsubmit = async event => {
+    event.preventDefault();
+    save.disabled = true;
+    try {
+      const response = await csrfFetch('/api/admin/fluxer-webhooks/' + config.id + '/', {
+        method: 'PUT',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          guild_id: guild.value,
+          channel_id: channel.value,
+          channel_name: channel.selectedOptions[0]?.text || '',
+          is_enabled: enabled.checked,
+        }),
+      });
+      const data = await response.json();
+      result.textContent = response.ok && data.success ? 'Saved.' : (data.error || 'Could not save maintenance settings.');
+    } catch {
+      result.textContent = 'Could not save maintenance settings.';
+    } finally {
+      save.disabled = false;
+    }
+  };
+  loadChannels(config.channel_id);
+}
+
 function _makeResetsGuildSel(guilds, selected) {
   const items = [{value: '', label: '-- Select Guild --'}].concat(guilds.map(g => ({value: g.id, label: g.name || g.id})));
   if (_resetsGuildSel) _resetsGuildSel.destroy();
@@ -6535,6 +6614,8 @@ function bcLoad() {
     } else {
       _makeOceanGuildSel(guilds, '');
     }
+
+    loadMaintenanceConfig((wh.configs || []).find(c => c.event_type === 'ffxiv_maintenance'), guilds);
 
     // Resets
     const resetsCfg = (wh.configs || []).find(c => c.event_type === 'ffxiv_resets');

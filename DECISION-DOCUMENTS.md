@@ -1,5 +1,28 @@
 # QuestLog and Alfador Decisions
 
+## 2026-12-06 — Fluxer LFG updates and FFXIV maintenance notices
+
+The Dungeon Crawlers roster changed in QuestLog, but Fluxer rejected the
+message edit. Its original card used an absolute artwork URL while the
+roster edit sent a relative path. Use the existing artwork URL validator for
+edits and include the canonical start epoch so Fluxer displays the scheduled
+time in each viewer's timezone. Preserve the UTC fallback for other consumers.
+
+Add an initially disabled FFXIV Maintenance entry in Admin Broadcasts that
+uses the existing site admin and Fluxer guild/channel authorization. The
+requested destination is Casual Heroes FFXIV News (1503384995466491646).
+Poll the official North American Lodestone maintenance index every 15 minutes
+when enabled. Post upcoming game server and Lodestone outages. Keep separate
+regional windows in one card and edit by official notice identity. Match
+separate follow-ups only when the service and dated title identify a single
+original. Hold unrecognized date formats for source verification. Transient
+Fluxer edit failures are retried without posting a duplicate.
+
+Verify the original card edits in place with a join/leave, confirm the clock
+using a Fluxer client in another timezone, and confirm an initial notice and
+a changed notice share the same message ID. Disable the config to stop
+polling without removing past notices. No database schema migration is needed.
+
 ## 2026-12-02 — Validation and provider messages
 
 **Status.** Owner approved these fallback messages.
