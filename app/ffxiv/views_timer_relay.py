@@ -223,19 +223,24 @@ def api_ffxiv_timer_discord_relay(request):
     ))
     board = slot in ("board", "fluxer-board")
     fluxer = slot == "fluxer-board"
+    webhook_only = slot == "board" and guild == channel == ""
+    has_binding = all(isinstance(value, str) and SNOWFLAKE.fullmatch(value) for value in (guild, channel))
     if (not isinstance(event, str) or event not in TIMER_URLS
-            or not all(isinstance(value, str) and SNOWFLAKE.fullmatch(value) for value in (guild, channel))
+            or not (has_binding or webhook_only)
             or type(occurrence) is not int
             or (board and (event not in BOARD_EVENTS or embed is not None))
             or (not board and (event != OCEAN or slot != "ocean" or not _valid_embed(event, embed)))):
         return JsonResponse({"error": "Invalid timer request"}, status=400)
 
     with get_db_session() as db:
-        cfg = db.query(WebFluxerWebhookConfig).filter_by(
-            event_type=event, guild_id=guild, channel_id=channel, is_enabled=True,
-        ).first()
-        if (cfg is None or (not fluxer and not cfg.discord_webhook_url) or not db.query(WebFluxerGuildChannel).filter_by(
-                guild_id=guild, channel_id=channel).first()):
+        # Each allowlisted event has one saved configuration. A Discord-only
+        # request must match a configuration that has no Fluxer binding.
+        cfg = db.query(WebFluxerWebhookConfig).filter_by(event_type=event, is_enabled=True).first()
+        if (cfg is None or (cfg.guild_id or "") != guild or (cfg.channel_id or "") != channel
+                or (not fluxer and not cfg.discord_webhook_url)):
+            return JsonResponse({"error": "Timer destination not available"}, status=404)
+        if has_binding and not db.query(WebFluxerGuildChannel).filter_by(
+                guild_id=guild, channel_id=channel).first():
             return JsonResponse({"error": "Timer destination not available"}, status=404)
         now = int(time.time())
         options = stored_settings(event, cfg.message_template, cfg.embed_title, fluxer=fluxer)

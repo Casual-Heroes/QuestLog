@@ -328,3 +328,61 @@ class TimerRelayTests(SimpleTestCase):
         self.set_ocean_options(None)
         self.assertJSONEqual(self.request().content, {"ok": True, "delivery": "disabled"})
         self.send.assert_not_called()
+
+    def test_webhook_only_timers_use_the_saved_discord_destination(self):
+        with Session(self.engine) as db, db.begin():
+            ocean = db.query(relay.WebFluxerWebhookConfig).filter_by(event_type="ffxiv_ocean").one()
+            ocean.guild_id = ocean.channel_id = ocean.message_template = None
+            for event in ("ffxiv_gathering", "ffxiv_resets"):
+                db.add(relay.WebFluxerWebhookConfig(
+                    event_type=event, label=event, guild_id="", channel_id="",
+                    discord_webhook_url="fernet:fixture", is_enabled=True, created_at=0, updated_at=0,
+                ))
+
+        self.send.return_value = SimpleNamespace(status_code=200, json=lambda: {"id": "67890"})
+        for event in ("ffxiv_ocean", "ffxiv_gathering", "ffxiv_resets"):
+            with self.subTest(event=event):
+                payload = {**self.payload, "event": event, "slot": "board", "guild_id": "",
+                           "channel_id": "", "occurrence": NOW, "embed": None}
+                self.assertJSONEqual(self.request(payload=payload).content, {"ok": True, "delivery": "updated"})
+                self.assertJSONEqual(self.request(payload=payload).content, {"ok": True, "delivery": "unchanged"})
+                self.assertEqual(self.send.call_args.args, (WEBHOOK,))
+        self.assertEqual(self.send.call_count, 3)
+
+    def test_webhook_only_cannot_bypass_a_saved_fluxer_binding(self):
+        payload = {**self.payload, "slot": "board", "guild_id": "", "channel_id": "",
+                   "occurrence": NOW, "embed": None}
+        self.assertEqual(self.request(payload=payload).status_code, 404)
+        self.assertEqual(self.request(payload={**payload, "guild_id": "11"}).status_code, 400)
+        self.assertEqual(self.request(payload={**payload, "slot": "fluxer-board"}).status_code, 400)
+        self.assertEqual(self.request(payload=payload, secret="incorrect").status_code, 401)
+        self.decrypt.assert_not_called()
+        self.send.assert_not_called()
+
+    def test_missing_or_stale_binding_cannot_select_another_destination(self):
+        with Session(self.engine) as db, db.begin():
+            db.query(relay.WebFluxerGuildChannel).delete()
+        payload = {**self.payload, "slot": "board", "occurrence": NOW, "embed": None}
+        self.assertEqual(self.request(payload=payload).status_code, 404)
+        with Session(self.engine) as db, db.begin():
+            cfg = db.query(relay.WebFluxerWebhookConfig).filter_by(event_type="ffxiv_ocean").one()
+            cfg.guild_id = None
+            cfg.channel_id = None
+            cfg.discord_webhook_url = None
+        self.assertEqual(self.request(payload={**payload, "guild_id": "", "channel_id": ""}).status_code, 404)
+        self.decrypt.assert_not_called()
+        self.send.assert_not_called()
+
+    def test_webhook_only_registration_alert_still_obeys_its_window(self):
+        with Session(self.engine) as db, db.begin():
+            cfg = db.query(relay.WebFluxerWebhookConfig).filter_by(event_type="ffxiv_ocean").one()
+            cfg.guild_id = cfg.channel_id = None
+        payload = {**self.payload, "slot": "board", "guild_id": "", "channel_id": "", "embed": None}
+        with patch.object(relay.time, "time", return_value=OCCURRENCE - 901):
+            early = {**payload, "occurrence": OCCURRENCE - 901}
+            self.assertJSONEqual(self.request(payload=early).content, {"ok": True, "delivery": "no_changes"})
+        self.send.assert_not_called()
+        payload["occurrence"] = NOW
+        self.assertJSONEqual(self.request(payload=payload).content, {"ok": True, "delivery": "sent"})
+        self.assertJSONEqual(self.request(payload=payload).content, {"ok": True, "delivery": "already_sent"})
+        self.send.assert_called_once()
