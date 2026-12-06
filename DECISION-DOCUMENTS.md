@@ -2661,3 +2661,24 @@ the current main requirements passed. Bandit
 reported the same existing SQL-pattern warning on the baseline and the
 candidate. A production candidate still needs the exact-revision CI
 and Windows verification gates.
+
+## 2026-12-06 — Fluxer FFXIV live timer boards
+
+Enabling gathering for Discord also resumed one post per node in Fluxer.
+Use one editable live board per enabled Gathering and Daily / Weekly Reset
+destination on Fluxer. This replaces the bot's per-node and per-reset
+posts. Admin Broadcasts has separate delivery modes for Fluxer and
+Discord, with Live board, Batched digest, and Off. Gathering filters
+and board sections apply to both platforms. The existing Fluxer reset
+cadence and Discord reset cadence stay independently configurable.
+
+The bot requests a Fluxer board refresh using the existing local relay.
+The relay enforces the configured guild/channel match and sends to
+Fluxer through QuestLog's existing bot credential. Each platform has
+independent message receipts and Discord keeps its saved board IDs.
+Ocean Fishing and Lodestone maintenance use their existing paths.
+
+Verify simultaneous spawns make one board update, retries keep the
+same Fluxer message ID, other guilds are denied, and Ocean Fishing
+still sends an individual registration alert. Update QuestLog before
+the Fluxer bot. No credential or schema changes are required.

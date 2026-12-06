@@ -120,18 +120,19 @@ class TimerRelayTests(SimpleTestCase):
             self.assertJSONEqual(self.request().content, {"ok": True, "delivery": "sent"})
         self.assertEqual(self.send.call_count, 2)
 
-    def make_board_request(self, event, now=NOW, *, options=None, old_slot=None):
+    def make_board_request(self, event, now=NOW, *, options=None, old_slot=None,
+                           webhook="fernet:fixture", guild="11"):
         with Session(self.engine) as db, db.begin():
             cfg = db.query(relay.WebFluxerWebhookConfig).filter_by(event_type=event).first()
             if cfg is None:
                 db.add(relay.WebFluxerWebhookConfig(
                     event_type=event, label=event, guild_id="11", channel_id="22",
-                    discord_webhook_url="fernet:fixture", is_enabled=True, created_at=0, updated_at=0,
+                    discord_webhook_url=webhook, is_enabled=True, created_at=0, updated_at=0,
                     message_template=json.dumps(options) if options is not None else None,
                 ))
         with patch.object(relay.time, "time", return_value=now):
             payload = {**self.payload, "event": event, "slot": old_slot or "board",
-                       "occurrence": now, "embed": None}
+                       "occurrence": now, "embed": None, "guild_id": guild}
             return self.request(payload=payload)
 
     def test_reset_board_creates_once_and_edits_same_message_next_day(self):
@@ -217,3 +218,52 @@ class TimerRelayTests(SimpleTestCase):
         self.assertIn(f"<t:{tuesday}:F>", after["fields"][0]["value"])
         self.assertNotIn("**Daily**", str(after["fields"]))
         self.assertEqual(after, same)
+
+    @override_settings(FLUXER_BOT_TOKEN="fixture", FLUXER_API_BASE="https://api.fluxer.app", FLUXER_API_VERSION="1")
+    def test_fluxer_board_can_create_and_edit_without_a_discord_webhook(self):
+        result = SimpleNamespace(status_code=200, json=lambda: {"id": "67890"})
+        self.send.return_value = result
+        url = "https://api.fluxer.app/v1/channels/22/messages"
+        with patch.object(relay.requests, "patch", return_value=result) as edit:
+            response = self.make_board_request("ffxiv_resets", old_slot="fluxer-board", webhook=None)
+            self.assertJSONEqual(response.content, {"ok": True, "delivery": "updated"})
+            self.assertEqual(self.send.call_args.args, (url,))
+            self.assertEqual(self.send.call_args.kwargs["headers"], {"Authorization": "Bot fixture"})
+            self.assertNotIn("params", self.send.call_args.kwargs)
+            self.assertFalse(self.send.call_args.kwargs["allow_redirects"])
+            self.assertJSONEqual(
+                self.make_board_request("ffxiv_resets", NOW + 30, old_slot="fluxer-board").content,
+                {"ok": True, "delivery": "unchanged"},
+            )
+            edit.assert_not_called()
+            self.assertEqual(self.make_board_request("ffxiv_resets", NOW + 86400,
+                                                     old_slot="fluxer-board").status_code, 200)
+            self.assertEqual(edit.call_args.args, (url + "/67890",))
+        self.decrypt.assert_not_called()
+        self.send.assert_called_once()
+
+    @override_settings(FLUXER_BOT_TOKEN="fixture")
+    def test_fluxer_board_rejects_other_guilds_and_respects_its_own_switch(self):
+        args = {"old_slot": "fluxer-board", "options": {"mode": "live", "fluxer_mode": "off"}}
+        self.assertEqual(self.make_board_request("ffxiv_gathering", guild="33", **args).status_code, 404)
+        self.assertJSONEqual(self.make_board_request("ffxiv_gathering", **args).content,
+                             {"ok": True, "delivery": "disabled"})
+        self.send.assert_not_called()
+
+    @override_settings(FLUXER_BOT_TOKEN="fixture")
+    def test_fluxer_and_discord_board_receipts_are_independent(self):
+        self.send.return_value = SimpleNamespace(status_code=200, json=lambda: {"id": "67890"})
+        self.assertEqual(self.make_board_request("ffxiv_resets", old_slot="fluxer-board").status_code, 200)
+        self.assertEqual(self.make_board_request("ffxiv_resets").status_code, 200)
+        self.assertEqual(self.send.call_count, 2)
+
+    @override_settings(FLUXER_BOT_TOKEN="fixture")
+    def test_fluxer_digest_deduplicates_while_discord_is_off(self):
+        midnight = NOW // 4200 * 4200
+        args = {"old_slot": "fluxer-board", "options": {"mode": "off", "fluxer_mode": "digest"}, "webhook": None}
+        self.assertEqual(self.make_board_request("ffxiv_gathering", midnight + 15, **args).status_code, 200)
+        self.assertJSONEqual(self.make_board_request("ffxiv_gathering", midnight + 30, **args).content,
+                             {"ok": True, "delivery": "already_sent"})
+        embed = self.send.call_args.kwargs["json"]["embeds"][0]
+        self.assertEqual([field["name"] for field in embed["fields"]], ["Just Spawned"])
+        self.send.assert_called_once()

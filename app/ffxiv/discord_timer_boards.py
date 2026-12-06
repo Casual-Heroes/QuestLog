@@ -1,4 +1,4 @@
-"""Configuration and server-rendered messages for Discord FFXIV timers."""
+"""Configuration and server-rendered messages for Discord and Fluxer FFXIV timers."""
 import json
 import re
 from functools import lru_cache
@@ -24,11 +24,12 @@ def board_settings(event: str, raw: dict) -> dict:
                  "job": "", "kind": "", "items": ""}
                 if event == GATHERING else
                 {"mode": "live", "sections": ["recent", "next"], "cadences": ["daily", "weekly"]})
+    defaults["fluxer_mode"] = "live"
     if not isinstance(raw, dict) or raw.keys() - defaults.keys():
-        raise ValueError("Invalid FFXIV Discord settings.")
+        raise ValueError("Invalid FFXIV broadcast settings.")
     options = {**defaults, **raw}
-    if options["mode"] not in ("live", "digest", "off"):
-        raise ValueError("Select a valid Discord delivery mode.")
+    if any(options[key] not in ("live", "digest", "off") for key in ("mode", "fluxer_mode")):
+        raise ValueError("Select a valid broadcast delivery mode.")
     choices = GATHER_SECTIONS if event == GATHERING else RESET_SECTIONS
     options["sections"] = _selection(options["sections"], choices, "board sections")
     if event == RESETS:
@@ -52,17 +53,16 @@ def _selection(value: list, choices, label: str) -> list:
     return [item for item in choices if item in value]
 
 
-def stored_settings(event: str, stored: str | None, reset_flags: str | None) -> dict:
-    if stored:
-        try:
-            return board_settings(event, json.loads(stored))
-        except ValueError:
-            # An invalid persisted configuration cannot start a new broadcast.
-            return board_settings(event, {"mode": "off"})
-    settings = board_settings(event, {})
-    if event == RESETS and reset_flags:
-        settings["cadences"] = [kind for kind in RESET_INTERVALS if kind in reset_flags.split(",")]
-    return settings
+def stored_settings(event: str, stored: str | None, reset_flags: str | None, *, fluxer=False) -> dict:
+    try:
+        options = board_settings(event, json.loads(stored) if stored else {})
+    except ValueError:
+        return board_settings(event, {"mode": "off", "fluxer_mode": "off"})
+    if fluxer:
+        options["mode"] = options["fluxer_mode"]
+    if event == RESETS and reset_flags and (fluxer or not stored):
+        options["cadences"] = [kind for kind in RESET_INTERVALS if kind in reset_flags.split(",")]
+    return options
 
 
 @lru_cache(maxsize=1)

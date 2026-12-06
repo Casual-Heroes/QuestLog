@@ -1,4 +1,4 @@
-"""Server-side Discord delivery for the three configured FFXIV timers."""
+"""Server-side FFXIV delivery to configured Discord and Fluxer channels."""
 import hashlib
 import hmac
 import json
@@ -143,10 +143,10 @@ def _retry_after(result):
 def _board_error(result, key, now, message_id):
     if result.status_code == 429:
         _board_finish(key, now, retry_at=now + _retry_after(result))
-        return JsonResponse({"error": "Discord rate limited the board"}, status=429)
+        return JsonResponse({"error": "Provider rate limited the board"}, status=429)
     if result.status_code == 404 and message_id:
         try:
-            missing = result.json().get("code") == 10008
+            missing = result.json().get("code") in (10008, "UNKNOWN_MESSAGE")
         except (ValueError, AttributeError):
             missing = False
         if missing:
@@ -154,33 +154,38 @@ def _board_error(result, key, now, message_id):
             return JsonResponse({"error": "Board message deleted"}, status=409)
     if 400 <= result.status_code < 500:
         _board_finish(key, now, retry_at=now + 120)
-    return JsonResponse({"error": "Discord rejected board delivery"}, status=502)
+    return JsonResponse({"error": "Provider rejected board delivery"}, status=502)
 
 
-def _update_board(key, destination, payload, now, event):
+def _update_board(key, destination, payload, now, event, *, fluxer_headers=None):
+    platform = "Fluxer" if fluxer_headers else "Discord"
     fingerprint = hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
     claim, message_id = _board_claim(key, fingerprint, now)
     if claim == "creation_unconfirmed":
-        return JsonResponse({"error": "Verify the initial board delivery in Discord"}, status=409)
+        return JsonResponse({"error": "Verify the initial board delivery in the configured channel"}, status=409)
     if claim != "send":
         return JsonResponse({"ok": True, "delivery": claim})
     try:
+        kwargs = {"json": payload, "timeout": (3, 5), "allow_redirects": False}
+        if fluxer_headers:
+            kwargs["headers"] = fluxer_headers
         if message_id:
-            result = requests.patch(f"{destination}/messages/{message_id}", json=payload,
-                                    timeout=(3, 5), allow_redirects=False)
+            edit_base = destination if fluxer_headers else f"{destination}/messages"
+            result = requests.patch(f"{edit_base}/{message_id}", **kwargs)
         else:
-            result = requests.post(destination, params={"wait": "true"}, json=payload,
-                                   timeout=(3, 5), allow_redirects=False)
+            if not fluxer_headers:
+                kwargs["params"] = {"wait": "true"}
+            result = requests.post(destination, **kwargs)
         if not 200 <= result.status_code < 300:
-            logger.warning("FFXIV Discord board rejected event=%s status=%s", event, result.status_code)
+            logger.warning("FFXIV %s board rejected event=%s status=%s", platform, event, result.status_code)
             return _board_error(result, key, now, message_id)
         if not message_id:
             message_id = result.json().get("id")
             if not isinstance(message_id, str) or not SNOWFLAKE.fullmatch(message_id):
-                raise ValueError("Missing Discord message ID")
+                raise ValueError("Missing board message ID")
     except (requests.RequestException, ValueError, AttributeError) as error:
-        logger.warning("FFXIV Discord board delivery unconfirmed event=%s action=%s error=%s",
-                       event, "edit" if message_id else "create", type(error).__name__)
+        logger.warning("FFXIV %s board delivery unconfirmed event=%s action=%s error=%s",
+                       platform, event, "edit" if message_id else "create", type(error).__name__)
         return JsonResponse({"error": "Board delivery could not be confirmed"}, status=502)
     _board_finish(key, now, message=message_id, fingerprint=fingerprint, retry_at=0)
     return JsonResponse({"ok": True, "delivery": "updated"})
@@ -217,10 +222,11 @@ def api_ffxiv_timer_discord_relay(request):
         "event", "guild_id", "channel_id", "slot", "occurrence", "embed",
     ))
     board = isinstance(event, str) and event in BOARD_EVENTS
+    fluxer = board and slot == "fluxer-board"
     if (not isinstance(event, str) or event not in TIMER_URLS
             or not all(isinstance(value, str) and SNOWFLAKE.fullmatch(value) for value in (guild, channel))
             or type(occurrence) is not int
-            or (board and (slot != "board" or embed is not None))
+            or (board and (slot not in ("board", "fluxer-board") or embed is not None))
             or (not board and (slot != "ocean" or not _valid_embed(event, embed)))):
         return JsonResponse({"error": "Invalid timer request"}, status=400)
 
@@ -228,21 +234,34 @@ def api_ffxiv_timer_discord_relay(request):
         cfg = db.query(WebFluxerWebhookConfig).filter_by(
             event_type=event, guild_id=guild, channel_id=channel, is_enabled=True,
         ).first()
-        if (cfg is None or not cfg.discord_webhook_url or not db.query(WebFluxerGuildChannel).filter_by(
+        if (cfg is None or (not fluxer and not cfg.discord_webhook_url) or not db.query(WebFluxerGuildChannel).filter_by(
                 guild_id=guild, channel_id=channel).first()):
             return JsonResponse({"error": "Timer destination not available"}, status=404)
         now = int(time.time())
         if board:
             if not -5 <= now - occurrence <= 90:
                 return JsonResponse({"error": "Board request expired"}, status=409)
-            options = stored_settings(event, cfg.message_template, cfg.embed_title)
+            options = stored_settings(event, cfg.message_template, cfg.embed_title, fluxer=fluxer)
             if options["mode"] == "off":
                 return JsonResponse({"ok": True, "delivery": "disabled"})
         elif (occurrence - 1593302400) % 7200 != 0 or not -900 <= now - occurrence < 0:
             return JsonResponse({"error": "Timer occurrence expired or invalid"}, status=409)
-        destination = read_webhook_secret(cfg.discord_webhook_url)
+        webhook = None if fluxer else read_webhook_secret(cfg.discord_webhook_url)
 
-    if not destination or not DISCORD_WEBHOOK.fullmatch(destination):
+    fluxer_headers = None
+    platform = "Fluxer" if fluxer else "Discord"
+    if fluxer:
+        base = settings.FLUXER_API_BASE.rstrip("/")
+        version = str(settings.FLUXER_API_VERSION)
+        token = settings.FLUXER_BOT_TOKEN
+        if not token or not base.startswith("https://") or not version.isdecimal():
+            logger.warning("FFXIV Fluxer timer destination unavailable event=%s guild=%s", event, guild)
+            return JsonResponse({"error": "Timer destination not available"}, status=503)
+        destination = f"{base}/v{version}/channels/{channel}/messages"
+        fluxer_headers = {"Authorization": f"Bot {token}"}
+    elif webhook and DISCORD_WEBHOOK.fullmatch(webhook):
+        destination = webhook
+    else:
         logger.warning("FFXIV Discord timer destination unavailable event=%s guild=%s", event, guild)
         return JsonResponse({"error": "Timer destination not available"}, status=503)
 
@@ -256,9 +275,10 @@ def api_ffxiv_timer_discord_relay(request):
     scope = event if board else slot
     digest = hashlib.sha256(f"{guild}:{channel}:{scope}:{destination}".encode()).hexdigest()
     if board and options["mode"] == "live":
-        return _update_board("ffxiv_discord_board:" + digest, destination, payload, now, event)
+        key = f"ffxiv_{platform.lower()}_board:{digest}"
+        return _update_board(key, destination, payload, now, event, fluxer_headers=fluxer_headers)
 
-    key = "ffxiv_discord_relay:" + digest
+    key = f"ffxiv_{platform.lower()}_relay:{digest}"
     claim = _claim(key, occurrence, now)
     if claim == "sent":
         return JsonResponse({"ok": True, "delivery": "already_sent"})
@@ -270,18 +290,19 @@ def api_ffxiv_timer_discord_relay(request):
     # A network timeout or an upstream 5xx can occur after Discord accepts the
     # post. Preserve the claim for this occurrence to avoid duplicate alerts.
     try:
-        result = requests.post(destination, json=payload,
-                               timeout=(3, 5), allow_redirects=False)
+        kwargs = {"headers": fluxer_headers} if fluxer else {}
+        result = requests.post(destination, json=payload, timeout=(3, 5),
+                               allow_redirects=False, **kwargs)
     except requests.RequestException as error:
-        logger.warning("FFXIV Discord timer delivery unconfirmed event=%s guild=%s error=%s",
-                       event, guild, type(error).__name__)
-        return JsonResponse({"error": "Discord delivery could not be confirmed"}, status=502)
+        logger.warning("FFXIV %s timer delivery unconfirmed event=%s guild=%s error=%s",
+                       platform, event, guild, type(error).__name__)
+        return JsonResponse({"error": "Timer delivery could not be confirmed"}, status=502)
     if result.status_code == 429:
         _finish(key, occurrence, "retry", after=time.time() + _retry_after(result))
-        return JsonResponse({"error": "Discord rate limited the alert"}, status=429)
+        return JsonResponse({"error": "Provider rate limited the alert"}, status=429)
     if not 200 <= result.status_code < 300:
-        logger.warning("FFXIV Discord timer rejected event=%s guild=%s status=%s", event, guild, result.status_code)
-        return JsonResponse({"error": "Discord rejected timer delivery"}, status=502)
+        logger.warning("FFXIV %s timer rejected event=%s guild=%s status=%s", platform, event, guild, result.status_code)
+        return JsonResponse({"error": "Provider rejected timer delivery"}, status=502)
     _finish(key, occurrence, "sent")
-    logger.info("FFXIV Discord timer delivered event=%s guild=%s occurrence=%s", event, guild, occurrence)
+    logger.info("FFXIV %s timer delivered event=%s guild=%s occurrence=%s", platform, event, guild, occurrence)
     return JsonResponse({"ok": True, "delivery": "sent"})
