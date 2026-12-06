@@ -5520,7 +5520,7 @@ function renderBotStats(d) {
     <h3 class="text-sm font-semibold text-gray-300 uppercase tracking-wider mb-1 flex items-center gap-2">
       <i class="fas fa-fish text-blue-400"></i>FFXIV Ocean Fishing Alerts
     </h3>
-    <p class="text-gray-400 text-sm mb-4">Posts when registration opens (45 min before departure) with route, stops, time-of-day, and blue/achievement fish info.</p>
+    <p class="text-gray-400 text-sm mb-4">Show the next voyage, registration time, stops, and fish. Registration opens 15 minutes before departure.</p>
     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
       <div>
         <label class="text-sm text-gray-300 mb-1 block"><img src="{% static 'img/siteassets/fluxer-favicon.png' %}" data-csp-style-642fb0646901 alt="Fluxer"> Fluxer Guild</label>
@@ -5533,6 +5533,18 @@ function renderBotStats(d) {
         <label class="text-sm text-gray-300 mb-1 block"><i class="fab fa-discord text-indigo-400 mr-1"></i>Discord Webhook URL</label>
         <input type="text" id="ocean-discord-webhook" placeholder="https://discord.com/api/webhooks/..." class="w-full bg-neutral-800 border border-neutral-700 text-white rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
         <p class="text-xs text-gray-500 mt-1">Create a webhook in Discord channel settings and paste the URL here.</p>
+        <label for="ocean-timer-fluxer_mode" class="block mt-3 mb-1 text-sm text-gray-300">Fluxer delivery</label>
+        <select id="ocean-timer-fluxer_mode" class="bg-neutral-800 border border-neutral-700 text-white rounded-lg px-3 py-2 text-sm w-full">
+          <option value="live">Live board</option>
+          <option value="digest">Registration alert</option>
+          <option value="off">Off</option>
+        </select>
+        <label for="ocean-timer-mode" class="block mt-3 mb-1 text-sm text-gray-300">Discord delivery</label>
+        <select id="ocean-timer-mode" class="bg-neutral-800 border border-neutral-700 text-white rounded-lg px-3 py-2 text-sm w-full">
+          <option value="live">Live board</option>
+          <option value="digest">Registration alert</option>
+          <option value="off">Off</option>
+        </select>
       </div>
     </div>
     <div class="flex items-center gap-3 mt-4">
@@ -6675,6 +6687,7 @@ function bcLoad() {
     const oceanCfg = (wh.configs || []).find(c => c.event_type === 'ffxiv_ocean');
     if (oceanCfg) {
       _oceanConfig = oceanCfg;
+      loadFfxivTimerOptions('ocean', oceanCfg);
       document.getElementById('ocean-fluxer-current').textContent = oceanCfg.channel_name || oceanCfg.channel_id || 'not set';
       document.getElementById('ocean-enabled').checked = oceanCfg.is_enabled;
       document.getElementById('ocean-discord-webhook').value = oceanCfg.discord_webhook_url || '';
@@ -6880,7 +6893,9 @@ function loadFfxivTimerOptions(prefix, config) {
 function readFfxivTimerOptions(prefix) {
   const value = key => ffxivTimerControl(prefix, key).value;
   const selected = key => Array.from(ffxivTimerControl(prefix, key).querySelectorAll('input:checked'), input => input.value);
-  const options = {mode: value('mode'), fluxer_mode: value('fluxer_mode'), sections: selected('sections')};
+  const options = {mode: value('mode'), fluxer_mode: value('fluxer_mode')};
+  if (prefix === 'ocean') return options;
+  options.sections = selected('sections');
   if (prefix === 'gathering') {
     return {...options, expansion: Number(value('expansion')), job: value('job'),
       kind: value('kind'), items: value('items').trim()};
@@ -6927,7 +6942,8 @@ function oceanSaveChannels() {
     method: 'PUT',
     headers: {'Content-Type': 'application/json'},
     body: JSON.stringify({guild_id: guildId, channel_id: channelId, channel_name: _oceanChannelName,
-      is_enabled: isEnabled, discord_webhook_url: discordWebhook}),
+      is_enabled: isEnabled, discord_webhook_url: discordWebhook,
+      message_template: JSON.stringify(readFfxivTimerOptions('ocean'))}),
   }).then(r => r.json()).then(d => {
     if (d.success) {
       _oceanConfig = d.config;

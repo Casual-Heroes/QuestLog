@@ -6,9 +6,11 @@ from pathlib import Path
 
 GATHERING = "ffxiv_gathering"
 RESETS = "ffxiv_resets"
-BOARD_EVENTS = {GATHERING, RESETS}
+OCEAN = "ffxiv_ocean"
+BOARD_EVENTS = {GATHERING, RESETS, OCEAN}
 GATHER_URL = "https://questlog.casual-heroes.com/ffxiv/tools/gathering/"
 RESET_URL = "https://questlog.casual-heroes.com/ffxiv/tools/resets/"
+OCEAN_URL = "https://questlog.casual-heroes.com/ffxiv/tools/ocean-fishing/"
 DAY = 86400
 ET_HOUR = 175
 ET_DAY = 24 * ET_HOUR
@@ -20,16 +22,18 @@ NODE_TYPES = ("Unspoiled", "Legendary", "Ephemeral")
 
 def board_settings(event: str, raw: dict) -> dict:
     """Validate and canonicalize the settings posted by the authorized admin."""
-    defaults = ({"mode": "live", "sections": ["spawned", "active"], "expansion": 0,
-                 "job": "", "kind": "", "items": ""}
-                if event == GATHERING else
-                {"mode": "live", "sections": ["recent", "next"], "cadences": ["daily", "weekly"]})
-    defaults["fluxer_mode"] = "live"
+    defaults = {"mode": "live", "fluxer_mode": "live"}
+    if event == GATHERING:
+        defaults.update(sections=["spawned", "active"], expansion=0, job="", kind="", items="")
+    elif event == RESETS:
+        defaults.update(sections=["recent", "next"], cadences=["daily", "weekly"])
     if not isinstance(raw, dict) or raw.keys() - defaults.keys():
         raise ValueError("Invalid FFXIV broadcast settings.")
     options = {**defaults, **raw}
     if any(options[key] not in ("live", "digest", "off") for key in ("mode", "fluxer_mode")):
         raise ValueError("Select a valid broadcast delivery mode.")
+    if event == OCEAN:
+        return options
     choices = GATHER_SECTIONS if event == GATHERING else RESET_SECTIONS
     options["sections"] = _selection(options["sections"], choices, "board sections")
     if event == RESETS:
@@ -175,3 +179,39 @@ def reset_snapshot(options: dict, now: int) -> tuple[dict, int] | None:
                    for section, lines in sections.items()],
         "footer": {"text": "QuestLog FFXIV Resets"},
     }, latest)
+
+
+def ocean_snapshot(options: dict, now: int) -> tuple[dict, int] | None:
+    # Use the same rotation and fish catalog as the Ocean Fishing page.
+    from app.ffxiv.views_ffxiv import (
+        _OF_REGISTRATION_OFFSET, _OF_ROUTES, _get_window_index, _window_start,
+    )
+
+    _, current_window = _get_window_index(now)
+    next_window = current_window + 1
+    departure = _window_start(next_window)
+    registration = departure - _OF_REGISTRATION_OFFSET
+    is_open = registration <= now < departure
+    if options["mode"] == "digest" and not is_open:
+        return None
+
+    route = _OF_ROUTES[next_window % len(_OF_ROUTES)]
+    title = "Ocean Fishing · Registration Open" if is_open else "Ocean Fishing · Next Voyage"
+    register = f"Open until <t:{departure}:t>" if is_open else f"Opens <t:{registration}:F> · <t:{registration}:R>"
+    fields = [
+        _field("Registration", register),
+        _field("Departure", f"<t:{departure}:F> · <t:{departure}:R>"),
+        _field("Stops", "\n".join(f"{stop} ({daylight})" for stop, daylight in zip(route["stops"], route["times"]))),
+    ]
+    if route["blue_fish"]:
+        fields.append(_field("Blue Fish", ", ".join(route["blue_fish"])))
+    if route["achievement_fish"]:
+        fields.append(_field("Achievement Fish", ", ".join(fish["name"] for fish in route["achievement_fish"])))
+    return ({
+        "title": title,
+        "url": OCEAN_URL,
+        "description": f'**{route["name"]}** · Board at the Limsa Lominsa Lower Decks (hawker’s stall).',
+        "color": 0x5865F2 if route["color"] == "indigo" else 0xED4245,
+        "fields": fields,
+        "footer": {"text": "QuestLog Ocean Fishing"},
+    }, departure)

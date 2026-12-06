@@ -29,6 +29,7 @@ class TimerRelayTests(SimpleTestCase):
             db.add(relay.WebFluxerWebhookConfig(
                 event_type="ffxiv_ocean", label="Ocean", guild_id="11", channel_id="22",
                 discord_webhook_url="fernet:fixture", is_enabled=True, created_at=0, updated_at=0,
+                message_template='{"mode": "digest"}',
             ))
 
         @contextmanager
@@ -119,6 +120,11 @@ class TimerRelayTests(SimpleTestCase):
         with patch.object(relay.time, "time", return_value=NOW + 2):
             self.assertJSONEqual(self.request().content, {"ok": True, "delivery": "sent"})
         self.assertEqual(self.send.call_count, 2)
+
+    def set_ocean_options(self, options):
+        with Session(self.engine) as db, db.begin():
+            cfg = db.query(relay.WebFluxerWebhookConfig).filter_by(event_type="ffxiv_ocean").one()
+            cfg.message_template = None if options is None else json.dumps(options)
 
     def make_board_request(self, event, now=NOW, *, options=None, old_slot=None,
                            webhook="fernet:fixture", guild="11"):
@@ -267,3 +273,58 @@ class TimerRelayTests(SimpleTestCase):
         embed = self.send.call_args.kwargs["json"]["embeds"][0]
         self.assertEqual([field["name"] for field in embed["fields"]], ["Just Spawned"])
         self.send.assert_called_once()
+
+    def test_ocean_board_edits_same_message_at_registration_and_departure(self):
+        from app.ffxiv.views_ffxiv import _OF_ROUTES, _get_window_index, _window_start
+
+        self.set_ocean_options(None)
+        result = SimpleNamespace(status_code=200, json=lambda: {"id": "67890"})
+        self.send.return_value = result
+        before_open = OCCURRENCE - 901
+        with patch.object(relay.requests, "patch", return_value=result) as edit:
+            response = self.make_board_request("ffxiv_ocean", before_open)
+            self.assertJSONEqual(response.content, {"ok": True, "delivery": "updated"})
+            embed = self.send.call_args.kwargs["json"]["embeds"][0]
+            self.assertIn("Next Voyage", embed["title"])
+            _, voyage = _get_window_index(OCCURRENCE)
+            route = _OF_ROUTES[voyage % len(_OF_ROUTES)]
+            self.assertIn(route["name"], embed["description"])
+            self.assertIn(route["stops"][0], str(embed["fields"]))
+            self.assertIn(f"<t:{OCCURRENCE - 900}:F>", str(embed["fields"]))
+
+            self.assertEqual(self.make_board_request("ffxiv_ocean", OCCURRENCE - 900).status_code, 200)
+            self.assertEqual(edit.call_args.args, (WEBHOOK + "/messages/67890",))
+            self.assertIn("Registration Open", edit.call_args.kwargs["json"]["embeds"][0]["title"])
+            self.assertJSONEqual(self.make_board_request("ffxiv_ocean", OCCURRENCE - 30).content,
+                                 {"ok": True, "delivery": "unchanged"})
+
+            self.assertEqual(self.make_board_request("ffxiv_ocean", OCCURRENCE).status_code, 200)
+            self.assertEqual(edit.call_args.args, (WEBHOOK + "/messages/67890",))
+            following = edit.call_args.kwargs["json"]["embeds"][0]
+            self.assertIn("Next Voyage", following["title"])
+            self.assertIn(f"<t:{_window_start(voyage + 1)}:F>", str(following["fields"]))
+            self.send.assert_called_once()
+
+    def test_ocean_registration_alert_is_optional_and_deduplicates_with_legacy_bot(self):
+        self.assertJSONEqual(self.make_board_request("ffxiv_ocean", OCCURRENCE - 901).content,
+                             {"ok": True, "delivery": "no_changes"})
+        self.send.assert_not_called()
+        self.assertJSONEqual(self.request().content, {"ok": True, "delivery": "sent"})
+        self.assertJSONEqual(self.make_board_request("ffxiv_ocean", OCCURRENCE - 15).content,
+                             {"ok": True, "delivery": "already_sent"})
+        self.send.assert_called_once()
+
+    @override_settings(FLUXER_BOT_TOKEN="fixture")
+    def test_fluxer_ocean_board_can_use_live_mode_while_discord_is_off(self):
+        self.set_ocean_options({"mode": "off"})
+        self.send.return_value = SimpleNamespace(status_code=200, json=lambda: {"id": "67890"})
+        self.assertJSONEqual(self.make_board_request("ffxiv_ocean").content, {"ok": True, "delivery": "disabled"})
+        self.assertJSONEqual(self.make_board_request("ffxiv_ocean", old_slot="fluxer-board").content,
+                             {"ok": True, "delivery": "updated"})
+        self.assertTrue(self.send.call_args.args[0].endswith("/channels/22/messages"))
+        self.send.assert_called_once()
+
+    def test_default_live_mode_suppresses_legacy_registration_posts(self):
+        self.set_ocean_options(None)
+        self.assertJSONEqual(self.request().content, {"ok": True, "delivery": "disabled"})
+        self.send.assert_not_called()

@@ -16,8 +16,8 @@ from sqlalchemy.exc import IntegrityError
 
 from app.db import get_db_session
 from app.ffxiv.discord_timer_boards import (
-    BOARD_EVENTS, GATHERING, GATHER_URL, RESETS, RESET_URL,
-    gathering_snapshot, reset_snapshot, stored_settings,
+    BOARD_EVENTS, GATHERING, GATHER_URL, OCEAN, OCEAN_URL, RESETS, RESET_URL,
+    gathering_snapshot, ocean_snapshot, reset_snapshot, stored_settings,
 )
 from app.fluxer_guild.models import WebFluxerGuildChannel, WebFluxerWebhookConfig
 from app.lfg.lfg_delivery import read_webhook_secret
@@ -30,7 +30,7 @@ SNOWFLAKE = re.compile(r"[0-9]{1,20}")
 MENTION = re.compile(r"@(?:everyone|here)\b|<@[!&]?[0-9]+>", re.I)
 TIMER_URLS = {
     GATHERING: GATHER_URL,
-    "ffxiv_ocean": "https://questlog.casual-heroes.com/ffxiv/tools/ocean-fishing/",
+    OCEAN: OCEAN_URL,
     RESETS: RESET_URL,
 }
 
@@ -221,13 +221,13 @@ def api_ffxiv_timer_discord_relay(request):
     event, guild, channel, slot, occurrence, embed = (data[name] for name in (
         "event", "guild_id", "channel_id", "slot", "occurrence", "embed",
     ))
-    board = isinstance(event, str) and event in BOARD_EVENTS
-    fluxer = board and slot == "fluxer-board"
+    board = slot in ("board", "fluxer-board")
+    fluxer = slot == "fluxer-board"
     if (not isinstance(event, str) or event not in TIMER_URLS
             or not all(isinstance(value, str) and SNOWFLAKE.fullmatch(value) for value in (guild, channel))
             or type(occurrence) is not int
-            or (board and (slot not in ("board", "fluxer-board") or embed is not None))
-            or (not board and (slot != "ocean" or not _valid_embed(event, embed)))):
+            or (board and (event not in BOARD_EVENTS or embed is not None))
+            or (not board and (event != OCEAN or slot != "ocean" or not _valid_embed(event, embed)))):
         return JsonResponse({"error": "Invalid timer request"}, status=400)
 
     with get_db_session() as db:
@@ -238,14 +238,16 @@ def api_ffxiv_timer_discord_relay(request):
                 guild_id=guild, channel_id=channel).first()):
             return JsonResponse({"error": "Timer destination not available"}, status=404)
         now = int(time.time())
+        options = stored_settings(event, cfg.message_template, cfg.embed_title, fluxer=fluxer)
         if board:
             if not -5 <= now - occurrence <= 90:
                 return JsonResponse({"error": "Board request expired"}, status=409)
-            options = stored_settings(event, cfg.message_template, cfg.embed_title, fluxer=fluxer)
-            if options["mode"] == "off":
-                return JsonResponse({"ok": True, "delivery": "disabled"})
         elif (occurrence - 1593302400) % 7200 != 0 or not -900 <= now - occurrence < 0:
             return JsonResponse({"error": "Timer occurrence expired or invalid"}, status=409)
+        # During a rolling update the older bot can still request an
+        # individual Discord registration alert for this occurrence.
+        if options["mode"] == "off" or (not board and options["mode"] != "digest"):
+            return JsonResponse({"ok": True, "delivery": "disabled"})
         webhook = None if fluxer else read_webhook_secret(cfg.discord_webhook_url)
 
     fluxer_headers = None
@@ -266,13 +268,15 @@ def api_ffxiv_timer_discord_relay(request):
         return JsonResponse({"error": "Timer destination not available"}, status=503)
 
     if board:
-        snapshot = (gathering_snapshot if event == GATHERING else reset_snapshot)(options, now)
+        snapshot = {GATHERING: gathering_snapshot, RESETS: reset_snapshot, OCEAN: ocean_snapshot}[event](options, now)
         if snapshot is None:
             return JsonResponse({"ok": True, "delivery": "no_changes"})
         embed, occurrence = snapshot
 
     payload = {"embeds": [embed], "allowed_mentions": {"parse": []}}
-    scope = event if board else slot
+    # Retain the old Discord registration-alert receipt if that mode is
+    # selected, so a restart during registration cannot post it twice.
+    scope = "ocean" if event == OCEAN and options["mode"] == "digest" else event
     digest = hashlib.sha256(f"{guild}:{channel}:{scope}:{destination}".encode()).hexdigest()
     if board and options["mode"] == "live":
         key = f"ffxiv_{platform.lower()}_board:{digest}"

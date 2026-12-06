@@ -2682,3 +2682,23 @@ Verify simultaneous spawns make one board update, retries keep the
 same Fluxer message ID, other guilds are denied, and Ocean Fishing
 still sends an individual registration alert. Update QuestLog before
 the Fluxer bot. No credential or schema changes are required.
+
+## 2026-12-06 — Ocean Fishing live board
+
+Ocean Fishing uses one live board per enabled Fluxer or Discord
+destination. It shows the next voyage, viewer-local registration and
+departure times, route stops, and fish from QuestLog's existing Ocean
+Fishing schedule. The same message updates when registration opens
+15 minutes before departure and again when the next voyage takes over.
+
+Each platform can select Live board, Registration alert, or Off in
+Admin Broadcasts. The alert sends once during the registration window.
+The existing Discord registration receipt carries forward for users
+who keep that delivery mode. The Fluxer bot requests refreshes through
+the existing guild-scoped relay, and the relay keeps each platform's
+board message ID across restarts.
+
+Test creation before registration, in-place updates at both schedule
+boundaries, provider-specific delivery settings, and the existing
+Discord retry and duplicate protections. Update QuestLog before the
+Fluxer bot. No schema or credential changes are required.
