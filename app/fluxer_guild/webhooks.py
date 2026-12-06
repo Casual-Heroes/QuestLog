@@ -430,13 +430,15 @@ def build_lfg_embed_data(creator: str, game_name: str, title: str, description: 
         _label = f"{_icon} {_sel_key}" if _icon else _sel_key
         fields.append({"name": _label, "value": _sel_str, "inline": True})
 
+    scheduled_timestamp = None
     # When and Duration - skip for survival games (servers are always-on, no session concept)
     if not _is_survival_game:
         if scheduled_time:
             try:
                 dt = datetime.fromtimestamp(int(scheduled_time), tz=timezone.utc)
                 fields.append({"name": "📅 When", "value": dt.strftime("%a, %b %-d at %-I:%M %p UTC"), "inline": True})
-            except (ValueError, TypeError, OSError):
+                scheduled_timestamp = int(dt.timestamp())
+            except (ValueError, TypeError, OSError, OverflowError):
                 pass
         else:
             fields.append({"name": "📅 When", "value": "Now / Flexible", "inline": True})
@@ -584,6 +586,8 @@ def build_lfg_embed_data(creator: str, game_name: str, title: str, description: 
         "fields": fields,
         "footer": footer,
     }
+    if scheduled_timestamp is not None:
+        embed_data["lfg_scheduled_time"] = scheduled_timestamp
     if game_image_url:
         embed_data["thumbnail"] = game_image_url
     if group_id:
@@ -672,6 +676,7 @@ def queue_lfg_embed_edit_for_group(group_id: int, group_platform: str = 'web',
                 lfg_url = f"https://questlog.casual-heroes.com/lfg/{group.share_token or group.id}/"
                 is_full = group.status == 'full'
 
+                from app.lfg.lfg_delivery import _platform_thumbnail
                 from app.questlog_web.views_discovery import _parse_role_schema
                 embed_data = build_lfg_embed_data(
                     creator=creator_name,
@@ -682,7 +687,7 @@ def queue_lfg_embed_edit_for_group(group_id: int, group_platform: str = 'web',
                     current_size=group.current_size,
                     scheduled_time=group.scheduled_time,
                     lfg_url=lfg_url,
-                    game_image_url=group.game_image_url,
+                    game_image_url=_platform_thumbnail(group.game_image_url),
                     use_roles=group.use_roles or False,
                     tanks_needed=group.tanks_needed or 0,
                     healers_needed=group.healers_needed or 0,
@@ -694,6 +699,7 @@ def queue_lfg_embed_edit_for_group(group_id: int, group_platform: str = 'web',
                     group_id=group_id,
                     group_platform=group_platform,
                     is_full=is_full,
+                    server_invite_link=group.server_invite_link,
                     status=group.status,
                 )
         queue_lfg_embed_edit(
