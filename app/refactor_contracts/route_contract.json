@@ -2588,6 +2588,10 @@
     "route": "api/internal/close-nominations/"
   },
   {
+    "name": "api_ffxiv_timer_discord_relay",
+    "route": "api/internal/ffxiv/timer-relay/"
+  },
+  {
     "name": "questlog_web_api_internal_guild_actions_pending",
     "route": "api/internal/guild-actions/"
   },

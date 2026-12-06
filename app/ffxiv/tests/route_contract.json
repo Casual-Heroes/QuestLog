@@ -200,6 +200,10 @@
     "route": "api/ffxiv/world-status/"
   },
   {
+    "name": "api_ffxiv_timer_discord_relay",
+    "route": "api/internal/ffxiv/timer-relay/"
+  },
+  {
     "name": "alfador_core_ffxiv_handoff",
     "route": "api/v1/alfador-ai/ffxiv-handoff/"
   },

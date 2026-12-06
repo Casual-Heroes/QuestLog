@@ -1,5 +1,36 @@
 # QuestLog and Alfador Decisions
 
+## 2026-12-06 — FFXIV Discord timer relay and live boards
+
+The approved Discord relay keeps saved webhook credentials on QuestLog and
+accepts authenticated requests from Fluxer over the local Gunicorn socket.
+Per-node gathering messages produced 23 separate notices in the reported
+sample. Gathering and Daily / Weekly Resets now default to one editable
+message each. Admin → Broadcasts controls Discord delivery independently
+using the existing guild-owned configuration. Live board, grouped digest,
+and Off are available for each. Gathering supports section and expansion,
+job, type and exact-item filters. Reset sections and cadences are independent
+of the Fluxer reset toggles. Ocean Fishing uses its existing registration
+alert. Lodestone maintenance is outside this relay.
+
+QuestLog builds both boards from server-side data and stores the confirmed
+message ID and content fingerprint per destination. Pin each initial
+message once in Discord. An explicit unknown-message response permits
+recreation. An unconfirmed initial post stops automatic creation to prevent
+duplicates. Verify the channel and reconcile that board's bookkeeping before
+reattempting an unconfirmed creation. Filtered node links use the existing
+Gathering Timers page with a validated numeric node ID.
+
+Verify both board creates and edits, repeat polling, rotation and restart,
+scope rejection, digest deduplication, reset timestamps, the gathering link,
+and independent Fluxer alerts before enabling in production. Rollback is
+the paired prior source release and removal of the dedicated relay secret
+from the runtime environments. Discord pins can be managed in the channel.
+
+Use a dedicated `FFXIV_TIMER_RELAY_SECRET` in both service environments.
+Install the QuestLog endpoint before updating Fluxer. No schema change is
+required. Roll back the Fluxer client before withdrawing the endpoint.
+
 ## 2026-12-06 — Fluxer LFG updates and FFXIV maintenance notices
 
 The Dungeon Crawlers roster changed in QuestLog, but Fluxer rejected the

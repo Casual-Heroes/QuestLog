@@ -708,6 +708,7 @@ if not BOT_INTERNAL_SECRET:
 # fallback would let either bot claim the other platform.
 QUEST_CONTROL_DISCORD_SECRET = os.getenv('QUEST_CONTROL_DISCORD_SECRET', '')
 QUEST_CONTROL_FLUXER_SECRET = os.getenv('QUEST_CONTROL_FLUXER_SECRET', '')
+FFXIV_TIMER_RELAY_SECRET = os.getenv('FFXIV_TIMER_RELAY_SECRET', '')
 FLUXER_BOT_TOKEN   = os.getenv('FLUXER_BOT_TOKEN', '')
 
 # Early access gate  -  set EARLY_ACCESS_ENABLED=1 in secrets.env to require invite codes at registration
