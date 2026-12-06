@@ -7050,6 +7050,8 @@ def _fluxer_config_dict(cfg: WebFluxerWebhookConfig) -> dict:
 
 def _notification_config_has_destination(cfg: WebFluxerWebhookConfig) -> bool:
     """A notification may use a bot channel, a Discord webhook, or both."""
+    if cfg.event_type == 'ffxiv_maintenance':
+        return bool(cfg.guild_id and cfg.channel_id)
     return bool(cfg.channel_id or cfg.discord_webhook_url)
 
 
@@ -7137,6 +7139,8 @@ def api_admin_fluxer_webhook_detail(request, config_id):
             if denied:
                 return denied
 
+        if cfg.event_type == 'ffxiv_maintenance' and discord_webhook_url:
+            return JsonResponse({'error': 'Select a Fluxer channel for FFXIV maintenance'}, status=400)
         if 'guild_id' in data:
             cfg.guild_id = guild_id or None
         if 'channel_id' in data:
