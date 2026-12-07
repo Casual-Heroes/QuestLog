@@ -29,6 +29,7 @@ from django.http import HttpResponseForbidden, JsonResponse
 from django.views.decorators.http import require_http_methods
 from django.conf import settings
 
+from app.utils.steam_links import canonical_steam_store_url
 from app.db import get_db_session
 from sqlalchemy import text
 from app.questlog_web.models import (
@@ -4365,7 +4366,7 @@ def fluxer_guild_discovery(request, guild_id):
                 'game_name': g.game_name,
                 'cover_url': g.cover_url or '',
                 'igdb_url': g.igdb_url or '',
-                'steam_url': g.steam_url or '',
+                'steam_url': canonical_steam_store_url(g.steam_url) or '',
                 'genres_list': _json.loads(g.genres) if g.genres else [],
                 'formatted_date': fmt,
             })
@@ -4522,7 +4523,7 @@ def fluxer_guild_found_games(request, guild_id):
                 'game_name': g.game_name,
                 'cover_url': g.cover_url or '',
                 'igdb_url': g.igdb_url or '',
-                'steam_url': g.steam_url or '',
+                'steam_url': canonical_steam_store_url(g.steam_url) or '',
                 'release_date': rd,
                 'release_date_fmt': fmt_date,
                 'genres': _json.loads(g.genres) if g.genres else [],
@@ -5611,7 +5612,7 @@ def _found_game_dict(g: 'WebFluxerFoundGame') -> dict:
         'platforms': _parse(g.platforms_json),
         'cover_url': g.cover_url or '',
         'igdb_url': g.igdb_url or '',
-        'steam_url': g.steam_url or '',
+        'steam_url': canonical_steam_store_url(g.steam_url) or '',
         'hypes': g.hypes,
         'rating': g.rating,
         'search_config_id': g.search_config_id,
