@@ -5438,7 +5438,7 @@ function renderBotStats(d) {
     <h3 class="text-sm font-semibold text-gray-300 uppercase tracking-wider mb-1 flex items-center gap-2">
       <i class="fas fa-leaf text-green-400"></i>FFXIV Gathering Node Timers
     </h3>
-    <p class="text-gray-400 text-sm mb-4">Posts a warning before unspoiled/legendary nodes spawn in Eorzea time, then an active alert at spawn. Covers all 219 timed nodes (BTN/MIN/FSH).</p>
+    <p class="text-gray-400 text-sm mb-4">Show timed gathering nodes in Fluxer, Discord, or both.</p>
     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
       <div>
         <label class="text-sm text-gray-300 mb-1 block"><img src="{% static 'img/siteassets/fluxer-favicon.png' %}" data-csp-style-642fb0646901 alt="Fluxer"> Fluxer Guild</label>
@@ -5449,16 +5449,58 @@ function renderBotStats(d) {
         <label class="text-sm text-gray-300 mb-1 block mt-3"><i class="fab fa-discord text-indigo-400 mr-1"></i>Discord Webhook URL</label>
         <input type="text" id="gathering-discord-webhook" placeholder="https://discord.com/api/webhooks/..." class="w-full bg-neutral-800 border border-neutral-700 text-white rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
         <p class="text-xs text-gray-500 mt-1">Create a webhook in Discord channel settings and paste the URL here.</p>
-      </div>
-      <div>
-        <label class="text-sm text-gray-300 mb-1 block"><i class="fas fa-clock text-green-400 mr-1"></i>Warning Time</label>
-        <select id="gathering-warn-minutes" class="bg-neutral-800 border border-neutral-700 text-white rounded-lg px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-green-500">
-          <option value="3">3 minutes before spawn</option>
-          <option value="5" selected>5 minutes before spawn</option>
-          <option value="10">10 minutes before spawn</option>
-          <option value="15">15 minutes before spawn</option>
+        <label for="gathering-timer-fluxer_mode" class="block mt-3 mb-1 text-sm text-gray-300">Fluxer delivery</label>
+        <select id="gathering-timer-fluxer_mode" class="bg-neutral-800 border border-neutral-700 text-white rounded-lg px-3 py-2 text-sm w-full">
+          <option value="live">Live board</option>
+          <option value="digest">Batched digest</option>
+          <option value="off">Off</option>
         </select>
-        <p class="text-xs text-gray-500 mt-2">How many real minutes before each node spawns to post the warning embed.</p>
+        <label for="gathering-timer-mode" class="block mt-3 mb-1 text-sm text-gray-300">Discord delivery</label>
+        <select id="gathering-timer-mode" class="bg-neutral-800 border border-neutral-700 text-white rounded-lg px-3 py-2 text-sm w-full">
+          <option value="live">Live board</option>
+          <option value="digest">Batched digest</option>
+          <option value="off">Off</option>
+        </select>
+        <fieldset id="gathering-timer-sections" class="mt-3">
+          <legend class="mb-1 text-sm text-gray-300">Live board sections</legend>
+          <label class="inline-flex items-center gap-2 mr-4 text-sm text-gray-300">
+            <input type="checkbox" data-sections="spawned" value="spawned" checked> Just Spawned
+          </label>
+          <label class="inline-flex items-center gap-2 mr-4 text-sm text-gray-300">
+            <input type="checkbox" data-sections="active" value="active" checked> Still Active
+          </label>
+          <label class="inline-flex items-center gap-2 mr-4 text-sm text-gray-300">
+            <input type="checkbox" data-sections="upcoming" value="upcoming"> Coming Up
+          </label>
+        </fieldset>
+        <label for="gathering-timer-expansion" class="block mt-3 mb-1 text-sm text-gray-300">Expansion</label>
+        <select id="gathering-timer-expansion" class="bg-neutral-800 border border-neutral-700 text-white rounded-lg px-3 py-2 text-sm w-full">
+          <option value="0">All expansions</option>
+          <option value="2">A Realm Reborn</option>
+          <option value="3">Heavensward</option>
+          <option value="4">Stormblood</option>
+          <option value="5">Shadowbringers</option>
+          <option value="6">Endwalker</option>
+          <option value="7">Dawntrail</option>
+        </select>
+        <label for="gathering-timer-job" class="block mt-3 mb-1 text-sm text-gray-300">Gathering job</label>
+        <select id="gathering-timer-job" class="bg-neutral-800 border border-neutral-700 text-white rounded-lg px-3 py-2 text-sm w-full">
+          <option value="">All jobs</option>
+          <option value="BTN">Botanist</option>
+          <option value="MIN">Miner</option>
+          <option value="FSH">Fisher</option>
+        </select>
+        <label for="gathering-timer-kind" class="block mt-3 mb-1 text-sm text-gray-300">Node type</label>
+        <select id="gathering-timer-kind" class="bg-neutral-800 border border-neutral-700 text-white rounded-lg px-3 py-2 text-sm w-full">
+          <option value="">All timed nodes</option>
+          <option value="Unspoiled">Unspoiled</option>
+          <option value="Legendary">Legendary</option>
+          <option value="Ephemeral">Ephemeral</option>
+        </select>
+        <label for="gathering-timer-items" class="block mt-3 mb-1 text-sm text-gray-300">Items (exact names, comma separated)</label>
+        <input id="gathering-timer-items" type="text" maxlength="400" placeholder="All items" class="bg-neutral-800 border border-neutral-700 text-white rounded-lg px-3 py-2 text-sm w-full">
+        <p class="text-xs text-gray-500 mt-2">A digest groups matching nodes that spawn together. For one message that updates in place, choose Live board.</p>
+        <p class="text-xs text-gray-500 mt-2">Pin the live board in each channel where it is enabled.</p>
       </div>
     </div>
     <div class="flex items-center gap-3 mt-4">
@@ -5478,7 +5520,7 @@ function renderBotStats(d) {
     <h3 class="text-sm font-semibold text-gray-300 uppercase tracking-wider mb-1 flex items-center gap-2">
       <i class="fas fa-fish text-blue-400"></i>FFXIV Ocean Fishing Alerts
     </h3>
-    <p class="text-gray-400 text-sm mb-4">Posts when registration opens (45 min before departure) with route, stops, time-of-day, and blue/achievement fish info.</p>
+    <p class="text-gray-400 text-sm mb-4">Show the next voyage, registration time, stops, and fish. Registration opens 15 minutes before departure.</p>
     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
       <div>
         <label class="text-sm text-gray-300 mb-1 block"><img src="{% static 'img/siteassets/fluxer-favicon.png' %}" data-csp-style-642fb0646901 alt="Fluxer"> Fluxer Guild</label>
@@ -5491,6 +5533,18 @@ function renderBotStats(d) {
         <label class="text-sm text-gray-300 mb-1 block"><i class="fab fa-discord text-indigo-400 mr-1"></i>Discord Webhook URL</label>
         <input type="text" id="ocean-discord-webhook" placeholder="https://discord.com/api/webhooks/..." class="w-full bg-neutral-800 border border-neutral-700 text-white rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
         <p class="text-xs text-gray-500 mt-1">Create a webhook in Discord channel settings and paste the URL here.</p>
+        <label for="ocean-timer-fluxer_mode" class="block mt-3 mb-1 text-sm text-gray-300">Fluxer delivery</label>
+        <select id="ocean-timer-fluxer_mode" class="bg-neutral-800 border border-neutral-700 text-white rounded-lg px-3 py-2 text-sm w-full">
+          <option value="live">Live board</option>
+          <option value="digest">Registration alert</option>
+          <option value="off">Off</option>
+        </select>
+        <label for="ocean-timer-mode" class="block mt-3 mb-1 text-sm text-gray-300">Discord delivery</label>
+        <select id="ocean-timer-mode" class="bg-neutral-800 border border-neutral-700 text-white rounded-lg px-3 py-2 text-sm w-full">
+          <option value="live">Live board</option>
+          <option value="digest">Registration alert</option>
+          <option value="off">Off</option>
+        </select>
       </div>
     </div>
     <div class="flex items-center gap-3 mt-4">
@@ -5528,7 +5582,7 @@ function renderBotStats(d) {
     <h3 class="text-sm font-semibold text-gray-300 uppercase tracking-wider mb-1 flex items-center gap-2">
       <i class="fas fa-calendar-check text-purple-400"></i>FFXIV Daily / Weekly Resets
     </h3>
-    <p class="text-gray-400 text-sm mb-4">Posts a reminder at daily reset (15:00 UTC) and/or weekly reset (Tuesday 08:00 UTC) listing what's available.</p>
+    <p class="text-gray-400 text-sm mb-4">Show the last and next daily or weekly reset in Fluxer, Discord, or both.</p>
     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
       <div>
         <label class="text-sm text-gray-300 mb-1 block"><img src="{% static 'img/siteassets/fluxer-favicon.png' %}" data-csp-style-642fb0646901 alt="Fluxer"> Fluxer Guild</label>
@@ -5539,9 +5593,40 @@ function renderBotStats(d) {
         <label class="text-sm text-gray-300 mb-1 block mt-3"><i class="fab fa-discord text-indigo-400 mr-1"></i>Discord Webhook URL</label>
         <input type="text" id="resets-discord-webhook" placeholder="https://discord.com/api/webhooks/..." class="w-full bg-neutral-800 border border-neutral-700 text-white rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
         <p class="text-xs text-gray-500 mt-1">Create a webhook in Discord channel settings and paste the URL here.</p>
+        <label for="resets-timer-fluxer_mode" class="block mt-3 mb-1 text-sm text-gray-300">Fluxer delivery</label>
+        <select id="resets-timer-fluxer_mode" class="bg-neutral-800 border border-neutral-700 text-white rounded-lg px-3 py-2 text-sm w-full">
+          <option value="live">Live board</option>
+          <option value="digest">Batched digest</option>
+          <option value="off">Off</option>
+        </select>
+        <label for="resets-timer-mode" class="block mt-3 mb-1 text-sm text-gray-300">Discord delivery</label>
+        <select id="resets-timer-mode" class="bg-neutral-800 border border-neutral-700 text-white rounded-lg px-3 py-2 text-sm w-full">
+          <option value="live">Live board</option>
+          <option value="digest">Batched digest</option>
+          <option value="off">Off</option>
+        </select>
+        <fieldset id="resets-timer-sections" class="mt-3">
+          <legend class="mb-1 text-sm text-gray-300">Reset board sections</legend>
+          <label class="inline-flex items-center gap-2 mr-4 text-sm text-gray-300">
+            <input type="checkbox" data-sections="recent" value="recent" checked> Just Reset
+          </label>
+          <label class="inline-flex items-center gap-2 mr-4 text-sm text-gray-300">
+            <input type="checkbox" data-sections="next" value="next" checked> Next Reset
+          </label>
+        </fieldset>
+        <fieldset id="resets-timer-cadences" class="mt-3">
+          <legend class="mb-1 text-sm text-gray-300">Discord reset types</legend>
+          <label class="inline-flex items-center gap-2 mr-4 text-sm text-gray-300">
+            <input type="checkbox" data-cadences="daily" value="daily" checked> Daily
+          </label>
+          <label class="inline-flex items-center gap-2 mr-4 text-sm text-gray-300">
+            <input type="checkbox" data-cadences="weekly" value="weekly" checked> Weekly
+          </label>
+        </fieldset>
+        <p class="text-xs text-gray-500 mt-2">Pin the live board in each channel where it is enabled.</p>
       </div>
       <div>
-        <label class="text-sm text-gray-300 mb-2 block"><i class="fas fa-toggle-on text-purple-400 mr-1"></i>Which resets to announce</label>
+        <label class="text-sm text-gray-300 mb-2 block"><i class="fas fa-toggle-on text-purple-400 mr-1"></i>Which resets to announce in Fluxer</label>
         <label class="flex items-center gap-2 cursor-pointer mb-2">
           <input type="checkbox" id="resets-daily" class="rounded bg-neutral-700 border-neutral-600" checked>
           <span class="text-sm text-gray-300">Daily reset <span class="text-gray-500 text-xs">(15:00 UTC)</span></span>
@@ -6587,14 +6672,11 @@ function bcLoad() {
     const gatherCfg = (wh.configs || []).find(c => c.event_type === 'ffxiv_gathering');
     if (gatherCfg) {
       _gatheringConfig = gatherCfg;
+      loadFfxivTimerOptions('gathering', gatherCfg);
       document.getElementById('gathering-fluxer-current').textContent = gatherCfg.channel_name || gatherCfg.channel_id || 'not set';
       document.getElementById('gathering-enabled').checked = gatherCfg.is_enabled;
       document.getElementById('gathering-discord-webhook').value = gatherCfg.discord_webhook_url || '';
       _gatheringChannelName = gatherCfg.channel_name || '';
-      if (gatherCfg.embed_footer) {
-        const v = parseInt(gatherCfg.embed_footer, 10);
-        if (!isNaN(v)) document.getElementById('gathering-warn-minutes').value = String(v);
-      }
       _makeGatheringGuildSel(guilds, gatherCfg.guild_id || '');
       if (gatherCfg.guild_id) _gatheringLoadChannels(gatherCfg.guild_id, gatherCfg.channel_id || '');
     } else {
@@ -6605,6 +6687,7 @@ function bcLoad() {
     const oceanCfg = (wh.configs || []).find(c => c.event_type === 'ffxiv_ocean');
     if (oceanCfg) {
       _oceanConfig = oceanCfg;
+      loadFfxivTimerOptions('ocean', oceanCfg);
       document.getElementById('ocean-fluxer-current').textContent = oceanCfg.channel_name || oceanCfg.channel_id || 'not set';
       document.getElementById('ocean-enabled').checked = oceanCfg.is_enabled;
       document.getElementById('ocean-discord-webhook').value = oceanCfg.discord_webhook_url || '';
@@ -6621,6 +6704,7 @@ function bcLoad() {
     const resetsCfg = (wh.configs || []).find(c => c.event_type === 'ffxiv_resets');
     if (resetsCfg) {
       _resetsConfig = resetsCfg;
+      loadFfxivTimerOptions('resets', resetsCfg);
       document.getElementById('resets-fluxer-current').textContent = resetsCfg.channel_name || resetsCfg.channel_id || 'not set';
       document.getElementById('resets-enabled').checked = resetsCfg.is_enabled;
       document.getElementById('resets-discord-webhook').value = resetsCfg.discord_webhook_url || '';
@@ -6778,18 +6862,64 @@ function guideSaveChannels() {
 }
 window.guideSaveChannels = guideSaveChannels;
 
+function ffxivTimerControl(prefix, key) {
+  return document.getElementById(prefix + '-timer-' + key);
+}
+
+function loadFfxivTimerOptions(prefix, config) {
+  let options = {};
+  if (prefix === 'resets' && config.embed_title) options.cadences = config.embed_title.split(',');
+  if (config.message_template) {
+    try {
+      const saved = JSON.parse(config.message_template);
+      if (!saved || typeof saved !== 'object' || Array.isArray(saved)) throw new TypeError();
+      options = {...options, ...saved};
+    } catch {
+      options.mode = 'off';
+      options.fluxer_mode = 'off';
+    }
+  }
+  for (const [key, value] of Object.entries(options)) {
+    const control = ffxivTimerControl(prefix, key);
+    if (!control) continue;
+    if (Array.isArray(value)) {
+      control.querySelectorAll('input').forEach(input => { input.checked = value.includes(input.value); });
+    } else {
+      control.value = value;
+    }
+  }
+}
+
+function readFfxivTimerOptions(prefix) {
+  const value = key => ffxivTimerControl(prefix, key).value;
+  const selected = key => Array.from(ffxivTimerControl(prefix, key).querySelectorAll('input:checked'), input => input.value);
+  const options = {mode: value('mode'), fluxer_mode: value('fluxer_mode')};
+  if (prefix === 'ocean') return options;
+  options.sections = selected('sections');
+  if (prefix === 'gathering') {
+    return {...options, expansion: Number(value('expansion')), job: value('job'),
+      kind: value('kind'), items: value('items').trim()};
+  }
+  return {...options, cadences: selected('cadences')};
+}
+
 function gatheringSaveChannels() {
   if (!_gatheringConfig) return;
+  const boardOptions = readFfxivTimerOptions('gathering');
+  if (!boardOptions.sections.length || boardOptions.items.split(',').length > 20) {
+    alert('Choose at least one gathering section and enter up to 20 item names.');
+    return;
+  }
   const guildId   = _gatheringGuildSel   ? _gatheringGuildSel.getValue()   : '';
   const channelId = _gatheringChannelSel ? _gatheringChannelSel.getValue() : '';
   const isEnabled = document.getElementById('gathering-enabled').checked;
-  const warnMin   = document.getElementById('gathering-warn-minutes').value;
   const discordWebhook = document.getElementById('gathering-discord-webhook').value.trim();
   csrfFetch('/api/admin/fluxer-webhooks/' + _gatheringConfig.id + '/', {
     method: 'PUT',
     headers: {'Content-Type': 'application/json'},
     body: JSON.stringify({guild_id: guildId, channel_id: channelId, channel_name: _gatheringChannelName,
-      is_enabled: isEnabled, embed_footer: warnMin, discord_webhook_url: discordWebhook}),
+      is_enabled: isEnabled, discord_webhook_url: discordWebhook,
+      message_template: JSON.stringify(boardOptions)}),
   }).then(r => r.json()).then(d => {
     if (d.success) {
       _gatheringConfig = d.config;
@@ -6812,7 +6942,8 @@ function oceanSaveChannels() {
     method: 'PUT',
     headers: {'Content-Type': 'application/json'},
     body: JSON.stringify({guild_id: guildId, channel_id: channelId, channel_name: _oceanChannelName,
-      is_enabled: isEnabled, discord_webhook_url: discordWebhook}),
+      is_enabled: isEnabled, discord_webhook_url: discordWebhook,
+      message_template: JSON.stringify(readFfxivTimerOptions('ocean'))}),
   }).then(r => r.json()).then(d => {
     if (d.success) {
       _oceanConfig = d.config;
@@ -6827,18 +6958,28 @@ window.oceanSaveChannels = oceanSaveChannels;
 
 function resetsSaveChannels() {
   if (!_resetsConfig) return;
+  const boardOptions = readFfxivTimerOptions('resets');
+  if (!boardOptions.sections.length || !boardOptions.cadences.length) {
+    alert('Choose at least one Discord reset section and one reset type.');
+    return;
+  }
   const guildId   = _resetsGuildSel   ? _resetsGuildSel.getValue()   : '';
   const channelId = _resetsChannelSel ? _resetsChannelSel.getValue() : '';
   const isEnabled = document.getElementById('resets-enabled').checked;
   const daily     = document.getElementById('resets-daily').checked;
   const weekly    = document.getElementById('resets-weekly').checked;
   const flags     = [daily ? 'daily' : null, weekly ? 'weekly' : null].filter(Boolean).join(',');
+  if (boardOptions.fluxer_mode !== 'off' && !flags) {
+    alert('Choose Daily or Weekly for Fluxer, or set Fluxer delivery to Off.');
+    return;
+  }
   const discordWebhook = document.getElementById('resets-discord-webhook').value.trim();
   csrfFetch('/api/admin/fluxer-webhooks/' + _resetsConfig.id + '/', {
     method: 'PUT',
     headers: {'Content-Type': 'application/json'},
     body: JSON.stringify({guild_id: guildId, channel_id: channelId, channel_name: _resetsChannelName,
-      is_enabled: isEnabled, embed_title: flags, discord_webhook_url: discordWebhook}),
+      is_enabled: isEnabled, embed_title: flags, discord_webhook_url: discordWebhook,
+      message_template: JSON.stringify(boardOptions)}),
   }).then(r => r.json()).then(d => {
     if (d.success) {
       _resetsConfig = d.config;

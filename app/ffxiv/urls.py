@@ -9,6 +9,7 @@ from app.ffxiv.views_item_catalog import item_detail_api, item_list_api, item_pa
 from app.ffxiv.views_collection_catalog import collection_entry, collections_page
 from app.ffxiv.views_quest_catalog import quest_page, quests_page
 from app.ffxiv.views_relics import ffxiv_relics
+from app.ffxiv.views_timer_relay import api_ffxiv_timer_discord_relay
 from app.ffxiv.views_landing import (
     api_ffxiv_news,
     api_ffxiv_world_status,
@@ -175,6 +176,8 @@ urlpatterns = [
     path("api/ffxiv/housing/plots/<int:world_id>/", api_ffxiv_housing_plots, name="api_ffxiv_housing_plots"),
     path("api/ffxiv/housing/sync/", api_ffxiv_housing_sync, name="api_ffxiv_housing_sync"),
     path("api/ffxiv/ocean-fishing/rsvp/", api_ffxiv_ocean_fishing_rsvp, name="api_ffxiv_ocean_fishing_rsvp"),
+    path("api/internal/ffxiv/timer-relay/", api_ffxiv_timer_discord_relay,
+         name="api_ffxiv_timer_discord_relay"),
     path("api/ffxiv/ocean-fishing/schedule/", api_ffxiv_ocean_fishing_schedule, name="api_ffxiv_ocean_fishing_schedule"),
     path("api/ffxiv/characters/search/", api_ffxiv_search_characters, name="api_ffxiv_search_characters"),
     path("api/ffxiv/characters/link/", api_ffxiv_link_character, name="api_ffxiv_link_character"),

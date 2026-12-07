@@ -100,6 +100,7 @@
   </div>
 
   <!-- Node list -->
+  <a id="gathering-show-all" href="?" class="hidden text-sm text-green-300 underline">Show all gathering timers</a>
   <div id="node-list" class="space-y-2"></div>
   <div id="node-empty" class="hidden text-center py-16 text-gray-500">
     <i class="fas fa-leaf text-4xl mb-3 opacity-30"></i>
@@ -180,6 +181,8 @@ const JOB_COLORS = {BTN: 'text-green-400', MIN: 'text-yellow-400'};
 
 let filters = {job: 'all', type: 'all', status: 'all'};
 let NODES = [];
+const nodeParameter = new URLSearchParams(window.location.search).get('node');
+let selectedNodeId = /^[1-9][0-9]{0,8}$/.test(nodeParameter || '') ? Number(nodeParameter) : null;
 
 function setFilter(key, val) {
   filters[key] = val;
@@ -213,6 +216,7 @@ function renderNodes() {
 
   // Filter
   const filtered = rows.filter(({node, status}) => {
+    if (selectedNodeId !== null) return node.id === selectedNodeId;
     if (filters.job !== 'all' && node.job !== filters.job) return false;
     if (filters.type !== 'all' && node.limitType !== filters.type) return false;
     if (filters.status === 'active' && !status.active) return false;
@@ -324,6 +328,8 @@ document.addEventListener('DOMContentLoaded', function() {
     .then(r => r.json())
     .then(data => {
       NODES = data;
+      if (!NODES.some(node => node.id === selectedNodeId)) selectedNodeId = null;
+      document.getElementById('gathering-show-all').classList.toggle('hidden', selectedNodeId === null);
       initFilterBtns();
       updateClock();
       renderNodes();
