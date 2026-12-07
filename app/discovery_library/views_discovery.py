@@ -10,6 +10,7 @@ import logging
 from urllib.parse import urlsplit
 
 from app.public_errors import PublicInputError, public_validation_message
+from app.utils.steam_links import canonical_steam_store_url
 from app.security_logging import safe_exception_summary
 from app.questlog_web.content_moderation import reject_executable_markup
 
@@ -5793,7 +5794,7 @@ def api_games(request):
                 ),
                 'steam_app_id': game.steam_app_id,
                 'igdb_id': game.igdb_id,
-                'steam_url': game.steam_url,
+                'steam_url': canonical_steam_store_url(game.steam_url),
                 'igdb_url': getattr(game, 'igdb_url', None),
                 'summary': game.summary,
                 'release_date': game.release_date,

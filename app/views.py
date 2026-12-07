@@ -1,5 +1,7 @@
 import os
 
+from app.utils.steam_links import canonical_steam_store_url
+
 
 def home(request):
     host = request.get_host().split(':')[0].lower()
@@ -14960,8 +14962,9 @@ def api_discovery_games_list(request):
                     games_data[game_name_lower]['cover_url'] = game.cover_url
                 if not games_data[game_name_lower]['igdb_slug'] and game.igdb_slug:
                     games_data[game_name_lower]['igdb_slug'] = game.igdb_slug
-                if game.steam_url:  # Steam URL from found_games
-                    games_data[game_name_lower]['steam_url'] = game.steam_url
+                steam_url = canonical_steam_store_url(game.steam_url)
+                if steam_url:
+                    games_data[game_name_lower]['steam_url'] = steam_url
                 if not games_data[game_name_lower]['release_date'] and game.release_date:
                     games_data[game_name_lower]['release_date'] = game.release_date
                 if not games_data[game_name_lower]['description'] and game.summary:
@@ -17003,7 +17006,7 @@ def guild_found_games(request, guild_id):
                     'platforms': platforms,
                     'cover_url': game.cover_url,
                     'igdb_url': game.igdb_url,
-                    'steam_url': game.steam_url,
+                    'steam_url': canonical_steam_store_url(game.steam_url),
                     'hypes': game.hypes,
                     'rating': round(game.rating, 1) if game.rating else None,
                     'found_at': found_date_str,

@@ -22,6 +22,7 @@ from django_ratelimit.decorators import ratelimit
 from sqlalchemy import or_, and_, text, bindparam, func
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.utils.steam_links import canonical_steam_store_url
 from app.public_errors import PublicInputError
 from .models import (
     WebCreatorProfile, PlatformType, WebUser, WebLFGGroup, WebLFGMember,
@@ -6987,7 +6988,7 @@ def fluxer_guild_member_games(request, guild_id):
                     'game_name': g.game_name,
                     'cover_url': g.cover_url or '',
                     'igdb_url': g.igdb_url or '',
-                    'steam_url': g.steam_url or '',
+                    'steam_url': canonical_steam_store_url(g.steam_url) or '',
                     'release_date': rd,
                     'release_date_fmt': fmt_date,
                     'genres': genres,
