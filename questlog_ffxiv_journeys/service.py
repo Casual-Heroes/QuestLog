@@ -6,6 +6,7 @@ No AI/Core credential, existing ER binding or name matching grants this authorit
 """
 import hashlib
 import json
+import os
 import re
 import time
 from uuid import UUID
@@ -431,7 +432,45 @@ def select_goals(db, principal, identity, data, now=None):
     return mutation(db, principal, identity, data, PLAY_PROGRESS_SCOPE, now, apply, compare=compare)
 
 
-def watchlist(db, principal, identity, data, now=None):
+# Operator-supplied fixture or owner-pilot binding. Never serialize it in discovery.
+WATCHLIST_PILOT = 'QUESTLOG_FFXIV_WATCHLIST_PILOT'
+
+
+def watchlist_pilot_binding() -> tuple[int, str, str, str] | None:
+    raw = os.environ.get(WATCHLIST_PILOT, '')
+    match = re.fullmatch(r'([1-9][0-9]{0,17}):([A-Za-z0-9_-]{22,64}):([a-f0-9]{64}):([A-Za-z0-9_-]{22,80})', raw)
+    if match is None:
+        return None
+    owner, journey, character, grant_id = match.groups()
+    return int(owner), journey, character, grant_id
+
+
+def watchlist_pilot_ready(db, now: int) -> bool:
+    binding = watchlist_pilot_binding()
+    if binding is None:
+        return False
+    owner, journey, character, grant_id = binding
+    try:
+        policy(db, owner)
+        row = owned(db, owner, journey)
+        if (row['character_commitment'], row['grant_id']) != (character, grant_id) or row['source_id'] is None:
+            return False
+        grant(db, owner, grant_id, PLAY_PROGRESS_SCOPE, now, also_required=(PLAY_CONTROL_SCOPE,))
+        return True
+    except TrackerError:
+        return False
+
+
+def pilot_watchlist(db, principal, identity, data):
+    def authorize_pilot(row):
+        expected = (principal.owner, identity, row['character_commitment'], principal.grant)
+        require(row['source_id'] is not None and watchlist_pilot_binding() == expected,
+                'watchlist_upload_unavailable', 403)
+
+    return watchlist(db, principal, identity, data, bind=authorize_pilot)
+
+
+def watchlist(db, principal, identity, data, now=None, *, bind=None):
     """Bounded chunks, unbounded source-list cardinality; commit only exact complete snapshots."""
     now = int(time.time()) if now is None else now
     require(isinstance(data, dict) and data.get('action') in ('begin', 'chunk', 'commit'))
@@ -491,6 +530,7 @@ def watchlist(db, principal, identity, data, now=None):
                 db.execute(update(s.snapshots).where(s.snapshots.c.id == snapshot_id).values(
                     next_chunk=snapshot['next_chunk']+1, row_count=snapshot['row_count']+len(rows)))
             else:
+                require(snapshot_is_current(snapshot, current, now), 'snapshot_capture_expired', 409)
                 number(data['expected_chunks'])
                 number(data['expected_rows'])
                 require(data['expected_chunks'] == snapshot['next_chunk'] and data['expected_rows'] == snapshot['row_count'],
@@ -503,7 +543,7 @@ def watchlist(db, principal, identity, data, now=None):
                         changes['state'] = encode(current)
                     return changes
         return {}
-    return mutation(db, principal, identity, data, PLAY_PROGRESS_SCOPE, now, apply)
+    return mutation(db, principal, identity, data, PLAY_PROGRESS_SCOPE, now, apply, bind=bind)
 
 
 def snapshot_is_current(snapshot, current_state, now):

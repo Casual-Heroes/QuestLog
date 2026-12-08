@@ -21,7 +21,13 @@ from app.questlog_web.helpers import get_web_user, get_client_ip
 from . import native_plan, service as core, schema as s
 
 
-@endpoint(['GET'], native=False)
+def watchlist_discovery(request, db) -> bool:
+    value = request.tracker_query.get('watchlist')
+    core.require(value in (None, '1'))
+    return value == '1' and core.watchlist_pilot_ready(db, int(time.time()))
+
+
+@endpoint(['GET'], native=False, query=('watchlist',))
 def manifest(request, db, principal):
     installed = s.ready(db)
     configured = False
@@ -36,16 +42,16 @@ def manifest(request, db, principal):
             'maximum_page_rows': 100, 'selected_achievement_limit': 3, 'source_watchlist_limit': None,
             'explicit_character_browser_link_required': True, 'ai_credentials_accepted': False,
             'independent_game_attestation': False, 'xp_or_competitive_updates': False,
-            'watchlist_producer_compatibility_verified': False,
+            'watchlist_producer_compatibility_verified': watchlist_discovery(request, db),
             'required_scopes': list((SCOPES[2], ENROLLMENT_SCOPE, *core.GAMEPLAY_REQUIRED)),
             'sse_supported': False, 'delivery': 'revision_bound_polling'}
 
 
-@endpoint(['GET'], native=False)
+@endpoint(['GET'], native=False, query=('watchlist',))
 def openapi(request, db, principal):
     from .wire import document
     # Installed Desktop builds require the exact v1 discovery document.
-    return document(include_planning=False)
+    return document(include_planning=False, watchlist_compatible=watchlist_discovery(request, db))
 
 
 @endpoint(['GET'], native=False)
@@ -133,7 +139,7 @@ def write_endpoint(function, *, setup_tracking=False):
 control = write_endpoint(core.control, setup_tracking=True)
 event = write_endpoint(core.event, setup_tracking=True)
 select_goals = write_endpoint(core.select_goals)
-watch_snapshot = write_endpoint(core.watchlist)
+watch_snapshot = write_endpoint(core.pilot_watchlist)
 write_quest_journal = write_endpoint(core.observe_quest_journal, setup_tracking=True)
 
 

@@ -7,7 +7,7 @@ def obj(properties, optional=()):
             'required': [key for key in properties if key not in optional]}
 
 
-def document(*, include_planning=True):
+def document(*, include_planning=True, watchlist_compatible: bool = False):
     integer = {'type': 'integer', 'minimum': 0, 'maximum': 2**53-1}
     positive = {**integer, 'minimum': 1}
     nullable = lambda value: {'anyOf': [value, {'type': 'null'}]}
@@ -116,7 +116,7 @@ def document(*, include_planning=True):
         'maximum_page_rows': {'const': 100}, 'selected_achievement_limit': {'const': 3}, 'source_watchlist_limit': {'const': None},
         'explicit_character_browser_link_required': {'const': True}, 'ai_credentials_accepted': {'const': False},
         'independent_game_attestation': {'const': False}, 'xp_or_competitive_updates': {'const': False},
-        'watchlist_producer_compatibility_verified': {'const': False},
+        'watchlist_producer_compatibility_verified': {'const': watchlist_compatible},
         'required_scopes': {'type': 'array', 'items': {'type': 'string'}}, 'sse_supported': {'const': False},
         'delivery': {'const': 'revision_bound_polling'}})
     if include_planning:

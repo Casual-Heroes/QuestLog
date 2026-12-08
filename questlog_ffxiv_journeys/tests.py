@@ -288,6 +288,49 @@ class JourneyTests(SimpleTestCase):
         result = self.call(core.watch_page, self.journey)
         self.assertEqual((result['count'], result['snapshot_id']), (3, original))
 
+    def test_expired_watchlist_commit_preserves_active_membership_and_exact_replay(self):
+        self.start()
+        original = self.snapshot(self.rows(4))
+        self.mutate(core.select_goals, {'achievement_ids': [1, 2, 3]})
+        fresh_id = core.opaque()
+        self.mutate(core.watchlist, {'action': 'begin', 'snapshot_id': fresh_id,
+            'generation': self.generation, 'observed_at': self.now, 'complete': True})
+        self.mutate(core.watchlist, {'action': 'chunk', 'snapshot_id': fresh_id,
+            'chunk_index': 0, 'rows': self.rows(6)})
+        fresh_commit = {'action': 'commit', 'snapshot_id': fresh_id, 'expected_chunks': 1,
+            'expected_rows': 6, 'operation_id': str(uuid4()), 'expected_revision': self.revision}
+        applied = self.call(core.watchlist, self.journey, fresh_commit, now=self.now + state.LEASE - 1)
+        self.revision = applied['revision']
+        self.assertNotEqual(fresh_id, original)
+        self.assertEqual(applied['active_watchlist'], fresh_id)
+
+        expired_id = core.opaque()
+        self.mutate(core.watchlist, {'action': 'begin', 'snapshot_id': expired_id,
+            'generation': self.generation, 'observed_at': self.now, 'complete': True},
+            now=self.now + state.LEASE - 1)
+        self.observe('heartbeat', now=self.now + state.LEASE - 1)
+        after_lease = self.now + state.LEASE
+        expired_commit = {'action': 'commit', 'snapshot_id': expired_id, 'expected_chunks': 0,
+            'expected_rows': 0, 'operation_id': str(uuid4()), 'expected_revision': self.revision}
+        before = self.call(core.get, self.journey, now=after_lease)
+        with self.assertRaises(TrackerError) as failure:
+            self.call(core.watchlist, self.journey, expired_commit, now=after_lease)
+        self.assertEqual((failure.exception.code, failure.exception.status), ('snapshot_capture_expired', 409))
+        with self.assertRaises(TrackerError) as missing:
+            self.call(core.operation, self.journey, expired_commit['operation_id'], now=after_lease)
+        self.assertEqual((missing.exception.code, missing.exception.status), ('not_found', 404))
+        self.assertEqual(self.call(core.get, self.journey, now=after_lease), before)
+        self.assertEqual(before['state']['generation'], self.generation)
+        self.assertEqual(before['state']['status'], 'tracking')
+        self.assertEqual(before['active_watchlist'], fresh_id)
+        self.assertEqual(before['selected_achievements'], [1, 2, 3])
+        replayed = self.call(core.watchlist, self.journey, fresh_commit, now=after_lease)
+        self.assertEqual(replayed, before)
+        receipt = self.call(core.operation, self.journey, fresh_commit['operation_id'], now=after_lease)
+        self.assertEqual(receipt['applied_revision'], applied['revision'])
+        self.assertEqual(receipt['current_revision'], before['revision'])
+        self.assertTrue(receipt['accepted'])
+
     def test_complete_empty_is_not_unavailable(self):
         self.start()
         self.snapshot([])
