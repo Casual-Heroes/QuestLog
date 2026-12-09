@@ -133,8 +133,12 @@ def write_endpoint(function, *, setup_tracking=False):
 control = write_endpoint(core.control, setup_tracking=True)
 event = write_endpoint(core.event, setup_tracking=True)
 select_goals = write_endpoint(core.select_goals)
-watch_snapshot = write_endpoint(core.watchlist)
 write_quest_journal = write_endpoint(core.observe_quest_journal, setup_tracking=True)
+
+
+@endpoint(['POST'], scope=SCOPES[2], body_max=16384)
+def watch_snapshot(request, db, principal, journey_id):
+    raise TrackerError('watchlist_upload_unavailable', status=403)
 
 
 @endpoint(['GET'], scope=SCOPES[2])
