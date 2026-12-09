@@ -14,6 +14,7 @@ from sqlalchemy import select
 
 from app.alfador_tracker import service as auth
 from app.alfador_tracker.protocol import PLAY_CONTROL_SCOPE, PLAY_PROGRESS_SCOPE, SCOPES, TrackerError
+from app.alfador_tracker.request_limits import FFXIV_WATCHLIST_SNAPSHOT_MAX, FFXIV_WATCHLIST_SNAPSHOT_PATH
 from app.alfador_tracker.views import endpoint
 
 from . import schema, service
@@ -21,7 +22,7 @@ from . import schema, service
 SETTING = 'QUESTLOG_FFXIV_WATCHLIST_PRODUCER'
 PRODUCER_ROOT = service.ROOT + 'watchlist-producer/'
 STATE_PATH = PRODUCER_ROOT + 'state/'
-SNAPSHOT_PATH = PRODUCER_ROOT + 'snapshots/'
+SNAPSHOT_PATH = FFXIV_WATCHLIST_SNAPSHOT_PATH
 AUDIENCE = 'questlog.ffxiv-watchlist-producer.v1'
 SCOPE = 'ffxiv:watchlist:write'
 REQUEST_SCHEMA = 'questlog.ffxiv-watchlist-producer-request.v1'
@@ -170,7 +171,7 @@ def binding_state(request, db, _principal):
             'generation': current['generation'], 'revision': row['revision']}
 
 
-@endpoint(['POST'], body_max=24 * 1024)
+@endpoint(['POST'], body_max=FFXIV_WATCHLIST_SNAPSHOT_MAX)
 def snapshots(request, db, _principal):
     binding, claim = _admit(request, db, SNAPSHOT_PATH)
     # The signed credential is scoped to this route. This internal adapter

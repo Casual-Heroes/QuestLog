@@ -57,7 +57,7 @@ class DirectWatchlistTests(WorkspaceTests):
 
         def signed(path, body, *, signing_key=key, **overrides):
             def encode(value):
-                return b64(json.dumps(value, separators=(',', ':')).encode())
+                return b64(json.dumps(value).encode())
             payload = {'schema':producer.REQUEST_SCHEMA, 'aud':producer.AUDIENCE, 'scope':producer.SCOPE,
                        'method':'POST', 'path':path, 'iat':int(clock.return_value), 'exp':int(clock.return_value)+30,
                        **{name: config[name] for name in ('character_commitment', 'producer', 'game_build')},
@@ -90,10 +90,12 @@ class DirectWatchlistTests(WorkspaceTests):
         begin = request('begin', revision, generation=self.generation, observed_at=self.now, complete=True)
         with patch.dict(os.environ, {producer.SETTING:''}):
             write(route, begin, 403, code='watchlist_upload_unavailable')
-        relay = client.post(root+'watchlist-snapshots/', json.dumps(begin), content_type='application/json',
-                            secure=True, **native)
-        self.assertEqual(relay.status_code, 403, relay.content)
-        self.assertEqual(relay.json()['error'], 'watchlist_upload_unavailable')
+        for binding in ('', json.dumps(config)):
+            with patch.dict(os.environ, {producer.SETTING: binding}):
+                relay = client.post(root+'watchlist-snapshots/', json.dumps(begin),
+                                    content_type='application/json', secure=True, **native)
+            self.assertEqual(relay.status_code, 403, relay.content)
+            self.assertEqual(relay.json()['error'], 'watchlist_upload_unavailable')
         write(route, begin, 401, signing_key=ec.generate_private_key(ec.SECP256R1()), code='invalid_signature')
         write(route, begin, 401, aud='wrong-audience', code='invalid_signature')
         write(route, begin, 401, sent=signed(producer.STATE_PATH, begin), code='invalid_signature')
@@ -105,9 +107,19 @@ class DirectWatchlistTests(WorkspaceTests):
         item = {'achievement_id': 701, 'current':7, 'target':10, 'completed':False}
         chunk = request('chunk', revision, chunk_index=0, rows=[item])
         write(route, chunk, 409, code='revision_conflict')
-        chunk = request('chunk', revision+1, chunk_index=0, rows=[item])
-        self.assertEqual(write(route, chunk)['applied_revision'], revision+2)
-        commit = request('commit', revision+2, expected_chunks=1, expected_rows=1)
+        rows = [item, *({'achievement_id': 31000 + index, 'current': 123456, 'target': 987654,
+                         'completed': False} for index in range(63))]
+        chunk = request('chunk', revision+1, chunk_index=0, rows=rows)
+        packet = signed(route, chunk)
+        self.assertGreater(len(packet), 8192)
+        self.assertLessEqual(len(packet), 24 * 1024)
+        for method, other in (('POST', producer.STATE_PATH), ('POST', route + 'extra/'), ('PUT', route)):
+            limited = client.generic(method, other, packet, content_type='application/jose', secure=True)
+            self.assertEqual(limited.status_code, 413, limited.content)
+        write(route, chunk, 413, sent=b'x' * (24 * 1024 + 1), code='request_too_large')
+        write(route, {'padding': 'x' * (16 * 1024)}, 413, code='request_too_large')
+        self.assertEqual(write(route, chunk, sent=packet)['applied_revision'], revision+2)
+        commit = request('commit', revision+2, expected_chunks=1, expected_rows=len(rows))
         first = write(route, commit)
         clock.return_value += 1
         retry = write(route, commit)
@@ -115,17 +127,20 @@ class DirectWatchlistTests(WorkspaceTests):
         self.assertEqual(retry['active_snapshot_id'], snapshot)
         write(route, {**commit, 'expected_rows':2}, 409, code='idempotency_conflict')
 
-        saved = client.get(root+'watchlist/', secure=True, **native)
+        saved = client.get(root+'watchlist/?limit=64', secure=True, **native)
         self.assertEqual(saved.status_code, 200, saved.content)
         self.assertEqual(saved.json()['snapshot_id'], snapshot)
         fields = (*item, 'remaining')
         expected = {**item, 'remaining':3}
-        self.assertEqual([{name: row[name] for name in fields} for row in saved.json()['results']], [expected])
+        self.assertEqual(saved.json()['count'], len(rows))
+        self.assertEqual([{name: row[name] for name in fields}
+                          for row in saved.json()['results']], [expected, *(
+                              {**row, 'remaining': row['target'] - row['current']} for row in rows[1:])])
         with patch.object(workspace, 'render', wraps=workspace.render) as render:
             page = workspace.page(RequestFactory().get(workspace.ROOT+self.token+'/', secure=True), self.token)
         self.assertEqual(page.status_code, 200)
         watch = render.call_args.args[2]['watch_rows']
-        self.assertEqual([{name: row[name] for name in item} for row in watch], [item])
+        self.assertEqual([{name: row[name] for name in item} for row in watch], rows[:50])
         self.assertIn(b'7 / 10', page.content)
 
         track('control/', action='pause', generation=None)

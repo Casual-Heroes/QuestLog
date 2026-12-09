@@ -2702,3 +2702,35 @@ Test creation before registration, in-place updates at both schedule
 boundaries, provider-specific delivery settings, and the existing
 Discord retry and duplicate protections. Update QuestLog before the
 Fluxer bot. No schema or credential changes are required.
+
+## 2026-12-09 — Direct FFXIV watchlist source approval and cutover
+
+Existing Desktop builds can POST watchlist snapshots through their Tracker
+grant when the legacy pilot allows them. QuestLog owns the saved list and
+its progress. The owner directed that the FFXIV add-on write directly to
+QuestLog and Desktop read the same saved record through the existing API.
+
+The owner's source-build approval was recorded by Mythic in
+`MYTHIC-FFXIV-WATCHLIST-20261208-DIRECT-SYNC02-BUILD-APPROVAL.md` against
+Sync02 wire SHA-256
+`ed64cfda30cbb97af776b76cae4f04a082300457a3e3538a390f7598dda3acb1`.
+It explicitly covers denying Desktop relay writes in the candidate. If
+deployed, the old POST returns 403 even before a direct producer is bound.
+An unbound producer also receives a denial. This deliberate source behavior
+prevents two writers. It is separate from approval for a production cutover.
+
+Activate only as one owner-reviewed release with the matching Mythic add-on,
+the approved producer and public-key binding for Evercold Prep, and the
+verified QuestLog receiver and pins. Verify the existing Journal and
+tracking connection before enablement, then compare one real watched
+achievement and its numeric progress in the browser and Desktop. Verify
+that older Desktop clients can still read. The owner confirms acceptance.
+For rollback, disable the new writer before restoring the previous matched
+receiver, sender and pins. Keep the Journey link, saved records, and
+selected goals intact.
+
+The signed snapshot contract permits a 24 KiB envelope with a 16 KiB decoded
+body. An exact POST route allowance at the early Tracker boundary lets
+ordinary 64-row chunks through. The Django middleware regression covers
+successful signed write and readback above 8 KiB, both size caps, and
+unchanged limits for adjacent routes and other methods.
