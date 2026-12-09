@@ -465,8 +465,11 @@ def account_page(request, token=None):
                         from .labels import tables
                         matches = [int(key) for key,name in tables().get('Achievement',{}).items() if query in name.casefold()]
                         selected = selected.where(extra.watch.c.achievement_id.in_(matches))
-                    entries = db.execute(selected.order_by(extra.watch.c.achievement_id).offset(page_number*50).limit(51)).mappings()
-                    for item in entries:
+                    from .watchlist_progress import display_rows
+
+                    entries = db.execute(selected.order_by(extra.watch.c.achievement_id)
+                                         .offset(page_number * 50).limit(51)).mappings().all()
+                    for item in display_rows(db, source['id'], source['active_snapshot'], entries):
                         name = label('Achievement',item['achievement_id'])
                         watch_rows.append({**dict(item),'name':name})
                 context = {'journey':state,'token':token,'snapshot_url':API+token+'/state/',
