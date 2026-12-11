@@ -1041,7 +1041,7 @@ class MarketingLandingTests(SimpleTestCase):
         self.assertIn('Find your game', html)
         self.assertIn('Browse without an account.', html)
         self.assertIn('Find a group', html)
-        self.assertIn('Choose your game.', html)
+        self.assertIn('All games', html)
         self.assertIn(
             'Track the Journey. Keep the build. Find the right group.', html,
         )

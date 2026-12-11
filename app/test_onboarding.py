@@ -106,6 +106,17 @@ class GuestOnboardingTests(SimpleTestCase):
         })
 
         self.assertIn('Pick up where you left off.', html)
+        self.assertIn('href="#featured-wikis"', html)
+        wiki_section = html.split('id="featured-wikis"', 1)[1].split('</section>', 1)[0]
+        self.assertIn('href="#supported-games"', wiki_section)
+        self.assertEqual(wiki_section.count('class="landing-wiki-tile"'), 4)
+        for route in (
+            '/soulslike/database/elden-ring/',
+            '/mmo/wow-forever/quests/',
+            '/ffxiv/quests/',
+            '/soulslike/database/dragons-dogma-2/',
+        ):
+            self.assertIn(f'href="{route}"', wiki_section)
         self.assertIn('4 of 252 bosses', html)
         self.assertIn('Last recorded boss: Margit, the Fell Omen', html)
         self.assertIn('View level 60 STR/FAI build', html)
@@ -167,7 +178,7 @@ class GuestOnboardingTests(SimpleTestCase):
         self.assertIn('role="combobox"', source)
         self.assertIn('role="listbox"', source)
         self.assertIn("event.key === 'ArrowDown'", source)
-        self.assertIn('Choose your game.', source)
+        self.assertIn('All games', source)
         self.assertIn('landing_game_capabilities.values|dictsort:"name"', source)
         self.assertIn('Open Game Hub', source)
         self.assertIn('capability.actions', source)

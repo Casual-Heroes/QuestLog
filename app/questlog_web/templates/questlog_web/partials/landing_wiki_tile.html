@@ -1,0 +1,12 @@
+{% if game %}
+  <a class="landing-wiki-tile" href="{{ href }}">
+    <div class="landing-wiki-art">
+      <img src="{{ game.cover_url }}" alt="" loading="lazy" decoding="async" data-hide-on-error>
+    </div>
+    <div class="landing-wiki-caption">
+      <h3>{{ game.name }}</h3>
+      <p>{{ summary }}</p>
+      <span class="landing-wiki-arrow" aria-hidden="true">→</span>
+    </div>
+  </a>
+{% endif %}

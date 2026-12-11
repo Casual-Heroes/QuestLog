@@ -1,16 +1,46 @@
 {% load static %}
 {% if landing_mode %}
 <style nonce="{{ request.csp_nonce }}">
+.landing-hero-section { background: radial-gradient(ellipse at 80% 20%, #26203c 0%, #16141e 52%, #101014 88%); }
+.landing-width { width: min(1280px, calc(100% - 2.25rem)); }
 .landing-hero { padding-block: 2rem; gap: 1.25rem; }
-.landing-hero-title { font-size: clamp(2.125rem, 5vw, 3.75rem); line-height: 1.08; }
+.landing-hero-title { font-size: clamp(2.125rem, 5vw, 3.75rem); line-height: 1.08; text-wrap: balance; }
 .landing-run { min-width: 0; padding: 1rem; }
+.landing-hero-action { min-height: 44px; }
 .landing-game-grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18.5rem), 1fr)); }
 .landing-game-card { display: flex; min-width: 0; flex-direction: column; padding: 1rem; }
 .landing-game-header { display: flex; align-items: center; gap: .875rem; }
 .landing-game-art { flex: 0 0 3rem; aspect-ratio: 3 / 4; }
 .landing-game-copy { margin-block: .875rem 1rem; }
 .landing-game-links { margin-top: auto; padding-top: .5rem; border-top: 1px solid #303030; }
-.landing-hero a:focus-visible, .landing-game-card a:focus-visible { outline: 2px solid #a5b4fc; outline-offset: 3px; }
+.landing-wikis { padding-block: 1.65rem; }
+.landing-wiki-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem .75rem; margin-bottom: .9rem; }
+.landing-wiki-heading h2 { font-size: clamp(1.35rem, 3vw, 2.05rem); font-weight: 800; letter-spacing: -.03em; }
+.landing-wiki-heading a { display: inline-flex; align-items: center; gap: .4rem; min-height: 44px; color: #d6c8ff; font-size: .875rem; text-decoration: underline; text-underline-offset: 4px; }
+.landing-wiki-grid { display: grid; gap: .65rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.landing-wiki-tile { display: grid; min-width: 0; grid-template-rows: auto 1fr; overflow: hidden; border: 1px solid #393249; border-radius: .875rem; background: #1b1724; color: #f5f1ff; }
+.landing-wiki-tile:hover { border-color: #a58bd9; background: #242034; }
+.landing-wiki-art { position: relative; overflow: hidden; aspect-ratio: 1; background: #2b2537; }
+.landing-wiki-art::after { position: absolute; inset: 0; content: ""; background: linear-gradient(0deg, #1b172466, transparent 40%); pointer-events: none; }
+.landing-wiki-art img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 38%; }
+.landing-wiki-tile:nth-child(1) img { object-position: 50% 23%; }
+.landing-wiki-tile:nth-child(2) img { object-position: 50% 20%; }
+.landing-wiki-tile:nth-child(3) img { object-position: 50% 21%; }
+.landing-wiki-caption { display: grid; align-content: center; grid-template-columns: minmax(0, 1fr) auto; gap: .25rem .5rem; padding: .68rem; }
+.landing-wiki-caption h3 { font-size: .9rem; font-weight: 800; line-height: 1.25; overflow-wrap: anywhere; }
+.landing-wiki-caption p { grid-column: 1; color: #c7bfd5; font-size: .75rem; line-height: 1.45; overflow-wrap: anywhere; }
+.landing-wiki-arrow { grid-column: 2; grid-row: 1 / 3; align-self: center; color: #ccb9ff; }
+.landing-hero a:focus-visible, .landing-game-card a:focus-visible, .landing-wikis a:focus-visible { outline: 2px solid #a5b4fc; outline-offset: 3px; }
+@media (min-width: 48rem) {
+  .landing-width { width: min(1280px, calc(100% - 3rem)); }
+}
+@media (min-width: 64rem) {
+  .landing-wiki-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; }
+  .landing-wiki-art { aspect-ratio: 4 / 3; }
+  .landing-wiki-caption { padding: .875rem 1rem; }
+  .landing-wiki-caption h3 { font-size: 1.03rem; }
+  .landing-wiki-caption p { font-size: .82rem; }
+}
 @media (min-width: 64rem) {
   .landing-hero { grid-template-columns: minmax(0, 1fr) minmax(0, 31rem); align-items: center; padding-block: 3.5rem; gap: 3rem; }
   .landing-run { padding: 1.5rem; }
@@ -18,19 +48,21 @@
 </style>
 {% endif %}
 <main class="min-h-[calc(100vh-3.5rem)] bg-neutral-950">
-  <section class="relative overflow-hidden border-b border-neutral-800">
+  <section class="relative overflow-hidden border-b border-neutral-800{% if landing_mode %} landing-hero-section{% endif %}">
+    {% if not landing_mode %}
     <div class="pointer-events-none absolute -left-48 -top-64 h-[38rem] w-[38rem] rounded-full bg-indigo-600/10 blur-3xl"></div>
     <div class="pointer-events-none absolute -right-56 top-10 h-[34rem] w-[34rem] rounded-full bg-emerald-600/8 blur-3xl"></div>
 
-    <div class="relative mx-auto grid max-w-[1400px] grid-cols-1 px-5 sm:px-8 {% if landing_mode %}landing-hero{% else %}gap-10 py-12 sm:py-16 xl:grid-cols-[minmax(0,1fr)_540px] xl:items-center xl:py-20{% endif %}">
+    {% endif %}
+    <div class="relative mx-auto grid grid-cols-1 {% if landing_mode %}landing-width landing-hero{% else %}max-w-[1400px] px-5 sm:px-8 gap-10 py-12 sm:py-16 xl:grid-cols-[minmax(0,1fr)_540px] xl:items-center xl:py-20{% endif %}">
       <div class="max-w-3xl">
         {% if landing_mode %}
         <h1 class="landing-hero-title font-black tracking-tight text-white">Pick up where you left off.</h1>
         <p class="mt-3 max-w-xl text-base leading-relaxed text-gray-300">
           Check what you’ve cleared, plan your gear, or look up a boss. Pick a game to see what QuestLog supports.
         </p>
-        <a href="#supported-games" class="mt-4 inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-bold text-white transition hover:bg-indigo-500">
-          <i class="fas fa-gamepad" aria-hidden="true"></i> Find your game
+        <a href="{% if landing_game_capabilities %}#featured-wikis{% else %}#supported-games{% endif %}" class="landing-hero-action mt-4 inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-bold text-white transition hover:bg-indigo-500">
+          Find your game
         </a>
         {% if not web_user %}<p class="mt-2 text-sm text-gray-400">Browse without an account.</p>{% endif %}
         <div class="mt-2 flex flex-wrap gap-x-4">
@@ -134,10 +166,24 @@
     </div>
   </section>
 
-  <div class="mx-auto max-w-[1400px] px-5 py-12 sm:px-8 sm:py-16">
+  <div class="mx-auto {% if landing_mode %}landing-width pb-12{% else %}max-w-[1400px] px-5 py-12 sm:px-8 sm:py-16{% endif %}">
     {% if landing_mode %}
-    <section id="supported-games" class="scroll-mt-20" aria-labelledby="supported-games-heading">
-      <h2 id="supported-games-heading" class="text-3xl font-black text-white sm:text-4xl">Choose your game.</h2>
+    {% if landing_game_capabilities %}
+    <section id="featured-wikis" class="landing-wikis scroll-mt-20" aria-labelledby="featured-wikis-heading">
+      <div class="landing-wiki-heading">
+        <h2 id="featured-wikis-heading">Explore the wikis</h2>
+        <a href="#supported-games">Browse all games <span aria-hidden="true">↓</span></a>
+      </div>
+      <div class="landing-wiki-grid">
+        {% include "questlog_web/partials/landing_wiki_tile.html" with game=landing_game_capabilities.elden_ring href="/soulslike/database/elden-ring/" summary="Weapons, bosses & maps" only %}
+        {% include "questlog_web/partials/landing_wiki_tile.html" with game=landing_game_capabilities.wow_forever href="/mmo/wow-forever/quests/" summary="Quests & quest chains" only %}
+        {% include "questlog_web/partials/landing_wiki_tile.html" with game=landing_game_capabilities.ffxiv href="/ffxiv/quests/" summary="Quests & unlocks" only %}
+        {% include "questlog_web/partials/landing_wiki_tile.html" with game=landing_game_capabilities.dragons_dogma_2 href="/soulslike/database/dragons-dogma-2/" summary="Vocations, gear & quests" only %}
+      </div>
+    </section>
+    {% endif %}
+    <section id="supported-games" class="scroll-mt-20 border-t border-neutral-800 pt-6" aria-labelledby="supported-games-heading">
+      <h2 id="supported-games-heading" class="text-3xl font-black text-white sm:text-4xl">All games</h2>
       <p class="mt-2 text-sm text-gray-400">See what you can track, build, or look up for each game.</p>
 
       <div class="landing-game-grid mt-5">
