@@ -4,6 +4,8 @@ from pathlib import Path
 
 from django.conf import settings
 from django.test import SimpleTestCase
+from packaging.requirements import Requirement
+from packaging.utils import canonicalize_name
 
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -22,6 +24,15 @@ class SecurityDependencyBaselineTests(SimpleTestCase):
             'sqlparse==0.6.1',
         ):
             self.assertIn(requirement, requirements)
+
+    def test_orjson_is_not_a_web_runtime_dependency(self):
+        requirements = (ROOT / 'requirements.txt').read_text(encoding='utf-8')
+        package_names = {
+            canonicalize_name(Requirement(line).name)
+            for raw_line in requirements.splitlines()
+            if (line := raw_line.strip()) and not line.startswith('#')
+        }
+        self.assertNotIn('orjson', package_names)
 
     def test_operator_scanners_are_not_production_runtime_dependencies(self):
         requirements = (ROOT / 'requirements.txt').read_text(encoding='utf-8')
