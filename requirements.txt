@@ -59,7 +59,6 @@ mysqlclient==2.2.7
 numpy==2.3.1
 openpyxl==3.1.5
 optional-django==0.1.0
-orjson==3.11.9
 packageurl-python==0.17.6
 packaging==25.0
 palworld-save-tools==0.24.0

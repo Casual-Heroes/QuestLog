@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Run under questlog-stage. Requires the pinned upstream archive and an output directory.
+set -euo pipefail
+
+if [[ $# != 2 || ! -d $2 ]]; then
+    printf 'Usage: bash %s <upstream.tar.gz> <existing-output-directory>\n' "$0" >&2
+    exit 2
+fi
+
+: "${TMPDIR:?Run under questlog-stage}"
+archive=$(realpath -e -- "$1")
+output=$(realpath -e -- "$2")
+python=/srv/ch-webserver/chwebsiteprj/bin/python
+revision=3cc96c7fcf7e9650e542ea7d271f7b892e0a9547
+archive_sha256=48142b84c64937c770152ac1f603dfb52bb758995771eddb692fa38930689c29
+printf '%s  %s\n' "$archive_sha256" "$archive" | sha256sum --strict -c -
+
+source_dir=$(mktemp -d -- "$TMPDIR/palsav.XXXXXXXXXX")
+tar -xzf "$archive" --strip-components=3 -C "$source_dir" \
+    "PalworldSaveTools-$revision/src/palsav"
+"$python" -I -B - "$source_dir/pyproject.toml" <<'PY'
+import sys
+import tomllib
+from pathlib import Path
+
+project_file = Path(sys.argv[1])
+original = project_file.read_text(encoding="utf-8")
+project = tomllib.loads(original)["project"]
+assert project["version"] == "0.2.0"
+assert project["dependencies"] == ["orjson>=3.11.8", "palooz", "setuptools>=68.0"]
+candidate = original.replace('version = "0.2.0"', 'version = "0.2.0+questlog.1"')
+candidate = candidate.replace('    "orjson>=3.11.8",\n', '')
+assert tomllib.loads(candidate)["project"]["dependencies"] == ["palooz", "setuptools>=68.0"]
+project_file.write_text(candidate, encoding="utf-8")
+PY
+
+export SOURCE_DATE_EPOCH=1796947200
+"$python" -I -B -m pip --disable-pip-version-check --no-cache-dir wheel \
+    --no-index --no-deps --no-build-isolation --wheel-dir "$output" "$source_dir"

@@ -81,6 +81,29 @@ ssh -L 8001:127.0.0.1:8001 <user>@<server>
 
 Then visit `http://127.0.0.1:8001/`.
 
+## Palworld snapshot parser on Server A
+
+The snapshot command uses PalSav-Flex for Oodle and zlib saves. Server A
+supplies the native `palooz` wheel and a QuestLog build of PalSav-Flex
+`0.2.0+questlog.1`. The build preserves the parser source and enables its
+existing standard-library JSON fallback by removing the mandatory `orjson`
+dependency. The repository's web requirements can be installed independently.
+
+Build the PalSav wheel with the upstream archive pinned in
+`deploy/bin/build-palsav-without-orjson` and a durable output directory.
+
+```bash
+bash deploy/bin/questlog-stage -- bash deploy/bin/build-palsav-without-orjson \
+    /path/to/reviewed-upstream.tar.gz /path/to/reviewed-wheelhouse
+```
+
+Validate a separate replacement environment with the web requirements, the
+reviewed PalSav wheel and the existing `palooz` wheel. Before activating it,
+run `python -m pip check`, confirm neither `pip show orjson` nor
+`importlib.util.find_spec("orjson")` finds a copy, and verify synthetic Oodle
+and zlib saves through the snapshot parser. Installing a new requirements
+file over the old environment alone leaves removed packages installed.
+
 ## Raw SQL table parity
 
 Most QuestLog tables are created from the SQLAlchemy models. A small set is
