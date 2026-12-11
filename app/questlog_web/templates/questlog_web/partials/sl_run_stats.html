@@ -1,0 +1,72 @@
+  <!-- Row 1: Deaths overview -->
+  <div class="grid {% if game == 'mortal_shell_2' and not ms2_reference_ready %}grid-cols-2{% else %}grid-cols-3{% endif %} gap-2 mb-2">
+    {% if is_owner %}
+    <div class="stat-card">
+      <div class="stat-value text-amber-400" id="stat-deaths">0</div>
+      <div class="stat-label">Total Deaths</div>
+    </div>
+    {% endif %}
+    <div class="stat-card">
+      <div class="stat-value text-red-400" id="stat-session-deaths">0</div>
+      <div class="stat-label">This Session</div>
+    </div>
+    <div class="stat-card {% if game == 'mortal_shell_2' and not ms2_reference_ready %}hidden{% endif %}">
+      <div class="stat-value" id="stat-death-rate">--</div>
+      <div class="stat-label">Deaths / Boss</div>
+    </div>
+  </div>
+  <!-- Row 2: Boss attribution breakdown -->
+  <div class="grid grid-cols-3 gap-2 mb-2 {% if game == 'mortal_shell_2' and not ms2_reference_ready %}hidden{% endif %}">
+    <div class="stat-card">
+      <div class="stat-value text-red-400" id="stat-current-boss-deaths">0</div>
+      <div class="stat-label">Current Boss</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value text-orange-400" id="stat-boss-deaths-total">0</div>
+      <div class="stat-label">Boss Deaths</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value text-gray-400" id="stat-non-boss-deaths-total">0</div>
+      <div class="stat-label">Everything Else</div>
+    </div>
+  </div>
+  <!-- Row 2b: Deaths/Hour - two separate rates, each vs its own played-time clock.
+       "--" (not 0) under 10 min played, since an early death swings the rate wildly. -->
+  <div class="grid grid-cols-2 gap-2 mb-2">
+    <div class="stat-card">
+      <div class="stat-value text-yellow-400" id="stat-session-deaths-per-hour">--</div>
+      <div class="stat-label">Deaths / hr <span class="text-gray-600">(session)</span></div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value text-yellow-400" id="stat-run-deaths-per-hour">--</div>
+      <div class="stat-label">Deaths / hr <span class="text-gray-600">(run)</span></div>
+    </div>
+  </div>
+  <!-- Row 3: Life & progress -->
+  <div class="grid {% if game == 'mortal_shell_2' and not ms2_reference_ready %}grid-cols-2{% else %}grid-cols-3{% endif %} gap-2 mb-2">
+    <div class="stat-card">
+      <div class="stat-value text-sm" id="stat-surv-time">00:00:00</div>
+      <div class="stat-label">Current Streak</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value text-sm text-gray-400" id="stat-longest">00:00:00</div>
+      <div class="stat-label">Longest Life</div>
+    </div>
+    {% if is_owner %}
+    <div class="stat-card {% if game == 'mortal_shell_2' and not ms2_reference_ready %}hidden{% endif %}">
+      <div class="stat-value text-green-400 text-sm" id="stat-collected">-</div>
+      <div class="stat-label">Items Found</div>
+    </div>
+    {% endif %}
+  </div>
+  <!-- Row 4: Time -->
+  <div class="grid grid-cols-2 gap-2 mb-3">
+    <div class="stat-card">
+      <div class="stat-value text-sm" id="stat-session-time">00:00:00</div>
+      <div class="stat-label">Session Time</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value text-sm text-gray-400" id="stat-run-duration">00:00:00</div>
+      <div class="stat-label">Run Duration</div>
+    </div>
+  </div>

@@ -79,6 +79,82 @@ class GuestOnboardingTests(SimpleTestCase):
         self.assertIn('Open My QuestLog', html)
         self.assertNotIn('Create free QuestLog', html)
 
+    def test_homepage_distinguishes_game_tools_and_keeps_public_run_links(self):
+        from app.questlog_web.landing_context import build_landing_game_capabilities
+
+        html = render_to_string('questlog_web/landing.html', {
+            'landing_game_capabilities': build_landing_game_capabilities(),
+            'landing_game_capabilities_json': '{}',
+            'landing_journey_showcase': {
+                'name': 'Death Knight - All Bosses Run - STR/FAI',
+                'owner_username': 'player',
+                'game_label': 'Elden Ring Reforged',
+                'is_active': True,
+                'bosses_defeated': 4,
+                'bosses_total': 252,
+                'deaths': 17,
+                'items_collected': 8,
+                'items_total': 25,
+                'last_boss': 'Margit, the Fell Omen',
+                'journey_url': '/soulslike/runs/public-57/',
+                'build': {
+                    'name': 'Death Knight - STR/FAI',
+                    'level': 60,
+                    'url': '/soulslike/builder/?view=fixture&game=err',
+                },
+            },
+        })
+
+        self.assertIn('Pick up where you left off.', html)
+        self.assertIn('4 of 252 bosses', html)
+        self.assertIn('Last recorded boss: Margit, the Fell Omen', html)
+        self.assertIn('View level 60 STR/FAI build', html)
+        self.assertIn('href="/soulslike/runs/public-57/"', html)
+        self.assertIn('href="/soulslike/builder/?view=fixture&amp;game=err"', html)
+        self.assertIn('Manual Journey · Build planner · Database', html)
+        self.assertIn('Live save tracking with EldenTracker', html)
+        self.assertIn('Explore maps, look up spells, and compare equipment.', html)
+        self.assertNotIn('A real Journey on QuestLog', html)
+        self.assertNotIn('>Journey + Build<', html)
+        self.assertNotIn('For long games, changing builds', html)
+
+    def test_homepage_example_stays_labeled_as_an_example(self):
+        html = render_to_string('questlog_web/landing.html', {
+            'landing_game_capabilities_json': '{}',
+            'landing_journey_showcase': {
+                'name': 'Example run',
+                'is_example': True,
+                'action_url': '/soulslike/err/',
+            },
+        })
+        self.assertIn('>Example Journey<', html)
+        self.assertIn('>Explore current tools<', html)
+        self.assertNotIn('>View public Journey<', html)
+
+    def test_public_run_keeps_stat_targets_and_omits_owner_controls(self):
+        context = {
+            'build_name': 'Public run',
+            'token': 'public-fixture',
+            'is_active': True,
+            'game': 'elden_ring',
+            'game_mode': 'err',
+        }
+        html = render_to_string('questlog_web/sl_run_detail.html', context)
+        self.assertIn('aria-label="Journey progress"', html)
+        self.assertIn('<summary>Session and run statistics</summary>', html)
+        self.assertLess(html.index('id="boss-progress-label"'), html.index('id="boss-list"'))
+        self.assertLess(html.index('id="boss-list"'), html.index('id="stat-longest"'))
+        for element in ('boss-progress-label', 'stat-deaths', 'stat-collected', 'stat-longest'):
+            self.assertEqual(html.count(f'id="{element}"'), 1)
+        self.assertNotIn('id="action-btns"', html)
+
+        owner_html = render_to_string('questlog_web/sl_run_detail.html', {
+            **context, 'is_owner': True,
+        })
+        self.assertIn('id="action-btns"', owner_html)
+        self.assertNotIn('<summary>Session and run statistics</summary>', owner_html)
+        self.assertEqual(owner_html.count('id="stat-longest"'), 1)
+
     def test_onboarding_interaction_route_is_registered(self):
         match = resolve('/api/onboarding/interaction/')
         self.assertEqual(match.url_name, 'questlog_web_api_onboarding_interaction')
@@ -179,15 +255,9 @@ class GuestOnboardingTests(SimpleTestCase):
     def test_public_onboarding_uses_questlog_identity(self):
         source = GUEST_HOME.read_text(encoding='utf-8')
 
-        self.assertIn("Track what you did, what you're building,", source)
-        self.assertIn('and what comes next.', source)
-        self.assertIn(
-            'Stop reopening a game and trying to remember where you left off',
-            source,
-        )
-        self.assertIn(
-            'helps you find a group when you need one', source,
-        )
+        self.assertIn('Pick up where you left off.', source)
+        self.assertIn('Browse without an account.', source)
+        self.assertIn('Find a group', source)
         self.assertNotIn('See how Journeys work', source)
         self.assertNotIn('Keep what you play', source)
         self.assertNotIn('Casual Heroes for adult gamers', source)
