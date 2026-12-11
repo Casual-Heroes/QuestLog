@@ -19,7 +19,7 @@ class SecurityDependencyBaselineTests(SimpleTestCase):
             'cryptography==50.0.0',
             'h2==4.4.1',
             'hpack==4.2.0',
-            'sqlparse==0.6.0',
+            'sqlparse==0.6.1',
         ):
             self.assertIn(requirement, requirements)
 
