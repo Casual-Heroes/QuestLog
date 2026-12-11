@@ -110,13 +110,15 @@ class GuestOnboardingTests(SimpleTestCase):
         wiki_section = html.split('id="featured-wikis"', 1)[1].split('</section>', 1)[0]
         self.assertIn('href="#supported-games"', wiki_section)
         self.assertEqual(wiki_section.count('class="landing-wiki-tile"'), 4)
+        directory = html.split('id="supported-games"', 1)[1].split('</section>', 1)[0]
         for route in (
-            '/soulslike/database/elden-ring/',
-            '/mmo/wow-forever/quests/',
-            '/ffxiv/quests/',
+            '/soulslike/elden-ring/',
+            '/mmo/wow-forever/',
+            '/ffxiv/tools/',
             '/soulslike/database/dragons-dogma-2/',
         ):
-            self.assertIn(f'href="{route}"', wiki_section)
+            self.assertIn(f'class="landing-wiki-tile" href="{route}"', wiki_section)
+            self.assertIn(f'href="{route}"', directory)
         self.assertIn('4 of 252 bosses', html)
         self.assertIn('Last recorded boss: Margit, the Fell Omen', html)
         self.assertIn('View level 60 STR/FAI build', html)
