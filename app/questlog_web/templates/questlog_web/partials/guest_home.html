@@ -4,9 +4,12 @@
 .landing-hero { padding-block: 2rem; gap: 1.25rem; }
 .landing-hero-title { font-size: clamp(2.125rem, 5vw, 3.75rem); line-height: 1.08; }
 .landing-run { min-width: 0; padding: 1rem; }
-.landing-game-grid { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); }
-.landing-game-card { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr); gap: .875rem; padding: .875rem; }
-.landing-game-art { width: 100%; aspect-ratio: 3 / 4; align-self: start; }
+.landing-game-grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18.5rem), 1fr)); }
+.landing-game-card { display: flex; min-width: 0; flex-direction: column; padding: 1rem; }
+.landing-game-header { display: flex; align-items: center; gap: .875rem; }
+.landing-game-art { flex: 0 0 3rem; aspect-ratio: 3 / 4; }
+.landing-game-copy { margin-block: .875rem 1rem; }
+.landing-game-links { margin-top: auto; padding-top: .5rem; border-top: 1px solid #303030; }
 .landing-hero a:focus-visible, .landing-game-card a:focus-visible { outline: 2px solid #a5b4fc; outline-offset: 3px; }
 @media (min-width: 64rem) {
   .landing-hero { grid-template-columns: minmax(0, 1fr) minmax(0, 31rem); align-items: center; padding-block: 3.5rem; gap: 3rem; }
@@ -140,20 +143,22 @@
       <div class="landing-game-grid mt-5">
         {% for game in landing_game_capabilities.values|dictsort:"name" %}
         <article class="landing-game-card rounded-xl border border-neutral-800 bg-neutral-900/75">
-          <div class="landing-game-art relative overflow-hidden rounded-md {% if game.art_fit == 'contain' %}ql-game-art{% else %}bg-neutral-800{% endif %}">
-            {% if game.art_fit == 'contain' %}
-              {% if game.art_backdrop %}
-                <img src="{{ game.cover_url }}" alt="" class="ql-game-art-cover ql-convergence-cover-fill" loading="lazy" data-hide-on-error>
-                <img src="{{ game.cover_url }}" alt="" class="ql-convergence-cover-title z-10" loading="lazy" data-hide-on-error>
+          <header class="landing-game-header">
+            <div class="landing-game-art relative overflow-hidden rounded-md {% if game.art_fit == 'contain' %}ql-game-art{% else %}bg-neutral-800{% endif %}">
+              {% if game.art_fit == 'contain' %}
+                {% if game.art_backdrop %}
+                  <img src="{{ game.cover_url }}" alt="" class="ql-game-art-cover ql-convergence-cover-fill" loading="lazy" data-hide-on-error>
+                  <img src="{{ game.cover_url }}" alt="" class="ql-convergence-cover-title z-10" loading="lazy" data-hide-on-error>
+                {% else %}
+                  <img src="{{ game.cover_url }}" alt="" class="ql-game-art-banner" loading="lazy" data-hide-on-error>
+                {% endif %}
               {% else %}
-                <img src="{{ game.cover_url }}" alt="" class="ql-game-art-banner" loading="lazy" data-hide-on-error>
+                <img src="{{ game.cover_url }}" alt="" class="h-full w-full object-cover" loading="lazy" data-hide-on-error>
               {% endif %}
-            {% else %}
-              <img src="{{ game.cover_url }}" alt="" class="h-full w-full object-cover" loading="lazy" data-hide-on-error>
-            {% endif %}
-          </div>
-          <div class="min-w-0">
-            <h3 class="text-base font-black text-white">{{ game.name }}</h3>
+            </div>
+            <h3 class="min-w-0 text-base font-black leading-snug text-white">{{ game.name }}</h3>
+          </header>
+          <div class="landing-game-copy">
             {% if game.name == "Crimson Desert" %}
               <p class="mt-1 text-xs leading-relaxed text-gray-400">Manual Journey · Build planner · Database</p>
               <p class="mt-1.5 text-sm leading-relaxed text-gray-300">Log objectives by hand. Compare gear enhancements and sockets, or look up equipment and materials.</p>
@@ -176,8 +181,10 @@
               <p class="mt-1 text-xs leading-relaxed text-gray-400">{{ game.capabilities|join:" · " }}</p>
               <p class="mt-1.5 text-sm leading-relaxed text-gray-300">{{ game.copy }}</p>
             {% endif %}
-            <a href="{{ game.hub_href }}" class="mt-1 inline-flex min-h-11 items-center gap-2 text-sm font-bold text-indigo-200 underline underline-offset-4 hover:text-white" {% if not game.hub_cta %}aria-label="Open {{ game.name }} Hub"{% endif %}>{% if game.name == "Crimson Desert" %}Open Crimson Desert hub{% else %}{{ game.hub_cta|default:"Open Game Hub" }}{% endif %}<i class="fas fa-arrow-right text-[9px]" aria-hidden="true"></i></a>
-            <div class="flex flex-wrap gap-x-3">
+          </div>
+          <div class="landing-game-links">
+            <a href="{{ game.hub_href }}" class="inline-flex min-h-11 items-center gap-2 text-sm font-bold text-indigo-200 underline underline-offset-4 hover:text-white" {% if not game.hub_cta %}aria-label="Open {{ game.name }} Hub"{% endif %}>{% if game.name == "Crimson Desert" %}Open Crimson Desert hub{% else %}{{ game.hub_cta|default:"Open Game Hub" }}{% endif %}<i class="fas fa-arrow-right text-[9px]" aria-hidden="true"></i></a>
+            <div class="flex flex-wrap gap-x-4">
               {% for action in game.actions|slice:":2" %}
               <a href="{{ action.href }}" class="inline-flex min-h-11 items-center text-xs text-gray-300 underline underline-offset-4 hover:text-white">{% if game.name == "Crimson Desert" and action.title == "Plan a Build" %}Plan a build{% else %}{{ action.title }}{% endif %}</a>
               {% endfor %}
