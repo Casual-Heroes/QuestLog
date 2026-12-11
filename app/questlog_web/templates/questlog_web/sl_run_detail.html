@@ -4,6 +4,32 @@
 
 {% block web_content %}
 <style nonce="{{ request.csp_nonce }}">
+.public-run-progress { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0.75rem; }
+.public-run-progress .public-run-bosses { grid-column:1 / -1; }
+.public-run-progress .progress-bar-wrap { margin-top:0.5rem; }
+.public-run-summary-label { color:#b1b8c4; font-size:0.8rem; }
+.public-run-summary-value { color:#fff; font-size:1.05rem; font-weight:800; overflow-wrap:anywhere; }
+.public-run-bosses .public-run-summary-value { color:#fcd34d; font-size:1.25rem; }
+.public-run-details summary { padding:0.65rem 0.75rem; color:#d1d5db; cursor:pointer; font-size:0.85rem; font-weight:700; }
+.public-run-details-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0.75rem; padding:0.75rem; border-top:1px solid rgba(255,255,255,0.08); }
+.public-run-details-grid > div:not(.hidden) { display:contents; }
+.public-run-details .stat-card { min-width:0; text-align:left; padding:0; background:none; border:0; }
+.public-run-details .stat-value { color:#f3f4f6; font-size:1rem; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.public-run-details .stat-label { color:#b1b8c4; text-transform:none; font-size:0.75rem; letter-spacing:normal; }
+.public-run-details .stat-label span { color:inherit; }
+.public-run .boss-row.defeated { opacity:1; }
+.public-run .boss-row.defeated .boss-name { text-decoration:none; color:#d1d5db; }
+.public-run .boss-tier-badge, .public-run .item-type-badge { background:none; color:#b1b8c4; font-size:0.7rem; font-weight:600; letter-spacing:normal; text-transform:capitalize; }
+.public-run .boss-tier-badge, .public-run .item-type-badge { white-space:normal; }
+.public-run .filter-btn, .public-run .boss-tab { min-height:2.75rem; color:#b1b8c4; }
+.public-run .filter-btn.active, .public-run .boss-tab.active { color:#fcd34d; }
+.public-run .boss-tab:focus-visible { outline:2px solid #fcd34d; outline-offset:-3px; }
+.public-run :is(a,button,summary,input):not(.boss-tab):focus-visible { outline:2px solid #fcd34d; outline-offset:2px; }
+@media (min-width: 36rem) {
+  .public-run-progress { grid-template-columns:minmax(0,2fr) repeat(2,minmax(0,1fr)); }
+  .public-run-progress .public-run-bosses { grid-column:auto; }
+  .public-run-details-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+}
 .stat-card { background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.07); border-radius:10px; padding:0.875rem 0.75rem; text-align:center; }
 .stat-value { font-size:1.6rem; font-weight:900; color:#fff; line-height:1.1; }
 .stat-label { font-size:0.58rem; font-weight:700; letter-spacing:0.13em; text-transform:uppercase; color:#4b5563; margin-top:0.2rem; }
@@ -91,7 +117,7 @@
 [data-csp-style-c28fa1ae60e2] { font-size:10px }
 </style>
 
-<div class="max-w-2xl mx-auto px-3 py-4">
+<div class="max-w-2xl mx-auto px-3 py-4{% if not is_owner %} public-run{% endif %}">
 
   <!-- Header -->
   <div class="flex items-center gap-2 text-xs text-gray-600 mb-2">
@@ -150,9 +176,9 @@
       </h1>
       <p class="text-xs text-gray-500 mt-0.5">
         {% if game == 'err' or game_mode == 'err' %}Elden Ring Reforged{% elif game == 'elden_ring' %}Elden Ring{% elif game == 'nrftw' %}No Rest for the Wicked{% elif game == 'mortal_shell_2' %}Mortal Shell II{% elif game == 'crimson_desert' %}Crimson Desert{% elif game == 'remnant_2' %}Remnant II{% elif game == 'dragons_dogma_2' %}Dragon's Dogma 2{% else %}Game{% endif %}
-        <span id="run-journey-cycle" class="ml-2 font-bold text-amber-300">New Game</span>
+        <span id="run-journey-cycle" class="ml-2 {% if is_owner %}font-bold text-amber-300{% endif %}">New Game</span>
         {% if is_hardcore %}<span class="ml-2 text-red-500 font-bold text-[10px] uppercase">Hardcore</span>{% endif %}
-        {% if is_active %}<span class="ml-2 text-green-400 font-semibold"><span class="inline-block w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse mr-1"></span>Active</span>{% else %}<span class="ml-2 text-gray-600">Completed</span>{% endif %}
+        {% if not is_active %}<span class="ml-2 text-gray-400">Completed</span>{% elif is_owner %}<span class="ml-2 text-green-400 font-semibold"><span class="inline-block w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse mr-1"></span>Active</span>{% endif %}
       </p>
     </div>
     {% if game == 'nrftw' or game_mode == 'nrftw' %}
@@ -558,75 +584,25 @@
   </div>
   {% endif %}
 
-  <!-- ── Stats: same for everyone ── -->
-  <!-- Row 1: Deaths overview -->
-  <div class="grid {% if game == 'mortal_shell_2' and not ms2_reference_ready %}grid-cols-2{% else %}grid-cols-3{% endif %} gap-2 mb-2">
-    <div class="stat-card">
-      <div class="stat-value text-amber-400" id="stat-deaths">0</div>
-      <div class="stat-label">Total Deaths</div>
+  {% if is_owner %}
+  {% include "questlog_web/partials/sl_run_stats.html" %}
+  {% else %}
+  <dl class="section-card public-run-progress p-3" aria-label="Journey progress">
+    <div class="public-run-bosses{% if game == 'mortal_shell_2' and not ms2_reference_ready %} hidden{% endif %}">
+      <dt class="public-run-summary-label">Boss progress</dt>
+      <dd class="public-run-summary-value" id="boss-progress-label">&mdash;</dd>
+      <dd class="progress-bar-wrap" aria-hidden="true"><div class="progress-bar-fill" id="boss-progress-bar" data-csp-style-5225e5b7d763></div></dd>
     </div>
-    <div class="stat-card">
-      <div class="stat-value text-red-400" id="stat-session-deaths">0</div>
-      <div class="stat-label">This Session</div>
+    <div{% if game == 'mortal_shell_2' and not ms2_reference_ready %} class="hidden"{% endif %}>
+      <dt class="public-run-summary-label">Items found</dt>
+      <dd class="public-run-summary-value" id="stat-collected">&mdash;</dd>
     </div>
-    <div class="stat-card {% if game == 'mortal_shell_2' and not ms2_reference_ready %}hidden{% endif %}">
-      <div class="stat-value" id="stat-death-rate">--</div>
-      <div class="stat-label">Deaths / Boss</div>
+    <div>
+      <dt class="public-run-summary-label">Total deaths</dt>
+      <dd class="public-run-summary-value" id="stat-deaths">&mdash;</dd>
     </div>
-  </div>
-  <!-- Row 2: Boss attribution breakdown -->
-  <div class="grid grid-cols-3 gap-2 mb-2 {% if game == 'mortal_shell_2' and not ms2_reference_ready %}hidden{% endif %}">
-    <div class="stat-card">
-      <div class="stat-value text-red-400" id="stat-current-boss-deaths">0</div>
-      <div class="stat-label">Current Boss</div>
-    </div>
-    <div class="stat-card">
-      <div class="stat-value text-orange-400" id="stat-boss-deaths-total">0</div>
-      <div class="stat-label">Boss Deaths</div>
-    </div>
-    <div class="stat-card">
-      <div class="stat-value text-gray-400" id="stat-non-boss-deaths-total">0</div>
-      <div class="stat-label">Everything Else</div>
-    </div>
-  </div>
-  <!-- Row 2b: Deaths/Hour - two separate rates, each vs its own played-time clock.
-       "--" (not 0) under 10 min played, since an early death swings the rate wildly. -->
-  <div class="grid grid-cols-2 gap-2 mb-2">
-    <div class="stat-card">
-      <div class="stat-value text-yellow-400" id="stat-session-deaths-per-hour">--</div>
-      <div class="stat-label">Deaths / hr <span class="text-gray-600">(session)</span></div>
-    </div>
-    <div class="stat-card">
-      <div class="stat-value text-yellow-400" id="stat-run-deaths-per-hour">--</div>
-      <div class="stat-label">Deaths / hr <span class="text-gray-600">(run)</span></div>
-    </div>
-  </div>
-  <!-- Row 3: Life & progress -->
-  <div class="grid {% if game == 'mortal_shell_2' and not ms2_reference_ready %}grid-cols-2{% else %}grid-cols-3{% endif %} gap-2 mb-2">
-    <div class="stat-card">
-      <div class="stat-value text-sm" id="stat-surv-time">00:00:00</div>
-      <div class="stat-label">Current Streak</div>
-    </div>
-    <div class="stat-card">
-      <div class="stat-value text-sm text-gray-400" id="stat-longest">00:00:00</div>
-      <div class="stat-label">Longest Life</div>
-    </div>
-    <div class="stat-card {% if game == 'mortal_shell_2' and not ms2_reference_ready %}hidden{% endif %}">
-      <div class="stat-value text-green-400 text-sm" id="stat-collected">-</div>
-      <div class="stat-label">Items Found</div>
-    </div>
-  </div>
-  <!-- Row 4: Time -->
-  <div class="grid grid-cols-2 gap-2 mb-3">
-    <div class="stat-card">
-      <div class="stat-value text-sm" id="stat-session-time">00:00:00</div>
-      <div class="stat-label">Session Time</div>
-    </div>
-    <div class="stat-card">
-      <div class="stat-value text-sm text-gray-400" id="stat-run-duration">00:00:00</div>
-      <div class="stat-label">Run Duration</div>
-    </div>
-  </div>
+  </dl>
+  {% endif %}
 
   <!-- ── Action buttons: same for everyone ── -->
   {% if is_owner and is_active %}
@@ -681,6 +657,7 @@
 
   {% include "questlog_web/partials/sl_activation_card.html" %}
 
+  {% if is_owner %}
   <!-- ── Boss progress ── -->
   <div class="section-card p-3 mb-3 {% if game == 'mortal_shell_2' and not ms2_reference_ready %}hidden{% endif %}">
     <div class="flex items-center justify-between mb-1.5">
@@ -692,20 +669,31 @@
     </div>
   </div>
 
+  {% endif %}
+
   <!-- ── Boss tracker ── -->
   <div class="section-card mb-3 {% if game == 'mortal_shell_2' and not ms2_reference_ready %}hidden{% endif %}">
     <div class="flex items-center border-b border-white/6">
-      <button data-csp-click="scrollTabs(-1)" class="flex-shrink-0 px-2 py-2.5 text-gray-600 hover:text-gray-300 transition text-xs"><i class="fas fa-chevron-left"></i></button>
-      <div class="boss-tab-bar flex-1" id="boss-tab-bar"></div>
-      <button data-csp-click="scrollTabs(1)" class="flex-shrink-0 px-2 py-2.5 text-gray-600 hover:text-gray-300 transition text-xs"><i class="fas fa-chevron-right"></i></button>
+      <button type="button" aria-label="Scroll boss regions left" data-csp-click="scrollTabs(-1)" class="flex-shrink-0 px-2 py-2.5 text-gray-600 hover:text-gray-300 transition text-xs"><i class="fas fa-chevron-left"></i></button>
+      <div class="boss-tab-bar flex-1" id="boss-tab-bar" role="group" aria-label="Boss region"></div>
+      <button type="button" aria-label="Scroll boss regions right" data-csp-click="scrollTabs(1)" class="flex-shrink-0 px-2 py-2.5 text-gray-600 hover:text-gray-300 transition text-xs"><i class="fas fa-chevron-right"></i></button>
     </div>
     <div class="px-3 pt-2 pb-1.5">
-      <input type="text" id="boss-search" placeholder="Search bosses..."
+      <input type="text" id="boss-search" aria-label="Search bosses" placeholder="Search bosses..."
              class="w-full bg-neutral-800 border border-neutral-700 rounded px-3 py-2 text-xs text-white placeholder-neutral-600 focus:border-amber-600 focus:outline-none"
              data-csp-input="filterBosses(this.value)">
     </div>
     <div id="boss-list" data-csp-style-56eced59fc4d></div>
   </div>
+
+  {% if not is_owner %}
+  <details class="section-card public-run-details">
+    <summary>Session and run statistics</summary>
+    <div class="public-run-details-grid">
+      {% include "questlog_web/partials/sl_run_stats.html" %}
+    </div>
+  </details>
+  {% endif %}
 
   {% if game == 'mortal_shell_2' and not ms2_reference_ready %}
   <div class="section-card p-4 mb-3">
@@ -723,9 +711,9 @@
           <p class="mt-1 text-[11px] leading-4 text-gray-400" id="collection-summary-text">Want to Get stays separate from Owned. Adding an item to the build does not claim you already have it.</p>
         </div>
         <div class="flex gap-1.5">
-          <button class="filter-btn" data-filter="all" data-csp-click="filterItems('all')">All <span data-collection-count="all"></span></button>
-          <button class="filter-btn active" data-filter="pending" data-csp-click="filterItems('pending')">Want to Get <span data-collection-count="pending"></span></button>
-          <button class="filter-btn" data-filter="collected" data-csp-click="filterItems('collected')">Owned <span data-collection-count="collected"></span></button>
+          <button class="filter-btn" type="button" aria-pressed="false" data-filter="all" data-csp-click="filterItems('all')">All <span data-collection-count="all"></span></button>
+          <button class="filter-btn active" type="button" aria-pressed="true" data-filter="pending" data-csp-click="filterItems('pending')">Want to Get <span data-collection-count="pending"></span></button>
+          <button class="filter-btn" type="button" aria-pressed="false" data-filter="collected" data-csp-click="filterItems('collected')">Owned <span data-collection-count="collected"></span></button>
         </div>
       </div>
       <div class="mt-3 grid grid-cols-2 gap-2">
@@ -1156,7 +1144,7 @@ function loadStatus() {
         allItems = d.items || [];
         renderItems();
         var cel = document.getElementById('stat-collected');
-        if (cel) cel.textContent = (d.collected||0)+'/'+d.total;
+        if (cel) cel.textContent = (d.collected||0)+(IS_OWNER ? '/' : ' of ')+d.total;
       } else {
         var emptySec = document.getElementById('items-section');
         if (emptySec) emptySec.classList.add('hidden');
@@ -1186,7 +1174,7 @@ function loadStatus() {
         var bPct = Math.round(d.bosses_defeated/d.bosses_total*100);
         var bpl = document.getElementById('boss-progress-label');
         var bpb = document.getElementById('boss-progress-bar');
-        if (bpl) bpl.textContent = d.bosses_defeated+' / '+d.bosses_total;
+        if (bpl) bpl.textContent = IS_OWNER ? d.bosses_defeated+' / '+d.bosses_total : d.bosses_defeated+' of '+d.bosses_total+' bosses';
         if (bpb) cspSetStyle(bpb, 'width', bPct+'%');
         (d.bosses||[]).forEach(function(b){
           bossData[b.key] = b.defeated;
@@ -1428,33 +1416,34 @@ function renderBossTabs() {
       : (allBosses[r] || []).length;
     var label = r === '__all__' ? 'All bosses' : r;
     if (GAME === 'dragons_dogma_2') label += ' ('+count+')';
-    return '<button class="boss-tab" data-region="'+esc(r)+'" data-csp-click="switchBossTab(this)">'+esc(label)+'</button>';
+    return '<button type="button" class="boss-tab" aria-pressed="false" data-region="'+esc(r)+'" data-csp-click="switchBossTab(this)">'+esc(label)+'</button>';
   }).join('');
-  var selected = tabBar.querySelector('.boss-tab[data-region="'+activeBossTab+'"]');
-  if (!selected) selected = tabBar.querySelector('.boss-tab');
-  if (selected) { selected.classList.add('active'); activeBossTab = selected.dataset.region; }
+  if (!tabRegions.includes(activeBossTab)) activeBossTab = tabRegions[0];
+  updateBossRegionSelection();
   renderBossTab(activeBossTab);
 }
 
+function updateBossRegionSelection() {
+  document.querySelectorAll('.boss-tab').forEach(function(btn) {
+    var selected = !bossSearch && btn.dataset.region === activeBossTab;
+    btn.classList.toggle('active', selected);
+    btn.setAttribute('aria-pressed', String(selected));
+  });
+}
+
 function switchBossTab(btn) {
-  document.querySelectorAll('.boss-tab').forEach(function(b){b.classList.remove('active');});
-  btn.classList.add('active');
   activeBossTab = btn.dataset.region;
   bossSearch = '';
   var bs = document.getElementById('boss-search');
   if (bs) bs.value = '';
+  updateBossRegionSelection();
   renderBossTab(activeBossTab);
 }
 
 function filterBosses(q) {
   bossSearch = q;
-  if (q) {
-    document.querySelectorAll('.boss-tab').forEach(function(b){b.classList.remove('active');});
-    renderBossTab('__all__');
-  } else {
-    document.querySelectorAll('.boss-tab[data-region="'+activeBossTab+'"]').forEach(function(b){b.classList.add('active');});
-    renderBossTab(activeBossTab);
-  }
+  updateBossRegionSelection();
+  renderBossTab(q ? '__all__' : activeBossTab);
 }
 
 function renderBossTab(region) {
@@ -1489,7 +1478,7 @@ function renderBossTab(region) {
         : '';
       html+='<div class="'+rowCls+'" data-csp-click="tapBoss(\''+escJs(b.key)+'\',\''+escJs(b.name)+'\',\''+state+'\')" data-csp-contextmenu="rightClickBoss(event,\''+escJs(b.key)+'\',\''+state+'\')">'+
         '<div class="'+chkCls+'">'+icon+'</div>'+
-        '<div class="boss-name">'+esc(b.name)+'</div>'+
+        '<div class="boss-name">'+esc(b.name)+(defeated?'<span class="sr-only">, defeated</span>':'')+'</div>'+
         deathBadge+
         '<span class="boss-tier-badge tier-'+b.tier+'">'+esc(b.tier.replace('_',' '))+'</span>'+
         '</div>';
@@ -1697,7 +1686,11 @@ function renderItems() {
 }
 function filterItems(f){
   currentFilter=f;
-  document.querySelectorAll('.filter-btn').forEach(function(b){b.classList.toggle('active',b.dataset.filter===f);});
+  document.querySelectorAll('.filter-btn').forEach(function(b){
+    var selected = b.dataset.filter === f;
+    b.classList.toggle('active', selected);
+    b.setAttribute('aria-pressed', String(selected));
+  });
   renderItems();
 }
 function searchItems(value){

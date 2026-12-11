@@ -1,24 +1,43 @@
 {% load static %}
+{% if landing_mode %}
+<style nonce="{{ request.csp_nonce }}">
+.landing-hero { padding-block: 2rem; gap: 1.25rem; }
+.landing-hero-title { font-size: clamp(2.125rem, 5vw, 3.75rem); line-height: 1.08; }
+.landing-run { min-width: 0; padding: 1rem; }
+.landing-game-grid { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); }
+.landing-game-card { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr); gap: .875rem; padding: .875rem; }
+.landing-game-art { width: 100%; aspect-ratio: 3 / 4; align-self: start; }
+.landing-hero a:focus-visible, .landing-game-card a:focus-visible { outline: 2px solid #a5b4fc; outline-offset: 3px; }
+@media (min-width: 64rem) {
+  .landing-hero { grid-template-columns: minmax(0, 1fr) minmax(0, 31rem); align-items: center; padding-block: 3.5rem; gap: 3rem; }
+  .landing-run { padding: 1.5rem; }
+}
+</style>
+{% endif %}
 <main class="min-h-[calc(100vh-3.5rem)] bg-neutral-950">
   <section class="relative overflow-hidden border-b border-neutral-800">
     <div class="pointer-events-none absolute -left-48 -top-64 h-[38rem] w-[38rem] rounded-full bg-indigo-600/10 blur-3xl"></div>
     <div class="pointer-events-none absolute -right-56 top-10 h-[34rem] w-[34rem] rounded-full bg-emerald-600/8 blur-3xl"></div>
 
-    <div class="relative mx-auto grid max-w-[1400px] grid-cols-1 gap-10 px-5 py-12 sm:px-8 sm:py-16 xl:grid-cols-[minmax(0,1fr)_540px] xl:items-center xl:py-20">
+    <div class="relative mx-auto grid max-w-[1400px] grid-cols-1 px-5 sm:px-8 {% if landing_mode %}landing-hero{% else %}gap-10 py-12 sm:py-16 xl:grid-cols-[minmax(0,1fr)_540px] xl:items-center xl:py-20{% endif %}">
       <div class="max-w-3xl">
-        <div class="mb-5 inline-flex items-center gap-2 rounded-full border border-indigo-500/25 bg-indigo-500/10 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-indigo-300">
-          <i class="fas fa-book-open"></i>
-          {% if landing_mode %}For long games, changing builds, and unfinished goals{% else %}Your games. One QuestLog.{% endif %}
-        </div>
         {% if landing_mode %}
-        <h1 class="text-4xl font-black leading-[1.02] tracking-tight text-white sm:text-5xl lg:text-6xl">
-          Track what you did, what you're building,<br>
-          <span class="bg-gradient-to-r from-indigo-300 via-violet-300 to-emerald-300 bg-clip-text text-transparent">and what comes next.</span>
-        </h1>
-        <p class="mt-6 max-w-2xl text-lg leading-relaxed text-gray-300">
-          Stop reopening a game and trying to remember where you left off. QuestLog by Casual Heroes keeps your objective, progress, and build together. It also helps you find a group when you need one. You can browse before creating an account.
+        <h1 class="landing-hero-title font-black tracking-tight text-white">Pick up where you left off.</h1>
+        <p class="mt-3 max-w-xl text-base leading-relaxed text-gray-300">
+          Check what you’ve cleared, plan your gear, or look up a boss. Pick a game to see what QuestLog supports.
         </p>
+        <a href="#supported-games" class="mt-4 inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-bold text-white transition hover:bg-indigo-500">
+          <i class="fas fa-gamepad" aria-hidden="true"></i> Find your game
+        </a>
+        {% if not web_user %}<p class="mt-2 text-sm text-gray-400">Browse without an account.</p>{% endif %}
+        <div class="mt-2 flex flex-wrap gap-x-4">
+          <a href="{% url 'questlog_web_getting_started' %}" class="inline-flex min-h-11 items-center text-sm text-indigo-200 underline underline-offset-4 hover:text-white">How Journeys work</a>
+          <a href="{% url 'questlog_web_lfg_browse' %}" class="inline-flex min-h-11 items-center text-sm text-indigo-200 underline underline-offset-4 hover:text-white">Find a group</a>
+        </div>
         {% else %}
+        <div class="mb-5 inline-flex items-center gap-2 rounded-full border border-indigo-500/25 bg-indigo-500/10 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-indigo-300">
+          <i class="fas fa-book-open" aria-hidden="true"></i> Your games. One QuestLog.
+        </div>
         <h1 class="text-4xl font-black leading-[1.02] tracking-tight text-white sm:text-5xl lg:text-6xl">
           Your games. Your builds.<br>
           <span class="bg-gradient-to-r from-indigo-300 via-violet-300 to-emerald-300 bg-clip-text text-transparent">Your people. One QuestLog.</span>
@@ -29,7 +48,6 @@
         <p class="mt-3 max-w-2xl text-sm leading-relaxed text-gray-500">
           Pick what you are playing and we will show you where to go. You can look around before you make an account.
         </p>
-        {% endif %}
 
         <div class="mt-8 flex flex-wrap gap-3">
           <a href="{% if landing_mode %}#supported-games{% else %}#landing-game-search{% endif %}"
@@ -51,36 +69,39 @@
           <span class="flex items-center gap-2"><i class="fas fa-check-circle text-emerald-400"></i>No ads</span>
           <span class="flex items-center gap-2"><i class="fas fa-check-circle text-emerald-400"></i>Your progress stays yours</span>
         </div>
+        {% endif %}
       </div>
 
-      <div class="rounded-3xl border border-indigo-500/25 bg-gradient-to-br from-indigo-950/35 via-neutral-900 to-neutral-900 p-5 shadow-2xl shadow-black/30 sm:p-7">
-        {% if landing_mode %}
-        <div id="journey-proof" class="scroll-mt-20 rounded-2xl border border-amber-500/20 bg-neutral-950/70 p-4">
-          <div class="flex items-start justify-between gap-3">
-            <div>
-              <p id="journey-proof-label" class="text-[10px] font-bold uppercase tracking-[0.15em] text-amber-400">{% if landing_journey_showcase.is_example %}{% if landing_journey_showcase.concept_only %}Journey concept · not live data{% else %}Example Journey · not live data{% endif %}{% else %}A real Journey on QuestLog{% endif %}</p>
-              <h2 id="journey-proof-name" class="mt-1 text-xl font-black text-white">{{ landing_journey_showcase.name }}</h2>
-              <p id="journey-proof-meta" class="mt-1 text-xs text-gray-500">{{ landing_journey_showcase.game_label }}{% if landing_journey_showcase.owner_username %} · @{{ landing_journey_showcase.owner_username }}{% endif %}{% if landing_journey_showcase.updated_label %} · Updated {{ landing_journey_showcase.updated_label }}{% endif %}</p>
-            </div>
-            <span id="journey-proof-status" class="rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-1 text-[10px] font-bold text-emerald-300">{% if landing_journey_showcase.is_example %}Example{% elif landing_journey_showcase.is_active %}Public{% else %}Completed{% endif %}</span>
-          </div>
-          <dl class="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
-            <div class="rounded-lg bg-neutral-900 px-3 py-2"><dt class="text-[9px] font-bold uppercase tracking-wider text-gray-600">Deaths</dt><dd id="journey-proof-deaths" class="mt-1 text-sm font-black text-rose-300">{{ landing_journey_showcase.deaths|default:0 }}</dd></div>
-            <div class="rounded-lg bg-neutral-900 px-3 py-2"><dt class="text-[9px] font-bold uppercase tracking-wider text-gray-600">Items</dt><dd id="journey-proof-items" class="mt-1 text-sm font-black text-indigo-300">{{ landing_journey_showcase.items_collected|default:0 }} / {{ landing_journey_showcase.items_total|default:0 }}</dd><span class="mt-0.5 block text-[9px] text-gray-500">{{ landing_journey_showcase.items_remaining|default:0 }} left</span></div>
-            <div class="rounded-lg bg-neutral-900 px-3 py-2"><dt class="text-[9px] font-bold uppercase tracking-wider text-gray-600">Bosses</dt><dd id="journey-proof-bosses" class="mt-1 text-sm font-black text-amber-300">{{ landing_journey_showcase.bosses_defeated|default:0 }} / {{ landing_journey_showcase.bosses_total|default:0 }}</dd></div>
-            <div class="rounded-lg bg-neutral-900 px-3 py-2"><dt class="text-[9px] font-bold uppercase tracking-wider text-gray-600">Last boss</dt><dd id="journey-proof-last-boss" class="mt-1 break-words text-xs font-bold leading-relaxed text-gray-200">{{ landing_journey_showcase.last_boss|default:"None recorded" }}</dd></div>
-          </dl>
-          <dl id="journey-proof-state" class="mt-3 grid grid-cols-1 gap-3 border-t border-neutral-800 pt-3 sm:grid-cols-2">
-            <div id="journey-proof-goal-wrap"{% if not landing_journey_showcase.current_goal %} class="hidden"{% endif %}><dt class="text-[9px] font-bold uppercase tracking-wider text-gray-600">Current Objective</dt><dd id="journey-proof-goal" class="mt-1 text-xs text-gray-200">{{ landing_journey_showcase.current_goal }}</dd></div>
-            <div id="journey-proof-next-wrap"{% if not landing_journey_showcase.next_action %} class="hidden"{% endif %}><dt class="text-[9px] font-bold uppercase tracking-wider text-gray-600">Up Next</dt><dd id="journey-proof-next" class="mt-1 text-xs text-gray-200">{{ landing_journey_showcase.next_action }}</dd></div>
-          </dl>
-          <div class="mt-4 grid grid-cols-1 gap-2{% if landing_journey_showcase.build %} sm:grid-cols-2{% endif %}">
-            <a id="journey-proof-action" href="{% firstof landing_journey_showcase.action_url landing_journey_showcase.journey_url "/" %}" class="rounded-xl border border-amber-500/20 bg-amber-500/[0.07] px-3 py-2.5 text-xs font-bold text-amber-300 hover:border-amber-500/40 hover:text-white"><i class="fas fa-route mr-2" aria-hidden="true"></i><span id="journey-proof-action-label">{{ landing_journey_showcase.action_label|default:"Open the public Journey" }}</span></a>
-            {% if landing_journey_showcase.build %}<a id="journey-proof-build" href="{{ landing_journey_showcase.build.url }}" class="rounded-xl border border-indigo-500/20 bg-indigo-500/[0.07] px-3 py-2.5 text-xs font-bold text-indigo-300 hover:border-indigo-500/40 hover:text-white"><i class="fas fa-shield-halved mr-2" aria-hidden="true"></i><span id="journey-proof-build-label">{{ landing_journey_showcase.build.name }}{% if landing_journey_showcase.build.level %} · Level {{ landing_journey_showcase.build.level }}{% endif %}</span></a>{% endif %}
-          </div>
-        </div>
+      {% if landing_mode %}
+      <section id="journey-proof" aria-labelledby="journey-proof-name" class="landing-run scroll-mt-20 rounded-2xl border border-amber-500/25 bg-neutral-900/75">
+        {% if landing_journey_showcase.is_example %}
+          <p class="text-xs font-bold text-amber-300">{% if landing_journey_showcase.concept_only %}Journey concept{% else %}Example Journey{% endif %}</p>
         {% endif %}
-        {% if not landing_mode %}
+        <p id="journey-proof-meta" class="text-sm text-gray-400">{{ landing_journey_showcase.game_label }}{% if landing_journey_showcase.owner_username %} · @{{ landing_journey_showcase.owner_username }}{% endif %}{% if not landing_journey_showcase.is_example and not landing_journey_showcase.is_active %} · Completed{% endif %}</p>
+        <h2 id="journey-proof-name" class="mt-1 break-words text-xl font-black text-white">{% if landing_journey_showcase.name == "Death Knight - All Bosses Run - STR/FAI" %}Death Knight &mdash; All Bosses Run{% else %}{{ landing_journey_showcase.name }}{% endif %}</h2>
+        <p class="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-sm text-gray-300">
+          <strong id="journey-proof-bosses" class="text-amber-300">{{ landing_journey_showcase.bosses_defeated|default:0 }} of {{ landing_journey_showcase.bosses_total|default:0 }} bosses</strong>
+          <span id="journey-proof-deaths">{{ landing_journey_showcase.deaths|default:0 }} {{ landing_journey_showcase.deaths|pluralize:"death,deaths" }}</span>
+          <span id="journey-proof-items">{{ landing_journey_showcase.items_collected|default:0 }} of {{ landing_journey_showcase.items_total|default:0 }} build items</span>
+        </p>
+        {% if landing_journey_showcase.last_boss %}
+          <p id="journey-proof-last-boss" class="mt-1 break-words text-sm text-gray-300">Last recorded boss: {{ landing_journey_showcase.last_boss }}</p>
+        {% endif %}
+        {% if landing_journey_showcase.current_goal %}
+          <p class="mt-1 break-words text-sm text-gray-300">Current objective: {{ landing_journey_showcase.current_goal }}</p>
+        {% endif %}
+        {% if landing_journey_showcase.next_action %}
+          <p class="mt-1 break-words text-sm text-gray-300">Up next: {{ landing_journey_showcase.next_action }}</p>
+        {% endif %}
+        <div class="mt-2 flex flex-wrap gap-x-4">
+          <a id="journey-proof-action" href="{% firstof landing_journey_showcase.action_url landing_journey_showcase.journey_url '/' %}" class="inline-flex min-h-11 items-center text-sm font-bold text-amber-300 underline underline-offset-4 hover:text-white">{% if landing_journey_showcase.is_example %}{{ landing_journey_showcase.action_label|default:"Explore current tools" }}{% else %}View public Journey{% endif %}</a>
+          {% if landing_journey_showcase.build %}
+          <a id="journey-proof-build" href="{{ landing_journey_showcase.build.url }}" class="inline-flex min-h-11 items-center text-sm font-bold text-indigo-200 underline underline-offset-4 hover:text-white">{% if landing_journey_showcase.build.name == "Death Knight - STR/FAI" and landing_journey_showcase.build.level %}View level {{ landing_journey_showcase.build.level }} STR/FAI build{% else %}View {{ landing_journey_showcase.build.name }}{% if landing_journey_showcase.build.level %} · Level {{ landing_journey_showcase.build.level }}{% endif %}{% endif %}</a>
+          {% endif %}
+        </div>
+      </section>
+      {% else %}
+      <div class="rounded-3xl border border-indigo-500/25 bg-gradient-to-br from-indigo-950/35 via-neutral-900 to-neutral-900 p-5 shadow-2xl shadow-black/30 sm:p-7">
         <p class="text-[11px] font-bold uppercase tracking-[0.16em] text-indigo-400">Start with the game</p>
         <h2 class="mt-2 text-2xl font-black text-white">What are you playing?</h2>
         <p class="mt-2 text-sm leading-relaxed text-gray-500">Choose a game to see what QuestLog supports for it today.</p>
@@ -105,52 +126,62 @@
           <div id="guest-selected-actions" class="grid grid-cols-1 gap-2 p-3 sm:grid-cols-2"></div>
           <div class="flex flex-col gap-3 border-t border-neutral-800 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"><p class="text-[11px] text-gray-600">Look around first. Make a QuestLog when you want to keep your work.</p><a id="guest-create-questlog" href="{% if web_user %}{% url 'questlog_web_my_questlog' %}{% else %}{% url 'questlog_web_register' %}?next={% url 'questlog_web_my_questlog' %}{% endif %}" class="shrink-0 text-xs font-bold text-indigo-300 hover:text-white">{% if web_user %}Add to My QuestLog{% else %}Create QuestLog{% endif %} <i class="fas fa-arrow-right ml-1 text-[9px]"></i></a></div>
         </div>
-        {% endif %}
       </div>
+      {% endif %}
     </div>
   </section>
 
   <div class="mx-auto max-w-[1400px] px-5 py-12 sm:px-8 sm:py-16">
     {% if landing_mode %}
     <section id="supported-games" class="scroll-mt-20" aria-labelledby="supported-games-heading">
-      <p class="text-[11px] font-bold uppercase tracking-[0.16em] text-indigo-400">Supported games</p>
-      <div class="mt-2 flex flex-col justify-between gap-3 lg:flex-row lg:items-end">
-        <div>
-          <h2 id="supported-games-heading" class="text-3xl font-black text-white sm:text-4xl">Choose your game.</h2>
-          <p class="mt-3 max-w-3xl text-sm leading-relaxed text-gray-400">Open its Game Hub to see exactly what you can track, build, plan, or use today.</p>
-        </div>
-        <p class="text-xs text-gray-600">No account needed to explore.</p>
-      </div>
+      <h2 id="supported-games-heading" class="text-3xl font-black text-white sm:text-4xl">Choose your game.</h2>
+      <p class="mt-2 text-sm text-gray-400">See what you can track, build, or look up for each game.</p>
 
-      <div class="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
+      <div class="landing-game-grid mt-5">
         {% for game in landing_game_capabilities.values|dictsort:"name" %}
-        <article class="group overflow-hidden rounded-2xl border border-neutral-800 bg-neutral-900/75 transition hover:-translate-y-1 hover:border-indigo-500/40 hover:shadow-xl hover:shadow-black/30">
-          <a href="{{ game.hub_href }}" class="relative block aspect-[3/4] overflow-hidden {% if game.art_fit == 'contain' %}ql-game-art{% else %}bg-gradient-to-br from-indigo-950 via-neutral-900 to-emerald-950{% endif %}" aria-label="Open {{ game.name }} Hub">
+        <article class="landing-game-card rounded-xl border border-neutral-800 bg-neutral-900/75">
+          <div class="landing-game-art relative overflow-hidden rounded-md {% if game.art_fit == 'contain' %}ql-game-art{% else %}bg-neutral-800{% endif %}">
             {% if game.art_fit == 'contain' %}
               {% if game.art_backdrop %}
                 <img src="{{ game.cover_url }}" alt="" class="ql-game-art-cover ql-convergence-cover-fill" loading="lazy" data-hide-on-error>
-                <img src="{{ game.cover_url }}" alt="{{ game.name }} cover art" class="ql-convergence-cover-title z-10" loading="lazy" data-hide-on-error>
+                <img src="{{ game.cover_url }}" alt="" class="ql-convergence-cover-title z-10" loading="lazy" data-hide-on-error>
               {% else %}
-                <img src="{{ game.cover_url }}" alt="{{ game.name }} cover art" class="ql-game-art-banner p-2" loading="lazy" data-hide-on-error>
+                <img src="{{ game.cover_url }}" alt="" class="ql-game-art-banner" loading="lazy" data-hide-on-error>
               {% endif %}
             {% else %}
-              <img src="{{ game.cover_url }}" alt="{{ game.name }} cover art" class="h-full w-full object-cover transition duration-500 group-hover:scale-105" loading="lazy" data-hide-on-error>
+              <img src="{{ game.cover_url }}" alt="" class="h-full w-full object-cover" loading="lazy" data-hide-on-error>
             {% endif %}
-            <span class="absolute inset-0 bg-gradient-to-t from-neutral-950 via-transparent to-transparent"></span>
-            <span class="absolute left-3 top-3 z-20 rounded-full border border-white/10 bg-black/75 px-2.5 py-1 text-[9px] font-black uppercase tracking-wider text-emerald-300 backdrop-blur">{{ game.badge }}</span>
-          </a>
-          <div class="p-3">
-            <a href="{{ game.hub_href }}" class="text-sm font-black text-white hover:text-indigo-300">{{ game.name }}</a>
-            <p class="mt-1.5 min-h-10 text-[11px] leading-relaxed text-gray-500">{{ game.copy }}</p>
-            <ul class="mt-2 flex min-h-11 flex-wrap content-start gap-1" aria-label="{{ game.name }} capabilities">
-              {% for capability in game.capabilities %}<li class="rounded-md border border-neutral-800 bg-neutral-950/70 px-1.5 py-1 text-[9px] font-semibold text-gray-400">{{ capability }}</li>{% endfor %}
-            </ul>
-            <div class="mt-2.5 flex flex-wrap gap-x-2 gap-y-1 border-t border-neutral-800 pt-2">
+          </div>
+          <div class="min-w-0">
+            <h3 class="text-base font-black text-white">{{ game.name }}</h3>
+            {% if game.name == "Crimson Desert" %}
+              <p class="mt-1 text-xs leading-relaxed text-gray-400">Manual Journey · Build planner · Database</p>
+              <p class="mt-1.5 text-sm leading-relaxed text-gray-300">Log objectives by hand. Compare gear enhancements and sockets, or look up equipment and materials.</p>
+            {% elif game.name == "Elden Ring Reforged" %}
+              <p class="mt-1 text-xs leading-relaxed text-gray-400">Live save tracking with EldenTracker · Reforged builds</p>
+              <p class="mt-1.5 text-sm leading-relaxed text-gray-300">Track boss progress and Hollow. Plan affinities, Fortunes, and Enkindling in the build planner.</p>
+            {% elif game.name == "Elden Ring" %}
+              <p class="mt-1 text-xs leading-relaxed text-gray-400">Live save tracking with EldenTracker · Build planner</p>
+              <p class="mt-1.5 text-sm leading-relaxed text-gray-300">Track boss progress and deaths, or plan a build for your next fight.</p>
+            {% elif game.name == "Elden Ring The Convergence" %}
+              <p class="mt-1 text-xs leading-relaxed text-gray-400">Reference tools</p>
+              <p class="mt-1.5 text-sm leading-relaxed text-gray-300">Explore maps, look up spells, and compare equipment.</p>
+            {% elif game.name == "Elden Ring Vins" %}
+              <p class="mt-1 text-xs leading-relaxed text-gray-400">Build planner · Reference tools</p>
+              <p class="mt-1.5 text-sm leading-relaxed text-gray-300">Compare weapon scaling, check boss phases, and look up gear.</p>
+            {% elif game.name == "Final Fantasy XIV" %}
+              <p class="mt-1 text-xs leading-relaxed text-gray-400">Checklists · Relic tracker · Gathering timers</p>
+              <p class="mt-1.5 text-sm leading-relaxed text-gray-300">Check your resets, plan relic upgrades, and see when gathering nodes are up.</p>
+            {% else %}
+              <p class="mt-1 text-xs leading-relaxed text-gray-400">{{ game.capabilities|join:" · " }}</p>
+              <p class="mt-1.5 text-sm leading-relaxed text-gray-300">{{ game.copy }}</p>
+            {% endif %}
+            <a href="{{ game.hub_href }}" class="mt-1 inline-flex min-h-11 items-center gap-2 text-sm font-bold text-indigo-200 underline underline-offset-4 hover:text-white" {% if not game.hub_cta %}aria-label="Open {{ game.name }} Hub"{% endif %}>{% if game.name == "Crimson Desert" %}Open Crimson Desert hub{% else %}{{ game.hub_cta|default:"Open Game Hub" }}{% endif %}<i class="fas fa-arrow-right text-[9px]" aria-hidden="true"></i></a>
+            <div class="flex flex-wrap gap-x-3">
               {% for action in game.actions|slice:":2" %}
-              <a href="{{ action.href }}" class="inline-flex min-h-7 items-center rounded px-1 text-[10px] font-bold text-gray-300 transition hover:bg-neutral-800 hover:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500">{{ action.title }}</a>
+              <a href="{{ action.href }}" class="inline-flex min-h-11 items-center text-xs text-gray-300 underline underline-offset-4 hover:text-white">{% if game.name == "Crimson Desert" and action.title == "Plan a Build" %}Plan a build{% else %}{{ action.title }}{% endif %}</a>
               {% endfor %}
             </div>
-            <a href="{{ game.hub_href }}" class="mt-3 inline-flex items-center text-[11px] font-black text-indigo-300 hover:text-white">{{ game.hub_cta|default:"Open Game Hub" }} <i class="fas fa-arrow-right ml-2 text-[8px]" aria-hidden="true"></i></a>
           </div>
         </article>
         {% endfor %}
@@ -160,7 +191,7 @@
       <div class="mt-5 flex flex-col gap-4 overflow-hidden rounded-2xl border border-dashed border-neutral-700 bg-neutral-900/40 p-4 sm:flex-row sm:items-center">
         <img src="{{ game.cover_url }}" alt="{{ game.name }} cover art" class="h-24 w-20 rounded-xl object-cover opacity-70" loading="lazy" data-hide-on-error>
         <div class="min-w-0 flex-1">
-          <p class="text-[10px] font-black uppercase tracking-[0.16em] text-violet-400">Coming next · {{ game.badge }}</p>
+          <p class="text-[10px] font-black uppercase tracking-[0.16em] text-violet-400">Coming next</p>
           <h3 class="mt-1 text-lg font-black text-white">{{ game.name }}</h3>
           <p class="mt-1 text-xs leading-relaxed text-gray-500">{{ game.copy }}</p>
         </div>

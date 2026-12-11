@@ -946,12 +946,16 @@ class MarketingLandingTests(SimpleTestCase):
         self.assertIn('/soulslike/builder/?game=remnant_2', html)
         self.assertIn('aria-label="Open WoW Forever Hub"', html)
         grid = html.split('id="supported-games"', 1)[1].split('</section>', 1)[0]
-        self.assertEqual(grid.count('Live tracking coming soon.'), 2)
-        self.assertRegex(grid, r'alt="Elden Ring Vins cover art" class="ql-game-art-banner p-2"')
-        self.assertRegex(grid, r'alt="Elden Ring The Convergence cover art" class="ql-convergence-cover-title z-10"')
+        self.assertNotIn('Live tracking coming soon.', grid)
+        self.assertIn('Reference tools', grid)
+        self.assertIn('alt="" class="ql-game-art-banner"', grid)
+        self.assertIn('alt="" class="ql-convergence-cover-title z-10"', grid)
         self.assertEqual(
             [unescape(name) for name in re.findall(r'aria-label="Open ([^"]+) Hub"', grid)],
-            sorted(game['name'] for game in build_landing_game_capabilities().values()),
+            sorted(game['name'] for game in build_landing_game_capabilities().values() if not game.get('hub_cta')),
+        )
+        self.assertIn('Open Operations Hub', grid)
+        self.assertEqual(grid.count('href="/helldivers-2/"'), 1
         )
 
         payload_match = re.search(
@@ -1033,20 +1037,10 @@ class MarketingLandingTests(SimpleTestCase):
             'landing_planned_games': build_landing_planned_games(),
         })
 
-        self.assertIn(
-            'For long games, changing builds, and unfinished goals', html,
-        )
-        self.assertIn("Track what you did, what you're building,", html)
-        self.assertIn(
-            'helps you find a group when you need one', html,
-        )
-        self.assertIn('Deaths', html)
-        self.assertIn('Items', html)
-        self.assertIn('left', html)
-        self.assertIn('Bosses', html)
-        self.assertIn('Last boss', html)
-        self.assertIn('Current Objective', html)
-        self.assertIn('Up Next', html)
+        self.assertIn('Pick up where you left off.', html)
+        self.assertIn('Find your game', html)
+        self.assertIn('Browse without an account.', html)
+        self.assertIn('Find a group', html)
         self.assertIn('Choose your game.', html)
         self.assertIn(
             'Track the Journey. Keep the build. Find the right group.', html,
@@ -1056,12 +1050,12 @@ class MarketingLandingTests(SimpleTestCase):
         self.assertIn('Plan it first or attach it as your playstyle changes.', html)
         self.assertIn('Find players for the game and goal you are working on.', html)
         self.assertIn('QuestLog can preselect the game', html)
-        self.assertIn('Supported games', html)
+        self.assertIn('id="supported-games"', html)
         self.assertIn('Create QuestLog', html)
         self.assertNotIn('Create free QuestLog', html)
-        self.assertIn('Elden Ring Reforged cover art', html)
+        self.assertIn(build_landing_game_capabilities()['elden_ring_reforged']['cover_url'], html)
         self.assertIn('Open Game Hub', html)
-        self.assertIn('Coming next · Planned', html)
+        self.assertIn('>Coming next<', html)
         self.assertIn('Soulframe', html)
         self.assertIn('Helldivers 2', html)
         self.assertNotIn('Different games need different tools.', html)
@@ -1142,17 +1136,17 @@ class MarketingLandingTests(SimpleTestCase):
             },
         })
 
-        self.assertIn('A real Journey on QuestLog', html)
+        self.assertIn('View public Journey', html)
         self.assertNotIn('A real Journey, live on QuestLog', html)
-        self.assertIn('>Public<', html)
+        self.assertNotIn('>Public<', html)
         self.assertNotIn('>Ongoing<', html)
         self.assertIn('Flamelost Radahn - STR/ARC', html)
-        self.assertIn('>1831<', html)
-        self.assertIn('Death Knight - STR/FAI', html)
+        self.assertIn('1831 deaths', html)
+        self.assertIn('View level 60 STR/FAI build', html)
         self.assertIn('Reach the next expedition boss', html)
         self.assertIn('Review the route from the last checkpoint', html)
-        self.assertIn('52 / 80', html)
-        self.assertIn('9 / 14', html)
+        self.assertIn('52 of 80 build items', html)
+        self.assertIn('9 of 14 bosses', html)
         self.assertIn('The expedition guardian', html)
         self.assertIn('/soulslike/runs/live-journey/', html)
         self.assertIn(

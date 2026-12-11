@@ -2702,3 +2702,18 @@ Test creation before registration, in-place updates at both schedule
 boundaries, provider-specific delivery settings, and the existing
 Discord retry and duplicate protections. Update QuestLog before the
 Fluxer bot. No schema or credential changes are required.
+
+
+## 2026-12-11 · Homepage game discovery and public Journey presentation
+
+The owner approved the signed-out design proposal on December 11. The current hero pushes the real run below the first mobile viewport, game cards reuse decorative capability labels, and adjacent public-run timers can overlap at 390 px.
+
+The approved presentation puts Find your game and the existing Death Knight Journey first, describes each game’s available tools as text, and shows boss, item, and death totals ahead of detailed public-run statistics. It retains the Casual Heroes identity, existing destinations, public visibility and account gates. Owner run controls, tracking, and saved Journey data keep their current behavior.
+
+Verification covers signed-out desktop and 390 px rendering, the existing public Journey and build destinations, native keyboard navigation, selected filter states, empty and illustrative Journey states, and the release continuity checks.
+
+### 2026-12-11 · Feature Flamelost Radahn on the public homepage
+
+Owner approved selecting public Reforged Journey 6 for the single homepage showcase on Server A. The homepage currently selects the most recently started eligible Reforged Journey. Set the existing QUESTLOG_LANDING_PUBLIC_JOURNEY_ID to 6 in an isolated casualheroes.service drop-in. The public eligibility and linked-build checks still apply. The selection affects the public homepage without changing Tracker, saved Journey data, or the lookup registry.
+
+Verified anonymous HTTP access to Journey 6 and its public build, and reproduced both exact links through the installed homepage renderer with the proposed setting. Server A's exact registry matched and all four guarded lookup checks passed. After the owner reloads systemd configuration and restarts casualheroes.service, check the public homepage card and both destinations. Roll back by removing only the new 99-landing-journey.conf drop-in, reloading systemd configuration, and having the owner restart casualheroes.service.
