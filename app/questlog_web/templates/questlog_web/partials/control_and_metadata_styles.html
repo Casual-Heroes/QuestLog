@@ -1,29 +1,55 @@
 <style nonce="{{ request.csp_nonce }}">
-/* Match the homepage's compact controls. Round avatars, map pins, status dots,
-   progress bars and icon-only controls keep their own shapes. */
-:is(a, button, input, select, label, [role="button"], [role="tab"], [role="option"], [role="radio"])[class~="rounded-full"]:is([class^="px-"], [class*=" px-"]),
-:root :is(.auth-game-chips button, .community-game-pill, .sl-workspace-step,
-         .ql-hub-lock-label, .workshop-status, .journey-status, .collection-state,
-         .xiv-status, .xiv-plot-badges span) {
-  border-radius: 6px;
+.ql-brand-stage {
+  color: #b4b4bf;
+  font-size: .6875rem;
+  font-weight: 500;
+  white-space: nowrap;
 }
 
-/* Padded, full-radius text labels read like the descriptions in the game
-   directory. Semantic status indicators retain a compact background. */
+.guest-game-choice {
+  min-height: 2.75rem;
+  padding: 0 .5rem;
+  color: #d9d6ff;
+  font-size: .8125rem;
+  text-align: start;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+.guest-game-choice:hover { color: #fff; }
+.guest-game-choice:focus-visible {
+  outline: 2px solid #a5b4fc;
+  outline-offset: 2px;
+}
+
+/* Keep the existing backgrounds for selected controls and give them corners
+   like the homepage buttons. Avatars, markers and meters are separate shapes. */
+:is(a, button, summary, input, select, label, [role="button"], [role="tab"], [role="option"], [role="radio"], [role="checkbox"], [role="switch"])[class~="rounded-full"]:is([class^="px-"], [class*=" px-"], [class^="p-"], [class*=" p-"], [class^="py-"], [class*=" py-"]),
+:root :is(.auth-game-chips button, .community-game-pill, .sl-workspace-step) {
+  border-radius: 4px;
+}
+
+/* Catalog facts, game names and other metadata sit directly on the page. */
 :is(span, small, div, p, li)[class~="rounded-full"]:is([class^="px-"], [class*=" px-"]):is([class^="text-"], [class*=" text-"]):not(:is([role], [aria-live], [tabindex], [aria-disabled], [data-action], [onclick], [id*="badge"], [class~="absolute"])),
 :root :is(.ql-connection-kind, .cdb-rarity, .cd-db-rarity, .r2m-pill,
          .sl-aow-badge, .workshop-game, .journey-game, .journey-home-label,
          .journey-evidence, .community-badge, .champion-badge,
-         .auth-onboarding-choice, .xiv-chip) {
+         .auth-onboarding-choice, .xiv-chip, .xiv-plot-badges span) {
   border: 0;
   border-radius: 0;
   background: none;
   box-shadow: none;
-  padding: 0 .125rem;
+  padding-inline: 0;
   color: #d4d4d8;
 }
 
-:is(span, small, div)[class~="rounded-full"]:is([class^="px-"], [class*=" px-"]):is([role="status"], [aria-live], [id*="badge"]) {
-  border-radius: 6px;
+/* Operational states use a short rule and their existing label and color. */
+:is(span, small, div)[class~="rounded-full"]:is([class^="px-"], [class*=" px-"]):is([role="status"], [aria-live], [id*="badge"]),
+:root :is(.ql-hub-lock-label, .workshop-status, .journey-status, .collection-state, .xiv-status) {
+  border: 0;
+  border-inline-start: 2px solid currentColor;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  padding-inline: .45rem 0;
 }
 </style>

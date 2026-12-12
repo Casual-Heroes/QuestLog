@@ -2,7 +2,6 @@
 {% load static %}
 
 {% block header %}
-{% include "questlog_web/partials/control_and_metadata_styles.html" %}
 <header class="bg-neutral-950/95 border-b border-neutral-800 backdrop-blur-sm sticky top-0 z-50" x-data="{ mobileOpen: false }">
   <div class="max-w-7xl mx-auto px-4 sm:px-6">
     <div class="flex items-center justify-between h-14 gap-4">
@@ -10,6 +9,7 @@
         <a href="/" class="flex items-center gap-2">
           <img src="{% static 'img/siteassets/ql-logo.png' %}" alt="QuestLog" class="w-7 h-7 rounded-lg object-contain flex-shrink-0" data-hide-on-error>
           <span class="font-bold text-white text-sm tracking-tight">QuestLog</span>
+          <span class="ql-brand-stage">Beta</span>
         </a>
       </div>
       <nav class="hidden lg:flex items-center gap-1 text-sm flex-1 justify-center">
