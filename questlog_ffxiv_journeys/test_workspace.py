@@ -10,6 +10,7 @@ from types import SimpleNamespace
 from urllib.parse import urlencode
 from unittest.mock import patch
 
+from django.core.cache import cache
 from django.http import Http404
 from django.core.management import CommandError, call_command
 from django.test import Client, SimpleTestCase, RequestFactory, override_settings
@@ -31,6 +32,10 @@ class WorkspaceTests(SimpleTestCase):
     issue = JourneyTests.issue
 
     def setUp(self):
+        # The inherited workspace fixtures share demo account IDs. Reset only
+        # their local cache so prior test cases cannot exhaust a rate limit.
+        cache.clear()
+        self.addCleanup(cache.clear)
         JourneyTests.setUp(self)
         self.user = SimpleNamespace(id=1,username='Fixture Adventurer',display_name='Fixture Adventurer',
                                     email_verified=True,is_admin=True,is_banned=False,is_disabled=False)

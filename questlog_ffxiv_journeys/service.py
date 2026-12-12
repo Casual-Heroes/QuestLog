@@ -14,7 +14,7 @@ from sqlalchemy import select, insert, update, func, text as sqltext
 from app.alfador_tracker import service as auth, schema as a
 from app.alfador_tracker.protocol import (TrackerError, SCOPES, ENROLLMENT_SCOPE,
     PLAY_CONTROL_SCOPE, PLAY_DEATH_SCOPE, PLAY_PROGRESS_SCOPE, CLIENT, AUDIENCE, opaque)
-from . import schema as s, state
+from . import labels, schema as s, state, watchlist_progress
 
 ROOT = '/api/v1/alfador-tracker/ffxiv/'
 GAMEPLAY_REQUIRED = (PLAY_CONTROL_SCOPE, PLAY_DEATH_SCOPE, PLAY_PROGRESS_SCOPE)
@@ -431,7 +431,7 @@ def select_goals(db, principal, identity, data, now=None):
     return mutation(db, principal, identity, data, PLAY_PROGRESS_SCOPE, now, apply, compare=compare)
 
 
-def watchlist(db, principal, identity, data, now=None):
+def watchlist(db, principal, identity, data, now=None, *, bind=None, producer_clock=None):
     """Bounded chunks, unbounded source-list cardinality; commit only exact complete snapshots."""
     now = int(time.time()) if now is None else now
     require(isinstance(data, dict) and data.get('action') in ('begin', 'chunk', 'commit'))
@@ -444,7 +444,9 @@ def watchlist(db, principal, identity, data, now=None):
         fields |= {'expected_chunks', 'expected_rows'}
     exact(data, fields)
     token(data['snapshot_id'])
+    received_at = now
     def apply(row):
+        now = int(producer_clock()) if producer_clock is not None else received_at
         current = json.loads(row['state'])
         require(current['status'] == 'tracking' and current['context'] is not None
                 and now < current['lease_until'], 'fresh_tracking_context_required', 409)
@@ -491,6 +493,8 @@ def watchlist(db, principal, identity, data, now=None):
                 db.execute(update(s.snapshots).where(s.snapshots.c.id == snapshot_id).values(
                     next_chunk=snapshot['next_chunk']+1, row_count=snapshot['row_count']+len(rows)))
             else:
+                commit_now = int(producer_clock()) if producer_clock is not None else now
+                require(snapshot_is_current(snapshot, current, commit_now), 'snapshot_capture_expired', 409)
                 number(data['expected_chunks'])
                 number(data['expected_rows'])
                 require(data['expected_chunks'] == snapshot['next_chunk'] and data['expected_rows'] == snapshot['row_count'],
@@ -503,7 +507,8 @@ def watchlist(db, principal, identity, data, now=None):
                         changes['state'] = encode(current)
                     return changes
         return {}
-    return mutation(db, principal, identity, data, PLAY_PROGRESS_SCOPE, now, apply)
+    return mutation(db, principal, identity, data, PLAY_PROGRESS_SCOPE, now, apply,
+                    bind=bind, setup_tracking=producer_clock is not None)
 
 
 def snapshot_is_current(snapshot, current_state, now):
@@ -526,14 +531,17 @@ def watch_page(db, principal, identity, offset=0, limit=50, now=None, expected_r
     identity = row['active_snapshot']
     snapshot = db.execute(select(s.snapshots).where(s.snapshots.c.id == identity)).mappings().first()
     query = select(s.watch).where(s.watch.c.snapshot_id == identity).order_by(s.watch.c.achievement_id)
-    result = [dict(item) for item in db.execute(query.offset(offset).limit(limit)).mappings()]
+    source_rows = db.execute(query.offset(offset).limit(limit)).mappings().all()
+    result = watchlist_progress.display_rows(db, row['id'], identity, source_rows)
     names = {item['achievement_id']: item for item in db.execute(select(s.catalog).where(
         s.catalog.c.achievement_id.in_([item['achievement_id'] for item in result]))).mappings()} if result else {}
     for item in result:
         item.pop('snapshot_id')
         item['remaining'] = (item['target'] - item['current'] if item['current'] is not None and item['target'] is not None else None)
         metadata = names.get(item['achievement_id'])
-        item['name'] = metadata['name'] if metadata else None
+        item['name'] = labels.label('Achievement', item['achievement_id']) or (
+            metadata['name'] if metadata else None
+        )
         item['reward'] = metadata['reward'] if metadata else None
         item['catalog_release'] = metadata['release'] if metadata else None
     current_state = json.loads(row['state'])
@@ -565,10 +573,15 @@ def goal_projection(db, row, now):
         last = active or db.execute(query.order_by(s.snapshots.c.observed_at.desc(), s.snapshots.c.id).limit(1)).mappings().first()
         baseline = db.execute(query.where(s.snapshots.c.id == current_state.get('session_baseline_snapshot'))).mappings().first()
         metadata = db.execute(select(s.catalog).where(s.catalog.c.achievement_id == achievement)).mappings().first()
-        numeric = last and last['current'] is not None and last['target'] is not None
-        delta = (active['current'] - baseline['current'] if active and baseline and active['current'] is not None
-            and baseline['current'] is not None and active['target'] == baseline['target'] else None)
-        fresh = snapshot_is_current(active, current_state, now)
+        if active and not watchlist_progress.numeric(active):
+            retained = watchlist_progress.retained_progress(db, identity, row['active_snapshot'], [active])
+            last = retained.get(achievement, active)
+        numeric = last and watchlist_progress.numeric(last)
+        delta = (last['current'] - baseline['current']
+                 if active and numeric and baseline and watchlist_progress.numeric(baseline)
+                 and last['generation'] == baseline['generation'] == current_state['generation']
+                 and last['target'] == baseline['target'] else None)
+        fresh = bool(active and numeric and snapshot_is_current(last, current_state, now))
         if fresh and source_is_authorized is None:
             source_is_authorized = source_authorized(db, row, now)
         results.append({'achievement_id': achievement, 'name': metadata['name'] if metadata else None,
