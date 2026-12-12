@@ -1,9 +1,11 @@
 from django.urls import include, path
 from . import views, collections_views, milestone_views, relic_milestones, companion_tracking, presentation
-from . import watchlist_producer
+from . import duty_producer, watchlist_producer
 from .middleware import NATIVE_TRACKER_NAMESPACE
 
 native_tracker_urlpatterns = [
+    path(duty_producer.STATE_PATH.lstrip('/'), duty_producer.binding_state),
+    path(duty_producer.EVENTS_PATH.lstrip('/'), duty_producer.events),
     path(watchlist_producer.STATE_PATH.lstrip('/'), watchlist_producer.binding_state),
     path(watchlist_producer.SNAPSHOT_PATH.lstrip('/'), watchlist_producer.snapshots),
     path('api/v1/alfador-tracker/ffxiv/companion/journeys/<str:journey_id>/presentation/', presentation.read),

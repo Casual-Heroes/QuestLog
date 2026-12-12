@@ -318,8 +318,13 @@ def event(db, principal, identity, data, now=None):
         scope = PLAY_DEATH_SCOPE
     elif value['kind'].startswith('duty_'):
         scope = PLAY_PROGRESS_SCOPE
-    return mutation(db, principal, identity, data, scope, now,
-                    lambda row: {'state': encode(state.observe(json.loads(row['state']), value, now))}, setup_tracking=True)
+    def apply(row):
+        if value['kind'].startswith('duty_'):
+            from . import duty_producer
+            require(not duty_producer.exclusive(row), 'direct_duty_producer_required', 409)
+        return {'state': encode(state.observe(json.loads(row['state']), value, now))}
+
+    return mutation(db, principal, identity, data, scope, now, apply, setup_tracking=True)
 
 
 def quest_journal_projection(db, row, now, *, browser=False):
