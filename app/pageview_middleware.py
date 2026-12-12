@@ -17,7 +17,6 @@ SECTION_MAP = [
     ('/my-questlog',       'my_questlog'),
     ('/soulslike/tracker',  'soulslike_tracker'),
     ('/soulslike',          'soulslike'),
-    ('/survival/palworld',  'palworld'),
     ('/survival',           'survival'),
     ('/ffxiv/tools',        'ffxiv_tools'),
     ('/ffxiv',              'ffxiv'),

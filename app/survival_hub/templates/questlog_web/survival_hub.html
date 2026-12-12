@@ -114,17 +114,6 @@
     <p class="mt-1 text-sm text-gray-400">Hosted games share server and community tools. Individual games can add their own tracking and analytics.</p>
 
     <div class="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-      <a href="/survival/palworld/"
-         class="group relative bg-neutral-900 border border-neutral-800 hover:border-emerald-700/60 rounded-2xl overflow-hidden transition-all hover:shadow-lg hover:shadow-emerald-900/20">
-        <div class="h-28 bg-gradient-to-br from-emerald-950/70 via-neutral-900 to-neutral-950 flex items-center justify-center relative">
-          <span class="text-5xl leading-none">🐾</span>
-          <span class="absolute top-2 right-2 px-2 py-0.5 bg-emerald-600 text-white text-[10px] font-bold uppercase tracking-wide rounded-full">Tools</span>
-        </div>
-        <div class="p-4">
-          <p class="text-white font-bold text-sm mb-1 group-hover:text-emerald-300 transition">Palworld</p>
-          <p class="text-gray-500 text-xs leading-relaxed">Best Pals, top catchers, highest levels, and guild rosters from our hosted worlds.</p>
-        </div>
-      </a>
 
       <a href="{% url 'survival_enshrouded' %}"
          class="group relative overflow-hidden rounded-2xl border border-neutral-800 bg-neutral-900 transition-all hover:border-amber-700/60 hover:shadow-lg hover:shadow-amber-900/20">
@@ -154,7 +143,7 @@
     </div>
   </div>
 
-  {% include "questlog_web/partials/contextual_activity.html" with activity_title="Around the campfire" activity_copy="Server stories, survival questions, discoveries, and posts from the games in this hub." activity_primary_game="Palworld" activity_share_url=request.path %}
+  {% include "questlog_web/partials/contextual_activity.html" with activity_title="Around the campfire" activity_copy="Server stories, survival questions, discoveries, and posts from the games in this hub." activity_primary_game="Enshrouded" activity_share_url=request.path %}
 
 </div>
 

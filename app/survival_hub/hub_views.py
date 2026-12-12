@@ -42,8 +42,8 @@ def survival_hub(request):
             survival_activity_games = list(dict.fromkeys(
                 game.display_name for game in db_games if game.display_name
             ))
-            if 'Palworld' not in survival_activity_games:
-                survival_activity_games.append('Palworld')
+            if 'Enshrouded' not in survival_activity_games:
+                survival_activity_games.append('Enshrouded')
 
             # Never hold the initial HTML response open for AMP. Cached status
             # is enough for the first paint; the browser refreshes it after

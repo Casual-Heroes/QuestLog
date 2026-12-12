@@ -63,7 +63,6 @@ class MyQuestLogRoutingTests(SimpleTestCase):
             ({'active_page': 'creators'}, 'Featured Creators'),
             ({'active_page': 'ffxiv_fc'}, 'FFXIV · Free Company'),
             ({'active_page': 'survival_hub'}, 'Survival Hub'),
-            ({'active_page': 'survival_palworld'}, 'Palworld'),
             ({'active_page': 'shop'}, 'Hero Shop'),
             ({'active_page': 'feed'}, 'Posts'),
             ({'active_page': 'legacy'}, 'Legacy Rank'),

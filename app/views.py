@@ -22634,7 +22634,6 @@ def sitemap_xml(request):
             ('/soulslike/database/mortal-shell-2/', '0.8', 'weekly'),
             ('/soulslike/database/no-rest-for-the-wicked/', '0.8', 'weekly'),
             ('/survival/', '0.8', 'weekly'),
-            ('/survival/palworld/', '0.8', 'weekly'),
             ('/survival/enshrouded/', '0.8', 'weekly'),
         )
         urls = [(origin + path, priority, frequency)

@@ -6,16 +6,11 @@ from .hosted_views import (
     api_gameservers_status,
     game_servers_ql,
 )
-from .palworld_views import survival_palworld
 
 
 hosted_urlpatterns = [
     path("hosted-games/", game_servers_ql, name="questlog_web_gameservers"),
     path("gameservers/", lambda request: redirect("/hosted-games/", permanent=True), name="questlog_web_gameservers_legacy_redirect"),
-]
-
-palworld_urlpatterns = [
-    path("survival/palworld/", survival_palworld, name="survival_palworld"),
 ]
 
 api_urlpatterns = [

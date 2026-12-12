@@ -14,7 +14,6 @@ class ContextualGameActivityTests(SimpleTestCase):
             APP_ROOT / 'survival_hub/templates/questlog_web/survival_hub.html',
             APP_ROOT / 'questlog_web/templates/questlog_web/soulslike_database.html',
             APP_ROOT / 'questlog_web/templates/questlog_web/soulslike_game_home.html',
-            APP_ROOT / 'game_servers/templates/questlog_web/survival_palworld.html',
         )
         for template_path in expected_templates:
             source = template_path.read_text(encoding='utf-8')

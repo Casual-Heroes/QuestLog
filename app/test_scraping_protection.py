@@ -150,6 +150,7 @@ class ScrapingProtectionMiddlewareTests(SimpleTestCase):
             body,
         )
         self.assertNotIn('https://casual-heroes.com/ql/', body)
+        self.assertNotIn('/survival/palworld/', body)
         self.assertNotIn('<lastmod>', body)
 
 
