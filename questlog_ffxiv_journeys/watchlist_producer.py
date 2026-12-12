@@ -69,8 +69,8 @@ def _segment(raw: bytes) -> bytes:
     return decoded
 
 
-def _binding() -> Binding:
-    raw = os.environ.get(SETTING, '')
+def _binding(setting: str = SETTING, unavailable: str = 'watchlist_upload_unavailable') -> Binding:
+    raw = os.environ.get(setting, '')
     try:
         if not 0 < len(raw) <= 2048:
             raise ValueError('missing binding')
@@ -91,7 +91,7 @@ def _binding() -> Binding:
             raise ValueError('expected canonical SPKI')
         return Binding(owner, journey, grant, **approved, key=key, key_id=sha256(der).hexdigest())
     except (ValueError, TypeError, AttributeError, RecursionError, UnsupportedAlgorithm):
-        raise TrackerError('watchlist_upload_unavailable', status=403) from None
+        raise TrackerError(unavailable, status=403) from None
 
 
 def _fresh(claim: dict, now: int) -> None:
@@ -102,7 +102,9 @@ def _fresh(claim: dict, now: int) -> None:
     service.require(now < expires, 'signature_expired', 401)
 
 
-def _signed_request(request, binding: Binding, path: str, now: int) -> dict:
+def _signed_request(request, binding: Binding, path: str, now: int, *,
+                    schema_name: str = REQUEST_SCHEMA, audience: str = AUDIENCE,
+                    scope: str = SCOPE, unavailable: str = 'watchlist_upload_unavailable') -> dict:
     service.require(not request.headers.get('Authorization'), 'invalid_signature', 401)
     service.require(request.content_type == 'application/jose' and not request.content_params,
                     'unsupported_media_type', 415)
@@ -120,11 +122,11 @@ def _signed_request(request, binding: Binding, path: str, now: int) -> dict:
         raise TrackerError('invalid_signature', status=401) from None
     service.exact(claim, {'schema', 'aud', 'scope', 'method', 'path', 'iat', 'exp',
                           'character_commitment', 'producer', 'game_build', 'body'})
-    service.require(claim['schema'] == REQUEST_SCHEMA and claim['aud'] == AUDIENCE
+    service.require(claim['schema'] == schema_name and claim['aud'] == audience
                     and claim['method'] == 'POST' and claim['path'] == path, 'invalid_signature', 401)
-    service.require(claim['scope'] == SCOPE and all(claim[field] == getattr(binding, field)
+    service.require(claim['scope'] == scope and all(claim[field] == getattr(binding, field)
                     for field in ('character_commitment', 'producer', 'game_build')),
-                    'watchlist_upload_unavailable', 403)
+                    unavailable, 403)
     _fresh(claim, now)
     service.require(isinstance(claim['body'], dict))
     service.require(len(service.encode(claim['body']).encode()) <= 16384, 'request_too_large', 413)

@@ -27,6 +27,8 @@ def account(value, now):
 
 def clear(value):
     value.pop('quest_journal', None)
+    value.pop('duty_context', None)
+    value.pop('duty_producer', None)
     value.pop('companion_job_epoch', None)
     value.pop('companion_job_observed_at', None)
     value.update(generation=None, sequence=0, source_observed_at=None,
@@ -93,9 +95,14 @@ def observe(value, event, now):
                 value['companion_job_observed_at'] = event['observed_at']
             # A context baseline is not evidence of a death/duty result.
             value.update(context=context, life=event['life'])
-            if previous and (previous['duty_id'], previous['territory_id']) != (context['duty_id'], context['territory_id']):
+            if previous is None or any(previous[key] != context[key] for key in ('duty_id', 'territory_id')):
+                value.pop('duty_producer', None)
+                value['duty_context'] = {'epoch': event['sequence'], 'since': event['observed_at'],
+                                         'initial': previous is None}
                 if value['duty'] is not None:
                     value['duty']['live'] = False
+            elif 'duty_context' not in value:
+                value['duty_context'] = {'epoch': event['sequence'], 'since': event['observed_at']}
         elif value['context'] is None:
             raise TrackerError('context_baseline_required', status=409)
         # A delayed cached heartbeat never adds a fresh ten seconds.
@@ -111,29 +118,37 @@ def observe(value, event, now):
         value['life'] = 'dead'
     elif kind == 'alive_again':
         value['life'] = 'alive'
-    elif kind == 'duty_started':
-        if event['duty_id'] != value['context']['duty_id']:
+    elif kind.startswith('duty_'):
+        apply_duty_event(value, kind, event['duty_id'])
+    return value
+
+
+def apply_duty_event(value: dict, kind: str, duty_id: int) -> None:
+    """Apply a duty transition after the caller has checked its source and ordering."""
+    if kind == 'duty_started':
+        if duty_id != value['context']['duty_id']:
             raise TrackerError('duty_context_mismatch', status=409)
         if value['duty'] and value['duty']['live']:
             raise TrackerError('duty_already_started', status=409)
-        value['duty'] = {'duty_id': event['duty_id'], 'played_seconds': 0,
+        value['duty'] = {'duty_id': duty_id, 'played_seconds': 0,
                          'personal_deaths': 0, 'reported_wipes': 0, 'completed': False, 'live': True}
     elif kind.startswith('duty_'):
         duty = value['duty']
-        if not duty or not duty['live'] or duty['duty_id'] != event['duty_id']:
+        if not duty or not duty['live'] or duty['duty_id'] != duty_id:
             raise TrackerError('duty_context_mismatch', status=409)
         if kind == 'duty_wiped':
             duty['reported_wipes'] += 1
         elif kind == 'duty_completed':
             duty.update(completed=True, live=False)
         # Recommence is not proof of another wipe or boss death.
-    return value
 
 
 def projection(value, now):
     value = deepcopy(value)
     value.pop('quest_journal', None)  # Separate additive wire, preserve Journey v1.
     value.pop('tracking_auto_wait', None)
+    value.pop('duty_context', None)
+    value.pop('duty_producer', None)
     value.pop('companion_job_epoch', None)
     value.pop('companion_job_observed_at', None)
     account(value, now)
