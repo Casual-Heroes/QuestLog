@@ -98,6 +98,10 @@ def save(db, canonical, source, decision: str, version: str, now: int) -> None:
     if saved and saved['binding'] == fingerprint and saved['granted'] == enabled:
         return
     current = json.loads(row['state'])
+    if enabled:
+        # Life edges while consent was off cannot complete the prior sequence.
+        # A new consent period advertises an empty cursor for the same duty.
+        current.pop('duty_deaths', None)
     current[FIELD] = {'binding': fingerprint, 'granted': enabled, 'changed_at': now}
     journeys = schema.journeys
     db.execute(update(journeys).where(journeys.c.id == row['id'], journeys.c.owner_id == row['owner_id'])

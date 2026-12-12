@@ -321,6 +321,22 @@ class DirectDutyTests(test_workspace.WorkspaceTests):
         self.assertEqual(native_state['duty']['reported_wipes'], 1)
         self.assertNotIn('duty_death_consent', native_state)
         self.assertEqual(client.get(root + 'quest-journal/', secure=True, **native).json()['normal'][0]['step'], 1)
+
+        # A recovery while consent is off is deliberately absent. Re-enable on
+        # the same active duty; the next observed death begins a new sequence.
+        self.assertEqual(change('enable', setting()['version']).status_code, 302)
+        signed_state = post(deaths.STATE_PATH, {})
+        self.assertEqual(signed_state['instance_id'], death['instance_id'])
+        self.assertIsNone(signed_state['cursor'])
+        next_death = {**death, 'operation_id': str(uuid4())}
+        next_ack = post(deaths.EVENTS_PATH, next_death)
+        self.assertEqual(change('enable', setting()['version']).status_code, 302)
+        self.assertEqual(post(deaths.STATE_PATH, {})['cursor']['sequence'], 1)
+        self.assertEqual(post(deaths.EVENTS_PATH, next_death), next_ack)
+        resumed = client.get(root, secure=True, **native).json()['state']
+        self.assertEqual((resumed['duty']['personal_deaths'], resumed['duty']['reported_wipes']), (2, 1))
+        self.assertEqual(resumed['total_deaths'], 2)
+        self.assertEqual(client.get(root + 'quest-journal/', secure=True, **native).json()['normal'][0]['step'], 1)
         with self.db() as db:
             row = service.owned(db, owner, journey)
             scopes = db.execute(select(grant.c.scopes).where(grant.c.id == self.principal.grant)).scalar_one()
