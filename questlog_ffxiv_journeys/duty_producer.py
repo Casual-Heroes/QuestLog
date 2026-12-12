@@ -54,13 +54,13 @@ def _admit(request, db, path: str, *, schema_name: str = REQUEST_SCHEMA,
 
 
 def _authorized(db, binding: signing.Binding, claim: dict, *, lock: bool,
-                unavailable: str = UNAVAILABLE):
+                unavailable: str = UNAVAILABLE, also_required: tuple[str, ...] = ()):
     row = service.owned(db, binding.owner, binding.journey, lock=lock)
     service.require(_matches(row, binding), unavailable, 403)
     service.policy(db, binding.owner)
     try:
         service.grant(db, binding.owner, binding.grant, PLAY_PROGRESS_SCOPE, int(time.time()),
-                      also_required=(PLAY_CONTROL_SCOPE,), setup_journey=binding.journey)
+                      also_required=(PLAY_CONTROL_SCOPE, *also_required), setup_journey=binding.journey)
     except TrackerError as error:
         if error.status in (401, 403):
             raise TrackerError(unavailable, status=403) from None

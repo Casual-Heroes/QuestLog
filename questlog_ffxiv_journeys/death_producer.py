@@ -6,6 +6,7 @@ import os
 from sqlalchemy import insert, select, update
 
 from app.alfador_tracker import service as auth
+from app.alfador_tracker.protocol import PLAY_DEATH_SCOPE
 from app.alfador_tracker.views import endpoint
 
 from . import duty_producer as duty, schema, service, state, workspace
@@ -87,7 +88,8 @@ def _apply(value: dict, body: dict, now: int) -> None:
 def binding_state(request, db, _principal):
     binding, claim = _admit(request, db, STATE_PATH)
     service.exact(claim['body'], set())
-    row, now = duty._authorized(db, binding, claim, lock=False, unavailable=UNAVAILABLE)
+    row, now = duty._authorized(db, binding, claim, lock=False, unavailable=UNAVAILABLE,
+                                also_required=(PLAY_DEATH_SCOPE,))
     duty._open_journey(db, row)
     value, context, anchor, instance = _active(row, now)
     return {'schema': 'questlog.ffxiv-death-producer-state.v1', 'server_now': now,
@@ -102,7 +104,8 @@ def events(request, db, _principal):
     binding, claim = _admit(request, db, EVENTS_PATH)
     body = claim['body']
     _validate(body)
-    row, now = duty._authorized(db, binding, claim, lock=True, unavailable=UNAVAILABLE)
+    row, now = duty._authorized(db, binding, claim, lock=True, unavailable=UNAVAILABLE,
+                                also_required=(PLAY_DEATH_SCOPE,))
     key = 'death:' + sha256(service.encode([binding.grant, binding.key_id, body['operation_id']]).encode()).hexdigest()
     digest = sha256(service.encode(body).encode()).hexdigest()
     receipts = schema.receipts
