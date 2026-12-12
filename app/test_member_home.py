@@ -676,7 +676,8 @@ class GuestHomeTests(SimpleTestCase):
             'server_indie_spotlight': None,
         })
 
-        self.assertIn('Your games. One QuestLog.', html)
+        self.assertNotIn('Your games. One QuestLog.', html)
+        self.assertIn('Your games. Your builds.', html)
         self.assertIn('What are you playing?', html)
         self.assertIn('Start with a game. Go somewhere useful.', html)
         self.assertIn('data-steam-id="1245620"', html)

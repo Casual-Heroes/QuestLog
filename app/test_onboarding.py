@@ -107,6 +107,7 @@ class GuestOnboardingTests(SimpleTestCase):
 
         self.assertIn('Pick up where you left off.', html)
         self.assertIn('href="#featured-wikis"', html)
+        self.assertNotIn('>BETA</span>', html)
         wiki_section = html.split('id="featured-wikis"', 1)[1].split('</section>', 1)[0]
         self.assertIn('href="#supported-games"', wiki_section)
         self.assertEqual(wiki_section.count('class="landing-wiki-tile"'), 4)
