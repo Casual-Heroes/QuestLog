@@ -12,6 +12,7 @@ from django.test import Client
 from sqlalchemy import update
 
 from app.alfador_tracker import schema as auth_schema
+from app.alfador_tracker.protocol import PLAY_DEATH_SCOPE
 from app.questlog_web import hub_access as hub
 from . import death_producer as deaths, duty_producer as producer, service, sharing, test_workspace, workspace
 
@@ -190,6 +191,17 @@ class DirectDutyTests(test_workspace.WorkspaceTests):
         legacy = {'kind': 'player_died', 'generation': self.generation,
                   'sequence': 2, 'observed_at': self.now}
         self.assertEqual(track('events/', 409, event=legacy)['error'], 'direct_death_producer_required')
+
+        grant = auth_schema.grants
+        without_deaths = ' '.join(scope for scope in self.scopes.split() if scope != PLAY_DEATH_SCOPE)
+        with self.db() as db:
+            db.execute(update(grant).where(grant.c.id == self.principal.grant).values(scopes=without_deaths))
+        self.assertIsNotNone(post(producer.STATE_PATH, {})['cursor'])
+        post(deaths.STATE_PATH, {}, 403, deaths.UNAVAILABLE)
+        post(path, first_death, 403, deaths.UNAVAILABLE)
+        self.assertEqual(client.get(root, secure=True, **native).json()['state']['total_deaths'], 0)
+        with self.db() as db:
+            db.execute(update(grant).where(grant.c.id == self.principal.grant).values(scopes=self.scopes))
 
         ack = post(path, first_death)
         self.assertEqual(post(path, first_death), ack)
