@@ -12,7 +12,6 @@
 {% block favicon %}{% static 'img/siteassets/ql-logo.png' %}?v=2{% endblock %}
 
 {% block header %}
-{% include "questlog_web/partials/control_and_metadata_styles.html" %}
 <script nonce="{{ request.csp_nonce }}">
 /* Keep avatar rendering fail-safe when a page template reaches a browser
    before the latest shared static bundle does. The full bundle replaces this
@@ -338,6 +337,7 @@ body.text-white, #ql-main-content { color: var(--ql-text-primary) !important; }
         <a href="{{ questlog_origin }}/my-questlog/" class="flex shrink-0 items-center gap-2" title="Return to My QuestLog">
           <img src="{% static 'img/siteassets/ql-logo.png' %}" alt="QuestLog" class="h-7 w-7 rounded-lg object-contain">
           <span class="hidden text-sm font-bold text-white sm:inline">QuestLog</span>
+          <span class="ql-brand-stage">Beta</span>
         </a>
         <span class="h-5 w-px bg-neutral-800"></span>
         <span class="truncate text-xs font-semibold text-gray-300"><i class="fab fa-discord mr-1.5 text-indigo-400"></i>Server Dashboard</span>
@@ -371,6 +371,7 @@ body.text-white, #ql-main-content { color: var(--ql-text-primary) !important; }
         <a href="{% url 'questlog_web_home' %}" class="flex items-center gap-2">
           <img src="{% static 'img/siteassets/ql-logo.png' %}" alt="QuestLog" class="js-hide-on-error w-7 h-7 rounded-lg object-contain flex-shrink-0">
           <span class="hidden font-bold text-white text-sm tracking-tight sm:inline">QuestLog</span>
+          <span class="ql-brand-stage">Beta</span>
         </a>
         <span class="h-5 w-px bg-neutral-800 xl:hidden"></span>
         <span class="max-w-[9rem] truncate text-xs font-semibold text-gray-300 xl:hidden">
