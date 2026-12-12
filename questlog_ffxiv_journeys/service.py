@@ -322,6 +322,9 @@ def event(db, principal, identity, data, now=None):
         if value['kind'].startswith('duty_'):
             from . import duty_producer
             require(not duty_producer.exclusive(row), 'direct_duty_producer_required', 409)
+        elif value['kind'] in ('player_died', 'alive_again'):
+            from . import death_producer
+            require(not death_producer.exclusive(row, now), 'direct_death_producer_required', 409)
         return {'state': encode(state.observe(json.loads(row['state']), value, now))}
 
     return mutation(db, principal, identity, data, scope, now, apply, setup_tracking=True)

@@ -13,7 +13,7 @@ from sqlalchemy import update
 
 from app.alfador_tracker import schema as auth_schema
 from app.questlog_web import hub_access as hub
-from . import duty_producer as producer, service, sharing, test_workspace, workspace
+from . import death_producer as deaths, duty_producer as producer, service, sharing, test_workspace, workspace
 
 
 def _b64(raw):
@@ -22,6 +22,12 @@ def _b64(raw):
 
 class DirectDutyTests(test_workspace.WorkspaceTests):
     def test_signed_duty_events_keep_existing_tracker_streams_independent(self):
+        self._exercise(direct_deaths=False)
+
+    def test_signed_personal_deaths_share_the_duty_without_relay(self):
+        self._exercise(direct_deaths=True)
+
+    def _exercise(self, *, direct_deaths):
         self.create()
         owner = self.principal.owner
         with self.db() as db:
@@ -40,7 +46,8 @@ class DirectDutyTests(test_workspace.WorkspaceTests):
         binding = {'owner': owner, 'journey': journey, 'grant': self.principal.grant,
                    'character_commitment': self.claim['character_commitment'],
                    'producer': 'd' * 64, 'game_build': 'e' * 64, 'public_key_spki': _b64(der).decode()}
-        self.enterContext(patch.dict(os.environ, {producer.SETTING: json.dumps(binding)}))
+        self.enterContext(patch.dict(os.environ, {producer.SETTING: json.dumps(binding),
+                                                  deaths.SETTING: '1' if direct_deaths else ''}))
         self.enterContext(patch('app.alfador_tracker.views.session', self.db))
         self.enterContext(patch.object(hub, 'load_hub_access_policy', return_value=hub._default_policy()))
         self.enterContext(patch('app.questlog_web.site_icon.active_icon', return_value=None))
@@ -56,7 +63,8 @@ class DirectDutyTests(test_workspace.WorkspaceTests):
             return response.json()
 
         def post(path, body, expected=200, error=None, *, signing_key=key, **overrides):
-            payload = {'schema': producer.REQUEST_SCHEMA, 'aud': producer.AUDIENCE, 'scope': producer.SCOPE,
+            profile = deaths if path in (deaths.STATE_PATH, deaths.EVENTS_PATH) else producer
+            payload = {'schema': profile.REQUEST_SCHEMA, 'aud': profile.AUDIENCE, 'scope': profile.SCOPE,
                        'method': 'POST', 'path': path, 'iat': clock.return_value, 'exp': clock.return_value + 30,
                        **{k: binding[k] for k in ('character_commitment', 'producer', 'game_build')},
                        'body': body, **overrides}
@@ -69,14 +77,14 @@ class DirectDutyTests(test_workspace.WorkspaceTests):
                 self.assertEqual(response.json()['error'], error)
             return response.json()
 
-        def context(sequence, duty_id=10, synced_level=90):
+        def context(sequence, duty_id=10, synced_level=90, life='alive'):
             return track('events/', event={'kind': 'context', 'generation': self.generation,
-                         'sequence': sequence, 'observed_at': clock.return_value, 'life': 'alive',
+                         'sequence': sequence, 'observed_at': clock.return_value, 'life': life,
                          'context': {'duty_id': duty_id, 'territory_id': 2, 'level': 92,
                                      'synced_level': synced_level, 'job_id': 35, 'world_id': 1}})
 
         track('control/', action='start', generation=self.generation)
-        context(1)
+        context(1, life='dead' if direct_deaths else 'alive')
         anchor = post(producer.STATE_PATH, {})['context_epoch']
         path = producer.EVENTS_PATH
         instance = str(uuid4())
@@ -86,6 +94,9 @@ class DirectDutyTests(test_workspace.WorkspaceTests):
                     'duty_id': 10, 'territory_id': 2, 'instance_id': instance,
                     'sequence': sequence, 'observed_at': clock.return_value, 'kind': kind, **overrides}
 
+        if direct_deaths:
+            self._exercise_direct(post, track, context, event, client, root, native, journey)
+            return
         start = event(1, 'duty_started')
         with patch.dict(os.environ, {producer.SETTING: ''}):
             post(path, start, 403, producer.UNAVAILABLE)
@@ -152,3 +163,79 @@ class DirectDutyTests(test_workspace.WorkspaceTests):
             db.execute(update(auth_schema.grants).where(auth_schema.grants.c.id == self.principal.grant)
                        .values(revoked_at=self.now))
         post(path, wipe, 403, producer.UNAVAILABLE)
+
+    def _exercise_direct(self, post, track, context, event, client, root, native, journey):
+        path = deaths.EVENTS_PATH
+
+        def death(sequence, kind='player_died', **fields):
+            before, after = deaths.EDGES[kind]
+            return event(sequence, kind, **{'life_before': before, 'life_after': after, **fields})
+
+        first_death = death(1)
+        post(path, first_death, 409, 'active_duty_instance_required')
+        post(producer.EVENTS_PATH, event(1, 'duty_started'))
+        signed_state = post(deaths.STATE_PATH, {})
+        self.assertEqual(signed_state['instance_id'], first_death['instance_id'])
+        self.assertIsNone(signed_state['cursor'])
+        immediate = client.get(root, secure=True, **native).json()['state']
+        self.assertEqual(immediate['duty']['personal_deaths'], 0)
+        self.assertEqual(immediate['total_deaths'], 0)
+
+        with patch.dict(os.environ, {deaths.SETTING: ''}):
+            post(path, first_death, 403, deaths.UNAVAILABLE)
+        post(path, first_death, 403, deaths.UNAVAILABLE, scope=producer.SCOPE)
+        post(path, first_death, 403, deaths.UNAVAILABLE, character_commitment='f' * 64)
+        post(path, {**first_death, 'territory_id': 3}, 409, 'death_duty_mismatch')
+        post(path, {**first_death, 'observed_at': self.now - 10}, 409, 'stale_death_observation')
+        legacy = {'kind': 'player_died', 'generation': self.generation,
+                  'sequence': 2, 'observed_at': self.now}
+        self.assertEqual(track('events/', 409, event=legacy)['error'], 'direct_death_producer_required')
+
+        ack = post(path, first_death)
+        self.assertEqual(post(path, first_death), ack)
+        post(producer.EVENTS_PATH, event(2, 'duty_wiped'))
+        context(2, synced_level=80, life='unknown')
+        post(path, death(2), 409, 'death_life_conflict')
+        post(path, death(2, 'alive_again'))
+        track('quest-journal/', schema='questlog.ffxiv-journey-quest-observation.v1',
+              character_commitment=self.claim['character_commitment'], generation=self.generation,
+              sequence=1, observed_at=self.now, status='partial', normal=[{'work_id': 2, 'step': 1}])
+        track('events/', event={'kind': 'heartbeat', 'generation': self.generation,
+                                'sequence': 3, 'observed_at': self.now})
+        post(producer.EVENTS_PATH, event(3, 'duty_recommenced'))
+        post(path, death(3))
+        post(producer.EVENTS_PATH, event(4, 'duty_completed'))
+        post(path, death(4, 'alive_again'), 409, 'active_duty_instance_required')
+        self.assertEqual(post(path, first_death), ack)
+
+        reply = client.get(root, secure=True, **native)
+        self.assertEqual(reply.status_code, 200, reply.content)
+        value = reply.json()['state']
+        self.assertEqual(value['sequence'], 3)
+        self.assertEqual(value['total_deaths'], 2)
+        self.assertEqual(value['session_deaths'], 2)
+        self.assertEqual((value['duty']['personal_deaths'], value['duty']['reported_wipes'],
+                          value['duty']['completed']), (2, 1, True))
+        self.assertNotIn('duty_deaths', value)
+        self.assertNotIn('duty_started_at', value)
+        self.assertEqual(self.current()['duty']['personal_deaths'], 2)
+        self.assertEqual(self.current()['deaths'], 2)
+        with self.db() as db:
+            moments = workspace.recent_moments(db, journey)
+            self.assertEqual(sum(item['title'] == 'Personal death' for item in moments), 2)
+        journal = client.get(root + 'quest-journal/', secure=True, **native)
+        self.assertEqual(journal.status_code, 200, journal.content)
+        self.assertEqual(journal.json()['normal'][0]['step'], 1)
+
+        context(4, duty_id=None, life='unknown')
+        context(5, life='dead')
+        fresh = post(producer.STATE_PATH, {})['context_epoch']
+        replacement = str(uuid4())
+        post(producer.EVENTS_PATH, event(1, 'duty_started', context_epoch=fresh, instance_id=replacement))
+        post(path, death(4, 'alive_again'), 409, 'death_duty_mismatch')
+        track('control/', action='pause', generation=None)
+        post(path, death(1, context_epoch=fresh, instance_id=replacement), 403, 'tracking_paused')
+        with self.db() as db:
+            db.execute(update(auth_schema.grants).where(auth_schema.grants.c.id == self.principal.grant)
+                       .values(revoked_at=self.now))
+        post(path, first_death, 403, deaths.UNAVAILABLE)

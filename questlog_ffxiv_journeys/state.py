@@ -29,6 +29,8 @@ def clear(value):
     value.pop('quest_journal', None)
     value.pop('duty_context', None)
     value.pop('duty_producer', None)
+    value.pop('duty_started_at', None)
+    value.pop('duty_deaths', None)
     value.pop('companion_job_epoch', None)
     value.pop('companion_job_observed_at', None)
     value.update(generation=None, sequence=0, source_observed_at=None,
@@ -97,6 +99,8 @@ def observe(value, event, now):
             value.update(context=context, life=event['life'])
             if previous is None or any(previous[key] != context[key] for key in ('duty_id', 'territory_id')):
                 value.pop('duty_producer', None)
+                value.pop('duty_started_at', None)
+                value.pop('duty_deaths', None)
                 value['duty_context'] = {'epoch': event['sequence'], 'since': event['observed_at'],
                                          'initial': previous is None}
                 if value['duty'] is not None:
@@ -109,7 +113,16 @@ def observe(value, event, now):
         value.update(source_observed_at=event['observed_at'], lease_until=event['observed_at'] + LEASE)
     elif value['context'] is None:
         raise TrackerError('context_baseline_required', status=409)
-    elif kind == 'player_died':
+    elif kind in ('player_died', 'alive_again'):
+        apply_life_event(value, kind)
+    elif kind.startswith('duty_'):
+        apply_duty_event(value, kind, event['duty_id'])
+    return value
+
+
+def apply_life_event(value: dict, kind: str) -> None:
+    """Apply a local-player life edge without modifying party wipe counts."""
+    if kind == 'player_died':
         if value['life'] == 'alive':
             value['total_deaths'] += 1
             value['session_deaths'] += 1
@@ -118,9 +131,6 @@ def observe(value, event, now):
         value['life'] = 'dead'
     elif kind == 'alive_again':
         value['life'] = 'alive'
-    elif kind.startswith('duty_'):
-        apply_duty_event(value, kind, event['duty_id'])
-    return value
 
 
 def apply_duty_event(value: dict, kind: str, duty_id: int) -> None:
@@ -149,6 +159,8 @@ def projection(value, now):
     value.pop('tracking_auto_wait', None)
     value.pop('duty_context', None)
     value.pop('duty_producer', None)
+    value.pop('duty_started_at', None)
+    value.pop('duty_deaths', None)
     value.pop('companion_job_epoch', None)
     value.pop('companion_job_observed_at', None)
     account(value, now)

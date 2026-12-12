@@ -39,27 +39,31 @@ def exclusive(row) -> bool:
     return _matches(row, binding)
 
 
-def _admit(request, db, path: str) -> tuple[signing.Binding, dict]:
+def _admit(request, db, path: str, *, schema_name: str = REQUEST_SCHEMA,
+           audience: str = AUDIENCE, scope: str = SCOPE,
+           unavailable: str = UNAVAILABLE) -> tuple[signing.Binding, dict]:
     service.require(request.is_secure(), 'https_required', 403)
-    binding = signing._binding(SETTING, UNAVAILABLE)
+    binding = signing._binding(SETTING, unavailable)
     claim = signing._signed_request(request, binding, path, int(time.time()),
-                                    schema_name=REQUEST_SCHEMA, audience=AUDIENCE,
-                                    scope=SCOPE, unavailable=UNAVAILABLE)
-    auth.rate(db, 'ffxiv-duty-producer:' + binding.key_id, 30)
+                                    schema_name=schema_name, audience=audience,
+                                    scope=scope, unavailable=unavailable)
+    lane = 'ffxiv-duty-producer:' if audience == AUDIENCE else audience + ':'
+    auth.rate(db, lane + binding.key_id, 30)
     db.commit()
     return binding, claim
 
 
-def _authorized(db, binding: signing.Binding, claim: dict, *, lock: bool):
+def _authorized(db, binding: signing.Binding, claim: dict, *, lock: bool,
+                unavailable: str = UNAVAILABLE):
     row = service.owned(db, binding.owner, binding.journey, lock=lock)
-    service.require(_matches(row, binding), UNAVAILABLE, 403)
+    service.require(_matches(row, binding), unavailable, 403)
     service.policy(db, binding.owner)
     try:
         service.grant(db, binding.owner, binding.grant, PLAY_PROGRESS_SCOPE, int(time.time()),
                       also_required=(PLAY_CONTROL_SCOPE,), setup_journey=binding.journey)
     except TrackerError as error:
         if error.status in (401, 403):
-            raise TrackerError(UNAVAILABLE, status=403) from None
+            raise TrackerError(unavailable, status=403) from None
         raise
     now = int(time.time())
     signing._fresh(claim, now)
@@ -120,6 +124,9 @@ def _apply(value: dict, body: dict, now: int) -> bool:
         state.account(value, now)
     state.apply_duty_event(value, kind, body['duty_id'])
     value['duty_producer'] = {key: body[key] for key in ('instance_id', 'sequence', 'observed_at', 'kind')}
+    if kind == 'duty_started':
+        value['duty_started_at'] = body['observed_at']
+        value.pop('duty_deaths', None)
     return changed
 
 
