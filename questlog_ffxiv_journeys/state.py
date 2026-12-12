@@ -161,6 +161,7 @@ def projection(value, now):
     value.pop('duty_producer', None)
     value.pop('duty_started_at', None)
     value.pop('duty_deaths', None)
+    value.pop('duty_death_consent', None)
     value.pop('companion_job_epoch', None)
     value.pop('companion_job_observed_at', None)
     account(value, now)

@@ -666,6 +666,7 @@ def unlink(db, owner, identity, expected_revision, now=None):
     row = owned(db, owner, identity, lock=True)
     require(row['revision'] == number(expected_revision, 1), 'revision_conflict', 409)
     value = state.control(json.loads(row['state']), 'unlink', now)
+    value.pop('duty_death_consent', None)
     db.execute(update(s.journeys).where(s.journeys.c.id == identity).values(
         grant_id=None, state=encode(value), revision=row['revision']+1))
     if row['source_id'] is not None:

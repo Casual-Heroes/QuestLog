@@ -3,13 +3,14 @@ from base64 import urlsafe_b64encode
 from hashlib import sha256
 import json
 import os
+from types import SimpleNamespace
 from unittest.mock import patch
 from uuid import uuid4
 
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec, utils
 from django.test import Client
-from sqlalchemy import update
+from sqlalchemy import select, update
 
 from app.alfador_tracker import schema as auth_schema
 from app.alfador_tracker.protocol import PLAY_DEATH_SCOPE
@@ -28,7 +29,10 @@ class DirectDutyTests(test_workspace.WorkspaceTests):
     def test_signed_personal_deaths_share_the_duty_without_relay(self):
         self._exercise(direct_deaths=True)
 
-    def _exercise(self, *, direct_deaths):
+    def test_browser_death_consent_preserves_exact_link_and_revokes_retries(self):
+        self._exercise(direct_deaths=True, scoped_consent=True)
+
+    def _exercise(self, *, direct_deaths, scoped_consent=False):
         self.create()
         owner = self.principal.owner
         with self.db() as db:
@@ -95,6 +99,9 @@ class DirectDutyTests(test_workspace.WorkspaceTests):
                     'duty_id': 10, 'territory_id': 2, 'instance_id': instance,
                     'sequence': sequence, 'observed_at': clock.return_value, 'kind': kind, **overrides}
 
+        if scoped_consent:
+            self._exercise_scoped_consent(post, track, event, client, root, native, journey, binding)
+            return
         if direct_deaths:
             self._exercise_direct(post, track, context, event, client, root, native, journey)
             return
@@ -251,3 +258,88 @@ class DirectDutyTests(test_workspace.WorkspaceTests):
             db.execute(update(auth_schema.grants).where(auth_schema.grants.c.id == self.principal.grant)
                        .values(revoked_at=self.now))
         post(path, first_death, 403, deaths.UNAVAILABLE)
+
+    def _exercise_scoped_consent(self, post, track, event, client, root, native, journey, binding):
+        grant = auth_schema.grants
+        owner = self.principal.owner
+        without_deaths = ' '.join(scope for scope in self.scopes.split() if scope != PLAY_DEATH_SCOPE)
+        death = event(1, 'player_died', life_before='alive', life_after='dead')
+        with self.db() as db:
+            db.execute(update(grant).where(grant.c.id == self.principal.grant).values(scopes=without_deaths))
+        post(producer.EVENTS_PATH, event(1, 'duty_started'))
+        post(deaths.EVENTS_PATH, death, 403, deaths.UNAVAILABLE)
+
+        browser = Client(enforce_csrf_checks=True)
+        url = workspace.ROOT + self.token + '/?tab=settings'
+
+        def setting():
+            with patch.object(workspace, 'render', wraps=workspace.render) as render:
+                page = browser.get(url, secure=True)
+            self.assertContains(page, 'Record personal deaths during verified duties')
+            return render.call_args.args[2]['duty_death_consent']
+
+        def change(decision, version, *, csrf=True):
+            headers = {'HTTP_X_CSRFTOKEN': browser.cookies['csrftoken'].value,
+                       'HTTP_REFERER': 'https://testserver' + url} if csrf else {}
+            return browser.post(url, {'action': 'set_duty_death_consent',
+                                        'decision': decision, 'consent_revision': version},
+                                secure=True, **headers)
+
+        before = setting()
+        self.assertFalse(before['enabled'])
+        self.assertEqual(change('enable', before['version'], csrf=False).status_code, 403)
+        with patch('app.questlog_web.helpers.get_web_user',
+                   return_value=SimpleNamespace(id=2, username='Other fixture', is_admin=True)):
+            self.assertEqual(change('enable', before['version']).status_code, 404)
+        self.assertEqual(change('enable', before['version']).status_code, 302)
+        self.assertEqual(change('enable', before['version']).status_code, 400)
+        enabled = setting()
+        self.assertTrue(enabled['enabled'])
+        with self.db() as db:
+            db.execute(update(auth_schema.clients).values(scopes=without_deaths))
+        post(deaths.EVENTS_PATH, death, 403, deaths.UNAVAILABLE)
+        with self.db() as db:
+            db.execute(update(auth_schema.clients).values(scopes=self.scopes))
+
+        with patch.dict(os.environ, {producer.SETTING: json.dumps({**binding, 'producer': 'f' * 64})}):
+            post(deaths.EVENTS_PATH, death, 403, deaths.UNAVAILABLE, producer='f' * 64)
+        ack = post(deaths.EVENTS_PATH, death)
+        self.assertEqual(post(deaths.EVENTS_PATH, death), ack)
+        journal = {'schema': 'questlog.ffxiv-journey-quest-observation.v1',
+                   'character_commitment': binding['character_commitment'], 'generation': self.generation,
+                   'sequence': 1, 'observed_at': self.now, 'status': 'partial',
+                   'normal': [{'work_id': 2, 'step': 1}]}
+        track('quest-journal/', **journal)
+        self.assertTrue(setting()['enabled'])
+        self.assertEqual(change('disable', enabled['version']).status_code, 302)
+        self.assertFalse(setting()['enabled'])
+        post(deaths.STATE_PATH, {}, 403, deaths.UNAVAILABLE)
+        post(deaths.EVENTS_PATH, death, 403, deaths.UNAVAILABLE)
+        post(producer.EVENTS_PATH, event(2, 'duty_wiped'))
+        native_state = client.get(root, secure=True, **native).json()['state']
+        self.assertEqual(native_state['total_deaths'], 1)
+        self.assertEqual(native_state['duty']['reported_wipes'], 1)
+        self.assertNotIn('duty_death_consent', native_state)
+        self.assertEqual(client.get(root + 'quest-journal/', secure=True, **native).json()['normal'][0]['step'], 1)
+
+        # A recovery while consent is off is deliberately absent. Re-enable on
+        # the same active duty; the next observed death begins a new sequence.
+        self.assertEqual(change('enable', setting()['version']).status_code, 302)
+        signed_state = post(deaths.STATE_PATH, {})
+        self.assertEqual(signed_state['instance_id'], death['instance_id'])
+        self.assertIsNone(signed_state['cursor'])
+        next_death = {**death, 'operation_id': str(uuid4())}
+        next_ack = post(deaths.EVENTS_PATH, next_death)
+        self.assertEqual(change('enable', setting()['version']).status_code, 302)
+        self.assertEqual(post(deaths.STATE_PATH, {})['cursor']['sequence'], 1)
+        self.assertEqual(post(deaths.EVENTS_PATH, next_death), next_ack)
+        resumed = client.get(root, secure=True, **native).json()['state']
+        self.assertEqual((resumed['duty']['personal_deaths'], resumed['duty']['reported_wipes']), (2, 1))
+        self.assertEqual(resumed['total_deaths'], 2)
+        self.assertEqual(client.get(root + 'quest-journal/', secure=True, **native).json()['normal'][0]['step'], 1)
+        with self.db() as db:
+            row = service.owned(db, owner, journey)
+            scopes = db.execute(select(grant.c.scopes).where(grant.c.id == self.principal.grant)).scalar_one()
+            self.assertEqual(scopes, without_deaths)
+            self.assertEqual(row['grant_id'], binding['grant'])
+            self.assertEqual(row['character_commitment'], binding['character_commitment'])
