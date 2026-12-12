@@ -1,0 +1,29 @@
+<style nonce="{{ request.csp_nonce }}">
+/* Match the homepage's compact controls. Round avatars, map pins, status dots,
+   progress bars and icon-only controls keep their own shapes. */
+:is(a, button, input, select, label, [role="button"], [role="tab"], [role="option"], [role="radio"])[class~="rounded-full"]:is([class^="px-"], [class*=" px-"]),
+:root :is(.auth-game-chips button, .community-game-pill, .sl-workspace-step,
+         .ql-hub-lock-label, .workshop-status, .journey-status, .collection-state,
+         .xiv-status, .xiv-plot-badges span) {
+  border-radius: 6px;
+}
+
+/* Padded, full-radius text labels read like the descriptions in the game
+   directory. Semantic status indicators retain a compact background. */
+:is(span, small, div, p, li)[class~="rounded-full"]:is([class^="px-"], [class*=" px-"]):is([class^="text-"], [class*=" text-"]):not(:is([role], [aria-live], [tabindex], [aria-disabled], [data-action], [onclick], [id*="badge"], [class~="absolute"])),
+:root :is(.ql-connection-kind, .cdb-rarity, .cd-db-rarity, .r2m-pill,
+         .sl-aow-badge, .workshop-game, .journey-game, .journey-home-label,
+         .journey-evidence, .community-badge, .champion-badge,
+         .auth-onboarding-choice, .xiv-chip) {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  padding: 0 .125rem;
+  color: #d4d4d8;
+}
+
+:is(span, small, div)[class~="rounded-full"]:is([class^="px-"], [class*=" px-"]):is([role="status"], [aria-live], [id*="badge"]) {
+  border-radius: 6px;
+}
+</style>
