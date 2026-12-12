@@ -1,16 +1,30 @@
 """Owned watchlist, numeric provenance and explicit membership changes."""
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from uuid import uuid4
 
 from django.test import Client, RequestFactory
 from sqlalchemy import select
+from sqlalchemy.dialects.mysql import dialect
 
 from app.questlog_web import hub_access as hub
-from . import labels, schema, service, workspace
+from . import labels, schema, service, watchlist_progress, workspace
 from .test_workspace import WorkspaceTests
 
 
 class WatchlistRetentionTests(WorkspaceTests):
+    def test_retained_history_reads_receipts_once_without_correlated_queries(self):
+        db = Mock()
+        db.execute.return_value.mappings.return_value = iter(())
+        watchlist_progress.retained_progress(
+            db, 'synthetic-journey', 'synthetic-snapshot',
+            [{'achievement_id': 701, 'current': None, 'target': None}],
+        )
+        db.execute.assert_called_once()
+        statement = str(db.execute.call_args.args[0].compile(dialect=dialect())).lower()
+        self.assertEqual(statement.count(f'from {schema.receipts.name}'), 1)
+        self.assertNotIn('exists (select', statement)
+        self.assertNotIn('row_number()', statement)
+
     def test_retention(self):
         self.create(current_goal='Synthetic plan')
         owner = self.principal.owner

@@ -1,5 +1,7 @@
 """Read numeric observations within the active, uninterrupted membership."""
-from sqlalchemy import JSON, func, select, type_coerce
+from itertools import groupby
+
+from sqlalchemy import JSON, and_, func, select, type_coerce
 from sqlalchemy.orm import Session
 
 from . import schema
@@ -25,34 +27,40 @@ def retained_progress(db: Session, journey: str, active_snapshot: str, rows: lis
                .where(receipts.c.journey_id == journey, payload['action'].as_string() == 'commit',
                       commit_snapshot.is_not(None))
                .group_by(commit_snapshot).having(func.count() == 1).subquery())
-    history = (select(snapshots.c.id, snapshots.c.observed_at, snapshots.c.generation, commits.c.revision)
+    history = (select(snapshots.c.id.label('snapshot_id'), snapshots.c.observed_at,
+                      snapshots.c.generation, commits.c.revision)
                .select_from(snapshots.outerjoin(commits, commits.c.snapshot_id == snapshots.c.id))
                .where(snapshots.c.journey_id == journey, snapshots.c.status == 'committed',
-                      snapshots.c.complete.is_(True)).cte('watch_history'))
-    active_revision = select(history.c.revision).where(history.c.id == active_snapshot).correlate(None).scalar_subquery()
-    # If the receipt history has a gap, the server cannot prove uninterrupted
-    # membership for a carried value. The active row itself remains readable.
-    missing_receipt = select(history.c.id).where(history.c.revision.is_(None)).correlate(None).exists()
-    later = history.alias('later_watch_history')
-    membership = records.alias('later_watch_membership')
-    later_removal = (select(later.c.id)
-                     .select_from(later.outerjoin(membership, (membership.c.snapshot_id == later.c.id)
-                                                  & (membership.c.achievement_id == records.c.achievement_id)))
-                     .where(later.c.revision > history.c.revision, later.c.revision <= active_revision,
-                            membership.c.achievement_id.is_(None))
-                     .correlate(history, records).exists())
-    observed = (select(records.c.achievement_id, records.c.current, records.c.target, records.c.completed,
-                       history.c.observed_at, history.c.generation,
-                       func.row_number().over(
-                           partition_by=records.c.achievement_id, order_by=history.c.revision.desc()
-                       ).label('observation_rank'))
-                .select_from(records.join(history, history.c.id == records.c.snapshot_id))
-                .where(records.c.achievement_id.in_(ids), records.c.current >= 0,
-                       records.c.target > 0, records.c.current <= records.c.target,
-                       history.c.revision < active_revision,
-                       ~missing_receipt, ~later_removal).subquery())
-    result = db.execute(select(observed).where(observed.c.observation_rank == 1)).mappings()
-    return {row['achievement_id']: row for row in result}
+                      snapshots.c.complete.is_(True))).subquery()
+    query = (select(history, records.c.achievement_id, records.c.current, records.c.target, records.c.completed)
+             .select_from(history.outerjoin(records, and_(records.c.snapshot_id == history.c.snapshot_id,
+                                                         records.c.achievement_id.in_(ids))))
+             .order_by(history.c.revision.desc(), history.c.snapshot_id))
+
+    # Use one database read so all rows share the same committed history.
+    # Walk it backwards. The first absence ends that achievement's membership.
+    pending = set(ids)
+    saved = {}
+    active_revision = None
+    prior_revision = None
+    for snapshot, group in groupby(db.execute(query).mappings(), key=lambda row: row['snapshot_id']):
+        observations = list(group)
+        revision = observations[0]['revision']
+        # A missing or ambiguous revision cannot prove uninterrupted membership.
+        if revision is None or revision == prior_revision:
+            return {}
+        prior_revision = revision
+        if snapshot == active_snapshot:
+            active_revision = revision
+        elif active_revision is not None and revision < active_revision and pending:
+            current = {item['achievement_id']: item for item in observations}
+            pending.intersection_update(current)
+            for identity in tuple(pending):
+                observation = current[identity]
+                if numeric(observation):
+                    saved[identity] = dict(observation)
+                    pending.remove(identity)
+    return saved
 
 
 def display_rows(db: Session, journey: str, snapshot: str, rows: list) -> list[dict]:
