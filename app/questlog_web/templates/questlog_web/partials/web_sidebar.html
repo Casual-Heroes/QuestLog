@@ -321,21 +321,16 @@
     <!-- Survival Hub Section -->
     <div data-ql-disclosure>
       <button type="button" data-ql-disclosure-trigger
-              class="nav-item w-full flex items-center gap-3 px-3 py-1.5 rounded-lg text-sm transition group {% if active_page == 'survival_hub' or active_page == 'survival_palworld' %}active{% endif %}">
+              class="nav-item w-full flex items-center gap-3 px-3 py-1.5 rounded-lg text-sm transition group {% if active_page == 'survival_hub' %}active{% endif %}">
         <i class="fas fa-campground text-gray-400 group-hover:text-emerald-400 w-4 flex-shrink-0"></i>
         <span class="flex-1 text-left">Survival Hub</span>
-        <i data-ql-disclosure-chevron class="fas fa-chevron-down text-gray-600 text-[10px] transition-transform {% if active_page == 'survival_hub' or active_page == 'survival_palworld' %}rotate-180{% endif %}"></i>
+        <i data-ql-disclosure-chevron class="fas fa-chevron-down text-gray-600 text-[10px] transition-transform {% if active_page == 'survival_hub' %}rotate-180{% endif %}"></i>
       </button>
-      <div data-ql-disclosure-panel class="{% if not active_page == 'survival_hub' and not active_page == 'survival_palworld' %}hidden {% endif %}ml-4 mt-0.5 space-y-0.5 border-l border-neutral-800 pl-3">
+      <div data-ql-disclosure-panel class="{% if not active_page == 'survival_hub' %}hidden {% endif %}ml-4 mt-0.5 space-y-0.5 border-l border-neutral-800 pl-3">
         <a href="/survival/"
            class="flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs transition {% if active_page == 'survival_hub' %}text-white bg-neutral-800{% else %}text-gray-400 hover:text-white hover:bg-neutral-800{% endif %}">
           <i class="fas fa-home w-3.5 text-center"></i>
           <span>Survival Hub</span>
-        </a>
-        <a href="/survival/palworld/"
-           class="flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs transition {% if active_page == 'survival_palworld' %}text-white bg-neutral-800{% else %}text-gray-400 hover:text-white hover:bg-neutral-800{% endif %}">
-          <span class="w-3.5 text-center">🐾</span>
-          <span>Palworld</span>
         </a>
       </div>
     </div>

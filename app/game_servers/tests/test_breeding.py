@@ -1,5 +1,3 @@
-from pathlib import Path
-
 from django.test import SimpleTestCase
 
 from app.game_servers.palworld_breeding import (
@@ -57,13 +55,3 @@ class PalworldBreedingTests(SimpleTestCase):
             'count': 2,
             'best_iv': 291,
         })
-
-    def test_page_explains_limited_matrix_coverage(self):
-        template = (
-            Path(__file__).resolve().parents[1]
-            / 'templates/questlog_web/survival_palworld.html'
-        ).read_text(encoding='utf-8')
-
-        self.assertIn('Original QuestLog calculator', template)
-        self.assertIn('Generic breeding-power outcomes remain disabled', template)
-        self.assertNotIn('Parent and outcome planner is next', template)

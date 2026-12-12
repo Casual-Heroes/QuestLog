@@ -157,7 +157,6 @@ HUB_ACCESS_CATALOG = {
         "pages": {
             "home": {"name": "Hub home", "prefixes": ("/survival/",), "exact": True, "landing": True},
             "hosted_games": {"name": "Hosted Games", "prefixes": ("/hosted-games/", "/gameservers/", "/api/gameservers/")},
-            "palworld": {"name": "Palworld", "prefixes": ("/survival/palworld/",)},
             "enshrouded": {"name": "Enshrouded", "prefixes": ("/survival/enshrouded/", "/survival/enshourded/", "/api/survival/enshrouded/")},
         },
     },

@@ -45,7 +45,6 @@ from app.survival_hub.urls import landing_urlpatterns as survival_landing_urlpat
 from app.game_servers.urls import (
     api_urlpatterns as game_servers_api_urlpatterns,
     hosted_urlpatterns as game_servers_hosted_urlpatterns,
-    palworld_urlpatterns as game_servers_palworld_urlpatterns,
 )
 from app.eso.urls import questlog_urlpatterns as eso_questlog_urlpatterns
 from app.fluxer_guild.urls import dashboard_urlpatterns as fluxer_dashboard_urlpatterns
@@ -1006,7 +1005,6 @@ urlpatterns = alfador_ai_urlpatterns + alfador_tracker_urlpatterns + [
     path('getting-started/', getting_started, name='questlog_web_getting_started'),
     *game_servers_hosted_urlpatterns,
     *survival_landing_urlpatterns,
-    *game_servers_palworld_urlpatterns,
     path('survival/enshrouded/',           survival_enshrouded,    name='survival_enshrouded'),
     path('', include('app.enshrouded.urls')),
     path(

@@ -4938,7 +4938,6 @@ def network_leaderboard(request):
 
     my_rank = None
     soulslike_spotlight = []
-    survival_spotlight = []
     with get_db_session() as db:
         rows = db.execute(text(
             "SELECT wu.id, wu.username, wu.avatar_url, wu.web_xp, wu.web_level, wu.hero_points, "
@@ -5074,9 +5073,7 @@ def network_leaderboard(request):
                 WHERE TABLE_SCHEMA=DATABASE()
                   AND TABLE_NAME IN (
                       'sl_collection_sessions',
-                      'sl_session_bosses',
-                      'palworld_snapshots',
-                      'palworld_player_snapshots'
+                      'sl_session_bosses'
                   )
             """)).fetchall()
         }
@@ -5135,27 +5132,6 @@ def network_leaderboard(request):
                 for row in souls_rows
             ]
 
-        if {'palworld_snapshots', 'palworld_player_snapshots'} <= available_tables:
-            latest_snapshot_id = db.execute(text("""
-                SELECT id
-                FROM palworld_snapshots
-                WHERE parse_ok=1
-                ORDER BY snapshot_date DESC, taken_at DESC
-                LIMIT 1
-            """)).scalar()
-            if latest_snapshot_id:
-                survival_rows = db.execute(text("""
-                    SELECT player_name, total_captures
-                    FROM palworld_player_snapshots
-                    WHERE snapshot_id=:snapshot_id
-                      AND total_captures IS NOT NULL
-                    ORDER BY total_captures DESC, player_name ASC
-                    LIMIT 3
-                """), {'snapshot_id': latest_snapshot_id}).fetchall()
-                survival_spotlight = [
-                    {'username': row[0], 'value': int(row[1] or 0)}
-                    for row in survival_rows
-                ]
 
     entries = [
         {
@@ -5207,7 +5183,6 @@ def network_leaderboard(request):
         'my_rank': my_rank,
         'top_communities': top_communities,
         'soulslike_spotlight': soulslike_spotlight,
-        'survival_spotlight': survival_spotlight,
     }
     return render(request, 'questlog_web/leaderboard.html', context)
 
