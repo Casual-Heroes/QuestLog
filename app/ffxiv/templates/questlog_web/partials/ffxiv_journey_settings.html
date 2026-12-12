@@ -13,6 +13,25 @@
     <p class="xiv-help">Track earned relic achievements, registered cards and Orchestrion rolls for the character linked to this Journey.</p>
   </section>
   {% endif %}
+  {% if duty_death_consent %}
+  <section class="xiv-panel" id="xiv-duty-death-consent" aria-labelledby="xiv-duty-death-heading">
+    <div class="xiv-section-heading">
+      <h3 id="xiv-duty-death-heading">Record personal deaths during verified duties</h3>
+      <span class="xiv-chip">{% if duty_death_consent.enabled %}On{% else %}Off{% endif %}</span>
+    </div>
+    <p class="xiv-help">Allow the linked FFXIV add-on to record your personal deaths while tracking a verified duty on this Journey.</p>
+    <form method="post" action="?tab=settings" class="xiv-inline-form">{% csrf_token %}
+      <input type="hidden" name="action" value="set_duty_death_consent">
+      <input type="hidden" name="consent_revision" value="{{ duty_death_consent.version }}">
+      {% if duty_death_consent.can_enable and not duty_death_consent.enabled and not journey.ended %}
+        <button class="xiv-button secondary" name="decision" value="enable">Allow personal death tracking</button>
+      {% endif %}
+      {% if duty_death_consent.can_revoke %}
+        <button class="xiv-button secondary" name="decision" value="disable">Turn off personal death tracking</button>
+      {% endif %}
+    </form>
+  </section>
+  {% endif %}
   {% if collection_access %}
   <section class="xiv-panel" id="xiv-native-collections" aria-labelledby="xiv-alfador-access">
     <div class="xiv-section-heading">

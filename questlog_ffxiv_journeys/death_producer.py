@@ -6,10 +6,9 @@ import os
 from sqlalchemy import insert, select, update
 
 from app.alfador_tracker import service as auth
-from app.alfador_tracker.protocol import PLAY_DEATH_SCOPE
 from app.alfador_tracker.views import endpoint
 
-from . import duty_producer as duty, schema, service, state, workspace
+from . import death_consent, duty_producer as duty, schema, service, state, workspace
 
 SETTING = 'QUESTLOG_FFXIV_DUTY_DEATH_ENABLED'
 ROOT = service.ROOT + 'death-producer/'
@@ -88,8 +87,9 @@ def _apply(value: dict, body: dict, now: int) -> None:
 def binding_state(request, db, _principal):
     binding, claim = _admit(request, db, STATE_PATH)
     service.exact(claim['body'], set())
-    row, now = duty._authorized(db, binding, claim, lock=False, unavailable=UNAVAILABLE,
-                                also_required=(PLAY_DEATH_SCOPE,))
+    row, now = duty._authorized(db, binding, claim, lock=True, unavailable=UNAVAILABLE)
+    not_before = death_consent.require_signed(db, row, binding, now)
+    service.require(not_before is None or claim['iat'] >= not_before, UNAVAILABLE, 403)
     duty._open_journey(db, row)
     value, context, anchor, instance = _active(row, now)
     return {'schema': 'questlog.ffxiv-death-producer-state.v1', 'server_now': now,
@@ -104,8 +104,9 @@ def events(request, db, _principal):
     binding, claim = _admit(request, db, EVENTS_PATH)
     body = claim['body']
     _validate(body)
-    row, now = duty._authorized(db, binding, claim, lock=True, unavailable=UNAVAILABLE,
-                                also_required=(PLAY_DEATH_SCOPE,))
+    row, now = duty._authorized(db, binding, claim, lock=True, unavailable=UNAVAILABLE)
+    not_before = death_consent.require_signed(db, row, binding, now)
+    service.require(not_before is None or claim['iat'] >= not_before, UNAVAILABLE, 403)
     key = 'death:' + sha256(service.encode([binding.grant, binding.key_id, body['operation_id']]).encode()).hexdigest()
     digest = sha256(service.encode(body).encode()).hexdigest()
     receipts = schema.receipts
@@ -121,6 +122,8 @@ def events(request, db, _principal):
     service.require(body['generation'] == value['generation'] and body['context_epoch'] == anchor['epoch']
                     and body['duty_id'] == context['duty_id'] and body['territory_id'] == context['territory_id']
                     and body['instance_id'] == instance['instance_id'], 'death_duty_mismatch', 409)
+    service.require(not_before is None or body['observed_at'] >= not_before,
+                    'stale_death_observation', 409)
     _apply(value, body, now)
     revision = row['revision'] + 1
     journeys = schema.journeys
