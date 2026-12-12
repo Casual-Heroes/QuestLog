@@ -13,7 +13,7 @@ from sqlalchemy import update
 
 from app.alfador_tracker import schema as auth_schema
 from app.questlog_web import hub_access as hub
-from . import duty_producer as producer, service, test_workspace, workspace
+from . import duty_producer as producer, service, sharing, test_workspace, workspace
 
 
 def _b64(raw):
@@ -114,7 +114,17 @@ class DirectDutyTests(test_workspace.WorkspaceTests):
               character_commitment=binding['character_commitment'], generation=self.generation,
               sequence=1, observed_at=self.now, status='partial', normal=[{'work_id': 2, 'step': 1}])
         post(path, event(3, 'duty_recommenced'))
-        post(path, event(4, 'duty_completed'))
+        clear = event(4, 'duty_completed')
+        clear_ack = post(path, clear)
+        self.assertEqual(post(path, clear), clear_ack)
+        with self.db() as db:
+            moments = workspace.recent_moments(db, journey)
+            self.assertEqual(sum(item['title'] == 'Duty completed' for item in moments), 1)
+            self.assertEqual(sum(item['title'] == 'Duty wipe reported' for item in moments), 1)
+            self.assertEqual(len(sharing._public_moments(db, journey, duties_only=True)), 1)
+            source = service.owned(db, owner, journey)
+            groups = sharing.duty_groups(db, source, self.now)
+            self.assertEqual(sum(item['count'] for group in groups.values() for item in group), 1)
         reply = client.get(root, secure=True, **native)
         self.assertEqual(reply.status_code, 200, reply.content)
         value = reply.json()['state']

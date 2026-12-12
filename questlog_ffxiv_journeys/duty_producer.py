@@ -151,7 +151,7 @@ def events(request, db, _principal):
     )).mappings().first()
     if old is not None:
         service.require(old['digest'] == digest, 'idempotency_conflict', 409)
-        return json.loads(old['payload'])
+        return json.loads(old['payload'])['ack']
 
     _open_journey(db, row)
     value, context, anchor = _active(row, now)
@@ -175,8 +175,10 @@ def events(request, db, _principal):
         state=service.encode(value), revision=revision))
     result = {'schema': 'questlog.ffxiv-duty-producer-ack.v1', 'operation_id': body['operation_id'],
               'sequence': body['sequence'], 'applied_revision': revision}
+    # Journey timelines and grouped clears use the same event shape as native receipts.
+    payload = {'event': {'kind': body['kind'], 'duty_id': body['duty_id']}, 'ack': result}
     db.execute(insert(receipts).values(journey_id=binding.journey, operation_id=key, digest=digest,
-                                       created_at=now, payload=service.encode(result)))
+                                       created_at=now, payload=service.encode(payload)))
     auth.audit(db, 'ffxiv_duty_producer_event', 'allow', body['kind'],
                owner=binding.owner, grant=binding.grant, now=now)
     return result
