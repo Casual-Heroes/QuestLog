@@ -1,9 +1,11 @@
 from django.urls import include, path
 from . import views, collections_views, milestone_views, relic_milestones, companion_tracking, presentation
-from . import duty_producer, watchlist_producer
+from . import death_producer, duty_producer, watchlist_producer
 from .middleware import NATIVE_TRACKER_NAMESPACE
 
 native_tracker_urlpatterns = [
+    path(death_producer.STATE_PATH.lstrip('/'), death_producer.binding_state),
+    path(death_producer.EVENTS_PATH.lstrip('/'), death_producer.events),
     path(duty_producer.STATE_PATH.lstrip('/'), duty_producer.binding_state),
     path(duty_producer.EVENTS_PATH.lstrip('/'), duty_producer.events),
     path(watchlist_producer.STATE_PATH.lstrip('/'), watchlist_producer.binding_state),
