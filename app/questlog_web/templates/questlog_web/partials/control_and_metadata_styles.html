@@ -42,14 +42,13 @@
   color: #d4d4d8;
 }
 
-/* Operational states use a short rule and their existing label and color. */
+/* Status text keeps the label and color supplied by each view. */
 :is(span, small, div)[class~="rounded-full"]:is([class^="px-"], [class*=" px-"]):is([role="status"], [aria-live], [id*="badge"]),
 :root :is(.ql-hub-lock-label, .workshop-status, .journey-status, .collection-state, .xiv-status) {
   border: 0;
-  border-inline-start: 2px solid currentColor;
   border-radius: 0;
   background: none;
   box-shadow: none;
-  padding-inline: .45rem 0;
+  padding-inline: 0;
 }
 </style>
