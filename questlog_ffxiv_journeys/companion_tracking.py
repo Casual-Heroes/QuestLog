@@ -119,9 +119,21 @@ def project_gear(db, row, now):
             'valid_until': min(value['lease_until'], stored['observed_at'] + state.LEASE) if matches else None}
 
 
+def registration_observations(db, row, domain=None):
+    # Read callers already authorize the current grant and Journey owner.
+    # Durable positive registrations belong to this verified character and Journey.
+    query = select(positives.c.domain, positives.c.record_id,
+                   func.max(positives.c.observed_at).label('observed_at')).where(
+        positives.c.journey_id == row['id'],
+        positives.c.character_commitment == row['character_commitment'])
+    if domain is not None:
+        query = query.where(positives.c.domain == domain)
+    return db.execute(query.group_by(positives.c.domain, positives.c.record_id)
+                      .order_by(positives.c.record_id, positives.c.domain))
+
+
 def registered_rows(db, row):
-    return db.execute(select(positives.c.domain, positives.c.record_id).filter_by(
-        journey_id=row['id'], **binding(row)).order_by(positives.c.record_id))
+    return ((domain, record_id) for domain, record_id, _ in registration_observations(db, row))
 
 
 def browser_projection(db, row, now):

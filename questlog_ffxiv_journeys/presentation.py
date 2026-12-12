@@ -183,9 +183,8 @@ def collections(db, row, now, view, page=1, q='', family='', job=''):
             revision = milestones.CATALOG_PIN
         else:
             category, domain = COLLECTIONS[view]
-            result = db.execute(select(tracking.positives.c.record_id, tracking.positives.c.observed_at).filter_by(
-                journey_id=row['id'], domain=domain, **tracking.binding(row)))
-            observed = dict(result.all())
+            observed = {record_id: observed_at for _, record_id, observed_at
+                        in tracking.registration_observations(db, row, domain)}
             catalog = open_catalog(stack, collection_catalog)
             named = []
             if catalog is not None and observed:

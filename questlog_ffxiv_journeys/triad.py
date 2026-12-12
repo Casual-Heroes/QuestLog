@@ -41,7 +41,5 @@ def linked_sources(db, owner, source_id=None):
 
 
 def registered_ids(db, source):
-    positives = companion_tracking.positives
-    return set(db.execute(select(positives.c.record_id).filter_by(
-        journey_id=source['id'], domain=DOMAIN, **companion_tracking.binding(source)
-    )).scalars()) & companion_tracking.cards().keys()
+    observed = companion_tracking.registration_observations(db, source, DOMAIN)
+    return {record_id for _, record_id, _ in observed} & companion_tracking.cards().keys()

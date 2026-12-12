@@ -6,7 +6,7 @@ from pathlib import Path
 import time
 
 from jsonschema import Draft202012Validator
-from sqlalchemy import BigInteger, Boolean, Column, MetaData, String, Table, Text, func, insert, inspect, select, text, update
+from sqlalchemy import BigInteger, Boolean, Column, MetaData, String, Table, Text, func, insert, inspect, or_, select, text, update
 
 from app.alfador_tracker.protocol import PLAY_CONTROL_SCOPE, PLAY_PROGRESS_SCOPE, SCOPES
 from . import schema, service, state
@@ -181,7 +181,7 @@ def project(db, row, now):
     result.update({domain: [] for domain in DOMAINS})
     catalog, _ = contract()
     entries = db.execute(select(records).where(records.c.journey_id == journey,
-        records.c.grant_id == row["grant_id"],
+        or_(records.c.grant_id == row["grant_id"], records.c.domain == "relic_milestones"),
         records.c.character_commitment == row["character_commitment"]).order_by(records.c.record_id)).mappings()
     allowed = producer_rows(db, journey)
     for entry in entries:
@@ -190,7 +190,9 @@ def project(db, row, now):
             continue
         _, signal, meaning = DOMAINS[domain]
         stamp = entry["observed_at"]
-        fresh = active and entry["generation"] == value["generation"] and 0 <= now-stamp < state.LEASE
+        # A previous connection's earned milestone is historical evidence.
+        fresh = (active and entry["grant_id"] == row["grant_id"]
+                 and entry["generation"] == value["generation"] and 0 <= now-stamp < state.LEASE)
         result[domain].append({"record_id": entry["record_id"], "source": signal, "state": meaning,
                                "observed_at": stamp, "freshness": "fresh" if fresh else "historical"})
     return result
