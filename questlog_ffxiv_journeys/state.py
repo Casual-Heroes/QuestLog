@@ -53,6 +53,8 @@ def control(value, action, now, generation=None):
     if action in ('pause', 'end_session', 'unlink'):
         value['status'] = 'paused'
         clear(value)
+        if action == 'unlink':
+            value.pop('saved_collection_ai_v1', None)
     elif action in ('start', 'resume'):
         if value['status'] == 'ended':
             raise TrackerError('journey_ended', status=409)
@@ -162,6 +164,7 @@ def projection(value, now):
     value.pop('duty_started_at', None)
     value.pop('duty_deaths', None)
     value.pop('duty_death_consent', None)
+    value.pop('saved_collection_ai_v1', None)
     value.pop('companion_job_epoch', None)
     value.pop('companion_job_observed_at', None)
     account(value, now)

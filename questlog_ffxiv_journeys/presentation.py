@@ -171,7 +171,7 @@ def relic_rows(db, row, now, needle, family, job):
     return result
 
 
-def collections(db, row, now, view, page=1, q='', family='', job=''):
+def collections(db, row, now, view, page=1, q='', family='', job='', *, require_catalog=False):
     start = (page-1)*PAGE_SIZE
     with ExitStack() as stack:
         items = open_catalog(stack, item_catalog)
@@ -186,11 +186,15 @@ def collections(db, row, now, view, page=1, q='', family='', job=''):
             observed = {record_id: observed_at for _, record_id, observed_at
                         in tracking.registration_observations(db, row, domain)}
             catalog = open_catalog(stack, collection_catalog)
+            if require_catalog:
+                service.require(catalog is not None, 'service_unavailable', 503)
             named = []
             if catalog is not None and observed:
                 candidates = catalog.execute('SELECT id,name FROM collectibles WHERE category=? ORDER BY search_name,id', (category,))
                 named = [(entry['id'],entry['name']) for entry in candidates
                          if entry['id'] in observed and q.casefold() in entry['name'].casefold()]
+            if require_catalog:
+                service.require(len(named) == len(observed), 'service_unavailable', 503)
             total = len(named)
             rows = [registration(category, identity, name, observed[identity], catalog, items)
                     for identity,name in named[start:start+PAGE_SIZE]]
