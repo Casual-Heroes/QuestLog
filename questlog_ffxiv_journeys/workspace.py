@@ -15,7 +15,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.http import require_http_methods
 from django_ratelimit.decorators import ratelimit
-from sqlalchemy import text, inspect, select, update, insert
+from sqlalchemy import JSON, text, inspect, select, type_coerce, update, insert
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.public_errors import PublicInputError, public_validation_message
@@ -257,15 +257,13 @@ def apply_plan(db, row, action, values, *, browser_plan=None, existing_plan=None
 def recent_moments(db, source_id):
     labels = {'player_died':'Personal death', 'alive_again':'Alive again', 'duty_wiped':'Duty wipe reported',
               'duty_started':'Duty started', 'duty_completed':'Duty completed', 'duty_recommenced':'Duty recommenced'}
-    records = db.execute(select(extra.receipts).where(
-        extra.receipts.c.journey_id == source_id,
-        extra.receipts.c.payload.not_like('%"kind":"manual_plan"%'),
-    ).order_by(extra.receipts.c.created_at.desc(), extra.receipts.c.operation_id.desc()).limit(30)).mappings()
-    return [
-        {'title': labels[kind], 'recorded_at': record['created_at']}
-        for record in records
-        if (kind := json.loads(record['payload']).get('event', {}).get('kind')) in labels
-    ]
+    receipts = extra.receipts.c
+    kind = type_coerce(receipts.payload, JSON)['event']['kind'].as_string()
+    records = db.execute(select(receipts.created_at, kind).where(
+        receipts.journey_id == source_id, kind.in_(tuple(labels)),
+    ).order_by(receipts.created_at.desc(), receipts.operation_id.desc()).limit(30))
+    return [{'title': labels[event_kind], 'recorded_at': recorded_at}
+            for recorded_at, event_kind in records]
 
 
 def payload(db, row, now, *, lock_plan=False):

@@ -861,6 +861,17 @@ class WorkspaceTests(SimpleTestCase):
                 journey_id=identity, operation_id=str(uuid4()), digest='a' * 64, created_at=self.now,
                 payload='{"event":{"kind":"duty_completed","private_fixture":"excluded"}}',
             ))
+        with self.db() as db:
+            ordinary = [
+                {'event': {'kind': 'context'}} if i % 2 == 0 else {'kind': 'quest_journal'}
+                for i in range(35)
+            ]
+            ordinary.append({'kind': 'manual_plan', 'metadata': {'kind': 'duty_completed'}})
+            db.execute(s.receipts.insert(), [
+                {'journey_id': identity, 'operation_id': str(uuid4()), 'digest': 'b' * 64,
+                 'created_at': self.now + i + 1, 'payload': json.dumps(payload)}
+                for i, payload in enumerate(ordinary)
+            ])
         response, moments = self._native_plan_request(identity, 'moments/')
         self.assertEqual(response.status_code, 200)
         self.assertEqual(moments['results'], self.current()['timeline'])
