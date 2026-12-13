@@ -32,6 +32,39 @@
     </form>
   </section>
   {% endif %}
+  {% if saved_collection_access %}
+  <section class="xiv-panel" id="xiv-saved-collections-ai" aria-labelledby="xiv-saved-collections-ai-label">
+    <div class="xiv-section-heading">
+      <h3 id="xiv-saved-collections-ai-label">Alfador access to saved collections</h3>
+      <span class="xiv-chip">{% if saved_collection_access.active %}On{% else %}Off{% endif %}</span>
+    </div>
+    <p class="xiv-help">Allow one Alfador connection to read this Journey’s saved Triple Triad cards, Orchestrion rolls, and earned relic milestones.</p>
+    {% if not journey.ended and saved_collection_access.choices %}
+    <form method="post" action="?tab=settings" class="xiv-inline-form">{% csrf_token %}
+      <input type="hidden" name="action" value="set_saved_collection_ai">
+      <input type="hidden" name="consent_revision" value="{{ saved_collection_access.revision }}">
+      <label>Alfador connection
+        <select name="connection" required>
+          <option value="">Choose a connection</option>
+          {% for choice in saved_collection_access.choices %}
+          <option value="{{ choice.value }}">{{ choice.label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <button class="xiv-button secondary" name="decision" value="allow">Allow Alfador to read saved collections</button>
+    </form>
+    {% elif not saved_collection_access.active and not journey.ended %}
+      <p class="xiv-help">Connect Alfador AI to QuestLog to choose a connection.</p>
+    {% endif %}
+    {% if saved_collection_access.can_revoke %}
+    <form method="post" action="?tab=settings" class="xiv-inline-form">{% csrf_token %}
+      <input type="hidden" name="action" value="set_saved_collection_ai">
+      <input type="hidden" name="consent_revision" value="{{ saved_collection_access.revision }}">
+      <button class="xiv-button secondary" name="decision" value="revoke">Turn off collection access</button>
+    </form>
+    {% endif %}
+  </section>
+  {% endif %}
   {% if collection_access %}
   <section class="xiv-panel" id="xiv-native-collections" aria-labelledby="xiv-alfador-access">
     <div class="xiv-section-heading">

@@ -400,6 +400,10 @@ def account_page(request, token=None):
                     death_consent.save(db, row, extension(db, row), request.POST['decision'],
                                        request.POST['consent_revision'], int(time.time()))
                     return browser_private(HttpResponseRedirect(ROOT + token + '/?tab=settings#xiv-duty-death-consent'))
+                if action == 'set_saved_collection_ai':
+                    from . import saved_collection_access
+                    saved_collection_access.save(db, row, extension(db, row), request.POST, int(time.time()))
+                    return browser_private(HttpResponseRedirect(ROOT + token + '/?tab=settings#xiv-saved-collections-ai'))
                 if action == 'set_collection_ai':
                     from .collections_views import update_owner_choice
                     update_owner_choice(db, row, request.POST, int(time.time()))
@@ -501,7 +505,7 @@ def account_page(request, token=None):
         context = {'form_error':error,'token':token,'draft':draft,'conflict':conflict}
         if token:
             settings_tab = settings_tab or request.POST.get('action') in (
-                'set_automatic_collections','set_collection_ai','set_duty_death_consent','save_progress_settings',
+                'set_automatic_collections','set_collection_ai','set_saved_collection_ai','set_duty_death_consent','save_progress_settings',
                 'make_private','publish_journey','create_invite','revoke_invite','save_watchlist_visibility')
             try:
                 with get_db_session() as db:
@@ -515,7 +519,7 @@ def account_page(request, token=None):
     except SQLAlchemyError:
         return private(JsonResponse({'error':'Journey workspace is temporarily unavailable.'},status=503))
     if settings_tab and token and context.get('journey'):
-        from . import death_consent
+        from . import death_consent, saved_collection_access
         from .collections_views import owner_access
         try:
             with get_db_session() as db:
@@ -523,6 +527,7 @@ def account_page(request, token=None):
                 source = extension(db, canonical)
                 now = int(time.time())
                 context['collection_access'] = owner_access(db, source, now)
+                context['saved_collection_access'] = saved_collection_access.preference(db, source, now)
                 context['duty_death_consent'] = death_consent.preference(db, source, now)
         except SQLAlchemyError:
             context['collection_access'] = None
