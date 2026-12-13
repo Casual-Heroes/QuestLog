@@ -52,6 +52,17 @@ def _grants(db, owner):
     return select(grants).where(grants.c.owner_id == owner, grants.c.revoked_at.is_(None))
 
 
+def _bound_journeys(owner: int, grant_id: str):
+    journeys = schema.journeys
+    consent = type_coerce(journeys.c.state, JSON)[FIELD]
+    return select(journeys).where(
+        journeys.c.owner_id == owner, journeys.c.grant_id.is_not(None),
+        consent[0].as_string() == grant_id,
+        consent[1].as_string() == journeys.c.grant_id,
+        consent[2].as_string() == journeys.c.character_commitment,
+    )
+
+
 def preference(db, row, now):
     if row is None:
         return None
@@ -113,6 +124,14 @@ def save(db, canonical, source, data, now):
         if canonical['ended_at'] is not None or not row['character_commitment']:
             raise ValueError('An active linked Journey is required.')
         milestones.authorized(db, owner, row['id'], now)
+        journeys = schema.journeys
+        # The grant lock serializes approvals for this AI connection. Read
+        # the latest selections even if this transaction has a prior snapshot.
+        previous = db.execute(_bound_journeys(owner, grant['id']).with_only_columns(journeys.c.id)
+                              .where(journeys.c.id != row['id']).limit(1)
+                              .with_for_update(read=True)).scalar_one_or_none()
+        if previous is not None:
+            raise ValueError('Revoke saved collection access on the previous Journey before approving this one.')
         value[FIELD] = [grant['id'], row['grant_id'], row['character_commitment'], opaque()]
     elif value.pop(FIELD, None) is None:
         return
@@ -136,14 +155,8 @@ def core_read(db, authorization: dict, data: dict, now: int) -> dict:
     grant = collections_views.ai_grant(db, authorization, now)
     owner = grant['owner_id']
     ai.rate(db, 'ffxiv-saved-collections:' + grant['id'], 30, now)
-    journeys = schema.journeys
-    consent = type_coerce(journeys.c.state, JSON)[FIELD]
-    choices = db.execute(select(journeys).where(
-        journeys.c.owner_id == owner, journeys.c.grant_id.is_not(None),
-        consent[0].as_string() == grant['id'],
-        consent[1].as_string() == journeys.c.grant_id,
-        consent[2].as_string() == journeys.c.character_commitment,
-    ).limit(2).with_for_update(read=True)).mappings().all()
+    choices = db.execute(_bound_journeys(owner, grant['id']).limit(2)
+                         .with_for_update(read=True)).mappings().all()
     service.require(len(choices) == 1, 'collections_consent_required', 403)
     row = choices[0]
     choice = _saved(row)

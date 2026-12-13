@@ -74,9 +74,9 @@ class SavedCollectionAccessTests(SimpleTestCase):
         response.json = lambda: json.loads(response.content)
         return response
 
-    def decision(self, decision):
+    def decision(self, decision, journey=None):
         with self.db() as db:
-            row = service.owned(db, 1, self.journey)
+            row = service.owned(db, 1, journey or self.journey)
             state = access.preference(db, row, self.now)
         return dict(action='set_saved_collection_ai', decision=decision, consent_revision=state['revision']) | (
             {'connection': state['choices'][0]['value']} if decision == 'allow' else {})
@@ -180,3 +180,48 @@ class SavedCollectionAccessTests(SimpleTestCase):
             response = self.request()
         self.assertEqual(response.status_code, 503)
         self.assertNotIn('total', response.json())
+
+    def test_one_journey_per_ai_connection_and_explicit_transfer(self):
+        first_path, first_journey = self.browser_path, self.journey
+        self.claim = {**self.claim, 'character_commitment': 'c' * 64}
+        second_journey = self.linked()
+        second_path = workspace.ROOT + self.token + '/?tab=settings'
+        self.assertNotEqual(first_journey, second_journey)
+
+        def post(path, form):
+            return self.browser.post(path, form, secure=True,
+                                     HTTP_REFERER='https://testserver' + path,
+                                     HTTP_X_CSRFTOKEN=self.csrf)
+
+        self.assertEqual(self.browser.get(first_path, secure=True).status_code, 200)
+        self.csrf = self.browser.cookies['csrftoken'].value
+
+        # Both forms can be open before either approval is submitted.
+        first_approval = self.decision('allow', first_journey)
+        second_approval = self.decision('allow', second_journey)
+        self.assertEqual(post(first_path, first_approval).status_code, 302)
+
+        def project(db, row, now, view, page, *, require_catalog):
+            identity = 17 if row['id'] == first_journey else 18
+            return {'total_verified': 1,
+                    'rows': [{'id': identity, 'name': 'Fixture Card', 'state': 'registered'}]}
+
+        with patch.object(presentation, 'collections', side_effect=project):
+            previous = self.request()
+            self.assertEqual(previous.status_code, 200, previous.content)
+            self.assertEqual(previous.json()['rows'][0]['id'], 17)
+            conflict = post(second_path, second_approval)
+            self.assertContains(conflict, 'Revoke saved collection access on the previous Journey', status_code=400)
+            current = self.request()
+            self.assertEqual(current.status_code, 200, current.content)
+            self.assertEqual(current.json(), previous.json())
+            with self.db() as db:
+                self.assertIsNone(access._saved(service.owned(db, 1, second_journey)))
+
+            self.assertEqual(post(first_path, self.decision('revoke', first_journey)).status_code, 302)
+            self.assertEqual(self.request().status_code, 403)
+            self.assertEqual(post(second_path, second_approval).status_code, 302)
+            transferred = self.request()
+            self.assertEqual(transferred.status_code, 200, transferred.content)
+            self.assertEqual(transferred.json()['rows'][0]['id'], 18)
+            self.assertNotEqual(transferred.json()['access_version'], previous.json()['access_version'])
