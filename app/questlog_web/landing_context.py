@@ -20,13 +20,16 @@ _landing_random = random.SystemRandom()
 _PUBLIC_JOURNEY_TOKEN_RE = re.compile(r'^[A-Za-z0-9_-]{8,128}$')
 
 
+_ELDEN_RING_CARD_TOOLS = ('Bosses', 'Weapons', 'Builds', 'Journeys', 'Database')
+
+
 _LANDING_GAME_CAPABILITIES = {
     'elden_ring': {
         'name': 'Elden Ring', 'aliases': ['elden ring'],
         'hub_href': '/soulslike/elden-ring/',
         'cover_url': '/static/questlog_web/hub-covers/elden-ring.3ad82b55c246.webp',
         'badge': 'Live Tracking',
-        'capabilities': ['Journeys', 'Builds', 'Live Tracking', 'Bosses'],
+        'capabilities': [*_ELDEN_RING_CARD_TOOLS, 'LIVE Tracking'],
         'destination': 'soulslike', 'label': 'Elden Ring Journey tools',
         'copy': 'Track a Journey, plan a build, review bosses, and share progress.',
         'actions': [
@@ -39,7 +42,7 @@ _LANDING_GAME_CAPABILITIES = {
         'hub_href': '/soulslike/err/',
         'cover_url': '/static/questlog_web/hub-covers/elden-ring-reforged.625ba6992461.webp',
         'badge': 'Live Tracking',
-        'capabilities': ['Journeys', 'Reforged Builds', 'Live Tracking', 'Overlays'],
+        'capabilities': [*_ELDEN_RING_CARD_TOOLS, 'LIVE Tracking'],
         'destination': 'soulslike', 'label': 'Elden Ring Reforged Journey tools',
         'copy': 'Track the run, use Reforged build data, and keep boss progress together.',
         'actions': [
@@ -53,7 +56,7 @@ _LANDING_GAME_CAPABILITIES = {
         'cover_url': '/static/questlog_web/vins.0366f4e9a9d9.webp',
         'art_fit': 'contain',
         'badge': 'Journey + Build',
-        'capabilities': ['Journey + Build', 'Equipment', 'Boss phases', 'Acquisition'],
+        'capabilities': list(_ELDEN_RING_CARD_TOOLS),
         'destination': 'soulslike', 'label': 'Elden Ring Vins tools',
         'copy': 'Plan Vins equipment and compare weapon scaling. Live tracking coming soon.',
         'actions': [{'href': '/soulslike/elden-ring-vins/builder/', 'icon': 'shield-halved',
@@ -68,7 +71,7 @@ _LANDING_GAME_CAPABILITIES = {
         'hub_href': '/soulslike/elden-ring-convergence/',
         'cover_url': '/static/questlog_web/convergence.0c6caa4848a6.jpg',
         'art_fit': 'contain', 'art_backdrop': True,
-        'badge': 'Journey + Build', 'capabilities': ['Weapons', 'Spells', 'Armor', 'Talismans', 'Shops'],
+        'badge': 'Journey + Build', 'capabilities': list(_ELDEN_RING_CARD_TOOLS),
         'destination': 'soulslike', 'label': 'The Convergence reference',
         'copy': 'Explore Convergence equipment and spells. Live tracking coming soon.',
         'actions': [{'href': '/soulslike/database/elden-ring-convergence/', 'icon': 'book',

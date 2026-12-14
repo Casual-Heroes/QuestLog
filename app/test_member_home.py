@@ -838,6 +838,17 @@ class GuestHomeTests(SimpleTestCase):
 
 
 class MarketingLandingTests(SimpleTestCase):
+    def test_elden_ring_cards_share_tool_labels_with_live_tracking_only_where_available(self):
+        registry = build_landing_game_capabilities()
+        common_labels = ['Bosses', 'Weapons', 'Builds', 'Journeys', 'Database']
+        for key in ('elden_ring', 'elden_ring_reforged', 'elden_ring_convergence', 'elden_ring_vins'):
+            with self.subTest(game=key):
+                live = key in ('elden_ring', 'elden_ring_reforged')
+                self.assertEqual(
+                    registry[key]['capabilities'],
+                    common_labels + (['LIVE Tracking'] if live else []),
+                )
+
     def test_promoted_games_use_audited_game_specific_actions(self):
         registry = build_landing_game_capabilities()
 
