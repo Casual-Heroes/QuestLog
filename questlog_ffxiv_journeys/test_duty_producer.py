@@ -138,8 +138,14 @@ class DirectDutyTests(test_workspace.WorkspaceTests):
         self.assertEqual(post(path, clear), clear_ack)
         with self.db() as db:
             moments = workspace.recent_moments(db, journey)
-            self.assertEqual(sum(item['title'] == 'Duty completed' for item in moments), 1)
-            self.assertEqual(sum(item['title'] == 'Duty wipe reported' for item in moments), 1)
+            from .labels import label
+            duty_name = label('ContentFinderCondition', 10)
+            self.assertIsNotNone(duty_name)
+            titles = [item['title'] for item in moments]
+            self.assertEqual(titles.count(f'Duty started · {duty_name}'), 1)
+            self.assertEqual(titles.count(f'Duty completed · {duty_name}'), 1)
+            self.assertEqual(titles.count(f'Duty wipe reported · {duty_name}'), 1)
+            self.assertEqual(titles.count('Personal death'), 1)
             self.assertEqual(len(sharing._public_moments(db, journey, duties_only=True)), 1)
             source = service.owned(db, owner, journey)
             groups = sharing.duty_groups(db, source, self.now)
@@ -241,7 +247,10 @@ class DirectDutyTests(test_workspace.WorkspaceTests):
         self.assertEqual(self.current()['deaths'], 2)
         with self.db() as db:
             moments = workspace.recent_moments(db, journey)
-            self.assertEqual(sum(item['title'] == 'Personal death' for item in moments), 2)
+            from .labels import label
+            duty_name = label('ContentFinderCondition', 10)
+            self.assertIsNotNone(duty_name)
+            self.assertEqual(sum(item['title'] == f'Personal death · {duty_name}' for item in moments), 2)
         journal = client.get(root + 'quest-journal/', secure=True, **native)
         self.assertEqual(journal.status_code, 200, journal.content)
         self.assertEqual(journal.json()['normal'][0]['step'], 1)
