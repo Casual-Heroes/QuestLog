@@ -255,15 +255,25 @@ def apply_plan(db, row, action, values, *, browser_plan=None, existing_plan=None
 
 
 def recent_moments(db, source_id):
-    labels = {'player_died':'Personal death', 'alive_again':'Alive again', 'duty_wiped':'Duty wipe reported',
+    from .labels import label
+
+    titles = {'player_died':'Personal death', 'alive_again':'Alive again', 'duty_wiped':'Duty wipe reported',
               'duty_started':'Duty started', 'duty_completed':'Duty completed', 'duty_recommenced':'Duty recommenced'}
     receipts = extra.receipts.c
-    kind = type_coerce(receipts.payload, JSON)['event']['kind'].as_string()
-    records = db.execute(select(receipts.created_at, kind).where(
-        receipts.journey_id == source_id, kind.in_(tuple(labels)),
+    event = type_coerce(receipts.payload, JSON)['event']
+    kind = event['kind'].as_string()
+    duty_id = event['duty_id'].as_integer()
+    records = db.execute(select(receipts.created_at, kind, duty_id).where(
+        receipts.journey_id == source_id, kind.in_(tuple(titles)),
     ).order_by(receipts.created_at.desc(), receipts.operation_id.desc()).limit(30))
-    return [{'title': labels[event_kind], 'recorded_at': recorded_at}
-            for recorded_at, event_kind in records]
+    moments = []
+    for recorded_at, event_kind, recorded_duty in records:
+        title = titles[event_kind]
+        name = label('ContentFinderCondition', recorded_duty)
+        if name:
+            title = f'{title} · {name}'[:300]
+        moments.append({'title': title, 'recorded_at': recorded_at})
+    return moments
 
 
 def payload(db, row, now, *, lock_plan=False):
