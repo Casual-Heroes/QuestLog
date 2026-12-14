@@ -1138,6 +1138,7 @@ function _canonicalFieldToLegacy(field) {
     maxSelections: field.max_selections || null,
     freetext: ['text', 'number'].includes(field.input),
     placeholder: field.placeholder || '',
+    required: field.required,
     ffxiv_job_picker: field.input === 'ffxiv_job',
   };
   return converted;
@@ -1294,7 +1295,9 @@ function renderGameSpecificOptions(gameName) {
 
 // ─── FFXIV job icon grid picker ──────────────────────────────────────────────
 
-function renderFFXIVJobPicker(wrapper) {
+function renderFFXIVJobPicker(wrapper, field) {
+  const allowsExplicitAny = Array.isArray(field.choices) &&
+    field.choices.some(choice => choice.value === 'Any');
   const ROLE_COLORS = {
     blue:   { header: 'text-blue-300',   headerBg: 'bg-blue-950/40',   ring: 'ring-blue-400',   badge: 'bg-blue-900/80 text-blue-100'   },
     green:  { header: 'text-green-300',  headerBg: 'bg-green-950/40',  ring: 'ring-green-400',  badge: 'bg-green-900/80 text-green-100'  },
@@ -1310,9 +1313,9 @@ function renderFFXIVJobPicker(wrapper) {
 
   // "Any" option first
   html += `<div class="flex flex-wrap gap-2 mb-1">
-    <button type="button" id="ffxiv-job-any"
+    <button type="button" id="ffxiv-job-any" aria-pressed="false"
       class="ffxiv-job-btn flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-neutral-700 bg-neutral-800 hover:border-green-500 hover:bg-green-950/40 transition-all text-sm text-white"
-      data-job-value="Any">
+      data-job-value="Any" data-job-submission="${allowsExplicitAny ? 'Any' : ''}"${field.required && !allowsExplicitAny ? ' disabled' : ''}>
       <span class="text-xs font-bold text-gray-400 w-8 text-center">ANY</span>
       <span class="text-sm">Any Job</span>
     </button>
@@ -1328,7 +1331,7 @@ function renderFFXIVJobPicker(wrapper) {
 
     for (const job of group.jobs) {
       const iconUrl = ffxivJobIconUrl(job.iconId);
-      html += `<button type="button"
+      html += `<button type="button" aria-pressed="false"
         class="ffxiv-job-btn flex flex-col items-center gap-1 w-16 py-2 px-1 rounded-lg border border-neutral-700 bg-neutral-800/60 hover:border-${group.color}-400 hover:bg-${group.color}-950/40 transition-all"
         data-job-value="${escapeHtml(job.label)}" data-job-color="${group.color}">
         <img src="${escapeHtml(iconUrl)}" alt="${escapeHtml(job.abbr)}"
@@ -1359,15 +1362,15 @@ function _ffxivSelectJob(btn, wrapper) {
   wrapper.querySelectorAll('.ffxiv-job-btn').forEach(b => {
     b.classList.remove('ring-2', ...allRings, ...allBgs);
     b.classList.add('border-neutral-700', 'bg-neutral-800/60');
+    b.setAttribute('aria-pressed', 'false');
   });
 
   // Select this one
   btn.classList.remove('border-neutral-700', 'bg-neutral-800/60');
   btn.classList.add('ring-2', `ring-${color}-400`, `bg-${color}-900/60`);
+  btn.setAttribute('aria-pressed', 'true');
 
-  const hidden = document.getElementById('sel_Job');
-  if (hidden) hidden.value = val;
-  _setDataField('Job', val);
+  _setDataField('Job', btn.dataset.jobSubmission ?? val);
   _ffxivSetSummary('Job', val);
   // Auto-collapse job panel after selection
   const body = document.getElementById('ffxiv_Job_body');
@@ -1672,7 +1675,7 @@ function _buildCustomSelectForField(field, templates) {
 
   // FFXIV job icon grid picker
   if (field.ffxiv_job_picker) {
-    renderFFXIVJobPicker(wrapper);
+    renderFFXIVJobPicker(wrapper, field);
     return;
   }
 

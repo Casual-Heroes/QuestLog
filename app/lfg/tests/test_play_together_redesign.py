@@ -1,4 +1,6 @@
 from pathlib import Path
+import shutil
+import subprocess
 from types import SimpleNamespace
 
 from django.test import SimpleTestCase
@@ -96,6 +98,57 @@ class PlayTogetherRedesignTests(SimpleTestCase):
         )
         self.assertNotIn("getElementById('useRoles').closest(", source)
         self.assertIn('if (requestId !== gameOptionsRequestId) return;', source)
+
+    def test_ffxiv_any_job_stays_visible_and_submits_only_an_allowed_value(self):
+        node = shutil.which('node')
+        if not node:
+            self.skipTest('Node is required for the LFG browser script regression')
+        harness = r"""
+const assert = require('node:assert/strict');
+const template = require('node:fs').readFileSync(0, 'utf8');
+const source = name => template.match(new RegExp('^function ' + name + '\\([^]*?^}', 'm'))[0];
+const document = {getElementById: () => null, querySelectorAll: () => [hidden]};
+const hidden = {dataset: {field: 'Job'}, value: ''};
+let summary;
+function _setDataField(name, value) { hidden.value = value; }
+function _ffxivSetSummary(name, value) { summary = value; }
+const picker = new Function('FFXIV_JOBS', source('renderFFXIVJobPicker') + '\nreturn renderFFXIVJobPicker;')([]);
+const select = eval('(' + source('_ffxivSelectJob') + ')');
+const collect = eval('(' + source('collectSelections') + ')');
+const wrapper = {querySelectorAll: () => []};
+function anyMarkup(field) {
+    picker(wrapper, field);
+    assert.match(wrapper.innerHTML, /Any Job/);
+    return wrapper.innerHTML.match(/id="ffxiv-job-any"[^>]+/)[0];
+}
+function pick(value, submission) {
+    const button = {
+        dataset: {jobValue: value, jobSubmission: submission},
+        classList: {add() {}, remove() {}},
+        setAttribute(name, value) { this[name] = value; },
+    };
+    select(button, wrapper);
+    assert.equal(button['aria-pressed'], 'true');
+}
+pick('Paladin');
+assert.deepEqual(collect(), {Job: 'Paladin'});
+const optional = anyMarkup({required: false, choices: [{value: 'Paladin'}]});
+assert.doesNotMatch(optional, / disabled/);
+pick('Any', optional.match(/data-job-submission="([^"]*)"/)[1]);
+assert.equal(summary, 'Any');
+assert.deepEqual(collect(), {});
+const required = anyMarkup({required: true, choices: [{value: 'Paladin'}]});
+assert.match(required, / disabled/);
+const explicit = anyMarkup({required: true, choices: [{value: 'Any'}]});
+assert.doesNotMatch(explicit, / disabled/);
+pick('Any', explicit.match(/data-job-submission="([^"]*)"/)[1]);
+assert.deepEqual(collect(), {Job: 'Any'});
+"""
+        result = subprocess.run(
+            [node, '-e', harness], input=self.source('lfg_create.html'),
+            capture_output=True, text=True, timeout=10,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_ffxiv_picker_uses_current_numbered_job_assets(self):
         source = self.source('lfg_create.html')
