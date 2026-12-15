@@ -1,10 +1,12 @@
 """Disposable recovery acceptance only. No production schema or activation."""
 import json
+import re
 from types import SimpleNamespace
 from unittest.mock import patch
 from urllib.parse import urlencode
 from uuid import uuid4
 
+from django.conf import settings
 from django.http import HttpResponse, HttpResponseForbidden
 from django.test import SimpleTestCase
 from jsonschema import Draft202012Validator
@@ -309,6 +311,40 @@ class RecoveryTests(SimpleTestCase):
                 result = views.review(native, request['id'])
             self.assertEqual(result.status_code, expected)
             self.assertEqual(result['Cache-Control'], 'no-store')
+
+    def test_err_browser_recovery_uses_same_origin(self):
+        enrollment = self.rbegin()
+        path = '/alfador-tracker/recovery/' + enrollment['id'] + '/'
+        host = 'questlog.casual-heroes.com'
+        before = self.binding_row()
+        with (patch.object(views, 'get_web_user', return_value=SimpleNamespace(id=1, username='Fixture owner')),
+              patch.object(views, 'session', self.db)):
+            page = views.review(self.factory.get(path, secure=True, HTTP_HOST=host), enrollment['id'])
+            self.assertEqual(page.status_code, 200)
+            self.assertEqual(page['Referrer-Policy'], 'same-origin')
+            self.assertEqual(page['Cache-Control'], 'no-store')
+            token = re.search(rb'name="csrfmiddlewaretoken" value="([A-Za-z0-9]+)"', page.content)
+            self.assertIsNotNone(token)
+            self.factory.cookies[settings.CSRF_COOKIE_NAME] = page.cookies[settings.CSRF_COOKIE_NAME].value
+            data = urlencode({'decision': 'approve', 'confirm_recovery': 'yes',
+                              'csrfmiddlewaretoken': token[1].decode('ascii')})
+
+            def submit(origin):
+                post = self.factory.post(path, data, secure=True, HTTP_HOST=host,
+                                         HTTP_ORIGIN=origin, content_type='application/x-www-form-urlencoded')
+                return views.review(post, enrollment['id'])
+
+            def forbidden(_request, reason):
+                return HttpResponseForbidden(reason)
+
+            with patch('django.middleware.csrf._get_failure_view', return_value=forbidden):
+                self.assertEqual(submit('null').status_code, 403)
+                self.assertEqual(submit('https://foreign.invalid').status_code, 403)
+            self.assertEqual(self.rget(enrollment)['status'], 'pending')
+            self.assertEqual(submit('https://' + host).status_code, 200)
+
+        self.assertEqual(self.binding_row(), before)
+        self.assertEqual(self.rget(enrollment)['status'], 'approved')
 
     def test_native_wrapper_private_json_and_final_auth_rollback(self):
         request = self.rbegin(); self.rreview(request); payload = self.permit_data(request)
