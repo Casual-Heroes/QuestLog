@@ -9,7 +9,7 @@ import time
 from sqlalchemy import insert, select
 
 from app.alfador_tracker import service as auth
-from app.alfador_tracker.protocol import SCOPES, TrackerError
+from app.alfador_tracker.protocol import SCOPES, TrackerError, purpose_hash
 from app.alfador_tracker.views import endpoint
 
 from . import companion_tracking as tracking, schema, service, state, watchlist_producer as signing
@@ -63,7 +63,7 @@ def _binding(request, db, path, *, lock):
     row = service.owned(db, binding.owner, binding.journey, lock=lock)
     now = int(time.time())
     try:
-        current = signing._active(db, row, binding, claim, now)
+        current = signing._active(db, row, binding, claim, now, setup_collection=True)
     except TrackerError as error:
         if error.code == 'watchlist_upload_unavailable':
             raise TrackerError(UNAVAILABLE, status=403) from None
@@ -154,6 +154,11 @@ def observations(request, db, _principal):
             generation=generation, sequence=sequence, observed_at=observed,
             digest=fingerprint, body='{}', **binding_values,
         ))
+        # The endpoint has no bearer principal. Record the verified binding
+        # once per new receipt, with a private, correlatable Journey target.
+        auth.audit(db, 'ffxiv_collection_producer_write', 'allow',
+                   purpose_hash('ffxiv-collection-audit-journey', binding.journey),
+                   owner=binding.owner, grant=binding.grant, now=now)
     return {'schema': 'questlog.ffxiv-collection-producer-receipt.v1',
             'category': domain, 'sequence': sequence, 'operation_id': operation}
 

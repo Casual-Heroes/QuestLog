@@ -142,7 +142,7 @@ def _admit(request, db, path: str) -> tuple[Binding, dict]:
     return binding, claim
 
 
-def _active(db, row, binding: Binding, claim: dict, now: int) -> dict:
+def _active(db, row, binding: Binding, claim: dict, now: int, *, setup_collection: bool = False) -> dict:
     _fresh(claim, now)
     service.require(row['source_id'] is not None and row['grant_id'] == binding.grant
                     and row['character_commitment'] == binding.character_commitment,
@@ -154,7 +154,8 @@ def _active(db, row, binding: Binding, claim: dict, now: int) -> dict:
     service.policy(db, binding.owner)
     try:
         service.grant(db, binding.owner, binding.grant, PLAY_PROGRESS_SCOPE, now,
-                      also_required=(PLAY_CONTROL_SCOPE,), setup_journey=binding.journey)
+                      also_required=(PLAY_CONTROL_SCOPE,), setup_journey=binding.journey,
+                      setup_collection=setup_collection)
     except TrackerError as error:
         if error.status in (401, 403):
             raise TrackerError('watchlist_upload_unavailable', status=403) from None
