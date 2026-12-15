@@ -10,6 +10,28 @@
     {% if journey_progress.verified_collections %}
       {% include "questlog_web/partials/ffxiv_journey_verified_collections.html" with verified=journey_progress.verified_collections category=journey_progress.collection_selected only %}
     {% endif %}
+    {% if progress_owner and journey_progress.native_collection %}
+      {% with native=journey_progress.native_collection %}
+      <section aria-label="Verified game registrations">
+        <h4>{{ journey_progress.collection_title }} ? {{ native.verified_count }} verified</h4>
+        <ul class="xiv-verified-grid">
+          {% for entry in native.rows %}
+          <li class="xiv-item-card">{{ entry.name }}</li>
+          {% empty %}
+          <li>No verified game registrations saved yet.</li>
+          {% endfor %}
+        </ul>
+        {% if native.previous or native.next %}
+        <nav class="xiv-pagination" aria-label="Verified collection pages">
+          {% if native.previous %}<a href="{{ native.previous }}" data-collection-nav>? Previous</a>{% endif %}
+          {% if native.next %}<a href="{{ native.next }}" data-collection-nav>Next ?</a>{% endif %}
+        </nav>
+        {% endif %}
+      </section>
+      {% endwith %}
+    {% elif progress_owner and journey_progress.native_collection_unavailable %}
+      <p class="xiv-help">Verified game registrations are temporarily unavailable.</p>
+    {% endif %}
     {% with selected=journey_progress.collection_selected %}
       {% if selected == 'mounts' or selected == 'minions' %}
         <h4>{{ journey_progress.collection_title }}</h4>
@@ -46,7 +68,7 @@
           {% include "questlog_web/partials/ffxiv_journey_collection_catalog.html" with catalog=journey_progress.expanded_collections only %}
         {% endif %}
         <a class="xiv-button secondary mt-3" href="{% url 'ffxiv_relics' %}">Relic Tracker</a>
-      {% else %}
+      {% elif selected != 'beastmaster_bestiary' %}
         {% include "questlog_web/partials/ffxiv_journey_collection_catalog.html" with catalog=journey_progress.expanded_collections only %}
       {% endif %}
     {% endwith %}
