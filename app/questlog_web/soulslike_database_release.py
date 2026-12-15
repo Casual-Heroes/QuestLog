@@ -188,7 +188,7 @@ _SOULSLIKE_BOSS_REGULATION_VERSIONS = {
     # Unchanged boss rows carry forward under the complete regulation-only
     # handoff; changed stable IDs are overlaid at the load boundary.
     'elden_ring': '1.17.3',
-    'err': '2.3.10.1',
+    'err': '2.3.11.3',
 }
 
 
@@ -310,8 +310,8 @@ def _status_resistance_progression(game, base_threshold, correction_param_id):
 def _soulslike_stance_moves():
     with _SOULSLIKE_STANCE_MOVES_PATH.open(encoding='utf-8') as source:
         payload = json.load(source)
-    from .err_combat_release import artifact
-    payload['games']['err'] = deepcopy(artifact('stance'))
+    from .err_23101 import stance_regulation
+    payload['games']['err'] = stance_regulation()
     return payload
 
 
@@ -3810,6 +3810,15 @@ def _soulslike_database_patch_history(game):
                     'build_diff.json files.'
                 ),
             }
+    if game == 'err' and _SOULSLIKE_BOSS_REGULATION_VERSIONS['err'] == '2.3.11.3':
+        return {
+            'ready': True, 'current': '2.3.11.3', 'compared_with': '2.3.10.1',
+            'summary': 'Updated Reforged equipment calculations, acquisition locations, and combat timing.',
+            'groups': ({'label': 'Combat and world', 'show_counts': False, 'details': (
+                'Spinning Strikes starts faster and several weapon moves have revised hyperarmor timing.',
+                'The map now places Romina in the Church of the Bud and marks the Golden Vow reward.',
+            )},),
+        }
     if game == 'err' and _SOULSLIKE_BOSS_REGULATION_VERSIONS['err'] == '2.3.10.1':
         return {
             'ready': True, 'current': '2.3.10.1', 'compared_with': '2.3.9.1',

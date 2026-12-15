@@ -1,4 +1,4 @@
-"""Shared ERR 2.3.10.1 sources for the website, reference and desktop."""
+"""Shared ERR 2.3.11.3 sources for the website, reference and desktop."""
 from copy import deepcopy
 from functools import lru_cache
 import gzip
@@ -6,9 +6,9 @@ import hashlib
 import json
 from pathlib import Path
 
-VERSION = '2.3.10.1'
-ROOT = Path(__file__).resolve().parents[1] / 'runtime_data/err_matched/releases/err-2.3.10.1-v1'
-RECEIPT_SHA256 = '76d1644ed2c576f56ff90f4c813f6e8104d197878c86d852b0fc47e3789add92'
+VERSION = '2.3.11.3'
+ROOT = Path(__file__).resolve().parents[1] / 'runtime_data/err_matched/releases/err-2.3.11.3-v1'
+RECEIPT_SHA256 = '48cfc8c60cd45cf2c4fa66231168029743557048ef7c0425289067ac14944efe'
 
 
 @lru_cache(maxsize=1)
@@ -50,8 +50,8 @@ def map_payload():
     return deepcopy(base)
 
 
-WEAPON_SKILLS_PATH = ROOT.parents[2] / 'er_err_site/research-lookup-err-23101-skills-v1/err/weapon-skills.json'
-WEAPON_SKILLS_SHA256 = '77696e49f27acb3413f701a0613f5903aafa6d6c664a9dc3e1bc4a12a6b15339'
+WEAPON_SKILLS_PATH = ROOT / 'weapon-skills.json'
+WEAPON_SKILLS_SHA256 = '04dade91e9fdfe5955c6357fed64bc6bf81b6afbd7994df241e01d116d2e53f9'
 
 
 @lru_cache(maxsize=1)
@@ -124,7 +124,27 @@ def update_goods(rows):
         if 'acquisitions' in row:
             row['acquisitions'] = [entry for entry in row['acquisitions'] if not (
                 entry.get('source_id') in retired_shops and entry.get('source_type') in {'shop', 'purchase', 'merchant'})]
+    release_rows = _goods_review_rows()
+    for row in rows:
+        if current := release_rows.get(row.get('id')):
+            for key in ('fp_cost', 'hp_cost', 'max_quantity', 'sell_value', 'price', 'weight'):
+                if key in current:
+                    row[key] = current[key]
+            changes = {method.get('source_id'): method for method in current.get('acquisitions', ())
+                       if method.get('regulation_version') == VERSION}
+            retired = {56913400, 56913410, 37115}
+            existing = {method.get('source_id') for method in row.get('acquisitions', ())}
+            row['acquisitions'] = [
+                {**method, **changes[method['source_id']]} if method.get('source_id') in changes else method
+                for method in row.get('acquisitions', ()) if method.get('source_id') not in retired
+            ] + [dict(method) for key, method in changes.items() if key not in existing]
     return [row for row in rows if row.get('id') not in fresh] + deepcopy(list(fresh.values()))
+
+
+@lru_cache(maxsize=1)
+def _goods_review_rows():
+    return {row['id']: row for row in json.loads(gzip.decompress(read('err_goods.current.json.gz')))}
+
 
 
 def optional_acquisitions(stable_id):
@@ -177,3 +197,13 @@ def extra_spell_choices(existing, query, spell_type):
         rows.append((identifier, name, 'Incantation', numbers['mp'], numbers['slotLength'], 0,
                      numbers['requirementFaith'], 0, None, 'Hornsent'))
     return sorted(rows, key=lambda row: (row[2] or '', row[1]))
+
+
+
+@lru_cache(maxsize=1)
+def historical_goods_ids():
+    return frozenset(row['id'] for row in json.loads(read('err_goods.history-index.json')))
+
+
+def stance_regulation():
+    return json.loads(gzip.decompress(read('stance-regulation.json.gz')))

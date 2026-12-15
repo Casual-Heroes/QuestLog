@@ -12,7 +12,7 @@ from pathlib import Path
 
 from .protocol import Denied
 
-ROOT = Path('/srv/ch-webserver')
+ROOT = Path(__file__).resolve().parents[2]
 SCHEMA = 'questlog.ai-native-dependencies.v1'
 DATA_ROOTS = {
     'elden_ring': ('app/questlog_web/data', 'app/elden_ring/data', 'app/elden_ring_reforged/data', 'app/runtime_data/er_err_regulation',
@@ -170,6 +170,8 @@ def scoped_manifest(game, manifests, lookup=False):
         if any(item['path'] in {parity + 'index.json', parity + 'records.json'}
                for item in source['files']):
             prefix = parity
+        if source['version'] == '2.3.11.3':
+            prefix = 'app/runtime_data/er_err_site/research-lookup-err-23113-v1/err/'
     else:
         prefix = LOOKUP_ROOT + game + '/'
     expected = [f for f in source['files']

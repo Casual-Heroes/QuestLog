@@ -7,11 +7,11 @@ import json
 import math
 from pathlib import Path
 
-VERSION = '2.3.10.1'
-RELEASE_ID = 'err-2.3.10.1-combat-review02'
-ARCHIVE_SHA256 = 'dcc344bc0577a3fe4a86e8be79b6a0b640bb46037f4563db5e707efdeadfb7b5'
+VERSION = '2.3.11.3'
+RELEASE_ID = 'err-2.3.11.3-combat-candidate01'
+ARCHIVE_SHA256 = '2e4111925afbd5fc920e45f74d1110909080148d922c18ba9070b953b0c75eed'
 ROOT = Path(__file__).resolve().parents[1] / 'runtime_data/err_combat/releases' / RELEASE_ID
-RECEIPT_SHA256 = '280f548651ed08780ac145b6c089dea830138f60a57bb3ca4398306c529b74a4'
+RECEIPT_SHA256 = 'db91c73a2be990b983909fa4f19c0f1220469e0fceca191024c59c471234ef58'
 
 
 @lru_cache(maxsize=1)

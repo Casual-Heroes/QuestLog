@@ -235,8 +235,8 @@ def _err_maps_payload():
         return None
 
 
-_ERR_MAP_ENTITIES_ROOT = _APP_ROOT.parent / 'app/runtime_data/err_map_site/releases/err-2.3.10.1-entities-v1'
-_ERR_MAP_ENTITIES_RECEIPT_SHA256 = '32bc0dbce1195db06c5c848b67fc5a0d1fb0ad2080687440ba60fb35ce9ec995'
+_ERR_MAP_ENTITIES_ROOT = _APP_ROOT.parent / 'app/runtime_data/err_map_site/releases/err-2.3.11.3-entities-v1'
+_ERR_MAP_ENTITIES_RECEIPT_SHA256 = 'c908decc5ed2dec9f46e9921e4e8eac9c844dbf82afab1b5292bbba05e2e3d27'
 
 
 @lru_cache(maxsize=1)

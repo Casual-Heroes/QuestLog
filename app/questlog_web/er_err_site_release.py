@@ -937,7 +937,7 @@ def public_asset(game, asset_key):
     """Resolve one allowlisted file and re-check its immutable receipt."""
     if game not in SUPPORTED_GAMES or not _SAFE_ASSET_KEY.fullmatch(asset_key or ""):
         return None
-    if game == "err" and asset_key.startswith("err-2.3.10.1/"):
+    if game == "err" and asset_key.startswith(("err-2.3.10.1/", "err-2.3.11.3/")):
         from .err_23101 import public_asset as current_asset
         return current_asset(asset_key)
     if game == "err" and asset_key.startswith("err-2.3.9.1/"):
