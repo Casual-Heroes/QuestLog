@@ -49,7 +49,10 @@ def ready(db):
     for table in metadata.sorted_tables:
         if not inspector.has_table(table.name):
             return False
-        if {col['name'] for col in inspector.get_columns(table.name)} != set(table.c.keys()):
+        columns = {col['name']: col for col in inspector.get_columns(table.name)}
+        if table is receipts and columns.get('recent_moment', {}).get('computed'):
+            del columns['recent_moment']
+        if set(columns) != set(table.c.keys()):
             return False
         if inspector.get_pk_constraint(table.name).get('constrained_columns') != [c.name for c in table.primary_key]:
             return False

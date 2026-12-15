@@ -15,7 +15,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.http import require_http_methods
 from django_ratelimit.decorators import ratelimit
-from sqlalchemy import JSON, text, inspect, select, type_coerce, update, insert
+from sqlalchemy import Boolean, JSON, column, inspect, insert, select, text, true, type_coerce, update
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.public_errors import PublicInputError, public_validation_message
@@ -263,8 +263,15 @@ def recent_moments(db, source_id):
     event = type_coerce(receipts.payload, JSON)['event']
     kind = event['kind'].as_string()
     duty_id = event['duty_id'].as_integer()
+    moment_filter = kind.in_(tuple(titles))
+    if db.get_bind().dialect.name in ('mysql', 'mariadb') and any(
+        index['name'] == 'ix_ffj_recent_moment' and index['column_names'] ==
+        ['journey_id', 'recent_moment', 'created_at', 'operation_id']
+        for index in inspect(db.connection()).get_indexes(extra.receipts.name)
+    ):
+        moment_filter = column('recent_moment', Boolean) == true()
     records = db.execute(select(receipts.created_at, kind, duty_id).where(
-        receipts.journey_id == source_id, kind.in_(tuple(titles)),
+        receipts.journey_id == source_id, moment_filter,
     ).order_by(receipts.created_at.desc(), receipts.operation_id.desc()).limit(30))
     moments = []
     for recorded_at, event_kind, recorded_duty in records:
