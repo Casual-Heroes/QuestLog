@@ -19,7 +19,7 @@ import zipfile
 ARCHIVE_SHA256 = "cb551e3db0c0170bbea530f1b9483f9a1c4a20ad689f283f17cd503c3e3e025f"
 RELEASE_ID = "er-1.17.3-err-2.3.7.1-regulation-v1"
 BASELINE_VERSIONS = {"er": "1.17.3", "err": "2.3.7.1"}
-VERSIONS = {"er": "1.17.3", "err": "2.3.10.1"}
+VERSIONS = {"er": "1.17.3", "err": "2.3.11.3"}
 CATEGORIES = frozenset({
     "armor", "ash_of_war", "atk_npc", "atk_pc",
     "attack_element_correct", "behavior", "behavior_pc", "bullet",

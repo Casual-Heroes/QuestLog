@@ -9,7 +9,7 @@ from .protocol import Denied
 from .research_policy import FFXIV_QUEST_OPERATIONS, allows_ffxiv_quest
 from . import research_sessions_schema as s
 
-ROOT = Path('/srv/ch-webserver').resolve()
+ROOT = Path(__file__).resolve().parents[2]
 
 
 def digest(value):

@@ -7,7 +7,11 @@ from django.conf import settings
 from sqlalchemy import inspect, text
 
 
-_APPROVED_TRANSITION = '7c8a4f84df265d339401f473f2fd5cfd3e23cee47b9b8b585d7db676566b2b8a'
+_APPROVED_LEGACY_TRANSITIONS = frozenset({
+    '7c8a4f84df265d339401f473f2fd5cfd3e23cee47b9b8b585d7db676566b2b8a',
+    'da299af886f21915de203090a62078bb290448f36984831ac3cbe8bed65552dd',
+})
+_APPROVED_23113_TRANSITION = '8f9ab2d68ad61b04f5d67b3d35d1c7c68a03bff40f7a0e6617fa3e757358293e'
 
 
 def binding_release_mode(db, binding):
@@ -21,14 +25,19 @@ def binding_release_mode(db, binding):
 
     transition = getattr(settings, 'ALFADOR_TRACKER_ERR_TIMING_TRANSITION', None)
     fields = {'binding_id', 'claim_sha256', 'from_sha256', 'to_sha256'}
-    if transition is None and _APPROVED_TRANSITION is not None:
+    target_version = current.get('version')
+    if transition is None:
         exact = {
             'binding_id': binding['id'],
             'claim_sha256': revision(json.loads(binding['claim_json'])),
             'from_sha256': stored['sha256'],
             'to_sha256': current['sha256'],
         }
-        if revision(exact) in {_APPROVED_TRANSITION, 'da299af886f21915de203090a62078bb290448f36984831ac3cbe8bed65552dd'}:
+        approved = (
+            {_APPROVED_23113_TRANSITION} if target_version == '2.3.11.3'
+            else _APPROVED_LEGACY_TRANSITIONS
+        )
+        if revision(exact) in approved:
             transition = exact
     if not isinstance(transition, dict) or transition.keys() != fields:
         return None
@@ -37,9 +46,12 @@ def binding_release_mode(db, binding):
                    for key in fields - {'binding_id'})):
         return None
     if (stored != {'game': 'err', 'version': '2.3.8.1', 'sha256': transition['from_sha256']}
-            or current.get('version') not in {'2.3.9.1', '2.3.10.1'}
-            or current != {'game': 'err', 'version': current['version'], 'sha256': transition['to_sha256']}
+            or target_version not in {'2.3.9.1', '2.3.10.1', '2.3.11.3'}
+            or current != {'game': 'err', 'version': target_version, 'sha256': transition['to_sha256']}
             or revision(json.loads(binding['claim_json'])) != transition['claim_sha256']):
+        return None
+
+    if target_version == '2.3.11.3' and revision(transition) != _APPROVED_23113_TRANSITION:
         return None
 
     # Callers have verified ownership and the parent Journey. Recheck its

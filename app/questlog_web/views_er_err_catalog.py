@@ -2217,7 +2217,7 @@ def _add_err_palette_directions(rows):
 
 
 @lru_cache(maxsize=6)
-def catalog_rows(game, entity_type):
+def catalog_rows(game, entity_type, *, include_historical=False):
     if game not in _GAME_SLUGS.values() or entity_type not in _ENTITY_FILES:
         return ()
     if entity_type in {
@@ -2240,6 +2240,10 @@ def catalog_rows(game, entity_type):
     if entity_type == "goods":
         rows = apply_goods_release(rows, game)
         if game == "err":
+            if not include_historical:
+                from .err_23101 import historical_goods_ids
+                retired = historical_goods_ids()
+                rows = [row for row in rows if row.get("id") not in retired]
             for row in rows:
                 if acquisitions := _current_err_goods_acquisitions(row):
                     row["acquisitions"] = acquisitions
@@ -2295,7 +2299,8 @@ def catalog_rows(game, entity_type):
 
 @lru_cache(maxsize=6)
 def _route_index(game, entity_type):
-    return {row["route_key"]: row for row in catalog_rows(game, entity_type)}
+    rows = catalog_rows(game, entity_type, include_historical=(game, entity_type) == ("err", "goods"))
+    return {row["route_key"]: row for row in rows}
 
 
 @lru_cache(maxsize=6)
