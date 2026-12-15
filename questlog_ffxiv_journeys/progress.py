@@ -463,9 +463,8 @@ def context(db, row, *, owner=False, params=None, collection_only=False):
     native_source = None
     native_tabs = {}
     if owner:
-        from . import companion_tracking, expanded_collections, schema, service
-        source = db.execute(select(schema.journeys).where(schema.journeys.c.source_id == row['id'],
-            schema.journeys.c.owner_id == row['user_id'])).mappings().first()
+        from . import companion_tracking, expanded_collections, service, workspace
+        source = workspace.extension(db, row)
         if (source and companion_tracking.available(db) and service.source_authorized(
                 db, source, int(time.time()), also_required=(service.PLAY_PROGRESS_SCOPE,))):
             native_source = source
