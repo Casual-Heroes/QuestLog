@@ -181,7 +181,7 @@
       : 'Waiting for fresh character data.');
     text('xiv-area', context?.area || 'Location unknown');
   }
-  let gearRequest = null, gearResult = null, gearRendered = '';
+  let gearRequest = null, gearResult = null, lastGear = null, gearRendered = '';
   function companion(fresh) {
     const value = current.companion;
     const collections = node('xiv-companion-collections');
@@ -193,6 +193,16 @@
     const now = performance.now();
     const seconds = current.server_now + duration + (now - anchor) / 1000;
     const live = fresh && gear?.slots && gear.valid_until > seconds;
+    const jobKey = gear ? [gear.job_id, gear.job_epoch].join(':') : null;
+    if (!value?.gear_enabled || terminal || !current.source_enrolled || current.ended ||
+        (jobKey && lastGear?.jobKey !== jobKey)) lastGear = null;
+    if (live && value.gear_enabled) {
+      const slots = Object.entries(gear.slots).map(([slot, name]) => ({
+        label: slot.replaceAll('_', ' '), item: {name},
+      }));
+      lastGear = {jobKey, validUntil: anchor + (gear.valid_until - current.server_now - duration) * 1000,
+        slots, observedAt: gear.observed_at};
+    }
     const epoch = live ? [current.control_revision, gear.job_id, gear.job_epoch].join(':') : '';
     if (!epoch || (gearResult && (gearResult.epoch !== epoch
         || gearResult.expiresAt <= now || gearResult.gear.valid_until <= seconds))) {
@@ -208,6 +218,7 @@
         .then(response => {
           if (gearRequest === request && [401, 403, 404].includes(response.status)) {
             gearResult = null;
+            lastGear = null;
           }
           return response.ok ? response.json() : null;
         })
@@ -226,13 +237,17 @@
         })
         .catch(() => {});
     }
-    const candidate = gearResult?.gear;
-    const verified = !!candidate;
-    text('xiv-companion-gear-status', verified ? 'Current loadout' : 'Waiting for verified gear for this job.');
-    const renderKey = verified ? JSON.stringify([epoch, candidate.slots]) : '';
+    if (live && lastGear && gearResult?.gear.observed_at === lastGear.observedAt) {
+      lastGear.slots = gearResult.gear.slots;
+    }
+    const retained = lastGear && now < lastGear.validUntil + refreshGrace
+      && (live || stale || current.source_connected || current.source_refreshing);
+    const slots = retained ? lastGear.slots : [];
+    text('xiv-companion-gear-status', retained ? (live ? 'Current loadout' : 'Last synced')
+      : 'Waiting for verified gear for this job.');
+    const renderKey = retained ? JSON.stringify(slots) : '';
     if (gearRendered === renderKey) return;
     gearRendered = renderKey;
-    const slots = verified ? candidate.slots : [];
     node('xiv-companion-gear-list').replaceChildren(...slots.map(slot => {
       const row = make('li', 'xiv-item-card');
       const item = slot.item;
@@ -256,7 +271,7 @@
     const oldPlan = current.planning_revision;
     if (current.control_revision !== value.control_revision || value.ended || !value.source_enrolled) {
       lastContext = null; contextDeadline = 0; journalDeadline = 0;
-      gearRequest = null; gearResult = null;
+      gearRequest = null; gearResult = null; lastGear = null;
     }
     current = value; anchor = performance.now(); duration = roundTrip / 1000;
     const until = deadline => anchor + (deadline - value.server_now - duration) * 1000 + refreshGrace;
