@@ -1,11 +1,14 @@
 """Disposable enrollment acceptance. No production schema or credentials."""
 from copy import deepcopy
 import json
+import re
 from types import SimpleNamespace
 from unittest.mock import patch
 from uuid import uuid4
 from urllib.parse import urlencode
 
+from django.conf import settings
+from django.http import HttpResponseForbidden
 from django.test import SimpleTestCase
 from jsonschema import Draft202012Validator
 from sqlalchemy import select, text, update, event
@@ -204,6 +207,46 @@ class EnrollmentTests(SimpleTestCase):
             render.return_value = HttpResponse('Reviewed')
             self.assertEqual(v.review(post, request['id']).status_code, 200)
         self.assertIsNotNone(self.approved_data(request)['approval_permit'])
+
+    def _check_secure_browser_approval(self):
+        enrollment = self.begin()
+        path = '/alfador-tracker/enrollments/' + enrollment['id'] + '/'
+        host = 'questlog.casual-heroes.com'
+        with (patch.object(v, 'get_web_user', return_value=SimpleNamespace(id=1, username='Fixture owner')),
+              patch.object(v, 'session', self.db)):
+            page = v.review(self.factory.get(path, secure=True, HTTP_HOST=host), enrollment['id'])
+            self.assertEqual(page.status_code, 200)
+            self.assertEqual(page['Referrer-Policy'], 'same-origin')
+            self.assertEqual(page['Cache-Control'], 'no-store')
+            token = re.search(rb'name="csrfmiddlewaretoken" value="([A-Za-z0-9]+)"', page.content)
+            self.assertIsNotNone(token)
+            self.factory.cookies[settings.CSRF_COOKIE_NAME] = page.cookies[settings.CSRF_COOKIE_NAME].value
+            data = {'decision': 'approve', 'confirm_new_enrollment': 'yes',
+                    'csrfmiddlewaretoken': token[1].decode('ascii')}
+
+            def submit(origin):
+                post = self.factory.post(path, urlencode(data), secure=True, HTTP_HOST=host,
+                    HTTP_ORIGIN=origin, content_type="application/x-www-form-urlencoded")
+                return v.review(post, enrollment['id'])
+
+            denied = lambda request, reason: HttpResponseForbidden(reason)
+            with patch('django.middleware.csrf._get_failure_view', return_value=denied):
+                # Keep rejecting the origin emitted under the old policy and foreign origins.
+                self.assertEqual(submit('null').status_code, 403)
+                self.assertEqual(submit('https://foreign.invalid').status_code, 403)
+            approved = submit('https://' + host)
+            self.assertEqual(approved.status_code, 200)
+        self.assertIsNotNone(self.approved_data(enrollment)['approval_permit'])
+
+    def test_err_browser_approval_uses_same_origin(self):
+        self._check_secure_browser_approval()
+
+    def test_vanilla_browser_approval_uses_same_origin(self):
+        with self.db() as db:
+            db.execute(text("UPDATE sl_collection_sessions SET game_mode='vanilla' WHERE id=1"))
+            journey = reads.resource_id(db, self.principal.owner, 'journey', 'elden_ring', 1)
+        self.data = {**self.data, 'journey_id': journey, 'game': 'elden_ring', 'release': core.release('elden_ring')}
+        self._check_secure_browser_approval()
 
     def test_descriptor_disabled_when_schema_absent_and_no_fake_telemetry(self):
         with self.db() as db:

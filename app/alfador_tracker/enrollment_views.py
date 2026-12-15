@@ -102,7 +102,10 @@ def review(request, request_id):
                         raise TrackerError('invalid_request')
                 context = core.review(db, owner.id, request_id, decision)
                 context.update(web_user=owner, decision=decision)
-                return private(render(request, 'alfador_tracker/enrollment.html', context))
+                response = render(request, 'alfador_tracker/enrollment.html', context)
+                # Preserve the origin for this same-origin browser form POST.
+                response['Referrer-Policy'] = 'same-origin'
+                return private(response)
             except TrackerError as exc:
                 db.rollback()
                 service.audit(db, 'enrollment_review', 'deny', exc.code, owner=owner.id, request_id=request_id_for_audit)
