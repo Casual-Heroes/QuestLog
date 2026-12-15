@@ -128,6 +128,8 @@ def registration_observations(db, row, domain=None):
         positives.c.character_commitment == row['character_commitment'])
     if domain is not None:
         query = query.where(positives.c.domain == domain)
+    else:
+        query = query.where(positives.c.domain.in_(REGISTRATION))
     return db.execute(query.group_by(positives.c.domain, positives.c.record_id)
                       .order_by(positives.c.record_id, positives.c.domain))
 

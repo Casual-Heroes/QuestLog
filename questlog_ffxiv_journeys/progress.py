@@ -459,16 +459,46 @@ def context(db, row, *, owner=False, params=None, collection_only=False):
         visible.add('cards')
     if owner and result.get('native_collection_pilot'):
         visible.add('orchestrions')
-    ordered = [key for key in COLLECTION_CATEGORIES if key in visible]
+    titles = COLLECTION_CATEGORIES
+    native_source = None
+    native_tabs = {}
+    if owner:
+        from . import companion_tracking, expanded_collections, schema, service
+        source = db.execute(select(schema.journeys).where(schema.journeys.c.source_id == row['id'],
+            schema.journeys.c.owner_id == row['user_id'])).mappings().first()
+        if (source and companion_tracking.available(db) and service.source_authorized(
+                db, source, int(time.time()), also_required=(service.PLAY_PROGRESS_SCOPE,))):
+            native_source = source
+            pins = companion_tracking.pins.c
+            domains = db.execute(select(pins.domain).where(
+                pins.journey_id == source['id'], pins.domain.in_(expanded_collections.DOMAINS)
+            ).order_by(pins.domain)).scalars()
+            aliases = {'blue_magic': 'spells', 'chocobo_bardings': 'bardings', 'fashion_accessories': 'fashions'}
+            native_tabs = {aliases.get(domain, domain): domain for domain in domains}
+            titles = dict(COLLECTION_CATEGORIES, beastmaster_bestiary="Master's Bestiary")
+            visible.update(native_tabs)
+    ordered = [key for key in titles if key in visible]
     if ordered:
         selected = (params or {}).get('collection')
         selected = selected if selected in visible else ordered[0]
         result['collection_selected'] = selected
-        result['collection_title'] = COLLECTION_CATEGORIES[selected]
+        result['collection_title'] = titles[selected]
         result['collection_tabs'] = [
-            {'label': COLLECTION_CATEGORIES[key], 'href': _collection_href(key), 'selected': key == selected}
+            {'label': titles[key], 'href': _collection_href(key), 'selected': key == selected}
             for key in ordered
         ]
+        if selected in native_tabs:
+            from app.alfador_tracker.protocol import TrackerError
+            raw_page = (params or {}).get('verified_page', '1')
+            page = max(1, min(1000, int(raw_page))) if re.fullmatch(r'[0-9]{1,4}', raw_page) else 1
+            try:
+                native = expanded_collections.project(db, native_source, native_tabs[selected], page)
+            except TrackerError:
+                result['native_collection_unavailable'] = True
+            else:
+                native['previous'] = _collection_href(selected, verified_page=page-1) if page > 1 else None
+                native['next'] = _collection_href(selected, verified_page=page+1) if native['has_next'] else None
+                result['native_collection'] = native
         if selected == 'cards':
             source = next(iter(triad.linked_sources(db, owner_id, row['id'])), None) if owner else None
             search = (params or {}).get('collection_search', '')[:80].strip()
