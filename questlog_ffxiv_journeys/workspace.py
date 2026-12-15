@@ -264,7 +264,11 @@ def recent_moments(db, source_id):
     kind = event['kind'].as_string()
     duty_id = event['duty_id'].as_integer()
     moment_filter = kind.in_(tuple(titles))
-    if db.get_bind().dialect.name in ('mysql', 'mariadb'):
+    if db.get_bind().dialect.name in ('mysql', 'mariadb') and any(
+        index['name'] == 'ix_ffj_recent_moment' and index['column_names'] ==
+        ['journey_id', 'recent_moment', 'created_at', 'operation_id']
+        for index in inspect(db.connection()).get_indexes(extra.receipts.name)
+    ):
         moment_filter = column('recent_moment', Boolean) == true()
     records = db.execute(select(receipts.created_at, kind, duty_id).where(
         receipts.journey_id == source_id, moment_filter,
