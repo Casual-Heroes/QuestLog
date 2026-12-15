@@ -413,6 +413,43 @@ class JourneyTests(SimpleTestCase):
         with self.db() as db:
             self.assertEqual(db.execute(select(func.count()).select_from(s.receipts)).scalar(), before)
 
+    def test_exact_next_context_can_cross_unrelated_revision(self):
+        self.start()
+        prior_revision = self.revision
+        self.snapshot(self.rows(current=1))
+        moved_revision = self.revision
+        frame = {'kind': 'context', 'generation': self.generation, 'sequence': 2,
+                 'observed_at': self.now + 1, 'life': 'alive',
+                 'context': {'job_id': 35, 'level': 93, 'synced_level': 90,
+                             'territory_id': 1, 'world_id': 1, 'duty_id': 10}}
+        request = {'expected_revision': prior_revision, 'operation_id': str(uuid4()), 'event': frame}
+        for changes, at in (
+            ({'sequence': 3}, self.now + 1),
+            ({'generation': 'c'*32}, self.now + 1),
+            ({'kind': 'heartbeat'}, self.now + 1),
+            ({'observed_at': self.now + state.LEASE}, self.now + state.LEASE),
+        ):
+            update_event = {**frame, **changes}
+            if update_event['kind'] == 'heartbeat':
+                update_event.pop('context')
+                update_event.pop('life')
+            with self.assertRaises(TrackerError) as error:
+                self.call(core.event, self.journey, {**request, 'event': update_event}, now=at)
+            self.assertEqual(error.exception.code, 'revision_conflict')
+        accepted = self.call(core.event, self.journey, request, now=self.now + 1)
+        self.assertEqual(accepted['revision'], moved_revision + 1)
+        self.assertEqual(self.call(core.operation, self.journey, request['operation_id'])['applied_revision'],
+                         accepted['revision'])
+        replay = self.call(core.event, self.journey, request, now=self.now + 1)
+        self.assertEqual(replay['revision'], accepted['revision'])
+        self.revision = accepted['revision']
+        self.mutate(core.control, {'action': 'pause', 'generation': None}, now=self.now + 2)
+        with self.assertRaises(TrackerError) as paused:
+            self.call(core.event, self.journey, {**request, 'operation_id': str(uuid4()),
+                                                'expected_revision': accepted['revision'],
+                                                'event': {**frame, 'sequence': 3}}, now=self.now + 2)
+        self.assertEqual(paused.exception.code, 'revision_conflict')
+
     def test_clock_advances_only_during_source_lease_and_reads_are_pure(self):
         self.start()
         first = self.call(core.get, self.journey, now=self.now+5)

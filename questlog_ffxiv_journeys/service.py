@@ -261,15 +261,18 @@ def mutation(db, principal, identity, data, scope, now, apply, *, compare=None,
     # Revalidate at the commit boundary; revoke-before-commit wins or serializes.
     grant(db, principal.owner, principal.grant, scope, now,
           also_required=(PLAY_CONTROL_SCOPE,) if journal_only else (), setup_journey=setup_journey)
-    db.execute(update(s.journeys).where(s.journeys.c.id == identity).values(**changes, revision=row['revision']+1))
+    applied_revision = row['revision'] + 1
+    db.execute(update(s.journeys).where(s.journeys.c.id == identity).values(**changes, revision=applied_revision))
     if not journal_only and row['source_id'] is not None and 'state' in changes:
         from .workspace import sync_canonical
         sync_canonical(db,row,json.loads(changes['state']))
     payload = {'expected_revision': data['expected_revision'], 'kind': 'quest_journal'} if journal_only else data
+    if not journal_only and 'expected_revision' in data and row['revision'] != data['expected_revision']:
+        payload = {**payload, 'applied_revision': applied_revision}
     db.execute(insert(s.receipts).values(journey_id=identity, operation_id=operation, digest=digest,
         created_at=now, payload=encode(payload)))
     auth.audit(db, 'ffxiv_journey_update', 'allow', 'applied', owner=principal.owner, grant=principal.grant, now=now)
-    return output({**row, **changes, 'revision': row['revision']+1}, now)
+    return output({**row, **changes, 'revision': applied_revision}, now)
 
 
 def control(db, principal, identity, data, now=None):
@@ -327,7 +330,18 @@ def event(db, principal, identity, data, now=None):
             require(not death_producer.exclusive(row, now), 'direct_death_producer_required', 409)
         return {'state': encode(state.observe(json.loads(row['state']), value, now))}
 
-    return mutation(db, principal, identity, data, scope, now, apply, setup_tracking=True)
+    def compare_context(row):
+        expected = number(data['expected_revision'], 1)
+        if expected == row['revision']:
+            return
+        live = json.loads(row['state'])
+        require(expected < row['revision'] and live['status'] == 'tracking'
+                and live['generation'] == value['generation'] and live['sequence'] > 0
+                and value['sequence'] == live['sequence'] + 1
+                and now < state.source_deadline(live), 'revision_conflict', 409)
+
+    return mutation(db, principal, identity, data, scope, now, apply,
+                    compare=compare_context if value['kind'] == 'context' else None, setup_tracking=True)
 
 
 def quest_journal_projection(db, row, now, *, browser=False):
@@ -654,7 +668,7 @@ def operation(db, principal, identity, operation_id, now=None):
 
         return receipt_output(row, principal, receipt, payload)
     return {'schema': 'questlog.ffxiv-operation.v1', 'operation_id': operation_id,
-            'applied_revision': payload['expected_revision']+1, 'current_revision': row['revision'],
+            'applied_revision': payload.get('applied_revision', payload['expected_revision']+1), 'current_revision': row['revision'],
             'accepted': True, 'recorded_at': receipt['created_at']}
 
 
