@@ -20,7 +20,7 @@ from app.ffxiv.models import (
     WebFfxivFieldOps, WebFfxivTriadCard,
 )
 from app.journeys.state import normalize_plain_text
-from . import triad
+from . import collection_web, triad
 from .schema import OPTIONS
 
 metadata = MetaData()
@@ -318,6 +318,27 @@ def _relics(db, character, *, hide_empty_zodiac=False):
     return _tracked_relics(saved)
 
 
+def _page_params(params: dict, key: str) -> dict:
+    value = (params or {}).get(key, '')
+    return {key: value} if re.fullmatch(r'[1-9][0-9]{0,3}', value) else {}
+
+
+def _bestiary_page(names: dict, params: dict) -> dict:
+    category = 'beastmaster_bestiary'
+    page = int(_page_params(params, 'collection_page').get('collection_page', 1))
+    start = (page - 1) * COLLECTION_PAGE_SIZE
+    keys = sorted(names)[start:start + COLLECTION_PAGE_SIZE]
+    rows = [{'id': key, 'name': names[key], 'status': ''} for key in keys]
+    position = _page_params(params, 'verified_page')
+    return {
+        'title': "Master’s Bestiary", 'available': True, 'total': len(names),
+        'rows': collection_web.verified_tiles(category, rows),
+        'previous': _collection_href(category, collection_page=page-1, **position) if page > 1 else None,
+        'next': _collection_href(category, collection_page=page+1, **position)
+        if start + COLLECTION_PAGE_SIZE < len(names) else None,
+    }
+
+
 def _catalog_page(db, character, params):
     params = params or {}
     category = params.get('collection', 'achievements')
@@ -389,7 +410,13 @@ def _catalog_page(db, character, params):
                 result.update(available=bool(row_total), total=row_total)
         except item_catalog.CatalogUnavailable:
             return result
+        if category == 'orchestrions':
+            collection_web.roll_icons(result['rows'])
         page_values = {}
+        if category != 'records':
+            page_values = _page_params(params, 'verified_page')
+            if category == 'orchestrions' and params.get('collection_search'):
+                page_values['collection_search'] = params['collection_search'][:80]
     if page > 1:
         result['previous'] = _collection_href(category, collection_page=page - 1, **page_values)
     if page * COLLECTION_PAGE_SIZE < row_total:
@@ -486,6 +513,7 @@ def context(db, row, *, owner=False, params=None, collection_only=False):
             {'label': titles[key], 'href': _collection_href(key), 'selected': key == selected}
             for key in ordered
         ]
+        catalog_position = _page_params(params, 'collection_page')
         if selected in native_tabs:
             from app.alfador_tracker.protocol import TrackerError
             raw_page = (params or {}).get('verified_page', '1')
@@ -495,8 +523,9 @@ def context(db, row, *, owner=False, params=None, collection_only=False):
             except TrackerError:
                 result['native_collection_unavailable'] = True
             else:
-                native['previous'] = _collection_href(selected, verified_page=page-1) if page > 1 else None
-                native['next'] = _collection_href(selected, verified_page=page+1) if native['has_next'] else None
+                native['tiles'] = collection_web.verified_tiles(selected, native['rows'])
+                native['previous'] = _collection_href(selected, verified_page=page-1, **catalog_position) if page > 1 else None
+                native['next'] = _collection_href(selected, verified_page=page+1, **catalog_position) if native['has_next'] else None
                 result['native_collection'] = native
         if selected == 'cards':
             source = next(iter(triad.linked_sources(db, owner_id, row['id'])), None) if owner else None
@@ -506,6 +535,13 @@ def context(db, row, *, owner=False, params=None, collection_only=False):
                 result['triad_journey'] = source['source_id']
         if character is not None and result.get('show_expanded_collections') and selected in EXTRA_CATEGORIES:
             result['expanded_collections'] = _catalog_page(db, character, params)
+        if result.get('native_collection'):
+            domain = native_tabs[selected]
+            names = expanded_collections._catalog()[domain][1]
+            if selected == 'beastmaster_bestiary':
+                result['expanded_collections'] = _bestiary_page(names, params)
+            if result.get('expanded_collections'):
+                collection_web.mark_registered(db, native_source, domain, result['expanded_collections'], names)
         if owner and selected in ('orchestrions', 'relics') and result.get('native_collection_pilot'):
             from . import companion_tracking, milestones, presentation, schema, service
             now = int(time.time())
@@ -520,9 +556,18 @@ def context(db, row, *, owner=False, params=None, collection_only=False):
                 view = 'orchestrion' if selected == 'orchestrions' else selected
                 model = presentation.collections(db, source, now, view, page, search)
                 model['search'] = search
-                model['previous'] = _collection_href(selected, verified_page=page-1, collection_search=search) if page > 1 else None
-                model['next'] = _collection_href(selected, verified_page=page+1, collection_search=search) if model['has_next'] else None
+                position = {**catalog_position, 'collection_search': search}
+                model['previous'] = _collection_href(selected, verified_page=page-1, **position) if page > 1 else None
+                model['next'] = _collection_href(selected, verified_page=page+1, **position) if model['has_next'] else None
                 result['verified_collections'] = model
+                if selected == 'orchestrions' and companion_tracking.approved(db, source, 'orchestrion_rolls'):
+                    collection_web.mark_registered(db, source, 'orchestrion_rolls', result.get('expanded_collections'))
+        catalog = result.get('expanded_collections')
+        if owner and catalog and catalog.get('available') and selected != 'relics':
+            catalog['has_verified_list'] = bool(
+                (result.get('native_collection') or {}).get('verified_count')
+                or (result.get('verified_collections') or {}).get('total_verified')
+            )
     return result
 
 

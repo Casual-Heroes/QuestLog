@@ -2791,3 +2791,33 @@ Pause, revocation, throttling and existing clients. Retain baseline for
 rollback. Protected pin replacement, publication and activation are separate.
 
 Owner approved the protected pin update, commit, push and PR. Merge and activation remain separate.
+
+### 2026-12-16 · Journey collection website presentation
+
+Owner requested Server A begin the four website corrections while Mythic
+reviews native coverage. The current owner grid loses art and prints
+question marks, catalog rows omit verified positives and the shared
+Orchestrion URL redirects to HTML. In an isolated website candidate,
+render verified names with matching catalog art, label the catalog and
+saved list separately, mark exact Tracker positives on catalog pages,
+preserve independent Lodestone evidence and use the existing item image
+route for exact Orchestrion unlocks. Retain readable text without a
+verified mapping. Preserve both pagination positions and existing access.
+Leave Desktop API, sharing, authentication, automatic collection consent,
+observation capture, leases and saved records unchanged. Check all 13
+tabs, both emote pages, zero and ambiguous links, all 886 roll mappings,
+anonymous/shared isolation and Tracker continuity. Publication and
+activation remain separate decisions.
+
+### December 16 · Mythic collection mapping follow-up
+
+Mythic supplied the XBMPet art mapping for pinned IDs 1–50. The website
+currently has only the owner registration list for this category. Include
+the mapped catalog and verified art in the isolated website correction.
+Use the existing authorized native tab, reviewed names and saved positives.
+Never interpret an empty registration list as a confirmed missing pet.
+Keep Field Records on its existing per-record icons without ownership.
+Test all 50 images, page boundaries, unsupported IDs and shared-view denial.
+No change to upload eligibility, public access or Desktop.
+
+Owner approved publication for review. Merge and activation remain separate.

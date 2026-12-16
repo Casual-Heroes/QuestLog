@@ -13,18 +13,23 @@
     {% if progress_owner and journey_progress.native_collection %}
       {% with native=journey_progress.native_collection %}
       <section aria-label="Verified game registrations">
-        <h4>{{ journey_progress.collection_title }} ? {{ native.verified_count }} verified</h4>
+        <h4>{{ journey_progress.collection_title }} · {{ native.verified_count }} verified</h4>
         <ul class="xiv-verified-grid">
-          {% for entry in native.rows %}
-          <li class="xiv-item-card">{{ entry.name }}</li>
+          {% for entry in native.tiles %}
+          <li class="xiv-item-card">
+            {% if entry.url %}<a class="xiv-item-card-link" href="{{ entry.url }}">{% endif %}
+            {% if entry.icon %}<img src="{{ entry.icon }}" alt="" loading="lazy" width="36" height="36" referrerpolicy="no-referrer">{% endif %}
+            {{ entry.name }}
+            {% if entry.url %}</a>{% endif %}
+          </li>
           {% empty %}
           <li>No verified game registrations saved yet.</li>
           {% endfor %}
         </ul>
         {% if native.previous or native.next %}
         <nav class="xiv-pagination" aria-label="Verified collection pages">
-          {% if native.previous %}<a href="{{ native.previous }}" data-collection-nav>? Previous</a>{% endif %}
-          {% if native.next %}<a href="{{ native.next }}" data-collection-nav>Next ?</a>{% endif %}
+          {% if native.previous %}<a href="{{ native.previous }}" data-collection-nav>← Previous</a>{% endif %}
+          {% if native.next %}<a href="{{ native.next }}" data-collection-nav>Next →</a>{% endif %}
         </nav>
         {% endif %}
       </section>
@@ -68,7 +73,12 @@
           {% include "questlog_web/partials/ffxiv_journey_collection_catalog.html" with catalog=journey_progress.expanded_collections only %}
         {% endif %}
         <a class="xiv-button secondary mt-3" href="{% url 'ffxiv_relics' %}">Relic Tracker</a>
-      {% elif selected != 'beastmaster_bestiary' %}
+      {% elif journey_progress.expanded_collections and journey_progress.expanded_collections.has_verified_list %}
+        <details class="xiv-more mt-3" data-collection-disclosure="catalog-{{ selected }}"{% if journey_progress.expanded_collections.previous %} open{% endif %}>
+          <summary>Browse full catalog · {{ journey_progress.expanded_collections.total }}</summary>
+          {% include "questlog_web/partials/ffxiv_journey_collection_catalog.html" with catalog=journey_progress.expanded_collections only %}
+        </details>
+      {% elif journey_progress.expanded_collections %}
         {% include "questlog_web/partials/ffxiv_journey_collection_catalog.html" with catalog=journey_progress.expanded_collections only %}
       {% endif %}
     {% endwith %}
