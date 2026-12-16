@@ -142,3 +142,28 @@ class WatchlistRetentionTests(WorkspaceTests):
             self.assertEqual(db.execute(select(schema.watch.c.current).where(
                 schema.watch.c.snapshot_id == original, schema.watch.c.achievement_id == 702)).scalar_one(), 4)
         self.assertEqual(clock.return_value, at)
+
+    def test_multi_goal_history(self):
+        row = dict(id='fixture', selected='[702,701,703]', active_snapshot='new',
+                   state='{"generation":"g","status":"paused"}', revision=5)
+        with self.db() as db:
+            for revision, key in enumerate(('old', 'middle', 'new'), 1):
+                db.execute(schema.snapshots.insert().values(
+                    id=key, journey_id='fixture', observed_at=1, generation='g',
+                    expires_at=10, next_chunk=1, status='committed', row_count=2, complete=True))
+                db.execute(schema.receipts.insert().values(
+                    journey_id='fixture', operation_id=key, digest='a' * 64, created_at=1,
+                    payload=service.encode(dict(action='commit', expected_revision=revision, snapshot_id=key))))
+                for goal in (701, 702, 703):
+                    if key == 'middle' and goal == 701:
+                        continue
+                    value = goal - 700 if key == 'old' or goal == 703 else None
+                    db.execute(schema.watch.insert().values(
+                        snapshot_id=key, achievement_id=goal, current=value,
+                        target=10 if value else None, completed=False if value else None))
+            with patch.object(watchlist_progress, 'retained_progress',
+                              wraps=watchlist_progress.retained_progress) as history:
+                goals = service.goal_projection(db, row, self.now)['results']
+            self.assertEqual([(g['achievement_id'], g['current']) for g in goals],
+                             [(702, 2), (701, None), (703, 3)])
+            history.assert_called_once()

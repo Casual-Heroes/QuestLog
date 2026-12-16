@@ -1,7 +1,7 @@
 """Read numeric observations within the active, uninterrupted membership."""
 from itertools import groupby
 
-from sqlalchemy import JSON, and_, func, select, type_coerce
+from sqlalchemy import JSON, Boolean, and_, column, func, inspect, select, true, type_coerce
 from sqlalchemy.orm import Session
 
 from . import schema
@@ -22,10 +22,21 @@ def retained_progress(db: Session, journey: str, active_snapshot: str, rows: lis
     snapshots, records, receipts = schema.snapshots, schema.watch, schema.receipts
     payload = type_coerce(receipts.c.payload, JSON)
     commit_snapshot = payload['snapshot_id'].as_string()
+    # Keep the exact JSON check on both schema versions. The optional MariaDB
+    # index excludes routine Tracker receipts before parsing their payloads.
+    filters = [receipts.c.journey_id == journey, payload['action'].as_string() == 'commit',
+               commit_snapshot.is_not(None)]
+    if db.get_bind().dialect.name in ('mysql', 'mariadb'):
+        inspector = inspect(db.connection())
+        indexed = any(index['name'] == 'ix_ffj_watch_commit'
+                      and index['column_names'] == ['journey_id', 'watch_commit']
+                      for index in inspector.get_indexes(receipts.name))
+        if indexed and any(info['name'] == 'watch_commit' and schema.watch_commit_marker(info)
+                           for info in inspector.get_columns(receipts.name)):
+            filters.append(column('watch_commit', Boolean) == true())
     commits = (select(commit_snapshot.label('snapshot_id'),
                       func.min(payload['expected_revision'].as_integer() + 1).label('revision'))
-               .where(receipts.c.journey_id == journey, payload['action'].as_string() == 'commit',
-                      commit_snapshot.is_not(None))
+               .where(*filters)
                .group_by(commit_snapshot).having(func.count() == 1).subquery())
     history = (select(snapshots.c.id.label('snapshot_id'), snapshots.c.observed_at,
                       snapshots.c.generation, commits.c.revision)

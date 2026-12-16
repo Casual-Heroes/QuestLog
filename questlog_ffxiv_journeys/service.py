@@ -587,6 +587,7 @@ def goal_projection(db, row, now):
     current_state = json.loads(row['state'])
     results = []
     source_is_authorized = None
+    selected = []
     for achievement in json.loads(row['selected']):
         query = select(s.watch, s.snapshots.c.observed_at, s.snapshots.c.generation).join(s.snapshots,
             s.snapshots.c.id == s.watch.c.snapshot_id).where(s.snapshots.c.journey_id == identity,
@@ -595,9 +596,13 @@ def goal_projection(db, row, now):
         last = active or db.execute(query.order_by(s.snapshots.c.observed_at.desc(), s.snapshots.c.id).limit(1)).mappings().first()
         baseline = db.execute(query.where(s.snapshots.c.id == current_state.get('session_baseline_snapshot'))).mappings().first()
         metadata = db.execute(select(s.catalog).where(s.catalog.c.achievement_id == achievement)).mappings().first()
-        if active and not watchlist_progress.numeric(active):
-            retained = watchlist_progress.retained_progress(db, identity, row['active_snapshot'], [active])
-            last = retained.get(achievement, active)
+        selected.append((achievement, active, last, baseline, metadata))
+
+    # Resolve all missing counters against one uninterrupted membership history.
+    missing = [active for _, active, *_ in selected if active and not watchlist_progress.numeric(active)]
+    retained = watchlist_progress.retained_progress(db, identity, row['active_snapshot'], missing) if missing else {}
+    for achievement, active, last, baseline, metadata in selected:
+        last = retained.get(achievement, last)
         numeric = last and watchlist_progress.numeric(last)
         delta = (last['current'] - baseline['current']
                  if active and numeric and baseline and watchlist_progress.numeric(baseline)
