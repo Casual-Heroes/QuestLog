@@ -331,6 +331,68 @@ class JourneyTests(SimpleTestCase):
         self.assertEqual(receipt['current_revision'], before['revision'])
         self.assertTrue(receipt['accepted'])
 
+    def test_watchlist_conflict_recovery_at_capture_deadline(self):
+        self.start()
+        saved = self.snapshot(self.rows(current=3))
+        old, new = core.opaque(), core.opaque()
+        begin = {'action': 'begin', 'generation': self.generation, 'complete': True,
+                 'observed_at': self.now, 'snapshot_id': old}
+        self.mutate(core.watchlist, begin)
+        self.mutate(core.watchlist, {'action': 'chunk', 'snapshot_id': old,
+                                    'chunk_index': 0, 'rows': self.rows(current=4)})
+        commit = {'action': 'commit', 'snapshot_id': old, 'expected_chunks': 1,
+                  'expected_rows': 1, 'expected_revision': self.revision, 'operation_id': str(uuid4())}
+        self.observe('context', now=self.now + 1, life='alive',
+                     context={'job_id': 35, 'level': 92, 'synced_level': 90,
+                              'territory_id': 1, 'world_id': 1, 'duty_id': 10})
+        with self.assertRaises(TrackerError) as conflict:
+            self.call(core.watchlist, self.journey, commit, now=self.now + 1)
+        self.assertEqual(conflict.exception.code, 'revision_conflict')
+        deadline = self.now + state.LEASE
+        self.observe('heartbeat', now=deadline - 1)
+        replacement = {**begin, 'snapshot_id': new, 'observed_at': deadline - 1,
+                       'operation_id': str(uuid4()), 'expected_revision': self.revision}
+        with self.assertRaises(TrackerError) as overlap:
+            self.call(core.watchlist, self.journey, replacement, now=deadline - 1)
+        self.assertEqual(overlap.exception.code, 'snapshot_already_in_progress')
+        with self.assertRaises(TrackerError):
+            self.call(core.watchlist, self.journey, {**replacement, 'generation': 'c' * 32}, now=deadline)
+        with self.db() as db:
+            self.assertEqual(db.scalar(select(s.snapshots.c.status).where(s.snapshots.c.id == old)), 'staging')
+        started = self.mutate(core.watchlist, replacement, now=deadline)
+        self.assertEqual(started['active_watchlist'], saved)
+        self.assertEqual(self.call(core.watchlist, self.journey, replacement, now=deadline), started)
+        for late in ({'action': 'chunk', 'chunk_index': 1, 'rows': self.rows()},
+                     {'action': 'commit', 'expected_chunks': 1, 'expected_rows': 1}):
+            with self.assertRaises(TrackerError) as expired:
+                self.mutate(core.watchlist, {**late, 'snapshot_id': old}, now=deadline)
+            self.assertEqual(expired.exception.code, 'snapshot_context_expired')
+        self.mutate(core.watchlist, {'action': 'chunk', 'snapshot_id': new, 'chunk_index': 0,
+                                    'rows': self.rows(current=5)}, now=deadline)
+        self.assertEqual(self.call(core.watch_page, self.journey, now=deadline)['snapshot_id'], saved)
+        accepted = self.mutate(core.watchlist, {'action': 'commit', 'snapshot_id': new,
+                               'expected_chunks': 1, 'expected_rows': 1}, now=deadline)
+        self.assertEqual(accepted['active_watchlist'], new)
+        self.assertEqual(self.call(core.watch_page, self.journey, now=deadline)['results'][0]['current'], 5)
+
+    def test_watchlist_replacement_cannot_cross_pause_or_reuse_expired_capture(self):
+        self.start()
+        old = core.opaque()
+        begin = {'action': 'begin', 'generation': self.generation, 'complete': True,
+                 'observed_at': self.now, 'snapshot_id': old}
+        self.mutate(core.watchlist, begin)
+        deadline = self.now + state.LEASE
+        self.observe('heartbeat', now=deadline - 1)
+        with self.assertRaises(TrackerError):
+            self.mutate(core.watchlist, {**begin, 'snapshot_id': core.opaque()}, now=deadline)
+        self.mutate(core.control, {'action': 'pause', 'generation': None}, now=deadline)
+        with self.assertRaises(TrackerError) as paused:
+            self.mutate(core.watchlist, {**begin, 'snapshot_id': core.opaque(),
+                                        'observed_at': deadline}, now=deadline)
+        self.assertEqual(paused.exception.code, 'fresh_tracking_context_required')
+        with self.db() as db:
+            self.assertEqual(db.scalar(select(s.snapshots.c.status).where(s.snapshots.c.id == old)), 'staging')
+
     def test_complete_empty_is_not_unavailable(self):
         self.start()
         self.snapshot([])

@@ -143,6 +143,35 @@ class DirectWatchlistTests(WorkspaceTests):
         self.assertEqual([{name: row[name] for name in item} for row in watch], rows[:50])
         self.assertIn(b'7 / 10', page.content)
 
+        # A context can advance revision between the signed chunk and commit.
+        previous = snapshot
+        snapshot = service.opaque()
+        observed = clock.return_value
+        started = write(route, request('begin', first['current_revision'], generation=self.generation,
+                                       observed_at=observed, complete=True))
+        added = write(route, request('chunk', started['current_revision'], chunk_index=0, rows=[item]))
+        clock.return_value += 4
+        track('events/', event={'kind': 'context', 'generation': self.generation,
+              'sequence': 2, 'observed_at': clock.return_value, 'life': 'alive',
+              'context': {'job_id': 35, 'level': 92, 'synced_level': 90, 'territory_id': 1,
+                          'world_id': 1, 'duty_id': None}})
+        stale = request('commit', added['current_revision'], expected_chunks=1, expected_rows=1)
+        write(route, stale, 409, code='revision_conflict')
+        clock.return_value += 4
+        revision = track('events/', event={'kind': 'heartbeat', 'generation': self.generation,
+                                           'sequence': 3, 'observed_at': clock.return_value})
+        snapshot = service.opaque()
+        clock.return_value = observed + 9
+        write(route, request('begin', revision, generation=self.generation, observed_at=clock.return_value,
+                             complete=True), 409, code='snapshot_already_in_progress')
+        clock.return_value += 1
+        replacement = write(route, request('begin', revision, generation=self.generation,
+                                           observed_at=clock.return_value, complete=True))
+        self.assertEqual(replacement['active_snapshot_id'], previous)
+        added = write(route, request('chunk', replacement['current_revision'], chunk_index=0, rows=[item]))
+        accepted = write(route, request('commit', added['current_revision'], expected_chunks=1, expected_rows=1))
+        self.assertEqual(accepted['active_snapshot_id'], snapshot)
+
         track('control/', action='pause', generation=None)
         write(route, commit, 403, code='tracking_paused')
         with self.db() as db:
