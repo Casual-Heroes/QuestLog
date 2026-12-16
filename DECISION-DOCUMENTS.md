@@ -2749,3 +2749,19 @@ body. An exact POST route allowance at the early Tracker boundary lets
 ordinary 64-row chunks through. The Django middleware regression covers
 successful signed write and readback above 8 KiB, both size caps, and
 unchanged limits for adjacent routes and other methods.
+
+### December 16 · Keep FFXIV producer traffic independent of token renewal
+
+The owner approved separate server-selected IP counters after a single-IP
+replay of 16 Watchlist calls, 13 collection calls and one manifest blocked
+token rotation. Previously all three shared the public 30/minute budget.
+Watchlist state and snapshots now share 30/minute. Private collection state
+and observations share another 30/minute. Combined capacity increases.
+The public and authenticated budgets remain 30 and 180. Both producer
+signer limits, signature checks, invalid-request charges, Pause and lease
+expiry remain unchanged. No client may select a counter.
+
+Verify the 31st request in each family, rotation and replacement access,
+signer limits across IPs, and reset at minute boundaries. After activation
+observe two renewals on the linked Journey, job and zone changes, reconnect,
+Pause and Resume. Roll back code and matching research manifests together.

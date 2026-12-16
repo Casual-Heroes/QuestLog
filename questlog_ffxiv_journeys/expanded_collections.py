@@ -91,7 +91,7 @@ def _prior_sequence(db, row, domain, generation):
                       .order_by(tracking.operations.c.sequence.desc()).limit(1)).mappings().first()
 
 
-@endpoint(['POST'], body_max=8192)
+@endpoint(['POST'], producer_lane='ffxiv-collections', body_max=8192)
 def binding_state(request, db, _principal):
     binding, body, row, current, now = _binding(request, db, STATE, lock=False)
     service.exact(body, {'category'})
@@ -107,7 +107,7 @@ def binding_state(request, db, _principal):
     }
 
 
-@endpoint(['POST'], body_max=8192)
+@endpoint(['POST'], producer_lane='ffxiv-collections', body_max=8192)
 def observations(request, db, _principal):
     binding, body, row, current, now = _binding(request, db, OBSERVATIONS, lock=True)
     service.exact(body, {'category', 'catalog_sha256', 'generation', 'operation_id',

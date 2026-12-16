@@ -335,6 +335,30 @@ class TrackerTests(SimpleTestCase):
             db.execute(update(s.clients).values(enabled=False))
             with self.assertRaises(TrackerError):self.issue(db)
 
+    def test_ffxiv_producer_pressure_preserves_token_rotation(self):
+        from questlog_ffxiv_journeys import expanded_collections, watchlist_producer
+
+        self.enterContext(patch('time.time', return_value=int(time.time())))
+        self.enterContext(patch.object(views, 'session', self.db))
+        self.enterContext(patch.object(views, 'get_client_ip', return_value='192.0.2.4'))
+        # Stop at signature validation. Even rejected requests consume the IP budget.
+        self.enterContext(patch.object(watchlist_producer, '_binding',
+                                       side_effect=TrackerError('invalid_signature', status=401)))
+        with self.db() as db:
+            original, _ = self.issue(db)
+        for route, count in ((watchlist_producer.snapshots, 16), (expanded_collections.binding_state, 13)):
+            for _ in range(count):
+                request = self.factory.post('/', b'{}', content_type='application/json', secure=True)
+                self.assertEqual(route(request).status_code, 401)
+        self.assertEqual(views.manifest(self.factory.get('/')).status_code, 200)
+        body = urlencode(dict(client_id=CLIENT, grant_type='refresh_token', refresh_token=original['refresh_token']))
+        request = self.factory.post('/', body, content_type='application/x-www-form-urlencoded',
+                                    HTTP_X_APP_VERSION='1.0.15', HTTP_X_QUESTLOG_PROTOCOL='1')
+        response = views.token(request)
+        self.assertEqual(response.status_code, 200)
+        with self.db() as db:
+            self.authenticated(db, json.loads(response.content))
+
     def test_api_refresh_reuse_revocation_commits_despite_error(self):
         with self.db() as db:original,_=self.issue(db)
         body=urlencode({'client_id':CLIENT,'grant_type':'refresh_token','refresh_token':original['refresh_token']})

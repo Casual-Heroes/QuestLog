@@ -75,7 +75,12 @@ def _safe_app(request):
     return value if re.fullmatch(r'[0-9]{1,5}\.[0-9]{1,5}\.[0-9]{1,5}',value) else None
 
 
-def endpoint(methods, *, scope=None, query=(), native=True, body_max=FORM_MAX):
+def endpoint(methods, *, scope=None, query=(), native=True, body_max=FORM_MAX, producer_lane=None):
+    # Only server registration selects an independent pre-signature IP budget.
+    if producer_lane is not None and (scope or not native or producer_lane not in (
+            'ffxiv-watchlist', 'ffxiv-collections')):
+        raise ValueError('Invalid Tracker producer lane')
+
     def decorate(function):
         @wraps(function)
         def wrapped(request,*args,**kwargs):
@@ -98,7 +103,7 @@ def endpoint(methods, *, scope=None, query=(), native=True, body_max=FORM_MAX):
                         ip=get_client_ip(request)
                         # Keep discovery/token traffic independent from normal
                         # authenticated requests; neither lane resets the other.
-                        lane = 'authenticated' if scope else 'public'
+                        lane = 'authenticated' if scope else (producer_lane or 'public')
                         service.rate(db,'native-ip:'+lane+':'+str(ip),180 if scope else 30)
                         # Invalid requests must not roll back their rate charge.
                         db.commit()
