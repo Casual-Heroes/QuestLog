@@ -10,7 +10,7 @@ from django.http import Http404, JsonResponse
 from django.views.decorators.http import require_POST, require_GET
 from app.ffxiv.community_preview import build_community_preview
 from app.db import get_db_session
-from app.ffxiv import item_catalog, lodestone_profile
+from app.ffxiv import bestiary, item_catalog, lodestone_profile
 from app.ffxiv.fc_clear_catalog import CLEAR_EXPANSIONS, canonical_clear_key, clear_catalog, matching_clear_keys
 from app.ffxiv.models import (
     WebFfxivAchievementReward, WebFfxivCharacter, WebFfxivClear,
@@ -1889,6 +1889,7 @@ def ffxiv_collection(request):
         'hairstyles_grouped':   hairstyles_grouped,
         'bardings_grouped':     bardings_grouped,
         'fashions_grouped':     fashions_grouped,
+        'bestiary_entries': bestiary.cards(),
         'records_grouped':      records_grouped,
         # Flat catalogs kept for backward compat / fallback
         'catalog_hairstyles':   catalogs.get('hairstyles', []),

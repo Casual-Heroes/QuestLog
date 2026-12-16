@@ -2821,3 +2821,25 @@ Test all 50 images, page boundaries, unsupported IDs and shared-view denial.
 No change to upload eligibility, public access or Desktop.
 
 Owner approved publication for review. Merge and activation remain separate.
+
+### December 16 · Journey links to exact collection entries
+
+Bestiary tiles currently have names and images without URLs. The public
+collection view rejects that category. Add a searchable Master's Bestiary
+index and detail pages at /ffxiv/collections/beastmaster_bestiary/<id>/
+using only the 50 reviewed names, numbers and icons. Link both verified
+and catalog tiles to those exact pages. Preserve existing collection,
+item and relic destinations for other tabs. Never guess an ambiguous ID.
+No Journey, ownership or user data enters public Bestiary responses.
+Check valid and invalid IDs, category navigation, all tile destinations,
+sharing boundaries and Tracker regressions in isolation. No deployment.
+
+### December 16 · Complete Master's Bestiary
+
+Owner approved reference pages and requested placement in Tools, public
+Collections, My Character and Journey. Use the existing reference routes,
+local reviewed English XIVAPI records and icons, with explicit source
+version, unknown location fallback, and links to verified destinations
+only. Preserve authorized Journey positives and never infer character
+ownership from the catalog or a name. Check all 50 records, character
+navigation and search, shared privacy and regression gates. No deployment.

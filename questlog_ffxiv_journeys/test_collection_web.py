@@ -2,6 +2,7 @@
 from unittest.mock import patch
 
 from django.template.loader import render_to_string
+from django.templatetags.static import static
 from django.test import SimpleTestCase
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -97,7 +98,8 @@ class CollectionWebTests(SimpleTestCase):
         rows = [row for page in pages for row in page['rows']]
         for key, row in enumerate(rows, 1):
             self.assertEqual(row['id'], key)
-            self.assertTrue(row['icon'].endswith(f'%2F{242000 + key}_hr1.tex'))
+            self.assertEqual(row['icon'], static(f'ffxiv/bestiary/{242000 + key}.webp'))
+            self.assertEqual(row['url'], f'/ffxiv/collections/beastmaster_bestiary/{key}/')
             self.assertFalse(row['status'])
         with patch.object(web.companion_tracking, 'registration_observations',
                           return_value=[('beastmaster_bestiary', 50, 10)]):
@@ -108,3 +110,17 @@ class CollectionWebTests(SimpleTestCase):
     def test_bestiary_art_does_not_extend_to_unknown_ids_or_labels(self):
         invalid = [dict(id=1, name='Other'), dict(id=51, name='Other'), dict(id=0, name='Other')]
         self.assertEqual(web.verified_tiles('beastmaster_bestiary', invalid), invalid)
+
+    def test_bestiary_saved_cards_are_linked_only_for_the_owner(self):
+        category = 'beastmaster_bestiary'
+        names = web.expanded_collections._catalog()[category][1]
+        rows = [dict(id=i, name=names[i]) for i in range(1, 51)]
+        tiles = web.verified_tiles(category, rows)
+        data = dict(collection_tabs=[dict(label='Bestiary')], collection_selected=category,
+                    native_collection=dict(verified_count=50, tiles=tiles))
+        for owner in (True, False):
+            html = render_to_string('questlog_web/partials/ffxiv_journey_collections.html',
+                                    dict(journey_progress=data, progress_owner=owner))
+            for key in names:
+                self.assertEqual(f'href="/ffxiv/collections/{category}/{key}/"' in html, owner)
+        self.assertTrue(all('url' not in row and 'icon' not in row for row in rows))
