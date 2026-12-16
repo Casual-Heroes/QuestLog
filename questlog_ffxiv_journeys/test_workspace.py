@@ -66,6 +66,35 @@ class WorkspaceTests(SimpleTestCase):
         self.token=result['token']
         return result
 
+    def test_owner_refresh_isolates_history_and_checks_ownership(self):
+        self.create()
+        route = w.API + self.token + '/state/'
+
+        def read(view):
+            request = RequestFactory().get(route, {'view': view})
+            response = w.snapshot(request, self.token)
+            self.assertEqual(response.status_code, 200)
+            self.assertIn('no-store', response['Cache-Control'])
+            return json.loads(response.content)
+
+        with patch.object(service, 'goal_projection', wraps=service.goal_projection) as history:
+            live = read('live')
+            history.assert_not_called()
+            self.assertNotIn('goals', live)
+            details = read('goals')
+            history.assert_called_once()
+            full = read('')
+        self.assertEqual(details['goals'], full['goals'])
+        self.assertEqual(details['goal_revision'], live['goal_revision'])
+        self.assertEqual(details['source_id'], live['source_id'])
+        self.assertNotIn('context', details)
+        self.assertNotIn('grant_id', live)
+        for view in ('live', 'goals'):
+            with patch.object(w, 'allowed', return_value=False):
+                self.assertEqual(w.snapshot(RequestFactory().get(route, {'view': view}), self.token).status_code, 403)
+            with patch.object(self.user, 'id', 2), self.assertRaises(Http404):
+                read(view)
+
     def current(self):
         with self.db() as db:
             return w.payload(db,w.owned(db,1,self.token),self.now)

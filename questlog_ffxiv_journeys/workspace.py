@@ -283,18 +283,36 @@ def recent_moments(db, source_id):
     return moments
 
 
-def payload(db, row, now, *, lock_plan=False):
+def _goal_revision(row, source) -> str:
+    """Exclude unrelated heartbeat revisions but bind results to this session."""
+    if not source:
+        return revision([row['id'], None])
+    state = json.loads(source['state'])
+    return revision([row['user_id'], row['id'], row['ended_at'], source['id'],
+                     row['is_paused'], row['session_start_ts'],
+                     source['grant_id'], source['character_commitment'], source['selected'],
+                     source['active_snapshot'], state.get('session_baseline_snapshot'),
+                     state['generation'], state['status']])
+
+
+def _goal_rows(db, source, now: int) -> list:
+    goals = tracker.goal_projection(db,source,now)['results'] if source else []
+    # Catalog labels are display data, never row-ID fallbacks.
+    from .labels import label
+    for goal in goals:
+        goal['name'] = goal['name'] or label('Achievement',goal['achievement_id'])
+    return goals
+
+
+def payload(db, row, now, *, lock_plan=False, live=False):
     plan = load_plan(db, row, lock=lock_plan)
     source = extension(db,row)
     observed = tracker.read_output(db,source,now) if source else None
     value = observed['state'] if observed else None
     manual_running = row['ended_at'] is None and not row['is_paused'] and bool(row['session_start_ts'])
     manual_elapsed = max(0,now-int(row['session_start_ts'])) if manual_running else 0
-    goals = tracker.goal_projection(db,source,now)['results'] if source else []
-    # Catalog labels are display data, never row-ID fallbacks.
     from .labels import label
-    for goal in goals:
-        goal['name'] = goal['name'] or label('Achievement',goal['achievement_id'])
+    goals = None if live else _goal_rows(db, source, now)
     context = value['context'] if value and value['fresh'] else None
     duty = value['duty'] if value else None
     tracking = bool(value and value['status'] == 'tracking' and value['lease_until'])
@@ -328,12 +346,16 @@ def payload(db, row, now, *, lock_plan=False):
         'journal_refreshing':journal_refreshing, 'quest_journal':journal}
     if source:
         from .companion_tracking import browser_projection
-        companion = browser_projection(db, source, now)
+        companion = browser_projection(db, source, now, owner=row['user_id'])
         if companion is not None:
             output['companion'] = companion
         snapshot = db.execute(select(extra.snapshots).where(extra.snapshots.c.id == source['active_snapshot'])).mappings().first()
         output['watchlist_count'] = snapshot['row_count'] if snapshot else None
         output['timeline'] = recent_moments(db, source['id'])
+    output['goal_revision'] = _goal_revision(row, source)
+    output['goal_lease'] = tracked_state.LEASE
+    if live:
+        del output['goals']
     versioned = {**output,'clock':{**output['clock'],'seconds':None},'lifetime_seconds':None}
     output['revision'] = revision(versioned)
     output['planning_revision'] = revision(plan)
@@ -563,7 +585,16 @@ def snapshot(request, token):
         return private(JsonResponse({'error':'hub_access_required'},status=403))
     try:
         with get_db_session() as db:
-            result = payload(db,owned(db,request.web_user.id,token),int(time.time()))
+            row = owned(db, request.web_user.id, token)
+            now = int(time.time())
+            view = request.GET.get('view')
+            if view == 'goals':
+                source = extension(db, row)
+                result = {'schema': 'questlog.ffxiv-workspace-goals.v1',
+                          'source_id': row['id'], 'goal_revision': _goal_revision(row, source),
+                          'goals': _goal_rows(db, source, now)}
+            else:
+                result = payload(db, row, now, live=view == 'live')
     except SQLAlchemyError:
         return private(JsonResponse({'error':'Journey workspace is temporarily unavailable.'},status=503))
     return private(JsonResponse(result))

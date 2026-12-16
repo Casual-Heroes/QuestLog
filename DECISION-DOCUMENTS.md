@@ -2765,3 +2765,29 @@ Verify the 31st request in each family, rotation and replacement access,
 signer limits across IPs, and reset at minute boundaries. After activation
 observe two renewals on the linked Journey, job and zone changes, reconnect,
 Pause and Resume. Roll back code and matching research manifests together.
+
+### December 16 · FFXIV Journey owner refresh
+
+Server A builds retained Watchlist progress on every browser snapshot.
+The owner page waits two seconds after completion to poll again and fetches
+equipment details separately. A measured 678 ms snapshot spent 614 ms
+in retained progress. The browser can exhaust its previous sample during
+a healthy read. See the timing regression in questlog_ffxiv_journeys/test_workspace_refresh.cjs.
+
+Approved for isolated source and tests. Keep the full snapshot for
+existing clients. Give the owner page a lightweight authenticated state
+read with matching verified gear, clock, journal and context. Schedule
+one live read at a time two seconds apart measured from request start
+on success. Preserve existing failure backoff, Retry-After and limits.
+Read goals independently on initial load and when the Watchlist or goal
+selection changes. Reject late or mismatched details and show saved
+progress as saved while pending. Check ownership, grant and consent on
+every read. Keep the ten-second expiry, Pause and access loss authoritative.
+No change to Desktop, add-on uploads, settings, stored progress or schema.
+
+Verify the deployed failure replay against the candidate, slow history,
+unchanged gear, job changes, expiry, denial, cross-owner isolation,
+Pause, revocation, throttling and existing clients. Retain baseline for
+rollback. Protected pin replacement, publication and activation are separate.
+
+Owner approved the protected pin update, commit, push and PR. Merge and activation remain separate.

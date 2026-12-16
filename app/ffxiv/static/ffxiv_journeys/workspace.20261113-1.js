@@ -23,6 +23,10 @@
   const sourceId = root.dataset.sourceId;
   const endpoint = new URL(root.dataset.snapshotUrl, window.location.origin);
   if (endpoint.origin !== window.location.origin || !endpoint.pathname.startsWith('/api/ffxiv/journeys/') || endpoint.search || endpoint.hash) return;
+  const goalUrl = new URL(endpoint.href);
+  goalUrl.searchParams.set('view', 'goals');
+  endpoint.searchParams.set('view', 'live');
+  let goalRequest = null, goalRetryAt = 0, loadedGoals = null;
   let generation = 0, busy = false, timer = null, controller = null;
   let anchor = performance.now(), duration = 0, stale = false, failures = 0, retryAt = 0, terminal = false;
   // Presentation only. These deadlines never extend the QuestLog tracking lease.
@@ -56,6 +60,49 @@
   function hidden(form, name, value) {
     const input = document.createElement('input'); input.type = 'hidden'; input.name = name; input.value = String(value); form.append(input);
   }
+  // Goal history is never awaited by the clock or observation poll.
+  async function refreshGoals() {
+    const key = current.goal_revision;
+    if (!key || loadedGoals === key || goalRequest || document.hidden || terminal ||
+        Date.now() < goalRetryAt) return;
+    const mine = generation;
+    const request = new AbortController();
+    goalRequest = request;
+    const timeout = setTimeout(() => request.abort(), 8000);
+    goalRetryAt = Date.now() + 4000;
+    try {
+      const response = await fetch(goalUrl.href, {credentials: 'same-origin', cache: 'no-store',
+        redirect: 'error', referrerPolicy: 'no-referrer', headers: {'Accept': 'application/json'},
+        signal: request.signal});
+      if (mine !== generation || terminal) return;
+      if (!response.ok) {
+        const retry = Number(response.headers.get('Retry-After'));
+        if (Number.isFinite(retry) && retry > 0) goalRetryAt = Date.now() + retry * 1000;
+        if ([401, 403, 404].includes(response.status)) {
+          current.goals = [];
+          goals(current);
+        }
+        return;
+      }
+      const body = await response.json();
+      if (mine !== generation || terminal || current.goal_revision !== key ||
+          body.schema !== 'questlog.ffxiv-workspace-goals.v1' || String(body.source_id) !== sourceId ||
+          body.goal_revision !== key || !Array.isArray(body.goals) || body.goals.length > 3) return;
+      current.goals = body.goals;
+      loadedGoals = key;
+      goals(current);
+    } catch {
+      // Keep saved values. A later successful live poll retries missing details.
+    } finally {
+      clearTimeout(timeout);
+      if (goalRequest === request) goalRequest = null;
+    }
+  }
+  function goalFresh(value, goal) {
+    const seconds = value.server_now + duration + (performance.now() - anchor) / 1000;
+    return goal.fresh && !stale && value.source_connected && seconds < value.clock.valid_until &&
+      seconds < goal.observed_at + value.goal_lease && loadedGoals === value.goal_revision;
+  }
   function goals(value) {
     const container = node('xiv-goal-cards');
     if (!container) return;
@@ -71,7 +118,7 @@
     }
     entries.forEach(goal => {
       const card = make('article', 'xiv-goal-card');
-      card.append(make('p', 'xiv-mini-label', goal.requires_attention ? 'Needs attention' : goal.completed === true ? 'Completion reported' : goal.fresh && !stale ? 'From your watchlist' : 'Last saved progress'));
+      card.append(make('p', 'xiv-mini-label', goal.requires_attention ? 'Needs attention' : goal.completed === true ? 'Completion reported' : goalFresh(value, goal) ? 'From your watchlist' : 'Last saved progress'));
       card.append(make('h3', '', goal.name || 'Achievement name unavailable'));
       if (number(goal.current) && number(goal.target)) {
         const amount = make('p', 'xiv-goal-value', String(goal.current) + ' ');
@@ -193,17 +240,20 @@
     const now = performance.now();
     const seconds = current.server_now + duration + (now - anchor) / 1000;
     const live = fresh && gear?.slots && gear.valid_until > seconds;
+    const inline = live && value.gear_enabled && Array.isArray(gear.display_slots);
     const jobKey = gear ? [gear.job_id, gear.job_epoch].join(':') : null;
     if (!value?.gear_enabled || terminal || !current.source_enrolled || current.ended ||
         (jobKey && lastGear?.jobKey !== jobKey)) lastGear = null;
     if (live && value.gear_enabled) {
-      const slots = Object.entries(gear.slots).map(([slot, name]) => ({
+      const slots = inline ? gear.display_slots : Object.entries(gear.slots).map(([slot, name]) => ({
         label: slot.replaceAll('_', ' '), item: {name},
       }));
       lastGear = {jobKey, validUntil: anchor + (gear.valid_until - current.server_now - duration) * 1000,
         slots, observedAt: gear.observed_at};
     }
-    const epoch = live ? [current.control_revision, gear.job_id, gear.job_epoch].join(':') : '';
+    if (inline) text('xiv-companion-character', gear.character_label || '');
+    // A legacy detail response must never overwrite an inline observation.
+    const epoch = live && !inline ? [current.control_revision, gear.job_id, gear.job_epoch].join(':') : '';
     if (!epoch || (gearResult && (gearResult.epoch !== epoch
         || gearResult.expiresAt <= now || gearResult.gear.valid_until <= seconds))) {
       gearResult = null;
@@ -242,6 +292,7 @@
     }
     const retained = lastGear && now < lastGear.validUntil + refreshGrace
       && (live || stale || current.source_connected || current.source_refreshing);
+    if (!retained) text('xiv-companion-character', '');
     const slots = retained ? lastGear.slots : [];
     text('xiv-companion-gear-status', retained ? (live ? 'Current loadout' : 'Last synced')
       : 'Waiting for verified gear for this job.');
@@ -273,6 +324,8 @@
       lastContext = null; contextDeadline = 0; journalDeadline = 0;
       gearRequest = null; gearResult = null; lastGear = null;
     }
+    if (Array.isArray(value.goals)) loadedGoals = value.goal_revision;
+    else value.goals = current.control_revision === value.control_revision ? current.goals || [] : [];
     current = value; anchor = performance.now(); duration = roundTrip / 1000;
     const until = deadline => anchor + (deadline - value.server_now - duration) * 1000 + refreshGrace;
     const fresh = !!value.source_connected;
@@ -301,6 +354,7 @@
         timeline.replaceChildren(fragment);
       }
     }
+    refreshGoals();
     controls(value);
     if (oldPlan !== value.planning_revision && root.querySelector('[data-plan-form][data-dirty="yes"]')) message('The saved plan changed elsewhere. Your draft has been kept. Reload before saving.');
     clocks();
@@ -322,11 +376,12 @@
     if (stale && !terminal && performance.now() >= contextDeadline && failures) {
       message('Connection interrupted. Showing last saved values; updates will retry automatically.');
     }
-    if (current.clock.valid_until !== null && performance.now() - anchor >= Math.max(0, current.clock.valid_until - current.server_now - duration) * 1000 && current.source_connected) {
-      root.querySelectorAll('.xiv-goal-card .xiv-mini-label').forEach(element => {
-        if (element.textContent === 'From your watchlist') element.textContent = 'Last saved progress';
-      });
-    }
+    root.querySelectorAll('.xiv-goal-card .xiv-mini-label').forEach((element, index) => {
+      const goal = current.goals?.[index];
+      if (element.textContent === 'From your watchlist' && (!goal || !goalFresh(current, goal))) {
+        element.textContent = 'Last saved progress';
+      }
+    });
   }
   function schedule(delay = 2000) {
     clearTimeout(timer);
@@ -359,19 +414,24 @@
       stale = true; failures += 1;
       if (terminal) {
         lastContext = null; contextDeadline = 0; journalDeadline = 0;
+        goalRequest?.abort();
+        current.goals = [];
+        goals(current);
         message(error.message);
       }
       clocks();
     } finally {
       clearTimeout(deadline);
-      if (mine === generation) { busy = false; controller = null; schedule(Math.min(30000, 2000 * Math.pow(2, Math.min(failures, 4)))); }
+      if (mine === generation) { busy = false; controller = null; schedule(failures
+        ? Math.min(30000, 2000 * Math.pow(2, Math.min(failures, 4)))
+        : Math.max(0, 2000 - (performance.now() - start))); }
     }
   }
   document.addEventListener('visibilitychange', () => {
-    generation += 1; clearTimeout(timer); if (controller) controller.abort(); busy = false;
+    generation += 1; goalRequest?.abort(); clearTimeout(timer); if (controller) controller.abort(); busy = false;
     if (!document.hidden && !terminal) poll();
   });
-  window.addEventListener('pagehide', () => { generation += 1; clearTimeout(timer); if (controller) controller.abort(); });
+  window.addEventListener('pagehide', () => { generation += 1; goalRequest?.abort(); clearTimeout(timer); if (controller) controller.abort(); });
   root.querySelectorAll('time[data-epoch]').forEach(element => { element.textContent = safeDate(Number(element.dataset.epoch)); });
   paint(current); setInterval(clocks, 250); schedule();
 })();
