@@ -163,7 +163,7 @@ def _active(db, row, binding: Binding, claim: dict, now: int, *, setup_collectio
     return current
 
 
-@endpoint(['POST'], body_max=24 * 1024)
+@endpoint(['POST'], producer_lane='ffxiv-watchlist', body_max=24 * 1024)
 def binding_state(request, db, _principal):
     binding, claim = _admit(request, db, STATE_PATH)
     service.exact(claim['body'], set())
@@ -174,7 +174,7 @@ def binding_state(request, db, _principal):
             'generation': current['generation'], 'revision': row['revision']}
 
 
-@endpoint(['POST'], body_max=FFXIV_WATCHLIST_SNAPSHOT_MAX)
+@endpoint(['POST'], producer_lane='ffxiv-watchlist', body_max=FFXIV_WATCHLIST_SNAPSHOT_MAX)
 def snapshots(request, db, _principal):
     binding, claim = _admit(request, db, SNAPSHOT_PATH)
     # The signed credential is scoped to this route. This internal adapter
