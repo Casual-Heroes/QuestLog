@@ -477,16 +477,27 @@ def watchlist(db, principal, identity, data, now=None, *, bind=None, producer_cl
             s.snapshots.c.journey_id == identity).with_for_update()).mappings().first()
         if data['action'] == 'begin':
             require(snapshot is None, 'snapshot_already_exists', 409)
-            outstanding = db.execute(select(s.snapshots.c.id).where(s.snapshots.c.journey_id == identity,
-                s.snapshots.c.generation == current['generation'], s.snapshots.c.status == 'staging',
-                s.snapshots.c.expires_at > now)).first()
-            require(outstanding is None, 'snapshot_already_in_progress', 409)
+            outstanding = db.execute(select(s.snapshots.c.id, s.snapshots.c.observed_at).where(
+                s.snapshots.c.journey_id == identity, s.snapshots.c.generation == current['generation'],
+                s.snapshots.c.status == 'staging', s.snapshots.c.expires_at > now,
+            ).limit(2)).all()
+            # A capture can no longer commit once its observation lease ends.
+            # The longer staging timeout must not block the next fresh capture.
+            require(len(outstanding) <= 1 and all(now >= item.observed_at + state.LEASE for item in outstanding),
+                    'snapshot_already_in_progress', 409)
             token(data['generation'], r'[a-f0-9]{32}')
             require(data['generation'] == current['generation'], 'generation_mismatch', 409)
             number(data['observed_at'], max(0, now-state.LEASE+1), now)
             previous = db.execute(select(s.snapshots.c.observed_at).where(s.snapshots.c.id == row['active_snapshot'])).scalar_one_or_none()
             require(previous is None or data['observed_at'] >= previous, 'snapshot_observation_regression', 409)
             require(type(data['complete']) is bool)
+            if outstanding:
+                # mutation() holds the Journey lock. Only touch the matching primary key.
+                retired = db.execute(update(s.snapshots).where(
+                    s.snapshots.c.journey_id == identity, s.snapshots.c.generation == current['generation'],
+                    s.snapshots.c.status == 'staging', s.snapshots.c.id == outstanding[0].id,
+                ).values(status='expired'))
+                require(retired.rowcount == 1, 'snapshot_already_in_progress', 409)
             db.execute(insert(s.snapshots).values(id=snapshot_id, journey_id=identity,
                 generation=data['generation'], observed_at=data['observed_at'], expires_at=now+300,
                 next_chunk=0, status='staging', complete=data['complete'], row_count=0))
@@ -587,6 +598,7 @@ def goal_projection(db, row, now):
     current_state = json.loads(row['state'])
     results = []
     source_is_authorized = None
+    selected = []
     for achievement in json.loads(row['selected']):
         query = select(s.watch, s.snapshots.c.observed_at, s.snapshots.c.generation).join(s.snapshots,
             s.snapshots.c.id == s.watch.c.snapshot_id).where(s.snapshots.c.journey_id == identity,
@@ -595,9 +607,13 @@ def goal_projection(db, row, now):
         last = active or db.execute(query.order_by(s.snapshots.c.observed_at.desc(), s.snapshots.c.id).limit(1)).mappings().first()
         baseline = db.execute(query.where(s.snapshots.c.id == current_state.get('session_baseline_snapshot'))).mappings().first()
         metadata = db.execute(select(s.catalog).where(s.catalog.c.achievement_id == achievement)).mappings().first()
-        if active and not watchlist_progress.numeric(active):
-            retained = watchlist_progress.retained_progress(db, identity, row['active_snapshot'], [active])
-            last = retained.get(achievement, active)
+        selected.append((achievement, active, last, baseline, metadata))
+
+    # Resolve all missing counters against one uninterrupted membership history.
+    missing = [active for _, active, *_ in selected if active and not watchlist_progress.numeric(active)]
+    retained = watchlist_progress.retained_progress(db, identity, row['active_snapshot'], missing) if missing else {}
+    for achievement, active, last, baseline, metadata in selected:
+        last = retained.get(achievement, last)
         numeric = last and watchlist_progress.numeric(last)
         delta = (last['current'] - baseline['current']
                  if active and numeric and baseline and watchlist_progress.numeric(baseline)

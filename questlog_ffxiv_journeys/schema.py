@@ -44,6 +44,15 @@ generations = Table('web_ffxiv_journey_generations', metadata,
     Column('created_at', BigInteger, nullable=False), **OPTIONS)
 
 
+def watch_commit_marker(info: dict) -> bool:
+    """Match the reviewed MariaDB virtual expression, including case-sensitive JSON values."""
+    computed = info.get('computed') or {}
+    return (computed.get('persisted') is False
+            and computed.get('sqltext') == (
+                "(coalesce(cast(json_value(`payload`,'$.action') as char charset binary) = 'commit',0))"
+            ))
+
+
 def ready(db):
     inspector = inspect(db.connection())
     for table in metadata.sorted_tables:
@@ -52,6 +61,8 @@ def ready(db):
         columns = {col['name']: col for col in inspector.get_columns(table.name)}
         if table is receipts and columns.get('recent_moment', {}).get('computed'):
             del columns['recent_moment']
+        if table is receipts and watch_commit_marker(columns.get('watch_commit', {})):
+            del columns['watch_commit']
         if set(columns) != set(table.c.keys()):
             return False
         if inspector.get_pk_constraint(table.name).get('constrained_columns') != [c.name for c in table.primary_key]:
