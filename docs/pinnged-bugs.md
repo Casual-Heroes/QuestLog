@@ -35,3 +35,20 @@ Run `questlog_ffxiv_journeys.test_owner_refresh` and
 with the Journey suite. Verify job swap, zone load, reconnect, renewal,
 Pause and a watched counter in QuestLog and Desktop before closure.
 Earlier producer gaps remain open.
+
+### December 16 · Journey collection website regressions
+
+The website candidate covers these failures in
+`questlog_ffxiv_journeys.test_collection_web.CollectionWebTests`.
+Deployment and owner acceptance remain pending.
+
+| Failure | Regression |
+| --- | --- |
+| Verified rows lacked artwork | Match category, ID and label. Reject unexpected URLs and retain text on failure. |
+| Heading and navigation contained question marks | Check the heading, accessible links, escaped names and private rows on both saved pages. |
+| The Orchestrion catalog used one URL that redirected to HTML | Require a unique unlock item and a valid asset reference. Check all 886 mappings and decode samples. |
+| Catalog entries omitted saved registrations | Label authorized positives only, preserve Lodestone completions and check the roll allowlist. |
+| Browsing one list reset the other page and duplicated the visible list | Preserve bounded page numbers and keep the full catalog expandable. |
+| The owner Bestiary lacked its catalog and art | Check all 50 entries, reject unknown IDs or mismatched labels and require separate ownership evidence. |
+
+Recheck shared access across all 13 tabs. Field Records remains catalog-only.
