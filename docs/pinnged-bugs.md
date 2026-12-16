@@ -18,3 +18,20 @@ forward on every update under [AGENTS.md](../AGENTS.md).
 | FFXIV producers compete with discovery and each other | Watchlist and private collection requests could each return 429 after 15 attempts apiece. Separate fixed IP counters are pinned in `questlog_ffxiv_journeys/test_producer_limits.py`. Verify independent limits, rejected-request charges and per-signer limits after deployment. |
 | Producer traffic blocks Tracker token renewal | 16 Watchlist, 13 collection and one discovery request could exhaust the shared budget. Pin `TrackerTests.test_ffxiv_producer_pressure_preserves_token_rotation` in `app/alfador_tracker/tests.py`. Require successful renewal and replacement authentication. Live acceptance pending. |
 | FFXIV context delivery gaps before renewal | Open on Mythic and Server A. Ten of thirteen gaps started 519–525 seconds after rotation. Verify actual frame readiness, dispatch, admission and refresh scheduling over two token lifetimes. The producer limit repair alone does not prove continuity. |
+
+### FFXIV Journey owner refresh on December 16
+
+The previous browser scheduled its next read at 4680 ms after a 680 ms
+response. Watchlist history delayed state reads and the page could show
+Updating during continuous tracking. A second equipment request could
+also replace verified cards with plain names and lose empty slots.
+The candidate separates goal history, schedules from request start and
+returns matching gear. Live acceptance remains open on Server A and Mythic.
+
+Run `node questlog_ffxiv_journeys/test_workspace_refresh.cjs` for the
+4000 ms deadline, delayed goals, icons, genuine expiry and Retry-After.
+Run `questlog_ffxiv_journeys.test_owner_refresh` and
+`WorkspaceTests.test_owner_refresh_isolates_history_and_checks_ownership`
+with the Journey suite. Verify job swap, zone load, reconnect, renewal,
+Pause and a watched counter in QuestLog and Desktop before closure.
+Earlier producer gaps remain open.

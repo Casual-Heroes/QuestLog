@@ -113,6 +113,28 @@ def item(identity, items):
             'icon_href':asset_href('item', identity, items) if record else None}
 
 
+def gear_slots(slots: dict, *, browser: bool = False) -> list[dict]:
+    """Build both owner views from the same ordered equipment contract."""
+    def render(items):
+        result = []
+        for slot, name in zip(tracking.SLOTS, SLOT_LABELS, strict=True):
+            identity = slots[slot]
+            record = item(identity, items) if identity is not None else None
+            if browser and record:
+                record.pop('id')
+            result.append({'slot': slot, 'label': name, 'item': record})
+        return result
+
+    try:
+        with ExitStack() as stack:
+            return render(open_catalog(stack, item_catalog))
+    except item_catalog.CatalogUnavailable:
+        # A catalog read can fail after opening. Keep the Journey usable.
+        if not browser:
+            raise
+        return render(None)
+
+
 def character(db, row, now):
     value = json.loads(row['state'])
     current = value['context'] if milestones.current(value, now) else None
@@ -124,14 +146,9 @@ def character(db, row, now):
     snapshot = tracking.project_gear(db, row, now)
     gear = None
     if snapshot and snapshot['slots'] is not None:
-        with ExitStack() as stack:
-            items = open_catalog(stack, item_catalog)
-            gear = {name:snapshot[name] for name in ('job_id', 'job_epoch', 'observed_at', 'valid_until')}
-            gear['source'] = 'native_equipped'
-            gear['slots'] = []
-            for slot, name in zip(tracking.SLOTS, SLOT_LABELS, strict=True):
-                identity = snapshot['slots'][slot]
-                gear['slots'].append({'slot':slot, 'label':name, 'item':item(identity, items) if identity is not None else None})
+        gear = {name:snapshot[name] for name in ('job_id', 'job_epoch', 'observed_at', 'valid_until')}
+        gear['source'] = 'native_equipped'
+        gear['slots'] = gear_slots(snapshot['slots'])
     # The native character proof has no independently bound Lodestone ID.
     return {'character':{'label':row['character_label']}, 'profile':None, 'live_job':job, 'gear':gear}
 

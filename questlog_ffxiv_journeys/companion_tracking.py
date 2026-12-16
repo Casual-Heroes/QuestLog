@@ -9,7 +9,7 @@ from sqlalchemy import BigInteger, Boolean, Column, MetaData, Table, Text, func,
 from app.alfador_tracker.enrollment_views import body
 from app.alfador_tracker.protocol import SCOPES
 from app.alfador_tracker.views import endpoint
-from app.ffxiv import collection_catalog, item_catalog
+from app.ffxiv import collection_catalog
 from . import collections_pilot, milestones, schema, service, state
 
 META = MetaData()
@@ -138,7 +138,7 @@ def registered_rows(db, row):
     return ((domain, record_id) for domain, record_id, _ in registration_observations(db, row))
 
 
-def browser_projection(db, row, now):
+def browser_projection(db, row, now, *, owner):
     if not available(db) or not service.source_authorized(db, row, now, also_required=(service.PLAY_PROGRESS_SCOPE,)):
         return None
     catalog, _ = milestones.contract()
@@ -152,15 +152,23 @@ def browser_projection(db, row, now):
             registered[domain].append(name)
     gear = project_gear(db, row, now)
     if gear and gear['slots']:
-        slots = gear['slots']
+        from .presentation import gear_slots
+
         try:
-            with item_catalog.open_catalog() as catalog_db:
-                records = {identity: item_catalog.get_item(catalog_db, identity)
-                           for identity in set(slots.values()) - {None}}
-        except item_catalog.CatalogUnavailable:
-            records = {}
-        gear['slots'] = {slot: ((records.get(identity) or {}).get('name') or 'Item name unavailable')
-                         for slot, identity in slots.items() if identity is not None}
+            source = milestones.authorized(db, owner, row['id'], now)
+        except service.TrackerError as exc:
+            if exc.status in (403, 404):
+                return None
+            raise
+        if any(source[key] != row[key] for key in (
+                'owner_id', 'source_id', 'grant_id', 'character_commitment', 'revision')):
+            return None
+        details = gear_slots(gear['slots'], browser=True)
+        gear['display_slots'] = details
+        gear['character_label'] = source['character_label']
+        # Older browsers still consume the name map and detail endpoint.
+        gear['slots'] = {entry['slot']: entry['item']['name'] or 'Item name unavailable'
+                         for entry in details if entry['item'] is not None}
     return {'automatic':opted_in(db, row), 'registered':registered,
             'gear':gear, 'gear_enabled':bool(approved(db, row, 'gear'))}
 
