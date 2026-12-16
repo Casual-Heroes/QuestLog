@@ -8,7 +8,7 @@ from sqlalchemy import column, create_engine, select, table
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.pool import NullPool
 
-from app.ffxiv import collection_catalog, item_catalog
+from app.ffxiv import bestiary, collection_catalog, item_catalog
 from . import companion_tracking, expanded_collections, presentation
 
 _entries = table('collectibles', column('category'), column('id'), column('name'), column('payload'))
@@ -32,9 +32,9 @@ def verified_tiles(category: str, rows: list[dict]) -> list[dict]:
         for row in rows:
             key = row['id']
             tile = dict(row)
-            # Mythic XBMPet sheet audit, December 16. This range only applies to these 50 IDs.
-            if type(key) is int and 1 <= key <= 50 and names.get(key) == row['name']:
-                tile['icon'] = f'https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F242000%2F{242000 + key}_hr1.tex'
+            record = bestiary.records().get(key) if type(key) is int else None
+            if record and names.get(key) == row['name'] == record['name']:
+                tile.update(bestiary.links(record))
             tiles.append(tile)
         return tiles
     if not rows or category not in collection_catalog.CATEGORIES:

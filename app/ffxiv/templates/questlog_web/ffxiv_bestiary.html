@@ -1,0 +1,75 @@
+{% extends "questlog_web/base_web.html" %}
+{% block title %}{% if entry %}{{ entry.name }} · {% endif %}{{ heading }} | QuestLog{% endblock %}
+{% block web_content %}
+{% include "questlog_web/partials/ffxiv_hub_style.html" %}
+<style nonce="{{ request.csp_nonce }}">
+.xiv-beasts .beast-grid { display:grid; gap:.8rem; grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr)); }
+.xiv-beasts .beast-card { display:flex; align-items:center; gap:1rem; height:100%; padding:1rem; border:1px solid #414457; border-radius:.85rem; background:linear-gradient(115deg,#1c2436,#151521); color:#f6f4ed }
+.xiv-beasts a.beast-card:is(:hover,:focus-visible) { border-color:#f2cd85; background:#222c40 }
+.xiv-beasts .beast-card img { flex:none; background:radial-gradient(closest-side,#374259,transparent) }
+.xiv-beasts .beast-number { display:block; font-size:.72rem; letter-spacing:.12em; color:#f2cd85; text-transform:uppercase }
+.xiv-beasts .beast-name { display:block; font:600 1.35rem Georgia,serif; margin:.25rem 0 }
+.xiv-beasts .beast-place { font-size:.88rem; color:#cad6ed }
+.xiv-beasts .beast-profile { flex-wrap:wrap; padding:clamp(1rem,3vw,2.5rem); gap:2rem }
+.xiv-beasts .beast-profile div { flex:1 1 18rem; max-width:68ch; line-height:1.65 }
+.xiv-beasts .beast-profile h2 { font-size:2rem }
+.xiv-beasts .beast-skill { display:block; white-space:pre-line }
+</style>
+<main class="xiv-shell xiv-tools-layout xiv-beasts">
+  {% include "questlog_web/partials/ffxiv_tool_header.html" with scene="grove" %}
+  <nav class="xiv-tool-actions" aria-label="Bestiary navigation">
+    {% if entry %}<a class="xiv-tool-action" href="{% url 'ffxiv_collection_category' category %}">← Back to Master's Bestiary</a>{% endif %}
+    <a class="xiv-tool-action" href="{% url 'ffxiv_collection_catalog' %}">All collections</a>
+    <a class="xiv-tool-action" href="{% url 'ffxiv_journeys' %}">My Journeys</a>
+  </nav>
+  {% if entry %}
+  <article>
+    <div class="beast-card beast-profile">
+      <img width="168" height="168" src="{{ entry.icon }}" alt="">
+      <div>
+        <span class="beast-number">Beastmaster · No. {{ entry.id|stringformat:"02d" }}</span>
+        <h2 class="beast-name">{{ entry.name }}</h2>
+        <p>{{ entry.lore }}</p>
+        <p class="mt-4 beast-place">
+          {% if entry.location %}{{ entry.kind }} · {{ entry.location }}
+          {% if entry.quests %} · <a class="underline" href="{{ entry.quests }}">View related quests</a>{% endif %}
+          {% else %}Location unknown{% endif %}
+        </p>
+      </div>
+    </div>
+    <h3 class="text-xl font-semibold mt-6 mb-3">Creature abilities</h3>
+    <div class="beast-grid">
+      {% for skill in entry.abilities|slice:":2" %}
+      <section class="beast-card beast-skill"><h4 class="beast-name">{{ skill.name }}</h4>{{ skill.description }}</section>
+      {% endfor %}
+    </div>
+    <p class="my-5"><strong>Shared abilities</strong> · {% for skill in entry.abilities|slice:"2:" %}{{ skill.name }}{% if not forloop.last %} · {% endif %}{% endfor %}</p>
+  </article>
+  <nav class="flex justify-between gap-4" aria-label="Neighboring creatures">
+    {% if entry.previous %}<a class="xiv-tool-action" href="{{ entry.previous.url }}">← {{ entry.previous.name }}</a>{% endif %}
+    {% if entry.next %}<a class="xiv-tool-action ml-auto" href="{{ entry.next.url }}">{{ entry.next.name }} →</a>{% endif %}
+  </nav>
+  {% else %}
+  <form class="xiv-profile-panel flex flex-wrap items-end gap-3 mb-4" method="get">
+    <label class="flex-1">Creature, location or ability
+      <input class="block bg-neutral-900 rounded-lg px-3 py-2 mt-1 w-full border border-gray-600" name="q" type="search" maxlength="100" value="{{ query }}">
+    </label>
+    <button class="rounded-lg bg-indigo-700 px-4 py-2 text-white">Search</button>
+    {% if query %}<a class="xiv-tool-action" href="{% url 'ffxiv_collection_category' category %}">Clear</a>{% endif %}
+  </form>
+  <h2 class="mb-3">{{ entries|length }} creature{{ entries|length|pluralize }}</h2>
+  <ul class="beast-grid">
+    {% for creature in entries %}
+    <li><a class="beast-card" href="{{ creature.url }}">
+      <img width="72" height="72" src="{{ creature.icon }}" alt="" loading="lazy">
+      <span><span class="beast-number">No. {{ creature.id|stringformat:"02d" }}</span>
+        <span class="beast-name">{{ creature.name }}</span>
+        <span class="beast-place">{{ creature.location|default:"Location unknown" }}</span>
+      </span>
+    </a></li>
+    {% empty %}<li>No matching creatures. Try another name or location.</li>{% endfor %}
+  </ul>
+  {% endif %}
+  <p class="mt-6 text-sm text-gray-400">Game data via XIVAPI · XBMPet · English</p>
+</main>
+{% endblock %}

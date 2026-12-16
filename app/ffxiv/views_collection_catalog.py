@@ -5,7 +5,7 @@ from django.http import Http404
 from django.shortcuts import render
 from django.views.decorators.http import require_safe
 
-from app.ffxiv import collection_catalog, item_catalog
+from app.ffxiv import bestiary, collection_catalog, item_catalog
 from app.questlog_web.helpers import add_web_user_context
 
 
@@ -15,7 +15,7 @@ PAGE_SIZE = 36
 @require_safe
 @add_web_user_context
 def collections_page(request, category=None):
-    categories = collection_catalog.CATEGORIES
+    categories = {**collection_catalog.CATEGORIES, bestiary.CATEGORY: bestiary.TITLE}
     if category is not None and category not in categories:
         raise Http404('Collection not found')
     context = {'active_page': 'ffxiv_tools', 'web_user': request.web_user, 'categories': categories, 'category': category,
@@ -23,6 +23,9 @@ def collections_page(request, category=None):
     if category is None:
         return render(request, 'questlog_web/ffxiv_collection_catalog.html', context)
     query = request.GET.get('q', '').strip()[:100]
+    if category == bestiary.CATEGORY:
+        context.update(entries=bestiary.cards(query), query=query)
+        return render(request, 'questlog_web/ffxiv_bestiary.html', context)
     raw_page = request.GET.get('page', '')
     page = max(1, int(raw_page)) if raw_page.isascii() and raw_page.isdecimal() and len(raw_page) <= 6 else 1
     try:
@@ -49,6 +52,14 @@ def collections_page(request, category=None):
 @require_safe
 @add_web_user_context
 def collection_entry(request, category, entry_id):
+    if category == bestiary.CATEGORY:
+        row = bestiary.records().get(entry_id)
+        if row is None:
+            raise Http404('Creature not found')
+        return render(request, 'questlog_web/ffxiv_bestiary.html', {
+            'active_page': 'ffxiv_tools', 'web_user': request.web_user, 'category': category,
+            'heading': bestiary.TITLE, 'entry': bestiary.detail(row),
+        })
     if category not in collection_catalog.CATEGORIES or not 0 < entry_id <= 2_147_483_647:
         raise Http404('Collection entry not found')
     context = {'active_page': 'ffxiv_tools', 'web_user': request.web_user,

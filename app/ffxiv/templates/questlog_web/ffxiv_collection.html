@@ -382,6 +382,11 @@
       <i class="fas fa-tshirt mr-1"></i>Fashion
       <span class="ml-1 bg-neutral-700 px-1.5 py-0.5 rounded-full text-[10px]">{% if character.fashion_count %}{{ character.fashion_count }}/{% endif %}{{ character.fashion_total }}</span>
     </button>
+    <button data-csp-click="switchTab('bestiary')" id="tab-bestiary" type="button" aria-pressed="false" aria-controls="panel-bestiary"
+      class="tab-btn whitespace-nowrap px-3 py-2 rounded-lg text-xs font-semibold transition text-gray-400 hover:text-white">
+      <i class="fas fa-paw mr-1" aria-hidden="true"></i>Master's Bestiary
+      <span class="ml-1 text-[10px]">{{ bestiary_entries|length }}</span>
+    </button>
     <button data-csp-click="switchTab('records')" id="tab-records" type="button" aria-pressed="false" aria-controls="panel-records"
       class="tab-btn whitespace-nowrap px-3 py-2 rounded-lg text-xs font-semibold transition text-gray-400 hover:text-white">
       <i class="fas fa-scroll mr-1"></i>Records
@@ -953,6 +958,21 @@
   </div>
 
   <!-- RECORDS panel - grouped by patch era -->
+  <div id="panel-bestiary" class="hidden">
+    <p class="text-sm text-gray-300 mb-4">
+      <a class="underline" href="{% url 'ffxiv_collection_category' 'beastmaster_bestiary' %}">Browse the full Bestiary</a>
+      · See verified registrations in <a class="underline" href="{% url 'ffxiv_journeys' %}">your Journey</a>.
+    </p>
+    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
+      {% for creature in bestiary_entries %}
+      <a class="collection-item flex items-center gap-2 p-2 rounded-lg border border-neutral-700 hover:border-yellow-400"
+         data-name="{{ creature.search }}" href="{{ creature.url }}">
+        <img width="40" height="40" loading="lazy" src="{{ creature.icon }}" alt="">
+        <span class="text-xs text-white">{{ creature.name }}</span>
+      </a>
+      {% endfor %}
+    </div>
+  </div>
   <div id="panel-records" class="hidden">
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
       {% if character.record_count %}<div class="flex items-center gap-3"><span class="text-teal-400 font-bold text-lg">{{ character.record_count }}<span class="text-gray-500 font-normal text-sm">/{{ character.record_total }}</span></span><span class="text-gray-400 text-xs">field records owned</span></div>
@@ -1332,7 +1352,7 @@ function showRewardToast(name, xp, legacy) {
 const TABS = [
   'mounts', 'minions', 'jobs', 'missing-mounts', 'missing-minions',
   'hairstyles', 'emotes', 'orchestrions', 'spells',
-  'bardings', 'fashions', 'achievements', 'relics', 'records',
+  'bardings', 'fashions', 'achievements', 'relics', 'records', 'bestiary',
 ];
 
 function showCharacterSection(section, revealNavigation = false) {
@@ -1460,7 +1480,7 @@ function showMoreCollectionItems() {
 function filterCollection() {
   const q = document.getElementById('collection-search').value.trim().toLowerCase();
   const activePanel = document.getElementById('panel-' + activeCollectionTab);
-  const paginate = ['mounts', 'minions', 'missing-mounts', 'missing-minions'].includes(activeCollectionTab);
+  const paginate = ['mounts', 'minions', 'missing-mounts', 'missing-minions', 'bestiary'].includes(activeCollectionTab);
   let matching = 0;
   document.querySelectorAll('.collection-item').forEach(el => {
     let visible = el.dataset.name.includes(q);

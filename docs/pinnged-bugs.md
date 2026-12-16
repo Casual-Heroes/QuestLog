@@ -52,3 +52,20 @@ Deployment and owner acceptance remain pending.
 | The owner Bestiary lacked its catalog and art | Check all 50 entries, reject unknown IDs or mismatched labels and require separate ownership evidence. |
 
 Recheck shared access across all 13 tabs. Field Records remains catalog-only.
+
+### December 16 · Master's Bestiary entries have art but no destination
+
+Open on PR 211. Both Journey lists use verified_tiles. Its Bestiary
+branch adds the icon without a URL, so the template emits plain content.
+The collection reference view also rejects this category. The installed
+read-only check in runtime_data/reviews/20261216-ffxiv-collection-links01/check.py
+found 50 missing links. Preserve names and exact IDs, check both lists,
+the destination and its category return link, invalid IDs and no private
+ownership disclosure. The other 11 public catalogs and the relic item
+references resolved in the local catalog audit.
+
+Isolated candidate on December 16. BestiaryTests covers all 50 reference
+destinations, local artwork, abilities, location filters, search, navigation
+and invalid IDs. CollectionWebTests checks all 50 links on both lists,
+exact identity and owner isolation. Tracker continuity passed 281 tests
+and the focused suite passed 15. Live owner acceptance remains pending.
