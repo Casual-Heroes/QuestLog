@@ -1,7 +1,8 @@
 """Read numeric observations within the active, uninterrupted membership."""
 from itertools import groupby
 
-from sqlalchemy import JSON, Boolean, and_, column, func, inspect, select, true, type_coerce
+from sqlalchemy import JSON, Boolean, and_, case, cast, column, func, inspect, select, true, type_coerce
+from sqlalchemy.dialects.mysql import CHAR
 from sqlalchemy.orm import Session
 
 from . import schema
@@ -34,6 +35,13 @@ def retained_progress(db: Session, journey: str, active_snapshot: str, rows: lis
         if indexed and any(info['name'] == 'watch_commit' and schema.watch_commit_marker(info)
                            for info in inspector.get_columns(receipts.name)):
             filters.append(column('watch_commit', Boolean) == true())
+
+        # Match the snapshot primary key's width and binary collation. Otherwise
+        # MariaDB scans the derived JSON keys for each block of snapshots.
+        # Never truncate an oversized receipt ID into an existing snapshot.
+        width = snapshots.c.id.type.length
+        bounded = case((func.char_length(commit_snapshot) <= width, commit_snapshot))
+        commit_snapshot = cast(bounded, CHAR(width, charset="utf8mb4")).collate("utf8mb4_bin")
     commits = (select(commit_snapshot.label('snapshot_id'),
                       func.min(payload['expected_revision'].as_integer() + 1).label('revision'))
                .where(*filters)

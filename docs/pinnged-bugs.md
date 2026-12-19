@@ -69,3 +69,19 @@ destinations, local artwork, abilities, location filters, search, navigation
 and invalid IDs. CollectionWebTests checks all 50 links on both lists,
 exact identity and owner isolation. Tracker continuity passed 281 tests
 and the focused suite passed 15. Live owner acceptance remains pending.
+
+### December 19 · Watchlist history timed out despite the commit index
+
+Open in production. Server A reproduced MariaDB error 2013 after 3.011 seconds
+with 8,441 committed snapshots and six unresolved rows. An unbounded JSON key
+forced a block nested loop in the synthetic replay. The isolated candidate
+matches the snapshot key width and binary collation while rejecting oversized
+keys. It preserves the single history read, current membership, owner scoping,
+ambiguity rejection and the three-second timeout.
+
+Run `bash deploy/bin/questlog-stage -- bash deploy/ffxiv-journeys/watch-commit-index/rehearse.sh`
+on the candidate with the QuestLog virtual environment. Require the 10,000
+snapshot case, selected goals, membership gap, duplicate revision, malformed
+and foreign keys, and schema rollback. Retain test_watchlist_retention.py.
+After release, verify fresh owner and Desktop reads of the same progress,
+including a newly advanced achievement. The separate context 409s stay open.
