@@ -16,7 +16,8 @@ scratch = Path(os.environ['TMPDIR'])
 assert Path(sys.argv[1]) == scratch / 'm.sock'
 assert Path(watchlist_progress.__file__).parent.parent == here.parents[2]
 engine = create_engine(URL.create('mysql+mysqldb', username='root', database='watch_rehearsal',
-                       query={'unix_socket': sys.argv[1]}))
+                       query={'unix_socket': sys.argv[1]}),
+                       connect_args={'read_timeout': 3})
 schema.metadata.create_all(engine)
 tables = schema.receipts, schema.snapshots, schema.watch
 receipts, snapshots, watch = tables
@@ -79,11 +80,77 @@ with Session(engine) as db:
     assert not schema.watch_commit_marker({'computed': dict(marker['computed'], persisted=True)})
     assert schema.ready(db), 'Tracker schema rejected watch_commit'
 check('indexed')
+
+
+def volume_check():
+    """Six unresolved rows and three selected goals over 10,000 synthetic commits."""
+    journey = 'volume'
+    goals = range(1, 8)
+
+    def key(i: int) -> str:
+        return f'snap-{i:059}'
+
+    active = key(9999)
+    with engine.begin() as conn:
+        for start in range(0, 100000, 1000):
+            conn.execute(receipts.insert(), [
+                receipt(i, dict(kind='quest_journal', expected_revision=i), journey)
+                for i in range(start, start + 1000)])
+        # These must not collapse onto a real key through truncation or case folding.
+        conn.execute(receipts.insert(), [
+            receipt('long', dict(action='commit', snapshot_id=active+'x', expected_revision=1), journey),
+            receipt('case', dict(action='commit', snapshot_id=active.upper(), expected_revision=1), journey),
+        ])
+        for start in range(0, 10000, 500):
+            batch = range(start, start + 500)
+            conn.execute(snapshots.insert(), [
+                dict(id=key(i), journey_id=journey, generation='g', observed_at=i,
+                     expires_at=i+20, next_chunk=1, status='committed', row_count=6 if i == 5000 else 7,
+                     complete=True) for i in batch])
+            conn.execute(receipts.insert(), [
+                receipt(f'commit-{i}', dict(action='commit', snapshot_id=key(i), expected_revision=i+2), journey)
+                for i in batch])
+            conn.execute(watch.insert(), [
+                dict(snapshot_id=key(i), achievement_id=k,
+                     current=k if i == 0 or k == 7 else None,
+                     target=10 if i == 0 or k == 7 else None)
+                for i in batch for k in goals if (i, k) != (5000, 2)])
+
+    def read(count: int, expected: list[int | None], indexed: bool = True) -> None:
+        page = [dict(achievement_id=k, current=7 if k == 7 else None,
+                     target=10 if k == 7 else None, completed=None) for k in range(1, count+1)]
+        queries.clear()
+        with Session(engine) as db:
+            start = perf_counter()
+            result = watchlist_progress.display_rows(db, journey, active, page)
+            elapsed = perf_counter() - start
+        print('10000 commits', count, 'rows', round(elapsed, 4), flush=True)
+        assert elapsed < 3, 'Tracker read budget exceeded'
+        assert [r['current'] for r in result] == expected
+        assert len(queries) == 1 and ('watch_commit' in queries[0]) == indexed
+
+    read(7, [1, None, 3, 4, 5, 6, 7])
+    read(3, [1, None, 3])
+    with engine.begin() as conn:
+        conn.execute(receipts.update().where(receipts.c.journey_id == journey,
+                     receipts.c.operation_id == 'commit-123').values(payload=json.dumps(
+                         dict(action='commit', snapshot_id=key(123), expected_revision=126))))
+    read(3, [None, None, None])
+    with engine.begin() as conn:
+        conn.execute(receipts.update().where(
+            receipts.c.journey_id == journey, receipts.c.operation_id == 'commit-123'
+        ).values(payload=json.dumps(dict(action='commit', snapshot_id=key(123), expected_revision=125))))
+    return read
+
+
+check_volume = volume_check()
+
 with engine.begin() as conn:
     conn.execute(receipts.insert(), receipt('duplicate', data))
 check('indexed', True)
 migrate(here / 'rollback.sql')
 check('rollback', True)
+check_volume(3, [1, None, 3], indexed=False)
 
 with engine.begin() as conn:
     conn.execute(DDL('ALTER TABLE web_ffxiv_journey_receipts ADD COLUMN watch_commit BOOLEAN'))
