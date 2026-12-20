@@ -2,6 +2,7 @@ import re
 from pathlib import Path
 from types import SimpleNamespace
 
+from bs4 import BeautifulSoup
 from django.template.loader import render_to_string
 from django.test import RequestFactory, SimpleTestCase
 
@@ -37,12 +38,14 @@ class PrimaryNavigationHubTests(SimpleTestCase):
             self.assertIn(f'id="primary-{key}-panel"', html)
 
     def test_navigation_has_six_primary_player_decisions(self):
-        html = self.render_navigation()
-        for label in (
+        nav = BeautifulSoup(self.render_navigation(), 'html.parser')
+        primary = nav.select(
+            'nav > div > a.nav-item, nav > div > [data-ql-disclosure] > div:first-child > a.nav-item'
+        )
+        self.assertEqual([link.get_text(strip=True) for link in primary], [
             'My QuestLog', 'Builds', 'Journeys', 'Game Hubs', 'Community',
             'Profile',
-        ):
-            self.assertEqual(html.count(f'<span>{label}</span>'), 1)
+        ])
 
     def test_deep_game_tools_move_inside_hubs(self):
         html = self.render_navigation()
@@ -117,20 +120,21 @@ class PrimaryNavigationHubTests(SimpleTestCase):
     def test_public_journeys_and_runs_are_in_the_community_menu(self):
         signed_in_user = self.user
         for user in (None, signed_in_user):
-            with self.subTest(signed_in=user is not None):
-                self.user = user
-                html = self.render_navigation(active_page='sl_community_runs')
-                community = html.split('id="primary-community-panel"', 1)[1].split('</div>', 1)[0]
-                self.assertRegex(
-                    html,
-                    r'id="primary-community-trigger"[^>]*aria-expanded="true"',
-                )
-                self.assertRegex(community, r'href="/soulslike/community-runs/"\s+aria-current="page"')
-                self.assertEqual(community.count('<span>Journeys and Runs</span>'), 1)
-                self.assertLess(community.index('<span>Player Hubs</span>'),
-                                community.index('<span>Journeys and Runs</span>'))
-                self.assertLess(community.index('<span>Journeys and Runs</span>'),
-                                community.index('<span>Creators</span>'))
+            self.user = user
+            for page, url in (
+                ('sl_community_runs', '/soulslike/community-runs/'),
+                ('soulslike_builds_browse', '/soulslike/builds/'),
+            ):
+                with self.subTest(signed_in=user is not None, page=page):
+                    nav = BeautifulSoup(self.render_navigation(active_page=page), 'html.parser')
+                    community = nav.select_one('#primary-community-panel')
+                    self.assertEqual(nav.select_one('#primary-community-trigger')['aria-expanded'], 'true')
+                    self.assertNotIn('hidden', community['class'])
+                    links = {link.get_text(strip=True): link['href'] for link in community.select('a')}
+                    self.assertEqual(list(links)[-4:], ['Player Hubs', 'Journeys', 'Builds', 'Creators'])
+                    self.assertEqual(links['Journeys'], '/soulslike/community-runs/')
+                    self.assertEqual(links['Builds'], '/soulslike/builds/')
+                    self.assertEqual([link['href'] for link in community.select('a[aria-current="page"]')], [url])
 
     def test_labs_is_one_conditional_destination(self):
         self.assertNotIn('QuestLog Labs', self.render_navigation())
