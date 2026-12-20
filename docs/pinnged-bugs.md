@@ -115,3 +115,8 @@ Community navigation. Add Journeys and Runs between Player Hubs and Creators
 and keep Community expanded and the link selected on the directory page.
 Pin [test_public_journeys_and_runs_are_in_the_community_menu](../app/test_primary_navigation.py)
 for guest and signed-in rendering. Local correction; Server A activation pending.
+
+Follow-up. The combined menu entry took players to public play records but
+left shared builds without a Community link. Use separate Journeys and Builds
+links between Player Hubs and Creators. The same regression now checks both
+directories and their selected state for guests and signed-in players.

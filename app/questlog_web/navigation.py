@@ -67,7 +67,7 @@ def build_primary_navigation(user):
             (
                 "feed", "lfg_browse", "lfg_create", "lfg_calendar", "lfg_my_groups",
                 "communities", "community_detail", "gamer_hubs", "gamers", "creators",
-                "sl_community_runs",
+                "sl_community_runs", "soulslike_builds_browse",
             ),
             children=(
                 _item("posts", "Posts", "questlog_web_feed", "stream", ("feed",)),
@@ -75,8 +75,12 @@ def build_primary_navigation(user):
                 _item("communities", "Communities", "questlog_web_communities", "shield-halved", ("communities", "community_detail")),
                 _item("gamer_hubs", "Player Hubs", "gamer_hubs", "gamepad", ("gamer_hubs",)),
                 _item(
-                    "community_runs", "Journeys and Runs", "questlog_web_sl_community_runs",
+                    "community_runs", "Journeys", "questlog_web_sl_community_runs",
                     "route", ("sl_community_runs",),
+                ),
+                _item(
+                    "community_builds", "Builds", "questlog_web_sl_builds_browse",
+                    "shield-halved", ("soulslike_builds_browse",),
                 ),
                 _item("creators", "Creators", "questlog_web_creators", "video", ("creators", "creator_studio", "creator_profile")),
             ),
