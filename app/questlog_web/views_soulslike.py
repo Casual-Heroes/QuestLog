@@ -5207,10 +5207,18 @@ def _community_journey_activity_state(
 
 
 @add_web_user_context
+@never_cache
 def sl_community_runs(request):
     """Public journeys backed by active or completed play records."""
+    from questlog_ffxiv_journeys.sharing import public_directory_rows
+
+    community_games = (
+        *get_soulslike_community_games(),
+        {'key': 'ffxiv', 'name': 'Final Fantasy XIV', 'short_name': 'FFXIV',
+         'accent': 'cyan', 'available': True},
+    )
     game = request.GET.get('game', 'all')[:32] or 'all'
-    valid_games = {item['key'] for item in get_soulslike_community_games()}
+    valid_games = {item['key'] for item in community_games}
     if game == 'remnant2':
         game = 'remnant_2'
     if game not in {'all', *valid_games}:
@@ -5220,77 +5228,86 @@ def sl_community_runs(request):
 
     rows = []
     remnant_rows = []
-    try:
-        with get_db_session() as db:
-            filters = (
-                "WHERE s.is_public=1 AND u.is_banned=0 "
-                "AND (s.is_archived=0 OR s.is_archived IS NULL) AND (s.game IS NULL OR s.game <> 'ffxiv')"
-            )
-            params = {}
-            if game == 'err':
-                filters += " AND s.game_mode='err'"
-            elif game == 'elden_ring':
-                filters += (
-                    " AND s.game='elden_ring' "
-                    "AND (s.game_mode IS NULL OR s.game_mode!='err')"
-                )
-            elif game in {'nrftw', 'mortal_shell_2', 'crimson_desert'}:
-                filters += " AND s.game=:game"
-                params['game'] = game
-            elif game == 'remnant_2':
-                filters += " AND 1=0"
+    ffxiv_rows = []
+    if game in {'all', 'ffxiv'}:
+        try:
+            with get_db_session() as db:
+                ffxiv_rows = public_directory_rows(db, completed_after=cutoff)
+        except SQLAlchemyError:
+            logger.exception("FFXIV community journey directory data is unavailable")
 
-            rows = db.execute(text(f"""
-            SELECT s.session_token, s.build_name, s.game, s.game_mode,
-                   s.death_count, s.ended_at, s.started_at,
-                   s.is_hardcore, s.hc_score,
-                   s.listener_session_sec, s.total_survival_sec,
-                   (SELECT COUNT(*) FROM sl_session_bosses b WHERE b.session_id=s.id AND b.is_defeated=1) as bosses_killed,
-                   (SELECT COUNT(*) FROM sl_session_bosses b WHERE b.session_id=s.id) as bosses_total,
-                   (SELECT SUM(is_collected) FROM sl_collection_item_status WHERE session_id=s.id) as items_collected,
-                   (SELECT COUNT(*) FROM sl_collection_item_status WHERE session_id=s.id) as items_total,
-                   u.username, u.avatar_url, u.is_live, u.live_platform,
-                   u.twitch_username, u.live_url,
-                   s.listener_last_ping, s.listener_game_running,
-                   s.session_start_ts, s.timing_mode
-            FROM sl_collection_sessions s
-            JOIN web_users u ON u.id = s.user_id
-            {filters}
-              AND (s.ended_at IS NULL OR s.ended_at > :cutoff)
-            ORDER BY
-                (s.ended_at IS NULL) DESC,
-                s.started_at DESC
-            LIMIT 50
-            """), {**params, 'cutoff': cutoff}).fetchall()
-
-            table_names = {
-                result[0] for result in db.execute(text("""
-                    SELECT TABLE_NAME FROM information_schema.TABLES
-                    WHERE TABLE_SCHEMA=DATABASE()
-                      AND TABLE_NAME IN ('r2_runs', 'r2_builds')
-                """)).fetchall()
-            }
-            if game in {'all', 'remnant_2'} and 'r2_runs' in table_names:
-                build_join = (
-                    'LEFT JOIN r2_builds b ON b.id=r.build_id'
-                    if 'r2_builds' in table_names else ''
+    if game != 'ffxiv':
+        try:
+            with get_db_session() as db:
+                filters = (
+                    "WHERE s.is_public=1 AND u.is_banned=0 "
+                    "AND (s.is_archived=0 OR s.is_archived IS NULL) AND (s.game IS NULL OR s.game <> 'ffxiv')"
                 )
-                build_column = "COALESCE(b.name, r.name)" if build_join else 'r.name'
-                remnant_rows = db.execute(text(f"""
-                    SELECT r.token, {build_column}, r.death_count,
-                           r.is_active, r.created_at, r.is_hardcore,
-                           r.bosses_killed, r.items_found,
-                           u.username, u.avatar_url
-                    FROM r2_runs r
-                    JOIN web_users u ON u.id=r.user_id
-                    {build_join}
-                    WHERE r.is_public=1 AND u.is_banned=0
-                      AND (r.is_active=1 OR COALESCE(r.completed_at, r.created_at)>:cutoff)
-                    ORDER BY r.is_active DESC, r.created_at DESC
-                    LIMIT 30
-                """), {'cutoff': cutoff}).fetchall()
-    except Exception:
-        logger.exception("Community journey directory data is unavailable")
+                params = {}
+                if game == 'err':
+                    filters += " AND s.game_mode='err'"
+                elif game == 'elden_ring':
+                    filters += (
+                        " AND s.game='elden_ring' "
+                        "AND (s.game_mode IS NULL OR s.game_mode!='err')"
+                    )
+                elif game in {'nrftw', 'mortal_shell_2', 'crimson_desert'}:
+                    filters += " AND s.game=:game"
+                    params['game'] = game
+                elif game == 'remnant_2':
+                    filters += " AND 1=0"
+
+                rows = db.execute(text(f"""
+                SELECT s.session_token, s.build_name, s.game, s.game_mode,
+                       s.death_count, s.ended_at, s.started_at,
+                       s.is_hardcore, s.hc_score,
+                       s.listener_session_sec, s.total_survival_sec,
+                       (SELECT COUNT(*) FROM sl_session_bosses b WHERE b.session_id=s.id AND b.is_defeated=1) as bosses_killed,
+                       (SELECT COUNT(*) FROM sl_session_bosses b WHERE b.session_id=s.id) as bosses_total,
+                       (SELECT SUM(is_collected) FROM sl_collection_item_status WHERE session_id=s.id) as items_collected,
+                       (SELECT COUNT(*) FROM sl_collection_item_status WHERE session_id=s.id) as items_total,
+                       u.username, u.avatar_url, u.is_live, u.live_platform,
+                       u.twitch_username, u.live_url,
+                       s.listener_last_ping, s.listener_game_running,
+                       s.session_start_ts, s.timing_mode
+                FROM sl_collection_sessions s
+                JOIN web_users u ON u.id = s.user_id
+                {filters}
+                  AND (s.ended_at IS NULL OR s.ended_at > :cutoff)
+                ORDER BY
+                    (s.ended_at IS NULL) DESC,
+                    s.started_at DESC
+                LIMIT 50
+                """), {**params, 'cutoff': cutoff}).fetchall()
+
+                table_names = {
+                    result[0] for result in db.execute(text("""
+                        SELECT TABLE_NAME FROM information_schema.TABLES
+                        WHERE TABLE_SCHEMA=DATABASE()
+                          AND TABLE_NAME IN ('r2_runs', 'r2_builds')
+                    """)).fetchall()
+                }
+                if game in {'all', 'remnant_2'} and 'r2_runs' in table_names:
+                    build_join = (
+                        'LEFT JOIN r2_builds b ON b.id=r.build_id'
+                        if 'r2_builds' in table_names else ''
+                    )
+                    build_column = "COALESCE(b.name, r.name)" if build_join else 'r.name'
+                    remnant_rows = db.execute(text(f"""
+                        SELECT r.token, {build_column}, r.death_count,
+                               r.is_active, r.created_at, r.is_hardcore,
+                               r.bosses_killed, r.items_found,
+                               u.username, u.avatar_url
+                        FROM r2_runs r
+                        JOIN web_users u ON u.id=r.user_id
+                        {build_join}
+                        WHERE r.is_public=1 AND u.is_banned=0
+                          AND (r.is_active=1 OR COALESCE(r.completed_at, r.created_at)>:cutoff)
+                        ORDER BY r.is_active DESC, r.created_at DESC
+                        LIMIT 30
+                    """), {'cutoff': cutoff}).fetchall()
+        except Exception:
+            logger.exception("Community journey directory data is unavailable")
 
     def stream_url(row):
         if not row[17]:
@@ -5395,6 +5412,20 @@ def sl_community_runs(request):
     paused_runs = [run for run in runs if run['activity_state'] == 'paused']
     completed_runs = [run for run in runs if run['activity_state'] == 'completed']
     playing_count = len(playing_runs)
+    ffxiv_journeys = []
+    for row in ffxiv_rows:
+        hours, minutes = divmod(max(0, int(row['lifetime_playtime_sec'] or 0)) // 60, 60)
+        ffxiv_journeys.append({
+            'game_key': 'ffxiv',
+            'game_label': 'Final Fantasy XIV',
+            'build_name': row['build_name'],
+            'username': row['username'],
+            'avatar': row['avatar_url'],
+            'deaths': row['death_count'] or 0,
+            'playtime': f'{hours}h {minutes}m',
+            'evidence_label': 'Completed Journey' if row['ended_at'] is not None else 'Public Journey',
+            'detail_url': reverse('ffxiv_journey', args=[row['session_token']]),
+        })
 
     return render(request, 'questlog_web/sl_community_runs.html', {
         'web_user':     request.web_user,
@@ -5403,10 +5434,11 @@ def sl_community_runs(request):
         'playing_runs':  playing_runs,
         'paused_runs':   paused_runs,
         'completed_runs': completed_runs,
+        'ffxiv_journeys': ffxiv_journeys,
         'playing_count': playing_count,
         'game_filter':  game,
         'selected_game': game,
-        'community_games': get_soulslike_community_games(),
+        'community_games': community_games,
         'community_filter_url': '/soulslike/community-runs/',
     })
 
