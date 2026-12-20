@@ -150,3 +150,12 @@ scopes the DD2 directory query and uses the actual game for both card labels.
 Pin [test_dd2_and_crimson_desert_public_journeys_use_the_selected_game](../app/test_soulslike_run_sections.py)
 for exact game isolation, private-row exclusion, and correct public links.
 Local correction; live acceptance pending.
+
+### December 20 · FFXIV gathering zone labels are incomplete
+
+The installed timer displayed numeric placeholders for 200 nodes and wrong
+named zones for 12 more. All 219 node IDs were checked against the English
+GatheringPointBase to TerritoryType to PlaceName reference from
+`ffxiv-world-20261114-reference01`. Only zone labels changed in the catalog.
+Pin [GatheringZoneNamesTests](../app/test_ffxiv_gathering_zone_names.py)
+for placeholder detection and verified territories. Live acceptance pending.
