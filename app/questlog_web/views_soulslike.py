@@ -5251,7 +5251,7 @@ def sl_community_runs(request):
                         " AND s.game='elden_ring' "
                         "AND (s.game_mode IS NULL OR s.game_mode!='err')"
                     )
-                elif game in {'nrftw', 'mortal_shell_2', 'crimson_desert'}:
+                elif game in {'nrftw', 'mortal_shell_2', 'crimson_desert', 'dragons_dogma_2'}:
                     filters += " AND s.game=:game"
                     params['game'] = game
                 elif game == 'remnant_2':
@@ -5334,17 +5334,15 @@ def sl_community_runs(request):
         'nrftw': 'No Rest for the Wicked',
         'mortal_shell_2': 'Mortal Shell II',
         'crimson_desert': 'Crimson Desert',
+        'dragons_dogma_2': "Dragon's Dogma 2",
         'remnant_2': 'Remnant 2',
     }
 
     runs = []
     for r in rows:
-        game_key = (
-            'nrftw' if r[2] == 'nrftw'
-            else 'mortal_shell_2' if r[2] == 'mortal_shell_2'
-            else 'err' if r[3] == 'err'
-            else 'elden_ring'
-        )
+        game_key = r[2]
+        if game_key not in {'nrftw', 'mortal_shell_2', 'crimson_desert', 'dragons_dogma_2'}:
+            game_key = 'err' if r[3] == 'err' else 'elden_ring'
         activity_state = _community_journey_activity_state(
             ended_at=r[5],
             listener_last_ping=r[21],
