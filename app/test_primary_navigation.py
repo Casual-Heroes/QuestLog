@@ -114,6 +114,24 @@ class PrimaryNavigationHubTests(SimpleTestCase):
             r'id="primary-community-trigger"[\s\S]+?aria-expanded="true"',
         )
 
+    def test_public_journeys_and_runs_are_in_the_community_menu(self):
+        signed_in_user = self.user
+        for user in (None, signed_in_user):
+            with self.subTest(signed_in=user is not None):
+                self.user = user
+                html = self.render_navigation(active_page='sl_community_runs')
+                community = html.split('id="primary-community-panel"', 1)[1].split('</div>', 1)[0]
+                self.assertRegex(
+                    html,
+                    r'id="primary-community-trigger"[^>]*aria-expanded="true"',
+                )
+                self.assertRegex(community, r'href="/soulslike/community-runs/"\s+aria-current="page"')
+                self.assertEqual(community.count('<span>Journeys and Runs</span>'), 1)
+                self.assertLess(community.index('<span>Player Hubs</span>'),
+                                community.index('<span>Journeys and Runs</span>'))
+                self.assertLess(community.index('<span>Journeys and Runs</span>'),
+                                community.index('<span>Creators</span>'))
+
     def test_labs_is_one_conditional_destination(self):
         self.assertNotIn('QuestLog Labs', self.render_navigation())
         self.user.is_vip = True

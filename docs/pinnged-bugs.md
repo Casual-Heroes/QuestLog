@@ -107,3 +107,11 @@ the Admin bell. Pin
 [test_each_account_event_queues_private_notices_with_context](../app/test_signup_security_notifications.py)
 with conflicting Fluxer input and separate Discord and restricted Discord
 checks. Live signup acceptance remains open.
+
+### December 20 · Community menu omits the public Journeys and Runs directory
+
+The public directory had a working route, but it was absent from the shared
+Community navigation. Add Journeys and Runs between Player Hubs and Creators
+and keep Community expanded and the link selected on the directory page.
+Pin [test_public_journeys_and_runs_are_in_the_community_menu](../app/test_primary_navigation.py)
+for guest and signed-in rendering. Local correction; Server A activation pending.
