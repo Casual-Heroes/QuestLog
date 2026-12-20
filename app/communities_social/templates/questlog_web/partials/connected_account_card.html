@@ -1,8 +1,9 @@
+{% load static %}
 <article class="ql-connection-card ql-connection-{{ account.key }}">
   <div class="ql-connection-main">
     <div class="ql-connection-identity">
       <span class="ql-connection-icon" aria-hidden="true">
-        {% if account.icon_class %}<i class="{{ account.icon_class }}"></i>{% else %}<strong>{{ account.icon_text }}</strong>{% endif %}
+        {% if account.icon_static %}<img src="{% static account.icon_static %}" width="16" height="16" class="shrink-0 object-contain" alt="">{% elif account.icon_class %}<i class="{{ account.icon_class }}"></i>{% else %}<strong>{{ account.icon_text }}</strong>{% endif %}
       </span>
       <div class="min-w-0">
         <div class="ql-connection-name-row">
