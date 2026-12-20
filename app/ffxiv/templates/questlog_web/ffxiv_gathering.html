@@ -324,7 +324,7 @@ function updateClock() {
 
 document.addEventListener('DOMContentLoaded', function() {
   // Load node data
-  fetch("{% static 'data/ffxiv_gathering_nodes.json' %}")
+  fetch("{% static 'data/ffxiv_gathering_nodes.json' %}?v=6a90aa9c6cb8")
     .then(r => r.json())
     .then(data => {
       NODES = data;
