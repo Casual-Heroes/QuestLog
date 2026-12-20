@@ -141,3 +141,12 @@ filters return an empty list. Pin
 [test_dragons_dogma_builds_are_public_game_scoped_and_link_to_the_right_builder](../app/test_soulslike_build_browse_filters.py)
 for game isolation, public visibility, journey evidence and the share URL.
 Local correction; live acceptance pending.
+
+### December 20 · DD2 Journeys filter shows Elden Ring records
+
+The DD2 filter was visible but lacked a matching game predicate, and DD2
+and Crimson Desert cards fell back to an Elden Ring label. The correction
+scopes the DD2 directory query and uses the actual game for both card labels.
+Pin [test_dd2_and_crimson_desert_public_journeys_use_the_selected_game](../app/test_soulslike_run_sections.py)
+for exact game isolation, private-row exclusion, and correct public links.
+Local correction; live acceptance pending.

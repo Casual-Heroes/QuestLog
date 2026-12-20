@@ -1,10 +1,16 @@
+from contextlib import contextmanager
 from pathlib import Path
 from unittest import TestCase
+from unittest.mock import patch
 
+from bs4 import BeautifulSoup
 from django.test import RequestFactory, SimpleTestCase
 from django.urls import reverse
 from django.urls import resolve
+from sqlalchemy import Column, Integer, MetaData, String, Table, create_engine, event
+from sqlalchemy.orm import Session
 
+from app.questlog_web import views_soulslike
 from app.questlog_web.views_soulslike import (
     SOULSLIKE_SERVICE_WORKER_PATH,
     _featured_journey_first,
@@ -142,6 +148,76 @@ class SoulslikeRunSectionTests(TestCase):
             'partials/sl_community_run_card.html',
             source,
         )
+
+    def test_dd2_and_crimson_desert_public_journeys_use_the_selected_game(self):
+        engine = create_engine('sqlite://')
+        self.addCleanup(engine.dispose)
+        schema = MetaData()
+        users = Table(
+            'web_users', schema, Column('id', Integer), Column('username', String),
+            Column('avatar_url', String), Column('is_banned', Integer),
+            Column('is_live', Integer), Column('live_platform', String),
+            Column('twitch_username', String), Column('live_url', String),
+        )
+        runs = Table(
+            'sl_collection_sessions', schema,
+            *(Column(name, String) for name in ('session_token', 'build_name', 'game', 'game_mode', 'timing_mode')),
+            *(Column(name, Integer) for name in (
+                'id', 'user_id', 'is_public', 'is_archived', 'death_count', 'ended_at',
+                'started_at', 'is_hardcore', 'hc_score', 'listener_session_sec',
+                'total_survival_sec', 'listener_last_ping', 'listener_game_running', 'session_start_ts',
+            )),
+        )
+        Table('sl_session_bosses', schema, Column('session_id', Integer), Column('is_defeated', Integer))
+        Table('sl_collection_item_status', schema, Column('session_id', Integer),
+              Column('is_collected', Integer))
+        schema.create_all(engine)
+
+        @event.listens_for(engine, 'before_cursor_execute', retval=True)
+        def sqlite_table_inventory(connection, cursor, statement, parameters, context, many):
+            if 'FROM information_schema.TABLES' in statement:
+                return "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('r2_runs', 'r2_builds')", ()
+            return statement, parameters
+
+        @contextmanager
+        def db_session():
+            with Session(engine) as db:
+                yield db
+
+        with engine.begin() as connection:
+            connection.execute(users.insert().values(id=1, username='fixture', is_banned=0))
+            for identity, (game, mode, name, public) in enumerate((
+                ('elden_ring', 'vanilla', 'Vanilla fixture', 1),
+                ('elden_ring', 'err', 'Reforged fixture', 1),
+                ('dragons_dogma_2', 'online', 'Vermund fixture', 1),
+                ('dragons_dogma_2', 'online', 'Private DD2 fixture', 0),
+                ('crimson_desert', 'manual', 'Pywel fixture', 1),
+            ), start=1):
+                connection.execute(runs.insert().values(
+                    id=identity, user_id=1, game=game, game_mode=mode, build_name=name,
+                    is_public=public, is_archived=0, started_at=identity,
+                    session_token=f'fixture-run-{identity}', timing_mode='manual',
+                ))
+
+        path = reverse('questlog_web_sl_community_runs')
+        for game, heading, label, token in (
+            ('dragons_dogma_2', 'Vermund fixture', "Dragon's Dogma 2", 'fixture-run-3'),
+            ('crimson_desert', 'Pywel fixture', 'Crimson Desert', 'fixture-run-5'),
+        ):
+            with (
+                self.subTest(game=game),
+                patch.object(views_soulslike, 'get_db_session', db_session),
+                patch('app.questlog_web.helpers.get_web_user', return_value=None),
+            ):
+                request = RequestFactory().get(path, {'game': game})
+                request.session = {}
+                response = resolve(path).func(request)
+                self.assertEqual(response.status_code, 200)
+                cards = BeautifulSoup(response.content, 'html.parser').select('article.community-journey-card')
+                self.assertEqual(len(cards), 1)
+                self.assertEqual(cards[0].select_one('h3').get_text(strip=True), heading)
+                self.assertIn(label, cards[0].get_text(' ', strip=True))
+                self.assertEqual(cards[0].select_one('a')['href'], f'/soulslike/runs/{token}/')
 
     def test_community_ready_builds_require_public_visibility(self):
         source = VIEWS.read_text(encoding='utf-8')
