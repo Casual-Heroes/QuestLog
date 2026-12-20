@@ -85,3 +85,25 @@ snapshot case, selected goals, membership gap, duplicate revision, malformed
 and foreign keys, and schema rollback. Retain test_watchlist_retention.py.
 After release, verify fresh owner and Desktop reads of the same progress,
 including a newly advanced achievement. The separate context 409s stay open.
+
+### December 20 · Fluxer branding substitutes on QuestLog
+
+The owner reported the wrong-looking icon beside Discord in public profile
+Links. Source review also found platform labels using generic symbols or the
+Discord glyph in LFG, connected accounts, game links, dashboards and Admin.
+Use the existing circular Fluxer artwork and retain accessible names. Pin
+[test_public_links_render_the_fluxer_brand_alongside_discord](../app/communities_social/tests/test_profile_mobile_layout.py).
+Local correction. Verify the public profile and the collected static image
+on Server A after release.
+
+### December 20 · Signup notice provider attribution
+
+The owner reported a staff notice showing Discord SSO for an expected Fluxer
+signup. The existing callbacks select distinct registration events, but the
+notification renderer accepted a conflicting free-text signup method.
+The original notice's actual sign-in provider is unverified. The local fix
+derives the SSO label from the callback event for both staff broadcasts and
+the Admin bell. Pin
+[test_each_account_event_queues_private_notices_with_context](../app/test_signup_security_notifications.py)
+with conflicting Fluxer input and separate Discord and restricted Discord
+checks. Live signup acceptance remains open.

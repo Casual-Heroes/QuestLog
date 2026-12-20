@@ -17,11 +17,6 @@
   color: #111827 !important;
   border-color: #fff !important;
 }
-[data-csp-style-b322e0b561ad] {
-  width: 1em;
-  height: 1em;
-  object-fit: contain;
-}
 [data-csp-style-a13003aa01d9] {
   height: 4.5rem;
 }
@@ -265,7 +260,7 @@
       <span class="flex items-center gap-1.5 px-3 py-1.5 bg-neutral-800 rounded-lg text-indigo-400 text-sm cursor-default" title="{{ profile_user.discord_username }}"><i class="fab fa-discord"></i><span>{{ profile_user.discord_username }}</span></span>
       {% endif %}
       {% if profile_user.fluxer_username %}
-      <span class="flex items-center gap-1.5 px-3 py-1.5 bg-neutral-800 rounded-lg text-violet-400 text-sm cursor-default"><img src="{% static 'img/siteassets/fluxer-favicon.png' %}" data-csp-style-b322e0b561ad alt="Fluxer"><span>{{ profile_user.fluxer_username }}</span></span>
+      <span class="flex items-center gap-1.5 px-3 py-1.5 bg-neutral-800 rounded-lg text-violet-400 text-sm cursor-default"><img src="{% static 'img/siteassets/fluxer-favicon.png' %}" width="16" height="16" class="shrink-0 object-contain" alt="Fluxer"><span>{{ profile_user.fluxer_username }}</span></span>
       {% endif %}
       {% if profile_user.twitch_username %}
       <a href="https://twitch.tv/{{ profile_user.twitch_username }}" target="_blank" rel="noopener" class="flex items-center gap-1.5 px-3 py-1.5 bg-neutral-800 hover:bg-neutral-700 rounded-lg text-purple-400 hover:text-purple-300 transition text-sm"><i class="fab fa-twitch"></i><span>Twitch</span></a>
@@ -594,7 +589,7 @@
             {% if g.dev_twitch_url %}<a href="{{ g.dev_twitch_url }}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 text-xs text-gray-400 hover:text-purple-400 bg-neutral-800 border border-neutral-700 px-3 py-1.5 rounded-lg transition"><i class="fab fa-twitch"></i>Twitch</a>{% endif %}
             {% if g.dev_kick_url %}<a href="{{ g.dev_kick_url }}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 text-xs text-gray-400 hover:text-green-400 bg-neutral-800 border border-neutral-700 px-3 py-1.5 rounded-lg transition"><i class="fas fa-bolt"></i>Kick</a>{% endif %}
             {% if g.dev_discord_url %}<a href="{{ g.dev_discord_url }}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 text-xs text-gray-400 hover:text-indigo-400 bg-neutral-800 border border-neutral-700 px-3 py-1.5 rounded-lg transition"><i class="fab fa-discord"></i>Discord</a>{% endif %}
-            {% if g.dev_fluxer_url %}<a href="{{ g.dev_fluxer_url }}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 text-xs text-gray-400 hover:text-indigo-400 bg-neutral-800 border border-neutral-700 px-3 py-1.5 rounded-lg transition"><i class="fas fa-server"></i>Fluxer</a>{% endif %}
+            {% if g.dev_fluxer_url %}<a href="{{ g.dev_fluxer_url }}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 text-xs text-gray-400 hover:text-indigo-400 bg-neutral-800 border border-neutral-700 px-3 py-1.5 rounded-lg transition"><img src="{% static "img/siteassets/fluxer-favicon.png" %}" width="16" height="16" class="inline-block align-middle" alt=""> Fluxer</a>{% endif %}
             {% if g.dev_itch_url %}<a href="{{ g.dev_itch_url }}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 text-xs text-gray-400 hover:text-rose-400 bg-neutral-800 border border-neutral-700 px-3 py-1.5 rounded-lg transition"><i class="fas fa-gamepad"></i>itch.io</a>{% endif %}
             {% if g.dev_steam_url %}<a href="{{ g.dev_steam_url }}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 text-xs text-gray-400 hover:text-blue-400 bg-neutral-800 border border-neutral-700 px-3 py-1.5 rounded-lg transition"><i class="fab fa-steam"></i>Steam</a>{% endif %}
             {% if g.dev_facebook_url %}<a href="{{ g.dev_facebook_url }}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 text-xs text-gray-400 hover:text-blue-500 bg-neutral-800 border border-neutral-700 px-3 py-1.5 rounded-lg transition"><i class="fab fa-facebook"></i>Facebook</a>{% endif %}

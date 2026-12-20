@@ -810,6 +810,13 @@ def notify_member_signup_log(
     title, action_copy = event_copy.get(
         str(event or ''), event_copy['email_verified']
     )
+    # The registration event comes from the provider callback. Keep its SSO
+    # label consistent in both the staff broadcast and the site notification.
+    method = {
+        'discord_joined': 'Discord SSO',
+        'discord_restricted': 'Discord SSO',
+        'fluxer_joined': 'Fluxer SSO',
+    }.get(event, method)
 
     def clean(value, maximum=160):
         return str(value or '').replace('\r', ' ').replace('\n', ' ')[:maximum]

@@ -2021,7 +2021,6 @@ def discord_sso_callback(request):
             'discord_joined' if assessment.approved
             else 'discord_restricted'
         ),
-        method='Discord SSO',
         user_id=user.id,
         email_verified=assessment.email_verified,
         remote_ip=_get_remote_ip(request),
@@ -2252,7 +2251,6 @@ def fluxer_sso_callback(request):
             f"https://questlog.casual-heroes.com/u/{user.username}/"
         ),
         event='fluxer_joined',
-        method='Fluxer SSO',
         user_id=user.id,
         email_verified=bool(user.email_verified),
         remote_ip=_get_remote_ip(request),

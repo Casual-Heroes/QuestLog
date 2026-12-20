@@ -1,5 +1,6 @@
 from pathlib import Path
 
+from django.template import Context, Template
 from django.test import SimpleTestCase
 
 
@@ -8,6 +9,23 @@ TEMPLATE_ROOT = APP_ROOT / 'templates' / 'questlog_web'
 
 
 class ProfileMobileLayoutTests(SimpleTestCase):
+    def test_public_links_render_the_fluxer_brand_alongside_discord(self):
+        source = (TEMPLATE_ROOT / 'public_profile.html').read_text(
+            encoding='utf-8'
+        )
+        links = source.split('<!-- Social links -->', 1)[1].split('{% endwith %}', 1)[0]
+        html = Template('{% load static %}' + links + '{% endwith %}').render(
+            Context({'profile_user': {
+                'discord_username': 'discord-fixture',
+                'fluxer_username': 'fluxer-fixture',
+            }})
+        )
+
+        self.assertIn('fab fa-discord', html)
+        self.assertIn('fluxer-favicon.png', html)
+        self.assertIn('width="16" height="16"', html)
+        self.assertIn('alt="Fluxer"', html)
+
     def test_public_profile_uses_the_shared_responsive_structure(self):
         source = (TEMPLATE_ROOT / 'public_profile.html').read_text(
             encoding='utf-8'

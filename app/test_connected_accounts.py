@@ -113,14 +113,18 @@ class ConnectedAccountSourceContractTests(TestCase):
         self.assertIn("discord_refresh_token_enc = None", block)
         self.assertIn("discord_token_expires_at = None", block)
 
-    def test_fluxer_is_not_reintroduced_to_login_or_registration(self):
-        for relative in (
-            "app/questlog_web/templates/questlog_web/login.html",
-            "app/questlog_web/templates/questlog_web/register.html",
+    def test_fluxer_sso_entry_points_use_the_brand_and_keep_existing_gates(self):
+        templates = ROOT / "app/questlog_web/templates/questlog_web"
+        login = (templates / "login.html").read_text()
+        register = (templates / "register.html").read_text()
+        for source, gate in (
+            (login, "{% if fluxer_sso_available %}"),
+            (register, "{% if fluxer_sso_available and not registrations_disabled and not early_access_mode %}"),
         ):
-            source = (ROOT / relative).read_text().lower()
-            self.assertNotIn("continue with fluxer", source)
-            self.assertNotIn("questlog_web_fluxer_sso", source)
+            with self.subTest(gate=gate):
+                sso_link = source.split(gate, 1)[1].split("</a>", 1)[0]
+                self.assertIn("questlog_web_fluxer_sso", sso_link)
+                self.assertIn("img/siteassets/fluxer-favicon.png", sso_link)
 
     def test_sso_email_merge_requires_provider_verification_and_canonical_lookup(self):
         source = (ROOT / "app/questlog_web/views_auth.py").read_text()

@@ -192,7 +192,7 @@
       <div class="ql-profile-links flex flex-wrap gap-2">
         {% for account in connected_account_summary %}
         <span class="flex items-center gap-1.5 px-2.5 py-1 bg-neutral-800 border border-neutral-700 rounded-lg text-xs text-gray-300">
-          {% if account.icon_class %}<i class="{{ account.icon_class }}"></i>{% else %}<strong>{{ account.icon_text }}</strong>{% endif %}{{ account.name }}
+          {% if account.icon_static %}<img src="{% static account.icon_static %}" width="16" height="16" class="shrink-0 object-contain" alt="">{% elif account.icon_class %}<i class="{{ account.icon_class }}"></i>{% else %}<strong>{{ account.icon_text }}</strong>{% endif %}{{ account.name }}
         </span>
         {% empty %}
         <p class="text-gray-600 text-xs">No accounts connected yet. <button type="button" data-profile-tab-target="connected" class="text-indigo-400 hover:underline">Connect one</button></p>
@@ -1209,7 +1209,7 @@
           {% if g.dev_twitch_url %}<a href="{{ g.dev_twitch_url }}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 text-xs text-gray-400 hover:text-purple-400 bg-neutral-800 border border-neutral-700 px-3 py-1.5 rounded-lg transition"><i class="fab fa-twitch"></i>Twitch</a>{% endif %}
           {% if g.dev_kick_url %}<a href="{{ g.dev_kick_url }}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 text-xs text-gray-400 hover:text-green-400 bg-neutral-800 border border-neutral-700 px-3 py-1.5 rounded-lg transition"><i class="fas fa-bolt"></i>Kick</a>{% endif %}
           {% if g.dev_discord_url %}<a href="{{ g.dev_discord_url }}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 text-xs text-gray-400 hover:text-indigo-400 bg-neutral-800 border border-neutral-700 px-3 py-1.5 rounded-lg transition"><i class="fab fa-discord"></i>Discord</a>{% endif %}
-          {% if g.dev_fluxer_url %}<a href="{{ g.dev_fluxer_url }}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 text-xs text-gray-400 hover:text-indigo-400 bg-neutral-800 border border-neutral-700 px-3 py-1.5 rounded-lg transition"><i class="fas fa-server"></i>Fluxer</a>{% endif %}
+          {% if g.dev_fluxer_url %}<a href="{{ g.dev_fluxer_url }}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 text-xs text-gray-400 hover:text-indigo-400 bg-neutral-800 border border-neutral-700 px-3 py-1.5 rounded-lg transition"><img src="{% static "img/siteassets/fluxer-favicon.png" %}" width="16" height="16" class="inline-block align-middle" alt=""> Fluxer</a>{% endif %}
           {% if g.dev_itch_url %}<a href="{{ g.dev_itch_url }}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 text-xs text-gray-400 hover:text-rose-400 bg-neutral-800 border border-neutral-700 px-3 py-1.5 rounded-lg transition"><i class="fas fa-gamepad"></i>itch.io</a>{% endif %}
           {% if g.dev_steam_url %}<a href="{{ g.dev_steam_url }}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 text-xs text-gray-400 hover:text-blue-400 bg-neutral-800 border border-neutral-700 px-3 py-1.5 rounded-lg transition"><i class="fab fa-steam"></i>Steam</a>{% endif %}
         </div>

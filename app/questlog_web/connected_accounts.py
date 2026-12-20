@@ -52,7 +52,7 @@ PROVIDER_DEFINITIONS = (
         "key": "fluxer",
         "name": "Fluxer",
         "kind": "Community identity",
-        "icon_text": "F",
+        "icon_static": "img/siteassets/fluxer-favicon.png",
         "connect_route": "questlog_web_fluxer_link",
         "disconnect_route": "questlog_web_fluxer_unlink",
         "description": "Connect your Fluxer identity and the communities you share.",

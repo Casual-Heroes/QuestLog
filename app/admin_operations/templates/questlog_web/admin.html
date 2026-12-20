@@ -1029,7 +1029,7 @@
         </div>
         <!-- Fluxer -->
         <div class="bg-neutral-800/50 rounded-lg p-3 border border-purple-900/30">
-          <p class="text-xs font-semibold text-purple-400 uppercase mb-2"><i class="fas fa-satellite-dish mr-1"></i>Fluxer</p>
+          <p class="text-xs font-semibold text-purple-400 uppercase mb-2"><img src="{% static "img/siteassets/fluxer-favicon.png" %}" width="16" height="16" class="inline-block align-middle" alt=""> Fluxer</p>
           <div class="grid grid-cols-2 gap-2">
             <div>
               <label class="block text-xs text-gray-500 mb-1">Server</label>
@@ -7957,7 +7957,7 @@ async function loadTrackerStats() {
       twitter:'fab fa-twitter text-sky-400', google:'fab fa-google text-blue-400',
       youtube:'fab fa-youtube text-red-400', twitch:'fab fa-twitch text-purple-400',
       facebook:'fab fa-facebook text-blue-500', instagram:'fab fa-instagram text-pink-400',
-      bluesky:'fas fa-cloud text-sky-300', fluxer:'fas fa-server text-purple-300',
+      bluesky:'fas fa-cloud text-sky-300',
       direct:'fas fa-mouse-pointer text-gray-400', internal:'fas fa-home text-gray-400',
       bing:'fas fa-search text-teal-400', duckduckgo:'fas fa-duck text-yellow-400',
     };
@@ -7966,7 +7966,7 @@ async function loadTrackerStats() {
           const icon = sourceIcons[s.source] || 'fas fa-globe text-gray-400';
           return `<div>
             <div class="flex items-center gap-2 mb-1">
-              <i class="${icon} text-xs w-4 text-center flex-shrink-0"></i>
+              ${s.source === "fluxer" ? `<img src="{% static "img/siteassets/fluxer-favicon.png" %}" width="16" height="16" class="inline-block align-middle" alt="">` : `<i class="${icon} text-xs w-4 text-center flex-shrink-0"></i>`}
               <span class="text-gray-300 text-xs flex-1 capitalize">${escapeHtml(s.source)}</span>
               <span class="text-gray-400 text-xs w-10 text-right font-medium">${s.views.toLocaleString()}</span>
               <span class="text-emerald-500 text-xs w-10 text-right">${s.uniques.toLocaleString()}</span>
