@@ -120,3 +120,24 @@ Follow-up. The combined menu entry took players to public play records but
 left shared builds without a Community link. Use separate Journeys and Builds
 links between Player Hubs and Creators. The same regression now checks both
 directories and their selected state for guests and signed-in players.
+
+### December 20 · Public FFXIV Journeys are absent from Community
+
+Community Journeys excluded FFXIV even after owners published their Journeys.
+The correction adds a Final Fantasy XIV filter and public Journey cards with
+the existing canonical share URL, recorded playtime, and deaths. Private,
+invite-only, archived, and disabled or banned owners' Journeys stay out.
+Pin [test_community_directory_lists_only_published_ffxiv_journeys](../app/test_ffxiv_community_directory.py)
+for guest and signed-in access, the direct link, and removal on unpublishing.
+Local correction; live directory acceptance pending.
+
+### December 20 · Dragon's Dogma 2 Builds filter returns Elden Ring builds
+
+The Community Builds page selected Dragon's Dogma 2, but the browse API did
+not accept its game key and fell back to All games. The correction lists only
+published DD2 builds when selected and includes them in All games. Links
+reuse the DD2 builder's existing public share route. Unsupported explicit
+filters return an empty list. Pin
+[test_dragons_dogma_builds_are_public_game_scoped_and_link_to_the_right_builder](../app/test_soulslike_build_browse_filters.py)
+for game isolation, public visibility, journey evidence and the share URL.
+Local correction; live acceptance pending.

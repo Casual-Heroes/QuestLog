@@ -14,12 +14,13 @@ from django.urls import reverse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_safe
 from django_ratelimit.decorators import ratelimit
-from sqlalchemy import BigInteger, Boolean, Column, MetaData, String, Table, delete, func, inspect, insert, or_, select, text, update
+from sqlalchemy import BigInteger, Boolean, Column, MetaData, String, Table, column, delete, func, inspect, insert, or_, select, table, text, update
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.db import get_db_session
 from app.journeys.state import SOURCE_SOULSLIKE, load_journey_state
 from app.questlog_web.helpers import get_web_user
+from app.questlog_web.models import WebUser
 from . import labels, progress, schema, service
 from .duty_catalog import DUTY_CATEGORIES
 
@@ -126,6 +127,36 @@ def canonical_row(db, *, token=None, source_id=None):
         "WHERE s.game='ffxiv' AND COALESCE(s.is_archived,0)!=2 AND "
         + ('s.session_token=:identity' if token is not None else 's.id=:identity')
     ), {'identity': token if token is not None else source_id}).mappings().first()
+
+
+def public_directory_rows(db, *, completed_after: int):
+    """List published FFXIV Journeys using only their public summary fields."""
+    journeys = table(
+        'sl_collection_sessions',
+        *(column(name) for name in (
+            'id', 'user_id', 'session_token', 'build_name', 'game', 'is_public',
+            'is_archived', 'started_at', 'ended_at', 'death_count', 'lifetime_playtime_sec',
+        )),
+    )
+    journey = journeys.c
+    owners = WebUser.__table__
+    owner = owners.c
+    query = (
+        select(journey.session_token, journey.build_name, journey.ended_at,
+               journey.death_count, journey.lifetime_playtime_sec, owner.username, owner.avatar_url)
+        .select_from(journeys.join(owners, owner.id == journey.user_id))
+        .where(
+            journey.game == 'ffxiv', journey.is_public == 1,
+            func.coalesce(journey.is_archived, 0) == 0,
+            func.coalesce(owner.is_banned, False).is_(False),
+            func.coalesce(owner.is_disabled, False).is_(False),
+            func.length(journey.session_token).between(16, 100),
+            or_(journey.ended_at.is_(None), journey.ended_at > completed_after),
+        )
+        .order_by(journey.ended_at.is_(None).desc(), journey.started_at.desc(), journey.id.desc())
+        .limit(PAGE_SIZE)
+    )
+    return db.execute(query).mappings().all()
 
 
 def _achievement(name, current, target, completed):

@@ -19,7 +19,7 @@ from django.views.decorators.http import require_GET, require_http_methods
 from django.conf import settings as django_settings
 from django.core.cache import cache
 from django_ratelimit.decorators import ratelimit
-from sqlalchemy import or_, and_, text, bindparam, func
+from sqlalchemy import or_, and_, text, bindparam, column, func, select, table as sql_table
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.utils.steam_links import canonical_steam_store_url
@@ -15174,19 +15174,19 @@ def api_sl_build_comment_delete(request, comment_id):
 @require_http_methods(['GET'])
 def api_sl_builds_browse(request):
     """
-    Public five-game build discovery with game-scoped journey evidence.
+    Public build discovery with game-scoped journey evidence.
     """
-    game  = request.GET.get('game', 'all')[:32]
+    game  = request.GET.get('game', 'all')[:32] or 'all'
     tag   = request.GET.get('tag', '')[:32]
     evidence_filter = request.GET.get('evidence', '')[:32]
     sort  = request.GET.get('sort', 'recent')[:16]
     q     = request.GET.get('q', '')[:100]
     limit = safe_int(request.GET.get('limit', 30), 30, 1, 100)
     supported_games = {
-        'elden_ring', 'err', 'nrftw', 'mortal_shell_2', 'remnant_2',
+        'elden_ring', 'err', 'nrftw', 'mortal_shell_2', 'remnant_2', 'dragons_dogma_2',
     }
     if game not in {'all', *supported_games}:
-        game = 'all'
+        return JsonResponse({'builds': []})
 
     builds = []
     with get_db_session() as db:
@@ -15196,7 +15196,7 @@ def api_sl_builds_browse(request):
                 WHERE TABLE_SCHEMA=DATABASE()
                   AND TABLE_NAME IN (
                     'sl_er_builds', 'sl_err_builds', 'sl_builds_v2',
-                    'ms2_builds', 'r2_builds', 'r2_archetypes',
+                    'ms2_builds', 'r2_builds', 'r2_archetypes', 'sl_wiki_builds',
                     'sl_collection_sessions', 'sl_session_bosses', 'r2_runs',
                     'sl_classes', 'sl_build_comments', 'sl_build_votes'
                   )
@@ -15363,6 +15363,41 @@ def api_sl_builds_browse(request):
                     'viewer_vote': None, 'can_vote': False,
                 })
 
+        if game in {'all', 'dragons_dogma_2'} and 'sl_wiki_builds' in table_names and not tag:
+            wiki_builds = sql_table('sl_wiki_builds', *(column(name) for name in (
+                'id', 'user_id', 'name', 'description', 'share_token', 'created_at',
+                'updated_at', 'game_id', 'is_public',
+            )))
+            build = wiki_builds.c
+            owners = WebUser.__table__
+            owner = owners.c
+            query = (
+                select(build.id, build.user_id, build.name, build.description,
+                       build.share_token, build.created_at, build.updated_at,
+                       owner.username, owner.avatar_url)
+                .select_from(wiki_builds.join(owners, owner.id == build.user_id))
+                .where(build.game_id == 'dragons_dogma_2', build.is_public == 1,
+                       build.share_token.is_not(None), build.share_token != '',
+                       owner.is_banned == 0, func.coalesce(owner.is_disabled, False).is_(False))
+                .order_by(build.updated_at.desc(), build.id.desc())
+                .limit(100)
+            )
+            for row in db.execute(query).mappings():
+                token = _sl_public_share_token(row['share_token'], max_length=64)
+                if not token:
+                    continue
+                builds.append({
+                    'id': row['id'], 'user_id': row['user_id'], 'name': row['name'],
+                    'description': row['description'] or '', 'level': None,
+                    'tag': '', 'upvotes': 0, 'share_token': token,
+                    'created_at': row['created_at'] or 0,
+                    'updated_at': row['updated_at'] or row['created_at'] or 0,
+                    'class_name': '', 'author': row['username'],
+                    'author_avatar': row['avatar_url'] or '', 'game': 'dragons_dogma_2',
+                    'comment_count': 0, 'downvotes': 0,
+                    'viewer_vote': None, 'can_vote': False,
+                })
+
         evidence_by_id = {}
         evidence_by_name = {}
         if {'sl_collection_sessions', 'sl_session_bosses'} <= table_names:
@@ -15371,6 +15406,7 @@ def api_sl_builds_browse(request):
                        CASE
                          WHEN s.game='nrftw' THEN 'nrftw'
                          WHEN s.game='mortal_shell_2' THEN 'mortal_shell_2'
+                         WHEN s.game='dragons_dogma_2' THEN 'dragons_dogma_2'
                          WHEN s.game_mode='err' THEN 'err'
                          ELSE 'elden_ring'
                        END AS game_key,
@@ -15416,6 +15452,7 @@ def api_sl_builds_browse(request):
         'elden_ring': 'Elden Ring', 'err': 'Elden Ring Reforged',
         'nrftw': 'No Rest for the Wicked', 'mortal_shell_2': 'Mortal Shell II',
         'remnant_2': 'Remnant 2',
+        'dragons_dogma_2': "Dragon's Dogma 2",
     }
     evidence_labels = {
         'theorycrafted': 'Theorycrafted',
@@ -15424,11 +15461,10 @@ def api_sl_builds_browse(request):
         'completed_journey': 'Completed Journey',
     }
     for build in builds:
-        evidence = (
-            evidence_by_id.get((build['user_id'], build['game'], build['id']))
-            or evidence_by_name.get((build['user_id'], build['game'], build['name']))
-            or {'active': 0, 'completed': 0, 'bosses': 0}
-        )
+        evidence = evidence_by_id.get((build['user_id'], build['game'], build['id']))
+        if not evidence and build['game'] != 'dragons_dogma_2':
+            evidence = evidence_by_name.get((build['user_id'], build['game'], build['name']))
+        evidence = evidence or {'active': 0, 'completed': 0, 'bosses': 0}
         if evidence['completed']:
             evidence_state = 'completed_journey'
         elif evidence['active'] and evidence['bosses']:
@@ -15454,6 +15490,10 @@ def api_sl_builds_browse(request):
             build['detail_url'] = (
                 f"/soulslike/mortal-shell-2/builds/{build['share_token']}/"
             )
+        elif build['game'] == 'dragons_dogma_2':
+            build['detail_url'] = '/soulslike/builder/?' + urlencode({
+                'game': build['game'], 'view': build['share_token'],
+            })
         else:
             build['detail_url'] = '/soulslike/r2/'
 
