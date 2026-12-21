@@ -2843,3 +2843,28 @@ version, unknown location fallback, and links to verified destinations
 only. Preserve authorized Journey positives and never infer character
 ownership from the catalog or a name. Check all 50 records, character
 navigation and search, shared privacy and regression gates. No deployment.
+
+### December 21 · Player Hub artwork saves, editor change approved
+
+Player Hub Settings previews files in the browser. Save Profile uploads the
+icon, then the banner, then saves profile fields. An icon rejection exits the
+handler before it sends the banner request. On December 21, seven icon
+requests returned HTTP 400 with a 49-byte body, the exact response length of
+the icon size rejection. No paired banner upload reached the application.
+The isolated browser-handler replay reproduces the blocked banner request.
+
+Proposed for the shared Player Hub and Community Settings editor. Display
+the existing 2 MB icon and 5 MB banner limits beside the inputs. Save each
+selected image independently, identify the outcome of each image by name,
+and preserve a rejected field's existing saved image. Clear each successful
+selection so retry does not upload it again. Keep profile-field submission
+conditional on all requested images succeeding, with explicit feedback when
+profile fields still need saving. Retain the current endpoints, ownership
+checks, validation and caps.
+
+Verify two valid uploads persist after reopening, an oversized icon leaves
+the old icon intact and allows the valid banner to persist, and a retry
+uploads only the replacement icon. Check the reciprocal banner error,
+profile-only saves and owner-only upload access. Approval is for the shared
+editor behavior. The owner approved that behavior. Git and production
+actions retain their normal gates.
