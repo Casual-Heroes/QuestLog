@@ -693,9 +693,7 @@ async function submitAddPlatform() {
   }
 }
 
-async function uploadCommunityImage(communityId, field, fileInput) {
-  const file = fileInput.files[0];
-  if (!file) return null;
+async function uploadCommunityImage(communityId, field, file) {
   const fd = new FormData();
   fd.append('image', file);
   const r = await csrfFetch(`/api/upload/community/${communityId}/${field}/`, { method: 'POST', body: fd });
@@ -703,22 +701,47 @@ async function uploadCommunityImage(communityId, field, fileInput) {
   const ct = r.headers.get('content-type') || '';
   if (!ct.includes('application/json')) throw new Error(`Upload failed (${r.status})`);
   const d = await r.json();
-  if (!r.ok) throw new Error(d.error || 'Upload failed');
-  return d.icon_url || d.banner_url;
+  const url = d[`${field}_url`];
+  if (!r.ok || !d.success || !url) throw new Error(d.error || 'Upload failed');
+  return url;
 }
 
 async function saveEditCommunity() {
   const saveBtn = document.getElementById('editSaveBtn');
+  if (saveBtn.disabled) return;
   saveBtn.disabled = true;
   saveBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Saving...';
   const communityId = document.getElementById('editCommunityId').value;
+  const status = document.getElementById('communitySettingsStatus');
+  const imageResults = [];
 
   try {
-    // Upload images first if selected
-    const iconFile = document.getElementById('editIconFile');
-    const bannerFile = document.getElementById('editBannerFile');
-    if (iconFile.files[0]) await uploadCommunityImage(communityId, 'icon', iconFile);
-    if (bannerFile.files[0]) await uploadCommunityImage(communityId, 'banner', bannerFile);
+    status.textContent = 'Saving profile…';
+    const uploads = [['icon', 'Icon'], ['banner', 'Banner']].map(([field, label]) => {
+      const input = document.getElementById(`edit${label}File`);
+      return {field, label, input, file: input.files[0]};
+    });
+    let uploadFailed = false;
+    for (const {field, label, input, file} of uploads) {
+      if (!file) continue;
+      try {
+        const url = await uploadCommunityImage(communityId, field, file);
+        if (input.files[0] === file) {
+          input.value = '';
+          const preview = document.getElementById(input.dataset.previewTarget);
+          preview.src = url;
+          preview.classList.remove('hidden');
+        }
+        imageResults.push(`${label} saved.`);
+      } catch (error) {
+        imageResults.push(`${label} could not be saved. ${error.message || 'Upload failed.'}`);
+        uploadFailed = true;
+      }
+    }
+    if (uploadFailed) {
+      status.textContent = [...imageResults, 'Other profile changes still need to be saved.'].join(' ');
+      return;
+    }
 
     // Save text fields
     const payload = {
@@ -746,9 +769,9 @@ async function saveEditCommunity() {
     });
     const d = await r.json();
     if (!r.ok || !d.success) throw new Error(d.error || 'Save failed');
-    document.getElementById('communitySettingsStatus').textContent = 'Profile saved.';
+    status.textContent = [...imageResults, 'Profile saved.'].join(' ');
   } catch(e) {
-    document.getElementById('communitySettingsStatus').textContent = e.message || 'Could not save profile.';
+    status.textContent = [...imageResults, e.message || 'Could not save profile.'].join(' ');
   } finally {
     saveBtn.disabled = false;
     saveBtn.textContent = 'Save profile';
@@ -1118,9 +1141,9 @@ document.addEventListener('change', (event) => {
           <div class="community-settings-banner-frame">
             <img id="editBannerPreview" alt="Community banner preview" class="community-settings-banner hidden">
           </div>
-          <label class="community-action community-file-button">
-            <i class="fas fa-image" aria-hidden="true"></i> Replace banner
-            <input type="file" id="editBannerFile" accept="image/jpeg,image/png,image/webp" class="sr-only" data-preview-target="editBannerPreview" aria-label="Replace banner">
+          <label class="community-action community-file-button focus-within:ring-2 focus-within:ring-purple-400">
+            <i class="fas fa-image" aria-hidden="true"></i> Replace banner (max 5 MB)
+            <input type="file" id="editBannerFile" accept="image/jpeg,image/png,image/webp" class="sr-only" data-preview-target="editBannerPreview" aria-label="Replace banner, maximum 5 MB">
           </label>
         </div>
       </div>
@@ -1151,12 +1174,12 @@ document.addEventListener('change', (event) => {
         <summary class="community-accent">More profile settings</summary>
       <!-- Icon upload -->
       <div>
-        <label class="block text-sm font-medium text-gray-300 mb-2">Community Icon <span class="text-gray-500">(max 2MB)</span></label>
+        <p class="block text-sm font-medium text-gray-300 mb-2">Community Icon</p>
         <div class="flex items-center gap-3">
           <img id="editIconPreview" alt="Community icon preview" class="hidden w-16 h-16 rounded-lg object-cover border border-neutral-700">
-          <label class="cursor-pointer bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 rounded-lg px-4 py-2 text-sm text-gray-300 transition">
-            <i class="fas fa-upload mr-2"></i>Choose Icon
-            <input type="file" id="editIconFile" accept="image/jpeg,image/png,image/webp" class="hidden" data-preview-target="editIconPreview">
+          <label class="cursor-pointer bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 rounded-lg px-4 py-2 text-sm text-gray-300 transition focus-within:ring-2 focus-within:ring-purple-400">
+            <i class="fas fa-upload mr-2" aria-hidden="true"></i>Choose icon (max 2 MB)
+            <input type="file" id="editIconFile" accept="image/jpeg,image/png,image/webp" class="sr-only" data-preview-target="editIconPreview">
           </label>
         </div>
       </div>

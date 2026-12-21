@@ -159,3 +159,15 @@ GatheringPointBase to TerritoryType to PlaceName reference from
 `ffxiv-world-20261114-reference01`. Only zone labels changed in the catalog.
 Pin [GatheringZoneNamesTests](../app/test_ffxiv_gathering_zone_names.py)
 for placeholder detection and verified territories. Live acceptance pending.
+
+### December 21 · A rejected Player Hub icon aborts the banner save
+
+Open in production, fixed locally. The owner previewed both images and found their saved
+values unchanged after reopening. Seven production icon requests returned
+HTTP 400 with a response length matching the 2 MB size rejection. The UI
+exits before sending the banner request. The
+[pinned handler and upload regressions](../app/communities_social/tests/test_community_artwork.py)
+cover both partial failures, retry without a duplicate upload, a profile-only
+save, persisted artwork after reopening the fixture database, and non-owner
+denial. The handler check fails on the original template. Production
+acceptance requires reopening the existing hub after replacing both images.
