@@ -2,6 +2,7 @@ from contextlib import contextmanager
 from datetime import datetime
 from inspect import unwrap
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -168,6 +169,146 @@ class EventSeriesTests(SimpleTestCase):
                 policy = db.get(series.EventSeries, root_id)
                 self.assertTrue(policy.cancelled)
                 self.assertEqual(series.replenish(db, root, policy, NOW + 100 * DAY), [])
+
+    @contextmanager
+    def event_api(self):
+        @contextmanager
+        def fixture_db():
+            with Session(self.engine, expire_on_commit=False) as db:
+                yield db
+                db.commit()
+
+        def send(method, payload, event_id=None):
+            url = (reverse('questlog_web_api_community_event_detail', args=[42, event_id])
+                   if event_id else reverse('questlog_web_api_community_events', args=[42]))
+            request = RequestFactory().generic(
+                method, url, data=json.dumps(payload), content_type='application/json',
+            )
+            request.web_user = SimpleNamespace(id=7)
+            kwargs = {'event_id': event_id} if event_id else {}
+            return unwrap(resolve(url).func)(request, 42, **kwargs)
+
+        with (
+            patch.object(views_discovery, 'get_db_session', fixture_db),
+            patch.object(views_discovery, '_record_community_event_legacy'),
+            patch.object(group_access, 'schema_ready', return_value=False),
+            patch.object(views_discovery, 'time', SimpleNamespace(time=lambda: NOW)),
+        ):
+            yield send
+
+    def test_recurring_discord_series_uses_only_root_binding(self):
+        root_id = self.root.id
+        cases = [('weekly', False, True), ('biweekly', True, False), ('monthly', False, True)]
+        for cadence, started, legacy_child_flags in cases:
+            with self.subTest(cadence=cadence, started=started):
+                root = self.db.get(WebCommunityEvent, root_id)
+                policy = self.db.get(series.EventSeries, root_id)
+                root.recurrence = policy.cadence = cadence
+                root.starts_at = policy.anchor = NOW + (-DAY if started else DAY)
+                root.create_discord_event = True
+                root.discord_scheduled_event_id = '100'
+                root.discord_guild_id = '200'
+                events = [series.create_occurrence(
+                    root, cadence, NOW + day * DAY, series.details_from(root), NOW,
+                ) for day in (7, 21)]
+                for index, event in enumerate(events):
+                    event.create_discord_event = legacy_child_flags
+                    if cadence == 'monthly':
+                        event.discord_scheduled_event_id = str(101 + index)
+                        event.discord_guild_id = '200'
+                self.db.add_all(events)
+                self.db.flush()
+                child_ids = [event.id for event in events]
+                policy.ends_at = events[-1].starts_at
+                self.db.commit()
+
+                with self.event_api() as send, patch.object(
+                    views_discovery, '_sync_native_discord_event', return_value={'ok': True},
+                ) as sync:
+                    response = send('PUT', {'edit_scope': 'series', 'title': 'Updated series'}, child_ids[0])
+
+                with Session(self.engine) as db, db.begin():
+                    saved_root = db.get(WebCommunityEvent, root_id)
+                    root_title = saved_root.title
+                    saved_root.title = 'Fixture weekly'
+                    db.query(WebCommunityEvent).filter(WebCommunityEvent.id.in_(child_ids)).delete()
+                self.db.expire_all()
+
+                self.assertEqual(response.status_code, 200)
+                expected = child_ids + [root_id] if cadence == 'monthly' else [root_id]
+                self.assertCountEqual([call.args[2].id for call in sync.call_args_list], expected)
+                if started:
+                    self.assertEqual(root_title, 'Fixture weekly')
+                    self.assertEqual(sync.call_args.kwargs['series_details']['title'], 'Updated series')
+
+    def test_editing_a_weekly_occurrence_does_not_update_discord_series(self):
+        root = self.root
+        root.create_discord_event = True
+        root.discord_scheduled_event_id = '100'
+        occurrence = series.replenish(self.db, root, self.policy, NOW)[0]
+        occurrence.create_discord_event = True
+        root_id, occurrence_id = root.id, occurrence.id
+        self.db.commit()
+
+        with self.event_api() as send, patch.object(views_discovery, '_sync_native_discord_event') as sync:
+            for event_id in (root_id, occurrence_id):
+                response = send('PUT', {'edit_scope': 'occurrence', 'title': 'Local edit'}, event_id)
+                self.assertEqual(response.status_code, 200)
+            sync.assert_not_called()
+
+    def test_started_discord_series_patches_metadata_and_requires_a_binding(self):
+        root = self.root
+        root.starts_at = NOW - DAY
+        root.discord_guild_id = '200'
+        root.discord_scheduled_event_id = '100'
+        details = series.details_from(root)
+        details.update(title='Updated title', location='Updated location')
+
+        with (
+            patch.object(views_discovery, 'time', SimpleNamespace(time=lambda: NOW)),
+            patch.dict(os.environ, {'DISCORD_BOT_TOKEN': 'fixture-only'}),
+            patch('requests.patch', return_value=SimpleNamespace(
+                status_code=200, json=lambda: {'id': '100'},
+            )) as update,
+            patch('requests.post') as create,
+        ):
+            result = views_discovery._sync_native_discord_event(
+                self.db, SimpleNamespace(name='Fixture'), root, series_details=details,
+            )
+            payload = update.call_args.kwargs['json']
+            self.assertTrue(result['ok'])
+            self.assertTrue(update.call_args.args[0].endswith('/200/scheduled-events/100'))
+            self.assertEqual(set(payload), {'name', 'description', 'entity_metadata'})
+            self.assertEqual(payload['name'], 'Updated title')
+            self.assertEqual(payload['entity_metadata'], {'location': 'Updated location'})
+            self.assertEqual(root.title, 'Fixture weekly')
+            root.discord_scheduled_event_id = None
+            refused = views_discovery._sync_native_discord_event(
+                self.db, SimpleNamespace(name='Fixture'), root, series_details=details,
+            )
+            self.assertFalse(refused['ok'])
+            update.assert_called_once()
+            create.assert_not_called()
+
+    def test_series_validation_uses_authored_message_only(self):
+        event_id = self.root.id
+        self.db.commit()
+        error = series.SeriesError('Choose a valid time zone.')
+        error.args = ('Internal diagnostic from timezone provider',)
+        with self.event_api() as send, patch.object(series, 'parse_zone', side_effect=error):
+            created = send('POST', {'title': 'Fixture', 'recurrence': 'weekly',
+                                    'starts_at': NOW + DAY, 'never_ends': True})
+            edited = send('PUT', {'edit_scope': 'series'}, event_id)
+
+        for result in (created, edited):
+            self.assertEqual(result.status_code, 400)
+            self.assertEqual(json.loads(result.content)['error'], 'Choose a valid time zone.')
+
+        with self.event_api() as send:
+            for zone in ({'key': 'UTC'}, '/fixture/internal/zone'):
+                result = send('PUT', {'edit_scope': 'series', 'series_timezone': zone}, event_id)
+                self.assertEqual(result.status_code, 400)
+                self.assertEqual(json.loads(result.content)['error'], 'Choose a valid time zone.')
 
     def test_open_ended_creation_posts_only_one_discussion(self):
         self.db.commit()

@@ -218,3 +218,12 @@ Pin [the event series regressions](../app/communities_social/tests/test_event_se
 for one wall discussion, tab placement and deep links, bounded recurring
 generation, cancellation, scoped edits, authorization, RSVP conflicts,
 month ends and daylight-saving time. Production acceptance pending.
+
+PR 223 review follow-up. Legacy weekly children could each create another
+native Discord recurring event on a series edit. A started series also
+missed updates when its root had fallen out of QuestLog's upcoming dates.
+Pin the root-only Discord update, distinct monthly bindings, and the
+metadata-only PATCH for an elapsed root. CodeQL alerts 412 and 413 flagged
+exception rendering in create and series edit. Pin both paths to the
+explicit public validation message, including a diagnostic-bearing
+fixture exception and malformed time-zone inputs.

@@ -7,6 +7,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from sqlalchemy import BigInteger, Boolean, Column, ForeignKey, Integer, String, Text, inspect, or_
 
+from app.public_errors import PublicInputError
 from app.questlog_web.models import Base, WebCommunityEvent, WebCommunityEventRSVP
 
 
@@ -29,7 +30,7 @@ class EventSeries(Base):
     details = Column(Text, nullable=False)
 
 
-class SeriesError(ValueError):
+class SeriesError(PublicInputError):
     def __init__(self, message, *, status=400, confirmation=None):
         super().__init__(message)
         self.status = status
