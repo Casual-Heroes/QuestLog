@@ -73,6 +73,13 @@
 
   <!-- Hunt Marks Tab -->
   <div id="tab-content-hunts">
+    <section id="pkuucha-lookup" aria-labelledby="pkuucha-heading"
+             class="mb-4 rounded-xl border border-neutral-700 bg-neutral-900 p-4">
+      <p class="text-xs text-orange-400 font-semibold">HALICARNASSUS · A RANK</p>
+      <h2 id="pkuucha-heading" class="mt-1 text-lg font-semibold text-white">Pkuucha · Kozama’uka</h2>
+      <p id="pkuucha-status" role="status" class="mt-2 text-sm text-gray-200">Unknown</p>
+      <p class="mt-1 text-xs text-gray-400">Community reports from the last two minutes. You can check from any zone.</p>
+    </section>
     <div id="hunts-container"></div>
   </div>
 
@@ -304,11 +311,100 @@ function setExpFilter(exp) {
   render();
 }
 
+// The board's historical kill estimates cannot establish a recent sighting.
+const pkuucha = (() => {
+  const panel = document.getElementById('pkuucha-lookup');
+  const status = document.getElementById('pkuucha-status');
+  const labels = new Map([['sight', 'Sighting reported'], ['pull', 'Pull reported'], ['kill', 'Kill reported']]);
+  let request, expiry, poll;
+  let enabled = false;
+  let retryAt = 0;
+
+  function clearReport() {
+    clearTimeout(expiry);
+    status.textContent = 'Unknown';
+  }
+
+  function stop() {
+    clearTimeout(poll);
+    request?.abort();
+    request = null;
+    clearReport();
+    enabled = false;
+  }
+
+  async function refresh() {
+    if (!enabled) return;
+    clearTimeout(poll);
+    request?.abort();
+    if (retryAt > performance.now()) {
+      poll = setTimeout(refresh, retryAt - performance.now());
+      return;
+    }
+    const controller = new AbortController();
+    request = controller;
+    const start = performance.now();
+    const timeout = setTimeout(() => controller.abort(), 8000);
+    let delay = 15000;
+    try {
+      const response = await fetch('/api/ffxiv/hunt/halicarnassus/pkuucha/', {
+        signal: controller.signal, cache: 'no-store', credentials: 'omit', redirect: 'error',
+      });
+      if (response.status === 429 && request === controller) {
+        delay = 60000;
+        retryAt = performance.now() + delay;
+      }
+      if (!response.ok) throw new Error('Lookup unavailable');
+      const data = await response.json();
+      if (request !== controller || controller.signal.aborted) return;
+      clearReport();
+      if (data.mark !== 'Pkuucha' || data.world !== 'Halicarnassus' ||
+          data.zone !== "Kozama'uka" || data.source !== 'community' ||
+          data.status !== 'recent_report' || !labels.has(data.kind) ||
+          !Number.isSafeInteger(data.reported_at) || !Number.isFinite(data.server_time) ||
+          data.reported_at > data.server_time || data.expires_at !== data.reported_at + 120) return;
+      // Subtract the full round trip so a delayed reply never extends the report.
+      const left = (data.expires_at - data.server_time) * 1000 - (performance.now() - start);
+      if (left <= 0) return;
+      const time = new Date(data.reported_at * 1000).toLocaleTimeString();
+      status.textContent = labels.get(data.kind) + ' at ' + time;
+      expiry = setTimeout(clearReport, left);
+    } catch {
+      if (request === controller) clearReport();
+    } finally {
+      clearTimeout(timeout);
+      if (request === controller) {
+        request = null;
+        poll = setTimeout(refresh, delay);
+      }
+    }
+  }
+
+  function sync() {
+    const query = document.getElementById('searchInput').value.trim().toLowerCase().replaceAll('’', "'");
+    panel.hidden = activeTab !== 'hunts' || (activeExp !== 'all' && activeExp !== 'DT') ||
+      (activeWorld && activeWorld !== 'Halicarnassus') || (activeDC && activeDC !== 'Dynamis') ||
+      !('pkuucha'.includes(query) || "kozama'uka".includes(query));
+    if (panel.hidden || document.hidden || !navigator.onLine) return stop();
+    if (!enabled) {
+      enabled = true;
+      refresh();
+    }
+  }
+
+  window.addEventListener('pagehide', stop);
+  window.addEventListener('pageshow', sync);
+  window.addEventListener('offline', stop);
+  window.addEventListener('online', sync);
+  document.addEventListener('visibilitychange', sync);
+  return {sync, changed() { clearReport(); refresh(); }};
+})();
+
 // ── Card helpers ─────────────────────────────────────────────────────────────
 function getReportsForMark(huntKey) {
   const prefix = huntKey + ':';
   return Object.entries(TOD_MAP)
-    .filter(([k]) => k.startsWith(prefix))
+    .filter(([k]) => k.startsWith(prefix) && k !== 'a_pkuucha:Halicarnassus')
     .filter(([k, v]) => {
       if (activeWorld) return v.world === activeWorld;
       if (activeDC) return v.dc === activeDC;
@@ -388,7 +484,7 @@ function renderHuntCard(mark) {
             }).join('')}
             ${reports.length > 3 ? `<p class="text-xs text-gray-600">+${reports.length - 3} more worlds</p>` : ''}
           </div>
-        ` : `<p class="mt-2 text-xs text-gray-700 italic">No ToD reports yet</p>`)}
+        ` : `<p class="mt-2 text-xs text-gray-700 italic">${mark.key === 'a_pkuucha' && !document.getElementById('pkuucha-lookup').hidden ? 'See Halicarnassus reports above' : 'No ToD reports yet'}</p>`)}
       </div>
     </div>
     ${!isB ? `<div class="px-3 pb-3">${reportBtn}</div>` : ''}
@@ -451,6 +547,7 @@ function toggleExp(exp) {
 
 // ── Main render ───────────────────────────────────────────────────────────────
 function render() {
+  pkuucha.sync();
   const q          = (document.getElementById('searchInput')?.value || '').toLowerCase();
   const showB      = document.getElementById('showBRanks')?.checked;
   const showSS     = document.getElementById('showSSRanks')?.checked;
@@ -459,7 +556,8 @@ function render() {
     if (activeExp !== 'all' && m.expansion !== activeExp) return false;
     if (!showB  && m.rank === 'B')  return false;
     if (!showSS && m.rank === 'SS') return false;
-    if (q && !m.name.toLowerCase().includes(q) && !m.zone.toLowerCase().includes(q)) return false;
+    const term = m.key === 'a_pkuucha' ? q.trim().replaceAll('’', "'") : q;
+    if (term && !m.name.toLowerCase().includes(term) && !m.zone.toLowerCase().includes(term)) return false;
     return true;
   }
 
@@ -636,6 +734,7 @@ async function submitReport() {
         world: world,
         dc: dc,
       };
+      if (todKey === 'a_pkuucha:Halicarnassus') pkuucha.changed();
       closeModal();
       render();
     } else {
@@ -660,6 +759,7 @@ async function resetReport(huntKey, world) {
     const data = await res.json();
     if (data.ok) {
       delete TOD_MAP[`${huntKey}:${world}`];
+      if (huntKey === 'a_pkuucha' && world === 'Halicarnassus') pkuucha.changed();
       render();
     } else {
       alert(data.error || 'Failed to clear report.');
@@ -681,6 +781,7 @@ async function resetAllReports(huntKey) {
     });
     const data = await res.json();
     if (data.ok) {
+      if (huntKey === 'a_pkuucha') pkuucha.changed();
       Object.keys(TOD_MAP).forEach(k => {
         if (k.startsWith(huntKey + ':')) delete TOD_MAP[k];
       });

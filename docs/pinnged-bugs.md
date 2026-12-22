@@ -171,3 +171,27 @@ cover both partial failures, retry without a duplicate upload, a profile-only
 save, persisted artwork after reopening the fixture database, and non-owner
 denial. The handler check fails on the original template. Production
 acceptance requires reopening the existing hub after replacing both images.
+
+### December 21 · Hunt Board places Pkuucha in the wrong territory
+
+Open on Server A. The a_pkuucha entry in app/ffxiv/views_ffxiv_hunts.py
+labels Urqopacha (1187). The reviewed hunt mapping for NotoriousMonster
+245 and Name 13443 specifies territory 1188, Kozama'uka. Supersede the
+zone in the December 20 synthetic example. Acceptance requires checking
+the catalog and rendered mark against territory 1188. Native Base 17792
+and live delivery still require independent evidence.
+
+Isolated Server A fix on December 21. Pin the territory and exact public
+report fields in app.ffxiv.tests.test_pkuucha and the rendered card,
+expired replies, filter changes and offline behavior in
+app/ffxiv/tests/pkuucha_browser.py. Halicarnassus sightings and pulls
+previously used the kill timer. Require the separate recent report label
+and suppress that timer for this pair. Production verification remains open.
+
+### December 21 · FFXIV regression fixtures lagged behind main
+
+The route inventory omitted nine existing Tracker paths. The quest
+directory denial assertion passed no database to the registry lookup.
+Reproduced both on 3b42e62b66c0. Keep the strict route comparison in
+test_route_contract and exercise the unchanged denial assertion with
+an empty release table in test_quest_directory. Isolated tests only.

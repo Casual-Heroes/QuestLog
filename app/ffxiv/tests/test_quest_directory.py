@@ -7,6 +7,10 @@ from unittest.mock import patch
 
 from django.test import RequestFactory, SimpleTestCase, override_settings
 from django.urls import resolve
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session
+
+from app.alfador_ai.research_sessions_schema import releases
 
 from app.alfador_ai import ffxiv_research, research_broker
 from app.alfador_ai.protocol import Denied
@@ -92,4 +96,8 @@ class QuestDirectoryTests(SimpleTestCase):
         ):
             validator.validate({'session_id': 'A' * 43, 'call_key': 'B' * 43,
                                 'operation': operation, 'arguments': arguments})
-        self.assertFalse(research_broker.game_allowed(None, 'ffxiv', 'public'))
+        engine = create_engine('sqlite://')
+        self.addCleanup(engine.dispose)
+        releases.create(engine)
+        with Session(engine) as registry:
+            self.assertFalse(research_broker.game_allowed(registry, 'ffxiv', 'public'))

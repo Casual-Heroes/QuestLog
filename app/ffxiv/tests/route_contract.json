@@ -120,6 +120,10 @@
     "route": "api/ffxiv/hunt/clear/"
   },
   {
+    "name": "api_ffxiv_pkuucha",
+    "route": "api/ffxiv/hunt/halicarnassus/pkuucha/"
+  },
+  {
     "name": "api_ffxiv_hunt_report",
     "route": "api/ffxiv/hunt/report/"
   },
@@ -217,6 +221,14 @@
   },
   {
     "name": null,
+    "route": "api/v1/alfador-tracker/ffxiv/collection-producer/observations/"
+  },
+  {
+    "name": null,
+    "route": "api/v1/alfador-tracker/ffxiv/collection-producer/state/"
+  },
+  {
+    "name": null,
     "route": "api/v1/alfador-tracker/ffxiv/companion/collections/openapi/"
   },
   {
@@ -234,6 +246,22 @@
   {
     "name": null,
     "route": "api/v1/alfador-tracker/ffxiv/companion/journeys/<str:journey_id>/state/"
+  },
+  {
+    "name": null,
+    "route": "api/v1/alfador-tracker/ffxiv/death-producer/events/"
+  },
+  {
+    "name": null,
+    "route": "api/v1/alfador-tracker/ffxiv/death-producer/state/"
+  },
+  {
+    "name": null,
+    "route": "api/v1/alfador-tracker/ffxiv/duty-producer/events/"
+  },
+  {
+    "name": null,
+    "route": "api/v1/alfador-tracker/ffxiv/duty-producer/state/"
   },
   {
     "name": null,
@@ -297,6 +325,10 @@
   },
   {
     "name": null,
+    "route": "api/v1/alfador-tracker/ffxiv/journeys/<str:journey_id>/verified-collections/"
+  },
+  {
+    "name": null,
     "route": "api/v1/alfador-tracker/ffxiv/journeys/<str:journey_id>/watchlist-snapshots/"
   },
   {
@@ -322,6 +354,14 @@
   {
     "name": null,
     "route": "api/v1/alfador-tracker/ffxiv/planning/v1/openapi/"
+  },
+  {
+    "name": null,
+    "route": "api/v1/alfador-tracker/ffxiv/watchlist-producer/snapshots/"
+  },
+  {
+    "name": null,
+    "route": "api/v1/alfador-tracker/ffxiv/watchlist-producer/state/"
   },
   {
     "name": null,
