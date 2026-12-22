@@ -195,3 +195,15 @@ directory denial assertion passed no database to the registry lookup.
 Reproduced both on 3b42e62b66c0. Keep the strict route comparison in
 test_route_contract and exercise the unchanged denial assertion with
 an empty release table in test_quest_directory. Isolated tests only.
+
+### December 21 · Temporary owner acceptance of Pillow CVE-2026-137940
+
+The owner accepted the worker-crash risk from GHSA-rr9w-vmjp-9cg9 on
+Pillow 13.0.0 for PR 222 and subsequent changes pending a fixed release.
+Pillow rates this Low and GitHub Reviewed rates it Moderate. The dependency
+is still affected. Keep the complete pip-audit output and a visible warning.
+Run scripts/security/test_pillow_risk.py. Only the exact sole finding in
+both scans qualifies. Block on other findings, incomplete data, higher
+severity, any newer PyPI release, an available fix or January 3, 2027 UTC.
+Upgrade Pillow, rerun the full audit and remove this decision once fixed.
+No other release or deployment is approved by this decision.
