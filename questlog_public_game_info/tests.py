@@ -1,6 +1,7 @@
 """Offline fixtures only; never authorizes or mutates a live player account."""
 from contextlib import contextmanager
 import copy
+from hashlib import sha256
 import importlib.util
 import io
 import json
@@ -374,6 +375,17 @@ class FailureIsolationTests(unittest.TestCase):
 
 
 class SemanticSearchTests(unittest.TestCase):
+    def test_activation_contract_pin_and_semantic_extension_both_validate(self):
+        legacy = broker.specification()
+        serialized = (json.dumps(legacy, indent=2, sort_keys=True)+'\n').encode()
+        self.assertEqual(sha256(serialized).hexdigest(),
+                         'fa23d58d4d93ea0ef23977ddc5302c891db51f1a8b0a3cac971c96a91640b8d2')
+        combined = broker.specification(include_semantic=True)['components']['schemas']
+        for name in ('PublicGameRequest','PublicGameResult'):
+            Draft202012Validator.check_schema(combined[name])
+            extension=combined[name]['oneOf'][-1]
+            self.assertEqual(extension['properties']['operation']['const'],broker.SEMANTIC_OPERATION)
+
     def test_existing_core_discovery_contract_is_unchanged_with_pilot_enabled(self):
         enabled={**config(),'semantic_search_enabled':True}
         with patch.object(broker,'configuration',return_value=enabled), \

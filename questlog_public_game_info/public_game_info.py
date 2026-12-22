@@ -26,6 +26,7 @@ CURRENT_REQUEST_ID=ContextVar('public_info_request_id',default='none')
 ROOT='/api/v1/alfador-ai/game-info/'
 CONFIG=Path('/etc/questlog-public-game-info.json')
 CONTRACT=Path(__file__).with_name('public_game_info.openapi.json')
+SEMANTIC_CONTRACT=Path(__file__).with_name('public_game_semantic.openapi.json')
 AWARDS=Path(__file__).with_name('public_game_awards.json')
 OPERATIONS=('catalog_search','catalog_details','release_calendar','catalog_references','steam_news','steam_reviews','game_awards')
 SEMANTIC_OPERATION='catalog_semantic_search'
@@ -77,18 +78,17 @@ def configuration():
 
 def specification(*, include_semantic=False):
     document=json.loads(CONTRACT.read_bytes())
-    if not include_semantic:
+    if include_semantic:
         schemas=document['components']['schemas']
+        extension=json.loads(SEMANTIC_CONTRACT.read_bytes())
         for name in ('PublicGameRequest','PublicGameResult'):
-            schemas[name]['oneOf']=[
-                branch for branch in schemas[name]['oneOf']
-                if branch['properties']['operation']['const']!=SEMANTIC_OPERATION
-            ]
+            schemas[name]['oneOf'].append(extension[name])
     return document
 
 
 def validate_request(request):
-    schemas=specification(include_semantic=True)['components']['schemas']
+    semantic=isinstance(request,dict) and request.get('operation')==SEMANTIC_OPERATION
+    schemas=specification(include_semantic=semantic)['components']['schemas']
     validator=Draft202012Validator({**schemas['PublicGameRequest'],'components':{'schemas':schemas}})
     if not validator.is_valid(request) or len(canonical(request))>MAX_INPUT:raise Denied('invalid_request',400)
     try:
@@ -233,7 +233,7 @@ def execute(authorization,request,request_id=None):
         'fresh_until':fresh_until,'coverage':'partial' if value['partial'] else 'bounded','untrusted_data':True,
         'operation':operation,'data':value['data']}
     if len(canonical(result))>MAX_OUTPUT:raise Denied('response_too_large',413)
-    schemas=specification(include_semantic=True)['components']['schemas']
+    schemas=specification(include_semantic=operation==SEMANTIC_OPERATION)['components']['schemas']
     if not Draft202012Validator({**schemas['PublicGameResult'],'components':{'schemas':schemas}}).is_valid(result):raise Denied('provider_unavailable',503)
     return result
 

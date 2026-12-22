@@ -2957,7 +2957,7 @@ scheduled cache refresh.
 Use the existing authenticated public game-info envelope and execute route.
 The existing manifest and served OpenAPI document retain the legacy contract.
 The updated Core client opts into catalog_semantic_search using the extended
-schema in the source tree and its own rollout switch, after confirming the
+schema extension in the source tree and its own rollout switch, after confirming the
 Server A pilot is active. The operation takes a standalone natural-language
 game query of 2 to 300 characters and an optional limit of 1 to 5. It returns
 data.matches in recommendation order, using the existing Game schema and
