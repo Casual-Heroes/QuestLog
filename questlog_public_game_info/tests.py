@@ -1,11 +1,13 @@
 """Offline fixtures only; never authorizes or mutates a live player account."""
 from contextlib import contextmanager
 import copy
+from hashlib import sha256
 import importlib.util
 import io
 import json
 from pathlib import Path
 import secrets
+import stat
 import os
 from tempfile import TemporaryDirectory
 import sys
@@ -370,6 +372,155 @@ class FailureIsolationTests(unittest.TestCase):
             target=Path(directory)/'real';target.mkdir(mode=0o700)
             link=Path(directory)/'link';link.symlink_to(target)
             with patch.object(module,'DIRECTORY',link),self.assertRaises(RuntimeError):module.cache.backend()
+
+
+class SemanticSearchTests(unittest.TestCase):
+    def test_activation_contract_pin_and_semantic_extension_both_validate(self):
+        legacy = broker.specification()
+        serialized = (json.dumps(legacy, indent=2, sort_keys=True)+'\n').encode()
+        self.assertEqual(sha256(serialized).hexdigest(),
+                         'fa23d58d4d93ea0ef23977ddc5302c891db51f1a8b0a3cac971c96a91640b8d2')
+        combined = broker.specification(include_semantic=True)['components']['schemas']
+        for name in ('PublicGameRequest','PublicGameResult'):
+            Draft202012Validator.check_schema(combined[name])
+            extension=combined[name]['oneOf'][-1]
+            self.assertEqual(extension['properties']['operation']['const'],broker.SEMANTIC_OPERATION)
+
+    def test_existing_core_discovery_contract_is_unchanged_with_pilot_enabled(self):
+        enabled={**config(),'semantic_search_enabled':True}
+        with patch.object(broker,'configuration',return_value=enabled), \
+             patch.object(broker,'session',database), \
+             patch.object(broker.research_policy,'enabled',return_value=True):
+            def get(suffix):
+                start_response=Mock()
+                body=wsgi.application({'REQUEST_METHOD':'GET','PATH_INFO':broker.ROOT+suffix},start_response)
+                self.assertEqual(start_response.call_args.args[0],'200 OK')
+                return json.loads(b''.join(body))
+
+            self.assertEqual(get('manifest/')['operations'],[
+                'catalog_search','catalog_details','release_calendar','catalog_references',
+                'steam_news','steam_reviews','game_awards',
+            ])
+            self.assertEqual(broker.digest(get('openapi/')),
+                             '70ad5ec7fca8180875f1cb584f63d0ce772e81d72c965fdfe4cc9529451b3ef3')
+
+    def test_existing_operator_config_needs_no_changes(self):
+        document={**config(),'consent_purpose_approved':True,'shared_budget_verified':True,
+                  'refresh_enabled':False,'watchlist':[]}
+        file=Mock(parents=[])
+        file.lstat.return_value=SimpleNamespace(st_uid=0,st_mode=stat.S_IFREG|0o644)
+        file.stat.return_value=SimpleNamespace(st_mode=stat.S_IFREG|0o644,st_size=256)
+        file.is_symlink.return_value=False
+        with patch.object(broker,'CONFIG',file):
+            for enabled in (None,False,True):
+                if enabled is not None:
+                    document['semantic_search_enabled']=enabled
+                file.read_bytes.return_value=json.dumps(document).encode()
+                result=broker.configuration()
+                self.assertIs(result['enabled'],True)
+                self.assertIs(result.get('semantic_search_enabled',False),bool(enabled))
+            document['semantic_search_enabled']='yes'
+            file.read_bytes.return_value=json.dumps(document).encode()
+            with self.assertRaises(Denied):
+                broker.configuration()
+
+    def test_semantic_query_is_bounded_and_cannot_select_tools(self):
+        def validate(args):
+            return broker.validate_request(request(broker.SEMANTIC_OPERATION,args))
+
+        validate({'query':'cozy farming with fishing','limit':2})
+        for args in ({'query':' ','limit':2}, {'query':'x'*301}, {'query':'some games','limit':6},
+                     {'query':'some games','tool':'query'}, {'query':'some games','fields':['*']}):
+            with self.subTest(args=args),self.assertRaises(Denied):
+                validate(args)
+
+    def test_default_off_never_calls_provider(self):
+        with patch.object(broker,'session',database), \
+             patch.object(broker,'authorize',return_value=(1,grant(),config())), \
+             patch.object(broker,'provider_read') as fetch:
+            with self.assertRaises(Denied) as denied:
+                broker.execute({},request(broker.SEMANTIC_OPERATION,{'query':'fantasy RPGs'}))
+        self.assertEqual(denied.exception.code,'not_enabled')
+        fetch.assert_not_called()
+
+    def test_only_public_matches_return_after_second_authorization(self):
+        enabled={**config(),'semantic_search_enabled':True}
+        enabled['cache_seconds'][broker.SEMANTIC_OPERATION]=1800
+        public_match=data.game(row(),NOW)
+        result={'data':{'matches':[public_match]},'partial':False,'fetched_at':NOW}
+        payload=request(broker.SEMANTIC_OPERATION,{'query':'fantasy RPGs'})
+        with patch.object(broker,'session',database),patch.object(broker.time,'time',return_value=NOW), \
+             patch.object(broker.service,'rate'),patch.object(broker.service,'audit') as audit, \
+             patch.object(broker,'provider_read',return_value=result), \
+             patch.object(broker,'authorize',side_effect=[(1,grant(),enabled),(1,grant(),enabled)]):
+            actual=broker.execute({},payload)
+        self.assertEqual(actual['source'],'igdb_mcp')
+        self.assertEqual(actual['data'],result['data'])
+        self.assertIs(actual['untrusted_data'],True)
+        self.assertNotIn('fantasy RPGs',json.dumps(actual))
+        audit.assert_called_once()
+
+        with patch.object(broker,'session',database),patch.object(broker.service,'rate'), \
+             patch.object(broker.service,'audit') as audit,patch.object(broker,'provider_read',return_value=result), \
+             patch.object(broker,'authorize',side_effect=[(1,grant(),enabled),(1,grant(),config())]):
+            with self.assertRaises(Denied) as denied:
+                broker.execute({},payload)
+        self.assertEqual(denied.exception.code,'not_enabled')
+        audit.assert_not_called()
+
+    def test_semantic_cooldown_leaves_keyword_search_usable(self):
+        broker.cache.clear()
+        self.addCleanup(broker.cache.clear)
+        broker.cache.set('public-game-info:cooldown:igdb_mcp',NOW+60)
+        value={'data':{'matches':[]},'partial':False,'fetched_at':NOW}
+        with patch.object(broker,'fetch',return_value=value) as fetch:
+            with self.assertRaises(Denied):
+                broker.provider_read(broker.SEMANTIC_OPERATION,{'query':'some games'}, {},NOW)
+            self.assertEqual(broker.provider_read('catalog_search',{'query':'game'},broker.DEFAULT_TTLS,NOW),value)
+        fetch.assert_called_once_with('catalog_search',{'query':'game'})
+
+    def test_worker_uses_fixed_tool_and_accepts_only_bound_game_ids(self):
+        init={'protocolVersion':provider.MCP_PROTOCOL}
+        raw={'structuredContent':{'results':[{'game':{'id':2},'content':'Untrusted match explanation'},
+                                            {'game':{'id':1}}, {'game':{'id':2}}]}}
+        settings=dict(mcp_client_id='fixture-id',mcp_client_secret=secrets.token_hex(16))
+        auth=dict(access_token=secrets.token_hex(24))
+        with patch.object(provider,'read',side_effect=[auth,init,None,raw]) as read:
+            self.assertEqual(provider.mcp_game_ids(Mock(),settings,'some games',3),[2,1])
+        token_call,initialize,notice,call=read.call_args_list
+        self.assertEqual(token_call.args[2],'https://mcp-auth.igdb.com/oauth2/token')
+        self.assertEqual(token_call.kwargs['data']['scope'],'igdb-mcp/read')
+        self.assertEqual([entry.kwargs['json']['method'] for entry in (initialize,notice,call)],
+                         ['initialize','notifications/initialized','tools/call'])
+        self.assertEqual(call.kwargs['json']['params'],
+                         {'name':'semantic_search_games','arguments':{'query':'some games','limit':3,'fields':['id']}})
+        raw['structuredContent']['results'][0]['game']['id']='2);fields *'
+        with patch.object(provider,'read',side_effect=[auth,init,None,raw]):
+            with self.assertRaises(provider.Failure):
+                provider.mcp_game_ids(Mock(),settings,'some games',3)
+
+    def test_projection_keeps_semantic_order_and_rejects_unrequested_records(self):
+        instance=provider.Provider(Mock(),{},NOW)
+        other={**row(),'id':2,'name':'Second synthetic game','slug':'second-synthetic-game'}
+        with patch.object(provider,'mcp_game_ids',return_value=[2,1]),patch.object(instance,'igdb',return_value=[row(),other]):
+            projected,partial=instance.execute(broker.SEMANTIC_OPERATION,{'query':'some games'})
+        self.assertEqual([game['igdb_id'] for game in projected['matches']],[2,1])
+        self.assertFalse(partial)
+        with patch.object(provider,'mcp_game_ids',return_value=[2]),patch.object(instance,'igdb',return_value=[row()]):
+            with self.assertRaises(provider.Failure):
+                instance.execute(broker.SEMANTIC_OPERATION,{'query':'some games'})
+
+    def test_sse_response_is_bounded_and_matches_rpc_id(self):
+        row={'jsonrpc':'2.0','id':2,'result':{'structuredContent':{'results':[]}}}
+        response=Mock(status_code=200,headers={'Content-Type':'text/event-stream'})
+        payload=b'data: '+json.dumps(row).encode()+b'\r\n\r\n'
+        response.iter_content.return_value=[payload[:-3],payload[-3:]]
+        self.assertEqual(provider.mcp_result(response,2),row['result'])
+        with self.assertRaises(provider.Failure):
+            provider.mcp_result(response,1)
+        response.iter_content.return_value=[b'x'*(provider.MCP_MAX_RESPONSE+1)]
+        with self.assertRaises(provider.Failure):
+            provider.mcp_result(response,2)
 
 
 if __name__=='__main__':unittest.main()

@@ -227,3 +227,14 @@ metadata-only PATCH for an elapsed root. CodeQL alerts 412 and 413 flagged
 exception rendering in create and series edit. Pin both paths to the
 explicit public validation message, including a diagnostic-bearing
 fixture exception and malformed time-zone inputs.
+
+### December 22 · IGDB pilot can interrupt legacy game-info discovery and activation
+
+The candidate initially changed the operation list and OpenAPI document that
+Core r229 compares exactly. It also changed the legacy document hash used by
+the Server A activation tool, which would stop at contract_changed. The
+corrected candidate keeps the served and checked-in legacy contracts intact
+and loads the semantic schema separately. Preserve the
+[legacy manifest, schema digest and activation-pin regressions](../questlog_public_game_info/tests.py)
+with the pilot enabled, plus the exact broker origin check after cutover.
+Production activation is pending.

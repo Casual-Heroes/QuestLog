@@ -6,6 +6,7 @@ No actor credentials, DB, caller URL, arbitrary query or filesystem path accepte
 from datetime import datetime, timezone
 import json
 from pathlib import Path
+import re
 import sys
 import time
 from urllib.parse import urlsplit
@@ -34,7 +35,7 @@ def escaped(value):
 
 def read(http,method,url,**kwargs):
     provider={'api.igdb.com':'igdb','id.twitch.tv':'igdb','store.steampowered.com':'steam_store',
-        'api.steampowered.com':'steam_api'}.get(urlsplit(url).hostname)
+        'api.steampowered.com':'steam_api','mcp.igdb.com':'igdb_mcp','mcp-auth.igdb.com':'igdb_mcp'}.get(urlsplit(url).hostname)
     try:return _read(http,method,url,provider,**kwargs)
     except Failure as exc:
         if exc.provider is None:exc.provider=provider
@@ -43,12 +44,13 @@ def read(http,method,url,**kwargs):
     except requests.RequestException:raise Failure(provider=provider,reason='upstream_connection') from None
 
 
-def _read(http,method,url,provider,**kwargs):
+def _read(http,method,url,provider,*,decode=None,**kwargs):
     with http.request(method,url,timeout=(1.5,2.5),allow_redirects=False,stream=True,**kwargs) as response:
         if response.status_code==429:
             delay=response.headers.get('Retry-After','30')
             raise Failure('rate_limited',int(delay) if delay.isascii() and delay.isdecimal() and len(delay)<=5 else 30,
                 provider=provider,reason='upstream_rate_limit',status=429)
+        if decode is not None and response.status_code in (200,202,204):return decode(response)
         if response.status_code!=200:raise Failure(provider=provider,reason='upstream_http',status=response.status_code)
         size=0;chunks=[]
         for block in response.iter_content(32768):
@@ -57,6 +59,114 @@ def _read(http,method,url,provider,**kwargs):
             chunks.append(block)
         try:return json.loads(b''.join(chunks))
         except (ValueError,UnicodeError):raise Failure() from None
+
+
+MCP_URL = 'https://mcp.igdb.com/mcp'
+MCP_PROTOCOL = '2025-03-26'
+MCP_MAX_RESPONSE = 256 * 1024
+
+
+def mcp_result(response, request_id):
+    if request_id is None:
+        return None
+    if response.status_code != 200:
+        raise Failure()
+    sse = response.headers.get('Content-Type', '').split(';', 1)[0] == 'text/event-stream'
+    body = b''
+    total = 0
+
+    def parse(payload):
+        value = json.loads(payload)
+        if not isinstance(value, dict) or value.get('jsonrpc') != '2.0':
+            raise Failure()
+        if sse and 'method' in value and 'id' not in value:
+            return None
+        if type(value.get('id')) is not int or value['id'] != request_id:
+            raise Failure()
+        result = value.get('result')
+        if 'error' in value or not isinstance(result, dict):
+            raise Failure()
+        return result
+
+    try:
+        for chunk in response.iter_content(4096):
+            total += len(chunk)
+            if total > MCP_MAX_RESPONSE:
+                raise Failure()
+            body += chunk
+            if not sse:
+                continue
+            body = body.replace(b'\r\n', b'\n')
+            while b'\n\n' in body:
+                event, body = body.split(b'\n\n', 1)
+                payload = b'\n'.join(line[5:].lstrip(b' ') for line in event.split(b'\n')
+                                     if line.startswith(b'data:'))
+                if payload:
+                    result = parse(payload)
+                    if result is not None:
+                        return result
+        if not sse:
+            return parse(body)
+    except (ValueError, RecursionError):
+        raise Failure() from None
+    raise Failure()
+
+
+def mcp_game_ids(http, config, query, limit):
+    """The only MCP tool this worker can call is public game discovery."""
+    client_id = config.get('mcp_client_id')
+    secret = config.get('mcp_client_secret')
+    if not client_id or not secret:
+        raise Failure('provider_unconfigured', provider='igdb_mcp')
+    auth = read(http, 'POST', 'https://mcp-auth.igdb.com/oauth2/token',
+                auth=(client_id, secret),
+                data={'grant_type': 'client_credentials', 'scope': 'igdb-mcp/read'})
+    token = auth.get('access_token') if isinstance(auth, dict) else None
+    if not isinstance(token, str) or not re.fullmatch(r'[A-Za-z0-9._~+/=-]{1,8192}', token):
+        raise Failure(provider='igdb_mcp')
+    headers = {'Authorization': 'Bearer ' + token, 'Client-ID': client_id,
+               'Accept': 'application/json, text/event-stream'}
+
+    def rpc(method, request_id=None, **params):
+        message = {'jsonrpc': '2.0', 'method': method}
+        if request_id is not None:
+            message['id'] = request_id
+        if params:
+            message['params'] = params
+
+        def decode(response):
+            result = mcp_result(response, request_id)
+            if method == 'initialize':
+                session_id = response.headers.get('Mcp-Session-Id')
+                if session_id is not None:
+                    if not re.fullmatch(r'[!-~]{1,256}', session_id):
+                        raise Failure()
+                    headers['Mcp-Session-Id'] = session_id
+            return result
+
+        return read(http, 'POST', MCP_URL, json=message, headers=headers.copy(), decode=decode)
+
+    init = rpc('initialize', 1, protocolVersion=MCP_PROTOCOL, capabilities={},
+               clientInfo={'name': 'QuestLog', 'version': '1.0'})
+    if init.get('protocolVersion') != MCP_PROTOCOL:
+        raise Failure(provider='igdb_mcp')
+    headers['MCP-Protocol-Version'] = MCP_PROTOCOL
+    rpc('notifications/initialized')
+    result = rpc('tools/call', 2, name='semantic_search_games',
+                 arguments={'query': query, 'limit': limit, 'fields': ['id']})
+    structured = result.get('structuredContent')
+    rows = structured.get('results') if isinstance(structured, dict) else None
+    if result.get('isError', False) is not False or not isinstance(rows, list) or len(rows) > limit:
+        raise Failure(provider='igdb_mcp')
+    ids = []
+    for row in rows:
+        game = row.get('game') if isinstance(row, dict) else None
+        game_id = projection.integer(game.get('id'), 1, 2147483647) if isinstance(game, dict) else None
+        if game_id is None:
+            raise Failure(provider='igdb_mcp')
+        if game_id not in ids:
+            ids.append(game_id)
+    return ids
 
 
 class Provider:
@@ -97,6 +207,16 @@ class Provider:
 
     def execute(self,operation,args):
         limit=args.get('limit',25);offset=args.get('offset',0)
+        if operation=='catalog_semantic_search':
+            ids=mcp_game_ids(self.http,self.config,args['query'].strip(),args.get('limit',5))
+            if not ids:return {'matches':[]},False
+            rows=self.igdb('games','fields '+FIELDS+';where id = ('+','.join(map(str,ids))+');limit '+str(len(ids))+';')
+            required=set(ids)
+            if any(not projection.integer(row.get('id'),1,2147483647) or row['id'] not in required for row in rows):
+                raise Failure(provider='igdb')
+            matches={row['id']:projection.game(row,self.now) for row in rows}
+            if len(matches)!=len(rows):raise Failure(provider='igdb')
+            return {'matches':[matches[i] for i in ids if i in matches]},len(matches)!=len(ids)
         if operation=='catalog_references':
             endpoint='release_date_regions' if args['kind']=='regions' else args['kind']
             field='region' if args['kind']=='regions' else 'name'
