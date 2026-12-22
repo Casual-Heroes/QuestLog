@@ -3,7 +3,9 @@ import time
 import re
 import logging
 from django.shortcuts import render
-from django.http import JsonResponse
+from django.http import HttpRequest, JsonResponse
+from django.views.decorators.cache import never_cache
+from django_ratelimit.decorators import ratelimit
 from django.views.decorators.http import require_POST, require_GET
 from app.db import get_db_session
 from app.ffxiv.models import WebFfxivHuntReport, WebFfxivHuntSub
@@ -62,7 +64,7 @@ HUNT_MARKS = [
     {'key':'s_atticus',               'name':'Atticus the Primogenitor',   'rank':'S','expansion':'DT', 'zone':'Heritage Found',               'min_respawn_h':72,'max_respawn_h':120,'rewards':'Nuts, Centurio Seals','notes':'Spawn trigger: craft HQ Rroneek Steak in zone'},
     {'key':'s_the_forecaster',        'name':'The Forecaster',             'rank':'S','expansion':'DT', 'zone':'Living Memory',                'min_respawn_h':72,'max_respawn_h':120,'rewards':'Nuts, Centurio Seals','notes':'Spawn trigger: cast Blue Mage Northerlies at spawn point'},
     # ── Dawntrail A-Ranks ────────────────────────────────────────────────────
-    {'key':'a_pkuucha',               'name':'Pkuucha',                    'rank':'A','expansion':'DT', 'zone':'Urqopacha',                    'min_respawn_h':4,'max_respawn_h':6,'rewards':'Nuts, Seals','notes':''},
+    {'key':'a_pkuucha',               'name':'Pkuucha',                    'rank':'A','expansion':'DT', "zone":"Kozama'uka",                    'min_respawn_h':4,'max_respawn_h':6,'rewards':'Nuts, Seals','notes':''},
     {'key':'a_sugarra',               'name':'Sugarra',                    'rank':'A','expansion':'DT', 'zone':"Kozama'uka",                   'min_respawn_h':4,'max_respawn_h':6,'rewards':'Nuts, Seals','notes':''},
     {'key':'a_tlacotl',               'name':'Tlacotl',                    'rank':'A','expansion':'DT', 'zone':"Yak T'el",                     'min_respawn_h':4,'max_respawn_h':6,'rewards':'Nuts, Seals','notes':''},
     {'key':'a_keheniheyamewi',        'name':'Keheniheyamewi',             'rank':'A','expansion':'DT', 'zone':'Shaaloani',                    'min_respawn_h':4,'max_respawn_h':6,'rewards':'Nuts, Seals','notes':''},
@@ -335,6 +337,41 @@ EVENT_KEY_MAP = {e['key']: e for e in NOTABLE_EVENTS}
 # ---------------------------------------------------------------------------
 # Views
 # ---------------------------------------------------------------------------
+
+PKUUCHA_WORLD = 'Halicarnassus'
+PKUUCHA_MAX_AGE = 120
+
+
+@never_cache
+@require_GET
+@ratelimit(key='ip', rate='30/m', method='GET', block=False)
+def api_ffxiv_pkuucha(request: HttpRequest) -> JsonResponse:
+    """Return only the recent community report for this fixed mark and world."""
+    if request.limited:
+        return JsonResponse({'error': 'rate_limited'}, status=429, headers={'Retry-After': '60'})
+    if request.META.get('QUERY_STRING'):
+        return JsonResponse({'error': 'unexpected_query'}, status=400)
+
+    report = WebFfxivHuntReport
+    with get_db_session() as db:
+        row = db.query(report.world, report.hunt_key, report.event_type, report.reported_at).filter_by(
+            world=PKUUCHA_WORLD, hunt_key='a_pkuucha',
+        ).one_or_none()
+
+    now = time.time()
+    result = {
+        'mark': 'Pkuucha', 'world': PKUUCHA_WORLD, 'zone': HUNT_KEY_MAP['a_pkuucha']['zone'],
+        'source': 'community', 'server_time': now, 'status': 'unknown',
+        'kind': None, 'reported_at': None, 'expires_at': None,
+    }
+    # Recheck exact strings even on case-insensitive database collations.
+    if (row and row.world == PKUUCHA_WORLD and row.hunt_key == 'a_pkuucha'
+            and row.event_type in ('sight', 'pull', 'kill')
+            and type(row.reported_at) is int and 0 <= now - row.reported_at < PKUUCHA_MAX_AGE):
+        result.update(status='recent_report', kind=row.event_type, reported_at=row.reported_at,
+                      expires_at=row.reported_at + PKUUCHA_MAX_AGE)
+    return JsonResponse(result)
+
 
 @add_web_user_context
 def ffxiv_hunt_board(request):

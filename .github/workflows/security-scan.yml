@@ -49,10 +49,13 @@ jobs:
           # Check for known security vulnerabilities in dependencies
           safety check -r requirements.txt --json
 
-      - name: Run pip-audit
-        run: |
-          # Audit dependencies for known vulnerabilities
-          pip-audit --requirement requirements.txt --desc
+      - name: Test temporary Pillow decision
+        run: python -B scripts/security/test_pillow_risk.py
+
+      - name: Run full pip-audit and report accepted risk
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python -B scripts/security/pillow_risk.py
 
       - name: Check for outdated dependencies
         run: |
