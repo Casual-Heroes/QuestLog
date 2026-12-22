@@ -47,7 +47,7 @@ def application(environ,start_response):
             return [raw]
         data=parse(environ)
         candidate=data.get('request')
-        if isinstance(candidate,dict) and candidate.get('operation') in broker.OPERATIONS:operation=candidate['operation']
+        if isinstance(candidate,dict) and candidate.get('operation') in (*broker.OPERATIONS,broker.SEMANTIC_OPERATION):operation=candidate['operation']
         result=broker.execute(data['authorization'],data['request'],request_id=correlation)
     except Denied as exc:
         retry=getattr(exc,'retry_after',30)

@@ -657,6 +657,43 @@
                 "format": "uuid"
               },
               "operation": {
+                "const": "catalog_semantic_search"
+              },
+              "arguments": {
+                "type": "object",
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 300
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 5
+                  }
+                },
+                "required": [
+                  "query"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "request_key",
+              "operation",
+              "arguments"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "request_key": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "operation": {
                 "const": "catalog_search"
               },
               "arguments": {
@@ -1038,6 +1075,115 @@
       },
       "PublicGameResult": {
         "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "schema": {
+                "const": "questlog.alfador-ai.public-game-info.v1"
+              },
+              "request_key": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "request_digest": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "subject_id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{43}$"
+              },
+              "grant_id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{43}$"
+              },
+              "device_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "consent_version": {
+                "const": "alfador-ai-connect-v3"
+              },
+              "token_expires_at": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4102444800
+              },
+              "source": {
+                "const": "igdb_mcp"
+              },
+              "freshness": {
+                "enum": [
+                  "fresh",
+                  "stale"
+                ]
+              },
+              "fetched_at": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4102444800
+              },
+              "checked_at": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4102444800
+              },
+              "fresh_until": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4102444800
+              },
+              "coverage": {
+                "enum": [
+                  "bounded",
+                  "partial"
+                ]
+              },
+              "untrusted_data": {
+                "const": true
+              },
+              "operation": {
+                "const": "catalog_semantic_search"
+              },
+              "data": {
+                "type": "object",
+                "properties": {
+                  "matches": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/Game"
+                    },
+                    "maxItems": 5
+                  }
+                },
+                "required": [
+                  "matches"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "schema",
+              "request_key",
+              "request_digest",
+              "subject_id",
+              "grant_id",
+              "device_id",
+              "consent_version",
+              "token_expires_at",
+              "source",
+              "freshness",
+              "fetched_at",
+              "checked_at",
+              "fresh_until",
+              "coverage",
+              "untrusted_data",
+              "operation",
+              "data"
+            ],
+            "additionalProperties": false
+          },
           {
             "type": "object",
             "properties": {

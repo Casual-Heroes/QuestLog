@@ -28,10 +28,11 @@ CONFIG=Path('/etc/questlog-public-game-info.json')
 CONTRACT=Path(__file__).with_name('public_game_info.openapi.json')
 AWARDS=Path(__file__).with_name('public_game_awards.json')
 OPERATIONS=('catalog_search','catalog_details','release_calendar','catalog_references','steam_news','steam_reviews','game_awards')
+SEMANTIC_OPERATION='catalog_semantic_search'
 MAX_INPUT=16384;MAX_OUTPUT=131072
 DEFAULT_TTLS={'catalog_search':21600,'catalog_details':21600,'release_calendar':21600,
     'catalog_references':21600,'steam_news':1800,'steam_reviews':21600,'game_awards':21600}
-PROVIDERS={'igdb','steam_store','steam_api'}
+PROVIDERS={'igdb_mcp','igdb','steam_store','steam_api'}
 REASONS={'upstream_timeout','upstream_connection','upstream_http','upstream_rate_limit',
     'invalid_response','mapping_unavailable','worker_failure','local_capacity','worker_timeout','provider_cooldown'}
 
@@ -57,23 +58,37 @@ def configuration():
         if path.is_symlink() or info.st_uid!=0 or info.st_mode & 0o022:raise Denied('not_enabled',403)
     if not stat.S_ISREG(CONFIG.stat().st_mode) or CONFIG.stat().st_size>8192:raise Denied('not_enabled',403)
     value=json.loads(CONFIG.read_bytes())
-    if set(value)!={'enabled','owner_ids','consent_purpose_approved','shared_budget_verified','cache_seconds','refresh_enabled','watchlist'}:raise Denied('not_enabled',403)
+    required={'enabled','owner_ids','consent_purpose_approved','shared_budget_verified','cache_seconds','refresh_enabled','watchlist'}
+    if not isinstance(value,dict) or set(value)-{'semantic_search_enabled'}!=required:raise Denied('not_enabled',403)
+    if type(value.get('semantic_search_enabled',False)) is not bool:raise Denied('not_enabled',403)
     if (type(value['enabled']) is not bool or not isinstance(value['owner_ids'],list) or not 1<=len(value['owner_ids'])<=100
         or any(type(x) is not int or x<=0 for x in value['owner_ids'])
         or any(type(value[k]) is not bool for k in ('consent_purpose_approved','shared_budget_verified','refresh_enabled'))
-        or set(value['cache_seconds'])!=set(OPERATIONS)
+        or not isinstance(value['cache_seconds'],dict) or set(value['cache_seconds'])!=set(OPERATIONS)
         or any(type(x) is not int or not 60<=x<=21600 for x in value['cache_seconds'].values())):raise Denied('not_enabled',403)
     value['enabled']=value['enabled'] and value['consent_purpose_approved'] and value['shared_budget_verified']
     if not isinstance(value['watchlist'],list) or len(value['watchlist'])>20:raise Denied('not_enabled',403)
-    for item in value['watchlist']:validate_request(item)
+    for item in value['watchlist']:
+        validate_request(item)
+        if item['operation']==SEMANTIC_OPERATION:raise Denied('not_enabled',403)
+    value['cache_seconds'][SEMANTIC_OPERATION]=1800
     return value
 
 
-def specification():return json.loads(CONTRACT.read_bytes())
+def specification(*, include_semantic=False):
+    document=json.loads(CONTRACT.read_bytes())
+    if not include_semantic:
+        schemas=document['components']['schemas']
+        for name in ('PublicGameRequest','PublicGameResult'):
+            schemas[name]['oneOf']=[
+                branch for branch in schemas[name]['oneOf']
+                if branch['properties']['operation']['const']!=SEMANTIC_OPERATION
+            ]
+    return document
 
 
 def validate_request(request):
-    schemas=specification()['components']['schemas']
+    schemas=specification(include_semantic=True)['components']['schemas']
     validator=Draft202012Validator({**schemas['PublicGameRequest'],'components':{'schemas':schemas}})
     if not validator.is_valid(request) or len(canonical(request))>MAX_INPUT:raise Denied('invalid_request',400)
     try:
@@ -117,6 +132,8 @@ def fetch(operation,args):
     from app.utils.igdb import _client
     from .provider_budget import admission,Busy
     config={'client_id':_client.client_id,'client_secret':_client.client_secret}
+    if operation==SEMANTIC_OPERATION:
+        config.update(mcp_client_id=os.getenv('IGDB_MCP_CLIENT_ID'),mcp_client_secret=os.getenv('IGDB_MCP_SECRET'))
     # Calendar uses two IGDB queries; reserve both before bounded child I/O.
     # The file admission already covers website and Corvus IGDB I/O. Nesting
     # Corvus' non-waiting one-second discovery cooldown rejected normal tool bursts.
@@ -173,6 +190,7 @@ def provider_read(operation,args,ttls,now):
     if cached and (not args.get('refresh') or now-cached['fetched_at']<30) and now<cached['fetched_at']+ttls[operation]:return cached
     # No per-actor state/request/receipt is stored in this shared public cache.
     dependencies=() if operation=='game_awards' else ('igdb','steam_api') if operation in ('steam_news','steam_reviews') else ('igdb',)
+    if operation==SEMANTIC_OPERATION:dependencies=('igdb_mcp','igdb')
     for provider in dependencies:
         cooldown=cache.get('public-game-info:cooldown:'+provider)
         if type(cooldown) is int and cooldown>now:
@@ -189,8 +207,10 @@ def provider_read(operation,args,ttls,now):
 
 def execute(authorization,request,request_id=None):
     validate_request(request);now=int(time.time())
+    operation=request['operation']
     with session() as db:
         owner,initial,config=authorize(db,authorization,now)
+        if operation==SEMANTIC_OPERATION and not config.get('semantic_search_enabled'):raise Denied('not_enabled',403)
         service.rate(db,'public-info-owner:'+str(owner),6,now)
         service.rate(db,'public-info-grant:'+initial['grant_id'],6,now)
     started=time.monotonic()
@@ -201,23 +221,26 @@ def execute(authorization,request,request_id=None):
     with session() as db:
         now=int(time.time());final_owner,final,current_config=authorize(db,authorization,now)
         if final_owner!=owner or final!=initial:raise Denied('invalid_token',401)
+        if operation==SEMANTIC_OPERATION and not current_config.get('semantic_search_enabled'):raise Denied('not_enabled',403)
         service.audit(db,'public_game_info_read',owner=owner,grant=final['grant_id'],now=now,request_id=request_id)
-    operation=request['operation'];fetched=value['fetched_at']
+    fetched=value['fetched_at']
     fresh_until=fetched+min(config['cache_seconds'][operation],current_config['cache_seconds'][operation])
     source='steam_news' if operation=='steam_news' else 'steam_reviews' if operation=='steam_reviews' else 'official_awards' if operation=='game_awards' else 'igdb'
+    if operation==SEMANTIC_OPERATION:source='igdb_mcp'
     result={'schema':'questlog.alfador-ai.public-game-info.v1','request_key':request['request_key'],'request_digest':digest(request),
         **{k:final[k] for k in ('subject_id','grant_id','device_id','consent_version')},'token_expires_at':final['expires_at'],
         'source':source,'freshness':'fresh' if now<fresh_until else 'stale','fetched_at':fetched,'checked_at':now,
         'fresh_until':fresh_until,'coverage':'partial' if value['partial'] else 'bounded','untrusted_data':True,
         'operation':operation,'data':value['data']}
     if len(canonical(result))>MAX_OUTPUT:raise Denied('response_too_large',413)
-    schemas=specification()['components']['schemas']
+    schemas=specification(include_semantic=True)['components']['schemas']
     if not Draft202012Validator({**schemas['PublicGameResult'],'components':{'schemas':schemas}}).is_valid(result):raise Denied('provider_unavailable',503)
     return result
 
 
 def descriptor():
-    enabled=configuration()['enabled']
+    config=configuration()
+    enabled=config['enabled']
     if enabled:
         try:
             with session() as db:enabled=bool(research_policy.enabled(db))

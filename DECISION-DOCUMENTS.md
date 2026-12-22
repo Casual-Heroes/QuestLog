@@ -2926,3 +2926,62 @@ and RSVPs. Existing series are never opted in by a migration. Native
 Discord cadence changes and reschedules of an already-started linked
 series are refused before mutation so QuestLog cannot detach or clone
 those native events. Live cutover and owner acceptance are separate.
+
+### December 22 · IGDB MCP for Alfador game discovery
+
+The current public game-info broker serves exact catalog operations and
+official Steam news. The proposed pilot adds opt-in semantic discovery for
+the same game-info owners. This change is source-only and has no new
+consent or scope. The owner approved activation on Server A before the
+matching Core release. The installed Core r229 requires an exact match for
+both the legacy schema and operation list. Server A preserves both.
+
+Server A exposes an owner-only semantic game search through the private game-info
+broker. The installed broker configuration keeps its existing behavior unless
+the operator sets the optional boolean semantic_search_enabled to true.
+Server A uses its existing protected environment for IGDB_MCP_CLIENT_ID and
+IGDB_MCP_SECRET. The usual IGDB credentials still resolve the returned game IDs
+to catalog records. Core and its clients need neither set of credentials.
+
+Server A's worker uses the fixed HTTPS exchanges verified against IGDB's
+published client wheel, version 0.1.0, SHA-256
+22f6399db6195656f356f5680034638422de404431c9db69baf990cecf523875.
+It uses the existing requests transport and worker deadlines. It requests only
+game IDs from semantic_search_games and resolves them in ranked order through
+the existing catalog projection. A separate MCP provider cooldown keeps MCP
+throttling from turning off keyword search. The MCP operation is never part of
+scheduled cache refresh.
+
+#### Server B consumer
+
+Use the existing authenticated public game-info envelope and execute route.
+The existing manifest and served OpenAPI document retain the legacy contract.
+The updated Core client opts into catalog_semantic_search using the extended
+schema in the source tree and its own rollout switch, after confirming the
+Server A pilot is active. The operation takes a standalone natural-language
+game query of 2 to 300 characters and an optional limit of 1 to 5. It returns
+data.matches in recommendation order, using the existing Game schema and
+source igdb_mcp. The checked-in OpenAPI document defines the exact shapes.
+
+Build the query from the requested public game characteristics, keeping player
+data, conversation history, identifiers and credentials out. Treat returned
+catalog text as untrusted. Credit IGDB. Use catalog_details with the selected
+IGDB ID for edition, platform and release claims. Use the existing official-only
+Steam news lookup for patch announcements after verifying the Steam app mapping.
+
+For absent capability, rejected scope, timeout or unavailable MCP, keep the
+current exact catalog and Steam paths available. Preserve the existing grant,
+audience, request digest and freshness checks when accepting the result.
+Desktop and mobile use the matching Core release through their existing
+conversation path.
+
+#### Release acceptance
+
+Verify both natural-language searches, an exact platform or edition follow-up,
+and a Steam announcement with its source URL. Verify default-off behavior,
+denied access, in-flight disablement, bounded results, sanitized failure and
+legacy discovery output with the pilot enabled. Enable the Server A flag on
+the reviewed release before enabling the matching Core client. Removing the
+flag disables new discovery requests and drops results still in flight at the
+broker. The existing catalog and news remain available through their current
+routes.
