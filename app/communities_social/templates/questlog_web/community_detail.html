@@ -344,10 +344,6 @@
     </div>
     <div id="communityPanelEvents" data-community-panel="events" role="tabpanel" aria-labelledby="communityTabEvents" class="hidden">
       <p id="communityEventsEmpty" class="community-muted py-4 hidden">No scheduled events.</p>
-    </div>
-
-    <!-- WALL TAB -->
-    <div id="communityPanelWall" data-community-panel="wall" role="tabpanel" aria-labelledby="communityTabWall" class="hidden space-y-4">
 
       <div id="communityEventContent">
       <!-- Community events - header always visible to owner, list shown when events exist -->
@@ -438,13 +434,17 @@
             </div>
             <div>
               <label class="block text-xs text-gray-400 mb-1">Repeat</label>
-              <select id="evRecurrence" class="w-full bg-neutral-800 border border-neutral-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-indigo-500 transition">
+              <select id="evRecurrence" data-csp-change="updateEventRecurrence()" class="w-full bg-neutral-800 border border-neutral-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-indigo-500 transition">
                 <option value="none">Does not repeat</option>
                 <option value="weekly">Weekly</option>
                 <option value="biweekly">Every 2 weeks</option>
                 <option value="monthly">Monthly</option>
               </select>
             </div>
+            <label id="evNeverEndsWrap" class="hidden flex items-center gap-2 text-sm text-gray-300">
+              <input type="checkbox" id="evNeverEnds" class="w-4 h-4 rounded">
+              Never ends
+            </label>
             <label class="flex items-center gap-2 text-xs text-gray-400 cursor-pointer select-none">
               <input type="checkbox" id="evWebhook" class="w-4 h-4 rounded">
               <span>Post announcement to the event webhook(s)</span>
@@ -467,7 +467,10 @@
         </div>
       </div>
       </div>
+    </div>
 
+    <!-- WALL TAB -->
+    <div id="communityPanelWall" data-community-panel="wall" role="tabpanel" aria-labelledby="communityTabWall" class="hidden space-y-4">
       <!-- Composer (shown if can post) -->
       <div id="wallComposer" class="hidden bg-neutral-900 border border-neutral-800 rounded-2xl overflow-hidden">
         <div class="px-4 pt-4 pb-2">
@@ -694,6 +697,7 @@ document.addEventListener('DOMContentLoaded', function() {
   let isMember = false;
   let communityHasDiscordBot = false;
   let communityHasEventWebhook = false;
+  let seriesReady = false;
 
   window.wallLoaded = false;
   window.lfgLoaded = false;
@@ -705,6 +709,7 @@ document.addEventListener('DOMContentLoaded', function() {
   function communityTabFromHash() {
     const hash = window.location.hash;
     if (hash === '#wall' || hash.startsWith('#post-')) return 'wall';
+    if (/^#event-\d+$/.test(hash)) return 'events';
     const requested = hash.slice(1);
     return communityTabs.includes(requested) ? requested : 'overview';
   }
@@ -728,9 +733,6 @@ document.addEventListener('DOMContentLoaded', function() {
     const games = document.getElementById('gamesSection');
     const gameDestination = document.getElementById(selectedTab === 'games' ? 'communityPanelGames' : 'communityOverviewGames');
     if (games.parentElement !== gameDestination) gameDestination.append(games);
-    const events = document.getElementById('communityEventContent');
-    const eventDestination = document.getElementById(selectedTab === 'events' ? 'communityPanelEvents' : 'communityPanelWall');
-    if (events.parentElement !== eventDestination) eventDestination.prepend(events);
 
     if (settings.updateHistory) {
       const nextUrl = selectedTab === 'overview'
@@ -2011,7 +2013,8 @@ document.addEventListener('DOMContentLoaded', function() {
       + '</button>'
       + (ev.can_manage
         ? '<div class="ml-auto flex items-center gap-2">'
-            + '<button data-csp-click="openEditEvent(' + ev.id + ')" class="flex items-center gap-1 text-xs text-gray-500 hover:text-indigo-400 transition"><svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>Edit</button>'
+            + '<button data-csp-click="openEditEvent(' + ev.id + ')" class="flex items-center gap-1 text-xs text-gray-500 hover:text-indigo-400 transition"><svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>' + (ev.recurrence !== 'none' ? 'Edit this occurrence' : 'Edit') + '</button>'
+            + (seriesReady && ev.recurrence !== 'none' ? '<button type="button" data-csp-click="openEditEvent(' + ev.id + ',\'series\')">Edit series</button>' : '')
             + '<button data-csp-click="cancelEvent(' + ev.id + ')" class="text-xs text-gray-600 hover:text-red-400 transition">Cancel event</button>'
             + (ev.recurrence && ev.recurrence !== 'none'
                 ? '<button data-csp-click="cancelEventSeries(' + ev.id + ')" class="text-xs text-gray-600 hover:text-red-500 font-semibold transition">Cancel series</button>'
@@ -2053,6 +2056,16 @@ document.addEventListener('DOMContentLoaded', function() {
           + '</div>'
           + '<div><label class="text-xs text-gray-400 mb-1 block">Description</label>'
             + '<textarea id="ev-edit-desc-' + ev.id + '" rows="2" maxlength="500" class="w-full bg-neutral-900 border border-neutral-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-indigo-500 transition resize-none">' + escapeHtml(ev.description || '') + '</textarea></div>'
+          + (seriesReady && ev.recurrence !== 'none'
+            ? '<fieldset id="ev-edit-series-' + ev.id + '" class="hidden space-y-2">'
+              + '<legend class="text-sm font-semibold">Series schedule</legend>'
+              + '<label class="block text-xs">Repeat <select id="ev-edit-repeat-' + ev.id + '" class="bg-neutral-900">'
+              + Object.entries(RECUR_LABELS).map(([value, label]) => '<option value="' + value + '"' +
+                (value === ev.recurrence ? ' selected' : '') + '>' + label + '</option>').join('')
+              + '</select></label><label class="block text-xs"><input type="checkbox" id="ev-edit-never-' + ev.id + '"' +
+                (ev.never_ends ? ' checked' : '') + '> Never ends</label>'
+              + '<p class="text-xs text-gray-400">Changes apply to upcoming dates. Schedule time zone: ' + escapeHtml(ev.series_timezone) + '.</p>'
+              + '</fieldset>' : '')
           + '<div class="flex gap-2">'
             + '<button data-csp-click="submitEditEvent(' + ev.id + ')" class="flex-1 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold rounded-xl transition">Save Changes</button>'
             + '<button data-csp-click="closeEditEvent(' + ev.id + ')" class="px-4 py-2 bg-neutral-700 hover:bg-neutral-600 text-gray-300 text-sm rounded-xl transition">Cancel</button>'
@@ -2080,16 +2093,27 @@ document.addEventListener('DOMContentLoaded', function() {
     return el;
   }
 
-  window.openEditEvent = function(eventId) {
+  window.updateEventRecurrence = function() {
+    const repeats = document.getElementById('evRecurrence').value !== 'none';
+    document.getElementById('evNeverEndsWrap').classList.toggle('hidden', !seriesReady || !repeats);
+    if (!repeats) document.getElementById('evNeverEnds').checked = false;
+  };
+
+  window.openEditEvent = function(eventId, scope) {
     const form = document.getElementById('ev-edit-' + eventId);
     if (!form) return;
+    form.dataset.editScope = scope || 'occurrence';
+    const seriesFields = document.getElementById('ev-edit-series-' + eventId);
+    if (seriesFields) seriesFields.classList.toggle('hidden', form.dataset.editScope !== 'series');
     // Pre-fill datetime-local from current starts_at stored in ev-date span
     // We need to get the raw ts - store it as data attribute on the card
     const card = document.getElementById('event-' + eventId);
     if (card && card.dataset.startsAt) {
       const dt = new Date(parseInt(card.dataset.startsAt) * 1000);
       dt.setMinutes(dt.getMinutes() - dt.getTimezoneOffset());
-      document.getElementById('ev-edit-date-' + eventId).value = dt.toISOString().slice(0, 16);
+      const dateInput = document.getElementById('ev-edit-date-' + eventId);
+      dateInput.defaultValue = dt.toISOString().slice(0, 16);
+      dateInput.value = dateInput.defaultValue;
     }
     form.classList.remove('hidden');
     form.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -2102,11 +2126,13 @@ document.addEventListener('DOMContentLoaded', function() {
 
   window.submitEditEvent = async function(eventId) {
     const title = document.getElementById('ev-edit-title-' + eventId).value.trim();
-    const dateVal = document.getElementById('ev-edit-date-' + eventId).value;
+    const dateInput = document.getElementById('ev-edit-date-' + eventId);
+    const dateVal = dateInput.value !== dateInput.defaultValue ? dateInput.value : '';
     const errEl = document.getElementById('ev-edit-err-' + eventId);
     if (!title) { errEl.textContent = 'Title is required.'; errEl.classList.remove('hidden'); return; }
     const editedGame = _editEvGameSelected[eventId];
     const payload = {
+      edit_scope: document.getElementById('ev-edit-' + eventId).dataset.editScope,
       title: title,
       activity_type: document.getElementById('ev-edit-type-' + eventId).value,
       location: document.getElementById('ev-edit-location-' + eventId).value.trim(),
@@ -2118,14 +2144,24 @@ document.addEventListener('DOMContentLoaded', function() {
     if (dateVal) {
       payload.starts_at = Math.floor(new Date(dateVal).getTime() / 1000);
     }
+    if (payload.edit_scope === 'series') {
+      payload.recurrence = document.getElementById('ev-edit-repeat-' + eventId).value;
+      payload.never_ends = document.getElementById('ev-edit-never-' + eventId).checked;
+    }
     try {
-      const r = await csrfFetch('/api/communities/' + communityId + '/events/' + eventId + '/', {
+      const send = () => csrfFetch('/api/communities/' + communityId + '/events/' + eventId + '/', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
+      let r = await send();
+      let d = await r.json();
+      if (r.status === 409 && d.series_confirmation && confirm(d.error)) {
+        payload.series_confirmation = d.series_confirmation;
+        r = await send();
+        d = await r.json();
+      }
       if (!r.ok) {
-        const d = await r.json();
         errEl.textContent = d.error || 'Save failed.'; errEl.classList.remove('hidden'); return;
       }
       // Update displayed values without full reload
@@ -2150,10 +2186,13 @@ document.addEventListener('DOMContentLoaded', function() {
       closeEditEvent(eventId);
       errEl.classList.add('hidden');
       loadEvents();
+      const discordFailure = (d.discord_events || []).find(result => result && !result.ok);
+      if (discordFailure) alert(discordFailure.error || 'Saved on QuestLog. Discord could not update the event.');
     } catch(e) { errEl.textContent = 'Request failed.'; errEl.classList.remove('hidden'); }
   };
 
   async function loadEvents() {
+    if (document.querySelector('#eventsList [id^="ev-edit-"][data-edit-scope]:not(.hidden)')) return;
     // Always show the header for owners (so they can schedule)
     if (isOwner) {
       document.getElementById('gameNightsHeader').classList.remove('hidden');
@@ -2163,8 +2202,11 @@ document.addEventListener('DOMContentLoaded', function() {
       if (!r.ok) return;
       const d = await r.json();
       canManageGroupEvents = Boolean(d.can_manage);
+      seriesReady = Boolean(d.series_ready);
+      updateEventRecurrence();
       document.getElementById('createEventBtn').classList.toggle('hidden', !canManageGroupEvents);
       const events = d.events || [];
+      if (document.querySelector('#eventsList [id^="ev-edit-"][data-edit-scope]:not(.hidden)')) return;
       if (canManageGroupEvents) document.getElementById('gameNightsHeader').classList.remove('hidden');
       document.getElementById('communityEventsEmpty').classList.toggle('hidden', Boolean(events.length));
       const section = document.getElementById('eventsSection');
@@ -2174,6 +2216,14 @@ document.addEventListener('DOMContentLoaded', function() {
         section.classList.remove('hidden');
         list.innerHTML = '';
         events.forEach(function(ev) { list.appendChild(buildEventCard(ev)); });
+        const hash = window.location.hash;
+        if (hash !== list.dataset.openedEvent && /^#event-\d+$/.test(hash)) {
+          const target = document.getElementById(hash.slice(1));
+          if (target) {
+            target.scrollIntoView({block: 'start'});
+            list.dataset.openedEvent = hash;
+          }
+        }
       } else {
         section.classList.add('hidden');
         list.innerHTML = '';
@@ -2349,6 +2399,8 @@ document.addEventListener('DOMContentLoaded', function() {
       duration_mins: parseInt(document.getElementById('evDuration').value),
       max_attendees: parseInt(document.getElementById('evMax').value) || null,
       recurrence: document.getElementById('evRecurrence').value,
+      never_ends: seriesReady && document.getElementById('evNeverEnds').checked,
+      series_timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
       send_webhook: document.getElementById('evWebhook').checked,
       create_discord_event: discordNative,
     };
@@ -2367,6 +2419,7 @@ document.addEventListener('DOMContentLoaded', function() {
       document.getElementById('evDesc').value = '';
       document.getElementById('evMax').value = '';
       document.getElementById('evRecurrence').value = 'none';
+      updateEventRecurrence();
       document.getElementById('evActivityType').value = 'game_night';
       document.getElementById('evLocation').value = '';
       document.getElementById('evWebhook').checked = isOwner && communityHasEventWebhook;

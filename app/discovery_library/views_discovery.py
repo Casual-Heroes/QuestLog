@@ -7,6 +7,7 @@ import re
 import time
 import asyncio
 import logging
+from types import SimpleNamespace
 from urllib.parse import urlsplit
 
 from app.public_errors import PublicInputError, public_validation_message
@@ -4038,7 +4039,7 @@ def _discord_event_failure(event, message):
     return {'ok': False, 'status': 'failed', 'error': message}
 
 
-def _discord_event_payload(community, event):
+def _discord_event_metadata(community, event):
     location = (event.location or community.name or 'QuestLog Community')[:100]
     description_parts = [f'Activity: {_event_activity_label(event)}']
     if event.game_tag_name:
@@ -4046,18 +4047,24 @@ def _discord_event_payload(community, event):
     if event.description:
         description_parts.append(event.description)
     description_parts.append(
-        f'RSVP on QuestLog: https://questlog.casual-heroes.com/communities/{_community_slug(community.name)}/#wall'
+        f'RSVP on QuestLog: https://questlog.casual-heroes.com/communities/{_community_slug(community.name)}/#event-{event.id}'
     )
-    payload = {
-        'channel_id': None,
+    return {
         'entity_metadata': {'location': location},
         'name': event.title[:100],
+        'description': '\n\n'.join(description_parts)[:1000],
+    }
+
+
+def _discord_event_payload(community, event):
+    payload = {
+        **_discord_event_metadata(community, event),
+        'channel_id': None,
         'privacy_level': 2,  # GUILD_ONLY
         'scheduled_start_time': _discord_event_iso(event.starts_at),
         'scheduled_end_time': _discord_event_iso(
             event.starts_at + (event.duration_mins or 120) * 60
         ),
-        'description': '\n\n'.join(description_parts)[:1000],
         'entity_type': 3,  # EXTERNAL
     }
     recurrence_rule = _discord_event_recurrence_rule(event)
@@ -4107,9 +4114,12 @@ def _recover_discord_event_binding(response, event):
     return matches[0] if len(matches) == 1 else None
 
 
-def _sync_native_discord_event(db, community, event, action='upsert'):
+def _sync_native_discord_event(db, community, event, action='upsert', *, series_details=None):
     """Create, update, or delete the actual Discord server event."""
     import requests as _requests
+
+    if series_details is not None and not event.discord_scheduled_event_id:
+        return _discord_event_failure(event, 'The existing Discord series binding is unavailable.')
 
     guild_id = event.discord_guild_id or _discord_event_target(db, community)
     token = os.getenv('DISCORD_BOT_TOKEN', '').strip()
@@ -4157,7 +4167,11 @@ def _sync_native_discord_event(db, community, event, action='upsert'):
             event.discord_sync_error = None
             return {'ok': True, 'status': 'cancelled'}
 
-        payload = _discord_event_payload(community, event)
+        if series_details is not None and event.starts_at <= int(time.time()):
+            # Edit the live Discord series without resubmitting its elapsed start or recurrence rule.
+            payload = _discord_event_metadata(community, SimpleNamespace(id=event.id, **series_details))
+        else:
+            payload = _discord_event_payload(community, event)
         if event.discord_scheduled_event_id:
             response = _requests.patch(
                 f'{base_url}/{event.discord_scheduled_event_id}',
@@ -4317,7 +4331,7 @@ def api_community_events(request, community_id, event_id=None):
     PUT  /api/communities/<id>/events/<eid>/    - edit event (owner only)
     DELETE /api/communities/<id>/events/<eid>/  - cancel event (owner only)
     """
-    from app.communities_social import group_access, group_alerts
+    from app.communities_social import event_series, group_access, group_alerts
 
     with get_db_session() as db:
         community = db.query(WebCommunity).filter_by(id=community_id, is_active=True, is_banned=False).first()
@@ -4331,6 +4345,8 @@ def api_community_events(request, community_id, event_id=None):
         is_owner = bool(user_id and source_primary.owner_id == user_id)
         can_manage = is_owner or group_access.officer(db, source_primary, source_rows, request.web_user)
         now = int(time.time())
+
+        series_ready = event_series.schema_ready(db)
 
         if request.method == 'GET':
             # Return upcoming + recent past events
@@ -4355,7 +4371,15 @@ def api_community_events(request, community_id, event_id=None):
                 ).all()
                 my_rsvps = {r.event_id: r.status for r in rows}
 
+            series_ids = {e.recurrence_parent_id or e.id for e in events if e.recurrence in event_series.CADENCES}
+            policies = {}
+            if series_ready and series_ids:
+                policies = {row.root_id: row for row in db.query(event_series.EventSeries).filter(
+                    event_series.EventSeries.root_id.in_(series_ids),
+                ).all()}
+
             def serialize_event(e):
+                policy = policies.get(e.recurrence_parent_id or e.id)
                 return {
                     'id': e.id,
                     'title': e.title,
@@ -4375,13 +4399,16 @@ def api_community_events(request, community_id, event_id=None):
                     'is_past': _community_event_has_ended(e, now),
                     'recurrence': e.recurrence or 'none',
                     'recurrence_parent_id': e.recurrence_parent_id,
+                    **({'series_timezone': policy.zone if policy else 'UTC'} if can_manage else {}),
+                    'never_ends': bool(policy and policy.ends_at is None and not policy.cancelled),
                     'create_discord_event': bool(e.create_discord_event),
                     'discord_sync_status': e.discord_sync_status or '',
                     'discord_sync_error': e.discord_sync_error or '',
                     'discord_scheduled_event_id': e.discord_scheduled_event_id or '',
                 }
 
-            return JsonResponse({'events': [serialize_event(e) for e in events], 'can_manage': can_manage})
+            return JsonResponse({'events': [serialize_event(e) for e in events], 'can_manage': can_manage,
+                                 'series_ready': series_ready})
 
         if not can_manage:
             return JsonResponse({'error': 'Group event permission required'}, status=403)
@@ -4393,6 +4420,8 @@ def api_community_events(request, community_id, event_id=None):
             except (json.JSONDecodeError, ValueError):
                 return JsonResponse({'error': 'Invalid JSON'}, status=400)
 
+            if not isinstance(data, dict):
+                return JsonResponse({'error': 'Invalid event details.'}, status=400)
             title = (data.get('title') or '').strip()
             if not title or len(title) > 200:
                 return JsonResponse({'error': 'Title required (max 200 chars)'}, status=400)
@@ -4408,6 +4437,16 @@ def api_community_events(request, community_id, event_id=None):
             recurrence = data.get('recurrence', 'none')
             if recurrence not in ('none', 'weekly', 'biweekly', 'monthly'):
                 recurrence = 'none'
+
+            never_ends = data.get('never_ends', False)
+            if type(never_ends) is not bool or (never_ends and recurrence not in event_series.CADENCES):
+                return JsonResponse({'error': 'Choose a repeat schedule for a series with no end.'}, status=400)
+            if never_ends and not series_ready:
+                return JsonResponse({'error': 'Open-ended schedules are temporarily unavailable.'}, status=503)
+            try:
+                series_timezone = event_series.parse_zone(data.get('series_timezone', 'UTC')) if never_ends else None
+            except event_series.SeriesError as exc:
+                return JsonResponse({'error': public_validation_message(exc, 'Invalid time zone.')}, status=400)
 
             duration_mins = safe_int(data.get('duration_mins'), 120, 15, 1440)
             max_attendees = safe_int(data.get('max_attendees'), None, 1, 9999) or None
@@ -4444,7 +4483,8 @@ def api_community_events(request, community_id, event_id=None):
             _record_community_event_legacy(db, community, event)
             if alerts_ready:
                 group_alerts.schedule_notice(db, source_primary, source_rows, event, user_id, now)
-            db.commit()
+            if not never_ends:
+                db.commit()
 
             # Auto-create a pinned wall post as the event's discussion thread
             from datetime import datetime, timezone
@@ -4471,12 +4511,20 @@ def api_community_events(request, community_id, event_id=None):
                 updated_at=now,
             )
             db.add(event_post)
-            db.commit()
+            db.flush()
+            if not never_ends:
+                db.commit()
             event_post_id = event_post.id
 
-            # Spawn future recurring instances (up to 3 months out)
+            # Create only one discussion and one announcement for the series.
             recurring_instances = []
-            if recurrence != 'none':
+            if never_ends:
+                policy = event_series.new_policy(db, event, series_timezone)
+                recurring_instances = event_series.replenish(db, event, policy, now)
+                for instance in recurring_instances:
+                    _record_community_event_legacy(db, community, instance)
+                db.commit()
+            elif recurrence != 'none':
                 recurring_instances = _spawn_recurrence(db, event, community, now)
 
             # Fire webhook for first occurrence only
@@ -4515,6 +4563,17 @@ def api_community_events(request, community_id, event_id=None):
             except (json.JSONDecodeError, ValueError):
                 return JsonResponse({'error': 'Invalid JSON'}, status=400)
 
+            if not isinstance(data, dict):
+                return JsonResponse({'error': 'Invalid event details.'}, status=400)
+            edit_scope = data.get('edit_scope', 'legacy')
+            if edit_scope not in ('legacy', 'occurrence', 'series'):
+                return JsonResponse({'error': 'Choose an edit scope.'}, status=400)
+            root = event_series.lock_root(db, event)
+            if root is None:
+                return JsonResponse({'error': 'Event series unavailable.'}, status=409)
+            db.refresh(event)
+            if event.is_cancelled:
+                return JsonResponse({'error': 'This occurrence was cancelled.'}, status=409)
             retry_discord = is_owner and bool(data.get('retry_discord', False))
 
             new_title = data['title'].strip()[:200] if data.get('title') else None
@@ -4551,6 +4610,78 @@ def api_community_events(request, community_id, event_id=None):
                 except Exception:
                     pass
 
+            if edit_scope == 'series':
+                if not series_ready:
+                    return JsonResponse({'error': 'Series editing is temporarily unavailable.'}, status=503)
+                if root.recurrence not in event_series.CADENCES:
+                    return JsonResponse({'error': 'This event is not a recurring series.'}, status=400)
+                rows = event_series.members(db, root).all()
+                if not is_owner and any(_external_group_event(row) for row in rows):
+                    return JsonResponse({'error': 'Only the owner can change a linked series.'}, status=403)
+                prior_details = {row.id: (row.starts_at, row.title, row.location) for row in rows}
+                policy = event_series.locked_policy(db, root.id)
+                cadence = data.get('recurrence', policy.cadence if policy else root.recurrence)
+                forever = data.get('never_ends', bool(policy and policy.ends_at is None))
+                if cadence not in event_series.CADENCES or type(forever) is not bool:
+                    return JsonResponse({'error': 'Choose a valid repeat schedule.'}, status=400)
+
+                details = json.loads(policy.details) if policy else event_series.details_from(root)
+                changes = {
+                    'title': new_title, 'description': new_desc, 'game_tag_name': new_game,
+                    'game_tag_steam_id': new_steam_id, 'game_cover_url': new_cover,
+                    'duration_mins': new_dur, 'max_attendees': new_max,
+                    'activity_type': new_activity_type,
+                    'location': (new_location or community.name) if new_location is not None else None,
+                }
+                details.update({key: value for key, value in changes.items() if value is not None})
+                if 'description' in data and not data['description']:
+                    details['description'] = None
+                if 'game_tag_name' in data and not new_game:
+                    details.update(game_tag_name=None, game_tag_steam_id=None, game_cover_url=None)
+                try:
+                    zone = event_series.parse_zone(data.get('series_timezone', policy.zone if policy else 'UTC'))
+                    changed, created, removed = event_series.edit(
+                        db, root, event, policy, cadence=cadence, zone=zone, starts=new_starts,
+                        forever=forever, details=details, now=now,
+                        confirmation=data.get('series_confirmation'),
+                    )
+                except event_series.SeriesError as exc:
+                    return JsonResponse({
+                        'error': public_validation_message(exc, 'Could not edit the series.'),
+                        'series_confirmation': exc.confirmation,
+                    }, status=exc.status)
+                from app.questlog_web.legacy_history import remove_legacy_history_source
+                for row in removed:
+                    remove_legacy_history_source(db, user_id=row.created_by,
+                                                 source_type='community_event', source_id=str(row.id))
+                    if alerts_ready:
+                        group_alerts.rsvp_notice(db, row, user_id, now, cancelled=True)
+                updated = changed + created
+                for row in updated:
+                    _record_community_event_legacy(db, community, row)
+                native_results = []
+                if is_owner and cadence in ('weekly', 'biweekly'):
+                    if root.discord_scheduled_event_id or root.create_discord_event:
+                        native_results.append(_sync_native_discord_event(db, community, root, series_details=details))
+                elif is_owner:
+                    for row in updated:
+                        if row.discord_scheduled_event_id or row.create_discord_event:
+                            native_results.append(_sync_native_discord_event(db, community, row))
+                if alerts_ready:
+                    for row in changed:
+                        if prior_details[row.id] != (row.starts_at, row.title, row.location):
+                            group_alerts.rsvp_notice(db, row, user_id, now)
+                db.commit()
+                return JsonResponse({'ok': True, 'discord_events': native_results})
+
+            if new_starts and new_starts != event.starts_at and root.recurrence in event_series.CADENCES:
+                collision = event_series.members(db, root).filter(
+                    WebCommunityEvent.id != event.id, WebCommunityEvent.starts_at == new_starts,
+                    WebCommunityEvent.is_cancelled.is_(False),
+                ).first()
+                if collision:
+                    return JsonResponse({'error': 'Another date in this series already starts then.'}, status=409)
+
             schedule_changed = bool(new_starts and new_starts != event.starts_at)
             details_changed = bool(new_title and new_title != event.title or
                                    new_location is not None and new_location != event.location)
@@ -4572,7 +4703,9 @@ def api_community_events(request, community_id, event_id=None):
             # Propagate title/desc/game changes to all future instances in series
             series_root = event.recurrence_parent_id or (event.id if event.recurrence != 'none' else None)
             legacy_sync_rows = [event]
-            if series_root and (new_title or new_desc is not None or new_game is not None or new_activity_type is not None or new_location is not None):
+            if edit_scope == 'legacy' and series_root and (
+                new_title or new_desc is not None or new_game is not None or new_activity_type is not None or new_location is not None
+            ):
                 siblings = db.query(WebCommunityEvent).filter(
                     WebCommunityEvent.recurrence_parent_id == series_root,
                     WebCommunityEvent.starts_at > now,
@@ -4600,8 +4733,9 @@ def api_community_events(request, community_id, event_id=None):
                 for changed in legacy_sync_rows:
                     group_alerts.rsvp_notice(db, changed, user_id, now)
             native_results = []
-            native_sync_rows = [event]
-            if is_owner and series_root:
+            projected_occurrence = edit_scope == 'occurrence' and root.recurrence in ('weekly', 'biweekly')
+            native_sync_rows = [] if projected_occurrence else [event]
+            if edit_scope == 'legacy' and is_owner and series_root:
                 native_sync_rows.extend(db.query(WebCommunityEvent).filter(
                     WebCommunityEvent.recurrence_parent_id == series_root,
                     WebCommunityEvent.discord_scheduled_event_id.isnot(None),
@@ -4631,7 +4765,19 @@ def api_community_events(request, community_id, event_id=None):
                 body = json.loads(request.body) if request.body else {}
             except (json.JSONDecodeError, ValueError):
                 body = {}
+            root = event_series.lock_root(db, event)
+            if root is None:
+                return JsonResponse({'error': 'Event series unavailable.'}, status=409)
+            db.refresh(event)
+            if not isinstance(body, dict):
+                return JsonResponse({'error': 'Invalid cancellation details.'}, status=400)
             cancel_series = body.get('cancel_series', False)
+            if type(cancel_series) is not bool:
+                return JsonResponse({'error': 'Invalid cancellation scope.'}, status=400)
+            if event.is_cancelled and not cancel_series:
+                return JsonResponse({'ok': True, 'cancelled_series': False})
+            if not is_owner and _external_group_event(event):
+                return JsonResponse({'error': 'Only the owner can change a linked event.'}, status=403)
 
             if cancel_series and (event.recurrence != 'none' or event.recurrence_parent_id):
                 # Cancel this event + all future siblings in the series
@@ -4640,14 +4786,17 @@ def api_community_events(request, community_id, event_id=None):
                     (WebCommunityEvent.id == series_root) |
                     (WebCommunityEvent.recurrence_parent_id == series_root),
                     WebCommunityEvent.is_cancelled == False,
+                    WebCommunityEvent.starts_at >= now,
+                    WebCommunityEvent.community_id == community_id,
                 ).all()
                 native_rows = db.query(WebCommunityEvent).filter(
                     (WebCommunityEvent.id == series_root) |
                     (WebCommunityEvent.recurrence_parent_id == series_root),
                     WebCommunityEvent.create_discord_event == True,
                     WebCommunityEvent.is_cancelled == False,
+                    WebCommunityEvent.community_id == community_id,
                 ).all()
-                if not is_owner and any(_external_group_event(item) for item in series_rows):
+                if not is_owner and any(_external_group_event(item) for item in event_series.members(db, root)):
                     return JsonResponse({'error': 'Only the owner can cancel a linked event series.'}, status=403)
                 native_failures = []
                 for native_event in native_rows:
@@ -4670,14 +4819,17 @@ def api_community_events(request, community_id, event_id=None):
                         source_type='community_event',
                         source_id=str(series_event.id),
                     )
-                # Cancel the parent if it's still upcoming
-                parent = db.query(WebCommunityEvent).filter_by(id=series_root).first()
-                if parent and not parent.is_cancelled:
-                    parent.is_cancelled = True
-                    parent.updated_at = now
+                if series_ready:
+                    policy = event_series.locked_policy(db, series_root)
+                    if policy:
+                        policy.cancelled = True
+                if root.starts_at >= now and not root.is_cancelled:
+                    root.is_cancelled = True
+                    root.updated_at = now
                 # Cancel all children with starts_at >= now
                 db.query(WebCommunityEvent).filter(
                     WebCommunityEvent.recurrence_parent_id == series_root,
+                    WebCommunityEvent.community_id == community_id,
                     WebCommunityEvent.starts_at >= now,
                     WebCommunityEvent.is_cancelled == False,
                 ).update({'is_cancelled': True, 'updated_at': now})

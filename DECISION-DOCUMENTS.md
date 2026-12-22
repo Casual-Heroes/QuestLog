@@ -2868,3 +2868,61 @@ uploads only the replacement icon. Check the reciprocal banner error,
 profile-only saves and owner-only upload access. Approval is for the shared
 editor behavior. The owner approved that behavior. Git and production
 actions retain their normal gates.
+
+### December 22 · Community schedule appears repeatedly above Posts
+
+The Casual Heroes recruitment series has 11 distinct occurrence dates and
+one linked discussion post. The community tab selector moves the full
+schedule into Posts when Posts is opened, so the weekly dates look like
+reposted announcements. The database has one announcement flag for this
+series.
+
+Proposed for the shared community and Player Hub detail page. Keep the full
+schedule and Schedule Event control in Events. Keep the original pinned
+event discussion and its direct link in Posts. Do not move, delete, or
+reschedule occurrence records or change RSVPs, platform announcements,
+permissions, reminders, or Discord event sync. Confirm #wall, #events and
+#post links, tab switching and owner event actions. The owner approved the tab behavior change.
+
+### December 22 · Recurring events with no end and explicit series edits
+
+A recurring event currently generates dates once, through 90 days after
+creation. The event editor has one Edit action, which silently copies some
+fields across future dates. The owner requested a Never ends setting and
+an explicit series editor.
+
+Proposed for Community and Player Hub events. Show Never ends when a repeat
+cadence is selected. Make the setting opt-in for existing and new series.
+An idempotent background job keeps a bounded window of upcoming dates and
+stops when a series is cancelled. It does not create additional discussion
+threads or resend the original announcement. Existing occurrences and
+RSVPs remain associated with their original identities.
+
+Offer Edit this occurrence and Edit series. A single-occurrence edit
+affects only that date. A series edit updates future dates and the defaults
+for later dates. Allow details, duration, schedule and the no-end setting
+to be edited. Preserve existing occurrence IDs and RSVPs when an occurrence
+moves. If changing cadence would remove a date that has an RSVP, show the
+conflict and require an explicit decision before changing those dates.
+Keep past dates intact and preserve the existing community and linked
+Discord authorization boundaries. Show sync failures in the current event
+sync UI. Keep the full schedule under Events and the discussion under
+Posts as proposed above.
+
+Verify that repeated scheduler runs cannot create duplicate dates or posts,
+that cancelling stops future generation, that one-date and series edits
+apply to the intended rows, and that RSVP and permission checks survive
+edits. Review timezone and daylight-saving transitions, rollout and recovery
+for any schema or scheduler changes. The owner approved this design.
+
+The tested rollout creates the additive web_community_event_series table
+with `manage.py ensure_community_event_series` before serving the new
+controls. The existing event-reminder timer extends opted-in series.
+A private MariaDB rehearsal verified the exact table definition and two
+competing scheduler passes produced one set of dates. The ordinary
+reminder queue commits before attempting schedule rollover. A rollback
+can restore the previous code while retaining the additive table, events,
+and RSVPs. Existing series are never opted in by a migration. Native
+Discord cadence changes and reschedules of an already-started linked
+series are refused before mutation so QuestLog cannot detach or clone
+those native events. Live cutover and owner acceptance are separate.

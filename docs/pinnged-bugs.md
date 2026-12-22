@@ -207,3 +207,23 @@ both scans qualifies. Block on other findings, incomplete data, higher
 severity, any newer PyPI release, an available fix or January 3, 2027 UTC.
 Upgrade Pillow, rerun the full audit and remove this decision once fixed.
 No other release or deployment is approved by this decision.
+
+### December 22 · Community recurrence fills Posts and silently expires
+
+Reproduced as eleven recurrence dates and one linked discussion on the
+Casual Heroes wall. It rendered the schedule in Posts. Recurrence also
+created dates only through 90 days after creation. The editor silently
+propagated selected changes. The approved fix is implemented locally.
+Pin [the event series regressions](../app/communities_social/tests/test_event_series.py)
+for one wall discussion, tab placement and deep links, bounded recurring
+generation, cancellation, scoped edits, authorization, RSVP conflicts,
+month ends and daylight-saving time. Production acceptance pending.
+
+PR 223 review follow-up. Legacy weekly children could each create another
+native Discord recurring event on a series edit. A started series also
+missed updates when its root had fallen out of QuestLog's upcoming dates.
+Pin the root-only Discord update, distinct monthly bindings, and the
+metadata-only PATCH for an elapsed root. CodeQL alerts 412 and 413 flagged
+exception rendering in create and series edit. Pin both paths to the
+explicit public validation message, including a diagnostic-bearing
+fixture exception and malformed time-zone inputs.
