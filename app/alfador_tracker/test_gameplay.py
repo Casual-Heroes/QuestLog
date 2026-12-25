@@ -123,6 +123,22 @@ class GameplayTests(SimpleTestCase):
         with self.db() as db:
             self.assertIsNone(legacy_write_conflict(db,token,1))
 
+    def test_browser_controls_remain_owned_after_heartbeat_expiry_and_pause(self):
+        from .gameplay_bridge import native_clocks
+
+        self.arm()
+        with self.db() as db:
+            self.assertIsNone(native_clocks(db, 2, 1, self.ms / 1000))
+            stale = native_clocks(db, 1, 1, (self.ms + 900_000) / 1000)
+            self.assertFalse(stale['listener_connected'])
+            self.assertEqual(stale['timer_command'], 'hold')
+        self.action('pause', self.ms + 901_000)
+        with self.db() as db:
+            self.assertEqual(native_clocks(db, 1, 1, (self.ms + 902_000) / 1000)['state'], 'paused')
+        self.action('disarm', self.ms + 903_000)
+        with self.db() as db:
+            self.assertIsNone(native_clocks(db, 1, 1, (self.ms + 904_000) / 1000))
+
     def test_native_status_bridge_caps_at_same_lease_and_preserves_rates(self):
         from .gameplay_bridge import native_clocks
         from .status import clocks

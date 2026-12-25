@@ -40,6 +40,7 @@ from .soulslike_read_access import (
     PUBLIC_REFERENCE, overlay_boss_list, overlay_reference, replace_overlay_credential, resolve_journey_read,
 )
 from app.alfador_tracker.gameplay_bridge import legacy_write_conflict as _native_tracker_conflict
+from app.alfador_tracker.gameplay_bridge import native_clocks
 from .soulslike_boss_catalog import (
     boss_is_superseded,
     boss_was_defeated,
@@ -1754,7 +1755,6 @@ def api_sl_session_status(request, token):
 
         # Native enrollment has its own six-second server liveness lease. Never
         # extrapolate it using the legacy ten-second/manual clock rules.
-        from app.alfador_tracker.gameplay_bridge import native_clocks
         clock_owner = db.execute(text('SELECT user_id FROM sl_collection_sessions WHERE id=:sid'), {'sid': sid}).scalar()
         native_time = native_clocks(db, clock_owner, sid, now)
         if native_time is not None and is_active:
@@ -2017,6 +2017,8 @@ def api_sl_session_status(request, token):
         'deaths':        death_count or 0,          # total for this run
         'session_deaths': effective_session_deaths, # this sitting only
     }
+    if access_kind == 'owner':
+        payload['independent_tracker_controls'] = native_time is not None
     if access_kind == 'overlay':
         fields = (
             'build_name', 'game', 'overlay_profile', 'ms2_overlay', 'is_active',
@@ -6966,6 +6968,9 @@ def sl_run_detail(request, token):
         sid       = session[0]
         overlay_token = overlay_reference(db, sid) if is_owner else None
         is_active = session[5] is None
+        independent_tracker_controls = (
+            is_owner and is_active and native_clocks(db, uid, sid, time.time()) is not None
+        )
         summary   = None
         linked_build_action = _linked_run_build_action(
             db,
@@ -7112,6 +7117,7 @@ def sl_run_detail(request, token):
         'spoiler_mode': session[3],
         'run_started_at': session[4] or 0,
         'is_active':   is_active,
+        'independent_tracker_controls': independent_tracker_controls,
         'is_owner':    is_owner,
         'is_public':   is_public,
         'session_type': session[9] or 'run',

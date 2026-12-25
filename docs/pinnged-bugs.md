@@ -252,3 +252,13 @@ app/communities_social/tests/test_profile_mobile_layout.py. Exercise a live
 profile with a long stream title and a playing status at desktop and mobile
 widths, then verify unchanged polling and offline-to-live transitions.
 Production verification is pending.
+
+### December 25 · Journey shows legacy gameplay controls while Tracker owns the run
+
+Confirmed on Full Vanilla 100%. The independent Tracker is still armed
+after its heartbeat expired. The browser offers legacy gameplay actions
+and shows independent_tracker_controls_this_journey when the server
+rejects the write. Keep the server's ownership guard. Pin the browser
+for owner, visitor, stale heartbeat, disarmed state and the race where
+ownership changes after a poll. Regression checks are in app/alfador_tracker/test_gameplay.py and
+scripts/test_journey_tracker_controls.cjs. Production installation is pending.
