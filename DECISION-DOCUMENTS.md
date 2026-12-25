@@ -2985,3 +2985,23 @@ the reviewed release before enabling the matching Core client. Removing the
 flag disables new discovery requests and drops results still in flight at the
 broker. The existing catalog and news remain available through their current
 routes.
+
+### December 25 · Soulslike Journey with a connected Tracker shows unavailable browser controls
+
+The legacy Journey page offers controls for timing, death and boss progress,
+and collection edits even when the independent Tracker owns gameplay. The
+server returns HTTP 409 and a readable reason, but the page shows its internal
+error identifier. An expired heartbeat does not release Tracker ownership.
+
+Owner approved this correction. Surface the existing control ownership in
+the owner's Journey view, disable only the browser gameplay actions the server
+already rejects, and explain how to continue tracking in Alfador Desktop.
+Handle the same HTTP 409 with that explanation if ownership changes between
+the page refresh and a click. Leave navigation, reading, and permitted edits
+usable. Preserve the save lock, authority and history. A browser handoff or a
+new browser write path is outside this proposal.
+
+Verify armed, paused, expired-heartbeat and disarmed cases with synthetic
+Journeys. Verify that an owner-only explanation is absent for guests, an
+HTTP 409 does not retry a write, and manual controls resume after an authorized
+disarm. Run the existing native Tracker ownership and continuity checks.
