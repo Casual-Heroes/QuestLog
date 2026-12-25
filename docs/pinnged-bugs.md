@@ -238,3 +238,17 @@ and loads the semantic schema separately. Preserve the
 [legacy manifest, schema digest and activation-pin regressions](../questlog_public_game_info/tests.py)
 with the pilot enabled, plus the exact broker origin check after cutover.
 Production activation is pending.
+
+### December 25 · Profile live poll overlaps the stream label and playing status
+
+A public profile displayed two instances of Live on Twitch after polling.
+The poll wrote the live label into the decorative dot, which is only eight
+pixels wide. Its overflow covered the adjacent Playing row. The offline
+placeholder also lacked the markup needed for a later live update.
+
+The profile now uses separate dot, label, and title elements in both states.
+Keep the profile live-label regression in
+app/communities_social/tests/test_profile_mobile_layout.py. Exercise a live
+profile with a long stream title and a playing status at desktop and mobile
+widths, then verify unchanged polling and offline-to-live transitions.
+Production verification is pending.

@@ -1,11 +1,12 @@
 from pathlib import Path
 
-from django.template import Context, Template
+from django.template import Context, Engine, Template
 from django.test import SimpleTestCase
 
 
 APP_ROOT = Path(__file__).resolve().parents[1]
 TEMPLATE_ROOT = APP_ROOT / 'templates' / 'questlog_web'
+WEB_TEMPLATE_ROOT = APP_ROOT.parent / 'questlog_web' / 'templates'
 
 
 class ProfileMobileLayoutTests(SimpleTestCase):
@@ -43,11 +44,35 @@ class ProfileMobileLayoutTests(SimpleTestCase):
             'ql-profile-links',
         ):
             self.assertIn(class_name, source)
-        self.assertEqual(source.count('id="profile-live-pill"'), 2)
-        self.assertIn(
-            '{% if profile_user.is_live %}',
-            source,
-        )
+        self.assertEqual(source.count('live_id="profile-live-pill"'), 1)
+        self.assertIn("querySelector('[data-live-label]').textContent", source)
+        self.assertNotIn("querySelector('span:last-child')", source)
+
+    def test_live_profile_status_has_a_separate_label_and_decorative_dot(self):
+        engine = Engine(dirs=[str(TEMPLATE_ROOT.parent), str(WEB_TEMPLATE_ROOT)])
+        template = engine.get_template('questlog_web/partials/profile_live_status.html')
+        html = template.render(Context({
+            'live_id': 'profile-live-pill',
+            'person': {
+                'is_live': True,
+                'live_platform': 'youtube',
+                'live_title': 'Farming & crafting',
+                'live_url': 'https://www.youtube.com/watch?v=fixture',
+            },
+        }))
+        self.assertEqual(html.count('id="profile-live-pill"'), 1)
+        self.assertEqual(html.count('Live on YouTube'), 1)
+        self.assertIn('aria-hidden="true"></span>', html)
+        self.assertIn('<span data-live-label>Live on YouTube', html)
+        self.assertIn('data-live-title> &middot; Farming &amp; crafting', html)
+        self.assertIn('href="https://www.youtube.com/watch?v=fixture"', html)
+        self.assertNotIn(' hidden', html)
+
+        offline = template.render(Context({'live_id': 'profile-live-pill', 'person': {}}))
+        self.assertIn(' hidden', offline)
+        self.assertIn('data-live-label>Live', offline)
+        self.assertNotIn('href=', offline)
+        self.assertNotIn('data-live-title', offline)
 
     def test_owner_profile_uses_the_same_mobile_primitives(self):
         source = (TEMPLATE_ROOT / 'profile.html').read_text(encoding='utf-8')

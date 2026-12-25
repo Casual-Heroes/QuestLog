@@ -1,6 +1,9 @@
 <style nonce="{{ request.csp_nonce }}">
 .ql-profile-name-row { min-width: 0; }
 .ql-profile-name-row h1 { min-width: 0; overflow-wrap: anywhere; }
+.ql-profile-live { display: flex; align-items: baseline; width: fit-content; max-width: 100%; line-height: 1.45; }
+.ql-profile-live[hidden] { display: none; }
+.ql-profile-live-copy { min-width: 0; overflow-wrap: anywhere; }
 .ql-profile-actions > * { min-height: 2.5rem; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; }
 .ql-profile-tabs { scrollbar-width: none; }
 .ql-profile-tabs::-webkit-scrollbar { display: none; }

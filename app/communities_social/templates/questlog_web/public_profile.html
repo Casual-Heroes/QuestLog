@@ -84,15 +84,7 @@
         </div>
         <p class="text-gray-500 text-sm">@{{ profile_user.username }}</p>
         {% if rank_title %}<p class="text-xs text-amber-400 font-medium mt-0.5">{{ rank_title }}</p>{% endif %}
-        {% if profile_user.is_live %}
-        <a id="profile-live-pill" href="{{ profile_user.live_url }}" target="_blank" rel="noopener"
-           class="ql-profile-status inline-flex items-center gap-1.5 text-rose-500 text-xs font-semibold mt-1 hover:text-rose-400">
-          <span class="w-2 h-2 rounded-full bg-rose-500 animate-pulse flex-shrink-0"></span>
-          Live on {{ profile_user.live_platform|title }}{% if profile_user.live_title %} &middot; {{ profile_user.live_title|truncatechars:60 }}{% endif %}
-        </a>
-        {% else %}
-        <a id="profile-live-pill" class="hidden"></a>
-        {% endif %}
+        {% include "questlog_web/partials/profile_live_status.html" with person=profile_user live_id="profile-live-pill" only %}
         <div id="profile-playing-pill" class="ql-profile-status {% if profile_current_game %}inline-flex{% else %}hidden{% endif %} items-center gap-1.5 text-cyan-400 text-xs font-semibold mt-1">
           <span class="w-2 h-2 rounded-full bg-cyan-400 animate-pulse flex-shrink-0"></span>
           Playing <a id="profile-playing-game" href="#" target="_blank" rel="noopener" class="hover:underline ml-1">{{ profile_current_game|default:"" }}</a>
@@ -972,12 +964,15 @@ function renderShelfGrid(status, search) {
     }
     var livePill = document.getElementById('profile-live-pill');
     if (livePill) {
-      if (isLive && liveUrl) {
-        livePill.href = liveUrl;
-        var sp = livePill.querySelector('span:last-child');
-        if (sp) sp.textContent = 'Live on ' + livePlatform.charAt(0).toUpperCase() + livePlatform.slice(1);
-        livePill.classList.remove('hidden');
-      } else { livePill.classList.add('hidden'); }
+      if (!isLive || liveUrl !== (livePill.getAttribute('href') || '') || livePlatform !== livePill.dataset.livePlatform) {
+        livePill.querySelector('[data-live-title]')?.remove();
+      }
+      livePill.dataset.livePlatform = livePlatform;
+      var platform = livePlatform === 'youtube' ? 'YouTube' : livePlatform.charAt(0).toUpperCase() + livePlatform.slice(1);
+      livePill.querySelector('[data-live-label]').textContent = platform ? 'Live on ' + platform : 'Live';
+      if (isLive && liveUrl) livePill.href = liveUrl;
+      else livePill.removeAttribute('href');
+      livePill.hidden = !isLive;
     }
   }
   async function poll() {

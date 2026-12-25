@@ -471,8 +471,8 @@
             {% for creator in live_streamers|slice:":3" %}
             <a href="/u/{{ creator.username }}/" class="flex items-center gap-3 rounded-xl border border-rose-500/15 bg-rose-500/[0.05] p-3 transition hover:border-rose-500/35">
               {% if creator.avatar_url %}<img src="{{ creator.avatar_url }}" alt="" class="h-11 w-11 rounded-full object-cover ring-2 ring-rose-500/50">{% else %}<span class="flex h-11 w-11 items-center justify-center rounded-full bg-neutral-800 text-xs font-black text-gray-400">{{ creator.display_name|slice:":2"|upper }}</span>{% endif %}
-              <span class="min-w-0 flex-1"><span class="block truncate text-sm font-bold text-white">{{ creator.display_name }}</span><span class="mt-0.5 block truncate text-[11px] text-gray-500">{{ creator.current_game|default:"Live now" }}</span></span>
-              <span class="text-[10px] font-bold text-rose-400"><span class="mr-1 inline-block h-1.5 w-1.5 rounded-full bg-rose-500 animate-pulse"></span>LIVE</span>
+              <span class="min-w-0 flex-1"><span class="block truncate text-sm font-bold text-white">{{ creator.display_name }}</span>{% if creator.current_game %}<span class="mt-0.5 block truncate text-[11px] text-gray-500">{{ creator.current_game }}</span>{% endif %}</span>
+              <span class="text-[10px] font-bold text-rose-400"><span class="mr-1 inline-block h-1.5 w-1.5 rounded-full bg-rose-500" aria-hidden="true"></span>Live</span>
             </a>
             {% empty %}
               {% for creator in recently_streamed|slice:":3" %}

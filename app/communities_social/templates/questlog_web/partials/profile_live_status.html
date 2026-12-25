@@ -1,0 +1,8 @@
+<a{% if live_id %} id="{{ live_id }}"{% endif %}{% if person.live_url and person.is_live %} href="{{ person.live_url }}"{% endif %}
+   target="_blank" rel="noopener" class="ql-profile-status ql-profile-live gap-1.5 text-rose-400 text-xs font-semibold mt-1 hover:text-rose-300"
+   data-live-platform="{{ person.live_platform|default:'' }}"{% if not person.is_live %} hidden{% endif %}>
+  <span class="w-2 h-2 rounded-full bg-rose-500 flex-shrink-0" aria-hidden="true"></span>
+  <span class="ql-profile-live-copy">
+    <span data-live-label>{% include "questlog_web/partials/stream_live_label.html" with platform=person.live_platform only %}</span>{% if person.is_live and person.live_title %}<span data-live-title> &middot; {{ person.live_title|truncatechars:60 }}</span>{% endif %}
+  </span>
+</a>

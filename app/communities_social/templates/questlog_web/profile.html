@@ -49,11 +49,7 @@
         <p class="text-gray-500 text-sm">@{{ web_user.username }}</p>
         <p id="profile-rank-title" class="text-xs text-amber-400 font-medium mt-0.5"></p>
         {% if web_user.is_live %}
-        <a href="{{ web_user.live_url }}" target="_blank" rel="noopener"
-           class="ql-profile-status inline-flex items-center gap-1.5 text-rose-500 text-xs font-semibold mt-1 hover:text-rose-400">
-          <span class="w-2 h-2 rounded-full bg-rose-500 animate-pulse flex-shrink-0"></span>
-          Live on {{ web_user.live_platform|title }}{% if web_user.live_title %} &middot; {{ web_user.live_title|truncatechars:60 }}{% endif %}
-        </a>
+        {% include "questlog_web/partials/profile_live_status.html" with person=web_user only %}
         {% endif %}
       </div>
     </div>
