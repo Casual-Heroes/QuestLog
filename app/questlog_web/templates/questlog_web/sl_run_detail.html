@@ -161,7 +161,7 @@
     <a href="{{ stream_url }}" target="_blank" rel="noopener"
        class="flex items-center gap-1.5 px-3 py-1.5 bg-red-900/40 border border-red-700/50 text-red-400 hover:text-red-300 hover:bg-red-900/60 rounded-lg transition text-xs font-bold flex-shrink-0">
       <span class="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse"></span>
-      LIVE on {{ owner_platform|title }}
+      <span>{% include "questlog_web/partials/stream_live_label.html" with platform=owner_platform only %}</span>
       <i class="fas fa-external-link-alt text-[9px]"></i>
     </a>
     {% endif %}

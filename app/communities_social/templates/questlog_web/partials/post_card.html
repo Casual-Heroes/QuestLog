@@ -330,9 +330,9 @@ function renderPostCard(post, options = {}) {
     const playingBadge = isPlaying
       ? `<span class="inline-flex items-center gap-1 text-[10px] text-cyan-400 font-semibold mt-0.5"><i class="fas fa-gamepad text-[9px]"></i>Playing Now &middot; <a href="${steamUrl}" target="_blank" rel="noopener" class="truncate max-w-[120px] hover:underline" title="View on Steam">${escapePost(a.current_game)}</a></span>`
       : '';
-    const livePlatformLabel = a.live_platform === 'twitch' ? 'Twitch' : a.live_platform === 'youtube' ? 'YouTube' : (a.live_platform || 'Live');
+    const livePlatformLabel = a.live_platform === 'twitch' ? 'Twitch' : a.live_platform === 'youtube' ? 'YouTube' : a.live_platform === 'kick' ? 'Kick' : '';
     const liveBadge = isLive
-      ? `<a href="${escapePost(a.live_url || '#')}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-[10px] text-rose-500 font-semibold mt-0.5 hover:text-rose-400"><span class="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse flex-shrink-0"></span>Live on ${escapePost(livePlatformLabel)}</a>`
+      ? `<a href="${escapePost(a.live_url || '#')}" target="_blank" rel="noopener" class="inline-flex max-w-full items-center gap-1 text-[10px] text-rose-400 font-semibold mt-0.5 hover:text-rose-300"><span class="w-1.5 h-1.5 rounded-full bg-rose-500 flex-shrink-0" aria-hidden="true"></span><span>Live${livePlatformLabel ? ' on ' + livePlatformLabel : ''}</span></a>`
       : '';
     const avatarEl = a.avatar_url
       ? `<img src="${escapePost(a.avatar_url)}" alt="" ${qlAvatarAttrs(a)} class="w-10 h-10 rounded-full object-cover flex-shrink-0 ${avatarGlow}">`

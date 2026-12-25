@@ -508,11 +508,9 @@ function openCreatorModal(id) {
     liveEl.classList.remove('hidden');
     liveEl.innerHTML = `
       <a href="${escapeHtml(creator.live_url)}" target="_blank" rel="noopener"
-         class="inline-flex items-center gap-1.5 text-rose-400 text-sm font-semibold hover:text-rose-300 transition">
-        <span class="w-2 h-2 rounded-full bg-rose-500 animate-pulse flex-shrink-0"></span>
-        <i class="${livePlatformIcon(creator.live_platform)}"></i>
-        Live on ${livePlatformLabel(creator.live_platform)}
-        ${creator.live_title ? `<span class="text-gray-400 font-normal">- ${escapeHtml(creator.live_title)}</span>` : ''}
+         class="inline-flex max-w-full items-baseline gap-1.5 text-rose-400 text-sm font-semibold hover:text-rose-300 transition">
+        <span class="w-2 h-2 rounded-full bg-rose-500 flex-shrink-0" aria-hidden="true"></span>
+        <span class="min-w-0 break-words">Live${creator.live_platform ? ' on ' + escapeHtml(livePlatformLabel(creator.live_platform)) : ''}${creator.live_title ? `<span class="text-gray-400 font-normal"> &middot; ${escapeHtml(creator.live_title)}</span>` : ''}</span>
       </a>`;
   } else {
     liveEl.classList.add('hidden');

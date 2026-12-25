@@ -56,9 +56,9 @@
           <i class="fas fa-gamepad mr-1"></i><span id="sidebar-playing-game">{{ web_user.current_game }}</span>
         </p>
         {% if web_user.is_live %}
-        <span class="inline-flex items-center gap-1 text-rose-500 text-[10px] font-semibold mt-0.5 truncate">
-          <span class="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse flex-shrink-0"></span>
-          Live on {{ web_user.live_platform|title }}
+        <span class="flex min-w-0 items-center gap-1 text-rose-400 text-[10px] font-semibold mt-0.5">
+          <span class="w-1.5 h-1.5 rounded-full bg-rose-500 flex-shrink-0" aria-hidden="true"></span>
+          <span class="min-w-0 truncate">{% include "questlog_web/partials/stream_live_label.html" with platform=web_user.live_platform only %}</span>
         </span>
         {% endif %}
       </div>
