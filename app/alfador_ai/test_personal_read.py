@@ -236,6 +236,7 @@ class AlertPermissionTests(SimpleTestCase):
         self.assertEqual(self.post(self.operation)[0], 401)
 
     def test_no_provider_operations(self):
+        self.enterContext(patch.dict("os.environ", ALFADOR_WEATHER_ALERTS_ENABLED="false"))
         self.enable(personal_enabled=True)
         self.toggle(True)
         for op in ('read_weather', 'read_weather_alerts', 'read_stock_quotes'):

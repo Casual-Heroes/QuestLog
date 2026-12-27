@@ -16,12 +16,14 @@ from sqlalchemy import BigInteger, Boolean, Column, MetaData, String, Table, ins
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.alfador_tracker.database import session
-from . import dashboard_personal, reminders, service
+from . import dashboard_personal, reminders, service, weather_alerts as feeds
 from .dashboard_day import DAYS
 from .protocol import DEVICE_RE, TOKEN_RE, Denied
 from .web_body import owner_only
 
 SCHEMA = 'alfador.personal-read.v1'
+# This release ships before coordinated Core activation.
+WEATHER_READER_RELEASED = False
 consents = Table(
     'web_alfador_personal_consents', MetaData(),
     Column('owner_id', BigInteger, primary_key=True),
@@ -200,6 +202,7 @@ def authenticate(request):
 @never_cache
 @csrf_exempt
 def core_api(request):
+    started = time.monotonic()
     owner = authenticate(request)
     try:
         if request.content_type != 'application/json':
@@ -213,9 +216,10 @@ def core_api(request):
         if (type(token) is not str or not TOKEN_RE.fullmatch(token)
                 or type(device) is not str or not DEVICE_RE.fullmatch(device)):
             reminders.fail('not_authorized', 403)
-        if type(operation) is not str or operation not in OPERATIONS:
+        if type(operation) is not str or (operation not in OPERATIONS and not (
+                WEATHER_READER_RELEASED and operation == feeds.ALERT and os.environ.get('ALFADOR_WEATHER_ALERTS_ENABLED') == 'true')):
             reminders.fail()
-        if operation == 'read_alert_permission':
+        if operation in ('read_alert_permission', feeds.ALERT):
             json.loads(raw, object_pairs_hook=unique_fields)
             reminders.fields(args, ())
         now = int(time.time())
@@ -226,6 +230,14 @@ def core_api(request):
                 service.rate(db, f'personal:alert-permission:{owner}', 12, now)
                 enabled = bool(consent and consent['personal_enabled'] and alert_revision(db, owner))
                 result = {'status': 'ready', 'weather_alerts': enabled}
+            elif operation == feeds.ALERT:
+                if not consent or not consent['personal_enabled']:
+                    reminders.fail('permission_denied', 403)
+                revision = alert_revision(db, owner)
+                if not revision:
+                    reminders.fail('permission_denied', 403)
+                values = feeds.inputs(dashboard_personal.read(db, owner) or {})
+                feeds.admission(db, owner, now)
             elif operation != 'read_agenda':
                 if not consent or not consent['personal_enabled']:
                     reminders.fail('permission_denied', 403)
@@ -238,6 +250,26 @@ def core_api(request):
                 service.rate(db, f'personal-agenda:{owner}', 12, now)
                 # Core supplies the current zone for agenda-only reads.
                 zone, chosen, days = window({}, args, operation, now)
+        if operation == feeds.ALERT:
+            result = feeds.load(operation, values, now, started)
+            if authenticate(request) != owner:
+                raise Http404
+            with session() as db:
+                final = int(time.time())
+                reminders.require_current_owner(db, token, device, owner, final)
+                consent = selection(db, owner)
+                if not consent or not consent['personal_enabled']:
+                    reminders.fail('permission_denied', 403)
+                if alert_revision(db, owner) != revision:
+                    reminders.fail('permission_denied', 403)
+                saved = dashboard_personal.read(db, owner) or {}
+                if (values != feeds.inputs(saved)
+                        or not feeds.current(operation, result, now, int(time.time()))
+                        or time.monotonic() - started >= 10):
+                    result = feeds.FAILED
+                if (result['status'] == 'unavailable'
+                        or result.get('warnings_status') == 'unavailable'):
+                    feeds.retry_after_failure(db, owner, now)
         if operation == 'read_agenda':
             result = personal_agenda.events(source, zone, chosen, days)
             with session() as db:
