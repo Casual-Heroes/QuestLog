@@ -24,6 +24,7 @@ class PersonalReadsTests(SimpleTestCase):
         AIContractTests.setUp(self)
         dashboard_personal.preferences.create(self.engine)
         personal_read.consents.create(self.engine)
+        personal_read.alerts.create(self.engine)
         gmail_views.grants.create(self.engine)
         self.machine = 'j' * 64
         self.enterContext(patch.dict('os.environ', {'ALFADOR_WEB_OWNER_ID': '1',
@@ -175,3 +176,98 @@ class PersonalReadsTests(SimpleTestCase):
         now = datetime(2026, 12, 3, 4, 55, tzinfo=timezone.utc).timestamp()
         result = personal_read.project({}, 'read_workout', {'time_zone': 'America/New_York'}, now)
         self.assertEqual(result['date'], '2026-12-02')
+
+
+class AlertPermissionTests(SimpleTestCase):
+    db = PersonalReadsTests.db
+    pending = PersonalReadsTests.pending
+    approved = PersonalReadsTests.approved
+    issued = PersonalReadsTests.issued
+    request_data = PersonalReadsTests.request_data
+    post = PersonalReadsTests.post
+    enable = PersonalReadsTests.enable
+    operation = 'read_alert_permission'
+
+    def setUp(self):
+        PersonalReadsTests.setUp(self)
+        self.saved = self.enterContext(patch.object(dashboard_personal, 'read',
+                                                   side_effect=AssertionError('Unexpected private data read')))
+
+    def toggle(self, enabled: bool) -> None:
+        with self.db() as db:
+            personal_read.set_alerts(db, 1, enabled)
+
+    def check_permission(self, expected: bool) -> None:
+        code, body = self.post(self.operation)
+        self.assertEqual(code, 200)
+        self.assertEqual(body, dict(schema=personal_read.SCHEMA, operation=self.operation,
+                                    status='ready', weather_alerts=expected))
+        self.assertIs(body['weather_alerts'], expected)
+
+    def test_live_consent_and_default(self):
+        self.check_permission(False)
+        self.enable(personal_enabled=True)
+        self.check_permission(False)
+        self.toggle(True)
+        self.check_permission(True)
+        self.toggle(False)
+        self.check_permission(False)
+        self.toggle(True)
+        self.enable(personal_enabled=False)
+        self.check_permission(False)
+        self.enable(personal_enabled=True)
+        self.check_permission(False)
+        self.assertFalse(personal_read.panel(1)['weather_alerts'])
+        self.saved.assert_not_called()
+
+    def test_scopes_and_rate(self):
+        self.enable(personal_enabled=True)
+        self.toggle(True)
+        self.assertEqual(self.post(self.operation, grant=self.other)[0], 403)
+        self.assertEqual(self.post(self.operation, device='other-device')[0], 401)
+        for args in ([], {'city': 'Other'}, {'owner': 1}):
+            self.assertEqual(self.post(self.operation, args)[0], 400)
+        for _ in range(12):
+            self.check_permission(True)
+        self.assertEqual(self.post(self.operation), (429, dict(schema=personal_read.SCHEMA, error='rate_limited')))
+        self.assertEqual(self.post('read_agenda')[0], 409)
+        with self.db() as db:
+            db.execute(update(schema.grants).where(schema.grants.c.owner_id == 1).values(revoked_at=self.now))
+        self.assertEqual(self.post(self.operation)[0], 401)
+
+    def test_no_provider_operations(self):
+        self.enable(personal_enabled=True)
+        self.toggle(True)
+        for op in ('read_weather', 'read_weather_alerts', 'read_stock_quotes'):
+            self.assertEqual(self.post(op), (400, dict(schema=personal_read.SCHEMA, error='invalid_request')))
+    def test_owner_form(self):
+        from django.test import RequestFactory
+        from django.conf import settings
+        from django.http import Http404
+        from types import SimpleNamespace
+        def save(owner=1, csrf=True, **data):
+            request = RequestFactory(enforce_csrf_checks=True).post(
+                '/alfador/settings/personal-access/', data, secure=True, HTTP_ORIGIN='https://testserver')
+            request.session = {'web_user_id': owner}
+            if csrf:
+                request.COOKIES[settings.CSRF_COOKIE_NAME] = 's'*32
+                request.META['HTTP_X_CSRFTOKEN'] = 's'*32
+            with patch('app.alfador_ai.web_body.get_web_user',return_value=SimpleNamespace(id=owner,is_admin=True)):
+                return personal_read.manage(request).status_code
+        self.enable(personal_enabled=True)
+        self.toggle(True)
+        self.assertEqual(save(weather_alerts='no',csrf=False),403)
+        with self.assertRaises(Http404):
+            save(owner=2,weather_alerts='no')
+        self.assertEqual(save(weather_alerts=['yes','no']),400)
+        self.assertEqual(save(weather_alerts='yes', enabled='yes'),400)
+        self.assertTrue(personal_read.panel(1)['weather_alerts'])
+        self.assertEqual(save(weather_alerts='no'),302)
+        self.assertFalse(personal_read.panel(1)['weather_alerts'])
+        self.assertEqual(save(enabled='no'),302)
+        self.assertEqual(save(weather_alerts='yes'),302)
+        self.assertEqual(save(enabled='yes'),302)
+        self.assertFalse(personal_read.panel(1)['weather_alerts'])
+        self.assertEqual(save(weather_alerts='yes'),302)
+        self.assertTrue(personal_read.panel(1)['weather_alerts'])
+        self.check_permission(True)
