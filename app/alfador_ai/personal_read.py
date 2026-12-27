@@ -33,8 +33,39 @@ consents = Table(
 )
 OPERATIONS = frozenset({
     'read_watchlist', 'read_trip_goal', 'read_day_settings',
-    'read_workout', 'read_agenda',
+    'read_workout', 'read_agenda', 'read_alert_permission',
 })
+
+
+alerts = Table(
+    'web_alfador_weather_consent', MetaData(),
+    Column('owner_id', BigInteger, primary_key=True),
+    Column('enabled', Boolean, nullable=False),
+    Column('revision', BigInteger, nullable=False),
+    mysql_engine='InnoDB', mysql_charset='utf8mb4',
+)
+
+
+def alert_revision(db, owner: int) -> int:
+    return db.execute(select(alerts.c.revision).where(
+        alerts.c.owner_id == owner, alerts.c.enabled.is_(True))).scalar_one_or_none() or 0
+
+
+def set_alerts(db, owner: int, enabled: bool) -> None:
+    service.account(db, owner)
+    if enabled and not (selection(db, owner) or {}).get('personal_enabled'):
+        reminders.fail('permission_denied', 403)
+    row = db.execute(select(alerts).where(alerts.c.owner_id == owner).with_for_update()).mappings().first()
+    if row is None:
+        if not enabled:
+            return
+        db.execute(insert(alerts).values(owner_id=owner, enabled=True, revision=1))
+    elif row['enabled'] != enabled:
+        db.execute(update(alerts).where(alerts.c.owner_id == owner).values(
+            enabled=enabled, revision=row['revision'] + 1))
+    else:
+        return
+    service.audit(db, 'weather_alerts', 'allow' if enabled else 'revoke', owner=owner)
 
 
 def selection(db, owner):
@@ -46,12 +77,16 @@ def save_selection(db, owner, **values):
     statement = (update(consents).where(consents.c.owner_id == owner) if selection(db, owner)
                  else insert(consents).values(owner_id=owner, personal_enabled=False))
     db.execute(statement.values(**values))
+    if values.get('personal_enabled') is False:
+        set_alerts(db, owner, False)
 
 
 def panel(owner):
     try:
         with session() as db:
-            return dict(selection(db, owner) or {})
+            state = dict(selection(db, owner) or {})
+            state['weather_alerts'] = bool(state.get('personal_enabled') and alert_revision(db, owner))
+            return state
     except SQLAlchemyError:
         return None
 
@@ -61,6 +96,16 @@ def panel(owner):
 @owner_only
 @csrf_protect
 def manage(request):
+    if 'weather_alerts' in request.POST:
+        choice = request.POST.getlist('weather_alerts')
+        if choice not in (['yes'], ['no']) or set(request.POST) - {'csrfmiddlewaretoken', 'weather_alerts'}:
+            return HttpResponseBadRequest('Choose one weather alert setting.')
+        try:
+            with session() as db:
+                set_alerts(db, request.web_user.id, choice == ['yes'])
+        except (Denied, SQLAlchemyError):
+            return redirect('/alfador/settings/?personal_access=unavailable#weather-alerts')
+        return redirect('/alfador/settings/#weather-alerts')
     enabled = request.POST.getlist('enabled')
     if enabled not in (['yes'], ['no']):
         return HttpResponseBadRequest('Choose whether to share Personal settings.')
@@ -72,6 +117,13 @@ def manage(request):
     except (Denied, SQLAlchemyError):
         return redirect('/alfador/settings/?personal_access=unavailable')
     return redirect('/alfador/settings/?personal_access=saved')
+
+
+def unique_fields(pairs: list[tuple[str, object]]) -> dict:
+    result = dict(pairs)
+    if len(result) != len(pairs):
+        reminders.fail()
+    return result
 
 
 def local_date(value, today):
@@ -163,11 +215,18 @@ def core_api(request):
             reminders.fail('not_authorized', 403)
         if type(operation) is not str or operation not in OPERATIONS:
             reminders.fail()
+        if operation == 'read_alert_permission':
+            json.loads(raw, object_pairs_hook=unique_fields)
+            reminders.fields(args, ())
         now = int(time.time())
         with session() as db:
             reminders.require_current_owner(db, token, device, owner, now)
             consent = selection(db, owner)
-            if operation != 'read_agenda':
+            if operation == 'read_alert_permission':
+                service.rate(db, f'personal:alert-permission:{owner}', 12, now)
+                enabled = bool(consent and consent['personal_enabled'] and alert_revision(db, owner))
+                result = {'status': 'ready', 'weather_alerts': enabled}
+            elif operation != 'read_agenda':
                 if not consent or not consent['personal_enabled']:
                     reminders.fail('permission_denied', 403)
                 saved = dashboard_personal.read(db, owner) or {}

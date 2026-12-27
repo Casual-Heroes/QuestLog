@@ -1,0 +1,36 @@
+.settings-card #weather-alerts {
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border, #574167);
+  scroll-margin-top: 6rem;
+}
+.weather-choice { display: flex; gap: .65rem; align-items: center; justify-content: space-between; }
+.weather-choice h3 { font: 700 1.025rem/1.3 system-ui, sans-serif; margin: 0; }
+.weather-choice button {
+  background: transparent;
+  color: var(--text, white);
+  display: inline-flex;
+  gap: .5rem;
+  align-items: center;
+  border: 0;
+  min-height: 44px;
+  padding: 0;
+  cursor: pointer;
+  font: 600 .9rem system-ui, sans-serif;
+}
+.weather-choice button::after {
+  content: "";
+  width: 46px;
+  height: 26px;
+  border-radius: 16px;
+  border: 1px solid #b7a6c7;
+  background: radial-gradient(circle at 12px center, #faf5ff 8px, transparent 9px) #4e405d;
+}
+.weather-choice button[aria-checked="true"]::after {
+  background: radial-gradient(circle at 32px center, #25122e 8px, transparent 9px) #d7a1ff;
+}
+.weather-choice button:focus-visible { outline: 3px solid var(--accent, white); outline-offset: 3px; }
+.weather-choice button:disabled { opacity: .66; cursor: default; }
+#weather-detail { font-size: .925rem; line-height: 1.55; color: var(--muted, #c1adce); }
+#weather-requires { color: var(--amber, #f2ce91); }
+#weather-pending { color: var(--amber, #f2ce91); margin: .25rem 0; }
