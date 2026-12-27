@@ -262,3 +262,13 @@ rejects the write. Keep the server's ownership guard. Pin the browser
 for owner, visitor, stale heartbeat, disarmed state and the race where
 ownership changes after a poll. Regression checks are in app/alfador_tracker/test_gameplay.py and
 scripts/test_journey_tracker_controls.cjs. Production installation is pending.
+
+### December 27 · NWS02 · Weather location and dashboard zones
+
+Matching the point zone name against the dashboard preference blocked
+the saved area before hourly retrieval. Use the validated location zone
+and check the local offset at both ends of each hour. The NWS03 owner
+check passed 24 hours. Pin app.alfador_ai.test_weather_alerts including
+alias, separate dashboard zone, incorrect offsets and DST transitions.
+Keep the reader disabled for this release. Core replay and live activation
+remain separate.
