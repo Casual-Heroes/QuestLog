@@ -221,9 +221,9 @@ def core_api(request):
                 or type(device) is not str or not DEVICE_RE.fullmatch(device)):
             reminders.fail('not_authorized', 403)
         if type(operation) is not str or (operation not in OPERATIONS and not (
-                operation == feeds.ALERT and weather_reader_enabled())):
+                operation in feeds.READS and weather_reader_enabled())):
             reminders.fail()
-        if operation in ('read_alert_permission', feeds.ALERT):
+        if operation == 'read_alert_permission' or operation in feeds.READS:
             json.loads(raw, object_pairs_hook=unique_fields)
             reminders.fields(args, ())
         now = int(time.time())
@@ -234,14 +234,17 @@ def core_api(request):
                 service.rate(db, f'personal:alert-permission:{owner}', 12, now)
                 enabled = bool(consent and consent['personal_enabled'] and alert_revision(db, owner))
                 result = {'status': 'ready', 'weather_alerts': enabled}
-            elif operation == feeds.ALERT:
+            elif operation in feeds.READS:
                 if not consent or not consent['personal_enabled']:
                     reminders.fail('permission_denied', 403)
                 revision = alert_revision(db, owner)
                 if not revision:
                     reminders.fail('permission_denied', 403)
                 values = feeds.inputs(dashboard_personal.read(db, owner) or {})
-                feeds.admission(db, owner, now)
+                if operation == feeds.HOURLY:
+                    service.rate(db, f'personal:weather-hourly:{owner}', 12, now)
+                else:
+                    feeds.admission(db, owner, now)
             elif operation != 'read_agenda':
                 if not consent or not consent['personal_enabled']:
                     reminders.fail('permission_denied', 403)
@@ -254,7 +257,7 @@ def core_api(request):
                 service.rate(db, f'personal-agenda:{owner}', 12, now)
                 # Core supplies the current zone for agenda-only reads.
                 zone, chosen, days = window({}, args, operation, now)
-        if operation == feeds.ALERT:
+        if operation in feeds.READS:
             result = feeds.load(operation, values, now, started)
             if authenticate(request) != owner:
                 raise Http404
@@ -271,7 +274,7 @@ def core_api(request):
                         or not feeds.current(operation, result, now, int(time.time()))
                         or time.monotonic() - started >= 10):
                     result = feeds.FAILED
-                if (result['status'] == 'unavailable'
+                if operation == feeds.ALERT and (result['status'] == 'unavailable'
                         or result.get('warnings_status') == 'unavailable'):
                     feeds.retry_after_failure(db, owner, now)
         if operation == 'read_agenda':

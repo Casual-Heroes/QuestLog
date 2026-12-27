@@ -27,7 +27,7 @@
     {% if not alfador_personal_access.weather_reader_enabled %}
       <p id="weather-pending">Alerts are not active yet. Your choice will be saved.</p>
     {% endif %}
-    <p id="weather-detail">Check my saved city's weather automatically while Alfador is connected, awake and unmuted. For automatic alerts, QuestLog sends your saved city's approximate location only to the US National Weather Service every 15 minutes, or after 5 minutes if a check fails. Alfador may speak an alert that others can hear. Forecasts and warnings can be delayed or incomplete. Check official alerts for safety decisions.</p>
+    <p id="weather-detail">Check my saved city's weather automatically while Alfador is connected, awake and unmuted. For automatic alerts, QuestLog sends your saved city's approximate location only to the US National Weather Service every 15 minutes, or after 5 minutes if a check fails.{% if alfador_personal_access.weather_reader_enabled %} With alerts on, asking Alfador for a forecast also sends that approximate location to the same service.{% endif %} Alfador may speak an alert that others can hear. Forecasts and warnings can be delayed or incomplete. Check official alerts for safety decisions.</p>
   </form>
   {% else %}<p>Personal access settings are temporarily unavailable.</p>{% endif %}
 </section>
