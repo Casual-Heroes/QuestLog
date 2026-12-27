@@ -16,7 +16,8 @@ from . import dashboard_day as day, reminders, schema
 from .protocol import digest
 
 ALERT = "read_weather_alerts"
-READS = frozenset({ALERT})
+HOURLY = "read_weather_hourly"
+READS = frozenset({ALERT, HOURLY})
 FAILED = {"status": "unavailable"}
 BAD = (
     ValueError,
@@ -321,7 +322,7 @@ async def official(point: str, now: int) -> tuple:
 
 
 async def read(op: str, values: dict, now: int) -> dict:
-    require(op == ALERT)
+    require(op in READS)
     place = values.get("place")
     if not place:
         return {"status": "no_saved_city"}
@@ -363,7 +364,7 @@ def current(op: str, result: dict, now: int, final: int) -> bool:
         return True
     zone = ZoneInfo(result["time_zone"])
     return datetime.fromtimestamp(now, zone).date() == datetime.fromtimestamp(final, zone).date() and (
-        op != ALERT
+        op not in READS
         or (
             now // 3600 == final // 3600
             and all(instant(w["ends_at"]).timestamp() > final for w in result["warnings"])

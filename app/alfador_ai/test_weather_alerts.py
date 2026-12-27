@@ -127,7 +127,7 @@ class Feeds(legacy.SimpleTestCase):
             self.assertEqual(
                 set(body), {"schema", "operation", "status"} if code == 200 else {"schema", "error"}
             )
-        elif op == f.ALERT:
+        elif op in f.READS:
             self.assertEqual(body["source"], "National Weather Service")
             self.assertEqual(
                 set(body),
@@ -539,6 +539,101 @@ class Feeds(legacy.SimpleTestCase):
         self.assertFalse(api.panel(1)["weather_alerts"])
         self.assertEqual(self.post(f.ALERT)[0], 403)
         self.assertFalse(self.calls)
+
+    def test_spoken_after_poll(self):
+        auto = self.capture("nws05_poll")
+        self.advance(17)
+        answer = self.capture("nws05_question", "read_weather_hourly")
+        self.assertEqual(answer, dict(auto, operation="read_weather_hourly"))
+        self.capture("nws05_early_poll", http=429, status="rate_limited")
+        self.assertTrue(self.post("read_alert_permission")[1]["weather_alerts"])
+
+    def test_question_limit_is_separate(self):
+        for _ in range(12):
+            self.assertEqual(self.post("read_weather_hourly")[1]["status"], "ready")
+        count = len(self.calls)
+        self.capture("nws05_limit", "read_weather_hourly", http=429, status="rate_limited")
+        self.assertEqual(len(self.calls), count)
+        self.assertEqual(self.post(f.ALERT)[0], 200)
+        self.advance(60)
+        self.assertEqual(self.post("read_weather_hourly")[0], 200)
+
+    def test_failed_question_does_not_shorten_poll_interval(self):
+        self.assertEqual(self.post(f.ALERT)[0], 200)
+        self.advance(17)
+        self.warning_failure = True
+        self.assertEqual(self.post("read_weather_hourly")[1]["warnings_status"], "unavailable")
+        self.warning_failure = False
+        self.advance(882)
+        self.assertEqual(self.post(f.ALERT)[0], 429)
+        self.advance(1)
+        self.assertEqual(self.post(f.ALERT)[0], 200)
+
+    def test_question_during_failed_poll_cooldown(self):
+        self.warning_failure = True
+        self.assertEqual(self.post(f.ALERT)[1]["warnings_status"], "unavailable")
+        self.warning_failure = False
+        self.advance(17)
+        self.assertEqual(self.post("read_weather_hourly")[1]["status"], "ready")
+        self.advance(282)
+        self.assertEqual(self.post(f.ALERT)[0], 429)
+        self.advance(1)
+        self.assertEqual(self.post(f.ALERT)[0], 200)
+
+    def test_question_boundary(self):
+        op = "read_weather_hourly"
+        with patch.dict(os.environ, ALFADOR_WEATHER_ALERTS_ENABLED="false"):
+            self.assertEqual(self.post(op)[0], 400)
+        self.assertEqual(self.post(op, device="other-device")[0], 401)
+        self.capture("nws05_override", op, {"days": 1}, http=400, status="invalid_request")
+        self.toggle(enabled=False)
+        self.capture("nws05_off", op, http=403, status="permission_denied")
+        self.assertFalse(self.calls)
+        self.toggle(enabled=True)
+        self.hook = lambda: self.toggle(enabled=False)
+        self.capture("nws05_revoked", op, http=403, status="permission_denied")
+
+    def test_question_changed_input_and_hour(self):
+        op = "read_weather_hourly"
+        self.hook = lambda: self.city.update(label="Different")
+        self.assertEqual(self.post(op)[1]["status"], "unavailable")
+        self.advance(1799)
+        self.hook = lambda: self.advance(1)
+        self.assertEqual(self.post(op)[1]["status"], "unavailable")
+
+    def test_coastal_rounding(self):
+        # Synthetic coast at 40.22. North is land, south is water.
+        self.city.update(latitude=40.24, longitude=-72.31)
+        marine = event()
+        marine["properties"].update(
+            event="Storm Warning",
+            areaDesc="Synthetic waters",
+            affectedZones=["https://api.weather.gov/zones/forecast/XXZ001"],
+            parameters={"VTEC": ["/O.NEW.KXXX.SR.W.0001.260105T1900Z-260105T2100Z/"]},
+        )
+        points = []
+
+        async def coastal(url, params, headers=None):
+            if url == f.NWS + "/alerts/active":
+                self.assertEqual(set(params), {"point"})
+                points.append(params["point"])
+                water = float(params["point"].split(",")[0]) < 40.22
+                return dict(type="FeatureCollection", features=[marine] if water else [])
+            return await self.source(url, params, headers)
+
+        with patch.object(f, "fetch", side_effect=coastal):
+            for op in (f.ALERT, f.HOURLY):
+                code, body = self.post(op)
+                self.assertEqual((code, body["warnings_status"]), (200, "ready"))
+                warning, = body["warnings"]
+                self.assertEqual(warning["event"], "Storm Warning")
+                self.assertIn(".SR.W.", warning["id"])
+                self.assertNotIn("Synthetic waters", json.dumps(body))
+                self.assertNotIn("XXZ001", json.dumps(body))
+            self.city.update(latitude=40.26)
+            self.assertEqual(self.post(f.HOURLY)[1]["warnings"], [])
+        self.assertEqual(points, ["40.2,-72.3", "40.2,-72.3", "40.3,-72.3"])
+        self.assertEqual(self.calls.count(f.NWS + "/points/40.2,-72.3"), 2)
 
 
 class Transport(legacy.SimpleTestCase):

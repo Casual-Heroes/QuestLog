@@ -279,3 +279,23 @@ current owner grant and both consents. The inactive notice follows the
 service gate. Keep test_reader_requires_explicit_service_flag and the
 release-lock, revocation and offset regressions. A successful live Core
 read and playback still require separate verification.
+
+### December 27 · NWS05 · Spoken forecast blocked by the automatic cooldown
+
+NWS04 offered Core only the alert reader. A successful request was followed
+17 seconds later by HTTP 429. The automatic rate entry was still active.
+Core routing confirmation is pending. Isolated candidate only. Pin
+Feeds.test_spoken_after_poll and its companion tests in test_weather_alerts.py.
+Require a ready direct forecast even during cooldown, refusal of a premature
+poll, independent 12/minute quota, and unchanged denial and retry behavior.
+Server B must verify explicit routing, playback guards and live acceptance.
+
+### December 27 · CORE-190 · NWS05 pairing and marine coverage
+
+Server B confirmed r245 sends direct questions through the automatic
+operation. The isolated successor d4f396a5 passed all 60 examples per
+the Core report. Activation and independent release review are pending.
+Feeds.test_coastal_rounding records why Core must never claim land
+coverage from a rounded point. An inland synthetic location rounds across
+a mock coastline. The alert retains SR.W and Storm Warning, with no
+explicit coverage field. Keep the marine wording issue open for Core.
