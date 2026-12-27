@@ -22,8 +22,7 @@ from .protocol import DEVICE_RE, TOKEN_RE, Denied
 from .web_body import owner_only
 
 SCHEMA = 'alfador.personal-read.v1'
-# This release ships before coordinated Core activation.
-WEATHER_READER_RELEASED = False
+WEATHER_READER_RELEASED = True
 consents = Table(
     'web_alfador_personal_consents', MetaData(),
     Column('owner_id', BigInteger, primary_key=True),
@@ -83,10 +82,15 @@ def save_selection(db, owner, **values):
         set_alerts(db, owner, False)
 
 
+def weather_reader_enabled() -> bool:
+    return WEATHER_READER_RELEASED and os.environ.get('ALFADOR_WEATHER_ALERTS_ENABLED') == 'true'
+
+
 def panel(owner):
     try:
         with session() as db:
             state = dict(selection(db, owner) or {})
+            state['weather_reader_enabled'] = weather_reader_enabled()
             state['weather_alerts'] = bool(state.get('personal_enabled') and alert_revision(db, owner))
             return state
     except SQLAlchemyError:
@@ -217,7 +221,7 @@ def core_api(request):
                 or type(device) is not str or not DEVICE_RE.fullmatch(device)):
             reminders.fail('not_authorized', 403)
         if type(operation) is not str or (operation not in OPERATIONS and not (
-                WEATHER_READER_RELEASED and operation == feeds.ALERT and os.environ.get('ALFADOR_WEATHER_ALERTS_ENABLED') == 'true')):
+                operation == feeds.ALERT and weather_reader_enabled())):
             reminders.fail()
         if operation in ('read_alert_permission', feeds.ALERT):
             json.loads(raw, object_pairs_hook=unique_fields)

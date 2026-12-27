@@ -51,9 +51,6 @@ class Feeds(legacy.SimpleTestCase):
                 ),
             )
         )
-        self.assertIs(api.WEATHER_READER_RELEASED, False)
-        if self._testMethodName != "test_unreleased_reader_denies_even_with_flag":
-            self.enterContext(patch.object(api, "WEATHER_READER_RELEASED", True))
         self.now = NOW
         api.time.time.return_value = NOW
         self.owner_grant, _ = self.issued(observation=False)
@@ -442,6 +439,7 @@ class Feeds(legacy.SimpleTestCase):
         self.assertFalse(self.calls)
         self.assertEqual(self.post("read_alert_permission")[1]["weather_alerts"], False)
 
+    @patch.object(api, "WEATHER_READER_RELEASED", False)
     def test_unreleased_reader_denies_even_with_flag(self):
         self.assertEqual(self.post(f.ALERT)[0], 400)
         self.assertTrue(self.post("read_alert_permission")[1]["weather_alerts"])
@@ -452,6 +450,15 @@ class Feeds(legacy.SimpleTestCase):
         self.assertEqual(self.post(f.ALERT)[0], 400)
         self.assertTrue(self.post("read_alert_permission")[1]["weather_alerts"])
         self.assertFalse(self.calls)
+
+    def test_reader_requires_explicit_service_flag(self):
+        for value in ("false", "", "True", "1", "true "):
+            with self.subTest(value=value), patch.dict(os.environ, ALFADOR_WEATHER_ALERTS_ENABLED=value):
+                self.assertFalse(api.panel(1)["weather_reader_enabled"])
+                self.assertEqual(self.post(f.ALERT)[0], 400)
+                self.assertFalse(self.calls)
+        self.assertTrue(api.panel(1)["weather_reader_enabled"])
+        self.assertEqual(self.post(f.ALERT)[1]["status"], "ready")
 
     def test_permission_limit_is_separate(self):
         for _ in range(12):

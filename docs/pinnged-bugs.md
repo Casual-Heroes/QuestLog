@@ -272,3 +272,10 @@ check passed 24 hours. Pin app.alfador_ai.test_weather_alerts including
 alias, separate dashboard zone, incorrect offsets and DST transitions.
 Keep the reader disabled for this release. Core replay and live activation
 remain separate.
+
+NWS04 validated all four PR 228 live research pairs. Core r245 reported
+47 matching examples. The reader now requires the exact service flag,
+current owner grant and both consents. The inactive notice follows the
+service gate. Keep test_reader_requires_explicit_service_flag and the
+release-lock, revocation and offset regressions. A successful live Core
+read and playback still require separate verification.

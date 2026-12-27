@@ -16,7 +16,7 @@
     <div class="weather-choice">
       <h3 id="weather-title">Automatic weather alerts</h3>
       <button type="submit" role="switch" name="weather_alerts"
-              aria-labelledby="weather-title" aria-describedby="weather-pending weather-detail{% if not alfador_personal_access.personal_enabled %} weather-requires{% endif %}"
+              aria-labelledby="weather-title" aria-describedby="{% if not alfador_personal_access.weather_reader_enabled %}weather-pending {% endif %}weather-detail{% if not alfador_personal_access.personal_enabled %} weather-requires{% endif %}"
               {% if not alfador_personal_access.personal_enabled %}disabled{% endif %}
               {% if alfador_personal_access.weather_alerts %}aria-checked="true" value="no">On{% else %}aria-checked="false" value="yes">Off{% endif %}
       </button>
@@ -24,7 +24,9 @@
     {% if not alfador_personal_access.personal_enabled %}
     <p id="weather-requires">Share Personal first, then turn on alerts here.</p>
     {% endif %}
-    <p id="weather-pending">Alerts are not active yet. Your choice will be saved.</p>
+    {% if not alfador_personal_access.weather_reader_enabled %}
+      <p id="weather-pending">Alerts are not active yet. Your choice will be saved.</p>
+    {% endif %}
     <p id="weather-detail">Check my saved city's weather automatically while Alfador is connected, awake and unmuted. For automatic alerts, QuestLog sends your saved city's approximate location only to the US National Weather Service every 15 minutes, or after 5 minutes if a check fails. Alfador may speak an alert that others can hear. Forecasts and warnings can be delayed or incomplete. Check official alerts for safety decisions.</p>
   </form>
   {% else %}<p>Personal access settings are temporarily unavailable.</p>{% endif %}
