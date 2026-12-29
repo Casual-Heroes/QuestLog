@@ -12,6 +12,7 @@ import time
 
 _FOLDER = Path("/srv/ch-webserver/cache/steam-measure-v1")
 _LIVE = Path(__file__).resolve() == Path("/srv/ch-webserver/app/utils/steam_measurement.py")
+_OWNER = 0
 # Start hour, last heartbeat (UTC seconds), and hourly dispatch totals.
 _HOURS = 72
 _RECORD = struct.Struct(f"!QQ{_HOURS}Q")
@@ -41,7 +42,14 @@ def _lock(fd: int) -> None:
             time.sleep(0.001)
 
 
+def _trusted_folder() -> bool:
+    info = _FOLDER.lstat()
+    return stat.S_ISDIR(info.st_mode) and info.st_uid == _OWNER and not info.st_mode & 0o022
+
+
 def _update(*, dispatch: bool, pulse: bool) -> tuple[int, int, list[int]]:
+    if not _trusted_folder():
+        raise ValueError("untrusted measurement directory")
     fd = os.open(_FOLDER / "counts", os.O_RDWR | os.O_NOFOLLOW | os.O_NONBLOCK)
     try:
         _lock(fd)
@@ -82,7 +90,9 @@ def record_attempt() -> None:
     except (OSError, ValueError, struct.error):
         # A missing directory is the normal disabled state. Never reset evidence.
         try:
-            _FOLDER.stat()
+            if not _trusted_folder():
+                _LOG.error("Steam usage measurement directory rejected")
+                return
         except FileNotFoundError:
             return
         except OSError:

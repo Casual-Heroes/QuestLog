@@ -21,6 +21,7 @@ class MeasurementTests(unittest.TestCase):
         self.folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.enterContext(patch.object(meter, "_FOLDER", self.folder))
         self.enterContext(patch.object(meter, "_LIVE", True))
+        self.enterContext(patch.object(meter, "_OWNER", self.folder.stat().st_uid))
         self.clock = self.enterContext(patch.object(meter.time, "time", return_value=360001))
         self.counts = self.folder / "counts"
         self.gap = self.folder / "gap"
@@ -58,6 +59,15 @@ class MeasurementTests(unittest.TestCase):
             self.clock.return_value = when
             with self.assertRaises(ValueError):
                 meter.status(pulse=True)
+
+    def test_untrusted_directory(self):
+        self.folder.chmod(0o770)
+        original = self.counts.read_bytes()
+        meter.record_attempt()
+        self.assertEqual(self.counts.read_bytes(), original)
+        self.assertEqual(self.gap.read_bytes(), b"0")
+        with self.assertRaises(ValueError):
+            meter.status()
 
     def test_no_symlink_and_no_suppression(self):
         self.counts.unlink()
