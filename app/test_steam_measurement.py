@@ -32,6 +32,8 @@ class MeasurementTests(unittest.TestCase):
         self.clock.return_value = 359999
         meter.record_attempt()
         self.assertEqual(meter.status()["hourly"], [])
+        self.assertEqual(meter.status()["completed"], [])
+        self.assertIsNone(meter.status()["partial"])
         for minute in range(25 * 60):
             self.clock.return_value = 360000 + minute * 60
             self.assertFalse(meter.status(pulse=True)["window_elapsed"])
@@ -41,6 +43,9 @@ class MeasurementTests(unittest.TestCase):
         meter.record_attempt()
         self.assertTrue(meter.status()["window_elapsed"])
         self.assertEqual(meter.status()["hourly"], [[i, 1] for i in range(101, 126)])
+
+        self.assertEqual(meter.status()["completed"], [[i, 1] for i in range(100, 125)])
+        self.assertEqual(meter.status()["partial"], [125, 1])
 
     def test_persistent_shared_totals(self):
         with ProcessPoolExecutor(4, mp_context=multiprocessing.get_context("fork")) as workers:

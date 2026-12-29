@@ -119,5 +119,8 @@ def status(*, pulse: bool = False) -> dict:
         "first_utc_hour": first,
         "complete_hours": max(0, index),
         "window_elapsed": index >= 25,
+        "completed": [[first + i, counts[i]] for i in range(max(0, index - 25), index)],
+        "partial": [first + index, counts[index]] if index >= 0 else None,
+        # The quota uses only H-24 through H. Never double-count the overlap.
         "hourly": [[first + i, counts[i]] for i in range(max(0, index - 24), index + 1)],
     }
