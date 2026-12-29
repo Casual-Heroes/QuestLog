@@ -14,6 +14,7 @@ from django.shortcuts import render
 from app.trusted_client_ip import trusted_client_ip
 import hashlib
 import logging
+import re
 import os
 
 logger = logging.getLogger(__name__)
@@ -349,6 +350,16 @@ BLOCKED_DIRS = [
 ]
 
 
+# Only the ID can contain "pma" in these exact paths. Restrict the final
+# character to the unpadded Base64url forms of 16- and 32-byte values.
+_FFXIV_GENERATED_PATH = re.compile(
+    r"/alfador-tracker/ffxiv/links/[A-Za-z0-9_-]{32}/"
+    r"|/ffxiv/journey-share/[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]/"
+    r"|/ffxiv/tools/journeys/[A-Za-z0-9_-]{21}[AQgw]/"
+    r"|/api/ffxiv/journeys/[A-Za-z0-9_-]{21}[AQgw]/state/"
+)
+
+
 class SecurityMiddleware:
     def __init__(self, get_response):
         self.get_response = get_response
@@ -369,6 +380,8 @@ class SecurityMiddleware:
 
         for pattern in BLOCKED_PATTERNS:
             if pattern in path:
+                if pattern == "pma" and _FFXIV_GENERATED_PATH.fullmatch(request.path):
+                    continue
                 logger.warning("Blocked suspicious request path")
                 return HttpResponseNotFound()
 
