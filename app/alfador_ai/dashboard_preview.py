@@ -168,7 +168,7 @@ def dashboard_home(request: HttpRequest) -> HttpResponse:
         'workout_days': dashboard_day.DAYS,
         'weather_enabled': dashboard_day.weather_enabled(),
         'weather_credit': dashboard_day.weather_credit(),
-        'day_script': 'alfador_ai/dashboard-day.d23a77f9a22e.js',
+        'day_script': 'alfador_ai/dashboard-day.077d4e39bb5c.js',
         'quote_refresh_script': REFRESH_ASSETS[2] if refresh_enabled else None,
         'motion_control': motion_enabled,
         'personal_notice': dashboard_personal.MESSAGES.get(request.GET.get('personal')),

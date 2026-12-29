@@ -1,0 +1,22 @@
+.weather-week { margin-block: 1rem; min-width: 0; }
+.weather-week summary { cursor: pointer; font-weight: 650; color: #dcc6ff; }
+.weather-week summary:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.weather-week ol { margin-block: .75rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); padding: 0; gap: .6rem; list-style: none; }
+.weather-week li { padding: .8rem; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: start; gap: .35rem; background: #1c1728; border: 1px solid #544467; border-radius: .7rem; color: #f6efff; }
+.weather-week li b { color: #ffd799; }
+.weather-week li span { grid-column: 1 / -1; font-size: .875rem; line-height: 1.5; overflow-wrap: anywhere; }
+.weather-week li dl + span, .weather-week small { color: #d4c9e1; }
+.weather-week strong { text-wrap: balance; overflow-wrap: anywhere; }
+.weather-week li .weather-chance { color: #a8e5ff; font-weight: 650; }
+.weather-week dl {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: .25rem .5rem;
+  margin: .25rem 0;
+  padding-block: .5rem;
+  border-block: 1px solid #493d59;
+  font-size: .875rem;
+}
+.weather-week dt { color: #d4c9e1; overflow-wrap: anywhere; }
+.weather-week dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
