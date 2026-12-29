@@ -4,10 +4,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Elric and Janus</title>
-  <link rel="stylesheet" href="{% static dashboard_style %}">
-  <link rel="stylesheet" href="{% static 'alfador_ai/web-character.096f226d7849.css' %}">
-  <script src="{% static 'alfador_ai/web-character.409e53b5169a.js' %}" defer></script>
+  <title>Elric and {{ companion_name|default:"Mustang" }}</title>
+  {% include "alfador_ai/portrait_assets.html" %}
 </head>
 <body class="alfador-character-frame" data-voice="idle">
   {% include "alfador_ai/character_art.html" %}

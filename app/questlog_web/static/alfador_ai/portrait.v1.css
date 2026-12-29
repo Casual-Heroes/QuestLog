@@ -1,0 +1,25 @@
+.questlog-portrait.hero-art {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding-top: 12px;
+}
+#elric-portrait {
+  width: 100%;
+  height: 100%;
+  text-align: center;
+  color: #e8d2f8;
+}
+body.alfador-character-frame {
+  margin: 0;
+  overflow: hidden;
+  color-scheme: dark;
+  background: #15101e;
+}
+.alfador-character-frame .questlog-portrait {
+  width: min(100%, 105dvh);
+  height: 100dvh;
+  padding-top: min(12px, 6dvh);
+  margin: 0 auto;
+}

@@ -54,10 +54,11 @@ class AlfadorWebBodyTests(SimpleTestCase):
     def test_character_uses_dashboard_art_with_same_origin_assets(self):
         path = '/alfador/character/'
         response = SecurityMiddleware(resolve(path).func)(self.request('get', path))
-        for asset in ('dashboard-alfador.webp', 'dashboard-janus-body.webp',
-                      'dashboard-janus-tail.webp', 'web-character.096f226d7849.css',
-                      'web-character.409e53b5169a.js'):
-            self.assertContains(response, asset)
+        for asset in ('elric/elric.css', 'elric/elric.js', 'portrait.v1.css', 'portrait.v1.js'):
+            self.assertContains(response, asset, count=1)
+        self.assertContains(response, 'Elric and Mustang')
+        self.assertNotContains(response, 'Janus')
+        self.assertNotContains(response, 'dashboard-alfador.webp')
         self.assertNotContains(response, 'user-assets.meldstudio.co')
         self.assertIn("img-src 'self'", response['Content-Security-Policy'])
         self.assertIn("frame-ancestors 'self'", response['Content-Security-Policy'])
@@ -235,7 +236,7 @@ class AlfadorWebBodyTests(SimpleTestCase):
             response = application(self.request('get', path))
             self.assertContains(response, 'id="alfador-launcher"')
             self.assertContains(response, 'data-dock="/alfador/dock/"')
-            self.assertContains(response, 'dashboard-alfador.webp')
+            self.assertContains(response, 'elric/art/elric.webp')
             self.assertEqual(response.content.count(b'id="alfador-launcher"'), 1)
             self.assertIn('microphone=(self)', response['Permissions-Policy'])
             self.assertIn('private', response['Cache-Control'])
