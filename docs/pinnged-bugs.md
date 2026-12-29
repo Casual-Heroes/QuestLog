@@ -318,3 +318,20 @@ portrait now restores its own animation layer only on explicit opt-in.
 Pin scripts/test_alfador_dashboard_motion.cjs on narrow and wide displays.
 Check the actual character transforms, initial reduced motion, pause,
 resume and tab visibility. Live acceptance pending.
+
+### Elric forecast stops during tomorrow · December 29
+
+The active weather question operation only returns 24 hours. A request for
+the day after tomorrow cannot be answered. Keep that contract intact and
+pin the separate seven-day operation in app.alfador_ai.test_weather_week.
+Server A isolated candidate only. Core date routing, live acceptance and
+deployment pending. A missing day must never be presented as a full week.
+
+### NWS latest station report without a temperature · December 29
+
+The public NWS example returned a fresh report with no temperature, while
+three of the last twelve reports had usable temperatures. A latest-only
+request hid current conditions. Use one bounded station history response
+and keep one complete recent reading. Pin DashboardDayTests in
+app.alfador_ai.test_dashboard_day for missing, stale, future and reordered
+reports. Server A candidate pending activation and owner verification.

@@ -13,9 +13,9 @@
       <option value="celsius"{% if personal.day.units == 'celsius' %} selected{% endif %}>Celsius</option>
     </select>
     {% if weather_enabled %}
-    <label for="city-search">Find a city</label>
+    <label for="city-search">Find a US city</label>
     <div id="city-picker" data-search="{% url 'alfador_weather_cities' %}">
-      <input id="city-search" maxlength="100" aria-label="City or postal code" placeholder="City or postal code">
+      <input id="city-search" maxlength="100" aria-label="City, state abbreviation or ZIP" placeholder="City, state abbreviation or ZIP">
       <button type="button" class="button subtle" id="city-find">Search</button>
       <label for="city-results" class="sr-only">City results</label>
       <select id="city-results" name="place" hidden></select>
@@ -28,7 +28,7 @@
     {% endif %}
     <button class="button">Save settings</button>
   </form>
-  <p class="module-note">Leave the time zone blank to follow this device. A saved city works without location access.</p>
+  <p class="module-note">Leave the time zone blank to follow this device. City and ZIP searches stay on QuestLog. US locations use Census place and ZIP area centers. For weather, QuestLog sends a rounded location to the National Weather Service. Device location is optional. Forecasts outside NWS coverage are unavailable.</p>
   {% else %}<p>Settings are temporarily unavailable.</p>{% endif %}
 </section>
 <section class="panel settings-card" id="workouts" data-panel-view="personal" aria-labelledby="workout-title"{% if dashboard_view != 'personal' %} hidden{% endif %}>

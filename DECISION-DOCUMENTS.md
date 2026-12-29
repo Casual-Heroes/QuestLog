@@ -3005,3 +3005,44 @@ Verify armed, paused, expired-heartbeat and disarmed cases with synthetic
 Journeys. Verify that an owner-only explanation is absent for guests, an
 HTTP 409 does not retry a write, and manual controls resume after an authorized
 disarm. Run the existing native Tracker ownership and continuity checks.
+
+## December 29 · Elric seven-day NWS reader and dashboard
+
+The owner approved an isolated NWS-only successor and Server B pairing.
+This supersedes the three-day proposal. Current dashboard city lookup and
+observations depend on a keyed provider. Core receives only 24 hourly slots.
+Use local Census places and ZIP areas, rounded saved locations and the
+existing explicit one-shot device action for the dashboard. Retain the
+dashboard refresh of current conditions only. Request seven-day data on
+demand. Unsupported points stay unavailable. No automatic provider fallback.
+Keep Personal, current grant, owner, alert choice and device checks before
+and after Core reads. Preserve existing operations. Pair separate weekly
+and amount operations with Core before activation. Treat mixed precipitation,
+incomplete intervals and unknown warning coverage conservatively. Exercise
+permissions, DST, short horizons, pauses, malformed input, dashboard rendering,
+privacy, quota isolation and the previous contracts offline. No live settings,
+credential deletion, deployment or user weather requests in this review.
+## December 29 · NWS week Server A release
+
+The owner requested replacement on Server A after verifying WEEK01.
+Publish the reviewed candidate and any tested release corrections after
+approval. Switch the web dashboard and Desktop current conditions from
+the keyed provider to NWS, including local place search and the weekly
+view. Test against public NWS example data only. Leave user choices and
+the existing alert cadence unchanged. Hold the two new private Core
+operations until offline pairing is confirmed. Preserve rollback settings
+privately. Run owner-controlled service activation after CI, review,
+research and Tracker gates. Check public and origin health, owner view,
+and four fresh Core lookups afterward.
+
+## December 29 · NWS latest temperature
+
+The public NWS example returned seven days, but its newest station
+report omitted temperature. Three of the last twelve reports at that
+station had a temperature within the approved three-hour freshness limit.
+Request up to twelve observations once instead of requesting a single
+report. Select the newest valid temperature within three hours from the
+same station. Use the selected report's actual time and conditions for
+the dashboard and Desktop, never mix observations or substitute a forecast.
+If none qualify, keep unavailable. Test missing, reordered, future and
+stale samples, unchanged request count and the public NWS example.
