@@ -3046,3 +3046,13 @@ same station. Use the selected report's actual time and conditions for
 the dashboard and Desktop, never mix observations or substitute a forecast.
 If none qualify, keep unavailable. Test missing, reordered, future and
 stale samples, unchanged request count and the public NWS example.
+
+## December 29 · Your Day precipitation labels
+
+The owner approved clarifying the seven-day dashboard. “Peak hourly chance”
+did not name precipitation and “Precip —” looked like a missing percentage.
+Name the highest hourly chance of precipitation, separate amounts by type,
+and label unknowns as unavailable. Preserve measured zeros, units and the
+liquid-equivalent total. Check desktop, narrow screens, nulls, zero, mixed
+conditions and small amounts. No API, location, forecast calculation, Core
+operation or permission changes.

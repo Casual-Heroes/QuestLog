@@ -194,3 +194,14 @@ class Weekly(baseline.legacy.SimpleTestCase):
         body = self.record("new_year", {"days": 7})
         self.assertEqual(body["days"][-1]["date"], "2027-01-04")
         self.assertEqual(self.post(week.WEEK, {"days": 8})[0], 400)
+
+    def test_six_hour_totals_across_midnight(self):
+        # The same UTC blocks line up with midnight in Central standard
+        # time, but straddle midnight in Eastern standard time.
+        start = datetime(2026, 12, 30, tzinfo=UTC)
+        rows = [
+            (start + timedelta(hours=i), start + timedelta(hours=i + 6), 1.25) for i in range(0, 30, 6)
+        ]
+        for offset, expected in ((5, None), (6, 5.0)):
+            midnight = start + timedelta(hours=offset)
+            self.assertEqual(week.amount(rows, midnight, midnight + timedelta(days=1)), expected)
