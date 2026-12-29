@@ -83,7 +83,7 @@ class SavedCollectionAccessTests(SimpleTestCase):
 
     def allow(self):
         settings = self.browser.get(self.browser_path, secure=True)
-        self.assertContains(settings, 'Allow Alfador to read saved collections')
+        self.assertContains(settings, 'Allow Elric to read saved collections')
         self.csrf = self.browser.cookies['csrftoken'].value
         self.assertEqual(self.browser.post(self.browser_path, self.decision('allow'), secure=True, HTTP_REFERER=self.referer).status_code, 403)
         self.assertEqual(self.browser.post(self.browser_path, self.decision('allow'), secure=True, HTTP_REFERER=self.referer,

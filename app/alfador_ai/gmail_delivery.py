@@ -117,7 +117,7 @@ def send_due(owner, now=None):
                     message = EmailMessage()
                     message['From'] = active['mailbox']
                     message['To'] = active['mailbox']
-                    message['Subject'] = 'Alfador reminder'
+                    message['Subject'] = 'Elric reminder'
                     message.set_content(row['label'])
                     raw = base64.urlsafe_b64encode(message.as_bytes()).decode('ascii')
                     result = google_json(client, 'POST', API + '/messages/send',

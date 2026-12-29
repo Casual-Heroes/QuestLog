@@ -61,7 +61,7 @@ class AlfadorDashboardPreviewTests(SimpleTestCase):
         for name in PREVIOUS_ASSETS:
             self.assertContains(response, name)
         self.assertNotContains(response, ANIMATED_ASSETS[1])
-        self.assertContains(response, 'Message Alfador')
+        self.assertContains(response, 'Message Elric')
         self.assertContains(response, 'id="attention"')
         self.assertContains(response, 'id="overview-summary"')
         self.assertContains(response, 'id="dashboard-energy"')
@@ -172,8 +172,8 @@ class AlfadorDashboardPreviewTests(SimpleTestCase):
         with patch('app.alfador_ai.dashboard_preview.browser_panel') as reminders:
             response = dashboard_home(self.request())
         reminders.assert_not_called()
-        self.assertContains(response, 'Alfador is temporarily unavailable', status_code=503)
-        self.assertNotContains(response, 'Alfador control panel', status_code=503)
+        self.assertContains(response, 'Elric is temporarily unavailable', status_code=503)
+        self.assertNotContains(response, 'Elric control panel', status_code=503)
         self.assertIn('no-store', response['Cache-Control'])
         self.assertEqual(response['Retry-After'], '60')
 

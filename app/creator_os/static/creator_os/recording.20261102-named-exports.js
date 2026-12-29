@@ -131,7 +131,7 @@
   }
   function renderAuthority() {
     if (!state) return;
-    const text = state.status.toUpperCase() + (state.controls_armed ? ' · ALFADOR CONTROLS ARMED' : ' · CONTROLS DISARMED');
+    const text = state.status.toUpperCase() + (state.controls_armed ? ' · ELRIC CONTROLS ARMED' : ' · CONTROLS DISARMED');
     if ($('recording-status').textContent !== text) $('recording-status').textContent = text;
   }
   function tick() {
@@ -226,7 +226,7 @@
     catch (e) { message(e.message, true); }
   });
   $('preview-edl').onclick = () => exported('edl').then((result) => showDialog('Resolve marker EDL', result.text)).catch((e) => message(e.message, true));
-  $('export-guide').onclick = () => showDialog('Resolve import help', 'Match the FPS and timeline start timecode to this session. Stop active segments, export the EDL, then use Timeline Markers from EDL in DaVinci Resolve. Test a short recording before relying on a full stream. JSON retains the complete session.\n\nQuick keys: B Boss toggle, D Death, I Item, M Story, F Funny, C Clip marker. These are page hotkeys; Stream Deck commands come through Alfador Desktop.');
+  $('export-guide').onclick = () => showDialog('Resolve import help', 'Match the FPS and timeline start timecode to this session. Stop active segments, export the EDL, then use Timeline Markers from EDL in DaVinci Resolve. Test a short recording before relying on a full stream. JSON retains the complete session.\n\nQuick keys: B Boss toggle, D Death, I Item, M Story, F Funny, C Clip marker. These are page hotkeys; Stream Deck commands come through Elric Desktop.');
   $('close-dialog').onclick = () => $('recording-dialog').close();
   document.addEventListener('keydown', (event) => {
     if (event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.target.closest('input,textarea,select,[contenteditable=true]') || $('recording-dialog').open) return;

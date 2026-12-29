@@ -18,6 +18,7 @@ def _attempts(folder: str) -> None:
 
 class MeasurementTests(unittest.TestCase):
     def setUp(self):
+        self.reserve = self.enterContext(patch("app.utils.steam_quota.reserve", autospec=True))
         self.folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.enterContext(patch.object(meter, "_FOLDER", self.folder))
         self.enterContext(patch.object(meter, "_LIVE", True))
@@ -100,4 +101,5 @@ class MeasurementTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 secure_http.steam_owned_games_get("synthetic", max_response_bytes=0)
         self.assertEqual(meter.status()["hourly"], [[100, 4]])
+        self.assertEqual(self.reserve.call_count, 4)
         self.assertNotIn(b"synthetic", self.counts.read_bytes())

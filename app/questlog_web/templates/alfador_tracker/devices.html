@@ -1,8 +1,8 @@
 {% extends "questlog_web/base_web.html" %}
-{% block title %}Alfador Tracker connections | QuestLog{% endblock %}
+{% block title %}Elric Tracker connections | QuestLog{% endblock %}
 {% block web_content %}
 <main class="mx-auto max-w-3xl px-6 py-12 text-neutral-100">
-  <h1 class="text-3xl font-bold">Alfador Tracker connections</h1>
+  <h1 class="text-3xl font-bold">Elric Tracker connections</h1>
   <p class="mt-4">Revoke a connection to stop that device’s QuestLog Tracker access. To unlink a single Journey and keep the device connected, use that Journey’s settings.</p>
   <nav class="mt-4 flex flex-wrap gap-4" aria-label="Tracker management">
     <a class="underline" href="{% url 'questlog_web_settings' %}">Account settings</a>
@@ -19,7 +19,7 @@
       <button type="submit" name="decision" value="revoke" class="rounded border border-red-400 px-4 py-2">Revoke this connection</button>
     </form>
   </section>
-  {% empty %}<p class="mt-6">No active Alfador Tracker connections.</p>{% endfor %}
-  <p>Local tracking remains available when disconnected. This page does not control Alfador Core, Corvus, or other QuestLog clients.</p>
+  {% empty %}<p class="mt-6">No active Elric Tracker connections.</p>{% endfor %}
+  <p>Local tracking remains available when disconnected. This page does not control Elric Core, Corvus, or other QuestLog clients.</p>
 </main>
 {% endblock %}

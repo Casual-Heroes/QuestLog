@@ -13,7 +13,7 @@ from django.http import JsonResponse
 import requests
 from sqlalchemy import text
 
-from app.utils import steam_measurement
+from app.utils import steam_measurement, steam_quota
 from app.alfador_tracker.database import engine as get_engine
 from app.questlog_web.soulslike_games import SOULSLIKE_GAMES
 from .auth import CORVUS_READ_SCOPE, corvus_read_required
@@ -103,6 +103,7 @@ def _parse_player(player, now):
 def _fetch_player(steam_id, api_key):
     """Fixed HTTPS origin, header key, no proxy/redirect, bounded streamed JSON."""
     started = time.monotonic()
+    steam_quota.reserve()
     with requests.Session() as session:
         session.trust_env = False
         steam_measurement.record_attempt()

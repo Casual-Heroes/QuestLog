@@ -260,6 +260,7 @@ class IGDBTransportTests(SimpleTestCase):
 
 
 class SteamBoundedTransportTests(SimpleTestCase):
+    @patch("app.utils.steam_quota.reserve", new=lambda: None)
     def test_bounded_transport_preserves_response_and_does_not_pass_secrets_in_argv(self):
         from app.utils.secure_http import steam_owned_games_get
         result=SimpleNamespace(returncode=0,stdout=b'{"status":200,"body":"{\\"response\\":{\\"games\\":[]}}"}')
@@ -272,6 +273,7 @@ class SteamBoundedTransportTests(SimpleTestCase):
         self.assertNotIn('example-not-live',str(runner.call_args.args))
         self.assertNotIn('example-not-live',str(runner.call_args.kwargs['env']))
 
+    @patch("app.utils.steam_quota.reserve", new=lambda: None)
     def test_timeout_becomes_safe_request_exception(self):
         import subprocess,requests
         from app.utils.secure_http import steam_owned_games_get

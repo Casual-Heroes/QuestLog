@@ -18,7 +18,7 @@ async function run() {
     const button = {disabled: false};
     const notice = {
         hidden: true,
-        textContent: 'This Journey is tracked by Alfador Desktop. Open it there and choose Continue tracking.',
+        textContent: 'This Journey is tracked by Elric Desktop. Open it there and choose Continue tracking.',
         classList: {toggle(name, hidden) { assert.equal(name, 'hidden'); notice.hidden = hidden; }},
     };
     const bossList = {innerHTML: ''};

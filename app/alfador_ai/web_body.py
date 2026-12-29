@@ -1,4 +1,4 @@
-"""Owner-only browser surface for the private Alfador Core web transport."""
+"""Owner-only browser surface for the private Elric Core web transport."""
 
 import json
 import os
@@ -118,7 +118,7 @@ def character(request):
 @owner_only
 def manifest(request):
     return JsonResponse({
-        'id': reverse('alfador_web'), 'name': 'Alfador', 'short_name': 'Alfador',
+        'id': reverse('alfador_web'), 'name': 'Elric', 'short_name': 'Elric',
         'start_url': reverse('alfador_web'), 'scope': reverse('alfador_web'),
         'display': 'standalone', 'theme_color': '#15101e', 'background_color': '#15101e',
         'icons': [
@@ -130,7 +130,7 @@ def manifest(request):
 
 
 def unavailable():
-    return JsonResponse({'error': 'Alfador Core web connection is unavailable.'}, status=503)
+    return JsonResponse({'error': 'Elric Core web connection is unavailable.'}, status=503)
 
 
 def ffxiv_snapshot(owner):

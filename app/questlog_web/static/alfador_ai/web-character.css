@@ -1,9 +1,9 @@
 
     /* DESIGN
-       subject:  Alfador the Unamused — Small Hooded Wraith Familiar (Dark Fantasy) with small lavender shoulder cat
+       subject:  Elric the Unamused — Small Hooded Wraith Familiar (Dark Fantasy) with small lavender shoulder cat
        words:    none (pure character animation overlay)
        object:   hooded spectral wraith with tattered robes, weathered gold accents, glowing violet rune-eyes, ritual halo, and familiar cat
-       ground:   matches Alfador's web panel
+       ground:   matches Elric's web panel
        color:    #181226, #c084fc, #9333ea, #7c3aed, #d97706, #f59e0b
        type:     none
        size:     fills bounding box, responsive
@@ -174,7 +174,7 @@
       z-index: 2;
     }
 
-    /* Magus Familiar Cat Peeking from inside Alfador's Tattered Cloak Fold */
+    /* Magus Familiar Cat Peeking from inside Elric's Tattered Cloak Fold */
     .cloak-familiar-cat {
       position: absolute;
       bottom: 1%;

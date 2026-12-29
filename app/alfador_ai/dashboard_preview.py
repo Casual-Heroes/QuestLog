@@ -123,7 +123,7 @@ def dashboard_home(request: HttpRequest) -> HttpResponse:
     assets = next((pair for pair in (ANIMATED_ASSETS, LIVE_BASELINE_ASSETS)
                    if all((static_root / name).is_file() for name in (*pair, DASHBOARD_CHAT_ASSET))), None)
     if assets is None:
-        response = HttpResponse('Alfador is temporarily unavailable. Please try again shortly.',
+        response = HttpResponse('Elric is temporarily unavailable. Please try again shortly.',
                                 status=503, content_type='text/plain; charset=utf-8')
         response['Retry-After'] = '60'
         return protect_dashboard(response)

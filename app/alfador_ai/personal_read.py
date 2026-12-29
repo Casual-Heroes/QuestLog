@@ -16,7 +16,7 @@ from sqlalchemy import BigInteger, Boolean, Column, MetaData, String, Table, ins
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.alfador_tracker.database import session
-from . import dashboard_personal, reminders, service, weather_alerts as feeds
+from . import dashboard_personal, reminders, service, steam_library, weather_alerts as feeds
 from .dashboard_day import DAYS
 from .protocol import DEVICE_RE, TOKEN_RE, Denied
 from .web_body import owner_only
@@ -34,7 +34,7 @@ consents = Table(
 )
 OPERATIONS = frozenset({
     'read_watchlist', 'read_trip_goal', 'read_day_settings',
-    'read_workout', 'read_agenda', 'read_alert_permission',
+    'read_workout', 'read_agenda', 'read_alert_permission', steam_library.OP,
 })
 
 
@@ -92,9 +92,30 @@ def panel(owner):
             state = dict(selection(db, owner) or {})
             state['weather_reader_enabled'] = weather_reader_enabled()
             state['weather_alerts'] = bool(state.get('personal_enabled') and alert_revision(db, owner))
-            return state
     except SQLAlchemyError:
         return None
+    try:
+        with session() as db:
+            saved = steam_library.saved_opt_in(db, owner)
+            if not steam_library.enabled():
+                state["library_withdrawal"] = saved
+            elif not saved:
+                state.update(library_available=True, library_on=False)
+            else:
+                # A saved choice can be withdrawn even when it cannot authorize reads.
+                try:
+                    sid, _, revision = steam_library.binding(db, owner)
+                except Denied as exc:
+                    if exc.code != "permission_denied":
+                        raise
+                    sid, revision = None, 0
+                if sid and revision:
+                    state.update(library_available=True, library_on=True)
+                else:
+                    state.update(library_withdrawal=True, library_inactive_link=True)
+    except (Denied, SQLAlchemyError):
+        state["library_available"] = False
+    return state
 
 
 @require_POST
@@ -102,6 +123,16 @@ def panel(owner):
 @owner_only
 @csrf_protect
 def manage(request):
+    if "steam_library" in request.POST:
+        choices = request.POST.getlist("steam_library")
+        if choices not in (["yes"], ["no"]) or set(request.POST) - {"csrfmiddlewaretoken", "steam_library"}:
+            return HttpResponseBadRequest("Choose one library setting.")
+        try:
+            with session() as db:
+                steam_library.save(db, request.web_user.id, choices == ["yes"])
+        except (Denied, SQLAlchemyError):
+            return redirect("/alfador/settings/?personal_access=unavailable#steam-library")
+        return redirect("/alfador/settings/#steam-library")
     if 'weather_alerts' in request.POST:
         choice = request.POST.getlist('weather_alerts')
         if choice not in (['yes'], ['no']) or set(request.POST) - {'csrfmiddlewaretoken', 'weather_alerts'}:
@@ -223,14 +254,22 @@ def core_api(request):
         if type(operation) is not str or (operation not in OPERATIONS and not (
                 operation in feeds.READS and weather_reader_enabled())):
             reminders.fail()
+        if operation == steam_library.OP:
+            json.loads(raw, object_pairs_hook=unique_fields)
+            query = steam_library.options(args)
         if operation == 'read_alert_permission' or operation in feeds.READS:
             json.loads(raw, object_pairs_hook=unique_fields)
             reminders.fields(args, ())
         now = int(time.time())
         with session() as db:
             reminders.require_current_owner(db, token, device, owner, now)
-            consent = selection(db, owner)
-            if operation == 'read_alert_permission':
+            consent = None if operation == steam_library.OP else selection(db, owner)
+            if operation == steam_library.OP:
+                bound = steam_library.binding(db, owner)
+                if not bound[2]:
+                    reminders.fail('permission_denied', 403)
+                service.rate(db, f'personal:steam-library:{owner}', 12, now)
+            elif operation == 'read_alert_permission':
                 service.rate(db, f'personal:alert-permission:{owner}', 12, now)
                 enabled = bool(consent and consent['personal_enabled'] and alert_revision(db, owner))
                 result = {'status': 'ready', 'weather_alerts': enabled}
@@ -257,6 +296,16 @@ def core_api(request):
                 service.rate(db, f'personal-agenda:{owner}', 12, now)
                 # Core supplies the current zone for agenda-only reads.
                 zone, chosen, days = window({}, args, operation, now)
+        if operation == steam_library.OP:
+            result = steam_library.load(bound, query, started)
+            if authenticate(request) != owner:
+                raise Http404
+            with session() as db:
+                reminders.require_current_owner(db, token, device, owner, int(time.time()))
+                if steam_library.binding(db, owner) != bound:
+                    reminders.fail("permission_denied", 403)
+                if time.monotonic() - started >= 10 or len(json.dumps(result)) > 63500:
+                    result = {"status": "unavailable"}
         if operation in feeds.READS:
             result = feeds.load(operation, values, now, started)
             if authenticate(request) != owner:

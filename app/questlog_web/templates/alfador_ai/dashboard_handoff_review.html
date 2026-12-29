@@ -4,13 +4,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{ handoff.title }} · Alfador</title>
+  <title>{{ handoff.title }} · Elric</title>
   <link rel="stylesheet" href="{% static dashboard_style %}">
 </head>
 <body>
   <header class="topbar">
     <div class="topbar-inner">
-      <a class="button subtle" href="{% url 'alfador_web' %}{% if not handoff.action %}?mail=outbox{% endif %}#handoff-messages">Back to Alfador Messages</a>
+      <a class="button subtle" href="{% url 'alfador_web' %}{% if not handoff.action %}?mail=outbox{% endif %}#handoff-messages">Back to Elric Messages</a>
     </div>
   </header>
   <main class="dashboard">

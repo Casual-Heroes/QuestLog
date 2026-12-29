@@ -5,7 +5,7 @@
   <header>
     <h1 class="text-3xl font-bold">{% if recovery_tracking %}Reconnect and continue tracking{% elif recovery_request %}Reconnect QuestLog Tracker{% else %}Connect QuestLog Tracker{% endif %}</h1>
     <p class="mt-3">Connecting as <strong>{{ web_user.display_name|default:web_user.username }}</strong> <span class="text-neutral-400">(@{{ web_user.username }})</span>.</p>
-    <p class="mt-2 text-neutral-300">Use your QuestLog account in Alfador Desktop {{ device_app_version }}.</p>
+    <p class="mt-2 text-neutral-300">Use your QuestLog account in Elric Desktop {{ device_app_version }}.</p>
     {% if recovery_tracking %}<p class="mt-3 text-sm text-neutral-300">Select both reconnection and Journey tracking to resume with this same sign-in. If tracking is not selected, reconnection permission is not granted. Nothing starts automatically.</p>{% endif %}
   </header>
 
@@ -34,7 +34,7 @@
     </div>
     {% endfor %}
 
-    <p class="text-sm text-neutral-400">This connects Tracker only. Alfador AI is separate and optional. Your game saves are never changed. Local tracking still works if you cancel.</p>
+    <p class="text-sm text-neutral-400">This connects Tracker only. Elric AI is separate and optional. Your game saves are never changed. Local tracking still works if you cancel.</p>
     <details class="text-sm text-neutral-400">
       <summary class="cursor-pointer">Connection and privacy details</summary>
       <p class="mt-2">Desktop can stay connected for up to 90 days, or until 30 days of inactivity. Its short-lived access renews every 10 minutes. You can revoke this device independently.</p>

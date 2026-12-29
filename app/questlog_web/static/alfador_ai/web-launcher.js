@@ -14,7 +14,7 @@
   launcher.addEventListener("toggle", () => {
     if (launcher.open && !frame) {
       frame = document.createElement("iframe");
-      frame.title = "Alfador quick chat";
+      frame.title = "Elric quick chat";
       frame.allow = "microphone 'self'";
       frame.referrerPolicy = "no-referrer";
       frame.src = launcher.dataset.dock;

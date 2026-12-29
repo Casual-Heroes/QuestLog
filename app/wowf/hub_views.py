@@ -28,11 +28,11 @@ FFXIV_COVER = "cobl9m"
 MMO_HOME = {
     "theme": "err",
     "headline": "MMO Hub",
-    "intro": "Explore WoW Forever references and Alfador-WoW, or open the Final Fantasy XIV tools for your character and Free Company.",
+    "intro": "Explore WoW Forever references and Elric-WoW, or open the Final Fantasy XIV tools for your character and Free Company.",
     "dashboard_title": "Tools by game",
     "hero_icon": "fa-globe",
     "dashboard_items": (
-        ("WoW Forever", "Alfador-WoW", "Quest journal snapshots and a searchable quest reference"),
+        ("WoW Forever", "Elric-WoW", "Quest journal snapshots and a searchable quest reference"),
         ("Final Fantasy XIV", "Character tools", "Job guides, collections, resets, and Free Company tools"),
     ),
 }
@@ -109,7 +109,7 @@ def wow_forever(request):
     from app.communities_social.views_gamer_hubs import read_hubs
 
     features = (
-        ("Alfador-WoW", "Meet Alfador and see how his WoW add-on works.", "fa-puzzle-piece", "", reverse("questlog_wow_alfador")),
+        ("Elric-WoW", "Meet Elric and see how his WoW add-on works.", "fa-puzzle-piece", "", reverse("questlog_wow_alfador")),
         ("Quests", "Search quests by name or ID, and check their zone and level.", "fa-scroll", "", reverse("questlog_wow_quests")),
         ("My Character", "View the Blizzard snapshot for your selected WoW Forever character.", "fa-user", "", reverse("questlog_wow_character")),
         *WOW_HOME["features"],
@@ -133,7 +133,7 @@ def wow_alfador(request):
     return render(request, "questlog_web/wow_alfador.html", {
         "active_page": "wow_forever",
         "web_user": request.web_user,
-        "page_title": "Alfador-WoW",
+        "page_title": "Elric-WoW",
         "selected_character": selected_character(request),
     })
 

@@ -5,17 +5,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#100b17">
-  <title>Alfador{% if not live_home %} · Dashboard preview{% endif %}</title>
+  <title>Elric{% if not live_home %} · Dashboard preview{% endif %}</title>
   <link rel="icon" href="{% static 'alfador_ai/web-icon.svg' %}">
   <link rel="stylesheet" href="{% static preview_assets.0 %}">
-  <script src="{% static preview_assets.1 %}" defer></script>
+  <script src="{% static preview_assets.1 %}?brand=elric1" defer></script>
   {% if dashboard_chat_asset %}
   <script src="{% static 'alfador_ai/web-voice-turn.js' %}?v=2639b8ee" defer></script>
-  <script src="{% static dashboard_chat_asset %}" defer></script>
+  <script src="{% static dashboard_chat_asset %}?brand=elric1" defer></script>
   {% endif %}
   {% if live_home and day_script %}<script src="{% static day_script %}" defer></script>{% endif %}
   {% if live_home %}<script src="{% static 'alfador_ai/dashboard-agenda.4e2696f5e750.js' %}" defer></script>{% endif %}
-  {% if quote_refresh_script %}<script src="{% static quote_refresh_script %}" defer></script>{% endif %}
+  {% if quote_refresh_script %}<script src="{% static quote_refresh_script %}?brand=elric1" defer></script>{% endif %}
 </head>
 <body{% if live_home %} data-live-home{% endif %}>
   {% if quote_refresh_script %}
@@ -26,7 +26,7 @@
     <div class="topbar-inner">
       <div class="brand">
         <span class="brand-mark" aria-hidden="true">✦</span>
-        <div><strong>Alfador</strong><small>QuestLog</small></div>
+        <div><strong>Elric</strong><small>QuestLog</small></div>
       </div>
       {% if live_home %}
       {% if motion_control %}<button type="button" class="button subtle" id="dashboard-motion-toggle" hidden>Play motion</button>{% endif %}
@@ -44,7 +44,7 @@
 
   <main id="main" class="dashboard" tabindex="-1">
     <header class="dashboard-heading">
-      <div><h1>Alfador{% if not live_home %} Dashboard{% endif %}</h1>{% if not live_home %}<p>Wednesday, December 2</p>{% endif %}</div>
+      <div><h1>Elric{% if not live_home %} Dashboard{% endif %}</h1>{% if not live_home %}<p>Wednesday, December 2</p>{% endif %}</div>
       {% if not live_home %}<div class="preview-controls">
       <label class="select-label" for="scenario">Demo connection
         <select id="scenario">

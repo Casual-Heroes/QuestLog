@@ -1,7 +1,7 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "QuestLog independent Alfador Tracker API",
+    "title": "QuestLog independent Elric Tracker API",
     "version": "1.3.0",
     "description": "Independent Tracker PKCE/device API. Existing read-only grants remain read-only. Separate explicit scopes for manual build saves and existing ER/ERR Journey end/reopen. No Core/AI, create/delete/publish/progress/binding writes. Production registration and client integration are separate. Missing legacy Curio selections require an explicit preview and human Save; no automatic effect defaults."
   },

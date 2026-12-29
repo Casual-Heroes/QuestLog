@@ -137,7 +137,7 @@ class AIContractTests(SimpleTestCase):
                 'print("standalone_startup_verified_no_db_connection")')
             result = subprocess.run([sys.executable, '-c', code], cwd=Path(__file__).resolve().parents[2],
                 env={'PATH': os.environ.get('PATH', '/usr/bin:/bin'), 'QUESTLOG_ENV_FILE': str(path),
-                     'PYTHONPYCACHEPREFIX': '/tmp/questlog-pycache'},
+                     'PYTHONPYCACHEPREFIX': str(Path(directory) / 'pycache')},
                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=15, text=True)
             self.assertEqual(result.returncode, 0, 'Standalone startup failed; diagnostics deliberately omitted')
             self.assertEqual(result.stdout.strip(), 'standalone_startup_verified_no_db_connection')
@@ -317,7 +317,7 @@ class AIContractTests(SimpleTestCase):
             request.COOKIES[settings.CSRF_COOKIE_NAME] = csrf
             return browser(request)
         rejected = submit('null')
-        self.assertContains(rejected, 'Return to Alfador Desktop', status_code=403)
+        self.assertContains(rejected, 'Return to Elric Desktop', status_code=403)
         self.assertNotContains(rejected, 'Reload this page', status_code=403)
         result = submit('https://testserver')
         self.assertEqual(result.status_code, 303)

@@ -245,6 +245,7 @@ class SteamActivityTests(SimpleTestCase):
 
 
 class SteamTransportTests(SimpleTestCase):
+    @patch("app.utils.steam_quota.reserve", new=lambda: None)
     @patch('app.corvus_gateway.steam_activity.requests.Session')
     def test_fixed_destination_header_secret_bound_response(self, session_cls):
         session = session_cls.return_value.__enter__.return_value

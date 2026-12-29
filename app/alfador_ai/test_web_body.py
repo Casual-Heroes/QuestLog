@@ -170,7 +170,7 @@ class AlfadorWebBodyTests(SimpleTestCase):
         request = self.request('get', '/alfador/dock/')
         with override_settings(ROOT_URLCONF=legacy):
             reply = render(request, 'alfador_ai/web_body.html')
-        self.assertContains(reply, 'Alfador quick chat')
+        self.assertContains(reply, 'Elric quick chat')
         self.assertContains(reply, 'Older messages')
         self.assertNotContains(reply, 'data-reminders=')
 

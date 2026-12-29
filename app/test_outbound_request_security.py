@@ -71,6 +71,7 @@ class SecureTransportTests(SimpleTestCase):
             'http://127.0.0.1:8001',
         )
 
+    @patch("app.utils.steam_quota.reserve", new=lambda: None)
     @patch('app.utils.secure_http.requests.get')
     def test_steam_key_uses_header_and_redirects_are_disabled(self, get):
         get.return_value = MagicMock()
@@ -83,6 +84,7 @@ class SecureTransportTests(SimpleTestCase):
         self.assertEqual(get.call_args.kwargs['params'], {'steamid': '123'})
         self.assertFalse(get.call_args.kwargs['allow_redirects'])
 
+    @patch("app.utils.steam_quota.reserve", new=lambda: None)
     @patch('app.utils.secure_http.requests.get')
     def test_owned_games_is_the_only_scoped_query_key_exception(self, get):
         get.return_value = MagicMock()

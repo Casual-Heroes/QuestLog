@@ -110,9 +110,9 @@ def redirect_uri(value):
 
 def version(app, protocol, minimum):
     if not VERSION_RE.fullmatch(str(app)) or str(protocol) != '1':
-        raise TrackerError('unsupported_version', 'A supported Alfador Tracker app/protocol version is required.', 426)
+        raise TrackerError('unsupported_version', 'A supported Elric Tracker app/protocol version is required.', 426)
     if tuple(map(int, app.split('.'))) < tuple(map(int, minimum.split('.'))):
-        raise TrackerError('unsupported_version', 'Update Alfador Desktop to a compatible release.', 426)
+        raise TrackerError('unsupported_version', 'Update Elric Desktop to a compatible release.', 426)
 
 
 def exact_fields(data, allowed, required=()):
