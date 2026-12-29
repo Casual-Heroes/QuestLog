@@ -50,7 +50,7 @@ class MMOHubTests(SimpleTestCase):
         self.assertNotContains(response, 'href="#quests"')
         self.assertNotContains(response, "Connect your quest journal")
         self.assertNotContains(response, "The Troll Cave")
-        self.assertNotContains(response, "Alfador is your gaming companion.")
+        self.assertNotContains(response, "Elric is your gaming companion.")
         self.assertContains(response, "Planned")
         self.assertNotContains(response, "Start a Journey")
         self.assertNotContains(response, "mmo-hub.css")
@@ -116,9 +116,9 @@ class MMOHubTests(SimpleTestCase):
         self.policy["hubs"]["mmo"]["pages"]["wow_forever"] = "public"
         response = self.client.get(reverse("questlog_wow_alfador"), secure=True)
         self.assertContains(response, "<h1", count=1)
-        self.assertContains(response, "Alfador-WoW | WoW Forever | QuestLog")
+        self.assertContains(response, "Elric-WoW | WoW Forever | QuestLog")
         self.assertContains(response,
-            "Alfador is your gaming companion. He can guide you, look up game info, explain quests, "
+            "Elric is your gaming companion. He can guide you, look up game info, explain quests, "
             "help you put together a build, and review your gear and talents. He’ll poke fun at you "
             "when you die and keep you company through those late-night solo grinds."
         )

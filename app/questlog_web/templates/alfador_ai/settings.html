@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#15101e">
-  <title>Settings · Alfador</title>
+  <title>Settings · Elric</title>
   {% if dashboard_style %}<link rel="stylesheet" href="{% static dashboard_style %}">
   {% else %}<link rel="stylesheet" href="{% static 'alfador_ai/web-body.css' %}?v=settings01">{% endif %}
   <link rel="stylesheet" href="{% static 'alfador_ai/weather-alerts.css' %}">
@@ -14,14 +14,14 @@
   {% if dashboard_style %}
   <header class="topbar"><div class="topbar-inner">
     <a class="brand" href="{% url 'alfador_web' %}">
-      <span class="brand-mark" aria-hidden="true">✦</span><span><strong>Alfador</strong><small>QuestLog</small></span>
+      <span class="brand-mark" aria-hidden="true">✦</span><span><strong>Elric</strong><small>QuestLog</small></span>
     </a>
   </div></header>
   {% endif %}
   <main class="dashboard alfador-settings">
     <header class="dashboard-heading">
-      <h1>Alfador settings</h1>
-      <a class="button subtle" href="{% url 'alfador_web' %}">Back to Alfador</a>
+      <h1>Elric settings</h1>
+      <a class="button subtle" href="{% url 'alfador_web' %}">Back to Elric</a>
     </header>
     {% if alfador_reminders %}
     <section class="panel settings-card" aria-labelledby="reminder-settings-title">

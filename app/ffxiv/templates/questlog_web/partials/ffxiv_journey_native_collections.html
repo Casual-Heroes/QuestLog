@@ -1,6 +1,6 @@
 <section id="xiv-native-collections" class="mt-4 rounded-xl border border-neutral-700 p-4">
   {% if panel.connections %}
-    <h3>Alfador collection access</h3>
+    <h3>Elric collection access</h3>
     <form method="post">
       {% csrf_token %}
       <input type="hidden" name="action" value="set_collection_ai">
@@ -10,7 +10,7 @@
           {% if grant.allowed %}
             <button class="xiv-button secondary" name="decision" value="revoke">Stop sharing collections</button>
           {% else %}
-            <button class="xiv-button secondary" name="decision" value="allow">Let Alfador read collections</button>
+            <button class="xiv-button secondary" name="decision" value="allow">Let Elric read collections</button>
           {% endif %}
         {% endwith %}
       {% else %}
@@ -22,7 +22,7 @@
             {% endfor %}
           </select>
         </label>
-        <button class="xiv-button secondary" name="decision" value="allow">Let Alfador read collections</button>
+        <button class="xiv-button secondary" name="decision" value="allow">Let Elric read collections</button>
         <button class="xiv-button secondary" name="decision" value="revoke">Stop sharing collections</button>
       {% endif %}
     </form>

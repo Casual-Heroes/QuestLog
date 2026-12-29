@@ -35,7 +35,7 @@ class ConsentUITests(SimpleTestCase):
         self.assertNotRegex(html,r'<li>\s*</li>')
         self.assertIn('Connect Tracker',html)
         self.assertIn('Your account in Desktop',html)
-        self.assertIn('This connects Tracker only. Alfador AI is separate and optional.',html)
+        self.assertIn('This connects Tracker only. Elric AI is separate and optional.',html)
         self.assertNotIn('Allow this',html)
         self.assertIn('&lt;script&gt;unsafe&lt;/script&gt;',html)
         self.assertNotIn('<script>unsafe</script>',html)

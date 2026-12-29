@@ -1,8 +1,8 @@
 {% extends "questlog_web/base_web.html" %}
-{% block title %}Connect Alfador AI | QuestLog{% endblock %}
+{% block title %}Connect Elric AI | QuestLog{% endblock %}
 {% block web_content %}
 <main class="mx-auto max-w-xl px-6 py-12 text-neutral-100 space-y-6">
-  <h1 class="text-3xl font-bold">Connect Alfador AI</h1>
+  <h1 class="text-3xl font-bold">Connect Elric AI</h1>
   <p>Connecting as <strong>{{ web_user.display_name|default:web_user.username }}</strong> (@{{ web_user.username }}).</p>
   <p>Connect your assistant for conversation. This is separate from QuestLog Tracker.</p>
   <form method="post" action="/alfador-ai/authorize/" class="space-y-5">
@@ -24,7 +24,7 @@
     {% if research_requested %}
     <label class="block rounded-xl border border-neutral-700 p-4">
       <input type="checkbox" name="research" value="yes"> Look up game data and calculate build comparisons (optional)
-      <span class="block mt-2 text-sm">Lets Alfador request read-only game research. Private builds and Journeys need a separate review where you choose the exact records for a time-limited session. This connection alone cannot read them.</span>
+      <span class="block mt-2 text-sm">Lets Elric request read-only game research. Private builds and Journeys need a separate review where you choose the exact records for a time-limited session. This connection alone cannot read them.</span>
     </label>
     {% endif %}
     <p>No private records are selected by this sign-in. Editing, deleting, Tracker control and changes to game saves are not included.</p>

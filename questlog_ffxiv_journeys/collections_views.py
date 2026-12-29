@@ -236,7 +236,7 @@ def update_owner_choice(db, canonical, data, now):
                     and all(len(data.getlist(key)) == 1 for key in data)
                     and data.get('decision') in ('allow', 'revoke'))
     if data['decision'] == 'allow':
-        raise ValueError('Open Alfador Desktop to set up collection access for this Journey.')
+        raise ValueError('Open Elric Desktop to set up collection access for this Journey.')
     source = pilot.schema.journeys
     owner = canonical['user_id']
     journey = db.execute(select(source.c.id).where(source.c.source_id == canonical['id'],

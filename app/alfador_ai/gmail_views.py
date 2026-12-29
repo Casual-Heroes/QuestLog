@@ -49,7 +49,7 @@ CALENDAR_LABEL = 'Connect Google Calendar'
 CALENDAR_CALLBACK = 'https://questlog.casual-heroes.com/alfador/calendar/callback/'
 ERRORS = {
     'denied': 'Google access was not granted.',
-    'expired': 'This connection attempt expired. Start again from Alfador.',
+    'expired': 'This connection attempt expired. Start again from Elric.',
     'failed': 'Gmail could not be connected right now.',
     'account': 'Use the same Google account for both Gmail permissions.',
 }

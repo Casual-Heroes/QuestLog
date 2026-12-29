@@ -3,14 +3,14 @@
 <details id="alfador-launcher" data-dock="{% url 'alfador_web_dock' %}">
   <summary>
     <img src="{% static 'alfador_ai/dashboard-alfador.webp' %}" alt="" width="20" height="30">
-    Alfador
+    Elric
   </summary>
-  <section class="alfador-launcher-panel" aria-label="Alfador quick chat">
+  <section class="alfador-launcher-panel" aria-label="Elric quick chat">
     <header>
-      <a href="{% url 'alfador_web' %}">Alfador dashboard</a>
+      <a href="{% url 'alfador_web' %}">Elric dashboard</a>
       <button type="button" data-alfador-close hidden>Close</button>
     </header>
     <div data-alfador-frame></div>
   </section>
 </details>
-<script src="{% static 'alfador_ai/web-launcher.js' %}" defer></script>
+<script src="{% static 'alfador_ai/web-launcher.js' %}?brand=elric1" defer></script>

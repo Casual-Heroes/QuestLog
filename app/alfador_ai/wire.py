@@ -120,7 +120,7 @@ def document():
     paths[PREFIX + 'activity-manifest/'] = {'get': {'security': [], 'responses': {'200': {'description': 'Effective activity issuance gate, not owner acceptance'}}}}
     from .research_wire import extend
     extend(paths, schemas)
-    return {'openapi': '3.1.0', 'info': {'title': 'Independent Alfador AI authorization', 'version': '1.2.0'},
+    return {'openapi': '3.1.0', 'info': {'title': 'Independent Elric AI authorization', 'version': '1.2.0'},
             'servers': [{'url': ISSUER}], 'paths': paths,
             'components': {'schemas': schemas, 'securitySchemes': {'CoreMutualTLS': {'type': 'mutualTLS'}}}}
 

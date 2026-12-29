@@ -5,18 +5,18 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#15101e">
-  <title>Alfador quick chat</title>
+  <title>Elric quick chat</title>
   <link rel="stylesheet" href="{% static 'alfador_ai/web-body.css' %}?v=settings01">
   <script src="{% static 'alfador_ai/web-voice-turn.js' %}?v=2639b8ee" defer></script>
-  <script src="{% static 'alfador_ai/web-body.js' %}?v=reminder-completion01&amp;rev=1181ae686e20" defer></script>
+  <script src="{% static 'alfador_ai/web-body.js' %}?brand=elric1&amp;v=reminder-completion01&amp;rev=1181ae686e20" defer></script>
 </head>
 <body class="alfador-dock">
   <main id="alfador" {% include "alfador_ai/web_chat_routes.html" %}>
     <header>
-      <h1>Alfador</h1>
+      <h1>Elric</h1>
       {% include "alfador_ai/web_chat_status.html" %}
     </header>
-    <iframe id="character" src="{% url 'alfador_web_character' %}" title="Alfador the Unamused"
+    <iframe id="character" src="{% url 'alfador_web_character' %}" title="Elric the Unamused"
             sandbox="allow-scripts allow-same-origin" referrerpolicy="no-referrer"></iframe>
     <p id="history-status" role="status" hidden></p>
     <button id="history-older" type="button" hidden>Older messages</button>

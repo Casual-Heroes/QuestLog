@@ -12,6 +12,7 @@ from app.questlog_web.views_pages import api_steamquest_library
 
 
 class SteamQuestLibraryTests(SimpleTestCase):
+    @patch("app.utils.steam_quota.reserve", new=lambda: None)
     @patch("app.utils.secure_http.requests.get")
     def test_owned_games_omit_entries_without_searchable_app_info(self, get):
         response = MagicMock(status_code=200)
@@ -47,6 +48,7 @@ class SteamQuestLibraryTests(SimpleTestCase):
         )
         self.assertFalse(get.call_args.kwargs["allow_redirects"])
 
+    @patch("app.utils.steam_quota.reserve", new=lambda: None)
     @patch("app.utils.secure_http.requests.get")
     def test_rejected_credentials_are_structured_without_exposing_secrets(self, get):
         response = MagicMock(status_code=401)
@@ -62,6 +64,7 @@ class SteamQuestLibraryTests(SimpleTestCase):
         self.assertNotIn("test-key", str(raised.exception))
         self.assertNotIn("76561198000000000", str(raised.exception))
 
+    @patch("app.utils.steam_quota.reserve", new=lambda: None)
     @patch("app.utils.secure_http.requests.get")
     def test_rate_limit_is_distinct_from_private_library(self, get):
         response = MagicMock(status_code=429)
@@ -74,6 +77,7 @@ class SteamQuestLibraryTests(SimpleTestCase):
 
         self.assertEqual(raised.exception.kind, "rate_limited")
 
+    @patch("app.utils.steam_quota.reserve", new=lambda: None)
     @patch("app.utils.secure_http.requests.get")
     def test_empty_owned_games_response_is_reported_as_private(self, get):
         response = MagicMock(status_code=200)
@@ -88,6 +92,7 @@ class SteamQuestLibraryTests(SimpleTestCase):
 
         self.assertEqual(raised.exception.kind, "library_private")
 
+    @patch("app.utils.steam_quota.reserve", new=lambda: None)
     @patch("app.utils.secure_http.requests.get")
     def test_public_account_with_zero_games_is_not_reported_as_private(self, get):
         response = MagicMock(status_code=200)

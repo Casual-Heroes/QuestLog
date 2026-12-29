@@ -451,7 +451,7 @@ class TrackerTests(SimpleTestCase):
                 'csrfmiddlewaretoken':client.cookies[settings.CSRF_COOKIE_NAME].value})
             response=client.post('/alfador-tracker/authorize/',form,secure=True,HTTP_ORIGIN='null',
                 content_type='application/x-www-form-urlencoded')
-            self.assertContains(response,'Return to Alfador Desktop',status_code=403)
+            self.assertContains(response,'Return to Elric Desktop',status_code=403)
             self.assertNotContains(response,'Reload this page',status_code=403)
             response=client.post('/alfador-tracker/authorize/',form,secure=True,HTTP_ORIGIN='https://testserver',
                 content_type='application/x-www-form-urlencoded')

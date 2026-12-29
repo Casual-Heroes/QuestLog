@@ -1,6 +1,6 @@
 <section class="panel settings-card" aria-labelledby="personal-access-title">
   <h2 id="personal-access-title">Personal data access</h2>
-  <p>Alfador can read your saved watchlist, trips, day settings and workouts when you ask.</p>
+  <p>Elric can read your saved watchlist, trips, day settings and workouts when you ask.</p>
   {% if alfador_personal_notice %}<p role="status">{{ alfador_personal_notice }}</p>{% endif %}
   {% if alfador_personal_access is not None %}
   <form action="{% url 'alfador_personal_access' %}" method="post">
@@ -8,7 +8,7 @@
     {% if alfador_personal_access.personal_enabled %}
       <button class="button" name="enabled" value="no">Stop sharing Personal</button>
     {% else %}
-      <button class="button" name="enabled" value="yes">Share Personal with Alfador</button>
+      <button class="button" name="enabled" value="yes">Share Personal with Elric</button>
     {% endif %}
   </form>
   <form id="weather-alerts" action="{% url 'alfador_personal_access' %}" method="post">
@@ -27,7 +27,37 @@
     {% if not alfador_personal_access.weather_reader_enabled %}
       <p id="weather-pending">Alerts are not active yet. Your choice will be saved.</p>
     {% endif %}
-    <p id="weather-detail">Check my saved city's weather automatically while Alfador is connected, awake and unmuted. For automatic alerts, QuestLog sends your saved city's approximate location only to the US National Weather Service every 15 minutes, or after 5 minutes if a check fails.{% if alfador_personal_access.weather_reader_enabled %} With alerts on, asking Alfador for a forecast also sends that approximate location to the same service.{% endif %} Alfador may speak an alert that others can hear. Forecasts and warnings can be delayed or incomplete. Check official alerts for safety decisions.</p>
+    <p id="weather-detail">Check my saved city's weather automatically while Elric is connected, awake and unmuted. For automatic alerts, QuestLog sends your saved city's approximate location only to the US National Weather Service every 15 minutes, or after 5 minutes if a check fails.{% if alfador_personal_access.weather_reader_enabled %} With alerts on, asking Elric for a forecast also sends that approximate location to the same service.{% endif %} Elric may speak an alert that others can hear. Forecasts and warnings can be delayed or incomplete. Check official alerts for safety decisions.</p>
   </form>
   {% else %}<p>Personal access settings are temporarily unavailable.</p>{% endif %}
 </section>
+
+{% if alfador_personal_access.library_withdrawal %}
+<section class="panel settings-card" id="steam-library" aria-labelledby="steam-title">
+  <h3 id="steam-title">Steam library access</h3>
+  {% if alfador_personal_access.library_inactive_link %}
+    <p>Your saved permission is inactive. It requires the original Steam link.</p>
+  {% else %}
+    <p>Library reads are paused. Your saved permission may apply again when service resumes.</p>
+  {% endif %}
+  <form action="{% url 'alfador_personal_access' %}" method="post">
+    {% csrf_token %}
+    <button type="submit" name="steam_library" value="no">Withdraw Steam library access</button>
+  </form>
+</section>
+{% elif alfador_personal_access.library_available %}
+<section class="panel settings-card" id="steam-library" aria-labelledby="steam-title">
+  <form action="{% url 'alfador_personal_access' %}" method="post">
+    {% csrf_token %}
+    <div class="weather-choice">
+      <h3 id="steam-title">Share my Steam library with Elric</h3>
+      <button type="submit" role="switch" name="steam_library" aria-labelledby="steam-title"
+              aria-describedby="steam-detail steam-privacy"
+              {% if alfador_personal_access.library_on %}aria-checked="true" value="no">On{% else %}aria-checked="false" value="yes">Off{% endif %}
+      </button>
+    </div>
+    <p id="steam-detail">When you ask, QuestLog gets your games, playtime and last played dates from Steam. Elric sends the results he needs to OpenAI and spoken answers to his voice provider (Cartesia or ElevenLabs). Anyone using your microphone may ask. Others may hear the answer.</p>
+    <p id="steam-privacy">Games you marked as private on Steam may be included. Access is tied to your signed-in connection. This is separate from Personal and playing status. QuestLog saves your choice, not a copy of your library. Elric cannot buy, install or start games.</p>
+  </form>
+</section>
+{% endif %}

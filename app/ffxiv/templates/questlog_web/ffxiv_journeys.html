@@ -136,7 +136,7 @@
           <form method="post">{% csrf_token %}<input type="hidden" name="expected_revision" value="{{ source_revision }}"><input type="hidden" name="achievement_id" value="{{ goal.achievement_id }}"><button class="xiv-text-button" name="action" value="remove_goal">Remove from tracker</button></form></article>{% empty %}<div class="xiv-goal-empty"><span aria-hidden="true">◇</span><h3>Make room for a long-term goal.</h3><p>Import your in-game watchlist through Desktop, then choose 1–3 achievements here.</p></div>{% endfor %}</div>
         <a href="#watchlist" class="xiv-button secondary full-width">Manage watchlist</a>
       </section>
-      <section class="xiv-panel xiv-connect-panel"><p class="xiv-eyebrow">YOUR CONNECTION</p><h2>Alfador Desktop</h2><p class="xiv-help" id="xiv-connection-description">{% if journey.source_enrolled %}A Tracker is linked. Received game facts remain separate from your written plans.{% else %}No character is linked to this Journey yet. Your objectives and notes still work without AI.{% endif %}</p>
+      <section class="xiv-panel xiv-connect-panel"><p class="xiv-eyebrow">YOUR CONNECTION</p><h2>Elric Desktop</h2><p class="xiv-help" id="xiv-connection-description">{% if journey.source_enrolled %}A Tracker is linked. Received game facts remain separate from your written plans.{% else %}No character is linked to this Journey yet. Your objectives and notes still work without AI.{% endif %}</p>
         <p class="xiv-help">Start tracking from Desktop after confirming the exact character. This page does not edit game files.</p>
 
       </section>

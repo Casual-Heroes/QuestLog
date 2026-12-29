@@ -10,7 +10,7 @@
   const originalFamiliar = hero.querySelector('.familiar');
   if (originalFamiliar) {
     const portrait = document.createElement('img');
-    portrait.alt = 'Janus, Alfador’s cat';
+    portrait.alt = 'Janus, Elric’s cat';
     originalFamiliar.parentElement.removeAttribute('aria-hidden');
     originalFamiliar.className = 'janus';
     originalFamiliar.replaceChildren(portrait);
@@ -241,7 +241,7 @@
   const dashboardNav = document.querySelector('.dashboard-nav');
   const attention = byId('attention');
   const previewControls = document.querySelector('.preview-controls');
-  const heroPosition = document.createComment('Desktop position of Alfador');
+  const heroPosition = document.createComment('Desktop position of Elric');
   const controlsPosition = document.createComment('Desktop position of preview controls');
   const compactLayout = window.matchMedia('(max-width: 680px)');
   hero.before(heroPosition);
@@ -382,7 +382,7 @@
     stopExchange();
     setVoice(voice.value);
   });
-  mic.setAttribute('aria-label', 'Play a simulated exchange with Alfador');
+  mic.setAttribute('aria-label', 'Play a simulated exchange with Elric');
   mic.addEventListener('click', () => {
     if (exchangeTimer) {
       stopExchange();
@@ -401,7 +401,7 @@
 
   function endDashboardCall() {
     dashboardCall.setAttribute('aria-pressed', 'false');
-    dashboardCall.textContent = 'Call Alfador';
+    dashboardCall.textContent = 'Call Elric';
     companionStatus.textContent = 'Demo chat · Text only';
     stopExchange();
     setVoice('idle');
@@ -446,7 +446,7 @@
     const answer = /\b(game|quest|journey|build|objective)\b/i.test(message) && !demoGame.hidden
       ? `In this demo, you’re on ${byId('game-journey').textContent}. ${byId('game-objective').textContent} is your current objective.`
       : 'Your message arrived in the dashboard preview. Live answers will come from Core.';
-    addChatLine('Alfador · Demo', answer);
+    addChatLine('Elric · Demo', answer);
     companionInput.value = '';
     companionInput.focus();
   });
@@ -510,7 +510,7 @@
     failed: ['Mythic’s review failed. QuestLog has no completion receipt.', 'View failed handoff'],
   };
   const attentionConnection = {
-    reconnecting: ['Core is reconnecting', 'Alfador’s game context may be stale until Server B reconnects.'],
+    reconnecting: ['Core is reconnecting', 'Elric’s game context may be stale until Server B reconnects.'],
     unavailable: ['Mythic is unavailable', 'Desktop game observations are paused in this scenario.'],
     'site-unavailable': ['QuestLog is unavailable', 'Server A cannot receive handoff updates in this scenario.'],
   };

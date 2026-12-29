@@ -48,7 +48,7 @@ character?.addEventListener("load", () => animate(state));
 
 function controls() {
   byId("connect").hidden = connected;
-  byId("connect").textContent = otherBrowser ? "Use Alfador here" : "Reconnect";
+  byId("connect").textContent = otherBrowser ? "Use Elric here" : "Reconnect";
   byId("send").disabled = !connected || sending || !!capture || micOpening;
   mic.disabled = !connected || sending || micOpening || !navigator.mediaDevices?.getUserMedia
     || typeof MediaRecorder === "undefined";
@@ -74,7 +74,7 @@ function message(label, text, className = "", id = null, inputId = null) {
   const name = document.createElement("strong");
   name.textContent = label + " ";
   line.append(name);
-  if (label === "Alfador") {
+  if (label === "Elric") {
     // Render standalone QuestLog URLs as links. The rest stays literal text.
     const parts = text.split(/^(https:\/\/questlog\.casual-heroes\.com\/[a-z\d_~.%+/-]+\/)$/gim);
     parts.forEach((part, index) => {
@@ -140,7 +140,7 @@ async function loadHistory(older = false) {
       if (!Array.isArray(page.messages)) throw new Error("Missing history");
       for (const item of page.messages) {
         const user = item.role === "user";
-        message(user ? "You" : "Alfador", item.text, user ? "user" : "", item.id);
+        message(user ? "You" : "Elric", item.text, user ? "user" : "", item.id);
       }
       newestMessage = Math.max(newestMessage, page.messages.at(-1)?.id || 0);
       before = page.next_before;
@@ -223,7 +223,7 @@ function disconnect(error) {
   endConversation();
   clearVoice();
   status.textContent = otherBrowser
-    ? "Alfador is connected in another browser. Switch here to continue."
+    ? "Elric is connected in another browser. Switch here to continue."
     : "Core web connection unavailable";
   animate("idle");
   controls();
@@ -305,7 +305,7 @@ function showEvent(event) {
     case "reply":
     case "reply_audio":
       if (event.type === "reply") {
-        message("Alfador", event.text, "", event.message_id);
+        message("Elric", event.text, "", event.message_id);
         reportUnsaved(event);
         refreshReminders();
       }
@@ -453,7 +453,7 @@ async function connect(takeover = false) {
   try {
     const result = await request(routes.session, JSON.stringify(takeover ? { takeover: true } : {}));
     if (result.consent_required === true) {
-      status.textContent = "Allow this QuestLog session to use Alfador Core for chat and voice.";
+      status.textContent = "Allow this QuestLog session to use Elric Core for chat and voice.";
       byId("consent").hidden = false;
       return;
     }

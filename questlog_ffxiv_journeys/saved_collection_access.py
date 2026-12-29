@@ -82,7 +82,7 @@ def preference(db, row, now):
     return {'active': any(_matches(row, saved, grant['id']) for grant in eligible),
             'can_revoke': saved is not None, 'revision': revision,
             'choices': [{'value': _digest([revision, grant['id']]),
-                         'label': 'Alfador connection approved ' +
+                         'label': 'Elric connection approved ' +
                          datetime.fromtimestamp(grant['created_at'], timezone.utc).strftime('%Y-%m-%d %H:%M:%S UTC')}
                         for grant in sorted(eligible, key=lambda item: item['created_at'], reverse=True)]}
 
@@ -107,7 +107,7 @@ def save(db, canonical, source, data, now):
             ai.policy(db, owner)
             ai.account(db, owner)
         except Denied:
-            raise ValueError('Connect an eligible Alfador AI connection before allowing access.') from None
+            raise ValueError('Connect an eligible Elric AI connection before allowing access.') from None
         query = _grants(db, owner)
         for candidate in db.execute(query).mappings():
             if compare_digest(data['connection'], _digest([data['consent_revision'], candidate['id']])):
@@ -115,7 +115,7 @@ def save(db, canonical, source, data, now):
                                    .with_for_update()).mappings().first()
                 break
         if grant is None or not _eligible(grant, now):
-            raise ValueError('The Alfador connection changed. Reload before saving.')
+            raise ValueError('The Elric connection changed. Reload before saving.')
     row = service.owned(db, owner, source['id'], lock=True)
     if row['source_id'] != canonical['id'] or not compare_digest(data['consent_revision'], _revision(row)):
         raise ValueError('The Journey connection changed. Reload before saving.')

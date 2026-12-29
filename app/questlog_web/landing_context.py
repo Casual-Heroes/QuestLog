@@ -8,7 +8,7 @@ import re
 import time
 from datetime import datetime, timezone
 
-from sqlalchemy import text
+from sqlalchemy import bindparam, column, select, table, text
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.db import get_db_session
@@ -138,7 +138,7 @@ _LANDING_GAME_CAPABILITIES = {
         'hub_href': '/ffxiv/tools/',
         'cover_url': '/static/questlog_web/hub-covers/final-fantasy-xiv.e1a81e2676eb.webp',
         'badge': 'Utility Suite',
-        'capabilities': ['Character Tools', 'Planning', 'Collections', 'Free Company', 'Alfador-FFXIV'],
+        'capabilities': ['Character Tools', 'Planning', 'Collections', 'Free Company', 'Elric-FFXIV'],
         'destination': 'ffxiv', 'label': 'Final Fantasy XIV utility suite',
         'copy': 'Use character, collection, reset, hunt, market, planning, and Free Company tools.',
         'actions': [
@@ -151,12 +151,12 @@ _LANDING_GAME_CAPABILITIES = {
         'hub_href': '/mmo/wow-forever/',
         'cover_url': '/static/questlog_web/hub-covers/wow-forever.2cf400ce5136.webp',
         'badge': 'Utility Suite',
-        'capabilities': ['Alfador-WoW', 'Quest Database', 'My Character'],
+        'capabilities': ['Elric-WoW', 'Quest Database', 'My Character'],
         'destination': 'mmo', 'label': 'WoW Forever utility suite',
-        'copy': 'Find quests, view your character, and meet the Alfador-WoW add-on.',
+        'copy': 'Find quests, view your character, and meet the Elric-WoW add-on.',
         'actions': [
             {'href': '/mmo/wow-forever/quests/', 'icon': 'book', 'title': 'Browse Quests', 'copy': 'Search by quest name or ID', 'color': 'violet'},
-            {'href': '/mmo/wow-forever/alfador-wow/', 'icon': 'puzzle-piece', 'title': 'Open Alfador-WoW', 'copy': 'See how the add-on works', 'color': 'indigo'},
+            {'href': '/mmo/wow-forever/alfador-wow/', 'icon': 'puzzle-piece', 'title': 'Open Elric-WoW', 'copy': 'See how the add-on works', 'color': 'indigo'},
         ],
     },
     'crimson_desert': {
@@ -434,6 +434,19 @@ def _journey_capability_key(game, game_mode):
     }.get(game)
 
 
+def _public_er_build_query(game_mode: str):
+    builds = table(
+        'sl_err_builds' if game_mode == 'err' else 'sl_er_builds',
+        column('id'), column('user_id'), column('is_public'),
+        column('name'), column('total_level'), column('share_token'),
+    )
+    return select(builds.c.name, builds.c.total_level, builds.c.share_token).where(
+        builds.c.id == bindparam('build_id'),
+        builds.c.user_id == bindparam('user_id'),
+        builds.c.is_public == 1,
+    ).limit(1)
+
+
 def _public_build_for_journey(db, row):
     build_id = row.get('build_id')
     if not build_id:
@@ -442,13 +455,7 @@ def _public_build_for_journey(db, row):
     game_mode = row.get('game_mode') or 'vanilla'
     try:
         if game == 'elden_ring':
-            table = 'sl_err_builds' if game_mode == 'err' else 'sl_er_builds'
-            build = db.execute(text(f"""
-                SELECT name, total_level, share_token
-                FROM {table}
-                WHERE id=:build_id AND user_id=:user_id AND is_public=1
-                LIMIT 1
-            """), {
+            build = db.execute(_public_er_build_query(game_mode), {
                 'build_id': build_id, 'user_id': row.get('user_id'),
             }).mappings().first()
             game_query = '&game=err' if game_mode == 'err' else ''
@@ -623,13 +630,7 @@ def build_public_journey_showcase():
             game_mode = journey['game_mode'] or 'vanilla'
             build = None
             if journey['build_id'] and game == 'elden_ring':
-                table = 'sl_err_builds' if game_mode == 'err' else 'sl_er_builds'
-                build = db.execute(text(f"""
-                    SELECT name, total_level, share_token
-                    FROM {table}
-                    WHERE id=:build_id AND user_id=:user_id AND is_public=1
-                    LIMIT 1
-                """), {
+                build = db.execute(_public_er_build_query(game_mode), {
                     'build_id': journey['build_id'],
                     'user_id': journey['user_id'],
                 }).mappings().first()

@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load static %}
-{% block title %}Review Alfador research | QuestLog{% endblock %}
+{% block title %}Review Elric research | QuestLog{% endblock %}
 {% block extra_css %}
 {{ block.super }}
 <style nonce="{{ request.csp_nonce }}">
@@ -11,10 +11,10 @@
 {% block content %}
 <main class="mx-auto max-w-2xl px-6 py-12 space-y-5">
   <p class="text-xs font-bold uppercase tracking-wide text-indigo-300">Read-only access</p>
-  <h1 class="text-3xl font-bold text-white">Review Alfador research</h1>
+  <h1 class="text-3xl font-bold text-white">Review Elric research</h1>
   <p>Signed in as <strong>{{ web_user.display_name|default:web_user.username }}</strong>.</p>
   {% if decision %}
-    <p class="rounded-xl border border-neutral-700 bg-neutral-900 p-4">{% if decision == 'approve' %}Approved. Return to Alfador. This session cannot change your records.{% else %}Cancelled. No research session was approved.{% endif %}</p>
+    <p class="rounded-xl border border-neutral-700 bg-neutral-900 p-4">{% if decision == 'approve' %}Approved. Return to Elric. This session cannot change your records.{% else %}Cancelled. No research session was approved.{% endif %}</p>
   {% else %}
     <p>Game: {{ row.game }}. {% if row.mode == 'public' %}Public game data and non-saving calculations only. No private records.{% else %}Choose up to four exact records. Only those records may be read.{% endif %}</p>
     <p>Ends after 15 minutes without tool activity, or 30 minutes at most. No saving, deleting, publishing, Tracker control or game-save changes.</p>

@@ -4,7 +4,7 @@
 <main class="mx-auto max-w-2xl px-6 py-12 text-neutral-100">
   <h1 class="text-3xl font-bold">Set up tracking</h1>
   {% if state == 'active' or state == 'native_confirmation' %}
-    <p class="mt-5">Tracking setup approved. Return to Alfador Desktop to continue.</p>
+    <p class="mt-5">Tracking setup approved. Return to Elric Desktop to continue.</p>
   {% elif state == 'denied' %}
     <p class="mt-5">Tracking setup cancelled.</p>
   {% else %}
@@ -21,7 +21,7 @@
         <li>{% if category == 'session_time' %}Session time{% elif category == 'boss_progress' %}Boss progress{% else %}{{ category|capfirst }}{% endif %}{% if availability == 'unavailable' %} · unavailable{% endif %}</li>
       {% endfor %}
     </ul>
-    <p>Tracking saves your progress privately in QuestLog. Alfador AI access is managed separately.</p>
+    <p>Tracking saves your progress privately in QuestLog. Elric AI access is managed separately.</p>
     <form method="post" class="mt-6 flex gap-4">
       {% csrf_token %}
       <button type="submit" name="decision" value="deny" class="rounded border px-5 py-3">Cancel</button>
