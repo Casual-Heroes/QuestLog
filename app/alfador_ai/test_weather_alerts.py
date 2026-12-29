@@ -45,9 +45,7 @@ class Feeds(legacy.SimpleTestCase):
             patch.dict(
                 os.environ,
                 dict(
-                    ALFADOR_WEATHER_PROVIDER="weatherapi",
                     ALFADOR_WEATHER_ALERTS_ENABLED="true",
-                    ALFADOR_WEATHERAPI_KEY="synthetic",
                 ),
             )
         )
@@ -392,9 +390,6 @@ class Feeds(legacy.SimpleTestCase):
             get.assert_awaited_once_with(f.NWS + "/points/40.2,-72.3", {})
 
     def test_only_nws(self):
-        os.environ["ALFADOR_WEATHER_PROVIDER"] = "open_meteo"
-        os.environ.pop("ALFADOR_WEATHERAPI_KEY", None)
-        os.environ.pop("ALFADOR_OPEN_METEO_API_KEY", None)
         self.city.update(latitude=40.2111, longitude=-72.3123)
         self.hours[0]["shortForecast"] = "Freezing Rain"
         self.assertEqual(self.capture("nws_ice")["hours"][0]["kind"], "ice")
@@ -625,7 +620,7 @@ class Feeds(legacy.SimpleTestCase):
             for op in (f.ALERT, f.HOURLY):
                 code, body = self.post(op)
                 self.assertEqual((code, body["warnings_status"]), (200, "ready"))
-                warning, = body["warnings"]
+                (warning,) = body["warnings"]
                 self.assertEqual(warning["event"], "Storm Warning")
                 self.assertIn(".SR.W.", warning["id"])
                 self.assertNotIn("Synthetic waters", json.dumps(body))

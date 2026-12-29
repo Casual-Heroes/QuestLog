@@ -16,7 +16,7 @@ from sqlalchemy import BigInteger, Boolean, Column, MetaData, String, Table, ins
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.alfador_tracker.database import session
-from . import dashboard_personal, reminders, service, steam_library, weather_alerts as feeds
+from . import dashboard_personal, reminders, service, steam_library, weather_alerts as feeds, weather_week
 from .dashboard_day import DAYS
 from .protocol import DEVICE_RE, TOKEN_RE, Denied
 from .web_body import owner_only
@@ -251,15 +251,25 @@ def core_api(request):
         if (type(token) is not str or not TOKEN_RE.fullmatch(token)
                 or type(device) is not str or not DEVICE_RE.fullmatch(device)):
             reminders.fail('not_authorized', 403)
+        weather_ops = feeds.READS
+        if os.environ.get('ELRIC_NWS_WEEK_ENABLED') == 'true':
+            weather_ops |= weather_week.READS
         if type(operation) is not str or (operation not in OPERATIONS and not (
-                operation in feeds.READS and weather_reader_enabled())):
+                operation in weather_ops and weather_reader_enabled())):
             reminders.fail()
         if operation == steam_library.OP:
             json.loads(raw, object_pairs_hook=unique_fields)
             query = steam_library.options(args)
-        if operation == 'read_alert_permission' or operation in feeds.READS:
+        if operation == 'read_alert_permission' or operation in weather_ops:
             json.loads(raw, object_pairs_hook=unique_fields)
-            reminders.fields(args, ())
+            if operation == weather_week.WEEK:
+                if type(args) is not dict or set(args) - {'days'}:
+                    reminders.fail()
+                count = args.get('days', 1)
+                if type(count) is not int or not 1 <= count <= 7:
+                    reminders.fail()
+            else:
+                reminders.fields(args, ())
         now = int(time.time())
         with session() as db:
             reminders.require_current_owner(db, token, device, owner, now)
@@ -273,14 +283,16 @@ def core_api(request):
                 service.rate(db, f'personal:alert-permission:{owner}', 12, now)
                 enabled = bool(consent and consent['personal_enabled'] and alert_revision(db, owner))
                 result = {'status': 'ready', 'weather_alerts': enabled}
-            elif operation in feeds.READS:
+            elif operation in weather_ops:
                 if not consent or not consent['personal_enabled']:
                     reminders.fail('permission_denied', 403)
                 revision = alert_revision(db, owner)
                 if not revision:
                     reminders.fail('permission_denied', 403)
                 values = feeds.inputs(dashboard_personal.read(db, owner) or {})
-                if operation == feeds.HOURLY:
+                if operation == weather_week.WEEK:
+                    service.rate(db, f'personal:weather-week:{owner}', 12, now)
+                elif operation in (feeds.HOURLY, weather_week.AMOUNTS):
                     service.rate(db, f'personal:weather-hourly:{owner}', 12, now)
                 else:
                     feeds.admission(db, owner, now)
@@ -306,8 +318,9 @@ def core_api(request):
                     reminders.fail("permission_denied", 403)
                 if time.monotonic() - started >= 10 or len(json.dumps(result)) > 63500:
                     result = {"status": "unavailable"}
-        if operation in feeds.READS:
-            result = feeds.load(operation, values, now, started)
+        if operation in weather_ops:
+            query = dict(values, requested_days=count) if operation == weather_week.WEEK else values
+            result = feeds.load(operation, query, now, started)
             if authenticate(request) != owner:
                 raise Http404
             with session() as db:

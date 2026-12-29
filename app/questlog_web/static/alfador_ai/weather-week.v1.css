@@ -1,0 +1,8 @@
+.weather-week { margin-block: 1rem; min-width: 0; }
+.weather-week summary { cursor: pointer; font-weight: 650; color: #dcc6ff; }
+.weather-week summary:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.weather-week ol { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); padding: 0; gap: .6rem; list-style: none; }
+.weather-week li { padding: .8rem; display: grid; grid-template-columns: 1fr auto; gap: .35rem; background: #1c1728; border: 1px solid #544467; border-radius: .7rem; color: #f6efff; }
+.weather-week li b { color: #ffd799; }
+.weather-week li span { grid-column: 1 / -1; font-size: .875rem; line-height: 1.5; overflow-wrap: anywhere; }
+.weather-week li span + span, .weather-week small { color: #d4c9e1; }

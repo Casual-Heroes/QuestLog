@@ -14,6 +14,7 @@ from sqlalchemy import insert, select, update
 
 from . import dashboard_day as day, reminders, schema
 from .protocol import digest
+from . import weather_week
 
 ALERT = "read_weather_alerts"
 HOURLY = "read_weather_hourly"
@@ -160,7 +161,7 @@ def gust(value: dict | None, metric: bool) -> int | None:
     return round(numeric(kph if metric else kph / 1.609344, 0, 500))
 
 
-def grid_hours(layer: dict, first: datetime) -> dict:
+def grid_hours(layer: dict, first: datetime, hours: int = 24) -> dict:
     # NWS collapses consecutive equal hours into half-open ISO intervals.
     result = {}
     for row in layer["values"]:
@@ -171,7 +172,7 @@ def grid_hours(layer: dict, first: datetime) -> dict:
         require(match is not None)
         length = int(match[1] or 0) * 24 + int(match[2] or 0)
         require(0 < length <= 336)
-        end = min(first + timedelta(days=1), start + timedelta(hours=length))
+        end = min(first + timedelta(hours=hours), start + timedelta(hours=length))
         t = max(first, start)
         while t < end:
             require(t not in result)
@@ -199,7 +200,7 @@ def forecast(periods: list, grid: dict, settings: dict, zone: str, now: int) -> 
     require(units in ("celsius", "fahrenheit"))
     metric = units == "celsius"
     city = settings["place"]["label"]
-    require(1 <= len(city) <= 214 and all(c.isalpha() or c in " ,.'’()-" for c in city))
+    require(weather_week.label_ok(city))
     first = datetime.fromtimestamp(now // 3600 * 3600, UTC)
     apparent = grid["apparentTemperature"]
     feels = grid_hours(apparent, first)
@@ -321,14 +322,10 @@ async def official(point: str, now: int) -> tuple:
         return "unavailable", []
 
 
-async def read(op: str, values: dict, now: int) -> dict:
-    require(op in READS)
-    place = values.get("place")
-    if not place:
-        return {"status": "no_saved_city"}
+async def location(place: dict) -> tuple[str, str, str]:
     lat, lon = day.coarse(place["latitude"], place["longitude"])
     if -20 < lon < 110 or lat < -30:
-        return FAILED
+        raise ValueError
     point = f"{lat:.1f},{lon:.1f}"
     props = (await fetch(NWS + "/points/" + point, {}))["properties"]
     zone = point_zone(props["timeZone"]).key
@@ -336,6 +333,15 @@ async def read(op: str, values: dict, now: int) -> dict:
     require(re.fullmatch("[A-Z]{3}", office) and all(type(i) is int and 0 <= i <= 9999 for i in (x, y)))
     # Never follow a returned URL or redirect.
     grid_url = f"{NWS}/gridpoints/{office}/{x},{y}"
+    return point, zone, grid_url
+
+
+async def read(op: str, values: dict, now: int) -> dict:
+    require(op in READS)
+    place = values.get("place")
+    if not place:
+        return {"status": "no_saved_city"}
+    point, zone, grid_url = await location(place)
     hourly, grid, (status, items) = await asyncio.gather(
         fetch(grid_url + "/forecast/hourly", {}), fetch(grid_url, {}), official(point, now)
     )
@@ -349,6 +355,8 @@ def load(op: str, values: dict, now: int, started: float) -> dict:
             asyncio.get_running_loop().time() + started + 8 - time.monotonic()
         ):
             require(time.monotonic() - started < 8)
+            if op in weather_week.READS or op == "observation":
+                return await weather_week.read(op, values, now)
             return await read(op, values, now)
 
     try:
@@ -364,9 +372,9 @@ def current(op: str, result: dict, now: int, final: int) -> bool:
         return True
     zone = ZoneInfo(result["time_zone"])
     return datetime.fromtimestamp(now, zone).date() == datetime.fromtimestamp(final, zone).date() and (
-        op not in READS
+        op not in READS | weather_week.READS
         or (
             now // 3600 == final // 3600
-            and all(instant(w["ends_at"]).timestamp() > final for w in result["warnings"])
+            and all(instant(w["ends_at"]).timestamp() > final for w in result.get("warnings", []))
         )
     )

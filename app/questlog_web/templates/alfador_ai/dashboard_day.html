@@ -12,6 +12,14 @@
   <button class="button subtle" id="weather-device" type="button">Use device location</button>
   {% if personal.day.place %}<button class="button subtle" id="weather-city" type="button">Use saved city</button>{% endif %}
   </div>
+  {% if personal.day.place %}
+  <details class="weather-week" data-week="{% url 'alfador_weather_forecast' %}">
+    <summary>7-day forecast · {{ personal.day.place.label }}</summary>
+    <p role="status"></p>
+    <ol></ol>
+    <small>Today covers the remaining hours. Precipitation includes melted snow. A dash means unavailable.</small>
+  </details>
+  {% endif %}
   <p class="module-note"><a href="{{ weather_credit.1 }}" rel="noreferrer">Weather by {{ weather_credit.0 }}</a></p>
   {% else %}<p id="weather-summary">Weather provider unavailable.</p>{% endif %}
   <p><a class="button subtle" href="?view=personal#day-settings" data-open-view="personal" data-open-focus="day-settings">Time &amp; weather settings</a></p>
