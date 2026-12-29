@@ -3056,3 +3056,29 @@ and label unknowns as unavailable. Preserve measured zeros, units and the
 liquid-equivalent total. Check desktop, narrow screens, nulls, zero, mixed
 conditions and small amounts. No API, location, forecast calculation, Core
 operation or permission changes.
+
+## December 29 · Bleach advisory blocking PR 236 · approved through merge and installation preparation
+
+QuestLog currently pins Bleach 6.4.0 to clean creator bios and ESO rich
+text. No direct linkify or parse_email use was found. The dependency gate
+now reports GHSA-g75f-g53v-794x and upstream lists no fixed version.
+Use an isolated replacement with a reviewed pinned nh3 wheel.
+Keep bios plain text, escape display text, preserve explicit line breaks,
+and constrain ESO formatting, attributes and URL schemes to the existing
+allowlist. Reject unsafe markup. Compare rendered differences including
+malformed tags, links, comments, entities and Unicode on synthetic fixtures.
+Run all dependency and security checks, test both allowed and denied HTML,
+and rehearse restoration of the environment and code together. No live
+data, permission changes, policy exemptions or production action proposed.
+Owner retains installation and service control.
+
+### PR 236 dependency scope clarification
+
+ESO is archived by default through PUBLIC_ESO_ENABLED. Leave that setting
+and the archived routes unchanged. Creator bio processing also uses Bleach.
+Approved scope for PR 236 is nh3 0.3.8 instead of Bleach for all three HTML
+cleaning calls, with tests and the same formatting and link restrictions.
+Verify the pinned wheel, archived route denials, creator rendering, full
+audit and reviewed CI before merge. Prepare an owner-run dependency and
+code switch with matching rollback. Keep the production restart with the
+owner. No expansion of the accepted Pillow exception.

@@ -383,20 +383,11 @@ def _handle_build_save(request, web_user, build=None):
     stat_hps     = _safe_int(p.get('stat_hps'),     None, 0, 1000000)
     difficulty   = _safe_int(p.get('difficulty'),   None, 1, 5)
 
-    # Sanitized rich text fields - allow basic formatting tags only
-    allowed = {'p','br','strong','em','ul','ol','li','h3','h4','blockquote','span','a'}
-
-    def sanitize_rich(raw):
-        if not raw:
-            return ''
-        import bleach
-        return bleach.clean(raw, tags=allowed, attributes={'a': ['href'], 'span': ['class']}, strip=True)[:50000]
-
     try:
-        import bleach
-        how_it_works    = sanitize_rich(p.get('how_it_works', ''))
-        champion_points = sanitize_rich(p.get('champion_points', ''))
-        rotation        = sanitize_rich(p.get('rotation', ''))
+        from app.html_cleaning import clean_build_text
+        how_it_works    = clean_build_text(p.get('how_it_works', ''))
+        champion_points = clean_build_text(p.get('champion_points', ''))
+        rotation        = clean_build_text(p.get('rotation', ''))
     except ImportError:
         how_it_works    = sanitize_text(p.get('how_it_works', ''))[:50000]
         champion_points = sanitize_text(p.get('champion_points', ''))[:50000]

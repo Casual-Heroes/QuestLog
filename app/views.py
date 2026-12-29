@@ -22392,18 +22392,8 @@ def guild_featured_creators(request, guild_id):
                     member_level = 0
                     member_flair = None
 
-                # SECURITY: Sanitize bio HTML to prevent XSS
-                import bleach
-                import html
-                clean_bio = ""
-                if profile.bio:
-                    # Escape HTML first
-                    bio_text = html.escape(profile.bio)
-                    # Convert line breaks to <br>
-                    bio_text = bio_text.replace('\n', '<br>')
-                    # Sanitize
-                    ALLOWED_TAGS = ['br']
-                    clean_bio = bleach.clean(bio_text, tags=ALLOWED_TAGS, strip=True)
+                from .html_cleaning import render_creator_bio
+                clean_bio = render_creator_bio(profile.bio) if profile.bio else ""
 
                 # Build social media links from handles
                 # IMPORTANT: Twitch and YouTube MUST be first
@@ -22697,7 +22687,7 @@ def creator_profile_register(request, guild_id):
     """
     import logging
     import json
-    import bleach
+    from .html_cleaning import clean_creator_bio
     from .db import get_db_session
     from .models import Guild as DBGuild, GuildMember, CreatorProfile
     from .module_utils import has_module_access
@@ -22782,10 +22772,7 @@ def creator_profile_register(request, guild_id):
                     messages.error(request, "Bio must be 1000 characters or less.")
                     return redirect('creator_profile_register', guild_id=guild_id)
 
-                # Sanitize HTML in bio (prevent XSS)
-                ALLOWED_TAGS = []  # No HTML allowed in bio input
-                ALLOWED_ATTRS = {}
-                bio = bleach.clean(bio, tags=ALLOWED_TAGS, attributes=ALLOWED_ATTRS, strip=True)
+                bio = clean_creator_bio(bio)
 
                 # Sanitize handles
                 import re

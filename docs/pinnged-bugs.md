@@ -343,3 +343,11 @@ making the percentage appear missing. The candidate labels precipitation
 probability separately from accumulation, including unavailable amounts.
 Run node scripts/test_weather_cards.cjs against the dashboard asset and
 Weekly.test_six_hour_totals_across_midnight for day boundaries. Owner verification pending.
+
+### December 29 · Bleach dependency gate on PR 236
+
+The dependency audit rejected Bleach 6.4.0 for GHSA-g75f-g53v-794x even with
+ESO archived. Creator bios also used Bleach. No email linking was found.
+The candidate uses nh3 with explicit allowlists. Run app.test_html_cleaning,
+app.test_scraping_protection.ArchivedEsoVisibilityTests and the full dependency
+audit. Keep ESO archived. Live verification remains with the owner.
