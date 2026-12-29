@@ -305,6 +305,7 @@ explicit coverage field. Keep the marine wording issue open for Core.
 A valid Tracker review link containing pMa returned 404 before the login
 redirect. Journey state returned HTML instead of its signed-out JSON refusal.
 Reproduced on the prior and PR 232 middleware. Limit the pma exception to
-the generated identifier on those two exact routes. Keep all other probe,
+the generated identifier on those two exact routes and the Journey page
+and private invite routes. Both also reproduced on the first PR 233 head. Keep all other probe,
 traversal and authorization checks. Pin app.test_ffxiv_probe_paths and
 the unmodified Tracker gate. Live acceptance pending.

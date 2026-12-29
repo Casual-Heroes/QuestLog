@@ -350,10 +350,12 @@ BLOCKED_DIRS = [
 ]
 
 
-# Only the ID can contain "pma" in these exact paths. A 16-byte Journey
-# token has four possible final characters in unpadded URL-safe Base64.
+# Only the ID can contain "pma" in these exact paths. Restrict the final
+# character to the unpadded Base64url forms of 16- and 32-byte values.
 _FFXIV_GENERATED_PATH = re.compile(
     r"/alfador-tracker/ffxiv/links/[A-Za-z0-9_-]{32}/"
+    r"|/ffxiv/journey-share/[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]/"
+    r"|/ffxiv/tools/journeys/[A-Za-z0-9_-]{21}[AQgw]/"
     r"|/api/ffxiv/journeys/[A-Za-z0-9_-]{21}[AQgw]/state/"
 )
 
