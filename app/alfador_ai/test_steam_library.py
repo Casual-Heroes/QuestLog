@@ -403,3 +403,47 @@ class Candidate(SimpleTestCase):
             self.assertEqual(lib.binding(db, 1), (None, None, 0))
             db.execute(users.update().values(steam_id=None))
             self.assertIsNone(lib.binding(db, 1)[0])
+
+    def test_legacy_link_initialized_only_by_explicit_opt_in(self):
+        from sqlalchemy import create_engine
+        from sqlalchemy.orm import Session
+
+        engine = create_engine("sqlite://")
+        self.addCleanup(engine.dispose)
+        users = lib.Table("web_users", lib.MetaData(), lib.Column("id", lib.BigInteger, primary_key=True),
+                          lib.Column("steam_id", lib.String(50)))
+        links = lib.schema.steam_links
+        for table in (users, links, lib.CONSENT):
+            table.create(engine)
+        self.enterContext(patch.object(lib.service, "account"))
+        audit = self.enterContext(patch.object(lib.service, "audit"))
+        self.enterContext(patch.dict(os.environ, ALFADOR_STEAM_LIBRARY_ENABLED="true"))
+        sid = "1" * 17
+        with Session(engine) as db, db.begin():
+            db.execute(users.insert().values(id=1, steam_id=sid))
+            with self.assertRaises(api.Denied):
+                lib.link(db, 1)
+            lib.save(db, 1, False)
+            with patch.dict(os.environ, ALFADOR_STEAM_LIBRARY_ENABLED="false"), self.assertRaises(api.Denied):
+                lib.save(db, 1, True)
+            db.execute(users.update().values(steam_id="invalid"))
+            with self.assertRaises(api.Denied):
+                lib.save(db, 1, True)
+            db.execute(users.update().values(steam_id=sid))
+            self.assertIsNone(db.execute(lib.select(links)).first())
+        audit.side_effect = RuntimeError("audit")
+        with self.assertRaises(RuntimeError), Session(engine) as db, db.begin():
+            lib.save(db, 1, True)
+        audit.side_effect = None
+        with Session(engine) as db, db.begin():
+            self.assertIsNone(db.execute(lib.select(links)).first())
+            self.assertIsNone(db.execute(lib.select(lib.CONSENT)).first())
+            lib.save(db, 1, True)
+            generation = db.scalar(lib.select(links.c.generation))
+            self.assertTrue(generation)
+            self.assertEqual(lib.binding(db, 1), (sid, generation, 1))
+            db.execute(users.update().values(steam_id="2" * 17))
+            with self.assertRaises(api.Denied):
+                lib.save(db, 1, True)
+            self.assertEqual(db.scalar(lib.select(links.c.generation)), generation)
+            self.assertEqual(db.scalar(lib.select(lib.CONSENT.c.revision)), 1)

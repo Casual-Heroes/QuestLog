@@ -13,7 +13,7 @@ from sqlalchemy import BigInteger, Boolean, Column, MetaData, String, Table, sel
 
 from app.utils import steam_measurement, steam_quota
 from . import reminders, schema, service
-from .protocol import digest
+from .protocol import digest, opaque
 
 OP = "read_steam_library"
 CONSENT = Table(
@@ -38,14 +38,22 @@ def enabled() -> bool:
     return os.environ.get("ALFADOR_STEAM_LIBRARY_ENABLED") == "true"
 
 
-def link(db, owner: int) -> tuple[str | None, str | None]:
+def link(db, owner: int, *, initialize: bool = False) -> tuple[str | None, str | None]:
     from app.questlog_web.models import WebUser
     sid = db.execute(select(WebUser.steam_id).where(WebUser.id == owner).with_for_update()).scalar_one()
     if not sid:
         return None, None
+    if not re.fullmatch("[0-9]{17}", sid):
+        reminders.fail("permission_denied", 403)
+    identity = digest("steam-identity:" + sid)
     table = schema.steam_links
     row = db.execute(select(table).where(table.c.owner_id == owner).with_for_update()).mappings().first()
-    if not re.fullmatch("[0-9]{17}", sid) or not row or row["identity_digest"] != digest("steam-identity:" + sid):
+    if row is None and initialize:
+        # Only an explicit opt-in may initialize a legacy profile under the owner lock.
+        generation = opaque()
+        db.execute(table.insert().values(owner_id=owner, identity_digest=identity, generation=generation))
+        return sid, generation
+    if not row or row["identity_digest"] != identity:
         reminders.fail("permission_denied", 403)
     if not row["generation"]:
         reminders.fail("permission_denied", 403)
@@ -73,7 +81,7 @@ def save(db, owner: int, allow: bool) -> None:
     service.account(db, owner)
     if allow and not enabled():
         reminders.fail("permission_denied", 403)
-    generation = link(db, owner)[1] if allow else None
+    generation = link(db, owner, initialize=True)[1] if allow else None
     if allow and not generation:
         reminders.fail("permission_denied", 403)
     row = db.execute(select(CONSENT).where(CONSENT.c.owner_id == owner).with_for_update()).mappings().first()
