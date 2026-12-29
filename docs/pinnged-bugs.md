@@ -299,3 +299,12 @@ Feeds.test_coastal_rounding records why Core must never claim land
 coverage from a rounded point. An inland synthetic location rounds across
 a mock coastline. The alert retains SR.W and Storm Warning, with no
 explicit coverage field. Keep the marine wording issue open for Core.
+
+## FFXIV identifiers mistaken for probe paths · 2026-12-29
+
+A valid Tracker review link containing pMa returned 404 before the login
+redirect. Journey state returned HTML instead of its signed-out JSON refusal.
+Reproduced on the prior and PR 232 middleware. Limit the pma exception to
+the generated identifier on those two exact routes. Keep all other probe,
+traversal and authorization checks. Pin app.test_ffxiv_probe_paths and
+the unmodified Tracker gate. Live acceptance pending.
