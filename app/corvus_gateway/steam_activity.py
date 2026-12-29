@@ -13,6 +13,7 @@ from django.http import JsonResponse
 import requests
 from sqlalchemy import text
 
+from app.utils import steam_measurement
 from app.alfador_tracker.database import engine as get_engine
 from app.questlog_web.soulslike_games import SOULSLIKE_GAMES
 from .auth import CORVUS_READ_SCOPE, corvus_read_required
@@ -104,6 +105,7 @@ def _fetch_player(steam_id, api_key):
     started = time.monotonic()
     with requests.Session() as session:
         session.trust_env = False
+        steam_measurement.record_attempt()
         with session.get(STEAM_URL, params={'steamids': steam_id},
                          headers={'Accept': 'application/json', 'Accept-Encoding': 'identity',
                                   'x-webapi-key': api_key},

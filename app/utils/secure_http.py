@@ -10,6 +10,7 @@ import sys
 from urllib.parse import urlsplit
 
 import requests
+from app.utils import steam_measurement
 
 
 class InsecureTransportError(ValueError):
@@ -73,6 +74,7 @@ def steam_api_get(url: str, api_key: str, *, params=None, timeout=10):
         raise ValueError("Steam Web API requests must use api.steampowered.com")
     if not api_key:
         raise ValueError("Steam Web API key is required")
+    steam_measurement.record_attempt()
     return requests.get(
         url,
         params=dict(params or {}),
@@ -122,6 +124,7 @@ def steam_owned_games_get(api_key: str, *, params=None, timeout=15, max_response
         try:
             payload=json.dumps({'params':request_params,'maximum':max_response_bytes}).encode()
             if len(payload)>32768:raise ValueError('Invalid Steam request')
+            steam_measurement.record_attempt()
             result=subprocess.run([sys.executable,'-I',str(Path(__file__).with_name('steam_library_worker.py'))],
                 input=payload,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=8,
                 env={'PATH':'/usr/bin:/bin','LANG':'C.UTF-8'},check=False)
@@ -139,6 +142,7 @@ def steam_owned_games_get(api_key: str, *, params=None, timeout=15, max_response
             return response
         except (OSError,subprocess.TimeoutExpired,ValueError):
             raise requests.RequestException('Steam library transport unavailable') from None
+    steam_measurement.record_attempt()
     return requests.get(
         url,
         params=request_params,
