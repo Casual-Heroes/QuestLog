@@ -10,8 +10,8 @@ const origin = 'https://dashboard.test';
 async function sample(page) {
   return page.evaluate(() => ({
     ribbon: getComputedStyle(document.querySelector('.dashboard-ribbons span')).translate,
-    alfador: getComputedStyle(document.querySelector('.avatar')).transform,
-    janus: getComputedStyle(document.querySelector('.janus-tail')).transform,
+    elric: getComputedStyle(document.querySelector('.em-elric')).transform,
+    mustang: getComputedStyle(document.querySelector('.em-n-tail')).transform,
   }));
 }
 
@@ -20,7 +20,7 @@ async function verifyMotion(page, moving) {
   const before = await sample(page);
   await page.waitForTimeout(600);
   const after = await sample(page);
-  for (const part of ['ribbon', 'alfador', 'janus']) {
+  for (const part of ['ribbon', 'elric', 'mustang']) {
     assert.equal(before[part] !== after[part], moving, part);
   }
 }
@@ -97,7 +97,7 @@ async function verifyMotion(page, moving) {
             }
             requestAnimationFrame(sampleFloat);
           }));
-          assert.ok(range > 23 && range < 25, 'Alfador floats through 24px while idle');
+          assert.ok(range > 23 && range < 25, 'Dashboard idle lift spans 24px');
         }
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
         await page.evaluate(() => {

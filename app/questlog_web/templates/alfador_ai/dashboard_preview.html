@@ -8,6 +8,7 @@
   <title>Elric{% if not live_home %} · Dashboard preview{% endif %}</title>
   <link rel="icon" href="{% static 'alfador_ai/web-icon.svg' %}">
   <link rel="stylesheet" href="{% static preview_assets.0 %}">
+  {% include "alfador_ai/portrait_assets.html" %}
   <script src="{% static preview_assets.1 %}?brand=elric1" defer></script>
   {% if dashboard_chat_asset %}
   <script src="{% static 'alfador_ai/web-voice-turn.js' %}?v=2639b8ee" defer></script>

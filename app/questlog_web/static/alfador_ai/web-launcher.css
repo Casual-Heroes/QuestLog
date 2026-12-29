@@ -55,3 +55,5 @@
   height: min(30rem, max(9rem, calc(100dvh - 9rem)));
   border: 0;
 }
+
+#alfador-launcher .elric-launcher-icon { object-fit: contain; }

@@ -309,3 +309,12 @@ the generated identifier on those two exact routes and the Journey page
 and private invite routes. Both also reproduced on the first PR 233 head. Keep all other probe,
 traversal and authorization checks. Pin app.test_ffxiv_probe_paths and
 the unmodified Tracker gate. Live acceptance pending.
+
+### Elric and Mustang remain still after explicit Play motion
+
+With reduced motion enabled, the dashboard's global animation reset kept
+the new portrait still after Play motion. Reproduced on eb74eef4. The
+portrait now restores its own animation layer only on explicit opt-in.
+Pin scripts/test_alfador_dashboard_motion.cjs on narrow and wide displays.
+Check the actual character transforms, initial reduced motion, pause,
+resume and tab visibility. Live acceptance pending.

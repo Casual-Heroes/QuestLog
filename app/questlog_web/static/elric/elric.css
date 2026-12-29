@@ -1,0 +1,411 @@
+.elric-mustang {
+  --glow: #a24cff;
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  container-type: size;
+  --run: running;
+}
+.elric-mustang * {
+  animation-play-state: var(--run) !important;
+}
+.elric-mustang:is([data-motion='paused'], [data-hidden]) {
+  --run: paused;
+}
+/* 1500 x 1560 stage: Elric's painting is 1024 x 1536 at x 50; Mustang's frame is 380 x 470 scaled up. */
+.elric-mustang .em-frame {
+  position: relative;
+  width: min(100cqw, calc(100cqh * 1500 / 1560));
+  aspect-ratio: 1500 / 1560;
+}
+.elric-mustang :is(.em-elric, .em-cast) {
+  position: absolute;
+  left: 3.33%;
+  top: 0;
+  width: 68.27%;
+  height: 98.46%;
+  overflow: visible;
+}
+.elric-mustang .em-mustang {
+  position: absolute;
+  left: 63%;
+  top: 56.6%;
+  width: 35.5%;
+  aspect-ratio: 380 / 470;
+}
+.elric-mustang :is(.em-art, .em-over) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  user-select: none;
+}
+.elric-mustang .em-back {
+  position: absolute;
+  inset: 0 24% 12% -4%;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--glow) 26%, transparent),
+    transparent
+  );
+  animation: elric-glow 5s ease-in-out infinite alternate;
+}
+.elric-mustang .em-floor {
+  position: absolute;
+  left: 60%;
+  right: 0;
+  bottom: -1%;
+  height: 6%;
+  background: radial-gradient(closest-side, #000c, transparent);
+}
+.elric-mustang .em-elric {
+  transform-origin: 50% 70%;
+  animation: elric-hover 5.5s ease-in-out infinite alternate;
+  transition:
+    rotate 0.5s,
+    translate 0.5s;
+}
+.elric-mustang .em-cast {
+  animation: elric-hover 4.2s ease-in-out infinite alternate;
+}
+.elric-mustang .em-spell {
+  transition: opacity 0.5s;
+}
+.elric-mustang .em-r1 {
+  animation: elric-spin 50s linear infinite;
+}
+.elric-mustang .em-r2 {
+  animation: elric-spin 70s linear infinite reverse;
+}
+.elric-mustang .em-stone {
+  animation: elric-stone 3s ease-in-out infinite alternate;
+}
+.elric-mustang .em-halo {
+  animation: elric-pulse 3s ease-in-out infinite alternate;
+}
+.elric-mustang .em-mote {
+  animation: elric-mote 4s linear infinite;
+}
+.elric-mustang .em-n-head {
+  position: absolute;
+  inset: 0;
+  transform-origin: 38% 60%;
+  animation: elric-tilt 5s ease-in-out infinite alternate;
+  transition:
+    rotate 0.4s,
+    translate 0.4s;
+}
+.elric-mustang .em-n-tail {
+  transform-origin: 60% 86%;
+  animation: elric-wag 0.8s ease-in-out infinite alternate;
+}
+.elric-mustang :is(.em-eye, .em-n-eyes) {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition:
+    scale 0.1s,
+    rotate 0.25s,
+    opacity 0.3s;
+}
+.elric-mustang :is(.em-n-joy, .em-n-sleep, .em-n-mouth) {
+  fill: none;
+  stroke: #14080c;
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.elric-mustang :is(.em-joy, .em-mute, .em-n-joy, .em-n-sleep, .em-n-open) {
+  display: none;
+}
+.elric-mustang.em-blink :is(.em-eye, .em-n-eyes) {
+  scale: 1 0.06 !important;
+}
+.elric-mustang[data-portrait-state='summoned'] {
+  & .em-eye {
+    scale: 1.1 1.25;
+  }
+  & .em-elric {
+    translate: 0 -0.8%;
+  }
+  & .em-r1 {
+    animation-duration: 6s;
+  }
+  & .em-r2 {
+    animation-duration: 8s;
+  }
+  & .em-halo {
+    animation-duration: 0.4s;
+  }
+  & .em-n-head {
+    translate: 0 -2%;
+  }
+  & .em-n-open {
+    display: inline;
+  }
+  & .em-n-tail {
+    animation-duration: 0.3s;
+  }
+}
+.elric-mustang[data-portrait-state='thinking'] {
+  & .em-eye {
+    scale: 1 0.7;
+  }
+  & .em-elric {
+    rotate: -1.2deg;
+  }
+  & .em-r1 {
+    animation-duration: 12s;
+  }
+  & .em-r2 {
+    animation-duration: 15s;
+  }
+  & .em-n-head {
+    rotate: 10deg;
+  }
+}
+.elric-mustang[data-portrait-state='speaking'] {
+  & .em-eye {
+    animation: elric-voice 0.8s ease-in-out infinite alternate;
+  }
+  & .em-halo,
+  & .em-stone {
+    animation: elric-pulse 0.55s ease-in-out infinite alternate;
+  }
+  & .em-elric {
+    animation: elric-speak 1.8s ease-in-out infinite alternate;
+  }
+  & .em-n-head {
+    rotate: -6deg;
+  }
+}
+.elric-mustang[data-portrait-state='annoyed'] {
+  & .em-eye {
+    scale: 1.02 0.6;
+  }
+  & .em-e0 {
+    rotate: 7deg;
+  }
+  & .em-e1 {
+    rotate: -7deg;
+  }
+  & .em-r1,
+  & .em-r2 {
+    animation-duration: 5s;
+  }
+  & .em-n-head {
+    rotate: 7deg;
+  }
+}
+.elric-mustang[data-portrait-state='amused'] {
+  & .em-eye,
+  & .em-n-eyes {
+    display: none;
+  }
+  & .em-joy,
+  & .em-n-joy,
+  & .em-n-open {
+    display: inline;
+  }
+  & .em-elric {
+    animation: elric-laugh 0.35s ease-in-out 4 alternate;
+  }
+  & .em-n-tail {
+    animation-duration: 0.2s;
+  }
+  & .em-mustang {
+    animation: elric-hop 0.4s ease-out 2;
+  }
+}
+.elric-mustang[data-portrait-state='muted'] {
+  & .em-mute {
+    display: inline;
+  }
+  & .em-stone,
+  & .em-mote {
+    display: none;
+  }
+  & .em-r1,
+  & .em-r2 {
+    animation: none;
+    opacity: 0.4;
+  }
+}
+.elric-mustang:is(
+  [data-portrait-state='standby'],
+  [data-portrait-state='off']
+) {
+  & .em-eye {
+    scale: 1 0.14;
+    opacity: 0.55;
+  }
+  & .em-spell {
+    opacity: 0.25;
+  }
+  & .em-mote,
+  & .em-n-eyes {
+    display: none;
+  }
+  & .em-n-sleep {
+    display: inline;
+  }
+  & .em-n-head {
+    rotate: -6deg;
+    translate: 0 2%;
+  }
+  & .em-n-tail {
+    animation-duration: 3s;
+  }
+}
+.elric-mustang[data-portrait-state='off'] {
+  --run: paused;
+  & .em-eye {
+    opacity: 0;
+  }
+  & .em-spell {
+    opacity: 0;
+  }
+  & .em-frame {
+    filter: brightness(0.6) saturate(0.7);
+  }
+}
+@keyframes elric-hover {
+  to {
+    transform: translateY(-0.9%);
+  }
+}
+@keyframes elric-speak {
+  from {
+    transform: rotate(-0.5deg);
+  }
+  to {
+    transform: rotate(0.6deg) translateY(-0.9%);
+  }
+}
+@keyframes elric-laugh {
+  to {
+    transform: translateY(-1%);
+  }
+}
+@keyframes elric-hop {
+  45% {
+    transform: translateY(-4%);
+  }
+}
+@keyframes elric-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes elric-stone {
+  to {
+    transform: translateY(-7px);
+  }
+}
+@keyframes elric-pulse {
+  from {
+    transform: scale(0.88);
+    opacity: 0.7;
+  }
+  to {
+    transform: scale(1.1);
+  }
+}
+@keyframes elric-voice {
+  from {
+    opacity: 0.72;
+  }
+  to {
+    transform: scaleY(1.18);
+  }
+}
+@keyframes elric-glow {
+  from {
+    opacity: 0.65;
+  }
+}
+@keyframes elric-mote {
+  from {
+    transform: translateY(20px);
+    opacity: 0;
+  }
+  40% {
+    opacity: 1;
+  }
+  to {
+    transform: translateY(-150px);
+    opacity: 0;
+  }
+}
+@keyframes elric-tilt {
+  from {
+    transform: rotate(-1.4deg);
+  }
+  to {
+    transform: rotate(1.8deg);
+  }
+}
+@keyframes elric-wag {
+  from {
+    transform: rotate(-5deg);
+  }
+  to {
+    transform: rotate(8deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .elric-mustang:not([data-motion='playing']) {
+    --run: paused;
+  }
+}
+
+/* Annoyed: Elric's eyes burn red and Mustang frowns. */
+.elric-mustang .em-eye path {
+  transition:
+    fill 0.3s,
+    stroke 0.3s;
+}
+.elric-mustang .em-n-frown {
+  display: none;
+  fill: none;
+  stroke: #14080c;
+  stroke-width: 4.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.elric-mustang[data-portrait-state='annoyed'] {
+  & .em-eye path:first-child {
+    fill: #ff1420;
+    stroke: #ff1420;
+  }
+  & .em-eye path:last-child {
+    fill: #ff5a52;
+  }
+  & .em-n-mouth {
+    display: none;
+  }
+  & .em-n-frown {
+    display: inline;
+  }
+}
+/* Keep the glow and wagging tail from widening the page. */
+.elric-mustang {
+  overflow: clip;
+}
+
+.elric-mustang .em-art {
+  max-width: none;
+}
+.elric-mustang .em-m1 {
+  animation-delay: -0.8s;
+}
+.elric-mustang .em-m2 {
+  animation-delay: -1.6s;
+}
+.elric-mustang .em-m3 {
+  animation-delay: -2.4s;
+}
+.elric-mustang .em-m4 {
+  animation-delay: -3.2s;
+}

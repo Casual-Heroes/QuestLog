@@ -16,7 +16,7 @@
       <h1>Elric</h1>
       {% include "alfador_ai/web_chat_status.html" %}
     </header>
-    <iframe id="character" src="{% url 'alfador_web_character' %}" title="Elric the Unamused"
+    <iframe id="character" src="{% url 'alfador_web_character' %}" title="Elric and {{ companion_name|default:'Mustang' }}"
             sandbox="allow-scripts allow-same-origin" referrerpolicy="no-referrer"></iframe>
     <p id="history-status" role="status" hidden></p>
     <button id="history-older" type="button" hidden>Older messages</button>
