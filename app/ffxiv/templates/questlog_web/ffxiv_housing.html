@@ -254,12 +254,19 @@ document.addEventListener('DOMContentLoaded', function() {
   const worldSelect    = document.getElementById('world-select');
   const filterButtons = document.querySelectorAll('#housing-filters button');
   const filters = {district: '', size: '', buyer: '', phase: ''};
+  const filterValues = {};
+  for (const key of Object.keys(filters)) {
+    filterValues[key] = new Set(
+      Array.from(filterButtons).filter(button => button.dataset.filter === key).map(button => button.dataset.value)
+    );
+  }
   const filterCount = document.getElementById('housing-filter-count');
   const syncBar        = document.getElementById('sync-bar');
 
   let allData    = null;
   let currentWid = null;
-  const worldsMap = {};
+  const worldsMap = Object.create(null);
+  let worldsReady = false;
   const plotBatch = 24;
   let plotLimit = plotBatch;
   const morePlots = document.getElementById('housing-more');
@@ -287,6 +294,42 @@ document.addEventListener('DOMContentLoaded', function() {
     return match || null;
   }
 
+  function writeFilterLink() {
+    const params = new URLSearchParams({dc: dcSelect.value, world: worldSelect.value});
+    for (const [key, value] of Object.entries(filters)) {
+      if (value) params.set(key, value);
+    }
+    const url = new URL(window.location.href);
+    url.hash = params.toString();
+    if (url.href !== window.location.href) history.replaceState(history.state, '', url);
+  }
+
+  function applyFilterLink() {
+    const params = new URLSearchParams(window.location.hash.slice(1));
+    const hasFilters = ['dc', 'world', ...Object.keys(filters)].some(key => params.has(key));
+    for (const key of Object.keys(filters)) {
+      const value = params.get(key);
+      filters[key] = filterValues[key].has(value) ? value : '';
+    }
+
+    if (hasFilters) {
+      const dc = params.get('dc');
+      dcSelect.value = Object.hasOwn(worldsMap, dc) ? dc : '';
+      populateWorlds(dcSelect.value);
+      // The select only accepts IDs from the loaded world directory.
+      worldSelect.value = params.get('world') || '';
+      if (worldSelect.selectedIndex < 0) worldSelect.value = '';
+    } else {
+      const groups = Object.keys(worldsMap);
+      const preferredDc = groups.find(dc => sameName(dc, characterDefault.datacenter))
+        || groups.find(dc => worldsMap[dc].some(world => sameName(world.name, characterDefault.world)));
+      dcSelect.value = preferredDc || '';
+      populateWorlds(dcSelect.value, characterDefault.world);
+    }
+    selectWorld();
+    updateFilters();
+  }
+
   // Load worlds list from PaissaDB (just the list, no plot data)
   fetch('/api/ffxiv/housing/worlds/')
     .then(r => r.json())
@@ -298,41 +341,38 @@ document.addEventListener('DOMContentLoaded', function() {
         opt.textContent = dc.datacenter;
         dcSelect.appendChild(opt);
       });
-      populateWorlds('');
-      let preferredDc = data.datacenters.find(dc => sameName(dc.datacenter, characterDefault.datacenter));
-      if (!preferredDc && characterDefault.world) {
-        preferredDc = data.datacenters.find(dc => dc.worlds.some(world => sameName(world.name, characterDefault.world)));
-      }
-      if (preferredDc) {
-        dcSelect.value = preferredDc.datacenter;
-        const preferredWorld = populateWorlds(preferredDc.datacenter, characterDefault.world);
-        if (preferredWorld) {
-          currentWid = String(preferredWorld.id);
-          loadPlots(currentWid);
-        }
-      }
+      worldsReady = true;
+      applyFilterLink();
     })
     .catch(() => { dcSelect.innerHTML = '<option value="">Failed to load - check connection</option>'; });
 
-  dcSelect.addEventListener('change', function() {
-    allData = null; currentWid = null;
-    plotRequest++;
-    syncBar.classList.add('hidden');
-    showState('empty');
-    populateWorlds(this.value);
+  window.addEventListener('hashchange', () => {
+    if (worldsReady) applyFilterLink();
   });
 
-  worldSelect.addEventListener('change', function() {
-    if (!this.value) {
-      currentWid = null;
+  function selectWorld() {
+    const world = worldSelect.value || null;
+    if (world === currentWid) return;
+    currentWid = world;
+    if (!currentWid) {
       allData = null;
       plotRequest++;
       showState('empty');
       syncBar.classList.add('hidden');
       return;
     }
-    currentWid = this.value;
     loadPlots(currentWid);
+  }
+
+  dcSelect.addEventListener('change', function() {
+    populateWorlds(this.value);
+    selectWorld();
+    writeFilterLink();
+  });
+
+  worldSelect.addEventListener('change', () => {
+    selectWorld();
+    writeFilterLink();
   });
 
   function updateFilters() {
@@ -347,11 +387,13 @@ document.addEventListener('DOMContentLoaded', function() {
     button.addEventListener('click', () => {
       filters[button.dataset.filter] = button.dataset.value;
       updateFilters();
+      writeFilterLink();
     });
   }
   document.getElementById('clear-filters').addEventListener('click', () => {
     for (const key of Object.keys(filters)) filters[key] = '';
     updateFilters();
+    writeFilterLink();
   });
 
   morePlots.addEventListener('click', () => {

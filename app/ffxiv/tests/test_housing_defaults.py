@@ -64,7 +64,7 @@ class FfxivHousingDefaultTests(SimpleTestCase):
         self.assertIn('json_script:"housing-character-default"', template)
         self.assertIn("characterDefault.datacenter", template)
         self.assertIn("characterDefault.world", template)
-        self.assertIn("populateWorlds(preferredDc.datacenter", template)
+        self.assertIn("populateWorlds(dcSelect.value, characterDefault.world)", template)
         self.assertIn("loadPlots(currentWid)", template)
 
 
