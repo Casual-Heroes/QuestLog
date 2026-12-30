@@ -382,3 +382,13 @@ app.admin_operations.tests.test_app_ownership with the Server A admin
 assets. Cover both URL registries, dual admin authorization, CSRF,
 upload rejection, normalization and restore. Live owner acceptance
 remains separate.
+
+## Selected icon broke shared pages on older workers · 2026-12-30
+
+With a custom icon selected, workers missing both icon routes raised
+NoReverseMatch while rendering the shared favicon and navigation. The
+candidate uses the standard logo for that render and keeps the saved
+selection. The regression failed before the fix. Run
+`app.admin_operations.tests.test_site_icon.SiteIconTests.test_admin_navigation_survives_worker_without_new_url`
+to check both logo locations, the hidden Admin link and recovery of the
+custom URL when the current registry returns.

@@ -121,6 +121,11 @@ class SiteIconTests(SimpleTestCase):
         request = self.factory.get('/admin/')
         request.user = SimpleNamespace(is_authenticated=True, is_superuser=True)
         template_context = {'request': request, 'web_user': self.owner}
+        standard_url = site_icon.icon_url()
+        self.assertIn('ql-logo.png', standard_url)
+        self.assertEqual(self.submit('christmas').status_code, 302)
+        custom_url = site_icon.icon_url()
+        self.assertNotEqual(custom_url, standard_url)
         actual = render_to_string('questlog_web/admin.html', template_context)
         self.assertIn('href="/admin/site-icon/"', actual)
         # Keep the existing routes and simulate the older preloaded URL registry.
@@ -129,7 +134,7 @@ class SiteIconTests(SimpleTestCase):
                 if isinstance(entry, URLResolver):
                     yield URLResolver(entry.pattern, list(omit_new_route(entry.url_patterns)),
                                       entry.default_kwargs, entry.app_name, entry.namespace)
-                elif entry.name != 'questlog_web_admin_site_icon':
+                elif entry.name not in {'questlog_web_admin_site_icon', 'questlog_web_site_icon'}:
                     yield entry
 
         fallback = ModuleType('site_icon_older_worker_urlconf')
@@ -138,7 +143,12 @@ class SiteIconTests(SimpleTestCase):
         try:
             set_urlconf(fallback)
             fallback_page = render_to_string('questlog_web/admin.html', template_context)
+            shared_page = render_to_string('questlog_web/base_web.html', template_context)
         finally:
             set_urlconf(previous)
         self.assertNotIn('href="/admin/site-icon/"', fallback_page)
         self.assertIn('Admin Panel', fallback_page)
+        self.assertIn(f'rel="icon" type="image/png" href="{standard_url}"', shared_page)
+        self.assertIn(f'src="{standard_url}" alt="QuestLog"', shared_page)
+        self.assertNotIn(custom_url, shared_page)
+        self.assertEqual(site_icon.icon_url(), custom_url)

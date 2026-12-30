@@ -6,7 +6,7 @@ import time
 
 from django.core.cache import cache
 from django.templatetags.static import static
-from django.urls import reverse
+from django.urls import NoReverseMatch, reverse
 from PIL import Image, ImageOps
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
@@ -68,7 +68,11 @@ def active_icon() -> bytes:
 def icon_url() -> str:
     png = active_icon()
     if png:
-        return reverse('questlog_web_site_icon', args=[sha256(png).hexdigest()])
+        try:
+            return reverse('questlog_web_site_icon', args=[sha256(png).hexdigest()])
+        except NoReverseMatch:
+            # Older workers can load the shared template before the icon route.
+            pass
     return static('img/siteassets/ql-logo.png') + '?v=2'
 
 
