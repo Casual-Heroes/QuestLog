@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Verify the reviewed Tracker paths. Run --server-a under questlog-stage.
+set -euo pipefail
+cd "$(dirname -- "${BASH_SOURCE[0]}")/../.."
+
+if [[ $# -gt 1 || ( $# == 1 && "$1" != --server-a ) ]]; then
+    printf '%s\n' 'Usage: bash deploy/bin/check-ffxiv-tracker-continuity [--server-a]' >&2
+    exit 2
+fi
+
+sha256sum --strict -c deploy/ffxiv-journeys/tracker-continuity.sha256
+node questlog_ffxiv_journeys/test_workspace_refresh.cjs
+
+if [[ ${1:-} == --server-a ]]; then
+    : "${TMPDIR:?Run with deploy/bin/questlog-stage}"
+    for asset in workspace.20261113-1.js workspace.20261113-1.css; do
+        cmp "app/ffxiv/static/ffxiv_journeys/$asset" "staticfiles/ffxiv_journeys/$asset"
+    done
+    chwebsiteprj/bin/python -B manage.py test \
+        questlog_ffxiv_journeys \
+        app.alfador_tracker.tests app.alfador_tracker.test_tracking_setup \
+        --noinput --verbosity 0
+fi
