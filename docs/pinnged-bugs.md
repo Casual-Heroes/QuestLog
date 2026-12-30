@@ -360,6 +360,15 @@ Keep registered Google callbacks and service APIs stable. Pin this in
 app.alfador_ai.test_dashboard_preview.ElricRouteTests and verify the
 owner overview and retired address after the owner activates the release.
 
+## Reforged weapon search test reached the player database · 2026-12-30
+
+The Greatsword regression depended on the configured database through
+the public builds lookup. With an unreachable test database the adapter
+reported research_adapter_unavailable. The test now supplies an empty
+public build collection and uses the real game catalog for search and
+record reads. Run questlog_public_research.tests under an explicit test
+environment with no external database and local game catalog copies.
+
 ## Shared icon and the older Admin route registry · 2026-12-30
 
 Admin could fail to render when a worker still had the old URL registry.

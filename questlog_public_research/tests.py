@@ -181,6 +181,14 @@ class PublicAdmissionTests(ResearchBrokerTests):
             self.assertEqual(result["operation"], "ffxiv-game-search")
             found, = result["data"]["results"]
             self.assertEqual((found["kind"], found["row_id"]), ("quest", 71026))
+            self.assertEqual(found["verified_job_unlock"]["job"], "BST")
+            by_title = self.execute(row, "ffxiv-game-search", {
+                "kind": "quest", "query": "Strangers in the Wood",
+            })["data"]
+            self.assertEqual(by_title["operation"], "ffxiv-game-search")
+            match = by_title["data"]["results"][0]
+            self.assertEqual((match["kind"], match["row_id"]), ("quest", 71026))
+            self.assertEqual(match["verified_job_unlock"]["job"], "BST")
             first = self.execute(row, "ffxiv-game-record", {
                 "kind": "quest", "row_id": found["row_id"], "fields": ["Name"],
             })["data"]
@@ -196,6 +204,24 @@ class PublicAdmissionTests(ResearchBrokerTests):
             alias = self.execute(row, "ffxiv-quest-record", {"quest_id": 71026})["data"]
             self.assertEqual(alias["data"]["name"], "Strangers in the Wood")
             external.assert_not_called()
+
+    def test_reforged_exact_greatsword_search_opens_weapon_record(self):
+        row = self.auto()
+        # Search also reads public player builds. Keep that source offline
+        # while exercising the real weapon catalog and record resolution.
+        self.enterContext(patch("app.corvus_gateway.public_builds.public_build_rows", return_value=()))
+        candidates = self.execute(row, "search", {
+            "query": "Greatsword", "category": "weapons", "limit": 5,
+        })["data"]["results"]
+        named = [candidate for candidate in candidates if candidate["name"] == "Greatsword"]
+        self.assertEqual(len(named), 1)
+        candidate = named[0]
+        self.assertTrue(candidate["canonical_url"].endswith(
+            "/elden-ring-reforged/weapons/weapon-4000000-greatsword/",
+        ))
+        record = self.execute(row, "record", {"record_id": candidate["record_id"]})["data"]["record"]
+        self.assertEqual(record["name"], "Greatsword")
+        self.assertEqual(record["canonical_url"], candidate["canonical_url"])
 
     def test_stale_ffxiv_quest_pin_is_not_advertised_or_admitted(self):
         self.register_ffxiv_fixture()
