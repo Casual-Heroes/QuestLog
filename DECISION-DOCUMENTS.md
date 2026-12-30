@@ -107,6 +107,40 @@ retain their existing behavior.
 Verification covers synthetic provider errors, validation and conflict
 responses, and partial reload reporting.
 
+## December 2026 — Dashboard and collection decisions carried forward
+
+### Browser routes and calendar selection
+
+The dashboard and its browser actions moved to `/elric/`. Old dashboard
+paths must return 404. Preserve the registered Google callback paths,
+including `/alfador/gmail/callback/`, and the existing AI and Tracker
+protocol names. Check `ElricRouteTests` in
+[the dashboard tests](app/alfador_ai/test_dashboard_preview.py).
+
+Keep Agenda calendar selection inline in Settings. A callback or legacy
+chooser link returns to the Calendar card. Only an owner with a current
+read grant can save a choice through the CSRF-protected form. If the grant
+changes during lookup, discard the choices. Show readable names and use
+Primary calendar for an unnamed primary calendar. Check
+[the Agenda tests](app/alfador_ai/test_inline_agenda.py).
+
+### Retired Spotify account integration
+
+Keep live Spotify connection, callback and management routes unregistered.
+Preserve historical grants and preferences without refreshing them. Sample
+content in the private preview does not authorize provider access. Check
+`RetiredSpotifyTests` in [the market tests](app/alfador_ai/test_spotify_market.py).
+
+### FFXIV collection recovery
+
+Replacing a Tracker grant must preserve QuestLog's saved observations for
+the same owner and character. Verify the owner and character scope before
+showing prior records. Historical relic evidence must remain distinguishable
+from current seasonal progress. A saved read grants no upload permission.
+Use [the grant replacement tests](questlog_ffxiv_journeys/test_collection_grant_replacement.py)
+and [the saved access tests](questlog_ffxiv_journeys/test_saved_collection_access.py).
+Keep direct add-on uploads separate from Desktop reads.
+
 ## 2026-12-01 — Custom link previews for FFXIV pages
 
 **Status** — Live crawler audit verified. Owner approved the exact

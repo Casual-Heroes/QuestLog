@@ -160,6 +160,37 @@ GatheringPointBase to TerritoryType to PlaceName reference from
 Pin [GatheringZoneNamesTests](../app/test_ffxiv_gathering_zone_names.py)
 for placeholder detection and verified territories. Live acceptance pending.
 
+### FFXIV Ocean Fishing registration choices
+
+Open on Server A. The December 20 review found alternating Indigo and Ruby
+options in consecutive registration windows 22712 through 22715. Recheck
+both options for eligible players in each window against current game
+evidence. Compare the website, public schedule, Discord timer board and
+Core responses. Preserve window IDs, group membership and existing RSVPs.
+The route proposal remains pending owner review.
+
+### FFXIV Hunt Board territory and occurrence checks
+
+Open on Server A. The December 20 review flagged Cassie, Ovni and Pazuzu.
+Compare the current client territory rows with the board's Anemos, Pyros
+and North Shroud labels. The reported alternatives were Pagos, Hydatos
+and Anemos respectively. Verify instance isolation and preserve historical
+report keys before any correction.
+
+The offline replay also showed a late terminal report closing a newer
+occurrence. Keep `test_late_hunt_terminal_closes_only_its_bound_occurrence`
+and `test_late_fate_end_preserves_new_game_start_epoch` in the Server A
+replay. Require the matching Server B replay and owner acceptance. End and
+defeat remain distinct outcomes.
+
+### FFXIV saved collection visibility after grant replacement
+
+A replacement Tracker grant hid previously saved records. Keep
+[the grant replacement regressions](../questlog_ffxiv_journeys/test_collection_grant_replacement.py)
+for cards, Orchestrion rolls and historical relics. Verify that another
+character cannot inherit the records. A successful read does not establish
+that automatic collection uploads are enabled.
+
 ### December 21 · A rejected Player Hub icon aborts the banner save
 
 Open in production, fixed locally. The owner previewed both images and found their saved
