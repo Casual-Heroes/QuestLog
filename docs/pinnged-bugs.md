@@ -392,3 +392,15 @@ selection. The regression failed before the fix. Run
 `app.admin_operations.tests.test_site_icon.SiteIconTests.test_admin_navigation_survives_worker_without_new_url`
 to check both logo locations, the hidden Admin link and recovery of the
 custom URL when the current registry returns.
+
+### Reminder access and delivery checks missing from CI
+
+An outdated setup prevented the callback, disconnect, delivery, search and
+timing checks from reaching their assertions. The offline reminder workflow
+runs `python -IB scripts/reminder_ci/run.py` on the checkout. Require all
+five named tests, no skips and no socket attempts. Use Elric settings and
+management paths while preserving the registered Gmail callback.
+
+This CI check is independent of the historical reminder release. Keep that
+release blocked pending reconciliation of its 13 source checksum mismatches,
+verification of both overlays and archives, and Core and provider acceptance.

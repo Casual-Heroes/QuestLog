@@ -3082,3 +3082,16 @@ Verify the pinned wheel, archived route denials, creator rendering, full
 audit and reviewed CI before merge. Prepare an owner-run dependency and
 code switch with matching rollback. Keep the production restart with the
 owner. No expansion of the accepted Pillow exception.
+
+## 2026-12-30 — Reminder CI and release evidence
+
+The historical pair verifier checks a fixed source and two archived overlays.
+Thirteen local source checksums differ. Keep that gate blocking the reminder
+release and preserve the pinned files unchanged. Proposed separately for
+GitHub Actions, add five offline authorization and delivery regression tests
+for the current main branch, using current Elric browser paths and the existing
+Gmail callback. This gives reviewers early feedback without deploying either
+overlay, modifying provider permissions or changing required branch checks.
+Verify an isolated dependency installation, five successes and rejection
+of missing tests, skipped tests and socket attempts. Revert the workflow
+and its test directory together if it cannot run on clean runners.
