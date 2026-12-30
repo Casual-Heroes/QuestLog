@@ -105,7 +105,7 @@ class PersonalReadsTests(SimpleTestCase):
         self.assertEqual(self.post('read_workout')[0], 403)
 
     def test_dashboard_requires_owner_and_discards_events_after_revocation(self):
-        request = self.factory.get('/alfador/dashboard/agenda/', secure=True)
+        request = self.factory.get('/elric/dashboard/agenda/', secure=True)
         request.session = {'web_user_id': 2}
         with self.assertRaises(Http404):
             personal_agenda.dashboard_agenda(request)
@@ -248,7 +248,7 @@ class AlertPermissionTests(SimpleTestCase):
         from types import SimpleNamespace
         def save(owner=1, csrf=True, **data):
             request = RequestFactory(enforce_csrf_checks=True).post(
-                '/alfador/settings/personal-access/', data, secure=True, HTTP_ORIGIN='https://testserver')
+                '/elric/settings/personal-access/', data, secure=True, HTTP_ORIGIN='https://testserver')
             request.session = {'web_user_id': owner}
             if csrf:
                 request.COOKIES[settings.CSRF_COOKIE_NAME] = 's'*32

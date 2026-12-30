@@ -11,7 +11,7 @@ const origin = 'https://dashboard.test';
 const html = `<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/${css}"><script src="/${quotes}" defer></script></head>
 <body data-live-home><div class="dashboard-ribbons"><span></span><span></span><span></span></div>
 <main class="dashboard"><section class="panel"><h2>My Stocks</h2>
-<div data-stock-quotes="/alfador/dashboard/quotes/" data-zone="America/New_York" class="stock-quotes">
+<div data-stock-quotes="/elric/dashboard/quotes/" data-zone="America/New_York" class="stock-quotes">
 <p data-stock-feed>IEX</p><div class="chart-data" data-stock-table><table><thead><tr><th>Ticker</th><th>Bid</th><th>Ask</th><th>As of</th></tr></thead>
 <tbody><tr><th scope="row">MSFT</th><td>25</td><td>—</td><td>Initial quote</td></tr></tbody></table></div>
 <p data-stock-status role="status" hidden></p></div><a class="button" href="#manage">Manage tickers</a></section>
@@ -30,7 +30,7 @@ const html = `<!doctype html><html><head><meta name="viewport" content="width=de
     await page.route(origin + '/**', async (route) => {
       const url = new URL(route.request().url());
       if (url.pathname === '/') return route.fulfill({ contentType: 'text/html', body: html });
-      if (url.pathname === '/alfador/dashboard/quotes/') {
+      if (url.pathname === '/elric/dashboard/quotes/') {
         requests++;
         return route.fulfill({ status: responseStatus, json: {
           status: 'ready', feed: 'IEX', rows: [

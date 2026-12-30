@@ -498,7 +498,7 @@ class Feeds(legacy.SimpleTestCase):
 
         def save(owner=1, csrf=True, **data):
             request = RequestFactory(enforce_csrf_checks=True).post(
-                "/alfador/settings/personal-access/", data, secure=True, HTTP_ORIGIN="https://testserver"
+                "/elric/settings/personal-access/", data, secure=True, HTTP_ORIGIN="https://testserver"
             )
             request.session = {"web_user_id": owner}
             if csrf:

@@ -142,7 +142,7 @@ class Library(SimpleTestCase):
 
     def submit_library(self, owner=1, csrf=True, **data):
         req = RequestFactory(enforce_csrf_checks=True).post(
-            "/alfador/settings/personal-access/", data=data, secure=True, HTTP_ORIGIN="https://testserver"
+            "/elric/settings/personal-access/", data=data, secure=True, HTTP_ORIGIN="https://testserver"
         )
         req.session = {"web_user_id": owner}
         if csrf:

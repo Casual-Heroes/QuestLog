@@ -42,7 +42,7 @@ class DashboardDayTests(DashboardPersonalTests):
     def browser_weather(self, action, data, csrf=True):
         if action == 'week':
             action, data = 'forecast', dict(data, view='week')
-        path = f'/alfador/weather/{action}/'
+        path = f'/elric/weather/{action}/'
         request = RequestFactory().post(path, urlencode({'csrfmiddlewaretoken': 'a' * 32, **data}), content_type='application/x-www-form-urlencoded')
         request.session = {'web_user_id': 7}
         request._dont_enforce_csrf_checks = csrf

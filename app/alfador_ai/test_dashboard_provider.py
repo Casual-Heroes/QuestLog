@@ -71,23 +71,24 @@ class DashboardProviderTests(SimpleTestCase):
             self.assertEqual(calendar_sync.writable(None, {}), {'primary-fixture': 'Primary calendar'})
 
     def test_calendar_choices_are_rendered_inside_owner_settings(self):
-        request = RequestFactory().get('/alfador/settings/', {'calendar': 'choose'})
+        request = RequestFactory().get('/elric/settings/', {'calendar': 'choose'})
         request.session = {'web_user_id': 7}
         with ExitStack() as mocks:
             mocks.enter_context(patch.dict('os.environ', {'ALFADOR_WEB_OWNER_ID': '7'}))
             mocks.enter_context(patch.object(web_body, 'get_web_user', return_value=SimpleNamespace(id=7, is_admin=True)))
             for module, method in (
-                (reminders, 'browser_panel'), (gmail_views, 'panel'), (personal_agenda, 'panel'),
+                (reminders, 'browser_panel'), (gmail_views, 'panel'),
                 (personal_read, 'panel'), (youtube, 'connection'),
             ):
                 mocks.enter_context(patch.object(module, method, return_value=None))
+            mocks.enter_context(patch.object(personal_agenda, 'panel', return_value={'connected': False}))
             mocks.enter_context(patch.object(calendar_sync, 'panel', return_value={'connected': True}))
             choices = mocks.enter_context(patch.object(
                 calendar_sync, 'picker_choices', return_value=[('items', 'Work & Personal')]))
             page = web_body.settings_page(request)
             self.assertContains(page, '<option value="items" label="Work &amp; Personal">Work &amp; Personal</option>',
                                 html=True)
-            self.assertContains(page, 'action="/alfador/calendar/choose/"')
+            self.assertContains(page, 'action="/elric/calendar/choose/"')
             self.assertNotContains(page, 'Spotify')
             choices.assert_called_once_with(7)
             choices.return_value = []
@@ -100,18 +101,18 @@ class DashboardProviderTests(SimpleTestCase):
             self.assertNotContains(unavailable, 'Save calendar')
 
     def test_old_calendar_picker_bookmark_redirects_to_settings(self):
-        request = RequestFactory().get('/alfador/calendar/choose/')
+        request = RequestFactory().get('/elric/calendar/choose/')
         request.session = {'web_user_id': 7}
         with (patch.dict('os.environ', {'ALFADOR_WEB_OWNER_ID': '7'}),
               patch.object(web_body, 'get_web_user', return_value=SimpleNamespace(id=7, is_admin=True)),
               patch.object(gmail_views, 'config', return_value=object()),
               patch.object(calendar_sync, 'access') as provider):
             response = calendar_sync.choose(request)
-        self.assertEqual(response['Location'], '/alfador/settings/?calendar=choose#calendar-settings')
+        self.assertEqual(response['Location'], '/elric/settings/?calendar=choose#calendar-settings')
         provider.assert_not_called()
 
     def test_email_reminder_enrollment_is_retired(self):
-        request = RequestFactory().post('/alfador/gmail/', {'action': 'connect', 'capability': 'reminders'})
+        request = RequestFactory().post('/elric/gmail/', {'action': 'connect', 'capability': 'reminders'})
         request.session = {'web_user_id': 7}
         request._dont_enforce_csrf_checks = True
         with patch.dict('os.environ', {'ALFADOR_WEB_OWNER_ID': '7'}), patch.object(

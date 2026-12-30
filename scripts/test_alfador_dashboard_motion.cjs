@@ -35,8 +35,8 @@ async function verifyMotion(page, moving) {
         page.on('pageerror', (error) => errors.push(error.message));
         await page.route(origin + '/**', (route) => {
           const url = new URL(route.request().url());
-          if (url.pathname === '/alfador/') return route.fulfill({ path: fixture, contentType: 'text/html' });
-          if (url.pathname === '/alfador/dashboard/quotes/') {
+          if (url.pathname === '/elric/') return route.fulfill({ path: fixture, contentType: 'text/html' });
+          if (url.pathname === '/elric/dashboard/quotes/') {
             return route.fulfill({ json: { status: 'ready', feed: 'IEX', rows: [] } });
           }
           if (url.pathname.startsWith('/static/')) {
@@ -47,7 +47,7 @@ async function verifyMotion(page, moving) {
           }
           return route.fulfill({ status: 404, body: '' });
         });
-        await page.goto(origin + '/alfador/');
+        await page.goto(origin + '/elric/');
         const toggle = page.locator('#dashboard-motion-toggle');
         await toggle.waitFor({ state: 'visible' });
         const artwork = page.locator('.hero-art');

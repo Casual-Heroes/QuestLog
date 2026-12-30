@@ -4,10 +4,6 @@
     "route": "alfador-tracker/ffxiv/links/<str:link_id>/"
   },
   {
-    "name": "alfador_web_ffxiv_handoff",
-    "route": "alfador/handoffs/ffxiv/"
-  },
-  {
     "name": "api_admin_ffxiv_applications",
     "route": "api/admin/ffxiv/applications/"
   },
@@ -366,6 +362,10 @@
   {
     "name": null,
     "route": "api/v1/alfador-tracker/setup/<str:operation_id>/ffxiv-binding/"
+  },
+  {
+    "name": "alfador_web_ffxiv_handoff",
+    "route": "elric/handoffs/ffxiv/"
   },
   {
     "name": null,
