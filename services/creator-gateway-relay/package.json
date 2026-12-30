@@ -12,7 +12,7 @@
     "check": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "ws": "^8.23.0"
+    "ws": "^8.23.2"
   },
   "devDependencies": {
     "@types/node": "^22.18.6",
