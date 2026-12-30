@@ -25,7 +25,7 @@ class AdminOperationsAppOwnershipTests(SimpleTestCase):
     def test_templates_and_static_asset_are_owned(self):
         root = Path("app/admin_operations/templates")
         templates = sorted(root.rglob("*.html"))
-        self.assertEqual(len(templates), 15)
+        self.assertEqual(len(templates), 18)
         for path in templates:
             get_template(path.relative_to(root).as_posix())
         found = finders.find("questlog_web/quest_control_bloodyboss.js")

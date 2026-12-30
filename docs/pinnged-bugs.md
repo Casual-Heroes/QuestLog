@@ -368,3 +368,27 @@ reported research_adapter_unavailable. The test now supplies an empty
 public build collection and uses the real game catalog for search and
 record reads. Run questlog_public_research.tests under an explicit test
 environment with no external database and local game catalog copies.
+
+## Shared icon and the older Admin route registry · 2026-12-30
+
+Admin could fail to render when a worker still had the old URL registry.
+The template now hides the icon link until its named route is available.
+The isolated candidate also restores the icon module needed by five
+Tracker tests that raised AttributeError on main. Keep the existing
+Tracker hashes and run the full Server A gate with the game catalogs.
+
+Run app.admin_operations.tests.test_site_icon and
+app.admin_operations.tests.test_app_ownership with the Server A admin
+assets. Cover both URL registries, dual admin authorization, CSRF,
+upload rejection, normalization and restore. Live owner acceptance
+remains separate.
+
+## Selected icon broke shared pages on older workers · 2026-12-30
+
+With a custom icon selected, workers missing both icon routes raised
+NoReverseMatch while rendering the shared favicon and navigation. The
+candidate uses the standard logo for that render and keeps the saved
+selection. The regression failed before the fix. Run
+`app.admin_operations.tests.test_site_icon.SiteIconTests.test_admin_navigation_survives_worker_without_new_url`
+to check both logo locations, the hidden Admin link and recovery of the
+custom URL when the current registry returns.

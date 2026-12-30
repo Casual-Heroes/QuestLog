@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static profile_identity %}
+{% load static profile_identity site_icon %}
 
 {% block title %}QuestLog{% endblock %}
 {% block og_title %}QuestLog - Keep What You Play{% endblock %}
@@ -9,7 +9,7 @@
 {% block twitter_title %}QuestLog - Keep What You Play{% endblock %}
 {% block twitter_description %}Keep your games, builds, progress, and people together in one place.{% endblock %}
 {% block twitter_image %}https://questlog.casual-heroes.com/static/img/siteassets/ql-logo.png{% endblock %}
-{% block favicon %}{% static 'img/siteassets/ql-logo.png' %}?v=2{% endblock %}
+{% block favicon %}{% if is_discord_dashboard %}{% static 'img/siteassets/ql-logo.png' %}?v=2{% else %}{% questlog_icon %}{% endif %}{% endblock %}
 
 {% block header %}
 <script nonce="{{ request.csp_nonce }}">
@@ -369,7 +369,7 @@ body.text-white, #ql-main-content { color: var(--ql-text-primary) !important; }
           <i class="fas fa-bars text-sm" aria-hidden="true"></i><span class="text-sm font-semibold">Menu</span>
         </button>
         <a href="{% url 'questlog_web_home' %}" class="flex items-center gap-2">
-          <img src="{% static 'img/siteassets/ql-logo.png' %}" alt="QuestLog" class="js-hide-on-error w-7 h-7 rounded-lg object-contain flex-shrink-0">
+          <img src="{% questlog_icon %}" alt="QuestLog" class="js-hide-on-error w-7 h-7 rounded-lg object-contain flex-shrink-0">
           <span class="hidden font-bold text-white text-sm tracking-tight sm:inline">QuestLog</span>
           <span class="ql-brand-stage">Beta</span>
         </a>

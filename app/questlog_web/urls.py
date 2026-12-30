@@ -4,6 +4,7 @@
 from django.urls import include, path
 from django.shortcuts import redirect
 from django.views.generic import RedirectView
+from app.admin_operations import views_site_icon
 from app.communities_social import views_gamer_hubs, views_group_access
 from app.alfador_tracker.urls import urlpatterns as alfador_tracker_urlpatterns
 from app.alfador_ai.urls import urlpatterns as alfador_ai_urlpatterns
@@ -1226,7 +1227,9 @@ urlpatterns = alfador_ai_urlpatterns + alfador_tracker_urlpatterns + [
     path('api/steamquest/community-owns/', api_steamquest_community_owns, name='api_steamquest_community_owns'),
 
     # Admin (site admin only - multi-layer security)
+    path('branding/questlog-icon/<str:revision>.png', views_site_icon.public_icon, name='questlog_web_site_icon'),
     path('admin/', admin_panel, name='questlog_web_admin'),
+    path('admin/site-icon/', views_site_icon.manage, name='questlog_web_admin_site_icon'),
     path('admin/verify/', admin_verify_pin, name='questlog_web_admin_verify'),
     path('api/admin/quest-control/discord/', api_quest_control_discord_lookup, name='questlog_web_api_qc_discord'),
     path('api/admin/quest-control/schedule/', api_quest_control_schedule, name='questlog_web_api_qc_schedule'),
