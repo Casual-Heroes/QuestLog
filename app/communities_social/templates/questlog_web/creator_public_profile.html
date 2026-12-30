@@ -8,95 +8,30 @@
 {% block og_url %}{{ request.build_absolute_uri }}{% endblock %}
 
 {% block web_content %}
-<style nonce="{{ request.csp_nonce }}">
-  .creator-hero-banner { height: clamp(15rem, 30vw, 21rem); }
-  .creator-hero-banner::after {
-    background: linear-gradient(180deg, rgba(10,10,10,.08) 10%, rgba(10,10,10,.35) 58%, rgb(10,10,10) 100%);
-    content: "";
-    inset: 0;
-    position: absolute;
-  }
-  .creator-hero-glow {
-    background: radial-gradient(circle at 18% 20%, rgba(168,85,247,.24), transparent 38%),
-                radial-gradient(circle at 82% 35%, rgba(244,63,94,.18), transparent 36%);
-  }
-  .creator-profile-shell {
-    background: linear-gradient(135deg, rgba(23,23,23,.96), rgba(10,10,10,.92));
-    box-shadow: 0 24px 60px rgba(0,0,0,.36);
-  }
-  @media (max-width: 639px) {
-    .creator-hero-banner { height: 14rem; }
-  }
-</style>
-<div class="relative border-b border-neutral-800 bg-neutral-950">
-  <div class="creator-hero-banner relative overflow-hidden">
-    {% if creator_banner_url %}
-    <img src="{{ creator_banner_url }}" alt="" class="h-full w-full object-cover object-center" data-hide-on-error>
-    {% else %}
-    <div class="h-full w-full bg-gradient-to-br from-purple-950/70 via-neutral-950 to-rose-950/50"></div>
-    {% endif %}
-    <div class="creator-hero-glow absolute inset-0"></div>
-  </div>
-</div>
-
-<main class="mx-auto max-w-6xl px-4 pb-14">
-  <header class="creator-profile-shell relative -mt-20 mb-5 overflow-hidden rounded-2xl border border-purple-500/20 p-4 sm:-mt-24 sm:p-5">
-    <div class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-purple-500 via-fuchsia-400 to-rose-500"></div>
-    <div class="flex flex-col gap-4 sm:flex-row sm:items-end">
-      <div class="shrink-0">
-        {% if creator_avatar_url %}
-        <img src="{{ creator_avatar_url }}" alt="{{ creator.display_name }}" {% profile_avatar_attrs creator_user %}
-             class="h-28 w-28 rounded-2xl border-4 border-neutral-950 bg-neutral-900 object-cover shadow-xl sm:h-32 sm:w-32" data-hide-on-error>
-        {% else %}
-        <div {% profile_avatar_attrs creator_user %} class="flex h-28 w-28 items-center justify-center rounded-2xl border-4 border-neutral-950 bg-purple-900 text-3xl font-black text-white shadow-xl sm:h-32 sm:w-32">
-          {{ creator.display_name|slice:":2"|upper }}
-        </div>
-        {% endif %}
+<link rel="stylesheet" href="{% static 'creator_profile/creator-profile.css' %}">
+<div class="cp-shell">
+  <div class="cp-profile-cover">{% if creator_banner_url %}<img src="{{ creator_banner_url }}" alt="" data-hide-on-error>{% endif %}</div>
+  <main class="cp-width cp-profile-main pb-14">
+    <header class="cp-profile-header">
+      {% if creator_avatar_url %}<img src="{{ creator_avatar_url }}" alt="" {% profile_avatar_attrs creator_user %} class="w-24 h-24 sm:w-32 sm:h-32 rounded-full border-4 border-neutral-950 object-cover" data-hide-on-error>{% else %}<span class="w-24 h-24 rounded-full bg-neutral-800 flex items-center justify-center font-bold text-3xl">{{ creator.display_name|slice:":2"|upper }}</span>{% endif %}
+      <div><p class="cp-kicker">QuestLog / Creator Profile</p>
+        <h1>{{ creator.display_name }} {% if creator.is_verified %}<span class="text-orange-400 text-lg" title="Verified creator">✓<span class="sr-only">Verified creator</span></span>{% endif %}</h1>
+        <p>@{{ creator_user.username }}</p>
+        <div class="flex flex-wrap gap-2 mt-2">{% for category in creator_categories %}<span class="rounded border border-neutral-700 bg-neutral-800 px-2 py-1 text-xs">{{ category }}</span>{% endfor %}{% if creator.is_current_cotw %}<span class="text-amber-300 text-xs">COTW</span>{% endif %}{% if creator.is_current_cotm %}<span class="text-amber-300 text-xs">COTM</span>{% endif %}</div>
       </div>
-
-      <div class="min-w-0 flex-1 pb-1">
-        <div class="flex flex-wrap items-center gap-2">
-          <h1 class="truncate text-2xl font-black text-white sm:text-3xl">{{ creator.display_name }}</h1>
-          {% if creator.is_verified %}<span title="Verified creator" class="text-blue-400"><i class="fas fa-check-circle"></i><span class="sr-only">Verified creator</span></span>{% endif %}
-          {% if creator.is_current_cotm %}<span class="rounded bg-purple-500/20 px-2 py-1 text-xs font-bold text-purple-300"><i class="fas fa-crown mr-1"></i>COTM</span>{% endif %}
-          {% if creator.is_current_cotw %}<span class="rounded bg-yellow-500/20 px-2 py-1 text-xs font-bold text-yellow-300"><i class="fas fa-star mr-1"></i>COTW</span>{% endif %}
-        </div>
-        <p class="mt-1 text-sm text-gray-400">@{{ creator_user.username }}</p>
-        {% if creator_categories or creator_games %}
-        <div class="mt-2 flex flex-wrap gap-1.5">
-          {% for category in creator_categories|slice:":3" %}<span class="rounded-full bg-purple-500/10 px-2.5 py-1 text-[11px] font-bold text-purple-200">{{ category }}</span>{% endfor %}
-          {% for game in creator_games|slice:":2" %}<span class="rounded-full border border-neutral-700 bg-neutral-950/70 px-2.5 py-1 text-[11px] text-gray-300"><i class="fas fa-gamepad mr-1 text-indigo-400"></i>{{ game }}</span>{% endfor %}
-        </div>
-        {% endif %}
-        <div class="mt-3 flex flex-wrap items-center gap-2">
-          {% if is_live %}
-          <a href="{{ live_url }}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 rounded-lg bg-rose-600 px-4 py-2 text-sm font-bold text-white transition hover:bg-rose-500">
-            <span class="h-2 w-2 animate-pulse rounded-full bg-white"></span>Watch live
-          </a>
-          {% endif %}
-          {% if is_own_creator %}
-          <a href="{% url 'questlog_web_creator_studio' %}" class="inline-flex items-center gap-2 rounded-lg border border-neutral-700 bg-neutral-900 px-4 py-2 text-sm font-bold text-gray-200 transition hover:border-purple-500/50 hover:text-white">
-            <i class="fas fa-pencil-alt text-xs"></i>Edit creator profile
-          </a>
-          <a href="{% url 'questlog_web_highlight_review' %}" class="inline-flex items-center gap-2 rounded-lg border border-purple-500/30 bg-purple-500/10 px-4 py-2 text-sm font-bold text-purple-200 transition hover:bg-purple-500/20">
-            <i class="fas fa-wand-magic-sparkles text-xs"></i>Highlight Hunter
-          </a>
-          {% endif %}
-          <a href="{% url 'questlog_web_creators' %}" class="inline-flex items-center gap-2 px-2 py-2 text-sm text-gray-500 transition hover:text-gray-300">
-            <i class="fas fa-arrow-left text-xs"></i>All creators
-          </a>
-        </div>
+      <div class="cp-actions">
+        {% if is_live %}<a href="{{ live_url }}" target="_blank" rel="noopener noreferrer" class="cp-btn primary">Watch live</a>{% endif %}
+        {% if is_own_creator %}<a href="{% url 'questlog_web_creator_studio' %}" class="cp-btn primary">Edit creator profile</a><a href="{% url 'questlog_web_highlight_review' %}" class="cp-btn">Highlight Hunter</a>{% endif %}
+        <a href="{% url 'questlog_web_creators' %}" class="cp-btn">Discover creators</a>
       </div>
-    </div>
-  </header>
-
-  <nav aria-label="Creator page sections" class="mb-7 flex gap-2 overflow-x-auto pb-1">
-    <a href="#about-creator" class="shrink-0 rounded-full border border-neutral-800 bg-neutral-900/70 px-3 py-1.5 text-xs font-bold text-gray-300 transition hover:border-purple-500/50 hover:text-white"><i class="fas fa-user mr-1.5 text-purple-400"></i>About</a>
-    {% if latest_video_url or creator.latest_stream_title %}<a href="#creator-content" class="shrink-0 rounded-full border border-neutral-800 bg-neutral-900/70 px-3 py-1.5 text-xs font-bold text-gray-300 transition hover:border-rose-500/50 hover:text-white"><i class="fas fa-play mr-1.5 text-rose-400"></i>Latest content</a>{% endif %}
-    {% if creator_schedule %}<a href="#creator-schedule" class="shrink-0 rounded-full border border-neutral-800 bg-neutral-900/70 px-3 py-1.5 text-xs font-bold text-gray-300 transition hover:border-indigo-500/50 hover:text-white"><i class="fas fa-calendar mr-1.5 text-indigo-400"></i>Schedule</a>{% endif %}
-    <a href="#creator-links" class="shrink-0 rounded-full border border-neutral-800 bg-neutral-900/70 px-3 py-1.5 text-xs font-bold text-gray-300 transition hover:border-cyan-500/50 hover:text-white"><i class="fas fa-link mr-1.5 text-cyan-400"></i>Channels</a>
-  </nav>
-
+    </header>
+    <nav aria-label="Creator page sections" class="cp-profile-tabs">
+      <a href="#about-creator">Overview</a>
+      {% if latest_video_url or creator.latest_stream_title %}<a href="#creator-content">Latest content</a>{% endif %}
+      {% if highlight_feed.clips or highlight_feed.session or is_own_creator %}<a href="#creator-highlights">Highlights</a>{% endif %}
+      {% if creator_schedule %}<a href="#creator-schedule">Schedule</a>{% endif %}
+      <a href="#creator-links">Channels</a>
+    </nav>
   {% if is_preview %}
   <div class="mb-6 rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-100">
     <i class="fas fa-eye mr-2 text-amber-300"></i>You can preview this page, but it is hidden from public creator discovery.
@@ -213,6 +148,7 @@
     </aside>
   </div>
 </main>
+</div>
 <script nonce="{{ request.csp_nonce }}">
 (() => {
   const section = document.getElementById('creator-highlights');

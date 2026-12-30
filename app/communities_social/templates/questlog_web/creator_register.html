@@ -26,29 +26,20 @@
   }
 </script>
 
-<!-- Header -->
-<div class="mb-6 border-b border-neutral-800 bg-gradient-to-br from-purple-950/55 via-neutral-950 to-neutral-950 px-4 py-7">
-  <div class="mx-auto max-w-6xl">
-    <div class="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
-      <div>
-        <a href="{% url 'questlog_web_creators' %}" class="mb-3 inline-flex items-center gap-2 text-xs font-semibold text-gray-500 transition hover:text-white">
-          <i class="fas fa-arrow-left"></i>Creator directory
-        </a>
-        <h1 class="flex items-center gap-3 text-3xl font-black text-white">
-          <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-purple-500/15 text-purple-300"><i class="fas fa-wand-magic-sparkles"></i></span>
-          Creator Studio
-        </h1>
-        <p class="mt-2 max-w-2xl text-sm text-gray-400">Manage the identity, channels, discovery settings, and schedule shown on your public creator page.</p>
-      </div>
-      {% if profile %}
-      <a href="{% url 'questlog_web_creator_profile' web_user.username %}" class="inline-flex items-center justify-center gap-2 rounded-lg border border-purple-500/30 bg-purple-500/10 px-4 py-2.5 text-sm font-bold text-purple-100 transition hover:bg-purple-500/20">
-        <i class="fas fa-eye"></i>{% if profile.allow_discovery %}View public page{% else %}Preview hidden page{% endif %}
-      </a>
-      {% endif %}
-    </div>
-  </div>
-</div>
-
+<link rel="stylesheet" href="{% static 'creator_profile/creator-profile.css' %}">
+<div class="cp-shell cp-studio">
+  <div class="cp-studio-frame">
+    <aside class="cp-studio-nav">
+      <p class="cp-kicker">QuestLog / Creator Profile</p><h2>Creator Studio</h2>
+      <nav aria-label="Studio sections">
+        <a href="#cp-overview">Overview</a><a href="#cp-identity">My profile</a><a href="#cp-channels">Channels</a><a href="#cp-focus">Games &amp; focus</a><a href="#cp-social">Social links</a><a href="#cp-schedule">Schedule</a><a href="#cp-discovery">Discovery settings</a><a href="{% url 'questlog_web_creator_os' %}">CreatorOS</a>
+      </nav>
+    </aside>
+    <main class="cp-studio-content">
+      <header class="cp-studio-header" id="cp-overview">
+        <div><p class="cp-kicker">Your identity, your terms</p><h1>Creator Studio</h1><p>Manage what appears on your public profile.</p></div>
+        {% if profile %}<a class="cp-btn primary" href="{% url 'questlog_web_creator_profile' web_user.username %}">{% if profile.allow_discovery %}View public page{% else %}Preview hidden page{% endif %}</a>{% endif %}
+      </header>
 <!-- Messages -->
 {% if messages %}
 <div class="mx-auto mb-4 max-w-6xl px-4">
@@ -64,9 +55,9 @@
 {% endif %}
 
 <!-- Studio status -->
-<div class="mx-auto mb-6 max-w-6xl px-4">
+<div class="mx-auto mb-6 mt-6 max-w-6xl">
   <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
-    <section class="rounded-2xl border border-neutral-800 bg-neutral-900/60 p-5">
+    <section class="cp-form-panel rounded-2xl border border-neutral-800 bg-neutral-900/60 p-5">
       <div class="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p class="text-xs font-black uppercase tracking-[0.16em] text-purple-400">Page readiness</p>
@@ -85,7 +76,7 @@
         {% endfor %}
       </div>
     </section>
-    <aside class="rounded-2xl border border-neutral-800 bg-neutral-900/60 p-5">
+    <aside class="cp-form-panel rounded-2xl border border-neutral-800 bg-neutral-900/60 p-5">
       <p class="text-xs font-black uppercase tracking-[0.14em] text-gray-500">Page connections</p>
       <dl class="mt-4 grid grid-cols-2 gap-4">
         <div><dt class="text-[11px] text-gray-500">OAuth channels</dt><dd class="mt-1 text-2xl font-black text-white">{{ connected_platform_count }}</dd></div>
@@ -97,11 +88,11 @@
 </div>
 
 <!-- Form -->
-<div class="mx-auto max-w-6xl px-4 pb-8">
+<div class="mx-auto max-w-6xl pb-8">
   <form id="creatorForm" class="space-y-6">
 
     <!-- Connected Platforms (OAuth) -->
-    <div class="bg-neutral-900/50 rounded-lg border border-neutral-800 p-6">
+    <div id="cp-channels" class="cp-form-panel bg-neutral-900/50 rounded-lg border border-neutral-800 p-6">
       <h2 class="text-lg font-semibold text-white mb-4">
         <i class="fas fa-plug text-indigo-400 mr-2"></i>Connected Channels
       </h2>
@@ -211,7 +202,7 @@
     </div>
 
     <!-- Basic Info -->
-    <div class="bg-neutral-900/50 rounded-lg border border-neutral-800 p-6">
+    <div id="cp-identity" class="cp-form-panel bg-neutral-900/50 rounded-lg border border-neutral-800 p-6">
       <h2 class="text-lg font-semibold text-white mb-4">
         <i class="fas fa-user text-blue-400 mr-2"></i>Public Identity
       </h2>
@@ -223,15 +214,19 @@
                  class="w-full bg-neutral-800 border border-neutral-700 rounded px-3 py-2 text-white focus:border-red-500 focus:outline-none">
         </div>
         <div>
-          <label class="text-sm text-gray-300 mb-2 block">Avatar URL</label>
-          <input type="url" id="avatarUrl" name="avatar_url"
+          <label for="avatarUrl" class="text-sm text-gray-300 mb-2 block">Avatar URL</label>
+          <input type="text" inputmode="url" id="avatarUrl"
+                 pattern="(?:[Hh][Tt][Tt][Pp][Ss]://\S+|/media/[^?#\s\\]+)" maxlength="500"
+                 title="Use an HTTPS URL or a QuestLog /media/ path" name="avatar_url"
                  value="{{ profile.avatar_url|default:web_user.avatar_url|default:'' }}"
                  placeholder="Direct link to your profile image"
                  class="w-full bg-neutral-800 border border-neutral-700 rounded px-3 py-2 text-white focus:border-red-500 focus:outline-none">
         </div>
         <div class="md:col-span-2">
-          <label class="text-sm text-gray-300 mb-2 block">Profile Banner URL</label>
-          <input type="url" id="bannerUrl" name="banner_url"
+          <label for="bannerUrl" class="text-sm text-gray-300 mb-2 block">Profile Banner URL</label>
+          <input type="text" inputmode="url" id="bannerUrl"
+                 pattern="(?:[Hh][Tt][Tt][Pp][Ss]://\S+|/media/[^?#\s\\]+)" maxlength="500"
+                 title="Use an HTTPS URL or a QuestLog /media/ path" name="banner_url"
                  value="{{ profile.banner_url|default:'' }}"
                  placeholder="Paste any image URL"
                  class="w-full bg-neutral-800 border border-neutral-700 rounded px-3 py-2 text-white focus:border-red-500 focus:outline-none">
@@ -251,7 +246,7 @@
     </div>
 
     <!-- Creator focus -->
-    <div class="bg-neutral-900/50 rounded-lg border border-neutral-800 p-6">
+    <div id="cp-focus" class="cp-form-panel bg-neutral-900/50 rounded-lg border border-neutral-800 p-6">
       <h2 class="text-lg font-semibold text-white mb-2">
         <i class="fas fa-bullseye text-emerald-400 mr-2"></i>Help Viewers Find You
       </h2>
@@ -281,7 +276,7 @@
     </div>
 
     <!-- Social Links -->
-    <div class="bg-neutral-900/50 rounded-lg border border-neutral-800 p-6">
+    <div id="cp-social" class="cp-form-panel bg-neutral-900/50 rounded-lg border border-neutral-800 p-6">
       <h2 class="text-lg font-semibold text-white mb-5">
         <i class="fas fa-share-alt text-purple-400 mr-2"></i>Social Links
       </h2>
@@ -387,7 +382,7 @@
     </div>
 
     <!-- Discovery Settings -->
-    <div class="bg-neutral-900/50 rounded-lg border border-neutral-800 p-6">
+    <div id="cp-discovery" class="cp-form-panel bg-neutral-900/50 rounded-lg border border-neutral-800 p-6">
       <h2 class="text-lg font-semibold text-white mb-4">
         <i class="fas fa-eye text-green-400 mr-2"></i>Page Visibility
       </h2>
@@ -414,7 +409,7 @@
     </div>
 
     <!-- Stream Schedule -->
-    <div class="bg-neutral-900 border border-neutral-800 rounded-xl p-5">
+    <div id="cp-schedule" class="cp-form-panel bg-neutral-900 border border-neutral-800 rounded-xl p-5">
       <h3 class="text-base font-semibold text-white mb-1"><i class="fas fa-clock text-indigo-400 mr-2"></i>Stream Schedule <span class="text-gray-500 font-normal text-sm">(optional)</span></h3>
       <p class="text-xs text-gray-500 mb-4">Set your usual stream times in your timezone. Viewers will see times converted to their local timezone.</p>
 
@@ -472,6 +467,9 @@
       </button>
     </div>
   </form>
+</div>
+    </main>
+  </div>
 </div>
 
 <script nonce="{{ request.csp_nonce }}">
