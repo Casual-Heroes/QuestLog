@@ -20,6 +20,10 @@
     "route": "admin/quest-control/"
   },
   {
+    "name": "questlog_web_admin_site_icon",
+    "route": "admin/site-icon/"
+  },
+  {
     "name": "questlog_web_admin_verify",
     "route": "admin/verify/"
   },
@@ -434,5 +438,9 @@
   {
     "name": "questlog_web_api_user_lookup",
     "route": "api/user-lookup/"
+  },
+  {
+    "name": "questlog_web_site_icon",
+    "route": "branding/questlog-icon/<str:revision>.png"
   }
 ]
