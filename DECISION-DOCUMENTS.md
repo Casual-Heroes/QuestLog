@@ -1,5 +1,24 @@
 # QuestLog and Alfador Decisions
 
+## 2026-12-30 — Approved handoff notification reconciliation
+
+Main can send file metadata and an Admin link for recent pending reviews.
+The Server A copy filters to actionable owner decisions but links to the
+retired /alfador/handoffs/ route. Its tests assert the obsolete link.
+
+Approved for the QuestLog review worker, Elric, Discord and Fluxer:
+retain configured destinations, opt-in delivery and existing access controls.
+Require an enabled dispatcher and authorized owner, a current actionable
+review and the matching revision. Send a generic approval notice and a link
+built from alfador_web_handoff_review on the fixed QuestLog HTTPS origin.
+Exclude paths, hashes, commands, descriptions and mentions. The owner still
+reviews in QuestLog. No approval or execution occurs through a notification.
+
+Verify the link through Django resolution, denied access, disabled delivery,
+stale revisions, informational items, deduplication and payload privacy using
+SQLite and mocked transports. Preserve delivery receipts on rollback.
+No external test messages or activation are part of this change.
+
 ## 2026-12-06 — FFXIV Discord timer relay and live boards
 
 The approved Discord relay keeps saved webhook credentials on QuestLog and

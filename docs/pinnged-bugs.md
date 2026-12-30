@@ -300,6 +300,16 @@ coverage from a rounded point. An inland synthetic location rounds across
 a mock coastline. The alert retains SR.W and Storm Warning, with no
 explicit coverage field. Keep the marine wording issue open for Core.
 
+## Handoff notifications linked to a retired dashboard route
+
+The local notification linked to /alfador/handoffs/ after the move to Elric.
+The prior Git version also included file details for informational arrivals.
+Use the registered owner review route and omit artifact metadata. Check
+`questlog_handoff_reviews.tests.ReviewTests` for HTTPS route resolution,
+privacy, duplicate suppression, policy and revision checks. Run
+`app.alfador_ai.test_dashboard_handoffs` for owner access and bound decisions.
+Delivery is tested with local fixtures. Live acceptance remains pending.
+
 ## FFXIV identifiers mistaken for probe paths · 2026-12-29
 
 A valid Tracker review link containing pMa returned 404 before the login

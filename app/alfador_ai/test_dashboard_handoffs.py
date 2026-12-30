@@ -103,6 +103,36 @@ class DashboardDecisionTests(SimpleTestCase):
                 'plan_digest': row['plan_digest'] or '', 'continuation_digest': '',
                 'context_digest': (row.get('context') or {}).get('context_digest', '')}
 
+    def test_actionable_discord_notice_opens_the_bound_review_once(self):
+        from django.urls import resolve
+        from urllib.parse import urlsplit
+        from app.fluxer_guild.models import WebFluxerWebhookConfig
+        from questlog_handoff_reviews import worker
+
+        row, _ = self.packet()
+        ReviewTests.configure(self)
+        with self.db() as db:
+            db.query(WebFluxerWebhookConfig).update(dict(channel_id=None, discord_webhook_url="fixture"))
+        with (patch.object(worker, "session", self.db),
+              patch.object(worker.time, "time", return_value=1001),
+              patch("app.questlog_web.lfg_delivery.read_webhook_secret", return_value="fixture"),
+              patch.object(worker, "send_discord", return_value=True) as send):
+            self.assertEqual(worker.notices()["notices"], 1)
+            self.assertEqual(worker.notices()["notices"], 0)
+        send.assert_called_once()
+        payload = send.call_args.args[1]
+        self.assertNotIn("candidate.zip", str(payload))
+        self.assertNotIn(row["sha256"], str(payload))
+        self.assertNotIn(row["plan"]["command"], str(payload))
+        target = urlsplit(payload["url"])
+        match = resolve(target.path)
+        self.assertEqual(match.kwargs["identity"], UUID(row["id"]))
+        self.assertContains(match.func(self.request(row), **match.kwargs), "Approve request")
+        denied = self.request(row)
+        denied.user = SimpleNamespace(is_authenticated=True, is_superuser=False)
+        with self.assertRaises(Http404):
+            match.func(denied, **match.kwargs)
+
     def test_review_and_approval_use_the_exact_bound_task(self):
         row, task = self.packet()
         identity = UUID(row['id'])
