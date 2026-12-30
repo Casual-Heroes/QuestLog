@@ -1,6 +1,9 @@
 """Isolated approval, alert and browser-boundary tests. No received file is run."""
 from contextlib import contextmanager
 import json
+from urllib.parse import urlsplit
+from django.urls import resolve
+from sqlalchemy import column, table
 from pathlib import Path
 import shutil
 import subprocess
@@ -252,19 +255,82 @@ class ReviewTests(SimpleTestCase):
             db.add(WebFluxerWebhookConfig(event_type='handoff_review',label='Handoff',is_enabled=enabled,
                 guild_id='123',channel_id='456',created_at=1,updated_at=1))
 
-    def test_notifications_opt_in_and_fluxer_enqueue_once(self):
-        self.arrived();self.configure(False)
-        with patch.object(worker,'session',self.db):self.assertFalse(worker.notices()['configured'])
-        with self.db() as db:db.query(WebFluxerWebhookConfig).update({'is_enabled':True})
-        with patch.object(worker,'session',self.db),patch.object(worker.time,'time',return_value=1001):worker.notices();worker.notices()
+    def test_notifications_opt_in_and_fluxer_enqueue_once_for_owner_decision(self):
+        from questlog_dispatcher import state
+        from . import execution
+        row=self.arrived();self.configure(False)
+        with patch.object(worker,'session',self.db):
+            self.assertFalse(worker.notices()['configured'])
         with self.db() as db:
-            rows=db.execute(text('SELECT payload FROM fluxer_pending_broadcasts')).all();self.assertEqual(len(rows),1)
-            value=json.loads(rows[0][0]);self.assertEqual(value['allowed_mentions'],{'parse':[]})
-            self.assertIn('/admin/?tab=handoff-reviews&handoff=',value['url']);self.assertNotIn('components',value)
+            db.query(WebFluxerWebhookConfig).update({'is_enabled':True})
+            state.initialize(db)
+            state.bump(db, 'dispatcher_policy', state.policy(db), enabled=True)
+        with (patch.object(worker,'session',self.db), patch.object(worker.time,'time',return_value=1001),
+              patch.object(execution,'pending_owner_reviews',return_value=[row])):
+            worker.notices();worker.notices()
+        with self.db() as db:
+            rows=db.execute(select(table('fluxer_pending_broadcasts', column('payload')).c.payload)).all()
+        self.assertEqual(len(rows),1)
+        value=json.loads(rows[0][0])
+        self.assertEqual(value['allowed_mentions'],{'parse':[]})
+        target = urlsplit(value['url'])
+        self.assertEqual((target.scheme, target.netloc), ('https', 'questlog.casual-heroes.com'))
+        self.assertEqual((target.query, target.fragment), ('', ''))
+        self.assertEqual(target.path, f"/elric/handoffs/{row['id']}/")
+        match = resolve(target.path)
+        self.assertEqual(match.url_name, 'alfador_web_handoff_review')
+        self.assertEqual(str(match.kwargs['identity']), row['id'])
+        self.assertNotIn('components',value)
+
+    def test_missing_disabled_stale_and_unauthorized_notices(self):
+        from questlog_dispatcher import state
+        from . import execution
+        row = self.arrived()
+        self.configure()
+        with (patch.object(worker, 'session', self.db),
+              patch.object(worker.time, 'time', return_value=1001),
+              patch.object(worker, 'send_discord') as send,
+              patch.object(execution, 'pending_owner_reviews') as pending):
+            self.assertEqual(worker.notices()['notices'], 0)
+            with self.db() as db:
+                state.initialize(db)
+            self.assertEqual(worker.notices()['notices'], 0)
+            pending.assert_not_called()
+            with self.db() as db:
+                state.bump(db, 'dispatcher_policy', state.policy(db), enabled=True)
+            pending.return_value = [dict(row, revision=row['revision'] + 1)]
+            self.assertEqual(worker.notices()['notices'], 0)
+            pending.assert_called_once()
+            self.assertEqual(pending.call_args.kwargs, {'owner': 1, 'since': 1001 - 86400})
+            with self.db() as db:
+                db.execute(update(s.policy).values(owner_ids='[2]'))
+            with self.assertRaises(s.Rejected) as denied:
+                worker.notices()
+            self.assertEqual(denied.exception.status, 403)
+            send.assert_not_called()
+        with self.db() as db:
+            self.assertEqual(db.scalar(select(s.reviews.c.notice_attempts)), 0)
+
+    def test_information_does_not_enqueue_even_with_alerts_enabled(self):
+        from questlog_dispatcher import state
+        self.arrived()
+        self.configure()
+        with self.db() as db:
+            state.initialize(db)
+            state.bump(db, 'dispatcher_policy', state.policy(db), enabled=True)
+        with patch.object(worker, 'session', self.db), patch.object(worker.time, 'time', return_value=1001):
+            self.assertEqual(worker.notices()['notices'], 0)
+        with self.db() as db:
+            self.assertFalse(db.execute(select(table('fluxer_pending_broadcasts', column('payload')).c.payload)).all())
 
     def test_external_notification_never_includes_plan_or_private_full_path(self):
         row=self.arrived();value=worker.embed(row)
-        self.assertEqual(value['description'],'candidate.zip');self.assertNotIn('command',json.dumps(value))
+        payload=json.dumps(value)
+        self.assertNotIn('candidate.zip',payload)
+        self.assertEqual(value['fields'], [])
+        self.assertNotIn(row['path'],payload)
+        self.assertNotIn(row['sha256'],payload)
+        self.assertNotIn('command',payload)
 
     def test_no_executor_or_shell_or_approval_get_in_ui(self):
         source=Path('app/questlog_web/static/questlog_web/handoff-reviews.20261114.js').read_text()

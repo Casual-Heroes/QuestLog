@@ -2,6 +2,7 @@
 import json
 import time
 from uuid import uuid4
+from django.urls import reverse
 from sqlalchemy import select,update,text
 from app.alfador_tracker.database import session
 from app.fluxer_guild.models import WebFluxerWebhookConfig
@@ -49,23 +50,19 @@ def poll():
     return {'enabled':True,'imported':created,'rejected_metadata_rows':rejected,'execution_authorized':False}
 
 
-def embed(row,details=None):
-    result={'title':'New handoff needs your review','description':row['path'].rsplit('/',1)[-1],
-        'url':'https://questlog.casual-heroes.com/admin/?tab=handoff-reviews&handoff='+row['id'],
-        'color':0xFEE75C,'footer':'Approval only in QuestLog Admin; no automatic execution',
-        'fields':[{'name':'SHA-256','value':row['sha256']},{'name':'Source','value':'Server B watcher (SSH transport)'}],
-        'allowed_mentions':{'parse':[]},'message_key':'handoff-review:'+row['id']}
-    if details:
-        def plain(value,limit):
-            value=str(value or '')[:limit].replace('@','@\u200b').replace('`',"'").replace('https://','https:/ /').replace('http://','http:/ /')
-            for symbol in ('[',']','(',')','*','_','~','|','>'):value=value.replace(symbol,'\\'+symbol)
-            return value
-        description=details.get('description') or {}
-        result['title']=plain(description.get('title') or details.get('document_title') or result['title'],200)
-        result['description']=plain(description.get('summary') or result['description'],500)
-        result['fields'].extend([{'name':'From (declared)','value':plain(description.get('publisher') or details.get('declared_publisher') or 'Not supplied',100)},
-            {'name':'Purpose','value':'Evidence / no installation requested' if details['kind'] in ('receipt','report','documentation') else 'Review action and missing details in Admin'}])
-    return result
+def embed(row: dict) -> dict:
+    return {
+        'title': 'Elric · Approval needed',
+        'description': 'An exact handoff is ready for your decision.',
+        'url': 'https://questlog.casual-heroes.com' + reverse(
+            'alfador_web_handoff_review', kwargs={'identity': row['id']}
+        ),
+        'color': 0xFEE75C,
+        'footer': 'Open Elric to review the action and target.',
+        'fields': [],
+        'allowed_mentions': {'parse': []},
+        'message_key': 'handoff-review:' + row['id'],
+    }
 
 
 def send_discord(url,payload):
@@ -87,6 +84,8 @@ def send_discord(url,payload):
 
 def notices():
     from app.questlog_web.lfg_delivery import read_webhook_secret
+    from questlog_dispatcher import state
+    from . import execution
     sent=0
     for _ in range(5):
         now=int(time.time());lease=str(uuid4());url=None
@@ -94,16 +93,27 @@ def notices():
             cfg=db.query(WebFluxerWebhookConfig).filter_by(event_type='handoff_review',is_enabled=True).first()
             if not cfg:return {'notices':sent,'configured':False}
             if not cfg.channel_id and not cfg.discord_webhook_url:return {'notices':sent,'configured':False}
-            rows=db.execute(select(s.reviews).where(s.reviews.c.status.in_(['pending_review','ready']),
+            dispatcher = state.latest(db, 'dispatcher_policy', state.SEED, required=False)
+            if not dispatcher or not dispatcher['enabled']:
+                return {'notices': sent, 'configured': True}
+            state.lock(db)
+            dispatcher = state.policy(db)
+            if not dispatcher['enabled'] or not s.authorized(db, dispatcher['owner_id'])['enabled']:
+                return {'notices': sent, 'configured': True}
+            actionable = {item['id']: item['revision'] for item in
+                          execution.pending_owner_reviews(db, owner=dispatcher['owner_id'], since=now-86400)}
+            if not actionable:
+                return {'notices': sent, 'configured': True}
+            rows=db.execute(select(s.reviews).where(s.reviews.c.id.in_(actionable),
+                s.reviews.c.status.in_(['pending_review','ready']),
                 s.reviews.c.created_at>=now-86400,s.reviews.c.notice_attempts<5,
                 (s.reviews.c.notice_until.is_(None))|(s.reviews.c.notice_until<now)).order_by(s.reviews.c.created_at).limit(50)
                 .with_for_update()).mappings().all()
-            row=next((dict(row) for row in rows if (cfg.channel_id and not row['fluxer_notified'])
-                or (cfg.discord_webhook_url and not row['discord_notified'])),None)
+            row=next((dict(row) for row in rows if row['revision']==actionable[row['id']] and (
+                (cfg.channel_id and not row['fluxer_notified'])
+                or (cfg.discord_webhook_url and not row['discord_notified']))),None)
             if row is None:return {'notices':sent,'configured':True}
-            from . import context
-            details=context.latest(db,[row['id']]).get(row['id']) if context.enabled(db) else None
-            payload=embed(row,details)
+            payload=embed(row)
             changes={'notice_attempts':row['notice_attempts']+1,'notice_until':now+90,'notice_lease':lease}
             if cfg.channel_id and not row['fluxer_notified']:
                 db.execute(text('INSERT INTO fluxer_pending_broadcasts (guild_id,channel_id,payload,created_at) VALUES (:guild,:channel,:payload,:created)'),
