@@ -207,6 +207,9 @@ class PublicAdmissionTests(ResearchBrokerTests):
 
     def test_reforged_exact_greatsword_search_opens_weapon_record(self):
         row = self.auto()
+        # Search also reads public player builds. Keep that source offline
+        # while exercising the real weapon catalog and record resolution.
+        self.enterContext(patch("app.corvus_gateway.public_builds.public_build_rows", return_value=()))
         candidates = self.execute(row, "search", {
             "query": "Greatsword", "category": "weapons", "limit": 5,
         })["data"]["results"]
