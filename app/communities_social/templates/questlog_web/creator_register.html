@@ -38,7 +38,46 @@
     <main class="cp-studio-content">
       <header class="cp-studio-header" id="cp-overview">
         <div><p class="cp-kicker">Your identity, your terms</p><h1>Creator Studio</h1><p>Manage what appears on your public profile.</p></div>
-        {% if profile %}<a class="cp-btn primary" href="{% url 'questlog_web_creator_profile' web_user.username %}">{% if profile.allow_discovery %}View public page{% else %}Preview hidden page{% endif %}</a>{% endif %}
+        <div class="cp-studio-actions">
+          <fieldset class="cp-theme" id="studioTheme" hidden>
+            <legend class="sr-only">Studio theme</legend>
+            <label>
+              <input class="sr-only" type="radio" name="studioTheme" value="light" checked>
+              <span><i class="fas fa-sun" aria-hidden="true"></i>Light</span>
+            </label>
+            <label>
+              <input class="sr-only" type="radio" name="studioTheme" value="dark">
+              <span><i class="fas fa-moon" aria-hidden="true"></i>Dark</span>
+            </label>
+          </fieldset>
+          <script nonce="{{ request.csp_nonce }}">
+            (() => {
+              const picker = document.getElementById('studioTheme');
+              const studio = picker.closest('.cp-studio');
+              const key = 'questlog.creatorStudio.theme.{{ web_user.id|escapejs }}';
+              let theme = 'light';
+              try {
+                if (localStorage.getItem(key) === 'dark') theme = 'dark';
+              } catch {
+                // Private browsing may disable storage. The controls still work.
+              }
+              studio.dataset.theme = theme;
+              for (const radio of picker.querySelectorAll('input')) {
+                radio.checked = radio.value === theme;
+                radio.addEventListener('change', () => {
+                  studio.dataset.theme = radio.value;
+                  try {
+                    localStorage.setItem(key, radio.value);
+                  } catch {
+                    // Keep the selection for this page when storage is unavailable.
+                  }
+                });
+              }
+              picker.hidden = false;
+            })();
+          </script>
+          {% if profile %}<a class="cp-btn primary" href="{% url 'questlog_web_creator_profile' web_user.username %}">{% if profile.allow_discovery %}View public page{% else %}Preview hidden page{% endif %}</a>{% endif %}
+        </div>
       </header>
 <!-- Messages -->
 {% if messages %}
