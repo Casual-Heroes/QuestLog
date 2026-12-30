@@ -175,3 +175,22 @@ class ReadOnlyTests(TestCase):
             with gate.read_only_connection() as db:
                 self.assertIs(db, connection)
                 connection.exec_driver_sql.assert_called_once_with("START TRANSACTION READ ONLY")
+
+
+class WorkerIsolationTests(TestCase):
+    def test_weapon_lookup_uses_local_build_tables_and_restores_session(self):
+        from app.corvus_gateway import public_builds
+
+        def probe(pipe, parent_pid, owner, row, operation, arguments):
+            self.assertEqual(public_builds.public_build_rows(row["game"]), [])
+
+        documents = {game: "{}" for game in gate.GAMES}
+        with (patch.object(gate, "setup"),
+              patch("django.core.cache.cache"),
+              patch("app.alfador_ai.research_compute._native_worker", side_effect=probe) as native,
+              patch.object(public_builds, "get_db_session", side_effect=AssertionError("external database")) as external):
+            for game in ("elden_ring", "err"):
+                gate.worker(None, 1, {"game": game}, "search", {"query": "Greatsword"}, documents)
+                self.assertIs(public_builds.get_db_session, external)
+            self.assertEqual(native.call_count, 2)
+            external.assert_not_called()

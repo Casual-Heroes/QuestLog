@@ -454,3 +454,13 @@ management paths while preserving the registered Gmail callback.
 This CI check is independent of the historical reminder release. Keep that
 release blocked pending reconciliation of its 13 source checksum mismatches,
 verification of both overlays and archives, and Core and provider acceptance.
+
+### Offline research checker reached the player database
+
+The guarded Greatsword searches for Elden Ring and Reforged also consult
+public builds. The checker isolated the Tracker session but left that
+second database session connected to the configured application database.
+Keep both sessions inside the worker's synthetic SQLite transaction. Run
+`scripts.security.test_lookup_continuity.WorkerIsolationTests` and the
+four-game guarded search and record checks. This fixture supplies no
+player data. The live service still checks current publication and bans.

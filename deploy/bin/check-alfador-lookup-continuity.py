@@ -26,14 +26,14 @@ def setup():
 
 @contextmanager
 def fixture(documents, *, create_user=False):
-    from sqlalchemy import BigInteger, Boolean, Column, MetaData, Table, create_engine
+    from sqlalchemy import BigInteger, Boolean, Column, MetaData, String, Table, create_engine
     from sqlalchemy.orm import Session
     from app.alfador_ai.research_sessions_schema import releases
 
     database = create_engine('sqlite://')
     try:
         releases.create(database)
-        with Session(database) as db, db.begin():
+        with database.connect() as connection, Session(connection) as db, db.begin():
             db.execute(releases.insert(), [
                 {'game': game, 'document_json': document} for game, document in documents.items()
             ])
@@ -42,6 +42,12 @@ def fixture(documents, *, create_user=False):
                     Column(name, Boolean, nullable=False)
                     for name in ('is_vip', 'is_mod', 'is_admin', 'is_banned', 'is_disabled')))
                 users.create(db.connection())
+                # Static weapon searches also query the public build projection.
+                # Keep its visibility query intact, using empty synthetic tables.
+                for name in ("sl_er_builds", "sl_err_builds"):
+                    Table(name, users.metadata, Column("id", BigInteger, primary_key=True),
+                          Column("name", String), Column("is_public", Boolean),
+                          Column("user_id", BigInteger)).create(db.connection())
                 db.execute(users.insert().values(id=7, is_vip=True, is_mod=False, is_admin=False,
                                                 is_banned=False, is_disabled=False))
             yield db
@@ -61,7 +67,8 @@ def worker(pipe, parent_pid, row, operation, arguments, documents):
         def isolated_session():
             yield db
 
-        with patch('app.alfador_tracker.database.session', isolated_session):
+        with (patch('app.alfador_tracker.database.session', isolated_session),
+              patch('app.corvus_gateway.public_builds.get_db_session', isolated_session)):
             _native_worker(pipe, parent_pid, 7, row, operation, arguments)
 
 
