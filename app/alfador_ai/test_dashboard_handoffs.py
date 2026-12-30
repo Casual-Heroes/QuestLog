@@ -21,7 +21,7 @@ from . import dashboard_handoffs as handoffs
 
 class DashboardHandoffsTests(SimpleTestCase):
     def test_web_owner_without_django_superuser_cannot_read_mailbox(self):
-        request = RequestFactory().get('/alfador/')
+        request = RequestFactory().get('/elric/')
         request.web_user = SimpleNamespace(id=7, is_admin=True)
         request.user = SimpleNamespace(is_authenticated=True, is_superuser=False)
         with patch.object(handoffs, 'session') as session:
@@ -29,7 +29,7 @@ class DashboardHandoffsTests(SimpleTestCase):
         session.assert_not_called()
 
     def test_mailbox_checks_the_existing_owner_allowlist(self):
-        request = RequestFactory().get('/alfador/')
+        request = RequestFactory().get('/elric/')
         request.web_user = SimpleNamespace(id=7, is_admin=True)
         request.user = SimpleNamespace(is_authenticated=True, is_superuser=True)
         with patch.object(handoffs, 'session') as session, patch.object(
@@ -49,7 +49,7 @@ class DashboardHandoffsTests(SimpleTestCase):
         card = handoffs.card(row)
         self.assertEqual(card['status'], 'Verified completion')
         self.assertEqual(card['target'], 'Mythic · Desktop')
-        self.assertEqual(card['url'], '/alfador/handoffs/12c375e2-877d-446d-aa46-c5d15badc623/')
+        self.assertEqual(card['url'], '/elric/handoffs/12c375e2-877d-446d-aa46-c5d15badc623/')
 
 class DashboardDecisionTests(SimpleTestCase):
     setUpBase = ReviewTests.setUp
@@ -83,7 +83,7 @@ class DashboardDecisionTests(SimpleTestCase):
 
     def request(self, row, payload=None, with_csrf=True):
         identity = UUID(row['id'])
-        url = f'/alfador/handoffs/{identity}/'
+        url = f'/elric/handoffs/{identity}/'
         token = 'a' * 32
         if payload is None:
             request = RequestFactory().get(url)
@@ -120,7 +120,7 @@ class DashboardDecisionTests(SimpleTestCase):
         self.assertEqual(handoffs.review(self.request(row, stale), identity).status_code, 409)
         response = handoffs.review(self.request(row, self.form(row)), identity)
         self.assertEqual(response.status_code, 302)
-        self.assertEqual(response['Location'], '/alfador/?mail=outbox#handoff-messages')
+        self.assertEqual(response['Location'], '/elric/?mail=outbox#handoff-messages')
         with self.db() as db:
             self.assertEqual(state.latest(db, 'dispatcher_task', task['id'])['state'], 'queued')
         self.assertEqual(handoffs.review(self.request(row, self.form(row)), identity).status_code, 409)

@@ -351,3 +351,11 @@ ESO archived. Creator bios also used Bleach. No email linking was found.
 The candidate uses nh3 with explicit allowlists. Run app.test_html_cleaning,
 app.test_scraping_protection.ArchivedEsoVisibilityTests and the full dependency
 audit. Keep ESO archived. Live verification remains with the owner.
+
+### December 29 · Elric dashboard still used the former name in URLs
+
+The overview and its linked browser endpoints used the former dashboard
+prefix. Move them together to /elric/ without redirecting old bookmarks.
+Keep registered Google callbacks and service APIs stable. Pin this in
+app.alfador_ai.test_dashboard_preview.ElricRouteTests and verify the
+owner overview and retired address after the owner activates the release.

@@ -131,8 +131,8 @@ def manage(request):
             with session() as db:
                 steam_library.save(db, request.web_user.id, choices == ["yes"])
         except (Denied, SQLAlchemyError):
-            return redirect("/alfador/settings/?personal_access=unavailable#steam-library")
-        return redirect("/alfador/settings/#steam-library")
+            return redirect("/elric/settings/?personal_access=unavailable#steam-library")
+        return redirect("/elric/settings/#steam-library")
     if 'weather_alerts' in request.POST:
         choice = request.POST.getlist('weather_alerts')
         if choice not in (['yes'], ['no']) or set(request.POST) - {'csrfmiddlewaretoken', 'weather_alerts'}:
@@ -141,8 +141,8 @@ def manage(request):
             with session() as db:
                 set_alerts(db, request.web_user.id, choice == ['yes'])
         except (Denied, SQLAlchemyError):
-            return redirect('/alfador/settings/?personal_access=unavailable#weather-alerts')
-        return redirect('/alfador/settings/#weather-alerts')
+            return redirect('/elric/settings/?personal_access=unavailable#weather-alerts')
+        return redirect('/elric/settings/#weather-alerts')
     enabled = request.POST.getlist('enabled')
     if enabled not in (['yes'], ['no']):
         return HttpResponseBadRequest('Choose whether to share Personal settings.')
@@ -152,8 +152,8 @@ def manage(request):
             service.audit(db, 'personal_access', 'allow' if enabled == ['yes'] else 'revoke',
                           owner=request.web_user.id)
     except (Denied, SQLAlchemyError):
-        return redirect('/alfador/settings/?personal_access=unavailable')
-    return redirect('/alfador/settings/?personal_access=saved')
+        return redirect('/elric/settings/?personal_access=unavailable')
+    return redirect('/elric/settings/?personal_access=saved')
 
 
 def unique_fields(pairs: list[tuple[str, object]]) -> dict:

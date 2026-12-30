@@ -34,7 +34,7 @@ class DashboardPersonalTests(SimpleTestCase):
         token = 'a' * 32
         if csrf:
             fields['csrfmiddlewaretoken'] = token
-        request = RequestFactory().post('/alfador/personal/', urlencode(fields),
+        request = RequestFactory().post('/elric/personal/', urlencode(fields),
                                         content_type='application/x-www-form-urlencoded')
         request.session = {'web_user_id': owner}
         if csrf:

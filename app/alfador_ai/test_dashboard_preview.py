@@ -4,7 +4,7 @@ from unittest.mock import patch
 from django.contrib.staticfiles import finders
 from django.http import Http404
 from django.test import RequestFactory, SimpleTestCase
-from django.urls import resolve, reverse
+from django.urls import Resolver404, resolve, reverse
 
 from . import web_body
 from .dashboard_preview import (
@@ -93,7 +93,7 @@ class AlfadorDashboardPreviewTests(SimpleTestCase):
     def test_owner_home_uses_live_reminders_and_saved_upload(self):
         self.path = reverse('alfador_web')
         self.publish_assets((*ANIMATED_ASSETS, DASHBOARD_CHAT_ASSET))
-        self.assertEqual(self.path, '/alfador/')
+        self.assertEqual(self.path, '/elric/')
         self.assertIs(resolve(self.path).func, dashboard_home)
         with (
             patch('app.alfador_ai.dashboard_preview.browser_panel', return_value={
@@ -147,8 +147,8 @@ class AlfadorDashboardPreviewTests(SimpleTestCase):
         self.assertContains(response, 'Receipt fixture')
 
         self.assertContains(response, DASHBOARD_CHAT_ASSET)
-        self.assertContains(response, 'data-input="/alfador/input/"')
-        self.assertNotContains(response, 'src="/alfador/character/"')
+        self.assertContains(response, 'data-input="/elric/input/"')
+        self.assertNotContains(response, 'src="/elric/character/"')
         self.assertNotContains(response, 'Demo data')
         self.assertNotContains(response, 'Saved playlist fixture')
         self.assertNotContains(response, 'Spotify')
@@ -159,7 +159,7 @@ class AlfadorDashboardPreviewTests(SimpleTestCase):
         self.assertIn("media-src 'self'", response['Content-Security-Policy'])
         self.assertIn("form-action 'self'", response['Content-Security-Policy'])
         self.assertContains(response, 'MSFT')
-        self.assertContains(response, 'action="/alfador/personal/"')
+        self.assertContains(response, 'action="/elric/personal/"')
 
     def test_owner_home_denies_other_accounts_and_requires_admin(self):
         self.path = reverse('alfador_web')
@@ -183,7 +183,7 @@ class AlfadorDashboardPreviewTests(SimpleTestCase):
 
     def test_direct_tab_uses_complete_live_baseline_when_new_bundle_is_missing(self):
         self.publish_assets((*LIVE_BASELINE_ASSETS, DASHBOARD_CHAT_ASSET, ANIMATED_ASSETS[0]))
-        request = RequestFactory().get('/alfador/?view=personal')
+        request = RequestFactory().get('/elric/?view=personal')
         request.session = {'web_user_id': 7}
         with (
             patch('app.alfador_ai.dashboard_preview.browser_panel', return_value=None),
@@ -287,7 +287,7 @@ class AlfadorDashboardPreviewTests(SimpleTestCase):
                   return_value={'status': 'ready', 'feed': 'IEX', 'rows': {}}),
         ):
             response = dashboard_home(self.request())
-            self.assertContains(response, 'data-stock-quotes="/alfador/dashboard/quotes/"', count=2)
+            self.assertContains(response, 'data-stock-quotes="/elric/dashboard/quotes/"', count=2)
             self.assertContains(response, 'class="dashboard-ribbons"')
             self.assertNotContains(response, 'id="dashboard-energy"')
             self.assertContains(response, REFRESH_ASSETS[2])
@@ -319,3 +319,23 @@ class AlfadorDashboardPreviewTests(SimpleTestCase):
             response = dashboard_home(self.request())
             self.assertNotContains(response, 'id="dashboard-motion-toggle"')
             self.assertContains(response, REFRESH_ASSETS[2])
+
+
+class ElricRouteTests(SimpleTestCase):
+    def test_browser_routes_move_without_legacy_redirects(self):
+        from .urls import urlpatterns
+
+        routes = [str(route.pattern) for route in urlpatterns]
+        self.assertEqual(sum(path.startswith('elric/') for path in routes), 29)
+        self.assertEqual(
+            {path for path in routes if path.startswith('alfador/')},
+            {f'alfador/{service}/callback/' for service in ('gmail', 'calendar', 'agenda', 'youtube')},
+        )
+        for suffix in ('', 'settings/', 'dock/', 'weather/forecast/', 'handoffs/ffxiv/'):
+            with self.subTest(suffix=suffix):
+                resolve('/elric/' + suffix)
+                with self.assertRaises(Resolver404):
+                    resolve('/alfador/' + suffix)
+        self.assertEqual(reverse('alfador_web'), '/elric/')
+        for service in ('gmail', 'calendar', 'agenda', 'youtube'):
+            self.assertEqual(reverse(f'alfador_{service}_callback'), f'/alfador/{service}/callback/')

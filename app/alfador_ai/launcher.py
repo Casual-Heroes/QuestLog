@@ -22,7 +22,7 @@ class AlfadorLauncherMiddleware:
         response = self.get_response(request)
         if (
             request.method != 'GET'
-            or request.path_info.startswith(('/alfador/', '/api/', '/static/', '/media/'))
+            or request.path_info.startswith(('/elric/', '/api/', '/static/', '/media/'))
             or request.headers.get('Sec-Fetch-Dest') not in (None, 'document')
             or response.status_code != 200
             or response.streaming
