@@ -1,4 +1,5 @@
 import json
+import re
 from contextlib import contextmanager
 from pathlib import Path
 from types import SimpleNamespace
@@ -131,6 +132,19 @@ class CreatorStudioTests(SimpleTestCase):
             missing,
             ["Add a bio", "Add a banner", "Add a stream schedule"],
         )
+
+    def test_studio_accepts_local_creator_media(self):
+        template = Path("app/communities_social/templates/questlog_web/creator_register.html")
+        source = template.read_text(encoding="utf-8")
+        for field in ("avatarUrl", "bannerUrl"):
+            with self.subTest(field=field):
+                tag = re.search(rf'<input [^>]*id="{field}"[^>]*>', source).group()
+                self.assertIn('type="text"', tag)
+                pattern = re.search(r'pattern="([^"]+)"', tag).group(1)
+                for valid in ("/media/avatars/profile.png", "https://example.org/banner.jpg"):
+                    self.assertIsNotNone(re.fullmatch(pattern, valid))
+                for invalid in ("//example.org/image", "javascript:void(0)", "/private/a"):
+                    self.assertIsNone(re.fullmatch(pattern, invalid))
 
     def test_studio_template_explains_public_private_boundary(self):
         template = (
