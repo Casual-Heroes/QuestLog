@@ -369,6 +369,15 @@ public build collection and uses the real game catalog for search and
 record reads. Run questlog_public_research.tests under an explicit test
 environment with no external database and local game catalog copies.
 
+## Public research release check missing from Git
+
+The deployment instructions referenced a local-only checker. Missing evidence,
+changed pins or stale Core receipts must block the cutover. Run
+`python -m unittest scripts.security.test_lookup_continuity` in the test
+environment. Synthetic evidence verifies the checker only. Server A still
+requires the reviewed four-game registry and fresh Core receipts for the
+exact activation. Keep the last verified release and registry together.
+
 ## Shared icon and the older Admin route registry · 2026-12-30
 
 Admin could fail to render when a worker still had the old URL registry.

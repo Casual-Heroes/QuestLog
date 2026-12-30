@@ -54,6 +54,21 @@ using a Fluxer client in another timezone, and confirm an initial notice and
 a changed notice share the same message ID. Disable the config to stop
 polling without removing past notices. No database schema migration is needed.
 
+## 2026-12-30 — Approved four-game release checker reconciliation
+
+Server A has a local deployment checker. Git references it but lacks the file.
+The installed Python database driver has no transaction access-mode option.
+Preserve the fixed START TRANSACTION READ ONLY control solely at the start
+of the deployment checker's registry and receipt reads. This is the approved
+exception to the direct SQL rule. No user input or data is part of this
+statement. Use SQLAlchemy selects for all data access. Do not relax the
+transaction to read-write. This does not change site or Core permissions.
+
+Test all four games with synthetic registries and receipts including mismatched
+versions, stale calls and wrong identities. Keep the live registry and receipts
+outside Git. Real pre-cutover and post-activation checks remain mandatory.
+An unavailable checker blocks deployment. Retain the last verified release.
+
 ## 2026-12-02 — Validation and provider messages
 
 **Status.** Owner approved these fallback messages.
