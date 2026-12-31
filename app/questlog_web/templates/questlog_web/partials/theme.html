@@ -1,0 +1,48 @@
+<style nonce="{{ request.csp_nonce }}">
+/* QuestLog theme. Tailwind utilities read these variables, so this recolors every
+   QuestLog page, including markup built in JavaScript. */
+:root:root {
+  --color-neutral-950:#111113; --color-neutral-900:#17151f; --color-neutral-800:#242133;
+  --color-neutral-700:#3b3654; --color-neutral-600:#5a5282;
+  --color-gray-950:#111113; --color-gray-900:#17151f; --color-gray-800:#242133; --color-gray-700:#3b3654;
+  --color-indigo-200:#ddd2ff; --color-indigo-300:#c9b8ff; --color-indigo-400:#a98cff; --color-indigo-500:#8f6ff0;
+  --color-indigo-600:#5e48b8; --color-indigo-700:#4b3a98; --color-indigo-800:#3a2f66; --color-indigo-900:#2a2450; --color-indigo-950:#1c1836;
+  --color-amber-200:#f1e3bf; --color-amber-300:#e6d2a3; --color-amber-400:#d8bd7f; --color-amber-500:#c2a66b; --color-amber-600:#a88c52;
+  --radius-lg:.3rem; --radius-xl:.4rem; --radius-2xl:.5rem; --radius-3xl:.6rem;
+  --ql-text-heading:#fff7e6; --ql-text-primary:#e8e2d3; --ql-text-secondary:#c3c8e4;
+  --ql-text-metadata:#a9a4bc; --ql-text-subdued:#9a95ad;
+  --ql-font-display:"EB Garamond", Garamond, Georgia, "Times New Roman", serif;
+}
+html body { background-color:#111113; }
+#ql-main-content :where(h1,h2), .ql-display {
+  font-family:var(--ql-font-display) !important; font-weight:600 !important; letter-spacing:0;
+}
+#ql-main-content h1 { color:#fff7e6; line-height:1.1; }
+#ql-main-content :where(.rounded-xl,.rounded-2xl,.rounded-3xl).border { border-color:#3b3654; }
+#web-sidebar { border-right-color:#4d466f; }
+
+#ql-desktop-header { border-bottom:3px solid; border-image:linear-gradient(90deg,#8f5bff,#5fdde5,#c2a66b) 1; background:#0b0b0f; }
+.ql-topnav { display:none; }
+@media (min-width:1024px) {
+  .ql-topnav { display:flex; flex-wrap:wrap; align-items:center; gap:0 1.75rem; padding:0 1.5rem; border-top:1px solid #242133; }
+}
+.ql-topnav-link {
+  display:inline-flex; min-height:46px; align-items:center; gap:.4rem; border:0; border-bottom:3px solid transparent;
+  background:transparent; color:#b4aec0; font-size:1rem; font-weight:600; cursor:pointer;
+}
+.ql-topnav-link:hover, .ql-topnav-link[aria-expanded="true"] { color:#fff7e6; }
+.ql-topnav-link[aria-current="page"] { color:#fff7e6; border-bottom-color:#5fdde5; }
+.ql-topnav-panel {
+  position:absolute; left:0; top:100%; z-index:120; min-width:15rem; padding:.35rem 0;
+  background:#17151f; border:1px solid #4d466f; box-shadow:0 20px 45px rgba(0,0,0,.55);
+}
+.ql-topnav-panel a { display:flex; min-height:44px; align-items:center; padding:0 1.1rem; color:#e8e2d3; font-weight:600; }
+.ql-topnav-panel a:hover, .ql-topnav-panel a[aria-current="page"] { background:#2a2450; color:#fff7e6; }
+
+@media (max-width:767px) {
+  #ql-main-content input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  #ql-main-content select, #ql-main-content textarea { font-size:1rem; }
+  #ql-main-content img, #ql-main-content video, #ql-main-content iframe { max-width:100%; }
+  #ql-main-content h1 { font-size:1.9rem; overflow-wrap:anywhere; }
+}
+</style>
