@@ -474,3 +474,19 @@ public avatar. The directory now prefers the banner and uses the public
 avatar when needed. Pending deployment. Pin in
 `CreatorDiscoveryFrontendTests.test_directory_artwork_uses_only_the_public_avatar_as_fallback`.
 Check working, missing and failed banners and a failed avatar in Chromium.
+
+### December 31 · FFXIV world manifest fails after Server A source reconciliation
+
+Open. The 9c49d10c reconciliation replaced the diagnostic introspection
+module while the separate world registry still required its previous hash.
+Public research passed, but world discovery returned HTTP 400 and blocked
+Core r253. Evidence in runtime_data/reviews/20261231-world-manifest01.
+Before cutover verify the registered world descriptor against the exact
+candidate in addition to the four public research checks. Require the six
+operations, both enabled flags, and the reviewed release digest. Reject a
+single changed source hash. After activation require authenticated HTTP 200
+on Server B and four fresh public receipt pairs. No live recovery verified.
+Pinned by LookupGateTests.test_world_guard_refuses_introspection_drift and
+the extracted-tree check in deploy/bin/check-alfador-lookup-continuity.py.
+Include both world data directories and the reviewed world-release.json
+in offline validation. Restore matching code and registry together.

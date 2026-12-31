@@ -141,6 +141,35 @@ def report_pin_drift(game, raw_document):
         print(f'  pinned dependency differs: {path}', file=sys.stderr, flush=True)
 
 
+WORLD_DIGEST = '48cdd7488511ce35af6505ec8d75c1382afead1e9705a191d31511ca47d4a075'
+WORLD_RELEASE = Path('deploy/ffxiv-journeys/world-release.json')
+
+
+def validate_world(root: Path) -> bool:
+    """Verify the separate Core world contract against this tree, offline."""
+    from questlog_ffxiv_world import release
+
+    try:
+        path = root / WORLD_RELEASE
+        if path.resolve(strict=True) != path:
+            raise ValueError('unexpected world release path')
+        document = json.loads(path.read_bytes())
+        if release.fingerprint(document) != WORLD_DIGEST:
+            raise ValueError('unexpected world release')
+        # The broker cache key contains the document but not the filesystem root.
+        with patch.object(release, 'ROOT', root):
+            release._load.cache_clear()
+            try:
+                release.check(document)
+            finally:
+                release._load.cache_clear()
+    except (OSError, ValueError, TypeError, KeyError) as error:
+        print(f'FAIL FFXIV world release: {type(error).__name__}', file=sys.stderr)
+        return False
+    print('PASS FFXIV world source, catalog, mappings and quest starts', flush=True)
+    return True
+
+
 def validate_release_files(root, documents):
     """Validate the candidate's files in its extracted tree, without a live switch."""
     from app.alfador_ai import research_adapters as adapters, research_pins as pins
@@ -285,7 +314,8 @@ def main():
         documents = json.loads(args.registry.read_bytes())
         if not validate_registry_games(documents):
             raise SystemExit('Expected all four public research registry rows')
-        if not validate_release_files(args.pre_cutover_root.resolve(strict=True), documents):
+        candidate = args.pre_cutover_root.resolve(strict=True)
+        if not validate_world(candidate) or not validate_release_files(candidate, documents):
             raise SystemExit(1)
         return
 
@@ -306,6 +336,8 @@ def main():
             if error.code == 'native_dependency_changed':
                 report_pin_drift(game, documents[game])
     if failed:
+        raise SystemExit(1)
+    if args.core_receipts and not validate_world(ROOT):
         raise SystemExit(1)
     if args.core_receipts and not verify_core_receipts(documents, args.core_receipts, args.after):
         raise SystemExit(1)

@@ -133,13 +133,36 @@ class LookupGateTests(TestCase):
             self.db.execute(update(call).where(where).values(reply_json=json.dumps(reply)))
             self.assertFalse(self.verify(), field)
 
+    def test_world_guard_refuses_introspection_drift(self):
+        from questlog_ffxiv_world import release
+
+        document = json.loads((SCRIPT.parents[2] / gate.WORLD_RELEASE).read_bytes())
+        self.assertEqual(release.fingerprint(document), gate.WORLD_DIGEST)
+        self.write_pin(str(gate.WORLD_RELEASE), json.dumps(document).encode())
+        for name, digest in document["code"].items():
+            data = (SCRIPT.parents[2] / name).read_bytes()
+            self.assertEqual(sha256(data).hexdigest(), digest, name)
+            self.write_pin(name, data)
+        # The SQLite fixtures are exercised separately during archive verification.
+        with patch.object(release, "_load") as load, patch.object(release, "path", wraps=release.path) as path:
+            self.assertFalse(gate.validate_world(self.root))
+            self.assertTrue(path.call_args.args[1])  # reached the missing data file
+            self.write_pin("app/alfador_ai/introspection_wsgi.py", b"# drift")
+            self.assertFalse(gate.validate_world(self.root))
+            self.assertEqual(path.call_args.args, ("app/alfador_ai/introspection_wsgi.py",))
+            load.assert_not_called()
+
     def test_pre_cutover_cli_uses_only_the_extracted_tree(self):
         registry = self.root / "registry.json"
         registry.write_text(json.dumps(self.documents))
         args = [str(SCRIPT), "--registry", str(registry), "--pre-cutover-root", str(self.root)]
         with (patch("sys.argv", args), patch.object(gate, "setup"),
               patch.object(gate, "read_only_connection") as live):
+            with self.assertRaises(SystemExit):
+                gate.main()  # public pins alone cannot satisfy the world gate
+            world = self.enterContext(patch.object(gate, "validate_world", return_value=True))
             gate.main()
+            world.assert_called_once_with(self.root.resolve())
             (self.root / "app/elden_ring.py").unlink()
             with self.assertRaises(SystemExit) as error:
                 gate.main()

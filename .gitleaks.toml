@@ -43,3 +43,14 @@ regexes = [
   '''discord_guild_id\s*=''',
   '''request\.session\.discord_user\.id\s*==''',
 ]
+
+# 3455582b4249725c1a1ab3a2969ce0aa2bc9ad51:deploy/ffxiv-journeys/world-release.json line 15
+# Reproduce with sha256sum app/questlog_web/hub_access.py. Pin the line
+# and path so this remains exact across a squash merge.
+[[allowlists]]
+description = "Verified source checksum for the FFXIV world release"
+targetRules = ["generic-api-key"]
+condition = "AND"
+regexTarget = "line"
+paths = ['''^deploy/ffxiv-journeys/world-release\.json$''']
+regexes = ['''^[[:space:]]*"app/questlog_web/hub_access\.py": "54f9677946783d429167af0e4b44539efec125610ab669ecf680f0460a73268e",[[:space:]]*$''']

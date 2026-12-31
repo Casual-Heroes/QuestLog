@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 import json
 import logging
 import os
+from time import monotonic
 from urllib.parse import unquote
 
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'casualsite.settings')
@@ -35,13 +36,28 @@ initialize_runtime_settings()
 
 from cryptography import x509
 from cryptography.x509.oid import ExtendedKeyUsageOID
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import DBAPIError, SQLAlchemyError
 
 from app.alfador_tracker.database import session
 from .protocol import WORKLOAD, Denied, opaque
 from . import service
 
 log = logging.getLogger(__name__)
+DB_ERROR_CATEGORIES = {
+    1040: 'connection_limit',
+    1205: 'lock_timeout',
+    1213: 'deadlock',
+    2002: 'connection_failed',
+    2003: 'connection_failed',
+    2006: 'connection_lost',
+    2013: 'connection_lost',
+}
+
+
+def database_error_category(exc: Exception) -> str:
+    if isinstance(exc, DBAPIError) and exc.orig.args and type(exc.orig.args[0]) is int:
+        return DB_ERROR_CATEGORIES.get(exc.orig.args[0], 'unclassified')
+    return 'unclassified'
 
 
 def verify_workload(environ):
@@ -66,6 +82,7 @@ def verify_workload(environ):
 
 
 def application(environ, start_response):
+    started = monotonic()
     request_id = opaque()
     status = 200
     stage = 'request_validation'
@@ -96,6 +113,7 @@ def application(environ, start_response):
             try:
                 stage = 'workload_rate'
                 service.rate(db, 'mtls:alfador-core-server-b', 3600)
+                stage = 'workload_rate_commit'
                 db.commit()
                 stage = 'introspection'
                 result = service.introspect(db, data)
@@ -103,21 +121,26 @@ def application(environ, start_response):
                 # than persisting one 180-day audit row per two-second watcher.
                 # Security lifecycle events remain individually append-only.
                 outcome = 'active:' + result['grant_id'] if result.get('active') else 'inactive'
+                stage = 'introspection_metrics'
                 count = service.rate(db, 'introspection-metrics:' + outcome, 3600)
                 if count == 1:
+                    stage = 'introspection_audit'
                     service.audit(db, 'introspect_window', 'allow' if result.get('active') else 'deny',
                         grant=result.get('grant_id'), request_id=request_id)
             except Denied as exc:
                 if not exc.persist:
+                    stage = 'rejection_rollback'
                     db.rollback()
+                stage = 'rejection_audit'
                 service.audit(db, 'introspect_rejected', 'deny', request_id=request_id)
                 result, status = {'error': exc.code, 'request_id': request_id}, exc.status
+            stage = 'introspection_commit'
     except Denied as exc:
         result, status = {'error': exc.code, 'request_id': request_id}, exc.status
     except (SQLAlchemyError, ValueError, KeyError, TypeError) as exc:
         # No exception values, SQL, credentials, bodies or certificates in logs.
-        log.error('AI introspection unavailable request_id=%s stage=%s error_type=%s',
-            request_id, stage, type(exc).__name__)
+        log.error('AI introspection unavailable request_id=%s stage=%s error_type=%s db_error=%s elapsed_ms=%d',
+            request_id, stage, type(exc).__name__, database_error_category(exc), int((monotonic() - started) * 1000))
         result, status = {'error': 'service_unavailable', 'request_id': request_id}, 503
     content = json.dumps(result, separators=(',', ':')).encode()
     headers = [('Content-Type', 'application/json'), ('Content-Length', str(len(content))),

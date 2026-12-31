@@ -21,6 +21,7 @@ from django.test import SimpleTestCase, RequestFactory, Client
 from django.template.loader import render_to_string
 from jsonschema import Draft202012Validator
 from sqlalchemy import create_engine, text, select, update
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from . import schema as s, service, views, web_grant, introspection_wsgi as mtls
@@ -152,6 +153,35 @@ class AIContractTests(SimpleTestCase):
         self.assertNotIn(secret, '\n'.join(logs.output))
         self.assertNotIn(secret.encode(), response)
         self.assertIn('stage=database_open', '\n'.join(logs.output))
+
+    def test_introspection_classifies_database_failures_without_exposing_payloads(self):
+        cases = (
+            ('workload_rate', 2013, 'connection_lost'),
+            ('introspection', 1205, 'lock_timeout'),
+            ('introspection_metrics', 9999, 'unclassified'),
+        )
+        secret = opaque()
+        data = json.dumps({'token': secret, 'device_id': 'probe', 'audience': AUDIENCE}).encode()
+        for stage, code, category in cases:
+            with self.subTest(stage=stage):
+                error = OperationalError('private statement', {'token': secret}, Exception(code, secret))
+                rate_results = [error] if stage == 'workload_rate' else [2, error]
+                introspection_error = error if stage == 'introspection' else None
+                environ = {'REQUEST_METHOD': 'POST', 'PATH_INFO': '/api/v1/alfador-ai/introspect/',
+                    'CONTENT_TYPE': 'application/json', 'CONTENT_LENGTH': str(len(data)), 'wsgi.input': BytesIO(data)}
+                statuses = []
+                with (patch.object(mtls, 'verify_workload'), patch.object(mtls, 'session', self.db),
+                      patch.object(service, 'rate', side_effect=rate_results),
+                      patch.object(service, 'introspect', return_value={'active': False}, side_effect=introspection_error),
+                      self.assertLogs(mtls.log, 'ERROR') as logs):
+                    reply = json.loads(b''.join(mtls.application(environ, lambda status, _: statuses.append(status))))
+                self.assertEqual(statuses, ['503 Service Unavailable'])
+                self.assertEqual(reply['error'], 'service_unavailable')
+                self.assertEqual(set(reply), {'error', 'request_id'})
+                log = '\n'.join(logs.output)
+                self.assertRegex(log, rf'stage={stage} error_type=OperationalError db_error={category} elapsed_ms=\d+')
+                self.assertNotIn(secret, log)
+                self.assertNotIn('private statement', log)
 
     def test_unchecked_observations_grants_conversation_only(self):
         token, _ = self.issued(False)

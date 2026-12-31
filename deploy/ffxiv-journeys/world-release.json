@@ -1,0 +1,41 @@
+{
+  "catalog": {
+    "path": "app/runtime_data/ffxiv_world/ffxiv-world-20261114-reference01/catalog.sqlite",
+    "sha256": "ce5d90565c18c404c1009458f08f1f8e4b66b9ccb2b350e0810cad2f872ee91d"
+  },
+  "code": {
+    "app/alfador_ai/introspection_wsgi.py": "912876eb070353035e2b82f81920e2211082d1a422b86db8cb838ac0e3afe75c",
+    "app/alfador_ai/protocol.py": "c5cdb5afefa6f1b1252908c61f8282ccd14b3ea3db41115de5a57d92a2986211",
+    "app/alfador_ai/research_policy.py": "e3b6136d70f7ace940ff20d629c68bed3f25da98d1cb6154ea049211f6a5e0b0",
+    "app/alfador_ai/research_schema.py": "1ed83289581491b1bd6a84c85db2b3f15336988c46916a1bdcfed86f07b5e074",
+    "app/alfador_ai/schema.py": "cd7f446373871bf35bbd8db19164dfca7e3d45321d3bbf43994d0d317a2f2286",
+    "app/alfador_ai/service.py": "79249e1d49b33f2bd248fbb47026575635afb44894dfffc675678d4262c389d8",
+    "app/alfador_tracker/database.py": "6c2528397a52801407ebc26f1ddad3b311f6e9ffc1b56d0b21bb4a3c6f40a1ce",
+    "app/db.py": "c2e36070b2d559509fc2f87cd36932a30945bc119d78cb8830fb176d0e0ca29d",
+    "app/questlog_web/hub_access.py": "54f9677946783d429167af0e4b44539efec125610ab669ecf680f0460a73268e",
+    "app/questlog_web/models.py": "8d4fcd228ce555387771dfad694e1965ec92f3baca3fe26d85266dff82f81f56",
+    "questlog_ffxiv_world/__init__.py": "40c27332c68c134771db8daea59b73981fbdd2d8e10360728c55a7529cb63067",
+    "questlog_ffxiv_world/broker.py": "1b8da4feca7044b2b022b8ac0b134fc952e74207cb4d503430c315451a57b502",
+    "questlog_ffxiv_world/broker_schema.py": "3a28ba040d7c25219fcd70739714261250fcb956042d5e71572b75ccd8caac34",
+    "questlog_ffxiv_world/broker_wire.py": "7e3bb9e99eb601baeb535103121c1fa249325612fdfecb24c7959d3f864878c9",
+    "questlog_ffxiv_world/broker_wsgi.py": "8cd0d23151281d48f9ebbf911ffebe600d2f657bba15dad4be5617f4bb263a29",
+    "questlog_ffxiv_world/contracts.py": "e0b34cdb2ea3fb0d6a9a6739747b0384e0d7003df95890b107d80fd40460246f",
+    "questlog_ffxiv_world/index.py": "ef90e27b99d4123c63497da2d19c2efde3d5a31dd82e4ceed9ea3f1295513c3e",
+    "questlog_ffxiv_world/mappings.py": "24a3b61e24ab1f90ca977fc3026f6f1710e6532b38c32ddb942fba89d8e96358",
+    "questlog_ffxiv_world/quest_starts.py": "9b2f6162311b19e305f08380dedb4af2781ba35b83854dd7069cb02cc3c5444f",
+    "questlog_ffxiv_world/release.py": "4561556aa483b8966b55e9290aafccace9993d73da392af345977e1b4d3b4daf",
+    "questlog_ffxiv_world/schedule.py": "41b0809d515d110320c4bf1495917e4786f4790b640d4283df9bb1bd5de1887c",
+    "questlog_ffxiv_world/service.py": "3e72560a24d5da3f440e565ea9c48c04216cdfd3da0c3075bd9a7ed76ebeb367"
+  },
+  "game_version": "2026.11.03.0000.0000",
+  "language": "English",
+  "mappings": {
+    "path": "app/runtime_data/ffxiv_world/ffxiv-world-20261114-reference01/mappings.sqlite",
+    "sha256": "c6a4ec5419831868cf51be88c8c7fcebe91453a06f5c74b8f910f3b2ec666714"
+  },
+  "quest_starts": {
+    "path": "app/runtime_data/ffxiv_world/ffxiv-zone-20261128-reference01/quest-starts.json",
+    "sha256": "f145b2a18a98916fb0cbea5a084aac49d3449a6852d80bd3b7e4c14b28cff943"
+  },
+  "schema": "questlog.ffxiv-world-broker-release.v1"
+}
