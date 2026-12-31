@@ -126,6 +126,32 @@ html body { background-color:#111113; }
   #ql-main-content a.rounded-xl.border:hover, #ql-main-content a.rounded-2xl.border:hover { transform:none; }
 }
 </style>
+<style nonce="{{ request.csp_nonce }}">
+/* Approved card design for builds and Journeys. */
+.ql-g-elden_ring{--ql-acc:#e3bd62}.ql-g-err{--ql-acc:#a88bfa}.ql-g-nrftw{--ql-acc:#e8904a}.ql-g-mortal_shell_2{--ql-acc:#e5544b}
+.ql-g-remnant_2{--ql-acc:#f0708a}.ql-g-crimson_desert{--ql-acc:#d8463f}.ql-g-dragons_dogma_2{--ql-acc:#f0a23c}.ql-g-enshrouded{--ql-acc:#5fd08a}.ql-g-ffxiv{--ql-acc:#7c9cff}
+#ql-main-content article.ql-panel { position:relative; display:flex; overflow:visible; background:#17161c; border:1px solid #34323c; border-left:4px solid var(--ql-acc,#c2a66b); border-radius:0; box-shadow:0 8px 20px rgba(0,0,0,.4); }
+.ql-panel-back { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; filter:blur(18px); opacity:.2; clip-path:inset(0); pointer-events:none; }
+.ql-panel-cover { position:relative; flex:0 0 118px; width:118px; aspect-ratio:2/3; object-fit:cover; align-self:flex-start; margin:1.1rem 0 1.1rem .9rem; border-bottom:3px solid var(--ql-acc,#c2a66b); }
+.ql-panel-body { position:relative; flex:1; min-width:0; display:flex; flex-direction:column; justify-content:space-between; }
+#ql-main-content .ql-panel :is(h2,h3) { font-family:var(--ql-font-display); font-weight:600 !important; font-size:1.55rem; color:#fff7e6; overflow-wrap:anywhere; }
+#ql-main-content .ql-panel :is(.workshop-card-accent,.journey-card-glow) { display:none; }
+#ql-main-content .ql-panel :is(.workshop-actions,.journey-actions) { background:rgba(10,10,14,.55); border-top:1px solid #34323c; border-radius:0; }
+#ql-main-content .ql-panel :is(.workshop-game,.workshop-status,.journey-status,.journey-game,.community-badge) { border:0; border-radius:0; padding-left:0; color:var(--ql-acc,#d8bd7f); text-transform:none; letter-spacing:0; font-size:.85rem; }
+#ql-main-content .ql-panel .workshop-evidence { border-radius:0; border-left-color:var(--ql-acc,#c2a66b); background:rgba(10,10,14,.6); }
+#ql-main-content .ql-panel :is(.workshop-open-action,.journey-primary-action,.community-build-open) { display:inline-flex; min-height:44px; align-items:center; gap:.4rem; padding:0 1.1rem; border:2px solid var(--ql-acc,#c2a66b); border-radius:0; background:var(--ql-acc,#c2a66b); color:#111113; font-weight:700; font-size:.95rem; }
+#ql-main-content .ql-panel :is(.workshop-evidence-action,.journey-secondary-action,.workshop-more-action,.journey-more summary) { min-height:44px; border:1px solid var(--ql-acc,#7f6fc0); border-radius:0; background:rgba(10,10,14,.7); color:#f1ede2; font-size:.95rem; }
+#ql-main-content .ql-panel .workshop-more-action { width:44px; height:44px; }
+#ql-main-content .workshop-game-group { border:0; border-radius:0; background:transparent; padding:0; }
+#ql-main-content .workshop-game-group-heading { border-bottom:3px double #c2a66b; padding-bottom:.35rem; }
+#ql-main-content .workshop-game-group-heading h3 { font-family:var(--ql-font-display); font-size:1.5rem; color:#fff7e6; }
+#ql-main-content .workshop-summary { border-radius:0; border:1px solid #4d466f; border-top:3px solid #c2a66b; background:linear-gradient(180deg,#1a2148,#0e1230); }
+#ql-main-content .workshop-summary strong { font-family:var(--ql-font-display); font-size:2.4rem; }
+@media (max-width:640px) {
+  .ql-panel-cover { flex-basis:72px; width:72px; margin-left:.6rem; }
+  #ql-main-content .ql-panel :is(h2,h3) { font-size:1.3rem; }
+}
+</style>
 <script nonce="{{ request.csp_nonce }}">
 /* Give each page's title block the banner, with that game's cover art. Pages that
    already draw a banner or a large hero keep their own. */
