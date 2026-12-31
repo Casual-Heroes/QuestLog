@@ -3163,3 +3163,17 @@ overlay, modifying provider permissions or changing required branch checks.
 Verify an isolated dependency installation, five successes and rejection
 of missing tests, skipped tests and socket attempts. Revert the workflow
 and its test directory together if it cannot run on clean runners.
+
+## December 31 · Restore the FFXIV world manifest and preserve public research
+
+Server A serves a world discovery 400 because the current introspection
+source (8157f8868435) differs from the reviewed version (912876eb0703).
+Restore the reviewed diagnostic code, including bounded error categories
+and elapsed time, with its regression tests. Preserve authorization, game
+data, the world digest 48cdd7488511 and Core r252. Rebuild the six public
+research inventories and four matching registry documents together. Add a
+preflight check against the candidate and a negative source drift test.
+Rehearse rollback of code, inventories and registry together. Require both
+release gates, owner-run activation, authenticated manifest 200 with both
+flags and all six operations, and fresh four-game receipts for acceptance.
+Report UTC recovery only after verification. No automatic Core retry.
