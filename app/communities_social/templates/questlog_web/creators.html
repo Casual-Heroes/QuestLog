@@ -406,9 +406,12 @@ function creatorCard(creator) {
   const youtubeHref = (creator.is_live && creator.live_platform === 'youtube' && creator.live_url) ? creator.live_url : creator.youtube_url;
   const kickHref = (creator.is_live && creator.live_platform === 'kick' && creator.live_url) ? creator.live_url : creator.kick_url;
 
-  // Banner section
-  const bannerMedia = creator.banner_url
-    ? `<img src="${escapeHtml(creator.banner_url)}" alt="" class="absolute inset-0 h-full w-full object-cover" data-hide-on-error>`
+  const artwork = creator.banner_url || creator.avatar_url;
+  const fallback = creator.banner_url && creator.avatar_url && creator.banner_url !== creator.avatar_url
+    ? `data-image-fallback="${escapeHtml(creator.avatar_url)}"`
+    : '';
+  const bannerMedia = artwork
+    ? `<img src="${escapeHtml(artwork)}" alt="" class="absolute inset-0 h-full w-full object-cover" ${fallback} data-hide-on-error>`
     : '';
 
   // Live overlay on banner
@@ -548,6 +551,8 @@ document.getElementById('sharedGamesFilterBtn')?.addEventListener('click', toggl
 document.getElementById('creatorsList')?.addEventListener('error', event => {
   const image = event.target;
   if (!(image instanceof HTMLImageElement)) return;
+  // The shared CSP handler retries this image once, then hides it on failure.
+  if (image.dataset.imageFallback) return;
   if (image.classList.contains('js-hide-on-error')) {
     image.classList.add('hidden');
     return;

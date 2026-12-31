@@ -466,3 +466,11 @@ Keep both sessions inside the worker's synthetic SQLite transaction. Run
 `scripts.security.test_lookup_continuity.WorkerIsolationTests` and the
 four-game guarded search and record checks. This fixture supplies no
 player data. The live service still checks current publication and bans.
+
+### Creator directory blank artwork · December 30
+
+An expired banner or an empty banner left a blank panel even with a working
+public avatar. The directory now prefers the banner and uses the public
+avatar when needed. Pending deployment. Pin in
+`CreatorDiscoveryFrontendTests.test_directory_artwork_uses_only_the_public_avatar_as_fallback`.
+Check working, missing and failed banners and a failed avatar in Chromium.
