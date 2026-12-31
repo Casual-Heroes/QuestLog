@@ -1,4 +1,5 @@
 """Offline Chromium regression for the Studio picker. Run with Django and Playwright installed."""
+from hashlib import sha256
 from pathlib import Path
 
 from django.template import Context, Engine
@@ -14,7 +15,11 @@ def fixture(member: int) -> str:
     picker = Engine().from_string(template[start:end]).render(
         Context({"web_user": {"id": member}, "request": {"csp_nonce": "fixture"}}, use_l10n=False)
     )
-    css = (APP / "static/creator_profile/creator-profile.css").read_text(encoding="utf-8")
+    stylesheet = APP / "static/creator_profile/creator-profile.css"
+    version = sha256(stylesheet.read_bytes()).hexdigest()[:16]
+    link = "{% static 'creator_profile/creator-profile.css' %}?v=" + version
+    assert f'href="{link}"' in template, "Refresh the Studio CSS version when its bytes change"
+    css = stylesheet.read_text(encoding="utf-8")
     return f"""<!doctype html><style>{css}</style>
         <div class="cp-shell cp-studio"><main class="cp-studio-content">
         {picker}<form class="cp-form-panel"><textarea></textarea></form></main></div>"""
