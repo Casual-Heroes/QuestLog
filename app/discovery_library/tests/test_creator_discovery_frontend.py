@@ -51,6 +51,13 @@ class CreatorDiscoveryFrontendTests(SimpleTestCase):
         self.assertIn("data-hide-on-error", self.source)
         self.assertIn("avatarHtml(creator.username, creator.avatar_url", self.source)
 
+    def test_directory_artwork_uses_only_the_public_avatar_as_fallback(self):
+        self.assertIn("const artwork = creator.banner_url || creator.avatar_url;", self.source)
+        self.assertIn('src="${escapeHtml(artwork)}"', self.source)
+        self.assertIn('data-image-fallback="${escapeHtml(creator.avatar_url)}"', self.source)
+        self.assertIn("creator.banner_url !== creator.avatar_url", self.source)
+        self.assertIn("if (image.dataset.imageFallback) return;", self.source)
+
     def test_creator_cards_open_accessible_full_creator_pages(self):
         rendered = render_to_string(
             "questlog_web/creators.html",
