@@ -329,6 +329,7 @@ body.text-white, #ql-main-content { color: var(--ql-text-primary) !important; }
   }
 }
 </style>
+{% include "questlog_web/partials/theme.html" %}
 <header id="ql-desktop-header" class="relative z-40 bg-neutral-950/95 border-b border-neutral-800 backdrop-blur-sm">
   {% if is_discord_dashboard %}
   <div class="w-full px-4 sm:px-6 2xl:px-8">
@@ -595,6 +596,7 @@ body.text-white, #ql-main-content { color: var(--ql-text-primary) !important; }
     </div>
 
   </div>
+    {% include "questlog_web/partials/top_nav.html" %}
   {% endif %}
 </header>
 {% endblock %}
