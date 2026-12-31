@@ -1,4 +1,7 @@
-<article class="workshop-card" id="build-row-{{ b.id }}-{{ b.game_key }}">
+<article class="workshop-card ql-panel ql-g-{{ b.game_key }}" id="build-row-{{ b.id }}-{{ b.game_key }}">
+  <img src="/api/library/cover-fallback/?name={{ b.game_label|urlencode }}" alt="" class="ql-panel-back" aria-hidden="true" loading="lazy">
+  <img src="/api/library/cover-fallback/?name={{ b.game_label|urlencode }}" alt="" class="ql-panel-cover" loading="lazy">
+  <div class="ql-panel-body">
   <div class="workshop-card-accent is-{{ b.game_key }}" aria-hidden="true"></div>
   <div class="relative p-5">
     <div class="flex flex-wrap items-start justify-between gap-3">
@@ -65,5 +68,6 @@
       <button type="button" data-csp-click="deleteBuild('{{ b.id }}', '{{ b.game_key }}', '{{ b.name|escapejs }}')" class="workshop-more-action" aria-label="Delete {{ b.name }}"><i class="fas fa-trash" aria-hidden="true"></i></button>
       {% endif %}
     </div>
+  </div>
   </div>
 </article>
