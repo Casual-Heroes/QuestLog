@@ -9,30 +9,39 @@
 {% include "questlog_web/partials/post_card.html" %}
 
 <style nonce="{{ request.csp_nonce }}">
-/* Feed-specific post card upgrades */
-.post-card {
-  background: rgb(23 23 23);
-  border-radius: 0.75rem;
-  border: 1px solid rgb(38 38 38);
-  transition: border-color 0.15s, transform 0.15s;
+/* Three columns: views and filters, posts, sidebar. */
+.ql-banner-slim { min-height:0; padding-top:1.5rem; padding-bottom:1.5rem; }
+.ql-banner-slim p { margin:.25rem 0 0; }
+.ql-feed-avatar { width:84px; height:84px; flex:none; border-radius:50%; object-fit:cover; font-size:1.6rem; }
+.ql-feed-stats { display:flex; gap:2.2rem; text-align:center; }
+.ql-feed-stats strong { display:block; font-family:var(--ql-font-display); font-size:2.2rem; line-height:1.1; color:#fff7e6; }
+.ql-feed-stats span { color:#c9c3b6; }
+.ql-feed { display:grid; grid-template-columns:minmax(0,1fr); gap:1.5rem; }
+@media (min-width:1024px) { .ql-feed { grid-template-columns:minmax(0,1fr) 310px; } .ql-feed-rail { grid-column:1 / -1; } }
+@media (min-width:1280px) {
+  .ql-feed { grid-template-columns:230px minmax(0,1fr) 330px; }
+  .ql-feed-rail { grid-column:auto; position:sticky; top:1rem; align-self:start; }
+  .ql-feed-rail .ql-feed-tabs { flex-direction:column; align-items:stretch; }
+  .ql-feed-rail .ql-feed-tabs button { text-align:left; }
 }
-.post-card:hover {
-  border-color: rgb(55 55 55);
-  transform: translateY(-1px);
+.ql-feed-rail { display:flex; flex-direction:column; gap:1rem; min-width:0; }
+.ql-feed-controls { display:flex; flex-direction:column; gap:.6rem; }
+.ql-feed-tabs { display:flex; gap:.25rem; overflow-x:auto; }
+.ql-feed-tabs button { min-height:44px; border-left:3px solid transparent; }
+#ql-main-content .ql-feed-tabs .tab-active { border-left-color:#5fdde5; background:#2a2450; color:#fff7e6; font-weight:700; }
+#ql-main-content .feed-preference-toggle { min-height:36px; border-radius:0; font-size:.95rem; }
+.post-card { background:#17161c; border:1px solid #34323c; border-left:4px solid #8f6ff0; box-shadow:0 8px 20px rgba(0,0,0,.35); transition:border-color .15s; }
+.post-card:hover { border-color:#5b566c; border-left-color:#c2a66b; }
+#ql-main-content #composer-card { border:1px solid #8f6ff0; background:#17161c; box-shadow:0 0 18px rgba(143,111,240,.18); }
+#composer-card:focus-within { box-shadow:0 0 0 2px #8f6ff0; }
+#composer-card #post-content { min-height:4.5rem; font-size:1.2rem; }
+@media (max-width:767px) {
+  .ql-feed-tabs { flex:none; gap:0; }
+  .ql-feed-tabs button { flex:1 0 auto; padding-left:.6rem; padding-right:.6rem; }
+  #composer-card div:has(> #post-btn) { flex-wrap:wrap; gap:.5rem; }
+  #composer-card #post-btn { margin-left:auto; min-height:44px; }
 }
-
-/* Feed tab active state */
-.tab-active {
-  background: rgb(67 56 202);
-  color: white;
-  font-weight: 600;
-}
-
-/* Composer focus glow */
-#composer-card:focus-within {
-  border-color: rgb(99 102 241 / 0.5);
-  box-shadow: 0 0 0 1px rgb(99 102 241 / 0.2);
-}
+@media (max-width:767px) { .ql-feed-avatar { width:56px; height:56px; } .ql-feed-stats { gap:1.3rem; } .ql-feed-stats strong { font-size:1.5rem; } }
 
 /* Suggested user hover */
 .suggest-row:hover {
@@ -63,68 +72,38 @@
 </style>
 
 <!-- Hero Header -->
-<div class="relative overflow-hidden bg-gradient-to-br from-indigo-950 via-neutral-900 to-neutral-950 border-b border-neutral-800">
-  <div class="absolute -top-24 -left-24 w-72 h-72 bg-indigo-600/15 rounded-full blur-3xl pointer-events-none"></div>
-  <div class="absolute -bottom-12 right-32 w-56 h-56 bg-purple-700/10 rounded-full blur-3xl pointer-events-none"></div>
-  <div class="relative max-w-5xl mx-auto px-4 py-5">
-    <div class="flex items-center justify-between">
-      <div class="flex items-center gap-3">
-        {% if web_user %}
-        {% if web_user.avatar_url %}
-        <img src="{{ web_user.avatar_url }}" class="w-11 h-11 rounded-full object-cover" alt="" {% profile_avatar_attrs web_user %}>
-        {% else %}
-        <div class="w-11 h-11 bg-indigo-900 rounded-full flex items-center justify-center" {% profile_avatar_attrs web_user %}>
-          <span class="font-bold text-indigo-200">{{ web_user.username|slice:":2"|upper }}</span>
-        </div>
-        {% endif %}
-        <div>
-          <h1 class="text-lg font-bold text-white leading-tight">Your Feed</h1>
-          <p class="text-indigo-300/60 text-xs">Welcome back, {{ web_user.display_name|default:web_user.username }}</p>
-        </div>
-        {% else %}
-        <div class="w-11 h-11 bg-indigo-900 rounded-full flex items-center justify-center ring-2 ring-indigo-500/40">
-          <i class="fas fa-users text-indigo-300"></i>
-        </div>
-        <div>
-          <h1 class="text-lg font-bold text-white leading-tight">Community Feed</h1>
-          <p class="text-indigo-300/60 text-xs"><a href="{% url 'questlog_web_register' %}" class="underline hover:text-indigo-300">Create an account</a> to post and interact</p>
-        </div>
-        {% endif %}
-      </div>
-      <!-- Header stats (logged in only) -->
+<header class="ql-banner">
+  <div class="ql-wrap ql-banner-inner ql-banner-slim">
+    <div class="flex items-center gap-5">
       {% if web_user %}
-      <div class="hidden sm:flex items-center gap-5">
-        <div class="text-center">
-          <div class="text-white font-bold text-base leading-tight" id="header-following-count">{{ web_user.following_count|default:"0" }}</div>
-          <div class="text-gray-500 text-xs">Following</div>
-        </div>
-        <div class="w-px h-7 bg-neutral-700"></div>
-        <div class="text-center">
-          <div class="text-white font-bold text-base leading-tight" id="header-follower-count">{{ web_user.follower_count|default:"0" }}</div>
-          <div class="text-gray-500 text-xs">Followers</div>
-        </div>
-        <div class="w-px h-7 bg-neutral-700"></div>
-        <div class="text-center">
-          <div class="text-white font-bold text-base leading-tight">{{ web_user.post_count|default:"0" }}</div>
-          <div class="text-gray-500 text-xs">Posts</div>
-        </div>
-      </div>
+      {% if web_user.avatar_url %}<img src="{{ web_user.avatar_url }}" class="ql-feed-avatar" alt="" {% profile_avatar_attrs web_user %}>
+      {% else %}<div class="ql-feed-avatar ql-mono" {% profile_avatar_attrs web_user %}>{{ web_user.username|slice:":2"|upper }}</div>{% endif %}
+      <div><h1>Your Feed</h1><p>Welcome back, {{ web_user.display_name|default:web_user.username }}</p></div>
+      {% else %}
+      <div><h1>Community Feed</h1><p><a href="{% url 'questlog_web_register' %}" class="ql-link underline">Create an account</a> to post and interact</p></div>
       {% endif %}
     </div>
+    {% if web_user %}
+    <div class="ql-feed-stats">
+      <div><strong id="header-following-count">{{ web_user.following_count|default:"0" }}</strong><span>Following</span></div>
+      <div><strong id="header-follower-count">{{ web_user.follower_count|default:"0" }}</strong><span>Followers</span></div>
+      <div><strong>{{ web_user.post_count|default:"0" }}</strong><span>Posts</span></div>
+    </div>
+    {% endif %}
   </div>
-</div>
+</header>
 
 <!-- Main Layout -->
-<div class="max-w-5xl mx-auto px-4 py-5">
-  <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+<div class="ql-wrap py-6">
+  <div class="ql-feed">
 
-    <!-- ── LEFT: Feed ── -->
-    <div class="lg:col-span-2 space-y-4">
+    <!-- Views and filters -->
+    <div class="ql-feed-rail">
 
       <!-- Feed Tab Switcher (hidden when game filter active) -->
       {% if not game_filters %}
-      <div class="flex flex-wrap items-center gap-2 rounded-xl border border-neutral-800 bg-neutral-900/60 p-2">
-        <div class="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
+      <div class="ql-feed-controls ql-win">
+        <div class="ql-feed-tabs">
           <button data-csp-click="switchTab('global')" id="tab-global" data-feed-tab="global"
                   class="tab-active whitespace-nowrap rounded-lg px-4 py-2 text-sm font-semibold transition">
             <i class="fas fa-sparkles mr-1.5 text-xs"></i>For You
@@ -167,6 +146,35 @@
         {% endif %}
       </div>
       {% endif %}
+
+      <!-- Game Filter Dropdown -->
+      <div id="game-filter-bar" class="{% if game_filters %}block{% else %}hidden{% endif %} relative">
+        <button id="game-filter-btn"
+          class="flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-medium transition w-full
+                 {% if game_filters %}bg-indigo-600 border-indigo-500 text-white{% else %}bg-neutral-800 border-neutral-700 text-gray-300 hover:border-indigo-500/60 hover:text-indigo-300{% endif %}"
+          data-csp-click="toggleGameFilterDropdown(event)">
+          <i class="fas fa-gamepad text-[11px]"></i>
+          <span id="game-filter-btn-label">{% if game_filters %}{{ game_filter_label }}{% else %}Filter by game{% endif %}</span>
+          {% if game_filters %}
+          <a href="/feed/" data-stop-propagation class="ml-auto text-indigo-300 hover:text-white"><i class="fas fa-times text-[10px]"></i></a>
+          {% else %}
+          <i class="fas fa-chevron-down text-[10px] ml-auto opacity-50" id="game-filter-chevron"></i>
+          {% endif %}
+        </button>
+        <div id="game-filter-dropdown"
+          class="absolute z-50 left-0 top-full mt-1 w-72 bg-neutral-900 border border-neutral-700 rounded-xl shadow-2xl hidden">
+          <div class="p-2 border-b border-neutral-800">
+            <input id="game-filter-search" type="text" placeholder="Search games..."
+              class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-1.5 text-xs text-gray-200 placeholder-gray-500 focus:outline-none focus:border-indigo-500">
+          </div>
+          <div id="game-filter-list" class="overflow-y-auto max-h-64 py-1"></div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Feed -->
+    <div class="min-w-0 space-y-4">
 
       <!-- Composer -->
       {% if not web_user %}
@@ -273,30 +281,6 @@
         </div>
       </div>
       {% endif %}
-
-      <!-- Game Filter Dropdown -->
-      <div id="game-filter-bar" class="{% if game_filters %}block{% else %}hidden{% endif %} relative">
-        <button id="game-filter-btn"
-          class="flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-medium transition w-full
-                 {% if game_filters %}bg-indigo-600 border-indigo-500 text-white{% else %}bg-neutral-800 border-neutral-700 text-gray-300 hover:border-indigo-500/60 hover:text-indigo-300{% endif %}"
-          data-csp-click="toggleGameFilterDropdown(event)">
-          <i class="fas fa-gamepad text-[11px]"></i>
-          <span id="game-filter-btn-label">{% if game_filters %}{{ game_filter_label }}{% else %}Filter by game{% endif %}</span>
-          {% if game_filters %}
-          <a href="/feed/" data-stop-propagation class="ml-auto text-indigo-300 hover:text-white"><i class="fas fa-times text-[10px]"></i></a>
-          {% else %}
-          <i class="fas fa-chevron-down text-[10px] ml-auto opacity-50" id="game-filter-chevron"></i>
-          {% endif %}
-        </button>
-        <div id="game-filter-dropdown"
-          class="absolute z-50 left-0 top-full mt-1 w-72 bg-neutral-900 border border-neutral-700 rounded-xl shadow-2xl hidden">
-          <div class="p-2 border-b border-neutral-800">
-            <input id="game-filter-search" type="text" placeholder="Search games..."
-              class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-1.5 text-xs text-gray-200 placeholder-gray-500 focus:outline-none focus:border-indigo-500">
-          </div>
-          <div id="game-filter-list" class="overflow-y-auto max-h-64 py-1"></div>
-        </div>
-      </div>
 
       <!-- Feed Posts -->
       <div id="feed-container" class="space-y-3">

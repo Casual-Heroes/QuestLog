@@ -109,7 +109,7 @@ class GameDiscoveryRegressionTests(SimpleTestCase):
         self.assertNotIn('aspect-[16/7]', self.games_template)
         self.assertNotIn('ql-game-art-backdrop', self.games_template)
         self.assertIn('partials/game_hub_card.html', self.hubs_template)
-        self.assertIn('ql-game-art-cover', self.hub_card_template)
+        self.assertIn('ql-tile-art', self.hub_card_template)
         self.assertIn('aspect-ratio: 3 / 4;', self.indie_template)
         self.assertNotIn('ih-cover-backdrop', self.indie_template)
         self.assertIn('aspect-[16/9]', self.hosted_template)

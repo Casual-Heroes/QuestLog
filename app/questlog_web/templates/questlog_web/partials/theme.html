@@ -1,19 +1,31 @@
 <style nonce="{{ request.csp_nonce }}">
 /* QuestLog theme. Tailwind utilities read these variables, so this recolors every
    QuestLog page, including markup built in JavaScript. */
+@font-face { font-family:"EB Garamond"; font-weight:600; font-display:swap; src:url("/static/questlog_web/fonts/eb-garamond-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family:"Source Sans 3"; font-weight:400; font-display:swap; src:url("/static/questlog_web/fonts/source-sans-3-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family:"Source Sans 3"; font-weight:600; font-display:swap; src:url("/static/questlog_web/fonts/source-sans-3-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family:"Source Sans 3"; font-weight:700; font-display:swap; src:url("/static/questlog_web/fonts/source-sans-3-latin-700-normal.woff2") format("woff2"); }
 :root:root {
-  --color-neutral-950:#111113; --color-neutral-900:#17151f; --color-neutral-800:#242133;
-  --color-neutral-700:#3b3654; --color-neutral-600:#5a5282;
-  --color-gray-950:#111113; --color-gray-900:#17151f; --color-gray-800:#242133; --color-gray-700:#3b3654;
+  --color-neutral-950:#111113; --color-neutral-900:#17161c; --color-neutral-800:#26242e;
+  --color-neutral-700:#3d3a48; --color-neutral-600:#5b566c;
+  --color-gray-950:#111113; --color-gray-900:#17161c; --color-gray-800:#26242e; --color-gray-700:#3d3a48;
   --color-indigo-200:#ddd2ff; --color-indigo-300:#c9b8ff; --color-indigo-400:#a98cff; --color-indigo-500:#8f6ff0;
   --color-indigo-600:#5e48b8; --color-indigo-700:#4b3a98; --color-indigo-800:#3a2f66; --color-indigo-900:#2a2450; --color-indigo-950:#1c1836;
   --color-amber-200:#f1e3bf; --color-amber-300:#e6d2a3; --color-amber-400:#d8bd7f; --color-amber-500:#c2a66b; --color-amber-600:#a88c52;
-  --radius-lg:.3rem; --radius-xl:.4rem; --radius-2xl:.5rem; --radius-3xl:.6rem;
-  --ql-text-heading:#fff7e6; --ql-text-primary:#e8e2d3; --ql-text-secondary:#c3c8e4;
-  --ql-text-metadata:#a9a4bc; --ql-text-subdued:#9a95ad;
+  --radius-sm:0; --radius-md:0; --radius-lg:0; --radius-xl:0; --radius-2xl:0; --radius-3xl:0;
+  --text-xs:.875rem; --text-sm:1rem; --text-base:1.0625rem; --text-lg:1.2rem; --text-xl:1.35rem;
+  --container-7xl:97.5rem; --container-6xl:88rem; --container-5xl:80rem; --container-4xl:66rem;
+  --ql-text-heading:#fff7e6; --ql-text-primary:#e8e2d3; --ql-text-secondary:#c9c3b6;
+  --ql-text-metadata:#a9a396; --ql-text-subdued:#9a9488;
   --ql-font-display:"EB Garamond", Garamond, Georgia, "Times New Roman", serif;
+  --ql-font-ui:"Source Sans 3", "Segoe UI", Arial, sans-serif;
 }
-html body { background-color:#111113; }
+/* Nothing on the site is set smaller than a readable label. */
+#ql-main-content :is([class*="text-[8px]"],[class*="text-[9px]"],[class*="text-[10px]"],[class*="text-[11px]"],[class*="text-[12px]"],[class*="text-[13px]"]):not(i),
+#ql-desktop-header :is([class*="text-[9px]"],[class*="text-[11px]"]):not(i) { font-size:.84rem; line-height:1.35; }
+#ql-main-content .uppercase { text-transform:none; letter-spacing:0; }
+#ql-main-content .rounded { border-radius:0; }
+html body { background:#111113; }
 #ql-main-content :where(h1,h2), .ql-display {
   font-family:var(--ql-font-display) !important; font-weight:600 !important; letter-spacing:0;
 }
@@ -42,17 +54,24 @@ html body { background-color:#111113; }
 /* Page building blocks from the approved design: banner, section heading, game card, side panel. */
 .ql-banner { position:relative; overflow:hidden; background:#12101f; border-bottom:1px solid #34323c; }
 .ql-banner-wash { position:absolute; inset:0; display:flex; filter:blur(30px) saturate(1.6); opacity:.5; transform:scale(1.15); }
+.ql-banner-wash .ql-tile-art { flex:1; width:100%; }
 .ql-banner-wash img { flex:1; min-width:0; height:100%; object-fit:cover; }
+.ql-banner-photo { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; opacity:.75; }
 .ql-banner::after { content:""; position:absolute; inset:0; background:linear-gradient(0deg,#111113,rgba(17,17,19,0) 45%),linear-gradient(90deg,rgba(9,8,14,.92),rgba(9,8,14,.45) 65%,rgba(9,8,14,.25)); }
-.ql-wrap { box-sizing:border-box; width:100%; max-width:1280px; margin:0 auto; padding-left:2rem; padding-right:2rem; }
+.ql-wrap { box-sizing:border-box; width:100%; max-width:1560px; margin:0 auto; padding-left:2rem; padding-right:2rem; }
 .ql-banner-inner { position:relative; z-index:1; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:2rem 2.5rem; min-height:260px; padding-top:2.5rem; padding-bottom:2.5rem; }
 #ql-main-content .ql-banner h1 { font-size:clamp(2.4rem,4.4vw,4.2rem); }
 .ql-banner p { margin:.75rem 0 1.1rem; font-size:1.2rem; color:#e4dfd2; }
-.ql-fan { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:.6rem; }
-.ql-fan img { width:104px; aspect-ratio:2/3; object-fit:cover; border:2px solid #c2a66b; box-shadow:0 0 14px rgba(194,166,107,.35); }
+.ql-banner-slim { min-height:0; padding-top:1.5rem; padding-bottom:1.5rem; }
+.ql-fan { display:flex; flex:0 0 auto; justify-content:flex-end; gap:.6rem; max-width:100%; }
+.ql-banner-inner > :first-child { flex:1 1 420px; min-width:0; }
+.ql-hero-copy p { max-width:46rem; }
+@media (max-width:1100px) { .ql-fan { flex-wrap:wrap; justify-content:flex-start; } .ql-fan img { width:84px; } }
+.ql-fan img { width:112px; aspect-ratio:2/3; object-fit:cover; border:2px solid var(--ql-acc,#c2a66b); box-shadow:0 0 14px color-mix(in srgb,var(--ql-acc,#c2a66b) 40%,transparent); }
 .ql-btns { display:flex; flex-wrap:wrap; gap:.6rem; }
 .ql-btn { display:inline-flex; min-height:46px; align-items:center; justify-content:center; gap:.45rem; padding:0 1.15rem; border:2px solid #7f6fc0; background:rgba(9,8,14,.6); color:#fff7e6; font-weight:700; }
 .ql-btn:hover { filter:brightness(1.2); }
+.ql-btn-danger { border-color:#b3413a; color:#ff9a8f; }
 .ql-btn-gold { background:#c2a66b; border-color:#c2a66b; color:#111113; }
 .ql-columns { display:flex; flex-wrap:wrap; align-items:flex-start; gap:2.25rem; padding-top:1.75rem; padding-bottom:2.5rem; }
 .ql-main-col { flex:999 1 640px; min-width:0; display:flex; flex-direction:column; gap:2rem; }
@@ -62,20 +81,65 @@ html body { background-color:#111113; }
 .ql-sec h2::before { content:""; flex:none; width:7px; height:7px; transform:rotate(45deg); background:#c2a66b; }
 .ql-sec a { color:#5fdde5; font-weight:600; font-size:.95rem; }
 .ql-card { position:relative; display:flex; overflow:hidden; background:#17161c; border:1px solid #34323c; border-left:4px solid #c2a66b; box-shadow:0 8px 20px rgba(0,0,0,.4); }
-.ql-card-art { flex:0 0 112px; align-self:center; aspect-ratio:2/3; object-fit:cover; margin:.5rem 0 .5rem .25rem; }
-.ql-card-big .ql-card-art { flex-basis:170px; }
+.ql-card-art { flex:none; width:112px; height:168px; align-self:flex-start; object-fit:cover; margin:.75rem 0 .75rem .75rem; border-bottom:3px solid var(--ql-acc,#c2a66b); }
+.ql-card-big .ql-card-art { width:170px; height:255px; }
 .ql-card-body { flex:1; min-width:0; display:flex; flex-direction:column; justify-content:center; gap:.5rem; padding:1rem 1.15rem; }
 #ql-main-content .ql-card-body h3 { margin:0; font-family:var(--ql-font-display); font-size:1.45rem; font-weight:600 !important; color:#fff7e6; overflow-wrap:anywhere; }
 .ql-kicker { font-size:.85rem; font-weight:700; color:#d8bd7f; }
 .ql-figs { display:flex; flex-wrap:wrap; gap:.35rem 1.6rem; }
 .ql-figs span { display:block; font-size:.8rem; color:#b4aec0; }
 .ql-figs strong { font-size:1.15rem; color:#fff7e6; }
+#ql-main-content .ql-link { color:#7fd4dc; }
+.ql-post-list > article { padding:.9rem 0; border-bottom:1px solid #34323c; }
+.ql-trio { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr)); gap:1rem; align-items:start; }
+.ql-box { background:#17161c; border:1px solid #34323c; padding:1rem 1.15rem; min-width:0; }
+#ql-main-content .ql-box > h3 { margin:0 0 .5rem; font-family:var(--ql-font-display); font-size:1.3rem; font-weight:600 !important; color:#fff7e6; border-bottom:2px solid #8f6ff0; padding-bottom:.3rem; }
+.ql-row { display:flex; align-items:center; gap:.8rem; padding:.6rem 0; border-bottom:1px solid #2b2a33; }
+.ql-row:last-child { border-bottom:0; }
+.ql-row:hover strong { color:#7fd4dc; }
+.ql-row small { display:block; color:#a9a396; font-size:.9rem; }
+.ql-row > img, .ql-row > .ql-mono { flex:none; width:42px; height:42px; border-radius:50%; object-fit:cover; }
+.ql-mono { display:flex; align-items:center; justify-content:center; background:#2a2450; color:#ddd2ff; font-weight:700; }
+.ql-row > div, .ql-row > span:not(.ql-mono) { min-width:0; flex:1; overflow-wrap:anywhere; }
+.ql-row > b { color:#d8bd7f; }
 .ql-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr)); gap:1rem; }
+.ql-tile { position:relative; display:flex; overflow:hidden; background:#17161c; border:1px solid #34323c; border-left:4px solid var(--ql-acc,#c2a66b); box-shadow:0 8px 20px rgba(0,0,0,.4); transition:transform .18s; }
+.ql-tile:hover { transform:translateY(-3px); }
+.ql-tile-back { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; filter:blur(20px) saturate(1.3); opacity:.3; pointer-events:none; }
+.ql-tile-art { position:relative; flex:0 0 132px; width:132px; min-height:198px; background:#0b0b0f; }
+.ql-tile-art img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+.ql-tile-art.ql-art-wide img { object-fit:contain; }
+.ql-tile-body { position:relative; flex:1; min-width:0; display:flex; flex-direction:column; justify-content:center; gap:.45rem; padding:.9rem 1.1rem; }
+#ql-main-content .ql-tile-body :is(h2,h3) { margin:0; font-family:var(--ql-font-display); font-size:1.55rem; font-weight:600 !important; line-height:1.15; color:#fff7e6; }
+.ql-tile-body p { color:#c9c3b6; }
+.ql-tile-body .ql-kicker { color:var(--ql-acc,#d8bd7f); }
+.ql-btn-acc { background:var(--ql-acc,#c2a66b); border-color:var(--ql-acc,#c2a66b); color:#111113; }
+.ql-btn-line { border:1px solid #6a6552; font-weight:600; }
+.ql-tiles { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,400px),1fr)); gap:1rem; }
+.ql-steps { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr)); gap:1rem; }
+.ql-step { display:flex; gap:1rem; align-items:flex-start; padding:1.1rem 1.2rem; background:#17161c; border:1px solid #34323c; border-left:4px solid #c2a66b; }
+.ql-step > i { font-size:1.6rem; color:#c2a66b; margin-top:.2rem; }
+.ql-step strong { display:block; font-family:var(--ql-font-display); font-size:1.3rem; font-weight:600; color:#fff7e6; }
+.ql-step span { color:#c9c3b6; }
+a.ql-step:hover { border-color:#c2a66b; }
+.ql-steps-violet .ql-step { border-left-color:#a98cff; } .ql-steps-violet .ql-step > i { color:#a98cff; }
+@media (max-width:480px) { .ql-tile-art { flex-basis:92px; width:92px; min-height:138px; } }
 .ql-win { padding:.9rem 1rem; background:linear-gradient(180deg,#1a2148,#0e1230); border:1px solid #9ea6c8; border-radius:5px; box-shadow:inset 0 0 0 3px #0e1230,inset 0 0 0 4px #454f7d; }
 #ql-main-content .ql-win h2 { margin:0 0 .25rem; font-size:1.4rem; color:#fff7e6; }
 .ql-win a { display:flex; min-height:44px; align-items:center; gap:.75rem; border-top:1px solid #323b68; color:#e8e2d3; }
 .ql-win a::before { content:""; flex:none; width:7px; height:7px; transform:rotate(45deg); background:linear-gradient(135deg,#7fd4dc,#9b7bf0); }
 .ql-win a:hover { color:#fff; }
+
+.ql-tabs-wrap { position:relative; z-index:1; }
+.ql-tabs { display:flex; gap:0 1.75rem; overflow-x:auto; border-top:1px solid #34323c; scrollbar-width:none; }
+.ql-tabs a { display:inline-flex; flex:none; min-height:48px; align-items:center; gap:.45rem; border-bottom:3px solid transparent; color:#b4aec0; font-weight:600; }
+.ql-tabs a:hover { color:#fff7e6; }
+.ql-tabs a.is-current { color:#fff7e6; border-bottom-color:#5fdde5; }
+.ql-lfg-card { background:#17161c; border:1px solid #34323c; border-left:4px solid #c2a66b; box-shadow:0 8px 20px rgba(0,0,0,.4); }
+#ql-main-content .ql-lfg-title { margin:.1rem 0 0; font-family:var(--ql-font-display); font-size:1.5rem; font-weight:600; line-height:1.15; color:#fff7e6; overflow-wrap:anywhere; }
+.ql-seats { display:flex; flex-wrap:wrap; gap:.5rem; margin-top:.8rem; padding-left:.15rem; }
+.ql-seats i { width:11px; height:11px; transform:rotate(45deg); border:2px solid #d8bd7f; }
+.ql-seats i.is-taken { background:#d8bd7f; }
 
 .ql-hero-frame { border:1px solid #4d466f; border-top:3px solid #c2a66b; border-bottom:3px double #c2a66b; margin-bottom:2rem; }
 .ql-hero-frame .ql-banner-inner { padding:1.75rem 2rem; min-height:220px; justify-content:flex-start; }
@@ -91,7 +155,7 @@ html body { background-color:#111113; }
   .ql-banner-inner { min-height:0; padding-top:1.5rem; padding-bottom:1.5rem; gap:1rem; }
   .ql-fan { justify-content:flex-start; }
   .ql-fan img { width:64px; }
-  .ql-card-art, .ql-card-big .ql-card-art { flex-basis:84px; }
+  .ql-card-art, .ql-card-big .ql-card-art { width:84px; height:126px; }
   .ql-card-body { padding:.8rem; }
   .ql-btns .ql-btn { flex:1 1 auto; }
   #ql-main-content input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
@@ -101,35 +165,75 @@ html body { background-color:#111113; }
 }
 </style>
 <style nonce="{{ request.csp_nonce }}">
-/* Every page, wiki and database: framed banner, section rules, tables and cards. */
-#ql-main-content .ql-auto-hero {
-  position:relative; overflow:hidden; isolation:isolate; padding:1.75rem 2rem; margin-bottom:1.5rem;
-  background:linear-gradient(120deg,#1b1735,#12101f 70%); border:1px solid #4d466f;
-  border-top:3px solid #c2a66b; border-bottom:3px double #c2a66b; border-radius:0;
+/* One header row: logo, main menu, search, create, account. */
+@media (min-width:1280px) {
+  #ql-desktop-header .ql-topbar-row { height:62px; gap:1rem; }
+  #ql-desktop-header .ql-topnav { flex-wrap:nowrap; flex:none; border:0; padding:0; gap:0 1.35rem; }
+  #ql-desktop-header .ql-topnav-link { min-height:62px; font-size:1.05rem; white-space:nowrap; }
+  #ql-desktop-header :is(.ql-topbar-context,.ql-topbar-action,.ql-brand-stage,nav[aria-label="Community pages"]) { display:none; }
+  #ql-desktop-header .ql-topbar-menu { width:44px; padding:0; }
+  #ql-desktop-header .ql-topbar-menu span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+  #ql-desktop-header .ql-topbar-search { max-width:none; flex:1 1 12rem; min-width:9rem; }
 }
-#ql-main-content .ql-auto-hero h1 { font-size:clamp(2rem,3.6vw,3.4rem) !important; }
-.ql-auto-art { position:absolute; inset:0; z-index:-1; display:flex; justify-content:flex-end; pointer-events:none; }
-.ql-auto-art img { width:45%; height:100%; object-fit:cover; opacity:.3;
-  mask-image:linear-gradient(90deg,transparent,#000); -webkit-mask-image:linear-gradient(90deg,transparent,#000); }
+@media (min-width:1024px) and (max-width:1279px) {
+  #ql-desktop-header .ql-topbar-row { height:auto; flex-wrap:wrap; padding-top:.45rem; }
+  #ql-desktop-header .ql-topnav { order:9; width:100%; padding:0; }
+}
+#ql-desktop-header .ql-topbar-brand a > img { width:42px; height:42px; }
+#ql-desktop-header .ql-topbar-brand a > span:not(.ql-brand-stage) { font-family:var(--ql-font-display); font-size:1.6rem; letter-spacing:0; }
+#ql-desktop-header .ql-topbar-search input { height:44px; border-radius:22px; border-color:#4d466f; background:#17161f; font-size:1rem; }
+#ql-desktop-header .ql-topbar-utilities .bg-emerald-600,
+#ql-desktop-header .ql-topbar-register { min-height:44px; display:inline-flex; align-items:center; background:#c2a66b; color:#111113 !important; font-size:1rem; font-weight:700 !important; }
+#ql-desktop-header .ql-topbar-utilities .bg-emerald-600 i { color:#111113; }
+@media (max-width:640px) { #ql-desktop-header .ql-topbar-brand a > img { width:34px; height:34px; } }
+
+/* Page titles: a plain title over the gold double rule, or a full-width art banner on game pages. */
+#ql-main-content .ql-title { background:none; border:0; border-bottom:3px double #c2a66b; border-radius:0; padding:1.25rem 0 1rem; margin-bottom:1.5rem; box-shadow:none; }
+#ql-main-content .ql-title.ql-title-wide { padding:0; }
+#ql-main-content .ql-title.ql-title-wide > div { padding-top:1.5rem; padding-bottom:1.25rem; }
+#ql-main-content .ql-title h1, #ql-main-content .ql-title-art h1 { font-size:clamp(2.1rem,3.6vw,3.6rem) !important; }
+#ql-main-content .ql-title-art { position:relative; isolation:isolate; overflow:hidden; background:#12101f; border:0; border-bottom:3px double #c2a66b; border-radius:0; padding:1.75rem 1.75rem 1.5rem; margin-bottom:1.5rem; }
+#ql-main-content .ql-title-art.ql-title-wide { padding:0; }
+#ql-main-content .ql-title-art.ql-title-wide > div:not(.ql-title-back) { padding-top:2.25rem; padding-bottom:2rem; }
+.ql-title-back { position:absolute; inset:0; z-index:-1; pointer-events:none; }
+.ql-title-back::after { content:""; position:absolute; inset:0; background:linear-gradient(0deg,#111113,rgba(17,17,19,0) 45%),linear-gradient(90deg,rgba(9,8,14,.9),rgba(9,8,14,.5) 60%,rgba(9,8,14,.25)); }
+.ql-title-back img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; filter:blur(26px) saturate(1.5); opacity:.6; transform:scale(1.15); }
+
+/* Section headings: diamond marker over the gold rule. */
+#ql-main-content .ql-head { border-bottom:3px double #c2a66b; padding-bottom:.35rem; margin-bottom:1rem; }
+#ql-main-content :is(h2,h3).ql-head-text { font-family:var(--ql-font-display) !important; font-weight:600 !important; font-size:1.6rem; line-height:1.2; color:#fff7e6; }
+#ql-main-content .ql-head-text::before { content:""; display:inline-block; flex:none; width:7px; height:7px; margin-right:.65rem; vertical-align:middle; transform:rotate(45deg); background:#c2a66b; }
+
+/* Panels, buttons and fields used across every existing page. */
+#ql-main-content :is(section,article,aside,div,details,form).border:is(.rounded-lg,.rounded-xl,.rounded-2xl,.rounded-3xl) { border-color:#34323c; }
+#ql-main-content :is(section,article,aside,div,details,form,a):is(.rounded-xl,.rounded-2xl,.rounded-3xl).border[class*="bg-gradient-to"] { background-image:none; background-color:#17161c; }
+#ql-main-content :is(a,button):is(.bg-indigo-600,.bg-indigo-500,.bg-emerald-600,.bg-emerald-500,.bg-green-600,.bg-purple-600,.bg-violet-600,.bg-blue-600,.bg-amber-500,.bg-amber-600,.bg-amber-400,.bg-amber-700,.bg-orange-500,.bg-orange-600,.bg-orange-700,.bg-emerald-700,.bg-green-700,.bg-teal-600,.bg-indigo-700,.bg-violet-700),
+#ql-main-content :is(a,button)[class*="bg-gradient-to"]:is(.text-white,.text-black) { background-image:none; background-color:#c2a66b; border-color:#c2a66b; color:#111113 !important; font-weight:700 !important; box-shadow:none; }
+#ql-main-content :is(a,button):is(.bg-indigo-600,.bg-indigo-500,.bg-emerald-600,.bg-emerald-500,.bg-green-600,.bg-purple-600,.bg-violet-600,.bg-blue-600,.bg-amber-500,.bg-amber-600,.bg-amber-400,.bg-amber-700,.bg-orange-500,.bg-orange-600,.bg-orange-700,.bg-emerald-700,.bg-green-700,.bg-teal-600,.bg-indigo-700,.bg-violet-700):hover { filter:brightness(1.15); }
+#ql-main-content :is(a,button):is(.bg-indigo-600,.bg-indigo-500,.bg-emerald-600,.bg-emerald-500,.bg-green-600,.bg-purple-600,.bg-violet-600,.bg-blue-600,.bg-amber-500,.bg-amber-600,.bg-amber-400,.bg-amber-700,.bg-orange-500,.bg-orange-600,.bg-orange-700,.bg-emerald-700,.bg-green-700,.bg-teal-600,.bg-indigo-700,.bg-violet-700) :is(i,span) { color:inherit !important; }
+#ql-main-content :is(button,a.inline-flex).border:is(.border-neutral-700,.border-neutral-800,.border-gray-700) { border-color:#7f6fc0; }
+#ql-main-content :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),select,textarea).border { background-color:#17161f; border-color:#4d466f; }
 #ql-main-content main h2 { color:#fff7e6; }
 #ql-main-content table { border-collapse:collapse; }
-#ql-main-content thead th { font-family:var(--ql-font-display); font-size:1rem; color:#d8bd7f; border-bottom:3px double #c2a66b; }
-#ql-main-content tbody tr { border-bottom:1px solid #2c2840; }
+#ql-main-content thead th { font-family:var(--ql-font-display); font-size:1.05rem; color:#d8bd7f; border-bottom:3px double #c2a66b; }
+#ql-main-content tbody tr { border-bottom:1px solid #2f2d38; }
 #ql-main-content tbody tr:hover { background:rgba(143,111,240,.09); }
-#ql-main-content a.rounded-xl.border, #ql-main-content a.rounded-2xl.border { transition:transform .18s, border-color .18s; }
-#ql-main-content a.rounded-xl.border:hover, #ql-main-content a.rounded-2xl.border:hover { transform:translateY(-3px); border-color:#c2a66b; }
+#ql-main-content a.border:is(.rounded-xl,.rounded-2xl) { border-left:4px solid #c2a66b; transition:transform .18s, border-color .18s; }
+#ql-main-content a.border:is(.rounded-xl,.rounded-2xl):hover { transform:translateY(-3px); border-color:#c2a66b; }
+#ql-main-content a.border.inline-flex:is(.rounded-xl,.rounded-2xl) { border-left-width:1px; }
 @media (max-width:767px) {
-  #ql-main-content .ql-auto-hero { padding:1.1rem 1rem; }
-  #ql-main-content table { font-size:.95rem; }
+  #ql-main-content .ql-title-art { padding:1.1rem 1rem; }
+  #ql-main-content .ql-head-text { font-size:1.35rem; }
 }
 @media (prefers-reduced-motion:reduce) {
-  #ql-main-content a.rounded-xl.border:hover, #ql-main-content a.rounded-2xl.border:hover { transform:none; }
+  #ql-main-content a.border:is(.rounded-xl,.rounded-2xl):hover { transform:none; }
 }
 </style>
 <style nonce="{{ request.csp_nonce }}">
 /* Approved card design for builds and Journeys. */
 .ql-g-elden_ring{--ql-acc:#e3bd62}.ql-g-err{--ql-acc:#a88bfa}.ql-g-nrftw{--ql-acc:#e8904a}.ql-g-mortal_shell_2{--ql-acc:#e5544b}
 .ql-g-remnant_2{--ql-acc:#f0708a}.ql-g-crimson_desert{--ql-acc:#d8463f}.ql-g-dragons_dogma_2{--ql-acc:#f0a23c}.ql-g-enshrouded{--ql-acc:#5fd08a}.ql-g-ffxiv{--ql-acc:#7c9cff}
+.ql-g-elden_ring_reforged{--ql-acc:#a88bfa}.ql-g-elden_ring_vins{--ql-acc:#3fc6a4}.ql-g-elden_ring_convergence{--ql-acc:#58b9ea}.ql-g-no_rest_for_the_wicked{--ql-acc:#e8904a}.ql-g-helldivers_2{--ql-acc:#ffd83d}.ql-g-wow{--ql-acc:#f2bf4e}.ql-g-wow_forever{--ql-acc:#f2bf4e}.ql-g-soulframe{--ql-acc:#8fd3c7}.ql-g-erv{--ql-acc:#3fc6a4}.ql-g-convergence{--ql-acc:#58b9ea}
 #ql-main-content article.ql-panel { position:relative; display:flex; overflow:visible; background:#17161c; border:1px solid #34323c; border-left:4px solid var(--ql-acc,#c2a66b); border-radius:0; box-shadow:0 8px 20px rgba(0,0,0,.4); }
 .ql-panel-back { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; filter:blur(18px); opacity:.2; clip-path:inset(0); pointer-events:none; }
 .ql-panel-cover { position:relative; flex:0 0 118px; width:118px; aspect-ratio:2/3; object-fit:cover; align-self:flex-start; margin:1.1rem 0 1.1rem .9rem; border-bottom:3px solid var(--ql-acc,#c2a66b); }
@@ -157,36 +261,77 @@ html body { background-color:#111113; }
   .ql-panel-cover { flex-basis:72px; width:72px; margin-left:.6rem; }
   #ql-main-content .ql-panel :is(h2,h3) { font-size:1.3rem; }
 }
+/* Phones: one-row bottom bar, uncrowded header, single row of covers. */
+@media (max-width:767px) {
+  #ql-mobile-navigation { display:flex; }
+  #ql-mobile-navigation a { flex:1 1 0; font-size:.72rem; }
+  .ql-fan { flex-wrap:nowrap; width:100%; gap:.45rem; }
+  .ql-fan img { flex:0 1 64px; width:auto; min-width:0; }
+  .ql-tile-art { align-self:flex-start; min-height:0; aspect-ratio:2/3; }
+}
+@media (max-width:639px) { #ql-desktop-header .ql-topbar-register { display:none; } }
 </style>
 <script nonce="{{ request.csp_nonce }}">
-/* Give each page's title block the banner, with that game's cover art. Pages that
-   already draw a banner or a large hero keep their own. */
+/* Existing pages keep their own markup. This gives each one the approved title
+   band and section headings. Pages that draw their own .ql-banner are left alone. */
 document.addEventListener('DOMContentLoaded', function () {
   const content = document.getElementById('ql-main-content');
-  if (!content || content.querySelector('.ql-banner')) return;
-  const title = content.querySelector('h1');
-  if (!title) return;
-  const block = title.closest('header') || title.parentElement;
-  if (!block || block === content || block.tagName === 'MAIN' || block.offsetHeight > 420) return;
-  block.classList.add('ql-auto-hero');
+  if (!content) return;
+  const covers = {
+    err:'elden-ring-reforged.625ba6992461', er:'elden-ring.3ad82b55c246', r2:'remnant-ii.e66a95c54efe',
+    nrftw:'no-rest-for-the-wicked.6c7fdb3cab60', ms2:'mortal-shell-ii.875a3702a2e8', cd:'crimson-desert.e810f30e4f63',
+    dd2:'dragons-dogma-2.7f4e294529b4', en:'enshrouded.bc4a047d52e7', ff:'final-fantasy-xiv.e1a81e2676eb',
+    wow:'wow-forever.2cf400ce5136', hd:'helldivers-2.e21293659a7a',
+  };
   const games = [
-    [/reforged|\/err\b|game=err/, 'Elden Ring Reforged'], [/remnant|\/r2\b/, 'Remnant II'],
-    [/wicked|nrftw/, 'No Rest for the Wicked'], [/mortal-shell/, 'Mortal Shell II'],
-    [/crimson/, 'Crimson Desert'], [/dragons-dogma|dd2/, "Dragon's Dogma 2"],
-    [/enshrouded/, 'Enshrouded'], [/ffxiv/, 'Final Fantasy XIV'], [/\/wow|warcraft/, 'World of Warcraft'],
-    [/helldivers/, 'Helldivers 2'], [/soulslike|elden|convergence|vins/, 'Elden Ring'],
+    [/reforged|\/err\b|game=err/, 'err'], [/remnant|\/r2\b/, 'r2'], [/wicked|nrftw/, 'nrftw'],
+    [/mortal-shell/, 'ms2'], [/crimson/, 'cd'], [/dragons-dogma|dd2/, 'dd2'], [/enshrouded/, 'en'],
+    [/ffxiv/, 'ff'], [/\/wow|warcraft/, 'wow'], [/helldivers/, 'hd'], [/elden/, 'er'],
   ];
   const address = (window.location.pathname + window.location.search).toLowerCase();
-  const match = games.find(entry => entry[0].test(address));
-  if (!match) return;
-  const art = document.createElement('div');
-  art.className = 'ql-auto-art';
-  art.setAttribute('aria-hidden', 'true');
-  const cover = document.createElement('img');
-  cover.alt = '';
-  cover.src = '/api/library/cover-fallback/?name=' + encodeURIComponent(match[1]);
-  cover.addEventListener('error', () => art.remove());
-  art.appendChild(cover);
-  block.prepend(art);
+  const game = games.find(entry => entry[0].test(address));
+  const title = content.querySelector('h1');
+
+  if (title && !content.querySelector('.ql-banner')) {
+    /* A tall block under the title is page content, not part of the title band. */
+    const startsPageBody = function (part) {
+      const bottom = part.getBoundingClientRect().bottom - 1;
+      return Array.from(part.parentElement.children).some(item => item !== part && item.offsetHeight > 110
+        && item.getBoundingClientRect().top >= bottom);
+    };
+    /* Take the outermost short wrapper, so buttons beside the title stay in the band. */
+    let block = title;
+    while (block.parentElement && block.parentElement !== content && block.parentElement.tagName !== 'MAIN'
+           && (block.parentElement.offsetHeight <= 400
+               || (block.offsetWidth < content.clientWidth * 0.6 && block.parentElement.offsetHeight <= 640))
+           && !startsPageBody(block)) block = block.parentElement;
+    const ownArt = Array.from(block.querySelectorAll('img, video')).some(item => item.offsetWidth > 300)
+      || getComputedStyle(block).backgroundImage.includes('url(');
+    if (block !== title && !ownArt) {
+      const wide = block.offsetWidth >= content.clientWidth - 40;
+      block.classList.add(game ? 'ql-title-art' : 'ql-title');
+      if (wide) block.classList.add('ql-title-wide');
+      if (game) {
+        const back = document.createElement('div');
+        back.className = 'ql-title-back';
+        back.setAttribute('aria-hidden', 'true');
+        const cover = document.createElement('img');
+        cover.alt = '';
+        cover.src = '/static/questlog_web/hub-covers/' + covers[game[1]] + '.webp';
+        cover.addEventListener('error', () => back.remove());
+        back.appendChild(cover);
+        block.prepend(back);
+      }
+    }
+  }
+
+  content.querySelectorAll('h2').forEach(function (heading) {
+    if (heading.closest('.ql-sec, .ql-banner, .ql-card, .ql-win, .ql-panel, .ql-title, .ql-title-art, [role="dialog"], dialog, article, aside, .sr-only, .border, .hidden')) return;
+    if (heading.classList.contains('sr-only')) return;
+    heading.classList.add('ql-head-text');
+    const row = heading.parentElement;
+    const inRow = row.children.length > 1 && getComputedStyle(row).display === 'flex' && getComputedStyle(row).flexDirection === 'row';
+    (inRow ? row : heading).classList.add('ql-head');
+  });
 });
 </script>

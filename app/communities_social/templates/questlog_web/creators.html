@@ -14,8 +14,9 @@
 </style>
 {% include 'questlog/partials/custom_select.html' %}
 
-<section class="cp-hero">
-  <div class="cp-width">
+<section class="cp-hero ql-banner">
+  {% include "questlog_web/partials/banner_art.html" with part="wash" set="creators" %}
+  <div class="cp-width ql-banner-inner"><div class="ql-hero-copy">
     <p class="cp-kicker">QuestLog / Creator Profile</p>
     <h1>Your content. Your identity.<span>Find your next collab.</span></h1>
     <p>Find streamers, guide makers, mod creators and community hosts in one place. Discover games they play, watch their latest content and see when they stream.</p>
@@ -23,7 +24,8 @@
       <a href="#browse-creators" class="cp-btn primary">Explore creators →</a>
       {% if web_user %}<a href="{% url 'questlog_web_creator_studio' %}" class="cp-btn">Creator Studio</a>{% else %}<a href="/register/?next={% url 'questlog_web_creator_studio' %}" class="cp-btn">Create my profile</a>{% endif %}
       <button type="button" id="activateLiveFilterBtn" class="cp-btn">Who is live?</button>
-    </div>
+    </div></div>
+    {% include "questlog_web/partials/banner_art.html" with part="fan" set="creators" %}
   </div>
 </section>
 <div class="cp-width">

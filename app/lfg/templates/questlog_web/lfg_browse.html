@@ -25,7 +25,7 @@
     min-width: 0;
     overflow: hidden;
     border: 1px solid rgb(64 64 64);
-    border-radius: 0.75rem;
+    border-radius: 0;
   }
   .ql-lfg-card-meta {
     display: grid;
@@ -869,14 +869,14 @@ function renderCompactGroup(group) {
     ? `<button type="button" data-lfg-action="repost-feed" data-group-id="${group.id}" class="rounded-lg border border-indigo-500/40 bg-indigo-500/10 px-3 py-2 text-[11px] font-black text-indigo-200 transition hover:bg-indigo-500/20"><i class="fas fa-rotate mr-1"></i>Repost to Feed</button>`
     : '';
   return `
-    <article class="overflow-hidden rounded-xl border border-neutral-800 bg-neutral-900/70 transition hover:border-emerald-500/35">
+    <article class="ql-lfg-card">
       <div class="ql-lfg-card-layout">
         <div class="ql-game-art ql-lfg-card-art bg-black">
           ${card.image_url || group.game_image_url ? `<img src="${escapeHtml(card.image_url || group.game_image_url)}" alt="${escapeHtml(card.game_name || group.game_name)} cover" loading="lazy" decoding="async" class="ql-game-art-cover" data-hide-on-error>` : `<span class="flex h-full items-center justify-center text-3xl text-neutral-700"><i class="fas fa-gamepad"></i></span>`}
         </div>
         <div class="flex min-w-0 flex-col">
           <div class="flex flex-wrap items-start justify-between gap-2">
-            <div class="min-w-0"><p class="truncate text-[9px] font-black uppercase tracking-[0.14em] text-emerald-400">${escapeHtml(card.game_name || group.game_name)}</p><h3 class="mt-1 truncate text-base font-black text-white">${escapeHtml(card.title || group.title)}</h3></div>
+            <div class="min-w-0"><p class="truncate text-[9px] font-black uppercase tracking-[0.14em] text-emerald-400">${escapeHtml(card.game_name || group.game_name)}</p><h3 class="ql-lfg-title">${escapeHtml(card.title || group.title)}</h3></div>
             <span class="rounded-full border ${isFull ? 'border-amber-500/30 text-amber-300' : 'border-emerald-500/30 text-emerald-300'} px-2.5 py-1 text-[9px] font-black uppercase tracking-wider">${isFull ? 'Full' : 'Open'}</span>
           </div>
           <p class="ql-player-description mt-2 text-xs leading-5 text-neutral-300">${escapeHtml(compactGroupActivity(group))}</p>
@@ -887,6 +887,7 @@ function renderCompactGroup(group) {
             <span class="truncate"><i class="fas fa-headset mr-2 text-cyan-300"></i>${escapeHtml(compactCommunication(group))}</span>
             <span class="truncate"><i class="fas fa-shield-halved mr-2 text-amber-300"></i>${escapeHtml(sourceLabel)}</span>
           </div>
+          ${groupSize > 0 && groupSize <= 24 ? `<div class="ql-seats" aria-hidden="true">${Array.from({ length: groupSize }, (_, seat) => `<i class="${seat < currentSize ? 'is-taken' : ''}"></i>`).join('')}</div>` : ''}
           ${renderCanonicalGroupAttributes(group)}
           <div class="mt-3 flex flex-wrap items-center justify-end gap-2 border-t border-neutral-800 pt-3">
             ${isMember && !isCreator ? '<span class="mr-auto text-[10px] font-black uppercase tracking-wider text-emerald-300">You joined</span>' : ''}
@@ -903,7 +904,7 @@ function renderGroupLane(container, title, copy, groups, accent) {
   if (!groups.length) return;
   const section = document.createElement('section');
   section.className = 'space-y-3';
-  section.innerHTML = `<div><p class="text-[10px] font-black uppercase tracking-[0.16em] ${accent}">${escapeHtml(title)}</p><p class="mt-1 text-xs text-neutral-500">${escapeHtml(copy)}</p></div><div class="ql-lfg-card-grid">${groups.map(renderCompactGroup).join('')}</div>`;
+  section.innerHTML = `<div class="ql-sec"><h2>${escapeHtml(title)}</h2></div><p class="text-sm text-neutral-300">${escapeHtml(copy)}</p><div class="ql-lfg-card-grid">${groups.map(renderCompactGroup).join('')}</div>`;
   container.appendChild(section);
 }
 

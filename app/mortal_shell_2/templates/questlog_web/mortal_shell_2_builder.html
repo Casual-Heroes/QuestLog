@@ -7,7 +7,7 @@
 {{ block.super }}
 <style nonce="{{ request.csp_nonce }}">
   .ms2-choice:has(input:checked){border-color:rgba(180,140,60,.72);background:rgba(180,140,60,.1)}
-  .ms2-field{width:100%;border:1px solid #3f3f46;border-radius:4px;background:#171717;padding:.55rem .65rem;color:var(--ql-text-primary);font-size:.96875rem;outline:none}.ms2-field:focus{border-color:#b48c3c}
+  .ms2-field{width:100%;border:1px solid #3f3f46;border-radius:0;background:#17161c;padding:.55rem .65rem;color:var(--ql-text-primary);font-size:.96875rem;outline:none}.ms2-field:focus{border-color:#b48c3c}
   .ms2-equipment-source.enhanced{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
   @media(min-width:1024px){
     #ms2-builder-shell{grid-template-columns:minmax(0,.9fr) minmax(24rem,1.1fr);align-items:start;gap:1rem}
@@ -16,14 +16,14 @@
     #ms2-panel-armament:not(.hidden){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem;padding:1rem}
     #ms2-panel-armament>.ms2-tab-intro{grid-column:1/-1}
   }
-  .ms2-weapon-card{min-width:0;overflow:visible;border:1px solid rgba(63,63,70,.8);border-radius:.625rem;background:rgba(3,3,3,.28)}
+  .ms2-weapon-card{min-width:0;overflow:visible;border:1px solid rgba(63,63,70,.8);border-radius:0;background:rgba(3,3,3,.28)}
   .ms2-weapon-card-primary{border-color:rgba(146,95,22,.48)}.ms2-weapon-card-sidearm{border-color:rgba(76,29,149,.45)}
   .ms2-weapon-card-head{display:flex;align-items:center;justify-content:space-between;gap:.75rem;border-bottom:1px solid rgba(255,255,255,.06);padding:.7rem .8rem}
   .ms2-weapon-card-body{padding:.7rem}.ms2-weapon-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;margin-top:.65rem}
   .ms2-weapon-stat-head{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:.5rem;color:#71717a;font-size:.5625rem;font-weight:800;text-transform:uppercase;letter-spacing:.08em}
   @media(max-width:540px){.ms2-weapon-metrics{grid-template-columns:1fr}}
-  .ms2-progress{appearance:none;width:100%;height:.375rem;border:0;border-radius:999px;overflow:hidden;background:#262626}
-  .ms2-progress::-webkit-progress-bar{background:#262626}.ms2-progress::-webkit-progress-value{background:#b48c3c}.ms2-progress::-moz-progress-bar{background:#b48c3c}
+  .ms2-progress{appearance:none;width:100%;height:.375rem;border:0;border-radius:999px;overflow:hidden;background:#26242e}
+  .ms2-progress::-webkit-progress-bar{background:#26242e}.ms2-progress::-webkit-progress-value{background:#b48c3c}.ms2-progress::-moz-progress-bar{background:#b48c3c}
   .ms2-progress-violet::-webkit-progress-value{background:#8b5cf6}.ms2-progress-violet::-moz-progress-bar{background:#8b5cf6}
   #ms2-panel-tarstones:not(.hidden){display:grid;gap:.75rem}
   @media(min-width:1280px){#ms2-panel-tarstones:not(.hidden){grid-template-columns:repeat(2,minmax(0,1fr))}#ms2-panel-tarstones>.ms2-tab-intro{grid-column:1/-1}}

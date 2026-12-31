@@ -15,7 +15,7 @@
   display: block;
   width: 100%;
   min-width: 0;
-  color: #e5e7eb;
+  color: #e8e2d3;
   font-size: .875rem;
   text-transform: none;
   letter-spacing: normal;
@@ -30,11 +30,11 @@
   align-items: center;
   justify-content: space-between;
   gap: .75rem;
-  border: 1px solid #404040;
-  border-radius: .375rem;
+  border: 1px solid #3d3a48;
+  border-radius: 0;
   background: #111014;
   padding: .55rem .75rem;
-  color: #e5e7eb;
+  color: #e8e2d3;
   text-align: left;
   font: inherit;
   cursor: pointer;
@@ -61,7 +61,7 @@
 
 .ql-combobox-chevron {
   flex: 0 0 auto;
-  color: #a3a3a3;
+  color: #a9a396;
   font-size: .7rem;
 }
 
@@ -75,7 +75,7 @@
   max-width: min(32rem, calc(100vw - 2rem));
   overflow: hidden;
   border: 1px solid #5b21b6;
-  border-radius: .5rem;
+  border-radius: 0;
   background: #0d0b14;
   box-shadow: 0 18px 48px rgba(0,0,0,.72);
 }
@@ -88,8 +88,8 @@
   display: block;
   width: calc(100% - 1rem);
   margin: .5rem;
-  border: 1px solid #404040;
-  border-radius: .375rem;
+  border: 1px solid #3d3a48;
+  border-radius: 0;
   background: #17151d;
   padding: .6rem .7rem;
   color: #f5f5f5;
@@ -109,10 +109,10 @@
   display: block;
   width: 100%;
   border: 0;
-  border-radius: .3rem;
+  border-radius: 0;
   background: transparent;
   padding: .55rem .65rem;
-  color: #d4d4d4;
+  color: #c9c3b6;
   text-align: left;
   font: inherit;
   cursor: pointer;

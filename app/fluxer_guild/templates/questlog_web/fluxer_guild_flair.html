@@ -7,7 +7,7 @@
 <style nonce="{{ request.csp_nonce }}">
   .flair-admin-shell { max-width: 82rem; margin: 0 auto; }
   .flair-summary-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .75rem; }
-  .flair-summary-card { border: 1px solid rgb(64 64 64); border-radius: .75rem; background: rgb(23 23 23); padding: 1rem; }
+  .flair-summary-card { border: 1px solid rgb(64 64 64); border-radius: 0; background: rgb(23 23 23); padding: 1rem; }
   .flair-summary-label { color: rgb(163 163 163); font-size: .72rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
   .flair-summary-value { color: white; font-size: 1.5rem; font-weight: 800; line-height: 1.25; margin-top: .25rem; }
   .flair-editor-columns,
@@ -22,12 +22,12 @@
   .flair-editor-row:hover { background: rgb(38 38 38 / .45); }
   .flair-editor-row.is-disabled { opacity: .62; }
   .flair-editor-cell { min-width: 0; }
-  .flair-editor-input { width: 100%; border: 1px solid rgb(64 64 64); border-radius: .5rem; background: rgb(38 38 38); color: white; padding: .5rem .65rem; font-size: .875rem; }
+  .flair-editor-input { width: 100%; border: 1px solid rgb(64 64 64); border-radius: 0; background: rgb(38 38 38); color: white; padding: .5rem .65rem; font-size: .875rem; }
   .flair-editor-input:focus { border-color: rgb(217 70 239); outline: 2px solid rgb(217 70 239 / .22); outline-offset: 1px; }
   .flair-checkbox-line { display: inline-flex; align-items: center; gap: .5rem; color: rgb(212 212 212); font-size: .78rem; font-weight: 600; }
   .flair-checkbox-line input { width: 1.05rem; height: 1.05rem; accent-color: rgb(192 38 211); }
   .flair-name-wrap { display: flex; align-items: center; gap: .6rem; }
-  .flair-emoji { display: inline-grid; place-items: center; flex: 0 0 2rem; width: 2rem; height: 2rem; border: 1px solid rgb(64 64 64); border-radius: .5rem; background: rgb(10 10 10); }
+  .flair-emoji { display: inline-grid; place-items: center; flex: 0 0 2rem; width: 2rem; height: 2rem; border: 1px solid rgb(64 64 64); border-radius: 0; background: rgb(10 10 10); }
   .flair-empty-state { padding: 2rem 1rem; border-top: 1px solid rgb(38 38 38); color: rgb(115 115 115); text-align: center; font-size: .875rem; }
   .flair-section[hidden] { display: none; }
   @media (max-width: 1100px) {

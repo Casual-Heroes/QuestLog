@@ -9,33 +9,33 @@
 .public-run-progress .progress-bar-wrap { margin-top:0.5rem; }
 .public-run-summary-label { color:#b1b8c4; font-size:0.8rem; }
 .public-run-summary-value { color:#fff; font-size:1.05rem; font-weight:800; overflow-wrap:anywhere; }
-.public-run-bosses .public-run-summary-value { color:#fcd34d; font-size:1.25rem; }
-.public-run-details summary { padding:0.65rem 0.75rem; color:#d1d5db; cursor:pointer; font-size:0.85rem; font-weight:700; }
+.public-run-bosses .public-run-summary-value { color:#e6d2a3; font-size:1.25rem; }
+.public-run-details summary { padding:0.65rem 0.75rem; color:#c9c3b6; cursor:pointer; font-size:0.85rem; font-weight:700; }
 .public-run-details-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0.75rem; padding:0.75rem; border-top:1px solid rgba(255,255,255,0.08); }
 .public-run-details-grid > div:not(.hidden) { display:contents; }
 .public-run-details .stat-card { min-width:0; text-align:left; padding:0; background:none; border:0; }
-.public-run-details .stat-value { color:#f3f4f6; font-size:1rem; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.public-run-details .stat-value { color:#fff7e6; font-size:1rem; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
 .public-run-details .stat-label { color:#b1b8c4; text-transform:none; font-size:0.75rem; letter-spacing:normal; }
 .public-run-details .stat-label span { color:inherit; }
 .public-run .boss-row.defeated { opacity:1; }
-.public-run .boss-row.defeated .boss-name { text-decoration:none; color:#d1d5db; }
+.public-run .boss-row.defeated .boss-name { text-decoration:none; color:#c9c3b6; }
 .public-run .boss-tier-badge, .public-run .item-type-badge { background:none; color:#b1b8c4; font-size:0.7rem; font-weight:600; letter-spacing:normal; text-transform:capitalize; }
 .public-run .boss-tier-badge, .public-run .item-type-badge { white-space:normal; }
 .public-run .filter-btn, .public-run .boss-tab { min-height:2.75rem; color:#b1b8c4; }
-.public-run .filter-btn.active, .public-run .boss-tab.active { color:#fcd34d; }
-.public-run .boss-tab:focus-visible { outline:2px solid #fcd34d; outline-offset:-3px; }
-.public-run :is(a,button,summary,input):not(.boss-tab):focus-visible { outline:2px solid #fcd34d; outline-offset:2px; }
+.public-run .filter-btn.active, .public-run .boss-tab.active { color:#e6d2a3; }
+.public-run .boss-tab:focus-visible { outline:2px solid #e6d2a3; outline-offset:-3px; }
+.public-run :is(a,button,summary,input):not(.boss-tab):focus-visible { outline:2px solid #e6d2a3; outline-offset:2px; }
 @media (min-width: 36rem) {
   .public-run-progress { grid-template-columns:minmax(0,2fr) repeat(2,minmax(0,1fr)); }
   .public-run-progress .public-run-bosses { grid-column:auto; }
   .public-run-details-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
 }
-.stat-card { background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.07); border-radius:10px; padding:0.875rem 0.75rem; text-align:center; }
-.stat-value { font-size:1.6rem; font-weight:900; color:#fff; line-height:1.1; }
-.stat-label { font-size:0.58rem; font-weight:700; letter-spacing:0.13em; text-transform:uppercase; color:#4b5563; margin-top:0.2rem; }
-.section-card { background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.07); border-radius:12px; overflow:hidden; margin-bottom:0.875rem; }
-.section-header { padding:0.6rem 1rem; border-bottom:1px solid rgba(255,255,255,0.06); display:flex; align-items:center; justify-content:space-between; }
-.section-title { font-size:0.65rem; font-weight:800; letter-spacing:0.14em; text-transform:uppercase; color:#6b7280; }
+.stat-card { background:#17161c; border:1px solid #34323c; padding:0.8rem 0.9rem; text-align:left; }
+.stat-value { font-family:var(--ql-font-display); font-size:2rem; font-weight:600; color:#fff7e6; line-height:1.1; }
+.stat-label { font-size:0.95rem; font-weight:400; color:#c9c3b6; margin-top:0.15rem; }
+.section-card { background:#17161c; border:1px solid #34323c; overflow:hidden; margin-bottom:1rem; }
+.section-header { padding:0.75rem 1rem; border-bottom:1px solid #34323c; display:flex; align-items:center; justify-content:space-between; }
+.section-title { font-family:var(--ql-font-display); font-size:1.3rem; font-weight:600; color:#fff7e6; }
 /* Items */
 .item-row { display:flex; align-items:center; gap:0.75rem; padding:0.6rem 1rem; border-bottom:1px solid rgba(255,255,255,0.04); cursor:pointer; }
 .item-row:last-child { border-bottom:none; }
@@ -43,33 +43,33 @@
 .item-row.view-only, .boss-row.view-only { cursor:default; }
 .item-check { width:1.5rem; height:1.5rem; border-radius:50%; border:2px solid rgba(255,255,255,0.2); flex-shrink:0; display:flex; align-items:center; justify-content:center; transition:all 0.15s; }
 .item-check.checked { background:#166534; border-color:#4ade80; }
-.item-remove { width:1.75rem; height:1.75rem; border-radius:0.375rem; color:#52525b; flex-shrink:0; display:flex; align-items:center; justify-content:center; transition:all 0.15s; }
+.item-remove { width:1.75rem; height:1.75rem; border-radius:0; color:#52525b; flex-shrink:0; display:flex; align-items:center; justify-content:center; transition:all 0.15s; }
 .item-remove:hover { color:#f87171; background:rgba(127,29,29,0.25); }
-.item-type-badge { font-size:0.58rem; font-weight:700; text-transform:uppercase; letter-spacing:0.08em; padding:0.1rem 0.35rem; border-radius:3px; flex-shrink:0; }
+.item-type-badge { font-size:0.58rem; font-weight:700; text-transform:uppercase; letter-spacing:0.08em; padding:0.1rem 0.35rem; border-radius:0; flex-shrink:0; }
 .type-weapon   { background:rgba(251,146,60,0.15); color:#fb923c; }
 .type-talisman { background:rgba(167,139,250,0.15); color:#a78bfa; }
 .type-spell    { background:rgba(96,165,250,0.15); color:#60a5fa; }
-.type-armor    { background:rgba(156,163,175,0.15); color:#9ca3af; }
+.type-armor    { background:rgba(156,163,175,0.15); color:#a9a396; }
 .type-spirit_ash    { background:rgba(52,211,153,0.15);  color:#34d399; }
 .type-crystal_tear  { background:rgba(14,165,233,0.15);  color:#38bdf8; }
-.type-aow           { background:rgba(251,191,36,0.15);  color:#fbbf24; }
-.type-fortune       { background:rgba(245,158,11,0.15);  color:#f59e0b; }
+.type-aow           { background:rgba(251,191,36,0.15);  color:#e6d2a3; }
+.type-fortune       { background:rgba(245,158,11,0.15);  color:#c2a66b; }
 .type-minor_fortune { background:rgba(167,139,250,0.12); color:#c4b5fd; }
 .type-curio         { background:rgba(239,68,68,0.15);   color:#f87171; }
-.type-binding_rune  { background:rgba(217,119,6,0.15);   color:#f59e0b; }
-.filter-btn { font-size:0.65rem; font-weight:700; padding:0.2rem 0.6rem; border-radius:4px; border:1px solid rgba(255,255,255,0.1); color:#6b7280; cursor:pointer; background:transparent; transition:all 0.15s; }
-.filter-btn:hover,.filter-btn.active { border-color:#d97706; color:#d97706; }
+.type-binding_rune  { background:rgba(217,119,6,0.15);   color:#c2a66b; }
+.filter-btn { min-height:40px; font-size:0.95rem; font-weight:600; padding:0 0.9rem; border:1px solid #6a6552; color:#e8e2d3; cursor:pointer; background:transparent; }
+.filter-btn:hover,.filter-btn.active { border-color:#c2a66b; background:#c2a66b; color:#111113; }
 .collection-state { font-size:0.56rem; font-weight:800; letter-spacing:0.08em; text-transform:uppercase; padding:0.12rem 0.38rem; border-radius:999px; flex-shrink:0; }
-.collection-state.need { color:#fbbf24; background:rgba(245,158,11,0.12); border:1px solid rgba(245,158,11,0.24); }
+.collection-state.need { color:#e6d2a3; background:rgba(245,158,11,0.12); border:1px solid rgba(245,158,11,0.24); }
 .collection-state.owned { color:#4ade80; background:rgba(34,197,94,0.12); border:1px solid rgba(34,197,94,0.24); }
-.collection-summary-card { background:rgba(0,0,0,0.22); border:1px solid rgba(255,255,255,0.06); border-radius:9px; padding:0.65rem 0.75rem; }
-.collection-summary-value { color:#fff; font-size:1.1rem; font-weight:900; line-height:1; }
-.collection-summary-label { color:#9ca3af; font-size:0.58rem; font-weight:800; letter-spacing:0.09em; text-transform:uppercase; margin-top:0.3rem; }
+.collection-summary-card { background:#121116; border:1px solid #34323c; padding:0.65rem 0.75rem; }
+.collection-summary-value { font-family:var(--ql-font-display); color:#fff7e6; font-size:1.6rem; font-weight:600; line-height:1; }
+.collection-summary-label { color:#c9c3b6; font-size:0.9rem; margin-top:0.3rem; }
 /* Rage */
-.rage-bar-wrap { height:8px; background:rgba(255,255,255,0.06); border-radius:4px; overflow:hidden; }
-.rage-bar-fill { height:100%; border-radius:4px; transition:width 0.5s ease, background 0.4s; }
+.rage-bar-wrap { height:9px; background:#0b0b0f; border:1px solid #5b566c; overflow:hidden; }
+.rage-bar-fill { height:100%; border-radius:0; transition:width 0.5s ease, background 0.4s; }
 .rage-calm    { background:linear-gradient(90deg,#92400e,#c9a84c); }
-.rage-stagger { background:linear-gradient(90deg,#92400e,#f59e0b); }
+.rage-stagger { background:linear-gradient(90deg,#92400e,#c2a66b); }
 .rage-frenzy  { background:linear-gradient(90deg,#c2410c,#f97316); }
 .rage-cursed  { background:linear-gradient(90deg,#991b1b,#ef4444); }
 .rage-hollow  { background:linear-gradient(90deg,#7f1d1d,#dc2626); animation:pulse-rage 0.8s ease-in-out infinite; }
@@ -77,72 +77,182 @@
 /* Boss tabs */
 .boss-tab-bar { display:flex; overflow-x:auto; scrollbar-width:none; }
 .boss-tab-bar::-webkit-scrollbar { display:none; }
-.boss-tab { flex-shrink:0; padding:0.55rem 0.9rem; font-size:0.62rem; font-weight:700; letter-spacing:0.08em; text-transform:uppercase; color:#6b7280; border-bottom:2px solid transparent; cursor:pointer; white-space:nowrap; transition:all 0.15s; background:none; border-top:none; border-left:none; border-right:none; }
-.boss-tab:hover { color:#d97706; }
-.boss-tab.active { color:#d97706; border-bottom-color:#d97706; }
-.boss-region-header { font-size:0.58rem; font-weight:800; letter-spacing:0.14em; text-transform:uppercase; color:#374151; padding:0.4rem 1rem 0.2rem; background:rgba(0,0,0,0.2); }
+.boss-tab { background:none; border:0; flex-shrink:0; min-height:44px; padding:0 1rem; font-size:1rem; font-weight:600; color:#c9c3b6; border-bottom:3px solid transparent; cursor:pointer; white-space:nowrap; }
+.boss-tab:hover { color:#a88c52; }
+.boss-tab.active { color:#fff7e6; border-bottom-color:#5fdde5; }
+.boss-region-header { font-size:0.95rem; font-weight:700; color:#d8bd7f; padding:0.6rem 1rem 0.3rem; background:#121116; }
 .boss-row { display:flex; align-items:center; gap:0.75rem; padding:0.65rem 1rem; border-bottom:1px solid rgba(255,255,255,0.04); transition:background 0.1s; cursor:pointer; }
 .boss-row:last-child { border-bottom:none; }
-.boss-row.defeated { opacity:0.35; }
+.boss-row.defeated { opacity:0.75; }
 .boss-check { width:1.5rem; height:1.5rem; border-radius:50%; border:2px solid rgba(255,255,255,0.15); flex-shrink:0; display:flex; align-items:center; justify-content:center; transition:all 0.15s; }
 .boss-check.done { background:#166534; border-color:#4ade80; }
 .boss-check.focusing { background:rgba(153,27,27,0.4); border-color:#ef4444; }
 .boss-row.boss-focusing { background:rgba(153,27,27,0.08); border-left:2px solid #ef4444; }
-.boss-name { flex:1; font-size:0.82rem; font-weight:500; color:#d1d5db; }
-.boss-row.defeated .boss-name { text-decoration:line-through; color:#4b5563; }
-.boss-tier-badge { font-size:0.55rem; font-weight:700; text-transform:uppercase; letter-spacing:0.06em; padding:0.1rem 0.3rem; border-radius:3px; flex-shrink:0; }
-.boss-death-count { font-size:0.65rem; font-weight:700; color:#f87171; background:rgba(239,68,68,0.12); padding:0.05rem 0.35rem; border-radius:3px; flex-shrink:0; display:inline-flex; align-items:center; }
-.tier-enemy        { background:rgba(107,114,128,0.15); color:#6b7280; }
+.boss-name { flex:1; font-size:1rem; font-weight:600; color:#e8e2d3; }
+.boss-row.defeated .boss-name { text-decoration:line-through; color:#a9a396; }
+.boss-tier-badge { font-size:0.55rem; font-weight:700; text-transform:uppercase; letter-spacing:0.06em; padding:0.1rem 0.3rem; border-radius:0; flex-shrink:0; }
+.boss-death-count { font-size:0.85rem; font-weight:700; color:#ff7a70; background:rgba(239,68,68,0.12); padding:0.05rem 0.4rem; flex-shrink:0; display:inline-flex; align-items:center; }
+.tier-enemy        { background:rgba(107,114,128,0.15); color:#9a9488; }
 .tier-great_enemy  { background:rgba(59,130,246,0.15); color:#60a5fa; }
 .tier-legend       { background:rgba(139,92,246,0.15); color:#a78bfa; }
-.tier-demigod      { background:rgba(245,158,11,0.15); color:#f59e0b; }
+.tier-demigod      { background:rgba(245,158,11,0.15); color:#c2a66b; }
 .tier-god          { background:rgba(239,68,68,0.15); color:#f87171; }
-.progress-bar-wrap { height:5px; background:rgba(255,255,255,0.06); border-radius:3px; overflow:hidden; }
-.progress-bar-fill { height:100%; background:linear-gradient(90deg,#92400e,#d97706); border-radius:3px; transition:width 0.4s ease; }
+.progress-bar-wrap { height:9px; background:#0b0b0f; border:1px solid #5b566c; overflow:hidden; }
+.progress-bar-fill { height:100%; background:linear-gradient(90deg,#5fdde5,#7fd4dc); transition:width 0.4s ease; }
 /* Action buttons */
-.btn-die  { flex:1; padding:0.7rem 0.5rem; background:rgba(127,29,29,0.4); border:1px solid #b91c1c; border-radius:10px; color:#fca5a5; font-size:0.9rem; font-weight:900; letter-spacing:0.04em; text-transform:uppercase; cursor:pointer; transition:all 0.1s; touch-action:manipulation; -webkit-tap-highlight-color:transparent; display:flex; align-items:center; justify-content:center; gap:0.4rem; }
+.btn-die { display:flex; align-items:center; justify-content:center; gap:.45rem; min-height:52px; padding:0 1.6rem; background:#e5604f; border:2px solid #e5604f; color:#111113; font-size:1.1rem; font-weight:700; cursor:pointer; touch-action:manipulation; }
 .btn-die:active { background:rgba(153,27,27,0.6); transform:scale(0.98); }
-.btn-sm   { padding:0.7rem 0.75rem; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.1); border-radius:10px; color:#6b7280; font-size:0.75rem; font-weight:700; cursor:pointer; transition:all 0.15s; touch-action:manipulation; display:flex; align-items:center; justify-content:center; gap:0.3rem; }
-.btn-sm:hover { color:#d1d5db; background:rgba(255,255,255,0.07); }
-.btn-sm:active { transform:scale(0.97); }
-.btn-start { width:100%; padding:0.9rem; background:linear-gradient(135deg,#14532d,#166534); border:1.5px solid #22c55e; border-radius:12px; color:#fff; font-size:1rem; font-weight:900; letter-spacing:0.04em; text-transform:uppercase; cursor:pointer; transition:all 0.1s; touch-action:manipulation; display:flex; align-items:center; justify-content:center; gap:0.5rem; }
+.btn-sm { display:flex; align-items:center; justify-content:center; gap:.45rem; min-height:52px; padding:0 1rem; background:rgba(9,8,14,.6); border:2px solid #7f6fc0; color:#fff7e6; font-size:1rem; font-weight:700; cursor:pointer; touch-action:manipulation; }
+.btn-sm:hover { filter:brightness(1.25); }
+.btn-sm:active { transform:scale(0.98); }
+.btn-start { display:flex; align-items:center; justify-content:center; gap:.45rem; width:100%; min-height:52px; background:#c2a66b; border:2px solid #c2a66b; color:#111113; font-size:1.1rem; font-weight:700; cursor:pointer; touch-action:manipulation; }
 .btn-start:active { transform:scale(0.98); }
 
 [data-csp-style-44eb344cd157] { max-height:280px;overflow-y:auto }
 [data-csp-style-6aa34d7432e7] { display:none }
 [data-csp-style-5225e5b7d763] { width:0% }
-[data-csp-style-56eced59fc4d] { max-height:300px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#374151 transparent }
+[data-csp-style-56eced59fc4d] { max-height:300px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#3d3a48 transparent }
 [data-csp-style-9256b18f47d1] { font-size:9px }
 [data-csp-style-f09e7519cbc7] { font-size:8px;margin-left:3px }
 [data-csp-style-c28fa1ae60e2] { font-size:10px }
+.ql-run-cols { display:flex; flex-wrap:wrap; align-items:flex-start; gap:1.5rem; }
+.ql-run-main { flex:999 1 640px; min-width:0; }
+.ql-run-side { flex:1 1 330px; min-width:0; }
+.ql-run-main:only-child { flex-basis:100%; }
+.ql-run-cover { flex:0 0 150px !important; }
+.ql-run-cover .ql-tile-art { display:block; width:150px; height:225px; min-height:0; border:2px solid #c2a66b; }
+.ql-run-head { flex:1 1 520px; min-width:0; }
+#ql-main-content .ql-run-head h1 { display:flex; align-items:center; gap:.8rem; font-size:clamp(2.1rem,3.8vw,3.6rem); }
+.ql-run-head h1 i { font-size:.75em; color:#c2a66b; }
+.ql-run-head p.ql-run-sub { margin:.35rem 0 0; font-size:1.1rem; }
+.btn-start .text-green-300 { color:#111113 !important; }
+#boss-list, #item-list { max-height:560px !important; }
+.ql-run-side .section-card:first-child { background:linear-gradient(180deg,#1a2148,#0e1230); border-color:#9ea6c8; }
+@media (max-width:767px) {
+  .ql-run-cover { display:none; }
+  .ql-run-head { flex-basis:100%; } .ql-run-head .ql-btn { flex:1 1 calc(50% - .6rem); padding:0 .5rem; }
+  .stat-value { font-size:1.5rem; }
+}
 </style>
 
-<div class="max-w-2xl mx-auto px-3 py-4{% if not is_owner %} public-run{% endif %}">
-
-  <!-- Header -->
-  <div class="flex items-center gap-2 text-xs text-gray-600 mb-2">
-    <a href="/soulslike/" class="hover:text-gray-400 transition">SoulsLike Hub</a>
+<div class="ql-run-page{% if not is_owner %} public-run{% endif %}">
+  <header class="ql-banner">
+    <div class="ql-banner-wash" aria-hidden="true">{% if game_mode == 'err' %}{% include "questlog_web/partials/game_cover.html" with key="err" %}{% else %}{% include "questlog_web/partials/game_cover.html" with key=game %}{% endif %}</div>
+    <div class="ql-wrap ql-banner-inner">
+    <div class="ql-run-cover" aria-hidden="true">{% if game_mode == 'err' %}{% include "questlog_web/partials/game_cover.html" with key="err" %}{% else %}{% include "questlog_web/partials/game_cover.html" with key=game %}{% endif %}</div>
+    <div class="ql-run-head">
+  <div class="flex items-center gap-2 text-sm mb-1">
+    <a href="/soulslike/" class="ql-link">SoulsLike Hub</a>
     <span>/</span>
     {% if is_owner %}
-    <a href="/soulslike/runs/" class="hover:text-gray-400 transition">My Runs</a>
+    <a href="/soulslike/runs/" class="ql-link">My Runs</a>
     {% else %}
-    <a href="/ql/u/{{ owner_username }}/" class="hover:text-gray-400 transition">{{ owner_username }}</a>
+    <a href="/ql/u/{{ owner_username }}/" class="ql-link">{{ owner_username }}</a>
     {% endif %}
     <span>/</span>
     <span id="run-breadcrumb-name" class="text-gray-500 truncate max-w-48">{{ build_name }}</span>
   </div>
 
-  {% if web_user %}
-  <div class="mb-3 flex justify-end">
+    <div class="min-w-0">
+      <h1 class="flex max-w-full items-start gap-2 ">
+        {% if is_hardcore %}<i class="fas fa-fire text-red-500"></i>{% else %}<i class="fas fa-skull text-amber-500"></i>{% endif %}
+        <span id="run-title-name" class="min-w-0 break-words">{{ build_name }}</span>
+      </h1>
+      <p class="ql-run-sub">
+        {% if game == 'err' or game_mode == 'err' %}Elden Ring Reforged{% elif game == 'elden_ring' %}Elden Ring{% elif game == 'nrftw' %}No Rest for the Wicked{% elif game == 'mortal_shell_2' %}Mortal Shell II{% elif game == 'crimson_desert' %}Crimson Desert{% elif game == 'remnant_2' %}Remnant II{% elif game == 'dragons_dogma_2' %}Dragon's Dogma 2{% else %}Game{% endif %}
+        <span id="run-journey-cycle" class="ml-2 {% if is_owner %}font-bold text-amber-300{% endif %}">New Game</span>
+        {% if is_hardcore %}<span class="ml-2 text-red-500 font-bold text-[10px] uppercase">Hardcore</span>{% endif %}
+        {% if not is_active %}<span class="ml-2 text-gray-400">Completed</span>{% elif is_owner %}<span class="ml-2 text-green-400 font-semibold"><span class="inline-block w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse mr-1"></span>Active</span>{% endif %}
+      </p>
+    </div>
+    {% if game == 'nrftw' or game_mode == 'nrftw' %}
+    <div class="mt-3">{% include "questlog_web/partials/nrftw_release_notice.html" %}</div>
+    {% endif %}
+    {% if is_owner or linked_build_action %}
+    <div class="ql-btns mt-3" aria-label="Run actions">
+    {% if linked_build_action %}
+      <a id="run-linked-build" href="{{ linked_build_action.url }}"
+         class="ql-btn ql-btn-gold">
+        <i class="fas fa-shield-halved mr-1"></i>{{ linked_build_action.label }}
+      </a>
+      {% if game == 'elden_ring' or game == 'err' or game_mode == 'err' %}
+      <a id="run-boss-matchup"
+         href="{% if linked_build_action.builder_game == 'err' %}/soulslike/database/elden-ring-reforged/{% else %}/soulslike/database/elden-ring/{% endif %}?category=bosses&amp;build={{ linked_build_action.share_token|urlencode }}"
+         class="ql-btn">
+        <i class="fas fa-crosshairs mr-1"></i><span>Compare build with boss</span>
+      </a>
+      {% endif %}
+    {% endif %}
+    {% if is_owner %}
+      <button id="run-rename-open" type="button" class="ql-btn" title="Rename journey" aria-controls="run-rename-form" aria-expanded="false">
+        <i class="fas fa-pen mr-1" aria-hidden="true"></i>Rename
+      </button>
+    {% endif %}
+    {% if is_owner and tracker_unlink_url %}<a href="{{ tracker_unlink_url }}" class="ql-btn">Unlink Tracker</a>{% endif %}
+    {% if is_owner and is_active %}
+      <button data-csp-click="endRun()" class="ql-btn ql-btn-danger">
+        <i class="fas fa-stop mr-1"></i>End Run
+      </button>
+    {% endif %}
+    {% if is_owner and not is_active and not is_hardcore %}
+    <button type="button" data-csp-click="reopenJourney(this)" class="ql-btn">Reopen Journey</button>
+    {% endif %}
+    {% if owner_is_live and stream_url and is_owner %}
+    <a href="{{ stream_url }}" target="_blank" rel="noopener"
+       class="ql-btn">
+      <span class="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse"></span>
+      You're LIVE
+    </a>
+    {% endif %}
+    {% if is_owner %}
+    <a href="/soulslike/intelligence/sessions/{{ token }}/"
+       class="ql-btn">
+      <i class="fas fa-stopwatch mr-1"></i>Sessions
+    </a>
+    {% if game != 'crimson_desert' and game != 'mortal_shell_2' or game != 'crimson_desert' and ms2_reference_ready %}<a href="/soulslike/intelligence/boss-walls/{{ token }}/"
+       class="ql-btn">
+      <i class="fas fa-bullseye mr-1"></i>Boss Walls
+    </a>{% endif %}
+    <a href="/soulslike/intelligence/compare/{{ token }}/"
+       class="ql-btn">
+      <i class="fas fa-route mr-1"></i>Compare Runs
+    </a>
+    <button type="button"
+            class="ql-btn ql-btn-danger js-delete-run"
+            data-run-token="{{ token }}"
+            data-run-name="{{ build_name|escape }}"
+            data-run-public="{% if is_public %}true{% else %}false{% endif %}"
+            data-run-active="{% if is_active %}true{% else %}false{% endif %}">
+      <i class="fas fa-trash mr-1"></i>Delete
+    </button>
+    {% endif %}
+    </div>
+    {% if is_owner %}
+    <form id="run-rename-form" class="mt-3 hidden max-w-xl rounded-xl border border-amber-800/50 bg-amber-950/15 p-3">
+      <label for="run-rename-input" class="block text-[10px] font-black uppercase tracking-[.16em] text-amber-300">Journey name</label>
+      <div class="mt-2 flex flex-col gap-2 sm:flex-row">
+        <input id="run-rename-input" name="name" maxlength="200" required value="{{ build_name }}" class="min-w-0 flex-1 rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm text-white outline-none focus:border-amber-500">
+        <button type="submit" class="rounded-lg bg-amber-500 px-4 py-2 text-xs font-black text-black transition hover:bg-amber-400 disabled:cursor-wait disabled:opacity-50">Save name</button>
+        <button id="run-rename-cancel" type="button" class="rounded-lg border border-neutral-700 px-4 py-2 text-xs font-bold text-gray-400 transition hover:text-white">Cancel</button>
+      </div>
+      <p id="run-rename-error" class="mt-2 hidden text-xs text-red-300" role="alert"></p>
+      <p class="mt-2 text-[10px] leading-4 text-gray-500">This renames the journey only. Your saved build keeps its own name, and connected apps receive the journey name on their next sync or heartbeat.</p>
+    </form>
+    {% endif %}
+    {% endif %}
+{% if web_user %}<div class="ql-btns mt-2">
     <button type="button"
             data-context-post-game="{% if game == 'err' or game_mode == 'err' %}Elden Ring Reforged{% elif game == 'elden_ring' %}Elden Ring{% elif game == 'nrftw' %}No Rest for the Wicked{% elif game == 'mortal_shell_2' %}Mortal Shell II{% elif game == 'crimson_desert' %}Crimson Desert{% elif game == 'remnant_2' %}Remnant II{% elif game == 'dragons_dogma_2' %}Dragon's Dogma 2{% else %}Game{% endif %}"
             data-context-post-url="{{ request.get_full_path }}"
-            class="rounded-lg border border-indigo-800/70 bg-indigo-950/50 px-3 py-2 text-xs font-black text-indigo-200 transition hover:border-indigo-500 hover:text-white">
+            class="ql-btn">
       <i class="fas fa-share-nodes mr-1" aria-hidden="true"></i>Post journey update
     </button>
-  </div>
-  {% endif %}
+    </div>{% endif %}
+    </div>
+    </div>
+  </header>
 
+  <div class="ql-wrap py-6">
   <!-- Owner card - shown to viewers -->
   {% if not is_owner %}
   <div class="flex items-center gap-3 mb-3 p-3 bg-neutral-800/50 border border-neutral-700/50 rounded-xl">
@@ -168,95 +278,8 @@
   </div>
   {% endif %}
 
-  <div class="mb-4">
-    <div class="min-w-0">
-      <h1 class="flex max-w-full items-start gap-2 text-lg font-black leading-snug text-white">
-        {% if is_hardcore %}<i class="fas fa-fire text-red-500"></i>{% else %}<i class="fas fa-skull text-amber-500"></i>{% endif %}
-        <span id="run-title-name" class="min-w-0 break-words">{{ build_name }}</span>
-      </h1>
-      <p class="text-xs text-gray-500 mt-0.5">
-        {% if game == 'err' or game_mode == 'err' %}Elden Ring Reforged{% elif game == 'elden_ring' %}Elden Ring{% elif game == 'nrftw' %}No Rest for the Wicked{% elif game == 'mortal_shell_2' %}Mortal Shell II{% elif game == 'crimson_desert' %}Crimson Desert{% elif game == 'remnant_2' %}Remnant II{% elif game == 'dragons_dogma_2' %}Dragon's Dogma 2{% else %}Game{% endif %}
-        <span id="run-journey-cycle" class="ml-2 {% if is_owner %}font-bold text-amber-300{% endif %}">New Game</span>
-        {% if is_hardcore %}<span class="ml-2 text-red-500 font-bold text-[10px] uppercase">Hardcore</span>{% endif %}
-        {% if not is_active %}<span class="ml-2 text-gray-400">Completed</span>{% elif is_owner %}<span class="ml-2 text-green-400 font-semibold"><span class="inline-block w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse mr-1"></span>Active</span>{% endif %}
-      </p>
-    </div>
-    {% if game == 'nrftw' or game_mode == 'nrftw' %}
-    <div class="mt-3">{% include "questlog_web/partials/nrftw_release_notice.html" %}</div>
-    {% endif %}
-    {% if is_owner or linked_build_action %}
-    <div class="mt-3 flex w-full flex-wrap items-center gap-2" aria-label="Run actions">
-    {% if linked_build_action %}
-      <a id="run-linked-build" href="{{ linked_build_action.url }}"
-         class="inline-flex h-8 shrink-0 items-center justify-center whitespace-nowrap rounded border border-amber-700/70 bg-amber-950/30 px-3 text-xs font-bold text-amber-300 transition hover:border-amber-500 hover:text-amber-200">
-        <i class="fas fa-shield-halved mr-1"></i>{{ linked_build_action.label }}
-      </a>
-      {% if game == 'elden_ring' or game == 'err' or game_mode == 'err' %}
-      <a id="run-boss-matchup"
-         href="{% if linked_build_action.builder_game == 'err' %}/soulslike/database/elden-ring-reforged/{% else %}/soulslike/database/elden-ring/{% endif %}?category=bosses&amp;build={{ linked_build_action.share_token|urlencode }}"
-         class="inline-flex h-8 shrink-0 items-center justify-center whitespace-nowrap rounded border border-violet-700/70 bg-violet-950/30 px-3 text-xs font-bold text-violet-200 transition hover:border-violet-400 hover:text-white">
-        <i class="fas fa-crosshairs mr-1"></i><span>Compare build with boss</span>
-      </a>
-      {% endif %}
-    {% endif %}
-    {% if is_owner %}
-      <button id="run-rename-open" type="button" class="inline-flex h-8 shrink-0 items-center justify-center rounded border border-neutral-700 px-3 text-xs text-gray-400 transition hover:border-amber-700/50 hover:text-amber-300" title="Rename journey" aria-controls="run-rename-form" aria-expanded="false">
-        <i class="fas fa-pen mr-1" aria-hidden="true"></i>Rename
-      </button>
-    {% endif %}
-    {% if is_owner and tracker_unlink_url %}<a href="{{ tracker_unlink_url }}" class="inline-flex h-8 items-center rounded border border-neutral-700 px-3 text-xs">Unlink Tracker</a>{% endif %}
-    {% if is_owner and is_active %}
-      <button data-csp-click="endRun()" class="inline-flex h-8 shrink-0 items-center justify-center whitespace-nowrap rounded border border-red-800 px-3 text-xs text-red-500 transition hover:bg-red-900/30">
-        <i class="fas fa-stop mr-1"></i>End Run
-      </button>
-    {% endif %}
-    {% if is_owner and not is_active and not is_hardcore %}
-    <button type="button" data-csp-click="reopenJourney(this)" class="inline-flex h-8 items-center rounded border border-emerald-700 px-3 text-xs text-emerald-300">Reopen Journey</button>
-    {% endif %}
-    {% if owner_is_live and stream_url and is_owner %}
-    <a href="{{ stream_url }}" target="_blank" rel="noopener"
-       class="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-red-700/50 bg-red-900/40 px-3 text-xs font-bold text-red-400 transition hover:text-red-300">
-      <span class="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse"></span>
-      You're LIVE
-    </a>
-    {% endif %}
-    {% if is_owner %}
-    <a href="/soulslike/intelligence/sessions/{{ token }}/"
-       class="inline-flex h-8 shrink-0 items-center justify-center whitespace-nowrap rounded border border-cyan-700/60 bg-cyan-950/30 px-3 text-xs text-cyan-300 transition hover:border-cyan-500 hover:text-cyan-200">
-      <i class="fas fa-stopwatch mr-1"></i>Sessions
-    </a>
-    {% if game != 'crimson_desert' and game != 'mortal_shell_2' or game != 'crimson_desert' and ms2_reference_ready %}<a href="/soulslike/intelligence/boss-walls/{{ token }}/"
-       class="inline-flex h-8 shrink-0 items-center justify-center whitespace-nowrap rounded border border-red-800/60 bg-red-950/25 px-3 text-xs text-red-300 transition hover:border-red-600 hover:text-red-200">
-      <i class="fas fa-bullseye mr-1"></i>Boss Walls
-    </a>{% endif %}
-    <a href="/soulslike/intelligence/compare/{{ token }}/"
-       class="inline-flex h-8 shrink-0 items-center justify-center whitespace-nowrap rounded border border-violet-700/60 bg-violet-950/30 px-3 text-xs text-violet-300 transition hover:border-violet-500 hover:text-violet-200">
-      <i class="fas fa-route mr-1"></i>Compare Runs
-    </a>
-    <button type="button"
-            class="js-delete-run inline-flex h-8 shrink-0 items-center justify-center whitespace-nowrap rounded border border-red-900/70 px-3 text-xs text-red-500 transition hover:bg-red-950/30"
-            data-run-token="{{ token }}"
-            data-run-name="{{ build_name|escape }}"
-            data-run-public="{% if is_public %}true{% else %}false{% endif %}"
-            data-run-active="{% if is_active %}true{% else %}false{% endif %}">
-      <i class="fas fa-trash mr-1"></i>Delete
-    </button>
-    {% endif %}
-    </div>
-    {% if is_owner %}
-    <form id="run-rename-form" class="mt-3 hidden max-w-xl rounded-xl border border-amber-800/50 bg-amber-950/15 p-3">
-      <label for="run-rename-input" class="block text-[10px] font-black uppercase tracking-[.16em] text-amber-300">Journey name</label>
-      <div class="mt-2 flex flex-col gap-2 sm:flex-row">
-        <input id="run-rename-input" name="name" maxlength="200" required value="{{ build_name }}" class="min-w-0 flex-1 rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm text-white outline-none focus:border-amber-500">
-        <button type="submit" class="rounded-lg bg-amber-500 px-4 py-2 text-xs font-black text-black transition hover:bg-amber-400 disabled:cursor-wait disabled:opacity-50">Save name</button>
-        <button id="run-rename-cancel" type="button" class="rounded-lg border border-neutral-700 px-4 py-2 text-xs font-bold text-gray-400 transition hover:text-white">Cancel</button>
-      </div>
-      <p id="run-rename-error" class="mt-2 hidden text-xs text-red-300" role="alert"></p>
-      <p class="mt-2 text-[10px] leading-4 text-gray-500">This renames the journey only. Your saved build keeps its own name, and connected apps receive the journey name on their next sync or heartbeat.</p>
-    </form>
-    {% endif %}
-    {% endif %}
-  </div>
+  <div class="ql-run-cols">
+  <div class="ql-run-main">
 
   {% if is_owner %}
   <script nonce="{{ request.csp_nonce }}">
@@ -523,6 +546,7 @@
       <a href="/soulslike/runs/" class="text-gray-600 hover:text-gray-400 underline">View all runs</a>
     </p>
   </div>
+  </div></div></div></div>
   {% else %}
 
   <!-- HC Mode Banner -->
@@ -630,46 +654,16 @@
       <i class="fas fa-rotate-right"></i> Full Reset
     </button>
     {% else %}
-    <button data-legacy-tracker-control{% if independent_tracker_controls %} disabled{% endif %} data-csp-click="logHcDeath()" class="btn-die bg-red-900 hover:bg-red-800">
+    <button data-legacy-tracker-control{% if independent_tracker_controls %} disabled{% endif %} data-csp-click="logHcDeath()" class="btn-die">
       <i class="fas fa-skull"></i> PERMADEATH
     </button>
-    <button data-csp-click="completeHcRun()" id="hc-complete-btn" class="btn-sm bg-green-800 hover:bg-green-700 text-green-200" title="Mark run as completed (all bosses defeated, 0 deaths)">
+    <button data-csp-click="completeHcRun()" id="hc-complete-btn" class="btn-sm" title="Mark run as completed (all bosses defeated, 0 deaths)">
       <i class="fas fa-trophy"></i> HC Complete
     </button>
     {% endif %}
   </div>
   <p id="native-tracker-notice" class="{% if not independent_tracker_controls %}hidden {% endif %}mb-3 text-sm text-amber-200" role="status">This Journey is tracked by Elric Desktop. Open it there and choose Continue tracking.</p>
   <div id="tracker-action-error" class="hidden mb-3 rounded-lg border border-red-800/60 bg-red-950/40 px-3 py-2 text-xs text-red-300" role="alert"></div>
-  {% endif %}
-
-  <!-- ── Rage bar ── -->
-  {% if game != 'mortal_shell_2' and game != 'crimson_desert' %}<div class="section-card p-3 mb-3">
-    <div class="flex items-center justify-between mb-2">
-      <span class="section-title">Tarnished Fury</span>
-      <div class="flex items-center gap-2">
-        <span id="hollow-banner" class="hidden text-[10px] font-bold text-red-400 animate-pulse uppercase tracking-widest">Gone Hollow <span id="hollow-streak-badge"></span></span>
-        <span class="text-sm font-black" id="rage-name-display">Maiden's Grace</span>
-      </div>
-    </div>
-    <div class="rage-bar-wrap">
-      <div class="rage-bar-fill rage-calm" id="rage-bar" data-csp-style-5225e5b7d763></div>
-    </div>
-  </div>{% endif %}
-
-  {% include "questlog_web/partials/sl_activation_card.html" %}
-
-  {% if is_owner %}
-  <!-- ── Boss progress ── -->
-  <div class="section-card p-3 mb-3 {% if game == 'mortal_shell_2' and not ms2_reference_ready %}hidden{% endif %}">
-    <div class="flex items-center justify-between mb-1.5">
-      <span class="section-title">Boss Progress</span>
-      <span class="text-amber-400 text-xs font-bold" id="boss-progress-label">0 / 0</span>
-    </div>
-    <div class="progress-bar-wrap">
-      <div class="progress-bar-fill" id="boss-progress-bar" data-csp-style-5225e5b7d763></div>
-    </div>
-  </div>
-
   {% endif %}
 
   <!-- ── Boss tracker ── -->
@@ -731,6 +725,38 @@
     </div>
     <div id="item-list"></div>
   </div>
+
+  </div>
+  <aside class="ql-run-side">
+  <!-- ── Rage bar ── -->
+  {% if game != 'mortal_shell_2' and game != 'crimson_desert' %}<div class="section-card p-3 mb-3">
+    <div class="flex items-center justify-between mb-2">
+      <span class="section-title">Tarnished Fury</span>
+      <div class="flex items-center gap-2">
+        <span id="hollow-banner" class="hidden text-[10px] font-bold text-red-400 animate-pulse uppercase tracking-widest">Gone Hollow <span id="hollow-streak-badge"></span></span>
+        <span class="text-sm font-black" id="rage-name-display">Maiden's Grace</span>
+      </div>
+    </div>
+    <div class="rage-bar-wrap">
+      <div class="rage-bar-fill rage-calm" id="rage-bar" data-csp-style-5225e5b7d763></div>
+    </div>
+  </div>{% endif %}
+
+  {% include "questlog_web/partials/sl_activation_card.html" %}
+
+  {% if is_owner %}
+  <!-- ── Boss progress ── -->
+  <div class="section-card p-3 mb-3 {% if game == 'mortal_shell_2' and not ms2_reference_ready %}hidden{% endif %}">
+    <div class="flex items-center justify-between mb-1.5">
+      <span class="section-title">Boss Progress</span>
+      <span class="text-amber-400 text-xs font-bold" id="boss-progress-label">0 / 0</span>
+    </div>
+    <div class="progress-bar-wrap">
+      <div class="progress-bar-fill" id="boss-progress-bar" data-csp-style-5225e5b7d763></div>
+    </div>
+  </div>
+
+  {% endif %}
 
   <!-- ── Death log ── -->
   <div class="section-card mb-3">
@@ -804,6 +830,9 @@
   </details>
   {% endif %}
 
+  </aside>
+  </div>
+  </div>
 </div><!-- /max-w -->
 
 <!-- ── Death picker modal ── -->

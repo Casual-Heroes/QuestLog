@@ -4,11 +4,11 @@
 
 {% block web_content %}
 <style nonce="{{ request.csp_nonce }}">
-  .hd2-command { --hd-yellow:#ffe900; --hd-bg:#090a0d; --hd-card:#111216; --hd-border:#292b31; background:radial-gradient(ellipse at top,rgba(255,233,0,.04),transparent 52%),var(--hd-bg); color:#ecebe5; font-family:Barlow,Arial,sans-serif; }
-  .hd2-display { font-family:"Barlow Condensed","Arial Narrow",Arial,sans-serif; }
-  .hd2-mono { font-family:"JetBrains Mono",Consolas,monospace; }
+  .hd2-command { --hd-yellow:#ffd83d; --hd-bg:#111113; --hd-card:#17161c; --hd-border:#34323c; background:radial-gradient(ellipse at top,rgba(255,216,61,.04),transparent 52%),var(--hd-bg); color:#ecebe5; font-family:var(--ql-font-ui); }
+  .hd2-display { font-family:var(--ql-font-display); }
+  .hd2-mono { font-family:var(--ql-font-ui); }
   .hd2-stripes { background:repeating-linear-gradient(-45deg,var(--hd-yellow) 0 8px,transparent 8px 16px); }
-  .hd2-corners::before,.hd2-corners::after { content:"";position:absolute;width:10px;height:10px;border-color:rgba(255,233,0,.62);pointer-events:none;transition:.3s; }
+  .hd2-corners::before,.hd2-corners::after { content:"";position:absolute;width:10px;height:10px;border-color:rgba(255,216,61,.62);pointer-events:none;transition:.3s; }
   .hd2-corners::before { left:-1px;top:-1px;border-left:2px solid;border-top:2px solid; }
   .hd2-corners::after { right:-1px;bottom:-1px;border-right:2px solid;border-bottom:2px solid; }
   .hd2-corners:hover::before,.hd2-corners:hover::after { width:18px;height:18px; }
@@ -62,7 +62,7 @@
       {% if war_status.orders %}
         <div class="space-y-4">
           {% for order in war_status.orders %}
-            <article class="relative overflow-hidden border border-yellow-300/40 bg-[#111216] p-6 md:p-8">
+            <article class="relative overflow-hidden border border-yellow-300/40 bg-[#17161c] p-6 md:p-8">
               <div class="hd2-stripes absolute inset-x-0 top-0 h-1 opacity-70"></div>
               <div class="hd2-mono flex flex-wrap items-center gap-4 text-[11px] uppercase tracking-widest text-neutral-500">
                 <span class="text-yellow-300">{{ order.title }}</span>
@@ -88,7 +88,7 @@
         </div>
         <div class="grid gap-4 sm:grid-cols-2">
           {% for front in war_status.fronts %}
-            <article class="hd2-corners relative border border-neutral-800 bg-[#111216] p-5 transition-colors hover:border-yellow-300/30">
+            <article class="hd2-corners relative border border-neutral-800 bg-[#17161c] p-5 transition-colors hover:border-yellow-300/30">
               <div class="hd2-mono flex items-center justify-between text-[10px] uppercase tracking-widest">
                 <span class="text-yellow-300">● {{ front.enemy }}</span>
                 <span class="{% if front.is_defense %}text-red-400{% else %}text-neutral-500{% endif %}">{% if front.is_defense %}Defense{% else %}Liberation{% endif %}</span>

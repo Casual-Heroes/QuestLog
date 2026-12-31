@@ -1,0 +1,11 @@
+{# Cover art for a .ql-banner. part: "wash" (blurred backdrop) or "fan" (row of covers). set: soulslike, social, mmo, survival or creators. #}
+{% with p="/static/questlog_web/hub-covers/" %}
+<div class="{% if part == 'wash' %}ql-banner-wash{% else %}ql-fan{% endif %}" aria-hidden="true">
+{% if set == 'soulslike' %}<img class="ql-g-elden_ring" src="{{ p }}elden-ring.3ad82b55c246.webp" alt=""><img class="ql-g-remnant_2" src="{{ p }}remnant-ii.e66a95c54efe.webp" alt=""><img class="ql-g-nrftw" src="{{ p }}no-rest-for-the-wicked.6c7fdb3cab60.webp" alt=""><img class="ql-g-mortal_shell_2" src="{{ p }}mortal-shell-ii.875a3702a2e8.webp" alt=""><img class="ql-g-crimson_desert" src="{{ p }}crimson-desert.e810f30e4f63.webp" alt="">
+{% elif set == 'social' %}<img class="ql-g-enshrouded" src="{{ p }}enshrouded.bc4a047d52e7.webp" alt=""><img class="ql-g-ffxiv" src="{{ p }}final-fantasy-xiv.e1a81e2676eb.webp" alt=""><img class="ql-g-elden_ring" src="{{ p }}elden-ring.3ad82b55c246.webp" alt=""><img class="ql-g-helldivers_2" src="{{ p }}helldivers-2.e21293659a7a.webp" alt=""><img class="ql-g-wow" src="{{ p }}wow-forever.2cf400ce5136.webp" alt="">
+{% elif set == 'mmo' %}<img class="ql-g-ffxiv" src="{{ p }}final-fantasy-xiv.e1a81e2676eb.webp" alt=""><img class="ql-g-wow" src="{{ p }}wow-forever.2cf400ce5136.webp" alt="">
+{% elif set == 'survival' %}<img class="ql-g-enshrouded" src="{{ p }}enshrouded.bc4a047d52e7.webp" alt="">
+{% elif set == 'creators' %}<img class="ql-g-elden_ring" src="{{ p }}elden-ring.3ad82b55c246.webp" alt=""><img class="ql-g-ffxiv" src="{{ p }}final-fantasy-xiv.e1a81e2676eb.webp" alt=""><img class="ql-g-enshrouded" src="{{ p }}enshrouded.bc4a047d52e7.webp" alt="">
+{% else %}<img class="ql-g-elden_ring" src="{{ p }}elden-ring.3ad82b55c246.webp" alt=""><img class="ql-g-dragons_dogma_2" src="{{ p }}dragons-dogma-2.7f4e294529b4.webp" alt=""><img class="ql-g-ffxiv" src="{{ p }}final-fantasy-xiv.e1a81e2676eb.webp" alt=""><img class="ql-g-remnant_2" src="{{ p }}remnant-ii.e66a95c54efe.webp" alt=""><img class="ql-g-nrftw" src="{{ p }}no-rest-for-the-wicked.6c7fdb3cab60.webp" alt="">{% endif %}
+</div>
+{% endwith %}

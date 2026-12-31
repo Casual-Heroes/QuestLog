@@ -15,7 +15,7 @@
   {% if profile_style.font == 'rounded' %}font-family: ui-rounded, "Nunito", system-ui, sans-serif;
   {% elif profile_style.font == 'serif' %}font-family: Georgia, Cambria, "Times New Roman", serif;
   {% elif profile_style.font == 'mono' %}font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  {% else %}font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;{% endif %}
+  {% else %}font-family: var(--ql-font-ui);{% endif %}
 }
 #profile-page.ql-custom-profile::before {
   content: "";
@@ -46,7 +46,7 @@
 #profile-page.ql-custom-profile::after {content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;box-shadow:inset 0 0 90px color-mix(in srgb,var(--ql-profile-accent) 22%,transparent)}
 {% endif %}
 #profile-page.ql-custom-profile .ql-profile-banner {
-  height: {{ profile_style.banner_height }}px !important;
+  height: max({{ profile_style.banner_height }}px, min(25vw, 400px)) !important;
   border-radius: var(--ql-profile-radius) var(--ql-profile-radius) 0 0 !important;
 }
 @media (max-width: 640px) {

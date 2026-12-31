@@ -2,15 +2,21 @@
 {% block title %}Player Hubs | QuestLog{% endblock %}
 {% block web_content %}
 {% include "questlog_web/partials/community_hub_style.html" %}
-<div class="ql-community-hub community-workspace">
-  <p class="mb-3"><a class="community-accent" href="{% url 'questlog_web_communities' %}">Communities</a> / Player Hubs</p>
-  <header class="community-hero">
+<header class="ql-banner">
+  {% include "questlog_web/partials/banner_art.html" with part="wash" set="social" %}
+  <div class="ql-wrap ql-banner-inner">
     <div>
-      <h1 class="community-title">Player Hubs</h1>
-      <p class="community-muted mt-2">Find a guild, clan, or hangout for your game.</p>
-      <a class="community-action mt-4" href="{% url 'gamer_hub_create' %}">Create a Player Hub</a>
+      <h1><i class="fas fa-people-group text-amber-400" aria-hidden="true"></i> Player Hubs</h1>
+      <p>Find a guild, clan, or hangout for your game.</p>
+      <div class="ql-btns">
+        <a class="ql-btn ql-btn-gold" href="{% url 'gamer_hub_create' %}">Create a Player Hub</a>
+        <a class="ql-btn" href="{% url 'questlog_web_communities' %}">Communities</a>
+      </div>
     </div>
-  </header>
+    {% include "questlog_web/partials/banner_art.html" with part="fan" set="social" %}
+  </div>
+</header>
+<div class="ql-community-hub community-workspace">
   {% if my_hubs %}
   <section aria-labelledby="my-gamer-hubs">
     <h2 class="community-heading community-section-title" id="my-gamer-hubs">My Player Hubs</h2>

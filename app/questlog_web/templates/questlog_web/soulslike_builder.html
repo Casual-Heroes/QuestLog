@@ -13,19 +13,17 @@
 <style nonce="{{ request.csp_nonce }}">
 /* Souls aesthetic */
 .sl-panel {
-  background: linear-gradient(180deg, rgba(19,18,16,0.97), rgba(11,10,9,0.97));
-  border: 1px solid rgba(180,140,60,0.22);
-  border-radius: 8px;
+  background: #17161c;
+  border: 1px solid #34323c;
   box-shadow: 0 10px 28px rgba(0,0,0,0.14);
 }
 .sl-panel-title {
-  font-size: 0.9375rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: #b48c3c;
-  padding: 0.75rem 0.9rem;
-  border-bottom: 1px solid rgba(180,140,60,0.2);
+  font-family: var(--ql-font-display);
+  font-size: 1.35rem;
+  font-weight: 600;
+  color: #fff7e6;
+  padding: 0.65rem 0.9rem;
+  border-bottom: 1px solid #34323c;
 }
 .sl-stat-row {
   display: flex;
@@ -36,19 +34,16 @@
 }
 .sl-stat-row:last-child { border-bottom: none; }
 .sl-stat-label {
-  width: 4.5rem;
-  font-size: 0.875rem;
+  width: 6rem;
+  font-size: 1rem;
   color: var(--ql-text-secondary);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
   flex-shrink: 0;
 }
 .sl-stat-input {
   width: 3rem;
   background: rgba(255,255,255,0.06);
   border: 1px solid rgba(255,255,255,0.1);
-  border-radius: 3px;
-  color: #f0d090;
+  color: #fff7e6;
   font-size: 1.05rem;
   font-weight: 700;
   text-align: center;
@@ -59,18 +54,17 @@
 }
 .sl-stat-input:focus {
   outline: none;
-  border-color: #b48c3c;
+  border-color: #c2a66b;
 }
 .sl-stat-bar-wrap {
   flex: 1;
-  height: 4px;
-  background: rgba(255,255,255,0.08);
-  border-radius: 2px;
+  height: 9px;
+  background: #0b0b0f;
+  border: 1px solid #5b566c;
   overflow: hidden;
 }
 .sl-stat-bar {
   height: 100%;
-  border-radius: 2px;
   transition: width 0.2s, background 0.2s;
 }
 .sl-stat-bar.under  { background: #4ade80; }
@@ -80,7 +74,6 @@
 .sl-cap-badge {
   font-size: 0.79rem;
   padding: 0.1rem 0.35rem;
-  border-radius: 3px;
   font-weight: 700;
   flex-shrink: 0;
   min-width: 2.5rem;
@@ -93,8 +86,7 @@
 
 .sl-equip-slot {
   background: rgba(255,255,255,0.04);
-  border: 1px dashed rgba(180,140,60,0.3);
-  border-radius: 4px;
+  border: 1px solid rgba(194,166,107,0.3);
   padding: 0.65rem;
   cursor: pointer;
   min-height: 4rem;
@@ -105,12 +97,12 @@
   -webkit-tap-highlight-color: transparent;
 }
 .sl-equip-slot:hover, .sl-equip-slot.active {
-  border-color: #b48c3c;
-  background: rgba(180,140,60,0.08);
+  border-color: #c2a66b;
+  background: rgba(194,166,107,0.08);
 }
 .sl-equip-slot.filled {
   border-style: solid;
-  border-color: rgba(180,140,60,0.5);
+  border-color: rgba(194,166,107,0.5);
 }
 .nrftw-slot-controls {
   display: grid;
@@ -153,7 +145,6 @@
   flex-shrink: 0;
   padding: 0.25rem 0.4rem;
   border: 1px solid rgba(107,114,128,0.35);
-  border-radius: 4px;
   background: rgba(0,0,0,0.25);
   color: var(--ql-text-secondary);
   font-size: 0.8125rem;
@@ -164,8 +155,8 @@
   display: inline-flex;
 }
 .sl-equip-slot.picker-active {
-  border-color: rgba(180,140,60,0.8);
-  background: rgba(180,140,60,0.10);
+  border-color: rgba(194,166,107,0.8);
+  background: rgba(194,166,107,0.10);
 }
 .gear-picker-open #weapon-rank-panel,
 .gear-picker-open #build-boss-report {
@@ -263,17 +254,15 @@ body.nrftw-picker-open {
 .sl-slot-name {
   font-size: 0.875rem;
   color: var(--ql-text-metadata);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
 }
 .sl-slot-item {
   font-size: 1rem;
-  color: #f0d090;
+  color: #fff7e6;
   font-weight: 600;
 }
 .sl-slot-empty {
   font-size: 0.9375rem;
-  color: #4b5563;
+  color: #5b566c;
   font-style: italic;
 }
 .sl-weapon-combobox {
@@ -287,8 +276,7 @@ body.nrftw-picker-open {
 .sl-weapon-combobox-input {
   width: 100%;
   min-width: 0;
-  border: 1px solid rgba(180,140,60,0.32);
-  border-radius: 4px;
+  border: 1px solid rgba(194,166,107,0.32);
   background: rgba(8,8,8,0.82);
   color: var(--ql-text-primary);
   min-height: 2.25rem;
@@ -300,8 +288,8 @@ body.nrftw-picker-open {
 .sl-weapon-combobox-input:hover,
 .sl-weapon-combobox-input:focus-visible,
 .sl-weapon-combobox.open .sl-weapon-combobox-input {
-  border-color: rgba(180,140,60,0.8);
-  background: rgba(180,140,60,0.07);
+  border-color: rgba(194,166,107,0.8);
+  background: rgba(194,166,107,0.07);
 }
 .sl-weapon-combobox-toggle {
   position: absolute;
@@ -326,8 +314,7 @@ body.nrftw-picker-open {
   z-index: 90;
   max-height: min(28rem, 60vh);
   overflow-y: auto;
-  border: 1px solid rgba(180,140,60,0.48);
-  border-radius: 5px;
+  border: 1px solid rgba(194,166,107,0.48);
   background: #11110f;
   box-shadow: 0 14px 30px rgba(0,0,0,0.58);
   scrollbar-color: #78612f #181714;
@@ -348,14 +335,12 @@ body.nrftw-picker-open {
   color: #8e7a51;
   font-size: 0.75rem;
   font-weight: 700;
-  letter-spacing: 0.075em;
-  text-transform: uppercase;
 }
 .sl-weapon-combobox-group::after {
   content: '';
   height: 1px;
   flex: 1;
-  background: rgba(180,140,60,0.17);
+  background: rgba(194,166,107,0.17);
 }
 .sl-weapon-combobox-option {
   display: block;
@@ -369,17 +354,17 @@ body.nrftw-picker-open {
 }
 .sl-weapon-combobox-option:hover,
 .sl-weapon-combobox-option:focus-visible {
-  border-left-color: rgba(180,140,60,0.7);
-  background: rgba(180,140,60,0.1);
+  border-left-color: rgba(194,166,107,0.7);
+  background: rgba(194,166,107,0.1);
   color: var(--ql-text-heading);
   outline: none;
 }
 .sl-weapon-combobox-option.selected {
-  border-left-color: #b48c3c;
-  background: rgba(180,140,60,0.13);
+  border-left-color: #c2a66b;
+  background: rgba(194,166,107,0.13);
   color: #dec990;
 }
-.sl-catalog-icon{width:34px;height:34px;float:left;margin-right:9px;border:1px solid rgba(255,255,255,.12);border-radius:6px;background:#080808;object-fit:contain}
+.sl-catalog-icon{width:34px;height:34px;float:left;margin-right:9px;border:1px solid rgba(255,255,255,.12);border-radius:0;background:#080808;object-fit:contain}
 .sl-gear-option-meta {
   display: block;
   margin-top: 0.18rem;
@@ -391,7 +376,7 @@ body.nrftw-picker-open {
 .sl-picker-power {
   float: right;
   margin-left: 0.65rem;
-  color: #fbbf24;
+  color: #e6d2a3;
   font-size: 0.75rem;
   font-weight: 700;
   line-height: 1.35rem;
@@ -411,7 +396,7 @@ body.nrftw-picker-open {
   min-height: 4.5rem;
 }
 .sl-talisman-name {
-  color: #f0d090;
+  color: #fff7e6;
   font-size: 1rem;
   font-weight: 700;
   line-height: 1.15rem;
@@ -434,7 +419,7 @@ body.nrftw-picker-open {
   min-height: 4.5rem;
 }
 .sl-armor-name {
-  color: #f0d090;
+  color: #fff7e6;
   font-size: 1rem;
   font-weight: 700;
   line-height: 1.15rem;
@@ -455,7 +440,6 @@ body.nrftw-picker-open {
 .sl-search-input {
   background: rgba(255,255,255,0.06);
   border: 1px solid rgba(255,255,255,0.12);
-  border-radius: 4px;
   color: var(--ql-text-primary);
   font-size: 1rem;
   line-height: 1.35;
@@ -465,18 +449,18 @@ body.nrftw-picker-open {
 }
 .sl-search-input option,
 .sl-search-input optgroup {
-  background: #171717;
+  background: #17161c;
   color: var(--ql-text-primary);
 }
 .sl-search-input:focus {
   outline: none;
-  border-color: #b48c3c;
+  border-color: #c2a66b;
 }
 .sl-item-list {
   max-height: 50vh; /* taller on mobile */
   overflow-y: auto;
   scrollbar-width: thin;
-  scrollbar-color: #b48c3c transparent;
+  scrollbar-color: #c2a66b transparent;
 }
 .sl-item-row {
   display: flex;
@@ -487,15 +471,14 @@ body.nrftw-picker-open {
   border-bottom: 1px solid rgba(255,255,255,0.04);
   transition: background 0.1s;
 }
-.sl-item-row:hover { background: rgba(180,140,60,0.1); }
-.sl-item-row.selected { background: rgba(180,140,60,0.2); }
+.sl-item-row:hover { background: rgba(194,166,107,0.1); }
+.sl-item-row.selected { background: rgba(194,166,107,0.2); }
 .sl-item-name { font-size: 1rem; line-height: 1.4; color: var(--ql-text-primary); flex: 1; }
 .sl-item-meta { font-size: 0.875rem; line-height: 1.4; color: var(--ql-text-metadata); }
 .sl-aow-filter-note {
   margin: 0.35rem 0.55rem 0.5rem;
   padding: 0.55rem 0.65rem;
   border: 1px solid rgba(180, 140, 60, 0.28);
-  border-radius: 0.45rem;
   background: rgba(180, 140, 60, 0.08);
   color: var(--ql-text-primary);
   font-size: 0.9rem;
@@ -506,7 +489,6 @@ body.nrftw-picker-open {
   margin: 0.4rem 0.5rem;
   padding: 0.75rem;
   border: 1px solid rgba(255, 255, 255, 0.09);
-  border-radius: 0.55rem;
   background: rgba(255, 255, 255, 0.025);
 }
 .sl-aow-card:hover {
@@ -524,8 +506,6 @@ body.nrftw-picker-open {
   color: #d6b86f;
   font-size: 0.81rem;
   font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 .sl-aow-badges {
   display: flex;
@@ -598,7 +578,6 @@ body.nrftw-picker-open {
 .sl-equipped-spell-icon {
   width: 2rem;
   height: 2rem;
-  border-radius: 0.25rem;
   background: rgba(38, 38, 38, 0.9);
   display: flex;
   align-items: center;
@@ -641,7 +620,7 @@ body.nrftw-picker-open {
   font-weight: 700;
   list-style-position: inside;
 }
-.sl-aow-compatibility summary:hover { color: #f0d090; }
+.sl-aow-compatibility summary:hover { color: #fff7e6; }
 .sl-aow-compatibility-list {
   display: flex;
   flex-wrap: wrap;
@@ -651,7 +630,6 @@ body.nrftw-picker-open {
 .sl-aow-weapon-chip {
   padding: 0.18rem 0.38rem;
   border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 0.3rem;
   background: rgba(0, 0, 0, 0.2);
   color: #b8c0cc;
   font-size: 0.81rem;
@@ -705,60 +683,54 @@ body.nrftw-picker-open {
 
 .sl-tag-btn {
   padding: 0.25rem 0.6rem;
-  border-radius: 3px;
   font-size: 0.89rem;
   font-weight: 600;
-  letter-spacing: 0.05em;
   border: 1px solid rgba(255,255,255,0.1);
   cursor: pointer;
   transition: all 0.15s;
   background: transparent;
   color: var(--ql-text-metadata);
 }
-.sl-tag-btn:hover { border-color: #b48c3c; color: #b48c3c; }
-.sl-tag-btn.active { background: rgba(180,140,60,0.2); border-color: #b48c3c; color: #f0d090; }
+.sl-tag-btn:hover { border-color: #c2a66b; color: #c2a66b; }
+.sl-tag-btn.active { background: rgba(194,166,107,0.2); border-color: #c2a66b; color: #fff7e6; }
 
 .sl-level-badge {
-  background: rgba(180,140,60,0.15);
-  border: 1px solid rgba(180,140,60,0.4);
-  border-radius: 4px;
+  background: rgba(194,166,107,0.15);
+  border: 1px solid rgba(194,166,107,0.4);
   padding: 0.2rem 0.6rem;
   font-size: 1.04rem;
   font-weight: 700;
-  color: #f0d090;
+  color: #fff7e6;
 }
 .sl-section-tab {
   padding: 0.65rem 0.9rem;
   font-size: 0.925rem;
   font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
   cursor: pointer;
   border-bottom: 2px solid transparent;
   color: var(--ql-text-metadata);
   transition: color 0.15s, border-color 0.15s;
 }
-.sl-section-tab.active { color: #b48c3c; border-bottom-color: #b48c3c; }
+.sl-section-tab.active { color: #c2a66b; border-bottom-color: #c2a66b; }
 .err-sys-tab { color: var(--ql-text-metadata); border-bottom: 2px solid transparent; transition: color 0.15s, border-color 0.15s; }
-.err-sys-tab.active { color: #b48c3c; border-bottom-color: #b48c3c; }
+.err-sys-tab.active { color: #c2a66b; border-bottom-color: #c2a66b; }
 .sl-scaling-badge {
   font-size: 0.79rem;
   font-weight: 700;
   padding: 0.1rem 0.25rem;
-  border-radius: 2px;
   white-space: nowrap;
 }
-.scale-S { background: rgba(180,140,60,0.3); color: #f0d090; }
+.scale-S { background: rgba(194,166,107,0.3); color: #fff7e6; }
 .scale-A { background: rgba(74,222,128,0.2); color: #4ade80; }
 .scale-B { background: rgba(96,165,250,0.2); color: #60a5fa; }
 .scale-C { background: rgba(156,163,175,0.2); color: var(--ql-text-secondary); }
 .scale-D { background: rgba(107,114,128,0.15); color: var(--ql-text-metadata); }
-.scale-E { background: rgba(75,85,99,0.15); color: #4b5563; }
+.scale-E { background: rgba(75,85,99,0.15); color: #5b566c; }
 .scale-F { background: rgba(55,65,81,0.12); color: var(--ql-text-metadata); }
-.scale-- { background: transparent; color: #374151; }
+.scale-- { background: transparent; color: #3d3a48; }
 /* Mobile column tabs */
 .mob-col-tab { background: transparent; color: var(--ql-text-metadata); cursor: pointer; }
-.mob-col-tab.active { background: #292524; color: #b48c3c; }
+.mob-col-tab.active { background: #292524; color: #c2a66b; }
 @media (max-width: 1023px) {
   #mob-col-character, #mob-col-equipment, #mob-col-summary { display: none; }
   #mob-col-character.mob-active, #mob-col-equipment.mob-active, #mob-col-summary.mob-active { display: block; }
@@ -930,9 +902,9 @@ body.nrftw-picker-open {
     height: 1.65rem;
     place-items: center;
     flex: 0 0 auto;
-    border: 1px solid rgba(180,140,60,0.42);
+    border: 1px solid rgba(194,166,107,0.42);
     border-radius: 999px;
-    background: rgba(180,140,60,0.1);
+    background: rgba(194,166,107,0.1);
     color: #d6ad59;
     font-size: 0.875rem;
     font-weight: 800;
@@ -947,12 +919,27 @@ body.nrftw-picker-open {
 [data-csp-style-6aa34d7432e7] { display:none }
 [data-csp-style-e1216539a9a7] { cursor:default; display:block; padding:8px }
 [data-csp-style-9dde263258a5] { display:block; padding:6px 8px 4px }
+
+/* Builder header band */
+.ql-builder-cover { flex: 0 0 104px !important; }
+.ql-builder-cover .ql-tile-art { display: block; width: 104px; height: 156px; min-height: 0; border: 2px solid #c2a66b; }
+.ql-builder-head { flex: 1 1 480px; min-width: 0; }
+.ql-builder-head button, .ql-builder-head a.inline-flex { min-height: 44px; font-size: 1rem; border-width: 2px; }
+#ql-main-content .ql-builder-head [data-builder-action="start-run"], #ql-main-content .ql-builder-head .bg-green-700 { background: #c2a66b; border: 2px solid #c2a66b; color: #111113; }
+#ql-main-content #build-name { max-width: 40rem; font-family: var(--ql-font-display); font-size: 1.8rem; font-weight: 600; }
+#ql-main-content .sl-builder-frame .sl-section-tab { font-family: var(--ql-font-ui); font-size: 1rem; font-weight: 600; min-height: 44px; }
+#ql-main-content .sl-builder-frame .sl-panel-title { font-size: 1.3rem; }
+#ql-main-content .sl-builder-frame .sl-workspace-heading strong { font-family: var(--ql-font-display); font-size: 1.5rem; font-weight: 600; color: #fff7e6; }
+@media (max-width: 767px) { .ql-builder-cover { display: none; } }
 </style>
 
-<div class="sl-builder-frame mx-auto px-3 sm:px-5 py-4">
-
   <!-- Header -->
-  <div class="mb-4">
+  <header class="ql-banner">
+  {% firstof builder_game "elden_ring" as ql_cover_key %}{% if ms2_builder_mode %}{% firstof "mortal_shell_2" as ql_cover_key %}{% elif vins_builder_mode %}{% firstof "erv" as ql_cover_key %}{% endif %}
+  <div class="ql-banner-wash" aria-hidden="true">{% include "questlog_web/partials/game_cover.html" with key=ql_cover_key %}</div>
+  <div class="ql-wrap ql-banner-inner ql-banner-slim">
+  <div class="ql-builder-cover" aria-hidden="true">{% include "questlog_web/partials/game_cover.html" with key=ql_cover_key %}</div>
+  <div class="ql-builder-head">
     <!-- Row 1: back link + title + level -->
     <div class="flex items-center gap-2 text-xs text-gray-600 mb-1">
       <a href="/soulslike/" class="hover:text-gray-400 transition">SoulsLike Hub</a>
@@ -963,7 +950,7 @@ body.nrftw-picker-open {
       <div class="flex items-center gap-2 min-w-0">
         <div class="flex items-center gap-2 min-w-0">
           <i class="fas fa-shield-alt text-amber-500 flex-shrink-0"></i>
-          <h1 class="text-lg font-black text-white truncate">Build Planner</h1>
+          <h1 class="">Build Planner</h1>
         </div>
       </div>
       {% if not ms2_builder_mode %}
@@ -1095,7 +1082,11 @@ body.nrftw-picker-open {
         </div>
       </div><!-- end builder actions -->
     </div><!-- end row 2 -->
-  </div><!-- end header -->
+  </div>
+  </div>
+  </header><!-- end header -->
+
+<div class="sl-builder-frame mx-auto px-3 sm:px-5 py-4">
 
   <!-- View-only banner - shows when viewing someone else's shared build -->
   <div id="view-only-banner" class="hidden bg-neutral-800/80 border border-amber-700/40 rounded-xl px-4 py-2.5 mb-3 flex items-center justify-center gap-3 text-sm text-gray-300 flex-wrap"></div>

@@ -43,7 +43,7 @@ class MMOHubTests(SimpleTestCase):
             response = self.client.get(reverse("questlog_wow_forever"), secure=True)
         load_quests.assert_not_called()
         self.assertTemplateUsed(response, "questlog_web/soulslike_game_home.html")
-        self.assertContains(response, "sl-world-hero")
+        self.assertContains(response, "ql-banner")
         for route in ("questlog_wow_alfador", "questlog_wow_quests"):
             self.assertContains(response, f'href="{reverse(route)}"')
         self.assertNotContains(response, 'href="#alfador-wow"')

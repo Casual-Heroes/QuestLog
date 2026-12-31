@@ -10,15 +10,18 @@
 
 {% include "questlog_web/partials/community_hub_style.html" %}
 {% if not community_settings_id %}
-<div class="ql-community-hub community-workspace community-directory">
-  <header class="community-hero text-center">
-    <div>
-      <h1 class="community-title">Communities</h1>
+<header class="ql-banner">
+  {% include "questlog_web/partials/banner_art.html" with part="wash" set="social" %}
+  <div class="ql-wrap ql-banner-inner">
+    <div class="ql-community-hub-actions">
+      <h1><i class="fas fa-chess-rook text-amber-400" aria-hidden="true"></i> Communities</h1>
+      <p>Find a gaming community that fits how you play.</p>
+      <div class="ql-btns">
       {% url 'gamer_hubs' as gamer_hubs_url %}{% if gamer_hubs_url %}
-      <a href="{{ gamer_hubs_url }}" class="community-action mt-4">Browse Player Hubs</a>
+      <a href="{{ gamer_hubs_url }}" class="ql-btn">Browse Player Hubs</a>
       {% endif %}
       <a href="{% if web_user %}{% url 'questlog_web_community_register' %}{% else %}{% url 'questlog_web_register' %}?next={{ request.path|urlencode }}{% endif %}"
-         class="community-action mt-4">
+         class="ql-btn">
         {% if web_user and not community_creation_access.allowed %}
         <i class="fas fa-lock" aria-hidden="true"></i> Unlock community creation
         {% elif web_user %}
@@ -29,14 +32,17 @@
       </a>
       {% url 'gamer_hub_create' as create_gamer_hub_url %}
       {% if create_gamer_hub_url %}
-      <a href="{{ create_gamer_hub_url }}" class="community-action mt-4"><i class="fas fa-gamepad" aria-hidden="true"></i> Create a Player Hub</a>
+      <a href="{{ create_gamer_hub_url }}" class="ql-btn"><i class="fas fa-gamepad" aria-hidden="true"></i> Create a Player Hub</a>
       {% endif %}
       {% if web_user and not community_creation_access.allowed %}
-      <p class="community-muted text-sm mt-2">Community creation unlocks at {{ community_creation_access.required }} Legacy. You need {{ community_creation_access.needed }} more.</p>
+      <p class="w-full text-sm">Community creation unlocks at {{ community_creation_access.required }} Legacy. You need {{ community_creation_access.needed }} more.</p>
       {% endif %}
+      </div>
     </div>
-  </header>
-
+    {% include "questlog_web/partials/banner_art.html" with part="fan" set="social" %}
+  </div>
+</header>
+<div class="ql-community-hub community-workspace community-directory">
   <h2 class="community-heading community-section-title">Discover</h2>
   <div class="bg-neutral-900/50 rounded-xl border border-neutral-800 p-4 mb-6">
     <div class="grid grid-cols-1 md:grid-cols-4 gap-4">

@@ -6,29 +6,29 @@
 <style nonce="{{ request.csp_nonce }}">
 .boss-card {
     background: #0f172a; border: 1px solid #1e293b;
-    border-radius: 10px; padding: 10px 12px;
+    border-radius: 0; padding: 10px 12px;
     transition: border-color 0.15s;
 }
-.boss-card.spawned { border-color: #374151; }
+.boss-card.spawned { border-color: #3d3a48; }
 .boss-card.killed  { border-color: #065f46; background: rgba(6,95,70,0.1); }
 .item-chip {
     display: inline-flex; align-items: center; gap: 6px;
-    background: #111827; border: 1px solid #1f2937;
-    border-radius: 8px; padding: 6px 10px;
+    background: #17161c; border: 1px solid #26242e;
+    border-radius: 0; padding: 6px 10px;
     cursor: pointer; transition: all 0.1s;
-    font-size: 11px; color: #9ca3af;
+    font-size: 11px; color: #a9a396;
 }
 .item-chip.found {
     background: rgba(6,95,70,0.15); border-color: #065f46;
     color: #6ee7b7;
 }
-.item-chip:hover { border-color: #4b5563; }
+.item-chip:hover { border-color: #5b566c; }
 .item-chip.found:hover { border-color: #047857; }
 .world-section { margin-bottom: 20px; }
 .world-header {
-    font-size: 11px; font-weight: 700; color: #6b7280;
+    font-size: 11px; font-weight: 700; color: #9a9488;
     text-transform: uppercase; letter-spacing: 0.1em;
-    padding: 6px 0; border-bottom: 1px solid #1f2937;
+    padding: 6px 0; border-bottom: 1px solid #26242e;
     margin-bottom: 8px;
 }
 </style>

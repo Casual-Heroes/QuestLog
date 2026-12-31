@@ -1,5 +1,9 @@
 <style nonce="{{ request.csp_nonce }}">
 /* Shared look for sign-in, sign-up and account pages. Load after page styles. Mobile rules are at the end. */
+@font-face { font-family:"EB Garamond"; font-weight:600; font-display:swap; src:url("/static/questlog_web/fonts/eb-garamond-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family:"Source Sans 3"; font-weight:400; font-display:swap; src:url("/static/questlog_web/fonts/source-sans-3-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family:"Source Sans 3"; font-weight:700; font-display:swap; src:url("/static/questlog_web/fonts/source-sans-3-latin-700-normal.woff2") format("woff2"); }
+.auth-shell, .ql-auth-page { font-family:"Source Sans 3","Segoe UI",Arial,sans-serif; }
 .auth-shell, .ql-auth-page { background: #111113; color: #e8e2d3; }
 .auth-shell::before { background: rgba(143,91,255,.16); }
 .auth-shell::after { background: rgba(95,221,229,.09); }
@@ -13,9 +17,9 @@
 .auth-life-note, .auth-back-link, .auth-mobile-back-link { color: #b4aec0; }
 
 .auth-card, .ql-auth-page > div {
-  background: linear-gradient(180deg, #1c1836, #15131f);
-  border: 1px solid #4d466f; border-top: 3px solid #c2a66b; border-radius: 6px;
-  box-shadow: 0 24px 60px rgba(0,0,0,.35);
+  background: linear-gradient(180deg, #1a2148, #0e1230);
+  border: 1px solid #9ea6c8; border-radius: 5px;
+  box-shadow: inset 0 0 0 3px #0e1230, inset 0 0 0 4px #454f7d, 0 24px 60px rgba(0,0,0,.35);
 }
 .auth-preview, .auth-email-option, .auth-dev-options, .auth-game-picker { border-color: #4d466f; border-radius: 6px; }
 .auth-card-mark { border-color: #c2a66b; border-radius: 6px; background: transparent; color: #c2a66b; }
@@ -50,12 +54,20 @@
 .ql-auth-page a { display: inline-flex; min-height: 44px; align-items: center; justify-content: center; }
 .ql-auth-page :focus-visible { outline: 2px solid #c4b5fd; outline-offset: 2px; }
 
+/* The welcome copy sits on game art beside the form. */
+.auth-shell .auth-layout { width:min(1500px, calc(100% - 3rem)); align-items:stretch; gap:2rem; padding:2rem 0 3rem; }
+.auth-shell .auth-promise { max-width:none; padding:2.5rem; border-top:3px solid #c2a66b; border-bottom:3px double #c2a66b;
+  background:linear-gradient(90deg,rgba(12,10,20,.94),rgba(12,10,20,.62)),url("/static/questlog_web/hub-covers/elden-ring-wide.webp") 52% center/cover; }
+.auth-shell .auth-card { align-self:start; }
+.auth-shell .auth-preview, .auth-shell .auth-preview-game, .auth-shell .auth-preview-actions > span { border-radius:0; background-image:none; background-color:rgba(14,12,22,.82); }
+.auth-shell .auth-promise h1 { font-size:clamp(2.3rem,4vw,3.8rem); }
 /* The sign-in and sign-up pages size themselves by their container. */
 @container (max-width: 920px) {
   .auth-layout .auth-card { order: -1; }
 }
 @container (max-width: 600px) {
-  .auth-layout { width: min(100% - 1rem, 540px); gap: 1.5rem; padding: .75rem 0 2rem; }
+  .auth-shell .auth-layout { width: min(100% - 1rem, 540px); gap: 1.5rem; padding: .75rem 0 2rem; }
+  .auth-shell .auth-promise { padding: 1.25rem 1rem; }
   .auth-layout .auth-card { padding: 1.25rem 1rem; }
   .auth-card-mark { display: none; }
   /* Sign-in has nothing to do in the preview, so phones skip it. Sign-up keeps its game picker. */

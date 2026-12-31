@@ -4,9 +4,9 @@
 
 {% block web_content %}
 <style nonce="{{ request.csp_nonce }}">
-  .hd2-planets { --hd-yellow:#ffe900; --hd-bg:#090a0d; background:radial-gradient(ellipse at top,rgba(255,233,0,.04),transparent 52%),var(--hd-bg);color:#ecebe5;font-family:Barlow,Arial,sans-serif; }
-  .hd2-display { font-family:"Barlow Condensed","Arial Narrow",Arial,sans-serif; }
-  .hd2-mono { font-family:"JetBrains Mono",Consolas,monospace; }
+  .hd2-planets { --hd-yellow:#ffd83d; --hd-bg:#111113; background:radial-gradient(ellipse at top,rgba(255,216,61,.04),transparent 52%),var(--hd-bg);color:#ecebe5;font-family:var(--ql-font-ui); }
+  .hd2-display { font-family:var(--ql-font-display); }
+  .hd2-mono { font-family:var(--ql-font-ui); }
   .hd2-stripes { background:repeating-linear-gradient(-45deg,var(--hd-yellow) 0 8px,transparent 8px 16px); }
   .hd2-planet-card { --faction:#38bdf8; border-color:color-mix(in srgb,var(--faction) 42%,transparent); }
   .hd2-faction-terminids { --faction:#fbbf24; }
@@ -80,10 +80,10 @@
     {% if planets %}
       <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {% for planet in planets %}
-          <article class="hd2-planet-card {{ planet.faction_class }} relative flex flex-col overflow-hidden border bg-[#111216]">
+          <article class="hd2-planet-card {{ planet.faction_class }} relative flex flex-col overflow-hidden border bg-[#17161c]">
             <div class="relative h-36 overflow-hidden">
               <img src="{{ planet.biome_image }}" alt="{{ planet.biome }} landscape" loading="lazy" referrerpolicy="no-referrer" class="h-full w-full object-cover">
-              <div class="absolute inset-0 bg-gradient-to-t from-[#111216] via-[#111216]/70 to-transparent"></div>
+              <div class="absolute inset-0 bg-gradient-to-t from-[#17161c] via-[#17161c]/70 to-transparent"></div>
               {% if planet.in_major_order %}<span class="hd2-mono absolute left-3 top-3 border border-yellow-300 bg-black/80 px-2 py-0.5 text-[9px] uppercase tracking-widest text-yellow-300">Major Order</span>{% endif %}
               <div class="absolute right-3 top-3">{% include "helldivers_2/_faction_emblem.html" %}</div>
               <div class="absolute bottom-2 left-3 right-3"><h2 class="hd2-display text-2xl font-bold uppercase leading-none tracking-wide text-white">{{ planet.name }}</h2><p class="hd2-mono mt-1 text-[10px] uppercase tracking-widest text-neutral-400">{{ planet.sector }} Sector · #{{ planet.index }}</p></div>
