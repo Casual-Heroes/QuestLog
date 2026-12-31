@@ -1747,6 +1747,54 @@ def _linked_build_url_with_journey(build_url, journey_token):
     )
 
 
+_MEMBER_BUILD_TABLES = {
+    'sl_er_builds': 'Elden Ring',
+    'sl_err_builds': 'Elden Ring Reforged',
+    'sl_builds_v2': '',
+    'ms2_builds': 'Mortal Shell II',
+    'r2_builds': 'Remnant II',
+    'cd_builds': 'Crimson Desert',
+}
+
+
+def _recent_member_builds(user_id, tables, limit=4):
+    """Return the member's most recently saved builds across supported games."""
+    from .game_artwork import igdb_preferred_portrait_url
+    from .soulslike_games import journey_game_label
+
+    found = []
+    for table_name, label in _MEMBER_BUILD_TABLES.items():
+        if table_name not in tables:
+            continue
+        try:
+            with get_db_session() as db:
+                rows = db.execute(text(
+                    f"SELECT * FROM {table_name} WHERE user_id=:uid "
+                    "ORDER BY updated_at DESC LIMIT :lim"
+                ), {'uid': user_id, 'lim': limit}).fetchall()
+            for row in rows:
+                data = dict(row._mapping)
+                game_label = label or journey_game_label(
+                    data.get('game') or data.get('game_slug') or data.get('game_key'),
+                )
+                found.append({
+                    'name': str(data.get('name') or 'Saved build'),
+                    'game_label': game_label,
+                    'is_public': bool(data.get('is_public')),
+                    'updated_at': int(data.get('updated_at') or 0),
+                })
+        except Exception:
+            logger.warning('My QuestLog recent builds unavailable for %s', table_name, exc_info=True)
+    found = sorted(found, key=lambda build: build['updated_at'], reverse=True)[:limit]
+    for build in found:
+        build['cover_url'] = igdb_preferred_portrait_url(build['game_label'])
+        build['updated_label'] = (
+            time.strftime('%b %d, %Y', time.localtime(build['updated_at'])).replace(' 0', ' ')
+            if build['updated_at'] else ''
+        )
+    return found
+
+
 def _build_member_home_state(web_user):
     """Build the signed-in homepage's next-action state from durable web data."""
     state = {
@@ -1760,6 +1808,7 @@ def _build_member_home_state(web_user):
         'journey_count': 0,
         'build_count': 0,
         'latest_build': None,
+        'recent_builds': [],
         'focus_game': '',
         'play_together_game': '',
         'find_players_href': '/gamers/',
@@ -1988,7 +2037,8 @@ def _build_member_home_state(web_user):
                     )
                     other_rows = db.execute(text("""
                         SELECT session_token, build_name, game_mode, game,
-                               COALESCE(session_start_ts, started_at)
+                               COALESCE(session_start_ts, started_at),
+                               death_count
                         FROM sl_collection_sessions
                         WHERE user_id=:uid AND ended_at IS NULL
                           AND COALESCE(is_archived, 0) != 2
@@ -2007,7 +2057,10 @@ def _build_member_home_state(web_user):
                             owner_user_id=user_id,
                             is_owner=True,
                         )
+                        other_label = journey_game_label(other_row[3], other_row[2])
                         other_active_runs.append({
+                            'cover_url': igdb_preferred_portrait_url(other_label),
+                            'deaths': (other_row[5] or 0) if len(other_row) > 5 else 0,
                             'token': other_row[0],
                             'name': other_row[1] or 'Active Journey',
                             'game_label': journey_game_label(
@@ -2059,6 +2112,8 @@ def _build_member_home_state(web_user):
                             table_name,
                             exc_info=True,
                         )
+
+        recent_builds = _recent_member_builds(user_id, build_tables)
 
         recent_games, recent_games_source = _recent_member_game_cards(web_user)
         if not recent_games and active_run:
@@ -2155,6 +2210,7 @@ def _build_member_home_state(web_user):
             'journey_count': journey_count,
             'build_count': build_count,
             'latest_build': latest_build,
+            'recent_builds': recent_builds,
             'focus_game': focus_game,
             'play_together_game': play_together_game,
             'find_players_href': find_players_href,
