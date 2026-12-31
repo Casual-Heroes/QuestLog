@@ -5,22 +5,35 @@
 
 {% block web_content %}
 {% static "questlog_web/img/game-cover-placeholder.svg" as cover_fallback %}
-<main class="min-h-[calc(100vh-3.5rem)] bg-neutral-950 pb-20">
-  <header class="border-b border-neutral-800 bg-gradient-to-br from-indigo-950/30 via-neutral-950 to-amber-950/15">
-    <div class="mx-auto max-w-7xl px-5 py-10 sm:px-8 sm:py-14">
-      <h1 class="max-w-3xl text-3xl font-black tracking-tight text-white sm:text-4xl">Game Hubs</h1>
-      <a href="{% url 'questlog_web_games' %}#all" class="mt-5 inline-flex items-center gap-2 text-sm font-bold text-indigo-300 hover:text-indigo-200"><i class="fas fa-compass" aria-hidden="true"></i> Browse the full game catalogue</a>
+<main class="pb-20">
+  <header class="ql-banner">
+    {% include "questlog_web/partials/banner_art.html" with part="wash" set="all" %}
+    <div class="ql-wrap ql-banner-inner">
+      <div>
+        <h1><i class="fas fa-compass text-amber-400" aria-hidden="true"></i> Game Hubs</h1>
+        <p>Choose your world. You only need an account to save.</p>
+        <div class="ql-btns">
+          <a href="{% url 'questlog_web_sl_runs' %}" class="ql-btn ql-btn-gold">Start a Journey</a>
+          <a href="{% url 'questlog_web_lfg_browse' %}" class="ql-btn">Find a group</a>
+          <a href="{% url 'questlog_web_games' %}#all" class="ql-btn">Browse the full game catalogue</a>
+        </div>
+      </div>
+      {% include "questlog_web/partials/banner_art.html" with part="fan" set="all" %}
     </div>
   </header>
 
-  <div class="mx-auto max-w-7xl px-5 py-8 sm:px-8">
+  <div class="ql-wrap ql-columns">
+  <div class="ql-main-col">
+    <section aria-labelledby="choose-game-heading">
     {% with sort=request.GET.sort %}
-    <nav aria-label="Sort game hubs" class="mb-5 flex flex-wrap items-center gap-2 text-xs font-semibold">
-      <span class="mr-1 text-gray-400">Sort by name</span>
-      <a href="?sort=az" class="rounded-lg border border-neutral-700 px-3 py-2 {% if sort != 'za' %}bg-indigo-950 text-indigo-200{% else %}text-gray-300 hover:text-white{% endif %}"{% if sort != 'za' %} aria-current="true"{% endif %}>A–Z</a>
-      <a href="?sort=za" class="rounded-lg border border-neutral-700 px-3 py-2 {% if sort == 'za' %}bg-indigo-950 text-indigo-200{% else %}text-gray-300 hover:text-white{% endif %}"{% if sort == 'za' %} aria-current="true"{% endif %}>Z–A</a>
-    </nav>
-    <div class="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+    <div class="ql-sec">
+      <h2 id="choose-game-heading">Choose your game</h2>
+      <nav aria-label="Sort game hubs" class="flex items-center gap-4">
+        <a href="?sort=az"{% if sort != 'za' %} aria-current="true"{% endif %}>A-Z</a>
+        <a href="?sort=za"{% if sort == 'za' %} aria-current="true"{% endif %}>Z-A</a>
+      </nav>
+    </div>
+    <div class="ql-tiles">
       {% if sort == 'za' %}
         {% for hub in game_hubs|dictsortreversed:"name" %}
           {% include "questlog_web/partials/game_hub_card.html" %}
@@ -32,21 +45,36 @@
       {% endif %}
     </div>
     {% endwith %}
+    </section>
 
     {% if planned_game_hubs %}
-    <section class="mt-10 border-t border-neutral-800 pt-8" aria-labelledby="planned-hubs-heading">
-      <p class="text-xs font-bold uppercase tracking-[0.16em] text-gray-500">Planned support</p>
-      <h2 id="planned-hubs-heading" class="mt-1 text-xl font-bold text-white">Hubs still being built</h2>
-      <div class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+    <section aria-labelledby="planned-hubs-heading">
+      <div class="ql-sec"><h2 id="planned-hubs-heading">Hubs still being built</h2></div>
+      <div class="ql-tiles">
         {% for hub in planned_game_hubs %}
-        <div class="flex items-center gap-4 rounded-xl border border-dashed border-neutral-700 bg-neutral-900/40 p-4">
-          <img src="{{ hub.cover_url }}" alt="" data-hub-cover data-image-fallback="{{ cover_fallback }}" class="h-16 w-12 rounded-lg bg-black object-contain opacity-80">
-          <div><span class="text-sm font-bold text-white">{{ hub.name }}</span><p class="mt-1 text-xs leading-relaxed text-gray-500">{{ hub.copy }}</p></div>
+        <div class="ql-tile ql-g-{{ hub.key }}">
+          <div class="ql-tile-art"><img src="{{ hub.cover_url }}" alt="" data-hub-cover data-image-fallback="{{ cover_fallback }}"></div>
+          <div class="ql-tile-body"><span class="ql-kicker">Planned support</span><h3>{{ hub.name }}</h3><p>{{ hub.copy }}</p></div>
         </div>
         {% endfor %}
       </div>
     </section>
     {% endif %}
+  </div>
+  <aside class="ql-side-col">
+    <div class="ql-win">
+      <h2>With other players</h2>
+      <a href="{% url 'questlog_web_lfg_browse' %}">Find a group</a>
+      <a href="{% url 'questlog_web_communities' %}">Communities</a>
+      <a href="{% url 'questlog_web_sl_builds_browse' %}">Community builds</a>
+      <a href="{% url 'questlog_web_sl_leaderboards' %}">Leaderboards</a>
+    </div>
+    <div class="ql-win">
+      <h2>New here</h2>
+      <a href="/getting-started/">Getting started</a>
+      <a href="{% url 'questlog_web_legacy' %}">Legacy ranks</a>
+    </div>
+  </aside>
   </div>
 </main>
 {% endblock %}

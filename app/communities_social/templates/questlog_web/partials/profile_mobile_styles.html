@@ -12,8 +12,8 @@
 
 @media (max-width: 640px) {
   .ql-profile-page { padding-left: .75rem !important; padding-right: .75rem !important; }
-  .ql-profile-banner { height: 7.5rem !important; border-radius: 1rem 1rem 0 0 !important; }
-  .ql-profile-card { padding: 1rem !important; border-radius: 0 0 1rem 1rem !important; }
+  .ql-profile-banner { height: 7.5rem !important; border-radius: 0; }
+  .ql-profile-card { padding: 1rem !important; border-radius: 0; }
   .ql-profile-identity-row {
     display: grid !important;
     grid-template-columns: 4.5rem minmax(0,1fr) !important;
@@ -26,7 +26,7 @@
   .ql-profile-avatar {
     width: 4.5rem !important;
     height: 4.5rem !important;
-    border-radius: .9rem !important;
+    border-radius: 0;
   }
   .ql-profile-copy { padding-top: 0 !important; }
   .ql-profile-name-row { gap: .35rem !important; margin-bottom: .15rem !important; }
@@ -104,5 +104,14 @@
   .ql-profile-tags > * { overflow-wrap: anywhere; white-space: normal; }
   .ql-profile-links { display: grid !important; grid-template-columns: repeat(2,minmax(0,1fr)); }
   .ql-profile-links > * { width: 100%; justify-content: flex-start; overflow: hidden; }
+}
+
+#profile-page [data-profile-panel] :is(h3) { font-family:var(--ql-font-display); font-size:1.4rem; font-weight:600; letter-spacing:0; color:var(--ql-profile-text,#fff7e6); }
+#profile-page .bg-orange-600 { background:#c2a66b; color:#111113; font-weight:700; }
+@media (min-width:1024px) {
+  #profile-panel-overview:not(.hidden) { display:grid; grid-template-columns:minmax(0,1fr) 24rem; gap:1.25rem; align-items:start; }
+  #profile-panel-overview > * { margin:0 !important; grid-column:1; }
+  #profile-panel-overview > :nth-child(4) { grid-column:2; grid-row:1 / span 2; }
+  #profile-panel-overview > :nth-child(5) { grid-column:2; grid-row:3; }
 }
 </style>

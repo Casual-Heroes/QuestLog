@@ -40,5 +40,5 @@ class ConvergenceHubTests(SimpleTestCase):
         self.assertContains(response, reverse('questlog_web_soulslike_convergence'))
         cover = 'questlog_web/convergence.0c6caa4848a6.jpg'
         self.assertContains(response, f'/static/{cover}')
-        self.assertContains(response, 'ql-game-art-cover ql-convergence-cover-fill')
+        self.assertContains(response, 'ql-tile-art ql-art-wide')
         self.assertIsNotNone(finders.find(cover))

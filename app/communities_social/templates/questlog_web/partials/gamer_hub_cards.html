@@ -1,4 +1,4 @@
-<div class="grid gap-3">
+<div class="gamer-hub-list">
   {% for hub in cards %}
   <article class="community-row gamer-hub-card">
     <div class="community-row-art" aria-hidden="true">
@@ -12,9 +12,9 @@
       <h3 class="community-heading">{{ hub.name }}</h3>
       <p class="community-muted mt-1">{{ hub.game_name }} · {{ hub.kind }}</p>
       {% if hub.description %}<p class="mt-2">{{ hub.description }}</p>{% endif %}
-    </div>
-    <a class="community-action gamer-hub-open" href="{% if hub.url %}{{ hub.url }}{% else %}{% url 'gamer_hub_detail' hub.id %}{% endif %}"
+      <a class="community-action gamer-hub-open" href="{% if hub.url %}{{ hub.url }}{% else %}{% url 'gamer_hub_detail' hub.id %}{% endif %}"
        aria-label="Open {{ hub.name }}">Open hub</a>
+    </div>
   </article>
   {% endfor %}
 </div>

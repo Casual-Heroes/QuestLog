@@ -54,17 +54,17 @@
 .msg-meta { font-size: 0.7rem; color: rgb(107 114 128); margin-bottom: 0.2rem; display: flex; align-items: baseline; gap: 0.375rem; }
 .msg-bubble {
   padding: 0.5rem 0.875rem;
-  border-radius: 1.125rem;
+  border-radius: 0;
   font-size: 0.875rem;
   line-height: 1.5;
   word-break: break-word;
   white-space: pre-wrap;
 }
-.msg-bubble.theirs { background: rgb(38 38 38); color: rgb(229 231 235); border-bottom-left-radius: 0.25rem; }
-.msg-bubble.mine { background: rgb(79 70 229); color: white; border-bottom-right-radius: 0.25rem; }
+.msg-bubble.theirs { background: rgb(38 38 38); color: rgb(229 231 235); border-bottom-left-radius: 0; }
+.msg-bubble.mine { background: rgb(79 70 229); color: white; border-bottom-right-radius: 0; }
 /* grouped bubbles lose the sharp corner on all but last */
-.msg-row.grouped .msg-bubble.theirs { border-top-left-radius: 0.25rem; }
-.msg-row.grouped .msg-bubble.mine { border-top-right-radius: 0.25rem; }
+.msg-row.grouped .msg-bubble.theirs { border-top-left-radius: 0; }
+.msg-row.grouped .msg-bubble.mine { border-top-right-radius: 0; }
 .msg-time { font-size: 0.65rem; color: rgb(75 85 99); margin-top: 0.2rem; }
 .msg-time.mine { text-align: right; }
 @media (hover: none) { .msg-delete-btn { opacity: 0.5 !important; } }

@@ -55,12 +55,12 @@ class VinsWorkspaceTests(SimpleTestCase):
         request.session={};request.user=AnonymousUser()
         with patch('app.questlog_web.helpers.get_web_user',return_value=None):
             response=hub(request)
-        self.assertContains(response,'sl-world-hero')
+        self.assertContains(response,'ql-banner')
         self.assertContains(response,'Your Vins workspace')
         self.assertContains(response,'Open Build Planner')
         for obsolete in ('Available tools and calculation coverage','ISOLATED GAME DATA','vins-home-logo','Vins data. Vins builds.'):
             self.assertNotContains(response,obsolete)
-        self.assertNotContains(response,'/static/questlog_web/vins.0366f4e9a9d9.webp')
+        self.assertContains(response,'ql-world-cover')
 
     def test_canonical_builder_dispatch_cannot_fall_into_er(self):
         from django.http import HttpResponse

@@ -205,6 +205,8 @@ SOULSLIKE_COMMUNITY_GAMES = (
 )
 
 JOURNEY_GAME_LABELS = {
+    'ffxiv': 'Final Fantasy XIV',
+    'enshrouded': 'Enshrouded',
     'elden_ring': 'Elden Ring',
     'err': 'Elden Ring Reforged',
     'nrftw': 'No Rest for the Wicked',

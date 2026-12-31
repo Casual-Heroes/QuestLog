@@ -6,11 +6,11 @@
 {% block extra_css %}
 {% if database_game == 'erv' %}{% include 'questlog_web/partials/vins_shared_responsive.html' %}{% endif %}
 <style nonce="{{ request.csp_nonce }}">
-.gbd-shell{color:var(--ql-text-primary);background:radial-gradient(circle at 80% 0,rgba(239,68,68,.08),transparent 28%),#0a0a0a;min-height:calc(100vh - 64px)}
+.gbd-shell{color:var(--ql-text-primary);background:radial-gradient(circle at 80% 0,rgba(239,68,68,.08),transparent 28%),#111113;min-height:calc(100vh - 64px)}
 .gbd-panel{background:linear-gradient(145deg,rgba(23,23,23,.98),rgba(5,5,5,.98))}
-.gbd-shell[data-game="elden_ring_convergence"]{background:radial-gradient(circle at 80% 0,rgba(56,189,248,.10),transparent 28%),#0a0a0a}
+.gbd-shell[data-game="elden_ring_convergence"]{background:radial-gradient(circle at 80% 0,rgba(56,189,248,.10),transparent 28%),#111113}
 .gbd-shell[data-game="elden_ring_convergence"] :is(.text-red-300,.text-red-400){color:#7dd3fc}
-.gbd-shell[data-game="erv"]{background:radial-gradient(circle at 80% 0,rgba(45,212,191,.10),transparent 28%),#0a0a0a}
+.gbd-shell[data-game="erv"]{background:radial-gradient(circle at 80% 0,rgba(45,212,191,.10),transparent 28%),#111113}
 .gbd-table{border-collapse:separate;border-spacing:0}
 .gbd-table th{position:sticky;top:0;z-index:2;background:#111}
 .gbd-affinity summary{cursor:pointer;list-style:none}
@@ -55,7 +55,7 @@
 .gbd-build-chevron{transition:transform .15s ease}
 .gbd-build-card[open] .gbd-build-chevron{transform:rotate(180deg)}
 #boss-saved-build-select,#matchup-upgrade-level{color-scheme:dark}
-#boss-saved-build-select option,#matchup-upgrade-level option{background:#171717;color:#f5f5f5}
+#boss-saved-build-select option,#matchup-upgrade-level option{background:#17161c;color:#f5f5f5}
 @media(max-width:767px){
   .gbd-shell{overflow-x:hidden}
   .gbd-shell h1{font-size:2rem;line-height:2.35rem;overflow-wrap:anywhere}
@@ -72,10 +72,10 @@
   .gbd-matchup-table{display:block;width:100%;min-width:0!important}
   .gbd-matchup-table>colgroup,.gbd-matchup-table>thead{display:none}
   .gbd-matchup-table>tbody{display:grid;width:100%;gap:.75rem}
-  .gbd-matchup-table>tbody>tr{display:block;width:100%;overflow:hidden;border:1px solid #262626;border-radius:.8rem;background:rgba(10,10,10,.82)}
+  .gbd-matchup-table>tbody>tr{display:block;width:100%;overflow:hidden;border:1px solid #26242e;border-radius:0;background:rgba(10,10,10,.82)}
   .gbd-matchup-table>tbody>tr[hidden]{display:none!important}
   .gbd-matchup-table>tbody>tr>td{display:block;width:100%;min-width:0;padding:.8rem!important;border:0!important;overflow-wrap:anywhere}
-  .gbd-matchup-table>tbody>tr>td:not(:first-child){border-top:1px solid #262626!important}
+  .gbd-matchup-table>tbody>tr>td:not(:first-child){border-top:1px solid #26242e!important}
   .gbd-matchup-table>tbody>tr>td::before,.gbd-affinity-table td::before{display:block;margin-bottom:.25rem;color:var(--ql-text-metadata);font-size:.75rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
   .gbd-matchup-table>tbody>tr>td:nth-child(1)::before{content:"Rank"}
   .gbd-matchup-table>tbody>tr>td:nth-child(2)::before{content:"Weapon"}
@@ -88,9 +88,9 @@
   .gbd-affinity-table{display:block;width:100%;min-width:0!important;table-layout:auto}
   .gbd-affinity-table colgroup,.gbd-affinity-table thead{display:none}
   .gbd-affinity-table tbody{display:grid;gap:.65rem}
-  .gbd-affinity-table tr{display:block!important;overflow:hidden;border:1px solid #262626;border-radius:.7rem}
+  .gbd-affinity-table tr{display:block!important;overflow:hidden;border:1px solid #26242e;border-radius:0}
   .gbd-affinity-table td{display:block;width:100%;min-width:0;padding:.7rem!important;border:0!important;overflow-wrap:anywhere}
-  .gbd-affinity-table td+td{border-top:1px solid #262626!important}
+  .gbd-affinity-table td+td{border-top:1px solid #26242e!important}
   .gbd-affinity-table td:nth-child(1)::before{content:"Affinity"}
   .gbd-affinity-table td:nth-child(2)::before{content:"Normalized damage"}
   .gbd-affinity-table td:nth-child(3)::before{content:"Damage by type"}

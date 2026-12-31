@@ -100,7 +100,7 @@ class QuestLogBrandIdentityTests(SimpleTestCase):
             self.base_web_template,
         )
 
-    def test_questlog_typography_uses_only_local_system_fonts(self):
+    def test_questlog_typography_uses_only_self_hosted_fonts(self):
         typography_sources = '\n'.join((
             self.base_template,
             self.base_web_template,
@@ -109,7 +109,10 @@ class QuestLogBrandIdentityTests(SimpleTestCase):
         ))
         self.assertNotIn('fonts.googleapis.com', typography_sources)
         self.assertNotIn('fonts.gstatic.com', typography_sources)
-        self.assertNotIn('@font-face', typography_sources)
+        faces = re.findall(r'@font-face\s*\{([^}]*)\}', typography_sources)
+        self.assertTrue(faces)
+        for face in faces:
+            self.assertRegex(face, r'src:\s*url\("/static/questlog_web/fonts/[\w-]+\.woff2"\)')
         self.assertNotRegex(typography_sources, r'font-family\s*:\s*Inter\b')
 
     def test_new_soulslike_surfaces_do_not_add_glyph_glow(self):

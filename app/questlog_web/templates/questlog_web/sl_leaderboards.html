@@ -3,31 +3,33 @@
 
 {% block web_content %}
 <style nonce="{{ request.csp_nonce }}">
-.lb-tab { padding:0.5rem 1rem; font-size:0.7rem; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:#6b7280; border-bottom:2px solid transparent; cursor:pointer; transition:all 0.15s; background:none; border-top:none; border-left:none; border-right:none; white-space:nowrap; }
-.lb-tab.active { color:#d97706; border-bottom-color:#d97706; }
-.cat-btn { padding:0.3rem 0.65rem; font-size:0.62rem; font-weight:700; border:1px solid rgba(255,255,255,0.1); border-radius:6px; color:#6b7280; cursor:pointer; background:transparent; transition:all 0.15s; white-space:nowrap; }
-.cat-btn:hover,.cat-btn.active { border-color:#d97706; color:#d97706; background:rgba(217,119,6,0.08); }
-.cat-section-label { font-size:0.58rem; font-weight:800; letter-spacing:0.14em; text-transform:uppercase; color:#374151; padding:0.25rem 0; }
+.lb-tab { padding:0.5rem 1rem; min-height:46px; font-size:1.05rem; font-weight:600; color:#9a9488; border-bottom:2px solid transparent; cursor:pointer; transition:all 0.15s; background:none; border-top:none; border-left:none; border-right:none; white-space:nowrap; }
+.lb-tab.active { color:#fff7e6; border-bottom-color:#5fdde5; }
+.cat-btn { min-height:44px; padding:0 .95rem; font-size:.95rem; font-weight:600; border:1px solid #4d466f; border-radius:0; color:#9a9488; cursor:pointer; background:transparent; transition:all 0.15s; white-space:nowrap; }
+.cat-btn:hover,.cat-btn.active { border-color:#c2a66b; color:#fff7e6; background:#2a2450; }
+.cat-section-label { font-family:var(--ql-font-display); font-size:1.25rem; font-weight:600; color:#d8bd7f; padding:0.25rem 0; }
 .lb-row { display:grid; align-items:center; padding:0.6rem 1rem; border-bottom:1px solid rgba(255,255,255,0.05); transition:background 0.15s; }
 .lb-row:hover { background:rgba(255,255,255,0.03); }
 .lb-row:last-child { border-bottom:none; }
-.rank { font-size:0.8rem; font-weight:900; color:#4b5563; width:2rem; flex-shrink:0; }
-.rank.gold   { color:#f59e0b; }
-.rank.silver { color:#9ca3af; }
+.rank { font-size:1rem; font-weight:900; color:#5b566c; width:2rem; flex-shrink:0; }
+.rank.gold   { color:#c2a66b; }
+.rank.silver { color:#a9a396; }
 .rank.bronze { color:#cd7c2f; }
-.tier-badge { font-size:0.58rem; font-weight:700; text-transform:uppercase; padding:0.1rem 0.35rem; border-radius:3px; }
+.tier-badge { font-size:.8rem; font-weight:700; padding:.1rem .4rem; border-radius:0; }
 .game-badge { background:rgba(251,146,60,0.15); color:#fb923c; }
 .err-badge  { background:rgba(167,139,250,0.15); color:#a78bfa; }
 .live-badge { background:rgba(16,185,129,0.14); color:#34d399; border:1px solid rgba(16,185,129,0.28); }
 /* Tournament card */
-.tourn-card { background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.07); border-radius:14px; overflow:hidden; transition:all 0.15s; }
+.tourn-card { background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.07); border-radius:0; overflow:hidden; transition:all 0.15s; }
 .tourn-card:hover { border-color:rgba(255,255,255,0.15); }
 .tourn-active { border-color:rgba(217,119,6,0.4) !important; box-shadow:0 0 20px rgba(217,119,6,0.08); }
 .ql-scrollbar-hidden { scrollbar-width:none; }
-.lb-grid-cols { grid-template-columns:2rem 1fr 7rem 6rem 6rem 5rem; }
+.lb-grid-cols { grid-template-columns:2.5rem 1fr 8rem 7rem 8rem 6rem; }
+.lb-scroll { overflow-x:auto; }
+@media (max-width:767px) { .lb-scroll > div { min-width:640px; } }
 </style>
 
-<div class="max-w-4xl mx-auto px-3 py-4">
+<div class="max-w-7xl mx-auto px-4 sm:px-8 py-4">
 
   <!-- Header -->
   <div class="flex items-center gap-2 text-xs text-gray-600 mb-2">
@@ -108,7 +110,7 @@
     </div>
 
     <!-- Table -->
-    <div class="bg-neutral-900 rounded-xl overflow-hidden border border-neutral-800">
+    <div class="lb-scroll bg-neutral-900 rounded-xl border border-neutral-800" tabindex="0" role="region" aria-label="Leaderboard">
       <div class="grid lb-grid-cols px-4 py-2 border-b border-white/5 text-[10px] font-bold uppercase tracking-widest text-gray-600"
            id="table-header">
         <span>#</span><span>Player</span>

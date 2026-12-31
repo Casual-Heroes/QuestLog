@@ -743,17 +743,10 @@ class Phase6ComparisonSurfaceTests(SimpleTestCase):
     def test_run_detail_actions_wrap_without_overlapping_the_title(self):
         detail = (TEMPLATES / "sl_run_detail.html").read_text(encoding="utf-8")
 
-        self.assertIn(
-            'class="mb-4"',
-            detail,
-        )
-        self.assertIn(
-            "mt-3 flex w-full flex-wrap items-center gap-2",
-            detail,
-        )
+        self.assertIn('class="ql-run-head"', detail)
+        self.assertIn('class="ql-btns mt-3"', detail)
         self.assertIn('aria-label="Run actions"', detail)
         self.assertIn("flex max-w-full items-start gap-2", detail)
-        self.assertIn("whitespace-nowrap", detail)
         self.assertIn("linked_build_action.url", detail)
         self.assertIn("linked_build_action.label", detail)
 

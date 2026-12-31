@@ -1,8 +1,8 @@
 {% extends "questlog_web/base_web.html" %}
 {% block title %}Search {{ wiki_adapter.display_name }} | QuestLog{% endblock %}
 {% block extra_css %}<style nonce="{{ request.csp_nonce }}">
-  .gws{min-height:calc(100vh - 64px);background:#0b0d0a;color:#eee8d7}.gws-shell{max-width:1180px;margin:auto;padding:28px 18px 64px}.gws-card{border:1px solid #34372c;border-radius:14px;background:#151812;padding:18px}.gws-card:hover{border-color:#C8A85A}
-  .gws-field{min-height:48px;border:1px solid #596046;border-radius:10px;background:#10130e!important;color:#fff!important;padding:0 14px;caret-color:#C8A85A}.gws-field::placeholder{color:#817b69}.gws-field:-webkit-autofill{-webkit-text-fill-color:#fff;box-shadow:0 0 0 1000px #10130e inset}.gws-focus:focus-visible{outline:3px solid #C8A85A;outline-offset:3px}
+  .gws{min-height:calc(100vh - 64px);background:#0b0d0a;color:#eee8d7}.gws-shell{max-width:1180px;margin:auto;padding:28px 18px 64px}.gws-card{border:1px solid #34372c;border-radius:0;background:#151812;padding:18px}.gws-card:hover{border-color:#C8A85A}
+  .gws-field{min-height:48px;border:1px solid #596046;border-radius:0;background:#10130e!important;color:#fff!important;padding:0 14px;caret-color:#C8A85A}.gws-field::placeholder{color:#817b69}.gws-field:-webkit-autofill{-webkit-text-fill-color:#fff;box-shadow:0 0 0 1000px #10130e inset}.gws-focus:focus-visible{outline:3px solid #C8A85A;outline-offset:3px}
 </style>{% endblock %}
 {% block web_content %}<main id="main-content" class="gws"><div class="gws-shell">
   <nav aria-label="Breadcrumb" class="text-xs text-[#9f977e]"><a class="gws-focus hover:text-white" href="{% url 'questlog_web_wiki_home' game_slug=wiki_adapter.route_slug %}">{{ wiki_adapter.display_name }}</a><span aria-hidden="true"> / </span><span aria-current="page">Search</span></nav>

@@ -125,29 +125,29 @@
 
 <style nonce="{{ request.csp_nonce }}">
 .workshop-page { color: #fff; }
-.workshop-summary { display: flex; min-height: 8.3rem; flex-direction: column; justify-content: flex-end; border: 1px solid #292524; border-radius: .85rem; background: #111; padding: 1rem; transition: border-color .16s, transform .16s; }
-.workshop-summary:hover { border-color: #525252; transform: translateY(-1px); }
-.workshop-summary span { color: #d4d4d4; font-size: .62rem; font-weight: 900; letter-spacing: .12em; text-transform: uppercase; }
+.workshop-summary { display: flex; min-height: 8.3rem; flex-direction: column; justify-content: flex-end; border: 1px solid #292524; border-radius: 0; background: #111; padding: 1rem; transition: border-color .16s, transform .16s; }
+.workshop-summary:hover { border-color: #5b566c; transform: translateY(-1px); }
+.workshop-summary span { color: #c9c3b6; font-size: .62rem; font-weight: 900; letter-spacing: .12em; text-transform: uppercase; }
 .workshop-summary strong { margin-top: .2rem; color: #fff; font-size: 1.9rem; line-height: 1; }
 .workshop-summary small { margin-top: .55rem; color: #bdbdbd; font-size: .67rem; line-height: 1.25; }
 .workshop-summary.is-live { background: linear-gradient(145deg, rgba(6,78,59,.24), #111 62%); }
 .workshop-summary.is-draft { background: linear-gradient(145deg, rgba(76,29,149,.22), #111 62%); }
 .workshop-summary.is-tested { background: linear-gradient(145deg, rgba(14,116,144,.19), #111 62%); }
 .workshop-summary.is-shared { background: linear-gradient(145deg, rgba(180,83,9,.2), #111 62%); }
-.workshop-card { position: relative; overflow: hidden; border: 1px solid #292524; border-radius: 1rem; background: linear-gradient(145deg, rgba(23,23,23,.98), rgba(10,10,10,.98)); box-shadow: 0 16px 38px rgba(0,0,0,.2); }
+.workshop-card { position: relative; overflow: hidden; border: 1px solid #292524; border-radius: 0; background: linear-gradient(145deg, rgba(23,23,23,.98), rgba(10,10,10,.98)); box-shadow: 0 16px 38px rgba(0,0,0,.2); }
 .workshop-card-accent { position: absolute; inset: 0; pointer-events: none; opacity: .12; }
-.workshop-card-accent.is-elden_ring { background: radial-gradient(circle at 100% 0, #f59e0b, transparent 46%); }
+.workshop-card-accent.is-elden_ring { background: radial-gradient(circle at 100% 0, #c2a66b, transparent 46%); }
 .workshop-card-accent.is-err { background: radial-gradient(circle at 100% 0, #8b5cf6, transparent 46%); }
 .workshop-card-accent.is-nrftw { background: radial-gradient(circle at 100% 0, #e11d48, transparent 46%); }
 .workshop-card-accent.is-mortal_shell_2 { background: radial-gradient(circle at 100% 0, #dc2626, transparent 46%); }
 .workshop-card-accent.is-remnant_2 { background: radial-gradient(circle at 100% 0, #9333ea, transparent 46%); }
-.workshop-card-accent.is-crimson_desert { background: radial-gradient(circle at 100% 0, #d97706, transparent 46%); }
+.workshop-card-accent.is-crimson_desert { background: radial-gradient(circle at 100% 0, #a88c52, transparent 46%); }
 .workshop-card-accent.is-enshrouded { background: radial-gradient(circle at 100% 0, #eab308, transparent 46%); }
-.workshop-game-group { border: 1px solid #262626; border-radius: .9rem; background: rgba(10,10,10,.3); padding: 1rem; }
+.workshop-game-group { border: 1px solid #26242e; border-radius: 0; background: rgba(10,10,10,.3); padding: 1rem; }
 .workshop-game-group-heading { display: flex; align-items: center; gap: .7rem; margin-bottom: .85rem; padding: 0 .15rem; }
 .workshop-game-group-heading h3 { color: #f5f5f5; font-size: .8rem; font-weight: 800; }
-.workshop-game-count { margin-left: auto; color: #a3a3a3; font-size: .66rem; font-weight: 700; }
-.workshop-game, .workshop-status { display: inline-flex; align-items: center; gap: .35rem; border: 1px solid #404040; border-radius: 999px; padding: .28rem .56rem; color: #f5f5f5; font-size: .6rem; font-weight: 900; letter-spacing: .08em; text-transform: uppercase; }
+.workshop-game-count { margin-left: auto; color: #a9a396; font-size: .66rem; font-weight: 700; }
+.workshop-game, .workshop-status { display: inline-flex; align-items: center; gap: .35rem; border: 1px solid #3d3a48; border-radius: 999px; padding: .28rem .56rem; color: #f5f5f5; font-size: .6rem; font-weight: 900; letter-spacing: .08em; text-transform: uppercase; }
 .workshop-game.is-err { border-color: rgba(167,139,250,.45); color: #ddd6fe; }
 .workshop-game.is-nrftw { border-color: rgba(251,113,133,.45); color: #fecdd3; }
 .workshop-game.is-mortal_shell_2 { border-color: rgba(248,113,113,.45); color: #fecaca; }
@@ -158,20 +158,20 @@
 .workshop-status.is-tested { border-color: rgba(34,211,238,.4); color: #a5f3fc; }
 .workshop-status.is-draft { border-color: rgba(167,139,250,.4); color: #ddd6fe; }
 .workshop-live-dot { width: .4rem; height: .4rem; border-radius: 999px; background: #34d399; box-shadow: 0 0 0 .18rem rgba(52,211,153,.12); }
-.workshop-evidence { display: flex; min-height: 5.2rem; align-items: center; justify-content: space-between; gap: 1rem; border-left: 3px solid #8b5cf6; border-radius: .7rem; background: rgba(46,16,101,.18); padding: .9rem 1rem; }
+.workshop-evidence { display: flex; min-height: 5.2rem; align-items: center; justify-content: space-between; gap: 1rem; border-left: 3px solid #8b5cf6; border-radius: 0; background: rgba(46,16,101,.18); padding: .9rem 1rem; }
 .workshop-evidence.is-in_use { border-left-color: #34d399; background: rgba(6,78,59,.18); }
 .workshop-evidence.is-tested { border-left-color: #22d3ee; background: rgba(14,116,144,.14); }
-.workshop-evidence.is-archived { border-left-color: #737373; background: rgba(38,38,38,.45); }
-.workshop-evidence-action, .workshop-open-action, .workshop-more-action { display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; gap: .4rem; border-radius: .5rem; font-size: .68rem; font-weight: 900; transition: .16s ease; }
-.workshop-evidence-action { border: 1px solid #525252; background: #171717; padding: .58rem .72rem; color: #fff; }
-.workshop-evidence-action:hover { border-color: #a3a3a3; }
-.workshop-actions { border-top: 1px solid #262626; background: rgba(10,10,10,.65); }
-.workshop-open-action { background: #f59e0b; padding: .62rem .8rem; color: #171717; }
-.workshop-open-action:hover { background: #fbbf24; }
-.workshop-more-action { width: 2.2rem; height: 2.2rem; border: 1px solid #404040; color: #d4d4d4; }
+.workshop-evidence.is-archived { border-left-color: #9a9488; background: rgba(38,38,38,.45); }
+.workshop-evidence-action, .workshop-open-action, .workshop-more-action { display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; gap: .4rem; border-radius: 0; font-size: .68rem; font-weight: 900; transition: .16s ease; }
+.workshop-evidence-action { border: 1px solid #5b566c; background: #17161c; padding: .58rem .72rem; color: #fff; }
+.workshop-evidence-action:hover { border-color: #a9a396; }
+.workshop-actions { border-top: 1px solid #26242e; background: rgba(10,10,10,.65); }
+.workshop-open-action { background: #c2a66b; padding: .62rem .8rem; color: #17161c; }
+.workshop-open-action:hover { background: #e6d2a3; }
+.workshop-more-action { width: 2.2rem; height: 2.2rem; border: 1px solid #3d3a48; color: #c9c3b6; }
 .workshop-more-action:hover { border-color: #be123c; color: #fda4af; }
 .workshop-empty { background: radial-gradient(circle at top, rgba(245,158,11,.08), rgba(10,10,10,.35) 58%); }
-.active-spoiler { border-color: #f59e0b !important; background: rgba(180,83,9,.18); color: #fde68a !important; }
+.active-spoiler { border-color: #c2a66b !important; background: rgba(180,83,9,.18); color: #fde68a !important; }
 @media (max-width: 560px) {
   .workshop-summary { min-height: 7rem; }
   .workshop-summary small { display: none; }

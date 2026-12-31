@@ -24,8 +24,8 @@
   .ql-dashboard-post-markdown ol { list-style:decimal;padding-left:1.15rem;margin:.45rem 0 }
   .ql-dashboard-post-markdown li + li { margin-top:.2rem }
   .ql-dashboard-post-markdown blockquote { border-left:2px solid rgb(99 102 241);color:rgb(161 161 170);margin:.5rem 0;padding-left:.65rem }
-  .ql-dashboard-post-markdown pre { background:rgb(10 10 10);border:1px solid rgb(38 38 38);border-radius:.5rem;margin:.5rem 0;overflow:auto;padding:.65rem }
-  .ql-dashboard-post-markdown code { background:rgb(38 38 38);border-radius:.25rem;color:rgb(165 180 252);font-size:.7rem;padding:.1rem .25rem }
+  .ql-dashboard-post-markdown pre { background:rgb(10 10 10);border:1px solid rgb(38 38 38);border-radius:0;margin:.5rem 0;overflow:auto;padding:.65rem }
+  .ql-dashboard-post-markdown code { background:rgb(38 38 38);border-radius:0;color:rgb(165 180 252);font-size:.7rem;padding:.1rem .25rem }
   .ql-dashboard-post-markdown pre code { background:transparent;padding:0;white-space:pre }
   .ql-dashboard-post-markdown a { color:rgb(129 140 248);text-decoration:underline;text-underline-offset:2px }
   .ql-dashboard-post-markdown hr { border-color:rgb(63 63 70);margin:.6rem 0 }
@@ -53,7 +53,7 @@
 </style>
 <main class="pb-24 md:pb-12">
   <header class="ql-banner">
-    <div class="ql-banner-wash" aria-hidden="true">{% if member_home.active_run.cover_url %}<img src="{{ member_home.active_run.cover_url }}" alt="">{% endif %}{% for game in member_home.recent_games|slice:":4" %}{% if game.cover_url %}<img src="{{ game.cover_url }}" alt="">{% endif %}{% endfor %}</div>
+    <div class="ql-banner-wash" aria-hidden="true">{% if member_home.active_run.cover_url %}<img src="{{ member_home.active_run.cover_url }}" alt="">{% endif %}{% for journey in member_home.other_active_runs|slice:":3" %}{% if journey.cover_url %}<img src="{{ journey.cover_url }}" alt="">{% endif %}{% endfor %}{% for game in member_home.recent_games|slice:":2" %}{% if game.cover_url %}<img src="{{ game.cover_url }}" alt="">{% endif %}{% endfor %}</div>
     <div class="ql-wrap ql-banner-inner">
       <div>
         <h1><i class="fas fa-book-open text-amber-400" aria-hidden="true"></i> My QuestLog</h1>
@@ -63,7 +63,7 @@
           <a href="{% url 'questlog_web_soulslike_builder' %}" class="ql-btn">New build</a>
         </div>
       </div>
-      <div class="ql-fan" aria-hidden="true">{% for game in member_home.recent_games|slice:":4" %}{% if game.cover_url %}<img src="{{ game.cover_url }}" alt="">{% endif %}{% endfor %}</div>
+      <div class="ql-fan" aria-hidden="true">{% if member_home.active_run.cover_url %}<img src="{{ member_home.active_run.cover_url }}" alt="">{% endif %}{% for journey in member_home.other_active_runs|slice:":3" %}{% if journey.cover_url %}<img src="{{ journey.cover_url }}" alt="">{% endif %}{% endfor %}{% for game in member_home.recent_games|slice:":2" %}{% if game.cover_url %}<img src="{{ game.cover_url }}" alt="">{% endif %}{% endfor %}</div>
     </div>
   </header>
 
@@ -172,169 +172,105 @@
       {% endif %}
     </section>
 
-    <section aria-labelledby="returning-heading" class="mt-10">
-      <div class="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p class="text-xs font-bold uppercase tracking-[0.16em] text-cyan-400">Since You Were Here</p>
-          <h2 id="returning-heading" class="mt-1 text-2xl font-bold text-white">Your progress and the activity around it</h2>
-        </div>
-        <a href="{% url 'questlog_web_feed' %}" class="text-xs font-bold text-gray-500 transition hover:text-white">Open community feed</a>
-      </div>
-
-      <div class="mt-4 grid gap-4 lg:grid-cols-3">
-        <article class="overflow-hidden rounded-2xl border border-cyan-500/15 bg-gradient-to-br from-cyan-950/20 to-neutral-900">
-          <div class="border-b border-neutral-800 px-5 py-4">
-            <p class="text-[10px] font-bold uppercase tracking-[0.14em] text-cyan-400">Most Recent Completion</p>
-            <h3 class="mt-1 text-base font-bold text-white">Your latest finished Journey</h3>
+    <section aria-labelledby="returning-heading">
+      <div class="ql-sec"><h2 id="returning-heading">Since You Were Here</h2><a href="{% url 'questlog_web_feed' %}">Open community feed</a></div>
+      <p class="sr-only">Your progress and the activity around it</p>
+      {% if return_state.completed_journey %}
+      <article class="ql-card">
+        {% if return_state.completed_journey.cover_url %}<img src="{{ return_state.completed_journey.cover_url }}" alt="" class="ql-card-art">{% endif %}
+        <div class="ql-card-body">
+          <span class="ql-kicker">Most Recent Completion · {{ return_state.completed_journey.game_label }}</span>
+          <h3>{{ return_state.completed_journey.name }}</h3>
+          <div class="ql-figs">
+            <div><span>Finished</span><strong>{{ return_state.completed_journey.completed_label }}</strong></div>
+            <div><span>Deaths</span><strong>{{ return_state.completed_journey.deaths }}</strong><span class="sr-only">deaths recorded</span></div>
           </div>
-          {% if return_state.completed_journey %}
-          <a href="/soulslike/runs/{{ return_state.completed_journey.token }}/" class="group block p-5">
-            <div class="flex gap-4">
-              <div class="h-24 w-16 shrink-0 overflow-hidden rounded-lg border border-neutral-700 bg-black">
-                {% if return_state.completed_journey.cover_url %}<img src="{{ return_state.completed_journey.cover_url }}" alt="" class="h-full w-full object-cover">{% endif %}
-              </div>
-              <div class="min-w-0">
-                <span class="block text-[10px] font-bold uppercase tracking-[0.12em] text-cyan-300">{{ return_state.completed_journey.game_label }}</span>
-                <span class="mt-1 block text-base font-bold text-white transition group-hover:text-cyan-200">{{ return_state.completed_journey.name }}</span>
-                <span class="mt-2 block text-xs text-gray-500">Finished {{ return_state.completed_journey.completed_label }}</span>
-                <span class="mt-1 block text-xs text-gray-500">{{ return_state.completed_journey.deaths }} deaths recorded</span>
-              </div>
-            </div>
-          </a>
-          {% else %}
-          <div class="p-5 text-sm leading-relaxed text-gray-500">Your latest completed Journey will appear here when you finish one.</div>
-          {% endif %}
-        </article>
-
-        <article class="rounded-2xl border border-indigo-500/15 bg-gradient-to-br from-indigo-950/20 to-neutral-900">
-          <div class="border-b border-neutral-800 px-5 py-4">
-            <p class="text-[10px] font-bold uppercase tracking-[0.14em] text-indigo-400">Around Your Games</p>
-            <h3 class="mt-1 text-base font-bold text-white">Player updates</h3>
-            <p class="mt-1 text-xs text-gray-500">A fresh mix of player posts every time you refresh.</p>
-          </div>
-          <div class="divide-y divide-neutral-800 px-5">
-            {% for post in return_state.recent_posts %}
-            <article class="py-4">
-              <div class="flex items-center gap-3">
-                {% if post.author_avatar %}<img src="{{ post.author_avatar }}" alt="" class="h-9 w-9 shrink-0 rounded-full object-cover">{% else %}<span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-indigo-500/15 text-xs font-bold text-indigo-300">{{ post.author_name|slice:":1"|upper }}</span>{% endif %}
-                <div class="min-w-0 flex-1"><div class="flex flex-wrap items-center gap-2 text-xs"><a href="/u/{{ post.author_username }}/" class="font-bold text-gray-200 hover:text-white">{% if post.is_own %}You{% else %}{{ post.author_name }}{% endif %}</a>{% if post.game_name %}<span class="max-w-full truncate rounded-full bg-indigo-500/10 px-2 py-0.5 text-[10px] font-semibold text-indigo-300">{{ post.game_name }}</span>{% endif %}</div><p class="mt-0.5 text-[10px] text-gray-600">{{ post.created_label }}</p></div>
-              </div>
-              <div class="ql-dashboard-post-preview mt-3"><div data-rich-markdown class="ql-dashboard-post-markdown">{{ post.content|default:"Shared an update" }}</div></div>
-              <div class="mt-3 text-right"><a href="{{ post.url }}" class="text-[11px] font-bold text-indigo-300 hover:text-indigo-200">Read post <i class="fas fa-arrow-right ml-1" aria-hidden="true"></i></a></div>
-            </article>
-            {% empty %}
-            <div class="py-6 text-sm leading-relaxed text-gray-500">No recent player posts are connected to your games yet.</div>
-            {% endfor %}
-          </div>
-        </article>
-
-        <article class="rounded-2xl border border-violet-500/15 bg-gradient-to-br from-violet-950/20 to-neutral-900">
-          <div class="border-b border-neutral-800 px-5 py-4">
-            <p class="text-[10px] font-bold uppercase tracking-[0.14em] text-violet-400">Your Communities</p>
-            <h3 class="mt-1 text-base font-bold text-white">Latest community updates</h3>
-            <p class="mt-1 text-xs text-gray-500">Recent posts from communities you have joined.</p>
-          </div>
-          <div class="divide-y divide-neutral-800 px-5">
-            {% for update in return_state.community_updates %}
-            <article class="py-4">
-              <div class="flex items-center gap-3">
-                {% if update.community_icon %}<img src="{{ update.community_icon }}" alt="" class="h-9 w-9 shrink-0 rounded-lg object-cover">{% else %}<span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-violet-500/15 text-violet-300"><i class="fas fa-shield-halved" aria-hidden="true"></i></span>{% endif %}
-                <div class="min-w-0 flex-1"><a href="{{ update.url }}" class="block truncate text-xs font-bold text-gray-200 hover:text-white">{{ update.community_name }}</a><p class="mt-0.5 text-[10px] text-gray-600">{{ update.author_name }} · {{ update.created_label }}</p></div>
-              </div>
-              <div class="ql-dashboard-post-preview mt-3"><div data-rich-markdown class="ql-dashboard-post-markdown">{{ update.content|default:"Shared a community update" }}</div></div>
-              <div class="mt-3 text-right"><a href="{{ update.url }}" class="text-[11px] font-bold text-violet-300 hover:text-violet-200">Read community post <i class="fas fa-arrow-right ml-1" aria-hidden="true"></i></a></div>
-            </article>
-            {% empty %}
-            <div class="py-6 text-sm leading-relaxed text-gray-500">Join a QuestLog community to see its latest updates here.</div>
-            {% endfor %}
-          </div>
-        </article>
-      </div>
-
-      <article class="mt-4 rounded-2xl border border-emerald-500/15 bg-gradient-to-br from-emerald-950/20 via-neutral-900 to-neutral-900 p-5 sm:p-6">
-        <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <p class="text-[10px] font-bold uppercase tracking-[0.14em] text-emerald-400">Upcoming Sessions</p>
-            <h3 class="mt-1 text-lg font-bold text-white">Plans you joined and sessions that fit your games</h3>
-            <p class="mt-1 text-xs text-gray-500">Recommendations use favorite and Play Together games. They are suggestions, not confirmed plans.</p>
-          </div>
-          <a href="{% url 'questlog_web_lfg_calendar' %}" class="text-xs font-bold text-emerald-300 hover:text-emerald-200">Open calendar</a>
-        </div>
-        <div class="mt-4 grid gap-5 lg:grid-cols-2">
-          <div>
-            <h4 class="text-xs font-bold uppercase tracking-[0.12em] text-gray-400">You are attending</h4>
-            <div class="mt-2 space-y-2">
-              {% for session in return_state.registered_sessions %}
-              <a href="{{ session.url }}" class="flex items-center gap-3 rounded-xl border border-neutral-800 bg-neutral-950/60 p-3 transition hover:border-emerald-500/35">
-                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-300"><i class="fas {% if session.kind == 'community' %}fa-calendar-days{% else %}fa-user-group{% endif %}" aria-hidden="true"></i></span>
-                <span class="min-w-0 flex-1"><span class="block truncate text-sm font-bold text-white">{{ session.title }}</span><span class="mt-0.5 block truncate text-xs text-gray-500">{{ session.game_name }} · {{ session.starts_label }}</span></span>
-                <span class="shrink-0 text-[10px] font-bold uppercase tracking-[0.1em] text-emerald-400">{{ session.context }}</span>
-              </a>
-              {% empty %}
-              <div class="rounded-xl border border-dashed border-neutral-700 px-4 py-5 text-sm text-gray-500">You have no upcoming QuestLog sessions yet.</div>
-              {% endfor %}
-            </div>
-          </div>
-          <div>
-            <h4 class="text-xs font-bold uppercase tracking-[0.12em] text-gray-400">You may be interested</h4>
-            <div class="mt-2 space-y-2">
-              {% for session in return_state.recommended_sessions %}
-              <a href="{{ session.url }}" class="flex items-center gap-3 rounded-xl border border-neutral-800 bg-neutral-950/60 p-3 transition hover:border-indigo-500/35">
-                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-500/10 text-indigo-300"><i class="fas {% if session.kind == 'community' %}fa-calendar-days{% else %}fa-users{% endif %}" aria-hidden="true"></i></span>
-                <span class="min-w-0 flex-1"><span class="block truncate text-sm font-bold text-white">{{ session.title }}</span><span class="mt-0.5 block truncate text-xs text-gray-500">{{ session.game_name }} · {{ session.starts_label }}</span></span>
-                <span class="shrink-0 text-[10px] font-bold uppercase tracking-[0.1em] text-indigo-400">Suggested</span>
-              </a>
-              {% empty %}
-              <div class="rounded-xl border border-dashed border-neutral-700 px-4 py-5 text-sm text-gray-500">No scheduled sessions match your favorite or Play Together games right now.</div>
-              {% endfor %}
-            </div>
-          </div>
+          <div class="ql-btns"><a href="/soulslike/runs/{{ return_state.completed_journey.token }}/" class="ql-btn">View Journey</a></div>
         </div>
       </article>
-    </section>
-
-    <section aria-labelledby="together-heading" class="mt-10 rounded-2xl border border-emerald-500/20 bg-gradient-to-br from-emerald-950/20 via-neutral-900 to-neutral-900 p-5 sm:p-7">
-      <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p class="text-xs font-bold uppercase tracking-[0.16em] text-emerald-400">Play Together</p>
-          <h2 id="together-heading" class="mt-1 text-2xl font-bold text-white">Find people when the goal needs a group</h2>
+      {% else %}
+      <div class="ql-box"><h3>Most Recent Completion</h3><p>Your latest completed Journey will appear here when you finish one.</p></div>
+      {% endif %}
+      <div class="ql-trio mt-4">
+        <div class="ql-box">
+          <h3>Around Your Games</h3>
+          <p class="text-sm text-neutral-400">Player updates. A fresh mix of player posts every time you refresh.</p>
+          <div class="ql-post-list">
+            {% for post in return_state.recent_posts %}
+            <article>
+              <div class="flex items-center gap-3">
+                {% if post.author_avatar %}<img src="{{ post.author_avatar }}" alt="" class="h-10 w-10 shrink-0 rounded-full object-cover">{% else %}<span class="ql-mono h-10 w-10 shrink-0 rounded-full">{{ post.author_name|slice:":1"|upper }}</span>{% endif %}
+                <div class="min-w-0"><a href="/u/{{ post.author_username }}/" class="font-bold text-white">{% if post.is_own %}You{% else %}{{ post.author_name }}{% endif %}</a><small class="block text-gray-400">{% if post.game_name %}{{ post.game_name }} · {% endif %}{{ post.created_label }}</small></div>
+              </div>
+              <div class="ql-dashboard-post-preview mt-3"><div data-rich-markdown class="ql-dashboard-post-markdown">{{ post.content|default:"Shared an update" }}</div></div>
+              <a href="{{ post.url }}" class="mt-2 inline-flex min-h-[44px] items-center font-semibold ql-link">Read post</a>
+            </article>
+            {% empty %}
+            <p>No recent player posts are connected to your games yet.</p>
+            {% endfor %}
+          </div>
         </div>
-        <div class="flex flex-wrap gap-2">
-          <a href="{{ member_home.find_players_href|default:'/gamers/' }}" class="rounded-lg border border-neutral-700 px-3 py-2 text-xs font-bold text-gray-300 hover:text-white">Find Players{% if member_home.play_together_game %} for {{ member_home.play_together_game }}{% endif %}</a>
-          <a href="{% url 'questlog_web_lfg_create' %}" class="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-500">Start a Group</a>
+        <div class="ql-box">
+          <h3>Your Communities</h3>
+          <p class="text-sm text-neutral-400">Latest community updates</p>
+          <div class="ql-post-list">
+            {% for update in return_state.community_updates %}
+            <article>
+              <div class="flex items-center gap-3">
+                {% if update.community_icon %}<img src="{{ update.community_icon }}" alt="" class="h-10 w-10 shrink-0 object-cover">{% else %}<span class="ql-mono h-10 w-10 shrink-0"><i class="fas fa-shield-halved" aria-hidden="true"></i></span>{% endif %}
+                <div class="min-w-0"><a href="{{ update.url }}" class="font-bold text-white">{{ update.community_name }}</a><small class="block text-gray-400">{{ update.author_name }} · {{ update.created_label }}</small></div>
+              </div>
+              <div class="ql-dashboard-post-preview mt-3"><div data-rich-markdown class="ql-dashboard-post-markdown">{{ update.content|default:"Shared a community update" }}</div></div>
+              <a href="{{ update.url }}" class="mt-2 inline-flex min-h-[44px] items-center font-semibold ql-link">Read community post</a>
+            </article>
+            {% empty %}
+            <p>Join a QuestLog community to see its latest updates here.</p>
+            {% endfor %}
+          </div>
         </div>
       </div>
+    </section>
 
-      {% if member_home.active_group %}
-      <a href="/lfg/{{ member_home.active_group.share_token }}/" class="mt-5 flex items-center gap-3 rounded-xl border border-emerald-500/25 bg-neutral-950/70 p-4 transition hover:border-emerald-500/50">
-        <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-300"><i class="fas fa-user-group" aria-hidden="true"></i></span>
-        <span class="min-w-0 flex-1"><span class="block text-[10px] font-bold uppercase tracking-[0.14em] text-emerald-400">Your active group</span><span class="mt-1 block truncate text-sm font-bold text-white">{{ member_home.active_group.title }} · {{ member_home.active_group.game_name }}</span></span>
-        <strong class="text-sm text-emerald-300">{{ member_home.active_group.current_size }}/{{ member_home.active_group.group_size }}</strong>
-      </a>
-      {% endif %}
-
-      <div class="mt-5 grid gap-5 lg:grid-cols-2">
-        <div>
-          <div class="flex items-center justify-between gap-3"><h3 class="text-sm font-bold text-white">Groups for your games</h3><a href="{% url 'questlog_web_lfg_calendar' %}" class="text-xs font-semibold text-gray-500 hover:text-white">Open calendar</a></div>
-          {% if play_together.matching_groups %}
-          <div class="mt-3 space-y-2">
-            {% for group in play_together.matching_groups %}<a href="/lfg/{{ group.share_token }}/" class="flex items-center gap-3 rounded-xl border border-neutral-800 bg-neutral-950/60 p-3 transition hover:border-emerald-500/35"><span class="min-w-0 flex-1"><span class="block truncate text-xs text-gray-500">{{ group.game_name }}</span><span class="block truncate text-sm font-semibold text-white">{{ group.title }}</span></span><strong class="text-xs text-emerald-300">{{ group.current_size }}/{{ group.group_size }}</strong></a>{% endfor %}
-          </div>
-          {% else %}
-          <div class="mt-3 rounded-xl border border-dashed border-neutral-700 px-4 py-6 text-center"><p class="text-sm font-semibold text-gray-300">No groups match your games right now.</p><p class="mt-1 text-xs text-gray-600">Start one or check the calendar when you are ready.</p></div>
-          {% endif %}
+    <section aria-labelledby="sessions-heading">
+      <div class="ql-sec"><h2 id="sessions-heading">Upcoming Sessions</h2><a href="{% url 'questlog_web_lfg_calendar' %}">Open calendar</a></div>
+      <div class="ql-trio">
+        <div class="ql-box">
+          <h3>You are attending</h3>
+          {% for session in return_state.registered_sessions %}
+          <a href="{{ session.url }}" class="ql-row"><span><strong>{{ session.title }}</strong><small>{{ session.game_name }} · {{ session.starts_label }}</small></span><b>{{ session.context }}</b></a>
+          {% empty %}<p>You have no upcoming QuestLog sessions yet.</p>{% endfor %}
         </div>
+        <div class="ql-box">
+          <h3>You may be interested</h3>
+          <p class="text-sm text-neutral-400">Recommendations use favorite and Play Together games. They are suggestions, not confirmed plans.</p>
+          {% for session in return_state.recommended_sessions %}
+          <a href="{{ session.url }}" class="ql-row"><span><strong>{{ session.title }}</strong><small>{{ session.game_name }} · {{ session.starts_label }}</small></span><b>Suggested</b></a>
+          {% empty %}<p>No scheduled sessions match your favorite or Play Together games right now.</p>{% endfor %}
+        </div>
+      </div>
+    </section>
 
-        <div>
-          <div class="flex items-center justify-between gap-3"><div><h3 class="text-sm font-bold text-white">{% if member_people.suggestion_mode == 'matched' %}Players with something in common{% else %}Discover QuestLog players{% endif %}</h3><p class="mt-1 text-xs text-gray-500">{% if member_people.suggestion_mode == 'matched' %}Based on shared games, interests, communities, platforms, or playstyle.{% else %}A broader look at discoverable members across QuestLog.{% endif %}</p></div><a href="{% url 'questlog_web_gamers' %}" class="text-xs font-semibold text-gray-500 hover:text-white">See all</a></div>
-          <div class="mt-3 space-y-2">
-            {% if member_people.suggestion_mode == 'matched' %}{% for player in member_people.matched_gamers %}
-            <a href="/u/{{ player.username }}/" class="flex items-center gap-3 rounded-xl border border-neutral-800 bg-neutral-950/60 p-3 transition hover:border-indigo-500/35">{% if player.avatar_url %}<img src="{{ player.avatar_url }}" alt="" {% profile_avatar_attrs player %} class="h-10 w-10 rounded-full object-cover">{% else %}<span class="flex h-10 w-10 items-center justify-center rounded-full bg-indigo-500/15 text-xs font-bold text-indigo-300">{{ player.display_name|slice:":1"|upper }}</span>{% endif %}<span class="min-w-0 flex-1"><span class="block truncate text-sm font-semibold text-white">{{ player.display_name }}</span><span class="block truncate text-xs text-gray-500">{{ player.recommendation_reasons|join:" · " }}</span></span></a>
-            {% endfor %}{% else %}{% for player in member_people.discovery_gamers %}
-            <a href="/u/{{ player.username }}/" class="flex items-center gap-3 rounded-xl border border-neutral-800 bg-neutral-950/60 p-3 transition hover:border-indigo-500/35">{% if player.avatar_url %}<img src="{{ player.avatar_url }}" alt="" {% profile_avatar_attrs player %} class="h-10 w-10 rounded-full object-cover">{% else %}<span class="flex h-10 w-10 items-center justify-center rounded-full bg-indigo-500/15 text-xs font-bold text-indigo-300">{{ player.display_name|slice:":1"|upper }}</span>{% endif %}<span class="min-w-0 flex-1"><span class="block truncate text-sm font-semibold text-white">{{ player.display_name }}</span><span class="block truncate text-xs text-gray-500">@{{ player.username }}</span></span></a>
-            {% empty %}<div class="rounded-xl border border-dashed border-neutral-700 px-4 py-6 text-center text-sm text-gray-500">Complete your profile and games to improve player matching.</div>{% endfor %}{% endif %}
-          </div>
-          {% if not member_home.profile_ready %}<a href="{% url 'questlog_web_profile' %}#edit" class="mt-3 inline-flex text-xs font-bold text-indigo-300 hover:text-indigo-200">Add games, platforms, availability, and playstyle</a>{% endif %}
+    <section aria-labelledby="together-heading">
+      <div class="ql-sec"><h2 id="together-heading">Play Together</h2><a href="{% url 'questlog_web_gamers' %}">See all players</a></div>
+      <div class="ql-btns mb-4">
+        <a href="{% url 'questlog_web_lfg_create' %}" class="ql-btn ql-btn-gold">Start a Group</a>
+        <a href="{{ member_home.find_players_href|default:'/gamers/' }}" class="ql-btn">Find Players{% if member_home.play_together_game %} for {{ member_home.play_together_game }}{% endif %}</a>
+      </div>
+      <div class="ql-trio">
+        <div class="ql-box">
+          <h3>Groups for your games</h3>
+          {% if member_home.active_group %}<a href="/lfg/{{ member_home.active_group.share_token }}/" class="ql-row"><span><strong>{{ member_home.active_group.title }}</strong><small>Your active group · {{ member_home.active_group.game_name }}</small></span><b>{{ member_home.active_group.current_size }}/{{ member_home.active_group.group_size }}</b></a>{% endif %}
+          {% for group in play_together.matching_groups %}<a href="/lfg/{{ group.share_token }}/" class="ql-row"><span><strong>{{ group.title }}</strong><small>{{ group.game_name }}</small></span><b>{{ group.current_size }}/{{ group.group_size }}</b></a>
+          {% empty %}<p>No groups match your games right now. Start one or check the calendar when you are ready.</p>{% endfor %}
+        </div>
+        <div class="ql-box">
+          <h3>{% if member_people.suggestion_mode == 'matched' %}Players with something in common{% else %}Discover QuestLog players{% endif %}</h3>
+          {% if member_people.suggestion_mode == 'matched' %}{% for player in member_people.matched_gamers %}
+          <a href="/u/{{ player.username }}/" class="ql-row">{% if player.avatar_url %}<img src="{{ player.avatar_url }}" alt="" {% profile_avatar_attrs player %}>{% else %}<span class="ql-mono">{{ player.display_name|slice:":1"|upper }}</span>{% endif %}<span><strong>{{ player.display_name }}</strong><small>{{ player.recommendation_reasons|join:" · " }}</small></span></a>
+          {% endfor %}{% else %}{% for player in member_people.discovery_gamers %}
+          <a href="/u/{{ player.username }}/" class="ql-row">{% if player.avatar_url %}<img src="{{ player.avatar_url }}" alt="" {% profile_avatar_attrs player %}>{% else %}<span class="ql-mono">{{ player.display_name|slice:":1"|upper }}</span>{% endif %}<span><strong>{{ player.display_name }}</strong><small>@{{ player.username }}</small></span></a>
+          {% empty %}<p>Complete your profile and games to improve player matching.</p>{% endfor %}{% endif %}
+          {% if not member_home.profile_ready %}<a href="{% url 'questlog_web_profile' %}#edit" class="inline-flex min-h-[44px] items-center font-semibold ql-link">Add games, platforms, availability, and playstyle</a>{% endif %}
         </div>
       </div>
     </section>

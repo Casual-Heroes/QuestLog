@@ -6,17 +6,17 @@
 {% block extra_css %}
 {% if database_game == 'erv' %}{% include 'questlog_web/partials/vins_shared_responsive.html' %}{% endif %}
 <style nonce="{{ request.csp_nonce }}">
-.gwd-shell{color:var(--ql-text-primary);background:radial-gradient(circle at 82% 0,rgba(245,158,11,.08),transparent 28%),#0a0a0a;min-height:calc(100vh - 64px)}
+.gwd-shell{color:var(--ql-text-primary);background:radial-gradient(circle at 82% 0,rgba(245,158,11,.08),transparent 28%),#111113;min-height:calc(100vh - 64px)}
 .gwd-panel{background:linear-gradient(145deg,rgba(23,23,23,.98),rgba(6,6,6,.98))}
-.gwd-shell[data-game="elden_ring_convergence"]{background:radial-gradient(circle at 82% 0,rgba(56,189,248,.10),transparent 28%),#0a0a0a}
+.gwd-shell[data-game="elden_ring_convergence"]{background:radial-gradient(circle at 82% 0,rgba(56,189,248,.10),transparent 28%),#111113}
 .gwd-shell[data-game="elden_ring_convergence"] :is(.text-amber-300,.text-amber-400){color:#7dd3fc}
 .gwd-shell[data-game="elden_ring_convergence"] :is(.bg-amber-500,.hover\:bg-amber-400:hover){background-color:#38bdf8}
-.gwd-shell[data-game="erv"]{background:radial-gradient(circle at 82% 0,rgba(45,212,191,.10),transparent 28%),#0a0a0a}
+.gwd-shell[data-game="erv"]{background:radial-gradient(circle at 82% 0,rgba(45,212,191,.10),transparent 28%),#111113}
 .gwd-shell[data-game="erv"] :is(.text-amber-300,.text-amber-400){color:#5eead4}
 .gwd-shell[data-game="erv"] .erc-accent{color:#5eead4}
 .gwd-table{border-collapse:separate;border-spacing:0}
 .gwd-table th{position:sticky;top:0;background:#111;z-index:2}
-.gwd-weapon-icon{width:88px;height:88px;flex:none;border:1px solid #4b4330;border-radius:12px;background:#080808;object-fit:contain}
+.gwd-weapon-icon{width:88px;height:88px;flex:none;border:1px solid #4b4330;border-radius:0;background:#080808;object-fit:contain}
 @media(max-width:767px){
   .gwd-shell{overflow-x:hidden}
   .gwd-shell h1{font-size:2rem;line-height:2.35rem;overflow-wrap:anywhere}
@@ -27,12 +27,12 @@
   .gwd-table{display:block;width:100%;min-width:0}
   .gwd-table thead{display:none}
   .gwd-table tbody{display:grid;gap:.75rem}
-  .gwd-table tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.7rem;padding:.85rem;border:1px solid #262626;border-radius:.8rem;background:rgba(10,10,10,.75)}
+  .gwd-table tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.7rem;padding:.85rem;border:1px solid #26242e;border-radius:0;background:rgba(10,10,10,.75)}
   .gwd-table td{display:block;min-width:0;padding:0!important;border:0!important;overflow-wrap:anywhere}
   .gwd-table td.gwd-wide{display:none}
   .gwd-shell[data-game="elden_ring_convergence"] .gwd-table td.gwd-scaling{display:block}
   .gwd-shell[data-game="elden_ring_convergence"] .gwd-table td.gwd-scaling::before{content:"Scaling"}
-  .gwd-table td:first-child{grid-column:1/-1;padding-bottom:.65rem!important;border-bottom:1px solid #262626!important}
+  .gwd-table td:first-child{grid-column:1/-1;padding-bottom:.65rem!important;border-bottom:1px solid #26242e!important}
   .gwd-table td:not(:first-child)::before{display:block;margin-bottom:.2rem;color:var(--ql-text-metadata);font-size:.62rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
   .gwd-table td:nth-child(2)::before{content:"Attack rating"}
   .gwd-table td:nth-child(4)::before{content:"Status buildup"}

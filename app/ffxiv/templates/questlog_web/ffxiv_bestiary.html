@@ -4,11 +4,11 @@
 {% include "questlog_web/partials/ffxiv_hub_style.html" %}
 <style nonce="{{ request.csp_nonce }}">
 .xiv-beasts .beast-grid { display:grid; gap:.8rem; grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr)); }
-.xiv-beasts .beast-card { display:flex; align-items:center; gap:1rem; height:100%; padding:1rem; border:1px solid #414457; border-radius:.85rem; background:linear-gradient(115deg,#1c2436,#151521); color:#f6f4ed }
-.xiv-beasts a.beast-card:is(:hover,:focus-visible) { border-color:#f2cd85; background:#222c40 }
-.xiv-beasts .beast-card img { flex:none; background:radial-gradient(closest-side,#374259,transparent) }
+.xiv-beasts .beast-card { display:flex; align-items:center; gap:1rem; height:100%; padding:1rem; border:1px solid #423c50; border-radius:0; background:linear-gradient(115deg,#231e2d,#17141e); color:#f6f4ed }
+.xiv-beasts a.beast-card:is(:hover,:focus-visible) { border-color:#f2cd85; background:#292436 }
+.xiv-beasts .beast-card img { flex:none; background:radial-gradient(closest-side,#3d354f,transparent) }
 .xiv-beasts .beast-number { display:block; font-size:.72rem; letter-spacing:.12em; color:#f2cd85; text-transform:uppercase }
-.xiv-beasts .beast-name { display:block; font:600 1.35rem Georgia,serif; margin:.25rem 0 }
+.xiv-beasts .beast-name { display:block; font:600 1.35rem var(--ql-font-display); margin:.25rem 0 }
 .xiv-beasts .beast-place { font-size:.88rem; color:#cad6ed }
 .xiv-beasts .beast-profile { flex-wrap:wrap; padding:clamp(1rem,3vw,2.5rem); gap:2rem }
 .xiv-beasts .beast-profile div { flex:1 1 18rem; max-width:68ch; line-height:1.65 }

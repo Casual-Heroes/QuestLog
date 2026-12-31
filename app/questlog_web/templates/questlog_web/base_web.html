@@ -259,7 +259,7 @@ body.text-white, #ql-main-content { color: var(--ql-text-primary) !important; }
 }
 :where(button, input, select, textarea):disabled,
 [aria-disabled="true"] {
-  color: #a3a3a3 !important;
+  color: #a9a396 !important;
   opacity: 0.7;
 }
 @media (min-width: 1024px) {
@@ -379,6 +379,8 @@ body.text-white, #ql-main-content { color: var(--ql-text-primary) !important; }
           {% include 'questlog_web/partials/topbar_context_label.html' %}
         </span>
       </div>
+
+      {% include "questlog_web/partials/top_nav.html" %}
 
       <!-- Desktop: current context, global wiki search, and one useful action. -->
       <div class="hidden min-w-0 flex-1 items-center gap-4 xl:flex">
@@ -596,7 +598,6 @@ body.text-white, #ql-main-content { color: var(--ql-text-primary) !important; }
     </div>
 
   </div>
-    {% include "questlog_web/partials/top_nav.html" %}
   {% endif %}
 </header>
 {% endblock %}
