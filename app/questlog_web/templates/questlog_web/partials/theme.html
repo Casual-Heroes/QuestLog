@@ -147,6 +147,12 @@ html body { background-color:#111113; }
 #ql-main-content .workshop-game-group-heading h3 { font-family:var(--ql-font-display); font-size:1.5rem; color:#fff7e6; }
 #ql-main-content .workshop-summary { border-radius:0; border:1px solid #4d466f; border-top:3px solid #c2a66b; background:linear-gradient(180deg,#1a2148,#0e1230); }
 #ql-main-content .workshop-summary strong { font-family:var(--ql-font-display); font-size:2.4rem; }
+/* Card action rows wrap, so no control is clipped when the card is narrow. */
+#ql-main-content .ql-panel :is(.workshop-actions,.journey-actions,.community-build-card .border-t,.community-journey-card .border-t),
+#ql-main-content .ql-panel .workshop-actions > div { flex-wrap:wrap; }
+@media (max-width:480px) {
+  .ql-panel-cover { display:none; }
+}
 @media (max-width:640px) {
   .ql-panel-cover { flex-basis:72px; width:72px; margin-left:.6rem; }
   #ql-main-content .ql-panel :is(h2,h3) { font-size:1.3rem; }
