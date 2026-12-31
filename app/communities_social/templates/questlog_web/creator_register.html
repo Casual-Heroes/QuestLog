@@ -76,6 +76,7 @@
               picker.hidden = false;
             })();
           </script>
+          <a class="cp-btn" href="{% url 'questlog_web_creators' %}">Browse creators</a>
           {% if profile %}<a class="cp-btn primary" href="{% url 'questlog_web_creator_profile' web_user.username %}">{% if profile.allow_discovery %}View public page{% else %}Preview hidden page{% endif %}</a>{% endif %}
         </div>
       </header>

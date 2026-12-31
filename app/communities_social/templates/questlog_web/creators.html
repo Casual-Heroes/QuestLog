@@ -21,7 +21,7 @@
     <p>Find streamers, guide makers, mod creators and community hosts in one place. Discover games they play, watch their latest content and see when they stream.</p>
     <div class="cp-actions">
       <a href="#browse-creators" class="cp-btn primary">Explore creators →</a>
-      {% if web_user %}<a href="{% url 'questlog_web_creator_studio' %}" class="cp-btn">Manage my profile</a>{% else %}<a href="/register/?next={% url 'questlog_web_creator_studio' %}" class="cp-btn">Create my profile</a>{% endif %}
+      {% if web_user %}<a href="{% url 'questlog_web_creator_studio' %}" class="cp-btn">Creator Studio</a>{% else %}<a href="/register/?next={% url 'questlog_web_creator_studio' %}" class="cp-btn">Create my profile</a>{% endif %}
       <button type="button" id="activateLiveFilterBtn" class="cp-btn">Who is live?</button>
     </div>
   </div>
