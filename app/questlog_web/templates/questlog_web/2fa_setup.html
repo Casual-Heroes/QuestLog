@@ -63,10 +63,11 @@
 [data-csp-style-ea22f4dea430] { background:#0b0f17;border:1px solid #1f2937;border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:6px;font-family:monospace;color:#a5b4fc;font-size:14px;text-align:center }
 [data-csp-style-21dd53b02957] { display:block;text-align:center;margin-top:20px;padding:12px;background:#6366f1;color:#fff;font-weight:700;font-size:14px;border-radius:10px;text-decoration:none }
 </style>
+{% include "questlog_web/partials/auth_theme.html" %}
 {% endblock %}
 
 {% block web_content %}
-<div class="ql-login-page">
+<div class="ql-login-page ql-auth-page">
   <div class="ql-login-card">
 
     <div class="ql-login-logo">🔐</div>

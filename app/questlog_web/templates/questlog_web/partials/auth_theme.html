@@ -1,0 +1,76 @@
+<style nonce="{{ request.csp_nonce }}">
+/* Shared look for sign-in, sign-up and account pages. Load after page styles. Mobile rules are at the end. */
+.auth-shell, .ql-auth-page { background: #111113; color: #e8e2d3; }
+.auth-shell::before { background: rgba(143,91,255,.16); }
+.auth-shell::after { background: rgba(95,221,229,.09); }
+
+.auth-shell h1, .auth-shell h2, .ql-auth-page h1 {
+  font-family: "EB Garamond", Georgia, serif; font-weight: 600; letter-spacing: 0; line-height: 1.12; color: #fff7e6;
+}
+.ql-auth-page h1 { font-size: 2rem; margin-bottom: .6rem; text-align: center; }
+.auth-eyebrow { color: #7fd4dc; }
+.auth-lead { color: #e4dfd2; }
+.auth-life-note, .auth-back-link, .auth-mobile-back-link { color: #b4aec0; }
+
+.auth-card, .ql-auth-page > div {
+  background: linear-gradient(180deg, #1c1836, #15131f);
+  border: 1px solid #4d466f; border-top: 3px solid #c2a66b; border-radius: 6px;
+  box-shadow: 0 24px 60px rgba(0,0,0,.35);
+}
+.auth-preview, .auth-email-option, .auth-dev-options, .auth-game-picker { border-color: #4d466f; border-radius: 6px; }
+.auth-card-mark { border-color: #c2a66b; border-radius: 6px; background: transparent; color: #c2a66b; }
+.ql-check-icon, .ql-login-logo, [data-csp-style-1923d5345355] { display: none; }
+
+.auth-card-subtitle, .auth-oauth-note, .auth-field-hint, .auth-password-rules, .auth-footer,
+.auth-secondary-action p, .auth-forgot, .auth-benefits small, .auth-game-picker-copy,
+.ql-auth-page p { color: #c3c8e4; }
+.auth-card-subtitle, .auth-oauth-note, .auth-field-hint, .auth-password-rules, .auth-footer,
+.auth-secondary-action p, .auth-forgot, .auth-benefits small { font-size: .875rem; }
+.auth-footer a, .auth-forgot, .auth-secondary-action a, .ql-auth-page a { color: #b9a4ff; }
+
+.auth-field label, .ql-auth-page label {
+  color: #e8e2d3; font-size: .95rem; font-weight: 600; letter-spacing: 0; text-transform: none;
+}
+.auth-field input, .auth-field textarea, .ql-auth-page input:not([type="hidden"]) {
+  box-sizing: border-box; width: 100%; min-height: 48px; font-size: 1rem;
+  background: #101015; border: 1px solid #5a5282; border-radius: 4px; color: #f4efe2;
+}
+.auth-field input:focus, .auth-field textarea:focus, .ql-auth-page input:focus {
+  border-color: #c2a66b; box-shadow: 0 0 0 3px rgba(194,166,107,.25);
+}
+.auth-field input::placeholder, .auth-field textarea::placeholder, .ql-auth-page input::placeholder { color: #8f89a6; }
+.auth-password-toggle { min-width: 44px; min-height: 44px; right: .25rem; color: #c3c8e4; }
+.auth-password-wrap input { padding-right: 3.25rem; }
+
+.auth-primary, .ql-auth-page button[type="submit"], .ql-auth-page [data-csp-style-21dd53b02957] {
+  min-height: 50px; background: #c2a66b; color: #111113; border: 2px solid #c2a66b; border-radius: 4px; font-weight: 800;
+}
+.auth-primary:hover, .ql-auth-page button[type="submit"]:hover { background: #d8bd7f; }
+.auth-sso a, .auth-password-row button, .auth-verification button { min-height: 50px; border-radius: 4px; }
+.ql-auth-page a { display: inline-flex; min-height: 44px; align-items: center; justify-content: center; }
+.ql-auth-page :focus-visible { outline: 2px solid #c4b5fd; outline-offset: 2px; }
+
+/* The sign-in and sign-up pages size themselves by their container. */
+@container (max-width: 920px) {
+  .auth-layout .auth-card { order: -1; }
+}
+@container (max-width: 600px) {
+  .auth-layout { width: min(100% - 1rem, 540px); gap: 1.5rem; padding: .75rem 0 2rem; }
+  .auth-layout .auth-card { padding: 1.25rem 1rem; }
+  .auth-card-mark { display: none; }
+  /* Sign-in has nothing to do in the preview, so phones skip it. Sign-up keeps its game picker. */
+  .auth-layout:not(.auth-register-layout) .auth-preview { display: none; }
+  .auth-email-body { padding: .85rem .7rem; }
+  .auth-secondary-action a, .auth-forgot { display: flex; min-height: 44px; align-items: center; justify-content: center; }
+  .auth-game-chips button, .auth-game-tool-action { min-height: 44px; font-size: .85rem; }
+  .auth-game-tool-actions { grid-template-columns: 1fr; }
+  .auth-game-tool-action strong { font-size: .9rem; white-space: normal; }
+  .auth-game-tool-action small, .auth-preview-actions small { font-size: .8rem; white-space: normal; }
+  .auth-game-search-wrap input { font-size: 1rem; }
+}
+@media (max-width: 480px) {
+  .ql-auth-page { align-items: flex-start; padding: 12px 8px 32px; }
+  .ql-auth-page > div { padding: 24px 16px; }
+  .ql-auth-page h1 { font-size: 1.7rem; }
+}
+</style>
