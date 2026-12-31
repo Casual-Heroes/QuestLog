@@ -1747,44 +1747,88 @@ def _linked_build_url_with_journey(build_url, journey_token):
     )
 
 
-_MEMBER_BUILD_TABLES = {
-    'sl_er_builds': 'Elden Ring',
-    'sl_err_builds': 'Elden Ring Reforged',
-    'sl_builds_v2': '',
-    'ms2_builds': 'Mortal Shell II',
-    'r2_builds': 'Remnant II',
-    'cd_builds': 'Crimson Desert',
-}
+# (table, extra equality filters, player-facing game label)
+_MEMBER_BUILD_SOURCES = (
+    ('sl_er_builds', {}, 'Elden Ring'),
+    ('sl_err_builds', {}, 'Elden Ring Reforged'),
+    ('sl_builds_v2', {'game_key': 'no_rest_for_the_wicked'}, 'No Rest for the Wicked'),
+    ('ms2_builds', {}, 'Mortal Shell II'),
+    ('r2_builds', {}, 'Remnant II'),
+    ('cd_builds', {}, 'Crimson Desert'),
+    ('sl_wiki_builds', {'game_id': 'dragons_dogma_2'}, "Dragon's Dogma 2"),
+    ('sl_wiki_builds', {'game_id': 'enshrouded'}, 'Enshrouded'),
+)
+
+
+def _member_build_table(name, filters):
+    """Describe the columns read from one build table, for SQLAlchemy queries."""
+    return sql_table(
+        name,
+        *(column(field) for field in
+          ('user_id', 'name', 'is_public', 'updated_at', *filters)),
+    )
+
+
+def _member_build_criteria(source, user_id, filters):
+    """Scope a build query to its owner and game."""
+    return [source.c.user_id == user_id] + [
+        source.c[field] == value for field, value in filters.items()
+    ]
+
+
+def _count_member_builds(user_id, tables):
+    """Count the member's saved builds across every supported game."""
+    total = 0
+    for table_name, filters, _label in _MEMBER_BUILD_SOURCES:
+        if table_name not in tables:
+            continue
+        source = _member_build_table(table_name, filters)
+        try:
+            with get_db_session() as db:
+                total += int(db.execute(
+                    select(func.count()).select_from(source).where(
+                        *_member_build_criteria(source, user_id, filters),
+                    )
+                ).scalar() or 0)
+        except SQLAlchemyError:
+            logger.warning(
+                'My QuestLog build count unavailable for %s',
+                table_name,
+                exc_info=True,
+            )
+    return total
 
 
 def _recent_member_builds(user_id, tables, limit=4):
     """Return the member's most recently saved builds across supported games."""
     from .game_artwork import igdb_preferred_portrait_url
-    from .soulslike_games import journey_game_label
 
     found = []
-    for table_name, label in _MEMBER_BUILD_TABLES.items():
+    for table_name, filters, game_label in _MEMBER_BUILD_SOURCES:
         if table_name not in tables:
             continue
+        source = _member_build_table(table_name, filters)
         try:
             with get_db_session() as db:
-                rows = db.execute(text(
-                    f"SELECT * FROM {table_name} WHERE user_id=:uid "
-                    "ORDER BY updated_at DESC LIMIT :lim"
-                ), {'uid': user_id, 'lim': limit}).fetchall()
-            for row in rows:
-                data = dict(row._mapping)
-                game_label = label or journey_game_label(
-                    data.get('game') or data.get('game_slug') or data.get('game_key'),
-                )
+                rows = db.execute(
+                    select(source.c.name, source.c.is_public, source.c.updated_at)
+                    .where(*_member_build_criteria(source, user_id, filters))
+                    .order_by(source.c.updated_at.desc())
+                    .limit(limit)
+                ).all()
+            for name, is_public, updated_at in rows:
                 found.append({
-                    'name': str(data.get('name') or 'Saved build'),
+                    'name': str(name or 'Saved build'),
                     'game_label': game_label,
-                    'is_public': bool(data.get('is_public')),
-                    'updated_at': int(data.get('updated_at') or 0),
+                    'is_public': bool(is_public),
+                    'updated_at': int(updated_at or 0),
                 })
-        except Exception:
-            logger.warning('My QuestLog recent builds unavailable for %s', table_name, exc_info=True)
+        except (SQLAlchemyError, TypeError, ValueError):
+            logger.warning(
+                'My QuestLog recent builds unavailable for %s',
+                table_name,
+                exc_info=True,
+            )
     found = sorted(found, key=lambda build: build['updated_at'], reverse=True)[:limit]
     for build in found:
         build['cover_url'] = igdb_preferred_portrait_url(build['game_label'])
@@ -1847,6 +1891,7 @@ def _build_member_home_state(web_user):
                           'ms2_builds',
                           'r2_builds',
                           'cd_builds',
+                          'sl_wiki_builds',
                           'sl_user_preferences'
                       )
                 """)).fetchall()
@@ -2035,20 +2080,29 @@ def _build_member_home_state(web_user):
                         ).replace(' 0', ' ')
                         if activity_timestamp else ''
                     )
-                    other_rows = db.execute(text("""
-                        SELECT session_token, build_name, game_mode, game,
-                               COALESCE(session_start_ts, started_at),
-                               death_count
-                        FROM sl_collection_sessions
-                        WHERE user_id=:uid AND ended_at IS NULL
-                          AND COALESCE(is_archived, 0) != 2
-                          AND session_token != :featured_token
-                        ORDER BY COALESCE(session_start_ts, started_at) DESC
-                        LIMIT 3
-                    """), {
-                        'uid': user_id,
-                        'featured_token': row[0],
-                    }).fetchall()
+                    sessions = sql_table(
+                        'sl_collection_sessions',
+                        *(column(field) for field in (
+                            'user_id', 'session_token', 'build_name', 'game_mode',
+                            'game', 'session_start_ts', 'started_at', 'ended_at',
+                            'death_count', 'is_archived',
+                        )),
+                    )
+                    started = func.coalesce(
+                        sessions.c.session_start_ts, sessions.c.started_at,
+                    )
+                    other_rows = db.execute(
+                        select(
+                            sessions.c.session_token, sessions.c.build_name,
+                            sessions.c.game_mode, sessions.c.game,
+                            started, sessions.c.death_count,
+                        ).where(
+                            sessions.c.user_id == user_id,
+                            sessions.c.ended_at.is_(None),
+                            func.coalesce(sessions.c.is_archived, 0) != 2,
+                            sessions.c.session_token != row[0],
+                        ).order_by(started.desc()).limit(3)
+                    ).fetchall()
                     for other_row in other_rows:
                         other_state = load_journey_state(
                             db,
@@ -2095,23 +2149,9 @@ def _build_member_home_state(web_user):
                     }
 
         build_tables = {
-            'sl_er_builds', 'sl_err_builds', 'sl_builds_v2', 'ms2_builds',
-            'r2_builds', 'cd_builds',
+            table_name for table_name, _filters, _label in _MEMBER_BUILD_SOURCES
         } & available_soulslike_tables
-        build_count = 0
-        if build_tables:
-            with get_db_session() as db:
-                for table_name in sorted(build_tables):
-                    try:
-                        build_count += int(db.execute(text(
-                            f"SELECT COUNT(*) FROM {table_name} WHERE user_id=:uid"
-                        ), {'uid': user_id}).scalar() or 0)
-                    except SQLAlchemyError:
-                        logger.warning(
-                            'My QuestLog build count unavailable for %s',
-                            table_name,
-                            exc_info=True,
-                        )
+        build_count = _count_member_builds(user_id, build_tables)
 
         recent_builds = _recent_member_builds(user_id, build_tables)
 

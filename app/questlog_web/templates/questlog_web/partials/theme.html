@@ -100,3 +100,61 @@ html body { background-color:#111113; }
   #ql-main-content h1 { font-size:1.9rem; overflow-wrap:anywhere; }
 }
 </style>
+<style nonce="{{ request.csp_nonce }}">
+/* Every page, wiki and database: framed banner, section rules, tables and cards. */
+#ql-main-content .ql-auto-hero {
+  position:relative; overflow:hidden; isolation:isolate; padding:1.75rem 2rem; margin-bottom:1.5rem;
+  background:linear-gradient(120deg,#1b1735,#12101f 70%); border:1px solid #4d466f;
+  border-top:3px solid #c2a66b; border-bottom:3px double #c2a66b; border-radius:0;
+}
+#ql-main-content .ql-auto-hero h1 { font-size:clamp(2rem,3.6vw,3.4rem) !important; }
+.ql-auto-art { position:absolute; inset:0; z-index:-1; display:flex; justify-content:flex-end; pointer-events:none; }
+.ql-auto-art img { width:45%; height:100%; object-fit:cover; opacity:.3;
+  mask-image:linear-gradient(90deg,transparent,#000); -webkit-mask-image:linear-gradient(90deg,transparent,#000); }
+#ql-main-content main h2 { color:#fff7e6; }
+#ql-main-content table { border-collapse:collapse; }
+#ql-main-content thead th { font-family:var(--ql-font-display); font-size:1rem; color:#d8bd7f; border-bottom:3px double #c2a66b; }
+#ql-main-content tbody tr { border-bottom:1px solid #2c2840; }
+#ql-main-content tbody tr:hover { background:rgba(143,111,240,.09); }
+#ql-main-content a.rounded-xl.border, #ql-main-content a.rounded-2xl.border { transition:transform .18s, border-color .18s; }
+#ql-main-content a.rounded-xl.border:hover, #ql-main-content a.rounded-2xl.border:hover { transform:translateY(-3px); border-color:#c2a66b; }
+@media (max-width:767px) {
+  #ql-main-content .ql-auto-hero { padding:1.1rem 1rem; }
+  #ql-main-content table { font-size:.95rem; }
+}
+@media (prefers-reduced-motion:reduce) {
+  #ql-main-content a.rounded-xl.border:hover, #ql-main-content a.rounded-2xl.border:hover { transform:none; }
+}
+</style>
+<script nonce="{{ request.csp_nonce }}">
+/* Give each page's title block the banner, with that game's cover art. Pages that
+   already draw a banner or a large hero keep their own. */
+document.addEventListener('DOMContentLoaded', function () {
+  const content = document.getElementById('ql-main-content');
+  if (!content || content.querySelector('.ql-banner')) return;
+  const title = content.querySelector('h1');
+  if (!title) return;
+  const block = title.closest('header') || title.parentElement;
+  if (!block || block === content || block.tagName === 'MAIN' || block.offsetHeight > 420) return;
+  block.classList.add('ql-auto-hero');
+  const games = [
+    [/reforged|\/err\b|game=err/, 'Elden Ring Reforged'], [/remnant|\/r2\b/, 'Remnant II'],
+    [/wicked|nrftw/, 'No Rest for the Wicked'], [/mortal-shell/, 'Mortal Shell II'],
+    [/crimson/, 'Crimson Desert'], [/dragons-dogma|dd2/, "Dragon's Dogma 2"],
+    [/enshrouded/, 'Enshrouded'], [/ffxiv/, 'Final Fantasy XIV'], [/\/wow|warcraft/, 'World of Warcraft'],
+    [/helldivers/, 'Helldivers 2'], [/soulslike|elden|convergence|vins/, 'Elden Ring'],
+  ];
+  const address = (window.location.pathname + window.location.search).toLowerCase();
+  const match = games.find(entry => entry[0].test(address));
+  if (!match) return;
+  const art = document.createElement('div');
+  art.className = 'ql-auto-art';
+  art.setAttribute('aria-hidden', 'true');
+  const cover = document.createElement('img');
+  cover.alt = '';
+  cover.src = '/api/library/cover-fallback/?name=' + encodeURIComponent(match[1]);
+  cover.addEventListener('error', () => art.remove());
+  art.appendChild(cover);
+  block.prepend(art);
+});
+</script>
