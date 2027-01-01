@@ -19,6 +19,7 @@ const IS_ADMIN   = {{ is_admin|yesno:"true,false" }};
 const WEB_USER_ID = {{ web_user.id|default:"null" }};
 const INITIAL_COMMENTS = {{ comments|safe }};
 </script>
+<div class="ql-wrap pt-6">{% include "questlog_web/partials/ffxiv_navigation.html" %}</div>
 
 <!-- Breadcrumb + header -->
 <div class="bg-gradient-to-br from-neutral-900 via-neutral-900 to-indigo-950/30 border-b border-neutral-800 p-6 mb-6">

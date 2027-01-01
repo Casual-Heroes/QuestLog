@@ -170,7 +170,7 @@
         <span id="run-title-name" class="min-w-0 break-words">{{ build_name }}</span>
       </h1>
       <p class="ql-run-sub">
-        {% if game == 'err' or game_mode == 'err' %}Elden Ring Reforged{% elif game == 'elden_ring' %}Elden Ring{% elif game == 'nrftw' %}No Rest for the Wicked{% elif game == 'mortal_shell_2' %}Mortal Shell II{% elif game == 'crimson_desert' %}Crimson Desert{% elif game == 'remnant_2' %}Remnant II{% elif game == 'dragons_dogma_2' %}Dragon's Dogma 2{% else %}Game{% endif %}
+        {% if game == 'err' or game_mode == 'err' %}Elden Ring Reforged{% elif game == 'elden_ring' %}Elden Ring{% elif game == 'nrftw' %}No Rest for the Wicked{% elif game == 'mortal_shell_2' %}Mortal Shell II{% elif game == 'crimson_desert' %}Crimson Desert{% elif game == 'remnant_2' %}Remnant II{% elif game == 'dragons_dogma_2' %}Dragon's Dogma 2{% elif game == 'enshrouded' %}Enshrouded{% else %}Game{% endif %}
         <span id="run-journey-cycle" class="ml-2 {% if is_owner %}font-bold text-amber-300{% endif %}">New Game</span>
         {% if is_hardcore %}<span class="ml-2 text-red-500 font-bold text-[10px] uppercase">Hardcore</span>{% endif %}
         {% if not is_active %}<span class="ml-2 text-gray-400">Completed</span>{% elif is_owner %}<span class="ml-2 text-green-400 font-semibold"><span class="inline-block w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse mr-1"></span>Active</span>{% endif %}
@@ -253,7 +253,7 @@
     {% endif %}
 {% if web_user %}<div class="ql-btns mt-2">
     <button type="button"
-            data-context-post-game="{% if game == 'err' or game_mode == 'err' %}Elden Ring Reforged{% elif game == 'elden_ring' %}Elden Ring{% elif game == 'nrftw' %}No Rest for the Wicked{% elif game == 'mortal_shell_2' %}Mortal Shell II{% elif game == 'crimson_desert' %}Crimson Desert{% elif game == 'remnant_2' %}Remnant II{% elif game == 'dragons_dogma_2' %}Dragon's Dogma 2{% else %}Game{% endif %}"
+            data-context-post-game="{% if game == 'err' or game_mode == 'err' %}Elden Ring Reforged{% elif game == 'elden_ring' %}Elden Ring{% elif game == 'nrftw' %}No Rest for the Wicked{% elif game == 'mortal_shell_2' %}Mortal Shell II{% elif game == 'crimson_desert' %}Crimson Desert{% elif game == 'remnant_2' %}Remnant II{% elif game == 'dragons_dogma_2' %}Dragon's Dogma 2{% elif game == 'enshrouded' %}Enshrouded{% else %}Game{% endif %}"
             data-context-post-url="{{ request.get_full_path }}"
             class="ql-btn">
       <i class="fas fa-share-nodes mr-1" aria-hidden="true"></i>Post journey update

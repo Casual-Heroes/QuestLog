@@ -18,7 +18,7 @@
   {% if current_progress %}
   <section class="mb-8 rounded-2xl border border-blue-700/40 bg-blue-950/15 p-5">
     <div class="flex flex-col gap-4 sm:flex-row sm:items-center">
-      <img src="{% static 'img/legacy/Rare.png' %}" alt="Ranger" class="h-14 w-14 object-contain opacity-80">
+      <img src="{% static 'questlog_web/legacy/ranger.svg' %}" alt="Ranger" class="h-14 w-14 object-contain opacity-80">
       <div class="min-w-0 flex-1">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h2 class="text-sm font-bold text-white">You are {{ current_progress.needed }} Legacy from the Hall.</h2>
@@ -75,7 +75,7 @@
     {% endfor %}
   {% else %}
   <section class="mb-9 rounded-2xl border border-dashed border-neutral-700 bg-neutral-900/30 px-5 py-10 text-center">
-    <img src="{% static 'img/legacy/Rare.png' %}" alt="Ranger" class="mx-auto h-16 w-16 object-contain opacity-40 grayscale">
+    <img src="{% static 'questlog_web/legacy/ranger.svg' %}" alt="Ranger" class="mx-auto h-16 w-16 object-contain opacity-40 grayscale">
     <h2 class="mt-4 text-lg font-bold text-white">The first Ranger place is still open.</h2>
     <p class="mx-auto mt-2 max-w-md text-xs leading-5 text-gray-500">Someone will be first. When they reach 500 Legacy, this is where their story begins.</p>
   </section>

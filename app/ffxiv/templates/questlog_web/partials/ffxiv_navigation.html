@@ -1,8 +1,22 @@
-<nav aria-label="Final Fantasy XIV" class="{% if sidebar_mode %}grid gap-1{% else %}mb-5 flex flex-wrap gap-1 rounded-xl border border-neutral-800 bg-neutral-900 p-1{% endif %}">
-  <a href="{% url 'ffxiv' %}" {% if active_page == 'ffxiv' %}aria-current="page"{% endif %}
-     class="rounded-lg px-3 py-2.5 text-sm font-semibold hover:bg-neutral-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-400 {% if active_page == 'ffxiv' %}bg-indigo-950 text-indigo-200{% else %}text-gray-300{% endif %}">FFXIV Home</a>
-  <a href="{% url 'ffxiv_collection' %}" {% if active_page == 'ffxiv_collection' %}aria-current="page"{% endif %}
-     class="rounded-lg px-3 py-2.5 text-sm font-semibold hover:bg-neutral-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-400 {% if active_page == 'ffxiv_collection' %}bg-indigo-950 text-indigo-200{% else %}text-gray-300{% endif %}">My Character</a>
-  <a href="{% url 'ffxiv_tools' %}" {% if active_page == 'ffxiv_tools' %}aria-current="page"{% endif %}
-     class="rounded-lg px-3 py-2.5 text-sm font-semibold hover:bg-neutral-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-400 {% if active_page == 'ffxiv_tools' %}bg-indigo-950 text-indigo-200{% else %}text-gray-300{% endif %}">All Tools</a>
-</nav>
+{% load ffxiv_nav %}{% ffxiv_nav as xiv_nav %}
+<style nonce="{{ request.csp_nonce }}">
+.xiv-nav { margin-bottom:1.25rem; }
+.xiv-nav nav { display:flex; gap:6px; overflow-x:auto; scrollbar-width:none; }
+.xiv-nav-tabs a { display:inline-flex; flex:none; min-height:46px; align-items:center; padding:0 18px; border:1px solid #57503c; color:#e8e2d3; font-weight:700; }
+.xiv-nav-tabs a:hover { border-color:#c2a66b; }
+.xiv-nav-tabs a[aria-current="page"] { background:#3a2f66; border-color:#8f6ff0; color:#fff7e6; }
+.xiv-nav .xiv-nav-tools { gap:0 1.4rem; margin-top:.5rem; border-bottom:1px solid #34323c; }
+.xiv-nav-tools a { display:inline-flex; flex:none; min-height:44px; align-items:center; border-bottom:3px solid transparent; color:#b4aec0; font-weight:600; }
+.xiv-nav-tools a:hover { color:#fff7e6; }
+.xiv-nav-tools a[aria-current="page"] { border-bottom-color:#7c9cff; color:#fff7e6; }
+@media (max-width:767px) { .xiv-nav-tabs a { padding:0 14px; } }
+</style>
+<div class="xiv-nav">
+  <nav aria-label="Final Fantasy XIV" class="xiv-nav-tabs">{% for tab in xiv_nav.tabs %}<a href="{{ tab.path }}{{ tab.fragment }}"{% if tab.is_current %} aria-current="page"{% endif %}>{{ tab.label }}</a>{% endfor %}</nav>
+  {% if xiv_nav.group_tools %}<nav aria-label="{{ xiv_nav.group_title }} tools" class="xiv-nav-tools">{% for tool in xiv_nav.group_tools %}<a href="{{ tool.path }}"{% if tool.is_current %} aria-current="page"{% endif %}>{{ tool.label }}</a>{% endfor %}</nav>{% endif %}
+</div>
+<script nonce="{{ request.csp_nonce }}">
+document.querySelectorAll('.xiv-nav [aria-current="page"]').forEach((link) => {
+  link.parentElement.scrollLeft = link.offsetLeft - link.parentElement.offsetLeft - 16;
+});
+</script>

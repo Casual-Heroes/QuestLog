@@ -230,6 +230,9 @@ def _builds_used_from_rows(db, play, rows, *, summaries=None, payloads=None):
                 build_id=row.get("build_id"),
                 fallback_name=play.get("run_name") or "",
             ) or {}
+        elif row.get("game_key") in {"dragons_dogma_2", "enshrouded"}:
+            # Wiki planner state has no Elden Ring class or weapon fields.
+            summary = {"name": payload.get("name") or play.get("run_name")}
         else:
             summary = summaries.get(row.get("id"))
             if summary is None:
@@ -527,7 +530,9 @@ def load_owned_play_sessions(db, user_id, run_token):
             except (TypeError, ValueError, json.JSONDecodeError):
                 payload = {}
             segment_payloads[segment.get("id")] = payload
-            if payload and segment.get("game_key") != "no_rest_for_the_wicked":
+            if payload and segment.get("game_key") not in {
+                "no_rest_for_the_wicked", "dragons_dogma_2", "enshrouded",
+            }:
                 summary_ids.append(segment.get("id"))
                 summary_payloads.append(payload)
         if summary_payloads:

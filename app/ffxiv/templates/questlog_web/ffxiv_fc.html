@@ -424,6 +424,12 @@ function switchTab(tab) {
   if (tab === 'clears') setClearView('grid');
 }
 
+// The FFXIV navigation links straight to duty clears.
+function openLinkedTab() {
+  if (location.hash === '#clears' && document.getElementById('panel-clears')) switchTab('clears');
+}
+window.addEventListener('hashchange', openLinkedTab);
+
 // ---- MEMBERS ----
 function renderMembers() {
   const grid = document.getElementById('members-grid');
@@ -863,6 +869,7 @@ document.addEventListener('DOMContentLoaded', function() {
   });
   document.getElementById('content-expansion-nav')?.addEventListener('change', renderClears);
   switchTab('members');
+  openLinkedTab();
 });
 </script>
 

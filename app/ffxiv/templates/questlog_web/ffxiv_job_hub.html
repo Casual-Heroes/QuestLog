@@ -6,6 +6,7 @@
 {% block web_content %}
 <script nonce="{{ request.csp_nonce }}">const CSRF_TOKEN = '{{ csrf_token }}';</script>
 
+<div class="ql-wrap pt-6">{% include "questlog_web/partials/ffxiv_navigation.html" %}</div>
 <!-- Header -->
 <div class="bg-gradient-to-br from-neutral-900 via-neutral-900 to-indigo-950/30 border-b border-neutral-800 p-6 mb-6">
   <div class="max-w-7xl mx-auto">

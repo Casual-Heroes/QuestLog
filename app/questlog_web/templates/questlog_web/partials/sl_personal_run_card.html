@@ -55,7 +55,7 @@
     <div class="flex flex-wrap gap-2">
       <a href="/soulslike/runs/{{ run.token }}/" class="journey-primary-action"><i class="fas fa-{% if run.is_active %}play{% else %}book-open{% endif %}" aria-hidden="true"></i>{% if run.is_active %}Resume Journey{% else %}Review Journey{% endif %}</a>
       {% if run.build_action %}<a href="{{ run.build_action.url }}" class="journey-secondary-action"><i class="fas fa-shield-halved" aria-hidden="true"></i>Open Build</a>{% endif %}
-      {% if run.game == 'ffxiv' %}<a href="/ffxiv/tools/journeys/{{ run.token }}/#goals" class="journey-secondary-action">Goals &amp; watchlist</a>{% else %}<a href="/soulslike/intelligence/sessions/{{ run.token }}/" class="journey-secondary-action"><i class="fas fa-clock-rotate-left" aria-hidden="true"></i>Sessions</a>{% endif %}
+      {% if run.game == 'ffxiv' %}<a href="/ffxiv/tools/journeys/{{ run.token }}/#goals" class="journey-secondary-action">Goals &amp; watchlist</a>{% else %}<a href="/soulslike/intelligence/sessions/{{ run.token }}/" class="journey-secondary-action"><i class="fas fa-clock-rotate-left" aria-hidden="true"></i>Sessions</a>{% if run.game != 'crimson_desert' and run.game != 'remnant_2' %}<a href="/soulslike/intelligence/boss-walls/{{ run.token }}/" class="journey-secondary-action"><i class="fas fa-bullseye" aria-hidden="true"></i>Boss walls</a>{% endif %}{% endif %}
     </div>
 
     <details class="journey-more relative">

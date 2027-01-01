@@ -40,6 +40,23 @@ MORTAL_SHELL_2_GAME_KEY = "mortal_shell_2"
 NRFTW_STATS = (
     "strength", "dexterity", "intelligence", "faith", "focus",
 )
+# Every game whose Journeys live in sl_collection_sessions and can be analyzed:
+# public scope -> (label, stored game, stored mode). Views, queries, and the
+# navigation all read this table, so a game is supported everywhere or nowhere.
+INTELLIGENCE_GAMES = {
+    "elden_ring": ("Elden Ring", "elden_ring", "vanilla"),
+    "err": ("Elden Ring Reforged", "elden_ring", "err"),
+    "nrftw": ("No Rest for the Wicked", "nrftw", "early_access"),
+    "mortal_shell_2": ("Mortal Shell II", "mortal_shell_2", "retail"),
+    "crimson_desert": ("Crimson Desert", "crimson_desert", "retail"),
+    "dragons_dogma_2": ("Dragon's Dogma 2", "dragons_dogma_2", "vanilla"),
+    "enshrouded": ("Enshrouded", "enshrouded", "retail"),
+}
+SUPPORTED_RUN_GAMES = tuple(dict.fromkeys(
+    game for _label, game, _mode in INTELLIGENCE_GAMES.values()
+))
+# Their build snapshots are wiki planner state, not Elden Ring equipment rows.
+WIKI_BUILD_GAMES = frozenset({"dragons_dogma_2", "enshrouded"})
 ANALYSIS_STATS = tuple(dict.fromkeys((*COMBAT_STATS, *NRFTW_STATS)))
 MAJOR_BOSS_TIERS = frozenset({"great_enemy", "legend", "demigod", "god"})
 REVISION_COMPARISON_MIN_SECONDS = 30 * 60
@@ -74,34 +91,38 @@ def _boss_identity(boss_key, boss_name):
     return f"name:{normalized.strip('-') or 'unknown'}"
 
 
+def intelligence_scope(game, game_mode=None):
+    """Return the public game scope for a stored Journey game and mode."""
+    if game in INTELLIGENCE_GAMES and game != "elden_ring":
+        return game
+    return "err" if game_mode == "err" else "elden_ring"
+
+
+def _row_scope(row):
+    return intelligence_scope(row.get("game"), row.get("game_mode"))
+
+
 def _run_mode(row):
-    if row.get("game") == "nrftw":
-        return "early_access"
-    if row.get("game") == MORTAL_SHELL_2_GAME_KEY:
-        return "retail"
-    if row.get("game") == "crimson_desert":
-        return "retail"
-    return "err" if row.get("game_mode") == "err" else "vanilla"
+    return INTELLIGENCE_GAMES[_row_scope(row)][2]
 
 
 def _run_game_key(row):
-    if row.get("game") == "nrftw":
-        return NRFTW_GAME_KEY
-    if row.get("game") == MORTAL_SHELL_2_GAME_KEY:
-        return MORTAL_SHELL_2_GAME_KEY
-    if row.get("game") == "crimson_desert":
-        return "crimson_desert"
-    return "err" if _run_mode(row) == "err" else "elden_ring"
+    scope = _row_scope(row)
+    return NRFTW_GAME_KEY if scope == "nrftw" else scope
 
 
 def _game_label(row):
-    if row.get("game") == "nrftw":
-        return "No Rest for the Wicked"
-    if row.get("game") == MORTAL_SHELL_2_GAME_KEY:
-        return "Mortal Shell II"
-    if row.get("game") == "crimson_desert":
-        return "Crimson Desert"
-    return "Elden Ring Reforged" if _run_mode(row) == "err" else "Elden Ring"
+    return INTELLIGENCE_GAMES[_row_scope(row)][0]
+
+
+def _mode_filter(scope):
+    """Return a fixed SQL fragment that keeps one game's modes together."""
+    if scope == "err":
+        return "game_mode='err'"
+    if scope == "elden_ring":
+        return "COALESCE(game_mode, 'vanilla')!='err'"
+    mode = INTELLIGENCE_GAMES[scope][2]
+    return f"COALESCE(game_mode, '{mode}')='{mode}'"
 
 
 def _session_deaths(row):
@@ -244,6 +265,13 @@ def _present_build_snapshot(
             "stats": recorded_stats,
             "archetype": " / ".join(item["label"] for item in primary),
             "detail": detail if include_detail else {},
+        }
+    if game in WIKI_BUILD_GAMES:
+        include_detail = False
+        summary = {
+            "name": str(snapshot.get("name") or fallback_name or "Linked build")[:200],
+            "description": "", "level": None, "class_name": "",
+            "rh1_name": "", "lh1_name": "",
         }
     detail = snapshot_detail(db, snapshot, game) if include_detail else None
     summary = detail or summary or snapshot_summary(db, snapshot)
@@ -393,7 +421,9 @@ def _load_run_build_segments(
     }
     segment_summaries = {}
     game_key = _run_game_key(row)
-    if not include_build_detail and game_key != NRFTW_GAME_KEY:
+    if not include_build_detail and game_key not in (
+        WIKI_BUILD_GAMES | {NRFTW_GAME_KEY}
+    ):
         summary_ids = [
             record.get("id") for record in records
             if segment_snapshots.get(record.get("id"))
@@ -585,11 +615,10 @@ def _load_run(db, user_id, token, *, include_build_detail=False):
         FROM sl_collection_sessions
         WHERE session_token=:token
           AND user_id=:user_id
-          AND game IN ('elden_ring', 'nrftw', 'mortal_shell_2', 'crimson_desert')
           AND COALESCE(is_archived, 0) != 2
         LIMIT 1
     """), {"token": token, "user_id": user_id}).mappings().first()
-    if not row:
+    if not row or (row.get("game") or "elden_ring") not in SUPPORTED_RUN_GAMES:
         return None
     row = dict(row)
 
@@ -1298,24 +1327,14 @@ def comparable_owned_runs(db, user_id, anchor_token):
         SELECT session_token, game, game_mode, build_name, started_at, ended_at
         FROM sl_collection_sessions
         WHERE session_token=:token AND user_id=:user_id
-          AND game IN ('elden_ring', 'nrftw', 'mortal_shell_2', 'crimson_desert')
           AND COALESCE(is_archived, 0) != 2
         LIMIT 1
     """), {"token": anchor_token, "user_id": user_id}).mappings().first()
-    if not anchor:
+    if not anchor or (
+        (anchor.get("game") or "elden_ring") not in SUPPORTED_RUN_GAMES
+    ):
         return None, []
-    if anchor.get("game") == "nrftw":
-        mode_filter = "game_mode='early_access'"
-    elif anchor.get("game") == MORTAL_SHELL_2_GAME_KEY:
-        mode_filter = "game_mode='retail'"
-    elif anchor.get("game") == "crimson_desert":
-        mode_filter = "game_mode='retail'"
-    else:
-        mode = "err" if anchor.get("game_mode") == "err" else "vanilla"
-        mode_filter = (
-            "game_mode='err'" if mode == "err"
-            else "COALESCE(game_mode, 'vanilla')!='err'"
-        )
+    mode_filter = _mode_filter(_row_scope(anchor))
     status_filter = "AND ended_at IS NOT NULL" if anchor.get("ended_at") is None else ""
     rows = db.execute(text(f"""
         SELECT session_token, build_name, started_at, ended_at,
@@ -2189,29 +2208,10 @@ def owned_run_trends(
     include_revision_detail=False,
 ):
     """Compute owner-only metrics over ended runs and a live checkpoint."""
-    game = (
-        "nrftw" if game == "nrftw"
-        else "crimson_desert" if game == "crimson_desert"
-        else MORTAL_SHELL_2_GAME_KEY
-        if game == MORTAL_SHELL_2_GAME_KEY
-        else "elden_ring"
-    )
-    game_mode = (
-        "early_access" if game == "nrftw"
-        else "retail" if game == "crimson_desert"
-        else "retail" if game == MORTAL_SHELL_2_GAME_KEY
-        else "err" if game_mode == "err" else "vanilla"
-    )
+    scope = intelligence_scope(game, game_mode)
+    game_label, game, game_mode = INTELLIGENCE_GAMES[scope]
     window = max(2, min(20, _integer(window, 10)))
-    if game == "nrftw":
-        mode_filter = "COALESCE(game_mode, 'early_access')='early_access'"
-    elif game in {MORTAL_SHELL_2_GAME_KEY, "crimson_desert"}:
-        mode_filter = "COALESCE(game_mode, 'retail')='retail'"
-    else:
-        mode_filter = (
-            "game_mode='err'" if game_mode == "err"
-            else "COALESCE(game_mode, 'vanilla')!='err'"
-        )
+    mode_filter = _mode_filter(scope)
     tokens = db.execute(text(f"""
         SELECT session_token
         FROM sl_collection_sessions
@@ -2254,13 +2254,7 @@ def owned_run_trends(
         "schema_version": "soulslike.run-trends.v1",
         "game": game,
         "game_mode": game_mode,
-        "game_label": (
-            "No Rest for the Wicked" if game == "nrftw"
-            else "Mortal Shell II" if game == MORTAL_SHELL_2_GAME_KEY
-            else "Crimson Desert" if game == "crimson_desert"
-            else "Elden Ring Reforged" if game_mode == "err"
-            else "Elden Ring"
-        ),
+        "game_label": game_label,
         "window_requested": window,
         "run_count": len(runs),
         "completed_run_count": sum(not run.get("is_active") for run in runs),

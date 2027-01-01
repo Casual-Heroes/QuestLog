@@ -1,0 +1,37 @@
+{# Shared header for the Journey report pages: game, title, actions and tabs. #}
+<style nonce="{{ request.csp_nonce }}">
+.ql-intel > * { margin-top:0; margin-bottom:0; }
+.ql-intel-crumbs { display:flex; flex-wrap:wrap; gap:.3rem .6rem; color:#a9a396; }
+.ql-intel-crumbs a { color:#7fd4dc; }
+.ql-intel .ql-pagehead-title .ql-tile-art { flex:0 0 76px; width:76px; border:2px solid var(--ql-acc,#c2a66b); }
+.ql-intel .ql-pagehead .ql-kicker { color:var(--ql-acc,#d8bd7f); }
+.ql-intel .ql-pagehead p { max-width:62rem; }
+.ql-intel .ql-tabs { border-bottom:1px solid #34323c; }
+.ql-intel .ql-box { border-left:4px solid var(--ql-acc,#c2a66b); overflow-wrap:anywhere; }
+#ql-main-content .ql-intel .ql-intel-h { display:flex; align-items:center; gap:.6rem; font-size:26px; color:#e8e2d3; }
+.ql-intel .ql-intel-h::before { content:""; flex:none; width:7px; height:7px; transform:rotate(45deg); background:#c2a66b; }
+.ql-intel .ql-intel-sub { margin-top:.15rem; color:#b4aec0; }
+.ql-intel select { width:100%; min-height:44px; padding:0 .8rem; border:1px solid #4d466f; background:#111113; color:#e8e2d3; }
+#ql-main-content .ql-intel .ql-btn:disabled { border-color:#57503c; background:#26242e; color:#b4aec0 !important; opacity:1; cursor:not-allowed; }
+.ql-intel summary { min-height:44px; display:flex; align-items:center; cursor:pointer; color:#7fd4dc; font-weight:600; }
+.ql-intel-wall { display:flex; flex-direction:column; gap:.9rem; }
+.ql-intel-wall > header { display:flex; flex-wrap:wrap; justify-content:space-between; gap:.5rem 1.5rem; }
+#ql-main-content .ql-intel-wall h3 { font-size:24px; color:#fff7e6; }
+.ql-intel-good { color:#7ddba3; } .ql-intel-bad { color:#ff9a8f; } .ql-intel-warn { color:#e6c27a; }
+.ql-intel-walls { display:grid; gap:1rem; margin-top:1rem; }
+.ql-intel-two { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr)); gap:1rem 2rem; }
+@media (max-width:767px) { .ql-intel .ql-pagehead-title .ql-tile-art { flex-basis:58px; width:58px; align-self:flex-start; } .ql-intel .ql-pagehead .ql-btns { width:100%; } #ql-main-content .ql-intel .ql-pagehead h1 { font-size:32px; } }
+</style>
+<div class="ql-intel-crumbs">
+  <a href="/soulslike/runs/">My Journeys</a><span>/</span>
+  {% if intel_run %}<a href="/soulslike/runs/{{ intel_run }}/">{{ intel_run_name }}</a><span>/</span>{% endif %}
+  <span>QuestLog Intelligence</span>
+</div>
+<header class="ql-pagehead">
+  <div class="ql-pagehead-title">{% include "questlog_web/partials/game_cover.html" with key=intelligence_game_scope only %}<div><span class="ql-kicker">{{ intelligence_game_label }}</span><h1>{{ intel_title }}</h1><p>{{ intel_intro }}</p></div></div>
+  {% if intel_run or linked_build.url %}<div class="ql-btns">
+    {% if linked_build and linked_build.url %}<a href="{{ linked_build.url }}" class="ql-btn">Open build</a>{% endif %}
+    {% if intel_run %}<a href="/soulslike/runs/{{ intel_run }}/" class="ql-btn ql-btn-gold">Open Journey</a>{% endif %}
+  </div>{% endif %}
+</header>
+{% include "questlog_web/partials/sl_intelligence_nav.html" %}

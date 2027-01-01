@@ -174,3 +174,17 @@ class HomeActivityTests(SimpleTestCase):
             self.assertTrue(all(a != b for a, b in zip(picks, picks[1:])))
         # A single open group stays visible instead of disappearing.
         self.assertEqual(shown[-1]['group']['url'], '/lfg/only/')
+
+    def test_every_legacy_rank_has_its_own_named_emblem(self):
+        from pathlib import Path
+
+        from django.template.loader import render_to_string
+
+        folder = Path(__file__).parent / 'questlog_web/static/questlog_web/legacy'
+        ranks = ('wanderer', 'ranger', 'warden', 'champion', 'ascendant')
+        for tier, name in enumerate(ranks, start=1):
+            html = render_to_string(
+                'questlog_web/partials/legacy_mark.html', {'tier': tier},
+            )
+            self.assertIn(f'questlog_web/legacy/{name}', html)
+            self.assertIn('game-icons.net', (folder / f'{name}.svg').read_text())
