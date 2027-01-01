@@ -370,10 +370,30 @@ def pickup_kind(item, world):
     return world.get('atlas_goods_kinds', {}).get(identifier, 'item')
 
 
+def greatsword_guide_marker(world: dict) -> dict | None:
+    """Expose the documented wagon without asserting that its chest spawns."""
+    guide = world.get('equipment_guides', {}).get('weapons:4000000')
+    if not guide or guide.get('status') != 'guide_documented_activation_unverified':
+        return None
+    point = guide.get('atlas')
+    if not point or ('weapons', 4000000) in pickup_index():
+        return None
+    return {
+        'id': 'convergence:guide:weapons:4000000', 'kind': 'weapon',
+        'category': 'weapons', 'item_id': 4000000, 'label': guide['name'],
+        'layer': point['layer'], 'x': point['x'], 'y': point['y'],
+        'description': 'Guide location · activation unverified',
+        'location': guide['location'], 'how_to_get': guide['instructions'],
+        'placement_provenance': guide['status'],
+    }
+
+
 @lru_cache(maxsize=1)
 def atlas_rows():
     world = world_data()
     result = []
+    if guide := greatsword_guide_marker(world):
+        result.append((guide, (), ('weapon',)))
     for row in (*world['markers'], *world.get('atlas_features', ())):
         loot = []
         for item in pickup_items(row):
@@ -454,7 +474,12 @@ def focus_url(marker):
 
 def present_marker(row, loot, kinds):
     item = {**row, 'kind': kinds[0], 'kinds': list(kinds)}
-    if row.get('boss_key'):
+    if row.get('placement_provenance') == 'guide_documented_activation_unverified':
+        from .catalog import detail_url, item_icon
+
+        item.update(url=detail_url(row['category'], row['item_id']),
+                    image_url=item_icon(row['category'], row['item_id']))
+    elif row.get('boss_key'):
         item['url'] = route('questlog_web_convergence_boss', args=[row['boss_key']])
     elif row.get('interior_map'):
         item['url'] = route('questlog_web_convergence_interiors') + '?' + urlencode({'map': row['interior_map']})
@@ -518,7 +543,10 @@ def map_markers(request):
             if not visible:
                 continue
         else:
-            if category or (not marker and kinds and row['kind'] not in kinds):
+            if category and (row.get('placement_provenance') != 'guide_documented_activation_unverified'
+                             or row.get('category') != category):
+                continue
+            if not marker and kinds and row['kind'] not in kinds:
                 continue
             visible = ()
         if query and not marker:
