@@ -621,3 +621,10 @@ type, both new social partials and the two-argument FFXIV job picker in
 the broadcast, ownership and community regression tests. Pair the positive
 route inventory with app.game_servers.tests.test_retired_palworld_page
 to keep the retired route absent. Isolated correction pending release.
+
+### January 1 · Share preview script check missed uppercase tags
+
+PR #281 CodeQL flagged the lowercase-only script expression in the test.
+Use the HTML parser and pin mixed-case tags, comments and quoted attributes
+with SharePathTests.test_mixed_case_script_elements. The page test still
+requires both scripts and checks their syntax. No runtime filter changed.

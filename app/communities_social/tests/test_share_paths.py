@@ -1,9 +1,9 @@
-import re
 from contextlib import nullcontext
 from inspect import unwrap
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from bs4 import BeautifulSoup
 from django.http import Http404
 from django.template.loader import render_to_string
 from django.test import RequestFactory, SimpleTestCase
@@ -17,6 +17,15 @@ from app.questlog_web.models import (
     PlatformType, WebCommunity, WebCommunityEvent, WebCommunityPost,
     WebLFGGroup, WebUser, WebUserBlock,
 )
+
+
+def community_scripts(html: str) -> list[str]:
+    document = BeautifulSoup(html, "html.parser")
+    scripts = (tag.get_text() for tag in document.find_all("script"))
+    return [
+        script for script in scripts
+        if "function communityBase()" in script or "function shareQuestLogLink(" in script
+    ]
 
 
 class SharePathTests(CommunityReplayMixin, SimpleTestCase):
@@ -44,6 +53,11 @@ class SharePathTests(CommunityReplayMixin, SimpleTestCase):
     def card(self, kind="posts", viewer=None):
         return preview(self.db, self.community, viewer, self.base, kind, 393)
 
+    def test_mixed_case_script_elements(self):
+        script = "function communityBase() {}"
+        html = f'<!-- <script>{script}</script> --><SCRIPT data-note=">">{script}</ScRiPt>'
+        self.assertEqual(community_scripts(html), [script])
+
     def test_real_routes_and_server_rendered_cards(self):
         for kind in ("posts", "events"):
             path = f"{self.base}{kind}/393/"
@@ -56,10 +70,7 @@ class SharePathTests(CommunityReplayMixin, SimpleTestCase):
                  patch("app.questlog_web.views_pages.render",
                        side_effect=lambda req, template, context: render_to_string(template, context)):
                 html = unwrap(match.func)(request, **match.kwargs)
-            scripts = [
-                script for script in re.findall(r"<script[^>]*>(.*?)</script>", html, re.S)
-                if "function communityBase()" in script or "function shareQuestLogLink(" in script
-            ]
+            scripts = community_scripts(html)
             self.assertEqual(len(scripts), 2)
             self.assertCommunityScripts(scripts)
             head = html.split("</head>")[0]
