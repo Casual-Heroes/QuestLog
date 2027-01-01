@@ -595,3 +595,11 @@ binding. Run app.test_er_err_weapon_catalog, app.test_er_err_armor_catalog,
 app.test_er_err_talisman_catalog and app.test_er_err_site_release together
 with equipment locations and scripts.security.test_er_base_map. Isolated
 candidate only. Preserve these tests in the research source inventories.
+
+### Convergence Greatsword guide missing from map search
+
+The weapon guide had a wagon location but the map indexed only native
+markers and features. Its native object begins disabled. Keep the guide
+searchable and visible at its documented position without recording an
+active pickup. Isolated candidate. Pin with GreatswordGuideTests in
+app.elden_ring_convergence.tests before release.
