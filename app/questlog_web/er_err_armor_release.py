@@ -58,6 +58,9 @@ def armor_release(game):
     if game == 'err':
         from .err_equipment_2391 import apply_equipment_projection
         payload = apply_equipment_projection(payload, 'armor')
+    if game == "elden_ring":
+        from .er_base_map import prepare_equipment
+        prepare_equipment(records)
     return payload
 
 

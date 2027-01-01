@@ -375,7 +375,8 @@ class ErErrSiteTemplateContractTests(SimpleTestCase):
             world_map,
         )
         self.assertIn(
-            "requested.length===1&&layers.has(markerHomeLayers[requested[0]])",
+            "if (!kindGroups && requested.length===1 && layers.has(markerHomeLayers[requested[0]])) "
+            "state.layer=markerHomeLayers[requested[0]];",
             world_map,
         )
         self.assertIn('id="er-show-all"', world_map)
@@ -401,8 +402,8 @@ class ErErrSiteTemplateContractTests(SimpleTestCase):
         self.assertIn("/api/soulslike/site-map/${game}/", world_map)
         self.assertIn('id="er-kinds"', world_map)
         self.assertIn("filter the markers you need", world_map)
-        self.assertIn("verified in-game icon", world_map)
-        self.assertIn("k.image_url", world_map)
+        self.assertIn("Each filter uses an in-game icon.", world_map)
+        self.assertIn("setMapImageSource(icon, kind.image_url)", world_map)
         self.assertNotIn("meta.get(k)?.icon", world_map)
         self.assertIn('id="er-zoom"', world_map)
         self.assertIn('data-pan="center"', world_map)
@@ -427,11 +428,17 @@ class ErErrSiteTemplateContractTests(SimpleTestCase):
             "app/questlog_web/templates/questlog_web/soulslike_weapon_detail.html"
         ).read_text()
         self.assertIn('How to get this weapon', weapon_detail)
-        self.assertIn('{{ source.description }}', weapon_detail)
-        self.assertIn('Show on map', weapon_detail)
-        self.assertNotIn('Verified acquisition', weapon_detail)
-        self.assertNotIn('Regulation-backed acquisition', weapon_detail)
-        self.assertNotIn('Item-lot weights are retained', weapon_detail)
+        partial = 'questlog_web/partials/equipment_acquisitions.html'
+        self.assertIn("{% include '" + partial + "' with", weapon_detail)
+        self.assertIn('acquisition_rows=weapon_acquisition acquisition_map_url=weapon_map_url', weapon_detail)
+        panel = (Path('app/questlog_web/templates') / partial).read_text()
+        self.assertIn('{{ source.description }}', panel)
+        self.assertIn('href="{{ acquisition_map_url }}"', panel)
+        self.assertIn('Show on map', panel)
+        for template in (weapon_detail, panel):
+            self.assertNotIn('Verified acquisition', template)
+            self.assertNotIn('Regulation-backed acquisition', template)
+            self.assertNotIn('Item-lot weights are retained', template)
         database = Path(
             "app/questlog_web/templates/questlog_web/soulslike_database.html"
         ).read_text()
@@ -523,54 +530,28 @@ class ErErrSiteTemplateContractTests(SimpleTestCase):
         self.assertIn('Seethewater Cave', rows[0]['description'])
         self.assertIn('Flamelost Knight spirit', rows[0]['description'])
 
-    @patch('app.questlog_web.er_err_site_release.release_manifest')
-    def test_err_map_payload_adds_flamelost_markers_once(self, manifest):
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            fixture = root / 'err-map.json'
-            fixture.write_text(json.dumps({
-                'game': 'err', 'canvas': 10496, 'layers': [],
-                'kinds': [{'id': 'weapon', 'count': 7}], 'markers': [],
-            }))
-            manifest.return_value = {
-                'maps': {'err': {'payload': 'err-map.json'}},
-                'icons': {}, 'assets': {},
-            }
-            with patch.object(release, 'release_root', return_value=root):
-                with patch.object(
-                    release, '_err_map_acquisition_supplement',
-                    return_value={},
-                ), patch.object(
-                    release, '_err_armor_acquisition_supplement',
-                    return_value={},
-                ), patch.object(
-                    release, 'armor_world_markers',
-                    return_value=(),
-                ), patch.object(
-                    release, 'talisman_world_markers',
-                    return_value=(),
-                ), patch.object(
-                    release, '_err_map_evidence_update',
-                    return_value={},
-                ), patch.multiple(
-                    release,
-                    # This fixture tests only interior entrance markers; real
-                    # installed map/catalog supplements must not enter it.
-                    err_piece_markers=lambda: (),
-                    _err_world_boss_markers_from_evidence=lambda: (),
-                    _err_replacement_boss_markers=lambda markers: (),
-                    weapon_world_markers=lambda game: (),
-                    _item_record_patch_markers=lambda game, markers: (),
-                ):
-                    release.map_payload.cache_clear()
-                    payload = release.map_payload('err')
-                self.assertEqual(payload['kinds'][0]['count'], 4)
-                self.assertEqual(
-                    [row['label'] for row in payload['markers']],
-                    [row['label'] for row in release.ERR_INTERIOR_ENTRANCE_MARKERS],
-                )
-                self.assertIs(payload, release.map_payload('err'))
-        release.map_payload.cache_clear()
+    def test_err_map_payload_adds_flamelost_markers_once(self):
+        # The matched atlas already includes these entrances. Verify the
+        # actual routed payload, independent of marker and filter order.
+        payload = release.map_payload('err')
+        self.assertEqual(payload['map_marker_release'], '2.3.11.3')
+        expected = {row['id']: row for row in release.ERR_INTERIOR_ENTRANCE_MARKERS}
+        self.assertEqual(len(expected), 4)
+        labels = {row['label'] for row in expected.values()}
+        entrances = [row for row in payload['markers']
+                     if row['id'] in expected or row['label'] in labels]
+        self.assertCountEqual([row['id'] for row in entrances], expected.keys())
+        for row in entrances:
+            for field in ('label', 'layer', 'x', 'y', 'kind', 'acquisition_source_type'):
+                self.assertEqual(row[field], expected[row['id']][field])
+            self.assertFalse(row.get('search_only'))
+        for kind, total in (('weapon', 6238), ('armor', 8227)):
+            entry, = [row for row in payload['kinds'] if row['id'] == kind]
+            visible = sum(not row.get('search_only') and kind in (row.get('kinds') or [row['kind']])
+                          for row in payload['markers'])
+            self.assertEqual(entry['count'], total)
+            self.assertEqual(visible, total)
+        self.assertIs(payload, release.map_payload('err'))
 
     @patch('app.questlog_web.views_pages.item_icon_url')
     def test_map_marker_uses_item_art_and_links(self, icon_url):

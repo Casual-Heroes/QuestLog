@@ -22,18 +22,23 @@ class ErErrWeaponCatalogTests(SimpleTestCase):
         err = weapon_release("err")
         self.assertEqual(er["source_archive_sha256"], SOURCE_ARCHIVE_SHA256)
         self.assertEqual(len(er["records"]), 548)
-        self.assertEqual(len(err["records"]), 602)
+        self.assertEqual(len(err["records"]), 603)
         self.assertEqual(er["release_summary"]["armaments"], 480)
         self.assertEqual(er["release_summary"]["ammunition"], 68)
-        self.assertEqual(err["release_summary"]["armaments"], 543)
-        self.assertEqual(err["release_summary"]["ammunition"], 59)
+        # The matched atlas ships individual records without a release_summary.
+        rows = catalog_rows("err", "weapons")
+        self.assertEqual(sum(row["kind"] == "Weapon" for row in rows), 544)
+        self.assertEqual(sum(row["kind"] == "Ammunition" for row in rows), 59)
+        longsword, = [row for row in rows if row["regulation_id"] == 67000000]
+        self.assertEqual((longsword["name"], longsword["kind"], longsword["weapon_type"]),
+                         ("Fire Knight's Longsword", "Weapon", "Light Greatsword"))
 
     def test_err_acquisition_upgrade_does_not_relabel_er_or_calculators(self):
         self.assertEqual(weapon_release("elden_ring")["version"], "1.17.3")
         self.assertEqual(weapon_release("err")["source_archive_sha256"],
-                         "f52eb814c5b86cfe56b264c54dcdb1e6280d7da5ab82cfbc7842825632460f46")
+                         "2e4111925afbd5fc920e45f74d1110909080148d922c18ba9070b953b0c75eed")
         self.assertEqual(weapon_release_versions("err"), {
-            "acquisition_version": "2.3.8.1", "calculation_version": "2.3.8.1",
+            "acquisition_version": "2.3.11.3", "calculation_version": "2.3.11.3",
             "calculation_upgrade_pending": False,
         })
         self.assertFalse(weapon_release_versions("elden_ring")["calculation_upgrade_pending"])
@@ -69,8 +74,8 @@ class ErErrWeaponCatalogTests(SimpleTestCase):
         for name in ("Scripture Wooden Shield", "Iron Roundshield"):
             row = next(row for row in catalog_rows("err", "weapons") if row["name"] == name)
             record = _public_record("err", {**row, "type": "weapons", "catalog_entity_type": "weapons"})
-            self.assertEqual(record["data"]["release_versions"]["acquisition_version"], "2.3.8.1")
-            self.assertEqual(record["data"]["release_versions"]["calculation_version"], "2.3.8.1")
+            self.assertEqual(record["data"]["release_versions"]["acquisition_version"], "2.3.11.3")
+            self.assertEqual(record["data"]["release_versions"]["calculation_version"], "2.3.11.3")
             self.assertTrue(record["data"]["acquisitions"])
             self.assertIn("/soulslike/database/", record["canonical_url"])
             if name == "Scripture Wooden Shield":
@@ -80,7 +85,7 @@ class ErErrWeaponCatalogTests(SimpleTestCase):
                 self.assertTrue(all(r["source_type"] == "enemy_drop" for r in record["data"]["acquisitions"]))
 
     def test_every_record_has_a_unique_detail_page(self):
-        for game, expected in (("elden_ring", 548), ("err", 602)):
+        for game, expected in (("elden_ring", 548), ("err", 603)):
             rows = catalog_rows(game, "weapons")
             self.assertEqual(len(rows), expected)
             self.assertEqual(len({row["route_key"] for row in rows}), expected)
@@ -102,7 +107,7 @@ class ErErrWeaponCatalogTests(SimpleTestCase):
 
     def test_only_projectable_world_locations_become_map_markers(self):
         self.assertEqual(len(weapon_world_markers("elden_ring")), 5133)
-        self.assertEqual(len(weapon_world_markers("err")), 6164)
+        self.assertEqual(len(weapon_world_markers("err")), 6129)
         self.assertTrue(all(row["kind"] == "weapon" for row in weapon_world_markers("err")))
         self.assertFalse(any(
             row.get("acquisition_source_type") == "remembrance_shop"
@@ -135,7 +140,7 @@ class ErErrWeaponCatalogTests(SimpleTestCase):
             "err", "weapons",
         )
         payload = json.loads(response.content)
-        self.assertEqual(payload["count"], 602)
+        self.assertEqual(payload["count"], 603)
         claymore = next(row for row in payload["weapons"] if row["name"] == "Claymore")
         self.assertIn("/weapons/weapon-3180000-claymore/", claymore["detail_url"])
         self.assertTrue(claymore["location_verified"])

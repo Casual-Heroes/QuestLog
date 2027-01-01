@@ -470,6 +470,10 @@ def _record_with_evidence(game, row):
                 f"/soulslike/database/{game_slug}/map/?"
                 + urlencode({"marker": matching_markers[0]["id"]})
             )
+        summary = _release_acquisition_summary(source)
+        if game == "elden_ring" and matching_markers:
+            from app.questlog_web.er_base_map import marker_label
+            summary = marker_label(matching_markers[0]) or summary
         return {
             **row,
             "acquisitions": acquisitions,
@@ -477,7 +481,7 @@ def _record_with_evidence(game, row):
             "encounter_reward_placements": list(
                 source.get("encounter_reward_placements") or []
             ),
-            "acquisition_summary": _release_acquisition_summary(source),
+            "acquisition_summary": summary,
             "map_url": map_url,
             "map_markers": matching_markers,
         }

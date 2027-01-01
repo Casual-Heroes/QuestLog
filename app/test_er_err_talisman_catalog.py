@@ -101,7 +101,8 @@ class ErErrTalismanCatalogTests(SimpleTestCase):
             "/api/soulslike/talismans/", {"game": "err", "q": "Godfrey Icon"},
         ))
         payload = json.loads(response.content)
-        self.assertEqual(payload["source_archive_sha256"], SOURCE_ARCHIVE_SHA256)
+        self.assertEqual(payload["source_archive_sha256"],
+                         "2e4111925afbd5fc920e45f74d1110909080148d922c18ba9070b953b0c75eed")
         self.assertEqual(len(payload["talismans"]), 1)
         row = payload["talismans"][0]
         self.assertIn("/talismans/talisman-3090-godfrey-icon/", row["detail_url"])

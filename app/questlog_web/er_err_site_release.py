@@ -1148,6 +1148,9 @@ def map_payload(game):
                     "chest", "acquisition_source_type", "acquisition_label", "description", "loot",
                 )})
 
+    if game == "elden_ring":
+        from .er_base_map import annotate_markers
+        annotate_markers(value["markers"])
     _promote_blessing_markers(value)
     kind_counts = {
         kind_id: sum(

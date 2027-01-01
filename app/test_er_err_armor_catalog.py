@@ -55,7 +55,7 @@ class ErErrArmorCatalogTests(SimpleTestCase):
 
     def test_only_world_space_placements_become_map_markers(self):
         self.assertEqual(len(armor_world_markers("elden_ring")), 6627)
-        self.assertEqual(len(armor_world_markers("err")), 8791)
+        self.assertEqual(len(armor_world_markers("err")), 8158)
         self.assertTrue(all(row["kind"] == "armor" for row in armor_world_markers("err")))
 
     def test_player_dummy_shop_fanout_is_not_a_world_location(self):
@@ -75,7 +75,7 @@ class ErErrArmorCatalogTests(SimpleTestCase):
         payload = json.loads(response.content)
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(payload["regulation_version"], "2.3.7.1")
+        self.assertEqual(payload["regulation_version"], "2.3.11.3")
         self.assertEqual(payload["armor"][0]["name"], "Battlemage Robe")
         self.assertIn("armor-1000100-battlemage-robe", payload["armor"][0]["detail_url"])
 
