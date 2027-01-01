@@ -24,9 +24,10 @@
         {% endfor %}
       </div>
       <div class="ql-hero-side">
-        {% if home_journey %}
-        <div data-hero-game="{{ current }}">{% include "questlog_web/partials/journey_window.html" with journey=home_journey %}</div>
-        {% else %}
+        {% for key, journey in home_journeys.items %}
+        <div data-hero-game="{{ key }}"{% if key != current %} class="hidden"{% endif %}>{% include "questlog_web/partials/journey_window.html" with journey=journey %}</div>
+        {% endfor %}
+        {% if not home_journey %}
         <article class="ql-win ql-journey-win" data-hero-game="{{ current }}">
           <span class="ql-journey-live">Your Journey</span>
           <h2>Your story starts here</h2>
@@ -35,9 +36,9 @@
           <a href="{% url 'questlog_web_my_questlog' %}" class="ql-journey-alt">Open My QuestLog</a>
         </article>
         {% endif %}
-        {% for key, game in landing_game_capabilities.items %}{% if key != current %}
-        <div data-hero-game="{{ key }}" class="ql-hero-cover ql-g-{{ key }} hidden"><img src="{{ game.cover_url }}" alt="" loading="lazy"></div>
-        {% endif %}{% endfor %}
+        {% for key, game in landing_game_capabilities.items %}{% if key not in home_journeys %}{% if home_journey or key != current %}
+        <div data-hero-game="{{ key }}" class="ql-hero-cover ql-g-{{ key }}{% if key != current %} hidden{% endif %}"><img src="{{ game.cover_url }}" alt="" loading="lazy"></div>
+        {% endif %}{% endif %}{% endfor %}
       </div>
     </div>
     <div class="ql-hero-picks" role="group" aria-label="Choose your game">

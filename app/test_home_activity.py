@@ -30,7 +30,8 @@ class HomeActivityTests(SimpleTestCase):
         self.runs = Table(
             'sl_collection_sessions', metadata, Column('id', Integer, primary_key=True),
             *(Column(name, Integer) for name in (
-                'user_id', 'death_count', 'started_at', 'ended_at', 'is_public',
+                'user_id', 'death_count', 'started_at', 'session_start_ts',
+                'ended_at', 'is_public',
                 'is_archived',
             )),
             *(Column(name, String) for name in (
@@ -113,6 +114,29 @@ class HomeActivityTests(SimpleTestCase):
         self.assertEqual(journey['bosses_percent'], 50)
         self.assertEqual(journey['last_boss'], 'Margit')
         self.assertIsNone(home_activity.load_member_journey(99))
+
+    def test_each_game_gets_its_own_most_recently_played_journey(self):
+        self.add_user(1)
+        self.add_run(1, 1, session_start_ts=900)
+        self.add_run(2, 1)
+        self.add_run(3, 1, game_mode='vanilla')
+        self.add_run(4, 1, game='ffxiv', game_mode='online')
+        self.add_run(5, 1, game='crimson_desert', ended_at=9)
+        self.add(self.bosses, session_id=3, boss_name='Margit', is_defeated=1)
+
+        journeys = {
+            journey['game_key']: journey
+            for journey in home_activity.load_member_journeys(1)
+        }
+
+        self.assertEqual(
+            {key: journey['name'] for key, journey in journeys.items()},
+            {'elden_ring_reforged': 'Run 1', 'elden_ring': 'Run 3', 'ffxiv': 'Run 4'},
+        )
+        self.assertEqual(journeys['elden_ring']['bosses_killed'], 1)
+        self.assertEqual(journeys['ffxiv']['bosses_total'], 0)
+        only = home_activity.load_member_journeys(1, 'elden_ring')
+        self.assertEqual([journey['name'] for journey in only], ['Run 3'])
 
     def test_legacy_progress_reports_the_next_rank(self):
         progress = home_activity.build_legacy_progress(

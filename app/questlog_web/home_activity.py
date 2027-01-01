@@ -9,7 +9,7 @@ import random
 import time
 from urllib.parse import urlencode
 
-from sqlalchemy import and_, case, column, func, or_, select, table
+from sqlalchemy import case, column, func, or_, select, table
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.db import get_db_session
@@ -30,7 +30,7 @@ _SESSIONS = table(
     'sl_collection_sessions',
     *(column(name) for name in (
         'id', 'user_id', 'session_token', 'build_name', 'game', 'game_mode',
-        'death_count', 'started_at', 'ended_at', 'is_public', 'is_archived',
+        'death_count', 'started_at', 'session_start_ts', 'ended_at', 'is_public', 'is_archived',
     )),
 )
 _BOSSES = table(
@@ -262,78 +262,106 @@ def build_feed_strip(session=None):
     return {'live': load_live_player(), **picks}
 
 
-def load_member_journey(user_id):
-    """Return the member's featured Journey, or their newest active one."""
-    active = and_(
-        _SESSIONS.c.user_id == user_id,
-        _SESSIONS.c.ended_at.is_(None),
-        func.coalesce(_SESSIONS.c.is_archived, 0) == 0,
-    )
+def load_member_journeys(user_id, game_key=''):
+    """Return the member's active Journey for each game, main Journey first.
+
+    A game with several active Journeys shows the featured one, or the one
+    played most recently. Pass game_key to load a single game.
+    """
+    played = func.coalesce(_SESSIONS.c.session_start_ts, _SESSIONS.c.started_at)
     try:
         with get_db_session() as db:
             featured = db.execute(
                 select(_PREFERENCES.c.featured_run_token)
                 .where(_PREFERENCES.c.user_id == user_id).limit(1)
             ).scalar()
-            row = db.execute(
-                select(_SESSIONS).where(active).order_by(
-                    case((_SESSIONS.c.session_token == (featured or ''), 0), else_=1),
-                    _SESSIONS.c.started_at.desc(),
-                ).limit(1)
-            ).mappings().first()
-            if not row:
-                return None
-            bosses_total, bosses_killed = db.execute(
-                select(
-                    func.count(),
-                    func.coalesce(func.sum(_BOSSES.c.is_defeated), 0),
-                ).where(_BOSSES.c.session_id == row['id'])
-            ).one()
-            items_total, items_found = db.execute(
-                select(
-                    func.count(),
-                    func.coalesce(func.sum(_ITEMS.c.is_collected), 0),
-                ).where(_ITEMS.c.session_id == row['id'])
-            ).one()
-            last_boss = db.execute(
-                select(_BOSSES.c.boss_name).where(
-                    _BOSSES.c.session_id == row['id'],
-                    _BOSSES.c.is_defeated == 1,
+            active = db.execute(
+                select(_SESSIONS).where(
+                    _SESSIONS.c.user_id == user_id,
+                    _SESSIONS.c.ended_at.is_(None),
+                    func.coalesce(_SESSIONS.c.is_archived, 0) == 0,
                 ).order_by(
-                    func.coalesce(_BOSSES.c.defeated_at, 0).desc(),
-                    _BOSSES.c.id.desc(),
-                ).limit(1)
-            ).scalar()
-            state = load_journey_state(
-                db, source_type=SOURCE_SOULSLIKE,
-                source_id=row['session_token'], owner_user_id=user_id,
-                is_owner=True,
-            )
+                    case((_SESSIONS.c.session_token == (featured or ''), 0), else_=1),
+                    played.desc(), _SESSIONS.c.id.desc(),
+                )
+            ).mappings().all()
+            chosen = {}
+            for row in active:
+                label = journey_game_label(row['game'], row['game_mode'])
+                key = game_hub_key(label) or label
+                if not game_key or key == game_key:
+                    chosen.setdefault(key, (label, row))
+            if not chosen:
+                return []
+            ids = [row['id'] for _label, row in chosen.values()]
+            bosses = {
+                session_id: (int(total), int(killed))
+                for session_id, total, killed in db.execute(
+                    select(
+                        _BOSSES.c.session_id, func.count(),
+                        func.coalesce(func.sum(_BOSSES.c.is_defeated), 0),
+                    ).where(_BOSSES.c.session_id.in_(ids))
+                    .group_by(_BOSSES.c.session_id)
+                )
+            }
+            items = {
+                session_id: (int(total), int(found))
+                for session_id, total, found in db.execute(
+                    select(
+                        _ITEMS.c.session_id, func.count(),
+                        func.coalesce(func.sum(_ITEMS.c.is_collected), 0),
+                    ).where(_ITEMS.c.session_id.in_(ids))
+                    .group_by(_ITEMS.c.session_id)
+                )
+            }
+            journeys = []
+            for key, (label, row) in chosen.items():
+                last_boss = db.execute(
+                    select(_BOSSES.c.boss_name).where(
+                        _BOSSES.c.session_id == row['id'],
+                        _BOSSES.c.is_defeated == 1,
+                    ).order_by(
+                        func.coalesce(_BOSSES.c.defeated_at, 0).desc(),
+                        _BOSSES.c.id.desc(),
+                    ).limit(1)
+                ).scalar()
+                state = load_journey_state(
+                    db, source_type=SOURCE_SOULSLIKE,
+                    source_id=row['session_token'], owner_user_id=user_id,
+                    is_owner=True,
+                )
+                bosses_total, bosses_killed = bosses.get(row['id'], (0, 0))
+                items_total, items_found = items.get(row['id'], (0, 0))
+                journeys.append({
+                    'name': row['build_name'] or 'Untitled Journey',
+                    'url': f"/soulslike/runs/{row['session_token']}/",
+                    'game_label': label,
+                    'game_key': game_hub_key(label),
+                    'cover_url': _cover(label),
+                    'deaths': int(row['death_count'] or 0),
+                    'bosses_killed': bosses_killed,
+                    'bosses_total': bosses_total,
+                    # The ring is drawn as an SVG dash on a 100-unit path.
+                    'bosses_percent': (
+                        round(bosses_killed * 100 / bosses_total)
+                        if bosses_total else 0
+                    ),
+                    'items_found': items_found,
+                    'items_total': items_total,
+                    'last_boss': last_boss or '',
+                    'current_goal': state.get('current_goal') or '',
+                    'next_action': state.get('next_action') or '',
+                })
+            return journeys
     except SQLAlchemyError:
-        logger.warning('member Journey unavailable for Home', exc_info=True)
-        return None
-    label = journey_game_label(row['game'], row['game_mode'])
-    bosses_total, bosses_killed = int(bosses_total), int(bosses_killed)
-    items_total, items_found = int(items_total), int(items_found)
-    return {
-        'name': row['build_name'] or 'Untitled Journey',
-        'url': f"/soulslike/runs/{row['session_token']}/",
-        'game_label': label,
-        'game_key': game_hub_key(label),
-        'cover_url': _cover(label),
-        'deaths': int(row['death_count'] or 0),
-        'bosses_killed': bosses_killed,
-        'bosses_total': bosses_total,
-        # The ring is drawn as an SVG dash on a 100-unit path.
-        'bosses_percent': (
-            round(bosses_killed * 100 / bosses_total) if bosses_total else 0
-        ),
-        'items_found': items_found,
-        'items_total': items_total,
-        'last_boss': last_boss or '',
-        'current_goal': state.get('current_goal') or '',
-        'next_action': state.get('next_action') or '',
-    }
+        logger.warning('member Journeys unavailable', exc_info=True)
+        return []
+
+
+def load_member_journey(user_id):
+    """Return the member's featured Journey, or the one played most recently."""
+    journeys = load_member_journeys(user_id)
+    return journeys[0] if journeys else None
 
 
 def build_legacy_progress(web_user):
@@ -359,8 +387,13 @@ def build_legacy_progress(web_user):
 
 def build_member_landing(web_user):
     """Return everything the signed-in Home adds to the landing context."""
+    journeys = load_member_journeys(web_user.id)
     return {
-        'home_journey': load_member_journey(web_user.id),
+        'home_journey': journeys[0] if journeys else None,
+        'home_journeys': {
+            journey['game_key']: journey
+            for journey in journeys if journey['game_key']
+        },
         'home_public_journeys': load_public_journeys(),
         'home_open_groups': load_open_groups(),
         'home_legacy': build_legacy_progress(web_user),
