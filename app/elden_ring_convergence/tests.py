@@ -38,7 +38,7 @@ class ConvergenceHubTests(SimpleTestCase):
     def test_game_hubs_links_to_the_convergence(self, _hub_policy):
         response = self.client.get(reverse('questlog_web_game_hubs'), secure=True)
         self.assertContains(response, reverse('questlog_web_soulslike_convergence'))
-        cover = 'questlog_web/convergence.0c6caa4848a6.jpg'
+        cover = 'questlog_web/hub-covers/elden-ring-convergence-portrait.8283c80db9fe.webp'
         self.assertContains(response, f'/static/{cover}')
-        self.assertContains(response, 'ql-tile-art ql-art-wide')
+        self.assertNotContains(response, 'ql-art-wide')
         self.assertIsNotNone(finders.find(cover))

@@ -877,7 +877,7 @@ class MarketingLandingTests(SimpleTestCase):
         )
         self.assertEqual(
             registry['elden_ring_reforged']['cover_url'],
-            '/static/questlog_web/hub-covers/elden-ring-reforged.625ba6992461.webp',
+            '/static/questlog_web/hub-covers/elden-ring-reforged-portrait.aea489c5e365.webp',
         )
         self.assertEqual(
             registry['mortal_shell_2']['cover_url'],
@@ -957,8 +957,8 @@ class MarketingLandingTests(SimpleTestCase):
         grid = html.split('id="supported-games"', 1)[1].split('</section>', 1)[0]
         self.assertNotIn('Live tracking coming soon.', grid)
         self.assertIn('Reference tools', grid)
-        self.assertIn('alt="" class="ql-game-art-banner"', grid)
-        self.assertIn('alt="" class="ql-convergence-cover-title z-10"', grid)
+        self.assertIn('elden-ring-vins-portrait.', grid)
+        self.assertIn('elden-ring-convergence-portrait.', grid)
         self.assertEqual(
             [unescape(name) for name in re.findall(r'aria-label="Open ([^"]+) Hub"', grid)],
             sorted(game['name'] for game in build_landing_game_capabilities().values() if not game.get('hub_cta')),

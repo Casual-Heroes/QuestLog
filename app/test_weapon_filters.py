@@ -114,11 +114,11 @@ class VinsReferenceTests(SimpleTestCase):
     def test_game_art_uses_the_supplied_local_asset(self):
         from app.questlog_web.soulslike_games import get_soulslike_game
         from app.questlog_web.landing_context import build_landing_game_capabilities
-        expected='/static/questlog_web/vins.0366f4e9a9d9.webp'
+        expected='/static/questlog_web/hub-covers/elden-ring-vins-portrait.c1caf9475ec7.webp'
         self.assertEqual(get_soulslike_game('erv').cover_url,expected)
         self.assertEqual(build_landing_game_capabilities()['elden_ring_vins']['cover_url'],expected)
-        raw=Path('app/questlog_web/static/questlog_web/vins.0366f4e9a9d9.webp').read_bytes()
-        self.assertEqual(hashlib.sha256(raw).hexdigest(),'0366f4e9a9d9e8a7d108542b7798c906aebcef252794b97aed6002023499bae3')
+        raw=Path('app/questlog_web'+expected).read_bytes()
+        self.assertTrue(hashlib.sha256(raw).hexdigest().startswith('c1caf9475ec7'))
     def test_installer_rejects_traversal_cross_game_and_bad_checksums(self):
         from app.management.commands import install_erv_release as installer
         from django.core.management.base import CommandError

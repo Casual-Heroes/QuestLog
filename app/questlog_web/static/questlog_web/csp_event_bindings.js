@@ -448,7 +448,7 @@
     if (!image.dataset.artworkOriginal) image.dataset.artworkOriginal = original;
 
     const sourceMatch = `${original} ${image.src || ''}`.match(
-      /steam(?:static|cdn-a)[^/]*\/(?:store_item_assets\/steam\/)?apps\/(\d+)\//
+      /steam(?:static|cdn-a)[^/]*\/(?:store_item_assets\/)?(?:steam\/)?apps\/(\d+)\//
     );
     const explicitId = String(image.dataset.steamAppId || '').match(/^\d+$/);
     const appId = explicitId ? explicitId[0] : (sourceMatch ? sourceMatch[1] : '');
@@ -469,7 +469,32 @@
       image.dataset.artworkFallbackExhausted = 'true';
       return false;
     }
+    // A landscape header inside a portrait frame is shown whole, not cropped.
+    if (next.endsWith('/header.jpg')) image.style.objectFit = 'contain';
     image.src = next;
+    return true;
+  }
+
+  // A deleted Discord or Fluxer picture becomes the player's initial.
+  function showAvatarInitial(image) {
+    if (!(image instanceof HTMLImageElement) || !image.isConnected) return false;
+    if (image.hasAttribute('data-fallback-on-error') || image.dataset.errorShowSelector
+        || image.hasAttribute('data-hide-parent-on-error')) return false;
+    const remoteAvatar = /^https:\/\/(cdn\.discordapp\.com\/(avatars|icons)|fluxerusercontent\.com\/(avatars|icons))\//;
+    if (!image.hasAttribute('data-profile-avatar')
+        && !remoteAvatar.test(image.currentSrc || image.src)) return false;
+    // Script-controlled images are reused, so they must stay in place.
+    if (image.id || image.closest('[aria-hidden="true"]')) return false;
+    let name = image.alt.trim();
+    for (let box = image.parentElement, depth = 0; !name && box && depth < 4; box = box.parentElement, depth += 1) {
+      name = box.textContent.trim();
+    }
+    const letter = name.match(/[\p{L}\p{N}]/u);
+    const tile = document.createElement('span');
+    tile.className = `${image.className} ql-mono`;
+    tile.textContent = letter ? letter[0].toUpperCase() : '?';
+    tile.setAttribute('aria-hidden', 'true');
+    image.replaceWith(tile);
     return true;
   }
 
@@ -647,6 +672,7 @@
           fallback.classList.add('flex');
         }
       }
+      if (showAvatarInitial(event.target)) return;
       // A remote avatar, cover, or user-uploaded image can disappear long
       // after its URL was saved. Never leave the browser's broken-image icon
       // in the UI when a template has no more specific fallback configured.

@@ -244,3 +244,30 @@ class GameArtworkTests(SimpleTestCase):
             '',
         )
         fetch.assert_not_called()
+
+    def test_games_with_a_hub_use_their_local_cover_without_a_search(self):
+        for name in ('Elden Ring', 'Elden Ring Vins', 'Elden Ring The Convergence'):
+            with self.subTest(name=name):
+                cover = igdb_preferred_portrait_url(name)
+                self.assertTrue(cover.startswith('/static/questlog_web/hub-covers/'))
+                response = self.client.get(
+                    '/api/library/cover-fallback/', {'name': name}, secure=True,
+                )
+                self.assertEqual(response['Location'], cover)
+        self.assertIn(
+            '/api/library/cover-fallback/',
+            igdb_preferred_portrait_url('World of Warcraft'),
+        )
+
+    def test_every_hub_cover_is_a_portrait(self):
+        from pathlib import Path
+
+        from PIL import Image
+
+        from app.questlog_web.landing_context import build_landing_game_capabilities
+
+        for key, game in build_landing_game_capabilities().items():
+            with self.subTest(game=key):
+                path = Path(__file__).parent / 'questlog_web' / game['cover_url'].lstrip('/')
+                with Image.open(path) as image:
+                    self.assertLess(image.width / image.height, 0.76)

@@ -35,6 +35,9 @@ def game_hub_key(value):
 
 def game_cover(value):
     """Return the approved local cover for a game with a QuestLog hub."""
+    # Retail World of Warcraft shares the hub, but is not WoW Forever.
+    if re.sub(r'[^a-z0-9]', '', str(value or '').lower()) == 'worldofwarcraft':
+        return ''
     from .landing_context import build_landing_game_capabilities
 
     capability = build_landing_game_capabilities().get(game_hub_key(value))

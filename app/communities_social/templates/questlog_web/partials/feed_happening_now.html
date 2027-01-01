@@ -12,6 +12,6 @@
     <span><em>Group forming</em><strong>{{ now.group.title }}</strong><small>{{ now.group.filled }} of {{ now.group.size }} &middot; {{ now.group.game_name }}</small></span><b>Join</b></a>{% endif %}
   {% if now.build %}<a href="{{ now.build.url }}" class="{{ now.build.game_label|game_accent }}">
     {% if now.build.cover_url %}<img src="{{ now.build.cover_url }}" alt="">{% endif %}
-    <span><em>New build</em><strong>{{ now.build.name }}</strong><small>{{ now.build.game_label }}</small></span><b>View</b></a>{% endif %}
+    <span><em>Featured build</em><strong>{{ now.build.name }}</strong><small>{{ now.build.game_label }}</small></span><b>View</b></a>{% endif %}
 </section>
 {% endif %}

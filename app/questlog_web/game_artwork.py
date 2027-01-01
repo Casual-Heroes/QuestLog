@@ -83,7 +83,7 @@ def confined_artwork_path(root, relative_path):
     return candidate
 
 
-def cache_igdb_artwork(variant, image_id, extension):
+def cache_igdb_artwork(variant, image_id, extension, *, download=True):
     """Persist one validated IGDB image and return its QuestLog media URL.
 
     The caller supplies only constrained IGDB path components, never an
@@ -102,6 +102,8 @@ def cache_igdb_artwork(variant, image_id, extension):
     media_url = f'{settings.MEDIA_URL.rstrip("/")}/{relative_path.replace(os.sep, "/")}'
     if os.path.isfile(local_path) and os.path.getsize(local_path) > 0:
         return media_url
+    if not download:
+        return ''
 
     remote_url = (
         'https://images.igdb.com/igdb/image/upload/'
@@ -288,6 +290,11 @@ def igdb_preferred_portrait_url(name, url='', steam_app_id=None):
     game_name = str(name or '').strip()
     if not game_name:
         return value
+    # Games with a QuestLog hub never depend on a remote title search.
+    from .game_identity import game_cover
+    local_cover = game_cover(game_name)
+    if local_cover:
+        return local_cover
     params = {'name': game_name}
     try:
         app_id = int(steam_app_id)

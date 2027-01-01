@@ -36,7 +36,7 @@
         </article>
         {% endif %}
         {% for key, game in landing_game_capabilities.items %}{% if key != current %}
-        <div data-hero-game="{{ key }}" class="ql-hero-cover ql-g-{{ key }}{% if game.art_fit == 'contain' %} is-wide{% endif %} hidden"><img src="{{ game.cover_url }}" alt="" loading="lazy"></div>
+        <div data-hero-game="{{ key }}" class="ql-hero-cover ql-g-{{ key }} hidden"><img src="{{ game.cover_url }}" alt="" loading="lazy"></div>
         {% endif %}{% endfor %}
       </div>
     </div>
