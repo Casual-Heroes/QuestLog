@@ -3197,3 +3197,14 @@ Verify both manifests, existing denial and admission checks, four search and
 record pairs, unchanged website and unrelated new API or game files. Damage
 to the isolated release must still block use. Rehearse service configuration
 and recovery. Owner alone activates and restarts after release checks.
+
+### January 1 · Protect the isolated research release parent
+
+Server A's /srv is owned and writable by the service identity www-data.
+A root-owned child alone does not prevent the parent owner replacing its
+directory entry. Store the same reviewed archive under root-owned
+/var/lib/questlog-research/2710f6a9-01 instead. Only the host source of
+the read-only mount changes. Service paths, permissions, game IDs, API
+contracts and the website stay unchanged. Verify parent ownership, archive
+bytes, the four systemd definitions and private mounts. Require owner
+activation separately. Never change /srv ownership as part of this release.

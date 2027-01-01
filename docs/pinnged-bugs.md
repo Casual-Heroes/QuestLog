@@ -559,3 +559,7 @@ disposable website, including a new API and game. The site and service
 must see distinct source trees. No automatic trust of changed files.
 Keep the existing shared-source negative test. Require reviewed production
 mounts, authenticated manifests and four fresh Core pairs before closure.
+
+PR #276 proposed a release under /srv, whose owner can replace a child
+directory. Reject that path in deploy/elric-research/verify-units.sh and
+check the root-owned parent chain on Server A before installation.

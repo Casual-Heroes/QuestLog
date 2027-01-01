@@ -5,6 +5,8 @@ umask 077
 dir="$TMPDIR/units"
 mkdir "$dir"
 op=$(realpath "$(dirname "$0")")
+grep -Fxq "BindReadOnlyPaths=/var/lib/questlog-research/2710f6a9-01:/srv/ch-webserver" "$op/99-elric-research.conf"
+[[ $(grep -c "^BindReadOnlyPaths=" "$op/99-elric-research.conf") == 1 ]]
 for component in ai-research ai-research-control ffxiv-world ffxiv-world-control; do
     unit="questlog-$component.service"
     cp "/etc/systemd/system/$unit" "$dir/"
