@@ -1625,7 +1625,7 @@
       cspSetStyle(avatar, 'background', config.avatar_background);
     });
     document.querySelectorAll('.ql-profile-banner').forEach((banner) => {
-      cspSetStyle(banner, 'height', config.banner_height + 'px');
+      cspSetStyle(banner, 'height', Math.round(config.banner_height * 1.25) + 'px');
       const image = banner.querySelector('img');
       if (image) {
         cspSetStyle(image, 'objectPosition', 'center ' + config.banner_position + '%');
