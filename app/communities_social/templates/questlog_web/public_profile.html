@@ -143,11 +143,11 @@
       {% if profile_style.show_legacy %}
       {% with t=profile_user.legacy_tier|default:1 s=profile_user.legacy_score|default:0 %}
       <a href="{% url 'questlog_web_public_legacy' profile_user.username %}" class="ql-profile-stat ql-profile-legacy flex items-center gap-1.5 hover:opacity-80 transition" title="View Legacy Rank">
-        {% if t == 1 %}<img src="{% static 'img/legacy/Common.png' %}" class="w-5 h-5 object-contain" alt=""><span class="font-semibold text-gray-400">{{ s }}</span><span class="text-gray-500 font-normal">Wanderer points</span>
-        {% elif t == 2 %}<img src="{% static 'img/legacy/Rare.png' %}" class="w-5 h-5 object-contain" alt=""><span class="font-semibold text-blue-400">{{ s }}</span><span class="text-gray-500 font-normal">Ranger points</span>
-        {% elif t == 3 %}<img src="{% static 'img/legacy/Epic.png' %}" class="w-5 h-5 object-contain" alt=""><span class="font-semibold text-purple-400">{{ s }}</span><span class="text-gray-500 font-normal">Warden points</span>
-        {% elif t == 4 %}<img src="{% static 'img/legacy/Legendary.png' %}" class="w-5 h-5 object-contain" alt=""><span class="font-semibold text-orange-400">{{ s }}</span><span class="text-gray-500 font-normal">Champion points</span>
-        {% elif t == 5 %}<img src="{% static 'img/legacy/Mythic.png' %}" class="w-5 h-5 object-contain" alt=""><span class="font-semibold text-yellow-400">{{ s }}</span><span class="text-gray-500 font-normal">Ascendant points</span>
+        {% if t == 1 %}<img src="{% static 'questlog_web/legacy/wanderer.svg' %}" class="w-5 h-5 object-contain" alt=""><span class="font-semibold text-gray-400">{{ s }}</span><span class="text-gray-500 font-normal">Wanderer points</span>
+        {% elif t == 2 %}<img src="{% static 'questlog_web/legacy/ranger.svg' %}" class="w-5 h-5 object-contain" alt=""><span class="font-semibold text-blue-400">{{ s }}</span><span class="text-gray-500 font-normal">Ranger points</span>
+        {% elif t == 3 %}<img src="{% static 'questlog_web/legacy/warden.svg' %}" class="w-5 h-5 object-contain" alt=""><span class="font-semibold text-purple-400">{{ s }}</span><span class="text-gray-500 font-normal">Warden points</span>
+        {% elif t == 4 %}<img src="{% static 'questlog_web/legacy/champion.svg' %}" class="w-5 h-5 object-contain" alt=""><span class="font-semibold text-orange-400">{{ s }}</span><span class="text-gray-500 font-normal">Champion points</span>
+        {% elif t == 5 %}<img src="{% static 'questlog_web/legacy/ascendant.svg' %}" class="w-5 h-5 object-contain" alt=""><span class="font-semibold text-yellow-400">{{ s }}</span><span class="text-gray-500 font-normal">Ascendant points</span>
         {% endif %}
       </a>
       {% if web_user and not is_own_profile %}

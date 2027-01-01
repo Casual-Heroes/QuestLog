@@ -6294,15 +6294,15 @@ def api_poll_vote(request, poll_id):
 
 
 LEGACY_MARKS = [
-    {'tier': 1, 'name': 'Wanderer',   'img': 'Common.png',    'color': 'text-gray-400',   'border': 'border-gray-600',   'threshold': 0,
+    {'tier': 1, 'name': 'Wanderer',   'img': 'wanderer.svg',    'color': 'text-gray-400',   'border': 'border-gray-600',   'threshold': 0,
      'perks': ['Beginning your QuestLog journey', 'Building your game library, profile, and connections']},
-    {'tier': 2, 'name': 'Ranger',     'img': 'Rare.png',      'color': 'text-blue-400',   'border': 'border-blue-600',   'threshold': 500,
+    {'tier': 2, 'name': 'Ranger',     'img': 'ranger.svg',      'color': 'text-blue-400',   'border': 'border-blue-600',   'threshold': 500,
      'perks': ['A regular participant across QuestLog', 'Helping games, groups, and communities feel active']},
-    {'tier': 3, 'name': 'Warden',     'img': 'Epic.png',      'color': 'text-purple-400', 'border': 'border-purple-600', 'threshold': 2000,
+    {'tier': 3, 'name': 'Warden',     'img': 'warden.svg',      'color': 'text-purple-400', 'border': 'border-purple-600', 'threshold': 2000,
      'perks': ['An established community contributor', 'Known for sustained participation and helpful activity']},
-    {'tier': 4, 'name': 'Champion',   'img': 'Legendary.png', 'color': 'text-orange-400', 'border': 'border-orange-600', 'threshold': 7500,
+    {'tier': 4, 'name': 'Champion',   'img': 'champion.svg', 'color': 'text-orange-400', 'border': 'border-orange-600', 'threshold': 7500,
      'perks': ['A high-impact member of the community', 'Recognized for long-term positive contribution']},
-    {'tier': 5, 'name': 'Ascendant',  'img': 'Mythic.png',    'color': 'text-yellow-400', 'border': 'border-yellow-500', 'threshold': 25000,
+    {'tier': 5, 'name': 'Ascendant',  'img': 'ascendant.svg',    'color': 'text-yellow-400', 'border': 'border-yellow-500', 'threshold': 25000,
      'perks': ['QuestLog highest community contribution rank', 'Represents exceptional, lasting community involvement']},
 ]
 
@@ -6441,19 +6441,19 @@ def legacy_hall(request):
 
     rank_definitions = (
         {
-            'name': 'Ascendant', 'threshold': 25000, 'img': 'Mythic.png',
+            'name': 'Ascendant', 'threshold': 25000, 'img': 'ascendant.svg',
             'color': 'text-yellow-400', 'border': 'border-yellow-500/40',
         },
         {
-            'name': 'Champion', 'threshold': 7500, 'img': 'Legendary.png',
+            'name': 'Champion', 'threshold': 7500, 'img': 'champion.svg',
             'color': 'text-orange-400', 'border': 'border-orange-600/40',
         },
         {
-            'name': 'Warden', 'threshold': 2000, 'img': 'Epic.png',
+            'name': 'Warden', 'threshold': 2000, 'img': 'warden.svg',
             'color': 'text-purple-400', 'border': 'border-purple-600/40',
         },
         {
-            'name': 'Ranger', 'threshold': 500, 'img': 'Rare.png',
+            'name': 'Ranger', 'threshold': 500, 'img': 'ranger.svg',
             'color': 'text-blue-400', 'border': 'border-blue-600/40',
         },
     )

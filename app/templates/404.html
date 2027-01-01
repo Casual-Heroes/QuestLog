@@ -1,0 +1,31 @@
+{% load static %}<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Page not found | QuestLog</title>
+<style nonce="{{ request.csp_nonce }}">
+@font-face { font-family:"EB Garamond"; font-weight:600; font-display:swap; src:url("/static/questlog_web/fonts/eb-garamond-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family:"Source Sans 3"; font-weight:400; font-display:swap; src:url("/static/questlog_web/fonts/source-sans-3-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family:"Source Sans 3"; font-weight:700; font-display:swap; src:url("/static/questlog_web/fonts/source-sans-3-latin-700-normal.woff2") format("woff2"); }
+body { margin:0; background:#111113; color:#e8e2d3; font:18px/1.5 "Source Sans 3",sans-serif; }
+main { box-sizing:border-box; max-width:760px; margin:0 auto; padding:12vh 20px 48px; }
+.brand { display:flex; align-items:center; gap:12px; color:#e8e2d3; font:600 28px "EB Garamond",serif; text-decoration:none; }
+.brand img { width:48px; height:48px; border-radius:8px; }
+h1 { margin:36px 0 8px; font:600 clamp(36px,7vw,56px)/1.1 "EB Garamond",serif; color:#fff7e6; }
+p { margin:0 0 26px; padding-bottom:22px; border-bottom:3px double #c2a66b; color:#c9c3b6; }
+nav { display:flex; flex-wrap:wrap; gap:10px; }
+nav a { display:inline-flex; align-items:center; min-height:44px; padding:0 20px; border:2px solid #7f6fc0; color:#fff7e6; font-weight:700; text-decoration:none; }
+nav a:first-child { background:#c2a66b; border-color:#c2a66b; color:#111113; }
+</style>
+</head>
+<body>
+<main>
+  <a class="brand" href="/"><img src="{% static 'img/siteassets/ql-logo.png' %}" alt="">QuestLog</a>
+  <h1>Nothing at this address</h1>
+  <p>The link may be old, or the page may be private to someone else.</p>
+  <nav aria-label="Places to go"><a href="/">Home</a><a href="/soulslike/runs/">My Journeys</a><a href="/gamer-hubs/">Game Hubs</a></nav>
+</main>
+</body>
+</html>

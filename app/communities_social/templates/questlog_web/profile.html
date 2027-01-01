@@ -67,11 +67,11 @@
       <!-- Legacy Rank badge -->
       {% with t=web_user.legacy_tier|default:1 s=web_user.legacy_score|default:0 %}
       <a href="{% url 'questlog_web_legacy' %}" class="ql-profile-stat ql-profile-legacy flex items-center gap-1.5 hover:opacity-80 transition" title="Your Legacy Rank">
-        {% if t == 1 %}<img src="{% static 'img/legacy/Common.png' %}"    alt="" class="w-5 h-5 object-contain"><span class="font-semibold text-gray-400">{{ s }}</span><span class="text-gray-500 font-normal">Wanderer points</span>
-        {% elif t == 2 %}<img src="{% static 'img/legacy/Rare.png' %}"    alt="" class="w-5 h-5 object-contain"><span class="font-semibold text-blue-400">{{ s }}</span><span class="text-gray-500 font-normal">Ranger points</span>
-        {% elif t == 3 %}<img src="{% static 'img/legacy/Epic.png' %}"    alt="" class="w-5 h-5 object-contain"><span class="font-semibold text-purple-400">{{ s }}</span><span class="text-gray-500 font-normal">Warden points</span>
-        {% elif t == 4 %}<img src="{% static 'img/legacy/Legendary.png' %}" alt="" class="w-5 h-5 object-contain"><span class="font-semibold text-orange-400">{{ s }}</span><span class="text-gray-500 font-normal">Champion points</span>
-        {% elif t == 5 %}<img src="{% static 'img/legacy/Mythic.png' %}"  alt="" class="w-5 h-5 object-contain"><span class="font-semibold text-yellow-400">{{ s }}</span><span class="text-gray-500 font-normal">Ascendant points</span>
+        {% if t == 1 %}<img src="{% static 'questlog_web/legacy/wanderer.svg' %}"    alt="" class="w-5 h-5 object-contain"><span class="font-semibold text-gray-400">{{ s }}</span><span class="text-gray-500 font-normal">Wanderer points</span>
+        {% elif t == 2 %}<img src="{% static 'questlog_web/legacy/ranger.svg' %}"    alt="" class="w-5 h-5 object-contain"><span class="font-semibold text-blue-400">{{ s }}</span><span class="text-gray-500 font-normal">Ranger points</span>
+        {% elif t == 3 %}<img src="{% static 'questlog_web/legacy/warden.svg' %}"    alt="" class="w-5 h-5 object-contain"><span class="font-semibold text-purple-400">{{ s }}</span><span class="text-gray-500 font-normal">Warden points</span>
+        {% elif t == 4 %}<img src="{% static 'questlog_web/legacy/champion.svg' %}" alt="" class="w-5 h-5 object-contain"><span class="font-semibold text-orange-400">{{ s }}</span><span class="text-gray-500 font-normal">Champion points</span>
+        {% elif t == 5 %}<img src="{% static 'questlog_web/legacy/ascendant.svg' %}"  alt="" class="w-5 h-5 object-contain"><span class="font-semibold text-yellow-400">{{ s }}</span><span class="text-gray-500 font-normal">Ascendant points</span>
         {% endif %}
       </a>
       {% endwith %}
@@ -974,11 +974,11 @@
         <div class="bg-neutral-800/60 rounded-lg p-4 flex items-center gap-3">
           <div class="w-10 h-10 rounded-full bg-purple-500/20 flex items-center justify-center flex-shrink-0">
             {% with t=web_user.legacy_tier|default:1 %}
-            {% if t == 1 %}<img src="{% static 'img/legacy/Common.png' %}" class="w-6 h-6 object-contain">
-            {% elif t == 2 %}<img src="{% static 'img/legacy/Rare.png' %}" class="w-6 h-6 object-contain">
-            {% elif t == 3 %}<img src="{% static 'img/legacy/Epic.png' %}" class="w-6 h-6 object-contain">
-            {% elif t == 4 %}<img src="{% static 'img/legacy/Legendary.png' %}" class="w-6 h-6 object-contain">
-            {% elif t == 5 %}<img src="{% static 'img/legacy/Mythic.png' %}" class="w-6 h-6 object-contain">
+            {% if t == 1 %}<img src="{% static 'questlog_web/legacy/wanderer.svg' %}" class="w-6 h-6 object-contain">
+            {% elif t == 2 %}<img src="{% static 'questlog_web/legacy/ranger.svg' %}" class="w-6 h-6 object-contain">
+            {% elif t == 3 %}<img src="{% static 'questlog_web/legacy/warden.svg' %}" class="w-6 h-6 object-contain">
+            {% elif t == 4 %}<img src="{% static 'questlog_web/legacy/champion.svg' %}" class="w-6 h-6 object-contain">
+            {% elif t == 5 %}<img src="{% static 'questlog_web/legacy/ascendant.svg' %}" class="w-6 h-6 object-contain">
             {% endif %}
             {% endwith %}
           </div>

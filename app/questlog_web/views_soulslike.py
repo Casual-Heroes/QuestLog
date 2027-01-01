@@ -22,7 +22,7 @@ from django.views.decorators.cache import never_cache
 from app.public_errors import public_validation_message
 from app.db import get_db_session
 from app.trusted_client_ip import trusted_client_ip
-from sqlalchemy import bindparam, text
+from sqlalchemy import bindparam, column, func, select, table, text
 from sqlalchemy.exc import SQLAlchemyError
 
 from django_ratelimit.decorators import ratelimit
@@ -49,9 +49,12 @@ from .soulslike_boss_catalog import (
     supplemental_bosses,
 )
 from .soulslike_intelligence import (
+    INTELLIGENCE_GAMES,
     SCHEMA_VERSION as INTELLIGENCE_SCHEMA_VERSION,
+    SUPPORTED_RUN_GAMES,
     comparable_owned_runs,
     compare_owned_runs,
+    intelligence_scope,
     load_owned_boss_wall_analysis,
     owned_run_trends,
 )
@@ -7281,6 +7284,31 @@ def sl_journey_planner(request, token):
     })
 
 
+def _intelligence_context(game, game_mode=None):
+    """Shared header and tab state for every Intelligence page."""
+    scope = intelligence_scope(game, game_mode)
+    has_bosses = scope != 'crimson_desert'
+    if scope == 'mortal_shell_2':
+        from app.mortal_shell_2.mortal_shell_2_releases import integration_status
+        has_bosses = integration_status()['reference_ready']
+    return {
+        'intelligence_game_scope': scope,
+        'intelligence_game_label': INTELLIGENCE_GAMES[scope][0],
+        'intelligence_has_bosses': has_bosses,
+    }
+
+
+def _requested_intelligence_scope(request):
+    """Return the explicitly requested game scope, or an empty string."""
+    requested = (request.GET.get('game') or '').strip().lower()
+    mode = (request.GET.get('game_mode') or '').strip().lower()
+    if requested == 'elden_ring' and mode == 'err':
+        return 'err'
+    if requested in INTELLIGENCE_GAMES:
+        return requested
+    return {'err': 'err', 'vanilla': 'elden_ring'}.get(mode, '')
+
+
 @api_login_required
 @require_http_methods(['GET'])
 def api_sl_boss_walls(request):
@@ -7370,12 +7398,8 @@ def sl_boss_wall_intelligence(request, token):
         'active_page': 'soulslike_intelligence',
         'run_token': token,
         'intelligence_active': 'boss-walls',
-        'intelligence_game_scope': (
-            'nrftw' if analysis.get('game') == 'nrftw'
-            else 'mortal_shell_2' if analysis.get('game') == 'mortal_shell_2'
-            else 'err' if analysis.get('game_mode') == 'err'
-            else 'elden_ring'
-        ),
+        **_intelligence_context(analysis.get('game'), analysis.get('game_mode')),
+        'linked_build': linked_build,
         'analysis': analysis,
     })
 
@@ -7566,13 +7590,7 @@ def sl_play_session_comparison(request, token):
         'active_page': 'soulslike_intelligence',
         'run_token': token,
         'intelligence_active': 'sessions',
-        'intelligence_game_scope': (
-            'nrftw' if run_row.get('game') == 'nrftw'
-            else 'mortal_shell_2' if run_row.get('game') == 'mortal_shell_2'
-            else 'crimson_desert' if run_row.get('game') == 'crimson_desert'
-            else 'err' if run_row.get('game_mode') == 'err'
-            else 'elden_ring'
-        ),
+        **_intelligence_context(run_row.get('game'), run_row.get('game_mode')),
         'run_name': run_name,
         'sessions': sessions,
         'left_id': left_id,
@@ -7641,22 +7659,14 @@ def sl_run_comparison(request, token):
         ) if started else 'Date unavailable'
         candidate['deaths'] = int(candidate.get('deaths') or 0)
 
-    anchor_game_scope = (
-        'nrftw' if anchor.get('game') == 'nrftw'
-        else 'mortal_shell_2' if anchor.get('game') == 'mortal_shell_2'
-        else 'crimson_desert' if anchor.get('game') == 'crimson_desert'
-        else 'err' if anchor.get('game_mode') == 'err'
-        else 'elden_ring'
-    )
     return render(request, 'questlog_web/sl_run_comparison.html', {
         'web_user': request.web_user,
         'active_page': 'soulslike_intelligence',
         'anchor_token': token,
         'intelligence_run_token': token,
-        'intelligence_active': 'journey',
-        'intelligence_game_scope': anchor_game_scope,
+        'intelligence_active': 'compare',
+        **_intelligence_context(anchor.get('game'), anchor.get('game_mode')),
         'anchor_name': anchor.get('build_name') or 'Completed run',
-        'anchor_game_scope': anchor_game_scope,
         'candidates': candidates,
         'selected_token': right_token,
         'comparison': comparison,
@@ -7669,20 +7679,8 @@ def sl_run_comparison(request, token):
 @require_http_methods(['GET'])
 def api_sl_run_trends(request):
     """Versioned owner-only longitudinal SoulsLike journey metrics."""
-    requested_game = (request.GET.get('game') or '').strip().lower()
-    requested_mode = (request.GET.get('game_mode') or '').strip().lower()
-    if requested_game == 'nrftw':
-        game, game_mode = 'nrftw', 'early_access'
-    elif requested_game == 'mortal_shell_2':
-        game, game_mode = 'mortal_shell_2', 'retail'
-    elif requested_game == 'crimson_desert':
-        game, game_mode = 'crimson_desert', 'retail'
-    else:
-        game = 'elden_ring'
-        game_mode = (
-            'err' if requested_game == 'err' or requested_mode == 'err'
-            else 'vanilla'
-        )
+    scope = _requested_intelligence_scope(request) or 'elden_ring'
+    _label, game, game_mode = INTELLIGENCE_GAMES[scope]
     window = safe_int(request.GET.get('window'), 10, 2, 20)
     with get_db_session() as db:
         result = owned_run_trends(
@@ -7696,46 +7694,33 @@ def api_sl_run_trends(request):
 @add_web_user_context
 def sl_intelligence(request):
     """Longitudinal QuestLog Intelligence dashboard for SoulsLike owners."""
-    requested_game = (request.GET.get('game') or '').strip().lower()
-    requested_mode = (request.GET.get('game_mode') or '').strip().lower()
+    scope = _requested_intelligence_scope(request)
     intelligence_view = (
         'revisions' if request.GET.get('view') == 'revisions' else 'journey'
     )
     window = safe_int(request.GET.get('window'), 10, 2, 20)
     with get_db_session() as db:
-        if requested_game == 'nrftw':
-            game, game_mode = 'nrftw', 'early_access'
-        elif requested_game == 'mortal_shell_2':
-            game, game_mode = 'mortal_shell_2', 'retail'
-        elif requested_game == 'crimson_desert':
-            game, game_mode = 'crimson_desert', 'retail'
-        elif requested_game in {'elden_ring', 'err'}:
-            game = 'elden_ring'
-            game_mode = 'err' if requested_game == 'err' else 'vanilla'
-        elif requested_mode in {'vanilla', 'err'}:
-            game, game_mode = 'elden_ring', requested_mode
-        else:
+        if not scope:
             # Open on the member's active journey when possible, regardless of
-            # which supported SoulsLike tracker created it.
-            preferred = db.execute(text("""
-                SELECT game,
-                       CASE
-                           WHEN game='nrftw' THEN 'early_access'
-                           WHEN game='mortal_shell_2' THEN 'retail'
-                           WHEN game='crimson_desert' THEN 'retail'
-                           WHEN game_mode='err' THEN 'err'
-                           ELSE 'vanilla'
-                       END AS resolved_mode
-                FROM sl_collection_sessions
-                WHERE user_id=:user_id
-                  AND game IN ('elden_ring', 'nrftw', 'mortal_shell_2', 'crimson_desert')
-                  AND COALESCE(is_archived, 0) != 2
-                ORDER BY CASE WHEN ended_at IS NULL THEN 0 ELSE 1 END,
-                         started_at DESC
-                LIMIT 1
-            """), {'user_id': request.web_user.id}).mappings().first()
-            game = preferred.get('game') if preferred else 'elden_ring'
-            game_mode = preferred.get('resolved_mode') if preferred else 'vanilla'
+            # which supported tracker created it.
+            journeys = table('sl_collection_sessions', *(
+                column(name) for name in (
+                    'user_id', 'game', 'game_mode', 'is_archived',
+                    'ended_at', 'started_at',
+                )
+            ))
+            preferred = db.execute(
+                select(journeys.c.game, journeys.c.game_mode).where(
+                    journeys.c.user_id == request.web_user.id,
+                    journeys.c.game.in_(SUPPORTED_RUN_GAMES),
+                    func.coalesce(journeys.c.is_archived, 0) != 2,
+                ).order_by(
+                    journeys.c.ended_at.isnot(None),
+                    journeys.c.started_at.desc(),
+                ).limit(1)
+            ).first()
+            scope = intelligence_scope(*preferred) if preferred else 'elden_ring'
+        _label, game, game_mode = INTELLIGENCE_GAMES[scope]
         trends = owned_run_trends(
             db, request.web_user.id, game=game, game_mode=game_mode,
             window=window,
@@ -7816,13 +7801,10 @@ def sl_intelligence(request):
         'active_page': 'soulslike_intelligence',
         'trends': trends,
         'selected_game_mode': game_mode,
-        'selected_game_scope': (
-            'nrftw' if game == 'nrftw'
-            else 'mortal_shell_2' if game == 'mortal_shell_2'
-            else 'crimson_desert' if game == 'crimson_desert'
-            else 'err' if game_mode == 'err'
-            else 'elden_ring'
-        ),
+        'selected_game_scope': scope,
+        'intelligence_active': intelligence_view,
+        'intelligence_run_token': trends['session_run_token'],
+        **_intelligence_context(game, game_mode),
         'selected_window': window,
         'selected_intelligence_view': intelligence_view,
         'ms2_reference_ready': ms2_reference_ready,

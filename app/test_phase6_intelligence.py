@@ -827,10 +827,12 @@ class Phase6ComparisonSurfaceTests(SimpleTestCase):
         self.assertIn("Early correlations", source)
         self.assertIn("Build revision timeline", source)
         self.assertIn("What changed, and did you play it?", source)
-        self.assertIn("Journey against journey", source)
-        self.assertIn("Revision against revision", source)
-        self.assertIn('view=journey#run-progress', source)
-        self.assertIn('view=revisions#build-revisions', source)
+        self.assertIn("sl_intelligence_head.html", source)
+        nav = (
+            TEMPLATES / "partials/sl_intelligence_nav.html"
+        ).read_text(encoding="utf-8")
+        self.assertIn('view=journey#run-progress', nav)
+        self.assertIn('view=revisions#build-revisions', nav)
         self.assertIn('id="build-revisions"', source)
         self.assertIn('selected_intelligence_view', source)
         self.assertIn('Boss activity around this change', source)
@@ -847,13 +849,10 @@ class Phase6ComparisonSurfaceTests(SimpleTestCase):
         end = source.index("# ── OBS Overlays", start)
         view = source[start:end]
 
-        self.assertIn("requested_game == 'nrftw'", view)
-        self.assertIn("requested_game == 'mortal_shell_2'", view)
-        self.assertIn(
-            "game IN ('elden_ring', 'nrftw', 'mortal_shell_2', 'crimson_desert')", view,
-        )
-        self.assertIn("CASE WHEN ended_at IS NULL THEN 0 ELSE 1 END", view)
-        self.assertIn("preferred.get('resolved_mode')", view)
+        self.assertIn("_requested_intelligence_scope(request)", view)
+        self.assertIn("journeys.c.game.in_(SUPPORTED_RUN_GAMES)", view)
+        self.assertIn("journeys.c.ended_at.isnot(None)", view)
+        self.assertIn("intelligence_scope(*preferred)", view)
         self.assertIn("intelligence_view", view)
         self.assertIn("include_revision_detail", view)
 

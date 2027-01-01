@@ -40,6 +40,7 @@
   }
 </style>
 <main class="xiv-journey xiv-shell" {% if journey %}data-xiv-workspace data-source-id="{{ journey.source_id }}" data-snapshot-url="{{ snapshot_url }}"{% endif %}>
+  {% include "questlog_web/partials/ffxiv_navigation.html" %}
   <nav class="xiv-breadcrumb" aria-label="Breadcrumb"><a href="/ffxiv/">Final Fantasy XIV</a><span>/</span><a href="/ffxiv/tools/">Tools</a><span>/</span><a href="{{ root }}">Journeys</a>{% if journey %}<span>/</span><span>{{ journey.name }}</span>{% endif %}</nav>
   <header class="xiv-hero xiv-journey-art">
     <img src="{% ffxiv_banner_art 'grove' %}" alt="" class="xiv-tools-art">
