@@ -11,13 +11,30 @@ from app.questlog_web.models import WebCommunity, WebCommunityEvent, WebCommunit
 ORIGIN = "https://questlog.casual-heroes.com"
 
 
-def share_target(db, community, kind: str, item_id: int, viewer):
+def public_community(community: WebCommunity) -> bool:
+    return bool(community.is_active and not community.is_banned and community.allow_discovery
+                and community.network_status not in ("denied", "banned"))
+
+
+def event_source(db, rows, community: WebCommunity, item_id: int) -> WebCommunity:
+    """Keep the event page and its RSVP requests on the owning platform."""
+    from app.discovery_library.views_discovery import _community_group_ids
+
+    if not public_community(community) or not 0 < item_id <= 2147483647:
+        raise Http404
+    source = rows.join(WebCommunityEvent, WebCommunityEvent.community_id == WebCommunity.id).filter(
+        WebCommunity.id.in_(_community_group_ids(db, community)), WebCommunityEvent.id == item_id,
+    ).first()
+    if not source or not public_community(source):
+        raise Http404
+    return source
+
+
+def share_target(db, community, kind: str, item_id: int, viewer, *, discussion: bool = False):
     """Narrow an existing public source to one item before applying pagination."""
     from .views_social import _visible_community_feed_query
 
-    if not 0 < item_id <= 2147483647 or not community.is_active or community.is_banned:
-        return None
-    if not community.allow_discovery or community.network_status in ("denied", "banned"):
+    if not 0 < item_id <= 2147483647 or not public_community(community):
         return None
     if kind == "posts":
         from app.discovery_library.views_discovery import _community_group_ids
@@ -30,15 +47,18 @@ def share_target(db, community, kind: str, item_id: int, viewer):
     elif kind == "events":
         model = WebCommunityEvent
         author = model.created_by
-        cutoff = int(time.time()) - 7200
         query = db.query(model).join(WebUser, WebUser.id == author).filter(
             model.community_id == community.id, model.id == item_id,
             model.is_cancelled.is_(False),
-            or_(model.starts_at >= cutoff,
-                model.starts_at + func.coalesce(model.duration_mins, 120) * 60 >= cutoff),
             WebUser.is_hidden.is_(False), WebUser.is_disabled.is_(False),
             WebUser.is_banned.is_(False), WebUser.allow_discovery.is_(True),
         )
+        if not discussion:
+            cutoff = int(time.time()) - 7200
+            query = query.filter(or_(
+                model.starts_at >= cutoff,
+                model.starts_at + func.coalesce(model.duration_mins, 120) * 60 >= cutoff,
+            ))
     else:
         return None
     if viewer:
@@ -50,9 +70,9 @@ def share_target(db, community, kind: str, item_id: int, viewer):
     item = query.first()
     if kind == "posts" and item:
         source = db.get(WebCommunity, item.community_id)
-        if not source or source.network_status in ("denied", "banned"):
+        if not source or not public_community(source):
             return None
-        if item.event_id and not share_target(db, source, "events", item.event_id, viewer):
+        if item.event_id and not share_target(db, source, "events", item.event_id, viewer, discussion=True):
             return None
     return item
 

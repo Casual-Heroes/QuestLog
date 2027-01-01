@@ -628,3 +628,11 @@ PR #281 CodeQL flagged the lowercase-only script expression in the test.
 Use the HTML parser and pin mixed-case tags, comments and quoted attributes
 with SharePathTests.test_mixed_case_script_elements. The page test still
 requires both scripts and checks their syntax. No runtime filter changed.
+
+### January 1 · Linked event and older discussion share paths
+
+PR #281 review found two potential 404s. Pin the actual platform row for
+an event and its RSVP calls with test_linked_event_uses_source_for_preview_and_rsvp.
+Keep a public wall discussion reachable after its event leaves the schedule
+with test_discussion_outlives_event_but_respects_cancellation. Preserve
+cancellation, group boundaries, author visibility and blocking. Pending release.

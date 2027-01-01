@@ -91,6 +91,43 @@ class SharePathTests(CommunityReplayMixin, SimpleTestCase):
             with self.assertRaises(Http404):
                 self.card(kind, self.author)
 
+    def test_linked_event_uses_source_for_preview_and_rsvp(self):
+        self.community.community_group_id = 1
+        self.community.is_primary = True
+        secondary = WebCommunity(id=2, owner_id=7, name="Example", platform=PlatformType.FLUXER,
+                                 community_group_id=1, created_at=1, updated_at=1, allow_discovery=True)
+        self.db.add(secondary)
+        self.event.community_id = 2
+        path = self.base + "events/393/"
+        request = RequestFactory().get(path)
+        request.web_user = None
+        match = resolve(path)
+        with patch("app.questlog_web.views_pages.get_db_session", side_effect=lambda: nullcontext(self.db)), \
+             patch("app.communities_social.gamer_hubs.hub_table_available", return_value=False), \
+             patch("app.communities_social.views_gamer_hubs.parent_hub_context", return_value={}), \
+             patch("app.questlog_web.views_pages.render", side_effect=lambda req, template, ctx: ctx):
+            view = unwrap(match.func)
+            ctx = view(request, **match.kwargs)
+            self.assertEqual(ctx["community_id"], 2)
+            self.assertEqual(ctx["share_card"]["url"], ORIGIN + path)
+            for field, bad in (("allow_discovery", False), ("is_active", False),
+                               ("is_banned", True), ("community_group_id", 3)):
+                old = getattr(secondary, field)
+                setattr(secondary, field, bad)
+                with self.assertRaises(Http404):
+                    view(request, **match.kwargs)
+                setattr(secondary, field, old)
+
+    def test_discussion_outlives_event_but_respects_cancellation(self):
+        self.event.starts_at = 1
+        self.post.event_id = self.event.id
+        with self.assertRaises(Http404):
+            self.card("events")
+        self.assertEqual(self.card()["url"], ORIGIN + self.base + "posts/393/")
+        self.event.is_cancelled = True
+        with self.assertRaises(Http404):
+            self.card()
+
     def test_excluded_content(self):
         for obj, field, value in (
             (self.community, "allow_discovery", False), (self.community, "is_banned", True),

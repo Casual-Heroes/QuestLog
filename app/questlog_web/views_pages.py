@@ -5707,6 +5707,9 @@ def community_detail_slug(request, slug, *, kind=None, item_id=None):
                           if _re.sub(r'[^a-z0-9]+', '-', row.name.lower()).strip('-') == slug), None)
         if community is None:
             raise Http404
+        if kind == 'events':
+            from app.communities_social.share_paths import event_source
+            community = event_source(db, rows, community, item_id)
         context = {
             'web_user': request.web_user,
             'active_page': 'communities',
