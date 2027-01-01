@@ -1,5 +1,6 @@
 from unittest.mock import patch
 
+from django.template.loader import get_template, render_to_string
 from django.test import SimpleTestCase
 from django.urls import resolve
 
@@ -58,3 +59,27 @@ class GameHubSectionTests(SimpleTestCase):
             self.assertEqual(hub_journey(1, 'Remnant 2'), {'name': 'Mine'})
             self.assertIsNone(hub_journey(1, 'Unknown Game'))
             self.assertIsNone(hub_journey(None, 'Remnant 2'))
+
+    def test_hubs_with_their_own_layout_show_the_members_journey(self):
+        journey = {
+            'name': 'Evercold Prep', 'game_label': 'Final Fantasy XIV',
+            'deaths': 2, 'bosses_total': 0, 'current_goal': 'RDM 100',
+            'url': '/soulslike/runs/mine/', 'cover_url': '/cover.webp',
+        }
+        card = render_to_string(
+            'questlog_web/partials/hub_journey_card.html',
+            {'journey': journey, 'game_name': 'Final Fantasy XIV'},
+        )
+        self.assertIn('/soulslike/runs/mine/', card)
+        self.assertIn('2 deaths', card)
+        self.assertNotIn('bosses', card)
+        self.assertEqual(render_to_string(
+            'questlog_web/partials/hub_journey_card.html', {'journey': None},
+        ).strip(), '')
+        for template in (
+            'ffxiv.html', 'questlog_web/soulslike_crimson_desert.html',
+            'questlog_web/partials/dd2_game_landing.html',
+            'questlog_web/soulslike_game_home.html',
+        ):
+            source = get_template(template).template.source
+            self.assertIn('partials/hub_journey_card.html', source, template)
