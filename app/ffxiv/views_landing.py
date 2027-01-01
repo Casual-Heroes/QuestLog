@@ -2,6 +2,7 @@
 
 import logging
 import re
+from datetime import datetime, timedelta, timezone
 
 import feedparser
 import requests
@@ -72,9 +73,43 @@ _WORLD_TO_DC = {
 }
 
 
+_MAINTENANCE_DAY = re.compile(r'\(([A-Z][a-z]{2})[a-z]*\.? (\d{1,2})(?:\s*-\s*(?:([A-Z][a-z]{2})[a-z]*\.? )?(\d{1,2}))?\)')
+
+
+def maintenance_is_current(title, published, now):
+    """Whether a Lodestone maintenance post is still worth announcing.
+
+    Titles name the day, such as "(Dec. 24)" or "(Dec. 24-25)". Keep the post up
+    until that day is over everywhere, or for two days when no day is named.
+    """
+    try:
+        posted = datetime.fromisoformat(published.replace('Z', '+00:00'))
+    except (AttributeError, ValueError):
+        return False
+    if posted.tzinfo is None:
+        posted = posted.replace(tzinfo=timezone.utc)
+    ends = posted + timedelta(days=2)
+    named = _MAINTENANCE_DAY.search(title)
+    if named:
+        month, day, end_month, end_day = named.groups()
+        try:
+            last = datetime.strptime(
+                f'{posted.year} {end_month or month} {end_day or day}', '%Y %b %d',
+            ).replace(tzinfo=timezone.utc)
+            if last < posted - timedelta(days=180):
+                last = last.replace(year=posted.year + 1)
+            elif last > posted + timedelta(days=180):
+                last = last.replace(year=posted.year - 1)
+            ends = last + timedelta(days=1, hours=12)
+        except ValueError:
+            pass
+    return now < ends
+
+
 def ffxiv_page(request):
     from app.views import get_fluxer_activity
     from app.communities_social.views_gamer_hubs import read_hubs
+    from app.ffxiv.views_ffxiv import linked_character_summary
     from app.questlog_web.game_hub_sections import hub_journey_context
 
     web_user = get_web_user(request)
@@ -91,6 +126,7 @@ def ffxiv_page(request):
         "ffxiv_activity": ffxiv_data,
         "web_user": web_user,
         "active_page": "ffxiv",
+        "linked_character": linked_character_summary(web_user),
         "community_preview": build_community_preview(web_user, limit=3),
         "ffxiv_gamer_hubs": read_hubs(game="ffxiv", limit=6),
         **hub_journey_context(web_user, "Final Fantasy XIV"),
@@ -171,7 +207,8 @@ def api_ffxiv_news(request):
                 link  = entry.get('link', '')
                 date  = entry.get('published', entry.get('updated', ''))
                 is_maintenance = bool(re.search(r'maintenance|update|patch|hotfix', title, re.I))
-                if is_maintenance and not maintenance:
+                if (not maintenance and re.search(r'maintenance', title, re.I)
+                        and maintenance_is_current(title, date, datetime.now(timezone.utc))):
                     maintenance = {'title': title, 'url': link, 'date': date}
                 news_items.append({'title': title, 'url': link, 'date': date, 'is_maintenance': is_maintenance})
             if news_items:

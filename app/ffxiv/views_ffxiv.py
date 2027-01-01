@@ -275,33 +275,34 @@ def _build_schedule(count=8):
 # Views
 # ---------------------------------------------------------------------------
 
+def linked_character_summary(web_user):
+    """The member's main linked character, or None."""
+    if not web_user:
+        return None
+    with get_db_session() as db:
+        character = db.query(WebFfxivCharacter).filter_by(
+            user_id=web_user.id,
+        ).order_by(WebFfxivCharacter.is_primary.desc(), WebFfxivCharacter.id.asc()).first()
+        if character is None:
+            return None
+        return {
+            'name': character.character_name,
+            'world': character.world,
+            'avatar': character.avatar_url,
+            'lodestone_id': character.lodestone_id,
+        }
+
+
 @add_web_user_context
 def ffxiv_tools_hub(request):
     """Landing page for all FFXIV tools."""
     from app.questlog_web.game_hub_sections import hub_journey_context
 
     web_user = get_web_user(request)
-    linked_character = None
-    if web_user:
-        with get_db_session() as db:
-            linked_character = db.query(WebFfxivCharacter).filter_by(
-                user_id=web_user.id, is_primary=True
-            ).first()
-            if linked_character is None:
-                linked_character = db.query(WebFfxivCharacter).filter_by(
-                    user_id=web_user.id
-                ).order_by(WebFfxivCharacter.id.asc()).first()
-            if linked_character:
-                linked_character = {
-                    'name': linked_character.character_name,
-                    'world': linked_character.world,
-                    'avatar': linked_character.avatar_url,
-                    'lodestone_id': linked_character.lodestone_id,
-                }
     return render(request, 'questlog_web/ffxiv_tools_hub.html', {
         'web_user': web_user,
         'active_page': 'ffxiv_tools',
-        'linked_character': linked_character,
+        'linked_character': linked_character_summary(web_user),
         **hub_journey_context(web_user, 'Final Fantasy XIV'),
     })
 

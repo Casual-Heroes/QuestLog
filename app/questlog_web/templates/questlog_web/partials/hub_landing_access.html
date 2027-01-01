@@ -1,7 +1,9 @@
 {% if request.hub_landing_access.has_locked_tools %}
 <div class="border-b border-amber-500/30 bg-amber-950/30 px-4 py-3 text-center text-sm text-amber-100" role="status">
   <i class="fas fa-lock mr-2" aria-hidden="true"></i>
-  {{ request.hub_landing_access.hub_name }} is available to preview. Locked tools require VIP or staff access.
+  {% if request.web_user %}Tools marked Locked are not open to every member yet.
+  {% else %}You can look around {{ request.hub_landing_access.hub_name }} without an account. Some tools need a free QuestLog account.
+  <a href="{% url 'questlog_web_login' %}?next={{ request.path|urlencode }}" class="ml-1 font-semibold underline">Sign in</a>{% endif %}
 </div>
 {{ request.hub_landing_access.locked_prefixes|json_script:"hub-locked-prefixes" }}
 <style nonce="{{ request.csp_nonce }}">
