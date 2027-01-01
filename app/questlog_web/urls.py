@@ -264,7 +264,6 @@ from app.communities_social.views_pages import (
 )
 from .views_er_err_catalog import api_er_err_reference_catalog
 from .views_internal import api_internal_bot_config, api_internal_broadcast_lfg, api_internal_guild_names, api_internal_bridge_relay, api_internal_bridge_pending, api_internal_bridge_message_map, api_internal_bridge_thread_map, api_internal_bridge_reaction, api_internal_bridge_pending_reactions, api_internal_bridge_delete, api_internal_bridge_pending_deletions, api_internal_bridge_edit, api_internal_bridge_pending_edits, api_internal_bridge_typing, api_internal_guild_roles, api_internal_guild_sync, api_internal_guild_remove, api_internal_guild_actions_pending, api_internal_guild_action_done, api_internal_quest_control_server
-from .views_billing import hero_subscribe, hero_success, hero_return, api_hero_checkout, api_stripe_webhook, hero_portal
 try:
     from .views_7dtd import (
         api_7dtd_event, api_7dtd_zone_enter, api_7dtd_artifact_unlock,
@@ -406,7 +405,6 @@ from app.admin_operations.views_admin import (
     api_admin_fluxer_guild_detail, api_admin_fluxer_guild_channels, api_admin_fluxer_guild_roles,
     api_admin_discord_guild_channels,
     api_admin_invite_codes, api_admin_invite_code_detail, api_admin_invite_codes_bulk_revoke,
-    api_admin_hero_subscribers,
     api_admin_bot_network,
     api_admin_bridge_configs, api_admin_bridge_config_detail,
     api_admin_emoji, api_admin_emoji_detail,
@@ -1628,20 +1626,8 @@ urlpatterns = alfador_ai_urlpatterns + alfador_tracker_urlpatterns + [
     *_private_synapse_patterns,
 
     # =========================================================================
-    # HERO SUBSCRIPTION (Stripe)
+    # ADMIN: BOT NETWORK + BRIDGE
     # =========================================================================
-    path('hero/', hero_subscribe, name='questlog_web_hero_subscribe'),
-    path('hero/return/', hero_return, name='questlog_web_hero_return'),
-    path('hero/success/', hero_success, name='questlog_web_hero_success'),
-    path('credits/', lambda req: redirect('/hero/#credits'), name='questlog_web_credits'),
-    path('api/billing/checkout/', api_hero_checkout, name='questlog_web_api_hero_checkout'),
-    path('api/billing/webhook/', api_stripe_webhook, name='questlog_web_api_stripe_webhook'),
-    path('api/billing/portal/', hero_portal, name='questlog_web_hero_portal'),
-
-    # =========================================================================
-    # ADMIN: HERO SUBSCRIBERS + BOT NETWORK + BRIDGE
-    # =========================================================================
-    path('api/admin/hero-subscribers/', api_admin_hero_subscribers, name='questlog_web_api_admin_hero_subscribers'),
     path('api/admin/bot-network/', api_admin_bot_network, name='questlog_web_api_admin_bot_network'),
     path('api/admin/bridge-configs/', api_admin_bridge_configs, name='questlog_web_api_admin_bridge_configs'),
     path('api/admin/bridge-configs/<int:config_id>/', api_admin_bridge_config_detail, name='questlog_web_api_admin_bridge_config_detail'),

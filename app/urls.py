@@ -91,7 +91,6 @@ urlpatterns = [
     path('', include('app.questlog_web.urls')),
 
     # QuestLog (Discord bot dashboard - on dashboard.casual-heroes.com)
-    path('questlog/overview/', views.questlog_overview, name='questlog_overview'),
     path('questlog/login/', views.questlog_login, name='questlog_login'),
     path('questlog/creatorofthemonth/', views.creator_of_the_month_page, name='creator_of_the_month'),
     path('questlog/creatoroftheweek/', views.creator_of_the_week_page, name='creator_of_the_week'),
@@ -114,7 +113,6 @@ urlpatterns = [
     path('questlog/guild/<str:guild_id>/profile/', views.member_profile, name='member_profile'),
     path('questlog/guild/<str:guild_id>/leaderboards/', views.guild_leaderboards, name='guild_leaderboards'),
     path('questlog/guild/<str:guild_id>/trackers/', views.guild_trackers, name='guild_trackers'),
-    path('questlog/guild/<str:guild_id>/billing/', views.guild_billing, name='guild_billing'),
     path('questlog/guild/<str:guild_id>/flair-store/', views.flair_store, name='flair_store'),
     path('questlog/guild/<str:guild_id>/flair-management/', views.flair_management, name='flair_management'),
     path('questlog/api/guild/<str:guild_id>/sync/', views.force_sync_guild, name='force_sync_guild'),
@@ -243,14 +241,6 @@ urlpatterns = [
     path('api/guild/<str:guild_id>/settings/update/', views.api_settings_update, name='api_settings_update'),
     path('api/guild/<str:guild_id>/settings/reset/', views.api_settings_reset, name='api_settings_reset'),
     path('api/guild/<str:guild_id>/settings/remove-data/', views.api_settings_remove_data, name='api_settings_remove_data'),
-
-    # Stripe Integration Endpoints
-    path('api/guild/<str:guild_id>/stripe/checkout/', views.stripe_create_checkout, name='stripe_create_checkout'),
-    path('api/guild/<str:guild_id>/stripe/cancel/', views.stripe_cancel_subscription, name='stripe_cancel_subscription'),
-    path('api/guild/<str:guild_id>/stripe/status/', views.stripe_subscription_status, name='stripe_subscription_status'),
-    path('api/guild/<str:guild_id>/stripe/portal/', views.stripe_billing_portal, name='stripe_billing_portal'),
-    path('api/guild/<str:guild_id>/stripe/transfer/', views.stripe_transfer_subscription, name='stripe_transfer_subscription'),
-    path('webhooks/stripe/', views.stripe_webhook, name='stripe_webhook'),
 
     # Verification Dashboard
     path('questlog/guild/<str:guild_id>/verification/', views.guild_verification, name='guild_verification'),

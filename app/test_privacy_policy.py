@@ -44,7 +44,7 @@ class PrivacyPolicyRegressionTests(SimpleTestCase):
             'QuestLog Bot and connected communities',
             'Standard messages are encrypted at rest',
             'end-to-end encryption',
-            'Stripe processes subscription payments',
+            'QuestLog does not take payments',
             'Builds and Journeys have their own visibility',
             'QuestLog Network',
             'machine-readable account export',

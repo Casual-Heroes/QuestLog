@@ -158,7 +158,6 @@
         <option value="games-we-play" data-url="{% url 'questlog_web_admin_games_tracker' %}">Games We Play</option>
         <option value="quest-control" data-url="{% url 'questlog_web_admin_quest_control' %}">Quest Control</option>
         <option value="giveaways">Giveaways</option>
-        {% if not is_mod_only %}<option value="hero-subs">Hero Subs</option>{% endif %}
         {% if not is_mod_only %}<option value="tracker-stats">Tracker Stats</option>{% endif %}
         {% if not is_mod_only %}<option value="indie-submissions">Indie Claims</option>{% endif %}
         {% if not is_mod_only %}<option value="dev-applications">Dev Apps</option>{% endif %}
@@ -290,9 +289,6 @@
           </button>
           <button data-csp-click="switchTab('early-access')" id="tab-early-access" class="admin-tab px-3 py-1.5 rounded-md text-sm font-medium transition">
             <i class="fas fa-ticket-alt mr-1"></i>Early Access
-          </button>
-          <button data-csp-click="switchTab('hero-subs')" id="tab-hero-subs" class="admin-tab px-3 py-1.5 rounded-md text-sm font-medium transition">
-            <i class="fas fa-crown mr-1"></i>Hero Subs
           </button>
           <button data-csp-click="switchTab('flairs')" id="tab-flairs" class="admin-tab px-3 py-1.5 rounded-md text-sm font-medium transition">
             <i class="fas fa-palette mr-1"></i>Flairs
@@ -916,32 +912,6 @@
     </div>
   </div>
 
-  <!-- Hero Subscribers Tab -->
-  <div id="panel-hero-subs" class="admin-panel hidden">
-    <div class="flex items-center justify-between mb-4">
-      <h2 class="text-lg font-semibold text-white"><i class="fas fa-crown text-yellow-400 mr-2"></i>Hero Subscribers</h2>
-    </div>
-    <!-- Stat cards -->
-    <div id="heroSubStats" class="grid grid-cols-3 gap-4 mb-6">
-      <div class="bg-neutral-800 border border-neutral-700 rounded-lg p-4 text-center">
-        <div id="heroStatTotal" class="text-2xl font-bold text-white">-</div>
-        <div class="text-xs text-gray-400 mt-1">Active Heroes</div>
-      </div>
-      <div class="bg-neutral-800 border border-neutral-700 rounded-lg p-4 text-center">
-        <div id="heroStatMRR" class="text-2xl font-bold text-green-400">-</div>
-        <div class="text-xs text-gray-400 mt-1">Est. MRR</div>
-      </div>
-      <div class="bg-neutral-800 border border-neutral-700 rounded-lg p-4 text-center">
-        <div id="heroStatRevenue" class="text-2xl font-bold text-indigo-400">-</div>
-        <div class="text-xs text-gray-400 mt-1">Total Revenue</div>
-      </div>
-    </div>
-    <!-- Subscriber table -->
-    <div id="heroSubList" class="space-y-2">
-      <div class="text-center text-gray-500 py-8"><i class="fas fa-spinner fa-spin text-2xl"></i></div>
-    </div>
-  </div>
-
   <!-- Bot Network Tab -->
   <div id="panel-bot-network" class="admin-panel hidden">
     <div class="flex items-center justify-between mb-4">
@@ -1209,9 +1179,6 @@ function loadTabData(tab) {
       return;
     case 'early-access':
       loadInviteCodes();
-      return;
-    case 'hero-subs':
-      loadHeroSubs();
       return;
     case 'bot-network':
       loadBotNetwork();
@@ -3931,39 +3898,9 @@ async function revokeInviteCode(codeId, btn) {
 }
 
 // ============================================================
-// HERO SUBSCRIBERS
+// SHARED HTML ESCAPE
 // ============================================================
 function esc(s) { var d = document.createElement('div'); d.textContent = s || ''; return d.innerHTML; }
-
-async function loadHeroSubs() {
-  const r = await csrfFetch('/api/admin/hero-subscribers/');
-  const data = await r.json();
-  const stats = data.stats || {};
-
-  document.getElementById('heroStatTotal').textContent = stats.total_active ?? '-';
-  document.getElementById('heroStatMRR').textContent = stats.mrr_cents ? ('$' + (stats.mrr_cents / 100).toFixed(2)) : '$0';
-  document.getElementById('heroStatRevenue').textContent = stats.total_revenue_cents ? ('$' + (stats.total_revenue_cents / 100).toFixed(2)) : '$0';
-
-  const list = document.getElementById('heroSubList');
-  const subs = data.subscribers || [];
-  if (!subs.length) {
-    list.innerHTML = '<div class="text-center text-gray-500 py-8">No active Hero subscribers yet.</div>';
-    return;
-  }
-
-  list.innerHTML = subs.map(function(u) {
-    const exp = u.hero_expires_at ? new Date(u.hero_expires_at * 1000).toLocaleDateString() : '-';
-    const expiredBadge = u.is_expired ? '<span class="text-red-400 text-xs ml-2">(Expired)</span>' : '';
-    return '<div class="flex items-center gap-3 bg-neutral-800 border border-neutral-700 rounded-lg px-4 py-3">' +
-      '<img src="' + esc(u.avatar_url || '') + '" class="w-8 h-8 rounded-full bg-neutral-700" data-hide-on-error>' +
-      '<div class="flex-1">' +
-        '<div class="text-sm font-semibold text-white">' + esc(u.display_name) + ' <span class="text-gray-400 font-normal">@' + esc(u.username) + '</span></div>' +
-        '<div class="text-xs text-gray-500">Stripe: ' + esc(u.stripe_customer_id || 'N/A') + '</div>' +
-      '</div>' +
-      '<div class="text-right text-xs text-gray-400">Expires ' + esc(exp) + expiredBadge + '</div>' +
-    '</div>';
-  }).join('');
-}
 
 // ============================================================
 // BOT NETWORK

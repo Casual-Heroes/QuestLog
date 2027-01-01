@@ -124,7 +124,6 @@ Required:
 Optional:
 - `IGDB_CLIENT_ID` / `IGDB_CLIENT_SECRET` - Game database integration
 - `DISCORD_BOT_TOKEN` - WardenBot integration
-- `STRIPE_*` - Donation/payment integration
 - `TWITCH_*` / `YOUTUBE_*` - Streaming integrations
 
 ### Database

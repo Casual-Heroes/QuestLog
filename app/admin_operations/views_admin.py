@@ -40,7 +40,6 @@ from app.questlog_web.models import (
     WebFluxerWebhookConfig,
     WebCommunityBotConfig,
     WebEarlyAccessCode,
-    WebSubscriptionEvent,
     WebBridgeConfig, WebBridgeRelayQueue,
     WebFluxerGuildChannel, WebFluxerGuildRole,
     WebCustomEmoji,
@@ -7774,56 +7773,6 @@ def api_admin_invite_codes_bulk_revoke(request):
     log_admin_action(request, 'bulk_revoke_invite_codes', 'invite_code', None,
                      f'Bulk revoked {count} invite codes')
     return JsonResponse({'revoked': count})
-
-
-# =============================================================================
-# HERO SUBSCRIBERS
-# =============================================================================
-
-@web_admin_required
-@require_http_methods(['GET'])
-def api_admin_hero_subscribers(request):
-    """GET - list active Hero subscribers + aggregate stats."""
-    with get_db_session() as db:
-        heroes = (
-            db.query(WebUser)
-            .filter(WebUser.is_hero == 1)
-            .order_by(WebUser.hero_expires_at.desc())
-            .all()
-        )
-        total_active = len(heroes)
-
-        # Total revenue from subscription events
-        from sqlalchemy import func
-        rev_row = db.query(func.sum(WebSubscriptionEvent.amount_cents)).filter(
-            WebSubscriptionEvent.event_type == 'renewed',
-            WebSubscriptionEvent.amount_cents != None,
-        ).scalar()
-        total_revenue_cents = int(rev_row or 0)
-
-        now = int(time.time())
-        result = []
-        for u in heroes:
-            result.append({
-                'id': u.id,
-                'username': u.username,
-                'display_name': u.display_name or u.username,
-                'avatar_url': u.avatar_url,
-                'is_hero': bool(u.is_hero),
-                'hero_expires_at': u.hero_expires_at,
-                'is_expired': bool(u.hero_expires_at and u.hero_expires_at < now),
-                'stripe_customer_id': u.stripe_customer_id,
-                'created_at': u.created_at,
-            })
-
-    return JsonResponse({
-        'subscribers': result,
-        'stats': {
-            'total_active': total_active,
-            'total_revenue_cents': total_revenue_cents,
-            'mrr_cents': total_active * 500,  # $5/mo estimate
-        },
-    })
 
 
 # =============================================================================

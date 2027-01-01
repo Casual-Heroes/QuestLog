@@ -22,7 +22,6 @@ from app.creator_gateway.events import (
     normalize_youtube_live_chat_item,
     verify_fourthwall_webhook,
 )
-from app.creator_gateway.billing import process_creator_stripe_event
 from app.creator_gateway.prompt_safety import (
     AgentContentStage,
     ModerationEvidence,
@@ -31,31 +30,6 @@ from app.creator_gateway.prompt_safety import (
     authorize_agent_operation,
     require_safe_generated_asset,
 )
-
-
-class _Result:
-    def __init__(self, rowcount):
-        self.rowcount = rowcount
-
-
-class _BillingDb:
-    def __init__(self):
-        self.events = set()
-        self.subscription = None
-
-    def execute(self, statement, params):
-        sql = str(statement)
-        if "INSERT IGNORE INTO web_creator_gateway_subscription_events" in sql:
-            if params["event_id"] in self.events:
-                return _Result(0)
-            self.events.add(params["event_id"])
-            return _Result(1)
-        if "INSERT INTO web_creator_gateway_subscriptions" in sql:
-            self.subscription = dict(params)
-            return _Result(1)
-        if "UPDATE web_creator_gateway_subscription_events" in sql:
-            return _Result(1)
-        raise AssertionError(sql)
 
 
 class CreatorGatewayContractTests(SimpleTestCase):
@@ -163,51 +137,6 @@ class CreatorGatewayContractTests(SimpleTestCase):
         event = normalize_fourthwall_event(verified, streamer_id="creator-1")
         self.assertEqual(event.payload.monetary_value_usd_cents, 1250)
         self.assertNotIn("supporter@", event.sender.platform_user_id)
-
-    def test_stripe_update_grants_known_active_price_and_is_idempotent(self):
-        db = _BillingDb()
-        event = {
-            "id": "evt_active_1",
-            "type": "customer.subscription.updated",
-            "data": {"object": {
-                "id": "sub_1",
-                "customer": "cus_1",
-                "status": "active",
-                "metadata": {"creator_user_id": "42"},
-                "items": {"data": [{"price": {"id": "price_ai"}}]},
-                "current_period_end": 12345,
-                "cancel_at_period_end": False,
-            }},
-        }
-        result = process_creator_stripe_event(
-            db, event, price_tiers={"price_ai": CreatorTier.AI_AGENT}, now=100
-        )
-        self.assertEqual(result["tier"], "AI_AGENT")
-        self.assertEqual(db.subscription["tier"], "AI_AGENT")
-        duplicate = process_creator_stripe_event(
-            db, event, price_tiers={"price_ai": CreatorTier.AI_AGENT}, now=101
-        )
-        self.assertTrue(duplicate["duplicate"])
-
-    def test_stripe_past_due_downgrades_immediately(self):
-        db = _BillingDb()
-        event = {
-            "id": "evt_past_due_1",
-            "type": "customer.subscription.updated",
-            "data": {"object": {
-                "id": "sub_1",
-                "customer": "cus_1",
-                "status": "past_due",
-                "metadata": {"creator_user_id": "42"},
-                "items": {"data": [{"price": {"id": "price_ai"}}]},
-                "current_period_end": 12345,
-            }},
-        }
-        result = process_creator_stripe_event(
-            db, event, price_tiers={"price_ai": CreatorTier.AI_AGENT}, now=100
-        )
-        self.assertEqual(result["tier"], "COMMUNITY")
-        self.assertEqual(db.subscription["tier"], "COMMUNITY")
 
     def test_prompt_moderation_fails_closed(self):
         with self.assertRaisesRegex(GatewayValidationError, "unavailable"):
