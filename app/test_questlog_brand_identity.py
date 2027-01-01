@@ -21,7 +21,7 @@ class QuestLogBrandIdentityTests(SimpleTestCase):
             / 'questlog_web' / 'gamers.html'
         ).read_text(encoding='utf-8')
         cls.library_views = (
-            repo_app / 'questlog_web' / 'views_game_library.py'
+            repo_app / 'discovery_library' / 'views_game_library.py'
         ).read_text(encoding='utf-8')
         cls.questlog_templates = '\n'.join(
             template.read_text(encoding='utf-8')
@@ -53,8 +53,8 @@ class QuestLogBrandIdentityTests(SimpleTestCase):
         self.assertNotIn('Casual Heroes Content', self.base_template)
         self.assertNotIn('QuestLogBot', self.base_template)
         self.assertNotIn('{% block footer_socials %}', self.base_template)
-        self.assertIn('{% block og_title %}QuestLog - Keep What You Play{% endblock %}', self.base_web_template)
-        self.assertIn('{% block og_image_alt %}QuestLog Logo{% endblock %}', self.base_web_template)
+        self.assertIn('{% block og_title %}{{ site_card.title|default:"QuestLog - Keep What You Play" }}{% endblock %}', self.base_web_template)
+        self.assertIn('{% block og_image_alt %}{{ site_card.alt|default:"QuestLog Logo" }}{% endblock %}', self.base_web_template)
         self.assertIn("{% static 'img/siteassets/ql-logo.png' %}", self.base_web_template)
 
     def test_casual_heroes_is_attribution_not_questlog_product_label(self):

@@ -649,3 +649,17 @@ from DOM data to URL properties. The guards could also coerce arrays.
 Construct both local paths from validated numeric IDs. Pin valid links
 and text-only fallback in questlog_ffxiv_journeys/test_workspace_refresh.cjs.
 Both corrections await main-branch CodeQL verification and deployment.
+
+### Personal feature links showed the QuestLog homepage in Discord
+
+The shared HTML head emitted the homepage title and URL for Start a Journey
+and My Builds. Isolated correction in app.templatetags.page_previews.
+Pin app.test_page_previews with real guest and owner templates, distinct
+catalog pages, private URL exclusions, and app.communities_social.tests.test_share_paths.
+Fresh public and Discord previews remain pending deployment.
+
+### Brand test inspected the retired library alias
+
+The notification wording assertion read a module alias after the library
+moved into discovery_library. Keep both assertions against the active source
+in app.test_questlog_brand_identity. Isolated correction pending release.

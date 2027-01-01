@@ -5,7 +5,6 @@
 {% block og_title %}{{ creator.display_name }} - Creator on QuestLog{% endblock %}
 {% block og_description %}{{ creator.bio|default:"Discover this creator's channels, schedule, games, and latest content on QuestLog."|truncatechars:200 }}{% endblock %}
 {% block og_image %}{% if creator_og_image_url %}{{ creator_og_image_url }}{% else %}https://questlog.casual-heroes.com/static/img/siteassets/ql-logo.png{% endif %}{% endblock %}
-{% block og_url %}{{ request.build_absolute_uri }}{% endblock %}
 
 {% block web_content %}
 <link rel="stylesheet" href="{% static 'creator_profile/creator-profile.css' %}">

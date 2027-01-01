@@ -2,13 +2,13 @@
 {% load static profile_identity site_icon %}
 
 {% block title %}QuestLog{% endblock %}
-{% block og_title %}QuestLog - Keep What You Play{% endblock %}
-{% block og_description %}Keep your games, builds, progress, and people together in one place.{% endblock %}
-{% block og_image %}https://questlog.casual-heroes.com/static/img/siteassets/ql-logo.png{% endblock %}
-{% block og_image_alt %}QuestLog Logo{% endblock %}
-{% block twitter_title %}QuestLog - Keep What You Play{% endblock %}
-{% block twitter_description %}Keep your games, builds, progress, and people together in one place.{% endblock %}
-{% block twitter_image %}https://questlog.casual-heroes.com/static/img/siteassets/ql-logo.png{% endblock %}
+{% block og_title %}{{ site_card.title|default:"QuestLog - Keep What You Play" }}{% endblock %}
+{% block og_description %}{{ site_card.description|default:"Keep your games, builds, progress, and people together in one place." }}{% endblock %}
+{% block og_image %}{{ site_card.image|default:"https://questlog.casual-heroes.com/static/img/siteassets/ql-logo.png" }}{% endblock %}
+{% block og_image_alt %}{{ site_card.alt|default:"QuestLog Logo" }}{% endblock %}
+{% block twitter_title %}{{ site_card.title|default:"QuestLog - Keep What You Play" }}{% endblock %}
+{% block twitter_description %}{{ site_card.description|default:"Keep your games, builds, progress, and people together in one place." }}{% endblock %}
+{% block twitter_image %}{{ site_card.image|default:"https://questlog.casual-heroes.com/static/img/siteassets/ql-logo.png" }}{% endblock %}
 {% block favicon %}{% if is_discord_dashboard %}{% static 'img/siteassets/ql-logo.png' %}?v=2{% else %}{% questlog_icon %}{% endif %}{% endblock %}
 
 {% block header %}
