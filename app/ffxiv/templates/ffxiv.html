@@ -3,394 +3,273 @@
 {% block title %}Final Fantasy XIV | Casual Heroes{% endblock %}
 {% block og_title %}Join Our FFXIV Free Company | Casual Heroes{% endblock %}
 {% block og_description %}Gearing up for 8.0 with treasure maps, dungeons, raids, mount farming, ocean fishing, and more. A community for working adults, parents, and gamers who grew up but never quite left Neverland.{% endblock %}
-{% block og_url %}https://casual-heroes.com/ffxiv{% endblock %}
+{% block og_url %}https://questlog.casual-heroes.com/ffxiv/{% endblock %}
 {% block web_content %}
 
 {% include "questlog_web/partials/ffxiv_hub_style.html" %}
-<section class="xiv-shell p-4 sm:p-6 max-w-6xl mx-auto">
+<style nonce="{{ request.csp_nonce }}">
+.xiv-home > section, .xiv-home > .xiv-split { margin-bottom:30px; }
+.xiv-home .xiv-hero-row .xiv-banner { flex:999 1 560px; min-width:0; min-height:230px; margin:0; }
+.xiv-home .ql-sec h2 { font-size:28px; }
+.xiv-notice { display:flex; flex-wrap:wrap; align-items:center; gap:4px 16px; margin-bottom:18px; padding:12px 18px; border:1px solid #8a6a2c; border-left:4px solid #f3cb80; background:#2a2112; color:#f6dfae; }
+.xiv-notice[hidden] { display:none; }
+.xiv-notice a { display:inline-flex; min-height:44px; align-items:center; color:#f3cb80; text-decoration:underline; }
+.xiv-feature-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; margin-bottom:12px; }
+.xiv-feature { display:block; height:100%; border:1px solid #34323c; background:#17161f; transition:transform .18s,border-color .18s; }
+.xiv-feature:hover { transform:translateY(-3px); border-color:#7c9cff; }
+.xiv-feature-art { display:block; height:140px; overflow:hidden; background:radial-gradient(ellipse at 50% 100%,#3a4a8c,#12163a 75%); border-bottom:3px solid #7c9cff; }
+.xiv-feature-art img { width:100%; height:100%; object-fit:cover; }
+.xiv-feature-art img.is-top { object-position:top; }
+.xiv-feature-art img.is-whole { object-fit:contain; padding:8px; }
+.xiv-feature-text { display:block; padding:12px 16px 14px; }
+.xiv-feature-text strong { display:block; font-family:var(--ql-font-display); font-size:22px; font-weight:600; line-height:1.2; color:#fff7e6; }
+.xiv-feature-text span { color:#b4aec0; }
+.xiv-links { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:0 14px; }
+.xiv-links a { display:flex; min-height:48px; align-items:center; gap:.75rem; border-bottom:1px solid #34323c; color:#e8e2d3; font-weight:600; }
+.xiv-links a::before { content:""; flex:none; width:7px; height:7px; transform:rotate(45deg); background:linear-gradient(135deg,#7fd4dc,#9b7bf0); }
+.xiv-links a:hover { color:#7fd4dc; border-color:#7c9cff; }
+.xiv-split { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,1fr); gap:28px; align-items:start; }
+.xiv-world-bar { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-bottom:12px; }
+.xiv-world-bar button { min-height:44px; padding:0 16px; border:1px solid #57503c; color:#e8e2d3; font-weight:700; }
+.xiv-world-bar button:hover { border-color:#c2a66b; }
+.xiv-world-bar button[aria-pressed="true"] { background:#3a2f66; border-color:#8f6ff0; color:#fff7e6; }
+.xiv-dcs { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr)); gap:12px; align-items:start; }
+.xiv-dc { border:1px solid #34323c; background:#17161f; }
+.xiv-dc summary { display:flex; min-height:48px; align-items:center; justify-content:space-between; gap:8px; padding:8px 14px; cursor:pointer; list-style:none; }
+.xiv-dc summary::-webkit-details-marker { display:none; }
+.xiv-dc summary strong { font-family:var(--ql-font-display); font-size:21px; font-weight:600; color:#fff7e6; }
+.xiv-dc summary::after { content:"Show"; font-size:15px; color:#7fd4dc; }
+.xiv-dc[open] summary::after { content:"Hide"; }
+.xiv-dc summary:focus-visible { outline:2px solid #7fd4dc; outline-offset:2px; }
+.xiv-dc ul { padding:0 14px 8px; }
+.xiv-dc li { display:flex; justify-content:space-between; gap:8px; padding:5px 0; border-top:1px solid #2f2d3a; font-size:16px; color:#d5d0c4; }
+.xiv-dc li.is-mine { margin-inline:-14px; padding-inline:14px; background:#222a5c; color:#fff; font-weight:700; }
+.xiv-state-standard { color:#7fdca0; } .xiv-state-preferred { color:#f3cb80; } .xiv-state-congested { color:#ff9a8f; } .xiv-state-offline { color:#aaa5b5; }
+.xiv-world-summary { color:#b4aec0; }
+.xiv-world-summary strong { color:#fff7e6; }
+.xiv-news a { display:block; padding:10px 0; border-bottom:1px solid #34323c; color:#e8e2d3; font-weight:600; overflow-wrap:anywhere; }
+.xiv-news a:hover { color:#7fd4dc; }
+.xiv-news small { display:block; font-size:15px; font-weight:400; color:#a9a396; }
+.xiv-empty { padding:12px 0; color:#b4aec0; }
+.xiv-fc { scroll-margin-top:5rem; }
+.xiv-fc .xiv-split { grid-template-columns:minmax(0,3fr) minmax(0,2fr); margin-bottom:20px; }
+#ql-main-content .xiv-fc-intro h3 { margin:0 0 6px; font-family:var(--ql-font-display); font-size:32px; font-weight:600; line-height:1.15; color:#fff7e6; }
+.xiv-fc-intro > p { margin:0 0 12px; max-width:75ch; font-size:18px; color:#d5d0c4; }
+.xiv-fc-intro .xiv-fc-where { font-weight:700; color:#d8bd7f; }
+.xiv-fc iframe { display:block; width:100%; aspect-ratio:16/9; border:1px solid #34323c; }
+.xiv-fc .ql-btn img { width:20px; height:20px; }
+.xiv-fc-lists { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:28px; }
+#ql-main-content .xiv-fc-lists h3 { margin:0 0 4px; font-family:var(--ql-font-display); font-size:23px; font-weight:600; color:#fff7e6; }
+.xiv-fc-lists dl > div { padding:9px 0; border-top:1px solid #34323c; }
+.xiv-fc-lists dt { font-weight:700; color:#d8bd7f; }
+.xiv-fc-lists dd { margin:0; color:#d5d0c4; }
+.xiv-hubs { display:flex; flex-wrap:wrap; gap:6px 24px; }
+.xiv-hubs a { display:inline-flex; min-height:44px; align-items:center; color:#7fd4dc; text-decoration:underline; }
+@media (max-width:1100px) { .xiv-feature-grid, .xiv-links { grid-template-columns:repeat(2,minmax(0,1fr)); } .xiv-home > .xiv-split { grid-template-columns:minmax(0,1fr); } }
+@media (max-width:767px) {
+  .xiv-home .xiv-hero-row .xiv-banner { min-height:190px; }
+  .xiv-feature-grid { gap:10px; } .xiv-feature-art { height:96px; } .xiv-feature-text { padding:10px 12px 12px; } .xiv-feature-text strong { font-size:19px; } .xiv-feature-text span { font-size:15px; }
+  .xiv-fc .xiv-split, .xiv-fc-lists { grid-template-columns:minmax(0,1fr); gap:20px; }
+}
+</style>
+<div class="xiv-shell xiv-home max-w-6xl mx-auto">
 
   {% include "questlog_web/partials/ffxiv_navigation.html" %}
-  <div class="xiv-banner xiv-tools-banner">
-    <img src="{% ffxiv_banner_art %}" alt="" class="xiv-tools-art">
-    <div>
-      <h1>Final Fantasy XIV</h1>
-      <p class="mt-2 text-gray-300">See your mounts, minions, and achievements.</p>
-      <a href="{% url 'ffxiv_collection' %}" class="xiv-cta mt-5 inline-flex rounded-xl px-5 py-3 font-semibold">
-        My Character <span aria-hidden="true" class="ml-2">→</span>
+
+  <div class="xiv-hero-row">
+    <div class="xiv-banner xiv-tools-banner">
+      <img src="{% ffxiv_banner_art %}" alt="" class="xiv-tools-art">
+      <div>
+        <h1>Final Fantasy XIV</h1>
+        {% if linked_character %}<p>{{ linked_character.name }} · {{ linked_character.world }}</p>
+        {% else %}<p>See your mounts, minions, and achievements.</p>{% endif %}
+        <div class="ql-btns mt-4">
+          <a href="{% url 'ffxiv_collection' %}" class="ql-btn ql-btn-gold">My Character</a>
+          <a href="#free-company" class="ql-btn">Our Free Company</a>
+        </div>
+      </div>
+    </div>
+    {% include "questlog_web/partials/ffxiv_reset_window.html" %}
+  </div>
+
+  <div id="ffxiv-maintenance-banner" class="xiv-notice" hidden>
+    <strong id="ffxiv-maintenance-title">Maintenance</strong>
+    <a id="ffxiv-maintenance-link" href="https://na.finalfantasyxiv.com/lodestone/news/" target="_blank" rel="noopener noreferrer">View details</a>
+  </div>
+
+  {% if hub_journey or hub_journey_start %}<section>{% include "questlog_web/partials/hub_journey_card.html" with journey=hub_journey start_url=hub_journey_start game_name="Final Fantasy XIV" only %}</section>{% endif %}
+
+  <section aria-labelledby="ffxiv-tools">
+    <div class="ql-sec"><h2 id="ffxiv-tools">Tools</h2><a href="{% url 'ffxiv_tools' %}">All tools</a></div>
+    <div class="xiv-feature-grid">
+      <a href="{% url 'ffxiv_collection_catalog' %}" class="xiv-feature">
+        <span class="xiv-feature-art"><img src="{% static 'ffxiv/art/journey-mounts.webp' %}" alt="" class="is-whole"></span>
+        <span class="xiv-feature-text"><strong>Collections</strong><span>Mounts, minions, and where to get them.</span></span>
+      </a>
+      <a href="{% url 'ffxiv_housing' %}" class="xiv-feature">
+        <span class="xiv-feature-art"><img src="{% static 'ffxiv/art/shirogane.webp' %}" alt=""></span>
+        <span class="xiv-feature-text"><strong>Housing Tracker</strong><span>Open plots and lottery information.</span></span>
+      </a>
+      <a href="{% url 'ffxiv_deep_dungeon' %}" class="xiv-feature">
+        <span class="xiv-feature-art"><img src="{% static 'ffxiv/art/journey-deep-dungeons.webp' %}" alt="" class="is-top"></span>
+        <span class="xiv-feature-text"><strong>Deep Dungeons</strong><span>Runs, personal bests, and leaderboards.</span></span>
+      </a>
+      <a href="{% url 'ffxiv_triple_triad' %}" class="xiv-feature">
+        <span class="xiv-feature-art"><img src="{% static 'ffxiv/art/journey-triple-triad.webp' %}" alt="" class="is-whole"></span>
+        <span class="xiv-feature-text"><strong>Triple Triad</strong><span>Cards, opponents, and where to get cards.</span></span>
       </a>
     </div>
-  </div>
-
-  {% if hub_journey or hub_journey_start %}<div class="mt-5 mb-5">{% include "questlog_web/partials/hub_journey_card.html" with journey=hub_journey start_url=hub_journey_start game_name="Final Fantasy XIV" only %}</div>{% endif %}
-  {% include "questlog_web/partials/ffxiv_community_preview.html" with preview=community_preview only %}
-  <section class="xiv-card mt-4 mb-5 p-4" aria-labelledby="ffxiv-gamer-hubs">
-    <div class="flex flex-wrap justify-between items-center gap-2">
-      <h2 id="ffxiv-gamer-hubs" class="font-semibold text-white">FFXIV Player Hubs</h2>
-      {% url 'gamer_hubs' as gamer_hubs_url %}{% if gamer_hubs_url %}
-      <a class="xiv-cta px-3 py-2 rounded-lg" href="{{ gamer_hubs_url }}?game=ffxiv">Browse hubs</a>
-      {% endif %}
-    </div>
-    {% if ffxiv_gamer_hubs %}
-    <ul class="mt-3 grid gap-2 sm:grid-cols-2">
-      {% for hub in ffxiv_gamer_hubs %}
-      <li><a class="underline" href="{% if hub.url %}{{ hub.url }}{% else %}{% url 'gamer_hub_detail' hub.id %}{% endif %}">{{ hub.name }}</a> · {{ hub.kind }}</li>
-      {% endfor %}
-    </ul>
-    {% endif %}
+    <nav class="xiv-links" aria-label="More FFXIV tools">
+      <a href="{% url 'ffxiv_job_guides' %}">Job Guides</a>
+      <a href="{% url 'ffxiv_market_board' %}">Market Board</a>
+      <a href="{% url 'ffxiv_hunt_board' %}">Hunt Board</a>
+      <a href="{% url 'ffxiv_gathering' %}">Gathering Timers</a>
+      <a href="{% url 'ffxiv_ocean_fishing' %}">Ocean Fishing</a>
+      <a href="{% url 'ffxiv_relics' %}">Relic Tracker</a>
+      <a href="{% url 'ffxiv_field_ops' %}">Field Operations</a>
+      <a href="{% url 'ffxiv_items' %}">Item Database</a>
+    </nav>
   </section>
 
-  <!-- Live Status Bar -->
-  <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-8">
+  {% include "questlog_web/partials/ffxiv_community_preview.html" with preview=community_preview only %}
 
-    <!-- Weekly Reset -->
-    <div class="bg-neutral-900 border border-neutral-800 rounded-xl p-4 flex items-center gap-3">
-      <div class="w-10 h-10 rounded-lg bg-indigo-900/40 flex items-center justify-center flex-shrink-0">
-        <i class="fas fa-redo text-indigo-400"></i>
-      </div>
-      <div>
-        <p class="text-xs text-gray-500 uppercase tracking-wide">Weekly Reset</p>
-        <p class="text-white font-bold text-sm" id="weekly-reset-timer">Calculating...</p>
-      </div>
-    </div>
-
-    <!-- Daily Reset -->
-    <div class="bg-neutral-900 border border-neutral-800 rounded-xl p-4 flex items-center gap-3">
-      <div class="w-10 h-10 rounded-lg bg-purple-900/40 flex items-center justify-center flex-shrink-0">
-        <i class="fas fa-clock text-purple-400"></i>
-      </div>
-      <div>
-        <p class="text-xs text-gray-500 uppercase tracking-wide">Daily Reset</p>
-        <p class="text-white font-bold text-sm" id="daily-reset-timer">Calculating...</p>
-      </div>
-    </div>
-
-    <!-- Server Status -->
-    <div class="bg-neutral-900 border border-neutral-800 rounded-xl p-4 flex items-center gap-3">
-      <div class="w-10 h-10 rounded-lg bg-green-900/40 flex items-center justify-center flex-shrink-0">
-        <i class="fas fa-server text-green-400"></i>
-      </div>
-      <div class="flex-1 min-w-0">
-        <p class="text-xs text-gray-500 uppercase tracking-wide">Server Status</p>
-        <p class="text-white font-bold text-sm" id="ffxiv-server-label">Loading...</p>
-      </div>
-    </div>
-
-
+  <div class="xiv-split">
+    <section aria-labelledby="ffxiv-worlds">
+      <div class="ql-sec"><h2 id="ffxiv-worlds">World status</h2><span class="xiv-world-summary" id="ffxiv-server-label" role="status">Checking the worlds…</span></div>
+      <div class="xiv-world-bar" id="ffxiv-regions" role="group" aria-label="Region"></div>
+      <div class="xiv-dcs" id="ffxiv-world-status" data-home-world="{{ linked_character.world }}"></div>
+    </section>
+    <section aria-labelledby="ffxiv-news">
+      <div class="ql-sec"><h2 id="ffxiv-news">Latest news</h2><a href="https://na.finalfantasyxiv.com/lodestone/news/" target="_blank" rel="noopener noreferrer">Lodestone</a></div>
+      <div class="xiv-news" id="ffxiv-news-feed"><p class="xiv-empty">Loading news…</p></div>
+    </section>
   </div>
 
-  <div class="mb-4 flex flex-wrap items-center gap-3">
-    <h2 class="text-xl font-bold text-white">Casual Heroes Free Company</h2>
-    <a href="#free-company" class="px-3 py-2 text-indigo-300 underline">About the group</a>
-    <a href="/ffxiv/apply/" class="rounded-lg bg-rose-700 px-4 py-2 font-semibold text-white hover:bg-rose-600">Apply to join</a>
-  </div>
-
-  <!-- Main Grid -->
-  <div class="grid md:grid-cols-2 gap-8 items-start mb-12">
-
-    <!-- Trailer -->
-    <div>
-      <iframe class="w-full aspect-video rounded-xl shadow-lg border border-neutral-800"
-              src="https://www.youtube.com/embed/Dk3rfUC80DE?si=rhOj-YRr2krFaIkS"
-              title="Final Fantasy XIV" frameborder="0"
+  <section id="free-company" class="xiv-fc" aria-labelledby="ffxiv-fc">
+    <div class="ql-sec"><h2 id="ffxiv-fc">Casual Heroes Free Company</h2><a href="{% url 'questlog_web_community_detail_slug' slug='casual-heroes' %}">Casual Heroes community</a></div>
+    <div class="xiv-split">
+      <div class="xiv-fc-intro">
+        <h3>Aging, But Still Looting.</h3>
+        <p class="xiv-fc-where">Halicarnassus · Dynamis · Casual / Social · 18+</p>
+        <p>A community for working adults, parents, and gamers who grew up but never quite left Neverland. We see content at our own pace and enjoy the game the way we want - without the hardcore mentality. No parse culture, no drama. If that sounds like your kind of FC, we'd love to have you.</p>
+        <div class="ql-btns">
+          <a href="{% url 'ffxiv_apply' %}" class="ql-btn ql-btn-gold">Apply to join</a>
+          <a href="https://fluxer.gg/zplS0MwI" target="_blank" rel="noopener noreferrer" class="ql-btn"><img src="{% static 'img/siteassets/fluxer-favicon.png' %}" alt=""> Join on Fluxer</a>
+        </div>
+      </div>
+      <iframe src="https://www.youtube.com/embed/Dk3rfUC80DE?si=rhOj-YRr2krFaIkS"
+              title="Final Fantasy XIV trailer" loading="lazy"
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-              referrerpolicy="strict-origin-when-cross-origin"
-              allowfullscreen>
-      </iframe>
+              referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
     </div>
-
-    <!-- FC Info -->
-    <div id="free-company" class="bg-neutral-900 border border-neutral-800 rounded-xl p-6 shadow-xl">
-      <p class="mb-2 text-sm text-indigo-300">
-        FFXIV · Casual Heroes FC · Part of the
-        <a href="{% url 'questlog_web_community_detail_slug' slug='casual-heroes' %}" class="underline">Casual Heroes community</a>
-      </p>
-      <h2 class="text-2xl font-bold text-white mb-1">Aging, But Still Looting.</h2>
-      <p class="text-gray-400 text-sm mb-4">A community for working adults, parents, and gamers who grew up but never quite left Neverland. We see content at our own pace and enjoy the game the way we want - without the hardcore mentality. No parse culture, no drama. If that sounds like your kind of FC, we'd love to have you.</p>
-
-      <!-- DC / World pills -->
-      <div class="flex flex-wrap gap-2 mb-4">
-        <span class="flex items-center gap-1.5 text-xs bg-indigo-900/40 border border-indigo-700/40 text-indigo-300 rounded-lg px-3 py-1.5 font-medium">
-          <i class="fas fa-globe text-indigo-400 text-[10px]"></i> Dynamis DC
-        </span>
-        <span class="flex items-center gap-1.5 text-xs bg-neutral-800 border border-neutral-700 text-gray-300 rounded-lg px-3 py-1.5 font-medium">
-          <i class="fas fa-home text-teal-400 text-[10px]"></i> Halicarnassus
-        </span>
-        <span class="flex items-center gap-1.5 text-xs bg-rose-900/30 border border-rose-700/30 text-rose-300 rounded-lg px-3 py-1.5 font-medium">
-          <i class="fas fa-heart text-rose-400 text-[10px]"></i> Casual / Social &nbsp;18+
-        </span>
+    <div class="xiv-fc-lists">
+      <div>
+        <h3>What we do</h3>
+        <dl>
+          <div><dt>Normal Raids &amp; Extremes</dt><dd>Cleared on your schedule, not ours.</dd></div>
+          <div><dt>Hunt Trains</dt><dd>Crystal hunt community, weekly A/S rank trains.</dd></div>
+          <div><dt>Housing &amp; Glamour</dt><dd>FC events, contests, tours.</dd></div>
+          <div><dt>Ocean Fishing</dt><dd>Boat gang every window, chill required.</dd></div>
+          <div><dt>Mount Farming</dt><dd>Old extremes, alliance raids, rare drop runs.</dd></div>
+          <div><dt>Just Vibing</dt><dd>Deep dungeons, Gold Saucer, Triple Triad, Eureka.</dd></div>
+        </dl>
       </div>
-
-      <ul class="text-gray-300 space-y-2 text-sm mb-5">
-        <li><strong class="text-indigo-400">Normal Raids &amp; Extremes:</strong> Cleared on your schedule, not ours</li>
-        <li><strong class="text-indigo-400">Hunt Trains:</strong> Crystal hunt community, weekly A/S rank trains</li>
-        <li><strong class="text-indigo-400">Housing &amp; Glamour:</strong> FC events, contests, tours</li>
-        <li><strong class="text-indigo-400">Ocean Fishing:</strong> Boat gang every window, chill required</li>
-        <li><strong class="text-indigo-400">Mount Farming:</strong> Old extremes, alliance raids, rare drop runs</li>
-        <li><strong class="text-indigo-400">Just Vibing:</strong> Deep dungeons, Gold Saucer, triple triad, Eureka</li>
-      </ul>
-      <div class="mt-4 flex flex-col sm:flex-row gap-2">
-        <a href="/ffxiv/apply/"
-           class="flex-1 flex items-center justify-center gap-2 bg-rose-700 hover:bg-rose-600 text-white font-semibold px-4 py-2.5 rounded-xl transition text-sm">
-          <i class="fas fa-scroll"></i> Apply to FC
-        </a>
-        <a href="https://fluxer.gg/zplS0MwI" target="_blank" rel="noopener noreferrer"
-           class="flex-1 flex items-center justify-center gap-2 bg-neutral-800 hover:bg-neutral-700 text-white font-semibold px-4 py-2.5 rounded-xl transition text-sm">
-           <img src="{% static 'img/siteassets/fluxer-favicon.png' %}" alt="" class="w-5 h-5 rounded-sm">
-          Join on Fluxer
-        </a>
+      <div>
+        <h3>Who we're looking for</h3>
+        <dl>
+          <div><dt>Everyone</dt><dd>All jobs welcome. All experience levels welcome. Bring your chocobo.</dd></div>
+          <div><dt>New &amp; Returning Players</dt><dd>Just came back for Dawntrail or 8.0? Perfect. We'll help you catch up.</dd></div>
+          <div><dt>Healers &amp; Tanks</dt><dd>Party content always needs the holy trinity. No toxic parse culture here.</dd></div>
+          <div><dt>Crafters &amp; Gatherers</dt><dd>FC housing, furniture, consumables - your work keeps us going.</dd></div>
+          <div><dt>Casual Explorers</dt><dd>Into the story, side quests, and island sanctuary? You belong here.</dd></div>
+          <div><dt>Adults with Jobs</dt><dd>We raid when we can, not when we must. Real life always comes first.</dd></div>
+        </dl>
       </div>
     </div>
-  </div>
+  </section>
 
-  <!-- Maintenance Banner (hidden by default, shown by JS if active) -->
-  <div id="ffxiv-maintenance-banner" class="hidden mb-6 bg-yellow-900/30 border border-yellow-700/50 rounded-xl p-4 flex items-start gap-3">
-    <i class="fas fa-tools text-yellow-400 mt-0.5 flex-shrink-0"></i>
-    <div>
-      <p class="text-yellow-300 font-semibold text-sm" id="ffxiv-maintenance-title">Maintenance</p>
-      <a id="ffxiv-maintenance-link" href="#" target="_blank" class="text-yellow-400/70 text-xs hover:text-yellow-300 transition">View details</a>
-    </div>
-  </div>
+  {% url 'gamer_hubs' as gamer_hubs_url %}{% if gamer_hubs_url %}
+  <section aria-labelledby="ffxiv-gamer-hubs">
+    <div class="ql-sec"><h2 id="ffxiv-gamer-hubs">FFXIV Player Hubs</h2><a href="{{ gamer_hubs_url }}?game=ffxiv">Browse hubs</a></div>
+    {% if ffxiv_gamer_hubs %}<div class="xiv-hubs">{% for hub in ffxiv_gamer_hubs %}<span><a href="{% if hub.url %}{{ hub.url }}{% else %}{% url 'gamer_hub_detail' hub.id %}{% endif %}">{{ hub.name }}</a> {{ hub.kind }}</span>{% endfor %}</div>
+    {% else %}<p class="xiv-empty">No FFXIV hubs are listed yet.</p>{% endif %}
+  </section>
+  {% endif %}
 
-  <!-- World Status -->
-  <div class="mb-12">
-    <h2 class="text-xl font-bold text-white mb-4"><i class="fas fa-globe text-indigo-400 mr-2"></i>World Status</h2>
-    <div id="ffxiv-world-status" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-start">
-      <div class="col-span-full text-center py-8 text-gray-500">
-        <i class="fas fa-spinner fa-spin mr-2"></i>Loading world status...
-      </div>
-    </div>
-  </div>
-
-  <!-- Lodestone News -->
-  <div class="mb-12 bg-neutral-900 border border-neutral-800 rounded-xl overflow-hidden">
-    <button type="button" data-toggle-ffxiv-news class="w-full flex items-center justify-between px-5 py-4 text-left hover:bg-neutral-800/50 transition group">
-      <h2 class="text-xl font-bold text-white"><i class="fas fa-newspaper text-indigo-400 mr-2"></i>Latest News</h2>
-      <i class="fas fa-chevron-down text-gray-500 group-hover:text-gray-300 transition-transform duration-200" id="news-chevron"></i>
-    </button>
-    <div class="hidden px-4 pb-4 space-y-2" id="ffxiv-news-body">
-      <div id="ffxiv-news-feed" class="space-y-2">
-        <div class="text-center py-6 text-gray-500"><i class="fas fa-spinner fa-spin mr-2"></i>Loading news...</div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Who We're Looking For -->
-  <div class="mb-12 bg-neutral-900 border border-neutral-800 p-6 rounded-xl">
-    <h2 class="text-xl font-bold text-indigo-300 mb-2 text-center">Who We're Looking For</h2>
-    <p class="text-gray-300 mb-6 text-center">All jobs welcome. All experience levels welcome. Bring your chocobo.</p>
-    <ul class="text-gray-300 text-sm max-w-3xl mx-auto divide-y divide-neutral-800/70">
-      <li class="py-3 grid grid-cols-1 sm:grid-cols-[220px,1fr] gap-1 sm:gap-3 items-start">
-        <span class="text-indigo-400 font-semibold sm:text-right">New &amp; Returning Players:</span>
-        <span>Just came back for Dawntrail or 8.0? Perfect. We'll help you catch up.</span>
-      </li>
-      <li class="py-3 grid grid-cols-1 sm:grid-cols-[220px,1fr] gap-1 sm:gap-3 items-start">
-        <span class="text-indigo-400 font-semibold sm:text-right">Healers &amp; Tanks:</span>
-        <span>Party content always needs the holy trinity. No toxic parse culture here.</span>
-      </li>
-      <li class="py-3 grid grid-cols-1 sm:grid-cols-[220px,1fr] gap-1 sm:gap-3 items-start">
-        <span class="text-indigo-400 font-semibold sm:text-right">Crafters &amp; Gatherers:</span>
-        <span>FC housing, furniture, consumables - your work keeps us going.</span>
-      </li>
-      <li class="py-3 grid grid-cols-1 sm:grid-cols-[220px,1fr] gap-1 sm:gap-3 items-start">
-        <span class="text-indigo-400 font-semibold sm:text-right">Casual Explorers:</span>
-        <span>Into the story, side quests, and island sanctuary? You belong here.</span>
-      </li>
-      <li class="py-3 grid grid-cols-1 sm:grid-cols-[220px,1fr] gap-1 sm:gap-3 items-start">
-        <span class="text-indigo-400 font-semibold sm:text-right">Adults with Jobs:</span>
-        <span>We raid when we can, not when we must. Real life always comes first.</span>
-      </li>
-    </ul>
-  </div>
-
-</section>
+</div>
 
 <script nonce="{{ request.csp_nonce }}">
-document.addEventListener('DOMContentLoaded', function() {
+document.addEventListener('DOMContentLoaded', () => {
+  const LABELS = { standard: 'Standard', preferred: 'Preferred', congested: 'Congested', offline: 'Offline' };
+  const grid = document.getElementById('ffxiv-world-status');
+  const regionBar = document.getElementById('ffxiv-regions');
+  const summary = document.getElementById('ffxiv-server-label');
+  const homeWorld = grid.dataset.homeWorld;
+  const stateOf = (world) => !world.online ? 'offline' : (LABELS[world.status] ? world.status : 'standard');
 
-  // ---- Reset Timers ----
-  function nextReset(dayOfWeek, hourUTC) {
-    const now = new Date();
-    const target = new Date(Date.UTC(
-      now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(),
-      hourUTC, 0, 0, 0
-    ));
-    const dayDiff = (dayOfWeek - target.getUTCDay() + 7) % 7 || 7;
-    target.setUTCDate(target.getUTCDate() + dayDiff);
-    if (target <= now) target.setUTCDate(target.getUTCDate() + 7);
-    return target;
-  }
-
-  function nextDailyReset() {
-    const now = new Date();
-    const target = new Date(Date.UTC(
-      now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 15, 0, 0, 0
-    ));
-    if (target <= now) target.setUTCDate(target.getUTCDate() + 1);
-    return target;
-  }
-
-  function fmtCountdown(ms) {
-    if (ms <= 0) return 'Now';
-    const s = Math.floor(ms / 1000);
-    const h = Math.floor(s / 3600);
-    const m = Math.floor((s % 3600) / 60);
-    const sec = s % 60;
-    if (h >= 24) {
-      const d = Math.floor(h / 24);
-      return `${d}d ${h % 24}h ${m}m`;
-    }
-    return `${h}h ${m}m ${sec}s`;
-  }
-
-  function updateTimers() {
-    const weekly = nextReset(2, 8);  // Tuesday 08:00 UTC
-    const daily  = nextDailyReset(); // 15:00 UTC
-    const now = Date.now();
-    document.getElementById('weekly-reset-timer').textContent = fmtCountdown(weekly - now);
-    document.getElementById('daily-reset-timer').textContent  = fmtCountdown(daily  - now);
-  }
-
-  updateTimers();
-  setInterval(updateTimers, 1000);
-
-  // ---- World Status ----
-  fetch('/api/ffxiv/world-status/')
-    .then(r => r.json())
-    .then(data => {
-      const container = document.getElementById('ffxiv-world-status');
-      if (!data.ok || !data.regions.length) {
-        container.innerHTML = '<div class="col-span-full text-center text-gray-500 py-4">World status unavailable</div>';
-        return;
-      }
-
-      const statusColor = { congested: 'text-red-400', preferred: 'text-yellow-400', standard: 'text-green-400' };
-      const statusDot   = { congested: 'bg-red-400',   preferred: 'bg-yellow-400',   standard: 'bg-green-400'  };
-      const statusLabel = { congested: 'Congested',    preferred: 'Preferred',        standard: 'Standard'     };
-
-      // Show NA first, then others
-      const sorted = [...data.regions].sort((a, b) =>
-        a.name.includes('North') ? -1 : b.name.includes('North') ? 1 : 0
-      );
-
-      let html = '';
-      let dcIdx = 0;
-      for (const region of sorted) {
-        for (const dc of region.dcs) {
-          const id = `dc-worlds-${dcIdx++}`;
-          const congested = dc.worlds.filter(w => w.status === 'congested').length;
-          const preferred = dc.worlds.filter(w => w.status === 'preferred').length;
-          const standard  = dc.worlds.filter(w => w.status === 'standard').length;
-          const summaryParts = [];
-          if (congested) summaryParts.push(`<span class="text-red-400">${congested} congested</span>`);
-          if (preferred) summaryParts.push(`<span class="text-yellow-400">${preferred} preferred</span>`);
-          if (standard)  summaryParts.push(`<span class="text-green-400">${standard} standard</span>`);
-          const summary = summaryParts.join('<span class="text-gray-600"> · </span>');
-
-          html += `<div class="bg-neutral-900 border border-neutral-800 rounded-xl overflow-hidden">
-            <button type="button" data-ffxiv-dc-target="${id}"
-              class="w-full flex items-center justify-between p-4 text-left hover:bg-neutral-800/50 transition group">
-              <div>
-                <p class="text-xs text-gray-500 uppercase tracking-wide mb-0.5">${escapeHtml(region.name)}</p>
-                <p class="text-white font-bold">${escapeHtml(dc.name)}</p>
-                <p class="text-xs mt-1">${summary}</p>
-              </div>
-              <i class="fas fa-chevron-down text-gray-500 group-hover:text-gray-300 transition-transform duration-200 flex-shrink-0 ml-3" id="${id}-chevron"></i>
-            </button>
-            <ul class="hidden space-y-1.5 px-4 pb-4" id="${id}">`;
-          for (const w of dc.worlds) {
-            const s = w.status;
-            html += `<li class="flex items-center justify-between text-sm">
-              <span class="text-gray-300">${escapeHtml(w.name)}</span>
-              <span class="flex items-center gap-1.5 ${statusColor[s] || 'text-gray-400'}">
-                <span class="w-1.5 h-1.5 rounded-full ${statusDot[s] || 'bg-gray-400'} inline-block"></span>
-                ${statusLabel[s] || w.label}
-              </span>
-            </li>`;
-          }
-          html += `</ul></div>`;
-        }
-      }
-
-      container.innerHTML = html;
-
-      // Update server status pill
-      const naRegion = data.regions.find(r => r.name.includes('North'));
-      if (naRegion) {
-        const allWorlds = naRegion.dcs.flatMap(d => d.worlds);
-        const anyCongested = allWorlds.some(w => w.status === 'congested');
-        const label = anyCongested ? 'Some servers congested' : 'All NA servers online';
-        document.getElementById('ffxiv-server-label').textContent = label;
-      }
-    })
-    .catch(() => {
-      document.getElementById('ffxiv-world-status').innerHTML =
-        '<div class="col-span-full text-center text-gray-500 py-4">Could not load world status</div>';
-      document.getElementById('ffxiv-server-label').textContent = 'Status unavailable';
+  function showRegion(region) {
+    regionBar.querySelectorAll('button').forEach((button) => {
+      button.setAttribute('aria-pressed', String(button.dataset.region === region.name));
     });
+    const small = window.matchMedia('(max-width:767px)').matches;
+    const homeHere = region.dcs.some((dc) => dc.worlds.some((world) => world.name === homeWorld));
+    grid.innerHTML = region.dcs.map((dc, index) => {
+      const mine = dc.worlds.some((world) => world.name === homeWorld);
+      const open = !small || (homeHere ? mine : index === 0);
+      return `<details class="xiv-dc"${open ? ' open' : ''}><summary><strong>${escapeHtml(dc.name)}</strong></summary><ul>${
+        dc.worlds.map((world) => {
+          const state = stateOf(world);
+          return `<li${world.name === homeWorld ? ' class="is-mine"' : ''}><span>${escapeHtml(world.name)}</span><span class="xiv-state-${state}">${LABELS[state]}</span></li>`;
+        }).join('')}</ul></details>`;
+    }).join('');
+  }
 
-  // ---- News ----
+  function worldsUnavailable() {
+    summary.textContent = '';
+    grid.innerHTML = '<p class="xiv-empty">World status is unavailable right now.</p>';
+  }
+
+  fetch('/api/ffxiv/world-status/')
+    .then((response) => response.json())
+    .then((data) => {
+      if (!data.ok || !data.regions.length) { worldsUnavailable(); return; }
+      const worlds = data.regions.flatMap((region) => region.dcs.flatMap((dc) => dc.worlds));
+      const offline = worlds.filter((world) => !world.online).length;
+      const home = worlds.find((world) => world.name === homeWorld);
+      const overall = offline ? `${offline} of ${worlds.length} worlds offline` : `All ${worlds.length} worlds online`;
+      summary.innerHTML = home
+        ? `Your world: <strong>${escapeHtml(home.name)}</strong>, ${LABELS[stateOf(home)].toLowerCase()} · ${overall}`
+        : overall;
+
+      regionBar.innerHTML = data.regions.map((region) =>
+        `<button type="button" data-region="${escapeHtml(region.name)}">${escapeHtml(region.name)}</button>`).join('');
+      regionBar.addEventListener('click', (event) => {
+        const button = event.target.closest('button');
+        if (button) showRegion(data.regions.find((region) => region.name === button.dataset.region));
+      });
+      showRegion(data.regions.find((region) => region.dcs.some((dc) => dc.worlds.includes(home))) || data.regions[0]);
+    })
+    .catch(worldsUnavailable);
+
+  const feed = document.getElementById('ffxiv-news-feed');
+  const dayFormat = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' });
+  const newsDay = (value) => {
+    const date = new Date(value);
+    return value && !Number.isNaN(date.getTime()) ? dayFormat.format(date) : '';
+  };
   fetch('/api/ffxiv/news/')
-    .then(r => r.json())
-    .then(data => {
-      const feed = document.getElementById('ffxiv-news-feed');
-      if (!data.ok || !data.news.length) {
-        feed.innerHTML = '<p class="text-gray-500 text-sm">No news available.</p>';
-        return;
-      }
-
+    .then((response) => response.json())
+    .then((data) => {
       if (data.maintenance) {
-        const banner = document.getElementById('ffxiv-maintenance-banner');
         document.getElementById('ffxiv-maintenance-title').textContent = data.maintenance.title;
         document.getElementById('ffxiv-maintenance-link').href = data.maintenance.url;
-        banner.classList.remove('hidden');
+        document.getElementById('ffxiv-maintenance-banner').hidden = false;
       }
-
-      feed.innerHTML = data.news.map(item => `
-        <a href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer"
-           class="flex items-start gap-3 bg-neutral-900 hover:bg-neutral-800 border border-neutral-800 hover:border-indigo-700/40 rounded-xl px-4 py-3 transition group">
-          <i class="fas ${item.is_maintenance ? 'fa-tools text-yellow-400' : 'fa-scroll text-indigo-400'} mt-0.5 flex-shrink-0 text-sm"></i>
-          <div class="flex-1 min-w-0">
-            <p class="text-white text-sm font-medium group-hover:text-indigo-300 transition truncate">${escapeHtml(item.title)}</p>
-            <p class="text-gray-500 text-xs mt-0.5">${escapeHtml(item.date || '')}</p>
-          </div>
-          <i class="fas fa-external-link-alt text-gray-600 group-hover:text-indigo-400 text-xs mt-1 flex-shrink-0 transition"></i>
-        </a>
-      `).join('');
+      feed.innerHTML = data.ok && data.news.length
+        ? data.news.map((item) => `<a href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(item.title)}<small>${newsDay(item.date)}</small></a>`).join('')
+        : '<p class="xiv-empty">No news available.</p>';
     })
-    .catch(() => {
-      document.getElementById('ffxiv-news-feed').innerHTML =
-        '<p class="text-gray-500 text-sm">Could not load news.</p>';
-    });
-
-  document.addEventListener('click', event => {
-    const newsButton = event.target.closest('[data-toggle-ffxiv-news]');
-    if (newsButton) {
-      toggleNews();
-      return;
-    }
-
-    const dcButton = event.target.closest('[data-ffxiv-dc-target]');
-    if (dcButton) {
-      toggleDC(dcButton.dataset.ffxivDcTarget);
-    }
-  });
-
+    .catch(() => { feed.innerHTML = '<p class="xiv-empty">News is unavailable right now.</p>'; });
 });
-
-function toggleNews() {
-  const body = document.getElementById('ffxiv-news-body');
-  const chevron = document.getElementById('news-chevron');
-  const open = !body.classList.contains('hidden');
-  body.classList.toggle('hidden', open);
-  chevron.classList.toggle('rotate-180', !open);
-}
-
-function toggleDC(id) {
-  const list = document.getElementById(id);
-  const chevron = document.getElementById(id + '-chevron');
-  const open = !list.classList.contains('hidden');
-  list.classList.toggle('hidden', open);
-  chevron.classList.toggle('rotate-180', !open);
-}
 </script>
 {% endblock web_content %}
