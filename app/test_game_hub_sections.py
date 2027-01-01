@@ -51,9 +51,10 @@ class GameHubSectionTests(SimpleTestCase):
             resolve(url)
 
     def test_only_this_games_journey_is_shown(self):
-        target = 'app.questlog_web.home_activity.load_member_journey'
-        with patch(target, return_value={'game_label': 'Remnant 2'}):
+        journeys = {'remnant_2': [{'name': 'Mine'}]}
+        target = 'app.questlog_web.home_activity.load_member_journeys'
+        with patch(target, side_effect=lambda _user, key: journeys.get(key, [])):
             self.assertIsNone(hub_journey(1, 'Elden Ring'))
-        with patch(target, return_value={'game_label': 'Elden Ring'}):
-            self.assertIsNotNone(hub_journey(1, 'Elden Ring'))
-        self.assertIsNone(hub_journey(None, 'Elden Ring'))
+            self.assertEqual(hub_journey(1, 'Remnant 2'), {'name': 'Mine'})
+            self.assertIsNone(hub_journey(1, 'Unknown Game'))
+            self.assertIsNone(hub_journey(None, 'Remnant 2'))

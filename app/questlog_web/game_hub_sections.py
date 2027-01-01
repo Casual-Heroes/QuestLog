@@ -2,7 +2,7 @@
 
 from urllib.parse import quote, urlencode
 
-from .game_identity import game_cover
+from .game_identity import game_hub_key
 
 _ICONS = {
     'builder': 'anvil', 'database': 'book', 'runs': 'journal',
@@ -91,10 +91,9 @@ def other_versions(mode):
 
 
 def hub_journey(user_id, name):
-    """Return the member's own active Journey when it is for this game."""
-    from .home_activity import load_member_journey
+    """Return the member's own active Journey for this game, if there is one."""
+    from .home_activity import load_member_journeys
 
-    journey = load_member_journey(user_id) if user_id else None
-    if journey and game_cover(journey.get('game_label')) == game_cover(name):
-        return journey
-    return None
+    key = game_hub_key(name)
+    journeys = load_member_journeys(user_id, key) if user_id and key else []
+    return journeys[0] if journeys else None
