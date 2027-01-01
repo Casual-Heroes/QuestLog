@@ -19,7 +19,7 @@ class WardenAppOwnershipTests(SimpleTestCase):
     def test_complete_discord_template_tree_is_owned_and_loadable(self):
         root = Path('app/warden/templates/questlog')
         templates = sorted(root.rglob('*.html'))
-        self.assertEqual(len(templates), 50)
+        self.assertEqual(len(templates), 49)
         for path in templates:
             template_name = 'questlog/' + path.relative_to(root).as_posix()
             with self.subTest(template=template_name):

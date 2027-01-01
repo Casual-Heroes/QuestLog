@@ -109,7 +109,6 @@ from .usage import (
     release_usage_reservation,
     reserve_agent_usage,
 )
-from .billing import grant_stripe_entitlement, revoke_stripe_entitlement
 from .access_governance import (
     ACCESS_GOVERNANCE_POLICY_VERSION,
     OPEN_REQUEST_STATES,
@@ -260,7 +259,6 @@ __all__ = [
     "enqueue_job",
     "fail_job",
     "get_agent_definition",
-    "grant_stripe_entitlement",
     "get_workflow_intent",
     "load_master_key",
     "load_webauthn_configuration",
@@ -281,7 +279,6 @@ __all__ = [
     "register_agent_definition",
     "release_usage_reservation",
     "reserve_agent_usage",
-    "revoke_stripe_entitlement",
     "require_agent_enabled",
     "select_latest_approved_snapshot",
     "session_digest",

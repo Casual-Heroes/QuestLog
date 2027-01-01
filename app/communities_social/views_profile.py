@@ -795,7 +795,7 @@ def api_privacy_data_summary(request):
             ],
             'not_stored': [
                 'Passwords in plaintext (stored as PBKDF2 hashes via Django auth)',
-                'Payment information (Stripe handles this)',
+                'Payment information (QuestLog does not take payments)',
                 'IP addresses (hashed in admin audit logs only)',
                 'Browsing history or tracking data',
             ],
@@ -1076,9 +1076,6 @@ def api_save_user_prefs(request):
             user.show_activity = bool(data['show_activity'])
         if 'allow_messages' in data:
             user.allow_messages = bool(data['allow_messages'])
-        # Champion opt-in listing (only Champions can enable this)
-        if 'show_as_champion' in data and user.is_hero:
-            user.show_as_champion = 1 if data['show_as_champion'] else 0
 
         # Activity feed / ticker opt-outs
         _ticker_fields = [
@@ -1108,7 +1105,6 @@ def api_save_user_prefs(request):
             'show_steam_profile': user.show_steam_profile,
             'show_activity': user.show_activity,
             'allow_messages': user.allow_messages,
-            'show_as_champion': bool(user.show_as_champion),
             **{f: getattr(user, f) for f in _notif_fields},
         })
 

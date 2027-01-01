@@ -441,16 +441,6 @@
             <p class="text-gray-500 text-xs mt-0.5">Lets friends (mutual follows) send you site DMs. E2EE can be enabled per conversation. <a href="/messages/" class="text-indigo-400 hover:underline">Open Messages</a></p>
           </div>
         </label>
-        {% if web_user.is_hero %}
-        <label class="flex items-center gap-3 cursor-pointer">
-          <input type="checkbox" id="showAsChampion" {% if web_user.show_as_champion %}checked{% endif %}
-                 data-csp-change="saveUserPrefs()" class="w-4 h-4 accent-amber-500">
-          <div>
-            <p class="text-white text-sm"><i class="fas fa-shield-alt text-amber-400 mr-1"></i>List me on the public Champions page</p>
-            <p class="text-gray-500 text-xs">Show your name in the Champions credits on the support page.</p>
-          </div>
-        </label>
-        {% endif %}
       </div>
       <p id="userPrefsStatus" class="text-xs mt-3 hidden"></p>
     </div>
@@ -1946,7 +1936,6 @@
     const status = document.getElementById('userPrefsStatus');
     const payload = {
       show_steam_profile:    document.getElementById('showSteamProfile')?.checked ?? false,
-      show_as_champion:      document.getElementById('showAsChampion')?.checked ?? false,
       show_activity:         document.getElementById('showActivity')?.checked ?? false,
       allow_messages:        document.getElementById('allowMessages')?.checked ?? false,
       notify_follows:        document.getElementById('notifyFollows')?.checked ?? false,

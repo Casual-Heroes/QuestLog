@@ -280,10 +280,6 @@
     "route": "api/admin/giveaways/<int:giveaway_id>/pick-winner/"
   },
   {
-    "name": "questlog_web_api_admin_hero_subscribers",
-    "route": "api/admin/hero-subscribers/"
-  },
-  {
     "name": "questlog_web_api_admin_highlight_remove",
     "route": "api/admin/highlights/<str:clip_id>/remove/"
   },
@@ -618,18 +614,6 @@
   {
     "name": "questlog_web_api_articles",
     "route": "api/articles/"
-  },
-  {
-    "name": "questlog_web_api_hero_checkout",
-    "route": "api/billing/checkout/"
-  },
-  {
-    "name": "questlog_web_hero_portal",
-    "route": "api/billing/portal/"
-  },
-  {
-    "name": "questlog_web_api_stripe_webhook",
-    "route": "api/billing/webhook/"
   },
   {
     "name": "questlog_web_api_block",
@@ -2298,26 +2282,6 @@
   {
     "name": "test_streaming_notification",
     "route": "api/guild/<str:guild_id>/streaming/test/"
-  },
-  {
-    "name": "stripe_cancel_subscription",
-    "route": "api/guild/<str:guild_id>/stripe/cancel/"
-  },
-  {
-    "name": "stripe_create_checkout",
-    "route": "api/guild/<str:guild_id>/stripe/checkout/"
-  },
-  {
-    "name": "stripe_billing_portal",
-    "route": "api/guild/<str:guild_id>/stripe/portal/"
-  },
-  {
-    "name": "stripe_subscription_status",
-    "route": "api/guild/<str:guild_id>/stripe/status/"
-  },
-  {
-    "name": "stripe_transfer_subscription",
-    "route": "api/guild/<str:guild_id>/stripe/transfer/"
   },
   {
     "name": "api_channel_template_create",
@@ -4196,10 +4160,6 @@
     "route": "creators/<str:username>/"
   },
   {
-    "name": "questlog_web_credits",
-    "route": "credits/"
-  },
-  {
     "name": "csp_violations",
     "route": "csp-violations/"
   },
@@ -4744,18 +4704,6 @@
     "route": "helldivers-2/war-records/"
   },
   {
-    "name": "questlog_web_hero_subscribe",
-    "route": "hero/"
-  },
-  {
-    "name": "questlog_web_hero_return",
-    "route": "hero/return/"
-  },
-  {
-    "name": "questlog_web_hero_success",
-    "route": "hero/success/"
-  },
-  {
     "name": "questlog_web_gameservers",
     "route": "hosted-games/"
   },
@@ -4980,10 +4928,6 @@
     "route": "questlog/guild/<str:guild_id>/audit/"
   },
   {
-    "name": "guild_billing",
-    "route": "questlog/guild/<str:guild_id>/billing/"
-  },
-  {
     "name": "guild_cotm",
     "route": "questlog/guild/<str:guild_id>/cotm/"
   },
@@ -5106,10 +5050,6 @@
   {
     "name": "questlog_login",
     "route": "questlog/login/"
-  },
-  {
-    "name": "questlog_overview",
-    "route": "questlog/overview/"
   },
   {
     "name": "questlog_web_register",
@@ -5634,10 +5574,6 @@
   {
     "name": "vrising",
     "route": "vrising/"
-  },
-  {
-    "name": "stripe_webhook",
-    "route": "webhooks/stripe/"
   },
   {
     "name": "questlog_web_whats_new",

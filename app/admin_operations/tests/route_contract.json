@@ -168,10 +168,6 @@
     "route": "api/admin/giveaways/<int:giveaway_id>/pick-winner/"
   },
   {
-    "name": "questlog_web_api_admin_hero_subscribers",
-    "route": "api/admin/hero-subscribers/"
-  },
-  {
     "name": "questlog_web_api_admin_hub_access",
     "route": "api/admin/hub-access/"
   },

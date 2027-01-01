@@ -172,19 +172,6 @@
                class="rounded bg-neutral-700 border-neutral-600 text-green-500 focus:ring-green-500">
         <span class="text-sm text-gray-300">Allow my friends to message me <span class="text-gray-500 text-xs">(E2EE optional)</span></span>
       </label>
-      {% if web_user.is_hero %}
-      <label class="flex items-center gap-3 cursor-pointer">
-        <input type="checkbox" id="showAsChampion"
-               {% if web_user.show_as_champion %}checked{% endif %}
-               data-csp-change="saveUserPrefs()"
-               class="rounded bg-neutral-700 border-neutral-600 text-amber-500 focus:ring-amber-500">
-        <span class="text-sm text-gray-300">
-          <i class="fas fa-shield-alt text-amber-400 mr-1"></i>
-          List me on the public Champions page
-          <span class="text-gray-500 text-xs ml-1">(Champion only)</span>
-        </span>
-      </label>
-      {% endif %}
     </div>
     <p id="userPrefsStatus" class="text-xs text-gray-500 mt-3 hidden"></p>
   </div>
@@ -538,7 +525,6 @@ async function saveUserPrefs() {
     share_steam_library:   document.getElementById('shareSteamLibrary') ? document.getElementById('shareSteamLibrary').checked : false,
     show_activity:         document.getElementById('showActivity').checked,
     allow_messages:        document.getElementById('allowMessages').checked,
-    show_as_champion:      document.getElementById('showAsChampion') ? document.getElementById('showAsChampion').checked : false,
     ticker_show_live:      document.getElementById('tickerShowLive').checked,
     ticker_show_playing:   document.getElementById('tickerShowPlaying').checked,
     ticker_show_posts:     document.getElementById('tickerShowPosts').checked,
