@@ -39,7 +39,7 @@ class PrivacyPolicyRegressionTests(SimpleTestCase):
         source = (ROOT / 'app/templates/privacy.html').read_text(encoding='utf-8')
 
         for expected in (
-            'Effective October 4, 2026',
+            'Updated January 1, 2027',
             'Your QuestLog activity',
             'QuestLog Bot and connected communities',
             'Standard messages are encrypted at rest',

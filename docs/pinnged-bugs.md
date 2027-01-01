@@ -528,3 +528,18 @@ and the Journey page includes shared FFXIV navigation. The served CSS
 matches the redesigned source. The owner approved the exact CSS and
 template pins for the unchanged PR #270 tree. Verify both Tracker gates
 on each release. This is separate from public research admission.
+
+### January 1, 2027 UTC · Payment removal and public research
+
+PR #273 changed 13 Python files and removed six. All six public research
+inventories still described #272. The four-game gate reproduced
+`native_dependency_changed` while the FFXIV world reference passed.
+Use the shared-site regression in `scripts.security.test_lookup_continuity`
+and check the exact extracted release, including changed tests and removed
+modules. Require all four fresh Core pairs after activation. Recovery pending.
+
+`PrivacyPolicyRegressionTests.test_policy_covers_current_questlog_data_flows`
+still expected the October 4 effective date after the policy had switched to
+an updated date. Check the exact January 1 label and the no-payments text
+in `app.test_privacy_policy` together. Update this assertion on each policy
+revision and include the suite in the release preflight.
