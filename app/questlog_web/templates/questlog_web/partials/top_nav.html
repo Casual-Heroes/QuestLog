@@ -1,27 +1,17 @@
+{% questlog_navigation web_user as top_nav %}
 <nav class="ql-topnav" aria-label="Main">
-  <a class="ql-topnav-link" href="{% url 'questlog_web_my_questlog' %}"{% if active_page == 'my_questlog' %} aria-current="page"{% endif %}>My QuestLog</a>
-  <a class="ql-topnav-link" href="/soulslike/my-builds/"{% if active_page == 'sl_my_builds' or active_page == 'soulslike_builder' %} aria-current="page"{% endif %}>Builds</a>
-  <a class="ql-topnav-link" href="/soulslike/runs/"{% if active_page == 'questlog_web_sl_runs' %} aria-current="page"{% endif %}>Journeys</a>
+  {% for item in top_nav.primary %}
+  {% if item.children %}
   <div class="relative" data-ql-dropdown>
-    <button type="button" class="ql-topnav-link" data-ql-dropdown-trigger aria-expanded="false">Game Hubs <i class="fas fa-chevron-down text-[9px]" aria-hidden="true"></i></button>
-    <div class="ql-topnav-panel hidden" data-ql-dropdown-panel>
-      <a href="{% url 'questlog_web_games' %}">All games</a>
-      <a href="/soulslike/">Soulslike Hub</a>
-      <a href="/survival/">Survival Hub</a>
-      <a href="/ffxiv/tools/">Final Fantasy XIV</a>
-      <a href="/helldivers-2/">Helldivers 2</a>
+    <button type="button" class="ql-topnav-link{% if item|navigation_item_active:active_page %} is-current{% endif %}" data-ql-dropdown-trigger aria-expanded="false">{{ item.label }} <span aria-hidden="true">&#9662;</span></button>
+    <div class="ql-menu hidden" data-ql-dropdown-panel>
+      {% for child in item.children %}
+      <a href="{{ child.href }}"{% if child|navigation_item_active:active_page %} aria-current="page"{% endif %}>{% if child.key == "community_runs" or child.key == "community_builds" %}Community {% endif %}{{ child.label }}</a>
+      {% endfor %}
     </div>
   </div>
-  <div class="relative" data-ql-dropdown>
-    <button type="button" class="ql-topnav-link" data-ql-dropdown-trigger aria-expanded="false">Community <i class="fas fa-chevron-down text-[9px]" aria-hidden="true"></i></button>
-    <div class="ql-topnav-panel hidden" data-ql-dropdown-panel>
-      <a href="{% url 'questlog_web_feed' %}">Posts</a>
-      <a href="{% url 'questlog_web_lfg_browse' %}">Play Together</a>
-      <a href="{% url 'questlog_web_communities' %}">Communities</a>
-      {% url 'gamer_hubs' as topnav_hubs_url %}{% if topnav_hubs_url %}<a href="{{ topnav_hubs_url }}">Player Hubs</a>{% endif %}
-      <a href="/soulslike/community-runs/">Community Journeys</a>
-      <a href="/soulslike/builds/">Community Builds</a>
-      <a href="{% url 'questlog_web_creators' %}">Creators</a>
-    </div>
-  </div>
+  {% elif item.key != "profile" %}
+  <a class="ql-topnav-link" href="{{ item.href }}"{% if item|navigation_item_active:active_page %} aria-current="page"{% endif %}>{{ item.label }}</a>
+  {% endif %}
+  {% endfor %}
 </nav>

@@ -1,0 +1,20 @@
+{# Open groups on the network. Pass groups. #}
+<div class="ql-stack">
+{% for group in groups %}
+<a href="{{ group.url }}" class="ql-plate ql-plate-small {{ group.game_name|game_accent }}">
+  {% if group.cover_url %}<img src="{{ group.cover_url }}" alt="" loading="lazy" class="ql-plate-cover">{% endif %}
+  <span class="ql-plate-text"><strong>{{ group.title }}</strong><small>{{ group.game_name }}</small>{% if group.scheduled_time %}<small><time data-local-time="{{ group.scheduled_time }}">Scheduled</time></small>{% else %}<small>Forming now</small>{% endif %}</span>
+  <span class="ql-pips" role="img" aria-label="{{ group.filled }} of {{ group.size }} places filled">{% for taken in group.seats %}<i{% if taken %} class="is-taken"{% endif %}></i>{% empty %}<b>{{ group.filled }}/{{ group.size }}</b>{% endfor %}</span>
+</a>
+{% empty %}
+<p class="ql-empty">No open groups right now. <a href="{% url 'questlog_web_lfg_create' %}">Start one</a> and others can join you.</p>
+{% endfor %}
+</div>
+<script nonce="{{ request.csp_nonce }}">
+document.querySelectorAll('time[data-local-time]').forEach(function (node) {
+  const when = new Date(Number(node.dataset.localTime) * 1000);
+  if (Number.isNaN(when.getTime())) return;
+  node.dateTime = when.toISOString();
+  node.textContent = when.toLocaleString([], {weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'});
+});
+</script>

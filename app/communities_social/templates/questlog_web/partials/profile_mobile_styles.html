@@ -108,10 +108,34 @@
 
 #profile-page [data-profile-panel] :is(h3) { font-family:var(--ql-font-display); font-size:1.4rem; font-weight:600; letter-spacing:0; color:var(--ql-profile-text,#fff7e6); }
 #profile-page .bg-orange-600 { background:#c2a66b; color:#111113; font-weight:700; }
-@media (min-width:1024px) {
-  #profile-panel-overview:not(.hidden) { display:grid; grid-template-columns:minmax(0,1fr) 24rem; gap:1.25rem; align-items:start; }
-  #profile-panel-overview > * { margin:0 !important; grid-column:1; }
-  #profile-panel-overview > :nth-child(4) { grid-column:2; grid-row:1 / span 2; }
-  #profile-panel-overview > :nth-child(5) { grid-column:2; grid-row:3; }
+#profile-panel-overview:not(.hidden) { display:grid; grid-template-columns:minmax(0,1fr); gap:28px 36px; align-items:start; }
+#profile-panel-overview > * { min-width:0; margin:0 !important; }
+.ql-profile-main, .ql-profile-side { display:flex; flex-direction:column; gap:28px; min-width:0; }
+.ql-profile-main > section > .ql-sec { margin-bottom:14px; }
+@media (min-width:1024px) { #profile-panel-overview:not(.hidden) { grid-template-columns:minmax(0,1fr) 340px; } }
+
+/* Full-width banner, overlapping round avatar and large figures. */
+#profile-page.ql-profile-page { max-width:none; padding:0 0 40px !important; border-radius:0; background-color:var(--ql-profile-bg,#111113); }
+#profile-page .ql-profile-banner { height:clamp(150px,20vw,300px); border-radius:0 !important; }
+#profile-page > :not(.ql-profile-banner) { box-sizing:border-box; width:100%; max-width:1560px; margin-left:auto; margin-right:auto; padding-left:32px !important; padding-right:32px !important; }
+#profile-page .ql-profile-card { position:relative; display:flex; flex-wrap:wrap; align-items:flex-end; gap:18px 22px; margin-bottom:0; padding-top:0 !important; padding-bottom:18px !important; background:transparent !important; border:0 !important; box-shadow:none !important; }
+#profile-page .ql-profile-identity-row { flex:1 1 460px; min-width:0; align-items:flex-end; margin:0; }
+#profile-page .ql-profile-avatar { margin-top:-56px; } #profile-page .ql-profile-copy { padding-top:14px; }
+#ql-main-content #profile-page .ql-profile-name-row h1 { font-size:52px; line-height:1.1; }
+#profile-page .ql-profile-stats { flex:0 1 auto; gap:12px 26px; padding:0; border:0; align-items:flex-end; }
+#profile-page .ql-profile-stat { font-family:var(--ql-font-display); font-size:32px; font-weight:600; line-height:1.1; text-align:center; } #profile-page .ql-profile-stat > .text-white { display:block; }
+#profile-page .ql-profile-stat .ql-profile-stat-label { display:block; font-family:var(--ql-font-ui); font-size:16px; line-height:1.4; }
+#profile-page .ql-profile-legacy { flex-direction:column; gap:0; font-size:32px; } #profile-page .ql-profile-legacy img { display:none; } #profile-page .ql-profile-legacy span:last-child { font-family:var(--ql-font-ui); font-size:16px; line-height:1.4; }
+#profile-page .ql-profile-tabs { flex-wrap:wrap; gap:6px; margin-top:14px; margin-bottom:0; padding-top:0; padding-bottom:0; border:0; border-radius:0; background:transparent !important; }
+#profile-page .ql-profile-tabs > :is(button,a) { flex:0 0 auto; min-height:46px; padding:0 20px; border:1px solid #57503c; border-radius:0; font-size:17px; font-weight:700; }
+#profile-page .ql-profile-tabs > button i { display:none; }
+#profile-page > [data-profile-panel], #profile-page > [id^="pub-panel-"] { padding-top:28px !important; }
+@media (max-width:640px) {
+  #profile-page > :not(.ql-profile-banner) { padding-left:14px !important; padding-right:14px !important; }
+  #profile-page .ql-profile-card { display:block; } #profile-page .ql-profile-avatar { margin-top:-30px; }
+  #ql-main-content #profile-page .ql-profile-name-row h1 { font-size:32px !important; }
+  #profile-page .ql-profile-stats { grid-template-columns:repeat(3,minmax(0,1fr)); } #profile-page .ql-profile-stat { display:block !important; min-height:0; padding:8px 4px !important; border:0 !important; text-align:center; font-size:24px !important; }
+  #profile-page .ql-profile-stat .ql-profile-stat-label, #profile-page .ql-profile-legacy span:last-child { font-size:14px; } #profile-page .ql-profile-legacy { grid-column:auto; }
+  #profile-page .ql-profile-tabs { flex-wrap:nowrap; } #profile-page .ql-profile-tabs > :is(button,a) { flex:0 0 auto !important; min-width:0; min-height:46px; padding:0 16px !important; font-size:16px !important; }
 }
 </style>

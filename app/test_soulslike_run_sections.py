@@ -285,8 +285,6 @@ class SoulslikeRunSectionTests(TestCase):
         self.assertIn("key='enshrouded'", builds_source)
         self.assertIn('/survival/enshrouded/builder/', builds_source)
         self.assertIn('/api/survival/enshrouded/builds/', builds_source)
-        self.assertIn('My QuestLog', build_template)
-        self.assertIn('My QuestLog', run_template)
         self.assertNotIn('SoulsLike Hub', build_template)
         self.assertNotIn('SoulsLike Hub', run_template)
 

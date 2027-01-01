@@ -1,0 +1,17 @@
+{# What is happening now. Pass now from build_feed_strip. #}
+{% if now.live or now.journey or now.group or now.build %}
+<section class="ql-wrap ql-now" aria-label="Happening now">
+  {% if now.live %}<a href="{{ now.live.url }}" class="ql-now-live">
+    {% if now.live.avatar_url %}<img src="{{ now.live.avatar_url }}" alt="" class="is-square">{% endif %}
+    <span><em>Live stream</em><strong>{{ now.live.name }}</strong><small>{{ now.live.title }}</small></span><b>Watch</b></a>{% endif %}
+  {% if now.journey %}<a href="{{ now.journey.url }}" class="{{ now.journey.game_label|game_accent }}">
+    {% if now.journey.cover_url %}<img src="{{ now.journey.cover_url }}" alt="">{% endif %}
+    <span><em>On a Journey</em><strong>{{ now.journey.username }}</strong><small>{{ now.journey.game_label }} &middot; {{ now.journey.deaths }} death{{ now.journey.deaths|pluralize }}</small></span><b>Follow</b></a>{% endif %}
+  {% if now.group %}<a href="{{ now.group.url }}" class="{{ now.group.game_name|game_accent }}">
+    {% if now.group.cover_url %}<img src="{{ now.group.cover_url }}" alt="">{% endif %}
+    <span><em>Group forming</em><strong>{{ now.group.title }}</strong><small>{{ now.group.filled }} of {{ now.group.size }} &middot; {{ now.group.game_name }}</small></span><b>Join</b></a>{% endif %}
+  {% if now.build %}<a href="{{ now.build.url }}" class="{{ now.build.game_label|game_accent }}">
+    {% if now.build.cover_url %}<img src="{{ now.build.cover_url }}" alt="">{% endif %}
+    <span><em>New build</em><strong>{{ now.build.name }}</strong><small>{{ now.build.game_label }}</small></span><b>View</b></a>{% endif %}
+</section>
+{% endif %}

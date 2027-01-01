@@ -126,6 +126,17 @@
 .ql-run-head h1 i { font-size:.75em; color:#c2a66b; }
 .ql-run-head p.ql-run-sub { margin:.35rem 0 0; font-size:1.1rem; }
 .btn-start .text-green-300 { color:#111113 !important; }
+.ql-run-next { padding:1rem 1.1rem; }
+.ql-run-next h2 { margin:0; border:0; padding:0; }
+.ql-run-next dl > div { background:rgba(9,8,14,.35); border-color:#3d4778; }
+.ql-run-next a, #journey-complete-current { display:inline-flex; min-height:44px; align-items:center; font-size:1rem; }
+.ql-run-next dt { color:#b9bfdc; font-size:.95rem; } .ql-run-next dd { color:#fff7e6; font-size:1.15rem; }
+.ql-run-stats > .grid { gap:0 1.25rem; margin-bottom:0; }
+@media (min-width:900px) { .ql-run-stats > .grid { grid-template-columns:repeat(6,minmax(0,1fr)); display:contents; } .ql-run-stats { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:0 1.25rem; } .ql-run-stats > h2 { grid-column:1/-1; } }
+.ql-run-stats .stat-card { display:flex; flex-direction:column-reverse; justify-content:flex-end; background:none; border:0; border-top:1px solid #3d4778; padding:.55rem 0 .75rem; }
+.ql-run-stats .stat-card.hidden { display:none; }
+.ql-run-stats .stat-label { margin:0; color:#b9bfdc; } .ql-run-stats .stat-label span { color:inherit; }
+.ql-run-stats .stat-value { font-size:1.6rem; }
 #boss-list, #item-list { max-height:560px !important; }
 .ql-run-side .section-card:first-child { background:linear-gradient(180deg,#1a2148,#0e1230); border-color:#9ea6c8; }
 @media (max-width:767px) {
@@ -339,7 +350,7 @@
   {% endif %}
 
 {% if is_owner or journey_state.current_goal or journey_state.next_action %}
-  <section class="mb-4 rounded-xl border border-violet-800/45 bg-violet-950/15 p-4" aria-labelledby="journey-state-title">
+  <section class="ql-win ql-run-next mb-4" aria-labelledby="journey-state-title">
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div class="flex min-w-0 items-start gap-3">
         <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-violet-950/70 text-violet-300" aria-hidden="true">
@@ -609,7 +620,7 @@
   {% endif %}
 
   {% if is_owner %}
-  {% include "questlog_web/partials/sl_run_stats.html" %}
+  <div class="ql-win ql-run-stats mb-4"><h2>Session</h2>{% include "questlog_web/partials/sl_run_stats.html" %}</div>
   {% else %}
   <dl class="section-card public-run-progress p-3" aria-label="Journey progress">
     <div class="public-run-bosses{% if game == 'mortal_shell_2' and not ms2_reference_ready %} hidden{% endif %}">

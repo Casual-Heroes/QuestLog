@@ -66,11 +66,11 @@ class MobilePageIntegrityTests(SimpleTestCase):
 
         self.assertIn(
             'id="ql-main-content" class="flex-1 min-w-0 '
-            'overflow-x-hidden pb-20 md:pb-0',
+            'overflow-x-hidden',
             source,
         )
         self.assertIn(
-            'aria-label="Mobile QuestLog navigation"',
+            'partials/web_primary_navigation.html',
             source,
         )
 

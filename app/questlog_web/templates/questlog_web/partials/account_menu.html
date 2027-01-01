@@ -1,0 +1,77 @@
+{% load static profile_identity %}
+{% questlog_navigation web_user as account_nav %}
+<div class="ql-account relative" data-ql-dropdown>
+  <button type="button" data-ql-dropdown-trigger aria-expanded="false" class="ql-topnav-link ql-account-trigger" aria-label="Account menu for {{ web_user.display_name|default:web_user.username }}">
+    {% include "questlog_web/partials/legacy_mark.html" with tier=web_user.legacy_tier|default:1 class="ql-account-mark" %}
+    <span class="ql-topbar-username">{{ web_user.display_name|default:web_user.username }}</span><span class="ql-account-level">&middot; Lv {{ web_user.web_level|default:1 }}</span> <span aria-hidden="true">&#9662;</span>
+    <span class="ql-dot hidden" data-dm-dot aria-label="Unread messages"></span>
+  </button>
+  <div class="ql-menu ql-menu-right hidden" data-ql-dropdown-panel>
+    <a class="ql-menu-who" href="{% url 'questlog_web_profile' %}">
+      {% if web_user.avatar_url %}
+      <img src="{{ web_user.avatar_url }}" id="nav-avatar-desktop" alt="" {% profile_avatar_attrs web_user %}>
+      {% else %}
+      <span class="ql-mono" id="nav-avatar-desktop" {% profile_avatar_attrs web_user %}>{{ web_user.username|slice:":2"|upper }}</span>
+      {% endif %}
+      <span class="ql-menu-who-text">
+        <strong>{{ web_user.display_name|default:web_user.username }}{% if web_user.flair_emoji %} <span title="{{ web_user.flair_name }}">{{ web_user.flair_emoji }}</span>{% endif %}</strong>
+        {% if web_user.primary_community_name %}<small>{{ web_user.primary_community_name }}</small>{% endif %}
+        <small id="account-playing-badge" class="ql-menu-playing{% if not web_user.show_playing_status or not web_user.current_game %} hidden{% endif %}">Playing <span id="account-playing-game">{{ web_user.current_game }}</span></small>
+        {% if web_user.is_live %}<small class="ql-menu-live">{% include "questlog_web/partials/stream_live_label.html" with platform=web_user.live_platform only %}</small>{% endif %}
+      </span>
+    </a>
+    <!-- Both progression systems, each shown in full. -->
+    <a class="ql-menu-progress" href="{% url 'questlog_web_shop' %}" title="View XP progress and spend Hero Points">
+      <span><strong>Level {{ web_user.web_level|default:1 }}</strong><span>{{ web_user.hero_points|default:0 }} Hero Points</span></span>
+      <progress id="account-xp-bar" class="ql-meter" value="0" max="100" aria-label="Progress to the next level"></progress>
+      <small>{{ web_user.web_xp|default:0 }} XP earned</small>
+    </a>
+    {% with t=web_user.legacy_tier|default:1 %}
+    <a class="ql-menu-progress" href="{% url 'questlog_web_legacy' %}" title="View Legacy Rank progress">
+      <span><strong>{% if t == 1 %}Wanderer{% elif t == 2 %}Ranger{% elif t == 3 %}Warden{% elif t == 4 %}Champion{% else %}Ascendant{% endif %}</strong><span>{{ web_user.legacy_score|default:0 }} points</span></span>
+      <progress id="account-legacy-bar" class="ql-meter ql-meter-legacy" value="0" max="100" aria-label="Progress to the next Legacy Rank"></progress>
+      <small>Legacy Rank</small>
+    </a>
+    {% endwith %}
+    <a href="{% url 'questlog_web_profile' %}">Profile</a>
+    <a href="/u/{{ web_user.username }}/">Public Profile</a>
+    <a href="{% url 'questlog_web_messages' %}">Messages <span id="dm-badge" class="ql-count hidden">0</span></a>
+    <a href="{% url 'questlog_web_creator_studio' %}">Creator Studio</a>
+    <a href="{% url 'questlog_web_profile' %}#edit">Settings</a>
+    <a href="{% url 'questlog_web_shop' %}">Hero Shop</a>
+    <a href="{% url 'questlog_web_giveaways' %}">Giveaways</a>
+    {% for item in account_nav.conditional %}<a href="{{ item.href }}"{% if item|navigation_item_active:active_page %} aria-current="page"{% endif %}>{{ item.label }}</a>
+    {% endfor %}
+    <a href="{% url 'questlog_web_getting_started' %}">Help &amp; Getting Started</a>
+    <a href="{% url 'questlog_web_whats_new' %}">What&rsquo;s New <span class="ql-dot hidden" data-whats-new-badge aria-label="New announcements"></span></a>
+    <a href="{% url 'aboutus' %}">About QuestLog</a>
+    <a href="https://ko-fi.com/casualheroes" target="_blank" rel="noopener">Support Us (Ko-fi)</a>
+    <form method="post" action="{% url 'questlog_web_logout' %}">
+      {% csrf_token %}
+      <button type="submit">Log Out</button>
+    </form>
+  </div>
+</div>
+<script nonce="{{ request.csp_nonce }}">
+(function () {
+  const level = {{ web_user.web_level|default:1 }};
+  const xp = {{ web_user.web_xp|default:0 }};
+  function xpForLevel(l) {
+    let total = 0;
+    for (let i = 1; i < l; i++) total += Math.trunc(7 * Math.pow(i + 1, 1.5));
+    return total;
+  }
+  const levelStart = xpForLevel(level);
+  const levelEnd = xpForLevel(level + 1);
+  document.getElementById('account-xp-bar').value =
+    Math.max(0, Math.min(100, ((xp - levelStart) / Math.max(1, levelEnd - levelStart)) * 100));
+
+  const score = {{ web_user.legacy_score|default:0 }};
+  const tier = {{ web_user.legacy_tier|default:1 }};
+  const thresholds = [0, 500, 2000, 7500, 25000];
+  const current = thresholds[Math.max(0, tier - 1)];
+  const next = tier < 5 ? thresholds[tier] : null;
+  document.getElementById('account-legacy-bar').value =
+    next ? Math.max(0, Math.min(100, ((score - current) / (next - current)) * 100)) : 100;
+})();
+</script>

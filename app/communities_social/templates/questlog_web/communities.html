@@ -14,14 +14,11 @@
   {% include "questlog_web/partials/banner_art.html" with part="wash" set="social" %}
   <div class="ql-wrap ql-banner-inner">
     <div class="ql-community-hub-actions">
-      <h1><i class="fas fa-chess-rook text-amber-400" aria-hidden="true"></i> Communities</h1>
+      <h1>{% include "questlog_web/partials/game_icon.html" with name="castle" only %} Communities</h1>
       <p>Find a gaming community that fits how you play.</p>
       <div class="ql-btns">
-      {% url 'gamer_hubs' as gamer_hubs_url %}{% if gamer_hubs_url %}
-      <a href="{{ gamer_hubs_url }}" class="ql-btn">Browse Player Hubs</a>
-      {% endif %}
       <a href="{% if web_user %}{% url 'questlog_web_community_register' %}{% else %}{% url 'questlog_web_register' %}?next={{ request.path|urlencode }}{% endif %}"
-         class="ql-btn">
+         class="ql-btn ql-btn-gold">
         {% if web_user and not community_creation_access.allowed %}
         <i class="fas fa-lock" aria-hidden="true"></i> Unlock community creation
         {% elif web_user %}
@@ -30,6 +27,9 @@
         Sign up to create a community
         {% endif %}
       </a>
+      {% url 'gamer_hubs' as gamer_hubs_url %}{% if gamer_hubs_url %}
+      <a href="{{ gamer_hubs_url }}" class="ql-btn">Browse Player Hubs</a>
+      {% endif %}
       {% url 'gamer_hub_create' as create_gamer_hub_url %}
       {% if create_gamer_hub_url %}
       <a href="{{ create_gamer_hub_url }}" class="ql-btn"><i class="fas fa-gamepad" aria-hidden="true"></i> Create a Player Hub</a>
@@ -43,8 +43,8 @@
   </div>
 </header>
 <div class="ql-community-hub community-workspace community-directory">
-  <h2 class="community-heading community-section-title">Discover</h2>
-  <div class="bg-neutral-900/50 rounded-xl border border-neutral-800 p-4 mb-6">
+  <div class="ql-sec"><h2>Discover</h2></div>
+  <div class="mb-6">
     <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
       <div>
         <label for="searchFilter" class="text-xs font-semibold text-gray-300 mb-2 block">Search communities</label>
@@ -67,7 +67,7 @@
   </div>
 
   <!-- Communities Grid -->
-  <div id="communitiesList" class="grid gap-3 mb-8" aria-live="polite">
+  <div id="communitiesList" class="ql-community-grid mb-8" aria-live="polite">
     <div class="col-span-full text-center text-gray-600 py-16">
       <i class="fas fa-circle-notch fa-spin text-3xl mb-3 block"></i>
       <p class="text-sm">Loading communities...</p>
@@ -368,11 +368,11 @@ function renderCommunities(communities) {
     const description = comm.short_description || comm.description;
     const activity = activityTier(comm.activity_level);
     return `
-      <article class="community-row${comm.banner_url ? '' : ' community-row-no-art'}">
-        ${comm.banner_url ? `<div class="community-row-art"><img class="community-art-backdrop" src="${escapeHtml(comm.banner_url)}" alt="" loading="lazy"><img src="${escapeHtml(comm.banner_url)}" alt="" loading="lazy"></div>` : ''}
+      <article class="community-row ${games.map(qlGameAccent).find(Boolean) || ''}">
+        ${comm.banner_url ? `<div class="community-row-art"><img class="community-art-backdrop" src="${escapeHtml(comm.banner_url)}" alt="" loading="lazy"><img src="${escapeHtml(comm.banner_url)}" alt="" loading="lazy"></div>` : '<div class="community-row-art"></div>'}
         <div class="community-row-content">
-          <div class="flex items-center gap-3">
-            ${comm.icon_url ? `<img class="w-10 h-10 rounded-lg object-contain flex-shrink-0" src="${escapeHtml(comm.icon_url)}" alt="" loading="lazy">` : ''}
+          <div>
+            ${comm.icon_url ? `<img class="community-row-icon" src="${escapeHtml(comm.icon_url)}" alt="" loading="lazy">` : `<span class="community-row-icon ql-mono" aria-hidden="true">${escapeHtml(String(comm.name || '?').slice(0, 1).toUpperCase())}</span>`}
             <h3 class="community-heading"><a href="${page}">${escapeHtml(comm.name)}</a></h3>
           </div>
           ${multiGame ? '<span class="community-badge mt-2">Multi-game community</span>' : ''}
@@ -394,7 +394,7 @@ function renderCommunities(communities) {
               ${connections.length && !connections.some(connection => connection.invite_url) ? '<span class="community-muted">Invite only</span>' : ''}
             </div>
             <div class="flex flex-wrap gap-2">
-              <a href="${page}" class="community-action">Open community</a>
+              <a href="${page}" class="community-action is-main">Open community</a>
               ${isOwner ? `<button type="button" data-community-edit="${Number(comm.id)}" class="community-action">Manage</button>` : ''}
             </div>
           </div>

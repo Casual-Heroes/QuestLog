@@ -51,18 +51,21 @@
 
 {% include 'questlog_web/partials/play_together_nav.html' %}
 
-<div class="mx-auto max-w-7xl px-4 pb-2 pt-8 sm:px-6">
-  <p class="text-[11px] font-black uppercase tracking-[0.18em] text-emerald-400">Groups</p>
-  <h2 class="mt-2 text-3xl font-black text-white">Find the right group for what comes next.</h2>
-  <p class="mt-2 max-w-2xl text-sm leading-6 text-neutral-400">Start with your games, then widen the search when you want to discover something new.</p>
-</div>
-
 <!-- Filters -->
-<div class="max-w-7xl mx-auto px-4 sm:px-6">
-  <div class="bg-neutral-900/50 rounded-lg border border-neutral-800 p-4 mb-4">
+<div class="ql-wrap ql-lfg-page">
+  <div class="ql-sec"><h2>Filter by game</h2><span id="filterSummaryAll" class="ql-muted">Showing groups for all games</span>
+    <span id="filterSummary" class="hidden ql-muted">Showing groups for <strong id="filterSummaryGame"></strong>
+      <button type="button" data-lfg-action="clear-game-filter" class="ql-link">Clear</button>
+    </span>
+  </div>
+  <div class="mb-6">
+    <!-- Quick game covers (from active groups) -->
+    <div id="gameChipsRow" class="hidden">
+      <div id="gameChips" class="ql-covers" role="group" aria-label="Games with open groups"></div>
+    </div>
     <!-- Game search filter (full width) -->
     <div class="mb-4">
-      <label class="text-sm text-gray-300 mb-2 block">Filter by Game</label>
+      <label for="gameFilterInput" class="sr-only">Filter by Game</label>
       <div class="relative">
         <div class="relative">
           <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 text-sm pointer-events-none"></i>
@@ -89,12 +92,6 @@
       </div>
     </div>
 
-    <!-- Quick game chips (from active groups) -->
-    <div id="gameChipsRow" class="hidden mb-4">
-      <p class="text-xs text-gray-500 mb-2">Active games:</p>
-      <div id="gameChips" class="flex flex-wrap gap-2"></div>
-    </div>
-
     <!-- Other filters row -->
     <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
       <div>
@@ -114,14 +111,6 @@
         <div id="communityFilterContainer"></div>
       </div>
     </div>
-  </div>
-
-  <!-- Active filter summary -->
-  <div id="filterSummary" class="hidden mb-4 text-sm text-gray-400">
-    Showing groups for <span id="filterSummaryGame" class="text-green-400 font-medium"></span>
-    <button type="button" data-lfg-action="clear-game-filter" class="ml-2 text-gray-500 hover:text-white transition">
-      <i class="fas fa-times-circle"></i> Clear
-    </button>
   </div>
 
   <!-- Groups List -->
@@ -516,8 +505,7 @@ function clearGameFilter() {
 
   // Deactivate any chip
   document.querySelectorAll('.game-chip').forEach(c => {
-    c.classList.remove('border-green-500', 'bg-green-900/30', 'text-green-300');
-    c.classList.add('border-neutral-700', 'text-gray-300');
+    c.setAttribute('aria-pressed', 'false');
   });
 
   loadGroups(true);
@@ -558,11 +546,9 @@ function selectGameChip(name, game_id, cover_url, chipEl) {
 
   // Highlight active chip
   document.querySelectorAll('.game-chip').forEach(c => {
-    c.classList.remove('border-green-500', 'bg-green-900/30', 'text-green-300');
-    c.classList.add('border-neutral-700', 'text-gray-300');
+    c.setAttribute('aria-pressed', 'false');
   });
-  chipEl.classList.remove('border-neutral-700', 'text-gray-300');
-  chipEl.classList.add('border-green-500', 'bg-green-900/30', 'text-green-300');
+  chipEl.setAttribute('aria-pressed', 'true');
 
   loadGroups(true);
 }
@@ -757,13 +743,11 @@ function buildGameChips() {
   chipsContainer.innerHTML = games.map(g => {
     const info = encodeURIComponent(JSON.stringify({name: g.name, game_id: g.game_id || null, cover_url: g.cover_url || null}));
     return `
-      <button class="game-chip inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-neutral-700 text-gray-300 text-xs hover:border-green-500 hover:text-green-300 hover:bg-green-900/30 transition"
-              data-game-info="${info}" data-lfg-action="select-game-chip">
-        ${g.cover_url
-          ? `<img src="${escapeHtml(g.cover_url)}" alt="" class="w-4 h-4 rounded object-cover" data-hide-on-error>`
-          : `<i class="fas fa-gamepad text-current opacity-60"></i>`
-        }
-        ${escapeHtml(g.name)}
+      <button type="button" class="game-chip ql-pick ${qlGameAccent(g.name)}" title="${escapeHtml(g.name)}"
+              data-game-info="${info}" data-game-name="${escapeHtml(g.name)}" data-lfg-action="select-game-chip"
+              aria-pressed="${selectedGameFilter && selectedGameFilter.name === g.name ? 'true' : 'false'}">
+        ${g.cover_url ? `<img src="${escapeHtml(g.cover_url)}" alt="" data-hide-on-error>` : ''}
+        <em>${escapeHtml(g.name)}</em>
       </button>
     `;
   }).join('');
@@ -849,13 +833,13 @@ function renderCompactGroup(group) {
     : group.platform === 'guild_lfg' || group.platform === 'fluxer'
       ? '#'
       : `/lfg/${group.share_token || group.id}/`;
-  let primaryAction = `<a href="${groupHref}" class="rounded-lg bg-neutral-800 px-3 py-2 text-center text-[11px] font-black text-white transition hover:bg-neutral-700">Open Group</a>`;
+  let primaryAction = `<a href="${groupHref}" class="ql-btn">Open Group</a>`;
   if (group.platform === 'web' && !isMember && !isFull) {
     primaryAction = isLoggedIn
-      ? `<button type="button" data-lfg-action="open-join" data-group-id="${group.id}" class="rounded-lg bg-emerald-500 px-3 py-2 text-[11px] font-black text-neutral-950 transition hover:bg-emerald-400">Join Group</button>`
-      : `<a href="{% url 'questlog_web_login' %}?next=${encodeURIComponent(groupHref)}" class="rounded-lg bg-indigo-600 px-3 py-2 text-center text-[11px] font-black text-white transition hover:bg-indigo-500">Sign In to Join</a>`;
+      ? `<button type="button" data-lfg-action="open-join" data-group-id="${group.id}" class="ql-btn ql-btn-acc">Join Group</button>`
+      : `<a href="{% url 'questlog_web_login' %}?next=${encodeURIComponent(groupHref)}" class="ql-btn ql-btn-acc">Sign In to Join</a>`;
   } else if (isCreator) {
-    primaryAction = `<a href="${groupHref}" class="rounded-lg bg-amber-500 px-3 py-2 text-center text-[11px] font-black text-neutral-950 transition hover:bg-amber-400">Manage Group</a>`;
+    primaryAction = `<a href="${groupHref}" class="ql-btn ql-btn-acc">Manage Group</a>`;
   } else if (isFull && !isMember) {
     primaryAction = `<span class="rounded-lg border border-neutral-700 px-3 py-2 text-center text-[11px] font-black text-neutral-500">Group Full</span>`;
   }
@@ -866,21 +850,22 @@ function renderCompactGroup(group) {
   }
   const sourceLabel = card.community?.name || group.origin_guild_name || group.guild_name || group.community_name || group.creator_name || 'QuestLog';
   const repostAction = isCreator && (card.can_repost_to_feed || group.can_repost_to_feed)
-    ? `<button type="button" data-lfg-action="repost-feed" data-group-id="${group.id}" class="rounded-lg border border-indigo-500/40 bg-indigo-500/10 px-3 py-2 text-[11px] font-black text-indigo-200 transition hover:bg-indigo-500/20"><i class="fas fa-rotate mr-1"></i>Repost to Feed</button>`
+    ? `<button type="button" data-lfg-action="repost-feed" data-group-id="${group.id}" class="ql-btn"><i class="fas fa-rotate mr-1"></i>Repost to Feed</button>`
     : '';
   return `
-    <article class="ql-lfg-card">
+    <article class="ql-lfg-card ${qlGameAccent(card.game_name || group.game_name)}">
+      ${card.image_url || group.game_image_url ? `<img src="${escapeHtml(card.image_url || group.game_image_url)}" alt="" aria-hidden="true" class="ql-tile-back" loading="lazy" data-hide-on-error>` : ''}
       <div class="ql-lfg-card-layout">
         <div class="ql-game-art ql-lfg-card-art bg-black">
           ${card.image_url || group.game_image_url ? `<img src="${escapeHtml(card.image_url || group.game_image_url)}" alt="${escapeHtml(card.game_name || group.game_name)} cover" loading="lazy" decoding="async" class="ql-game-art-cover" data-hide-on-error>` : `<span class="flex h-full items-center justify-center text-3xl text-neutral-700"><i class="fas fa-gamepad"></i></span>`}
         </div>
         <div class="flex min-w-0 flex-col">
           <div class="flex flex-wrap items-start justify-between gap-2">
-            <div class="min-w-0"><p class="truncate text-[9px] font-black uppercase tracking-[0.14em] text-emerald-400">${escapeHtml(card.game_name || group.game_name)}</p><h3 class="ql-lfg-title">${escapeHtml(card.title || group.title)}</h3></div>
+            <div class="min-w-0"><p class="ql-kicker">${escapeHtml(card.game_name || group.game_name)}</p><h3 class="ql-lfg-title">${escapeHtml(card.title || group.title)}</h3></div>
             <span class="rounded-full border ${isFull ? 'border-amber-500/30 text-amber-300' : 'border-emerald-500/30 text-emerald-300'} px-2.5 py-1 text-[9px] font-black uppercase tracking-wider">${isFull ? 'Full' : 'Open'}</span>
           </div>
-          <p class="ql-player-description mt-2 text-xs leading-5 text-neutral-300">${escapeHtml(compactGroupActivity(group))}</p>
-          <div class="ql-lfg-card-meta mt-3 gap-1.5 text-[10px] text-neutral-400">
+          <p class="ql-player-description mt-2 text-sm text-neutral-300">${escapeHtml(compactGroupActivity(group))}</p>
+          <div class="ql-lfg-card-meta mt-3 gap-1.5 text-sm text-neutral-300">
             <span><i class="far fa-clock mr-2 text-violet-300"></i>${escapeHtml(compactGroupTime(group))}</span>
             <span><i class="fas fa-display mr-2 text-indigo-300"></i>${escapeHtml(compactGroupPlatform(group))}</span>
             <span><i class="fas fa-user-group mr-2 text-emerald-300"></i>${isFull ? `${currentSize}/${groupSize} players` : `${seats} opening${seats === 1 ? '' : 's'}`}</span>
@@ -889,11 +874,11 @@ function renderCompactGroup(group) {
           </div>
           ${groupSize > 0 && groupSize <= 24 ? `<div class="ql-seats" aria-hidden="true">${Array.from({ length: groupSize }, (_, seat) => `<i class="${seat < currentSize ? 'is-taken' : ''}"></i>`).join('')}</div>` : ''}
           ${renderCanonicalGroupAttributes(group)}
-          <div class="mt-3 flex flex-wrap items-center justify-end gap-2 border-t border-neutral-800 pt-3">
-            ${isMember && !isCreator ? '<span class="mr-auto text-[10px] font-black uppercase tracking-wider text-emerald-300">You joined</span>' : ''}
+          <div class="mt-3 flex flex-wrap items-center gap-2">
+            ${isMember && !isCreator ? '<span class="text-sm font-bold text-emerald-300">You joined</span>' : ''}
             ${repostAction}
             ${primaryAction}
-            ${!isCreator && !['guild_lfg', 'fluxer'].includes(group.platform) ? `<a href="${groupHref}" class="rounded-lg border border-neutral-700 px-3 py-2 text-center text-[11px] font-black text-neutral-300 transition hover:border-neutral-500 hover:text-white">Details</a>` : ''}
+            ${!isCreator && !['guild_lfg', 'fluxer'].includes(group.platform) ? `<a href="${groupHref}" class="ql-btn">Details</a>` : ''}
           </div>
         </div>
       </div>
@@ -904,7 +889,7 @@ function renderGroupLane(container, title, copy, groups, accent) {
   if (!groups.length) return;
   const section = document.createElement('section');
   section.className = 'space-y-3';
-  section.innerHTML = `<div class="ql-sec"><h2>${escapeHtml(title)}</h2></div><p class="text-sm text-neutral-300">${escapeHtml(copy)}</p><div class="ql-lfg-card-grid">${groups.map(renderCompactGroup).join('')}</div>`;
+  section.innerHTML = `<div class="ql-sec"><h2>${escapeHtml(title)}</h2></div><p class="ql-muted">${escapeHtml(copy)}</p><div class="ql-lfg-card-grid">${groups.map(renderCompactGroup).join('')}</div>`;
   container.appendChild(section);
 }
 

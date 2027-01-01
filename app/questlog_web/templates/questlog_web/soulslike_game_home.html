@@ -36,7 +36,7 @@
   .ql-world { --ql-acc: var(--world-accent); }
   .ql-world .ql-banner-inner { min-height: 300px; }
   .ql-world .ql-step { border-left-color: var(--world-accent); }
-  .ql-world .ql-step > i { color: var(--world-accent); }
+  .ql-world .ql-step > :is(i,.ql-ico) { color: var(--world-accent); }
   .ql-world .ql-step a { display: inline-flex; min-height: 44px; align-items: center; color: #7fd4dc; font-weight: 600; }
   .ql-world .sl-world-primary { display: inline-flex; min-height: 46px; align-items: center; padding: 0 1.15rem; border: 2px solid var(--world-accent); background: var(--world-accent); color: #111113; font-size: 1.0625rem; font-weight: 700; }
   .ql-world .sl-world-secondary { display: inline-flex; min-height: 46px; align-items: center; padding: 0 1.15rem; border: 2px solid #7f6fc0; background: rgba(9,8,14,.6); color: #fff7e6; font-size: 1.0625rem; font-weight: 700; }
@@ -46,7 +46,22 @@
   .ql-world-cover .ql-tile-art { display: block; width: 170px; min-height: 0; height: 255px; border: 2px solid var(--world-accent); box-shadow: 0 0 24px color-mix(in srgb, var(--world-accent) 35%, transparent); }
   .ql-world .ql-banner-inner > .ql-world-copy { flex: 1 1 420px; }
   .ql-world .ql-banner-inner > .ql-world-cover:first-child { flex: 0 0 170px; }
-  .ql-world .ql-win { flex: 0 1 380px; }
+  .ql-world-photo { position: absolute; top: 0; right: 0; width: 72%; height: 100%; object-fit: cover; object-position: 50% 38%; }
+  .ql-world:has(.ql-world-photo) .ql-banner::after { background: linear-gradient(0deg,#111113,rgba(17,17,19,0) 45%), linear-gradient(90deg,#16130e 30%,rgba(22,19,14,.75) 48%,rgba(22,19,14,.08)); }
+  .ql-world .ql-banner .ql-world-line { margin-bottom: 0; font-family: var(--ql-font-display); font-size: 28px; line-height: 1.2; color: #fff7e6; }
+  .ql-world .ql-banner .ql-world-line + p { margin-top: 8px; font-size: 19px; }
+  .ql-hub-columns { display: grid; gap: 36px; grid-template-columns: minmax(0,1fr); align-items: start; }
+  .ql-hub-main, .ql-hub-side { display: flex; flex-direction: column; gap: 30px; min-width: 0; }
+  .ql-hub-steps { grid-template-columns: repeat(auto-fill,minmax(min(100%,300px),1fr)); }
+  .ql-hub-steps .ql-step { align-items: center; background: linear-gradient(135deg,color-mix(in srgb,var(--world-accent) 9%,#17161c),#17161c 60%); }
+  .ql-hub-lists .ql-list-head { justify-content: flex-start; gap: 10px; padding: 12px 16px 8px; margin: 0; }
+  .ql-hub-lists .ql-list-head .ql-ico { width: 26px; height: 26px; color: var(--world-accent); }
+  .ql-hub-lists { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill,minmax(min(100%,230px),1fr)); }
+  .ql-hub-lists .ql-list-box > a { display: flex; min-height: 44px; align-items: center; padding: 0 16px; border-top: 1px solid #2c2a34; color: #e9dfc8; }
+  .ql-hub-lists .ql-list-box > a:hover { color: var(--world-accent); }
+  @media (min-width: 1280px) { .ql-hub-steps:has(> :nth-child(4):last-child), .ql-hub-lists { grid-template-columns: repeat(4,minmax(0,1fr)); } }
+  .ql-hub-mini { flex-basis: 96px; width: 96px; min-height: 144px; }
+  @media (min-width: 1024px) { .ql-hub-columns { grid-template-columns: minmax(0,1fr) 340px; } }
   .ql-world .ql-win dl > div { border-top: 1px solid #323b68; padding: .5rem 0; }
   .ql-world .ql-win dt { color: #b9bfdc; font-size: .95rem; }
   .ql-world .ql-win dd strong { color: #fff7e6; }
@@ -60,7 +75,9 @@
 {% else %}
 <div class="ql-world sl-world-{{ game_page.theme }}">
   <header class="ql-banner">
-    <div class="ql-banner-wash" aria-hidden="true">{% include "questlog_web/partials/game_cover.html" with key=game_page.mode %}</div>
+    {% if game_page.mode == 'elden_ring' %}<img src="/static/questlog_web/hub-covers/elden-ring-wide.webp" alt="" class="ql-world-photo">
+    {% else %}<div class="ql-banner-wash" aria-hidden="true">{% include "questlog_web/partials/game_cover.html" with key=game_page.mode %}</div>{% endif %}
+    {% include "questlog_web/partials/embers.html" %}
     <div class="ql-wrap ql-banner-inner">
       {% block game_home_cover %}{% if game_page.mode %}<div class="ql-world-cover" aria-hidden="true">{% include "questlog_web/partials/game_cover.html" with key=game_page.mode %}</div>{% endif %}{% endblock %}
       <div class="ql-world-copy">
@@ -69,42 +86,51 @@
           <i class="fas fa-arrow-left" aria-hidden="true"></i> SoulsLike Hub
         </a>
         {% endblock %}
-        <span class="ql-kicker sl-world-accent-text block">{{ game_page.eyebrow }}</span>
-        <h1>{{ game_page.headline }}</h1>
-        {% block game_home_art %}{% endblock %}
+        <h1>{{ game_profile.name }}</h1>
+        {% if game_page.headline != game_profile.name %}<p class="ql-world-line">{{ game_page.headline }}</p>{% endif %}
         <p>{{ game_page.intro }}</p>
         <div class="ql-btns">
           {% block game_home_actions %}
-          {% if game_home_builder_url %}<a href="{{ game_home_builder_url }}" class="sl-world-primary">Open Build Planner</a>{% endif %}
-          <a href="{{ game_home_database_url }}" class="{% if not game_home_builder_url %}sl-world-primary{% else %}ql-btn{% endif %}">Browse Game Database</a>
-          {% block game_home_journey_action %}<a href="{% url 'questlog_web_sl_runs' %}?game={{ game_page.mode }}" class="ql-btn">Start a Journey</a>{% endblock %}
+          {% block game_home_journey_action %}<a href="{% url 'questlog_web_sl_runs' %}?game={{ game_page.mode }}" class="sl-world-primary">Start a Journey</a>{% endblock %}
+          {% if game_home_builder_url %}<a href="{{ game_home_builder_url }}" class="ql-btn">Open Build Planner</a>{% endif %}
+          <a href="{{ game_home_database_url }}" class="ql-btn">Browse Game Database</a>
+          {% if game_page.mode == 'elden_ring' or game_page.mode == 'err' %}<a href="{% url 'questlog_web_soulslike_tracker' %}?game={{ game_page.mode }}" class="ql-btn">Live tracking</a>{% endif %}
           {% endblock %}
         </div>
       </div>
-
-      <div class="ql-win">
-        <h2>{{ game_page.dashboard_title }}</h2>
-        {% block game_home_dashboard_art %}{% endblock %}
-        <dl>
-          {% for item in game_page.dashboard_items %}
-          <div><dt>{{ item.0 }}</dt><dd><strong>{{ item.1 }}</strong> <span class="block">{{ item.2 }}</span></dd></div>
-          {% endfor %}
-        </dl>
-      </div>
+      {% block game_home_art %}{% endblock %}
     </div>
   </header>
 
   <main class="ql-wrap flex flex-col gap-10 py-8">
-    {% if game_page.show_community_stats %}{% include "questlog_web/partials/soulslike_community_stats.html" with show_stats_filter=False %}{% endif %}
-
+    <div class="ql-hub-columns">
+    <div class="ql-hub-main">
     {% block game_home_features %}
+    {% if hub_sections %}
+    {% for section in hub_sections %}
+    <section>
+      <div class="ql-sec"><h2>{{ section.title }}</h2></div>
+      <div class="ql-steps ql-hub-steps">
+        {% for item in section.items_list %}
+        <a href="{{ item.url }}" class="ql-step">{% include "questlog_web/partials/game_icon.html" with name=item.icon only %}<div><strong>{{ item.title }}</strong><span>{{ item.copy }}</span></div></a>
+        {% endfor %}
+      </div>
+    </section>
+    {% endfor %}
+    {% else %}
     <section>
       <div class="ql-sec"><h2>{{ game_page.features_title|default:"Everything this journey needs." }}</h2></div>
       {% if not game_page.features_title %}<p class="mb-4">The tools share one QuestLog account, but the language, mechanics, data, and progress stay specific to this game.</p>{% endif %}
       <div class="ql-steps">
         {% for feature in game_page.features %}
         <article class="ql-step">
-          <i class="fas {{ feature.2 }}" aria-hidden="true"></i>
+          {% if feature.3 == 'builder' %}{% include "questlog_web/partials/game_icon.html" with name="anvil" only %}
+          {% elif feature.3 == 'database' %}{% include "questlog_web/partials/game_icon.html" with name="book" only %}
+          {% elif feature.3 == 'runs' %}{% include "questlog_web/partials/game_icon.html" with name="journal" only %}
+          {% elif feature.3 == 'community_runs' %}{% include "questlog_web/partials/game_icon.html" with name="campfire" only %}
+          {% elif feature.3 == 'community_builds' %}{% include "questlog_web/partials/game_icon.html" with name="loadout" only %}
+          {% elif feature.3 == 'lfg' %}{% include "questlog_web/partials/game_icon.html" with name="party" only %}
+          {% else %}<i class="fas {{ feature.2 }}" aria-hidden="true"></i>{% endif %}
             <div class="min-w-0 flex-1">
               <h3><strong>{{ feature.0 }}</strong></h3>
               <span>{{ feature.1 }}</span>
@@ -124,20 +150,57 @@
         {% endfor %}
       </div>
     </section>
+    {% endif %}
     {% endblock %}
+
+    </div>
+    <aside class="ql-hub-side">
+      {% if other_versions %}
+      <nav class="ql-win" aria-labelledby="other-versions-title">
+        <h2 id="other-versions-title">Other versions</h2>
+        {% for version in other_versions %}<a href="{{ version.url }}">{{ version.name }}</a>{% endfor %}
+      </nav>
+      {% endif %}
+      {% if hub_journey %}
+      <section>
+        <div class="ql-sec"><h2>Your {{ game_profile.name }}</h2></div>
+        <article class="ql-tile">
+          <img class="ql-tile-back" src="{{ hub_journey.cover_url }}" alt="" aria-hidden="true">
+          <span class="ql-tile-art ql-hub-mini"><img src="{{ hub_journey.cover_url }}" alt=""></span>
+          <div class="ql-tile-body"><span class="ql-kicker">Current Journey</span><h3>{{ hub_journey.name }}</h3>
+            <p>{{ hub_journey.bosses_killed }} of {{ hub_journey.bosses_total }} bosses &middot; {{ hub_journey.deaths }} death{{ hub_journey.deaths|pluralize }}</p>
+            <div class="ql-btns"><a href="{{ hub_journey.url }}" class="ql-btn ql-btn-acc">Continue</a></div></div>
+        </article>
+      </section>
+      {% endif %}
+      <section class="ql-win">
+        <h2>{{ game_page.dashboard_title }}</h2>
+        {% block game_home_dashboard_art %}{% endblock %}
+        <dl>
+          {% for item in game_page.dashboard_items %}
+          <div><dt>{{ item.0 }}</dt><dd><strong>{{ item.1 }}</strong> <span class="block">{{ item.2 }}</span></dd></div>
+          {% endfor %}
+        </dl>
+      </section>
+    </aside>
+    </div>
+
+    {% if game_page.show_community_stats %}{% include "questlog_web/partials/soulslike_community_stats.html" with show_stats_filter=False %}{% endif %}
 
     {% block game_home_community %}
     {% include "questlog_web/partials/contextual_activity.html" with activity_title="Latest from players" activity_copy="Questions, discoveries, builds, journey updates, and everyday posts about this game." activity_primary_game=game_profile.name activity_share_url=request.path %}
 
+    {% if not hub_sections %}
     <section>
       <div class="ql-sec"><h2>See how other players are taking the journey.</h2></div>
       <div class="ql-steps ql-steps-violet">
-        <a href="{% url 'questlog_web_sl_community_runs' %}?game={{ game_page.mode }}" class="ql-step"><i class="fas fa-route" aria-hidden="true"></i><div><strong>Community Journeys</strong><span>Runs in progress</span></div></a>
-        <a href="{% url 'questlog_web_sl_builds_browse' %}?game={{ game_page.mode }}" class="ql-step"><i class="fas fa-shield-halved" aria-hidden="true"></i><div><strong>Community Builds</strong><span>What others use</span></div></a>
-        <a href="{% url 'questlog_web_sl_leaderboards' %}?game={{ game_page.mode }}" class="ql-step"><i class="fas fa-trophy" aria-hidden="true"></i><div><strong>Leaderboards</strong><span>Public builds and runs</span></div></a>
-        <a href="{% url 'questlog_web_lfg_browse' %}?game={{ game_profile.name|urlencode }}" class="ql-step"><i class="fas fa-user-group" aria-hidden="true"></i><div><strong>Find Players</strong><span>Co-op for this game</span></div></a>
+        <a href="{% url 'questlog_web_sl_community_runs' %}?game={{ game_page.mode }}" class="ql-step">{% include "questlog_web/partials/game_icon.html" with name="journal" only %}<div><strong>Community Journeys</strong><span>Runs in progress</span></div></a>
+        <a href="{% url 'questlog_web_sl_builds_browse' %}?game={{ game_page.mode }}" class="ql-step">{% include "questlog_web/partials/game_icon.html" with name="loadout" only %}<div><strong>Community Builds</strong><span>What others use</span></div></a>
+        <a href="{% url 'questlog_web_sl_leaderboards' %}?game={{ game_page.mode }}" class="ql-step">{% include "questlog_web/partials/game_icon.html" with name="trophy" only %}<div><strong>Leaderboards</strong><span>Public builds and runs</span></div></a>
+        <a href="{% url 'questlog_web_lfg_browse' %}?game={{ game_profile.name|urlencode }}" class="ql-step">{% include "questlog_web/partials/game_icon.html" with name="party" only %}<div><strong>Find Players</strong><span>Co-op for this game</span></div></a>
       </div>
     </section>
+    {% endif %}
     {% endblock %}
     {% if gamer_hub_game %}{% include "questlog_web/partials/game_gamer_hubs.html" %}{% endif %}
   </main>

@@ -3,8 +3,10 @@
 
 @source "../../../../templates/**/*.html";
 @source "../../../templates/**/*.html";
+@source "../../../../*/templates/**/*.html";
 @source "../../../../static/**/*.js";
 @source "../**/*.js";
+@source "../../../../*/static/**/*.js";
 @source "../../../../**/*.py";
 
 /* Dynamic theme utilities assembled by application code. Keep each shape

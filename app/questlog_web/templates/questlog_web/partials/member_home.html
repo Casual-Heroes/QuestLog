@@ -53,17 +53,18 @@
 </style>
 <main class="pb-24 md:pb-12">
   <header class="ql-banner">
-    <div class="ql-banner-wash" aria-hidden="true">{% if member_home.active_run.cover_url %}<img src="{{ member_home.active_run.cover_url }}" alt="">{% endif %}{% for journey in member_home.other_active_runs|slice:":3" %}{% if journey.cover_url %}<img src="{{ journey.cover_url }}" alt="">{% endif %}{% endfor %}{% for game in member_home.recent_games|slice:":2" %}{% if game.cover_url %}<img src="{{ game.cover_url }}" alt="">{% endif %}{% endfor %}</div>
+    <div class="ql-banner-wash" aria-hidden="true">{% if member_home.active_run.cover_url %}<img class="{{ member_home.active_run.game_label|game_accent }}" src="{{ member_home.active_run.cover_url }}" alt="">{% endif %}{% for journey in member_home.other_active_runs|slice:":3" %}{% if journey.cover_url %}<img class="{{ journey.game_label|game_accent }}" src="{{ journey.cover_url }}" alt="">{% endif %}{% endfor %}{% for game in member_home.recent_games|slice:":2" %}{% if game.cover_url %}<img class="{{ game.name|game_accent }}" src="{{ game.cover_url }}" alt="">{% endif %}{% endfor %}</div>
+    {% include "questlog_web/partials/embers.html" %}
     <div class="ql-wrap ql-banner-inner">
       <div>
-        <h1><i class="fas fa-book-open text-amber-400" aria-hidden="true"></i> My QuestLog</h1>
+        <h1>{% include "questlog_web/partials/game_icon.html" with name="journal" only %} My QuestLog</h1>
         <p>Pick up where you left off.</p>
         <div class="ql-btns">
           <a href="{% url 'questlog_web_sl_runs' %}" class="ql-btn ql-btn-gold">New Journey</a>
           <a href="{% url 'questlog_web_soulslike_builder' %}" class="ql-btn">New build</a>
         </div>
       </div>
-      <div class="ql-fan" aria-hidden="true">{% if member_home.active_run.cover_url %}<img src="{{ member_home.active_run.cover_url }}" alt="">{% endif %}{% for journey in member_home.other_active_runs|slice:":3" %}{% if journey.cover_url %}<img src="{{ journey.cover_url }}" alt="">{% endif %}{% endfor %}{% for game in member_home.recent_games|slice:":2" %}{% if game.cover_url %}<img src="{{ game.cover_url }}" alt="">{% endif %}{% endfor %}</div>
+      <div class="ql-fan" aria-hidden="true">{% if member_home.active_run.cover_url %}<img class="{{ member_home.active_run.game_label|game_accent }}" src="{{ member_home.active_run.cover_url }}" alt="">{% endif %}{% for journey in member_home.other_active_runs|slice:":3" %}{% if journey.cover_url %}<img class="{{ journey.game_label|game_accent }}" src="{{ journey.cover_url }}" alt="">{% endif %}{% endfor %}{% for game in member_home.recent_games|slice:":2" %}{% if game.cover_url %}<img class="{{ game.name|game_accent }}" src="{{ game.cover_url }}" alt="">{% endif %}{% endfor %}</div>
     </div>
   </header>
 
@@ -76,7 +77,8 @@
         {% if member_home.active_run_count > 1 %}<a href="{% url 'questlog_web_sl_runs' %}">View all {{ member_home.active_run_count }} active Journeys</a>{% endif %}
       </div>
       {% if member_home.active_run %}
-      <article class="ql-card ql-card-big">
+      <article class="ql-card ql-card-big {{ member_home.active_run.game_label|game_accent }}">
+        {% if member_home.active_run.cover_url %}<img src="{{ member_home.active_run.cover_url }}" alt="" aria-hidden="true" class="ql-tile-back">{% endif %}
         {% if member_home.active_run.cover_url %}<img src="{{ member_home.active_run.cover_url }}" alt="{{ member_home.active_run.game_label }} cover" class="ql-card-art">{% endif %}
         <div class="ql-card-body">
           <span class="ql-kicker">{{ member_home.active_run.game_label }}</span>
@@ -115,7 +117,8 @@
       <div class="ql-sec"><h2 id="other-heading">Other active Journeys</h2><a href="{% url 'questlog_web_sl_runs' %}">+ New Journey</a></div>
       <div class="ql-grid">
         {% for journey in member_home.other_active_runs %}
-        <article class="ql-card">
+        <article class="ql-card {{ journey.game_label|game_accent }}">
+          {% if journey.cover_url %}<img src="{{ journey.cover_url }}" alt="" aria-hidden="true" class="ql-tile-back">{% endif %}
           {% if journey.cover_url %}<img src="{{ journey.cover_url }}" alt="" class="ql-card-art">{% endif %}
           <div class="ql-card-body">
             <span class="ql-kicker">{{ journey.game_label }}</span>
@@ -135,7 +138,8 @@
       <div class="ql-sec"><h2 id="builds-heading">Your builds</h2><a href="{% url 'questlog_web_sl_my_builds' %}">All builds</a></div>
       <div class="ql-grid">
         {% for build in member_home.recent_builds %}
-        <article class="ql-card">
+        <article class="ql-card {{ build.game_label|game_accent }}">
+          {% if build.cover_url %}<img src="{{ build.cover_url }}" alt="" aria-hidden="true" class="ql-tile-back">{% endif %}
           {% if build.cover_url %}<img src="{{ build.cover_url }}" alt="" class="ql-card-art">{% endif %}
           <div class="ql-card-body">
             <span class="ql-kicker">{{ build.game_label }}</span>
@@ -176,7 +180,8 @@
       <div class="ql-sec"><h2 id="returning-heading">Since You Were Here</h2><a href="{% url 'questlog_web_feed' %}">Open community feed</a></div>
       <p class="sr-only">Your progress and the activity around it</p>
       {% if return_state.completed_journey %}
-      <article class="ql-card">
+      <article class="ql-card {{ return_state.completed_journey.game_label|game_accent }}">
+        {% if return_state.completed_journey.cover_url %}<img src="{{ return_state.completed_journey.cover_url }}" alt="" aria-hidden="true" class="ql-tile-back">{% endif %}
         {% if return_state.completed_journey.cover_url %}<img src="{{ return_state.completed_journey.cover_url }}" alt="" class="ql-card-art">{% endif %}
         <div class="ql-card-body">
           <span class="ql-kicker">Most Recent Completion · {{ return_state.completed_journey.game_label }}</span>

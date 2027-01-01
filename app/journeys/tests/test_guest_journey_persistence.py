@@ -149,10 +149,16 @@ class GuestJourneyPersistenceTests(SimpleTestCase):
         self.assertNotIn('Log in to save', self.crimson_builder)
 
     def test_member_creation_is_journey_first_and_build_optional(self):
-        self.assertIn('id="member-journey-form"', self.member_template)
-        self.assertIn('Start with the game, not a build.', self.member_template)
-        self.assertNotIn('Your next story starts with a build.', self.member_template)
-        self.assertIn('id="member-journey-build"', self.member_template)
+        self.assertIn(
+            'questlog_web/partials/sl_start_journey_form.html', self.member_template,
+        )
+        form = (
+            MEMBER_TEMPLATE.parent / 'partials/sl_start_journey_form.html'
+        ).read_text(encoding='utf-8')
+        self.assertIn('Start with the game, not a build.', form)
+        self.assertNotIn('Your next story starts with a build.', form)
+        self.assertIn('id="member-journey-form"', form)
+        self.assertIn('id="member-journey-build"', form)
         self.assertIn('member-journey-build-data', self.member_template)
         self.assertIn(
             'build_id: memberJourneyBuild.value', self.member_template,

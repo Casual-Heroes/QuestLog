@@ -2,7 +2,7 @@
   {% include "questlog_web/partials/banner_art.html" with part="wash" set="social" %}
   <div class="ql-wrap ql-banner-inner">
       <div class="ql-hero-copy">
-        <h1>Play Together</h1>
+        <h1>{% include "questlog_web/partials/game_icon.html" with name="party" only %} Play Together</h1>
         <p>Find a group for the goal, meet players for your games, and keep upcoming sessions easy to return to.</p>
         <div class="ql-btns">
       {% if web_user %}

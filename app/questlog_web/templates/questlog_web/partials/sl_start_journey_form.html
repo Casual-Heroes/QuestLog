@@ -1,0 +1,33 @@
+{# New Journey form; its script lives in sl_runs.html. #}
+  {% if run_tracking_available != False %}
+  <section id="start-journey" class="ql-win ql-start-journey" aria-labelledby="start-journey-title">
+    <h2 id="start-journey-title" class="mt-1 text-2xl font-black text-white">Start with the game, not a build.</h2>
+    <p class="mt-2 max-w-2xl text-sm leading-6 text-neutral-300">Name the playthrough and add what you want to do now. A build is optional and can be connected later from the Journey Planner.</p>
+    <form id="member-journey-form" class="mt-5 grid gap-3 lg:grid-cols-2" novalidate>
+      <label class="text-xs font-bold text-neutral-200">Game
+        <select id="member-journey-game" class="mt-2 w-full rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2.5 text-sm text-white">
+          {% for game_key,game_label in journey_games %}<option value="{{ game_key }}"{% if game_key == selected_game %} selected{% endif %}>{{ game_label }}</option>{% endfor %}
+        </select>
+      </label>
+      <label class="text-xs font-bold text-neutral-200">Journey name
+        <input id="member-journey-name" maxlength="200" required placeholder="My playthrough" class="mt-2 w-full rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2.5 text-sm text-white placeholder-neutral-600">
+      </label>
+      <label class="text-xs font-bold text-neutral-200">Build <span class="font-normal text-neutral-500">optional</span>
+        <select id="member-journey-build" class="mt-2 w-full rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2.5 text-sm text-white">
+          <option value="">No build yet</option>
+        </select>
+        <span id="member-journey-build-help" class="mt-1 block text-[11px] leading-4 text-neutral-500">Choose a saved build for this game, or connect one later.</span>
+      </label>
+      <label class="text-xs font-bold text-neutral-200">Current Objective <span class="font-normal text-neutral-500">optional</span>
+        <input id="member-journey-goal" maxlength="300" placeholder="Defeat a boss, find an item, unlock an area…" class="mt-2 w-full rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2.5 text-sm text-white placeholder-neutral-600">
+      </label>
+      <label class="text-xs font-bold text-neutral-200">Up Next <span class="font-normal text-neutral-500">optional</span>
+        <input id="member-journey-next" maxlength="300" placeholder="What should happen after that?" class="mt-2 w-full rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2.5 text-sm text-white placeholder-neutral-600">
+      </label>
+      <div class="flex flex-wrap items-center gap-3 lg:col-span-2">
+        <button id="member-journey-submit" type="submit" class="rounded-lg bg-amber-500 px-4 py-2.5 text-xs font-black text-neutral-950 hover:bg-amber-400 disabled:opacity-50"><i class="fas fa-route mr-2" aria-hidden="true"></i>Start Journey</button>
+        <span id="member-journey-status" class="text-xs text-neutral-400" role="status" aria-live="polite"></span>
+      </div>
+    </form>
+  </section>
+  {% endif %}

@@ -308,15 +308,11 @@ class CommunityStaffBoardTests(SimpleTestCase):
             self.assertIn(expected, template)
 
 
-class SidebarProgressTests(SimpleTestCase):
-    def test_sidebar_exposes_each_progress_value_without_abbreviation(self):
+class AccountMenuProgressTests(SimpleTestCase):
+    def test_menu_exposes_each_progress_value_without_abbreviation(self):
         template = (
             Path(__file__).resolve().parent
-            / 'questlog_web'
-            / 'templates'
-            / 'questlog_web'
-            / 'partials'
-            / 'web_sidebar.html'
+            / 'questlog_web/templates/questlog_web/partials/account_menu.html'
         ).read_text(encoding='utf-8')
 
         for expected in (
@@ -324,14 +320,8 @@ class SidebarProgressTests(SimpleTestCase):
             'Hero Points',
             'XP earned',
             'Legacy Rank',
-            '{{ web_user.legacy_score|default:0 }} points',
+            '{{ web_user.legacy_score|default:0 }}',
             'Wanderer',
         ):
             self.assertIn(expected, template)
-
-        active_progress = template.split(
-            '<!-- Keep both progression systems readable',
-            1,
-        )[1].split('{% if False %}', 1)[0]
-        self.assertNotIn('grid-cols-2', active_progress)
-        self.assertNotIn('Lv.', active_progress)
+        self.assertNotIn('Lv.', template)

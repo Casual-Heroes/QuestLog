@@ -6,7 +6,7 @@
   {% include "questlog_web/partials/banner_art.html" with part="wash" set="social" %}
   <div class="ql-wrap ql-banner-inner">
     <div>
-      <h1><i class="fas fa-people-group text-amber-400" aria-hidden="true"></i> Player Hubs</h1>
+      <h1>{% include "questlog_web/partials/game_icon.html" with name="hubs" only %} Player Hubs</h1>
       <p>Find a guild, clan, or hangout for your game.</p>
       <div class="ql-btns">
         <a class="ql-btn ql-btn-gold" href="{% url 'gamer_hub_create' %}">Create a Player Hub</a>
@@ -19,13 +19,13 @@
 <div class="ql-community-hub community-workspace">
   {% if my_hubs %}
   <section aria-labelledby="my-gamer-hubs">
-    <h2 class="community-heading community-section-title" id="my-gamer-hubs">My Player Hubs</h2>
+    <div class="ql-sec"><h2 id="my-gamer-hubs">My Player Hubs</h2></div>
     {% include "questlog_web/partials/gamer_hub_cards.html" with cards=my_hubs only %}
   </section>
   {% endif %}
   <section aria-labelledby="discover-gamer-hubs">
-    <h2 class="community-heading community-section-title" id="discover-gamer-hubs">Discover Player Hubs</h2>
-    <form method="get" class="community-settings-panel mb-4 flex flex-wrap items-end gap-3">
+    <div class="ql-sec"><h2 id="discover-gamer-hubs">Discover Player Hubs</h2></div>
+    <form method="get" class="mb-6 flex flex-wrap items-end gap-3">
       <label class="grid gap-1 flex-1">Search by hub name
         <input type="search" name="q" maxlength="100" value="{{ search }}" class="bg-neutral-800 rounded-lg border border-neutral-600 px-3 py-2">
       </label>

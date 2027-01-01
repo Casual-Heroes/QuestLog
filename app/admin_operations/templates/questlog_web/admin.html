@@ -16,8 +16,8 @@
 </script>
 
 <!-- Header -->
-<div class="bg-gradient-to-br from-neutral-900 to-neutral-950 border-b border-neutral-800 p-4 sm:p-6 mb-4 sm:mb-6">
-  <div class="max-w-7xl mx-auto">
+<div class="ql-admin-head">
+  <div class="ql-wrap">
     <h1 class="text-2xl sm:text-3xl font-bold text-white flex items-center gap-3">
       {% if is_mod_only %}
       <i class="fas fa-user-shield text-blue-400"></i>
@@ -35,7 +35,7 @@
   </div>
 </div>
 
-<div class="max-w-7xl mx-auto px-4 pb-8">
+<div class="ql-wrap pb-8">
 
   <!-- ===== EMERGENCY MAINTENANCE BANNER ===== -->
   <div id="maintenanceBanner" class="hidden mb-4 rounded-lg border border-red-600 bg-red-900/30 px-4 py-3 flex items-center gap-3 text-red-200 text-sm font-medium">
@@ -48,7 +48,7 @@
 
   {% if not is_mod_only %}
   <!-- ===== OH SHIT BUTTON ===== -->
-  <div class="mb-3 rounded-xl border border-neutral-800 bg-neutral-900/60 p-4 flex flex-col sm:flex-row items-start sm:items-center gap-4">
+  <div class="ql-admin-danger mb-3 p-4 flex flex-col sm:flex-row items-start sm:items-center gap-4">
     <div class="flex items-center gap-3 flex-1 min-w-0">
       <div id="maintenanceStatusDot" class="w-3 h-3 rounded-full bg-green-500 flex-shrink-0" title="Site status"></div>
       <div class="min-w-0">
@@ -63,7 +63,7 @@
   </div>
 
   <!-- ===== LOGIN LOCK ===== -->
-  <div class="mb-6 rounded-xl border border-neutral-800 bg-neutral-900/60 p-4 flex flex-col sm:flex-row items-start sm:items-center gap-4">
+  <div class="ql-admin-danger mb-6 p-4 flex flex-col sm:flex-row items-start sm:items-center gap-4">
     <div class="flex items-center gap-3 flex-1 min-w-0">
       <div id="loginLockDot" class="w-3 h-3 rounded-full bg-green-500 flex-shrink-0" title="Login status"></div>
       <div class="min-w-0">
@@ -79,7 +79,7 @@
   {% endif %}
 
   <!-- Quick Stats -->
-  <div class="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-9 gap-3 mb-6">
+  <div class="ql-admin-stats mb-6">
     <div class="bg-neutral-900/50 rounded-lg border border-emerald-800 p-3 text-center" title="Signed-in members who loaded a site page in the last five minutes, not a live connection count.">
       <p class="text-2xl font-bold text-emerald-400" id="statActiveMembers" aria-live="polite">—</p>
       <p class="text-xs text-gray-400">Active members · last 5 min</p>
@@ -170,11 +170,11 @@
       </select>
     </div>
     <!-- Desktop grouped tab bar -->
-    <div class="hidden sm:block space-y-2">
+    <div class="ql-admin-nav">
 
       <!-- COMMUNITY -->
-      <div class="flex flex-wrap gap-1 items-center">
-        <span class="text-[10px] font-bold text-gray-600 uppercase tracking-widest w-20 flex-shrink-0">Community</span>
+      <div class="ql-admin-group">
+        <span class="ql-admin-label">Community</span>
         <div class="flex flex-wrap gap-1">
           <button data-csp-click="switchTab('users')" id="tab-users" class="admin-tab px-3 py-1.5 rounded-md text-sm font-medium transition">
             <i class="fas fa-user-shield mr-1"></i>Members
@@ -208,8 +208,8 @@
 
       <!-- INDIE HEROES -->
       {% if not is_mod_only %}
-      <div class="flex flex-wrap gap-1 items-center">
-        <span class="text-[10px] font-bold text-gray-600 uppercase tracking-widest w-20 flex-shrink-0">Indie</span>
+      <div class="ql-admin-group">
+        <span class="ql-admin-label">Indie</span>
         <div class="flex flex-wrap gap-1">
           <button data-csp-click="switchTab('dev-applications')" id="tab-dev-applications" class="admin-tab px-3 py-1.5 rounded-md text-sm font-medium transition">
             <i class="fas fa-rocket mr-1 text-emerald-400"></i>Dev Apps
@@ -222,8 +222,8 @@
       {% endif %}
 
       <!-- GAMES & PLATFORM -->
-      <div class="flex flex-wrap gap-1 items-center">
-        <span class="text-[10px] font-bold text-gray-600 uppercase tracking-widest w-20 flex-shrink-0">Games</span>
+      <div class="ql-admin-group">
+        <span class="ql-admin-label">Games</span>
         <div class="flex flex-wrap gap-1">
           <button data-csp-click="switchTab('eso-applications')" id="tab-eso-applications" class="admin-tab px-3 py-1.5 rounded-md text-sm font-medium transition">
             <i class="fas fa-file-alt mr-1 text-amber-400"></i>ESO Apps
@@ -255,8 +255,8 @@
 
       <!-- PLATFORM & BOTS -->
       {% if not is_mod_only %}
-      <div class="flex flex-wrap gap-1 items-center">
-        <span class="text-[10px] font-bold text-gray-600 uppercase tracking-widest w-20 flex-shrink-0">Platform</span>
+      <div class="ql-admin-group">
+        <span class="ql-admin-label">Platform</span>
         <div class="flex flex-wrap gap-1">
           <button data-csp-click="switchTab('announcements')" id="tab-announcements" class="admin-tab px-3 py-1.5 rounded-md text-sm font-medium transition">
             <i class="fas fa-bullhorn mr-1"></i>Announcements
@@ -1102,6 +1102,20 @@
 </div>
 
 <style nonce="{{ request.csp_nonce }}">
+  .ql-admin-head { margin-bottom: 20px; padding: 18px 0; background: #17161c; border-bottom: 3px double #c2a66b; }
+  .ql-admin-head h1 { margin: 0; }
+  .ql-admin-danger { border: 1px solid #a33a32; background: rgba(120,28,24,.16); }
+  .ql-admin-stats { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit,minmax(118px,1fr)); }
+  .ql-admin-stats > * { border-radius: 0; }
+  .ql-admin-nav { display: none; }
+  @media (min-width: 640px) { .ql-admin-nav { display: grid; gap: 18px 28px; } }
+  @media (min-width: 1100px) { .ql-admin-nav { grid-template-columns: repeat(2,minmax(0,1fr)); align-items: start; } }
+  .ql-admin-label { display: block; margin-bottom: 10px; padding-bottom: 5px; border-bottom: 2px solid #c2a66b; font-family: var(--ql-font-display); font-size: 21px; font-weight: 600; color: #fff7e6; }
+  .ql-admin-group > div { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill,minmax(150px,1fr)); }
+  .ql-admin-group .admin-tab { display: flex; min-height: 44px; align-items: center; gap: 6px; padding: 0 12px; border: 1px solid #34323c; background: #17161c; color: #e8e2d3; font-size: 15px; font-weight: 600; text-align: left; }
+  .ql-admin-group .admin-tab i { width: 18px; color: #c2a66b; }
+  .ql-admin-group .admin-tab:hover { border-color: #c2a66b; }
+  .ql-admin-group .admin-tab.active { border-color: #c2a66b; background: linear-gradient(180deg,#1a2148,#0e1230); color: #fff7e6; }
   .admin-tab { color: #a9a396; }
   .admin-panel { overflow-x: auto; }
   .admin-tab:hover { color: #fff; background: rgba(255,255,255,0.05); }

@@ -29,12 +29,11 @@
 <link rel="stylesheet" href="{% static 'creator_profile/creator-profile.css' %}?v=2e6aab7f5880410a">
 <div class="cp-shell cp-studio">
   <div class="cp-studio-frame">
-    <aside class="cp-studio-nav">
-      <p class="cp-kicker">QuestLog / Creator Profile</p><h2>Creator Studio</h2>
+    <div class="cp-studio-nav">
       <nav aria-label="Studio sections">
         <a href="#cp-overview">Overview</a><a href="#cp-identity">My profile</a><a href="#cp-channels">Channels</a><a href="#cp-focus">Games &amp; focus</a><a href="#cp-social">Social links</a><a href="#cp-schedule">Schedule</a><a href="#cp-discovery">Discovery settings</a><a href="{% url 'questlog_web_creator_os' %}">CreatorOS</a>
       </nav>
-    </aside>
+    </div>
     <main class="cp-studio-content">
       <header class="cp-studio-header" id="cp-overview">
         <div><p class="cp-kicker">Your identity, your terms</p><h1>Creator Studio</h1><p>Manage what appears on your public profile.</p></div>
@@ -42,11 +41,11 @@
           <fieldset class="cp-theme" id="studioTheme" hidden>
             <legend class="sr-only">Studio theme</legend>
             <label>
-              <input class="sr-only" type="radio" name="studioTheme" value="light" checked>
+              <input class="sr-only" type="radio" name="studioTheme" value="light">
               <span><i class="fas fa-sun" aria-hidden="true"></i>Light</span>
             </label>
             <label>
-              <input class="sr-only" type="radio" name="studioTheme" value="dark">
+              <input class="sr-only" type="radio" name="studioTheme" value="dark" checked>
               <span><i class="fas fa-moon" aria-hidden="true"></i>Dark</span>
             </label>
           </fieldset>
@@ -55,9 +54,9 @@
               const picker = document.getElementById('studioTheme');
               const studio = picker.closest('.cp-studio');
               const key = 'questlog.creatorStudio.theme.{{ web_user.id|escapejs }}';
-              let theme = 'light';
+              let theme = 'dark';
               try {
-                if (localStorage.getItem(key) === 'dark') theme = 'dark';
+                if (localStorage.getItem(key) === 'light') theme = 'light';
               } catch {
                 // Private browsing may disable storage. The controls still work.
               }

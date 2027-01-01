@@ -73,23 +73,32 @@ def mmo_hub(request):
     wow = build_landing_game_capabilities()["wow_forever"]
     games = (
         {
-            "key": "wow_forever",
-            **wow,
-            "is_locked": not hub_user_allowed(
-                request.web_user, effective_access_mode("mmo", "wow_forever", policy=policy)
-            ),
-        },
-        {
             "key": "ffxiv",
             "name": "Final Fantasy XIV",
+            "kind": "Utility suite",
             "hub_href": reverse("ffxiv_tools"),
             "cover_url": igdb_art("t_cover_big", FFXIV_COVER),
             "badge": "Utility Suite",
             "capabilities": ("Job Guides", "Collections", "Free Company"),
-            "copy": "Open job guides, gathering, duty collections, reset timers, and Free Company tools.",
-            "hub_cta": "Open FFXIV tools",
+            "copy": "Character, collection, reset, hunt, market, planning and Free Company tools.",
+            "hub_cta": "Open tools",
+            "actions": (
+                {"title": "My Journeys", "href": reverse("ffxiv_journeys")},
+                {"title": "Collections", "href": reverse("ffxiv_collection")},
+                {"title": "Free Company", "href": reverse("ffxiv_fc")},
+                {"title": "Job Guides", "href": reverse("ffxiv_job_guides")},
+            ),
             "is_locked": not hub_user_allowed(
                 request.web_user, effective_access_mode("ffxiv", "home", policy=policy)
+            ),
+        },
+        {
+            "key": "wow_forever",
+            **wow,
+            "kind": "Quests and characters",
+            "copy": "Find quests, view your character and meet the Elric add-on.",
+            "is_locked": not hub_user_allowed(
+                request.web_user, effective_access_mode("mmo", "wow_forever", policy=policy)
             ),
         },
     )

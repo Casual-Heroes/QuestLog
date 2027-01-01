@@ -2,46 +2,28 @@
 {% block title %}Build Workshop | QuestLog{% endblock %}
 
 {% block web_content %}
-<main class="workshop-page mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-9">
-  <div class="mb-3 flex items-center gap-2 text-xs text-neutral-400">
-    <a href="{% url 'questlog_web_my_questlog' %}" class="transition hover:text-white">My QuestLog</a>
-    <span>/</span>
-    <span class="text-white">My Builds</span>
-  </div>
-
-  <header class="ql-banner ql-hero-frame"><div class="ql-banner-wash" aria-hidden="true"><img src="/api/library/cover-fallback/?name=Elden+Ring" alt=""><img src="/api/library/cover-fallback/?name=Remnant+II" alt=""><img src="/api/library/cover-fallback/?name=Enshrouded" alt=""><img src="/api/library/cover-fallback/?name=Crimson+Desert" alt=""></div><div class="ql-banner-covers ql-fan" aria-hidden="true"><img src="/api/library/cover-fallback/?name=Elden+Ring" alt=""><img src="/api/library/cover-fallback/?name=Remnant+II" alt=""><img src="/api/library/cover-fallback/?name=Enshrouded" alt=""><img src="/api/library/cover-fallback/?name=Crimson+Desert" alt=""></div><div class="ql-banner-inner">
-    <div>
-      <p class="text-[11px] font-black uppercase tracking-[0.2em] text-violet-300">Your character workshop</p>
-      <h1 class="mt-2 text-3xl font-black text-white sm:text-5xl">Build Workshop</h1>
-      <p class="mt-3 max-w-2xl text-sm leading-6 text-neutral-300">Every supported build—Soulslike or Survival—in one workshop. Return to builds currently in play and see which setups have Journey history behind them.</p>
+<main class="workshop-page ql-wrap ql-page">
+  <header class="ql-pagehead">
+    <div class="ql-pagehead-title">{% include "questlog_web/partials/game_icon.html" with name="anvil" only %}<div><h1>My Builds</h1><p>{{ builds|length }} saved build{{ builds|length|pluralize }}.{% if in_use_builds %} {{ in_use_builds|length }} {{ in_use_builds|length|pluralize:"is,are" }} in a Journey right now.{% endif %}</p></div></div>
+    <div class="ql-btns">
+      <a href="/soulslike/runs/" class="ql-btn">My Journeys</a>
+      <a href="/survival/enshrouded/builder/" class="ql-btn">Enshrouded Builder</a>
+      <a href="/soulslike/builder/" class="ql-btn ql-btn-gold">+ New build</a>
     </div>
-    <div class="flex flex-wrap gap-2">
-      <a href="/soulslike/runs/" class="inline-flex items-center gap-2 rounded-lg border border-neutral-700 bg-neutral-900 px-4 py-2.5 text-xs font-black text-white transition hover:border-emerald-500 hover:text-emerald-200"><i class="fas fa-route text-emerald-300" aria-hidden="true"></i>My Journeys</a>
-      <a href="/soulslike/builder/" class="inline-flex items-center gap-2 rounded-lg border border-neutral-700 bg-neutral-900 px-4 py-2.5 text-xs font-black text-white transition hover:border-amber-500 hover:text-amber-200"><i class="fas fa-shield-halved text-amber-300" aria-hidden="true"></i>Soulslike Builder</a>
-      <a href="/survival/enshrouded/builder/" class="inline-flex items-center gap-2 rounded-lg bg-amber-500 px-4 py-2.5 text-xs font-black text-neutral-950 transition hover:bg-amber-400"><i class="fas fa-fire" aria-hidden="true"></i>Enshrouded Builder</a>
-    </div>
-  </div></header>
+  </header>
 
   {% if builds %}
-  <section class="mb-9 grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Build workshop summary">
-    <a href="#builds-in-use" class="workshop-summary is-live">
-      <span>In Use</span><strong>{{ in_use_builds|length }}</strong><small>Connected to active journeys</small>
-    </a>
-    <a href="#build-drafts" class="workshop-summary is-draft">
-      <span>Drafts</span><strong>{{ draft_builds|length }}</strong><small>Ready to refine or play</small>
-    </a>
-    <a href="#tested-builds" class="workshop-summary is-tested">
-      <span>Completed</span><strong>{{ tested_builds|length }}</strong><small>Not in use, with journey history</small>
-    </a>
-    <div class="workshop-summary is-shared">
-      <span>Shared</span><strong>{{ public_build_count }}</strong><small>Discoverable on QuestLog</small>
-    </div>
-  </section>
+  <div class="ql-filter" role="group" aria-label="Build status">
+    <button type="button" data-build-section="" aria-pressed="true">All {{ builds|length }}</button>
+    {% if in_use_builds %}<button type="button" data-build-section="builds-in-use" aria-pressed="false">In use {{ in_use_builds|length }}</button>{% endif %}
+    {% if draft_builds %}<button type="button" data-build-section="build-drafts" aria-pressed="false">Drafts {{ draft_builds|length }}</button>{% endif %}
+    {% if tested_builds %}<button type="button" data-build-section="tested-builds" aria-pressed="false">Completed {{ tested_builds|length }}</button>{% endif %}
+    <span class="ql-filter-note">{{ public_build_count }} shared on QuestLog</span>
+  </div>
 
   {% if in_use_builds %}
   <section id="builds-in-use" class="mb-10 scroll-mt-20" aria-labelledby="builds-in-use-title">
     <div class="mb-4">
-      <p class="text-[10px] font-black uppercase tracking-[0.18em] text-emerald-400">Attached to a live playthrough</p>
       <h2 id="builds-in-use-title" class="mt-1 text-2xl font-black text-white">In Use <span class="text-base text-neutral-400">{{ in_use_builds|length }}</span></h2>
     </div>
     <div class="space-y-6">
@@ -53,7 +35,6 @@
   {% if draft_builds %}
   <section id="build-drafts" class="mb-10 scroll-mt-20" aria-labelledby="build-drafts-title">
     <div class="mb-4">
-      <p class="text-[10px] font-black uppercase tracking-[0.18em] text-violet-300">Ideas on the workbench</p>
       <h2 id="build-drafts-title" class="mt-1 text-2xl font-black text-white">Drafts <span class="text-base text-neutral-400">{{ draft_builds|length }}</span></h2>
       <p class="mt-2 text-sm text-neutral-300">A saved build stays a draft until you deliberately start a journey with it.</p>
     </div>
@@ -66,7 +47,6 @@
   {% if tested_builds %}
   <section id="tested-builds" class="mb-10 scroll-mt-20" aria-labelledby="tested-builds-title">
     <div class="mb-4">
-      <p class="text-[10px] font-black uppercase tracking-[0.18em] text-cyan-300">More than theory</p>
       <h2 id="tested-builds-title" class="mt-1 text-2xl font-black text-white">Completed Builds <span class="text-base text-neutral-400">{{ tested_builds|length }}</span></h2>
       <p class="mt-2 text-sm text-neutral-300">These builds are not currently in use and have completed journey history.</p>
     </div>
@@ -98,6 +78,20 @@
   {% endif %}
 
 </main>
+<script nonce="{{ request.csp_nonce }}">
+(function () {
+  const buttons = document.querySelectorAll('[data-build-section]');
+  buttons.forEach(function (button) {
+    button.addEventListener('click', function () {
+      buttons.forEach(function (other) {
+        other.setAttribute('aria-pressed', String(other === button));
+        const section = document.getElementById(other.dataset.buildSection);
+        if (section) section.classList.toggle('hidden', Boolean(button.dataset.buildSection) && other !== button);
+      });
+    });
+  });
+})();
+</script>
 
 <div id="quick-run-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/75">
   <div class="mx-4 w-full max-w-sm rounded-2xl border border-neutral-700 bg-neutral-900 p-5 shadow-2xl">

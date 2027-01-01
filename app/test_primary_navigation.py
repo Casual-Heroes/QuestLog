@@ -200,10 +200,10 @@ class DesktopHeaderNavigationTests(SimpleTestCase):
             Path(__file__).resolve().parent
             / 'communities_social/templates/questlog_web/creators.html'
         ).read_text(encoding='utf-8')
-        legacy_sidebar = (
-            template_root / 'partials/web_sidebar.html'
+        navigation = (
+            template_root / 'partials/web_primary_navigation.html'
         ).read_text(encoding='utf-8')
-        for source in (creators, legacy_sidebar):
+        for source in (creators, navigation):
             self.assertNotIn('questlog_web_learning_os', source)
             self.assertNotIn('questlog_web_creator_os', source)
             self.assertNotIn('Open LearningOS', source)
@@ -244,7 +244,7 @@ class FeedCreateExperienceTests(SimpleTestCase):
     def test_new_players_replaces_newcomer_posts(self):
         template = self.feed_template()
         self.assertIn('data-feed-tab="new_players"', template)
-        self.assertIn('>New Players', template)
+        self.assertRegex(template, r'>\s*New Players\s*<')
         self.assertIn('mode=new_players', template)
         self.assertNotIn('No newcomer posts yet', template)
 

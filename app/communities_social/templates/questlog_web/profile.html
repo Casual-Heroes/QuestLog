@@ -11,6 +11,9 @@
 <style nonce="{{ request.csp_nonce }}">
 [data-csp-style-5225e5b7d763] { width:0% }
 [data-csp-style-a13003aa01d9] { height:4.5rem }
+.ql-profile-xp { margin-top:16px; }
+.ql-profile-account { display:flex; min-height:44px; align-items:center; gap:12px; border-top:1px solid #323b68; color:#e8e2d3; }
+.ql-win .ql-profile-invite-row { flex-wrap:wrap; }
 </style>
 
 <div id="profile-page" class="ql-profile-page ql-custom-profile max-w-7xl mx-auto px-4 pb-10">
@@ -105,25 +108,11 @@
   <!-- ══════════════════════════════════════════════════════════════ -->
   <!-- OVERVIEW TAB                                                   -->
   <!-- ══════════════════════════════════════════════════════════════ -->
-  <div id="profile-panel-overview" data-profile-panel="overview" role="tabpanel" class="space-y-5">
+  <div id="profile-panel-overview" data-profile-panel="overview" role="tabpanel">
 
-    <!-- XP bar -->
-    <div class="bg-neutral-900/50 rounded-lg border border-neutral-800 p-5">
-      <div class="flex items-center justify-between mb-2">
-        <span class="text-white font-semibold flex items-center gap-2">
-          <i class="fas fa-star text-yellow-400"></i>Level <span id="user-level">{{ web_user.web_level|default:"1" }}</span>
-        </span>
-        <span id="xp-label" class="text-xs text-gray-400">{{ web_user.web_xp|default:"0" }} XP total</span>
-      </div>
-      <div class="w-full bg-neutral-800 rounded-full h-2.5">
-        <div id="xp-bar" class="bg-gradient-to-r from-yellow-500 to-amber-400 h-2.5 rounded-full transition-all duration-500" data-csp-style-5225e5b7d763></div>
-      </div>
-      <p id="xp-next-label" class="text-xs text-gray-500 mt-1.5"></p>
-    </div>
-
-    <!-- About (bio + gaming info merged) -->
-    <div class="bg-neutral-900/50 rounded-lg border border-neutral-800 p-5">
-      <h3 class="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-3">About</h3>
+    <div class="ql-profile-main">
+    <section>
+      <div class="ql-sec"><h2>About</h2></div>
       {% if web_user.bio %}
       <p class="text-gray-300 text-sm leading-relaxed mb-4">{{ web_user.bio }}</p>
       {% endif %}
@@ -164,59 +153,64 @@
       {% if not web_user.bio and not playstyle_list and not gaming_platforms_list and not favorite_genres_list %}
       <p class="text-gray-600 text-sm italic">Nothing here yet. <button type="button" data-profile-tab-target="edit" class="text-indigo-400 hover:underline">Edit your profile</button></p>
       {% endif %}
-    </div>
+    </section>
 
-    <!-- Active Flair -->
-    <div class="bg-neutral-900/50 rounded-lg border border-neutral-800 p-5">
-      <div class="flex items-center justify-between mb-3">
-        <h3 class="text-sm font-semibold text-gray-400 uppercase tracking-wider flex items-center gap-2"><i class="fas fa-gem text-purple-400"></i>Flairs</h3>
-        <a href="{% url 'questlog_web_shop' %}" class="text-xs bg-purple-600 hover:bg-purple-500 text-white px-3 py-1.5 rounded-lg transition"><i class="fas fa-store mr-1"></i>Hero Shop</a>
+    <section>
+      <div class="ql-sec"><h2>Legacy</h2><a href="{% url 'questlog_web_legacy' %}">Your Legacy</a></div>
+      {% if legacy_progress %}{% include "questlog_web/partials/legacy_window.html" with legacy=legacy_progress only %}{% endif %}
+    <div class="ql-profile-xp">
+      <div class="flex items-center justify-between mb-2">
+        <span class="text-white font-semibold flex items-center gap-2">
+          Level <span id="user-level">{{ web_user.web_level|default:"1" }}</span>
+        </span>
+        <span id="xp-label" class="text-xs text-gray-400">{{ web_user.web_xp|default:"0" }} XP total</span>
+      </div>
+      <div class="w-full bg-neutral-800 rounded-full h-2.5">
+        <div id="xp-bar" class="bg-gradient-to-r from-yellow-500 to-amber-400 h-2.5 rounded-full transition-all duration-500" data-csp-style-5225e5b7d763></div>
+      </div>
+      <p id="xp-next-label" class="text-xs text-gray-500 mt-1.5"></p>
+    </div>
+    </section>
+
+    <section>
+      <div class="ql-sec">
+        <h2>Flairs</h2>
+        <a href="{% url 'questlog_web_shop' %}">Visit the Hero Shop</a>
       </div>
       <div id="flair-loading" class="text-gray-500 text-sm"><i class="fas fa-spinner fa-spin mr-1"></i>Loading…</div>
       <div id="flair-owned-list" class="hidden space-y-2"></div>
       <p id="flair-none" class="hidden text-gray-500 text-sm">No flairs yet. <a href="{% url 'questlog_web_shop' %}" class="text-purple-400 hover:underline">Visit the Hero Shop</a></p>
       <div id="flair-feedback" class="mt-3 hidden"></div>
+    </section>
+    </div>
+    <aside class="ql-profile-side">
+    <div class="ql-win ql-profile-accounts">
+      <h2>Connected accounts</h2>
+      {% for account in connected_account_summary %}
+      <span class="ql-profile-account">{% if account.icon_static %}<img src="{% static account.icon_static %}" width="18" height="18" alt="">{% elif account.icon_class %}<i class="{{ account.icon_class }}" aria-hidden="true"></i>{% else %}<strong>{{ account.icon_text }}</strong>{% endif %}{{ account.name }} &middot; connected</span>
+      {% empty %}<p>No accounts connected yet.</p>
+      {% endfor %}
+      <button type="button" data-profile-tab-target="connected" class="ql-btn mt-3">Manage accounts</button>
     </div>
 
-    <!-- Connected accounts teaser -->
-    <div class="bg-neutral-900/50 rounded-lg border border-neutral-800 p-5">
-      <div class="flex items-center justify-between mb-3">
-        <h3 class="text-sm font-semibold text-gray-400 uppercase tracking-wider"><i class="fas fa-link text-indigo-400 mr-1"></i>Connected Accounts</h3>
-        <button type="button" data-profile-tab-target="connected"
-                class="text-xs bg-indigo-600 hover:bg-indigo-500 text-white px-3 py-1.5 rounded-lg transition">Manage</button>
-      </div>
-      <div class="ql-profile-links flex flex-wrap gap-2">
-        {% for account in connected_account_summary %}
-        <span class="flex items-center gap-1.5 px-2.5 py-1 bg-neutral-800 border border-neutral-700 rounded-lg text-xs text-gray-300">
-          {% if account.icon_static %}<img src="{% static account.icon_static %}" width="16" height="16" class="shrink-0 object-contain" alt="">{% elif account.icon_class %}<i class="{{ account.icon_class }}"></i>{% else %}<strong>{{ account.icon_text }}</strong>{% endif %}{{ account.name }}
-        </span>
-        {% empty %}
-        <p class="text-gray-600 text-xs">No accounts connected yet. <button type="button" data-profile-tab-target="connected" class="text-indigo-400 hover:underline">Connect one</button></p>
-        {% endfor %}
-      </div>
-    </div>
-
-    <!-- Invite Friends -->
-    <div class="bg-neutral-900/50 rounded-lg border border-orange-900/30 p-4">
+    <div class="ql-win ql-profile-invite">
       <div class="flex items-center justify-between gap-3 mb-2">
-        <span class="text-sm font-semibold text-white flex items-center gap-2">
-          <i class="fas fa-user-plus text-orange-400"></i>Invite Friends
-        </span>
+        <h2>Invite friends</h2>
         <span class="text-xs text-gray-500" id="inviteStats">Loading…</span>
       </div>
       <p class="text-xs text-gray-500 mb-3">Earn <span class="text-orange-400 font-medium">+50 XP</span> for each friend who joins and verifies their email.</p>
       <div class="flex items-center gap-2">
         <input id="inviteLinkInput" type="text" readonly
-               class="flex-1 bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-sm text-gray-300 focus:outline-none"
+               class="flex-1 min-w-0 bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-sm text-gray-300 focus:outline-none"
                value="Loading…">
         <button data-csp-click="copyInviteLink()"
-                class="flex-shrink-0 bg-orange-600 hover:bg-orange-500 text-white px-4 py-2 rounded-lg text-sm font-medium transition flex items-center gap-2">
+                class="ql-btn ql-btn-gold">
           <i class="fas fa-copy" id="copyIcon"></i><span id="copyLabel">Copy</span>
         </button>
       </div>
       <p id="inviteCopyStatus" class="text-xs text-green-400 mt-2 hidden">Copied!</p>
     </div>
-
+    </aside>
   </div><!-- /overview -->
 
   <!-- ══════════════════════════════════════════════════════════════ -->

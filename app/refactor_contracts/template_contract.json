@@ -363,7 +363,6 @@
   "questlog_web/partials/topbar_context_label.html",
   "questlog_web/partials/unlisted_build_share.html",
   "questlog_web/partials/web_primary_navigation.html",
-  "questlog_web/partials/web_sidebar.html",
   "questlog_web/partials/wiki_quest_spoiler_styles.html",
   "questlog_web/partials/wiki_quest_spoiler_summary.html",
   "questlog_web/password_reset_confirm.html",

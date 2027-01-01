@@ -319,11 +319,8 @@ class MemberHomeDestinationTests(SimpleTestCase):
         self.assertIn('How Journeys work', guest_home)
         self.assertIn("{% url 'questlog_web_getting_started' %}", guest_home)
         self.assertIn('Create QuestLog', guest_home)
-        self.assertIn('Explore QuestLog', base)
-        self.assertIn("{% url 'questlog_web_games' %}", base)
         self.assertIn('Find a group', guest_home)
-        self.assertIn("{% elif active_page == 'home' %}", base)
-        self.assertIn('>My QuestLog</a>', base)
+        self.assertIn('partials/web_primary_navigation.html', base)
 
     def test_supported_games_route_to_the_right_home_destination(self):
         cases = {
@@ -1054,9 +1051,6 @@ class MarketingLandingTests(SimpleTestCase):
         self.assertIn('Browse without an account.', html)
         self.assertIn('Find a group', html)
         self.assertIn('All games', html)
-        self.assertIn(
-            'Track the Journey. Keep the build. Find the right group.', html,
-        )
         self.assertIn('Current Objective and Up Next', html)
         self.assertIn('The Windows tracker for ER and ERR', html)
         self.assertIn('Plan it first or attach it as your playstyle changes.', html)

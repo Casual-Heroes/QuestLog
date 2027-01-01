@@ -1,0 +1,11 @@
+{# Public Journeys being played now. Pass journeys. #}
+<div class="ql-stack">
+{% for journey in journeys %}
+<a href="{{ journey.url }}" class="ql-plate {{ journey.game_label|game_accent }}">
+  {% if journey.cover_url %}<img src="{{ journey.cover_url }}" alt="" loading="lazy" class="ql-plate-cover">{% endif %}
+  <span class="ql-plate-text"><strong>{{ journey.name }}</strong><small>{{ journey.username }} &middot; {{ journey.game_label }}</small><b class="ql-deaths">{{ journey.deaths }} death{{ journey.deaths|pluralize }}</b></span>
+</a>
+{% empty %}
+<p class="ql-empty">No shared Journeys are active right now. Share yours and it will show up here.</p>
+{% endfor %}
+</div>

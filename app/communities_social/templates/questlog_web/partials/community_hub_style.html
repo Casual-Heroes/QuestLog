@@ -264,35 +264,32 @@
   .community-file-button:focus-within { outline:2px solid var(--community-teal); outline-offset:3px; }
   .community-profile-options { padding-top:.8rem; border-top:1px solid var(--community-line); }
   .community-profile-options > summary { cursor:pointer; }
-  .ql-community-hub .gamer-hub-card {
-    grid-template-columns:minmax(6rem, 24%) minmax(0,1fr) auto;
-    gap:.8rem;
-    align-items:center;
-    padding:.65rem;
-  }
-  .ql-community-hub .gamer-hub-card .community-row-art { border-radius:0; aspect-ratio:2 / 1; }
-  .ql-community-hub .gamer-hub-card .community-row-content { padding:.25rem 0; }
-  .ql-community-hub .gamer-hub-card .community-heading { font-size:clamp(1.1rem, 2.4vw, 1.65rem); }
-  .ql-community-hub .gamer-hub-open { white-space:nowrap; }
   @media (max-width: 36rem) {
     .community-settings-banner-row { grid-template-columns:minmax(0,1fr); justify-items:start; gap:.65rem; }
     .community-settings-banner-frame { width:100%; }
-    .ql-community-hub .gamer-hub-card { grid-template-columns:minmax(4.5rem, 25%) minmax(0,1fr); }
-    .ql-community-hub .gamer-hub-open { grid-column:2; justify-self:start; }
   }
 
-  /* Directory cards: banner on top, square panels, accent edge. */
-  .community-directory #communitiesList { grid-template-columns:repeat(auto-fill,minmax(min(100%,400px),1fr)); gap:1.1rem; }
-  .community-directory .community-row { display:flex; flex-direction:column; border-top:3px solid #8f6ff0; background:#17161c; }
-  .community-directory .community-row-art { width:100%; aspect-ratio:5 / 2; min-height:0; align-self:auto; flex:none; }
-  .community-directory .community-row-content { flex:1; display:flex; flex-direction:column; align-items:flex-start; padding:1rem 1.15rem; }
-  .community-directory .community-footer { width:100%; }
-  .community-directory .community-row-content > .community-footer:last-child { margin-top:auto; }
-  .ql-community-hub .community-row { background:#17161c; border-left:4px solid #c2a66b; box-shadow:0 8px 20px rgba(0,0,0,.4); }
+  /* Cards: accent edge from the game, icon over the banner. */
+  .ql-community-hub .community-row { background:#17161f; border-left:4px solid var(--ql-acc,#c2a66b); box-shadow:0 8px 20px rgba(0,0,0,.4); }
+  .community-directory .community-row { border-left:1px solid #34323c; }
   .ql-community-hub .community-heading.community-section-title::before { content:""; display:inline-block; width:7px; height:7px; margin-right:.65rem; vertical-align:middle; transform:rotate(45deg); background:#c2a66b; }
-  .ql-community-hub .gamer-hub-list { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,460px),1fr)); gap:1rem; }
-  .ql-community-hub .gamer-hub-card { grid-template-columns:minmax(6rem,34%) minmax(0,1fr); align-items:start; gap:1rem; padding:.85rem; }
-  .ql-community-hub .gamer-hub-open { justify-self:start; background:#c2a66b; border-color:#c2a66b; color:#111113; margin-top:.6rem; }
+  .ql-community-hub .ql-community-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,380px),1fr)); gap:1rem; align-items:stretch; }
+  .community-directory .community-row { display:flex; flex-direction:column; border-top:3px solid var(--ql-acc,#c2a66b); background:#17161f; transition:transform .18s; }
+  .community-directory .community-row:hover { transform:translateY(-4px); border-color:var(--ql-acc,#c2a66b); }
+  .community-directory .community-row-art { align-self:auto; aspect-ratio:3 / 1; min-height:0; }
+  .community-directory .community-row-art > img:not(.community-art-backdrop) { padding:0; }
+  .community-directory .community-row-content { flex:1; display:flex; flex-direction:column; padding:0 16px 16px; }
+  .community-directory .community-footer { margin-top:auto; }
+  .community-directory .community-accent { color:var(--ql-acc,#7fd4dc); }
+  .ql-community-hub .community-row-icon { position:relative; width:64px; height:64px; margin-top:-30px; margin-bottom:8px; object-fit:contain; border:3px solid var(--ql-acc,#c2a66b); border-radius:14px; background:#2a2450; font-size:26px; }
+  .ql-community-hub .community-action.is-main { border-color:var(--ql-acc,#c2a66b); background:var(--ql-acc,#c2a66b); color:#111113; }
+  .ql-community-hub .gamer-hub-list { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,460px),1fr)); gap:1rem; margin-bottom:2rem; }
+  .ql-community-hub .gamer-hub-card { display:flex; gap:16px; padding:16px; border-left:4px solid var(--ql-acc,#c2a66b); background:#17161f; }
+  .ql-community-hub .gamer-hub-card .community-row-art { flex:0 0 92px; align-self:flex-start; aspect-ratio:2/3; }
+  .ql-community-hub .gamer-hub-card .community-row-content { flex:1; display:flex; flex-direction:column; align-items:flex-start; gap:4px; padding:0; }
+  .ql-community-hub .gamer-hub-card .ql-kicker { color:var(--ql-acc,#d8bd7f); }
+  .ql-community-hub .gamer-hub-copy { display:-webkit-box; overflow:hidden; -webkit-box-orient:vertical; -webkit-line-clamp:3; color:var(--community-muted); }
+  .ql-community-hub .gamer-hub-open { margin-top:auto; }
 </style>
 <script nonce="{{ request.csp_nonce }}">
 const communityPlatformLabels = {

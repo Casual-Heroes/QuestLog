@@ -166,7 +166,7 @@ class GlobalWikiSearchTests(SimpleTestCase):
         with (
             patch(
                 "app.questlog_web.soulslike_games.get_soulslike_game",
-                return_value={"key": "err"},
+                return_value=SimpleNamespace(key="err", name="Elden Ring Reforged"),
             ),
             patch(
                 "app.questlog_web.views_pages._load_soulslike_stats",
@@ -183,6 +183,7 @@ class GlobalWikiSearchTests(SimpleTestCase):
                 "mode": "err",
                 "eyebrow": "Elden Ring Reforged",
                 "builder_enabled": True,
+                "features": (),
             })
 
         self.assertIs(response, rendered)

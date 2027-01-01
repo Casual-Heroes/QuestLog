@@ -1,0 +1,6 @@
+{% load static %}{# Legacy rank emblem. Pass tier (1-5) and an optional class. #}
+{% if tier == 2 %}<img src="{% static 'img/legacy/Rare.png' %}" alt="Legacy rank Ranger" class="{{ class }}">
+{% elif tier == 3 %}<img src="{% static 'img/legacy/Epic.png' %}" alt="Legacy rank Warden" class="{{ class }}">
+{% elif tier == 4 %}<img src="{% static 'img/legacy/Legendary.png' %}" alt="Legacy rank Champion" class="{{ class }}">
+{% elif tier == 5 %}<img src="{% static 'img/legacy/Mythic.png' %}" alt="Legacy rank Ascendant" class="{{ class }}">
+{% else %}<img src="{% static 'img/legacy/Common.png' %}" alt="Legacy rank Wanderer" class="{{ class }}">{% endif %}

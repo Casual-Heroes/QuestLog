@@ -662,7 +662,9 @@ def social_feed(request):
             break
     game_filter = game_filters[0] if len(game_filters) == 1 else ''
     from app.communities_social.views_gamer_hubs import read_hubs
+    from app.questlog_web.home_activity import build_feed_strip
     return render(request, 'questlog_web/feed.html', {
+        'happening_now': build_feed_strip(),
         'web_user': web_user,
         'active_page': 'feed',
         'game_filter': game_filter,

@@ -25,7 +25,18 @@
   .ql-feed-rail .ql-feed-tabs button { text-align:left; }
 }
 .ql-feed-rail { display:flex; flex-direction:column; gap:1rem; min-width:0; }
-.ql-feed-controls { display:flex; flex-direction:column; gap:.6rem; }
+.ql-feed-controls { display:flex; flex-direction:column; gap:1rem; }
+.ql-now { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr)); gap:14px; padding-top:20px; }
+.ql-now a { display:flex; gap:12px; align-items:center; min-width:0; padding:12px; background:#17161f; border:1px solid #34323c; border-top:3px solid var(--ql-acc,#c2a66b); color:#e8e2d3; transition:transform .18s; }
+.ql-now a:hover { transform:translateY(-4px); }
+.ql-now .ql-now-live { --ql-acc:#ff6b60; }
+.ql-now img { flex:none; width:54px; aspect-ratio:2/3; object-fit:cover; } .ql-now img.is-square { aspect-ratio:1; border-radius:50%; }
+.ql-now span { flex:1; min-width:0; } .ql-now em { display:flex; align-items:center; gap:7px; font-size:14px; font-style:normal; font-weight:700; color:var(--ql-acc,#c2a66b); }
+.ql-now em::before { content:""; width:8px; height:8px; border-radius:50%; background:currentColor; }
+.ql-now :is(strong,small) { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .ql-now small { font-size:15px; color:#a39d8f; } .ql-now b { color:var(--ql-acc,#c2a66b); }
+.ql-feed-show .feed-preference-toggle { display:flex; width:100%; min-height:44px; margin-top:6px; padding:0 12px; }
+@media (max-width:1279px) { .ql-feed-show .feed-preference-toggle { width:auto; } .ql-feed-show { display:flex; flex-wrap:wrap; gap:6px; align-items:center; } .ql-feed-show .ql-list-head { border:0; margin:0 10px 0 0; } }
+@media (max-width:767px) { .ql-now { display:flex; overflow-x:auto; } .ql-now a { flex:0 0 270px; } }
 .ql-feed-tabs { display:flex; gap:.25rem; overflow-x:auto; }
 .ql-feed-tabs button { min-height:44px; border-left:3px solid transparent; }
 #ql-main-content .ql-feed-tabs .tab-active { border-left-color:#5fdde5; background:#2a2450; color:#fff7e6; font-weight:700; }
@@ -93,6 +104,8 @@
   </div>
 </header>
 
+{% include "questlog_web/partials/feed_happening_now.html" with now=happening_now only %}
+
 <!-- Main Layout -->
 <div class="ql-wrap py-6">
   <div class="ql-feed">
@@ -102,28 +115,28 @@
 
       <!-- Feed Tab Switcher (hidden when game filter active) -->
       {% if not game_filters %}
-      <div class="ql-feed-controls ql-win">
-        <div class="ql-feed-tabs">
+      <div class="ql-feed-controls">
+        <div class="ql-feed-tabs ql-win">
           <button data-csp-click="switchTab('global')" id="tab-global" data-feed-tab="global"
                   class="tab-active whitespace-nowrap rounded-lg px-4 py-2 text-sm font-semibold transition">
-            <i class="fas fa-sparkles mr-1.5 text-xs"></i>For You
+            For You
           </button>
           {% if web_user %}
           <button data-csp-click="switchTab('following')" id="tab-following" data-feed-tab="following"
                   class="whitespace-nowrap rounded-lg px-4 py-2 text-sm font-semibold text-gray-400 transition hover:bg-neutral-800 hover:text-white">
-            <i class="fas fa-heart mr-1.5 text-xs"></i>Following
+            Following
           </button>
           <button data-csp-click="switchTab('new_players')" id="tab-new-players" data-feed-tab="new_players"
                   class="whitespace-nowrap rounded-lg px-4 py-2 text-sm font-semibold text-gray-400 transition hover:bg-neutral-800 hover:text-white">
-            <i class="fas fa-user-plus mr-1.5 text-xs"></i>New Players
+            New Players
           </button>
           {% endif %}
         </div>
         {% if web_user %}
         <div id="feed-preference-panel"
-             class="order-3 flex basis-full flex-wrap items-center gap-1.5 border-t border-neutral-800/70 px-2 pt-2"
+             class="ql-list-box ql-feed-show"
              role="group" aria-label="Show in your feed">
-          <span class="mr-1 text-[11px] font-semibold text-gray-500"><i class="fas fa-filter mr-1" aria-hidden="true"></i>Show:</span>
+          <div class="ql-list-head"><h3>Show</h3></div>
           <button type="button" data-feed-preference="feed_show_posts" aria-pressed="true"
                   class="feed-preference-toggle inline-flex items-center gap-1.5 rounded-full border border-indigo-500/60 bg-indigo-500/15 px-2.5 py-1 text-[11px] font-semibold text-indigo-200 transition">
             <i class="fas fa-align-left" aria-hidden="true"></i>Posts
@@ -368,11 +381,11 @@
     </div>
 
     <!-- ── RIGHT SIDEBAR ── -->
-    <div class="hidden lg:flex flex-col gap-4">
+    <div class="ql-feed-side hidden lg:flex flex-col gap-4">
 
       <!-- Platform Activity -->
-      <div class="bg-neutral-900 rounded-xl border border-neutral-800 p-4">
-        <h3 class="text-xs font-bold text-gray-500 uppercase tracking-widest mb-3">Platform Activity</h3>
+      <div class="ql-list-box">
+        <div class="ql-list-head"><h3>Platform Activity</h3></div>
         <div class="grid grid-cols-2 gap-2">
           <div class="bg-neutral-800/60 rounded-lg p-3 text-center">
             <div class="text-indigo-400 font-bold text-xl leading-tight" id="stat-posts-today">-</div>
@@ -386,9 +399,9 @@
       </div>
 
       <!-- Who to Follow -->
-      <div class="bg-neutral-900 rounded-xl border border-neutral-800 overflow-hidden">
-        <div class="px-4 py-3 border-b border-neutral-800 flex items-center justify-between">
-          <h3 class="text-xs font-bold text-gray-500 uppercase tracking-widest">Who to Follow</h3>
+      <div class="ql-list-box">
+        <div class="ql-list-head">
+          <h3>Who to Follow</h3>
           <a href="{% url 'questlog_web_gamers' %}" class="text-indigo-400 hover:text-indigo-300 text-xs transition">See all</a>
         </div>
         <div id="suggested-users" class="divide-y divide-neutral-800/60">
@@ -405,10 +418,8 @@
       </div>
 
       <!-- Trending Games -->
-      <div class="bg-neutral-900/50 rounded-xl border border-neutral-800 p-4">
-        <h3 class="text-sm font-semibold text-white mb-3 flex items-center gap-2">
-          <i class="fas fa-fire-alt text-orange-400"></i>Trending Games
-        </h3>
+      <div class="ql-list-box">
+        <div class="ql-list-head"><h3>Trending Games</h3></div>
         <div id="trending-games">
           <div class="animate-pulse space-y-2.5">
             <div class="h-9 bg-neutral-800 rounded w-full"></div>
@@ -419,11 +430,9 @@
       </div>
 
       <!-- Top Players -->
-      <div class="bg-neutral-900/50 rounded-xl border border-neutral-800 p-4">
-        <div class="flex items-center justify-between mb-3">
-          <h3 class="text-sm font-semibold text-white flex items-center gap-2">
-            <i class="fas fa-trophy text-yellow-400 text-xs"></i>Top Players
-          </h3>
+      <div class="ql-list-box">
+        <div class="ql-list-head">
+          <h3>Top Players</h3>
           <a href="{% url 'questlog_web_leaderboard' %}" class="text-xs text-indigo-400 hover:text-indigo-300 transition">Full List</a>
         </div>
         <div id="feed-top-players" class="space-y-2">
@@ -436,11 +445,9 @@
       </div>
 
       <!-- Top Posts -->
-      <div class="bg-neutral-900/50 rounded-xl border border-neutral-800 p-4">
-        <div class="flex items-center justify-between mb-3">
-          <h3 class="text-sm font-semibold text-white flex items-center gap-2">
-            <i class="fas fa-fire text-orange-400 text-xs"></i>Top Posts
-          </h3>
+      <div class="ql-list-box">
+        <div class="ql-list-head">
+          <h3>Top Posts</h3>
         </div>
         <div id="feed-top-posts" class="space-y-3">
           <div class="animate-pulse space-y-2">
@@ -451,11 +458,9 @@
       </div>
 
       <!-- Gaming News -->
-      <div class="bg-neutral-900/50 rounded-xl border border-neutral-800 p-4">
-        <div class="flex items-center justify-between mb-3">
-          <h3 class="text-sm font-semibold text-white flex items-center gap-2">
-            <i class="fas fa-newspaper text-blue-400 text-xs"></i>Gaming News
-          </h3>
+      <div class="ql-list-box">
+        <div class="ql-list-head">
+          <h3>Gaming News</h3>
           <a href="{% url 'questlog_web_articles' %}" class="text-xs text-indigo-400 hover:text-indigo-300 transition">View All</a>
         </div>
         <div id="feed-gaming-news" class="space-y-3">
@@ -467,8 +472,8 @@
       </div>
 
       <!-- Explore Quick Links -->
-      <div class="bg-neutral-900 rounded-xl border border-neutral-800 p-4">
-        <h3 class="text-xs font-bold text-gray-500 uppercase tracking-widest mb-3">Explore</h3>
+      <div class="ql-list-box">
+        <div class="ql-list-head"><h3>Explore</h3></div>
         <div class="grid grid-cols-2 gap-1.5">
           <a href="{% url 'questlog_web_creators' %}" class="flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs text-gray-400 hover:text-white hover:bg-neutral-800 transition">
             <i class="fas fa-star text-yellow-400 text-[10px]"></i>Creators
