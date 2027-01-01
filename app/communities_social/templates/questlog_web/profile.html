@@ -216,11 +216,13 @@
   <!-- ══════════════════════════════════════════════════════════════ -->
   <!-- EDIT PROFILE TAB                                               -->
   <!-- ══════════════════════════════════════════════════════════════ -->
-  <div id="profile-panel-edit" data-profile-panel="edit" role="tabpanel" class="space-y-5 hidden">
+  <div id="profile-panel-edit" data-profile-panel="edit" role="tabpanel" class="hidden">
+  <div class="ql-profile-split">
+  <div class="space-y-5">
 
     <!-- Identity -->
     <div class="bg-neutral-900/50 rounded-lg border border-neutral-800 p-6">
-      <h2 class="text-base font-semibold text-white mb-4"><i class="fas fa-id-card text-blue-400 mr-2"></i>Identity</h2>
+      <h2 class="ql-profile-head">Identity</h2>
       <div class="flex items-start gap-5 mb-4">
         <div class="flex-shrink-0">
           {% if web_user.avatar_url %}
@@ -273,7 +275,7 @@
       </div>
       <div class="border-t border-neutral-800 pt-4">
         <label class="text-xs text-gray-400 mb-2 block">Profile Banner</label>
-        <div id="bannerPreviewWrap" class="h-24 w-full overflow-hidden rounded-xl border border-neutral-700 bg-neutral-800 mb-3">
+        <div id="bannerPreviewWrap" class="ql-profile-banner-preview w-full overflow-hidden rounded-xl border border-neutral-700 bg-neutral-800 mb-3">
           {% if web_user.banner_url %}
           <img id="bannerPreview" src="{{ web_user.banner_url }}" alt="Profile banner" class="h-full w-full object-cover">
           {% else %}
@@ -300,7 +302,7 @@
     <!-- Profile Studio -->
     <div class="bg-neutral-900/50 rounded-lg border border-violet-500/25 p-6">
       <div class="flex flex-wrap items-start justify-between gap-3">
-        <div><p class="text-[10px] font-black uppercase tracking-[.16em] text-violet-300">Free for everyone</p><h2 class="mt-1 text-lg font-black text-white"><i class="fas fa-palette mr-2 text-violet-400"></i>Profile Studio</h2><p class="mt-1 text-xs leading-5 text-gray-500">Animated avatars and banners, custom colors, framing, typography, effects, density, and public-section controls. No subscription required.</p></div>
+        <div class="w-full"><h2 class="ql-profile-head">Profile Studio</h2><p class="mt-1 text-xs leading-5 text-gray-500">Animated avatars and banners, custom colors, framing, typography, effects, density, and public-section controls. No subscription required.</p></div>
         <div class="flex flex-wrap items-center justify-end gap-2">
           <span id="ps-save-status" class="text-[11px] text-gray-500" aria-live="polite">Changes save automatically</span>
           <a href="/u/{{ web_user.username }}/" target="_blank" rel="noopener" class="rounded-lg border border-violet-500/40 px-3 py-2 text-xs font-bold text-violet-300 hover:bg-violet-500/10">View public profile</a>
@@ -311,19 +313,6 @@
       <div class="mt-5 grid gap-4 md:grid-cols-2">
         <label class="block"><span class="mb-1 block text-xs text-gray-400">Theme preset</span><select id="ps-theme" data-profile-style="theme" class="w-full rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-sm text-white"><option value="custom">Custom</option>{% for key, preset in profile_theme_presets.items %}<option value="{{ key }}"{% if profile_style.theme == key %} selected{% endif %}>{{ preset.label }}</option>{% endfor %}</select></label>
         <label class="block"><span class="mb-1 block text-xs text-gray-400">Typography</span><select id="ps-font" data-profile-style="font" class="w-full rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-sm text-white"><option value="system">QuestLog</option><option value="rounded">Rounded</option><option value="serif">Storybook serif</option><option value="mono">Terminal mono</option></select></label>
-      </div>
-
-      <p class="mt-5 text-xs font-black uppercase tracking-wider text-gray-500">Profile colors</p>
-      <div class="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <label class="text-xs text-gray-400">Accent<input id="ps-accent" data-profile-style="accent" type="color" value="{{ profile_style.accent }}" class="mt-1 h-10 w-full cursor-pointer rounded border border-neutral-700 bg-neutral-800 p-1"></label>
-        <label class="text-xs text-gray-400">Secondary<input id="ps-secondary" data-profile-style="secondary" type="color" value="{{ profile_style.secondary }}" class="mt-1 h-10 w-full cursor-pointer rounded border border-neutral-700 bg-neutral-800 p-1"></label>
-        <label class="text-xs text-gray-400">Background<input id="ps-page_background" data-profile-style="page_background" type="color" value="{{ profile_style.page_background }}" class="mt-1 h-10 w-full cursor-pointer rounded border border-neutral-700 bg-neutral-800 p-1"></label>
-        <label class="text-xs text-gray-400">Cards<input id="ps-surface" data-profile-style="surface" type="color" value="{{ profile_style.surface }}" class="mt-1 h-10 w-full cursor-pointer rounded border border-neutral-700 bg-neutral-800 p-1"></label>
-        <label class="text-xs text-gray-400">Main text<input id="ps-text" data-profile-style="text" type="color" value="{{ profile_style.text }}" class="mt-1 h-10 w-full cursor-pointer rounded border border-neutral-700 bg-neutral-800 p-1"></label>
-        <label class="text-xs text-gray-400">Muted text<input id="ps-muted" data-profile-style="muted" type="color" value="{{ profile_style.muted }}" class="mt-1 h-10 w-full cursor-pointer rounded border border-neutral-700 bg-neutral-800 p-1"></label>
-        <label class="text-xs text-gray-400">Avatar border<input id="ps-avatar_border" data-profile-style="avatar_border" type="color" value="{{ profile_style.avatar_border }}" class="mt-1 h-10 w-full cursor-pointer rounded border border-neutral-700 bg-neutral-800 p-1"></label>
-        <label class="text-xs text-gray-400">Avatar glow<input id="ps-avatar_glow" data-profile-style="avatar_glow" type="color" value="{{ profile_style.avatar_glow }}" class="mt-1 h-10 w-full cursor-pointer rounded border border-neutral-700 bg-neutral-800 p-1"></label>
-        <label class="text-xs text-gray-400">Avatar background<input id="ps-avatar_background" data-profile-style="avatar_background" type="color" value="{{ profile_style.avatar_background }}" class="mt-1 h-10 w-full cursor-pointer rounded border border-neutral-700 bg-neutral-800 p-1"></label>
       </div>
 
       <div class="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -358,14 +347,14 @@
 
     <!-- About -->
     <div class="bg-neutral-900/50 rounded-lg border border-neutral-800 p-6">
-      <h2 class="text-base font-semibold text-white mb-4"><i class="fas fa-comment text-green-400 mr-2"></i>About</h2>
+      <h2 class="ql-profile-head">About</h2>
       <textarea id="pe-bio" rows="4" placeholder="Tell people about yourself..."
                 class="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-white text-sm focus:border-green-500 focus:outline-none resize-y min-h-[80px]">{{ web_user.bio|default:"" }}</textarea>
     </div>
 
     <!-- Gaming Profile -->
     <div class="bg-neutral-900/50 rounded-lg border border-neutral-800 p-6">
-      <h2 class="text-base font-semibold text-white mb-4"><i class="fas fa-gamepad text-indigo-400 mr-2"></i>Gaming Profile</h2>
+      <h2 class="ql-profile-head">Gaming Profile</h2>
       <div class="space-y-4">
         <div>
           <label class="text-xs text-gray-400 mb-2 block">Playstyle <span class="text-gray-600 font-normal">(pick all that apply)</span></label>
@@ -421,7 +410,7 @@
 
     <!-- Privacy -->
     <div class="bg-neutral-900/50 rounded-lg border border-neutral-800 p-6">
-      <h2 class="text-base font-semibold text-white mb-4"><i class="fas fa-eye text-gray-400 mr-2"></i>Privacy</h2>
+      <h2 class="ql-profile-head">Privacy</h2>
       <div class="space-y-3">
         <label class="flex items-center gap-3 cursor-pointer">
           <input type="checkbox" id="pe-discovery" {% if web_user.allow_discovery %}checked{% endif %}
@@ -468,7 +457,7 @@
 
     <!-- Notifications -->
     <div class="bg-neutral-900/50 rounded-lg border border-neutral-800 p-6">
-      <h2 class="text-base font-semibold text-white mb-1"><i class="fas fa-bell text-yellow-400 mr-2"></i>Notifications</h2>
+      <h2 class="ql-profile-head">Notifications</h2>
       <p class="text-xs text-gray-500 mb-5">Choose which notifications you receive. Giveaway wins are always delivered.</p>
 
       <!-- Social -->
@@ -569,7 +558,7 @@
 
     <!-- Data & Privacy -->
     <div class="bg-neutral-900/50 rounded-lg border border-red-900/30 p-6 mt-4">
-      <h2 class="text-base font-semibold text-white mb-1"><i class="fas fa-shield-alt text-indigo-400 mr-2"></i>Your Data</h2>
+      <h2 class="ql-profile-head">Your Data</h2>
       <p class="text-gray-400 text-sm mb-4">Your data is yours. Download a full copy or permanently delete your account.</p>
       <div class="flex flex-wrap gap-3">
         <button data-csp-click="downloadMyData()" id="downloadBtn"
@@ -584,6 +573,22 @@
       <div id="dataFeedback" class="hidden mt-4 p-3 rounded-lg text-sm"></div>
     </div>
 
+    </div>
+    <aside class="ql-profile-side" aria-label="Profile colors">
+      <div class="ql-win ql-profile-colors">
+        <h3>Profile colors</h3>
+        <label>Accent<input id="ps-accent" data-profile-style="accent" type="color" value="{{ profile_style.accent }}"></label>
+        <label>Secondary<input id="ps-secondary" data-profile-style="secondary" type="color" value="{{ profile_style.secondary }}"></label>
+        <label>Background<input id="ps-page_background" data-profile-style="page_background" type="color" value="{{ profile_style.page_background }}"></label>
+        <label>Cards<input id="ps-surface" data-profile-style="surface" type="color" value="{{ profile_style.surface }}"></label>
+        <label>Main text<input id="ps-text" data-profile-style="text" type="color" value="{{ profile_style.text }}"></label>
+        <label>Muted text<input id="ps-muted" data-profile-style="muted" type="color" value="{{ profile_style.muted }}"></label>
+        <label>Avatar border<input id="ps-avatar_border" data-profile-style="avatar_border" type="color" value="{{ profile_style.avatar_border }}"></label>
+        <label>Avatar glow<input id="ps-avatar_glow" data-profile-style="avatar_glow" type="color" value="{{ profile_style.avatar_glow }}"></label>
+        <label>Avatar background<input id="ps-avatar_background" data-profile-style="avatar_background" type="color" value="{{ profile_style.avatar_background }}"></label>
+      </div>
+    </aside>
+  </div>
   </div><!-- /edit -->
 
   <!-- ══════════════════════════════════════════════════════════════ -->

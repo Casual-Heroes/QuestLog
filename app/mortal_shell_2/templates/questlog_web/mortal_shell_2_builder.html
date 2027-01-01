@@ -44,7 +44,7 @@
 
     <div id="ms2-shared-banner" class="sl-panel mb-4 hidden border-cyan-800 px-4 py-3 text-sm text-cyan-100"></div>
 
-    <section class="sl-panel mb-4" aria-labelledby="ms2-build-progress-title">
+    <section class="sl-panel sl-win mb-4" aria-labelledby="ms2-build-progress-title">
       <div class="sl-panel-title" id="ms2-build-progress-title">Build Progress</div>
       <div class="grid grid-cols-2 gap-px overflow-hidden bg-neutral-800 lg:grid-cols-4">
         <div class="bg-neutral-950 p-3">
@@ -103,14 +103,16 @@
 
       <aside id="ms2-col-summary" class="ms2-builder-column space-y-3">
         <div class="sl-workspace-heading"><span class="sl-workspace-step">2</span><span><strong>Test the build</strong><br>Review combat output and open a full boss matchup.</span></div>
+        <div class="sl-results">
         <section class="sl-panel"><div class="sl-panel-title">Equipped Damage</div><div id="ms2-equipped-damage" class="divide-y divide-neutral-800"><p class="p-4 text-center text-xs text-gray-600">Choose a Primary weapon to calculate equipped damage.</p></div></section>
         <section class="sl-panel"><div class="sl-panel-title flex items-center justify-between"><span>Compare Weapons</span><span id="ms2-matchup-refresh" class="text-[9px] normal-case tracking-normal text-gray-600"></span></div><div class="space-y-3 p-3"><label><span class="block text-[9px] font-black uppercase tracking-wider text-violet-300">Target boss · Mortal Shell II</span><select id="ms2-target-boss" name="boss" class="ms2-field ms2-equipment-source mt-1" data-ms2-combobox-label="Bosses" data-ms2-combobox-placeholder="Choose or search bosses…"><option value="">Choose a boss matchup</option>{% for boss in builder_data.bosses %}<option value="{{ boss.id }}" data-meta="{{ boss.tier }}{% if boss.health %} · {{ boss.health|stringformat:'.0f' }} HP{% endif %}"{% if boss.id == selected_boss_id %} selected{% endif %}>{{ boss.name }}</option>{% endfor %}</select></label><p class="text-[9px] leading-4 text-gray-500">Equal investment at your Primary weapon’s current level. Rankings use the same verified move and boss-defense calculation as the full matchup.</p><div id="ms2-weapon-comparison" class="overflow-hidden rounded-lg border border-neutral-800 bg-black/25"><p class="p-4 text-center text-xs text-gray-600">Choose a boss and Primary weapon to rank alternatives.</p></div><a id="ms2-full-breakdown" href="{% url 'questlog_web_ms2_bosses' %}" class="hidden block rounded border border-violet-700 px-3 py-2 text-center text-[10px] font-black text-violet-300 hover:bg-violet-950/30">Open full boss breakdown</a><a href="{% url 'questlog_web_ms2_bosses' %}" class="block text-center text-[10px] font-bold text-gray-500 hover:text-white">Browse every boss</a></div></section>
         <section id="ms2-build-vs-boss-panel" class="sl-panel hidden"><div class="sl-panel-title flex items-center justify-between"><span>Build vs Boss</span><span class="text-[9px] normal-case tracking-normal text-gray-600">Game build {{ integration.steam_build_id }}</span></div><div id="ms2-build-vs-boss" class="p-3"></div></section>
-        <section class="sl-panel"><div class="sl-panel-title">Combat Snapshot</div><div id="ms2-calculation-summary" class="space-y-3 p-3 text-xs text-gray-500">Choose a shell or weapon to calculate this loadout.</div><div id="ms2-build-checks" class="border-t border-neutral-800 p-3 text-[10px] leading-5 text-gray-600"></div></section>
+        <section class="sl-panel sl-win"><div class="sl-panel-title">Combat Snapshot</div><div id="ms2-calculation-summary" class="space-y-3 p-3 text-xs text-gray-500">Choose a shell or weapon to calculate this loadout.</div><div id="ms2-build-checks" class="border-t border-neutral-800 p-3 text-[10px] leading-5 text-gray-600"></div></section>
         <section class="sl-panel"><div class="sl-panel-title">Build Summary</div><div class="grid grid-cols-2 gap-px bg-neutral-800"><div class="col-span-2 bg-neutral-950 p-2.5"><div class="text-[9px] uppercase tracking-wider text-gray-500">Build</div><strong id="summary-name" class="mt-1 block truncate text-sm text-white">{{ snapshot.name|default:'Untitled build' }}</strong></div><div class="bg-neutral-950 p-2.5"><div class="text-[9px] uppercase tracking-wider text-gray-500">Shell</div><strong id="summary-shell" class="mt-1 block truncate text-xs text-amber-300">Not chosen</strong></div><div class="bg-neutral-950 p-2.5"><div class="text-[9px] uppercase tracking-wider text-gray-500">Tarstones</div><strong id="summary-tarstones" class="mt-1 block text-xs text-cyan-300">0 equipped</strong></div><div class="col-span-2 bg-neutral-950 p-2.5"><div class="text-[9px] uppercase tracking-wider text-gray-500">Weapons</div><strong id="summary-primary" class="mt-1 block truncate text-xs text-white">Not chosen</strong><span id="summary-sidearm" class="mt-1 block truncate text-[10px] text-gray-500">No second weapon</span></div></div></section>
-        <section class="sl-panel">
+        </div>
+        <section class="sl-panel sl-saves">
           <div class="sl-panel-title">Build &amp; Saves</div>
-          <div class="space-y-4 p-3">
+          <div class="sl-manage">
             {% if web_user %}
             {% include "questlog_web/partials/builder_saved_builds.html" %}
             {% else %}
@@ -120,7 +122,6 @@
             </div>
             {% endif %}
             {% include "questlog_web/partials/builder_journey_connection.html" %}
-            <label class="block text-[10px] font-bold uppercase tracking-wider text-gray-500">Description<textarea name="description" maxlength="1200" rows="4" placeholder="What is this setup trying to do?" class="ms2-field mt-1.5 resize-y normal-case tracking-normal">{{ snapshot.description|default:'' }}</textarea></label>
             {% if web_user %}
             <input type="hidden" name="is_public" value="{% if snapshot.is_public %}1{% else %}0{% endif %}">
             <div class="rounded-lg border border-neutral-800 bg-black/20 p-3"><strong class="block text-xs text-gray-200">Choose visibility when you save</strong><p class="mt-1 text-[11px] leading-5 text-gray-500">Save privately for only you, or publish the build so other players can discover it on QuestLog. You can make it private again later.</p><div class="mt-3 grid gap-2 sm:grid-cols-2"><button type="submit" name="publish_action" value="private" class="rounded-lg border border-neutral-700 px-3 py-2 text-xs font-black text-gray-200 hover:border-gray-500"><i class="fas fa-lock mr-1" aria-hidden="true"></i>Save privately</button><button type="submit" name="publish_action" value="publish" class="rounded-lg border border-amber-700 bg-amber-950/30 px-3 py-2 text-xs font-black text-amber-200 hover:border-amber-500"><i class="fas fa-globe mr-1" aria-hidden="true"></i>Save &amp; Publish</button></div></div>

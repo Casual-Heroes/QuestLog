@@ -85,7 +85,9 @@ def _serialize_game(g):
         'igdb_id':       g.igdb_id,
         'steam_app_id':  g.steam_app_id,
         'name':          g.name,
-        'cover_url':     normalize_game_artwork_url(g.cover_url, g.steam_app_id),
+        'cover_url':     normalize_game_artwork_url(
+            g.cover_url, g.steam_app_id, name=g.name,
+        ),
         'status':        g.status,
         'status_label':  STATUS_LABELS.get(g.status, g.status),
         'playtime_hours': g.playtime_hours,

@@ -1,0 +1,40 @@
+{# Eorzea time and the next resets, counted down in the browser. #}
+<aside class="ql-win ql-win-plain xiv-reset-window" aria-label="Eorzea time and resets">
+  <dl class="ql-kv">
+    <div><dt>Eorzea time</dt><dd data-xiv-clock="eorzea">--:--</dd></div>
+    <div><dt>Daily reset in</dt><dd data-xiv-clock="daily">--</dd></div>
+    <div><dt>Grand Company reset in</dt><dd data-xiv-clock="gc">--</dd></div>
+    <div><dt>Weekly reset in</dt><dd data-xiv-clock="weekly">--</dd></div>
+  </dl>
+  <a href="{% url 'ffxiv_resets' %}">Open the checklist</a>
+</aside>
+<script nonce="{{ request.csp_nonce }}">
+(() => {
+  const pad = (value) => String(value).padStart(2, '0');
+  const DAY = 86400;
+  // Seconds after Thursday 1 January 1970 00:00 UTC. Weekly is Tuesday 08:00 UTC.
+  const until = (now, offset, period) => (((offset - now) % period) + period) % period || period;
+  const left = (seconds) => {
+    const days = Math.floor(seconds / DAY);
+    const hours = Math.floor(seconds % DAY / 3600);
+    const minutes = Math.floor(seconds % 3600 / 60);
+    return days ? `${days}d ${hours}h` : `${hours}h ${pad(minutes)}m`;
+  };
+  const tick = () => {
+    const now = Math.floor(Date.now() / 1000);
+    const eorzea = Math.floor(Date.now() / 1000 * 1440 / 70 / 60);
+    const values = {
+      eorzea: `${pad(Math.floor(eorzea / 60) % 24)}:${pad(eorzea % 60)}`,
+      daily: left(until(now, 15 * 3600, DAY)),
+      gc: left(until(now, 20 * 3600, DAY)),
+      weekly: left(until(now, 5 * DAY + 8 * 3600, 7 * DAY)),
+    };
+    document.querySelectorAll('[data-xiv-clock]').forEach((node) => {
+      const value = values[node.dataset.xivClock];
+      if (value && node.textContent !== value) node.textContent = value;
+    });
+  };
+  tick();
+  setInterval(tick, 2000);
+})();
+</script>

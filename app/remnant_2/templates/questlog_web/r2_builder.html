@@ -342,26 +342,20 @@
   .r2-linked-effects{grid-template-columns:minmax(0,1fr)}
 }
 </style>
+{% include "questlog_web/partials/builder_workspace_style.html" %}
 {% endblock %}
 
 {% block web_content %}
-<div class="r2-builder-readable" data-csp-style-86eacf4bf6e8>
-
-  <!-- Version boundary -->
-  <div data-csp-style-801f3a472bb4>
-    <i class="fas fa-circle-check" data-csp-style-867764b6d2a2></i>
-    <span><strong>Remnant II build planner</strong>  -  Choose your world settings, Archetypes, gear, traits, Prism, and Boss Rush upgrades. <a href="/soulslike/database/remnant-2/" data-csp-style-699898b5aac1>Browse the database</a></span>
-  </div>
-
-  <!-- Header row - matches ER builder exactly -->
-  <div class="flex items-center gap-3 mb-3 flex-wrap">
-
-    <!-- Breadcrumb -->
-    <div class="flex items-center gap-1.5 text-[11px] text-gray-600 mr-2">
-      <a href="/soulslike/" class="hover:text-gray-400 transition">SoulsLike Hub</a>
-      <span>/</span>
-      <span class="text-gray-500">Builder</span>
-    </div>
+<!-- Header row - matches ER builder exactly -->
+<header class="ql-banner ql-g-remnant_2">
+  <div class="ql-banner-wash" aria-hidden="true">{% include "questlog_web/partials/game_cover.html" with key="remnant_2" %}</div>
+  <div class="ql-wrap ql-banner-inner ql-banner-slim">
+  <div class="ql-builder-cover" aria-hidden="true">{% include "questlog_web/partials/game_cover.html" with key="remnant_2" %}</div>
+  <div class="ql-builder-head">
+  <div class="mb-1 flex items-center gap-2 text-xs text-gray-600"><a href="/soulslike/" class="transition hover:text-gray-400">SoulsLike Hub</a><span>/</span><span class="text-gray-500">Character Builder</span></div>
+  <span class="sl-builder-kicker">Build Planner</span>
+  <h1 class="mb-2" data-build-title="build-name">My Build</h1>
+  <div class="flex items-center gap-3 flex-wrap">
 
     <!-- Game selector matching ER builder style -->
     <div class="relative" id="r2-game-selector-wrap">
@@ -374,11 +368,6 @@
         {% include "questlog_web/partials/soulslike_builder_game_menu.html" %}
       </div>
     </div>
-
-    <!-- Build name -->
-    <input id="build-name" type="text" value="My Build" maxlength="200"
-           class="flex-1 min-w-0 bg-transparent border-none outline-none text-white font-black text-base"
-           placeholder="Build Name" data-csp-style-0a461ed2274d>
 
     <div class="flex items-center gap-2 ml-auto">
       {% if web_user %}
@@ -407,10 +396,19 @@
       {% endif %}
     </div>
   </div>
+  </div>
+  </div>
+</header>
+<div class="r2-builder-readable" data-csp-style-86eacf4bf6e8>
+
+  <div class="sl-identity">
+    <label>Build name<input id="build-name" type="text" value="My Build" maxlength="200" placeholder="Name your build..."></label>
+    <label>Description<textarea id="build-description" rows="1" placeholder="Describe your build..."></textarea></label>
+  </div>
 
   <div id="r2-shared-banner" class="sl-panel mb-3 hidden border-cyan-800 px-4 py-3 text-sm text-cyan-100"></div>
 
-  <div class="sl-panel mb-3">
+  <div class="sl-panel sl-win mb-3">
     <div class="sl-panel-title">World &amp; Encounter</div>
     <div class="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-7 gap-2 p-3">
       <label class="text-[10px] uppercase tracking-wide text-gray-500">Mode
@@ -719,11 +717,6 @@
             </div>
           </div>
           <div>
-            <label data-csp-style-614c6c1d2efb>Description</label>
-            <textarea id="build-description" rows="4" placeholder="Describe your build..."
-                      class="sl-search-input" data-csp-style-a105952567a5></textarea>
-          </div>
-          <div>
             {% if web_user %}
             <input type="checkbox" id="build-public" class="hidden">
             <div class="rounded-lg border border-neutral-800 bg-black/20 p-3">
@@ -776,6 +769,7 @@
   </div>
 </div>
 
+{% include "questlog_web/partials/builder_workspace_script.html" %}
 {{ load_build|json_script:"r2-load-build-data" }}
 <script nonce="{{ request.csp_nonce }}">
 var BUILD = {

@@ -114,13 +114,30 @@
 .ql-profile-main > section > .ql-sec { margin-bottom:14px; }
 @media (min-width:1024px) { #profile-panel-overview:not(.hidden) { grid-template-columns:minmax(0,1fr) 340px; } }
 
+/* Edit tab and public profile: open sections with the blue windows on the right. */
+#profile-page .ql-profile-split { display:grid; grid-template-columns:minmax(0,1fr); gap:28px 36px; align-items:start; }
+#profile-page .ql-profile-split > * { min-width:0; }
+#profile-page .ql-profile-side .ql-win { margin:0; }
+@media (min-width:1024px) { #profile-page .ql-profile-split:has(.ql-profile-side .ql-win) { grid-template-columns:minmax(0,1fr) 340px; } #profile-page .ql-profile-split .ql-profile-side { position:sticky; top:84px; } }
+#profile-page [data-profile-panel] h2.ql-profile-head { display:flex; align-items:center; gap:12px; margin:0 0 16px; padding-bottom:8px; border-bottom:3px double #7d6a40; font-family:var(--ql-font-display); font-size:26px; font-weight:600; line-height:1.2; color:var(--ql-profile-text,#fff7e6); }
+#profile-page h2.ql-profile-head::before { content:""; flex:0 0 auto; width:8px; height:8px; background:#c2a66b; transform:rotate(45deg); }
+#profile-page .ql-profile-colors label { display:flex; align-items:center; justify-content:space-between; gap:14px; padding:6px 0; border-bottom:1px solid #323b68; font-size:16px; color:#e8e2d3; }
+#profile-page .ql-profile-colors input[type="color"] { flex:0 0 58px; width:58px; height:32px; margin:0; padding:2px; border:1px solid #8b93c4; border-radius:0; background:#0d1233; cursor:pointer; }
+#profile-page .ql-profile-banner-preview { height:auto; aspect-ratio:5/1; min-height:96px; border-radius:0; }
+#profile-page .ql-win .ql-profile-links { display:block !important; }
+#profile-page .ql-profile-side .ql-win > h3 { margin:0 0 8px; font-family:var(--ql-font-display); font-size:24px; font-weight:600; color:#fff7e6; }
+#profile-page .ql-win .ql-profile-links > * { display:flex; width:100%; min-height:42px; padding:8px 0; border-bottom:1px solid #323b68; border-width:0 0 1px !important; border-radius:0 !important; background:transparent !important; font-size:16px; }
+#profile-page .ql-win .ql-profile-links > *::before { display:none; }
+#profile-page :is([data-profile-panel],[id^="pub-panel-"]) :is([class~="text-[9px]"],[class~="text-[10px]"],[class~="text-[11px]"]) { font-size:13px; }
+#profile-page :is([data-profile-panel],[id^="pub-panel-"]) .text-xs { font-size:14px; line-height:1.45; }
+
 /* Full-width banner, overlapping round avatar and large figures. */
 #profile-page.ql-profile-page { max-width:none; padding:0 0 40px !important; border-radius:0; background-color:var(--ql-profile-bg,#111113); }
 #profile-page .ql-profile-banner { height:clamp(150px,20vw,300px); border-radius:0 !important; }
 #profile-page > :not(.ql-profile-banner) { box-sizing:border-box; width:100%; max-width:1560px; margin-left:auto; margin-right:auto; padding-left:32px !important; padding-right:32px !important; }
 #profile-page .ql-profile-card { position:relative; display:flex; flex-wrap:wrap; align-items:flex-end; gap:18px 22px; margin-bottom:0; padding-top:0 !important; padding-bottom:18px !important; background:transparent !important; border:0 !important; box-shadow:none !important; }
 #profile-page .ql-profile-identity-row { flex:1 1 460px; min-width:0; align-items:flex-end; margin:0; }
-#profile-page .ql-profile-avatar { margin-top:-56px; } #profile-page .ql-profile-copy { padding-top:14px; }
+#profile-page .ql-profile-avatar { margin-top:-84px; } #profile-page .ql-profile-copy { padding-top:14px; }
 #ql-main-content #profile-page .ql-profile-name-row h1 { font-size:52px; line-height:1.1; }
 #profile-page .ql-profile-stats { flex:0 1 auto; gap:12px 26px; padding:0; border:0; align-items:flex-end; }
 #profile-page .ql-profile-stat { font-family:var(--ql-font-display); font-size:32px; font-weight:600; line-height:1.1; text-align:center; } #profile-page .ql-profile-stat > .text-white { display:block; }
@@ -135,7 +152,7 @@
   #profile-page .ql-profile-card { display:block; } #profile-page .ql-profile-avatar { margin-top:-30px; }
   #ql-main-content #profile-page .ql-profile-name-row h1 { font-size:32px !important; }
   #profile-page .ql-profile-stats { grid-template-columns:repeat(3,minmax(0,1fr)); } #profile-page .ql-profile-stat { display:block !important; min-height:0; padding:8px 4px !important; border:0 !important; text-align:center; font-size:24px !important; }
-  #profile-page .ql-profile-stat .ql-profile-stat-label, #profile-page .ql-profile-legacy span:last-child { font-size:14px; } #profile-page .ql-profile-legacy { grid-column:auto; }
+  #profile-page .ql-profile-stat .ql-profile-stat-label, #profile-page .ql-profile-legacy span:last-child { font-size:14px; } #profile-page .ql-profile-legacy { grid-column:auto; } #ql-main-content #profile-page .ql-profile-legacy { display:flex !important; flex-direction:column; align-items:center; justify-content:flex-start; }
   #profile-page .ql-profile-tabs { flex-wrap:nowrap; } #profile-page .ql-profile-tabs > :is(button,a) { flex:0 0 auto !important; min-width:0; min-height:46px; padding:0 16px !important; font-size:16px !important; }
 }
 </style>

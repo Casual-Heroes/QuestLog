@@ -30,14 +30,19 @@
 @media(max-width:760px){.cdb-shell{padding:8px}.cdb-top{grid-template-columns:1fr}.cdb-actions{justify-content:flex-start}.cdb-workspace{grid-template-columns:1fr}.cdb-column{height:auto;min-height:0}.cdb-slot-grid{grid-template-columns:repeat(3,minmax(0,1fr));max-height:none}.cdb-picker{height:650px}.cdb-results{grid-template-columns:1fr;max-height:500px}.cdb-details .cdb-detail-scroll{max-height:none}.cdb-slot{min-height:96px}}
 @media(max-width:760px){.cdb-modal-body{padding:14px}.cdb-modal-hero{grid-template-columns:82px minmax(0,1fr);gap:13px}.cdb-modal-hero img{width:82px;height:82px}.cdb-modal-description{font-size:13px}.cdb-refine-table{font-size:12px}}
 </style>
+{% include "questlog_web/partials/builder_workspace_style.html" %}
 {% endblock %}
 
 {% block web_content %}
-<div class="cdb-page">
-  <main class="cdb-shell">
-    <div class="mb-2 flex items-center justify-between gap-3 text-[10px] font-bold text-neutral-500">
-      <div class="flex items-center gap-2">
-        <span><a href="/soulslike/" class="hover:text-white">SoulsLike Hub</a> / Character Builder</span>
+<header class="ql-banner ql-g-crimson_desert">
+  <div class="ql-banner-wash" aria-hidden="true">{% include "questlog_web/partials/game_cover.html" with key="crimson_desert" %}</div>
+  <div class="ql-wrap ql-banner-inner ql-banner-slim">
+  <div class="ql-builder-cover" aria-hidden="true">{% include "questlog_web/partials/game_cover.html" with key="crimson_desert" %}</div>
+  <div class="ql-builder-head">
+    <div class="mb-1 flex items-center gap-2 text-xs text-gray-600"><a href="/soulslike/" class="transition hover:text-gray-400">SoulsLike Hub</a><span>/</span><span class="text-gray-500">Character Builder</span></div>
+    <span class="sl-builder-kicker">Build Planner &middot; Game version {{ release.build }}</span>
+    <h1 class="mb-2" data-build-title="cdb-name">New build</h1>
+    <div class="flex flex-wrap items-center gap-3">
         <div class="relative" id="cdb-game-selector-wrap">
           <button id="cdb-game-selector" type="button" class="flex items-center gap-1.5 rounded border border-neutral-600 bg-neutral-800 px-3 py-1.5 text-xs font-semibold text-gray-200 transition hover:border-[#c4aa68] hover:bg-neutral-700" aria-haspopup="true" aria-expanded="false">
             <span>Crimson Desert</span><i class="fas fa-chevron-down text-[9px] text-gray-500" aria-hidden="true"></i>
@@ -46,13 +51,16 @@
             {% include "questlog_web/partials/soulslike_builder_game_menu.html" %}
           </div>
         </div>
-      </div>
-      <span class="text-[#cdbb89]">Build {{ release.build }}</span>
-    </div>
-    <section class="cdb-panel cdb-top">
-      <label><span class="block text-[9px] font-black uppercase tracking-wider text-neutral-500">Build name</span><input id="cdb-name" class="cdb-field mt-1" maxlength="200" placeholder="My Crimson Desert build"></label>
-      <label><span class="block text-[9px] font-black uppercase tracking-wider text-neutral-500">Description</span><input id="cdb-description" class="cdb-field mt-1" maxlength="2000" placeholder="What this setup is for"></label>
       <div class="cdb-actions">{% if web_user %}<a href="{% url 'questlog_web_crimson_desert_builds' %}" class="cdb-btn">My builds</a><button type="button" data-context-post-game="Crimson Desert" data-context-post-url="{{ request.get_full_path }}" class="cdb-btn"><i class="fas fa-share-nodes mr-1"></i>Post</button><button id="cdb-save-private" type="button" class="cdb-btn">Save private</button><button id="cdb-save-public" type="button" class="cdb-btn cdb-btn-primary">Publish</button><button id="cdb-start-journey" type="button" class="cdb-btn cdb-btn-run"><i class="fas fa-play mr-1"></i>Start Journey</button>{% else %}<span class="cdb-btn"><i class="fas fa-hard-drive mr-1" aria-hidden="true"></i>Saved on this device</span><a href="/soulslike/runs/?game=crimson_desert" class="cdb-btn cdb-btn-run"><i class="fas fa-play mr-1" aria-hidden="true"></i>Start Journey</a>{% endif %}<button id="cdb-clear" type="button" class="cdb-btn" title="Start over"><i class="fas fa-rotate-left"></i></button></div>
+    </div>
+  </div>
+  </div>
+</header>
+<div class="cdb-page">
+  <main class="cdb-shell">
+    <section class="sl-identity">
+      <label>Build name<input id="cdb-name" maxlength="200" placeholder="My Crimson Desert build"></label>
+      <label>Description<input id="cdb-description" maxlength="2000" placeholder="What this setup is for"></label>
     </section>
     <p id="cdb-save-state" class="cdb-note cdb-panel">{% if build_id %}Editing saved build #{{ build_id }}. Browser draft protection is active.{% else %}Draft saves automatically in this browser.{% endif %}</p>
     <div class="mt-2">{% include "questlog_web/partials/builder_journey_connection.html" %}</div>
@@ -86,6 +94,7 @@
 <div id="cdb-run-modal" class="fixed inset-0 z-[100] hidden items-center justify-center bg-black/80 p-4"><section class="cdb-panel w-full max-w-lg p-6" role="dialog" aria-modal="true" aria-labelledby="cdb-run-title"><div class="flex items-start justify-between gap-4"><div><p class="text-[10px] font-black uppercase tracking-wider text-emerald-300">New journey</p><h2 id="cdb-run-title" class="mt-1 text-2xl font-black text-white">Track this Crimson Desert build</h2></div><button id="cdb-run-close" type="button" class="text-neutral-500 hover:text-white" aria-label="Close"><i class="fas fa-times"></i></button></div><label class="mt-5 block"><span class="text-[10px] font-black uppercase tracking-wider text-neutral-400">Journey name</span><input id="cdb-run-name" class="cdb-field mt-2" maxlength="200"></label><label class="mt-4 flex items-center gap-3 rounded-lg border border-neutral-800 bg-black/30 p-3"><input id="cdb-run-public" type="checkbox" class="h-4 w-4"><span><strong class="block text-sm text-white">Share this journey</strong><span class="text-xs text-neutral-500">Show progress on QuestLog while you play.</span></span></label><p class="mt-4 text-xs leading-5 text-neutral-400">Starts with manual controls for deaths, time, and collected loadout items. Boss tracking will appear when verified Crimson Desert encounter data is available.</p><p id="cdb-run-error" class="mt-3 hidden text-xs text-red-300"></p><div class="mt-6 flex justify-end gap-2"><button id="cdb-run-cancel" type="button" class="cdb-btn">Cancel</button><button id="cdb-run-confirm" type="button" class="cdb-btn cdb-btn-run">Save &amp; Start</button></div></section></div>
 <div id="cdb-item-modal" class="fixed inset-0 z-[110] hidden items-center justify-center bg-black/85 p-3" aria-hidden="true"><section class="cdb-modal-shell" role="dialog" aria-modal="true" aria-labelledby="cdb-item-modal-title"><header class="cdb-modal-head"><div><p class="text-[11px] font-black uppercase tracking-[.16em] text-[#cdbb89]">Crimson Desert Database</p><h2 id="cdb-item-modal-title" class="mt-1 text-xl font-black text-white">Equipment details</h2></div><button id="cdb-item-modal-close" type="button" class="cdb-modal-close" aria-label="Close equipment details"><i class="fas fa-times" aria-hidden="true"></i></button></header><div id="cdb-item-modal-body" class="cdb-modal-body"></div></section></div>
 
+{% include "questlog_web/partials/builder_workspace_script.html" %}
 {{ builder_slots|json_script:"cdb-slot-data" }}
 {{ builder_slot_groups|json_script:"cdb-group-data" }}
 {{ initial_snapshot|json_script:"cdb-initial-snapshot" }}

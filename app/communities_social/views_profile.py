@@ -474,7 +474,9 @@ def public_profile(request, username):
             'name': g.name,
             'igdb_id': g.igdb_id,
             'steam_app_id': g.steam_app_id,
-            'cover_url': _profile_game_art(g.cover_url, g.steam_app_id),
+            'cover_url': _profile_game_art(
+                g.cover_url, g.steam_app_id, name=g.name,
+            ),
         } for g in lib_rows]
         platforms = json.loads(profile_user.gaming_platforms) if profile_user.gaming_platforms else []
         raw_ps = profile_user.playstyle or ''

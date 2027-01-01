@@ -1,0 +1,27 @@
+{# Title mirror and attribute steppers shared by every builder. #}
+<script nonce="{{ request.csp_nonce }}">
+(() => {
+  // Saved builds are loaded by several runtimes that set the field directly,
+  // so the heading follows the field's value rather than its input events.
+  const title = document.querySelector('[data-build-title]');
+  const field = title && document.getElementById(title.dataset.buildTitle);
+  if (field) {
+    const sync = () => {
+      const name = field.value.trim() || 'New build';
+      if (title.textContent !== name) title.textContent = name;
+    };
+    field.addEventListener('input', sync);
+    sync();
+    setInterval(sync, 700);
+  }
+  document.addEventListener('click', event => {
+    const button = event.target.closest('[data-stat-step]');
+    const input = button && document.getElementById(button.dataset.stepFor);
+    if (!input || input.disabled || input.readOnly) return;
+    const value = (parseInt(input.value, 10) || 0) + Number(button.dataset.statStep);
+    input.value = Math.min(Number(input.max || 99), Math.max(Number(input.min || 1), value));
+    input.dispatchEvent(new Event('input', {bubbles: true}));
+    input.dispatchEvent(new Event('change', {bubbles: true}));
+  });
+})();
+</script>

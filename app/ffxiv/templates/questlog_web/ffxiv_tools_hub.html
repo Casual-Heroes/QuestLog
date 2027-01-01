@@ -5,17 +5,11 @@
 <div class="xiv-shell xiv-tools-layout">
   {% include "questlog_web/partials/ffxiv_tool_header.html" with heading="All Tools" description="Track your progress, plan your next adventure, and find people to play with." %}
   {% if hub_journey or hub_journey_start %}<div class="mt-5 mb-5">{% include "questlog_web/partials/hub_journey_card.html" with journey=hub_journey start_url=hub_journey_start game_name="Final Fantasy XIV" only %}</div>{% endif %}
-  <nav aria-label="Tool sections" class="xiv-jump text-sm font-semibold">
-    <a href="#my-progress">My progress <span aria-hidden="true">↓</span></a>
-    <a href="#plan-my-play">Plan my play <span aria-hidden="true">↓</span></a>
-    <a href="#play-with-others">Play with others <span aria-hidden="true">↓</span></a>
-  </nav>
   <section id="my-progress" class="xiv-tool-section xiv-progress" aria-labelledby="my-progress-heading">
-    <h2 id="my-progress-heading" class="xiv-section-heading"><i class="fas fa-chess-knight" aria-hidden="true"></i> My progress</h2>
+    <h2 id="my-progress-heading" class="xiv-section-heading">My progress</h2>
     <ul class="xiv-tool-grid">
       <li>
         <a href="{% url 'ffxiv_collection_category' 'beastmaster_bestiary' %}" class="xiv-tool-card">
-          <span class="xiv-tool-icon" aria-hidden="true"><i class="fas fa-paw"></i></span>
           <span>
             <span class="block font-semibold text-white">Master's Bestiary</span>
             <span class="block text-sm text-gray-300">Explore Beastmaster creatures, their habitats and abilities.</span>
@@ -24,7 +18,6 @@
       </li>
       <li>
         <a href="{% url 'ffxiv_collection_catalog' %}" class="xiv-tool-card">
-          <span class="xiv-tool-icon" aria-hidden="true"><i class="fas fa-trophy"></i></span>
           <span>
             <span class="block font-semibold text-white">Browse Collections</span>
             <span class="block text-sm text-gray-300">Find mounts, minions, and other collectibles.</span>
@@ -33,7 +26,6 @@
       </li>
       <li>
         <a href="{% url 'ffxiv_collection' %}" class="xiv-tool-card">
-          <span class="xiv-tool-icon" aria-hidden="true"><i class="fas fa-horse"></i></span>
           <span>
             <span class="block font-semibold text-white">Collection Tracker</span>
             <span class="block text-sm text-gray-300">Mounts, minions, achievements, and rewards.</span>
@@ -42,7 +34,6 @@
       </li>
       <li>
         <a href="{% url 'ffxiv_journeys' %}" class="xiv-tool-card">
-          <span class="xiv-tool-icon" aria-hidden="true"><i class="fas fa-map"></i></span>
           <span>
             <span class="block font-semibold text-white">Journeys</span>
             <span class="block text-sm text-gray-300">Current duty and pinned goals. Development access.</span>
@@ -51,7 +42,6 @@
       </li>
       <li>
         <a href="/ffxiv/tools/resets/" class="xiv-tool-card">
-          <span class="xiv-tool-icon" aria-hidden="true"><i class="fas fa-calendar-check"></i></span>
           <span>
             <span class="block font-semibold text-white">Reset Checklist</span>
             <span class="block text-sm text-gray-300">Daily and weekly tasks.</span>
@@ -60,7 +50,6 @@
       </li>
       <li>
         <a href="/ffxiv/tools/deep-dungeon/" class="xiv-tool-card">
-          <span class="xiv-tool-icon" aria-hidden="true"><i class="fas fa-dungeon"></i></span>
           <span>
             <span class="block font-semibold text-white">Deep Dungeons</span>
             <span class="block text-sm text-gray-300">Runs, personal bests, and leaderboards.</span>
@@ -69,7 +58,6 @@
       </li>
       <li>
         <a href="/ffxiv/tools/field-ops/" class="xiv-tool-card">
-          <span class="xiv-tool-icon" aria-hidden="true"><i class="fas fa-flag"></i></span>
           <span>
             <span class="block font-semibold text-white">Field Operations</span>
             <span class="block text-sm text-gray-300">Eureka, Bozja, and Occult Crescent.</span>
@@ -78,7 +66,6 @@
       </li>
       <li>
         <a href="{% url 'ffxiv_relics' %}" class="xiv-tool-card">
-          <span class="xiv-tool-icon" aria-hidden="true"><i class="fas fa-gem"></i></span>
           <span>
             <span class="block font-semibold text-white">Relic Tracker</span>
             <span class="block text-sm text-gray-300">Track relic weapons and armor. See what to gather next.</span>
@@ -87,7 +74,6 @@
       </li>
       <li>
         <a href="/ffxiv/tools/triple-triad/" class="xiv-tool-card">
-          <span class="xiv-tool-icon" aria-hidden="true"><i class="fas fa-dice"></i></span>
           <span>
             <span class="block font-semibold text-white">Triple Triad</span>
             <span class="block text-sm text-gray-300">Cards, opponents, and where to get cards.</span>
@@ -97,11 +83,10 @@
     </ul>
   </section>
   <section id="plan-my-play" class="xiv-tool-section xiv-plan" aria-labelledby="plan-my-play-heading">
-    <h2 id="plan-my-play-heading" class="xiv-section-heading"><i class="fas fa-compass" aria-hidden="true"></i> Plan my play</h2>
+    <h2 id="plan-my-play-heading" class="xiv-section-heading">Plan my play</h2>
     <ul class="xiv-tool-grid">
       <li>
         <a href="/ffxiv/tools/job-guides/" class="xiv-tool-card">
-          <span class="xiv-tool-icon" aria-hidden="true"><i class="fas fa-book-open"></i></span>
           <span>
             <span class="block font-semibold text-white">Job Guides</span>
             <span class="block text-sm text-gray-300">Gear, rotations, and openers.</span>
@@ -110,7 +95,6 @@
       </li>
       <li>
         <a href="{% url 'ffxiv_quests' %}" class="xiv-tool-card">
-          <span class="xiv-tool-icon" aria-hidden="true"><i class="fas fa-scroll"></i></span>
           <span>
             <span class="block font-semibold text-white">Quests</span>
             <span class="block text-sm text-gray-300">Find quests by zone, job, or duty and see how to start.</span>
@@ -119,7 +103,6 @@
       </li>
       <li>
         <a href="{% url 'ffxiv_items' %}" class="xiv-tool-card">
-          <span class="xiv-tool-icon" aria-hidden="true"><i class="fas fa-gem"></i></span>
           <span>
             <span class="block font-semibold text-white">Item Database</span>
             <span class="block text-sm text-gray-300">Look up weapons, gear, materials, and more.</span>
@@ -128,7 +111,6 @@
       </li>
       <li>
         <a href="/ffxiv/tools/market-board/" class="xiv-tool-card">
-          <span class="xiv-tool-icon" aria-hidden="true"><i class="fas fa-coins"></i></span>
           <span>
             <span class="block font-semibold text-white">Market Board</span>
             <span class="block text-sm text-gray-300">Prices and recent sales.</span>
@@ -137,7 +119,6 @@
       </li>
       <li>
         <a href="/ffxiv/tools/gathering/" class="xiv-tool-card">
-          <span class="xiv-tool-icon" aria-hidden="true"><i class="fas fa-leaf"></i></span>
           <span>
             <span class="block font-semibold text-white">Gathering Timers</span>
             <span class="block text-sm text-gray-300">Eorzea clock, node schedules, and alerts.</span>
@@ -146,7 +127,6 @@
       </li>
       <li>
         <a href="/ffxiv/tools/housing/" class="xiv-tool-card">
-          <span class="xiv-tool-icon" aria-hidden="true"><i class="fas fa-home"></i></span>
           <span>
             <span class="block font-semibold text-white">Housing Tracker</span>
             <span class="block text-sm text-gray-300">Open plots and lottery information.</span>
@@ -155,7 +135,6 @@
       </li>
       <li>
         <a href="/ffxiv/tools/hunt-board/" class="xiv-tool-card">
-          <span class="xiv-tool-icon" aria-hidden="true"><i class="fas fa-crosshairs"></i></span>
           <span>
             <span class="block font-semibold text-white">Hunt Board</span>
             <span class="block text-sm text-gray-300">Community-reported hunts and world events.</span>
@@ -164,7 +143,6 @@
       </li>
       <li>
         <a href="/ffxiv/tools/ocean-fishing/" class="xiv-tool-card">
-          <span class="xiv-tool-icon" aria-hidden="true"><i class="fas fa-fish"></i></span>
           <span>
             <span class="block font-semibold text-white">Ocean Fishing</span>
             <span class="block text-sm text-gray-300">Upcoming trips, routes, and fish.</span>
@@ -174,11 +152,10 @@
     </ul>
   </section>
   <section id="play-with-others" class="xiv-tool-section xiv-community" aria-labelledby="play-with-others-heading">
-    <h2 id="play-with-others-heading" class="xiv-section-heading"><i class="fas fa-flag" aria-hidden="true"></i> Play with others</h2>
+    <h2 id="play-with-others-heading" class="xiv-section-heading">Play with others</h2>
     <ul class="xiv-tool-grid">
       <li>
         <a href="/lfg/create/?game=ffxiv" class="xiv-tool-card">
-          <span class="xiv-tool-icon" aria-hidden="true"><i class="fas fa-users"></i></span>
           <span>
             <span class="block font-semibold text-white">Party Finder</span>
             <span class="block text-sm text-gray-300">Find or post a group.</span>
@@ -187,7 +164,6 @@
       </li>
       <li>
         <a href="{% url 'ffxiv_characters' %}" class="xiv-tool-card">
-          <span class="xiv-tool-icon" aria-hidden="true"><i class="fas fa-id-card"></i></span>
           <span>
             <span class="block font-semibold text-white">Characters</span>
             <span class="block text-sm text-gray-300">Find a player or browse QuestLog characters.</span>
@@ -196,7 +172,6 @@
       </li>
       <li>
         <a href="/ffxiv/tools/fc/" class="xiv-tool-card">
-          <span class="xiv-tool-icon" aria-hidden="true"><i class="fas fa-shield-alt"></i></span>
           <span>
             <span class="block font-semibold text-white">Free Company Progress</span>
             <span class="block text-sm text-gray-300">Raid clears, mount farming, and who needs help.</span>
@@ -205,7 +180,6 @@
       </li>
       <li>
         <a href="/ffxiv/apply/" class="xiv-tool-card">
-          <span class="xiv-tool-icon" aria-hidden="true"><i class="fas fa-user-plus"></i></span>
           <span>
             <span class="block font-semibold text-white">Join Casual Heroes</span>
             <span class="block text-sm text-gray-300">Free Company information and application.</span>

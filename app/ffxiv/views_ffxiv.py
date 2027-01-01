@@ -1666,6 +1666,9 @@ def ffxiv_collection(request):
     achievements_by_cat = {}  # {cat_name: [{id, name, icon, pts, completed}]}
 
     with get_db_session() as db:
+        duties_cleared = db.query(WebFfxivClear).filter_by(
+            user_id=web_user_id,
+        ).count()
         character = db.query(WebFfxivCharacter).filter_by(
             user_id=web_user_id, is_primary=True
         ).first()
@@ -1869,7 +1872,10 @@ def ffxiv_collection(request):
     fashions_grouped = _group_by_patch(catalogs.get('fashions', []))
     records_grouped = _group_by_patch(catalogs.get('records', []))
 
+    from app.questlog_web.game_hub_sections import hub_journey_context
     return render(request, 'questlog_web/ffxiv_collection.html', {
+        **hub_journey_context(web_user, 'Final Fantasy XIV'),
+        'duties_cleared': duties_cleared,
         'web_user': web_user,
         'active_page': 'ffxiv_collection',
         'community_preview': build_community_preview(web_user, limit=1),

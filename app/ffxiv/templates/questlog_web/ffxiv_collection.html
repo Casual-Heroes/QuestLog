@@ -14,7 +14,7 @@
 
   {% include "questlog_web/partials/ffxiv_navigation.html" %}
   {% if character %}
-  <h1 class="xiv-tool-title mb-2">My Character</h1>
+  <h1 class="sr-only">My Character</h1>
   {% else %}
   {% include "questlog_web/partials/ffxiv_tool_header.html" with heading="My Character" description="Link your character to see your gear, jobs, mounts, and minions." scene="grove" skip_navigation=True %}
   {% endif %}
@@ -101,29 +101,25 @@
   {% else %}
   <!-- ── CHARACTER LINKED - COLLECTION VIEW ────────────────────────────── -->
 
-  <nav class="xiv-sheet-nav" id="xiv-sheet-nav" aria-label="Character sections">
-    <a href="#xiv-sheet-nav" data-prevent-default data-xiv-target="overview" data-csp-click="showCharacterSection('overview', true)" aria-current="true">Overview</a>
-    <a href="#xiv-profile-details" data-prevent-default data-xiv-target="profile" data-csp-click="showCharacterSection('profile', true)">Profile</a>
-    <a href="#xiv-gear" data-prevent-default data-xiv-target="gear" data-csp-click="showCharacterSection('gear', true)">Gear</a>
-    <a href="#xiv-job-overview" data-prevent-default data-xiv-target="jobs" data-csp-click="showCharacterSection('jobs', true)">Jobs</a>
-    <a href="#xiv-collections" data-prevent-default data-xiv-target="collections" data-csp-click="showCharacterSection('collections', true)">Collections</a>
-  </nav>
-  <div class="mb-3" data-xiv-section="overview">
-    <section class="xiv-profile xiv-sheet-hero" aria-labelledby="xiv-character-name">
-      <div class="xiv-profile-body">
-        {% if character.title %}<p class="mb-2 text-sm">{{ character.title }}</p>{% endif %}
-        <h2 id="xiv-character-name" class="font-bold">{{ character.character_name }}</h2>
+  <div class="xiv-hero-row" data-xiv-section="overview profile">
+    <section class="xiv-hero-card" aria-labelledby="xiv-character-name">
+      {% if character.portrait_url and not lodestone_profile.private %}
+      <img src="{{ character.portrait_url }}" alt="" aria-hidden="true" class="xiv-hero-back">
+      <img src="{{ character.portrait_url }}" alt="{{ character.character_name }}'s Lodestone portrait" class="xiv-hero-portrait">
+      {% elif character.avatar_url %}
+      <img src="{{ character.avatar_url }}" alt="{{ character.character_name }}'s Lodestone avatar" class="xiv-hero-portrait xiv-hero-avatar">
+      {% endif %}
+      <div class="xiv-hero-text">
+        {% if character.title %}<p class="ql-kicker">{{ character.title }}</p>{% endif %}
+        <h2 id="xiv-character-name">{{ character.character_name }}</h2>
+        <p>{{ character.world }}{% if character.datacenter %} &middot; {{ character.datacenter }}{% endif %}{% if character.free_company %} &middot; {{ character.free_company }}{% if character.fc_tag %} &lt;{{ character.fc_tag }}&gt;{% endif %}{% endif %}</p>
         {% if active_job or character.active_job or lodestone_profile.job_level %}
-        <p class="xiv-active-job mt-2 flex flex-wrap items-center gap-2 font-semibold">
+        <p class="xiv-active-job">
           {% if lodestone_profile.job_icon %}<img src="{{ lodestone_profile.job_icon }}" alt="" width="28" height="28">
           {% elif active_job.icon_url %}<img src="{{ active_job.icon_url }}" alt="" width="28" height="28">{% endif %}
           {% if active_job %}{{ active_job.name }}{% elif not lodestone_profile.job_icon %}{{ character.active_job|default:'' }}{% endif %}
           {% if lodestone_profile.job_level %}<span>Level {{ lodestone_profile.job_level }}</span>{% elif active_job.level %}<span>Level {{ active_job.level }}</span>{% endif %}
         </p>
-        {% endif %}
-        <p class="mt-2"><i class="fas fa-map-marker-alt mr-2" aria-hidden="true"></i>{{ character.world }}{% if character.datacenter %} · {{ character.datacenter }}{% endif %}</p>
-        {% if character.free_company %}
-        <p class="mt-1"><i class="fas fa-shield-alt mr-2" aria-hidden="true"></i>{% if character.fc_tag %}&lt;{{ character.fc_tag }}&gt; {% endif %}{{ character.free_company }}</p>
         {% endif %}
         {% if lodestone_profile.resources %}
         <dl class="xiv-sheet-resources" aria-label="Character resources">
@@ -132,25 +128,20 @@
           {% endfor %}
         </dl>
         {% endif %}
-        <div class="xiv-profile-actions mt-5 items-center">
-          <button type="button" data-csp-click="syncCharacter('{{ character.lodestone_id }}')" id="sync-btn"
-            class="xiv-cta rounded-lg px-4 py-3 text-sm font-bold disabled:opacity-60">Sync now</button>
-          <a href="https://na.finalfantasyxiv.com/lodestone/character/{{ character.lodestone_id }}/" class="text-sm text-blue-200 underline">View on Lodestone</a>
-          <a href="#character-sharing" class="text-sm text-blue-200 underline">Share Character</a>
+        <div class="ql-btns">
+          <button type="button" data-csp-click="syncCharacter('{{ character.lodestone_id }}')" id="sync-btn" class="ql-btn ql-btn-gold">Sync from Lodestone</button>
+          <a href="#character-sharing" class="ql-btn ql-btn-line">Share character</a>
+          <a href="https://na.finalfantasyxiv.com/lodestone/character/{{ character.lodestone_id }}/" class="ql-btn ql-btn-line">View on Lodestone</a>
         </div>
-        <p class="mt-2 text-sm">Last synced
+        <p class="xiv-hero-synced">Last synced
           <span id="sync-ago" data-timestamp="{{ character.last_synced_at|default_if_none:''|unlocalize }}">{% if character.last_synced_at %}recently{% else %}never{% endif %}</span>
         </p>
       </div>
-      <div class="xiv-character-stage">
-        {% if character.portrait_url and not lodestone_profile.private %}
-        <img src="{{ character.portrait_url }}" alt="{{ character.character_name }}'s Lodestone portrait" class="xiv-portrait">
-        {% elif character.avatar_url %}
-        <img src="{{ character.avatar_url }}" alt="{{ character.character_name }}'s Lodestone avatar" class="xiv-portrait-avatar">
-        {% endif %}
-      </div>
     </section>
+    {% include "questlog_web/partials/ffxiv_reset_window.html" %}
+  </div>
 
+  <div data-xiv-section="overview">
     {% if character.sync_status == 'private' %}
     <div class="px-5 pb-4">
       <div class="bg-yellow-900/20 border border-yellow-700/30 rounded-lg p-3 text-xs text-yellow-300">
@@ -169,9 +160,46 @@
     {% endif %}
   </div>
 
+  <div class="ql-stats xiv-sheet-stats xiv-sheet-totals" data-xiv-section="overview">
+    <a href="#tab-mounts" data-prevent-default data-csp-click="openCharacterCollection('mounts')" class="ql-win ql-stat"><span>Mounts</span><strong><b data-count="mounts">{{ character.mount_count }}</b>{% if mount_total %} <small>/ {{ mount_total }}</small>{% endif %}</strong></a>
+    <a href="#tab-minions" data-prevent-default data-csp-click="openCharacterCollection('minions')" class="ql-win ql-stat"><span>Minions</span><strong><b data-count="minions">{{ character.minion_count }}</b>{% if minion_total %} <small>/ {{ minion_total }}</small>{% endif %}</strong></a>
+    <a href="#tab-achievements" data-prevent-default data-csp-click="openCharacterCollection('achievements')" class="ql-win ql-stat"><span>Achievements</span><strong>{% if character.achievement_count %}{{ character.achievement_count }} <small>/ {{ character.achievement_total }}</small>{% else %}<small>Not synced</small>{% endif %}</strong></a>
+    <a href="{% url 'ffxiv_fc' %}#clears" class="ql-win ql-stat"><span>Duties cleared</span><strong>{{ duties_cleared|default:0 }}</strong></a>
+    {% if hub_journey %}<a href="{{ hub_journey.url }}" class="ql-win ql-stat"><span>Your Journey</span><strong class="ql-stat-text">{{ hub_journey.name }}</strong></a>{% else %}<a href="{% url 'ffxiv_journeys' %}" class="ql-win ql-stat"><span>Your Journey</span><strong class="ql-stat-text">Start one</strong></a>{% endif %}
+  </div>
+
+  <nav class="xiv-sheet-nav" id="xiv-sheet-nav" aria-label="Character sections">
+    <a href="#xiv-sheet-nav" data-prevent-default data-xiv-target="overview" data-csp-click="showCharacterSection('overview', true)" aria-current="true">Overview</a>
+    <a href="#xiv-profile-details" data-prevent-default data-xiv-target="profile" data-csp-click="showCharacterSection('profile', true)">Profile</a>
+    <a href="#xiv-gear" data-prevent-default data-xiv-target="gear" data-csp-click="showCharacterSection('gear', true)">Gear</a>
+    <a href="#xiv-job-overview" data-prevent-default data-xiv-target="jobs" data-csp-click="showCharacterSection('jobs', true)">Jobs</a>
+    <a href="#xiv-collections" data-prevent-default data-xiv-target="collections" data-csp-click="showCharacterSection('collections', true)">Collections</a>
+  </nav>
+
   <div class="xiv-sheet-grid" id="xiv-sheet-grid">
+    <section id="xiv-job-overview" data-xiv-section="overview jobs" class="xiv-profile-panel xiv-sheet-jobs" aria-labelledby="xiv-jobs-heading">
+      <header class="xiv-box-head"><h2 id="xiv-jobs-heading">Jobs</h2>
+      {% if jobs_by_role %}<div class="xiv-chips-row" role="group" aria-label="Filter jobs by role">
+        <button type="button" data-xiv-job-role="" aria-pressed="true">All</button>
+        {% for role, jobs in jobs_by_role %}<button type="button" data-xiv-job-role="{{ role }}" aria-pressed="false">{{ role }}</button>{% endfor %}
+      </div>{% endif %}</header>
+      {% if jobs_by_role %}
+      <ul class="xiv-job-bars">
+        {% for role, jobs in jobs_by_role %}{% for job in jobs %}
+        <li data-xiv-role="{{ role }}">
+          {% if job.icon_url %}<img src="{{ job.icon_url }}" width="34" height="34" alt="" loading="lazy">{% else %}<span class="xiv-job-fallback" aria-hidden="true">{{ job.name|slice:":3" }}</span>{% endif %}
+          <span class="xiv-job-line"><span><strong>{{ job.name }}</strong><b>{% if job.level %}{{ job.level }}{% else %}-{% endif %}</b></span>
+          <progress class="ql-meter" max="100" value="{{ job.level|default:0 }}" aria-label="{{ job.name }} {% if job.level %}level {{ job.level }}{% else %}not unlocked{% endif %}"></progress></span>
+        </li>
+        {% endfor %}{% endfor %}
+      </ul>
+      <a href="#panel-jobs" data-prevent-default data-csp-click="openCharacterCollection('jobs')" class="xiv-sheet-link">View job details <span aria-hidden="true">→</span></a>
+      {% else %}
+      <p class="xiv-sheet-note">Use Sync from Lodestone to load your job levels.</p>
+      {% endif %}
+    </section>
     <section id="xiv-gear" data-xiv-section="overview gear" class="xiv-profile-panel xiv-sheet-gear" aria-labelledby="xiv-gear-heading">
-      <h2 id="xiv-gear-heading"><i class="fas fa-shield-alt" aria-hidden="true"></i> Gear</h2>
+      <h2 id="xiv-gear-heading">Equipped gear</h2>
       {% if lodestone_profile.gear %}
       <ul class="xiv-equipment">
         {% for item in lodestone_profile.gear %}
@@ -198,79 +226,11 @@
       {% elif lodestone_profile.private %}
       <p class="xiv-sheet-note">This profile is private on Lodestone.</p>
       {% else %}
-      <p class="xiv-sheet-note">Use Sync now to load your equipped gear from Lodestone.</p>
+      <p class="xiv-sheet-note">Use Sync from Lodestone to load your equipped gear from Lodestone.</p>
       {% endif %}
     </section>
-    <section id="xiv-job-overview" data-xiv-section="overview jobs" class="xiv-profile-panel xiv-sheet-jobs" aria-labelledby="xiv-jobs-heading">
-      <h2 id="xiv-jobs-heading"><i class="fas fa-compass" aria-hidden="true"></i> Jobs</h2>
-      {% for role, jobs in jobs_by_role %}
-      {% if forloop.first %}<div class="xiv-job-groups">{% endif %}
-      <div class="xiv-job-group">
-        <h3>{{ role }}</h3>
-        <ul>
-          {% for job in jobs %}
-          <li title="{{ job.name }}">
-            {% if job.icon_url %}<img src="{{ job.icon_url }}" width="28" height="28" alt="{{ job.name }}">
-            {% else %}<span class="xiv-job-fallback" aria-label="{{ job.name }}">{{ job.name|slice:":3" }}</span>{% endif %}
-            <span aria-label="{% if job.level %}Level {{ job.level }}{% else %}Unleveled{% endif %}">{{ job.level|default:"–" }}</span>
-          </li>
-          {% endfor %}
-        </ul>
-      </div>
-      {% if forloop.last %}</div>{% endif %}
-      {% empty %}
-      <p class="xiv-sheet-note">Use Sync now to load your job levels.</p>
-      {% endfor %}
-      {% if jobs_by_role %}<a href="#panel-jobs" data-prevent-default data-csp-click="openCharacterCollection('jobs')" class="xiv-sheet-link">View job details <span aria-hidden="true">→</span></a>{% endif %}
-    </section>
-  </div>
-
-  <div class="xiv-collection-summary xiv-sheet-totals" data-xiv-section="overview">
-    <a href="#tab-mounts" data-prevent-default data-csp-click="openCharacterCollection('mounts')"><i class="fas fa-horse" aria-hidden="true"></i> <strong data-count="mounts">{{ character.mount_count }}</strong> Mounts <span aria-hidden="true">→</span></a>
-    <a href="#tab-minions" data-prevent-default data-csp-click="openCharacterCollection('minions')"><i class="fas fa-paw" aria-hidden="true"></i> <strong data-count="minions">{{ character.minion_count }}</strong> Minions <span aria-hidden="true">→</span></a>
-  </div>
-  <div data-xiv-section="overview">
-    {% include "questlog_web/partials/ffxiv_community_preview.html" with preview=community_preview only %}
-  </div>
-  <details id="character-sharing" data-xiv-section="overview" class="xiv-character-panel xiv-community">
-    <summary class="font-semibold text-violet-200">Share Character</summary>
-    <div class="mt-3">
-      <p class="text-sm text-gray-300">Share this link to your public Lodestone profile on QuestLog.</p>
-      <label class="sr-only" for="xiv-character-share-url">Public character link</label>
-      <div class="xiv-directory-form mt-2">
-        <input id="xiv-character-share-url" value="{{ request.scheme }}://{{ request.get_host }}{% url 'ffxiv_public_character' character.lodestone_id %}" readonly>
-        <button type="button" id="xiv-copy-character">Copy link</button>
-        <a class="self-end underline text-sm text-blue-200" href="{% url 'ffxiv_public_character' character.lodestone_id %}">View public profile</a>
-      </div>
-      <p id="xiv-copy-status" role="status" class="mt-2 text-sm"></p>
-    </div>
-  </details>
-
-  <section id="xiv-profile-details" data-xiv-section="profile" class="xiv-profile-panel xiv-attribute-sheet hidden" aria-labelledby="xiv-profile-heading">
-    <header class="xiv-attribute-heading">
-      {% if character.avatar_url %}<img class="xiv-attribute-avatar" src="{{ character.avatar_url }}" width="56" height="56" alt="">{% endif %}
-      <div>
-        <h2 id="xiv-profile-heading">{{ character.character_name }}</h2>
-        <p class="xiv-attribute-job">
-          {% if lodestone_profile.job_icon %}<img src="{{ lodestone_profile.job_icon }}" width="24" height="24" alt="">
-          {% elif active_job.icon_url %}<img src="{{ active_job.icon_url }}" width="24" height="24" alt="">{% endif %}
-          {% if active_job %}<span>{{ active_job.name }}</span>{% elif character.active_job %}<span>{{ character.active_job }}</span>{% endif %}
-          {% if lodestone_profile.job_level %}<span>Level {{ lodestone_profile.job_level }}</span>{% elif active_job.level %}<span>Level {{ active_job.level }}</span>{% endif %}
-        </p>
-        <p>{{ character.world }}{% if character.datacenter %} · {{ character.datacenter }}{% endif %}</p>
-      </div>
-      {% if lodestone_profile.resources %}
-      <dl class="xiv-sheet-resources" aria-label="Character resources">
-        {% for resource in lodestone_profile.resources %}
-        <div><dt>{{ resource.label }}</dt><dd>{{ resource.value }}</dd></div>
-        {% endfor %}
-      </dl>
-      {% endif %}
-    </header>
-
-    <div class="xiv-attribute-columns">
-      <section aria-labelledby="xiv-attributes-heading">
-        <h3 id="xiv-attributes-heading" class="xiv-attribute-title">Character attributes</h3>
+    <section id="xiv-profile-details" data-xiv-section="overview profile" class="xiv-profile-panel" aria-labelledby="xiv-attributes-heading">
+      <h2 id="xiv-attributes-heading">Attributes</h2>
         {% if attribute_groups %}
         <div class="xiv-attribute-groups">
           {% for group in attribute_groups %}
@@ -287,12 +247,11 @@
         {% elif lodestone_profile.private %}
         <p class="xiv-sheet-note">This profile is private on Lodestone.</p>
         {% else %}
-        <p class="xiv-sheet-note">Use Sync now to load your public attributes from Lodestone.</p>
+        <p class="xiv-sheet-note">Use Sync from Lodestone to load your public attributes from Lodestone.</p>
         {% endif %}
-      </section>
-
-      <section aria-labelledby="xiv-background-heading">
-        <h3 id="xiv-background-heading" class="xiv-attribute-title">Character background</h3>
+    </section>
+    <section data-xiv-section="overview profile" class="xiv-profile-panel" aria-labelledby="xiv-background-heading">
+      <h2 id="xiv-background-heading">Background</h2>
         <dl class="xiv-profile-badges">
           {% if character.free_company %}
           <div><dt><i class="fas fa-flag xiv-background-icon" aria-hidden="true"></i> Free Company</dt><dd>{{ character.free_company }}</dd></div>
@@ -311,9 +270,26 @@
         </dl>
         {% if lodestone_profile.stale %}<p class="mt-3 text-sm text-amber-200">Showing the last available Lodestone snapshot.</p>{% endif %}
         {% if lodestone_profile.fetched_at %}<p class="mt-3 text-sm text-gray-300">Profile updated {{ lodestone_profile.fetched_at|date:"M j, Y, g:i a T" }}</p>{% endif %}
-      </section>
+    </section>
+  </div>
+
+  <div data-xiv-section="overview">
+    {% include "questlog_web/partials/ffxiv_community_preview.html" with preview=community_preview only %}
+  </div>
+  <details id="character-sharing" data-xiv-section="overview" class="xiv-character-panel xiv-community">
+    <summary class="font-semibold text-violet-200">Share Character</summary>
+    <div class="mt-3">
+      <p class="text-sm text-gray-300">Share this link to your public Lodestone profile on QuestLog.</p>
+      <label class="sr-only" for="xiv-character-share-url">Public character link</label>
+      <div class="xiv-directory-form mt-2">
+        <input id="xiv-character-share-url" value="{{ request.scheme }}://{{ request.get_host }}{% url 'ffxiv_public_character' character.lodestone_id %}" readonly>
+        <button type="button" id="xiv-copy-character">Copy link</button>
+        <a class="self-end underline text-sm text-blue-200" href="{% url 'ffxiv_public_character' character.lodestone_id %}">View public profile</a>
+      </div>
+      <p id="xiv-copy-status" role="status" class="mt-2 text-sm"></p>
     </div>
-  </section>
+  </details>
+
   <div data-xiv-section="collections" class="hidden">
   <section id="xiv-collections" class="xiv-profile-panel" aria-labelledby="xiv-collections-heading">
     <h2 id="xiv-collections-heading" class="mb-3 text-xl font-bold text-white">Collections</h2>
@@ -1362,8 +1338,8 @@ function showCharacterSection(section, revealNavigation = false) {
   }
   const grid = document.getElementById('xiv-sheet-grid');
   if (grid) {
-    grid.classList.toggle('hidden', !['overview', 'gear', 'jobs'].includes(section));
-    grid.classList.toggle('xiv-single-panel', section !== 'overview');
+    grid.classList.toggle('hidden', !['overview', 'profile', 'gear', 'jobs'].includes(section));
+    grid.classList.toggle('xiv-single-panel', ['gear', 'jobs'].includes(section));
   }
   document.querySelectorAll('#xiv-sheet-nav a').forEach(link => {
     const selected = link.dataset.xivTarget === section;
@@ -1371,6 +1347,18 @@ function showCharacterSection(section, revealNavigation = false) {
   });
   if (revealNavigation) document.getElementById('xiv-sheet-nav')?.scrollIntoView({block: 'start'});
 }
+
+document.addEventListener('click', event => {
+  const chip = event.target.closest('[data-xiv-job-role]');
+  if (!chip) return;
+  const role = chip.dataset.xivJobRole;
+  document.querySelectorAll('[data-xiv-job-role]').forEach(button => {
+    button.setAttribute('aria-pressed', button === chip ? 'true' : 'false');
+  });
+  document.querySelectorAll('[data-xiv-role]').forEach(row => {
+    row.hidden = Boolean(role) && row.dataset.xivRole !== role;
+  });
+});
 
 function openCharacterCollection(tab) {
   showCharacterSection('collections', true);
