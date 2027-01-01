@@ -46,8 +46,10 @@ class LookupGateTests(TestCase):
         path.write_bytes(content)
         return dict(path=name, sha256=sha256(content).hexdigest())
 
-    def release(self, game):
+    def release(self, game, *, shared_path=None):
         entries = [self.write_pin(f"app/{game}.py", b"# fixture")]
+        if shared_path is not None:
+            entries.append(dict(path=shared_path, sha256=sha256((self.root / shared_path).read_bytes()).hexdigest()))
         lookup = pins.public_lookup(game, "public")
         if lookup:
             prefix = (pins.LOOKUP_ROOT + game if game == "elden_ring" else
@@ -98,6 +100,25 @@ class LookupGateTests(TestCase):
         self.assertTrue(self.verify())
         (self.root / "app/ffxiv.py").write_bytes(b"changed")
         self.assertFalse(gate.validate_release_files(self.root, self.documents))
+
+    def test_shared_site_change_blocks_all_four_games(self):
+        shared = "app/questlog_web/views_pages.py"
+        self.write_pin(shared, b"# layout A")
+
+        def registry():
+            return {game: self.release(game, shared_path=shared) for game in gate.GAMES}
+
+        old = registry()
+        self.assertEqual(sum(len(json.loads(raw)["files"]) for raw in old.values()), 6)
+        self.assertTrue(gate.validate_release_files(self.root, old))
+        page = self.root / shared
+        redesigned = b"# layout B"  # same byte count, different digest
+        page.write_bytes(redesigned)
+        self.assertFalse(gate.validate_release_files(self.root, old))
+        for game in gate.GAMES:
+            self.assertIn(f"FAIL {game}: native_dependency_changed", self.output.getvalue())
+        self.assertTrue(gate.validate_release_files(self.root, registry()))
+        self.assertEqual(page.read_bytes(), redesigned)
 
     def test_missing_game_or_inventory(self):
         self.assertFalse(gate.validate_registry_games({}))

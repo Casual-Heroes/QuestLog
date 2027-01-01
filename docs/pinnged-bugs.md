@@ -490,3 +490,41 @@ Pinned by LookupGateTests.test_world_guard_refuses_introspection_drift and
 the extracted-tree check in deploy/bin/check-alfador-lookup-continuity.py.
 Include both world data directories and the reviewed world-release.json
 in offline validation. Restore matching code and registry together.
+
+### January 1, 2027 UTC · Redesign blocked public research across all games
+
+**Open in production.** The registry still described PR #256. Redesign
+changes starting with #259 modified 39 pinned Python files and added eight
+through #270. All four public starts returned `native_dependency_changed`.
+FFXIV disappeared from public discovery even though its separate world
+manifest still passed. No pinned game data differed.
+
+**Required on every site update, including layout work.** Keep development
+branches out of the serving checkout. Compare the exact release with the
+reviewed Git tree before updating inventories. Review changed, added and
+removed Python paths, including tests. Check all four full inventories and
+both lookup inventories against the four matching registry documents.
+Never regenerate pins from an unreviewed working tree. Preserve the deployed
+design and application logic when correcting stale inventories.
+
+Run `LookupGateTests.test_shared_site_change_blocks_all_four_games` in
+`scripts/security/test_lookup_continuity.py` and the public research
+deployment gate in AGENTS.md. Check installed files again after activation.
+Require FFXIV search and record in public discovery, the separate six-operation
+world manifest, and fresh Core search-to-record receipts for all four games.
+The isolated before/after replay in
+`runtime_data/reviews/20270101-redesign-research02/start.log` confirmed
+that matching inventories restore admission on the same redesigned tree.
+The Public research continuity CI job exercises the synthetic regression.
+Server A must still check the full release with the installed inventories.
+
+### January 1, 2027 UTC · Tracker checksums lag the Journey redesign
+
+**Owner-approved checksum correction pending activation.** The PR #270 tree fails
+`bash deploy/bin/check-ffxiv-tracker-continuity` for
+`app/ffxiv/static/ffxiv_journeys/workspace.20261113-1.css` and
+`app/ffxiv/templates/questlog_web/ffxiv_journeys.html`. Styling changed
+and the Journey page includes shared FFXIV navigation. The served CSS
+matches the redesigned source. The owner approved the exact CSS and
+template pins for the unchanged PR #270 tree. Verify both Tracker gates
+on each release. This is separate from public research admission.
