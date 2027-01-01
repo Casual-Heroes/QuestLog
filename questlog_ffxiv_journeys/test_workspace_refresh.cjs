@@ -79,6 +79,7 @@ process.exitCode = 1;
   await deliver();
   const initial = gearRows.childNodes;
   assert.equal(initial[0].childNodes[1].childNodes[0].src, '/ffxiv/companion/assets/item/1/');
+  assert.equal(initial[0].childNodes[1].href, '/ffxiv/items/1/');
   assert.equal(initial[1].childNodes[1].textContent, 'Empty');
   const inline = (at, details) => ({...live, server_now: at, clock: {...live.clock, seconds: at}, revision: String(at),
     companion: {...companion, gear: {...companion.gear, character_label: 'Fixture',
@@ -89,6 +90,20 @@ process.exitCode = 1;
     assert.equal(gearRows.childNodes, initial);
     assert.equal(pending.length, 0);
     assert.equal(status('xiv-companion-character'), 'Fixture');
+  }
+  const invalid = ['0', '01', '-1', '1.5', '1e3', '12?x', '12#x', '12/extra', '%31', '9007199254740993'];
+  const paths = invalid.map(id => ['/ffxiv/items/' + id + '/', '/ffxiv/companion/assets/item/' + id + '/']);
+  paths.push(['https://example.invalid/1/', '//example.invalid/1/'],
+    [['/ffxiv/items/1/'], ['/ffxiv/companion/assets/item/1/']]);
+  const malformed = paths.map(([detail_href, icon_href]) => ({
+    ...slots[0], item: {name: 'Unlinked item', detail_href, icon_href},
+  }));
+  await poll(200, inline(105, malformed));
+  assert.equal(gearRows.childNodes.length, malformed.length);
+  for (const row of gearRows.childNodes) {
+    assert.equal(row.childNodes[1].textContent, 'Unlinked item');
+    assert.equal(row.childNodes[1].href, undefined);
+    assert.equal(row.childNodes[1].childNodes.length, 0);
   }
   now = 6000;
   await poll(200, {...live, revision:'legacy', server_now:106, companion:{...companion,

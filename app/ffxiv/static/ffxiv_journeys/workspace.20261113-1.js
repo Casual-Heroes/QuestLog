@@ -229,6 +229,14 @@
     text('xiv-area', context?.area || 'Location unknown');
   }
   let gearRequest = null, gearResult = null, lastGear = null, gearRendered = '';
+  function gearItemId(path, prefix) {
+    if (typeof path !== 'string' || !path.startsWith(prefix) || !path.endsWith('/')) return null;
+    const digits = path.slice(prefix.length, -1);
+    if (!/^[1-9][0-9]*$/.test(digits)) return null;
+    const id = Number(digits);
+    return Number.isSafeInteger(id) ? id : null;
+  }
+
   function companion(fresh) {
     const value = current.companion;
     const collections = node('xiv-companion-collections');
@@ -303,13 +311,15 @@
       const row = make('li', 'xiv-item-card');
       const item = slot.item;
       row.append(make('strong', '', slot.label));
-      const detail = /^\/ffxiv\/items\/[1-9][0-9]*\/$/.test(item?.detail_href || '');
+      const detail = gearItemId(item?.detail_href, '/ffxiv/items/');
+      const icon = gearItemId(item?.icon_href, '/ffxiv/companion/assets/item/');
       const name = make(detail ? 'a' : 'span', 'xiv-item-card-link',
         item ? item.name || 'Item name unavailable' : 'Empty');
-      if (detail) name.href = item.detail_href;
-      if (/^\/ffxiv\/companion\/assets\/item\/[1-9][0-9]*\/$/.test(item?.icon_href || '')) {
+      if (detail) name.href = '/ffxiv/items/' + detail + '/';
+      if (icon) {
         const art = make('img', '');
-        art.src = item.icon_href; art.alt = ''; art.height = 36; art.width = 36;
+        art.src = '/ffxiv/companion/assets/item/' + icon + '/';
+        art.alt = ''; art.height = 36; art.width = 36;
         name.prepend(art);
       }
       row.append(name);

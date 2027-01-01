@@ -11,6 +11,7 @@ import django
 from django.conf import settings
 
 REQUIRED = {
+    "test_exact_google_consent_endpoint",
     "test_exact_callback_owner_browser_and_single_use",
     "test_independent_disconnect_and_same_mailbox",
     "test_sends_one_due_reminder_only_to_verified_mailbox",

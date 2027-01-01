@@ -1,11 +1,10 @@
 """Offline regression checks for reminder delivery, owner access and timing."""
 
-from html import unescape
-import re
 from types import SimpleNamespace
 from urllib.parse import parse_qs, urlsplit
 from unittest.mock import patch
 
+from bs4 import BeautifulSoup
 from django.http import Http404
 from django.template.loader import render_to_string
 from app.alfador_ai import (
@@ -21,6 +20,25 @@ from app.alfador_ai.gmail_oauth import Grant, SCOPES
 from app.alfador_ai import tests as support
 from cryptography.fernet import Fernet
 from secrets import token_urlsafe
+
+
+def consent_query(html: str) -> dict[str, list[str]]:
+    anchors = BeautifulSoup(html, "html.parser").select("main a[href]")
+    links = [a["href"] for a in anchors if a.get_text(strip=True) == "Continue to Google"]
+    if len(links) != 1:
+        raise AssertionError("Expected exactly one Google consent link")
+    link = links[0]
+    if not link.isascii() or not link.isprintable() or link != link.strip():
+        raise AssertionError("Invalid consent link")
+    parsed = urlsplit(link)
+    if (
+        parsed.scheme != "https"
+        or parsed.netloc != "accounts.google.com"
+        or parsed.path != "/o/oauth2/v2/auth"
+        or "#" in link
+    ):
+        raise AssertionError("Unexpected Google consent endpoint")
+    return parse_qs(parsed.query)
 
 
 class ReminderGmailTests(SimpleTestCase):
@@ -94,17 +112,29 @@ class ReminderGmailTests(SimpleTestCase):
         )
         return gmail_views.manage(req)
 
+    def test_exact_google_consent_endpoint(self):
+        def anchor(url):
+            return f'<main><a href="{url}">Continue to Google</a></main>'
+
+        url = "https://accounts.google.com/o/oauth2/v2/auth?state=demo&amp;scope=email"
+        self.assertEqual(consent_query(anchor(url)), {"state": ["demo"], "scope": ["email"]})
+        for other in (
+            "accounts-google.com", "accounts.google-com", "accounts.google.com.invalid",
+            "accounts.google.com@other.invalid", "accounts.google.com:444", "accounts.\tgoogle.com",
+        ):
+            with self.subTest(host=other), self.assertRaises(AssertionError):
+                consent_query(anchor(url.replace("accounts.google.com", other)))
+        for invalid in (url.replace("https:", "http:"), url.replace("/auth?", "/other?"), url + "#fragment"):
+            with self.assertRaises(AssertionError):
+                consent_query(anchor(invalid))
+        with self.assertRaises(AssertionError):
+            consent_query(anchor(url) * 2)
+
     def connect(self, capability):
         response = self.manage("connect", capability)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response["Referrer-Policy"], "no-referrer")
-        match = re.search(
-            r'href="(https://accounts.google.com/[^"]+)"', response.content.decode()
-        )
-        if match is None:
-            raise AssertionError("Missing consent link")
-        link = unescape(match.group(1))
-        query = parse_qs(urlsplit(link).query)
+        query = consent_query(response.content.decode())
         self.assertEqual(query["redirect_uri"], [gmail_views.CALLBACK])
         self.assertEqual(query["scope"], ["openid email " + SCOPES[capability]])
         return query["state"][0]
