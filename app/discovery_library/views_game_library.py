@@ -10,6 +10,7 @@ from django.core.cache import cache
 from django.http import JsonResponse, HttpResponseRedirect
 from django.shortcuts import render
 from django.views.decorators.http import require_http_methods
+from django_ratelimit.core import is_ratelimited
 from django_ratelimit.decorators import ratelimit
 
 from app.db import get_db_session
@@ -17,6 +18,7 @@ from app.utils.secure_http import steam_api_get
 from sqlalchemy import text, or_, func
 from app.questlog_web.models import PlatformType, WebUserGame, WebUser, WebNotification, WebCommunity, WebSteamAchievement, WebSteamAchievementShowcase, WebFollow
 from app.questlog_web.helpers import web_login_required, add_web_user_context, api_login_required, safe_int
+from app.questlog_web.game_identity import game_cover
 from app.questlog_web.game_artwork import (
     _IGDB_CACHE_MAX_AGE,
     cache_igdb_artwork,
@@ -1264,11 +1266,24 @@ def _cover_redirect(url, *, max_age):
     return response
 
 
-@ratelimit(key='ip', rate='240/h', method='GET', block=True)
+def _remote_art_limited(request, group, rate):
+    """Count only requests that leave QuestLog; stored art is always served."""
+    return is_ratelimited(
+        request=request, group=group, key='ip', rate=rate,
+        method='GET', increment=True,
+    )
+
+
 @require_http_methods(["GET"])
 def api_igdb_artwork(request, variant, image_id, extension):
     """Cache a constrained IGDB image once, then use QuestLog media storage."""
-    local_url = cache_igdb_artwork(variant, image_id, extension)
+    local_url = cache_igdb_artwork(
+        variant, image_id, extension, download=False,
+    )
+    if not local_url and not _remote_art_limited(
+        request, 'game-artwork.igdb-download', '240/h',
+    ):
+        local_url = cache_igdb_artwork(variant, image_id, extension)
     response = HttpResponseRedirect(local_url or _GENERIC_COVER_FALLBACK)
     response['Cache-Control'] = (
         f'public, max-age={_IGDB_CACHE_MAX_AGE}, immutable'
@@ -1321,7 +1336,6 @@ def _best_igdb_cover(results, requested_name, steam_app_id=None):
     return with_cover[0]
 
 
-@ratelimit(key='ip', rate='60/h', method='GET', block=True)
 @require_http_methods(["GET"])
 def api_cover_fallback(request):
     """GET /api/library/cover-fallback/?name=X&sid=Y
@@ -1332,6 +1346,10 @@ def api_cover_fallback(request):
     steam_app_id = safe_int(request.GET.get('sid'), None)
     if not name:
         return JsonResponse({'error': 'name required'}, status=400)
+
+    local_cover = game_cover(name)
+    if local_cover:
+        return _cover_redirect(local_cover, max_age=60 * 60 * 24)
 
     cache_key = f'{name.casefold()}:{steam_app_id or ""}'
     if cache_key in _cover_fallback_cache:
@@ -1348,7 +1366,8 @@ def api_cover_fallback(request):
     persistent_result = cache.get(persistent_key)
     if isinstance(persistent_result, dict) and 'url' in persistent_result:
         url = persistent_result.get('url') or None
-        _cover_fallback_cache[cache_key] = url
+        if url:
+            _cover_fallback_cache[cache_key] = url
         return _cover_redirect(
             url,
             max_age=(
@@ -1356,6 +1375,9 @@ def api_cover_fallback(request):
                 if url else _COVER_MISS_CACHE_SECONDS
             ),
         )
+
+    if _remote_art_limited(request, 'game-artwork.igdb-search', '120/h'):
+        return _cover_redirect('', max_age=60)
 
     url = None
     try:
@@ -1379,7 +1401,9 @@ def api_cover_fallback(request):
     except Exception:
         pass
 
-    _cover_fallback_cache[cache_key] = url
+    # Misses live only in the shared cache, so they expire and are retried.
+    if url:
+        _cover_fallback_cache[cache_key] = url
     cache.set(
         persistent_key,
         {'url': url or ''},

@@ -40,7 +40,7 @@ _LANDING_GAME_CAPABILITIES = {
     'elden_ring_reforged': {
         'name': 'Elden Ring Reforged', 'aliases': ['elden ring reforged'],
         'hub_href': '/soulslike/err/',
-        'cover_url': '/static/questlog_web/hub-covers/elden-ring-reforged.625ba6992461.webp',
+        'cover_url': '/static/questlog_web/hub-covers/elden-ring-reforged-portrait.aea489c5e365.webp',
         'badge': 'Live Tracking',
         'capabilities': [*_ELDEN_RING_CARD_TOOLS, 'LIVE Tracking'],
         'destination': 'soulslike', 'label': 'Elden Ring Reforged Journey tools',
@@ -53,8 +53,7 @@ _LANDING_GAME_CAPABILITIES = {
     'elden_ring_vins': {
         'name': 'Elden Ring Vins', 'aliases': ['elden ring vins', 'vins'],
         'hub_href': '/soulslike/elden-ring-vins/',
-        'cover_url': '/static/questlog_web/vins.0366f4e9a9d9.webp',
-        'art_fit': 'contain',
+        'cover_url': '/static/questlog_web/hub-covers/elden-ring-vins-portrait.c1caf9475ec7.webp',
         'badge': 'Journey + Build',
         'capabilities': list(_ELDEN_RING_CARD_TOOLS),
         'destination': 'soulslike', 'label': 'Elden Ring Vins tools',
@@ -69,8 +68,10 @@ _LANDING_GAME_CAPABILITIES = {
     'elden_ring_convergence': {
         'name': 'Elden Ring The Convergence', 'aliases': ['elden ring convergence', 'the convergence'],
         'hub_href': '/soulslike/elden-ring-convergence/',
-        'cover_url': '/static/questlog_web/convergence.0c6caa4848a6.jpg',
-        'art_fit': 'contain', 'art_backdrop': True,
+        'cover_url': (
+            '/static/questlog_web/hub-covers/'
+            'elden-ring-convergence-portrait.8283c80db9fe.webp'
+        ),
         'badge': 'Journey + Build', 'capabilities': list(_ELDEN_RING_CARD_TOOLS),
         'destination': 'soulslike', 'label': 'The Convergence reference',
         'copy': 'Explore Convergence equipment and spells. Live tracking coming soon.',

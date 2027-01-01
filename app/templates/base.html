@@ -48,7 +48,7 @@
   {% block combobox_assets %}{% endblock %}
   <meta name="csp-nonce" content="{{ request.csp_nonce }}">
   <meta name="csrf-token" content="{{ csrf_token }}">
-  <script src="{% static 'questlog_web/csp_event_bindings.js' %}?v=d1a220b2599b"></script>
+  <script src="{% static 'questlog_web/csp_event_bindings.js' %}?v=5c2be878fb97"></script>
   <script src="{% static 'js/csrf.js' %}?v=20260912-1"></script>
   <style nonce="{{ request.csp_nonce }}">[x-cloak] { display: none !important; }</style>
   {% block alpine_js %}<script nonce="{{ request.csp_nonce }}" defer src="{% static 'vendor/alpine-csp/alpine-csp-3.14.1.min.js' %}"></script>{% endblock %}

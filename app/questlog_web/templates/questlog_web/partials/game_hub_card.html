@@ -2,8 +2,8 @@
 {% static "questlog_web/img/game-cover-placeholder.svg" as cover_fallback %}
 <article class="ql-tile ql-g-{{ hub.key }}" data-hub-kind="{{ hub.kind }}">
   <img src="{{ hub.cover_url }}" alt="" aria-hidden="true" class="ql-tile-back">
-  <a href="{{ hub.hub_href }}" class="ql-tile-art{% if hub.key == 'elden_ring_convergence' or hub.art_fit == 'contain' %} ql-art-wide{% endif %}"{% if hub.is_locked %} aria-label="{{ hub.name }} - VIP or staff access required"{% endif %}>
-    <img src="{{ hub.cover_url }}" alt="{{ hub.name }} cover" data-hub-cover data-image-fallback="{{ cover_fallback }}"{% if hub.key == 'elden_ring_convergence' %} width="1920" height="1080"{% endif %}>
+  <a href="{{ hub.hub_href }}" class="ql-tile-art"{% if hub.is_locked %} aria-label="{{ hub.name }} - VIP or staff access required"{% endif %}>
+    <img src="{{ hub.cover_url }}" alt="{{ hub.name }} cover" data-hub-cover data-image-fallback="{{ cover_fallback }}">
   </a>
   <div class="ql-tile-body">
     {% if hub.kind %}<span class="ql-kicker">{{ hub.kind }}</span>{% endif %}

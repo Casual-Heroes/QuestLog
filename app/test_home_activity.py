@@ -127,3 +127,26 @@ class HomeActivityTests(SimpleTestCase):
         self.assertEqual(game_hub_key('Some Other Game'), '')
         self.assertEqual(game_cover('Some Other Game'), '')
         self.assertNotEqual(game_cover('Elden Ring'), game_cover('Elden Ring Reforged'))
+
+    def test_feed_strip_changes_on_each_visit_and_skips_removed_journeys(self):
+        self.add_user(1)
+        for run_id in (1, 2, 102):
+            self.add_run(run_id, 1)
+        session = {}
+        shown = []
+        with patch.multiple(
+            home_activity,
+            load_open_groups=lambda limit: [{'url': '/lfg/only/'}],
+            load_public_builds=lambda limit: [{'url': '/a'}, {'url': '/b'}, {'url': '/c'}],
+            load_live_player=lambda: None,
+        ):
+            for _ in range(20):
+                shown.append(home_activity.build_feed_strip(session))
+
+        journeys = [strip['journey']['name'] for strip in shown]
+        builds = [strip['build']['url'] for strip in shown]
+        self.assertEqual(set(journeys), {'Run 1', 'Run 2'})
+        for picks in (journeys, builds):
+            self.assertTrue(all(a != b for a, b in zip(picks, picks[1:])))
+        # A single open group stays visible instead of disappearing.
+        self.assertEqual(shown[-1]['group']['url'], '/lfg/only/')

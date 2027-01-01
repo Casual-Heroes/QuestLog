@@ -76,7 +76,7 @@ SOULSLIKE_GAMES = (
     ),
     SoulslikeGameProfile(
         key='erv', name='Elden Ring Vins', short_name='Vins',
-        cover_url='/static/questlog_web/vins.0366f4e9a9d9.webp',
+        cover_url='/static/questlog_web/hub-covers/elden-ring-vins-portrait.c1caf9475ec7.webp',
         route_name='questlog_web_soulslike_erv', status='Private preview',
         status_tone='preview', accent='teal',
         summary='Explore the isolated Vins 1.9.1 equipment, bosses, NPC dialogue and verified placements.',
@@ -95,7 +95,10 @@ SOULSLIKE_GAMES = (
         steam_app_id=None, discovery_aliases=('elden ring convergence', 'elden ring the convergence', 'the convergence'),
         tools=(SoulslikeTool('Convergence hub', 'questlog_web_soulslike_convergence'),
                SoulslikeTool('Game database', 'questlog_web_database_convergence', icon='fa-table-list')),
-        cover_url='/static/questlog_web/convergence.a7dc85ccbe02.webp',
+        cover_url=(
+            '/static/questlog_web/hub-covers/'
+            'elden-ring-convergence-portrait.8283c80db9fe.webp'
+        ),
     ),
     SoulslikeGameProfile(
         key='no_rest_for_the_wicked',

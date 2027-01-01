@@ -5,6 +5,7 @@ shared by a discoverable account, and a group must be listed on the network.
 """
 
 import logging
+import random
 import time
 from urllib.parse import urlencode
 
@@ -19,6 +20,11 @@ from .game_identity import game_cover, game_hub_key
 from .models import WebLFGGroup, WebUser
 
 logger = logging.getLogger(__name__)
+
+_FEED_STRIP_POOL = 30
+_FEED_STRIP_SESSION_KEY = 'feed_strip_shown'
+# Journeys the site owner has taken off the Feed strip.
+_FEED_STRIP_HIDDEN_JOURNEYS = frozenset({'/soulslike/runs/public-102/'})
 
 _SESSIONS = table(
     'sl_collection_sessions',
@@ -155,9 +161,9 @@ def load_open_groups(limit=3):
         return []
 
 
-def load_latest_build():
-    """Return the newest public Elden Ring or Reforged build."""
-    newest = None
+def load_public_builds(limit=3):
+    """Return the newest public Elden Ring and Reforged builds."""
+    found = []
     try:
         with get_db_session() as db:
             for table_name, label, game_key in (
@@ -167,7 +173,7 @@ def load_latest_build():
                 builds = table(table_name, *(column(name) for name in (
                     'user_id', 'name', 'share_token', 'is_public', 'updated_at',
                 )))
-                row = db.execute(
+                rows = db.execute(
                     select(builds.c.name, builds.c.share_token, builds.c.updated_at)
                     .select_from(builds.join(
                         WebUser.__table__, WebUser.id == builds.c.user_id,
@@ -181,25 +187,22 @@ def load_latest_build():
                         WebUser.allow_discovery == True,  # noqa: E712
                     )
                     .order_by(builds.c.updated_at.desc())
-                    .limit(1)
-                ).mappings().first()
-                if row and (
-                    newest is None
-                    or (row['updated_at'] or 0) > newest['updated_at']
-                ):
-                    newest = {
-                        'name': row['name'] or 'Untitled build',
-                        'game_label': label,
-                        'updated_at': row['updated_at'] or 0,
-                        'cover_url': game_cover(label),
-                        'url': '/soulslike/builder/?' + urlencode({
-                            'view': row['share_token'], 'game': game_key,
-                        }),
-                    }
+                    .limit(limit)
+                ).mappings().all()
+                found.extend({
+                    'name': row['name'] or 'Untitled build',
+                    'game_label': label,
+                    'updated_at': row['updated_at'] or 0,
+                    'cover_url': game_cover(label),
+                    'url': '/soulslike/builder/?' + urlencode({
+                        'view': row['share_token'], 'game': game_key,
+                    }),
+                } for row in rows)
     except SQLAlchemyError:
-        logger.warning('newest build unavailable for the Feed', exc_info=True)
-        return None
-    return newest
+        logger.warning('public builds unavailable for the Feed', exc_info=True)
+        return []
+    found.sort(key=lambda build: build['updated_at'], reverse=True)
+    return found[:limit]
 
 
 def load_live_player():
@@ -229,16 +232,34 @@ def load_live_player():
         return None
 
 
-def build_feed_strip():
-    """Collect what is happening now for the top of the Feed."""
-    journeys = load_public_journeys(limit=1)
-    groups = load_open_groups(limit=1)
-    return {
-        'live': load_live_player(),
-        'journey': journeys[0] if journeys else None,
-        'group': groups[0] if groups else None,
-        'build': load_latest_build(),
+def _next_pick(items, last_url):
+    """Return a random item, never the one shown on the previous visit."""
+    fresh = [item for item in items if item['url'] != last_url]
+    choices = fresh or items
+    return random.choice(choices) if choices else None
+
+
+def build_feed_strip(session=None):
+    """Collect what is happening now, changing the cards on every visit."""
+    shown = (session or {}).get(_FEED_STRIP_SESSION_KEY)
+    shown = shown if isinstance(shown, dict) else {}
+    pools = {
+        'journey': [
+            journey for journey in load_public_journeys(limit=_FEED_STRIP_POOL)
+            if journey['url'] not in _FEED_STRIP_HIDDEN_JOURNEYS
+        ],
+        'group': load_open_groups(limit=_FEED_STRIP_POOL),
+        'build': load_public_builds(limit=_FEED_STRIP_POOL),
     }
+    picks = {
+        kind: _next_pick(items, shown.get(kind))
+        for kind, items in pools.items()
+    }
+    if session is not None:
+        session[_FEED_STRIP_SESSION_KEY] = {
+            kind: pick['url'] for kind, pick in picks.items() if pick
+        }
+    return {'live': load_live_player(), **picks}
 
 
 def load_member_journey(user_id):
