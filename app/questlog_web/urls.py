@@ -979,6 +979,12 @@ urlpatterns = alfador_ai_urlpatterns + alfador_tracker_urlpatterns + [
     path('api/spotlight/pool/',         api_spotlight_pool_list,     name='questlog_web_api_spotlight_pool'),
 
     # Communities
+    path('communities/<slug:slug>/posts/<int:item_id>/', community_detail_slug, {'kind': 'posts'}, name='community_share_posts'),
+    path('communities/<slug:slug>/events/<int:item_id>/', community_detail_slug, {'kind': 'events'}, name='community_share_events'),
+    path('gamer-hubs/<int:hub_id>/posts/<int:item_id>/', views_gamer_hubs.detail, {'kind': 'posts'}, name='hub_share_posts'),
+    path('gamer-hubs/<int:hub_id>/events/<int:item_id>/', views_gamer_hubs.detail, {'kind': 'events'}, name='hub_share_events'),
+    path('gamer-hubs/<slug:slug>/posts/<int:item_id>/', views_gamer_hubs.detail, {'kind': 'posts'}, name='named_hub_share_posts'),
+    path('gamer-hubs/<slug:slug>/events/<int:item_id>/', views_gamer_hubs.detail, {'kind': 'events'}, name='named_hub_share_events'),
     path('gamer-hubs/', views_gamer_hubs.directory, name='gamer_hubs'),
     path('gamer-hubs/create/', views_gamer_hubs.create, name='gamer_hub_create'),
     path('gamer-hubs/<int:hub_id>/', views_gamer_hubs.detail, name='gamer_hub_detail'),

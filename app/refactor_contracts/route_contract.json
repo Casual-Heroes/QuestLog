@@ -5528,10 +5528,6 @@
     "route": "survival/enshrouded/wiki/search/"
   },
   {
-    "name": "survival_palworld",
-    "route": "survival/palworld/"
-  },
-  {
     "name": "terms",
     "route": "terms/"
   },

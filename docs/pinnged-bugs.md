@@ -603,3 +603,36 @@ markers and features. Its native object begins disabled. Keep the guide
 searchable and visible at its documented position without recording an
 active pickup. Isolated candidate. Pin with GreatswordGuideTests in
 app.elden_ring_convergence.tests before release.
+
+### January 1, 2027 · Community links lost the selected post in chat
+
+Open in production. A fragment such as #post-393 is absent from HTTP
+requests. Chat showed the generic homepage card and older posts could
+fall outside the first wall page. Keep posts and events on distinct
+server paths with public-only metadata and legacy fragment navigation.
+Pin with app.communities_social.tests.test_share_paths, the community
+feed permalink tests and community_event_tabs.cjs. Verify a fresh
+public post and event in Discord after deployment.
+
+### Community regression fixtures lagged behind the live site
+
+Five checks failed on unchanged #280. Pin the actual new_post destination
+type, both new social partials and the two-argument FFXIV job picker in
+the broadcast, ownership and community regression tests. Pair the positive
+route inventory with app.game_servers.tests.test_retired_palworld_page
+to keep the retired route absent. Isolated correction pending release.
+
+### January 1 · Share preview script check missed uppercase tags
+
+PR #281 CodeQL flagged the lowercase-only script expression in the test.
+Use the HTML parser and pin mixed-case tags, comments and quoted attributes
+with SharePathTests.test_mixed_case_script_elements. The page test still
+requires both scripts and checks their syntax. No runtime filter changed.
+
+### January 1 · Linked event and older discussion share paths
+
+PR #281 review found two potential 404s. Pin the actual platform row for
+an event and its RSVP calls with test_linked_event_uses_source_for_preview_and_rsvp.
+Keep a public wall discussion reachable after its event leaves the schedule
+with test_discussion_outlives_event_but_respects_cancellation. Preserve
+cancellation, group boundaries, author visibility and blocking. Pending release.

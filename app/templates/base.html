@@ -4,7 +4,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  {% ffxiv_preview as ffxiv_link_preview %}
+  {% ffxiv_preview as game_preview %}
+  {% with ffxiv_link_preview=share_card|default:game_preview %}
   {% if ffxiv_link_preview %}
   <meta name="description" content="{{ ffxiv_link_preview.description }}">
   <meta property="og:title" content="{{ ffxiv_link_preview.title }}">
@@ -37,6 +38,7 @@
   <meta name="twitter:description" content="{% block twitter_description %}Keep your games, Builds, Journeys, groups, and communities connected.{% endblock %}">
   <meta name="twitter:image" content="{% block twitter_image %}https://questlog.casual-heroes.com/static/img/siteassets/ql-logo.png{% endblock %}">
   {% endif %}
+  {% endwith %}
   <link rel="icon" type="image/png" href="{% block favicon %}{% static 'img/siteassets/ql-logo.png' %}?v=2{% endblock %}">
   <title>{% block title %}QuestLog{% endblock %}</title>
 

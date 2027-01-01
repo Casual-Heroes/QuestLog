@@ -270,7 +270,7 @@ def create(request):
 
 @require_GET
 @add_web_user_context
-def detail(request, hub_id=None, slug=None):
+def detail(request, hub_id=None, slug=None, *, kind=None, item_id=None):
     with get_db_session() as db:
         if not hub_table_available(db):
             raise Http404
@@ -284,6 +284,8 @@ def detail(request, hub_id=None, slug=None):
             raise Http404
         if slug is None and entry:
             target = reverse('gamer_hub_named_detail', kwargs={'slug': entry.slug}, query=request.GET)
+            if kind:
+                target = reverse(f'named_hub_share_{kind}', kwargs={'slug': entry.slug, 'item_id': item_id})
             return redirect(target, permanent=True)
         parent = None
         if hub.parent_id is not None:
@@ -309,6 +311,10 @@ def detail(request, hub_id=None, slug=None):
             'parent_id': parent.id if parent else None,
             'parent_name': parent.name if parent else None,
         }
+        if kind:
+            from app.communities_social.share_paths import preview
+            base = reverse('gamer_hub_named_detail', kwargs={'slug': slug}) if slug else reverse('gamer_hub_detail', kwargs={'hub_id': hub_id})
+            context['share_card'] = preview(db, row, request.web_user, base, kind, item_id)
     return render(request, 'questlog_web/community_detail.html', context)
 
 
@@ -342,7 +348,7 @@ def parent_hub_context(db, parent, viewer):
             WebCommunityEvent.starts_at >= int(time.time()),
         ).order_by(WebCommunityEvent.starts_at, WebCommunityEvent.id).limit(5)
         events = [
-            {'hub_id': event.community_id, 'hub_name': public_hubs[event.community_id]['name'],
+            {'id': event.id, 'hub_id': event.community_id, 'hub_name': public_hubs[event.community_id]['name'],
              'url': public_hubs[event.community_id]['url'],
              'name': event.title, 'starts_at': datetime.fromtimestamp(event.starts_at, timezone.utc)}
             for event in upcoming

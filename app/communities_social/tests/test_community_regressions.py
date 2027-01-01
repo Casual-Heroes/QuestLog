@@ -91,7 +91,7 @@ class CommunityRegressionTests(SimpleTestCase):
 
     def test_direct_lfg_prefill_does_not_run_orphaned_choice_builder(self):
         start = self.lfg_template.index('function updateGameSpecificOptions(gameName)')
-        end = self.lfg_template.index('function renderFFXIVJobPicker(wrapper)', start)
+        end = self.lfg_template.index('function renderFFXIVJobPicker(wrapper, field)', start)
         update_function = self.lfg_template[start:end]
 
         self.assertNotIn('if (!choices.length)', update_function)

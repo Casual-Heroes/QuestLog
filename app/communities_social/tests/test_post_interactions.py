@@ -75,7 +75,7 @@ class FeedOrderingTests(SimpleTestCase):
         self.assertEqual(data['source_type'], 'community_wall')
         self.assertEqual(
             data['wall_url'],
-            '/communities/13th-heavy-infantry-division/#post-44',
+            '/communities/13th-heavy-infantry-division/posts/44/',
         )
         self.assertEqual(
             data['community']['overview_url'],
