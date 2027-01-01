@@ -295,7 +295,9 @@ def _local_game_search(query, limit):
         if not clean_name or key in seen or normalized not in key or len(results) >= limit:
             return
         seen.add(key)
-        normalized_cover = normalize_game_artwork_url(cover_url, steam_id)
+        normalized_cover = normalize_game_artwork_url(
+            cover_url, steam_id, name=clean_name,
+        )
         results.append({
             'id': igdb_id,
             'name': clean_name,
@@ -1314,7 +1316,9 @@ def _canonical_lfg_browse_response(request, db):
             'description': group.description,
             'game_name': group.game_name,
             'game_id': group.game_id,
-            'game_image_url': normalize_game_artwork_url(group.game_image_url) or None,
+            'game_image_url': normalize_game_artwork_url(
+                group.game_image_url, name=group.game_name,
+            ) or None,
             'group_size': group.group_size,
             'current_size': group.current_size,
             'scheduled_time': group.scheduled_time,
@@ -1616,7 +1620,9 @@ def api_lfg_list(request):
             'description': g.description,
             'game_name': g.game_name,
             'game_id': g.game_id,
-            'game_image_url': normalize_game_artwork_url(g.game_image_url) or None,
+            'game_image_url': normalize_game_artwork_url(
+                g.game_image_url, name=g.game_name,
+            ) or None,
             'group_size': g.group_size,
             'current_size': g.current_size,
             'scheduled_time': g.scheduled_time,
@@ -1702,7 +1708,9 @@ def api_lfg_list(request):
                         'description': fdesc,
                         'game_name': fgame,
                         'game_id': None,
-                        'game_image_url': normalize_game_artwork_url(fcover) or None,
+                        'game_image_url': normalize_game_artwork_url(
+                            fcover, name=fgame,
+                        ) or None,
                         'group_size': fsize or 4,
                         'current_size': 1,
                         'scheduled_time': fsched,
@@ -1850,7 +1858,8 @@ def api_lfg_list(request):
                             'game_id': g.game_id,
                             'game_image_url': normalize_game_artwork_url(
                                 game_cover_map.get(g.game_id)
-                                if g.game_id else None
+                                if g.game_id else None,
+                                name=g.game_name,
                             ) or None,
                             'group_size': g.max_size,
                             'current_size': g.current_size,
@@ -1953,7 +1962,7 @@ def api_lfg_detail(request, group_id):
             'game_name': group.game_name,
             'game_id': group.game_id,
             'game_image_url': normalize_game_artwork_url(
-                group.game_image_url
+                group.game_image_url, name=group.game_name,
             ) or None,
             'group_size': group.group_size,
             'current_size': group.current_size,
@@ -5938,6 +5947,7 @@ def api_games(request):
                 'cover_url': normalize_game_artwork_url(
                     game.cover_url,
                     game.steam_app_id,
+                    name=game.name,
                 ),
                 'header_url': normalize_game_artwork_url(
                     game.header_url,
@@ -6035,6 +6045,7 @@ def api_games(request):
                 'cover_url': normalize_game_artwork_url(
                     row.cover_url,
                     row.steam_app_id,
+                    name=row.name,
                 ),
                 'header_url': normalize_game_artwork_url(
                     artwork_header,
@@ -6128,7 +6139,9 @@ def api_games(request):
                         'id': f'lfg-{group.id}',
                         'catalog_key': key,
                         'name': group.game_name,
-                        'cover_url': normalize_game_artwork_url(group.game_image_url),
+                        'cover_url': normalize_game_artwork_url(
+                            group.game_image_url, name=group.game_name,
+                        ),
                         'header_url': '',
                         'steam_app_id': None,
                         'igdb_id': group_igdb_id,
@@ -6629,6 +6642,7 @@ def api_igdb_search(request):
             'cover_url': normalize_game_artwork_url(
                 g.cover_url,
                 g.steam_id or steam_id_by_name.get(g.name),
+                name=g.name,
             ),
             'banner_url': normalize_game_artwork_url(
                 getattr(g, 'banner_url', None) or (
@@ -7178,7 +7192,8 @@ def api_lfg_fluxer_guild_my_closed(request):
                 'game_name': g.game_name,
                 'game_id': g.game_id,
                 'game_image_url': normalize_game_artwork_url(
-                    cover_map.get(g.game_id) if g.game_id else None
+                    cover_map.get(g.game_id) if g.game_id else None,
+                    name=g.game_name,
                 ) or None,
                 'group_size': g.max_size,
                 'current_size': g.current_size,

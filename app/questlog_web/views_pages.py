@@ -43,6 +43,7 @@ from .helpers import (
     public_game_label,
 )
 from .fluxer_webhooks import queue_lfg_embed_edit_for_group as _queue_lfg_embed_edit
+from .game_identity import game_cover
 from .community_identity import (
     dedupe_community_rows,
     logical_community_count,
@@ -2447,16 +2448,23 @@ def _build_member_people_state(web_user):
                             'cover_url': normalize_game_artwork_url(
                                 game.get('cover_url'),
                                 game.get('steam_app_id') or game.get('steam_id'),
+                                name=game['name'],
                             ),
                         })
                     elif isinstance(game, str) and game.strip():
-                        games.append({'name': game.strip(), 'cover_url': ''})
+                        games.append({
+                            'name': game.strip(),
+                            'cover_url': normalize_game_artwork_url(
+                                '', name=game,
+                            ),
+                        })
                 if not games and (own_profile or user.share_steam_library):
                     games = [{
                         'name': game.name,
                         'cover_url': normalize_game_artwork_url(
                             game.cover_url,
                             game.steam_app_id,
+                            name=game.name,
                         ),
                     } for game in libraries.get(user.id, [])]
                 return games[:3]
@@ -4676,7 +4684,7 @@ def lfg_create(request):
                 profile_games.append({
                     'name': g.name,
                     'igdb_id': g.igdb_id,
-                    'cover_url': g.cover_url or '',
+                    'cover_url': g.cover_url or game_cover(g.name),
                     'status': g.status,
                 })
 
@@ -15601,10 +15609,10 @@ def api_sl_builds_browse(request):
         'dragons_dogma_2': "Dragon's Dogma 2",
     }
     evidence_labels = {
-        'theorycrafted': 'Theorycrafted',
-        'currently_testing': 'Currently Testing',
-        'boss_cleared': 'Boss Cleared',
-        'completed_journey': 'Completed Journey',
+        'theorycrafted': 'Not played yet',
+        'currently_testing': 'Being played now',
+        'boss_cleared': 'Has beaten a boss',
+        'completed_journey': 'Finished a Journey',
     }
     for build in builds:
         evidence = evidence_by_id.get((build['user_id'], build['game'], build['id']))

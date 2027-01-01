@@ -223,8 +223,14 @@ def is_legacy_steam_header_url(url):
     )
 
 
-def normalize_game_artwork_url(url, steam_app_id=None, *, landscape=False):
-    """Normalize a trusted artwork URL and fall back to Steam when possible."""
+def normalize_game_artwork_url(
+    url, steam_app_id=None, *, landscape=False, name=None,
+):
+    """Normalize a trusted artwork URL, falling back to Steam, then to ours.
+
+    With ``name``, a game that has no stored or Steam artwork uses the local
+    QuestLog cover. IGDB has no cover for some hub games, such as WoW Forever.
+    """
     if not landscape:
         try:
             app_id = int(steam_app_id)
@@ -263,7 +269,11 @@ def normalize_game_artwork_url(url, steam_app_id=None, *, landscape=False):
             return value
 
     fallback = steam_header_url if landscape else steam_portrait_url
-    return fallback(steam_app_id)
+    artwork = fallback(steam_app_id)
+    if artwork or not name:
+        return artwork
+    from .game_identity import game_cover
+    return game_cover(name)
 
 
 def igdb_preferred_portrait_url(name, url='', steam_app_id=None):

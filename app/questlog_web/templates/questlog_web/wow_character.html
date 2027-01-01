@@ -58,12 +58,31 @@
     .ql-armory .armory-hero{grid-template-columns:1fr;min-height:0}
     .ql-armory :is(.armory-portrait,.armory-example-art){height:18rem}
   }
+  /* Approved design: cover banner, blue stat windows, plain boxes. */
+  .ql-armory{--ac:#d8bd7f;--label:#b4aec0;--line:#34323c}
+  .ql-armory .armory-hero{min-height:20rem;border:0;border-top:3px solid #7c9cff;border-bottom:3px double #c2a66b;background:#111320}
+  .ql-armory .armory-hero::before{display:none}
+  .ql-armory .armory-cover{position:absolute;inset:0;z-index:-1;width:100%;height:100%;object-fit:cover;filter:blur(18px);opacity:.22;transform:scale(1.15)}
+  .ql-armory .armory-title{padding:28px 32px}
+  .ql-armory .eyebrow{font-size:1rem;letter-spacing:0;text-transform:none;color:#d8bd7f}
+  #ql-main-content .ql-armory h1{font-family:var(--ql-font-display);font-size:clamp(40px,5.4vw,72px);font-weight:600;letter-spacing:0;color:#fff7e6}
+  #ql-main-content .ql-armory h2{font-family:var(--ql-font-display);font-size:24px;font-weight:600;color:#fff7e6}
+  .ql-armory h3{font-size:1.1rem}.ql-armory :is(.muted,.armory-stat,.armory-lines){font-size:1rem}.ql-armory .armory-role{font-size:1.25rem}
+  .ql-armory .armory-panel{padding:18px 20px;background:#17161f}
+  .ql-armory .armory-tile{background:#1d1c27}.ql-armory .armory-stat{border-color:#2f2d3a;padding:8px 0}
+  .ql-armory .armory-signup{min-height:50px;padding:0 20px;background:#c2a66b;color:#111113;font-weight:700}
+  .ql-armory .armory-nav{gap:6px}.ql-armory .armory-nav a{display:inline-flex;align-items:center;min-height:46px;padding:0 18px;border-color:#57503c;background:transparent;color:#e8e2d3;font-size:1rem;font-weight:700}
+  .ql-armory .armory-nav a:hover{border-color:#c2a66b;text-decoration:none}
+  .ql-armory .armory-meter{appearance:none;height:6px;border:0;background:#2b2938}.ql-armory .armory-meter::-webkit-progress-bar{background:#2b2938}.ql-armory .armory-meter::-webkit-progress-value{background:#7c9cff}.ql-armory .armory-meter::-moz-progress-bar{background:#7c9cff}
+  .ql-armory dl.ql-stats{margin:0}
+  .ql-armory .ql-stat{display:flex;flex-direction:column}
 </style>
 {% endblock %}
 
 {% block wow_reference_content %}
 <div class="ql-armory">
   <header class="armory-hero">
+    <img class="armory-cover" src="/static/questlog_web/hub-covers/wow-forever.2cf400ce5136.webp" alt="" aria-hidden="true">
     <div class="armory-title">
       <p class="eyebrow">WoW Forever</p>
       {% if selected_character %}
@@ -84,13 +103,7 @@
       {% if selected_character %}
       <p class="armory-role">{% if character_details.level %}Level {{ character_details.level }} {% endif %}{{ character_details.race }} {{ character_details.class_name }}</p>
       <p class="muted">{{ character_details.faction }}{% if armory_profile.ruleset %} · {{ armory_profile.ruleset }}{% endif %} · {{ character_details.region|upper }}{% if armory_profile.guild %} · {{ armory_profile.guild }}{% endif %}</p>
-      {% if armory_profile %}
-      <dl class="armory-metrics">
-        {% if armory_profile.equipped_item_level != None %}<div><dt>Equipped item level</dt><dd>{{ armory_profile.equipped_item_level }}</dd></div>{% endif %}
-        {% if armory_profile.health != None %}<div><dt>Health</dt><dd>{{ armory_profile.health }}</dd></div>{% endif %}
-        {% if armory_profile.power_name and armory_profile.power != None %}<div><dt>{{ armory_profile.power_name }}</dt><dd>{{ armory_profile.power }}</dd></div>{% endif %}
-      </dl>
-      {% else %}
+      {% if not armory_profile %}
       <p class="muted">Blizzard’s Armory profile is currently unavailable.</p>
       {% endif %}
       {% if armory_url %}
@@ -101,6 +114,13 @@
     {% if armory_profile.portrait %}<img class="armory-portrait" src="{{ armory_profile.portrait }}" alt="{{ selected_character.name }}’s in-game appearance" referrerpolicy="no-referrer" fetchpriority="high">
     {% elif example_art %}<img class="armory-example-art" src="{{ example_art }}" alt="" fetchpriority="high">{% endif %}
   </header>
+  {% if selected_character and armory_profile %}
+  <dl class="ql-stats">
+    {% if armory_profile.equipped_item_level != None %}<div class="ql-win ql-stat"><dt>Equipped item level</dt><dd>{{ armory_profile.equipped_item_level }}</dd></div>{% endif %}
+    {% if armory_profile.health != None %}<div class="ql-win ql-stat"><dt>Health</dt><dd>{{ armory_profile.health }}</dd></div>{% endif %}
+    {% if armory_profile.power_name and armory_profile.power != None %}<div class="ql-win ql-stat"><dt>{{ armory_profile.power_name }}</dt><dd>{{ armory_profile.power }}</dd></div>{% endif %}
+  </dl>
+  {% endif %}
   {% if web_user %}
   {% if selected_character and not choices %}
   <details class="armory-panel">
@@ -116,11 +136,11 @@
     <p class="eyebrow">Example profile</p>
     <h2 id="example-character">{{ character_details.name }}</h2>
     <p class="muted">Level {{ character_details.level }} {{ character_details.race }} {{ character_details.class_name }} · Illustrative character data</p>
-    <dl class="armory-metrics">
-      <div><dt>Equipped item level</dt><dd>{{ armory_profile.equipped_item_level }}</dd></div>
-      <div><dt>Health</dt><dd>{{ armory_profile.health }}</dd></div>
-      <div><dt>{{ armory_profile.power_name }}</dt><dd>{{ armory_profile.power }}</dd></div>
-    </dl>
+  <dl class="ql-stats mt-4">
+    {% if armory_profile.equipped_item_level != None %}<div class="ql-win ql-stat"><dt>Equipped item level</dt><dd>{{ armory_profile.equipped_item_level }}</dd></div>{% endif %}
+    {% if armory_profile.health != None %}<div class="ql-win ql-stat"><dt>Health</dt><dd>{{ armory_profile.health }}</dd></div>{% endif %}
+    {% if armory_profile.power_name and armory_profile.power != None %}<div class="ql-win ql-stat"><dt>{{ armory_profile.power_name }}</dt><dd>{{ armory_profile.power }}</dd></div>{% endif %}
+  </dl>
   </section>
   {% endif %}
   {% if armory_profile %}

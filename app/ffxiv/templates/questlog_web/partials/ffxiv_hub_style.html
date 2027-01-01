@@ -261,19 +261,6 @@
 .xiv-job-fallback { display: grid; place-items: center; }
 .xiv-sheet-note, .xiv-sheet-link { color: var(--xiv-muted); font-size: .85rem; }
 .xiv-sheet-link { color: var(--xiv-blue); text-decoration: underline; }
-.xiv-sheet-totals { margin-bottom: 1.2rem; }
-.xiv-sheet-totals a {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: .45rem;
-  border-color: currentColor;
-  background: radial-gradient(ellipse at 10% 90%, #5b3924, #1f1b28 80%);
-  font-weight: 700;
-}
-.xiv-sheet-totals a:last-child { background: radial-gradient(ellipse at 10% 90%, #312b40, #1f1b28 80%); }
-.xiv-sheet-totals strong { font: 600 1.55rem var(--ql-font-display); }
-.xiv-sheet-totals a > span { margin-left: auto; }
 .xiv-tool-card { border-color: color-mix(in srgb, var(--xiv-accent) 55%, #201c2b); }
 .xiv-tool-icon { box-shadow: inset 0 0 1rem var(--xiv-tint); }
 .xiv-tool-card:hover { background: linear-gradient(125deg, var(--xiv-tint), #292436); }
@@ -526,4 +513,120 @@
 .xiv-tool-action-secondary:hover { background: #342e44; }
 .xiv-journey .xiv-journey-art { isolation: isolate; }
 .xiv-journey .xiv-journey-art > div { position: relative; }
+
+/* Approved design: blue Final Fantasy windows for figures, plain boxes for lists. */
+.xiv-shell { --xiv-win: linear-gradient(180deg,#1a2148,#0e1230); --xiv-win-line: inset 0 0 0 3px #0e1230, inset 0 0 0 4px #454f7d; }
+.xiv-tools-layout, .xiv-shell.max-w-5xl, .xiv-shell.max-w-6xl, .xiv-shell.max-w-7xl { max-width: 1560px; padding: 24px 32px 48px; }
+.xiv-hero-row { display: flex; flex-wrap: wrap; gap: 18px; margin-bottom: 18px; }
+.xiv-hero-card { position: relative; display: flex; flex: 999 1 560px; min-width: 0; flex-wrap: wrap; align-items: center; gap: 24px; overflow: hidden; padding: 24px 26px; background: #111320; border-top: 3px solid #7c9cff; border-bottom: 3px double #c2a66b; }
+.xiv-hero-back { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: blur(24px); opacity: .34; transform: scale(1.2); }
+.xiv-hero-portrait { position: relative; flex: none; width: 150px; height: 205px; object-fit: cover; object-position: center top; border: 2px solid #7c9cff; background: #0b0d18; }
+.xiv-hero-avatar { height: 150px; }
+.xiv-hero-text { position: relative; flex: 1 1 320px; min-width: 0; color: #e4dfd2; font-size: 18px; }
+.xiv-hero-text > p { margin: 4px 0; }
+#ql-main-content .xiv-hero-text :is(h1,h2) { margin: 2px 0 4px; font-family: var(--ql-font-display); font-size: clamp(34px,4.4vw,60px); font-weight: 600; line-height: 1.08; color: #fff7e6; overflow-wrap: anywhere; }
+.xiv-hero-text .ql-btns { margin-top: 16px; }
+.xiv-hero-text .ql-btn:disabled { opacity: .6; cursor: wait; }
+.xiv-active-job { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-weight: 700; }
+.xiv-hero-synced { font-size: 15px; color: #b4b9da; }
+.xiv-reset-window { flex: 1 1 290px; display: flex; flex-direction: column; justify-content: center; padding: 18px 22px; }
+.xiv-reset-window dd { font-size: 19px; white-space: nowrap; }
+#ql-main-content .xiv-hero-text :is(h1,h2) { display: block; padding: 0; border: 0; } .xiv-hero-text :is(h1,h2)::before, .xiv-sheet-grid h2::before { display: none !important; }
+.xiv-sheet-stats { margin-bottom: 18px; }
+.xiv-sheet-nav, .xiv-jump { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 6px; margin-block: 0 18px; border: 0; background: none; }
+.xiv-sheet-nav a, .xiv-jump a, .xiv-chips-row button, .xiv-collection-controls .tab-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 46px; padding: 0 18px; border: 1px solid #57503c; background: transparent; color: #e8e2d3; font-size: 1rem; font-weight: 700; }
+:is(.xiv-sheet-nav a,.xiv-jump a,.xiv-chips-row button,.xiv-collection-controls .tab-btn):hover { border-color: #c2a66b; color: #fff7e6; text-decoration: none; }
+:is(.xiv-sheet-nav a[aria-current="true"],.xiv-jump a[aria-current="page"],.xiv-chips-row button[aria-pressed="true"],.xiv-collection-controls .tab-btn[aria-pressed="true"]) { background: #3a2f66; border-color: #8f6ff0; box-shadow: none; color: #fff7e6; }
+.xiv-collection-controls .tab-btn > span { background: transparent; font-size: .9rem; color: #b4aec0; }
+.xiv-chips-row { display: flex; flex-wrap: wrap; gap: 6px; } .xiv-chips-row button { min-height: 44px; padding: 0 14px; }
+.xiv-profile-panel, .xiv-character-panel, .xiv-sheet-grid > section, .xiv-attribute-sheet { padding: 18px 20px; border: 1px solid #34323c; background: #17161f; }
+.xiv-sheet-grid > section { margin: 0; }
+.xiv-sheet-grid { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 16px; margin-bottom: 18px; }
+.xiv-sheet-grid > .xiv-sheet-jobs { grid-column: 1 / -1; }
+.xiv-sheet-grid > #xiv-profile-details:not(.hidden) ~ section { min-width: 0; }
+#ql-main-content :is(.xiv-sheet-grid h2,.xiv-character-panel h2,.xiv-profile-panel > h2) { display: block; margin: 0 0 10px; padding: 0; border: 0; font-family: var(--ql-font-display); font-size: 24px; font-weight: 600; color: #fff7e6; }
+.xiv-character-panel h2 > i, .xiv-section-heading > i { display: none; }
+.xiv-box-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
+#ql-main-content .xiv-box-head h2 { margin: 0; }
+.xiv-job-bars { display: grid; grid-template-columns: repeat(auto-fill,minmax(min(100%,230px),1fr)); gap: 10px 26px; }
+.xiv-job-bars li { display: flex; align-items: center; gap: 10px; min-width: 0; } .xiv-job-bars li[hidden] { display: none; }
+.xiv-job-bars img { flex: none; width: 34px; height: 34px; }
+.xiv-job-line { flex: 1; min-width: 0; } .xiv-job-line > span { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 4px; } .xiv-job-line strong { font-weight: 600; } .xiv-job-line b { color: #fff; font-variant-numeric: tabular-nums; }
+.xiv-sheet-jobs .xiv-sheet-link { display: inline-flex; align-items: center; min-height: 44px; margin-top: 8px; font-size: 1rem; }
+.xiv-sheet-gear .xiv-equipment { display: block; }
+.xiv-equipment-tile { height: auto; min-height: 52px; gap: 12px; padding: 7px 0; border: 0; border-bottom: 1px solid #2f2d3a; background: none; font-size: 1rem; }
+.xiv-equipment-tile small { font-size: .9rem; } .xiv-equipment a:hover strong { color: #7fd4dc; }
+.xiv-attribute-groups { grid-template-columns: minmax(0,1fr); gap: 14px; }
+.xiv-stat-group { padding: 0; border: 0; background: none; }
+.xiv-stat-group :is(h3,h4) { margin: 0 0 2px; font-size: 1rem; color: #d8bd7f; }
+.xiv-stat-group dl > div { padding: 6px 0; border-bottom: 1px solid #2f2d3a; font-size: 1rem; } .xiv-stat-group dt { color: #b4aec0; }
+.xiv-profile-badges { gap: 0; } .xiv-profile-badges > div { padding: 8px 0 8px 2.9rem; border: 0; border-bottom: 1px solid #2f2d3a; background: none; }
+.xiv-profile-badges dt { font-size: .9rem; } .xiv-profile-badges dd { font-size: 1rem; } .xiv-background-icon { left: 0; top: .8rem; }
+.xiv-sheet-note { font-size: 1rem; }
+.xiv-character-panel .xiv-attribute-columns { grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 26px; }
+.xiv-character-results { grid-template-columns: repeat(auto-fill,minmax(min(100%,260px),1fr)); gap: 0 24px; }
+.xiv-character-results li > * { padding: 9px 0; border: 0; border-bottom: 1px solid #2f2d3a; background: none; }
+
+/* All tools and section headings */
+.xiv-section-heading, .xiv-shell .xiv-tool-section .xiv-section-heading { padding: 0; border: 0; background: none; color: #fff7e6; }
+#ql-main-content .xiv-tool-section > .xiv-section-heading { margin: 0 0 12px; font-family: var(--ql-font-display); font-size: 30px; font-weight: 600; }
+.xiv-tool-section .xiv-tool-grid { grid-template-columns: repeat(auto-fill,minmax(min(100%,260px),1fr)); gap: 12px; }
+.xiv-tool-card, .xiv-tool-card:hover { gap: 4px; padding: 16px 18px; border: 1px solid #34323c; border-left: 4px solid #7c9cff; background: #17161f; color: #c9c3b6; transition: transform .18s; }
+.xiv-tool-card:hover { transform: translateY(-3px); border-color: #7c9cff; }
+.xiv-tool-card .font-semibold { font-family: var(--ql-font-display); font-size: 22px; line-height: 1.2; color: #fff7e6; }
+.xiv-tool-card .text-sm { font-size: 1rem; color: #a9a396; }
+
+/* Figures, previews and headers use the blue window */
+.xiv-preview-panel, .xiv-attribute-heading { padding: 16px 20px; border: 1px solid #9ea6c8; border-radius: 5px; background: var(--xiv-win); box-shadow: var(--xiv-win-line); }
+#ql-main-content .xiv-preview-panel h2 { margin: 0; font-family: var(--ql-font-display); font-size: 23px; font-weight: 600; color: #e8e2d3; }
+.xiv-preview-panel header a { font-size: 1rem; color: #7fd4dc; }
+.xiv-preview-card { border: 0; border-top: 1px solid #323b68; background: none; padding: 9px 0; } .xiv-preview-card strong { font-size: 1.05rem; } .xiv-preview-card span, .xiv-preview-empty { font-size: .95rem; }
+.xiv-preview-card .xiv-preview-open { color: #7fd4dc; }
+.xiv-banner { border: 0; border-top: 3px solid #7c9cff; border-bottom: 3px double #c2a66b; box-shadow: none; background-color: #111320; }
+.xiv-tools-banner::after { display: none; }
+.xiv-banner p { font-size: 1.15rem; color: #e4dfd2; }
+
+/* Checklist */
+.xiv-check-cols { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,330px),1fr)); gap: 16px; align-items: start; margin-bottom: 14px; }
+.xiv-check-stack { display: grid; gap: 16px; }
+.xiv-check-col header { padding: 16px 20px; }
+#ql-main-content .xiv-check-col h2 { margin: 0; font-size: 26px; color: #fff; }
+.xiv-check-col header p { color: #b4b9da; } .xiv-check-col header div { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.xiv-check-col header strong { font-family: var(--ql-font-display); font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; } .xiv-check-col header span { color: #d8bd7f; font-weight: 700; }
+.xiv-check-list { padding: 4px 18px; border: 1px solid #34323c; border-top: 0; background: #17161f; }
+.xiv-check { display: flex; align-items: center; gap: 12px; min-height: 54px; padding: 8px 0; border-bottom: 1px solid #2f2d3a; cursor: pointer; } .xiv-check:last-child { border-bottom: 0; }
+.xiv-check-box { display: grid; flex: none; width: 24px; height: 24px; place-items: center; border: 2px solid #c2a66b; font-size: 13px; color: #17161f; }
+.xiv-check.is-done .xiv-check-box { background: #c2a66b; } .xiv-check.is-done strong { color: #8f89a0; text-decoration: line-through; }
+.xiv-check:focus-within .xiv-check-box { outline: 2px solid #7fd4dc; outline-offset: 3px; }
+.xiv-check-text { min-width: 0; } .xiv-check-text strong { display: block; font-weight: 600; } .xiv-check-text small { display: block; font-size: .9rem; color: #a9a396; }
+
+/* Journey workspace */
+.xiv-journey { max-width: 1560px; padding: 24px 32px 60px; }
+.xiv-journey .xiv-hero { padding: 24px 28px; border: 1px solid #9ea6c8; border-radius: 5px; background: var(--xiv-win); box-shadow: var(--xiv-win-line); } .xiv-journey .xiv-hero::before { display: none; }
+.xiv-journey .xiv-hero .xiv-tools-art { opacity: .35; }
+#ql-main-content .xiv-journey .xiv-hero h1 { font-family: var(--ql-font-display); font-size: clamp(32px,4vw,52px); font-weight: 600; letter-spacing: 0; color: #fff; }
+.xiv-journey :is(.xiv-eyebrow) { letter-spacing: 0; text-transform: none; font-size: 15px; color: #d8bd7f; }
+.xiv-journey :is(.xiv-help,.xiv-subtitle,.xiv-field,.xiv-queue-item,.xiv-timeline li,.xiv-context p,.xiv-text-button,.xiv-area,.xiv-more summary,.xiv-breadcrumb,.xiv-context-details p,.xiv-pagination) { font-size: 16px; line-height: 1.5; }
+.xiv-journey :is(.xiv-caption,.xiv-mini-label,.xiv-chip,.xiv-status,.xiv-timeline time,.xiv-field small) { font-size: 14px; letter-spacing: 0; }
+.xiv-journey input:not([type=hidden]), .xiv-journey textarea { border-color: #4d466f; background: #101015; font-size: 16px; }
+.xiv-journey .xiv-panel { padding: 18px 20px; border-color: #34323c; background: #17161f; }
+#ql-main-content .xiv-journey :is(.xiv-panel,.xiv-journey-list) h2 { font-family: var(--ql-font-display); font-size: 24px; font-weight: 600; letter-spacing: 0; color: #fff7e6; } .xiv-journey .xiv-panel h3 { font-size: 17px; }
+.xiv-journey .xiv-metrics { border-top: 0; padding-top: 0; grid-template-columns: repeat(auto-fit,minmax(min(100%,150px),1fr)); }
+.xiv-journey .xiv-metrics > div { padding: 14px 18px; border: 1px solid #9ea6c8; border-radius: 5px; background: var(--xiv-win); box-shadow: var(--xiv-win-line); } .xiv-journey .xiv-metrics .xiv-caption { color: #b4b9da; }
+.xiv-journey :is(.xiv-metrics strong,.xiv-clock,.xiv-goal-value) { font-family: var(--ql-font-display); font-weight: 600; letter-spacing: 0; color: #fff; } .xiv-journey .xiv-metrics strong { font-size: 28px; line-height: 1.1; }
+.xiv-journey .xiv-button { min-height: 46px; border-color: #c2a66b; background: #c2a66b; color: #111113; font-size: 16px; } .xiv-journey .xiv-button:hover { background: #d8bd7f; }
+.xiv-journey .xiv-button.secondary { border-color: #6a6552; background: transparent; color: #e8e2d3; } .xiv-journey .xiv-button.secondary:hover { border-color: #c2a66b; background: #24223a; }
+.xiv-journey .xiv-tabs { flex-wrap: nowrap; gap: 6px; padding: 0; border: 0; margin-bottom: 18px; }
+.xiv-journey .xiv-tabs a { display: inline-flex; flex: none; align-items: center; min-height: 46px; padding: 0 18px; border: 1px solid #57503c; color: #e8e2d3; font-size: 16px; } .xiv-journey .xiv-tabs a.is-current { background: #3a2f66; border-color: #8f6ff0; color: #fff7e6; }
+.xiv-journey progress::-webkit-progress-bar { background: #2b2938; } .xiv-journey progress::-webkit-progress-value { background: #7c9cff; } .xiv-journey progress::-moz-progress-bar { background: #7c9cff; }
+.xiv-journey .xiv-goal-card { border-color: #34323c; background: #101015; } .xiv-journey .xiv-duty { border-left: 4px solid #7c9cff; }
+.xiv-journey .xiv-saved-journey { border-color: #34323c; border-left: 4px solid #7c9cff; background: #17161f; }
+
+@media (max-width: 1100px) { .xiv-sheet-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+@media (max-width: 767px) {
+  .xiv-tools-layout, .xiv-shell.max-w-5xl, .xiv-shell.max-w-6xl, .xiv-shell.max-w-7xl, .xiv-journey { padding: 16px 16px 40px; }
+  .xiv-sheet-grid, .xiv-character-panel .xiv-attribute-columns { grid-template-columns: minmax(0,1fr); }
+  .xiv-hero-card { padding: 18px; gap: 16px; } .xiv-hero-portrait { width: 110px; height: 150px; } .xiv-hero-avatar { height: 110px; } .xiv-hero-text { flex-basis: 180px; font-size: 16px; }
+  .xiv-sheet-nav { flex-wrap: nowrap; overflow-x: auto; } .xiv-sheet-nav a { flex: none; padding: 0 14px; }
+}
 </style>

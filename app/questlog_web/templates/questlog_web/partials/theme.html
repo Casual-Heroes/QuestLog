@@ -448,6 +448,22 @@ a.ql-step:hover { border-color:#c2a66b; }
 #ql-main-content .workshop-game-group-heading .workshop-game { display:none; }
 #ql-main-content .ql-start-journey { padding:20px 22px; } #ql-main-content .ql-start-journey h2 { font-size:28px; }
 @media (max-width:767px) { .ql-page { gap:18px; padding-top:18px; } .ql-pagehead-title .ql-ico { width:40px; height:40px; } .ql-covers .ql-pick { flex-basis:76px; min-width:76px; } .ql-filter :is(button,a) { min-height:44px; padding:0 14px; } .ql-filter-note { margin-left:0; } }
+/* Blue stat windows, label/value rows, chips and meters shared by every game. */
+.ql-stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr)); gap:12px; }
+.ql-win.ql-stat { display:flex; flex-direction:column; align-items:flex-start; justify-content:center; gap:2px; min-height:0; min-width:0; padding:14px 18px; border:1px solid #9ea6c8; color:#e8e2d3; }
+.ql-win.ql-stat::before { display:none; }
+.ql-stat > span, .ql-stat > dt { font-size:14px; font-weight:400; color:#b4b9da; }
+.ql-stat > strong, .ql-stat > dd { margin:0; font-family:var(--ql-font-display); font-size:28px; font-weight:600; line-height:1.1; color:#fff; overflow-wrap:anywhere; }
+.ql-stat strong b { font-weight:600; } .ql-stat strong small { font-size:18px; color:#b4b9da; } .ql-stat .ql-stat-text { font-size:21px; }
+a.ql-stat:hover { border-color:#7fd4dc; }
+.ql-kv { margin:0; } .ql-kv > div { display:flex; justify-content:space-between; gap:14px; padding:8px 0; border-bottom:1px solid #2f2d3a; }
+.ql-kv dt { color:#b4aec0; } .ql-kv dd { margin:0; font-weight:700; text-align:right; color:#f1ede2; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.ql-win .ql-kv > div { border-color:#323b68; } .ql-win .ql-kv dt { color:#b4b9da; } .ql-win .ql-kv dd { color:#fff; }
+#ql-main-content .ql-win > h3 { margin:0 0 8px; font-family:var(--ql-font-display); font-size:24px; font-weight:600; line-height:1.2; color:#fff7e6; }
+.ql-win-plain a { border-top:0; color:#7fd4dc; } .ql-win-plain a::before { display:none; }
+.ql-meter { appearance:none; display:block; width:100%; height:6px; border:0; background:#2b2938; overflow:hidden; }
+.ql-meter::-webkit-progress-bar { background:#2b2938; } .ql-meter::-webkit-progress-value { background:#7c9cff; } .ql-meter::-moz-progress-bar { background:#7c9cff; }
+@media (max-width:480px) { .ql-stats { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; } .ql-win.ql-stat { padding:12px; } .ql-stat > strong, .ql-stat > dd { font-size:23px; } }
 .ql-tile .ql-btn { padding:0 13px; font-size:16px; }
 .ql-tile .ql-btns { gap:7px; }
 .ql-side-col .ql-legacy-win ul { flex-wrap:wrap; justify-content:center; font-size:13px; } .ql-side-col .ql-legacy-win li { flex:0 0 30%; } .ql-side-col .ql-legacy-win img { width:44px; }

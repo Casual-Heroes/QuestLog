@@ -920,18 +920,11 @@ body.nrftw-picker-open {
 [data-csp-style-e1216539a9a7] { cursor:default; display:block; padding:8px }
 [data-csp-style-9dde263258a5] { display:block; padding:6px 8px 4px }
 
-/* Builder header band */
-.ql-builder-cover { flex: 0 0 104px !important; }
-.ql-builder-cover .ql-tile-art { display: block; width: 104px; height: 156px; min-height: 0; border: 2px solid #c2a66b; }
-.ql-builder-head { flex: 1 1 480px; min-width: 0; }
-.ql-builder-head button, .ql-builder-head a.inline-flex { min-height: 44px; font-size: 1rem; border-width: 2px; }
-#ql-main-content .ql-builder-head [data-builder-action="start-run"], #ql-main-content .ql-builder-head .bg-green-700 { background: #c2a66b; border: 2px solid #c2a66b; color: #111113; }
-#ql-main-content #build-name { max-width: 40rem; font-family: var(--ql-font-display); font-size: 1.8rem; font-weight: 600; }
 #ql-main-content .sl-builder-frame .sl-section-tab { font-family: var(--ql-font-ui); font-size: 1rem; font-weight: 600; min-height: 44px; }
 #ql-main-content .sl-builder-frame .sl-panel-title { font-size: 1.3rem; }
 #ql-main-content .sl-builder-frame .sl-workspace-heading strong { font-family: var(--ql-font-display); font-size: 1.5rem; font-weight: 600; color: #fff7e6; }
-@media (max-width: 767px) { .ql-builder-cover { display: none; } }
 </style>
+{% include "questlog_web/partials/builder_workspace_style.html" %}
 
   <!-- Header -->
   <header class="ql-banner">
@@ -946,17 +939,8 @@ body.nrftw-picker-open {
       <span>/</span>
       <span class="text-gray-500">Character Builder</span>
     </div>
-    <div class="flex items-center justify-between mb-2">
-      <div class="flex items-center gap-2 min-w-0">
-        <div class="flex items-center gap-2 min-w-0">
-          <i class="fas fa-shield-alt text-amber-500 flex-shrink-0"></i>
-          <h1 class="">Build Planner</h1>
-        </div>
-      </div>
-      {% if not ms2_builder_mode %}
-      <div id="builder-level-badge" class="sl-level-badge flex-shrink-0 ml-2">Lv <span id="total-level">1</span></div>
-      {% endif %}
-    </div>
+    <span class="sl-builder-kicker">Build Planner</span>
+    <h1 class="mb-2" data-build-title="build-name">{{ snapshot.name|default:"New build" }}</h1>
 
     <!-- Row 2: game selector + action buttons -->
     <div class="flex items-center gap-2 flex-wrap">
@@ -1071,6 +1055,7 @@ body.nrftw-picker-open {
               <i class="fas fa-rotate-left mr-1"></i><span>Reset build</span>
             </button>
               {% if web_user %}
+              <a href="{{ convergence_saved_url|default:'/soulslike/my-builds/' }}" class="inline-flex items-center border border-neutral-700 px-2.5 py-1.5 text-xs font-bold text-gray-300">All my builds</a>
               <button id="delete-current-build-button" data-builder-action="delete-current-build"
                       class="hidden rounded border border-red-900/70 bg-red-950/20 px-2.5 py-1.5 text-xs font-bold text-red-300 transition hover:border-red-700 hover:bg-red-950/60 hover:text-red-100"
                       title="Delete this build">
@@ -1092,14 +1077,19 @@ body.nrftw-picker-open {
   <div id="view-only-banner" class="hidden bg-neutral-800/80 border border-amber-700/40 rounded-xl px-4 py-2.5 mb-3 flex items-center justify-center gap-3 text-sm text-gray-300 flex-wrap"></div>
 
   <!-- Build Name -->
-  <div class="mb-4 flex flex-wrap items-center gap-3">
-    <input type="text" id="build-name" placeholder="Name your build..."
-           {% if ms2_builder_mode %}name="name" form="ms2-builder-form" maxlength="200" value="{{ snapshot.name|default:'Untitled build' }}"{% endif %}
-           class="bg-transparent border-b border-neutral-700 focus:border-amber-600 text-white text-lg font-bold px-0 py-1 w-full max-w-md focus:outline-none placeholder-neutral-600 transition">
+  <div class="sl-identity">
+    <label>Build name
+      <input type="text" id="build-name" placeholder="Name your build..."
+             {% if ms2_builder_mode %}name="name" form="ms2-builder-form" maxlength="200" value="{{ snapshot.name|default:'Untitled build' }}"{% endif %}>
+    </label>
     {% if not ms2_builder_mode %}
-    <span id="build-change-status" class="hidden rounded-full border border-amber-700/60 bg-amber-950/40 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-amber-300" role="status" aria-live="polite">
-      Unsaved changes · calculations updated
-    </span>
+    <label id="builder-description-field">Description
+      <textarea id="build-description" rows="1" placeholder="Describe your build..."></textarea>
+    </label>
+    {% else %}
+    <label>Description
+      <textarea name="description" form="ms2-builder-form" maxlength="1200" rows="1" placeholder="What is this setup trying to do?">{{ snapshot.description|default:'' }}</textarea>
+    </label>
     {% endif %}
   </div>
 
@@ -1136,6 +1126,16 @@ body.nrftw-picker-open {
     <!-- LEFT: Class + Optimizer + Attributes + Character -->
     <div class="space-y-3" id="mob-col-character">
       <div class="sl-workspace-heading"><span class="sl-workspace-step">2</span><span><strong>Shape the character</strong><br>Choose a starting class, then tune the attributes.</span></div>
+
+      <section id="builder-level-badge" class="sl-level-window" aria-label="Character summary">
+        <span>Rune level</span><strong id="total-level">1</strong>
+        <p id="builder-requirement-note" class="sl-requirement hidden" role="status"></p>
+        <dl class="ql-kv">
+          {% for key, label in derived_stats %}
+          <div><dt>{{ label }}</dt><dd id="derived-{{ key }}">-</dd></div>
+          {% endfor %}
+        </dl>
+      </section>
 
       <!-- Class + Optimizer tabbed panel -->
       <div class="sl-panel">
@@ -1188,9 +1188,11 @@ body.nrftw-picker-open {
           {% for stat, label, color in stats_list %}
           <div class="sl-stat-row" id="row-{{ stat }}">
             <span class="sl-stat-label">{{ label }}</span>
-            <input type="number" class="sl-stat-input" id="stat-{{ stat }}"
+            <button type="button" class="sl-step" data-stat-step="-1" data-step-for="stat-{{ stat }}" aria-label="Lower {{ label }}">&minus;</button>
+            <input type="number" class="sl-stat-input" id="stat-{{ stat }}" aria-label="{{ label }}"
                    min="1" max="99" value="10"
                    data-builder-change="stat" data-stat="{{ stat }}" data-builder-input="stat" data-stat="{{ stat }}">
+            <button type="button" class="sl-step" data-stat-step="1" data-step-for="stat-{{ stat }}" aria-label="Raise {{ label }}">+</button>
             <div class="sl-stat-bar-wrap">
               <div class="sl-stat-bar under" id="bar-{{ stat }}" data-csp-style-027c8a554b1c></div>
             </div>
@@ -1215,19 +1217,6 @@ body.nrftw-picker-open {
         <div class="px-3 py-2 border-t border-white/5 flex items-center justify-between">
           <span class="text-xs text-gray-500">Runes to next level</span>
           <span class="text-xs text-amber-500 font-bold" id="rune-cost">-</span>
-        </div>
-      </div>
-
-      <!-- Character stats -->
-      <div class="sl-panel">
-        <div class="sl-panel-title">Character</div>
-        <div class="grid grid-cols-2 gap-0">
-          {% for key, label in derived_stats %}
-          <div class="px-3 py-2 border-b border-r border-white/5 last:border-r-0">
-            <div class="text-[10px] text-gray-500 uppercase tracking-wider mb-0.5">{{ label }}</div>
-            <div class="text-sm font-bold text-white" id="derived-{{ key }}">-</div>
-          </div>
-          {% endfor %}
         </div>
       </div>
 
@@ -1773,6 +1762,7 @@ body.nrftw-picker-open {
     <div class="space-y-3" id="mob-col-summary">
       <div class="sl-workspace-heading sl-summary-wide"><span class="sl-workspace-step">3</span><span><strong>Test the build</strong><br>Review equipped damage, compare alternatives, and add a boss when you want matchup results.</span></div>
 
+      <div class="sl-results">
       <!-- AR Summary -->
       <div class="sl-panel">
         <div class="sl-panel-title flex items-center justify-between">
@@ -1870,15 +1860,17 @@ body.nrftw-picker-open {
         <div id="build-boss-report-body" class="p-3 text-xs text-gray-400"></div>
       </div>
 
+      </div>
+
       <!-- Build details and saved builds share one management panel. -->
-      <div class="sl-panel sl-summary-wide">
+      <div class="sl-panel sl-summary-wide sl-saves">
         <div class="sl-panel-title flex items-center justify-between gap-3">
           <span>{% if web_user %}Build &amp; saves{% else %}Build info{% endif %}</span>
           {% if web_user %}<button data-builder-action="load-builds" class="text-[10px] text-gray-500 hover:text-amber-400 transition normal-case font-normal tracking-normal"><i class="fas fa-refresh mr-1"></i>Refresh builds</button>{% endif %}
         </div>
-        <div class="grid gap-4 p-3 {% if web_user %}lg:grid-cols-[minmax(16rem,.8fr)_minmax(20rem,1.2fr)]{% endif %}">
+        <div class="sl-manage">
           {% if web_user %}
-          <div class="flex h-full min-h-0 flex-col overflow-hidden rounded-lg border border-neutral-800 bg-black/20">
+          <div class="sl-saved flex min-h-0 flex-col overflow-hidden border">
             <div class="flex items-center justify-between gap-3 border-b border-neutral-800 px-3 py-2">
               <a href="{{ convergence_saved_url|default:'/soulslike/my-builds/' }}" class="font-bold text-gray-300 hover:text-amber-400 transition">My builds</a>
               <a href="/soulslike/builds/" class="text-[10px] text-gray-500 hover:text-amber-400 transition">Browse public builds ↗</a>
@@ -1888,7 +1880,7 @@ body.nrftw-picker-open {
             </div>
           </div>
           {% else %}
-          <div class="flex h-full min-h-0 flex-col overflow-hidden rounded-lg border border-neutral-800 bg-black/20">
+          <div class="sl-saved flex min-h-0 flex-col overflow-hidden border">
             <div class="flex items-center justify-between gap-3 border-b border-neutral-800 px-3 py-2">
               <span class="font-bold text-gray-300">Private builds on this device</span>
               <span class="flex items-center gap-3"><button type="button" data-builder-action="import-local-builds" class="text-[10px] text-gray-400 hover:text-white">Restore backup</button><button type="button" data-builder-action="export-local-builds" class="text-[10px] text-amber-300 hover:text-amber-200">Download backup</button></span>
@@ -1900,6 +1892,12 @@ body.nrftw-picker-open {
           </div>
           {% endif %}
           <div class="space-y-3">
+          {% if not ms2_builder_mode %}
+          <div class="sl-change-row">
+            <span id="build-change-status" class="hidden font-bold text-amber-300" role="status" aria-live="polite">You have unsaved changes.</span>
+            <button type="button" id="build-undo-changes" class="ql-btn ql-btn-line hidden">Undo my changes</button>
+          </div>
+          {% endif %}
           {% include "questlog_web/partials/builder_journey_connection.html" %}
           <div>
             <div class="text-[10px] text-gray-500 uppercase tracking-wider mb-1.5">Playstyle</div>
@@ -1908,11 +1906,6 @@ body.nrftw-picker-open {
               <button class="sl-tag-btn {% if tag == 'pve' %}active{% endif %}" data-tag="{{ tag }}" data-builder-action="set-tag" data-tag="{{ tag }}">{{ label }}</button>
               {% endfor %}
             </div>
-          </div>
-          <div>
-            <label class="text-[10px] text-gray-500 uppercase tracking-wider block mb-1">Description</label>
-            <textarea id="build-description" rows="2" placeholder="Describe your build..."
-                      class="sl-search-input resize-none"></textarea>
           </div>
           <div>
             {% if web_user %}
@@ -2247,6 +2240,7 @@ body.nrftw-picker-open {
 <!-- Item detail tooltip -->
 <div id="item-tooltip" class="hidden fixed z-50 bg-neutral-900 border border-amber-700/40 rounded-lg p-3 shadow-2xl max-w-xs text-xs pointer-events-none"></div>
 
+{% include 'questlog_web/partials/builder_workspace_script.html' %}
 {% include 'questlog_web/partials/starting_class_optimizer.html' %}
 {% block builder_runtime %}
 {% include 'questlog_web/partials/builder_boss_report.html' %}
@@ -4356,10 +4350,34 @@ function markBuildChanged() {
   const status = document.getElementById('build-change-status');
   if (!status || window._viewOnlyBuild || window._anonymousSharedBuild) return;
   status.classList.remove('hidden');
+  document.getElementById('build-undo-changes')?.classList.toggle('hidden', !BUILD.share_token);
 }
 
 function markBuildSaved() {
   document.getElementById('build-change-status')?.classList.add('hidden');
+  document.getElementById('build-undo-changes')?.classList.add('hidden');
+}
+
+document.getElementById('build-undo-changes')?.addEventListener('click', () => {
+  if (BUILD.share_token) loadBuild(BUILD.share_token);
+});
+
+/** Say whether the character meets the requirements of every equipped weapon. */
+function renderRequirementNote(stats) {
+  const note = document.getElementById('builder-requirement-note');
+  if (!note) return;
+  const weapons = ['rh1','rh2','rh3','lh1','lh2','lh3'].map(slot => BUILD.slots?.[slot]).filter(Boolean);
+  const short = weapons.map(weapon => {
+    const missing = Object.entries(STAT_KEY_MAP)
+      .filter(([key, stat]) => Number(weapon.requirements?.[key] || 0) > (stats[stat] || 0))
+      .map(([key, stat]) => `${weapon.requirements[key]} ${stat[0].toUpperCase()}${stat.slice(1)}`);
+    return missing.length ? `${weapon.name} needs ${missing.join(', ')}` : '';
+  }).filter(Boolean);
+  note.classList.toggle('hidden', !weapons.length);
+  note.classList.toggle('is-short', short.length > 0);
+  note.textContent = short.length
+    ? `Too low for: ${[...new Set(short)].join('; ')}`
+    : 'Attributes meet every equipped weapon.';
 }
 
 const BUILD_CALCULATION_ACTIONS = new Set([
@@ -6515,6 +6533,8 @@ function updateDerivedStats() {
   if (el('fp'))     el('fp').textContent    = fp;
   if (el('stam'))   el('stam').textContent  = stam;
   if (el('eqload')) el('eqload').textContent = eqLoad.toFixed(1);
+
+  renderRequirementNote(eff);
 
   // Equip load & roll type
   updateEquipLoad();

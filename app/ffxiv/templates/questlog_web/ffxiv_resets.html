@@ -11,73 +11,43 @@
     <button type="button" data-reset-action="clear-all" class="xiv-tool-action xiv-tool-action-secondary">Clear checklist</button>
   </div>
 
-  <!-- Reset Clocks -->
-  <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-8">
-    <div class="bg-neutral-900 border border-neutral-800 rounded-2xl p-4">
-      <p class="text-xs text-gray-500 font-semibold uppercase tracking-wide mb-1">Daily Reset</p>
-      <p class="text-white font-bold text-lg"><time data-reset-time="daily">15:00 UTC</time></p>
-      <p id="daily-countdown" class="text-purple-400 font-mono text-sm mt-0.5">--:--:--</p>
-      <p class="text-gray-600 text-xs mt-1">Resets in <span id="daily-label" class="text-gray-500"></span></p>
+  <div class="xiv-check-cols">
+      <section class="xiv-check-col" aria-labelledby="daily-heading">
+        <header class="ql-win ql-win-plain">
+          <h2 id="daily-heading">Daily</h2>
+          <p><time data-reset-time="daily">15:00 UTC</time></p>
+          <div><strong id="daily-countdown">--:--:--</strong><span id="daily-progress"></span></div>
+        </header>
+        <div class="xiv-check-list" id="daily-list"></div>
+      </section>
+      <section class="xiv-check-col" aria-labelledby="weekly-heading">
+        <header class="ql-win ql-win-plain">
+          <h2 id="weekly-heading">Weekly</h2>
+          <p><time data-reset-time="weekly">Tuesday 08:00 UTC</time></p>
+          <div><strong id="weekly-countdown">--:--:--</strong><span id="weekly-progress"></span></div>
+        </header>
+        <div class="xiv-check-list" id="weekly-list"></div>
+      </section>
+    <div class="xiv-check-stack">
+      <section class="xiv-check-col" aria-labelledby="gc-heading">
+        <header class="ql-win ql-win-plain">
+          <h2 id="gc-heading">Grand Company</h2>
+          <p><time data-reset-time="gc">20:00 UTC</time></p>
+          <div><strong id="gc-countdown">--:--:--</strong><span id="gc-progress"></span></div>
+        </header>
+        <div class="xiv-check-list" id="gc-list"></div>
+      </section>
+      <section class="xiv-check-col" aria-labelledby="cosmic-heading">
+        <header class="ql-win ql-win-plain">
+          <h2 id="cosmic-heading">Cosmic Exploration</h2>
+          <p><time data-reset-time="cosmic">09:00 UTC</time> daily</p>
+          <div><strong id="cosmic-countdown">--:--:--</strong><span id="cosmic-progress"></span></div>
+        </header>
+        <div class="xiv-check-list" id="cosmic-list"></div>
+      </section>
     </div>
-    <div class="bg-neutral-900 border border-neutral-800 rounded-2xl p-4">
-      <p class="text-xs text-gray-500 font-semibold uppercase tracking-wide mb-1">GC Reset</p>
-      <p class="text-white font-bold text-lg"><time data-reset-time="gc">20:00 UTC</time></p>
-      <p id="gc-countdown" class="text-blue-400 font-mono text-sm mt-0.5">--:--:--</p>
-      <p class="text-gray-600 text-xs mt-1">Supply &amp; Provisioning</p>
-    </div>
-    <div class="bg-neutral-900 border border-neutral-800 rounded-2xl p-4">
-      <p class="text-xs text-gray-500 font-semibold uppercase tracking-wide mb-1">Weekly Reset</p>
-      <p class="text-white font-bold text-lg"><time data-reset-time="weekly">Tuesday 08:00 UTC</time></p>
-      <p id="weekly-countdown" class="text-indigo-400 font-mono text-sm mt-0.5">--:--:--</p>
-      <p class="text-gray-600 text-xs mt-1">Resets in <span id="weekly-label" class="text-gray-500"></span></p>
-    </div>
   </div>
-
-  <!-- Note -->
-  <div class="text-xs text-gray-600 mb-5 flex items-center gap-2">
-    <i class="fas fa-info-circle text-neutral-700"></i>
-    Times use your device’s time zone. Checkboxes are saved in your browser. They auto-clear when the relevant reset occurs.
-  </div>
-
-  <!-- Daily Section -->
-  <div class="mb-8">
-    <h2 class="text-xs font-bold uppercase tracking-widest text-purple-400 mb-3 flex items-center gap-2">
-      <span class="h-px flex-1 bg-neutral-800"></span>
-      Daily Tasks <span class="text-gray-600 font-normal normal-case tracking-normal">resets <time data-reset-time="daily">15:00 UTC</time></span>
-      <span class="h-px flex-1 bg-neutral-800"></span>
-    </h2>
-    <div class="space-y-1.5" id="daily-list"></div>
-  </div>
-
-  <!-- GC Daily Section -->
-  <div class="mb-8">
-    <h2 class="text-xs font-bold uppercase tracking-widest text-blue-400 mb-3 flex items-center gap-2">
-      <span class="h-px flex-1 bg-neutral-800"></span>
-      Grand Company Daily <span class="text-gray-600 font-normal normal-case tracking-normal">resets <time data-reset-time="gc">20:00 UTC</time></span>
-      <span class="h-px flex-1 bg-neutral-800"></span>
-    </h2>
-    <div class="space-y-1.5" id="gc-list"></div>
-  </div>
-
-  <!-- Weekly Section -->
-  <div class="mb-8">
-    <h2 class="text-xs font-bold uppercase tracking-widest text-indigo-400 mb-3 flex items-center gap-2">
-      <span class="h-px flex-1 bg-neutral-800"></span>
-      Weekly Tasks <span class="text-gray-600 font-normal normal-case tracking-normal">resets <time data-reset-time="weekly">Tuesday 08:00 UTC</time></span>
-      <span class="h-px flex-1 bg-neutral-800"></span>
-    </h2>
-    <div class="space-y-1.5" id="weekly-list"></div>
-  </div>
-
-  <!-- Cosmic Exploration Section -->
-  <div class="mb-8">
-    <h2 class="text-xs font-bold uppercase tracking-widest text-cyan-400 mb-3 flex items-center gap-2">
-      <span class="h-px flex-1 bg-neutral-800"></span>
-      Cosmic Exploration <span class="text-gray-600 font-normal normal-case tracking-normal">resets <time data-reset-time="cosmic">09:00 UTC</time> daily</span>
-      <span class="h-px flex-1 bg-neutral-800"></span>
-    </h2>
-    <div class="space-y-1.5" id="cosmic-list"></div>
-  </div>
+  <p class="xiv-sheet-note">Times use your device’s time zone. Your ticks are saved in this browser and clear themselves at the next reset.</p>
 
 </div>
 
@@ -232,13 +202,6 @@ const TASKS = {
   ],
 };
 
-const SECTION_COLORS = {
-  daily:  'border-purple-800/30 hover:border-purple-600/40',
-  gc:     'border-blue-800/30 hover:border-blue-600/40',
-  weekly: 'border-indigo-800/30 hover:border-indigo-600/40',
-  cosmic: 'border-cyan-800/30 hover:border-cyan-600/40',
-};
-
 function renderSection(type) {
   const tasks = TASKS[type];
   const el = document.getElementById(`${type}-list`);
@@ -251,18 +214,10 @@ function renderSection(type) {
     const checked = isChecked(type, task.id);
     const note = typeof task.note === 'function' ? task.note() : task.note;
     return `
-    <label class="flex items-center gap-3 px-4 py-3 rounded-xl border ${SECTION_COLORS[type]} bg-neutral-900/60 cursor-pointer transition select-none ${checked ? 'opacity-50' : ''}">
-      <input type="checkbox" class="hidden" data-reset-type="${type}" data-reset-task="${task.id}">
-      <div class="w-5 h-5 rounded-md border-2 flex items-center justify-center flex-shrink-0 transition
-                  ${checked ? 'bg-green-600 border-green-600' : 'border-neutral-600 bg-neutral-800'}">
-        ${checked ? '<i class="fas fa-check text-white text-[10px]"></i>' : ''}
-      </div>
-      <i class="${task.icon} ${task.color} text-sm flex-shrink-0 w-4 text-center"></i>
-      <div class="flex-1 min-w-0">
-        <p class="text-sm ${checked ? 'line-through text-gray-600' : 'text-white'}">${task.label}</p>
-        ${note ? `<p class="text-[11px] text-gray-600">${note}</p>` : ''}
-      </div>
-      ${checked ? '<i class="fas fa-check-circle text-green-600 text-sm flex-shrink-0"></i>' : ''}
+    <label class="xiv-check${checked ? ' is-done' : ''}">
+      <input type="checkbox" class="sr-only" data-reset-type="${type}" data-reset-task="${task.id}"${checked ? ' checked' : ''}>
+      <span class="xiv-check-box" aria-hidden="true">${checked ? '<i class="fas fa-check"></i>' : ''}</span>
+      <span class="xiv-check-text"><strong>${task.label}</strong>${note ? `<small>${note}</small>` : ''}</span>
     </label>`;
   }).join('');
 
@@ -278,6 +233,7 @@ function renderAll() {
 function toggle(type, id, val) {
   setChecked(type, id, val);
   renderSection(type);
+  document.querySelector(`[data-reset-type="${type}"][data-reset-task="${id}"]`)?.focus();
 }
 
 document.addEventListener('DOMContentLoaded', function() {

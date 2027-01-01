@@ -6,36 +6,30 @@
   {% include "questlog_web/partials/ffxiv_navigation.html" %}
   <a class="inline-block mb-4 text-sm text-blue-200 underline" href="{% url 'ffxiv_characters' %}">← Find or browse characters</a>
   {% if character %}
-    <section class="xiv-profile">
-      <div class="xiv-profile-body">
-        {% if character.title %}<p>{{ character.title }}</p>{% endif %}
+    <div class="xiv-hero-row">
+    <section class="xiv-hero-card">
+      {% if character.portrait_url %}
+      <img class="xiv-hero-back" src="{{ character.portrait_url }}" alt="" aria-hidden="true">
+      <img class="xiv-hero-portrait" src="{{ character.portrait_url }}" alt="{{ character.character_name }}’s Lodestone portrait">
+      {% elif character.avatar_url %}
+      <img class="xiv-hero-portrait xiv-hero-avatar" src="{{ character.avatar_url }}" alt="{{ character.character_name }}’s Lodestone avatar">
+      {% endif %}
+      <div class="xiv-hero-text">
+        {% if character.title %}<p class="ql-kicker">{{ character.title }}</p>{% endif %}
         <h1>{{ character.character_name }}</h1>
-        {% if character.active_job or character.public_profile.job_level %}
-        <p class="flex items-center flex-wrap gap-2 mt-2">
-          {% if character.public_profile.job_icon %}<img src="{{ character.public_profile.job_icon }}" width="24" height="24" alt="">{% endif %}
-          {% if character.active_job %}<span>{{ character.active_job }}</span>{% endif %}
-          {% if character.public_profile.job_level %}<span>Level {{ character.public_profile.job_level }}</span>{% endif %}
-        </p>
-        {% endif %}
-        <p>{{ character.world }}{% if character.datacenter %} · {{ character.datacenter }}{% endif %}</p>
-        {% if character.free_company %}<p>{{ character.free_company }}</p>{% endif %}
-        {% if character.public_profile.resources %}
-        <dl class="xiv-sheet-resources" aria-label="Character resources">
-          {% for resource in character.public_profile.resources %}
-          <div><dt>{{ resource.label }}</dt><dd>{{ resource.value }}</dd></div>
-          {% endfor %}
-        </dl>
-        {% endif %}
-        <a class="inline-block mt-4 text-blue-200 underline" href="{{ lodestone_url }}{{ lodestone_section }}">View on Lodestone</a>
-      </div>
-      <div class="xiv-character-stage">
-        {% if character.portrait_url %}
-          <img class="xiv-portrait" src="{{ character.portrait_url }}" alt="{{ character.character_name }}’s Lodestone portrait">
-        {% elif character.avatar_url %}
-          <img class="xiv-portrait-avatar" src="{{ character.avatar_url }}" alt="{{ character.character_name }}’s Lodestone avatar">
-        {% endif %}
+        <p>{{ character.world }}{% if character.datacenter %} &middot; {{ character.datacenter }}{% endif %}{% if character.free_company %} &middot; {{ character.free_company }}{% endif %}</p>
+        <div class="ql-btns"><a class="ql-btn ql-btn-line" href="{{ lodestone_url }}{{ lodestone_section }}">View on Lodestone</a></div>
       </div>
     </section>
+    {% if character.active_job or character.public_profile.job_level or character.public_profile.resources %}
+    <aside class="ql-win xiv-reset-window" aria-label="Current job">
+      <p class="xiv-active-job">{% if character.public_profile.job_icon %}<img src="{{ character.public_profile.job_icon }}" width="28" height="28" alt="">{% endif %}{{ character.active_job|default:"Current job" }}{% if character.public_profile.job_level %} <span>Level {{ character.public_profile.job_level }}</span>{% endif %}</p>
+      <dl class="ql-kv">
+        {% for resource in character.public_profile.resources %}<div><dt>{{ resource.label }}</dt><dd>{{ resource.value }}</dd></div>{% endfor %}
+      </dl>
+    </aside>
+    {% endif %}
+    </div>
     <nav class="xiv-jump mt-4" aria-label="Public character sections">
       {% for key, label in tabs %}
       <a href="?section={{ key }}"{% if section == key %} aria-current="page"{% endif %}>{{ label }}</a>

@@ -13,6 +13,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.db import get_db_session
 from .community_identity import dedupe_community_rows
+from .game_identity import game_cover
 from app.journeys.state import SOURCE_SOULSLIKE, load_journey_state
 
 logger = logging.getLogger(__name__)
@@ -837,17 +838,18 @@ def build_public_landing_context():
                     if isinstance(favorite, dict) and favorite.get('name'):
                         top_games.append({
                             'name': favorite['name'],
-                            'cover_url': favorite.get('cover_url') or '',
+                            'cover_url': favorite.get('cover_url')
+                            or game_cover(favorite.get('name')),
                         })
                     elif isinstance(favorite, str) and favorite.strip():
                         top_games.append({
                             'name': favorite.strip(),
-                            'cover_url': '',
+                            'cover_url': game_cover(favorite),
                         })
                 if not top_games and user.share_steam_library:
                     top_games = [{
                         'name': game.name,
-                        'cover_url': game.cover_url or '',
+                        'cover_url': game.cover_url or game_cover(game.name),
                     } for game in library_by_user.get(user.id, [])]
 
                 context['landing_gamers'].append({

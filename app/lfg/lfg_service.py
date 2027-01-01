@@ -328,7 +328,9 @@ def build_group_post_payload(db, group, *, snapshot=None, member_selections=None
         "title": group.title,
         "description": group.description or "",
         "game_name": group.game_name,
-        "image_url": normalize_game_artwork_url(group.game_image_url) or "",
+        "image_url": normalize_game_artwork_url(
+            group.game_image_url, name=group.game_name,
+        ) or "",
         "status": group.status or "open",
         "scheduled_time": group.scheduled_time,
         "duration_hours": group.duration_hours,
@@ -667,7 +669,9 @@ def create_group(db, actor, payload, *, origin=None, publish_activity=False):
         description=_clean_text(payload.get("description"), 2000),
         game_name=game_name,
         game_id=_clean_text(payload.get("game_id"), 50),
-        game_image_url=normalize_game_artwork_url(payload.get("game_image_url")) or None,
+        game_image_url=normalize_game_artwork_url(
+            payload.get("game_image_url"), name=game_name,
+        ) or None,
         group_size=group_size,
         current_size=1,
         use_roles=bool(payload.get("use_roles", False)),
@@ -1197,7 +1201,9 @@ def serialize_group(db, group, *, viewer=None, include_members=True):
         "game": {
             "name": group.game_name,
             "id": group.game_id,
-            "image_url": normalize_game_artwork_url(group.game_image_url) or None,
+            "image_url": normalize_game_artwork_url(
+                group.game_image_url, name=group.game_name,
+            ) or None,
         },
         "capacity": {"current": group.current_size, "maximum": group.group_size},
         "status": group.status,

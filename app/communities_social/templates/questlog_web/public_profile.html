@@ -191,6 +191,8 @@
 
   <!-- Tab: Profile -->
   <div id="pub-panel-profile">
+  <div class="ql-profile-split">
+  <div>
 
   <!-- About card -->
   {% if profile_user.bio or playstyle_list or genres or gaming_platforms %}
@@ -239,11 +241,27 @@
   {% endif %}
 
 
+  <!-- Followers / Following -->
+  <div class="bg-neutral-900/50 rounded-lg border border-neutral-800 overflow-hidden">
+    <div class="flex border-b border-neutral-800">
+      <button data-csp-click="showTab('followers')" id="tab-followers"
+              class="flex-1 py-3 text-sm font-medium border-b-2 border-indigo-500 text-white transition">Followers</button>
+      <button data-csp-click="showTab('following')" id="tab-following"
+              class="flex-1 py-3 text-sm font-medium border-b-2 border-transparent text-gray-500 hover:text-white transition">Following</button>
+    </div>
+    <div class="p-4 space-y-2">
+      <div id="panel-followers"></div>
+      <div id="panel-following" class="hidden"></div>
+    </div>
+  </div>
+
+  </div>
+  <aside class="ql-profile-side" aria-label="Links and schedule">
   <!-- Social links -->
   {% with cp=creator_profile %}
   {% if profile_user.steam_profile_url or profile_user.twitch_username or profile_user.youtube_channel_name or profile_user.discord_username or profile_user.fluxer_username or cp %}
-  <div class="bg-neutral-900/50 rounded-lg border border-neutral-800 p-5 mb-5">
-    <div class="ql-sec"><h2>Links</h2></div>
+  <div class="ql-win">
+    <h3>Links</h3>
     <div class="ql-profile-links flex flex-wrap gap-2">
       {% if profile_user.steam_profile_url %}
       <a href="{{ profile_user.steam_profile_url }}" target="_blank" rel="noopener" class="flex items-center gap-1.5 px-3 py-1.5 bg-neutral-800 hover:bg-neutral-700 rounded-lg text-blue-400 hover:text-blue-300 transition text-sm"><i class="fab fa-steam"></i><span>Steam</span></a>
@@ -280,8 +298,8 @@
 
   <!-- Stream Schedule -->
   {% if creator_profile and creator_profile.stream_schedule %}
-  <div class="bg-neutral-900/50 rounded-lg border border-neutral-800 p-5 mb-5">
-    <div class="ql-sec"><h2>Stream Schedule</h2></div>
+  <div class="ql-win">
+    <h3>Stream Schedule</h3>
     <p id="schedule-tz-note" class="text-xs text-gray-600 mb-3"></p>
     <div id="schedule-slots" class="space-y-1.5"></div>
   </div>
@@ -367,18 +385,7 @@
   </script>
   {% endif %}
 
-  <!-- Followers / Following -->
-  <div class="bg-neutral-900/50 rounded-lg border border-neutral-800 overflow-hidden">
-    <div class="flex border-b border-neutral-800">
-      <button data-csp-click="showTab('followers')" id="tab-followers"
-              class="flex-1 py-3 text-sm font-medium border-b-2 border-indigo-500 text-white transition">Followers</button>
-      <button data-csp-click="showTab('following')" id="tab-following"
-              class="flex-1 py-3 text-sm font-medium border-b-2 border-transparent text-gray-500 hover:text-white transition">Following</button>
-    </div>
-    <div class="p-4 space-y-2">
-      <div id="panel-followers"></div>
-      <div id="panel-following" class="hidden"></div>
-    </div>
+  </aside>
   </div>
 
   </div><!-- /pub-panel-profile -->
