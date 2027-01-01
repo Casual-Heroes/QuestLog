@@ -55,6 +55,33 @@ _JOURNEY_LABELS = {
 }
 
 
+# Hub key -> the game value the Journeys page uses to start one.
+JOURNEY_START_KEYS = {
+    'elden_ring': 'elden_ring',
+    'elden_ring_reforged': 'err',
+    'mortal_shell_2': 'mortal_shell_2',
+    'remnant_2': 'remnant_2',
+    'nrftw': 'nrftw',
+    'crimson_desert': 'crimson_desert',
+    'dragons_dogma_2': 'dragons_dogma_2',
+    'enshrouded': 'enshrouded',
+    'ffxiv': 'ffxiv',
+}
+
+
+def journey_start_url(web_user, game_key):
+    """Return where this member starts a Journey for a game, or ''."""
+    start_key = JOURNEY_START_KEYS.get(game_key)
+    if not web_user or not start_key:
+        return ''
+    if start_key == 'ffxiv':
+        from questlog_ffxiv_journeys.workspace import allowed
+
+        if not allowed(web_user):
+            return ''
+    return f'/soulslike/runs/?game={start_key}#start-journey'
+
+
 def journey_game_label(game, game_mode):
     """Return the title a player would use for a stored Journey game."""
     if (game or 'elden_ring') == 'elden_ring' and game_mode == 'err':
@@ -387,13 +414,24 @@ def build_legacy_progress(web_user):
 
 def build_member_landing(web_user):
     """Return everything the signed-in Home adds to the landing context."""
+    from .landing_context import build_landing_game_capabilities
+
     journeys = load_member_journeys(web_user.id)
+    by_game = {
+        journey['game_key']: journey
+        for journey in journeys if journey['game_key']
+    }
+    starts = []
+    for key, game in build_landing_game_capabilities().items():
+        url = '' if key in by_game else journey_start_url(web_user, key)
+        if url:
+            starts.append({'key': key, 'name': game['name'], 'url': url})
     return {
         'home_journey': journeys[0] if journeys else None,
-        'home_journeys': {
-            journey['game_key']: journey
-            for journey in journeys if journey['game_key']
-        },
+        'home_journeys': by_game,
+        'home_journey_starts': starts,
+        # Games without Journeys keep their cover in the side panel.
+        'home_journey_panels': {*by_game, *(start['key'] for start in starts)},
         'home_public_journeys': load_public_journeys(),
         'home_open_groups': load_open_groups(),
         'home_legacy': build_legacy_progress(web_user),

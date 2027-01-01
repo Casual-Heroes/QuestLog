@@ -4,6 +4,7 @@
 {% include "questlog_web/partials/ffxiv_hub_style.html" %}
 <div class="xiv-shell xiv-tools-layout">
   {% include "questlog_web/partials/ffxiv_tool_header.html" with heading="All Tools" description="Track your progress, plan your next adventure, and find people to play with." %}
+  {% if hub_journey or hub_journey_start %}<div class="mt-5 mb-5">{% include "questlog_web/partials/hub_journey_card.html" with journey=hub_journey start_url=hub_journey_start game_name="Final Fantasy XIV" only %}</div>{% endif %}
   <nav aria-label="Tool sections" class="xiv-jump text-sm font-semibold">
     <a href="#my-progress">My progress <span aria-hidden="true">↓</span></a>
     <a href="#plan-my-play">Plan my play <span aria-hidden="true">↓</span></a>

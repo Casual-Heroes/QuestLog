@@ -1,4 +1,4 @@
-{# The member's active Journey for one game hub. Pass journey and game_name. #}
+{# The member's active Journey for one game hub. Pass journey, start_url and game_name. #}
 {% load questlog_ui %}
 {% if journey %}
 <section class="ql-hub-journey {{ journey.game_label|game_accent }}" aria-label="Your {{ game_name }} Journey">
@@ -11,5 +11,18 @@
       {% if journey.current_goal %}<p>Next: <strong>{{ journey.current_goal }}</strong></p>{% endif %}
       <div class="ql-btns"><a href="{{ journey.url }}" class="ql-btn ql-btn-acc">Continue</a></div></div>
   </article>
+</section>
+{% elif start_url %}
+<section class="ql-hub-journey {{ game_name|game_accent }}" aria-label="Your {{ game_name }} Journey">
+  <div class="ql-sec"><h2>Your {{ game_name }}</h2></div>
+  {% with cover=game_name|game_cover %}
+  <article class="ql-tile">
+    <img class="ql-tile-back" src="{{ cover }}" alt="" aria-hidden="true">
+    <span class="ql-tile-art ql-hub-mini"><img src="{{ cover }}" alt=""></span>
+    <div class="ql-tile-body"><span class="ql-kicker">No Journey yet</span><h3>Start your Journey</h3>
+      <p>Keep your progress, deaths and next goal together.</p>
+      <div class="ql-btns"><a href="{{ start_url }}" class="ql-btn ql-btn-acc">Start a Journey</a></div></div>
+  </article>
+  {% endwith %}
 </section>
 {% endif %}

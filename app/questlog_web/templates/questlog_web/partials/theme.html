@@ -34,7 +34,7 @@ html body { background:#111113; }
 
 /* Page building blocks from the approved design: banner, section heading, game card, side panel. */
 .ql-banner { position:relative; overflow:hidden; background:#12101f; }
-.ql-banner-wash { position:absolute; inset:0; display:flex; filter:blur(30px) saturate(1.6); opacity:.5; transform:scale(1.15); }
+.ql-banner-wash { position:absolute; inset:0; display:flex; filter:blur(30px) saturate(1.6); opacity:.5; transform:scale(1.15); clip-path:inset(6.53%); }
 .ql-banner-wash .ql-tile-art { flex:1; align-self:stretch; width:100%; aspect-ratio:auto; }
 .ql-banner-wash img { flex:1; min-width:0; height:100%; object-fit:cover; }
 .ql-banner-photo { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; opacity:.75; }
@@ -260,9 +260,14 @@ a.ql-step:hover { border-color:#c2a66b; }
 #ql-main-content .ql-title.ql-title-wide > div { padding-top:1.5rem; padding-bottom:1.25rem; }
 #ql-main-content .ql-title h1, #ql-main-content .ql-title-art h1 { font-size:clamp(2.1rem,3.6vw,3.6rem) !important; }
 #ql-main-content .ql-title-art { position:relative; isolation:isolate; overflow:hidden; background:#12101f; border:0; border-bottom:3px double #c2a66b; border-radius:0; padding:1.75rem 1.75rem 1.5rem; margin-bottom:1.5rem; }
+/* Font Awesome sets display on every icon, which beats the hidden utility. */
+:is(.fas,.far,.fab,.fa).hidden:not([class*=":"]) { display:none; }
+/* Menus that drop out of a page banner must not be cut off at its edge. */
+#ql-main-content :is(.ql-banner,.ql-title-art,.ql-title):has(.absolute.top-full, [id$="game-menu"]) { overflow:visible; z-index:30; }
+#ql-main-content .ql-title:has(.absolute.top-full, [id$="game-menu"]) { position:relative; }
 #ql-main-content .ql-title-art.ql-title-wide { padding:0; }
 #ql-main-content .ql-title-art.ql-title-wide > div:not(.ql-title-back) { padding-top:2.25rem; padding-bottom:2rem; }
-.ql-title-back { position:absolute; inset:0; z-index:-1; pointer-events:none; }
+.ql-title-back { position:absolute; inset:0; z-index:-1; overflow:hidden; pointer-events:none; }
 .ql-title-back::after { content:""; position:absolute; inset:0; background:linear-gradient(0deg,#111113,rgba(17,17,19,0) 45%),linear-gradient(90deg,rgba(9,8,14,.9),rgba(9,8,14,.5) 60%,rgba(9,8,14,.25)); }
 .ql-title-back img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; filter:blur(26px) saturate(1.5); opacity:.6; transform:scale(1.15); }
 

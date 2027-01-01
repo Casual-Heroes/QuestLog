@@ -160,7 +160,7 @@
         {% for version in other_versions %}<a href="{{ version.url }}">{{ version.name }}</a>{% endfor %}
       </nav>
       {% endif %}
-      {% include "questlog_web/partials/hub_journey_card.html" with journey=hub_journey game_name=game_profile.name only %}
+      {% include "questlog_web/partials/hub_journey_card.html" with journey=hub_journey start_url=hub_journey_start game_name=game_profile.name only %}
       <section class="ql-win">
         <h2>{{ game_page.dashboard_title }}</h2>
         {% block game_home_dashboard_art %}{% endblock %}

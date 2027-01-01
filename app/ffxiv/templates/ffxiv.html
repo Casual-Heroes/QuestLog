@@ -21,7 +21,7 @@
     </div>
   </div>
 
-  {% if hub_journey %}<div class="mt-5 mb-5">{% include "questlog_web/partials/hub_journey_card.html" with journey=hub_journey game_name="Final Fantasy XIV" only %}</div>{% endif %}
+  {% if hub_journey or hub_journey_start %}<div class="mt-5 mb-5">{% include "questlog_web/partials/hub_journey_card.html" with journey=hub_journey start_url=hub_journey_start game_name="Final Fantasy XIV" only %}</div>{% endif %}
   {% include "questlog_web/partials/ffxiv_community_preview.html" with preview=community_preview only %}
   <section class="xiv-card mt-4 mb-5 p-4" aria-labelledby="ffxiv-gamer-hubs">
     <div class="flex flex-wrap justify-between items-center gap-2">

@@ -278,6 +278,8 @@ def _build_schedule(count=8):
 @add_web_user_context
 def ffxiv_tools_hub(request):
     """Landing page for all FFXIV tools."""
+    from app.questlog_web.game_hub_sections import hub_journey_context
+
     web_user = get_web_user(request)
     linked_character = None
     if web_user:
@@ -300,6 +302,7 @@ def ffxiv_tools_hub(request):
         'web_user': web_user,
         'active_page': 'ffxiv_tools',
         'linked_character': linked_character,
+        **hub_journey_context(web_user, 'Final Fantasy XIV'),
     })
 
 
