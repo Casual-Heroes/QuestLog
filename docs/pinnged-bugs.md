@@ -636,3 +636,16 @@ an event and its RSVP calls with test_linked_event_uses_source_for_preview_and_r
 Keep a public wall discussion reachable after its event leaves the schedule
 with test_discussion_outlives_event_but_respects_cancellation. Preserve
 cancellation, group boundaries, author visibility and blocking. Pending release.
+
+### January 1, 2027 · Consent endpoint and Journey gear URLs
+
+CodeQL #414. The reminder test accepted lookalike Google hosts because
+the domain separators were wildcards. Require exactly one matching action
+and parse its HTTPS endpoint. Pin ReminderGmailTests.test_exact_google_consent_endpoint
+in scripts/reminder_ci/run.py.
+
+CodeQL #410 and #411. Journey assigned guarded detail and icon strings
+from DOM data to URL properties. The guards could also coerce arrays.
+Construct both local paths from validated numeric IDs. Pin valid links
+and text-only fallback in questlog_ffxiv_journeys/test_workspace_refresh.cjs.
+Both corrections await main-branch CodeQL verification and deployment.
