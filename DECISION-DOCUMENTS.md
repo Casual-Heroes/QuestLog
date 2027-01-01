@@ -3177,3 +3177,23 @@ Rehearse rollback of code, inventories and registry together. Require both
 release gates, owner-run activation, authenticated manifest 200 with both
 flags and all six operations, and fresh four-game receipts for acceptance.
 Report UTC recovery only after verification. No automatic Core retry.
+
+## January 1, 2027 · Separate Elric game research from website deployments
+
+The research and world services currently import and validate files in the
+editable website checkout. Two FFXIV overview view changes in #275 broke all
+four public starts even though no catalog or Core operation changed.
+
+Proposed change for Server A only. Give the two research and two world units
+a dedicated, versioned, read-only release of the reviewed #274 source, its
+same interpreter environment, six inventories and pinned game files. Keep
+the same internal paths, private listeners, grants, database and release IDs.
+Site edits and routine site releases must leave this release untouched.
+Check the installed research tree separately on every deployment. Require
+explicit review for research code, catalog, API contract, security or shared
+schema updates. No automatic re-pinning. Keep Core and website unchanged.
+
+Verify both manifests, existing denial and admission checks, four search and
+record pairs, unchanged website and unrelated new API or game files. Damage
+to the isolated release must still block use. Rehearse service configuration
+and recovery. Owner alone activates and restarts after release checks.

@@ -543,3 +543,19 @@ still expected the October 4 effective date after the policy had switched to
 an updated date. Check the exact January 1 label and the no-payments text
 in `app.test_privacy_policy` together. Update this assertion on each policy
 revision and include the suite in the release preflight.
+
+### January 1, 2027 UTC · FFXIV overview interrupted every public lookup
+
+Open on Server A. PR #275 changed views_ffxiv.py and views_landing.py.
+All six #274 dependency inventories pinned both. All four public lookups
+failed with native_dependency_changed and FFXIV disappeared from discovery.
+The world reference gate and the database registry were unchanged.
+
+For the isolated candidate run deploy/elric-research/rehearse.sh through
+questlog-stage. Require a changed isolated source to block all four games.
+Run replay.sh against the exact sealed archive under the same wrapper.
+Require all four public starts and same-game lookups after changes to the
+disposable website, including a new API and game. The site and service
+must see distinct source trees. No automatic trust of changed files.
+Keep the existing shared-source negative test. Require reviewed production
+mounts, authenticated manifests and four fresh Core pairs before closure.
