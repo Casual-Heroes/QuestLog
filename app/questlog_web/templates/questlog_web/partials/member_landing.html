@@ -18,7 +18,7 @@
           <p>{{ game.copy }}</p>
           <div class="ql-btns">
             {% for action in game.actions %}<a href="{{ action.href }}" class="ql-hero-btn{% if forloop.first %} is-main{% endif %}">{{ action.title }}</a>{% endfor %}
-            <a href="{{ game.hub_href }}" class="ql-hero-btn{% if not game.actions %} is-main{% endif %}">Open Game Hub</a>
+            <a href="{{ game.home_href|default:game.hub_href }}" class="ql-hero-btn{% if not game.actions %} is-main{% endif %}">Open Game Hub</a>
           </div>
         </div>
         {% endfor %}
@@ -27,18 +27,25 @@
         {% for key, journey in home_journeys.items %}
         <div data-hero-game="{{ key }}"{% if key != current %} class="hidden"{% endif %}>{% include "questlog_web/partials/journey_window.html" with journey=journey %}</div>
         {% endfor %}
-        {% if not home_journey %}
-        <article class="ql-win ql-journey-win" data-hero-game="{{ current }}">
+        {% for start in home_journey_starts %}
+        <div data-hero-game="{{ start.key }}"{% if start.key != current %} class="hidden"{% endif %}><article class="ql-win ql-journey-win ql-g-{{ start.key }}">
+          <span class="ql-journey-live">Your Journey</span>
+          <h2>Start your {{ start.name }} Journey</h2>
+          <p>Name what you are playing and QuestLog keeps your progress, deaths, build and next goal together.</p>
+          <a href="{{ start.url }}" class="ql-journey-go">Start a Journey</a>
+          <a href="{% url 'questlog_web_my_questlog' %}" class="ql-journey-alt">Open My QuestLog</a>
+        </article></div>
+        {% empty %}{% if not home_journey %}
+        <div data-hero-game="{{ current }}"><article class="ql-win ql-journey-win">
           <span class="ql-journey-live">Your Journey</span>
           <h2>Your story starts here</h2>
-          <p>Name what you are playing and QuestLog keeps the bosses, deaths, build and next goal together.</p>
           <a href="{% url 'questlog_web_sl_runs' %}" class="ql-journey-go">Start your first Journey</a>
           <a href="{% url 'questlog_web_my_questlog' %}" class="ql-journey-alt">Open My QuestLog</a>
-        </article>
-        {% endif %}
-        {% for key, game in landing_game_capabilities.items %}{% if key not in home_journeys %}{% if home_journey or key != current %}
+        </article></div>
+        {% endif %}{% endfor %}
+        {% for key, game in landing_game_capabilities.items %}{% if key not in home_journey_panels %}
         <div data-hero-game="{{ key }}" class="ql-hero-cover ql-g-{{ key }}{% if key != current %} hidden{% endif %}"><img src="{{ game.cover_url }}" alt="" loading="lazy"></div>
-        {% endif %}{% endif %}{% endfor %}
+        {% endif %}{% endfor %}
       </div>
     </div>
     <div class="ql-hero-picks" role="group" aria-label="Choose your game">

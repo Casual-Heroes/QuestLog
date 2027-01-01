@@ -178,6 +178,7 @@ _LANDING_GAME_CAPABILITIES = {
         'name': "Dragon's Dogma 2",
         'aliases': ["dragon's dogma 2", 'dragons dogma 2', 'dd2'],
         'hub_href': '/soulslike/database/dragons-dogma-2/',
+        'home_href': '/soulslike/dragons-dogma-2/',
         'cover_url': '/static/questlog_web/hub-covers/dragons-dogma-2.7f4e294529b4.webp',
         'badge': 'Journey + Build',
         'capabilities': [

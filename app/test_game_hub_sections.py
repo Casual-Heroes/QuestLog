@@ -1,3 +1,4 @@
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from django.template.loader import get_template, render_to_string
@@ -5,7 +6,8 @@ from django.test import SimpleTestCase
 from django.urls import resolve
 
 from app.questlog_web.game_hub_sections import (
-    ELDEN_VERSIONS, build_hub_sections, hub_journey, other_versions,
+    ELDEN_VERSIONS, build_hub_sections, hub_journey, hub_journey_context,
+    other_versions,
 )
 
 URLS = {'my_builds': '/mine/', 'guides': '/guides/', 'leaderboards': '/boards/'}
@@ -77,9 +79,44 @@ class GameHubSectionTests(SimpleTestCase):
             'questlog_web/partials/hub_journey_card.html', {'journey': None},
         ).strip(), '')
         for template in (
-            'ffxiv.html', 'questlog_web/soulslike_crimson_desert.html',
+            'ffxiv.html', 'questlog_web/ffxiv_tools_hub.html',
+            'questlog_web/survival_enshrouded.html',
+            'questlog_web/soulslike_crimson_desert.html',
             'questlog_web/partials/dd2_game_landing.html',
             'questlog_web/soulslike_game_home.html',
         ):
             source = get_template(template).template.source
             self.assertIn('partials/hub_journey_card.html', source, template)
+
+    def test_every_journey_game_offers_a_start_when_none_is_active(self):
+        from app.questlog_web.home_activity import JOURNEY_START_KEYS
+        from app.questlog_web.landing_context import build_landing_game_capabilities
+
+        games = build_landing_game_capabilities()
+        self.assertLessEqual(set(JOURNEY_START_KEYS), set(games))
+        member = SimpleNamespace(id=1)
+        with patch(
+            'app.questlog_web.home_activity.load_member_journeys', return_value=[],
+        ), patch('questlog_ffxiv_journeys.workspace.allowed', return_value=False):
+            for key, start in JOURNEY_START_KEYS.items():
+                name = games[key]['name']
+                url = hub_journey_context(member, name)['hub_journey_start']
+                expected = '' if key == 'ffxiv' else f'/soulslike/runs/?game={start}#start-journey'
+                self.assertEqual(url, expected, name)
+            self.assertEqual(
+                hub_journey_context(None, 'Remnant II')['hub_journey_start'], '',
+            )
+            self.assertEqual(
+                hub_journey_context(member, 'Helldivers 2')['hub_journey_start'], '',
+            )
+        card = render_to_string('questlog_web/partials/hub_journey_card.html', {
+            'journey': None, 'start_url': '/start/', 'game_name': 'Remnant II',
+        })
+        self.assertIn('href="/start/"', card)
+
+    def test_builder_game_menu_is_not_clipped_by_its_banner(self):
+        theme = get_template('questlog_web/partials/theme.html').template.source
+        self.assertIn(
+            ':has(.absolute.top-full, [id$="game-menu"]) { overflow:visible;', theme,
+        )
+        self.assertIn(':is(.fas,.far,.fab,.fa).hidden', theme)

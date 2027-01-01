@@ -5331,16 +5331,25 @@ def game_hubs(request):
         build_landing_planned_games,
     )
 
-    from .home_activity import load_member_journey, load_public_journeys
+    from .home_activity import load_member_journeys, load_public_journeys
     from .hub_access import (
         effective_access_mode,
         hub_user_allowed,
         resolve_hub_access_target,
     )
 
+    member_journeys = (
+        load_member_journeys(request.web_user.id) if request.web_user else []
+    )
+    journeys_by_game = {
+        journey['game_key']: journey for journey in member_journeys
+    }
     hubs = []
     for key, capability in build_landing_game_capabilities().items():
-        hub = {'key': key, 'kind': _GAME_HUB_KINDS.get(key, 'Soulslike'), **capability}
+        hub = {
+            'key': key, 'kind': _GAME_HUB_KINDS.get(key, 'Soulslike'),
+            'journey': journeys_by_game.get(key), **capability,
+        }
         target = resolve_hub_access_target(capability.get('hub_href', ''))
         if target:
             access_hub, access_page = target
@@ -5356,10 +5365,7 @@ def game_hubs(request):
         'active_page': 'game_hubs',
         'game_hubs': hubs,
         'public_journeys': load_public_journeys(),
-        'member_journey': (
-            load_member_journey(request.web_user.id)
-            if request.web_user else None
-        ),
+        'member_journey': member_journeys[0] if member_journeys else None,
         'planned_game_hubs': build_landing_planned_games(),
     })
 
@@ -10089,7 +10095,9 @@ def render_soulslike_live_game(
 ):
     """Render one game's home while shared tools stay reusable underneath it."""
     from app.communities_social.views_gamer_hubs import read_hubs
-    from .game_hub_sections import build_hub_sections, hub_journey, other_versions
+    from .game_hub_sections import (
+        build_hub_sections, hub_journey_context, other_versions,
+    )
     from .soulslike_games import get_soulslike_game
 
     page = page or _SOULSLIKE_LIVE_GAME_PAGES[game_key]
@@ -10129,9 +10137,7 @@ def render_soulslike_live_game(
             database_urls[game_key], hub_urls,
         ),
         'other_versions': other_versions(game_key),
-        'hub_journey': hub_journey(
-            getattr(request.web_user, 'id', None), game_profile.name,
-        ),
+        **hub_journey_context(request.web_user, game_profile.name),
         'gamer_hub_game': gamer_hub_game,
         'published_gamer_hubs': read_hubs(game=gamer_hub_game, limit=4),
         'wiki_search_game': game_key,
@@ -10166,6 +10172,7 @@ def survival_enshrouded(request):
     from app.models import SiteActivityGame
     from app.views import get_cached_instance_data
     from .enshrouded_realm import realm_snapshot
+    from .game_hub_sections import hub_journey_context
     from .models import WebCommunityEvent
     from .realm_status import backup_status_for
 
@@ -10287,6 +10294,7 @@ def survival_enshrouded(request):
         'enshrouded_lfg_groups': lfg_groups,
         'enshrouded_game_nights': game_nights,
         'enshrouded_communities': communities,
+        **hub_journey_context(request.web_user, 'Enshrouded'),
         'activity_game_names': ['Enshrouded'],
         'activity_feed_url': '/feed/?' + urlencode({'game': 'Enshrouded'}),
     })

@@ -2,12 +2,12 @@
 {% static "questlog_web/img/game-cover-placeholder.svg" as cover_fallback %}
 <article class="ql-tile ql-g-{{ hub.key }}" data-hub-kind="{{ hub.kind }}">
   <img src="{{ hub.cover_url }}" alt="" aria-hidden="true" class="ql-tile-back">
-  <a href="{{ hub.hub_href }}" class="ql-tile-art"{% if hub.is_locked %} aria-label="{{ hub.name }} - VIP or staff access required"{% endif %}>
+  <a href="{{ hub.home_href|default:hub.hub_href }}" class="ql-tile-art"{% if hub.is_locked %} aria-label="{{ hub.name }} - VIP or staff access required"{% endif %}>
     <img src="{{ hub.cover_url }}" alt="{{ hub.name }} cover" data-hub-cover data-image-fallback="{{ cover_fallback }}">
   </a>
   <div class="ql-tile-body">
     {% if hub.kind %}<span class="ql-kicker">{{ hub.kind }}</span>{% endif %}
-    <h2><a href="{{ hub.hub_href }}">{{ hub.name }}</a></h2>
+    <h2><a href="{{ hub.home_href|default:hub.hub_href }}">{{ hub.name }}</a></h2>
     {% if game_page and hub.copy %}<p>{{ hub.copy }}</p>{% endif %}
     {% if hub.capabilities and not hub.actions %}
     <ul class="flex flex-wrap gap-x-3 gap-y-0.5" aria-label="Available tools">
@@ -15,9 +15,10 @@
     </ul>
     {% endif %}
     <div class="ql-btns mt-1">
-      <a href="{{ hub.hub_href }}" class="ql-btn ql-btn-acc">{% if hub.is_locked %}<i class="fas fa-lock" aria-hidden="true"></i> VIP or Staff Access{% else %}{{ hub.hub_cta|default:"Open Game Hub" }}{% endif %}</a>
+      <a href="{{ hub.home_href|default:hub.hub_href }}" class="ql-btn ql-btn-acc">{% if hub.is_locked %}<i class="fas fa-lock" aria-hidden="true"></i> VIP or Staff Access{% else %}{{ hub.hub_cta|default:"Open Game Hub" }}{% endif %}</a>
       {% if hub.key and not hub.is_locked %}
-      {% for action in hub.actions %}{% if action.title != 'Find Players' %}<a href="{{ action.href }}" class="ql-btn">{{ action.title }}</a>{% endif %}{% endfor %}
+      {% if hub.journey %}<a href="{{ hub.journey.url }}" class="ql-btn">Continue {{ hub.journey.name }}</a>{% endif %}
+      {% for action in hub.actions %}{% if action.title != 'Find Players' and not hub.journey or action.title != 'Find Players' and action.title != 'Start a Journey' %}<a href="{{ action.href }}" class="ql-btn">{{ action.title }}</a>{% endif %}{% endfor %}
       {% url 'gamer_hubs' as gamer_hubs_url %}{% if gamer_hubs_url %}<a href="{{ gamer_hubs_url }}?game={{ hub.key|urlencode }}" class="ql-btn">Find Player Hubs</a>{% endif %}
       {% endif %}
     </div>

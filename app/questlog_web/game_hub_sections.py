@@ -97,3 +97,16 @@ def hub_journey(user_id, name):
     key = game_hub_key(name)
     journeys = load_member_journeys(user_id, key) if user_id and key else []
     return journeys[0] if journeys else None
+
+
+def hub_journey_context(web_user, name):
+    """Return a hub's Journey card: the member's own, or a way to start one."""
+    from .home_activity import journey_start_url
+
+    journey = hub_journey(getattr(web_user, 'id', None), name)
+    return {
+        'hub_journey': journey,
+        'hub_journey_start': (
+            '' if journey else journey_start_url(web_user, game_hub_key(name))
+        ),
+    }

@@ -192,16 +192,14 @@ def _preview_context(request, *, database=False, category="overview"):
 @add_web_user_context
 @never_cache
 def crimson_desert_home(request):
-    from app.questlog_web.game_hub_sections import hub_journey
+    from app.questlog_web.game_hub_sections import hub_journey_context
 
     return render(
         request,
         "questlog_web/soulslike_crimson_desert.html",
         {
             **_preview_context(request),
-            "hub_journey": hub_journey(
-                getattr(request.web_user, "id", None), "Crimson Desert",
-            ),
+            **hub_journey_context(request.web_user, "Crimson Desert"),
         },
     )
 
