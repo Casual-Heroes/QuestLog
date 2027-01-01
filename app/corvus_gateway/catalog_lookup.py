@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1] / 'runtime_data/er_err_site/research-
 ERR_ROOT = ROOT.with_name('research-lookup-err-23113-v1')
 
 # Filled by the offline compiler; these hashes are part of the pinned source.
-RELEASES = {'err': {'index_sha256': '4f92ae9f4c6c83c2ca615ad61b7fc36794422bbe4babedae98b9fa78270a9213', 'pack_sha256': '0371bd5dd3d9fde5cde5e0b762322ab0c12790ced82a17d5d6114c879e628e34', 'pack_bytes': 176469146, 'version': '2.3.11.3'}, 'elden_ring': {'version': '1.17.3', 'index_sha256': 'e32fb45dd1654f82ac249f1dd18f17678553ea34b4874ce72886b7f4ce1ff4a0', 'pack_sha256': 'ab1b60fc53ee2be1e943b5d8b4cad40e8c09bd6038ed60c79a18c7db4de23aca', 'pack_bytes': 63159619}}
+RELEASES = {'err': {'index_sha256': '4f92ae9f4c6c83c2ca615ad61b7fc36794422bbe4babedae98b9fa78270a9213', 'pack_sha256': '0371bd5dd3d9fde5cde5e0b762322ab0c12790ced82a17d5d6114c879e628e34', 'pack_bytes': 176469146, 'version': '2.3.11.3'}, 'elden_ring': {'version': '1.17.3', 'index_sha256': '7d60178db7903baac487662dddb55772bf0826f0786c81928a30c665c0d24eb7', 'pack_sha256': 'a4a732eccc756617c088f132dff07067382ee0b5766446907e4d70e9e6f4460a', 'pack_bytes': 67525875}}
 
 
 def _hashed(path):

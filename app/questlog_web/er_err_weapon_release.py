@@ -83,6 +83,9 @@ def weapon_release(game):
     ):
         raise RuntimeError(f"Invalid weapon release contract: {game}")
     _add_base_game_skills(records)
+    if game == "elden_ring":
+        from .er_base_map import prepare_equipment
+        prepare_equipment(records)
     return payload
 
 

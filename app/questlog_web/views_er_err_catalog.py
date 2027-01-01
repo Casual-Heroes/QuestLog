@@ -1280,6 +1280,10 @@ def _acquisition_copy(source_type, actor, item_name, area_names, count, mapped):
     if len(area_names) > 3:
         area_text += f" and {len(area_names) - 3:,} more areas"
     where = f" in {area_text}" if area_text else ""
+    if " Site of Grace" in area_text and area_text.startswith(
+        ("North", "South", "East of ", "West of ", "Near ")
+    ):
+        where = " " + area_text[:1].lower() + area_text[1:]
     if source_type == "event_reward":
         label = f"Defeat {actor}" if actor else "Reward source unverified"
         description = (
@@ -1302,7 +1306,7 @@ def _acquisition_copy(source_type, actor, item_name, area_names, count, mapped):
         label = f"Exchange with {actor}" if actor else "Remembrance exchange"
         description = f"Exchange the required Remembrance for {item_name}{where}."
     elif source_type == "treasure":
-        label = f"Found in {area_text}" if area_text else "Treasure or fixed pickup"
+        label = f"Found{where}" if area_text else "Treasure or fixed pickup"
         description = f"Collect {item_name} from the fixed pickup{where}."
     elif source_type == "existing_site_reference":
         label = f"Verified location for {item_name}"
@@ -1329,6 +1333,8 @@ def _equipment_location_summary(game, source):
     if len(exact_locations) > 1:
         return f"{len(exact_locations):,} exact locations"
     first = next((row for row in exact_locations if row.get("map_id")), None)
+    if game == "elden_ring" and first and first.get("location_name"):
+        return first["location_name"]
     if first:
         if first.get("location_type") == "remembrance_shop":
             return "Roundtable Hold · Finger Reader Enia"

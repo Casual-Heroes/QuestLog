@@ -3208,3 +3208,29 @@ the read-only mount changes. Service paths, permissions, game IDs, API
 contracts and the website stay unchanged. Verify parent ownership, archive
 bytes, the four systemd definitions and private mounts. Require owner
 activation separately. Never change /srv ownership as part of this release.
+
+### January 1 · Base Elden Ring equipment map evidence
+
+The approved isolated build corrects invalid parent tiles for base-game
+equipment on the website and in public research. Require a matching map
+family, layer, child tile and bounded projection. Retain acquisition identity
+without publishing unsupported positions. Give nearby atlas landmarks and
+compass direction as proximity only. Use chest evidence from the same
+placement. Preserve IDs, other games, permissions, stats and player saves.
+Test the sealed catalog, map links, full record and search, malformed and
+unsupported data, and guarded lookup continuity before release.
+
+### January 1 · Owner-approved isolated correction of 12 stale Reforged and map tests
+
+The current tests expect earlier Reforged releases, a retired mock loader
+and old template strings. Only the four test files for weapons, armor,
+talismans and site release would change alongside the existing map candidate.
+Check the current 2.3.11.3 archive digest, 603 records including 59 ammunition,
+6129 weapon and 8158 armor projections. Verify the four unique entrances on
+the matched atlas and recompute visible counts by kind. Verify the actual
+layer switch and item image binding. Keep negative and base-game checks.
+No runtime, API, UI or data changes from these test corrections.
+Review all four test file deltas, verify their exact path set in addition
+to the prior ten inputs, rebuild all isolated research inventories and
+rerun equipment, Tracker and guarded research gates. Do not loosen any
+production gate or change a protected production pin.

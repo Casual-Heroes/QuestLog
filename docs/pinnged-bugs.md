@@ -563,3 +563,35 @@ mounts, authenticated manifests and four fresh Core pairs before closure.
 PR #276 proposed a release under /srv, whose owner can replace a child
 directory. Reject that path in deploy/elric-research/verify-units.sh and
 check the root-owned parent chain on Server A before installation.
+
+### January 1, 2027 UTC · Base Elden Ring public map evidence
+
+Open. The 1.17.3 weapon 4000000 record carries reference:i1074 and an
+out-of-bounds second pin for lot 1047400920. Its generic summary omits
+Caelid and Caelem Ruins. The atlas resolves both. The public catalog has
+247 out-of-range projected overworld placements and eight off-map primary
+weapon links. See runtime_data/reviews/20270101-er-map-read01/audit.py.
+Require a single consistent Greatsword destination and verified wording,
+valid in-layer coordinates for every published pin and deep link, and no
+fabricated routes or borrowed mod evidence. Recheck the website and the
+separately compiled public lookup before acceptance with Core.
+
+Candidate checks in scripts/security/test_er_base_map.py cover 328 original
+placements (including those past the public list cap), eight broken primary
+links and the single Greatsword destination. Build with
+scripts/security/build_er_map_lookup.py using the original reviewed 1.17.3
+pair as input. Keep the new pair and all inventories together. Production
+and Server B acceptance remain pending.
+
+### January 1 · Reforged equipment and shared atlas tests used retired fixtures
+
+Twelve failures reproduced before and after the base map change. The matched
+2.3.11.3 release uses a new equipment archive and a complete atlas. The old
+fixture read the first category (413 graces) as four weapon entrances.
+Check all four IDs, coordinates, visibility and count by kind. Pin the 603
+weapon records including Fire Knight's Longsword, updated projection totals,
+archive and versions. Check the guarded home-layer assignment and real image
+binding. Run app.test_er_err_weapon_catalog, app.test_er_err_armor_catalog,
+app.test_er_err_talisman_catalog and app.test_er_err_site_release together
+with equipment locations and scripts.security.test_er_base_map. Isolated
+candidate only. Preserve these tests in the research source inventories.
