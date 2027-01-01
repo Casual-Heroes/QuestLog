@@ -4137,7 +4137,7 @@ def _build_member_return_state(web_user, member_home):
                     'author_name': author.display_name or author.username,
                     'community_name': community.name,
                     'community_icon': community.icon_url or '',
-                    'url': f'{_community_public_url(db, community)}#wall',
+                    'url': f'{_community_public_url(db, community)}posts/{post.id}/',
                 } for post, community, author in community_post_rows[:4]]
             state['recent_posts'] = _rotate_player_updates(
                 feed_updates, user_id, limit=4,
@@ -4195,7 +4195,7 @@ def _build_member_return_state(web_user, member_home):
                 'game_name': event.game_tag_name or community.name,
                 'starts_at': event.starts_at,
                 'starts_label': _member_home_time_label(event.starts_at),
-                'url': f'{_community_public_url(db, community)}#events',
+                'url': f'{_community_public_url(db, community)}events/{event.id}/',
                 'context': 'Going' if rsvp.status == 'going' else 'Maybe',
             } for event, community, rsvp in registered_event_rows)
             state['registered_sessions'] = sorted(
@@ -4254,7 +4254,7 @@ def _build_member_return_state(web_user, member_home):
                     'game_name': event.game_tag_name or community.name,
                     'starts_at': event.starts_at,
                     'starts_label': _member_home_time_label(event.starts_at),
-                    'url': f'{_community_public_url(db, community)}#events',
+                    'url': f'{_community_public_url(db, community)}events/{event.id}/',
                     'context': 'Based on your games',
                 } for event, community in recommended_event_rows)
                 state['recommended_sessions'] = sorted(
@@ -5691,7 +5691,7 @@ def community_detail(request, community_id):
 
 
 @add_web_user_context
-def community_detail_slug(request, slug):
+def community_detail_slug(request, slug, *, kind=None, item_id=None):
     """View a community by its name slug."""
     import re as _re
 
@@ -5714,6 +5714,10 @@ def community_detail_slug(request, slug):
             'community_slug': slug,
             **parent_hub_context(db, community, request.web_user),
         }
+        if kind:
+            from app.communities_social.share_paths import preview
+            base = f'/communities/{slug}/'
+            context['share_card'] = preview(db, community, request.web_user, base, kind, item_id)
     return render(request, 'questlog_web/community_detail.html', context)
 
 
@@ -10256,7 +10260,7 @@ def survival_enshrouded(request):
                 'title': event.title,
                 'starts_at': event.starts_at,
                 'community_name': community.name,
-                'community_url': f'{_community_public_url(db, community)}',
+                'community_url': f'{_community_public_url(db, community)}events/{event.id}/',
             } for event, community in event_rows]
 
             from app.communities_social.gamer_hubs import community_game_match

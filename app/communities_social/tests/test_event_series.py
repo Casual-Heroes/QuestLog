@@ -353,11 +353,18 @@ class EventSeriesTests(SimpleTestCase):
         self.assertEqual([(date.month, date.day, date.hour) for date in months], [(2, 28, 9), (3, 31, 9)])
 
 
-class SchedulePlacementTests(SimpleTestCase):
-    @skipUnless(shutil.which('node'), 'Node.js is required for the community tab replay')
-    def test_events_stay_in_events_when_posts_opens(self):
+class CommunityReplayMixin:
+    def assertCommunityScripts(self, scripts=()):
+        """Check rendered scripts as data using the existing tab replay process."""
         result = subprocess.run(
-            ['node', str(Path(__file__).with_name('community_event_tabs.cjs'))],
-            cwd=Path(__file__).resolve().parents[3], capture_output=True, text=True, timeout=10,
+            ['/usr/bin/node', str(Path(__file__).with_name('community_event_tabs.cjs')), '--stdin'],
+            input=json.dumps(scripts), cwd=Path(__file__).resolve().parents[3],
+            capture_output=True, text=True, timeout=10,
         )
         self.assertEqual(result.returncode, 0, result.stderr)
+
+
+class SchedulePlacementTests(CommunityReplayMixin, SimpleTestCase):
+    @skipUnless(shutil.which('node'), 'Node.js is required for the community tab replay')
+    def test_events_stay_in_events_when_posts_opens(self):
+        self.assertCommunityScripts()

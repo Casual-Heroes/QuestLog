@@ -3296,6 +3296,9 @@ def api_community_wall(request, community_id):
         ).order_by(WebCommunityPost.created_at.desc()).offset(offset).limit(limit).all()
 
         all_top = pinned + regular
+        if page == 1 and request.GET.get('focus'):
+            from app.communities_social.share_paths import include_focus
+            include_focus(db, community, 'posts', request, all_top)
         top_ids = [p.id for p in all_top]
 
         # Fetch ALL descendants (any depth) for these top-level posts
@@ -3992,7 +3995,7 @@ def _record_community_event_legacy(db, community, event):
         game_name=event.game_tag_name,
         image_url=event.game_cover_url,
         record_url=(
-            f'{_community_public_url(db, community)}#event-{event.id}'
+            f'{_community_public_url(db, community)}events/{event.id}/'
             if community.is_active else None
         ),
         occurred_at=event.starts_at,
@@ -4048,26 +4051,26 @@ def _discord_event_failure(event, message):
     return {'ok': False, 'status': 'failed', 'error': message}
 
 
-def _discord_event_metadata(community, event):
+def _discord_event_metadata(community, event, base=None):
+    base = base or f'/communities/{_community_slug(community.name)}/'
     location = (event.location or community.name or 'QuestLog Community')[:100]
     description_parts = [f'Activity: {_event_activity_label(event)}']
     if event.game_tag_name:
         description_parts.append(f'Game: {event.game_tag_name}')
     if event.description:
         description_parts.append(event.description)
-    description_parts.append(
-        f'RSVP on QuestLog: https://questlog.casual-heroes.com/communities/{_community_slug(community.name)}/#event-{event.id}'
-    )
+    rsvp = f'\n\nRSVP on QuestLog: https://questlog.casual-heroes.com{base}events/{event.id}/'
+    details = '\n\n'.join(description_parts)[:1000 - len(rsvp)]
     return {
         'entity_metadata': {'location': location},
         'name': event.title[:100],
-        'description': '\n\n'.join(description_parts)[:1000],
+        'description': details + rsvp,
     }
 
 
-def _discord_event_payload(community, event):
+def _discord_event_payload(community, event, base=None):
     payload = {
-        **_discord_event_metadata(community, event),
+        **_discord_event_metadata(community, event, base),
         'channel_id': None,
         'privacy_level': 2,  # GUILD_ONLY
         'scheduled_start_time': _discord_event_iso(event.starts_at),
@@ -4176,11 +4179,13 @@ def _sync_native_discord_event(db, community, event, action='upsert', *, series_
             event.discord_sync_error = None
             return {'ok': True, 'status': 'cancelled'}
 
+        from app.questlog_web.views_pages import _community_public_url
+        base = _community_public_url(db, community)
         if series_details is not None and event.starts_at <= int(time.time()):
             # Edit the live Discord series without resubmitting its elapsed start or recurrence rule.
-            payload = _discord_event_metadata(community, SimpleNamespace(id=event.id, **series_details))
+            payload = _discord_event_metadata(community, SimpleNamespace(id=event.id, **series_details), base)
         else:
-            payload = _discord_event_payload(community, event)
+            payload = _discord_event_payload(community, event, base)
         if event.discord_scheduled_event_id:
             response = _requests.patch(
                 f'{base_url}/{event.discord_scheduled_event_id}',
@@ -4227,9 +4232,9 @@ def _fire_event_webhook(db, community, event):
         fields.append({'name': 'Details', 'value': event.description[:500], 'inline': False})
     from app.questlog_web.views_pages import _community_public_url
 
-    wall_url = f'https://questlog.casual-heroes.com{_community_public_url(db, community)}#wall'
-    calendar_url = f'https://questlog.casual-heroes.com/lfg/calendar/#event-gn-{event.id}'
-    fields.append({'name': 'RSVP & Sign Up', 'value': f'[View on Calendar]({calendar_url})', 'inline': False})
+    wall_url = f'https://questlog.casual-heroes.com{_community_public_url(db, community)}events/{event.id}/'
+    calendar_url = wall_url
+    fields.append({'name': 'RSVP & Sign Up', 'value': f'[View event]({calendar_url})', 'inline': False})
     embed = {
         'title': f'{_event_activity_label(event)}: {event.title}',
         'url': wall_url,
@@ -4372,6 +4377,9 @@ def api_community_events(request, community_id, event_id=None):
                 ),
             ).order_by(WebCommunityEvent.starts_at.asc()).limit(10).all()
 
+            if request.GET.get('focus'):
+                from app.communities_social.share_paths import include_focus
+                include_focus(db, community, 'events', request, events)
             my_rsvps = {}
             if user_id:
                 rows = db.query(WebCommunityEventRSVP).filter(

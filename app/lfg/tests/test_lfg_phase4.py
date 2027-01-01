@@ -264,6 +264,7 @@ class LFGPhase4ContractTests(SimpleTestCase):
     def test_discord_native_event_payload_is_external_and_recurring(self):
         community = SimpleNamespace(name='Casual Heroes')
         event = SimpleNamespace(
+            id=393,
             title='The Bonfire Sessions',
             description='Chill together.',
             game_tag_name='Space Marine 2',
@@ -274,6 +275,12 @@ class LFGPhase4ContractTests(SimpleTestCase):
             recurrence='weekly',
         )
         payload = _discord_event_payload(community, event)
+        link = 'https://questlog.casual-heroes.com/communities/casual-heroes/events/393/'
+        self.assertTrue(payload['description'].endswith(link))
+        event.description = 'x' * 1500
+        long_description = _discord_event_payload(community, event)['description']
+        self.assertLessEqual(len(long_description), 1000)
+        self.assertTrue(long_description.endswith(link))
         self.assertEqual(payload['entity_type'], 3)
         self.assertIsNone(payload['channel_id'])
         self.assertEqual(payload['entity_metadata']['location'], 'Community Discord')

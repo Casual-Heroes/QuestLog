@@ -193,7 +193,7 @@ def _serialize_community_feed_post(
         }]
 
     community_url = _community_feed_url(db, community)
-    wall_url = f'{community_url}#post-{post.id}'
+    wall_url = f'{community_url}posts/{post.id}/'
     return {
         'id': f'community-{post.id}',
         'source_id': post.id,
@@ -354,7 +354,7 @@ def public_game_post_preview(db, *, game_names, viewer, blocked_ids, limit):
                 'author': community.name,
                 'excerpt': post.content or '',
                 'created_at': post.created_at,
-                'url': f'{_community_feed_url(db, community)}#post-{post.id}',
+                'url': f'{_community_feed_url(db, community)}posts/{post.id}/',
             })
 
     return sorted(rows, key=lambda row: row['created_at'], reverse=True)[:limit]
@@ -1675,7 +1675,7 @@ def _get_recent_activity(request):
                     'message': msg,
                     'timestamp': p.created_at,
                     'post_id': p.id,
-                    'post_url': f"/ql/post/{p.public_id}/" if p.public_id else None,
+                    'post_url': f"/post/{p.public_id}/" if p.public_id else None,
                 })
 
         # Follows
@@ -1965,7 +1965,7 @@ def _get_recent_activity(request):
                 'message': msg,
                 'timestamp': post.created_at,
                 'community_name': community.name,
-                'community_url': f"{_community_feed_url(db, community)}#wall",
+                'community_url': f"{_community_feed_url(db, community)}posts/{post.id}/",
             })
 
         # Community game nights announced in last 2 days (upcoming only)
@@ -1996,7 +1996,7 @@ def _get_recent_activity(request):
                 'message': msg,
                 'timestamp': event.created_at,
                 'community_name': community.name,
-                'community_url': f"{_community_feed_url(db, community)}#wall",
+                'community_url': f"{_community_feed_url(db, community)}events/{event.id}/",
                 'event_title': event.title,
             })
 
@@ -2276,7 +2276,7 @@ def api_comments(request, post_id):
 
         is_own_comment = post.author_id == request.web_user.id
         post_author_id = post.author_id
-        _comment_post_url = f"https://casual-heroes.com/ql/post/{post.public_id}/"
+        _comment_post_url = f"https://questlog.casual-heroes.com/post/{post.public_id}/"
         _post_author_name = post.author.username if post.author else 'someone'
 
         # Fan out comment to Fluxer + Discord
@@ -2978,7 +2978,7 @@ def post_detail_page(request, public_id):
         'og_title': og_title,
         'og_desc': og_desc,
         'og_image': og_image,
-        'og_url': f"https://casual-heroes.com/ql/post/{public_id}/",
+        'og_url': f"https://questlog.casual-heroes.com/post/{public_id}/",
         'active_page': 'feed',
     })
 
@@ -3102,7 +3102,7 @@ def api_post_edit(request, post_id):
         # Refetch to serialize cleanly
         post = db.query(WebPost).filter_by(id=post.id).first()
         post_data = serialize_post(post, request.web_user.id, db)
-        _broadcast_url = f"https://questlog.casual-heroes.com/ql/post/{post.public_id}/"
+        _broadcast_url = f"https://questlog.casual-heroes.com/post/{post.public_id}/"
         _broadcast_game = post.game_tag_name or ''
         _broadcast_content = post.content or ''
         _broadcast_image = post.images[0].image_url if post.images else None

@@ -39,3 +39,23 @@ for (const [hash, tab] of [['#post-42', 'wall'], ['#wall', 'wall'], ['#events', 
   context.window.location.hash = hash;
   assert.equal(vm.runInContext('communityTabFromHash()', context), tab);
 }
+
+context.window.location.hash = '';
+for (const [kind, tab, focus] of [['posts', 'wall', 'post'], ['events', 'events', 'event']]) {
+  context.window.location.pathname = '/communities/example/' + kind + '/393/';
+  assert.equal(vm.runInContext('communityTabFromHash()', context), tab);
+  assert.equal(vm.runInContext('communityBase()', context), '/communities/example/');
+  assert.equal(vm.runInContext('focusQuery("' + focus + '")', context), 'focus=393');
+}
+context.window.location.pathname = '/gamer-hubs/one/';
+context.window.location.hash = '#post-393';
+assert.equal(vm.runInContext('focusQuery("post")', context), 'focus=393');
+assert.equal(vm.runInContext('focusQuery("event")', context), '');
+
+if (process.argv.includes('--stdin')) {
+  const scripts = JSON.parse(fs.readFileSync(0, 'utf8'));
+  for (const script of scripts) {
+    // Compile without executing the page or accessing the network.
+    new vm.Script(script);
+  }
+}

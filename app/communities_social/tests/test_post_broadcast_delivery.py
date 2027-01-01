@@ -13,6 +13,7 @@ from app.questlog_web.views_admin import _notification_config_has_destination
 class PostBroadcastConfigurationTests(SimpleTestCase):
     def test_discord_only_configuration_is_a_valid_destination(self):
         config = SimpleNamespace(
+            event_type="new_post",
             channel_id=None,
             discord_webhook_url='https://discord.com/api/webhooks/id/token',
         )
@@ -20,7 +21,7 @@ class PostBroadcastConfigurationTests(SimpleTestCase):
         self.assertTrue(_notification_config_has_destination(config))
 
     def test_configuration_without_any_destination_is_not_enabled(self):
-        config = SimpleNamespace(channel_id=None, discord_webhook_url=None)
+        config = SimpleNamespace(event_type="new_post", channel_id=None, discord_webhook_url=None)
 
         self.assertFalse(_notification_config_has_destination(config))
 

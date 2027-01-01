@@ -24,7 +24,9 @@ class CommunitiesSocialOwnershipTests(SimpleTestCase):
     def test_owned_templates_are_complete_and_loadable(self):
         root = Path('app/communities_social/templates')
         templates = sorted(root.rglob('*.html'))
-        self.assertEqual(len(templates), 30)
+        self.assertEqual(len(templates), 32)
+        self.assertIn(root / 'questlog_web/partials/profile_live_status.html', templates)
+        self.assertIn(root / 'questlog_web/partials/feed_happening_now.html', templates)
         self.assertIn(root / 'questlog_web/partials/community_hub_style.html', templates)
         for path in templates:
             with self.subTest(template=path.name):

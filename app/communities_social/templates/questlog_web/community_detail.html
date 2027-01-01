@@ -1,7 +1,7 @@
 {% extends "questlog_web/base_web.html" %}
 {% load static %}
 
-{% block title %}{% if is_gamer_hub %}{{ hub_name }}{% else %}Community{% endif %} - QuestLog{% endblock %}
+{% block title %}{% if share_card %}{{ share_card.title }}{% else %}{% if is_gamer_hub %}{{ hub_name }}{% else %}Community{% endif %}{% endif %} - QuestLog{% endblock %}
 
 {% block web_content %}
 {% include "questlog_web/partials/post_card.html" %}
@@ -122,7 +122,7 @@
         <h3 class="community-heading mt-4">Coming up in Player Hubs</h3>
         <ul class="mt-2 grid gap-2">
           {% for event in gamer_hub_events %}
-          <li class="community-settings-panel"><a class="community-accent underline" href="{% if event.url %}{{ event.url }}{% else %}{% url 'gamer_hub_detail' event.hub_id %}{% endif %}#events">{{ event.name }}</a>
+          <li class="community-settings-panel"><a class="community-accent underline" href="{% if event.url %}{{ event.url }}{% else %}{% url 'gamer_hub_detail' event.hub_id %}{% endif %}events/{{ event.id }}/">{{ event.name }}</a>
             <span class="community-muted"> · {{ event.hub_name }} · {{ event.starts_at|date:"M j, g:i A T" }}</span>
           </li>
           {% endfor %}
@@ -706,8 +706,33 @@ document.addEventListener('DOMContentLoaded', function() {
 
   const communityTabs = ['overview', 'games', 'events', 'wall', 'lfg', 'members', 'network'];
 
+  function communityBase() {
+    return (window.location.pathname || '').replace(/(?:posts|events)\/[0-9]+\/$/, '');
+  }
+
+  function communityTarget() {
+    if (window.location.hash) return window.location.hash;
+    const match = (window.location.pathname || '').match(/\/(post|event)s\/([0-9]+)\/$/);
+    return match ? '#' + match[1] + '-' + match[2] : '';
+  }
+
+  function focusQuery(kind) {
+    const target = communityTarget();
+    return target.startsWith('#' + kind + '-') && /^#(?:post|event)-[0-9]+$/.test(target)
+      ? 'focus=' + target.split('-')[1] : '';
+  }
+
+  function shareItem(kind, id) {
+    const link = document.createElement('a');
+    link.href = communityBase() + kind + '/' + id + '/';
+    link.className = 'text-xs font-semibold text-indigo-300 hover:text-white';
+    link.textContent = 'Share';
+    link.dataset.shareCommunity = '';
+    return link.outerHTML;
+  }
+
   function communityTabFromHash() {
-    const hash = window.location.hash;
+    const hash = communityTarget();
     if (hash === '#wall' || hash.startsWith('#post-')) return 'wall';
     if (/^#event-\d+$/.test(hash)) return 'events';
     const requested = hash.slice(1);
@@ -736,8 +761,8 @@ document.addEventListener('DOMContentLoaded', function() {
 
     if (settings.updateHistory) {
       const nextUrl = selectedTab === 'overview'
-        ? window.location.pathname
-        : window.location.pathname + '#' + selectedTab;
+        ? communityBase()
+        : communityBase() + '#' + selectedTab;
       window.history.replaceState(null, '', nextUrl);
     }
     if (!settings.load) return Promise.resolve();
@@ -975,7 +1000,7 @@ document.addEventListener('DOMContentLoaded', function() {
       setInterval(loadEvents, 30000);
 
       // Load only the active tab after membership determines its available actions.
-      const hash = window.location.hash;
+      const hash = communityTarget();
       window.selectCommunityTab(communityTabFromHash(), {
         updateHistory: false,
         load: true,
@@ -1049,7 +1074,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }
     document.getElementById('wallLoading').classList.remove('hidden');
     try {
-      const r = await csrfFetch('/api/communities/' + communityId + '/wall/?page=' + wallPage);
+      const r = await csrfFetch('/api/communities/' + communityId + '/wall/?page=' + wallPage + (wallPage === 1 && focusQuery('post') ? '&' + focusQuery('post') : ''));
       document.getElementById('wallLoading').classList.add('hidden');
       if (!r.ok) return;
       const d = await r.json();
@@ -1059,6 +1084,7 @@ document.addEventListener('DOMContentLoaded', function() {
       }
       const container = document.getElementById('wallPosts');
       d.posts.forEach(function(p) {
+        if (document.getElementById('wall-post-' + p.id)) return;
         const el = buildPostEl(p, false);
         // Set initial data-count on reply button
         const rc = el.querySelector('#reply-count-' + p.id);
@@ -1523,7 +1549,7 @@ document.addEventListener('DOMContentLoaded', function() {
           + (p.event || p.lfg_group ? '' : renderWallContent(p))
           + '<div class="flex items-center gap-4 mt-3">'
             + likeBtn(p.liked, p.id, 'w-3.5 h-3.5')
-            + replyBtn + pinBtn + delBtn
+            + replyBtn + (isReply ? '' : shareItem('posts', p.id)) + pinBtn + delBtn
           + '</div>'
         + '</div>'
       + '</div>'
@@ -2077,7 +2103,7 @@ document.addEventListener('DOMContentLoaded', function() {
     el.innerHTML = '<div class="flex items-start gap-3">'
       + '<div class="flex-1 min-w-0">'
         + '<div class="flex items-center gap-2 flex-wrap">'
-          + '<p id="ev-title-' + ev.id + '" class="text-sm font-semibold text-white">' + escapeHtml(ev.title) + pastLabel + '</p>'
+          + '<p id="ev-title-' + ev.id + '" class="text-sm font-semibold text-white">' + escapeHtml(ev.title) + pastLabel + '</p>' + shareItem('events', ev.id)
           + activityLabel + countdown + recurLabel + discordLabel
         + '</div>'
         + '<div class="flex items-center gap-2 mt-1 flex-wrap">'
@@ -2198,7 +2224,7 @@ document.addEventListener('DOMContentLoaded', function() {
       document.getElementById('gameNightsHeader').classList.remove('hidden');
     }
     try {
-      const r = await fetch('/api/communities/' + communityId + '/events/');
+      const r = await fetch('/api/communities/' + communityId + '/events/' + (focusQuery('event') ? '?' + focusQuery('event') : ''));
       if (!r.ok) return;
       const d = await r.json();
       canManageGroupEvents = Boolean(d.can_manage);
@@ -2216,7 +2242,7 @@ document.addEventListener('DOMContentLoaded', function() {
         section.classList.remove('hidden');
         list.innerHTML = '';
         events.forEach(function(ev) { list.appendChild(buildEventCard(ev)); });
-        const hash = window.location.hash;
+        const hash = communityTarget();
         if (hash !== list.dataset.openedEvent && /^#event-\d+$/.test(hash)) {
           const target = document.getElementById(hash.slice(1));
           if (target) {

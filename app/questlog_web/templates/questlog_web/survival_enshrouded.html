@@ -186,7 +186,7 @@
     <article class="rounded-2xl border border-neutral-800 bg-neutral-900/60 p-5">
       <div class="mb-4 flex items-center justify-between gap-2"><h2 class="font-black text-white">Upcoming game nights</h2><a href="/lfg/calendar/" class="text-xs text-violet-400">Calendar</a></div>
       {% for event in enshrouded_game_nights %}
-      <a href="{{ event.community_url }}#events" class="mb-2 block rounded-xl border border-neutral-800 p-3 transition last:mb-0 hover:border-violet-500/40"><p class="text-sm font-bold text-gray-200">{{ event.title }}</p><p class="mt-1 text-xs text-gray-500"><span data-local-time="{{ event.starts_at }}">loading</span> · {{ event.community_name }}</p></a>
+      <a href="{{ event.community_url }}" class="mb-2 block rounded-xl border border-neutral-800 p-3 transition last:mb-0 hover:border-violet-500/40"><p class="text-sm font-bold text-gray-200">{{ event.title }}</p><p class="mt-1 text-xs text-gray-500"><span data-local-time="{{ event.starts_at }}">loading</span> · {{ event.community_name }}</p></a>
       {% empty %}<p class="text-sm text-gray-500">No Enshrouded game nights are scheduled.</p>{% endfor %}
     </article>
 

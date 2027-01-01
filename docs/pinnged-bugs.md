@@ -603,3 +603,21 @@ markers and features. Its native object begins disabled. Keep the guide
 searchable and visible at its documented position without recording an
 active pickup. Isolated candidate. Pin with GreatswordGuideTests in
 app.elden_ring_convergence.tests before release.
+
+### January 1, 2027 · Community links lost the selected post in chat
+
+Open in production. A fragment such as #post-393 is absent from HTTP
+requests. Chat showed the generic homepage card and older posts could
+fall outside the first wall page. Keep posts and events on distinct
+server paths with public-only metadata and legacy fragment navigation.
+Pin with app.communities_social.tests.test_share_paths, the community
+feed permalink tests and community_event_tabs.cjs. Verify a fresh
+public post and event in Discord after deployment.
+
+### Community regression fixtures lagged behind the live site
+
+Five checks failed on unchanged #280. Pin the actual new_post destination
+type, both new social partials and the two-argument FFXIV job picker in
+the broadcast, ownership and community regression tests. Pair the positive
+route inventory with app.game_servers.tests.test_retired_palworld_page
+to keep the retired route absent. Isolated correction pending release.
