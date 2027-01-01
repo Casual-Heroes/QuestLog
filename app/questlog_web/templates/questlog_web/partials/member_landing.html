@@ -1,0 +1,77 @@
+{# Signed-in Home: pick a game, carry on with your Journey, see who else is playing. #}
+{% with current=home_journey.game_key|default:"elden_ring" %}
+<div class="ql-home">
+<section class="ql-hero" aria-labelledby="home-title">
+  <h1 id="home-title" class="sr-only">QuestLog Home</h1>
+  {% for key, game in landing_game_capabilities.items %}
+  <img src="{% if key == 'elden_ring' %}/static/questlog_web/hub-covers/elden-ring-wide.webp{% else %}{{ game.cover_url }}{% endif %}" alt="" aria-hidden="true"{% if key != current %} loading="lazy"{% endif %} data-hero-game="{{ key }}" class="ql-hero-shot{% if key != 'elden_ring' %} is-blurred{% endif %}{% if key != current %} hidden{% endif %}">
+  {% endfor %}
+  <div class="ql-hero-shade" aria-hidden="true"></div>
+  {% include "questlog_web/partials/embers.html" %}
+  <div class="ql-wrap ql-hero-inner">
+    <div class="ql-hero-row">
+      <div class="ql-hero-copy-col" aria-live="polite">
+        {% for key, game in landing_game_capabilities.items %}
+        <div data-hero-game="{{ key }}" class="ql-hero-copy-game ql-g-{{ key }}{% if key != current %} hidden{% endif %}">
+          <span class="ql-hero-line">Choose your world. Keep your story.</span>
+          <h2>{{ game.name }}</h2>
+          <p>{{ game.copy }}</p>
+          <div class="ql-btns">
+            {% for action in game.actions %}<a href="{{ action.href }}" class="ql-hero-btn{% if forloop.first %} is-main{% endif %}">{{ action.title }}</a>{% endfor %}
+            <a href="{{ game.hub_href }}" class="ql-hero-btn{% if not game.actions %} is-main{% endif %}">Open Game Hub</a>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      <div class="ql-hero-side">
+        {% if home_journey %}
+        <div data-hero-game="{{ current }}">{% include "questlog_web/partials/journey_window.html" with journey=home_journey %}</div>
+        {% else %}
+        <article class="ql-win ql-journey-win" data-hero-game="{{ current }}">
+          <span class="ql-journey-live">Your Journey</span>
+          <h2>Your story starts here</h2>
+          <p>Name what you are playing and QuestLog keeps the bosses, deaths, build and next goal together.</p>
+          <a href="{% url 'questlog_web_sl_runs' %}" class="ql-journey-go">Start your first Journey</a>
+          <a href="{% url 'questlog_web_my_questlog' %}" class="ql-journey-alt">Open My QuestLog</a>
+        </article>
+        {% endif %}
+        {% for key, game in landing_game_capabilities.items %}{% if key != current %}
+        <div data-hero-game="{{ key }}" class="ql-hero-cover ql-g-{{ key }}{% if game.art_fit == 'contain' %} is-wide{% endif %} hidden"><img src="{{ game.cover_url }}" alt="" loading="lazy"></div>
+        {% endif %}{% endfor %}
+      </div>
+    </div>
+    <div class="ql-hero-picks" role="group" aria-label="Choose your game">
+      {% for key, game in landing_game_capabilities.items %}
+      <button type="button" data-hero-pick="{{ key }}" aria-pressed="{% if key == current %}true{% else %}false{% endif %}" aria-label="{{ game.name }}" class="ql-pick ql-g-{{ key }}"><img src="{{ game.cover_url }}" alt=""></button>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+<div class="ql-wrap ql-home-columns">
+  <section aria-labelledby="home-road">
+    <div class="ql-sec ql-sec-plain"><h2 id="home-road">On the road now</h2><a href="{% url 'questlog_web_sl_community_runs' %}">All Journeys</a></div>
+    {% include "questlog_web/partials/activity_journeys.html" with journeys=home_public_journeys %}
+  </section>
+  <section aria-labelledby="home-party">
+    <div class="ql-sec ql-sec-plain"><h2 id="home-party">Gather your party</h2><a href="{% url 'questlog_web_lfg_browse' %}">All groups</a></div>
+    {% include "questlog_web/partials/activity_groups.html" with groups=home_open_groups %}
+  </section>
+  <section aria-labelledby="home-legacy">
+    <div class="ql-sec ql-sec-plain"><h2 id="home-legacy">Your Legacy</h2><a href="{% url 'questlog_web_legacy' %}">Legacy Hall</a></div>
+    {% if home_legacy %}{% include "questlog_web/partials/legacy_window.html" with legacy=home_legacy %}{% endif %}
+  </section>
+</div>
+</div>
+{% endwith %}
+<script nonce="{{ request.csp_nonce }}">
+(function () {
+  const picks = document.querySelectorAll('[data-hero-pick]');
+  const parts = document.querySelectorAll('[data-hero-game]');
+  picks.forEach(function (pick) {
+    pick.addEventListener('click', function () {
+      parts.forEach(part => part.classList.toggle('hidden', part.dataset.heroGame !== pick.dataset.heroPick));
+      picks.forEach(other => other.setAttribute('aria-pressed', String(other === pick)));
+    });
+  });
+})();
+</script>

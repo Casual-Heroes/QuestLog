@@ -23,5 +23,6 @@
 {% endblock %}
 
 {% block web_content %}
-{% include "questlog_web/partials/guest_home.html" with landing_mode=True %}
+{% if web_user %}{% include "questlog_web/partials/member_landing.html" %}
+{% else %}{% include "questlog_web/partials/guest_home.html" with landing_mode=True %}{% endif %}
 {% endblock %}

@@ -23,7 +23,7 @@ class ProfileTabRegressionTests(SimpleTestCase):
 
     def test_overview_is_the_visible_no_javascript_fallback(self):
         self.assertIn(
-            'data-profile-panel="overview" role="tabpanel" class="space-y-5"',
+            'data-profile-panel="overview" role="tabpanel">',
             self.source,
         )
         for tab_name in ("edit", "library", "connected", "content", "achievements"):

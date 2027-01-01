@@ -38,7 +38,7 @@ class SoulsLikeBuildBrowseFilterTests(SimpleTestCase):
         self.assertIn("('elden_ring', 'sl_er_builds')", self.view_source)
 
     def test_all_games_is_the_page_default(self):
-        self.assertIn('data-game="all">All games</button>', self.filter_template)
+        self.assertIn('data-game="all"', self.filter_template)
         self.assertIn("currentGame='{{ selected_game|escapejs }}'", self.template)
 
     def test_build_links_use_the_builds_actual_game(self):
@@ -46,7 +46,7 @@ class SoulsLikeBuildBrowseFilterTests(SimpleTestCase):
 
     def test_game_filters_use_plain_text_labels(self):
         self.assertIn('data-game="{{ game.key }}"', self.filter_template)
-        self.assertIn('{{ game.short_name }}', self.filter_template)
+        self.assertIn('title="{{ game.name }}"', self.filter_template)
 
     def test_dragons_dogma_builds_are_public_game_scoped_and_link_to_the_right_builder(self):
         engine = create_engine('sqlite://')

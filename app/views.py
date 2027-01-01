@@ -30,6 +30,10 @@ def home(request):
             ),
             'landing_planned_games': build_landing_planned_games(),
         }
+        if web_user:
+            from app.questlog_web.home_activity import build_member_landing
+
+            context.update(build_member_landing(web_user))
         return render(request, 'questlog_web/landing.html', context)
     return render(request, 'index.html')
 

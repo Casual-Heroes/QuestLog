@@ -31,8 +31,7 @@
   </picture>
   <div class="ql-wrap ql-banner-inner">
     <div class="ql-hero-copy">
-      <span class="ql-kicker">Casual Heroes</span>
-      <h1>Survival & Hosted Games</h1>
+      <h1>{% include "questlog_web/partials/game_icon.html" with name="campfire" only %} Survival & Hosted Games</h1>
       <p>Find Casual Heroes servers, check live status, connect with players, and use tools for every supported survival game.</p>
       <div class="ql-btns">
         <a href="{% url 'questlog_web_gameservers' %}" class="ql-btn ql-btn-gold"><i class="fas fa-server" aria-hidden="true"></i> View Hosted Servers</a>
@@ -89,7 +88,7 @@
   <section>
     <div class="ql-sec"><h2>Go deeper when a game supports it</h2></div>
     <p class="mb-4">Hosted games share server and community tools. Individual games can add their own tracking and analytics.</p>
-    <div class="ql-tiles">
+    <div class="ql-tiles ql-tiles-big">
       <article class="ql-tile ql-g-enshrouded">
         <img class="ql-tile-back" src="/static/questlog_web/hub-covers/enshrouded.bc4a047d52e7.webp" alt="" aria-hidden="true">
         {% include "questlog_web/partials/game_cover.html" with key="enshrouded" %}
@@ -97,7 +96,10 @@
           <span class="ql-kicker">Enshrouded</span>
           <h3>ShroudQuest</h3>
           <p>ShroudQuest status, world rules, expeditions, community bases, discoveries, and realm milestones.</p>
-          <div class="ql-btns"><a href="{% url 'survival_enshrouded' %}" class="ql-btn ql-btn-acc">Open the realm</a></div>
+          <div class="ql-btns"><a href="{% url 'survival_enshrouded' %}" class="ql-btn ql-btn-acc">Open the realm</a>
+            <a href="{% url 'enshrouded_builder' %}" class="ql-btn">Build Planner</a>
+            <a href="{% url 'enshrouded_wiki_home' %}" class="ql-btn">Wiki</a>
+            <a href="{% url 'enshrouded_world_map' %}" class="ql-btn">World Map</a></div>
         </div>
       </article>
     </div>
@@ -105,9 +107,9 @@
 
   <section>
     <div class="ql-sec"><h2>Together</h2></div>
-    <div class="ql-steps">
-      <a href="{% url 'questlog_web_lfg_browse' %}" class="ql-step"><i class="fas fa-users" aria-hidden="true"></i><div><strong>Find survival players</strong><span>Find a group or create one for the survival game you want to play.</span></div></a>
-      <a href="{% url 'questlog_web_communities' %}" class="ql-step"><i class="fas fa-shield-alt" aria-hidden="true"></i><div><strong>Join a community</strong><span>Meet players, follow community activity, and find a server that fits your pace.</span></div></a>
+    <div class="ql-steps ql-g-enshrouded">
+      <a href="{% url 'questlog_web_lfg_browse' %}" class="ql-step">{% include "questlog_web/partials/game_icon.html" with name="party" only %}<div><strong>Find survival players</strong><span>Find a group or create one for the survival game you want to play.</span></div></a>
+      <a href="{% url 'questlog_web_communities' %}" class="ql-step">{% include "questlog_web/partials/game_icon.html" with name="castle" only %}<div><strong>Join a community</strong><span>Meet players, follow community activity, and find a server that fits your pace.</span></div></a>
     </div>
   </section>
 

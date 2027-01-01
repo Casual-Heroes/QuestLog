@@ -95,7 +95,7 @@
   {% else %}
 
   {% if selected_intelligence_view == 'journey' %}
-  <section id="run-progress" class="mt-5 scroll-mt-40 grid grid-cols-2 gap-3 {% if selected_game_scope == 'mortal_shell_2' and not ms2_reference_ready %}lg:grid-cols-3{% else %}lg:grid-cols-4{% endif %}">
+  <section id="run-progress" class="ql-stat-wins mt-5 scroll-mt-40 grid grid-cols-2 gap-3 {% if selected_game_scope == 'mortal_shell_2' and not ms2_reference_ready %}lg:grid-cols-3{% else %}lg:grid-cols-4{% endif %}">
     <article class="rounded-2xl border border-neutral-800 bg-neutral-900/70 p-5"><p class="text-3xl font-black text-white">{{ trends.run_count }}</p><p class="mt-1 text-[10px] font-black uppercase tracking-wider text-gray-600">Runs in view{% if trends.active_run_count %} · {{ trends.active_run_count }} live{% endif %}</p></article>
     <article class="rounded-2xl border border-red-900/30 bg-red-950/15 p-5"><p class="text-3xl font-black text-red-300">{{ trends.totals.deaths }}</p><p class="mt-1 text-[10px] font-black uppercase tracking-wider text-gray-600">Recorded deaths</p></article>
     <article class="rounded-2xl border border-cyan-900/30 bg-cyan-950/15 p-5"><p class="text-2xl font-black text-cyan-200">{{ trends.totals.tracked_play_label }}</p><p class="mt-1 text-[10px] font-black uppercase tracking-wider text-gray-600">Tracked play time</p></article>

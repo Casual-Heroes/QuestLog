@@ -48,7 +48,7 @@ class QuestLogPerformanceBudgetTests(SimpleTestCase):
             REPOSITORY_ROOT / 'app/templates/base.html'
         ).read_text(encoding='utf-8')
         self.assertIn(
-            "tailwind.min.css' %}?v=20261007-1",
+            "tailwind.min.css' %}?v=20261231-1",
             base_template,
         )
         self.assertNotIn(

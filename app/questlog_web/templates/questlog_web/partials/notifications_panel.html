@@ -1,0 +1,287 @@
+{# Notifications panel, unread badges and What's New dot. Included once per page after the header. #}
+{% if web_user %}
+<!-- Notification Panel (opened by the header bell) -->
+<div id="notif-panel" class="hidden fixed inset-y-0 right-0 z-[70] w-full max-w-sm bg-neutral-900 border-l border-neutral-800 transform translate-x-full opacity-0 transition-all duration-300 ease-in-out overflow-y-auto hidden lg:left-56">
+  <div class="p-4 border-b border-neutral-800">
+    <div class="flex items-center justify-between mb-2">
+      <h3 class="text-white font-semibold">Notifications</h3>
+      <button type="button" data-notification-action="toggle" class="text-gray-500 hover:text-white transition">
+        <i class="fas fa-times"></i>
+      </button>
+    </div>
+    <div class="flex items-center gap-2">
+      <button type="button" data-notification-action="mark-all"
+              class="flex-1 text-xs text-gray-400 hover:text-indigo-400 border border-neutral-700 hover:border-indigo-500/50 rounded-lg py-1.5 transition">
+        <i class="fas fa-check-double mr-1"></i>Mark all read
+      </button>
+      <button type="button" data-notification-action="clear-all"
+              class="flex-1 text-xs text-gray-400 hover:text-red-400 border border-neutral-700 hover:border-red-500/50 rounded-lg py-1.5 transition">
+        <i class="fas fa-trash mr-1"></i>Clear all
+      </button>
+    </div>
+  </div>
+  <div id="notif-list" class="p-2 space-y-1"></div>
+</div>
+{% endif %}
+
+<script nonce="{{ request.csp_nonce }}">
+document.querySelectorAll('[data-notification-action]').forEach(element => {
+  element.addEventListener('click', event => {
+    event.preventDefault();
+    const actions = {
+      toggle: toggleNotifPanel,
+      'mark-all': markAllRead,
+      'clear-all': clearAllNotifs,
+    };
+    actions[element.dataset.notificationAction]?.();
+  });
+});
+document.getElementById('notif-list')?.addEventListener('click', event => {
+  const notification = event.target.closest('[data-notification-id]');
+  if (!notification) return;
+  markReadAndGo(
+    Number(notification.dataset.notificationId),
+    notification.dataset.notificationHref || '#'
+  );
+});
+document.getElementById('notif-list')?.addEventListener('keydown', event => {
+  if (event.key !== 'Enter' && event.key !== ' ') return;
+  const notification = event.target.closest('[data-notification-id]');
+  if (!notification) return;
+  event.preventDefault();
+  markReadAndGo(
+    Number(notification.dataset.notificationId),
+    notification.dataset.notificationHref || '#'
+  );
+});
+
+// Notification system
+let notifPanelOpen = false;
+
+function toggleNotifPanel() {
+  const panel = document.getElementById('notif-panel');
+  const trigger = document.getElementById('notif-trigger');
+  if (!panel) return;
+  notifPanelOpen = !notifPanelOpen;
+  if (trigger) {
+    trigger.setAttribute('aria-expanded', notifPanelOpen ? 'true' : 'false');
+    trigger.setAttribute('aria-label', notifPanelOpen ? 'Close notifications' : 'Open notifications');
+  }
+  if (notifPanelOpen) {
+    panel.classList.remove('hidden', 'translate-x-full', 'opacity-0');
+    panel.classList.add('translate-x-0', 'opacity-100');
+    loadNotifications();
+  } else {
+    panel.classList.add('translate-x-full', 'opacity-0');
+    panel.classList.remove('translate-x-0', 'opacity-100');
+    setTimeout(() => panel.classList.add('hidden'), 300);
+  }
+}
+
+let _lastNotifCount = 0;
+
+async function pollNotifCount() {
+  try {
+    const res = await fetch('/api/notifications/count/');
+    const data = await res.json();
+    const count = data.unread_count || 0;
+    const badge = document.getElementById('notif-badge');
+    if (badge) {
+      if (count > 0) {
+        badge.textContent = count > 99 ? '99+' : count;
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+    }
+    if (count > _lastNotifCount && notifPanelOpen) {
+      loadNotifications();
+    }
+    _lastNotifCount = count;
+  } catch(e) {}
+}
+
+const NOTIF_ICONS = {
+  follow:       'fas fa-user-plus text-blue-400',
+  like:         'fas fa-heart text-red-400',
+  comment:      'fas fa-comment text-green-400',
+  comment_like: 'fas fa-heart text-pink-400',
+  share:        'fas fa-share-nodes text-cyan-400',
+  mention:      'fas fa-at text-yellow-400',
+  lfg_join:        'fas fa-users text-emerald-400',
+  lfg_leave:       'fas fa-user-minus text-orange-400',
+  lfg_full:        'fas fa-users text-purple-400',
+  lfg_game_owned:  'fas fa-gamepad text-cyan-400',
+  now_playing:  'fas fa-gamepad text-green-400',
+  giveaway:     'fas fa-ticket-alt text-yellow-400',
+  giveaway_win: 'fas fa-trophy text-amber-400',
+  community_join:   'fas fa-globe text-indigo-400',
+  level_up:         'fas fa-level-up-alt text-purple-400',
+  ffxiv_app_new:    'fas fa-scroll text-rose-400',
+  ffxiv_app_result: 'fas fa-scroll text-rose-400',
+  eso_app_new:      'fas fa-scroll text-amber-400',
+  eso_app_result:   'fas fa-scroll text-amber-400',
+  account_security: 'fas fa-user-shield text-amber-400',
+};
+
+function trustedNotificationUrl(value) {
+  if (typeof value !== 'string' || !value.trim() || value === '#') return null;
+  try {
+    const destination = new URL(value, window.location.origin);
+    if (destination.origin !== window.location.origin ||
+        !['http:', 'https:'].includes(destination.protocol) ||
+        destination.username || destination.password) return null;
+    // Support older workers that still emit the /ql/ prefix.
+    if (destination.pathname.startsWith('/ql/')) {
+      destination.pathname = destination.pathname.slice(3);
+    }
+    return destination.href;
+  } catch {
+    return null;
+  }
+}
+
+function notificationDestination(notification, actor) {
+  const href = trustedNotificationUrl(notification.target_url);
+  if (href) return href;
+
+  const targetId = Number(notification.target_id);
+  const hasTargetId = Number.isInteger(targetId) && targetId > 0;
+  if (notification.target_type === 'conversation' && hasTargetId) return `/messages/${targetId}/`;
+  if (notification.target_type === 'play_request') return '/messages/';
+  if ((notification.target_type === 'lfg' || notification.target_type === 'lfg_group') && hasTargetId) return `/lfg/${targetId}/`;
+  if (notification.target_type === 'fluxer_lfg_group') return '/lfg/';
+  if (notification.target_type === 'community' && hasTargetId) return `/communities/${targetId}/`;
+  if (notification.target_type === 'user' && actor.username) return `/u/${encodeURIComponent(actor.username)}/`;
+  if (notification.target_type === 'giveaway') return '/giveaways/';
+  if (notification.target_type === 'feedback') return '/feedback/#my-submissions';
+  if (notification.target_type === 'hunt') return '/ffxiv/tools/hunt-board/';
+  if (notification.target_type === 'game') return '/lfg/create/';
+  if (notification.notification_type === 'level_up') return '/profile/';
+  return '#';
+}
+
+async function loadNotifications() {
+  const list = document.getElementById('notif-list');
+  list.innerHTML = '<p class="text-gray-500 text-sm p-2">Loading...</p>';
+  try {
+    const res = await fetch('/api/notifications/?per_page=40');
+    const data = await res.json();
+    if (!data.notifications || data.notifications.length === 0) {
+      list.innerHTML = '<p class="text-gray-500 text-sm text-center py-8">No notifications</p>';
+      return;
+    }
+    const esc = s => { if (!s) return ''; const d = document.createElement('div'); d.textContent = s; return d.innerHTML.replaceAll('"', '&quot;'); };
+    list.innerHTML = data.notifications.filter(n => /^\d+$/.test(String(n.id))).map(n => {
+      const actor = n.actor || {};
+      const unread = !n.is_read ? 'bg-indigo-500/10 border-indigo-500/20' : 'bg-neutral-800/30 border-transparent';
+      const icon = NOTIF_ICONS[n.type] || 'fas fa-bell text-gray-400';
+      const isSystem = !actor.username;
+
+      // Build link based on target
+      const href = notificationDestination(n, actor);
+
+      const actorHtml = isSystem
+        ? ''
+        : `<span class="text-white font-medium">${esc(actor.display_name || actor.username)}</span> `;
+
+      return `
+        <div class="js-notification flex items-start gap-2 p-2 rounded-lg border ${unread} cursor-pointer hover:bg-neutral-800/50 transition"
+             data-notification-id="${n.id}" data-notification-href="${esc(href)}"
+             role="link" tabindex="0">
+          <i class="${icon} mt-1 text-sm flex-shrink-0"></i>
+          <div class="flex-1 min-w-0">
+            <p class="text-sm text-gray-300 leading-snug">${actorHtml}${esc(n.message || n.type)}</p>
+            <p class="text-xs text-gray-600 mt-0.5">${timeAgoNotif(n.created_at)}</p>
+          </div>
+          ${!n.is_read ? '<span class="w-2 h-2 rounded-full bg-indigo-400 flex-shrink-0 mt-1.5"></span>' : ''}
+        </div>`;
+    }).join('');
+  } catch(e) {
+    list.innerHTML = '<p class="text-red-400 text-sm p-2">Failed to load</p>';
+  }
+}
+
+function timeAgoNotif(ts) {
+  const s = Math.floor(Date.now() / 1000) - ts;
+  if (s < 60) return 'just now';
+  if (s < 3600) return Math.floor(s / 60) + 'm ago';
+  if (s < 86400) return Math.floor(s / 3600) + 'h ago';
+  return Math.floor(s / 86400) + 'd ago';
+}
+
+async function markReadAndGo(id, href) {
+  const destination = trustedNotificationUrl(href);
+  try {
+    await csrfFetch(`/api/notifications/${id}/read/`, { method: 'POST' });
+    pollNotifCount();
+  } catch(e) {
+    // Navigation should still work if marking the alert read fails.
+  }
+  if (destination) {
+    window.location.assign(destination);
+  } else {
+    loadNotifications();
+  }
+}
+
+async function markAllRead() {
+  try {
+    await csrfFetch('/api/notifications/read/', { method: 'POST' });
+    pollNotifCount();
+    loadNotifications();
+  } catch(e) {}
+}
+
+async function clearAllNotifs() {
+  try {
+    await csrfFetch('/api/notifications/clear/', { method: 'POST' });
+    pollNotifCount();
+    loadNotifications();
+  } catch(e) {}
+}
+
+// Poll for notifications every 5 seconds (only if logged in)
+{% if web_user %}
+async function pollDmUnread() {
+  try {
+    const res = await fetch('/api/dm/unread/');
+    const data = await res.json();
+    const count = data.unread || 0;
+    document.querySelector('[data-dm-dot]')?.classList.toggle('hidden', !count);
+    const badge = document.getElementById('dm-badge');
+    if (badge) {
+      if (count > 0) {
+        badge.textContent = count > 99 ? '99+' : count;
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+    }
+  } catch(e) {}
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  pollNotifCount();
+  setInterval(pollNotifCount, 5000);
+  pollDmUnread();
+  setInterval(pollDmUnread, 15000);
+});
+{% endif %}
+
+async function checkWhatsNewBadge() {
+  try {
+    const r = await fetch('/api/announcements/');
+    const d = await r.json();
+    const anns = d.announcements || [];
+    const latestTs = anns.length ? Math.max(...anns.map(a => a.created_at || 0)) : 0;
+    let seenTs = 0;
+    try { seenTs = parseInt(localStorage.getItem('ql_whats_new_seen') || '0'); } catch(e) {}
+    const hasNew = anns.some(a => a.is_new) && latestTs > seenTs;
+    document.querySelectorAll('[data-whats-new-badge]').forEach(badge => {
+      badge.classList.toggle('hidden', !hasNew);
+    });
+  } catch(e) {}
+}
+document.addEventListener('DOMContentLoaded', checkWhatsNewBadge);
+</script>

@@ -15,13 +15,15 @@
 <style nonce="{{ request.csp_nonce }}">
   .hd2-hub .ql-step { border-left-color:#ffd83d; min-height:104px; align-items:center; }
   .hd2-hub .ql-step > i { width:2.2rem; text-align:center; color:#ffd83d; }
-  .hd2-hub .ql-steps { grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr)); }
+  .hd2-hub .ql-step > .ql-ico { color:#ffd83d; }
+  .hd2-hub .ql-fan img { width:214px; }
   .hd2-hub .ql-kicker { color:#ffd83d; }
 </style>
 
 <main class="hd2-hub ql-g-helldivers_2">
   <header class="ql-banner">
     <img src="https://media.base44.com/images/public/6ab8753b8e2cf7418ac6c2c8/690fd4893_generated_image.png" alt="" class="ql-banner-photo" referrerpolicy="no-referrer">
+    {% include "questlog_web/partials/embers.html" %}
     <div class="ql-wrap ql-banner-inner">
       <div class="ql-hero-copy">
         <span class="ql-kicker">Spread Managed Democracy</span>
@@ -38,13 +40,13 @@
 
   <div class="ql-wrap ql-columns">
     <div class="ql-main-col">
-      <div class="ql-steps">
-      <a href="{% url 'questlog_web_helldivers_2_command' %}" class="ql-step" aria-label="Open Command Center"><i class="fas fa-satellite-dish" aria-hidden="true"></i><div><strong>Command Center</strong><span>Major Orders, live campaigns and Strohmann News.</span></div></a>
-      <a href="{% url 'questlog_web_helldivers_2_builder' %}" class="ql-step" aria-label="Open Character Builder"><i class="fas fa-user-shield" aria-hidden="true"></i><div><strong>Character Builder</strong><span>Log your Helldivers and their loadouts.</span></div></a>
-      <a href="{% url 'questlog_web_helldivers_2_armory' %}" class="ql-step" aria-label="Open Armory"><i class="fas fa-gun" aria-hidden="true"></i><div><strong>Armory</strong><span>Armor, weapons, throwables and capes, with stats.</span></div></a>
-      <a href="{% url 'questlog_web_helldivers_2_destroyer' %}" class="ql-step" aria-label="Open Super Destroyer"><i class="fas fa-shuttle-space" aria-hidden="true"></i><div><strong>Super Destroyer</strong><span>Name your ship and track its upgrades.</span></div></a>
-      <a href="{% url 'questlog_web_helldivers_2_war_records' %}" class="ql-step" aria-label="Open War Records"><i class="fas fa-medal" aria-hidden="true"></i><div><strong>War Records</strong><span>Publish your campaign stats and showcase your service record.</span></div></a>
-      <a href="{% url 'questlog_web_helldivers_2_planets' %}" class="ql-step" aria-label="Open Planetary Database"><i class="fas fa-globe" aria-hidden="true"></i><div><strong>Planetary Database</strong><span>Survey every planet: owner, active fronts, liberation ETA and Major Orders.</span></div></a>
+      <div class="ql-steps ql-steps-pair">
+      <a href="{% url 'questlog_web_helldivers_2_command' %}" class="ql-step" aria-label="Open Command Center">{% include "questlog_web/partials/game_icon.html" with name="compass" only %}<div><strong>Command Center</strong><span>Major Orders, live campaigns and Strohmann News.</span></div></a>
+      <a href="{% url 'questlog_web_helldivers_2_builder' %}" class="ql-step" aria-label="Open Character Builder">{% include "questlog_web/partials/game_icon.html" with name="shield" only %}<div><strong>Character Builder</strong><span>Log your Helldivers and their loadouts.</span></div></a>
+      <a href="{% url 'questlog_web_helldivers_2_armory' %}" class="ql-step" aria-label="Open Armory">{% include "questlog_web/partials/game_icon.html" with name="sword" only %}<div><strong>Armory</strong><span>Armor, weapons, throwables and capes, with stats.</span></div></a>
+      <a href="{% url 'questlog_web_helldivers_2_destroyer' %}" class="ql-step" aria-label="Open Super Destroyer">{% include "questlog_web/partials/game_icon.html" with name="castle" only %}<div><strong>Super Destroyer</strong><span>Name your ship and track its upgrades.</span></div></a>
+      <a href="{% url 'questlog_web_helldivers_2_war_records' %}" class="ql-step" aria-label="Open War Records">{% include "questlog_web/partials/game_icon.html" with name="trophy" only %}<div><strong>War Records</strong><span>Publish your campaign stats and showcase your service record.</span></div></a>
+      <a href="{% url 'questlog_web_helldivers_2_planets' %}" class="ql-step" aria-label="Open Planetary Database">{% include "questlog_web/partials/game_icon.html" with name="book" only %}<div><strong>Planetary Database</strong><span>Survey every planet: owner, active fronts, liberation ETA and Major Orders.</span></div></a>
       </div>
       <section class="ql-box">
         <span class="ql-kicker">Controlled preview</span>

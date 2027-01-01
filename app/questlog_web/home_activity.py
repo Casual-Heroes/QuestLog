@@ -1,0 +1,346 @@
+"""Live activity shown on Home and Game Hubs.
+
+Public records follow the same rules as the landing page: a Journey must be
+shared by a discoverable account, and a group must be listed on the network.
+"""
+
+import logging
+import time
+from urllib.parse import urlencode
+
+from sqlalchemy import and_, case, column, func, or_, select, table
+from sqlalchemy.exc import SQLAlchemyError
+
+from app.db import get_db_session
+from app.journeys.state import SOURCE_SOULSLIKE, load_journey_state
+
+from .game_artwork import igdb_preferred_portrait_url
+from .game_identity import game_cover, game_hub_key
+from .models import WebLFGGroup, WebUser
+
+logger = logging.getLogger(__name__)
+
+_SESSIONS = table(
+    'sl_collection_sessions',
+    *(column(name) for name in (
+        'id', 'user_id', 'session_token', 'build_name', 'game', 'game_mode',
+        'death_count', 'started_at', 'ended_at', 'is_public', 'is_archived',
+    )),
+)
+_BOSSES = table(
+    'sl_session_bosses', column('id'), column('session_id'),
+    column('boss_name'), column('is_defeated'), column('defeated_at'),
+)
+_ITEMS = table(
+    'sl_collection_item_status', column('session_id'), column('is_collected'),
+)
+_PREFERENCES = table(
+    'sl_user_preferences', column('user_id'), column('featured_run_token'),
+)
+
+_JOURNEY_LABELS = {
+    'elden_ring': 'Elden Ring',
+    'nrftw': 'No Rest for the Wicked',
+    'mortal_shell_2': 'Mortal Shell II',
+    'remnant_2': 'Remnant II',
+    'crimson_desert': 'Crimson Desert',
+    'dragons_dogma_2': "Dragon's Dogma 2",
+    'ffxiv': 'Final Fantasy XIV',
+}
+
+
+def journey_game_label(game, game_mode):
+    """Return the title a player would use for a stored Journey game."""
+    if (game or 'elden_ring') == 'elden_ring' and game_mode == 'err':
+        return 'Elden Ring Reforged'
+    key = game or 'elden_ring'
+    return _JOURNEY_LABELS.get(key, key.replace('_', ' ').title())
+
+
+def _cover(label, stored_url=''):
+    return game_cover(label) or igdb_preferred_portrait_url(label, stored_url)
+
+
+def load_public_journeys(limit=3):
+    """Return the newest shared Journeys that are still being played."""
+    query = (
+        select(
+            _SESSIONS.c.id, _SESSIONS.c.build_name, _SESSIONS.c.game,
+            _SESSIONS.c.game_mode, _SESSIONS.c.death_count, WebUser.username,
+        )
+        .select_from(_SESSIONS.join(
+            WebUser.__table__, WebUser.id == _SESSIONS.c.user_id,
+        ))
+        .where(
+            _SESSIONS.c.is_public == 1,
+            _SESSIONS.c.ended_at.is_(None),
+            func.coalesce(_SESSIONS.c.is_archived, 0) == 0,
+            or_(_SESSIONS.c.game.is_(None), _SESSIONS.c.game != 'ffxiv'),
+            WebUser.is_banned == False,  # noqa: E712
+            WebUser.is_disabled == False,  # noqa: E712
+            WebUser.is_hidden == False,  # noqa: E712
+            WebUser.email_verified == True,  # noqa: E712
+            WebUser.allow_discovery == True,  # noqa: E712
+        )
+        .order_by(_SESSIONS.c.started_at.desc())
+        .limit(limit)
+    )
+    try:
+        with get_db_session() as db:
+            rows = db.execute(query).mappings().all()
+    except SQLAlchemyError:
+        logger.warning('public Journeys unavailable for Home', exc_info=True)
+        return []
+    journeys = []
+    for row in rows:
+        label = journey_game_label(row['game'], row['game_mode'])
+        journeys.append({
+            'name': row['build_name'] or 'Untitled Journey',
+            'game_label': label,
+            'username': row['username'],
+            'deaths': int(row['death_count'] or 0),
+            'cover_url': _cover(label),
+            'url': f"/soulslike/runs/public-{row['id']}/",
+        })
+    return journeys
+
+
+def load_open_groups(limit=3):
+    """Return open network groups, soonest scheduled first."""
+    now = int(time.time())
+    try:
+        with get_db_session() as db:
+            groups = db.query(WebLFGGroup).join(
+                WebUser, WebUser.id == WebLFGGroup.creator_id,
+            ).filter(
+                WebLFGGroup.status == 'open',
+                WebLFGGroup.allow_network_discovery == True,  # noqa: E712
+                WebUser.is_banned == False,  # noqa: E712
+                WebUser.is_disabled == False,  # noqa: E712
+                or_(
+                    WebLFGGroup.scheduled_time.is_(None),
+                    WebLFGGroup.scheduled_time >= now,
+                ),
+            ).order_by(
+                WebLFGGroup.scheduled_time.is_(None),
+                WebLFGGroup.scheduled_time,
+                WebLFGGroup.created_at.desc(),
+            ).limit(limit).all()
+            result = []
+            for group in groups:
+                size = max(1, min(int(group.group_size or 4), 40))
+                filled = max(0, min(int(group.current_size or 1), size))
+                result.append({
+                    'title': group.title,
+                    'game_name': group.game_name,
+                    'scheduled_time': group.scheduled_time,
+                    'filled': filled,
+                    'size': size,
+                    # A raid-sized group reads better as a number than as pips.
+                    'seats': (
+                        [index < filled for index in range(size)]
+                        if size <= 8 else []
+                    ),
+                    'cover_url': _cover(
+                        group.game_name, group.game_image_url or '',
+                    ),
+                    'url': (
+                        f'/lfg/{group.share_token}/'
+                        if group.share_token else '/lfg/'
+                    ),
+                })
+            return result
+    except SQLAlchemyError:
+        logger.warning('open groups unavailable for Home', exc_info=True)
+        return []
+
+
+def load_latest_build():
+    """Return the newest public Elden Ring or Reforged build."""
+    newest = None
+    try:
+        with get_db_session() as db:
+            for table_name, label, game_key in (
+                ('sl_er_builds', 'Elden Ring', 'elden_ring'),
+                ('sl_err_builds', 'Elden Ring Reforged', 'err'),
+            ):
+                builds = table(table_name, *(column(name) for name in (
+                    'user_id', 'name', 'share_token', 'is_public', 'updated_at',
+                )))
+                row = db.execute(
+                    select(builds.c.name, builds.c.share_token, builds.c.updated_at)
+                    .select_from(builds.join(
+                        WebUser.__table__, WebUser.id == builds.c.user_id,
+                    ))
+                    .where(
+                        builds.c.is_public == 1,
+                        builds.c.share_token.is_not(None),
+                        WebUser.is_banned == False,  # noqa: E712
+                        WebUser.is_disabled == False,  # noqa: E712
+                        WebUser.is_hidden == False,  # noqa: E712
+                        WebUser.allow_discovery == True,  # noqa: E712
+                    )
+                    .order_by(builds.c.updated_at.desc())
+                    .limit(1)
+                ).mappings().first()
+                if row and (
+                    newest is None
+                    or (row['updated_at'] or 0) > newest['updated_at']
+                ):
+                    newest = {
+                        'name': row['name'] or 'Untitled build',
+                        'game_label': label,
+                        'updated_at': row['updated_at'] or 0,
+                        'cover_url': game_cover(label),
+                        'url': '/soulslike/builder/?' + urlencode({
+                            'view': row['share_token'], 'game': game_key,
+                        }),
+                    }
+    except SQLAlchemyError:
+        logger.warning('newest build unavailable for the Feed', exc_info=True)
+        return None
+    return newest
+
+
+def load_live_player():
+    """Return one player who is live now and shares that on the marquee."""
+    try:
+        with get_db_session() as db:
+            user = db.query(WebUser).filter(
+                WebUser.is_live == 1,
+                WebUser.live_checked_at >= int(time.time()) - 86400,
+                WebUser.live_url.is_not(None),
+                WebUser.ticker_show_live == True,  # noqa: E712
+                WebUser.is_banned == False,  # noqa: E712
+                WebUser.is_disabled == False,  # noqa: E712
+                WebUser.is_hidden == False,  # noqa: E712
+                WebUser.allow_discovery == True,  # noqa: E712
+            ).order_by(WebUser.live_checked_at.desc()).first()
+            if not user:
+                return None
+            return {
+                'name': user.display_name or user.username,
+                'title': user.live_title or 'Live now',
+                'avatar_url': user.avatar_url or '',
+                'url': f'/u/{user.username}/',
+            }
+    except SQLAlchemyError:
+        logger.warning('live player unavailable for the Feed', exc_info=True)
+        return None
+
+
+def build_feed_strip():
+    """Collect what is happening now for the top of the Feed."""
+    journeys = load_public_journeys(limit=1)
+    groups = load_open_groups(limit=1)
+    return {
+        'live': load_live_player(),
+        'journey': journeys[0] if journeys else None,
+        'group': groups[0] if groups else None,
+        'build': load_latest_build(),
+    }
+
+
+def load_member_journey(user_id):
+    """Return the member's featured Journey, or their newest active one."""
+    active = and_(
+        _SESSIONS.c.user_id == user_id,
+        _SESSIONS.c.ended_at.is_(None),
+        func.coalesce(_SESSIONS.c.is_archived, 0) == 0,
+    )
+    try:
+        with get_db_session() as db:
+            featured = db.execute(
+                select(_PREFERENCES.c.featured_run_token)
+                .where(_PREFERENCES.c.user_id == user_id).limit(1)
+            ).scalar()
+            row = db.execute(
+                select(_SESSIONS).where(active).order_by(
+                    case((_SESSIONS.c.session_token == (featured or ''), 0), else_=1),
+                    _SESSIONS.c.started_at.desc(),
+                ).limit(1)
+            ).mappings().first()
+            if not row:
+                return None
+            bosses_total, bosses_killed = db.execute(
+                select(
+                    func.count(),
+                    func.coalesce(func.sum(_BOSSES.c.is_defeated), 0),
+                ).where(_BOSSES.c.session_id == row['id'])
+            ).one()
+            items_total, items_found = db.execute(
+                select(
+                    func.count(),
+                    func.coalesce(func.sum(_ITEMS.c.is_collected), 0),
+                ).where(_ITEMS.c.session_id == row['id'])
+            ).one()
+            last_boss = db.execute(
+                select(_BOSSES.c.boss_name).where(
+                    _BOSSES.c.session_id == row['id'],
+                    _BOSSES.c.is_defeated == 1,
+                ).order_by(
+                    func.coalesce(_BOSSES.c.defeated_at, 0).desc(),
+                    _BOSSES.c.id.desc(),
+                ).limit(1)
+            ).scalar()
+            state = load_journey_state(
+                db, source_type=SOURCE_SOULSLIKE,
+                source_id=row['session_token'], owner_user_id=user_id,
+                is_owner=True,
+            )
+    except SQLAlchemyError:
+        logger.warning('member Journey unavailable for Home', exc_info=True)
+        return None
+    label = journey_game_label(row['game'], row['game_mode'])
+    bosses_total, bosses_killed = int(bosses_total), int(bosses_killed)
+    items_total, items_found = int(items_total), int(items_found)
+    return {
+        'name': row['build_name'] or 'Untitled Journey',
+        'url': f"/soulslike/runs/{row['session_token']}/",
+        'game_label': label,
+        'game_key': game_hub_key(label),
+        'cover_url': _cover(label),
+        'deaths': int(row['death_count'] or 0),
+        'bosses_killed': bosses_killed,
+        'bosses_total': bosses_total,
+        # The ring is drawn as an SVG dash on a 100-unit path.
+        'bosses_percent': (
+            round(bosses_killed * 100 / bosses_total) if bosses_total else 0
+        ),
+        'items_found': items_found,
+        'items_total': items_total,
+        'last_boss': last_boss or '',
+        'current_goal': state.get('current_goal') or '',
+        'next_action': state.get('next_action') or '',
+    }
+
+
+def build_legacy_progress(web_user):
+    """Return the five Legacy ranks and progress toward the next one."""
+    from .helpers import LEGACY_TIER_NAMES, LEGACY_TIERS
+
+    score = max(0, int(getattr(web_user, 'legacy_score', 0) or 0))
+    current = int(getattr(web_user, 'legacy_tier', 1) or 1)
+    starts = {tier: threshold for threshold, tier in LEGACY_TIERS}
+    goal = starts.get(current + 1)
+    return {
+        'score': score,
+        'name': LEGACY_TIER_NAMES.get(current, 'Wanderer'),
+        'next_name': LEGACY_TIER_NAMES.get(current + 1, ''),
+        'goal': goal or score or 1,
+        'points_left': max(0, goal - score) if goal else 0,
+        'ranks': [
+            {'tier': tier, 'name': name, 'reached': tier <= current}
+            for tier, name in sorted(LEGACY_TIER_NAMES.items())
+        ],
+    }
+
+
+def build_member_landing(web_user):
+    """Return everything the signed-in Home adds to the landing context."""
+    return {
+        'home_journey': load_member_journey(web_user.id),
+        'home_public_journeys': load_public_journeys(),
+        'home_open_groups': load_open_groups(),
+        'home_legacy': build_legacy_progress(web_user),
+    }

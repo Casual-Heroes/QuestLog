@@ -44,3 +44,33 @@ def questlog_navigation(user):
 @register.filter
 def navigation_item_active(item, active_page):
     return str(active_page or "") in tuple(item.get("active_pages", ()))
+
+
+@register.simple_tag
+def game_accent_aliases():
+    """Expose the title lookup to scripts that draw game cards."""
+    import json
+
+    from django.utils.safestring import mark_safe
+
+    from app.questlog_web.game_identity import _ALIASES
+
+    # Both sides are fixed identifiers from our own table, never user text.
+    return mark_safe(json.dumps(_ALIASES, sort_keys=True))
+
+
+@register.filter
+def game_accent(value):
+    """Return the accent class for a game title or key, or no class at all."""
+    from app.questlog_web.game_identity import game_hub_key
+
+    key = game_hub_key(value)
+    return f"ql-g-{key}" if key else ""
+
+
+@register.filter
+def game_cover(value):
+    """Return the approved local cover for a game with a QuestLog hub."""
+    from app.questlog_web.game_identity import game_cover as lookup
+
+    return lookup(value)

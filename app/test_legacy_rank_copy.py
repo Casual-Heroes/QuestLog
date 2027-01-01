@@ -26,7 +26,7 @@ class LegacyRankCopyTests(SimpleTestCase):
                 template_root / 'getting_started.html',
                 template_root / 'legacy.html',
                 template_root / 'legacy_nominate.html',
-                template_root / 'partials/web_sidebar.html',
+                template_root / 'partials/account_menu.html',
                 Path(__file__).resolve().parent / 'communities_social/templates/questlog_web/profile.html',
                 template_root / 'public_legacy.html',
                 Path(__file__).resolve().parent / 'communities_social/templates/questlog_web/public_profile.html',

@@ -10,7 +10,7 @@
     {% include "questlog_web/partials/banner_art.html" with part="wash" set="all" %}
     <div class="ql-wrap ql-banner-inner">
       <div>
-        <h1><i class="fas fa-compass text-amber-400" aria-hidden="true"></i> Game Hubs</h1>
+        <h1>{% include "questlog_web/partials/game_icon.html" with name="compass" only %} Game Hubs</h1>
         <p>Choose your world. You only need an account to save.</p>
         <div class="ql-btns">
           <a href="{% url 'questlog_web_sl_runs' %}" class="ql-btn ql-btn-gold">Start a Journey</a>
@@ -24,6 +24,12 @@
 
   <div class="ql-wrap ql-columns">
   <div class="ql-main-col">
+    {% if public_journeys %}
+    <section aria-labelledby="road-heading">
+      <div class="ql-sec"><h2 id="road-heading">On the road now</h2><a href="{% url 'questlog_web_sl_community_runs' %}">Community Journeys</a></div>
+      <div class="ql-road">{% include "questlog_web/partials/activity_journeys.html" with journeys=public_journeys %}</div>
+    </section>
+    {% endif %}
     <section aria-labelledby="choose-game-heading">
     {% with sort=request.GET.sort %}
     <div class="ql-sec">
@@ -32,6 +38,13 @@
         <a href="?sort=az"{% if sort != 'za' %} aria-current="true"{% endif %}>A-Z</a>
         <a href="?sort=za"{% if sort == 'za' %} aria-current="true"{% endif %}>Z-A</a>
       </nav>
+    </div>
+    <div class="ql-filter" role="group" aria-label="Filter by type">
+      <button type="button" data-hub-filter="all" aria-pressed="true">All</button>
+      <button type="button" data-hub-filter="Soulslike" aria-pressed="false">Soulslike</button>
+      <button type="button" data-hub-filter="Survival" aria-pressed="false">Survival</button>
+      <button type="button" data-hub-filter="MMO" aria-pressed="false">MMO</button>
+      <button type="button" data-hub-filter="Co-op shooter" aria-pressed="false">Co-op shooter</button>
     </div>
     <div class="ql-tiles">
       {% if sort == 'za' %}
@@ -62,6 +75,22 @@
     {% endif %}
   </div>
   <aside class="ql-side-col">
+    {% if member_journey %}
+    <section aria-labelledby="your-log">
+      <div class="ql-sec"><h2 id="your-log">Your log</h2></div>
+      <article class="ql-card ql-card-small {{ member_journey.game_label|game_accent }}">
+        {% if member_journey.cover_url %}<img src="{{ member_journey.cover_url }}" alt="" aria-hidden="true" class="ql-tile-back"><img src="{{ member_journey.cover_url }}" alt="{{ member_journey.game_label }} cover" class="ql-card-art">{% endif %}
+        <div class="ql-card-body"><span class="ql-kicker">Current Journey</span><h3>{{ member_journey.name }}</h3><div class="ql-btns"><a href="{{ member_journey.url }}" class="ql-btn ql-btn-gold">Continue</a></div></div>
+      </article>
+    </section>
+    {% endif %}
+    <div class="ql-win ql-legacy-win">
+      <h2>Legacy Marks</h2>
+      <ul>
+        <li>{% include "questlog_web/partials/legacy_mark.html" with tier=1 class="" %}<span>Wanderer</span></li><li>{% include "questlog_web/partials/legacy_mark.html" with tier=2 class="" %}<span>Ranger</span></li><li>{% include "questlog_web/partials/legacy_mark.html" with tier=3 class="" %}<span>Warden</span></li><li>{% include "questlog_web/partials/legacy_mark.html" with tier=4 class="" %}<span>Champion</span></li><li>{% include "questlog_web/partials/legacy_mark.html" with tier=5 class="" %}<span>Ascendant</span></li>
+      </ul>
+      <a href="{% url 'questlog_web_legacy' %}">Visit the Legacy Hall</a>
+    </div>
     <div class="ql-win">
       <h2>With other players</h2>
       <a href="{% url 'questlog_web_lfg_browse' %}">Find a group</a>
@@ -72,9 +101,21 @@
     <div class="ql-win">
       <h2>New here</h2>
       <a href="/getting-started/">Getting started</a>
-      <a href="{% url 'questlog_web_legacy' %}">Legacy ranks</a>
+      <a href="{% url 'questlog_web_sl_runs' %}">How Journeys work</a>
     </div>
   </aside>
   </div>
 </main>
+<script nonce="{{ request.csp_nonce }}">
+(function () {
+  const buttons = document.querySelectorAll('[data-hub-filter]');
+  buttons.forEach(function (button) {
+    button.addEventListener('click', function () {
+      const kind = button.dataset.hubFilter;
+      buttons.forEach(other => other.setAttribute('aria-pressed', String(other === button)));
+      document.querySelectorAll('[data-hub-kind]').forEach(card => card.classList.toggle('hidden', kind !== 'all' && card.dataset.hubKind !== kind));
+    });
+  });
+})();
+</script>
 {% endblock %}

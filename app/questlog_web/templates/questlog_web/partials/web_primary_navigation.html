@@ -67,6 +67,7 @@
     {% endif %}
 
     <div class="mt-5 border-t border-neutral-800 pt-3">
+      <a href="{% url 'questlog_web_wiki_search_results' %}" class="flex items-center gap-3 rounded-lg px-3 py-2 text-[13px] leading-5 text-gray-500 transition hover:bg-neutral-800 hover:text-white"><i class="fas fa-search w-4 text-center" aria-hidden="true"></i><span>Search all wikis</span></a>
       <a href="{% url 'questlog_web_home' %}" class="flex items-center gap-3 rounded-lg px-3 py-2 text-[13px] leading-5 text-gray-500 transition hover:bg-neutral-800 hover:text-white"><i class="fas fa-house w-4 text-center" aria-hidden="true"></i><span>Home</span></a>
       <a href="{% url 'questlog_web_getting_started' %}" class="flex items-center gap-3 rounded-lg px-3 py-2 text-[13px] leading-5 text-gray-500 transition hover:bg-neutral-800 hover:text-white"><i class="fas fa-circle-question w-4 text-center" aria-hidden="true"></i><span>Help & Getting Started</span></a>
       <a href="{% url 'questlog_web_whats_new' %}" class="flex items-center gap-3 rounded-lg px-3 py-2 text-[13px] leading-5 text-gray-500 transition hover:bg-neutral-800 hover:text-white"><i class="fas fa-bullhorn w-4 text-center" aria-hidden="true"></i><span>What’s New</span></a>

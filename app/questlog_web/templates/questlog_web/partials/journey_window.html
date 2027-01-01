@@ -1,0 +1,19 @@
+{# The member's current Journey. Pass journey. #}
+<article class="ql-win ql-journey-win {{ journey.game_label|game_accent }}">
+  <span class="ql-journey-live"><i class="ql-live" aria-hidden="true"></i>Your Journey <a href="{% url 'questlog_web_my_questlog' %}">Open My QuestLog</a></span>
+  <h2>{{ journey.name }}</h2>
+  <div class="ql-journey-figs">
+    {% if journey.bosses_total %}
+    <div class="ql-ring" role="img" aria-label="{{ journey.bosses_killed }} of {{ journey.bosses_total }} bosses defeated">
+      <svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15.915" /><circle class="is-done" cx="18" cy="18" r="15.915" stroke-dasharray="{{ journey.bosses_percent }} 100" /></svg>
+      <span><strong>{{ journey.bosses_killed }}</strong><small>of {{ journey.bosses_total }}</small></span>
+    </div>
+    {% endif %}
+    <div><strong class="ql-deaths-big">{{ journey.deaths }}</strong><small>death{{ journey.deaths|pluralize }}, and still standing</small></div>
+  </div>
+  {% if journey.items_total %}
+  <div class="ql-journey-items"><span><span>Build items</span><span>{{ journey.items_found }} of {{ journey.items_total }}</span></span><progress class="ql-meter" value="{{ journey.items_found }}" max="{{ journey.items_total }}" aria-label="Build items collected"></progress></div>
+  {% endif %}
+  <p>{% if journey.last_boss %}Last boss: <strong>{{ journey.last_boss }}</strong><br>{% endif %}{% if journey.current_goal %}Next: <strong class="ql-next">{{ journey.current_goal }}</strong>{% else %}Set your next objective when you open the Journey.{% endif %}</p>
+  <a href="{{ journey.url }}" class="ql-journey-go">Continue Journey</a>
+</article>

@@ -5498,7 +5498,6 @@ app/questlog_web/templates/questlog_web/partials/soulslike_database_game_switche
 app/questlog_web/templates/questlog_web/partials/topbar_context_label.html	template	unassigned	review
 app/questlog_web/templates/questlog_web/partials/unlisted_build_share.html	template	unassigned	review
 app/questlog_web/templates/questlog_web/partials/web_primary_navigation.html	template	shared_web	high
-app/questlog_web/templates/questlog_web/partials/web_sidebar.html	template	unassigned	review
 app/questlog_web/templates/questlog_web/partials/wiki_quest_spoiler_styles.html	template	unassigned	review
 app/questlog_web/templates/questlog_web/partials/wiki_quest_spoiler_summary.html	template	unassigned	review
 app/questlog_web/templates/questlog_web/password_reset_confirm.html	template	unassigned	review

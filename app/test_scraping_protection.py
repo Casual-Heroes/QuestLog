@@ -208,7 +208,7 @@ class ArchivedEsoVisibilityTests(SimpleTestCase):
             'app/warden/templates/questlog/base_guild.html',
             'app/questlog_web/templates/questlog_web/base_web.html',
             'app/fluxer_guild/templates/questlog_web/fluxer_base_guild.html',
-            'app/questlog_web/templates/questlog_web/partials/web_sidebar.html',
+            'app/questlog_web/templates/questlog_web/partials/web_primary_navigation.html',
             'app/questlog_web/templates/questlog_web/getting_started.html',
         ):
             with self.subTest(path=relative_path):

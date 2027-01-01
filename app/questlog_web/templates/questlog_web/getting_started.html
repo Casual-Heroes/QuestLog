@@ -8,47 +8,48 @@
 {% block twitter_description %}Learn how My QuestLog, Builds, Journeys, Game Hubs, Play Together, communities, and the QuestLog Fluxer community work together.{% endblock %}
 
 {% block web_content %}
-<main class="mx-auto max-w-6xl px-5 py-8 sm:px-8 sm:py-12">
-  <section class="relative overflow-hidden rounded-2xl border border-indigo-500/20 bg-gradient-to-br from-indigo-950/35 via-neutral-900 to-neutral-950 p-6 sm:p-9">
-    <div class="pointer-events-none absolute -right-20 -top-24 h-64 w-64 rounded-full bg-indigo-500/10 blur-3xl" aria-hidden="true"></div>
-    <div class="relative max-w-3xl">
-      <p class="text-xs font-bold uppercase tracking-[0.18em] text-indigo-400">Help and Getting Started</p>
-      <h1 class="mt-3 text-3xl font-black leading-tight text-white sm:text-4xl">Start with what you want to do next.</h1>
-      <p class="mt-4 max-w-2xl text-sm leading-6 text-gray-300 sm:text-base">QuestLog keeps your games, Builds, Journeys, groups, and communities connected. You can begin with one useful action and add the rest only when you need it.</p>
-      <div class="mt-6 flex flex-wrap gap-3">
+<header class="ql-banner">
+  {% include "questlog_web/partials/banner_art.html" with part="wash" set="creators" %}
+  <div class="ql-wrap ql-banner-inner">
+    <div class="ql-hero-copy">
+      <h1>{% include "questlog_web/partials/game_icon.html" with name="book" only %} Start with what you want to do next.</h1>
+      <p>QuestLog keeps your games, Builds, Journeys, groups, and communities connected. You can begin with one useful action and add the rest only when you need it.</p>
+      <div class="ql-btns">
         {% if web_user %}
-        <a href="{% url 'questlog_web_my_questlog' %}" class="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-sm font-bold text-white transition hover:bg-indigo-500"><i class="fas fa-book-open" aria-hidden="true"></i> Open My QuestLog</a>
-        <a href="/library/" class="inline-flex items-center gap-2 rounded-xl border border-neutral-700 bg-neutral-950/60 px-4 py-3 text-sm font-bold text-gray-200 transition hover:border-neutral-500 hover:text-white"><i class="fas fa-gamepad" aria-hidden="true"></i> Add My Games</a>
+        <a href="{% url 'questlog_web_my_questlog' %}" class="ql-btn ql-btn-gold">Open My QuestLog</a>
+        <a href="/library/" class="ql-btn">Add My Games</a>
         {% else %}
-        <a href="/register/" class="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-sm font-bold text-white transition hover:bg-indigo-500"><i class="fas fa-user-plus" aria-hidden="true"></i> Create a Free QuestLog</a>
-        <a href="{% url 'questlog_web_game_hubs' %}" class="inline-flex items-center gap-2 rounded-xl border border-neutral-700 bg-neutral-950/60 px-4 py-3 text-sm font-bold text-gray-200 transition hover:border-neutral-500 hover:text-white"><i class="fas fa-gamepad" aria-hidden="true"></i> Explore Game Hubs</a>
+        <a href="/register/" class="ql-btn ql-btn-gold">Create a Free QuestLog</a>
         {% endif %}
+        <a href="{% url 'questlog_web_game_hubs' %}" class="ql-btn">Explore Game Hubs</a>
       </div>
     </div>
-  </section>
-
-  <section class="py-10" aria-labelledby="choose-action-heading">
-    <div class="mb-5"><p class="text-xs font-bold uppercase tracking-[0.16em] text-gray-600">Choose a starting point</p><h2 id="choose-action-heading" class="mt-2 text-2xl font-black text-white">What are you here to do?</h2></div>
-    <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-      <a href="#journeys-builds" class="rounded-2xl border border-amber-500/20 bg-amber-950/15 p-5 transition hover:border-amber-500/45"><i class="fas fa-route text-amber-400" aria-hidden="true"></i><h3 class="mt-3 font-bold text-white">Continue my game</h3><p class="mt-2 text-sm leading-5 text-gray-500">Resume a Journey, see the next objective, or open its connected Build.</p></a>
-      <a href="#play-together" class="rounded-2xl border border-emerald-500/20 bg-emerald-950/15 p-5 transition hover:border-emerald-500/45"><i class="fas fa-user-group text-emerald-400" aria-hidden="true"></i><h3 class="mt-3 font-bold text-white">Find people to play with</h3><p class="mt-2 text-sm leading-5 text-gray-500">Browse groups, find players, check the schedule, or start your own group.</p></a>
-      <a href="#game-hubs" class="rounded-2xl border border-cyan-500/20 bg-cyan-950/15 p-5 transition hover:border-cyan-500/45"><i class="fas fa-gamepad text-cyan-400" aria-hidden="true"></i><h3 class="mt-3 font-bold text-white">Use tools for my game</h3><p class="mt-2 text-sm leading-5 text-gray-500">Open a Game Hub for the tools QuestLog actually supports for that game.</p></a>
-      <a href="#questlog-fluxer" class="rounded-2xl border border-violet-500/20 bg-violet-950/15 p-5 transition hover:border-violet-500/45"><img class="h-4 w-4" src="{% static 'img/siteassets/fluxer-favicon.png' %}" alt="" aria-hidden="true"><h3 class="mt-3 font-bold text-white">Join us on Fluxer</h3><p class="mt-2 text-sm leading-5 text-gray-500">Meet the QuestLog community, get help, and keep up with what is happening.</p></a>
+    {% include "questlog_web/partials/banner_art.html" with part="fan" set="creators" %}
+  </div>
+</header>
+<main class="ql-wrap flex flex-col gap-10 py-8">
+  <section aria-labelledby="choose-action-heading">
+    <div class="ql-sec"><h2 id="choose-action-heading">What are you here to do?</h2></div>
+    <div class="ql-steps ql-steps-four">
+      <a href="#journeys-builds" class="ql-step">{% include "questlog_web/partials/game_icon.html" with name="scroll" only %}<div><h3>Continue my game</h3><span>Resume a Journey or open its Build.</span></div></a>
+      <a href="#play-together" class="ql-step">{% include "questlog_web/partials/game_icon.html" with name="party" only %}<div><h3>Find people to play with</h3><span>Browse groups or start your own.</span></div></a>
+      <a href="#game-hubs" class="ql-step">{% include "questlog_web/partials/game_icon.html" with name="compass" only %}<div><h3>Use tools for my game</h3><span>Open a Game Hub.</span></div></a>
+      <a href="#questlog-fluxer" class="ql-step">{% include "questlog_web/partials/game_icon.html" with name="campfire" only %}<div><h3>Join us on Fluxer</h3><span>Meet the community and get help.</span></div></a>
     </div>
   </section>
 
-  <section class="rounded-2xl border border-neutral-800 bg-neutral-900/55 p-6 sm:p-8" aria-labelledby="first-session-heading">
-    <div class="max-w-2xl"><p class="text-xs font-bold uppercase tracking-[0.16em] text-emerald-400">Recommended setup</p><h2 id="first-session-heading" class="mt-2 text-2xl font-black text-white">Your first 10 minutes</h2><p class="mt-2 text-sm leading-6 text-gray-500">These steps give QuestLog enough context to become useful without forcing you through every feature.</p></div>
-    <ol class="mt-6 grid gap-3 md:grid-cols-2">
-      <li class="flex gap-4 rounded-xl border border-neutral-800 bg-neutral-950/55 p-4"><span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-500/15 text-sm font-black text-indigo-300">1</span><div><h3 class="text-sm font-bold text-white">Add the games that matter now</h3><p class="mt-1 text-xs leading-5 text-gray-500">Use My Games manually or connect Steam. Recently played Steam games can appear on My QuestLog.</p><a href="/library/" class="mt-2 inline-flex text-xs font-bold text-indigo-300 hover:text-indigo-200">Manage My Games</a></div></li>
-      <li class="flex gap-4 rounded-xl border border-neutral-800 bg-neutral-950/55 p-4"><span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-purple-500/15 text-sm font-black text-purple-300">2</span><div><h3 class="text-sm font-bold text-white">Complete the matching details</h3><p class="mt-1 text-xs leading-5 text-gray-500">Add your platforms, time zone, availability, playstyle, and favorite games so people and group suggestions have real evidence.</p><a href="/profile/#edit" class="mt-2 inline-flex text-xs font-bold text-purple-300 hover:text-purple-200">Edit Profile</a></div></li>
-      <li class="flex gap-4 rounded-xl border border-neutral-800 bg-neutral-950/55 p-4"><span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-500/15 text-sm font-black text-amber-300">3</span><div><h3 class="text-sm font-bold text-white">Start the work you want to keep</h3><p class="mt-1 text-xs leading-5 text-gray-500">Create a Journey for a playthrough or save a Build when equipment and planning matter. They can be connected later.</p><a href="/soulslike/runs/" class="mt-2 inline-flex text-xs font-bold text-amber-300 hover:text-amber-200">Open Journeys</a></div></li>
-      <li class="flex gap-4 rounded-xl border border-neutral-800 bg-neutral-950/55 p-4"><span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-500/15 text-sm font-black text-emerald-300">4</span><div><h3 class="text-sm font-bold text-white">Choose a social next step</h3><p class="mt-1 text-xs leading-5 text-gray-500">Join a group, mark a game for Play Together, follow a player, join a community, or share an update.</p><a href="/lfg/" class="mt-2 inline-flex text-xs font-bold text-emerald-300 hover:text-emerald-200">Open Play Together</a></div></li>
+  <section aria-labelledby="first-session-heading">
+    <div class="ql-sec"><h2 id="first-session-heading">Your first 10 minutes</h2></div>
+    <ol class="ql-first-steps">
+      <li class="ql-win ql-first"><span class="ql-first-num">1</span><h3>Add the games that matter now</h3><p>Use My Games manually or connect Steam. Recently played Steam games can appear on My QuestLog.</p><a href="/library/">Manage My Games</a></li>
+      <li class="ql-win ql-first"><span class="ql-first-num">2</span><h3>Complete the matching details</h3><p>Add your platforms, time zone, availability, playstyle, and favorite games so people and group suggestions have real evidence.</p><a href="/profile/#edit">Edit Profile</a></li>
+      <li class="ql-win ql-first"><span class="ql-first-num">3</span><h3>Start the work you want to keep</h3><p>Create a Journey for a playthrough or save a Build when equipment and planning matter. They can be connected later.</p><a href="/soulslike/runs/">Open Journeys</a></li>
+      <li class="ql-win ql-first"><span class="ql-first-num">4</span><h3>Choose a social next step</h3><p>Join a group, mark a game for Play Together, follow a player, join a community, or share an update.</p><a href="/lfg/">Open Play Together</a></li>
     </ol>
   </section>
 
-  <div class="mt-10 grid gap-8 lg:grid-cols-[210px_minmax(0,1fr)]">
-    <aside class="hidden lg:block"><nav class="sticky top-6 rounded-2xl border border-neutral-800 bg-neutral-900/70 p-3" aria-label="Getting started topics"><p class="px-2 pb-2 text-[10px] font-bold uppercase tracking-[0.16em] text-gray-600">On this page</p><div class="space-y-1 text-sm"><a href="#site-map" class="block rounded-lg px-2 py-2 text-gray-400 hover:bg-neutral-800 hover:text-white">Where things live</a><a href="#my-questlog" class="block rounded-lg px-2 py-2 text-gray-400 hover:bg-neutral-800 hover:text-white">My QuestLog</a><a href="#journeys-builds" class="block rounded-lg px-2 py-2 text-gray-400 hover:bg-neutral-800 hover:text-white">Journeys and Builds</a><a href="#play-together" class="block rounded-lg px-2 py-2 text-gray-400 hover:bg-neutral-800 hover:text-white">Play Together</a><a href="#game-hubs" class="block rounded-lg px-2 py-2 text-gray-400 hover:bg-neutral-800 hover:text-white">Game Hubs</a><a href="#community" class="block rounded-lg px-2 py-2 text-gray-400 hover:bg-neutral-800 hover:text-white">Community</a><a href="#questlog-fluxer" class="block rounded-lg px-2 py-2 text-gray-400 hover:bg-neutral-800 hover:text-white">Fluxer Community</a><a href="#progression" class="block rounded-lg px-2 py-2 text-gray-400 hover:bg-neutral-800 hover:text-white">XP and Legacy</a><a href="#privacy" class="block rounded-lg px-2 py-2 text-gray-400 hover:bg-neutral-800 hover:text-white">Privacy and safety</a><a href="#labs" class="block rounded-lg px-2 py-2 text-gray-400 hover:bg-neutral-800 hover:text-white">Labs</a></div></nav></aside>
+  <div>
+    <nav class="ql-jump" aria-label="Getting started topics"><a href="#site-map">Where things live</a><a href="#my-questlog">My QuestLog</a><a href="#journeys-builds">Journeys and Builds</a><a href="#play-together">Play Together</a><a href="#game-hubs">Game Hubs</a><a href="#community">Community</a><a href="#questlog-fluxer">Fluxer Community</a><a href="#progression">XP and Legacy</a><a href="#privacy">Privacy and safety</a><a href="#labs">Labs</a></nav>
 
     <div class="min-w-0 space-y-4">
       <section id="site-map" class="scroll-mt-6 rounded-2xl border border-neutral-800 bg-neutral-900/55 p-6">

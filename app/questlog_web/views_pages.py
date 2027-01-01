@@ -13,6 +13,7 @@ from pathlib import Path
 from urllib.parse import quote, urlencode, urlparse
 
 from django.shortcuts import render, redirect
+from django.urls import reverse
 from django.http import FileResponse, Http404, HttpResponse, JsonResponse
 from django.views.decorators.csrf import ensure_csrf_cookie, csrf_exempt
 from django.views.decorators.http import require_GET, require_http_methods
@@ -1559,6 +1560,10 @@ def home(request):
         ),
         'landing_planned_games': build_landing_planned_games(),
     }
+    if request.web_user:
+        from .home_activity import build_member_landing
+
+        context.update(build_member_landing(request.web_user))
     return render(request, 'questlog_web/landing.html', context)
 
 
@@ -5310,6 +5315,14 @@ def api_leaderboard_top(request):
     ]})
 
 
+_GAME_HUB_KINDS = {
+    'enshrouded': 'Survival',
+    'ffxiv': 'MMO',
+    'wow_forever': 'MMO',
+    'helldivers_2': 'Co-op shooter',
+}
+
+
 @add_web_user_context
 def game_hubs(request):
     """Directory of games with a real QuestLog hub or supported tool suite."""
@@ -5318,6 +5331,7 @@ def game_hubs(request):
         build_landing_planned_games,
     )
 
+    from .home_activity import load_member_journey, load_public_journeys
     from .hub_access import (
         effective_access_mode,
         hub_user_allowed,
@@ -5326,7 +5340,7 @@ def game_hubs(request):
 
     hubs = []
     for key, capability in build_landing_game_capabilities().items():
-        hub = {'key': key, **capability}
+        hub = {'key': key, 'kind': _GAME_HUB_KINDS.get(key, 'Soulslike'), **capability}
         target = resolve_hub_access_target(capability.get('hub_href', ''))
         if target:
             access_hub, access_page = target
@@ -5341,6 +5355,11 @@ def game_hubs(request):
         'web_user': request.web_user,
         'active_page': 'game_hubs',
         'game_hubs': hubs,
+        'public_journeys': load_public_journeys(),
+        'member_journey': (
+            load_member_journey(request.web_user.id)
+            if request.web_user else None
+        ),
         'planned_game_hubs': build_landing_planned_games(),
     })
 
@@ -5877,6 +5896,7 @@ def profile(request):
         profile_style = load_profile_style(db, wu.id)
 
     from .connected_accounts import build_connected_account_groups, connected_account_summary
+    from .home_activity import build_legacy_progress
     connected_account_groups = build_connected_account_groups(wu, creator_profile)
 
     context = {
@@ -5896,6 +5916,7 @@ def profile(request):
         'creator_profile': creator_profile,
         'connected_account_groups': connected_account_groups,
         'connected_account_summary': connected_account_summary(connected_account_groups),
+        'legacy_progress': build_legacy_progress(request.web_user),
         'user_communities': user_communities,
         'playstyle_choices': ['Casual', 'Hardcore', 'Competitive', 'Completionist', 'Explorer', 'Social'],
         'platform_choices': ['PC', 'PS5', 'PS4', 'Xbox Series', 'Xbox One', 'Switch', 'Mobile', 'Steam Deck'],
@@ -10068,6 +10089,7 @@ def render_soulslike_live_game(
 ):
     """Render one game's home while shared tools stay reusable underneath it."""
     from app.communities_social.views_gamer_hubs import read_hubs
+    from .game_hub_sections import build_hub_sections, hub_journey, other_versions
     from .soulslike_games import get_soulslike_game
 
     page = page or _SOULSLIKE_LIVE_GAME_PAGES[game_key]
@@ -10080,22 +10102,42 @@ def render_soulslike_live_game(
         'dragons_dogma_2': '/soulslike/database/dragons-dogma-2/',
     }
     gamer_hub_game = 'elden_ring_reforged' if game_key == 'err' else game_key
+    game_profile = get_soulslike_game(
+        'no_rest_for_the_wicked' if game_key == 'nrftw' else game_key
+    )
+    builder_url = (
+        f'/soulslike/builder/?game={page["mode"]}'
+        if page.get('builder_enabled') else ''
+    )
+    hub_urls = {
+        'my_builds': reverse('questlog_web_sl_my_builds'),
+        'guides': reverse('questlog_web_sl_guides') + f'?game={page["mode"]}',
+        'leaderboards': (
+            reverse('questlog_web_sl_leaderboards') + f'?game={page["mode"]}'
+        ),
+    }
+    if game_key == 'dragons_dogma_2':
+        hub_urls['bosses'] = database_urls[game_key] + 'boss/'
+        hub_urls['weapons'] = database_urls[game_key] + 'weapon/'
     return render(request, template_name, {
         'web_user': request.web_user,
         'active_page': page['active_page'],
-        'game_profile': get_soulslike_game(
-            'no_rest_for_the_wicked' if game_key == 'nrftw' else game_key
-        ),
+        'game_profile': game_profile,
         'game_page': page,
+        'hub_sections': build_hub_sections(
+            page, game_profile.name, builder_url,
+            database_urls[game_key], hub_urls,
+        ),
+        'other_versions': other_versions(game_key),
+        'hub_journey': hub_journey(
+            getattr(request.web_user, 'id', None), game_profile.name,
+        ),
         'gamer_hub_game': gamer_hub_game,
         'published_gamer_hubs': read_hubs(game=gamer_hub_game, limit=4),
         'wiki_search_game': game_key,
         'wiki_search_game_label': page['eyebrow'],
         'game_home_database_url': database_urls[game_key],
-        'game_home_builder_url': (
-            f'/soulslike/builder/?game={page["mode"]}'
-            if page.get('builder_enabled') else ''
-        ),
+        'game_home_builder_url': builder_url,
         'stats': _load_soulslike_stats(game_key),
         'stats_scope': game_key,
     })

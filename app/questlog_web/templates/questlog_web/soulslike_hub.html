@@ -9,7 +9,7 @@
   {% include "questlog_web/partials/banner_art.html" with part="wash" set="soulslike" %}
   <div class="ql-wrap ql-banner-inner">
     <div class="ql-hero-copy">
-      <h1><i class="fas fa-skull text-amber-400" aria-hidden="true"></i> Build smarter. Beat the wall.</h1>
+      <h1>{% include "questlog_web/partials/game_icon.html" with name="crossbones" only %} Build smarter. Beat the wall.</h1>
       <p>Start a Journey for the run you are playing, set your next objective, and connect a build whenever you want deeper boss and gear tools.</p>
       <div class="ql-btns">
         {% if active_journey %}
@@ -29,7 +29,9 @@
 
 <main class="ql-wrap flex flex-col gap-10 py-8">
     {% if active_journey %}
-    <article class="ql-card">
+    {% with cover=active_journey.game_label|game_cover %}
+    <article class="ql-card {{ active_journey.game_label|game_accent }}">
+      {% if cover %}<img src="{{ cover }}" alt="" aria-hidden="true" class="ql-tile-back"><img src="{{ cover }}" alt="{{ active_journey.game_label }} cover" class="ql-card-art">{% endif %}
       <div class="ql-card-body">
         <span class="ql-kicker">Continue where you left off · {{ active_journey.game_label }}</span>
         <h3>{{ active_journey.build_name }}</h3>
@@ -42,6 +44,7 @@
         <div class="ql-btns"><a href="/soulslike/runs/{{ active_journey.session_token }}/" class="ql-btn ql-btn-gold">Continue Journey</a><a href="{% url 'questlog_web_sl_runs' %}" class="ql-btn">My Journeys</a></div>
       </div>
     </article>
+    {% endwith %}
     {% elif web_user %}
     <article class="ql-card"><div class="ql-card-body"><h3>Choose the journey shown here.</h3><p>Open My Journeys and mark one active journey as <strong>Show on Home</strong>. Nothing is selected automatically.</p><div class="ql-btns"><a href="{% url 'questlog_web_sl_runs' %}" class="ql-btn ql-btn-gold">Choose Home Journey</a></div></div></article>
     {% else %}
@@ -53,6 +56,7 @@
       <div class="ql-tiles">
         {% for game in soulslike_games %}
         <a href="{% url game.route_name %}" class="ql-tile ql-g-{{ game.key }}">
+          {% with cover=game.key|game_cover %}{% if cover %}<img src="{{ cover }}" alt="" aria-hidden="true" class="ql-tile-back">{% endif %}{% endwith %}
           {% include "questlog_web/partials/game_cover.html" with key=game.key %}
           <div class="ql-tile-body">
             <h3>{{ game.name }}</h3>
@@ -68,9 +72,9 @@
     <section aria-labelledby="journey-loop-title">
       <div class="ql-sec"><h2 id="journey-loop-title">Plan it. Play it. Remember it.</h2></div>
       <div class="ql-steps">
-        <a href="{% url 'questlog_web_sl_runs' %}" class="ql-step"><i class="fas fa-scroll" aria-hidden="true"></i><div><strong>1. Journey</strong><span>Start with the game and your current objective. No build is required.</span></div></a>
-        <a href="{% url 'questlog_web_soulslike_builder' %}" class="ql-step"><i class="fas fa-hammer" aria-hidden="true"></i><div><strong>2. Build</strong><span>Plan the character before or after you begin, then attach it to the Journey.</span></div></a>
-        <a href="{% if active_journey %}/soulslike/runs/{{ active_journey.session_token }}/{% else %}{% url 'questlog_web_sl_runs' %}{% endif %}" class="ql-step"><i class="fas fa-book-open" aria-hidden="true"></i><div><strong>3. Memory</strong><span>Keep the items, bosses, sessions, milestones, and final build together.</span></div></a>
+        <a href="{% url 'questlog_web_sl_runs' %}" class="ql-step">{% include "questlog_web/partials/game_icon.html" with name="scroll" only %}<div><strong>1. Journey</strong><span>Start with the game and your current objective. No build is required.</span></div></a>
+        <a href="{% url 'questlog_web_soulslike_builder' %}" class="ql-step">{% include "questlog_web/partials/game_icon.html" with name="anvil" only %}<div><strong>2. Build</strong><span>Plan the character before or after you begin, then attach it to the Journey.</span></div></a>
+        <a href="{% if active_journey %}/soulslike/runs/{{ active_journey.session_token }}/{% else %}{% url 'questlog_web_sl_runs' %}{% endif %}" class="ql-step">{% include "questlog_web/partials/game_icon.html" with name="journal" only %}<div><strong>3. Memory</strong><span>Keep the items, bosses, sessions, milestones, and final build together.</span></div></a>
       </div>
     </section>
 
@@ -83,10 +87,10 @@
     <section aria-labelledby="souls-community-title">
       <div class="ql-sec"><h2 id="souls-community-title">See how other journeys unfold.</h2><span class="flex flex-wrap gap-4"><a href="{% url 'questlog_web_sl_leaderboards' %}">Leaderboards</a><a href="{% url 'questlog_web_sl_guides' %}">Guides</a><a href="{% url 'questlog_web_sl_my_builds' %}">My Builds</a></span></div>
       <div class="ql-steps ql-steps-violet">
-        <a href="{% url 'questlog_web_sl_builds_browse' %}" class="ql-step"><i class="fas fa-shield-halved" aria-hidden="true"></i><div><strong>Community Builds</strong><span>Theorycrafted, testing, and proven builds.</span></div></a>
-        <a href="{% url 'questlog_web_sl_community_runs' %}" class="ql-step"><i class="fas fa-route" aria-hidden="true"></i><div><strong>Community Journeys</strong><span>Follow active walls and finished stories.</span></div></a>
-        <a href="{% url 'questlog_web_lfg_browse' %}" class="ql-step"><i class="fas fa-user-group" aria-hidden="true"></i><div><strong>Find Players</strong><span>Find co-op without losing your own journey.</span></div></a>
-        <a href="{% url 'questlog_web_soulslike_tracker' %}" class="ql-step"><i class="fas fa-display" aria-hidden="true"></i><div><strong>EldenTracker</strong><span>Connect live play and overlays to QuestLog.</span></div></a>
+        <a href="{% url 'questlog_web_sl_builds_browse' %}" class="ql-step">{% include "questlog_web/partials/game_icon.html" with name="sword" only %}<div><strong>Community Builds</strong><span>Theorycrafted, testing, and proven builds.</span></div></a>
+        <a href="{% url 'questlog_web_sl_community_runs' %}" class="ql-step">{% include "questlog_web/partials/game_icon.html" with name="scroll" only %}<div><strong>Community Journeys</strong><span>Follow active walls and finished stories.</span></div></a>
+        <a href="{% url 'questlog_web_lfg_browse' %}" class="ql-step">{% include "questlog_web/partials/game_icon.html" with name="party" only %}<div><strong>Find Players</strong><span>Find co-op without losing your own journey.</span></div></a>
+        <a href="{% url 'questlog_web_soulslike_tracker' %}" class="ql-step">{% include "questlog_web/partials/game_icon.html" with name="compass" only %}<div><strong>EldenTracker</strong><span>Connect live play and overlays to QuestLog.</span></div></a>
       </div>
     </section>
 </main>

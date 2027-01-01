@@ -39,10 +39,9 @@ class PlayTogetherRedesignTests(SimpleTestCase):
         for label in ('Groups', 'Players', 'Schedule', 'My Activity'):
             self.assertIn(label, navigation)
 
-        sidebar = self.source('partials/web_sidebar.html')
-        self.assertEqual(sidebar.count('<span>Play Together</span>'), 1)
-        self.assertNotIn('<span>Find Groups</span>', sidebar)
-        self.assertNotIn('<span>LFG Calendar</span>', sidebar)
+        primary = self.source('partials/web_primary_navigation.html')
+        self.assertNotIn('Find Groups', primary)
+        self.assertNotIn('LFG Calendar', primary)
 
     def test_group_browser_uses_compact_cards_and_honest_discovery_lanes(self):
         source = self.source('lfg_browse.html')

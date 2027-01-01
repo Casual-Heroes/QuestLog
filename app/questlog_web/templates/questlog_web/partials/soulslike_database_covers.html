@@ -1,0 +1,13 @@
+{# Cover row for switching game databases. Needs database_game_options and database_game. #}
+<nav class="mb-8" aria-label="Choose a game">
+  <div class="ql-sec"><h2>Choose a game</h2></div>
+  <div class="ql-cover-row">
+    {% for option in database_game_options %}
+    {% with cover=option.key|game_cover %}{% if cover %}
+    <a href="{% url 'questlog_web_soulslike_database' %}?game={{ option.key }}" class="{{ option.key|game_accent }}"{% if option.key == database_game %} aria-current="page"{% endif %}>
+      <img src="{{ cover }}" alt="" loading="lazy"><strong>{{ option.label }}</strong>
+    </a>
+    {% endif %}{% endwith %}
+    {% endfor %}
+  </div>
+</nav>

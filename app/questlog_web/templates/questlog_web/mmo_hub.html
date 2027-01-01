@@ -1,25 +1,29 @@
 {% extends "questlog_web/soulslike_game_home.html" %}
 
-{% block game_home_breadcrumb %}
-<a href="{% url 'questlog_web_game_hubs' %}" class="mb-5 inline-flex items-center gap-2 text-xs font-bold text-gray-500 transition hover:text-white">
-  <i class="fas fa-arrow-left" aria-hidden="true"></i> Game Hubs
-</a>
-{% endblock %}
-
-{% block game_home_actions %}
-<a href="#mmo-games" class="sl-world-primary rounded-lg px-5 py-3 text-sm font-black transition">Browse MMO games</a>
-<a href="{% url 'questlog_wow_character' %}" class="sl-world-secondary rounded-lg px-5 py-3 text-sm font-bold transition">WoW Forever My Character</a>
-{% endblock %}
-
-{% block game_home_features %}
-<section id="mmo-games" class="scroll-mt-20" aria-labelledby="mmo-games-title">
-  <h2 id="mmo-games-title" class="ql-head ql-head-text">Game hubs</h2>
-  <div class="ql-tiles">
-    {% for hub in mmo_games %}
-    {% include "questlog_web/partials/game_hub_card.html" %}
-    {% endfor %}
+{% block web_content %}
+<header class="ql-banner">
+  {% include "questlog_web/partials/banner_art.html" with part="wash" set="mmo" %}
+  <div class="ql-wrap ql-banner-inner">
+    <div class="ql-hero-copy">
+      <h1>{% include "questlog_web/partials/game_icon.html" with name="compass" only %} {{ game_page.headline }}</h1>
+      <p>{{ game_page.intro }}</p>
+      <div class="ql-btns">
+        <a href="{% url 'ffxiv_fc' %}" class="ql-btn ql-btn-gold">Find a Free Company</a>
+        <a href="{% url 'questlog_web_lfg_browse' %}" class="ql-btn">Find players</a>
+        <a href="{% url 'questlog_wow_character' %}" class="ql-btn">WoW Forever My Character</a>
+      </div>
+    </div>
+    {% include "questlog_web/partials/banner_art.html" with part="fan" set="mmo" %}
   </div>
-</section>
+</header>
+<main class="ql-wrap ql-page">
+  <section id="mmo-games" class="scroll-mt-20" aria-labelledby="mmo-games-title">
+    <h2 id="mmo-games-title" class="sr-only">MMO games</h2>
+    <div class="ql-tiles ql-tiles-big">
+      {% for hub in mmo_games %}
+      {% include "questlog_web/partials/game_hub_card.html" %}
+      {% endfor %}
+    </div>
+  </section>
+</main>
 {% endblock %}
-
-{% block game_home_community %}{% endblock %}

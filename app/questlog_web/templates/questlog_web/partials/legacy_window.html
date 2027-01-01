@@ -1,0 +1,6 @@
+{# Five Legacy ranks with progress. Pass legacy from build_legacy_progress. #}
+<div class="ql-win ql-legacy-win">
+  <ul>{% for rank in legacy.ranks %}<li{% if not rank.reached %} class="is-ahead"{% endif %}>{% include "questlog_web/partials/legacy_mark.html" with tier=rank.tier class="" %}<span>{{ rank.name }}</span></li>{% endfor %}</ul>
+  <progress class="ql-meter ql-meter-legacy" value="{{ legacy.score }}" max="{{ legacy.goal }}" aria-label="Progress to the next Legacy Rank"></progress>
+  <p>{{ legacy.name }} &middot; {{ legacy.score }} points{% if legacy.next_name %}<small>{{ legacy.points_left }} more to reach {{ legacy.next_name }}</small>{% endif %}</p>
+</div>

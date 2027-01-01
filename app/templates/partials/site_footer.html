@@ -1,9 +1,24 @@
-<footer class="mt-12 w-full border-t border-neutral-800 px-5 py-6 text-sm text-gray-400" aria-label="Site footer">
-  <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3">
-    <p>QuestLog by Casual Heroes</p>
-    <nav class="flex flex-wrap items-center gap-4" aria-label="Legal information">
-      <a href="{% url 'privacy' %}" class="inline-flex items-center py-2 hover:text-white">Privacy Policy</a>
-      <a href="{% url 'terms' %}" class="inline-flex items-center py-2 hover:text-white">Terms of Service</a>
+<style nonce="{{ request.csp_nonce }}">
+.ql-site-footer { box-sizing:border-box; width:100%; margin-top:40px; padding:18px 32px; border-top:1px solid #2f2d28; color:#a39d8f; font-size:15px; line-height:1.5; }
+.ql-site-footer nav { display:flex; flex-wrap:wrap; gap:0 20px; }
+.ql-site-footer nav a { display:inline-flex; min-height:44px; align-items:center; }
+.ql-site-footer a { color:#7fd4dc; }
+.ql-site-footer a:hover { color:#b7eef2; text-decoration:underline; }
+@media (max-width:767px) { .ql-site-footer { padding:16px 14px; } }
+</style>
+<footer class="ql-site-footer" aria-label="Site footer">
+  <div>
+    <span>QuestLog <span class="ql-brand-stage">Beta</span>, a Casual Heroes project. Game art belongs to its publishers. Icons by <a href="https://game-icons.net/" target="_blank" rel="noopener">Lorc and Delapouite, game-icons.net</a>, <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>.</span>
+    <nav aria-label="Help and legal">
+      <a href="{% url 'questlog_web_getting_started' %}">Help</a>
+      <a href="{% url 'questlog_web_whats_new' %}">What&rsquo;s new</a>
+      <a href="{% url 'questlog_web_feedback' %}">Feedback</a>
+      <a href="mailto:support@casual-heroes.com">Email support</a>
+      <a href="{% url 'aboutus' %}">About</a>
+      <a href="{% url 'privacy' %}">Privacy Policy</a>
+      <a href="{% url 'terms' %}">Terms of Service</a>
+      {% if DISCORD_INVITE_URL %}<a href="{{ DISCORD_INVITE_URL }}" target="_blank" rel="noopener">Discord</a>{% endif %}
+      <a href="https://github.com/Casual-Heroes/QuestLog" target="_blank" rel="noopener">GitHub</a>
     </nav>
   </div>
 </footer>
