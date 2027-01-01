@@ -75,6 +75,7 @@ _WORLD_TO_DC = {
 def ffxiv_page(request):
     from app.views import get_fluxer_activity
     from app.communities_social.views_gamer_hubs import read_hubs
+    from app.questlog_web.game_hub_sections import hub_journey
 
     web_user = get_web_user(request)
     ffxiv_data = {"total": "-", "online": "-", "active": "-"}
@@ -92,6 +93,7 @@ def ffxiv_page(request):
         "active_page": "ffxiv",
         "community_preview": build_community_preview(web_user, limit=3),
         "ffxiv_gamer_hubs": read_hubs(game="ffxiv", limit=6),
+        "hub_journey": hub_journey(getattr(web_user, "id", None), "Final Fantasy XIV"),
     })
 
 def api_ffxiv_world_status(request):

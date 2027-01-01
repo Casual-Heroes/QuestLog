@@ -60,7 +60,6 @@
   .ql-hub-lists .ql-list-box > a { display: flex; min-height: 44px; align-items: center; padding: 0 16px; border-top: 1px solid #2c2a34; color: #e9dfc8; }
   .ql-hub-lists .ql-list-box > a:hover { color: var(--world-accent); }
   @media (min-width: 1280px) { .ql-hub-steps:has(> :nth-child(4):last-child), .ql-hub-lists { grid-template-columns: repeat(4,minmax(0,1fr)); } }
-  .ql-hub-mini { flex-basis: 96px; width: 96px; min-height: 144px; }
   @media (min-width: 1024px) { .ql-hub-columns { grid-template-columns: minmax(0,1fr) 340px; } }
   .ql-world .ql-win dl > div { border-top: 1px solid #323b68; padding: .5rem 0; }
   .ql-world .ql-win dt { color: #b9bfdc; font-size: .95rem; }
@@ -161,18 +160,7 @@
         {% for version in other_versions %}<a href="{{ version.url }}">{{ version.name }}</a>{% endfor %}
       </nav>
       {% endif %}
-      {% if hub_journey %}
-      <section>
-        <div class="ql-sec"><h2>Your {{ game_profile.name }}</h2></div>
-        <article class="ql-tile">
-          <img class="ql-tile-back" src="{{ hub_journey.cover_url }}" alt="" aria-hidden="true">
-          <span class="ql-tile-art ql-hub-mini"><img src="{{ hub_journey.cover_url }}" alt=""></span>
-          <div class="ql-tile-body"><span class="ql-kicker">Current Journey</span><h3>{{ hub_journey.name }}</h3>
-            <p>{{ hub_journey.bosses_killed }} of {{ hub_journey.bosses_total }} bosses &middot; {{ hub_journey.deaths }} death{{ hub_journey.deaths|pluralize }}</p>
-            <div class="ql-btns"><a href="{{ hub_journey.url }}" class="ql-btn ql-btn-acc">Continue</a></div></div>
-        </article>
-      </section>
-      {% endif %}
+      {% include "questlog_web/partials/hub_journey_card.html" with journey=hub_journey game_name=game_profile.name only %}
       <section class="ql-win">
         <h2>{{ game_page.dashboard_title }}</h2>
         {% block game_home_dashboard_art %}{% endblock %}

@@ -1,0 +1,15 @@
+{# The member's active Journey for one game hub. Pass journey and game_name. #}
+{% load questlog_ui %}
+{% if journey %}
+<section class="ql-hub-journey {{ journey.game_label|game_accent }}" aria-label="Your {{ game_name }} Journey">
+  <div class="ql-sec"><h2>Your {{ game_name }}</h2></div>
+  <article class="ql-tile">
+    <img class="ql-tile-back" src="{{ journey.cover_url }}" alt="" aria-hidden="true">
+    <span class="ql-tile-art ql-hub-mini"><img src="{{ journey.cover_url }}" alt=""></span>
+    <div class="ql-tile-body"><span class="ql-kicker">Current Journey</span><h3>{{ journey.name }}</h3>
+      <p>{% if journey.bosses_total %}{{ journey.bosses_killed }} of {{ journey.bosses_total }} bosses &middot; {% endif %}{{ journey.deaths }} death{{ journey.deaths|pluralize }}</p>
+      {% if journey.current_goal %}<p>Next: <strong>{{ journey.current_goal }}</strong></p>{% endif %}
+      <div class="ql-btns"><a href="{{ journey.url }}" class="ql-btn ql-btn-acc">Continue</a></div></div>
+  </article>
+</section>
+{% endif %}
